@@ -119,13 +119,13 @@ export function buildWorkshopAssayScale(id = entryId, ctx = {}) {
     g.box(fx - 1, 2, fz - 1, fx + 1, 3, fz + 1, brassBright, 'forged_metal');
   }
   // Stepped mahogany cabinet base
-  g.box(CX - 24, 3, CZ - 13, CX + 24, 9, CZ + 13, mahoganyMain);
-  g.box(CX - 25, 3, CZ - 14, CX + 25, 4, CZ + 14, mahoganyDark);
-  g.box(CX - 23, 9, CZ - 12, CX + 23, 11, CZ + 12, mahoganyDark);
+  g.box(CX - 24, 3, CZ - 13, CX + 24, 9, CZ + 13, mahoganyMain, 'timber');
+  g.box(CX - 25, 3, CZ - 14, CX + 25, 4, CZ + 14, mahoganyDark, 'timber');
+  g.box(CX - 23, 9, CZ - 12, CX + 23, 11, CZ + 12, mahoganyDark, 'timber');
   // Crimson velvet-lined recess along front base top for standard calibration weights
-  g.box(CX - 18, 11, CZ + 4, CX + 18, 11, CZ + 10, velvetPad);
+  g.box(CX - 18, 11, CZ + 4, CX + 18, 11, CZ + 10, velvetPad, 'silk');
   // Front pull-out drawer face & twin brass knobs
-  g.box(CX - 18, 4, CZ + 13, CX + 18, 8, CZ + 14, mahoganyDark);
+  g.box(CX - 18, 4, CZ + 13, CX + 18, 8, CZ + 14, mahoganyDark, 'timber');
   g.box(CX - 7, 5, CZ + 15, CX - 5, 7, CZ + 15, brassBright, 'forged_metal');
   g.box(CX + 5, 5, CZ + 15, CX + 7, 7, CZ + 15, brassBright, 'forged_metal');
 
@@ -160,7 +160,7 @@ export function buildWorkshopAssayScale(id = entryId, ctx = {}) {
   g.box(CX - 3, 41, CZ - 3, CX + 3, 43, CZ + 3, brassAged, 'forged_metal');
 
   // Ivory-faced graduation scale plate & iron pointer needle on front of pillar
-  g.box(CX - 5, 16, CZ + 2, CX + 5, 21, CZ + 3, ivoryDial);
+  g.box(CX - 5, 16, CZ + 2, CX + 5, 21, CZ + 3, ivoryDial, 'plaster');
   g.box(CX - 6, 15, CZ + 2, CX + 6, 16, CZ + 3, brassAged, 'forged_metal');
   // Graduation tick marks
   for (const tx of [CX - 4, CX - 2, CX, CX + 2, CX + 4]) {

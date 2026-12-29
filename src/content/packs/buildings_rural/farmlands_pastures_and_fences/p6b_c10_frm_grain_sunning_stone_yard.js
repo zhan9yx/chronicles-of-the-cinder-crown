@@ -250,7 +250,10 @@ export function build(id = entryId, ctx = {}) {
   g.box(86, 11, 77, 102, 14, 79, bambooDark, 'thatch');
   g.box(86, 11, 84, 102, 14, 86, bambooDark, 'thatch');
   g.box(89, 11, 79, 98, 13, 84, grainGold, 'thatch');
-  relief(g, 14, 8, 89, 24, 1, slateDark);
+  for (let i = 0; i < 2; i++) {
+    strand(g, [[14 + i, 8 + i, 89 + i], [14 + 24 - i, 8 + i, 89 + i], [14 + 24 - i, 8 + 1 - i, 89 + i],
+      [14 + i, 8 + 1 - i, 89 + i], [14 + i, 8 + i, 89 + i]], slateDark, 0, 'ashlar');
+  }
 
   g.pruneFloatingVoxels?.({ policy: 'ground' });
   effectiveCtx?.inspectGrid?.(g, 'root');

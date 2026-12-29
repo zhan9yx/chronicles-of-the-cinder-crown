@@ -249,7 +249,7 @@ function fillCylinderY(g, cx, y0, y1, cz, radius, surface, baseHex, matKey = und
     }
 }
 
-function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_glow') {
+function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_rune') {
     for (let z = z0; z <= z1; z++) {
         for (let y = y0; y <= y1; y++) {
             for (let x = x0; x <= x1; x++) {
@@ -272,25 +272,25 @@ function buildWindVaneGrid() {
     const pg = new VoxelCraftGrid(pw, ph, pd, { voxelSizeMeters: VS, materialKeys: ['timber', 'stone', 'iron', 'fabric', 'brass', 'snow', 'foliage', 'emissive_rune'] });
 
     // Central weathered timber mast top & brass ferrule (x = 8..9, z = 2..3, y = 0..22)
-    fillBox(pg, 8, 0, 2, 9, 2, 3, 'metal', PALETTE.ironRing);
-    fillBox(pg, 8, 3, 2, 9, 21, 3, 'timber', PALETTE.stakeWood);
-    fillBox(pg, 7, 22, 2, 10, 24, 3, 'metal', PALETTE.brassCap);
+    fillBox(pg, 8, 0, 2, 9, 2, 3, 'metal', PALETTE.ironRing, 'iron');
+    fillBox(pg, 8, 3, 2, 9, 21, 3, 'timber', PALETTE.stakeWood, 'timber');
+    fillBox(pg, 7, 22, 2, 10, 24, 3, 'metal', PALETTE.brassCap, 'brass');
 
     // Carved directional wind-vane arrow crossarm (y = 17..19)
-    fillBox(pg, 1, 18, 2, 16, 19, 3, 'timber', PALETTE.stakeDark);
-    fillBox(pg, 15, 17, 2, 17, 20, 3, 'metal', PALETTE.brassCap); // Arrowhead tip
-    fillBox(pg, 0, 17, 2, 3, 20, 3, 'metal', PALETTE.ironRing);    // Tail fin
+    fillBox(pg, 1, 18, 2, 16, 19, 3, 'timber', PALETTE.stakeDark, 'timber');
+    fillBox(pg, 15, 17, 2, 17, 20, 3, 'metal', PALETTE.brassCap, 'brass'); // Arrowhead tip
+    fillBox(pg, 0, 17, 2, 3, 20, 3, 'metal', PALETTE.ironRing, 'iron');    // Tail fin
 
     // Colorful sculpted hard-voxel highland prayer banners fluttering along the crossarm (y = 6..17)
     // Four staggered vertical cloth-style rigid pennants (blue, white, red, gold)
-    fillBox(pg, 2, 9, 2, 4, 17, 3, 'silk', PALETTE.flagBlue);
-    fillBox(pg, 5, 7, 2, 7, 17, 3, 'silk', PALETTE.flagWhite);
-    fillBox(pg, 10, 8, 2, 12, 17, 3, 'silk', PALETTE.flagRed);
-    fillBox(pg, 13, 10, 2, 15, 17, 3, 'silk', PALETTE.flagGold);
+    fillBox(pg, 2, 9, 2, 4, 17, 3, 'silk', PALETTE.flagBlue, 'fabric');
+    fillBox(pg, 5, 7, 2, 7, 17, 3, 'silk', PALETTE.flagWhite, 'fabric');
+    fillBox(pg, 10, 8, 2, 12, 17, 3, 'silk', PALETTE.flagRed, 'fabric');
+    fillBox(pg, 13, 10, 2, 15, 17, 3, 'silk', PALETTE.flagGold, 'fabric');
 
     // Small brass trail bell suspended under lower cross-peg (y = 10..13)
-    fillBox(pg, 8, 12, 4, 9, 13, 5, 'metal', PALETTE.brassCap);
-    fillBox(pg, 8, 10, 4, 9, 11, 5, 'metal', PALETTE.brassCap);
+    fillBox(pg, 8, 12, 4, 9, 13, 5, 'metal', PALETTE.brassCap, 'brass');
+    fillBox(pg, 8, 10, 4, 9, 11, 5, 'metal', PALETTE.brassCap, 'brass');
 
     return pg;
 }
@@ -370,18 +370,18 @@ function sculptIcicle(g, x, yTop, z, len) {
     for (let dy = 0; dy < len; dy++) {
         const y = yTop - dy;
         const tone = dy < Math.floor(len * 0.45) ? PALETTE.iceDeep : PALETTE.icePale;
-        setCell(g, x, y, z, 'tile', tone);
+        setCell(g, x, y, z, 'tile', tone, 'ice');
         if (dy < 2) {
-            setCell(g, x + 1, y, z, 'tile', PALETTE.icePale);
+            setCell(g, x + 1, y, z, 'tile', PALETTE.icePale, 'ice');
         }
     }
 }
 
 function sculptFluoriteCluster(g, cx, cy, cz) {
     // 3x4x3 central glowing fluorite crystal + 2 angled side crystal spires (pure hard micro-voxels!)
-    fillEmissiveBox(g, cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, PALETTE.fluoriteCore, PALETTE.fluoriteOuter, 'emissive_glow');
-    fillEmissiveBox(g, cx - 2, cy - 1, cz, cx - 1, cy + 1, cz + 1, PALETTE.fluoriteCore, PALETTE.fluoriteOuter, 'emissive_glow');
-    fillEmissiveBox(g, cx + 1, cy, cz - 1, cx + 2, cy + 2, cz, PALETTE.fluoriteCore, PALETTE.fluoriteOuter, 'emissive_glow');
+    fillEmissiveBox(g, cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, PALETTE.fluoriteCore, PALETTE.fluoriteOuter, 'emissive_rune');
+    fillEmissiveBox(g, cx - 2, cy - 1, cz, cx - 1, cy + 1, cz + 1, PALETTE.fluoriteCore, PALETTE.fluoriteOuter, 'emissive_rune');
+    fillEmissiveBox(g, cx + 1, cy, cz - 1, cx + 2, cy + 2, cz, PALETTE.fluoriteCore, PALETTE.fluoriteOuter, 'emissive_rune');
 }
 
 // =============================================================================
@@ -422,10 +422,10 @@ function buildBaseGrid() {
                 for (let y = 0; y <= hBase; y++) {
                     const isSnowPatch = y === hBase && ((x + z * 2) % 7 <= 2 || ell > 0.72);
                     if (isSnowPatch) {
-                        setCell(g, x, y, z, 'plaster', ((x + z) % 3 === 0) ? PALETTE.snowShadow : PALETTE.snowBright);
+                        setCell(g, x, y, z, 'plaster', ((x + z) % 3 === 0) ? PALETTE.snowShadow : PALETTE.snowBright, 'snow');
                     } else {
                         const sTone = ((x + y * 3) % 5 === 0) ? PALETTE.shaleRustDark : PALETTE.shaleBlueDeep;
-                        setCell(g, x, y, z, 'ashlar', sTone);
+                        setCell(g, x, y, z, 'ashlar', sTone, 'stone');
                     }
                 }
             }
@@ -463,7 +463,7 @@ function buildBaseGrid() {
                 if (normD <= 1.0) {
                     const isCrevice = erosionDelta < 0 && normD > 0.82;
                     const tone = isCrevice ? PALETTE.shaleDarkCrevice : strataPalette[strataIdx];
-                    setCell(g, x, y, z, 'ashlar', tone);
+                    setCell(g, x, y, z, 'ashlar', tone, isCrevice ? 'stone' : 'ashlar');
                 }
             }
         }
@@ -483,7 +483,7 @@ function buildBaseGrid() {
                     if (hasSnow) {
                         for (let sy = 1; sy <= snowDepth; sy++) {
                             const sHex = (sy === snowDepth) ? PALETTE.snowBright : PALETTE.snowShadow;
-                            setCell(g, x, y + sy, z, 'plaster', sHex);
+                            setCell(g, x, y + sy, z, 'plaster', sHex, 'snow');
                         }
                     }
                     break;
@@ -515,24 +515,24 @@ function buildBaseGrid() {
         [20, 14, 48], [26, 18, 52], [56, 15, 46], [52, 22, 22], [24, 24, 24],
     ];
     for (const [lx, ly, lz] of lichenSpots) {
-        fillBox(g, lx - 2, ly, lz - 2, lx + 2, ly + 1, lz + 2, 'fur', PALETTE.lichenDeep);
-        fillBox(g, lx - 1, ly + 1, lz - 1, lx + 1, ly + 2, lz + 1, 'fur', PALETTE.lichenSage);
-        setCell(g, lx, ly + 2, lz, 'fur', PALETTE.lichenGold);
+        fillBox(g, lx - 2, ly, lz - 2, lx + 2, ly + 1, lz + 2, 'fur', PALETTE.lichenDeep, 'foliage');
+        fillBox(g, lx - 1, ly + 1, lz - 1, lx + 1, ly + 2, lz + 1, 'fur', PALETTE.lichenSage, 'foliage');
+        setCell(g, lx, ly + 2, lz, 'fur', PALETTE.lichenGold, 'foliage');
     }
 
     // Wind-twisted hardy dwarf pine clinging to left-front mid shale ledge (x = 18..28, y = 26..39, z = 40..50)
-    fillBox(g, 22, 25, 44, 24, 31, 46, 'timber', PALETTE.pineBark);
-    fillBox(g, 20, 31, 43, 25, 33, 47, 'timber', PALETTE.pineBark);
-    fillBox(g, 17, 32, 41, 27, 36, 49, 'fur', PALETTE.pineNeedle);
-    fillBox(g, 19, 36, 43, 26, 38, 48, 'fur', PALETTE.lichenDeep);
+    fillBox(g, 22, 25, 44, 24, 31, 46, 'timber', PALETTE.pineBark, 'timber');
+    fillBox(g, 20, 31, 43, 25, 33, 47, 'timber', PALETTE.pineBark, 'timber');
+    fillBox(g, 17, 32, 41, 27, 36, 49, 'fur', PALETTE.pineNeedle, 'foliage');
+    fillBox(g, 19, 36, 43, 26, 38, 48, 'fur', PALETTE.lichenDeep, 'foliage');
     // Light snow dusting on dwarf pine needles
-    fillBox(g, 20, 39, 44, 24, 39, 47, 'plaster', PALETTE.snowBright);
+    fillBox(g, 20, 39, 44, 24, 39, 47, 'plaster', PALETTE.snowBright, 'snow');
 
     // Tufts of hardy golden dry highland grass around rock foot crevices
     for (const [gx, gz] of [[18, 56], [34, 62], [58, 58], [24, 15], [56, 14]]) {
-        fillBox(g, gx, 0, gz, gx + 1, 10, gz + 1, 'fur', PALETTE.dryGrass);
-        setCell(g, gx - 1, 8, gz, 'fur', PALETTE.dryGrass);
-        setCell(g, gx + 2, 9, gz + 1, 'fur', PALETTE.dryGrass);
+        fillBox(g, gx, 0, gz, gx + 1, 10, gz + 1, 'fur', PALETTE.dryGrass, 'foliage');
+        setCell(g, gx - 1, 8, gz, 'fur', PALETTE.dryGrass, 'foliage');
+        setCell(g, gx + 2, 9, gz + 1, 'fur', PALETTE.dryGrass, 'foliage');
     }
 
     // -------------------------------------------------------------------------
@@ -550,13 +550,13 @@ function buildBaseGrid() {
     // 5. TRAVELER'S ALPINE TRAIL STAKE & STONE CAIRN BASE (x = 69..81, z = 45..55, y = 0..57)
     // -------------------------------------------------------------------------
     // Grounded stone cairn collar bracing the trail stake (hitting ENV_X1 = 81!)
-    fillCylinderY(g, 74, 0, 5, 50, 6.2, 'ashlar', PALETTE.shaleBlueMid);
-    fillCylinderY(g, 74, 6, 9, 50, 4.4, 'ashlar', PALETTE.shaleSilver);
-    fillCylinderY(g, 74, 10, 11, 50, 2.8, 'plaster', PALETTE.snowBright);
+    fillCylinderY(g, 74, 0, 5, 50, 6.2, 'ashlar', PALETTE.shaleBlueMid, 'ashlar');
+    fillCylinderY(g, 74, 6, 9, 50, 4.4, 'ashlar', PALETTE.shaleSilver, 'ashlar');
+    fillCylinderY(g, 74, 10, 11, 50, 2.8, 'plaster', PALETTE.snowBright, 'snow');
     // Sturdy weathered timber trail stake rising to y = 57 (where the swaying wind-vane attaches!)
-    fillBox(g, 73, 4, 49, 75, 56, 51, 'timber', PALETTE.stakeWood);
+    fillBox(g, 73, 4, 49, 75, 56, 51, 'timber', PALETTE.stakeWood, 'timber');
     for (const ry of [18, 36, 52]) {
-        fillBox(g, 72, ry, 48, 76, ry + 1, 52, 'metal', PALETTE.ironRing);
+        fillBox(g, 72, ry, 48, 76, ry + 1, 52, 'metal', PALETTE.ironRing, 'iron');
     }
 
     return g;
@@ -599,7 +599,7 @@ export function build(id = entryId, ctx = {}) {
         },
     ];
 
-    const handle = finish(resolvedId, __w25bTagGrid(g, __W25B_RULES), effectiveCtx, {
+    const handle = finish(resolvedId, g, effectiveCtx, {
         roughness: 0.76,
         metalness: 0.14,
         groundOffsetY: 0,
@@ -617,89 +617,3 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
-
-
-
-
-function __w25bClassifyColor(rgb, rules) {
-  const r = (rgb >> 16) & 255;
-  const g = (rgb >> 8) & 255;
-  const b = rgb & 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const d = max - min;
-  const s = max === 0 ? 0 : d / max;
-  const v = max / 255;
-  let h = 0;
-  if (d > 0) {
-    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
-    else if (max === g) h = ((b - r) / d + 2) * 60;
-    else h = ((r - g) / d + 4) * 60;
-  }
-  for (const rule of rules) {
-    if (rule(r, g, b, h, s, v)) return rule.key;
-  }
-  return rules.fallback;
-}
-function __w25bTagGrid(gridObj, rules) {
-  if (!gridObj || !gridObj.cells || !Array.isArray(gridObj.materialKeys)) return gridObj;
-  const newKeys = [];
-  const keyToId = new Map();
-  const getId = (k) => {
-    if (keyToId.has(k)) return keyToId.get(k);
-    newKeys.push(k);
-    const id = newKeys.length;
-    keyToId.set(k, id);
-    return id;
-  };
-  const cells = gridObj.cells;
-  for (let i = 0; i < cells.length; i++) {
-    const val = cells[i];
-    if (val === 0) continue;
-    const rgb = val & 0xffffff;
-    const key = __w25bClassifyColor(rgb, rules);
-    const mid = getId(key);
-    cells[i] = (((mid & 0xff) << 24) | rgb) >>> 0;
-  }
-  gridObj.materialKeys = newKeys.length > 0 ? newKeys : [rules.fallback];
-  gridObj._matIndexByKey = new Map(gridObj.materialKeys.map((k, idx) => [k, idx + 1]));
-  return gridObj;
-}
-function __w25bRule(key, fn) { fn.key = key; return fn; }
-function __w25bWrapHandle(buildFn, rules) {
-  return function(...args) {
-    let lastGrid = null;
-    const ctxIdx = args.length >= 2 ? 1 : (args.length === 1 && args[0] && typeof args[0] === 'object' ? 0 : -1);
-    if (ctxIdx >= 0 && args[ctxIdx] && typeof args[ctxIdx] === 'object') {
-      const origInspect = args[ctxIdx].inspectGrid;
-      args[ctxIdx] = {
-        ...args[ctxIdx],
-        inspectGrid: (g, name) => {
-          __w25bTagGrid(g, rules);
-          lastGrid = g;
-          if (typeof origInspect === 'function') origInspect(g, name);
-        },
-      };
-    }
-    const res = buildFn(...args);
-    if (res && res.object3D && lastGrid) {
-      const mKeys = lastGrid.materialKeys;
-      res.object3D.traverse?.((node) => {
-        if (node && node.userData && node.userData.materialKey === 'matte_voxel') {
-          node.userData.materialKey = mKeys[0] || rules.fallback;
-        }
-      });
-    }
-    return res;
-  };
-}
-
-const __W25B_RULES = (() => {
-      const rules = [
-        __w25bRule('snow', (r,g,b,h,s,v) => v > 0.78 && s < 0.16),
-        __w25bRule('emissive_rune', (r,g,b,h,s,v) => h >= 165 && h <= 220 && s > 0.35 && v > 0.45),
-        __w25bRule('foliage', (r,g,b,h,s,v) => h >= 75 && h <= 165 && s > 0.2),
-        __w25bRule('fabric', (r,g,b,h,s,v) => (h <= 25 || h >= 330 || (h >= 38 && h <= 65 && v > 0.65) || (h >= 200 && h <= 255)) && s > 0.42),
-        __w25bRule('timber', (r,g,b,h,s,v) => h >= 15 && h <= 45 && s >= 0.22 && v < 0.68),
-      ]; rules.fallback = 'stone'; return rules;
-    })();

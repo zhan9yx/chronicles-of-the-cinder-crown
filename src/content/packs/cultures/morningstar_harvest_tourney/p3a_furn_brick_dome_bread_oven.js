@@ -242,7 +242,7 @@ function addBreadLoaf(op, step, cx, baseY, cz, rx, ry, rz, P) {
               : y >= 2
                 ? P.crustGolden
                 : P.crustBase;
-          op.box(cx + dx, baseY + y, cz + dz, cx + dx + step - 1, baseY + y + step - 1, cz + dz + step - 1, col, 1);
+          op.box(cx + dx, baseY + y, cz + dz, cx + dx + step - 1, baseY + y + step - 1, cz + dz + step - 1, col, isSlash ? 'sand' : 'thatch');
         }
       }
     }
@@ -266,8 +266,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     plasterShade: 0xc8beaa,
     limestoneSlab: coarsePaint('ashlar', 0xbab4a6, bStep),
     limestoneEdge: 0x9c9689,
-    brickDark: coarsePaint('ashlar', 0x763226, bStep),
-    brickBody: coarsePaint('ashlar', 0x9c4534, bStep),
+    brickDark: coarsePaint('tile', 0x763226, bStep),
+    brickBody: coarsePaint('tile', 0x9c4534, bStep),
     brickBright: 0xb65640,
     fireclay: 0xcab592,
     sootDark: 0x26282c,
@@ -298,16 +298,16 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 1. GROUNDED LIMESTONE YARD PLINTH (y = 0..4)
   // =========================================================================
-  op.box(4, 0, 4, 111, 2, 91, P.yardDark);
-  op.box(6, 3, 6, 109, 4, 89, P.yardPaver);
-  op.box(4, 3, 4, 111, 3, 6, P.yardCap);
-  op.box(4, 3, 89, 111, 3, 91, P.yardCap);
+  op.box(4, 0, 4, 111, 2, 91, P.yardDark, 'ashlar');
+  op.box(6, 3, 6, 109, 4, 89, P.yardPaver, 'ashlar');
+  op.box(4, 3, 4, 111, 3, 6, P.yardCap, 'ashlar');
+  op.box(4, 3, 89, 111, 3, 91, P.yardCap, 'ashlar');
 
   // =========================================================================
   // 2. WHITEWASHED MASONRY PLINTH & ARCHED FIREWOOD NICHE (y = 5..36)
   // =========================================================================
-  op.box(17, 5, 13, 79, 9, 71, P.yardDark);
-  op.box(18, 10, 14, 78, 36, 70, P.plasterWarm);
+  op.box(17, 5, 13, 79, 9, 71, P.yardDark, 'ashlar');
+  op.box(18, 10, 14, 78, 36, 70, P.plasterWarm, 'plaster');
   for (const qx of [18, 74]) {
     for (const qz of [14, 66]) {
       for (let qy = 10; qy <= 34; qy += 6) {
@@ -320,38 +320,39 @@ export function build(idOrCtx = {}, maybeCtx) {
           qy + 3,
           qz === 14 ? 13 + w : 71,
           P.brickBody,
+          'tile',
         );
       }
     }
   }
-  op.box(16, 34, 12, 80, 35, 73, P.brickDark);
-  op.box(15, 36, 12, 81, 36, 75, P.brickBody);
+  op.box(16, 34, 12, 80, 35, 73, P.brickDark, 'tile');
+  op.box(15, 36, 12, 81, 36, 75, P.brickBody, 'tile');
 
   for (let x = 29; x <= 67; x += step) {
     const dx = x - OCX;
     const archTop = 20 + Math.round(Math.sqrt(Math.max(0, 361 - dx * dx)) * 0.52);
     op.clearBox(x, 6, 26, x + step - 1, archTop, 72);
-    op.box(x, archTop + 1, 68, x + step - 1, archTop + 3, 72, Math.abs(dx) % 2 === 0 ? P.brickBright : P.brickDark);
+    op.box(x, archTop + 1, 68, x + step - 1, archTop + 3, 72, Math.abs(dx) % 2 === 0 ? P.brickBright : P.brickDark, 'tile');
   }
-  op.box(29, 6, 25, 67, 29, 26, P.plasterShade);
+  op.box(29, 6, 25, 67, 29, 26, P.plasterShade, 'plaster');
 
   for (let row = 0; row < 3; row += 1) {
     const ly = 6 + row * 5;
     const xStart = 32 + row * 2;
     const xEnd = 64 - row * 2;
     for (let lx = xStart; lx <= xEnd - 4; lx += 5) {
-      op.box(lx, ly, 30, lx + 4, ly + 4, 65, P.logBark);
-      op.box(lx + 1, ly + 4, 31, lx + 3, ly + 4, 64, P.logSplit);
-      op.box(lx + 1, ly + 1, 65, lx + 3, ly + 3, 65, P.logEndgrain);
+      op.box(lx, ly, 30, lx + 4, ly + 4, 65, P.logBark, 'timber');
+      op.box(lx + 1, ly + 4, 31, lx + 3, ly + 4, 64, P.logSplit, 'timber');
+      op.box(lx + 1, ly + 1, 65, lx + 3, ly + 3, 65, P.logEndgrain, 'endgrain');
     }
   }
 
   // =========================================================================
   // 3. DEEP STONE-SLAB BAKING SHELF & HEARTH DECK (y = 37..40)
   // =========================================================================
-  op.box(14, 37, 12, 82, 39, 78, P.limestoneSlab);
-  op.box(14, 40, 12, 82, 40, 78, P.limestoneEdge);
-  op.box(16, 40, 14, 80, 40, 76, P.limestoneSlab);
+  op.box(14, 37, 12, 82, 39, 78, P.limestoneSlab, 'ashlar');
+  op.box(14, 40, 12, 82, 40, 78, P.limestoneEdge, 'ashlar');
+  op.box(16, 40, 14, 80, 40, 76, P.limestoneSlab, 'ashlar');
 
   // =========================================================================
   // 4. STEPPED BEEHIVE RED-BRICK DOME & HOLLOW BAKING CHAMBER (y = 41..84)
@@ -372,30 +373,30 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (let i = 0; i < tiers.length; i += 1) {
     const t = tiers[i];
     const col = i % 3 === 0 ? P.brickDark : i % 3 === 1 ? P.brickBody : P.brickBright;
-    addCylinderRing(op, step, OCX, OCZ, t.y0, t.y1, t.rOut, t.rIn, col);
+    addCylinderRing(op, step, OCX, OCZ, t.y0, t.y1, t.rOut, t.rIn, col, 'tile');
     if (lod === 0 && i % 2 === 0 && i < tiers.length - 1) {
-      addCylinderRing(op, step, OCX, OCZ, t.y1, t.y1, t.rOut, t.rOut - 1.4, P.fireclay);
+      addCylinderRing(op, step, OCX, OCZ, t.y1, t.y1, t.rOut, t.rOut - 1.4, P.fireclay, 'stone');
     }
   }
   addCylinderRing(op, step, OCX, OCZ, 44, 45, 28.2, 27.0, P.ironDark, 'forged_metal');
 
   // Dressed firebrick baking hearth floor (y = 41)
-  addCylinderRing(op, step, OCX, OCZ, 41, 41, 21.2, 0, P.fireclay);
-  addCylinderRing(op, step, OCX, OCZ - 10, 41, 41, 7.5, 0, P.ashPale);
+  addCylinderRing(op, step, OCX, OCZ, 41, 41, 21.2, 0, P.fireclay, 'stone');
+  addCylinderRing(op, step, OCX, OCZ - 10, 41, 41, 7.5, 0, P.ashPale, 'soil');
 
   // =========================================================================
   // 5. FRONT OVEN THROAT, GLOWING WOODFIRE HEARTH, IRON DOOR & CHIMNEY STACK
   // =========================================================================
-  op.box(35, 41, 58, 61, 63, 74, P.brickBody);
-  op.box(34, 63, 57, 62, 65, 75, P.fireclay);
+  op.box(35, 41, 58, 61, 63, 74, P.brickBody, 'tile');
+  op.box(34, 63, 57, 62, 65, 75, P.fireclay, 'stone');
 
   for (let x = 40; x <= 56; x += step) {
     const dx = x - OCX;
     const archTop = 49 + Math.round(Math.sqrt(Math.max(0, 64 - dx * dx)) * 0.9);
     op.clearBox(x, 41, 52, x + step - 1, archTop, 76);
-    op.box(x, archTop + 1, 73, x + step - 1, archTop + 3, 75, Math.abs(dx) % 2 === 0 ? P.fireclay : P.brickBright);
+    op.box(x, archTop + 1, 73, x + step - 1, archTop + 3, 75, Math.abs(dx) % 2 === 0 ? P.fireclay : P.brickBright, Math.abs(dx) % 2 === 0 ? 'stone' : 'tile');
   }
-  op.box(40, 57, 62, 56, 61, 72, P.sootDark);
+  op.box(40, 57, 62, 56, 61, 72, P.sootDark, 'soil');
 
   // =========================================================================
   // 5B. GLOWING CHARCOAL BED, EMBERS & WARM ORANGE FLAMES (`emissive_lamp`, >= 2x2x2 at LOD1)
@@ -408,8 +409,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   op.box(43, 44, 50, 53, 48, 61, P.flameGold, 'emissive_lamp');
 
   // Charred firewood sticks resting across the ember bed
-  op.box(37, 44, 52, 43, 46, 57, P.charcoal);
-  op.box(53, 44, 52, 59, 46, 57, P.charcoal);
+  op.box(37, 44, 52, 43, 46, 57, P.charcoal, 'soil');
+  op.box(53, 44, 52, 59, 46, 57, P.charcoal, 'soil');
 
   // Central tall woodfire flame tongue (6x9x7 at LOD0 -> 3x5x4 at LOD1)
   op.box(45, 46, 52, 51, 52, 60, P.emberBright, 'emissive_lamp');
@@ -433,49 +434,49 @@ export function build(idOrCtx = {}, maybeCtx) {
   op.box(22, 44, 72, 32, 45, 73, P.ironMid, 'forged_metal');
   op.box(22, 50, 72, 32, 51, 73, P.ironMid, 'forged_metal');
   op.box(25, 46, 73, 29, 48, 74, P.brass, 'forged_metal');
-  op.box(24, 47, 74, 30, 48, 76, P.oakLight);
+  op.box(24, 47, 74, 30, 48, 76, P.oakLight, 'timber');
 
   // Front-Throat Square Red-Brick Chimney Stack (y = 64..127)
-  op.box(40, 64, 60, 56, 119, 74, P.brickBody);
+  op.box(40, 64, 60, 56, 119, 74, P.brickBody, 'tile');
   for (let cy = 68; cy <= 116; cy += 8) {
-    op.box(39, cy, 59, 57, cy + 1, 75, P.brickDark);
+    op.box(39, cy, 59, 57, cy + 1, 75, P.brickDark, 'tile');
   }
   op.box(39, 92, 59, 57, 94, 75, P.ironDark, 'forged_metal');
-  op.box(38, 120, 58, 58, 122, 76, P.brickBright);
-  op.box(39, 123, 59, 57, 125, 75, P.fireclay);
-  op.box(41, 126, 61, 55, 127, 73, P.brickDark);
+  op.box(38, 120, 58, 58, 122, 76, P.brickBright, 'tile');
+  op.box(39, 123, 59, 57, 125, 75, P.fireclay, 'stone');
+  op.box(41, 126, 61, 55, 127, 73, P.brickDark, 'tile');
 
   // =========================================================================
   // 6. SIDE BREAD BOARD, GOLDEN WHEAT LOAVES, BAKER'S PEEL & FLOUR SACK
   // =========================================================================
   for (const lx of [85, 105]) {
     for (const lz of [46, 77]) {
-      op.box(lx, 5, lz, lx + 2, 35, lz + 2, P.oakDark);
+      op.box(lx, 5, lz, lx + 2, 35, lz + 2, P.oakDark, 'timber');
     }
   }
-  op.box(85, 14, 46, 107, 15, 79, P.oakMid);
-  op.box(82, 36, 43, 109, 38, 81, P.oakLight);
-  op.box(86, 38, 48, 104, 38, 74, P.flourDust);
+  op.box(85, 14, 46, 107, 15, 79, P.oakMid, 'timber');
+  op.box(82, 36, 43, 109, 38, 81, P.oakLight, 'timber');
+  op.box(86, 38, 48, 104, 38, 74, P.flourDust, 'sand');
 
   addBreadLoaf(op, step, 92, 39, 53, 6, 5, 6, P);
   addBreadLoaf(op, step, 101, 39, 64, 5, 5, 7, P);
   addBreadLoaf(op, step, 90, 39, 71, 6, 5, 5, P);
 
   const scalePt = ([x, y, z]) => [Math.floor(x / step), Math.floor(y / step), Math.floor(z / step)];
-  op.box(82, 5, 82, 89, 20, 84, P.peelWood);
-  op.box(83, 5, 81, 88, 18, 84, P.oakLight);
-  strand(g, [[85, 20, 83], [80, 52, 79], [77, 85, 75]].map(scalePt), P.peelWood, Math.max(0.6, 1.1 / step));
+  op.box(82, 5, 82, 89, 20, 84, P.peelWood, 'timber');
+  op.box(83, 5, 81, 88, 18, 84, P.oakLight, 'timber');
+  strand(g, [[85, 20, 83], [80, 52, 79], [77, 85, 75]].map(scalePt), P.peelWood, Math.max(0.6, 1.1 / step), 'timber');
 
-  addCylinderRing(op, step, 95, 27, 4, 4, 12.0, 0, P.flourDust);
+  addCylinderRing(op, step, 95, 27, 4, 4, 12.0, 0, P.flourDust, 'sand');
   for (let y = 5; y <= 27; y += step) {
     const t = (y - 5) / 22;
     const rad = 8.4 * Math.sin(t * Math.PI * 0.78 + 0.35) + 1.8;
-    addCylinderRing(op, step, 95, 27, y, Math.min(27, y + step - 1), rad, 0, y % 5 === 0 ? P.flourSackMid : P.flourSackLight);
+    addCylinderRing(op, step, 95, 27, y, Math.min(27, y + step - 1), rad, 0, y % 5 === 0 ? P.flourSackMid : P.flourSackLight, 'fabric');
   }
-  addCylinderRing(op, step, 95, 27, 25, 26, 5.4, 0, P.hempRope);
-  addCylinderRing(op, step, 95, 27, 27, 29, 6.4, 4.2, P.flourSackLight);
-  addCylinderRing(op, step, 95, 27, 27, 29, 4.0, 0, P.flourDust);
-  strand(g, [[95, 28, 27], [100, 34, 24]].map(scalePt), P.oakLight, Math.max(0.5, 0.9 / step));
+  addCylinderRing(op, step, 95, 27, 25, 26, 5.4, 0, P.hempRope, 'fabric');
+  addCylinderRing(op, step, 95, 27, 27, 29, 6.4, 4.2, P.flourSackLight, 'fabric');
+  addCylinderRing(op, step, 95, 27, 27, 29, 4.0, 0, P.flourDust, 'sand');
+  strand(g, [[95, 28, 27], [100, 34, 24]].map(scalePt), P.oakLight, Math.max(0.5, 0.9 / step), 'timber');
 
   // =========================================================================
   // 7. FINAL SAFETY PASS: CARVE TRUE HOLLOW UNOBSTRUCTED VERTICAL CHIMNEY FLUE

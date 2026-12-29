@@ -204,14 +204,10 @@ function evalPaint(surface, baseHex, x, y, z) {
     return fn(x, y, z);
 }
 
-function setCell(g, x, y, z, surface, baseHex, matKey = undefined) {
+function setCell(g, x, y, z, surface, baseHex, matKey = surface) {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     const col = evalPaint(surface, baseHex, x, y, z);
-    if (matKey) {
-        g.set(x, y, z, col, matKey);
-    } else {
-        g.set(x, y, z, col);
-    }
+    g.set(x, y, z, col, matKey);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, surface, baseHex, matKey = undefined) {
@@ -291,12 +287,12 @@ function buildPigmentDrawerGrid() {
     fillBox(pg, 27, 2, 2, 27, 5, pd - 3, 'timber', PALETTE.walnutWarm);
     // Left bay: gold-leaf tissue booklets
     fillBox(pg, 3, 2, 4, 12, 5, 16, 'metal', PALETTE.goldLeaf);
-    fillBox(pg, 4, 5, 5, 11, 6, 15, 'plaster', PALETTE.vellumCream);
+    fillBox(pg, 4, 5, 5, 11, 6, 15, 'silk', PALETTE.vellumCream, 'fabric');
     // Center bay: lapis lazuli pigment cakes
     fillBox(pg, 16, 2, 4, 25, 5, 16, 'ashlar', PALETTE.ultramarine);
     // Right bay: cinnabar vermilion & bone burnishers
     fillBox(pg, 29, 2, 4, 38, 5, 11, 'ashlar', PALETTE.vermilion);
-    fillBox(pg, 29, 2, 13, 39, 4, 15, 'plaster', PALETTE.quillShaft);
+    fillBox(pg, 29, 2, 13, 39, 4, 15, 'feather', PALETTE.quillShaft, 'feather');
 
     return pg;
 }
@@ -429,14 +425,17 @@ function buildBaseGrid() {
             const isRubric = z === 18 && x >= 28 && x <= 48;
             const isScriptLine = !isDropCap && !isStarMedallion && z >= 21 && z <= 33 && z % 2 === 1 && x >= 21 && x <= 50 && (x % 6 !== 0);
 
-            let surface = 'plaster';
+            let surface = 'silk';
+            let matKey = 'fabric';
             let col = PALETTE.vellumCream;
             if (isGoldBorder || isStarPip) {
                 surface = 'metal';
+                matKey = 'metal';
                 col = PALETTE.goldLeaf;
             } else if (isDropCap) {
                 const inner = x >= 22 && x <= 25 && z >= 18 && z <= 21;
                 surface = inner ? 'metal' : 'plaster';
+                matKey = inner ? 'metal' : 'fabric';
                 col = inner ? PALETTE.goldLeaf : PALETTE.vermilion;
             } else if (isStarMedallion) {
                 col = PALETTE.ultramarine;
@@ -445,11 +444,11 @@ function buildBaseGrid() {
             } else if (isScriptLine) {
                 col = PALETTE.ironGallInk;
             }
-            setCell(g, x, sy, z, surface, col);
+            setCell(g, x, sy, z, surface, col, matKey);
         }
         // Rolled vellum scroll bolsters at left (x=17..18) and right (x=53..54) edges
-        fillBox(g, 17, sy, z, 18, sy + 1, z, 'plaster', PALETTE.vellumRoll);
-        fillBox(g, 53, sy, z, 54, sy + 1, z, 'plaster', PALETTE.vellumRoll);
+        fillBox(g, 17, sy, z, 18, sy + 1, z, 'silk', PALETTE.vellumRoll, 'fabric');
+        fillBox(g, 53, sy, z, 54, sy + 1, z, 'silk', PALETTE.vellumRoll, 'fabric');
     }
     // Twin brass scroll ruler weights holding top & bottom margins
     fillBox(g, 20, 49, 15, 34, 50, 16, 'metal', PALETTE.brassMid);
@@ -482,12 +481,12 @@ function buildBaseGrid() {
         const qx = 64 + Math.round(step * 0.45);
         const qy = 48 + step;
         const qz = 32 - Math.round(step * 0.15);
-        setCell(g, qx, qy, qz, 'plaster', PALETTE.quillShaft);
+        setCell(g, qx, qy, qz, 'feather', PALETTE.quillShaft, 'feather');
         if (step >= 4) {
-            setCell(g, qx + 1, qy, qz, 'silk', PALETTE.quillWhite);
-            setCell(g, qx, qy, qz + 1, 'silk', PALETTE.quillWhite);
+            setCell(g, qx + 1, qy, qz, 'feather', PALETTE.quillWhite, 'feather');
+            setCell(g, qx, qy, qz + 1, 'feather', PALETTE.quillWhite, 'feather');
             if (step >= 6 && step <= 11) {
-                setCell(g, qx + 2, qy, qz, 'silk', PALETTE.quillWhite);
+                setCell(g, qx + 2, qy, qz, 'feather', PALETTE.quillWhite, 'feather');
             }
         }
     }
@@ -496,10 +495,10 @@ function buildBaseGrid() {
         const qx = 63 - Math.round(step * 0.2);
         const qy = 48 + step;
         const qz = 31 - Math.round(step * 0.3);
-        setCell(g, qx, qy, qz, 'plaster', PALETTE.quillShaft);
+        setCell(g, qx, qy, qz, 'feather', PALETTE.quillShaft, 'feather');
         if (step >= 3) {
-            setCell(g, qx - 1, qy, qz, 'silk', PALETTE.quillWhite);
-            setCell(g, qx, qy, qz - 1, 'silk', PALETTE.quillWhite);
+            setCell(g, qx - 1, qy, qz, 'feather', PALETTE.quillWhite, 'feather');
+            setCell(g, qx, qy, qz - 1, 'feather', PALETTE.quillWhite, 'feather');
         }
     }
 
@@ -551,7 +550,7 @@ function buildBaseGrid() {
     }
     // Rolled vellum scroll stack in right upper pigeonhole (x = 58..69, y = 63..69)
     for (let sy = 63; sy <= 67; sy += 2) {
-        fillBox(g, 59, sy, 9, 69, sy + 1, 14, 'plaster', sy === 65 ? PALETTE.vellumCream : PALETTE.vellumRoll);
+        fillBox(g, 59, sy, 9, 69, sy + 1, 14, 'silk', sy === 65 ? PALETTE.vellumCream : PALETTE.vellumRoll, 'fabric');
     }
 
     // Pointed Astral Scriptorium Arch Crest above hutch (x = 28..55, z = 6..15, y = 76..84)

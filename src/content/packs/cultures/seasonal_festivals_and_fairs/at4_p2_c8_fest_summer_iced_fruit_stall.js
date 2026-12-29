@@ -418,17 +418,17 @@ export function build(idOrThree = entryId, ctx = {}) {
     [60, 14],
     [60, 54],
   ]) {
-    g.box(fx, 0, fz, fx + 8, 2, fz + 8, P.sandstoneDark);
-    g.box(fx + 1, 2, fz + 1, fx + 7, 4, fz + 7, P.sandstone);
+    g.box(fx, 0, fz, fx + 8, 2, fz + 8, P.sandstoneDark, 'ashlar');
+    g.box(fx + 1, 2, fz + 1, fx + 7, 4, fz + 7, P.sandstone, 'ashlar');
   }
 
   // 2. Four bleached-cedar corner awning posts + coastal-blue base collars
   // Rear tall posts (y=4..113)
-  g.box(12, 4, 16, 16, 113, 20, P.cedarLight);
-  g.box(112, 4, 16, 116, 113, 20, P.cedarLight);
+  g.box(12, 4, 16, 16, 113, 20, P.cedarLight, 'timber');
+  g.box(112, 4, 16, 116, 113, 20, P.cedarLight, 'timber');
   // Front posts (y=4..98)
-  g.box(12, 4, 56, 16, 98, 60, P.cedarLight);
-  g.box(112, 4, 56, 116, 98, 60, P.cedarLight);
+  g.box(12, 4, 56, 16, 98, 60, P.cedarLight, 'timber');
+  g.box(112, 4, 56, 116, 98, 60, P.cedarLight, 'timber');
   // Coastal-blue decorative base sleeves & brass corner brackets
   for (const [px, pz] of [
     [12, 16],
@@ -436,25 +436,25 @@ export function build(idOrThree = entryId, ctx = {}) {
     [12, 56],
     [112, 56],
   ]) {
-    g.box(px, 4, pz, px + 4, 9, pz + 4, P.coastalBlue);
+    g.box(px, 4, pz, px + 4, 9, pz + 4, P.coastalBlue, 'timber');
     g.box(px, 8, pz, px + 4, 9, pz + 4, P.brassHardware, 'forged_metal');
   }
 
   // 3. Lower coastal whitewashed counter body & hollowed rear supply storage bays (y=4..35)
-  g.box(16, 4, 20, 112, 7, 56, P.cedarDark);
+  g.box(16, 4, 20, 112, 7, 56, P.cedarDark, 'timber');
   // Front & side whitewashed plank wainscoting
-  g.box(14, 7, 55, 114, 36, 58, P.whitewash);
-  g.box(14, 7, 20, 17, 36, 56, P.whitewash);
-  g.box(111, 7, 20, 114, 36, 56, P.whitewash);
+  g.box(14, 7, 55, 114, 36, 58, P.whitewash, 'timber');
+  g.box(14, 7, 20, 17, 36, 56, P.whitewash, 'timber');
+  g.box(111, 7, 20, 114, 36, 56, P.whitewash, 'timber');
   // Coastal-blue horizontal wainscoting trim rails along front & sides
-  g.box(13, 9, 57, 115, 12, 59, P.coastalBlue);
-  g.box(13, 31, 57, 115, 34, 59, P.coastalBlue);
-  g.box(13, 9, 20, 15, 12, 57, P.coastalBlue);
-  g.box(113, 9, 20, 115, 12, 57, P.coastalBlue);
+  g.box(13, 9, 57, 115, 12, 59, P.coastalBlue, 'timber');
+  g.box(13, 31, 57, 115, 34, 59, P.coastalBlue, 'timber');
+  g.box(13, 9, 20, 15, 12, 57, P.coastalBlue, 'timber');
+  g.box(113, 9, 20, 115, 12, 57, P.coastalBlue, 'timber');
 
   // Lower storage shelf floor (y=8..10) & central vertical divider (x=62..66)
-  g.box(17, 8, 20, 111, 10, 55, P.cedarLight);
-  g.box(62, 10, 20, 66, 35, 55, P.cedarDark);
+  g.box(17, 8, 20, 111, 10, 55, P.cedarLight, 'timber');
+  g.box(62, 10, 20, 66, 35, 55, P.cedarDark, 'timber');
   // Cleanly hollow the two under-counter supply storage bays (rear-open) via g.clear
   for (const [bx0, bx1] of [
     [17, 62],
@@ -471,7 +471,7 @@ export function build(idOrThree = entryId, ctx = {}) {
 
   // 4. Front-left tin-lined, copper-rimmed true-hollowed slanted ice trough (x=14..78, z=21..59)
   // Outer cedar trough casing (y=34..47)
-  g.box(14, 34, 21, 78, 47, 59, P.cedarLight);
+  g.box(14, 34, 21, 78, 47, 59, P.cedarLight, 'timber');
   // Sloped hammered-tin interior liner descending from y=42 at rear (z=23) to y=36 at front (z=57)
   const troughFloorAtZ = (z) => {
     const t = Math.max(0, Math.min(1, (z - 23) / 34));
@@ -521,7 +521,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   g.box(45, 30, 60, 47, 32, 61, P.brassHardware, 'forged_metal');
 
   // 5. Right-side flat empty pale-maple fruit-slicing & prep counter (x=78..114, y=43..46, z=20..58)
-  g.box(78, 35, 20, 114, 43, 58, P.cedarDark);
+  g.box(78, 35, 20, 114, 43, 58, P.cedarDark, 'timber');
   // Hollow rear knee/storage clearance under right prep counter
   for (let y = 35; y < 42; y++) {
     for (let z = 20; z < 54; z++) {
@@ -530,30 +530,33 @@ export function build(idOrThree = entryId, ctx = {}) {
       }
     }
   }
-  g.box(78, 43, 20, 114, 46, 58, P.maplePale);
+  g.box(78, 43, 20, 114, 46, 58, P.maplePale, 'timber');
   // Subtle right-edge coastal-blue backsplash trim rail (y=46..49)
-  g.box(112, 46, 20, 114, 49, 58, P.coastalBlue);
+  g.box(112, 46, 20, 114, 49, 58, P.coastalBlue, 'timber');
   g.box(111, 44, 56, 114, 46, 58, P.brassHardware, 'forged_metal');
 
   // Compact upper beverage-dispenser support shelf on rear-right (x=80..112, y=58..61, z=20..32)
-  g.box(80, 58, 20, 112, 61, 32, P.cedarLight);
-  g.box(80, 61, 20, 112, 63, 22, P.coastalBlue);
+  g.box(80, 58, 20, 112, 61, 32, P.cedarLight, 'timber');
+  g.box(80, 61, 20, 112, 63, 22, P.coastalBlue, 'timber');
+  // Grounded vertical timber support posts connecting shelf down to y=46 counter
+  g.box(81, 46, 19, 83, 61, 21, P.cedarDark, 'timber');
+  g.box(109, 46, 19, 111, 61, 21, P.cedarDark, 'timber');
   // Under-shelf timber support corbels
-  g.box(81, 52, 20, 83, 58, 29, P.cedarDark);
-  g.box(109, 52, 20, 111, 58, 29, P.cedarDark);
+  g.box(81, 52, 20, 83, 58, 29, P.cedarDark, 'timber');
+  g.box(109, 52, 20, 111, 58, 29, P.cedarDark, 'timber');
 
   // 6. Front overhead hanging fresh-fruit stall signboard (x=38..90, y=83..94, z=57..60)
   // Brass suspension rods from front eaves beam
   g.box(44, 94, 58, 45, 97, 59, P.brassHardware, 'forged_metal');
   g.box(83, 94, 58, 84, 97, 59, P.brassHardware, 'forged_metal');
   // Bleached-cedar outer sign frame
-  g.box(38, 83, 57, 90, 94, 60, P.cedarLight);
+  g.box(38, 83, 57, 90, 94, 60, P.cedarLight, 'timber');
   // Carve recessed front face cleanly via g.clear and inset coastal-blue painted signboard
   for (let y = 85; y < 92; y++) {
     for (let x = 40; x < 88; x++) {
       g.clear(x, y, 59);
       const isBorderLine = y === 85 || y === 91 || x === 40 || x === 87;
-      g.set(x, y, 58, (isBorderLine ? P.canopyWhite : P.coastalBlueDeep)(x, y, 58));
+      g.set(x, y, 58, (isBorderLine ? P.canopyWhite : P.coastalBlueDeep)(x, y, 58), 'timber');
     }
   }
   // Copper corner studs on signboard frame
@@ -568,14 +571,14 @@ export function build(idOrThree = entryId, ctx = {}) {
 
   // 7. Coastal blue-and-white striped midsummer canopy roof & scalloped valance (y=90..119)
   // Rear ridge beam & front eaves beam
-  g.box(9, 109, 15, 119, 113, 20, P.cedarDark);
-  g.box(9, 96, 56, 119, 100, 61, P.cedarDark);
+  g.box(9, 109, 15, 119, 113, 20, P.cedarDark, 'timber');
+  g.box(9, 96, 56, 119, 100, 61, P.cedarDark, 'timber');
   // Diagonal timber knee braces at the four corner posts
   for (let k = 0; k < 7; k++) {
-    g.box(16 + k, 89 + k, 57, 18 + k, 91 + k, 59, P.cedarLight);
-    g.box(110 - k, 89 + k, 57, 112 - k, 91 + k, 59, P.cedarLight);
-    g.box(13, 100 + k, 20 + k, 15, 102 + k, 22 + k, P.cedarLight);
-    g.box(113, 100 + k, 20 + k, 115, 102 + k, 22 + k, P.cedarLight);
+    g.box(16 + k, 89 + k, 57, 18 + k, 91 + k, 59, P.cedarLight, 'timber');
+    g.box(110 - k, 89 + k, 57, 112 - k, 91 + k, 59, P.cedarLight, 'timber');
+    g.box(13, 100 + k, 20 + k, 15, 102 + k, 22 + k, P.cedarLight, 'timber');
+    g.box(113, 100 + k, 20 + k, 115, 102 + k, 22 + k, P.cedarLight, 'timber');
   }
 
   // Sloped rafters & coastal blue-and-white striped canopy sheathing (z=11..66)
@@ -586,14 +589,14 @@ export function build(idOrThree = entryId, ctx = {}) {
   for (let z = 11; z < 67; z++) {
     const ry = roofYAtZ(z);
     for (const rx of [14, 39, 64, 89, 114]) {
-      g.box(rx - 1, ry - 2, z, rx + 1, ry, z + 1, P.cedarLight);
+      g.box(rx - 1, ry - 2, z, rx + 1, ry, z + 1, P.cedarLight, 'timber');
     }
     for (let stripeIdx = 0; stripeIdx < 14; stripeIdx++) {
       const sx0 = 8 + stripeIdx * 8;
       const sx1 = Math.min(120, sx0 + 8);
       if (sx0 >= sx1) break;
       const mat = stripeIdx % 2 === 0 ? P.coastalBlue : P.canopyWhite;
-      g.box(sx0, ry, z, sx1, ry + 2, z + 1, mat);
+      g.box(sx0, ry, z, sx1, ry + 2, z + 1, mat, 'fabric');
     }
   }
 
@@ -603,10 +606,10 @@ export function build(idOrThree = entryId, ctx = {}) {
     const sx1 = Math.min(120, sx0 + 8);
     if (sx0 >= sx1) break;
     const mat = stripeIdx % 2 === 0 ? P.coastalBlue : P.canopyWhite;
-    g.box(sx0, 92, 65, sx1, 96, 67, mat);
+    g.box(sx0, 92, 65, sx1, 96, 67, mat, 'fabric');
     if (sx1 - sx0 >= 6) {
-      g.box(sx0 + 1, 91, 65, sx1 - 1, 92, 67, mat);
-      g.box(sx0 + 2, 90, 65, sx1 - 2, 91, 67, P.coastalBlueDeep);
+      g.box(sx0 + 1, 91, 65, sx1 - 1, 92, 67, mat, 'fabric');
+      g.box(sx0 + 2, 90, 65, sx1 - 2, 91, 67, P.coastalBlueDeep, 'fabric');
     }
   }
 

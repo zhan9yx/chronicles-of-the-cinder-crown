@@ -54,35 +54,35 @@ function hash2D(x, z, seed) {
 
 function stampTrayBaseAndFrame(g, pal, isLod1) {
   // Strictly flat grounded base at gy = 0..2 covering full tray footprint
-  g.box(2, 0, 2, 61, 2, 47, pal.slateDark);
+  g.box(2, 0, 2, 61, 2, 47, pal.slateDark, 'stone');
 
   // Inner dark slate serving slab (y = 0..3)
-  g.box(5, 0, 5, 58, 3, 44, pal.slateSlab);
+  g.box(5, 0, 5, 58, 3, 44, pal.slateSlab, 'stone');
 
   // Subtle recessed slate channel lines near perimeter in LOD0
   if (!isLod1) {
     for (let x = 7; x <= 56; x += 1) {
-      g.set(x, 3, 7, pal.slateDark(x, 3, 7));
-      g.set(x, 3, 42, pal.slateDark(x, 3, 42));
+      g.set(x, 3, 7, pal.slateDark(x, 3, 7), 'stone');
+      g.set(x, 3, 42, pal.slateDark(x, 3, 42), 'stone');
     }
   }
 
   // Deep teal-lacquered cedar outer frame grounded at y = 0..6
-  g.box(1, 0, 1, 62, 5, 4, pal.tealCedar);   // rear wall
-  g.box(1, 0, 45, 62, 5, 48, pal.tealCedar); // front wall
-  g.box(1, 0, 1, 4, 5, 48, pal.tealCedar);   // left wall
-  g.box(59, 0, 1, 62, 5, 48, pal.tealCedar); // right wall
+  g.box(1, 0, 1, 62, 5, 4, pal.tealCedar, 'timber');   // rear wall
+  g.box(1, 0, 45, 62, 5, 48, pal.tealCedar, 'timber'); // front wall
+  g.box(1, 0, 1, 4, 5, 48, pal.tealCedar, 'timber');   // left wall
+  g.box(59, 0, 1, 62, 5, 48, pal.tealCedar, 'timber'); // right wall
 
   // Glossy lacquered top rim lip (y = 6) & inner bevel (y = 4..5)
-  g.box(1, 6, 1, 62, 6, 4, pal.tealLacquer);
-  g.box(1, 6, 45, 62, 6, 48, pal.tealLacquer);
-  g.box(1, 6, 1, 4, 6, 48, pal.tealLacquer);
-  g.box(59, 6, 1, 62, 6, 48, pal.tealLacquer);
+  g.box(1, 6, 1, 62, 6, 4, pal.tealLacquer, 'glaze');
+  g.box(1, 6, 45, 62, 6, 48, pal.tealLacquer, 'glaze');
+  g.box(1, 6, 1, 4, 6, 48, pal.tealLacquer, 'glaze');
+  g.box(59, 6, 1, 62, 6, 48, pal.tealLacquer, 'glaze');
 
-  g.box(5, 4, 5, 58, 4, 5, pal.tealLacquer);
-  g.box(5, 4, 44, 58, 4, 44, pal.tealLacquer);
-  g.box(5, 4, 5, 5, 4, 44, pal.tealLacquer);
-  g.box(58, 4, 5, 58, 4, 44, pal.tealLacquer);
+  g.box(5, 4, 5, 58, 4, 5, pal.tealLacquer, 'glaze');
+  g.box(5, 4, 44, 58, 4, 44, pal.tealLacquer, 'glaze');
+  g.box(5, 4, 5, 5, 4, 44, pal.tealLacquer, 'glaze');
+  g.box(58, 4, 5, 58, 4, 44, pal.tealLacquer, 'glaze');
 
   // Brass corner clasps wrapping all 4 corners
   const corners = [
@@ -93,25 +93,25 @@ function stampTrayBaseAndFrame(g, pal, isLod1) {
   ];
   for (const [cx, cz, sx, sz] of corners) {
     // L-shaped side straps along X and Z (y = 1..6)
-    g.box(cx, 1, cz, cx + sx * 6, 6, cz + sz * 1, pal.brass);
-    g.box(cx, 1, cz, cx + sx * 1, 6, cz + sz * 6, pal.brass);
+    g.box(cx, 1, cz, cx + sx * 6, 6, cz + sz * 1, pal.brass, 'brass');
+    g.box(cx, 1, cz, cx + sx * 1, 6, cz + sz * 6, pal.brass, 'brass');
     // Top corner cap plate (y = 6..7)
-    g.box(cx, 6, cz, cx + sx * 5, 6, cz + sz * 3, pal.brass);
-    g.box(cx, 6, cz, cx + sx * 3, 6, cz + sz * 5, pal.brass);
-    g.box(cx, 7, cz, cx + sx * 3, 7, cz + sz * 3, pal.brassBright);
+    g.box(cx, 6, cz, cx + sx * 5, 6, cz + sz * 3, pal.brass, 'brass');
+    g.box(cx, 6, cz, cx + sx * 3, 6, cz + sz * 5, pal.brass, 'brass');
+    g.box(cx, 7, cz, cx + sx * 3, 7, cz + sz * 3, pal.brassBright, 'brass');
 
     if (!isLod1) {
       // Corner rivets
-      g.set(cx + sx * 4, 7, cz + sz * 2, pal.brassDark(cx, 7, cz));
-      g.set(cx + sx * 2, 7, cz + sz * 4, pal.brassDark(cx, 7, cz));
-      g.set(cx + sx * 5, 3, cz, pal.brassBright(cx, 3, cz));
-      g.set(cx, 3, cz + sz * 5, pal.brassBright(cx, 3, cz));
+      g.set(cx + sx * 4, 7, cz + sz * 2, pal.brassDark(cx, 7, cz), 'brass');
+      g.set(cx + sx * 2, 7, cz + sz * 4, pal.brassDark(cx, 7, cz), 'brass');
+      g.set(cx + sx * 5, 3, cz, pal.brassBright(cx, 3, cz), 'brass');
+      g.set(cx, 3, cz + sz * 5, pal.brassBright(cx, 3, cz), 'brass');
     }
   }
 }
 
 function stampCrushedIceBed(g, pal, isLod1) {
-  const iceMat = 'ice_crystal';
+  const iceMat = 'ice';
 
   // Continuous chilled ice foundation inside the slate basin (y = 4..5)
   for (let z = 6; z <= 43; z += 1) {
@@ -215,10 +215,10 @@ function stampSeaKelpFronds(g, pal, isLod1) {
           : Math.abs(u) > 0.72
             ? pal.kelpDark
             : pal.kelpMid;
-        g.set(vx, vy, vz, col(vx, vy, vz));
+        g.set(vx, vy, vz, col(vx, vy, vz), 'foliage');
         // Anchor kelp cleanly onto ice below so no floating slivers occur
         if (vy > 6) {
-          g.set(vx, vy - 1, vz, pal.kelpDark(vx, vy - 1, vz));
+          g.set(vx, vy - 1, vz, pal.kelpDark(vx, vy - 1, vz), 'foliage');
         }
       }
     }
@@ -232,7 +232,7 @@ function stampSeaKelpFronds(g, pal, isLod1) {
       [18, 7, 40], [19, 7, 41], [45, 7, 20], [46, 7, 21],
     ];
     for (const [fx, fy, fz] of flecks) {
-      g.set(fx, fy, fz, pal.kelpMid(fx, fy, fz));
+      g.set(fx, fy, fz, pal.kelpMid(fx, fy, fz), 'foliage');
     }
   }
 }
@@ -354,24 +354,27 @@ function stampHalvedAbaloneShell(g, cx, cz, yBase, yaw, pal, isLod1) {
           // Lustrous iridescent mother-of-pearl interior gradient
           const band = nu * 1.6 + nv * 1.1 + r * 0.8;
           let col = pal.nacreAqua;
-          if (r > 0.86) col = pal.shellArmor;
-          else if (band < -0.35) col = pal.nacreViolet;
+          let mat = 'glaze';
+          if (r > 0.86) {
+            col = pal.shellArmor;
+            mat = 'scale';
+          } else if (band < -0.35) col = pal.nacreViolet;
           else if (band < 0.35) col = pal.nacreTeal;
           else if (band < 0.95) col = pal.nacreAqua;
           else col = pal.nacrePearl;
-          g.set(ix, iy, iz, col(ix, iy, iz));
+          g.set(ix, iy, iz, col(ix, iy, iz), mat);
         } else {
           // Armored ribbed slate-teal exterior back
           const rib = Math.sin(Math.atan2(nv, nu) * 10);
           const col = rib > 0.2 ? pal.shellRidge : pal.shellArmor;
-          g.set(ix, iy, iz, col(ix, iy, iz));
+          g.set(ix, iy, iz, col(ix, iy, iz), 'scale');
         }
       }
     }
   }
 
   // Grounding cradle wedge under shell bottom so it seats firmly into the ice bed
-  g.ellipsoid(cx, yBase + 1, cz + 1, 5.2, 1.4, 2.2, pal.shellArmor);
+  g.ellipsoid(cx, yBase + 1, cz + 1, 5.2, 1.4, 2.2, pal.shellArmor, 'scale');
 
   // LOD0 only: characteristic row of 4 small respiratory pore tubercles along upper arc
   if (!isLod1) {
@@ -386,7 +389,7 @@ function stampHalvedAbaloneShell(g, cx, cz, yBase, yaw, pal, isLod1) {
       const wz = Math.round(cz + pu * syaw + tz * cyaw);
       const wy = Math.round(yBase + ty);
       if (wx >= 6 && wx <= 57 && wz >= 6 && wz <= 43 && wy >= 6 && wy <= 19) {
-        g.set(wx, wy, wz, pal.mantleDeep(wx, wy, wz));
+        g.set(wx, wy, wz, pal.mantleDeep(wx, wy, wz), 'scale');
       }
     }
   }
@@ -411,26 +414,31 @@ function stampLemonSlice(g, cx, yBase, cz, angle, pal, isLod1) {
       if (vx < 6 || vx > 57 || vz < 6 || vz > 43) continue;
 
       let col = pal.lemonPulp;
+      let mat = 'glaze';
       if (dist >= radius - 0.85) {
         col = pal.lemonRind;
+        mat = 'plaster';
       } else if (dist >= radius - 1.65) {
         col = pal.lemonPith;
+        mat = 'plaster';
       } else if (!isLod1 && (Math.abs(s) === 0 || Math.abs(Math.abs(s) - h) <= 0)) {
         col = pal.lemonPith;
+        mat = 'plaster';
       }
 
-      g.set(vx, vy, vz, col(vx, vy, vz));
+      g.set(vx, vy, vz, col(vx, vy, vz), mat);
       // 2-voxel slice thickness along slice normal
       const bx = Math.round(cx + s * ca - (lean + 1.0) * sa);
       const bz = Math.round(cz + s * sa + (lean + 1.0) * ca);
       if (bx >= 6 && bx <= 57 && bz >= 6 && bz <= 43) {
-        g.set(bx, vy, bz, dist >= radius - 1.0 ? pal.lemonRind(bx, vy, bz) : col(bx, vy, bz));
+        const isRind = dist >= radius - 1.0;
+        g.set(bx, vy, bz, isRind ? pal.lemonRind(bx, vy, bz) : col(bx, vy, bz), isRind ? 'plaster' : mat);
       }
     }
   }
 }
 
-function stampDippingSauceCup(g, cx, cz, pal, isLod1) {
+function stampDippingSauceCup(g, cx, cz, pal) {
   // Turned stoneware dipping cup seated directly on the slate slab (y = 4..11)
   lathe(
     g,
@@ -443,13 +451,15 @@ function stampDippingSauceCup(g, cx, cz, pal, isLod1) {
       [10, 6.2],
       [11, 6.0],
     ],
-    pal.ceramicBody
+    pal.ceramicBody,
+    'glaze'
   );
 
   // Contrasting pale ceramic lip on rim (y = 11)
-  g.ellipsoid(cx, 11, cz, 6.1, 0.55, 6.1, pal.ceramicRim);
+  g.ellipsoid(cx, 11, cz, 6.1, 0.55, 6.1, pal.ceramicRim, 'glaze');
 
-  // Hollow cup interior (y = 6..11)
+  // Dry hollow cup interior (y = 6..11); zero static baked liquid or floating flecks
+  // Runtime fluid is populated via top-level fluidContainers / defaultRecipe.
   for (let y = 6; y <= 11; y += 1) {
     const ir = y >= 10 ? 4.5 : 4.2;
     for (let dz = -5; dz <= 5; dz += 1) {
@@ -460,45 +470,13 @@ function stampDippingSauceCup(g, cx, cz, pal, isLod1) {
       }
     }
   }
-
-  // Glossy amber soy-ginger glaze fill (y = 6..9)
-  for (let y = 6; y <= 9; y += 1) {
-    const r = y === 9 ? 4.3 : 4.1;
-    for (let dz = -5; dz <= 5; dz += 1) {
-      for (let dx = -5; dx <= 5; dx += 1) {
-        const d = Math.hypot(dx, dz);
-        if (d <= r) {
-          const col = y < 9
-            ? pal.soyDeep
-            : d > 3.2
-              ? pal.soyAmber
-              : d < 1.8
-                ? pal.soyDeep
-                : pal.soyHighlight;
-          g.set(cx + dx, y, cz + dz, col(cx + dx, y, cz + dz));
-        }
-      }
-    }
-  }
-
-  // LOD0 only: minced golden ginger bits & emerald scallion flecks floating on glaze
-  if (!isLod1) {
-    const garnish = [
-      [cx - 1, 9, cz - 1, pal.gingerGold],
-      [cx + 1, 9, cz + 1, pal.gingerGold],
-      [cx + 2, 9, cz - 1, pal.gingerGold],
-      [cx - 2, 9, cz + 1, pal.scallionGreen],
-      [cx, 9, cz - 2, pal.scallionGreen],
-    ];
-    for (const [gx, gy, gz, col] of garnish) {
-      g.set(gx, gy, gz, col(gx, gy, gz));
-    }
-  }
 }
 
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(64, 22, 50, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     slateDark: paint('ashlar', 0x252b33),
@@ -515,10 +493,10 @@ export function build(id = entryId, ctx = {}) {
     kelpDark: paint('silk', 0x1a472a),
     kelpMid: paint('silk', 0x2a6639),
     kelpVein: paint('silk', 0x3e8248),
-    fleshBase: paint('glaze', 0xf2e6cf),
+    fleshBase: paint('plaster', 0xf2e6cf),
     fleshPearl: paint('glaze', 0xfcf6e8),
-    fleshWarm: paint('glaze', 0xdfcba8),
-    fleshScore: paint('glaze', 0xc2a378),
+    fleshWarm: paint('plaster', 0xdfcba8),
+    fleshScore: paint('plaster', 0xc2a378),
     mantleDeep: paint('scale', 0x163d45),
     mantleTeal: paint('scale', 0x1f6664),
     mantleIridescent: paint('glaze', 0x2f8c80),
@@ -528,7 +506,7 @@ export function build(id = entryId, ctx = {}) {
     nacreAqua: paint('glaze', 0x76d6cf),
     nacreViolet: paint('glaze', 0x9d90c7),
     nacrePearl: paint('glaze', 0xe4eff2),
-    lemonRind: paint('glaze', 0xe8bf22),
+    lemonRind: paint('plaster', 0xe8bf22),
     lemonPith: paint('plaster', 0xf7f2df),
     lemonPulp: paint('glaze', 0xf6de52),
     ceramicBody: paint('glaze', 0x294554),
@@ -536,7 +514,7 @@ export function build(id = entryId, ctx = {}) {
     soyDeep: paint('glaze', 0x6b280c),
     soyAmber: paint('glaze', 0xb35517),
     soyHighlight: paint('glaze', 0xdc8c2e),
-    gingerGold: paint('glaze', 0xf0d27a),
+    gingerGold: paint('plaster', 0xf0d27a),
     scallionGreen: paint('silk', 0x46963d),
   };
 
@@ -564,11 +542,11 @@ export function build(id = entryId, ctx = {}) {
   stampLemonSlice(g, 29, 6, 40, -0.15, pal, isLod1);
   if (!isLod1) {
     // Decorative thin kelp curl bridging the front lemon slices
-    strand(g, [[15, 7, 39], [20, 7, 40], [24, 7, 40]], pal.kelpMid);
+    strand(g, [[15, 7, 39], [20, 7, 40], [24, 7, 40]], pal.kelpMid, 0, 'foliage');
   }
 
-  // 7. Ceramic dipping sauce cup with amber soy-ginger glaze
-  stampDippingSauceCup(g, 50, 35, pal, isLod1);
+  // 7. Dry hollow ceramic dipping sauce cup (runtime soy_ginger_dipping_sauce via fluidContainers)
+  stampDippingSauceCup(g, 50, 35, pal);
 
   const handle = finish(id, g, ctx, {
     spec,
@@ -578,7 +556,24 @@ export function build(id = entryId, ctx = {}) {
   });
   handle.spec = spec;
   handle.atomicSpec = atomicSpec;
+  handle.dryShellOnly = dryShellOnly;
+  handle.defaultRecipe = defaultRecipe;
+  handle.fluidContainers = fluidContainers;
   handle.groundOffsetY = 0;
   handle.kineticParts = [];
   return handle;
 }
+
+export const dryShellOnly = true;
+export const defaultRecipe = 'soy_ginger_dipping_sauce';
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'c2_dish_ing_deshelled_armor_abalone_tray_dipping_cup',
+    kind: 'dipping_sauce_cup',
+    closedShell: true,
+    initialMass: 0,
+    initialVolumeLiters: 0,
+    capacityLiters: 0.08,
+    defaultRecipe: 'soy_ginger_dipping_sauce',
+  }),
+]);

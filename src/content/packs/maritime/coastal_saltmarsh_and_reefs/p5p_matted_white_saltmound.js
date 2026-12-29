@@ -212,14 +212,10 @@ function evalPaint(surface, baseHex, x, y, z) {
     return fn(x, y, z);
 }
 
-function setCell(g, x, y, z, surface, baseHex, matKey = undefined) {
+function setCell(g, x, y, z, surface, baseHex, matKey = surface) {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     const col = evalPaint(surface, baseHex, x, y, z);
-    if (matKey) {
-        g.set(x, y, z, col, matKey);
-    } else {
-        g.set(x, y, z, col);
-    }
+    g.set(x, y, z, col, matKey || surface);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, surface, baseHex, matKey = undefined) {
@@ -279,7 +275,7 @@ function fillSphere(g, cx, cy, cz, radius, surface, baseHex) {
     }
 }
 
-function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_glow') {
+function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_rune') {
     for (let z = z0; z <= z1; z++) {
         for (let y = y0; y <= y1; y++) {
             for (let x = x0; x <= x1; x++) {
@@ -295,7 +291,7 @@ function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 
 // =============================================================================
 
 function buildNightLanternGrid() {
-    // 8 x 15 x 8 classic brass & iron storm lantern with 4x5x4 warm emissive_glow core; localMinY === 0!
+    // 8 x 15 x 8 classic brass & iron storm lantern with 4x5x4 warm emissive_rune core; localMinY === 0!
     const pw = 8;
     const ph = 15;
     const pd = 8;
@@ -305,8 +301,8 @@ function buildNightLanternGrid() {
     fillBox(pg, 1, 0, 1, 6, 2, 6, 'metal', PALETTE.ironBlack);
     fillBox(pg, 2, 3, 2, 5, 3, 5, 'metal', PALETTE.brassMid);
 
-    // 4x5x4 solid emissive_glow warm amber storm-lantern flame core (x = 2..5, y = 4..8, z = 2..5)
-    fillEmissiveBox(pg, 2, 4, 2, 5, 8, 5, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
+    // 4x5x4 solid emissive_rune warm amber storm-lantern flame core (x = 2..5, y = 4..8, z = 2..5)
+    fillEmissiveBox(pg, 2, 4, 2, 5, 8, 5, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_rune');
 
     // Four slender iron guard struts around globe (open 360°!)
     for (const [rx, rz] of [[1, 1], [6, 1], [1, 6], [6, 6]]) {
@@ -466,10 +462,10 @@ function buildBaseGrid() {
                             ? PALETTE.bambooGold
                             : (herring === 1 ? PALETTE.bambooWarm : PALETTE.bambooDark);
                         if (isFoldEdge) matHex = PALETTE.bambooRim;
-                        setCell(g, x, y, z, 'timber', matHex);
+                        setCell(g, x, y, z, 'timber', matHex, 'thatch');
                         // Add raised outer mat thickness voxel on the fold edge & mat cap
                         if (isFoldEdge && y <= 46) {
-                            setCell(g, x, y + 1, z, 'timber', PALETTE.bambooGold);
+                            setCell(g, x, y + 1, z, 'timber', PALETTE.bambooGold, 'thatch');
                         }
                     } else {
                         // Glistening snow-white coarse sea salt crystals!
@@ -493,29 +489,32 @@ function buildBaseGrid() {
             const rx = Math.round(CX + Math.cos(ang) * (step * 0.96));
             const rz = Math.round(CZ + Math.sin(ang) * (step * 0.96));
             const ry = Math.round(48 - t * 37.5);
-            setCell(g, rx, ry + 1, rz, 'fur', PALETTE.hempRope);
-            setCell(g, rx, ry, rz, 'fur', PALETTE.hempRope);
+            setCell(g, rx, ry + 1, rz, 'fur', PALETTE.hempRope, 'fabric');
+            setCell(g, rx, ry, rz, 'fur', PALETTE.hempRope, 'fabric');
         }
         // Heavy wind-weight coastal cobblestone tied to bottom edge of bamboo mat (y = 10..13)
         const sx = Math.round(CX + Math.cos(ang) * 25.0);
         const sz = Math.round(CZ + Math.sin(ang) * 25.0);
         fillSphere(g, sx, 11.5, sz, 2.3, 'ashlar', PALETTE.cobbleMid);
-        setCell(g, sx, 13, sz, 'fur', PALETTE.hempRope);
+        setCell(g, sx, 13, sz, 'fur', PALETTE.hempRope, 'fabric');
     }
 
     // -------------------------------------------------------------------------
     // 3. LONG-HANDLED WOODEN SALT RAKE STABBED INTO EXPOSED FRONT-RIGHT WHITE SALT SLOPE
     // -------------------------------------------------------------------------
-    // Flat wooden salt-raking scraper blade embedded at (50..59, y = 17..22, z = 44..49)
-    fillBox(g, 49, 17, 45, 58, 22, 47, 'timber', PALETTE.driftwoodLight);
-    fillBox(g, 49, 17, 45, 58, 18, 47, 'timber', PALETTE.driftwoodDeep);
-    // Long wooden rake handle rising diagonally outward & upward (y = 22..56)
-    for (let s = 0; s <= 32; s++) {
-        const rx = Math.round(53.5 + s * 0.28);
-        const ry = 22 + s;
-        const rz = Math.round(46.5 + s * 0.22);
-        fillBox(g, rx, ry, rz, rx + 1, ry, rz + 1, 'timber', PALETTE.pineHandle);
+    // Flat wooden salt-raking scraper blade seated visibly on the front-right slope (x = 49..57, y = 16..20, z = 49..52)
+    fillBox(g, 49, 16, 49, 57, 20, 52, 'timber', PALETTE.driftwoodLight);
+    fillBox(g, 49, 16, 49, 57, 17, 52, 'timber', PALETTE.driftwoodDeep);
+    // Solid continuous wooden rake handle leaning naturally along the exposed white salt slope (y = 20..42)
+    for (let s = 0; s <= 22; s++) {
+        const t = s / 22;
+        const rx = Math.round(53 - t * 5);
+        const ry = 20 + s;
+        const rz = Math.round(51 - t * 5);
+        fillBox(g, rx, ry, rz, rx + 1, ry + 1, rz + 1, 'timber', PALETTE.pineHandle);
     }
+    // Small wooden cross T-grip at top of rake handle (y = 42..43)
+    fillBox(g, 47, 42, 46, 50, 43, 47, 'timber', PALETTE.driftwoodDeep);
 
     // -------------------------------------------------------------------------
     // 4. WOVEN BAMBOO BASKET BRIMMING WITH WHITE SEA SALT (FRONT-LEFT, x = 11..27, z = 54..70, y = 0..20)
@@ -531,10 +530,10 @@ function buildBaseGrid() {
                     if (y >= 11 && r < rb - 1.5) {
                         setCell(g, x, y, z, 'plaster', PALETTE.saltPure);
                     } else if (y === 14 && r >= rb - 1.5) {
-                        setCell(g, x, y, z, 'timber', PALETTE.bambooRim);
+                        setCell(g, x, y, z, 'timber', PALETTE.bambooRim, 'thatch');
                     } else {
                         const weave = ((x + y + z) % 2 === 0) ? PALETTE.bambooGold : PALETTE.bambooDark;
-                        setCell(g, x, y, z, 'timber', weave);
+                        setCell(g, x, y, z, 'timber', weave, 'thatch');
                     }
                 }
             }
@@ -559,9 +558,9 @@ function buildBaseGrid() {
     fillCylinderY(g, 67, 0, 5, 64, 5.5, 'ashlar', PALETTE.cobbleDark);
     fillCylinderY(g, 67, 6, 8, 64, 3.8, 'ashlar', PALETTE.cobbleMid);
     // Tied burlap sea-salt sack leaning against signpost base (reaching ENV_X1 = 79 & ENV_Z1 = 77!)
-    fillBox(g, 71, 0, 68, ENV_X1, 10, ENV_Z1, 'fur', PALETTE.saltWarmBase);
-    fillBox(g, 73, 11, 70, ENV_X1 - 2, 13, ENV_Z1 - 2, 'fur', PALETTE.hempRope);
-    fillBox(g, 72, 14, 69, ENV_X1 - 1, 15, ENV_Z1 - 1, 'fur', PALETTE.saltWarmBase);
+    fillBox(g, 71, 0, 68, ENV_X1, 10, ENV_Z1, 'fur', PALETTE.saltWarmBase, 'fabric');
+    fillBox(g, 73, 11, 70, ENV_X1 - 2, 13, ENV_Z1 - 2, 'fur', PALETTE.hempRope, 'fabric');
+    fillBox(g, 72, 14, 69, ENV_X1 - 1, 15, ENV_Z1 - 1, 'fur', PALETTE.saltWarmBase, 'fabric');
 
     // Sturdy saltpan signpost rising to y = 62 (x = 66..68, z = 63..65)
     fillBox(g, 66, 4, 63, 68, 62, 65, 'timber', PALETTE.driftwoodMid);
@@ -581,9 +580,9 @@ function buildBaseGrid() {
     // 6. REAR-LEFT WATCH LANTERN STAKE & SPARE ROLLED BAMBOO MAT (HITTING ENV_X0 = 6 & ENV_Z0 = 6!)
     // -------------------------------------------------------------------------
     // Spare rolled bamboo rain mat resting on stone chocks at rear-left (x = 6..18, z = 6..12, y = 0..7)
-    fillBox(g, ENV_X0, 0, ENV_Z0, 18, 5, 11, 'timber', PALETTE.bambooWarm);
-    fillBox(g, ENV_X0 + 3, 0, ENV_Z0, ENV_X0 + 4, 5, 11, 'fur', PALETTE.hempRope);
-    fillBox(g, 14, 0, ENV_Z0, 15, 5, 11, 'fur', PALETTE.hempRope);
+    fillBox(g, ENV_X0, 0, ENV_Z0, 18, 5, 11, 'timber', PALETTE.bambooWarm, 'thatch');
+    fillBox(g, ENV_X0 + 3, 0, ENV_Z0, ENV_X0 + 4, 5, 11, 'fur', PALETTE.hempRope, 'fabric');
+    fillBox(g, 14, 0, ENV_Z0, 15, 5, 11, 'fur', PALETTE.hempRope, 'fabric');
     // Rear-left saltworker night-watch lantern stake (x = 13..15, z = 13..15, y = 0..46)
     fillCylinderY(g, 14, 0, 5, 14, 4.0, 'ashlar', PALETTE.cobbleDark);
     fillBox(g, 13, 4, 13, 15, 44, 15, 'timber', PALETTE.driftwoodMid);
@@ -591,7 +590,7 @@ function buildBaseGrid() {
     // Static warm-amber storm lantern hanging from rear-left stake (x = 15..19, y = 30..42, z = 12..16, 360° REAR GLOW!)
     fillBox(g, 16, 40, 13, 18, 42, 15, 'metal', PALETTE.ironBlack);
     fillBox(g, 14, 38, 11, 20, 39, 17, 'metal', PALETTE.ironBlack);
-    fillEmissiveBox(g, 16, 33, 13, 18, 37, 15, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
+    fillEmissiveBox(g, 16, 33, 13, 18, 37, 15, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_rune');
     for (const [rx, rz] of [[15, 12], [19, 12], [15, 16], [19, 16]]) {
         fillBox(g, rx, 32, rz, rx, 38, rz, 'metal', PALETTE.ironBlack);
     }

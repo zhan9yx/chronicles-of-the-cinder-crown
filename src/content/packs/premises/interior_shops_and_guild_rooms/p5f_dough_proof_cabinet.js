@@ -140,6 +140,24 @@ export const furnishingMeta = Object.freeze({
             [wx(62), 0, wz(60)],
         ),
     ]),
+    fluidContainers: Object.freeze([
+        Object.freeze({
+            id: 'copper_steam_basin',
+            label: '红铜蒸汽水盘（空腔干壳）',
+            shape: 'box',
+            closedShell: true,
+            initialMass: 0,
+            initialVolumeLiters: 0,
+            capacityLiters: 18.0,
+            rimY: wy(18),
+            floorY: wy(15),
+            bounds: Object.freeze({
+                min: Object.freeze([wx(22), wy(16), wz(14)]),
+                max: Object.freeze([wx(61), wy(18), wz(34)]),
+            }),
+        }),
+    ]),
+    defaultRecipe: 'warm_proofing_water',
 });
 
 export const kineticParts = Object.freeze([
@@ -208,11 +226,8 @@ function evalPaint(surface, baseHex, x, y, z) {
 function setCell(g, x, y, z, surface, baseHex, matKey = undefined) {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     const col = evalPaint(surface, baseHex, x, y, z);
-    if (matKey) {
-        g.set(x, y, z, col, matKey);
-    } else {
-        g.set(x, y, z, col);
-    }
+    const resolvedMat = matKey || surface;
+    g.set(x, y, z, col, resolvedMat);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, surface, baseHex, matKey = undefined) {
@@ -250,7 +265,7 @@ function fillCylinderY(g, cx, y0, y1, cz, radius, surface, baseHex, matKey = und
     }
 }
 
-function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_glow') {
+function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_rune') {
     for (let z = z0; z <= z1; z++) {
         for (let y = y0; y <= y1; y++) {
             for (let x = x0; x <= x1; x++) {
@@ -274,24 +289,24 @@ function buildRightDoorGrid() {
     const pg = new VoxelCraftGrid(pw, ph, pd, { voxelSizeMeters: VS });
 
     // Outer pine perimeter frame (left stile 0..2, right hinge stile 25..27, bottom rail 0..3, top rail 47..50)
-    fillBox(pg, 0, 0, 1, 2, ph - 1, 2, 'timber', PALETTE.pineMid);
-    fillBox(pg, pw - 3, 0, 1, pw - 1, ph - 1, 2, 'timber', PALETTE.pineMid);
-    fillBox(pg, 0, 0, 1, pw - 1, 3, 2, 'timber', PALETTE.pineWarm);
-    fillBox(pg, 0, ph - 4, 1, pw - 1, ph - 1, 2, 'timber', PALETTE.pineWarm);
+    fillBox(pg, 0, 0, 1, 2, ph - 1, 2, 'timber', PALETTE.pineMid, 'timber');
+    fillBox(pg, pw - 3, 0, 1, pw - 1, ph - 1, 2, 'timber', PALETTE.pineMid, 'timber');
+    fillBox(pg, 0, 0, 1, pw - 1, 3, 2, 'timber', PALETTE.pineWarm, 'timber');
+    fillBox(pg, 0, ph - 4, 1, pw - 1, ph - 1, 2, 'timber', PALETTE.pineWarm, 'timber');
 
     // Two horizontal window muntin bars dividing door into 3 clear viewing panes
-    fillBox(pg, 3, 17, 1, pw - 4, 18, 2, 'timber', PALETTE.pineLight);
-    fillBox(pg, 3, 33, 1, pw - 4, 34, 2, 'timber', PALETTE.pineLight);
+    fillBox(pg, 3, 17, 1, pw - 4, 18, 2, 'timber', PALETTE.pineLight, 'endgrain');
+    fillBox(pg, 3, 33, 1, pw - 4, 34, 2, 'timber', PALETTE.pineLight, 'endgrain');
 
     // Copper corner reinforcement brackets & brass hinges on right stile
-    fillBox(pg, pw - 3, 5, 1, pw - 1, 8, 3, 'metal', PALETTE.brassMid);
-    fillBox(pg, pw - 3, 42, 1, pw - 1, 45, 3, 'metal', PALETTE.brassMid);
-    fillBox(pg, 0, 0, 1, 3, 3, 2, 'metal', PALETTE.copperMid);
-    fillBox(pg, 0, ph - 4, 1, 3, ph - 1, 2, 'metal', PALETTE.copperMid);
+    fillBox(pg, pw - 3, 5, 1, pw - 1, 8, 3, 'metal', PALETTE.brassMid, 'brass');
+    fillBox(pg, pw - 3, 42, 1, pw - 1, 45, 3, 'metal', PALETTE.brassMid, 'brass');
+    fillBox(pg, 0, 0, 1, 3, 3, 2, 'metal', PALETTE.copperMid, 'brass');
+    fillBox(pg, 0, ph - 4, 1, 3, ph - 1, 2, 'metal', PALETTE.copperMid, 'brass');
 
     // Sculpted brass vertical door pull handle on left stile (z = 2..3)
-    fillBox(pg, 1, 22, 2, 2, 28, 3, 'metal', PALETTE.brassGold);
-    fillBox(pg, 1, 23, 3, 2, 27, 3, 'metal', PALETTE.brassDark);
+    fillBox(pg, 1, 22, 2, 2, 28, 3, 'metal', PALETTE.brassGold, 'brass');
+    fillBox(pg, 1, 23, 3, 2, 27, 3, 'metal', PALETTE.brassDark, 'brass');
 
     return pg;
 }
@@ -375,12 +390,12 @@ function sculptBannetonDough(g, cx, yBase, cz) {
         fillCylinderY(g, cx, y, y, cz, rad, 'timber', col);
     }
     // Plump rising creamy-white dough dome peeking generously above basket rim (y = yBase+3..yBase+7)
-    fillCylinderY(g, cx, yBase + 3, yBase + 4, cz, 4.6, 'plaster', PALETTE.doughWarm);
-    fillCylinderY(g, cx, yBase + 5, yBase + 6, cz, 3.8, 'plaster', PALETTE.doughCream);
-    fillCylinderY(g, cx, yBase + 7, yBase + 7, cz, 2.4, 'plaster', PALETTE.flourWhite);
+    fillCylinderY(g, cx, yBase + 3, yBase + 4, cz, 4.6, 'thatch', PALETTE.doughWarm);
+    fillCylinderY(g, cx, yBase + 5, yBase + 6, cz, 3.8, 'thatch', PALETTE.doughCream);
+    fillCylinderY(g, cx, yBase + 7, yBase + 7, cz, 2.4, 'thatch', PALETTE.flourWhite, 'sand');
     // Crisp artisan bakery cross-scoring slits on top of rising dough boule
-    fillBox(g, cx - 2, yBase + 7, cz, cx + 2, yBase + 7, cz, 'plaster', PALETTE.doughWarm);
-    fillBox(g, cx, yBase + 7, cz - 2, cx, yBase + 7, cz + 2, 'plaster', PALETTE.doughWarm);
+    fillBox(g, cx - 2, yBase + 7, cz, cx + 2, yBase + 7, cz, 'thatch', PALETTE.doughWarm);
+    fillBox(g, cx, yBase + 7, cz - 2, cx, yBase + 7, cz + 2, 'thatch', PALETTE.doughWarm);
 }
 
 // =============================================================================
@@ -426,12 +441,11 @@ function buildBaseGrid() {
     }
     // Glowing warm-orange charcoal ember bed visible cleanly behind front grate!
     fillBox(g, 25, 7, 33, 58, 7, 39, 'metal', PALETTE.ironMid);
-    fillEmissiveBox(g, 27, 8, 35, 56, 10, 38, PALETTE.emberHot, PALETTE.emberDeep, 'emissive_glow');
+    fillEmissiveBox(g, 27, 8, 35, 56, 10, 38, PALETTE.emberHot, PALETTE.emberDeep, 'emissive_rune');
 
-    // Red-Copper Warm-Water Steam Basin directly above ember tray (y = 14..19, pure solid voxels!)
+    // Red-Copper Dry Hollow Steam Basin directly above ember tray (y = 14..18, open-top dry shell, no baked liquid)
     fillBox(g, 20, 14, 12, 63, 18, 36, 'metal', PALETTE.copperMid);
-    fillBox(g, 22, 16, 14, 61, 18, 34, 'plaster', PALETTE.warmWaterTint);
-    fillBox(g, 25, 18, 17, 58, 18, 31, 'plaster', PALETTE.steamHighlight);
+    g.clearBox(22, 16, 14, 61, 18, 34);
 
     // -------------------------------------------------------------------------
     // 2. HOLLOW 3-TIER PROOFING CHAMBER, COPPER TRIM & 9 RISING DOUGH BANNETONS
@@ -479,8 +493,8 @@ function buildBaseGrid() {
     // -------------------------------------------------------------------------
 
     // Left flank: plump tied linen flour sack + wooden baker's peel (hitting ENV_X0 = 6!)
-    fillBox(g, ENV_X0, 0, 24, 10, 18, 36, 'fur', PALETTE.sackLinen);
-    fillBox(g, ENV_X0 + 1, 19, 26, 9, 21, 34, 'fur', PALETTE.sackLinen);
+    fillBox(g, ENV_X0, 0, 24, 10, 18, 36, 'silk', PALETTE.sackLinen, 'fabric');
+    fillBox(g, ENV_X0 + 1, 19, 26, 9, 21, 34, 'silk', PALETTE.sackLinen, 'fabric');
     fillBox(g, ENV_X0, 8, 24, 10, 10, 36, 'silk', PALETTE.bakeryRedStripe);
     fillBox(g, ENV_X0 + 2, 22, 28, 8, 24, 32, 'timber', PALETTE.pineDeep);
     // Wooden oven peel leaning vertically against left side wall
@@ -490,10 +504,10 @@ function buildBaseGrid() {
     // Right flank: brass proofing hourglass timer & folded red-striped linen towel (hitting ENV_X1 = 77!)
     fillBox(g, CAB_R + 1, 46, 20, ENV_X1, 48, 28, 'timber', PALETTE.pineDark);
     fillBox(g, CAB_R + 2, 49, 22, ENV_X1 - 1, 50, 26, 'metal', PALETTE.brassGold);
-    fillBox(g, CAB_R + 3, 51, 23, ENV_X1 - 2, 55, 25, 'plaster', PALETTE.doughCream);
+    fillBox(g, CAB_R + 3, 51, 23, ENV_X1 - 2, 55, 25, 'thatch', PALETTE.doughCream);
     fillBox(g, CAB_R + 2, 56, 22, ENV_X1 - 1, 57, 26, 'metal', PALETTE.brassGold);
     // Folded bakery towel hanging on right side brass peg
-    fillBox(g, CAB_R + 1, 32, 30, ENV_X1 - 1, 42, 36, 'silk', PALETTE.sackLinen);
+    fillBox(g, CAB_R + 1, 32, 30, ENV_X1 - 1, 42, 36, 'silk', PALETTE.sackLinen, 'fabric');
     fillBox(g, ENV_X1 - 1, 34, 30, ENV_X1 - 1, 35, 36, 'silk', PALETTE.bakeryRedStripe);
     fillBox(g, ENV_X1 - 1, 39, 30, ENV_X1 - 1, 40, 36, 'silk', PALETTE.bakeryRedStripe);
 
@@ -517,14 +531,14 @@ function buildBaseGrid() {
     // 4b. Floured Pastry Board, Rolling Pin & Fresh Brioche Loaf (x = 29..53, z = 24..41, y = 77..82)
     fillBox(g, 29, 77, 25, 53, 78, 41, 'timber', PALETTE.pineLight);
     // Flour dust patch on pastry board
-    fillBox(g, 32, 78, 28, 48, 78, 38, 'plaster', PALETTE.flourWhite);
+    fillBox(g, 32, 78, 28, 48, 78, 38, 'thatch', PALETTE.flourWhite, 'sand');
     // Beechwood rolling pin resting on floured board (z = 35..37)
     fillBox(g, 33, 79, 35, 47, 81, 37, 'timber', PALETTE.pineWarm);
     fillBox(g, 30, 80, 36, 33, 80, 36, 'timber', PALETTE.pineDark);
     fillBox(g, 47, 80, 36, 50, 80, 36, 'timber', PALETTE.pineDark);
     // Golden braided brioche loaf cooling beside rolling pin
-    fillBox(g, 35, 79, 27, 46, 82, 32, 'plaster', PALETTE.briocheCrust);
-    fillBox(g, 37, 83, 28, 44, 83, 31, 'plaster', PALETTE.doughWarm);
+    fillBox(g, 35, 79, 27, 46, 82, 32, 'thatch', PALETTE.briocheCrust);
+    fillBox(g, 37, 83, 28, 44, 83, 31, 'thatch', PALETTE.doughWarm);
 
     // 4c. Warm-Glow Brass Bakery Lamp on Curved Gooseneck (x = 58..66, z = 12..32, y = 77..99, 360° GLOW!)
     fillBox(g, 60, 77, 12, 63, 79, 15, 'metal', PALETTE.copperDark);
@@ -539,7 +553,7 @@ function buildBaseGrid() {
     fillCylinderY(g, 61.5, 90, 91, 27.5, 3.4, 'metal', PALETTE.brassGold);
     fillCylinderY(g, 61.5, 89, 89, 27.5, 5.2, 'metal', PALETTE.copperBright);
     // 4x5x4 solid emissive_glow warm amber bakery lamp core (x = 60..63, y = 84..88, z = 26..29)
-    fillEmissiveBox(g, 60, 84, 26, 63, 88, 29, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
+    fillEmissiveBox(g, 60, 84, 26, 63, 88, 29, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_rune');
     for (const [bx, bz] of [[59, 25], [64, 25], [59, 30], [64, 30]]) {
         fillBox(g, bx, 83, bz, bx, 89, bz, 'metal', PALETTE.brassDark);
     }

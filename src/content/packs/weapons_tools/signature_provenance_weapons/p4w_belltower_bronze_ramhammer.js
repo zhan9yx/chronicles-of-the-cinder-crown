@@ -91,8 +91,9 @@ const PAL = Object.freeze({
   amberCore: 0xfef08a,
 });
 
-const MAT_MATTE = 'matte_voxel';
-const MAT_METAL = 'metallic_forged';
+const MAT_WALNUT = 'timber';
+const MAT_VELVET = 'silk';
+const MAT_METAL = 'brass';
 const MAT_RUNE = 'emissive_rune';
 
 /**
@@ -169,7 +170,7 @@ function buildWalnutHaftAndGrips(g, cx, cz) {
             g.set(x, y, z, PAL.bronzeBright, MAT_METAL);
           } else {
             const col = spiral === 0 ? PAL.velvetDark : (spiral === 3 ? PAL.velvetBright : PAL.velvetMid);
-            g.set(x, y, z, col, MAT_MATTE);
+            g.set(x, y, z, col, MAT_VELVET);
           }
           continue;
         }
@@ -180,7 +181,7 @@ function buildWalnutHaftAndGrips(g, cx, cz) {
         } else {
           const grain = ((y >> 1) + dx * 3 + dz) % 4;
           const col = grain === 0 ? PAL.walnutDark : (grain === 2 ? PAL.walnutLight : PAL.walnutMid);
-          g.set(x, y, z, col, MAT_MATTE);
+          g.set(x, y, z, col, MAT_WALNUT);
         }
       }
     }
@@ -327,6 +328,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = isId ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = [MAT_METAL];
+  g._matIndexByKey = new Map([[MAT_METAL, 1]]);
   const cx = 22;
   const cz = Math.floor(DIM_Z / 2);
 

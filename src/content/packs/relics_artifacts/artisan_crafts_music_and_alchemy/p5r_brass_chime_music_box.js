@@ -4,7 +4,7 @@
  * 纯硬质微体素精雕（VS = 1/128m），无水体/布料/植被。
  * 结构包含：贴地四足敞盖红木雕花八音盒箱体（内腔经 g.clear() 精准挖空）、黄铜包角与侧边发条钥匙、
  * 盒内黄铜音筒滚轴、阶梯状钢音梳齿片、五音微型黄铜编钟拱架与啮合齿轮组，
- * 以及敞开盒盖内侧镶嵌的金线乐谱徽记与发光宝石音符点（metallic_forged + emissive_rune），
+ * 以及敞开盒盖内侧镶嵌的金线乐谱徽记与发光宝石音符点（forged_metal + emissive_rune），
  * 经 pruneFloatingVoxels({ policy: 'ground' }) 确保整体实心 6-连通落地。
  */
 
@@ -41,8 +41,8 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'timber';
+const MAT_FORGED = 'forged_metal';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶红木雕花、抛光黄铜、烤蓝精钢音梳、深绯内衬与发光宝石音符色板（全整数 RGB）
@@ -53,13 +53,13 @@ const PAL = Object.freeze({
   rosewoodMid: 0x66251c,
   rosewoodWarm: 0x873728,
   rosewoodHi: 0xa84f39,
-  // 抛光黄铜包角、音筒、编钟与齿轮（metallic_forged）
+  // 抛光黄铜包角、音筒、编钟与齿轮（forged_metal）
   brassSpec: 0xfff0b3,
   brassBright: 0xf2c95e,
   brassMid: 0xc9962c,
   brassDark: 0x8c6116,
   brassDeep: 0x54380c,
-  // 阶梯状钢音梳与精钢轴心（metallic_forged）
+  // 阶梯状钢音梳与精钢轴心（forged_metal）
   steelBright: 0xe2eaf5,
   steelMid: 0x99a8bd,
   steelBlue: 0x4f6380,
@@ -156,7 +156,7 @@ function buildRosewoodBoxAndKey(g) {
           }
         } else {
           // 先填实内部，随后用 g.clear() 精准挖空声学机芯槽
-          setV(g, x, y, z, PAL.velvetDeep, MAT_SOLID);
+          setV(g, x, y, z, PAL.velvetDeep, 'fabric');
         }
       }
     }
@@ -174,7 +174,7 @@ function buildRosewoodBoxAndKey(g) {
   // 4. 盒内底部深绯声学绒衬（y = 6）与拉丝黄铜机芯底板（y = 7）
   for (let x = x0 + 3; x <= x1 - 3; x += 1) {
     for (let z = z0 + 3; z <= z1 - 3; z += 1) {
-      setV(g, x, 6, z, ((x + z) & 1) ? PAL.velvetMid : PAL.velvetDeep, MAT_SOLID);
+      setV(g, x, 6, z, ((x + z) & 1) ? PAL.velvetMid : PAL.velvetDeep, 'fabric');
       if (x >= x0 + 5 && x <= x1 - 5 && z >= z0 + 5 && z <= z1 - 5) {
         const isBorder = x === x0 + 5 || x === x1 - 5 || z === z0 + 5 || z === z1 - 5;
         setV(g, x, 7, z, isBorder ? PAL.brassBright : PAL.brassMid, MAT_FORGED);
@@ -512,10 +512,12 @@ export default {
 function _w7CraftPaint(g, defaultPreset = 'metal') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

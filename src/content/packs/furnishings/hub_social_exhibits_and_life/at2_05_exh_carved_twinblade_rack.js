@@ -253,15 +253,15 @@ function createPalette() {
  */
 function buildWeaponForkCradle(g, P, ux, yBase) {
   // Projecting carved black-walnut bracket arm (+Z front of upright)
-  g.box(ux - 3, yBase - 2, 27, ux + 3, yBase + 1, 33, P.walnutDeep);
-  g.box(ux - 2, yBase - 3, 27, ux + 2, yBase - 2, 31, P.walnutMain);
+  g.box(ux - 3, yBase - 2, 27, ux + 3, yBase + 1, 33, P.walnutDeep, 'timber');
+  g.box(ux - 2, yBase - 3, 27, ux + 2, yBase - 2, 31, P.walnutMain, 'timber');
   // Twin upward U-fork jaws forming empty weapon cradle notch (z = 29..32)
-  g.box(ux - 3, yBase + 2, 27, ux + 3, yBase + 6, 28, P.walnutMain);
-  g.box(ux - 3, yBase + 2, 32, ux + 3, yBase + 6, 33, P.walnutMain);
+  g.box(ux - 3, yBase + 2, 27, ux + 3, yBase + 6, 28, P.walnutMain, 'timber');
+  g.box(ux - 3, yBase + 2, 32, ux + 3, yBase + 6, 33, P.walnutMain, 'timber');
   // Deep ultramarine velvet cushion pad lining the empty cradle notch
-  g.box(ux - 2, yBase + 2, 29, ux + 2, yBase + 2, 31, P.velvetBlue);
-  g.box(ux - 2, yBase + 3, 29, ux + 2, yBase + 4, 29, P.velvetBlue);
-  g.box(ux - 2, yBase + 3, 31, ux + 2, yBase + 4, 31, P.velvetBlue);
+  g.box(ux - 2, yBase + 2, 29, ux + 2, yBase + 2, 31, P.velvetBlue, 'fabric');
+  g.box(ux - 2, yBase + 3, 29, ux + 2, yBase + 4, 29, P.velvetBlue, 'fabric');
+  g.box(ux - 2, yBase + 3, 31, ux + 2, yBase + 4, 31, P.velvetBlue, 'fabric');
   // Hinged brass retention latch & side ornamental rivet
   g.box(ux - 2, yBase + 6, 32, ux + 2, yBase + 7, 33, P.brassBright, MAT_METAL);
   g.box(ux - 4, yBase, 29, ux - 4, yBase + 1, 31, P.brassBright, MAT_METAL);
@@ -270,8 +270,8 @@ function buildWeaponForkCradle(g, P, ux, yBase) {
 
 function buildRackVoxels(g, P) {
   // 1. Stepped chiselled stone base plinth flush on Y = 0 (y = 0..6, x = 6..89, z = 6..43)
-  g.box(6, 0, 6, 89, 2, 43, P.stoneDark);
-  g.box(8, 3, 8, 87, 5, 41, P.stoneMain);
+  g.box(6, 0, 6, 89, 2, 43, P.stoneDark, 'ashlar');
+  g.box(8, 3, 8, 87, 5, 41, P.stoneMain, 'ashlar');
   g.box(10, 6, 10, 85, 6, 39, P.bronzeAged, MAT_METAL);
   // Corner forged-iron reinforcement cleats on stone plinth
   for (const [kx0, kx1] of [
@@ -287,15 +287,15 @@ function buildRackVoxels(g, P) {
   }
 
   // 2. Black-walnut lower cabinet plinth & empty maintenance drawer (y = 7..29, surfaceTopY = 0.48m)
-  g.box(12, 7, 11, 83, 27, 38, P.walnutDeep);
+  g.box(12, 7, 11, 83, 27, 38, P.walnutDeep, 'timber');
   // Recessed decorative side & rear wainscot panels
-  g.box(11, 10, 14, 12, 24, 35, P.walnutMain);
-  g.box(83, 10, 14, 84, 24, 35, P.walnutMain);
-  g.box(16, 10, 10, 79, 24, 11, P.walnutMain);
+  g.box(11, 10, 14, 12, 24, 35, P.walnutMain, 'timber');
+  g.box(83, 10, 14, 84, 24, 35, P.walnutMain, 'timber');
+  g.box(16, 10, 10, 79, 24, 11, P.walnutMain, 'timber');
 
   // Empty under-rack weapon maintenance drawer front (+Z, y = 10..21, x = 22..73)
-  g.box(22, 10, 38, 73, 21, 39, P.walnutMain);
-  g.box(24, 12, 39, 71, 19, 39, P.walnutWarm);
+  g.box(22, 10, 38, 73, 21, 39, P.walnutMain, 'timber');
+  g.box(24, 12, 39, 71, 19, 39, P.walnutWarm, 'timber');
   // Twin brass drawer pulls & central brass keyhole escutcheon
   for (const px of [34, 61]) {
     g.box(px - 2, 15, 40, px + 2, 16, 40, P.brassBright, MAT_METAL);
@@ -306,11 +306,11 @@ function buildRackVoxels(g, P) {
 
   // Front gilded brass weapon registry nameplate above drawer (y = 23..27, x = 33..62, z = 39..40)
   g.box(33, 23, 39, 62, 27, 39, P.brassBright, MAT_METAL);
-  g.box(35, 24, 40, 60, 26, 40, P.ivoryPlaque);
+  g.box(35, 24, 40, 60, 26, 40, P.ivoryPlaque, 'plaster');
 
   // Oiled black-walnut care-tray top deck flush at y = 29 (surfaceTopY = 30 * 0.016 = 0.48m)
-  g.box(10, 28, 10, 85, 29, 39, P.walnutMain);
-  g.box(12, 29, 12, 83, 29, 37, P.walnutWarm);
+  g.box(10, 28, 10, 85, 29, 39, P.walnutMain, 'timber');
+  g.box(12, 29, 12, 83, 29, 37, P.walnutWarm, 'timber');
   // Flush brass trim border inlay around care deck
   g.box(12, 29, 38, 83, 29, 38, P.brassBright, MAT_METAL);
   g.box(12, 29, 11, 83, 29, 11, P.brassBright, MAT_METAL);
@@ -321,14 +321,14 @@ function buildRackVoxels(g, P) {
     g.box(ux - 5, 30, 19, ux + 5, 31, 28, P.bronzeAged, MAT_METAL);
     g.box(ux - 4, 32, 20, ux + 4, 33, 27, P.brassBright, MAT_METAL);
     // Fluted carved black-walnut vertical column (y = 34..87)
-    g.box(ux - 3, 34, 21, ux + 3, 87, 26, P.walnutDeep);
-    g.box(ux - 2, 36, 20, ux + 2, 85, 27, P.walnutMain);
+    g.box(ux - 3, 34, 21, ux + 3, 87, 26, P.walnutDeep, 'timber');
+    g.box(ux - 2, 36, 20, ux + 2, 85, 27, P.walnutMain, 'timber');
     // Carved decorative brass banding collars along upright
     for (const cy of [44, 64, 83]) {
       g.box(ux - 4, cy, 20, ux + 4, cy + 1, 27, P.brassBright, MAT_METAL);
     }
     // Scrolled wood capital & gilded spearhead finial (y = 88..95)
-    g.box(ux - 4, 88, 20, ux + 4, 89, 27, P.walnutWarm);
+    g.box(ux - 4, 88, 20, ux + 4, 89, 27, P.walnutWarm, 'timber');
     g.box(ux - 3, 90, 21, ux + 3, 91, 26, P.bronzeAged, MAT_METAL);
     g.box(ux - 2, 92, 22, ux + 2, 93, 25, P.brassBright, MAT_METAL);
     g.box(ux - 1, 94, 23, ux + 1, 95, 24, P.brassBright, MAT_METAL);
@@ -340,15 +340,15 @@ function buildRackVoxels(g, P) {
 
   // 4. Carved lower & upper cross-stretchers connecting the twin uprights
   // Lower carved wheat-scroll stretcher (y = 37..41)
-  g.box(26, 37, 22, 69, 41, 25, P.walnutDeep);
-  g.box(30, 38, 21, 65, 40, 26, P.walnutMain);
+  g.box(26, 37, 22, 69, 41, 25, P.walnutDeep, 'timber');
+  g.box(30, 38, 21, 65, 40, 26, P.walnutMain, 'timber');
   // Central decorative bronze heraldic boss medallion
   g.box(44, 36, 21, 51, 42, 26, P.bronzeAged, MAT_METAL);
   g.box(46, 37, 20, 49, 41, 27, P.brassBright, MAT_METAL);
 
   // Upper scrolled connecting arch lintel (y = 82..86)
-  g.box(26, 82, 22, 69, 85, 25, P.walnutDeep);
-  g.box(34, 86, 22, 61, 87, 25, P.walnutWarm);
+  g.box(26, 82, 22, 69, 85, 25, P.walnutDeep, 'timber');
+  g.box(34, 86, 22, 61, 87, 25, P.walnutWarm, 'timber');
   g.box(43, 83, 21, 52, 87, 26, P.brassBright, MAT_METAL);
 
   // 5. Two titular forged-steel blades seated horizontally across the velvet-lined U-fork cradles (z = 29..31)
@@ -364,10 +364,10 @@ function buildTwinBlades(g, P) {
   const ly = 55;
   // Faceted brass & ruby wheel pommel (x = 5..8)
   g.box(5, ly, 29, 8, ly + 2, 31, P.brassBright, MAT_METAL);
-  g.box(6, ly + 1, 29, 7, ly + 1, 31, P.jewelRuby);
+  g.box(6, ly + 1, 29, 7, ly + 1, 31, P.jewelRuby, 'glaze');
   g.box(4, ly + 1, 30, 4, ly + 1, 30, P.bronzeAged, MAT_METAL);
   // Leather-wrapped grip with brass wire collar rings (x = 9..15)
-  g.box(9, ly, 29, 15, ly + 2, 31, P.leatherDark);
+  g.box(9, ly, 29, 15, ly + 2, 31, P.leatherDark, 'fur');
   g.box(12, ly, 29, 12, ly + 2, 31, P.brassBright, MAT_METAL);
   g.box(15, ly - 1, 29, 15, ly + 3, 31, P.bronzeAged, MAT_METAL);
   // Flared gilded-brass crossguard quillons just outside left cradle (x = 16..18, y = 50..62)
@@ -390,10 +390,10 @@ function buildTwinBlades(g, P) {
   const uy = 75;
   // Faceted brass & ruby acorn pommel (x = 87..90)
   g.box(87, uy, 29, 90, uy + 2, 31, P.brassBright, MAT_METAL);
-  g.box(88, uy + 1, 29, 89, uy + 1, 31, P.jewelRuby);
+  g.box(88, uy + 1, 29, 89, uy + 1, 31, P.jewelRuby, 'glaze');
   g.box(91, uy + 1, 30, 91, uy + 1, 30, P.bronzeAged, MAT_METAL);
   // Crimson leather grip with gilded wire rings (x = 80..86)
-  g.box(80, uy, 29, 86, uy + 2, 31, P.leatherCrimson);
+  g.box(80, uy, 29, 86, uy + 2, 31, P.leatherCrimson, 'fur');
   g.box(83, uy, 29, 83, uy + 2, 31, P.brassBright, MAT_METAL);
   g.box(80, uy - 1, 29, 80, uy + 3, 31, P.bronzeAged, MAT_METAL);
   // Swept gilded-brass crossguard just outside right cradle (x = 77..79, y = 70..82)

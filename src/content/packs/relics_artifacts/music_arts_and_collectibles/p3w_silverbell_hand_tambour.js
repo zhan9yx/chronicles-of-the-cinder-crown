@@ -7,7 +7,7 @@
  * - Steam-bent walnut circular hoop frame with brass upholstery tacks and genuinely hollow
  *   underside cavity (resting flat on the hoop rim at y = 0, no display stand or base).
  * - Eight truly hollowed side cutout windows around the hoop, each fitted with a vertical
- *   silver pin axle and double-layer bright silver jingle discs (`metallic_forged`).
+ *   silver pin axle and double-layer bright silver jingle discs (`metal`).
  * - Taut parchment goatskin drumhead painted with an ornate celestial star-and-moon emblem
  *   encircled by a festive floral vine garland.
  * - Carved thumb-grip eyelet at the rim tied with twin flowing crimson gold-trimmed silk
@@ -50,7 +50,7 @@ export const atomicSpec = Object.freeze({
   }),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'timber') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -79,17 +79,19 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const P = {
-    // Steam-bent walnut drum hoop (`matte_voxel`)
+    // Steam-bent walnut drum hoop (`timber`)
     walnutDeep: coarsePaint('timber', 0x3b2214, 3),
     walnutMid: coarsePaint('timber', 0x5c3720, 3),
     walnutWarm: coarsePaint('timber', 0x7d4e2d, 3),
-    // Stretched goatskin parchment drumhead (`matte_voxel`)
-    parchmentLight: coarsePaint('plaster', 0xf0e2c4, 3),
+    // Stretched goatskin drumhead (`fur`)
+    parchmentLight: coarsePaint('fur', 0xf0e2c4, 3),
     parchmentWarm: 0xe3cfa6,
     parchmentRim: 0xc9b081,
-    // Painted celestial star-and-moon floral garland pigments (`matte_voxel`)
+    // Painted celestial star-and-moon floral garland pigments (`plaster`)
     paintIndigo: 0x22386e,
     paintCobalt: 0x35599c,
     paintCrimson: 0xa8252c,
@@ -98,13 +100,13 @@ export function build(idOrCtx = {}, maybeCtx) {
     paintLeaf: 0x5f9c54,
     paintGold: 0xd9a22e,
     paintAmber: 0xf0c756,
-    // Bright silver jingles, pins, eyelets & brass tacks (`metallic_forged`)
+    // Bright silver jingles, pins, eyelets & brass tacks (`metal` / `brass`)
     silverDark: 0x808c99,
     silverMid: coarsePaint('metal', 0xc2cfd9, 3),
     silverBright: 0xedf5fa,
     brassTack: 0xd4a43f,
     goldTrim: 0xebc254,
-    // Crimson gold-trimmed silk hand ribbons (`matte_voxel`)
+    // Crimson gold-trimmed silk hand ribbons (`silk`)
     ribbonDeep: 0x7a121b,
     ribbonCrimson: coarsePaint('silk', 0xb31d28, 3),
     ribbonBright: 0xd9303c,
@@ -129,7 +131,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           : y % 3 === 0
             ? P.walnutWarm
             : P.walnutMid;
-        g.set(px, y, pz, col);
+        g.set(px, y, pz, col, 'timber');
       }
     }
   }
@@ -140,7 +142,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const tx = Math.round(CX + Math.cos(a) * (R_OUT + 0.3));
     const tz = Math.round(CZ + Math.sin(a) * (R_OUT + 0.3));
     if (tx >= 0 && tx < g.dimX && tz >= 0 && tz < g.dimZ) {
-      g.set(tx, 11, tz, P.brassTack, 'metallic_forged');
+      g.set(tx, 11, tz, P.brassTack, 'brass');
     }
   }
 
@@ -178,7 +180,7 @@ export function build(idOrCtx = {}, maybeCtx) {
 
     // Vertical silver pin spanning top & bottom of the hollowed slot (`y = 2..10`)
     for (let y = 2; y <= 10; y += 1) {
-      g.set(jx, y, jz, P.silverDark, 'metallic_forged');
+      g.set(jx, y, jz, P.silverDark, 'metal');
     }
 
     // Two distinct bright silver jingle discs (`y = 4..5` and `y = 7..8`) with a clear gap at `y = 6`
@@ -191,9 +193,9 @@ export function build(idOrCtx = {}, maybeCtx) {
             const pz = jz + oz;
             if (px >= 0 && px < g.dimX && pz >= 0 && pz < g.dimZ) {
               const sCol = d > 1.6 ? P.silverBright : P.silverMid;
-              g.set(px, discY, pz, sCol, 'metallic_forged');
+              g.set(px, discY, pz, sCol, 'metal');
               if (d <= 1.6) {
-                g.set(px, discY + 1, pz, P.silverBright, 'metallic_forged');
+                g.set(px, discY + 1, pz, P.silverBright, 'metal');
               }
             }
           }
@@ -214,7 +216,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const ang = Math.atan2(dz, dx);
 
       // Underside parchment layer at y = 11 (keeps drum interior hollow below y = 11)
-      g.set(px, 11, pz, P.parchmentRim);
+      g.set(px, 11, pz, P.parchmentRim, 'fur');
 
       // Top painted goatskin drumhead at y = 12
       let col = r > 22.0 ? P.parchmentRim : r > 20.5 ? P.parchmentWarm : P.parchmentLight;
@@ -277,7 +279,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         }
       }
 
-      g.set(px, 12, pz, col);
+      g.set(px, 12, pz, col, 'fur');
     }
   }
 
@@ -294,15 +296,15 @@ export function build(idOrCtx = {}, maybeCtx) {
       }
     }
   }
-  // Silver eyelet ring & bow clasp on the outer rim (`metallic_forged`)
-  clampBox(g, CX + 26, 4, CZ - 2, CX + 28, 7, CZ - 2, P.silverBright, 'metallic_forged');
-  clampBox(g, CX + 26, 4, CZ + 2, CX + 28, 7, CZ + 2, P.silverBright, 'metallic_forged');
-  clampBox(g, CX + 26, 8, CZ - 2, CX + 28, 8, CZ + 2, P.silverBright, 'metallic_forged');
-  clampBox(g, CX + 26, 3, CZ - 2, CX + 28, 3, CZ + 2, P.silverBright, 'metallic_forged');
+  // Silver eyelet ring & bow clasp on the outer rim (`metal` / `brass`)
+  clampBox(g, CX + 26, 4, CZ - 2, CX + 28, 7, CZ - 2, P.silverBright, 'metal');
+  clampBox(g, CX + 26, 4, CZ + 2, CX + 28, 7, CZ + 2, P.silverBright, 'metal');
+  clampBox(g, CX + 26, 8, CZ - 2, CX + 28, 8, CZ + 2, P.silverBright, 'metal');
+  clampBox(g, CX + 26, 3, CZ - 2, CX + 28, 3, CZ + 2, P.silverBright, 'metal');
 
   // Festive crimson silk bow knot tied at the eyelet (`x = 56..59`)
-  clampBox(g, CX + 28, 4, CZ - 3, CX + 30, 7, CZ + 3, P.ribbonCrimson);
-  clampBox(g, CX + 29, 5, CZ - 1, CX + 31, 6, CZ + 1, P.goldTrim, 'metallic_forged');
+  clampBox(g, CX + 28, 4, CZ - 3, CX + 30, 7, CZ + 3, P.ribbonCrimson, 'silk');
+  clampBox(g, CX + 29, 5, CZ - 1, CX + 31, 6, CZ + 1, P.goldTrim, 'brass');
 
   // Twin flowing crimson silk hand ribbons with gold-thread borders draping to y = 0
   for (const rSide of [-1, 1]) {
@@ -314,10 +316,10 @@ export function build(idOrCtx = {}, maybeCtx) {
       const rz = Math.round(CZ + rSide * (2.5 + t * 5.5) + Math.sin(t * Math.PI * 1.6) * 2.0 * rSide);
       // Crimson silk ribbon body (3 voxels wide in Z)
       const bodyCol = i % 3 === 0 ? P.ribbonBright : i % 4 === 0 ? P.ribbonDeep : P.ribbonCrimson;
-      clampBox(g, rx, ry, rz - 1, rx, ry + 1, rz + 1, bodyCol);
+      clampBox(g, rx, ry, rz - 1, rx, ry + 1, rz + 1, bodyCol, 'silk');
       // Gleaming gold-thread edge trim along both outer borders of the silk ribbon
-      clampBox(g, rx, ry, rz - 2, rx, ry, rz - 2, P.goldTrim, 'metallic_forged');
-      clampBox(g, rx, ry, rz + 2, rx, ry, rz + 2, P.goldTrim, 'metallic_forged');
+      clampBox(g, rx, ry, rz - 2, rx, ry, rz - 2, P.goldTrim, 'brass');
+      clampBox(g, rx, ry, rz + 2, rx, ry, rz + 2, P.goldTrim, 'brass');
     }
   }
 

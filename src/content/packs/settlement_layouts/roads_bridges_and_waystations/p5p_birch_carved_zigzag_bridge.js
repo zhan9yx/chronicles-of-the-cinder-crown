@@ -96,7 +96,8 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
+const MAT_STONE = 'ashlar';
+const MAT_TIMBER = 'timber';
 const MAT_FORGED = 'metallic_forged';
 
 const PAL = Object.freeze({
@@ -140,7 +141,7 @@ const WAYPOINTS = Object.freeze([
 const DECK_Y = 16;
 const HALF_W = 9.5;
 
-function setV(g, x, y, z, colorHex, mat = MAT_SOLID) {
+function setV(g, x, y, z, colorHex, mat = MAT_TIMBER) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -150,7 +151,7 @@ function setV(g, x, y, z, colorHex, mat = MAT_SOLID) {
   g.set(ix, iy, iz, rgb, mat);
 }
 
-function stampSphere(g, cx, cy, cz, r, colorEval, mat = MAT_SOLID) {
+function stampSphere(g, cx, cy, cz, r, colorEval, mat = MAT_TIMBER) {
   const span = Math.ceil(r) + 1;
   for (let dy = -span; dy <= span; dy += 1) {
     for (let dz = -span; dz <= span; dz += 1) {
@@ -184,7 +185,7 @@ function buildStonePierAndBirchPiles(g, cx, cz, nx, nz, stonePaint, isLod1) {
         const pz = Math.round(cz + nz * v + nx * u);
         const isCap = py === 7;
         const col = isCap ? PAL.stoneCap : stonePaint(px, py, pz);
-        setV(g, px, py, pz, col, MAT_SOLID);
+        setV(g, px, py, pz, col, MAT_STONE);
       }
     }
   }
@@ -203,7 +204,7 @@ function buildStonePierAndBirchPiles(g, cx, cz, nx, nz, stonePaint, isLod1) {
           // Authentic dark horizontal birch-bark lenticel markings
           const isLenticel = (py === 10 || py === 13) && ((wx + wz) & 3) === 0;
           const col = isLenticel ? PAL.barkLenticel : d > 1.5 ? PAL.barkBright : PAL.barkPale;
-          setV(g, wx, py, wz, col, MAT_SOLID);
+          setV(g, wx, py, wz, col, MAT_TIMBER);
         }
       }
     }
@@ -222,7 +223,7 @@ function buildStonePierAndBirchPiles(g, cx, cz, nx, nz, stonePaint, isLod1) {
     const bz = cz + nz * v;
     for (let dy = 14; dy <= 15; dy += 1) {
       for (let du = -1; du <= 1; du += 1) {
-        setV(g, bx - nz * du, dy, bz + nx * du, dy === 15 ? PAL.plankMid : PAL.plankDeep, MAT_SOLID);
+        setV(g, bx - nz * du, dy, bz + nx * du, dy === 15 ? PAL.plankMid : PAL.plankDeep, MAT_TIMBER);
       }
     }
   }
@@ -237,7 +238,7 @@ function buildStonePierAndBirchPiles(g, cx, cz, nx, nz, stonePaint, isLod1) {
         ],
         PAL.plankDeep,
         0.75,
-        MAT_SOLID
+        MAT_TIMBER
       );
     }
   }
@@ -259,7 +260,7 @@ function buildApproachSteps(g, endPt, dirX, dirZ, nx, nz, stonePaint) {
         for (let py = 0; py <= yTop; py += 1) {
           const isTread = py === yTop;
           const col = isTread ? PAL.stoneCap : stonePaint(px, py, pz);
-          setV(g, px, py, pz, col, MAT_SOLID);
+          setV(g, px, py, pz, col, MAT_STONE);
         }
       }
     }
@@ -278,7 +279,7 @@ function buildCarvedOrbNewelPost(g, px, pz, isLod1) {
       for (let dx = -1; dx <= 1; dx += 1) {
         if (Math.abs(dx) === 1 && Math.abs(dz) === 1 && !isBand) continue;
         const col = isBand ? PAL.carveBright : ((dx === 0 && dz === 0) ? PAL.carveCream : PAL.barkPale);
-        setV(g, px + dx, py, pz + dz, col, MAT_SOLID);
+        setV(g, px + dx, py, pz + dz, col, MAT_TIMBER);
       }
     }
   }
@@ -311,7 +312,7 @@ function buildCarvedOrbNewelPost(g, px, pz, isLod1) {
     pz,
     2.25,
     (x, y, z) => (y >= 40 ? PAL.carveBright : ((x + z) & 1) === 0 ? PAL.carveCream : PAL.plankLight),
-    MAT_SOLID
+    MAT_TIMBER
   );
   // Tiny copper finial tip stud atop the carved orb
   setV(g, px, 41, pz, PAL.copperStud, MAT_FORGED);
@@ -351,21 +352,21 @@ function buildBridgeSegment(g, pA, pB, segIdx, timberPaint, stonePaint, isLod1) 
       const isSideFascia = Math.abs(vDist) >= HALF_W - 1.3;
 
       if (isSideFascia) {
-        setV(g, px, DECK_Y - 1, pz, PAL.plankDeep, MAT_SOLID);
-        setV(g, px, DECK_Y, pz, PAL.barkPale, MAT_SOLID);
-        setV(g, px, DECK_Y + 1, pz, PAL.carveCream, MAT_SOLID);
+        setV(g, px, DECK_Y - 1, pz, PAL.plankDeep, MAT_TIMBER);
+        setV(g, px, DECK_Y, pz, PAL.barkPale, MAT_TIMBER);
+        setV(g, px, DECK_Y + 1, pz, PAL.carveCream, MAT_TIMBER);
       } else {
-        setV(g, px, DECK_Y - 1, pz, PAL.plankDeep, MAT_SOLID);
+        setV(g, px, DECK_Y - 1, pz, PAL.plankDeep, MAT_TIMBER);
         const pCol = isPlankSeam ? PAL.plankSeam : timberPaint(px, DECK_Y, pz);
-        setV(g, px, DECK_Y, pz, pCol, MAT_SOLID);
+        setV(g, px, DECK_Y, pz, pCol, MAT_TIMBER);
       }
     }
   }
 
-  // 3. Openwork geometric carved-birch railings along both sides of the span (y = 18..33)
+  // 3. Openwork geometric carved-birch railings along both sides of the span (y = 17..33)
   for (const side of [-1, 1]) {
     const rOff = side * (HALF_W - 0.8);
-    const railSteps = Math.ceil(len * 1.35);
+    const railSteps = Math.ceil(len * 2.5);
     const panelLen = 10.5;
 
     for (let i = 0; i <= railSteps; i += 1) {
@@ -373,11 +374,14 @@ function buildBridgeSegment(g, pA, pB, segIdx, timberPaint, stonePaint, isLod1) 
       const rx = Math.round(pA[0] + ux * uDist + nx * rOff);
       const rz = Math.round(pA[1] + uz * uDist + nz * rOff);
 
-      // Lower sill rail (y = 19..20) & sculpted double-bevel top handrail (y = 32..33)
-      setV(g, rx, 19, rz, PAL.plankMid, MAT_SOLID);
-      setV(g, rx, 20, rz, PAL.carveCream, MAT_SOLID);
-      setV(g, rx, 32, rz, PAL.carveCream, MAT_SOLID);
-      setV(g, rx, 33, rz, PAL.carveBright, MAT_SOLID);
+      // Grounded curb & lower sill rail (y = 17..20) + sculpted double-bevel top handrail (y = 32..33)
+      // Connect y = 17..18 solidly down into the deck fascia so railings never float or prune away
+      setV(g, rx, 17, rz, PAL.barkPale, MAT_TIMBER);
+      setV(g, rx, 18, rz, PAL.plankDeep, MAT_TIMBER);
+      setV(g, rx, 19, rz, PAL.plankMid, MAT_TIMBER);
+      setV(g, rx, 20, rz, PAL.carveCream, MAT_TIMBER);
+      setV(g, rx, 32, rz, PAL.carveCream, MAT_TIMBER);
+      setV(g, rx, 33, rz, PAL.carveBright, MAT_TIMBER);
 
       // Openwork geometric diamond-fret carved lattice between y = 21..31
       const localU = (uDist % panelLen) / panelLen; // 0..1 within each bay panel
@@ -386,22 +390,22 @@ function buildBridgeSegment(g, pA, pB, segIdx, timberPaint, stonePaint, isLod1) 
       if (bayEdge) {
         // Vertical carved birch mullion stiles dividing lattice bays
         for (let py = 21; py <= 31; py += 1) {
-          setV(g, rx, py, rz, py === 26 ? PAL.carveBright : PAL.barkPale, MAT_SOLID);
+          setV(g, rx, py, rz, py === 26 ? PAL.carveBright : PAL.barkPale, MAT_TIMBER);
         }
       } else {
         // Geometric X-diagonal fretwork & central diamond ring (leaves real open air gaps!)
         const diagA = Math.round(21 + localU * 10);
         const diagB = Math.round(31 - localU * 10);
-        setV(g, rx, diagA, rz, PAL.carveCream, MAT_SOLID);
-        setV(g, rx, diagB, rz, PAL.carveCream, MAT_SOLID);
+        setV(g, rx, diagA, rz, PAL.carveCream, MAT_TIMBER);
+        setV(g, rx, diagB, rz, PAL.carveCream, MAT_TIMBER);
 
         if (!isLod1) {
           // Fine central geometric diamond fret medallion inside each bay (LOD0 only)
           const dCenter = Math.abs(localU - 0.5);
           if (dCenter <= 0.24) {
             const dyRing = Math.round((0.24 - dCenter) * 14);
-            setV(g, rx, 26 + dyRing, rz, PAL.carveBright, MAT_SOLID);
-            setV(g, rx, 26 - dyRing, rz, PAL.carveBright, MAT_SOLID);
+            setV(g, rx, 26 + dyRing, rz, PAL.carveBright, MAT_TIMBER);
+            setV(g, rx, 26 - dyRing, rz, PAL.carveBright, MAT_TIMBER);
           }
           // Copper nail studs fastening the lower curb rail every half panel
           if (Math.abs(localU - 0.5) < 0.04) {
@@ -440,8 +444,8 @@ function buildElbowLandingsAndCopperJoints(g, timberPaint, stonePaint, isLod1) {
         const px = ex + dx;
         const pz = ez + dz;
         const isEdge = Math.hypot(dx, dz) > 9.3;
-        setV(g, px, DECK_Y - 1, pz, PAL.plankDeep, MAT_SOLID);
-        setV(g, px, DECK_Y, pz, isEdge ? PAL.carveCream : timberPaint(px, DECK_Y, pz), MAT_SOLID);
+        setV(g, px, DECK_Y - 1, pz, PAL.plankDeep, MAT_TIMBER);
+        setV(g, px, DECK_Y, pz, isEdge ? PAL.carveCream : timberPaint(px, DECK_Y, pz), MAT_TIMBER);
         // Copper-studded mortise reinforcement straps at the outer elbow corner rim
         if (isEdge && ((dx + dz) & 3) === 0) {
           setV(g, px, DECK_Y + 1, pz, PAL.copperMid, MAT_FORGED);

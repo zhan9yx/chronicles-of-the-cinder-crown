@@ -41,9 +41,9 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'stone';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'glass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶浅灰多孔浮岩、灰褐碎砾、赭红熔渣、黄铁矿斑与硫黄矿晶簇色板（全整数 RGB）

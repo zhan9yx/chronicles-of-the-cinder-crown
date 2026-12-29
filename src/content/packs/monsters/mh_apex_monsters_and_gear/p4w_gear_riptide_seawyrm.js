@@ -2,9 +2,9 @@
  * @file src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_riptide_seawyrm.js
  * Phase 4 Part B 便携武器精雕：激流海龙霸主装备-海蛇破浪弓（c7_apex_gear_riptide_seawyrm）
  * 1.75m 人类双手重反曲战弓比例（全高约 1.375m，深约 0.36m，宽约 0.14m，VS = 1/80m），无底座/陈列台。
- * 结构包含：多层海蛇逆浪鳞反向胶合双反曲弓臂（iridescent_scale）、象牙海骨内腹与古铜箍环（metallic_forged）、
- * 弓臂前缘半透海龙背鳍膜（translucent_crystal）与深海荧光潮纹（emissive_rune）、
- * 鲨皮深蓝缠绕弓弣与海龙冠鳍护箭窗、象牙反曲弓梢与紧绷银蓝海蛇筋弓弦。
+ * 结构包含：多层海蛇逆浪鳞反向胶合双反曲弓臂（scale）、象牙海骨内腹（plaster）与古铜箍环（brass）、
+ * 弓臂前缘半透海龙背鳍膜（glass）与深海荧光潮纹（emissive_rune）、
+ * 鲨皮深蓝缠绕弓弣（fur）与海龙冠鳍护箭窗、象牙反曲弓梢与紧绷银蓝海蛇筋弓弦（silk）。
  */
 
 import {
@@ -39,25 +39,28 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
-const MAT_SCALE = 'iridescent_scale';
+const MAT_SOLID = 'scale';
+const MAT_FORGED = 'brass';
+const MAT_CRYSTAL = 'glass';
+const MAT_SCALE = 'scale';
 const MAT_RUNE = 'emissive_rune';
+const MAT_BONE = 'plaster';
+const MAT_LEATHER = 'fur';
+const MAT_STRING = 'silk';
 
 // 22 阶深海逆浪鳞、海龙背鳍膜、荧光潮纹、象牙海骨、古铜箍环与海蛇筋色板（全整数 RGB）
 const PAL = Object.freeze({
-  // 海蛇逆浪鳞弓背（iridescent_scale）
+  // 海蛇逆浪鳞弓背（scale）
   scaleAbyss: 0x0c2436,
   scaleDeep: 0x133d57,
   scaleTeal: 0x1d687d,
   scaleAqua: 0x359ea8,
   scaleFoam: 0x7ad6d1,
-  // 象牙海骨内腹与反曲弓梢
+  // 象牙海骨内腹与反曲弓梢（plaster）
   boneShadow: 0x99a6a8,
   boneWarm: 0xd4ddd9,
   boneIvory: 0xf0f5f2,
-  // 半透海龙背鳍膜（translucent_crystal）
+  // 半透海龙背鳍膜（glass）
   finDeep: 0x0d758a,
   finMid: 0x2cb5c2,
   finBright: 0x7ef0eb,
@@ -65,11 +68,11 @@ const PAL = Object.freeze({
   // 深海荧光潮纹与箭窗潮珠（emissive_rune）
   runeCore: 0x1ee3f0,
   runeBright: 0xa6ffff,
-  // 古铜与鎏金海战五金（metallic_forged）
+  // 古铜与鎏金海战五金（brass）
   bronzeDark: 0x5c4224,
   bronzeMid: 0x966e38,
   brassBright: 0xd6a958,
-  // 鲨皮缠绕弓弣与绷弦
+  // 鲨皮缠绕弓弣（fur）与绷弦（silk）
   leatherVoid: 0x141d26,
   leatherNavy: 0x223647,
   leatherTeal: 0x325266,
@@ -146,7 +149,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // 网格尺寸：X=24 (0.30m), Y=114 (1.425m), Z=42 (0.525m)
-  const g = _w7CraftPaint(grid(24, 114, 42, VS));
+  const g = grid(24, 114, 42, VS);
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
+  _w7CraftPaint(g, 'scale');
   const cx = 12;
   const yMid = 54.5;
 
@@ -160,7 +166,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const zLo = Math.min(Math.round(cz), Math.round(prevZ));
     const zHi = Math.max(Math.round(cz), Math.round(prevZ));
     for (let bz = zLo; bz <= zHi; bz += 1) {
-      setSafe(g, cx, y, bz, u >= 0.84 ? PAL.boneWarm : PAL.scaleDeep, MAT_SOLID);
+      setSafe(g, cx, y, bz, u >= 0.84 ? PAL.boneWarm : PAL.scaleDeep, u >= 0.84 ? MAT_BONE : MAT_SCALE);
     }
 
     // 弓臂宽度（X向）与厚度（Z向）：中段宽厚有力，向双梢收细
@@ -202,14 +208,14 @@ export function build(idOrCtx = {}, maybeCtx) {
           // 鲨皮深蓝斜缠弓弣握把
           const wrapPhase = ((y + dx + dz) % 4 + 4) % 4;
           const gCol = wrapPhase === 0 ? PAL.leatherTeal : wrapPhase === 2 ? PAL.leatherNavy : PAL.leatherVoid;
-          setSafe(g, cx + dx, y, cz + dz, gCol, MAT_SOLID);
+          setSafe(g, cx + dx, y, cz + dz, gCol, MAT_LEATHER);
           continue;
         }
 
         if (isHornTip) {
           // 象牙海骨反曲弓梢
           const hCol = u > 0.94 ? PAL.boneIvory : dz > 0 ? PAL.boneWarm : PAL.boneShadow;
-          setSafe(g, cx + dx, y, cz + dz, hCol, MAT_SOLID);
+          setSafe(g, cx + dx, y, cz + dz, hCol, MAT_BONE);
           continue;
         }
 
@@ -229,7 +235,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           }
         } else {
           const bCol = dz <= -izLim + 1 ? PAL.boneWarm : PAL.boneShadow;
-          setSafe(g, cx + dx, y, cz + dz, bCol, MAT_SOLID);
+          setSafe(g, cx + dx, y, cz + dz, bCol, MAT_BONE);
         }
       }
     }
@@ -332,7 +338,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       : (y & 1) === 0
       ? PAL.stringSilver
       : PAL.stringCore;
-    const mat = isNockBead ? MAT_FORGED : MAT_SOLID;
+    const mat = isNockBead ? MAT_FORGED : isServing ? MAT_LEATHER : MAT_STRING;
     setSafe(g, cx, y, stringZ, col, mat);
   }
 
@@ -349,13 +355,13 @@ export function build(idOrCtx = {}, maybeCtx) {
   );
 }
 
-function _w7CraftPaint(g, defaultPreset = 'metal') {
+function _w7CraftPaint(g, defaultPreset = 'scale') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

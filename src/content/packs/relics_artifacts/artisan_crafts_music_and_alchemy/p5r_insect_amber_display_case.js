@@ -5,7 +5,7 @@
  * 结构包含：贴地阶梯胡桃木斜顶玻璃框展示匣（y=0 稳固着地，内腔经 g.clear() 精准挖空）、
  * 黄铜包角与正面雕花黄铜铭牌、匣内深绒标本托台与四爪黄铜标本托架，
  * 中央竖立多面打磨蜜金虫珀（内部实心微体素分层雕刻远古甲虫轮廓 + 暖金 emissive_rune 透光内芯 +
- * 外层 translucent_crystal 蜜金琥珀切面），辅以 glass_window 博物馆斜顶玻罩与侧置微型铜放大镜，
+ * 外层 glass 蜜金琥珀切面），辅以 glass_window 博物馆斜顶玻罩与侧置微型铜放大镜，
  * 经 pruneFloatingVoxels({ policy: 'ground' }) 确保整体实心 6-连通落地。
  */
 
@@ -42,11 +42,12 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'timber';
+const MAT_VELVET = 'fabric';
+const MAT_FORGED = 'brass';
+const MAT_CRYSTAL = 'glass';
 const MAT_EMISSIVE = 'emissive_rune';
-const MAT_GLASS = 'glass_window';
+const MAT_GLASS = 'glass';
 
 // 20 阶胡桃木、抛光黄铜、深翠绒布托台、蜜金琥珀、暖金透光内芯与远古甲虫色板（全整数 RGB）
 const PAL = Object.freeze({
@@ -56,16 +57,16 @@ const PAL = Object.freeze({
   walnutMid: 0x593622,
   walnutWarm: 0x784c31,
   walnutHi: 0x946243,
-  // 抛光黄铜包角、铭牌与四爪托架（metallic_forged）
+  // 抛光黄铜包角、铭牌与四爪托架（forged_metal）
   brassSpec: 0xfff0b0,
   brassBright: 0xf0c559,
   brassMid: 0xc4902b,
   brassDark: 0x805815,
-  // 匣内深翡翠绒布托台（matte_voxel）
+  // 匣内深翡翠绒布托台（fabric）
   velvetDeep: 0x102b22,
   velvetMid: 0x1c4738,
   velvetHi: 0x2a634f,
-  // 多面打磨蜜金琥珀外层（translucent_crystal）
+  // 多面打磨蜜金琥珀外层（glass）
   amberLight: 0xffd257,
   amberHoney: 0xf09c1f,
   amberCognac: 0xb8580e,
@@ -165,7 +166,7 @@ function buildWalnutPlinthAndVelvet(g, x0, x1, z0, z1) {
         for (let y = 8; y <= dome; y += 1) {
           const tex = ((x + z) & 1);
           const col = y === 10 ? (tex ? PAL.velvetHi : PAL.velvetMid) : PAL.velvetDeep;
-          setV(g, x, y, z, col, MAT_SOLID);
+          setV(g, x, y, z, col, MAT_VELVET);
         }
       }
     }
@@ -351,12 +352,12 @@ function buildAmberSpecimenAndStand(g, cx, cz) {
         if (isInsect) {
           // 远古甲虫实心暗褐黑轮廓，鞘翅中央略带红褐反光脊线
           const isWingHighlight = inAbdomen && Math.abs(dx) <= 1.2 && dz >= 0;
-          setV(g, cx + dx, py, cz + dz, isWingHighlight ? PAL.beetleWing : PAL.beetleDark, MAT_SOLID);
+          setV(g, cx + dx, py, cz + dz, isWingHighlight ? PAL.beetleWing : PAL.beetleDark, 'scale');
         } else if (dist < 0.52) {
           // 环绕甲虫的暖金透光内芯（emissive_rune，产生琥珀内透光纵深）
           setV(g, cx + dx, py, cz + dz, dist < 0.28 ? PAL.coreSun : PAL.coreGold, MAT_EMISSIVE);
         } else {
-          // 外层多面打磨蜜金琥珀（translucent_crystal）
+          // 外层多面打磨蜜金琥珀（glass）
           const isFacetCrest = Math.abs(Math.sin(angXZ * 4)) < 0.16 && dist > 0.84;
           const col = isFacetCrest
             ? PAL.amberLight
@@ -447,7 +448,7 @@ function _w7CraftPaint(g, defaultPreset = 'glaze') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

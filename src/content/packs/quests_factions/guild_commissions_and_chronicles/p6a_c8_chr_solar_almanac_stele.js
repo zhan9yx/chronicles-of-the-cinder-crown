@@ -80,30 +80,31 @@ export function buildSolarAlmanacStele(id = entryId, ctx = {}) {
     [5, 9, 18, 13, stoneWarm],
     [10, 12, 15, 11, stoneLight],
   ]) {
+    const mat = col === plinthDark ? 'stone' : 'ashlar';
     for (let dz = -rz; dz <= rz; dz += 1) {
       for (let dx = -rx; dx <= rx; dx += 1) {
         if (Math.abs(dx) / rx + Math.abs(dz) / rz <= 1.48) {
-          g.box(CX + dx, y0, CZ + dz, CX + dx, y1, CZ + dz, col);
+          g.box(CX + dx, y0, CZ + dz, CX + dx, y1, CZ + dz, col, mat);
         }
       }
     }
   }
 
   // 2. Main vertical carved limestone stele shaft & flanking relief pilasters (Y = 13..64)
-  g.box(CX - 12, 13, CZ - 5, CX + 12, 62, CZ + 5, stoneWarm);
+  g.box(CX - 12, 13, CZ - 5, CX + 12, 62, CZ + 5, stoneWarm, 'ashlar');
   // Flanking side pilasters with stepped bases & capitals
   for (const s of [-1, 1]) {
     const px = CX + s * 12;
-    g.box(px - 2, 13, CZ - 6, px + 2, 17, CZ + 6, stoneLight);
-    g.box(px - 1, 18, CZ - 6, px + 1, 58, CZ + 6, stoneLight);
-    g.box(px - 2, 59, CZ - 6, px + 2, 62, CZ + 6, stoneLight);
+    g.box(px - 2, 13, CZ - 6, px + 2, 17, CZ + 6, stoneLight, 'ashlar');
+    g.box(px - 1, 18, CZ - 6, px + 1, 58, CZ + 6, stoneLight, 'ashlar');
+    g.box(px - 2, 59, CZ - 6, px + 2, 62, CZ + 6, stoneLight, 'ashlar');
   }
   // Stepped classical cornice & solar-crest pediment crown (Y = 63..77)
-  g.box(CX - 15, 63, CZ - 7, CX + 15, 65, CZ + 7, stoneLight);
+  g.box(CX - 15, 63, CZ - 7, CX + 15, 65, CZ + 7, stoneLight, 'ashlar');
   g.box(CX - 13, 66, CZ - 6, CX + 13, 68, CZ + 6, bronzeDark, 'forged_metal');
   for (let dy = 0; dy <= 7; dy += 1) {
     const hw = Math.max(2, 12 - dy);
-    g.box(CX - hw, 69 + dy, CZ - 5, CX + hw, 69 + dy, CZ + 5, dy === 7 ? brassGold : stoneWarm);
+    g.box(CX - hw, 69 + dy, CZ - 5, CX + hw, 69 + dy, CZ + 5, dy === 7 ? brassGold : stoneWarm, dy === 7 ? 'brass' : 'ashlar');
   }
   // Top bronze armillary sun-ring finial (Y = 76..80)
   g.box(CX - 3, 76, CZ - 1, CX + 3, 79, CZ + 1, brassGold, 'forged_metal');
@@ -111,7 +112,7 @@ export function buildSolarAlmanacStele(id = entryId, ctx = {}) {
 
   // 3. Recessed dark-slate chronicle inscription panel (lower half, Y = 17..37)
   g.box(CX - 9, 17, CZ + 4, CX + 9, 37, CZ + 6, bronzeDark, 'forged_metal');
-  g.box(CX - 8, 18, CZ + 5, CX + 8, 36, CZ + 6, slateTablet);
+  g.box(CX - 8, 18, CZ + 5, CX + 8, 36, CZ + 6, slateTablet, 'stone');
   // Engraved gilded almanac chronicle text lines
   for (let row = 0; row < 5; row += 1) {
     const ry = 20 + row * 3;
@@ -119,9 +120,9 @@ export function buildSolarAlmanacStele(id = entryId, ctx = {}) {
     g.box(CX - w, ry, CZ + 6, CX + w, ry, CZ + 6, brassGold, 'forged_metal');
   }
   // Matching rear slate chronicle panel on -Z face
-  g.box(CX - 8, 18, CZ - 6, CX + 8, 56, CZ - 5, slateTablet);
+  g.box(CX - 8, 18, CZ - 6, CX + 8, 56, CZ - 5, slateTablet, 'stone');
   for (let row = 0; row < 8; row += 1) {
-    g.box(CX - 5, 22 + row * 4, CZ - 6, CX + 5, 22 + row * 4, CZ - 6, stoneLight);
+    g.box(CX - 5, 22 + row * 4, CZ - 6, CX + 5, 22 + row * 4, CZ - 6, stoneLight, 'ashlar');
   }
 
   // 4. Upper inlaid 12-ray bronze solar almanac dial & projecting triangular sundial gnomon (Y = 40..59)
@@ -151,7 +152,7 @@ export function buildSolarAlmanacStele(id = entryId, ctx = {}) {
   for (const s of [-1, 1]) {
     const bx = CX + s * 13;
     const bz = CZ + 11;
-    g.box(bx - 2, 5, bz - 2, bx + 2, 11, bz + 2, plinthDark);
+    g.box(bx - 2, 5, bz - 2, bx + 2, 11, bz + 2, plinthDark, 'stone');
     g.box(bx - 3, 12, bz - 3, bx + 3, 14, bz + 3, bronzeDark, 'forged_metal');
     g.box(bx - 2, 14, bz - 2, bx + 2, 15, bz + 2, ironDark, 'forged_metal');
     g.box(bx - 1, 15, bz - 1, bx + 1, 15, bz + 1, solarCore, 'emissive_lamp');

@@ -84,7 +84,7 @@ function stampCartWheel(g, wx, cy, cz, radius, rimIron, woodCol, hubIron) {
       if (dist <= radius + 0.35 && dist >= radius - 1.5) {
         g.box(wx - 1, cy + dy, cz + dz, wx + 1, cy + dy, cz + dz, rimIron, 'forged_metal');
       } else if (dist < radius - 1.5 && dist >= radius - 3.6) {
-        g.box(wx - 1, cy + dy, cz + dz, wx + 1, cy + dy, cz + dz, woodCol);
+        g.box(wx - 1, cy + dy, cz + dz, wx + 1, cy + dy, cz + dz, woodCol, 'timber');
       }
     }
   }
@@ -92,9 +92,9 @@ function stampCartWheel(g, wx, cy, cz, radius, rimIron, woodCol, hubIron) {
     const ang = (i * Math.PI) / 4;
     const y1 = cy + Math.round(Math.sin(ang) * (radius - 2.2));
     const z1 = cz + Math.round(Math.cos(ang) * (radius - 2.2));
-    drawLineVoxel(g, wx, cy, cz, wx, y1, z1, 0, woodCol);
+    drawLineVoxel(g, wx, cy, cz, wx, y1, z1, 0, woodCol, 'timber');
   }
-  g.box(wx - 2, cy - 3, cz - 3, wx + 2, cy + 3, cz + 3, woodCol);
+  g.box(wx - 2, cy - 3, cz - 3, wx + 2, cy + 3, cz + 3, woodCol, 'timber');
   g.box(wx - 3, cy - 2, cz - 2, wx + 3, cy + 2, cz + 2, hubIron, 'forged_metal');
 }
 
@@ -125,39 +125,39 @@ export function buildExpeditionTwoWheelCart(id = entryId, ctx = {}) {
   stampCartWheel(g, wheelRX, wheelY, CZ, wheelR, ironDark, oakPlank, ironRust);
 
   // 2. Heavy timber axle, bolster & twin forward pulling shafts with grounded rest props
-  g.box(wheelLX + 2, wheelY - 2, CZ - 2, wheelRX - 2, wheelY + 1, CZ + 2, oakHeavy);
+  g.box(wheelLX + 2, wheelY - 2, CZ - 2, wheelRX - 2, wheelY + 1, CZ + 2, oakHeavy, 'timber');
   g.box(wheelLX + 1, wheelY - 1, CZ - 1, wheelRX - 1, wheelY, CZ + 1, ironDark, 'forged_metal');
 
   const bedY = 19;
   // Twin longitudinal bed rails extending forward into pulling handles (Z = 14..96)
-  g.box(CX - 18, bedY - 2, 14, CX - 15, bedY, 96, oakHeavy);
-  g.box(CX + 15, bedY - 2, 14, CX + 18, bedY, 96, oakHeavy);
+  g.box(CX - 18, bedY - 2, 14, CX - 15, bedY, 96, oakHeavy, 'timber');
+  g.box(CX + 15, bedY - 2, 14, CX + 18, bedY, 96, oakHeavy, 'timber');
   // Cross-yoke handle bar at front tip
-  g.box(CX - 18, bedY - 1, 93, CX + 18, bedY + 1, 95, oakPlank);
+  g.box(CX - 18, bedY - 1, 93, CX + 18, bedY + 1, 95, oakPlank, 'timber');
   g.box(CX - 19, bedY - 2, 92, CX - 14, bedY + 1, 96, ironDark, 'forged_metal');
   g.box(CX + 14, bedY - 2, 92, CX + 19, bedY + 1, 96, ironDark, 'forged_metal');
 
   // Front grounded timber support legs so parked cart sits stably at Y = 0
-  g.box(CX - 17, 0, 74, CX - 16, bedY - 2, 76, oakHeavy);
-  g.box(CX + 16, 0, 74, CX + 17, bedY - 2, 76, oakHeavy);
+  g.box(CX - 17, 0, 74, CX - 16, bedY - 2, 76, oakHeavy, 'timber');
+  g.box(CX + 16, 0, 74, CX + 17, bedY - 2, 76, oakHeavy, 'timber');
   g.box(CX - 18, 0, 73, CX - 15, 1, 77, ironDark, 'forged_metal');
   g.box(CX + 15, 0, 73, CX + 18, 1, 77, ironDark, 'forged_metal');
 
   // 3. Planked cargo bed & slatted expedition side rails (Z = 14..70)
-  g.box(CX - 18, bedY, 14, CX + 18, bedY + 1, 70, oakPlank);
+  g.box(CX - 18, bedY, 14, CX + 18, bedY + 1, 70, oakPlank, 'timber');
   // Corner posts & intermediate stakes
   for (const pz of [15, 32, 50, 69]) {
-    g.box(CX - 20, bedY, pz - 1, CX - 18, bedY + 13, pz + 1, oakHeavy);
-    g.box(CX + 18, bedY, pz - 1, CX + 20, bedY + 13, pz + 1, oakHeavy);
+    g.box(CX - 20, bedY, pz - 1, CX - 18, bedY + 13, pz + 1, oakHeavy, 'timber');
+    g.box(CX + 18, bedY, pz - 1, CX + 20, bedY + 13, pz + 1, oakHeavy, 'timber');
   }
   // Horizontal side rails & iron corner straps
   for (const ry of [bedY + 4, bedY + 9, bedY + 12]) {
-    g.box(CX - 20, ry, 14, CX - 18, ry + 1, 70, oakPlank);
-    g.box(CX + 18, ry, 14, CX + 20, ry + 1, 70, oakPlank);
+    g.box(CX - 20, ry, 14, CX - 18, ry + 1, 70, oakPlank, 'timber');
+    g.box(CX + 18, ry, 14, CX + 20, ry + 1, 70, oakPlank, 'timber');
   }
   // Front headboard & rear tailgate slats
-  g.box(CX - 19, bedY + 1, 69, CX + 19, bedY + 12, 71, oakHeavy);
-  g.box(CX - 19, bedY + 1, 13, CX + 19, bedY + 10, 15, oakHeavy);
+  g.box(CX - 19, bedY + 1, 69, CX + 19, bedY + 12, 71, oakHeavy, 'timber');
+  g.box(CX - 19, bedY + 1, 13, CX + 19, bedY + 10, 15, oakHeavy, 'timber');
   for (const cz of [14, 70]) {
     g.box(CX - 20, bedY + 1, cz - 1, CX - 18, bedY + 13, cz + 1, ironDark, 'forged_metal');
     g.box(CX + 18, bedY + 1, cz - 1, CX + 20, bedY + 13, cz + 1, ironDark, 'forged_metal');
@@ -173,52 +173,52 @@ export function buildExpeditionTwoWheelCart(id = entryId, ctx = {}) {
       const ax = CX + Math.round(Math.cos(rad) * archR);
       const ay = archBaseY + Math.round(Math.sin(rad) * (archR * 0.85));
       if (isHoop) {
-        g.box(ax, ay - 1, z, ax, ay, z, oakHeavy);
+        g.box(ax, ay - 1, z, ax, ay, z, oakHeavy, 'timber');
       }
-      g.box(ax, ay, z, ax, ay + 1, z, canvasCream);
+      g.box(ax, ay, z, ax, ay + 1, z, canvasCream, 'fabric');
     }
   }
   // Leather tie-down cords along canopy hem
   for (const tz of [18, 28, 38, 44]) {
-    g.box(CX - 20, archBaseY - 3, tz, CX - 19, archBaseY, tz, leatherStrap);
-    g.box(CX + 19, archBaseY - 3, tz, CX + 20, archBaseY, tz, leatherStrap);
+    g.box(CX - 20, archBaseY - 3, tz, CX - 19, archBaseY, tz, leatherStrap, 'fur');
+    g.box(CX + 19, archBaseY - 3, tz, CX + 20, archBaseY, tz, leatherStrap, 'fur');
   }
 
   // 5. Expedition cargo packed neatly inside the bed (zero loose floating parts)
   // Two standing oak provision barrels near rear-left
   for (const [bx, bz] of [[CX - 10, 24], [CX - 10, 38]]) {
-    g.box(bx - 5, bedY + 2, bz - 5, bx + 5, bedY + 17, bz + 5, barrelWood);
+    g.box(bx - 5, bedY + 2, bz - 5, bx + 5, bedY + 17, bz + 5, barrelWood, 'timber');
     g.box(bx - 6, bedY + 5, bz - 6, bx + 6, bedY + 6, bz + 6, ironDark, 'forged_metal');
     g.box(bx - 6, bedY + 13, bz - 6, bx + 6, bedY + 14, bz + 6, ironDark, 'forged_metal');
   }
   // Iron-bound provision crates on right and front
-  g.box(CX + 1, bedY + 2, 20, CX + 15, bedY + 14, 34, cratePine);
+  g.box(CX + 1, bedY + 2, 20, CX + 15, bedY + 14, 34, cratePine, 'timber');
   g.box(CX + 1, bedY + 2, 20, CX + 15, bedY + 3, 34, ironRust, 'forged_metal');
   g.box(CX + 1, bedY + 13, 20, CX + 15, bedY + 14, 34, ironRust, 'forged_metal');
 
-  g.box(CX - 14, bedY + 2, 48, CX + 2, bedY + 15, 65, cratePine);
-  g.box(CX - 14, bedY + 8, 48, CX + 2, bedY + 9, 65, leatherStrap);
+  g.box(CX - 14, bedY + 2, 48, CX + 2, bedY + 15, 65, cratePine, 'timber');
+  g.box(CX - 14, bedY + 8, 48, CX + 2, bedY + 9, 65, leatherStrap, 'fur');
 
   // Rolled olive canvas tent bedrolls & coiled hemp rope stacked at front-right
-  g.box(CX + 4, bedY + 2, 42, CX + 15, bedY + 10, 66, canvasOlive);
-  g.box(CX + 4, bedY + 2, 47, CX + 15, bedY + 10, 48, leatherStrap);
-  g.box(CX + 4, bedY + 2, 59, CX + 15, bedY + 10, 60, leatherStrap);
+  g.box(CX + 4, bedY + 2, 42, CX + 15, bedY + 10, 66, canvasOlive, 'fabric');
+  g.box(CX + 4, bedY + 2, 47, CX + 15, bedY + 10, 48, leatherStrap, 'fur');
+  g.box(CX + 4, bedY + 2, 59, CX + 15, bedY + 10, 60, leatherStrap, 'fur');
   // Coiled hemp rope ring resting atop front crate
   for (let a = 0; a < 24; a += 1) {
     const ang = (a * Math.PI * 2) / 24;
     const rx = CX - 6 + Math.round(Math.cos(ang) * 4);
     const rz = 56 + Math.round(Math.sin(ang) * 4);
-    g.box(rx - 1, bedY + 16, rz - 1, rx + 1, bedY + 18, rz + 1, ropeHemp);
+    g.box(rx - 1, bedY + 16, rz - 1, rx + 1, bedY + 18, rz + 1, ropeHemp, 'fabric');
   }
 
   // 6. Strapped iron pickaxe along the right exterior rail & warm brass camp lantern on front hoop
-  drawLineVoxel(g, CX + 21, bedY + 5, 48, CX + 21, bedY + 9, 68, 0, oakPlank);
+  drawLineVoxel(g, CX + 21, bedY + 5, 48, CX + 21, bedY + 9, 68, 0, oakPlank, 'timber');
   drawLineVoxel(g, CX + 21, bedY + 5, 66, CX + 21, bedY + 13, 68, 0, ironDark, 'forged_metal');
   // Brass expedition lantern hanging from front canopy arch apex
   g.box(CX - 1, archBaseY + 11, 45, CX + 1, archBaseY + 15, 47, ironDark, 'forged_metal');
-  g.box(CX - 2, archBaseY + 9, 44, CX + 2, archBaseY + 11, 48, brassLamp, 'forged_metal');
-  g.box(CX - 1, archBaseY + 4, 45, CX + 1, archBaseY + 9, 47, lampGlow, 'emissive_lamp');
-  g.box(CX - 2, archBaseY + 3, 44, CX + 2, archBaseY + 4, 48, brassLamp, 'forged_metal');
+  g.box(CX - 2, archBaseY + 9, 44, CX + 2, archBaseY + 11, 48, brassLamp, 'brass');
+  g.box(CX - 1, archBaseY + 4, 45, CX + 1, archBaseY + 9, 47, lampGlow, 'emissive_rune');
+  g.box(CX - 2, archBaseY + 3, 44, CX + 2, archBaseY + 4, 48, brassLamp, 'brass');
 
   ctx.inspectGrid?.(g, 'root');
   const handle = finish(id, g, effectiveCtx, {

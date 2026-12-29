@@ -277,27 +277,27 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(GRID_SX, GRID_SY, GRID_SZ, VOXEL_SIZE_METERS);
 
   // 1. Moisture-proof stepped dark walnut plinth base flush at Y = 0 (y = 0..7)
-  g.box(5, 0, 6, 127, 4, 42, P.plinthDark);
+  g.box(5, 0, 6, 127, 4, 42, P.plinthDark, 'timber');
   g.clearBox(10, 0, 41, 122, 2, 42);
-  g.box(6, 5, 7, 126, 7, 41, P.walnutDark);
+  g.box(6, 5, 7, 126, 7, 41, P.walnutDark, 'timber');
 
   // 2. Lower base cabinet (x = 7..125, y = 8..36, z = 8..40) with double-leaf doors & twin folio drawers
-  g.box(7, 8, 8, 125, 36, 40, P.walnutMain);
+  g.box(7, 8, 8, 125, 36, 40, P.walnutMain, 'timber');
   // Left & center twin coffered cabinet doors (x = 12..46 & x = 50..84)
   for (const [dx0, dx1] of [
     [12, 46],
     [50, 84],
   ]) {
-    g.box(dx0, 10, 40, dx1, 34, 41, P.walnutDark);
+    g.box(dx0, 10, 40, dx1, 34, 41, P.walnutDark, 'timber');
     if (isHighDetail) {
       g.clearBox(dx0 + 3, 13, 41, dx1 - 3, 31, 41);
-      g.box(dx0 + 5, 15, 41, dx1 - 5, 29, 41, P.walnutWarm);
+      g.box(dx0 + 5, 15, 41, dx1 - 5, 29, 41, P.walnutWarm, 'timber');
     }
     // Forged brass door pull handle & keyhole
     const handleX = dx0 === 12 ? dx1 - 4 : dx0 + 4;
-    g.box(handleX - 1, 20, 41, handleX + 1, 26, 42, P.brassBright);
+    g.box(handleX - 1, 20, 41, handleX + 1, 26, 42, P.brassBright, 'brass');
     if (isHighDetail) {
-      g.set(handleX, 23, 42, P.ironDark);
+      g.set(handleX, 23, 42, P.ironDark, 'iron');
     }
   }
   // Right lower bay: two stacked folio drawers with bowed brass pulls (x = 89..120)
@@ -305,22 +305,22 @@ export function build(id = entryId, ctx = {}) {
     [10, 21],
     [23, 34],
   ]) {
-    g.box(89, dy0, 40, 120, dy1, 41, P.walnutDark);
+    g.box(89, dy0, 40, 120, dy1, 41, P.walnutDark, 'timber');
     const dMidY = Math.round((dy0 + dy1) / 2);
-    g.box(101, dMidY - 1, 41, 108, dMidY + 1, 42, P.brassBright);
+    g.box(101, dMidY - 1, 41, 108, dMidY + 1, 42, P.brassBright, 'brass');
     if (isHighDetail) {
       g.clearBox(102, dMidY, 42, 107, dMidY, 42);
     }
   }
 
   // Overhanging waist reading & scroll-unrolling ledge (y = 37..39, top = 0.640m)
-  g.box(5, 37, 6, 127, 39, 43, P.walnutWarm);
+  g.box(5, 37, 6, 127, 39, 43, P.walnutWarm, 'timber');
   if (isHighDetail) {
     g.clearBox(5, 37, 43, 127, 37, 43);
   }
 
   // 3. Upper tall bookcase carcass (x = 7..125, y = 40..123, z = 8..36)
-  g.box(7, 40, 8, 125, 123, 36, P.walnutMain);
+  g.box(7, 40, 8, 125, 123, 36, P.walnutMain, 'timber');
 
   // Truly hollow out Left & Center wide book bays (x = 12..45 & x = 50..83, y = 40..121, z = 12..36)
   g.clearBox(12, 40, 12, 45, 121, 36);
@@ -328,12 +328,12 @@ export function build(id = entryId, ctx = {}) {
 
   // Install four crisp empty walnut bookshelves across both left & center bays (creating 4 spacious tiers)
   for (const sy of [40, 60, 80, 100]) {
-    g.box(12, sy, 12, 45, sy + 1, 35, P.walnutWarm);
-    g.box(50, sy, 12, 83, sy + 1, 35, P.walnutWarm);
+    g.box(12, sy, 12, 45, sy + 1, 35, P.walnutWarm, 'timber');
+    g.box(50, sy, 12, 83, sy + 1, 35, P.walnutWarm, 'timber');
     if (isHighDetail) {
       // Dark walnut front lip molding on each shelf edge
-      g.box(12, sy, 35, 45, sy + 1, 36, P.walnutDark);
-      g.box(50, sy, 35, 83, sy + 1, 36, P.walnutDark);
+      g.box(12, sy, 35, 45, sy + 1, 36, P.walnutDark, 'timber');
+      g.box(50, sy, 35, 83, sy + 1, 36, P.walnutDark, 'timber');
     }
   }
 
@@ -341,7 +341,7 @@ export function build(id = entryId, ctx = {}) {
   g.clearBox(88, 40, 12, 119, 121, 36);
   // Horizontal divider shelves splitting scroll bay into 3 stacked lattice modules
   for (const ry of [40, 67, 94]) {
-    g.box(88, ry, 12, 119, ry + 1, 35, P.walnutWarm);
+    g.box(88, ry, 12, 119, ry + 1, 35, P.walnutWarm, 'timber');
   }
   // Diagonal X-cross cedar scroll pigeonhole partitions inside each of the 3 modules
   for (const yBase of [42, 69, 96]) {
@@ -350,45 +350,45 @@ export function build(id = entryId, ctx = {}) {
       const dxB = 118 - Math.round((step / 24) * 29);
       const py = yBase + step;
       if (py <= yBase + 24) {
-        g.box(dxA, py, 13, Math.min(119, dxA + 1), py, 34, P.cedarLattice);
-        g.box(Math.max(88, dxB - 1), py, 13, dxB, py, 34, P.cedarLattice);
+        g.box(dxA, py, 13, Math.min(119, dxA + 1), py, 34, P.cedarLattice, 'timber');
+        g.box(Math.max(88, dxB - 1), py, 13, dxB, py, 34, P.cedarLattice, 'timber');
       }
     }
   }
 
   // Four carved fluted vertical pilasters framing the front of the bookcase (y = 40..123)
   for (const px of [7, 46, 84, 120]) {
-    g.box(px, 40, 35, px + 4, 123, 37, P.walnutDark);
+    g.box(px, 40, 35, px + 4, 123, 37, P.walnutDark, 'timber');
     if (isHighDetail) {
       g.clearBox(px + 1, 45, 37, px + 1, 118, 37);
       g.clearBox(px + 3, 45, 37, px + 3, 118, 37);
       // Brass capital rings at top & bottom of each pilaster
-      g.box(px, 41, 36, px + 4, 42, 38, P.brassDeep);
-      g.box(px, 120, 36, px + 4, 121, 38, P.brassDeep);
+      g.box(px, 41, 36, px + 4, 42, 38, P.brassDeep, 'brass');
+      g.box(px, 120, 36, px + 4, 121, 38, P.brassDeep, 'brass');
     }
   }
 
   // 5. Classical molded crown cornice pediment & brass library catalog plaque (y = 122..135)
-  g.box(6, 123, 7, 126, 127, 38, P.walnutDark);
-  g.box(4, 128, 5, 128, 131, 40, P.plinthDark);
+  g.box(6, 123, 7, 126, 127, 38, P.walnutDark, 'timber');
+  g.box(4, 128, 5, 128, 131, 40, P.plinthDark, 'timber');
   // Central stepped scholar's pediment crest
-  g.box(44, 132, 8, 88, 133, 38, P.walnutDark);
-  g.box(52, 134, 10, 80, 135, 36, P.walnutWarm);
+  g.box(44, 132, 8, 88, 133, 38, P.walnutDark, 'timber');
+  g.box(52, 134, 10, 80, 135, 36, P.walnutWarm, 'timber');
   if (isHighDetail) {
     // Classical dentil tooth blocks tucked beneath front cornice overhang
     for (let dx = 8; dx <= 122; dx += 4) {
-      g.box(dx, 126, 38, dx + 1, 127, 39, P.walnutWarm);
+      g.box(dx, 126, 38, dx + 1, 127, 39, P.walnutWarm, 'timber');
     }
   }
 
   // Engraved brass library index plaque on center frieze (x = 48..84, y = 123..128, z = 38..40)
-  g.box(48, 123, 38, 84, 128, 39, P.ironDark);
-  g.box(50, 124, 39, 82, 127, 40, P.plaqueBrass);
+  g.box(48, 123, 38, 84, 128, 39, P.ironDark, 'iron');
+  g.box(50, 124, 39, 82, 127, 40, P.plaqueBrass, 'brass');
   if (isHighDetail) {
-    g.set(49, 124, 39, P.brassBright);
-    g.set(83, 124, 39, P.brassBright);
-    g.set(49, 127, 39, P.brassBright);
-    g.set(83, 127, 39, P.brassBright);
+    g.set(49, 124, 39, P.brassBright, 'brass');
+    g.set(83, 124, 39, P.brassBright, 'brass');
+    g.set(49, 127, 39, P.brassBright, 'brass');
+    g.set(83, 127, 39, P.brassBright, 'brass');
   }
 
   ctx.inspectGrid?.(g, 'root');

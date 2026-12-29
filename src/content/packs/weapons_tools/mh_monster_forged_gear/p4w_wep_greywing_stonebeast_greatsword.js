@@ -38,8 +38,12 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'stone';
+const MAT_CLAW = 'plaster';
+const MAT_FEATHER = 'feather';
+const MAT_LEATHER = 'fur';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
 
 // 22 阶青灰岩甲、石化飞羽、锻钢刃口、浅金石纹与粗革色板（全整数 RGB）
 const PAL = Object.freeze({
@@ -131,7 +135,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // 网格尺寸：X=58 (0.725m), Y=130 (1.625m), Z=20 (0.25m)
-  const g = _w7CraftPaint(grid(58, 130, 20, VS));
+  const rawG = grid(58, 130, 20, VS);
+  rawG.materialKeys = ['stone'];
+  rawG._matIndexByKey = new Map([['stone', 1]]);
+  const g = _w7CraftPaint(rawG, 'ashlar');
   const cx = 29;
   const cz = 10;
 
@@ -148,7 +155,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (dx * dx + dz * dz <= r * r + 0.15) {
           const isVein = Math.abs(dx) === 0 || (Math.abs(dy) <= 1 && Math.abs(dz) >= 2);
           const col = isVein ? PAL.goldVein : ((dx + y) & 1) === 0 ? PAL.stoneSlate : PAL.stoneDark;
-          setSafe(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+          setSafe(g, cx + dx, y, cz + dz, col, isVein ? MAT_BRASS : MAT_SOLID);
         }
       }
     }
@@ -163,7 +170,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     ],
     (seg, t) => (seg === 0 ? 2.1 - t * 0.5 : 1.5 - t * 0.5),
     (x, y) => (y <= 1 ? PAL.clawTip : y <= 3 ? PAL.stonePale : PAL.clawBase),
-    MAT_SOLID
+    (x, y) => (y <= 1 ? MAT_CLAW : MAT_SOLID)
   );
   for (const side of [-1, 1]) {
     fillTube(
@@ -176,14 +183,14 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       (seg, t) => (seg === 0 ? 1.5 : seg === 1 ? 1.35 : 1.0 - t * 0.25),
       (x, y) => (y <= 2 ? PAL.clawTip : y <= 5 ? PAL.stoneAsh : PAL.stoneDark),
-      MAT_SOLID
+      (x, y) => (y <= 2 ? MAT_CLAW : MAT_SOLID)
     );
   }
   // 剑首铁箍座
   for (let dx = -3; dx <= 3; dx += 1) {
     for (let dz = -2; dz <= 2; dz += 1) {
       if ((dx * dx) / 9 + (dz * dz) / 4 <= 1.05) {
-        setSafe(g, cx + dx, 10, cz + dz, Math.abs(dx) >= 2 ? PAL.goldDeep : PAL.steelDark, MAT_FORGED);
+        setSafe(g, cx + dx, 10, cz + dz, Math.abs(dx) >= 2 ? PAL.goldDeep : PAL.steelDark, Math.abs(dx) >= 2 ? MAT_BRASS : MAT_FORGED);
         setSafe(g, cx + dx, 11, cz + dz, PAL.steelMid, MAT_FORGED);
       }
     }
@@ -202,8 +209,9 @@ export function build(idOrCtx = {}, maybeCtx) {
         const norm = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
         if (norm > 1.05) continue;
         if (isMidBand || isBolster) {
-          const col = (dx === 0 || dz === 0) && norm > 0.65 ? PAL.goldDeep : PAL.steelDark;
-          setSafe(g, cx + dx, y, cz + dz, col, MAT_FORGED);
+          const isGold = (dx === 0 || dz === 0) && norm > 0.65;
+          const col = isGold ? PAL.goldDeep : PAL.steelDark;
+          setSafe(g, cx + dx, y, cz + dz, col, isGold ? MAT_BRASS : MAT_FORGED);
         } else {
           const ribA = (y + dx + dz) % 4 === 0;
           const ribB = (y - dx + dz + 16) % 4 === 0;
@@ -214,7 +222,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             : ribB
             ? PAL.leatherMid
             : PAL.leatherDark;
-          setSafe(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+          setSafe(g, cx + dx, y, cz + dz, col, MAT_LEATHER);
         }
       }
     }
@@ -234,7 +242,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const onFrame = ax >= hw - 1 || y === 34 || y === 43;
         const onGoldSigil = az === hd && ((ax === 0 && Math.abs(y - 38) <= 3) || (Math.abs(y - 38) === 0 && ax <= 2) || (ax === 1 && Math.abs(y - 38) === 1));
         if (onGoldSigil) {
-          setSafe(g, cx + dx, y, cz + dz, ax === 0 && y === 38 ? PAL.goldBright : PAL.goldVein, MAT_FORGED);
+          setSafe(g, cx + dx, y, cz + dz, ax === 0 && y === 38 ? PAL.goldBright : PAL.goldVein, MAT_BRASS);
         } else if (onFrame) {
           setSafe(g, cx + dx, y, cz + dz, PAL.steelMid, MAT_FORGED);
         } else {
@@ -256,7 +264,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       2.6,
       (x, y) => (Math.abs(y - 40) <= 1 ? PAL.bronzeDark : PAL.steelDark),
-      MAT_FORGED
+      (x, y) => (Math.abs(y - 40) <= 1 ? MAT_BRASS : MAT_FORGED)
     );
 
     // 上层主飞羽（最外展、微微上扬）
@@ -274,7 +282,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (seg >= 1) return ((Math.round(x) + Math.round(y)) % 3 === 0) ? PAL.stoneAsh : PAL.stonePale;
         return PAL.stoneMid;
       },
-      MAT_SOLID
+      MAT_FEATHER
     );
 
     // 中层次飞羽（平行错落展开）
@@ -287,7 +295,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       (seg, t) => (seg === 0 ? 2.2 - t * 0.4 : 1.7 - t * 0.8),
       (x, y, z, seg, t) => (seg === 1 && t > 0.5 ? PAL.stonePale : PAL.stoneSlate),
-      MAT_SOLID
+      MAT_FEATHER
     );
 
     // 下层短覆羽（微向下护指）
@@ -300,7 +308,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       (seg, t) => (seg === 0 ? 1.8 - t * 0.3 : 1.3 - t * 0.6),
       (x, y, z, seg, t) => (seg === 1 && t > 0.4 ? PAL.stoneAsh : PAL.stoneDark),
-      MAT_SOLID
+      MAT_FEATHER
     );
 
     // 翼脊浅金石纹镶线
@@ -312,7 +320,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       0.85,
       PAL.goldVein,
-      MAT_FORGED
+      MAT_BRASS
     );
     fillTube(
       g,
@@ -322,12 +330,12 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       0.85,
       PAL.goldVein,
-      MAT_FORGED
+      MAT_BRASS
     );
   }
 
   // ---------------------------------------------------------------------------
-  // 4. 灰岩羽翼状锯齿大剑刃：青灰岩甲羽脊 + 锻钢双刃（metallic_forged）+ 浅金石纹嵌槽
+  // 4. 灰岩羽翼状锯齿大剑刃：青灰岩甲羽脊 + 锻钢双刃（forged_metal）+ 浅金石纹嵌槽
   // ---------------------------------------------------------------------------
   for (let y = 41; y <= 125; y += 1) {
     const hw = bladeHalfWidth(y);
@@ -355,7 +363,7 @@ export function build(idOrCtx = {}, maybeCtx) {
 
         if (onGoldGroove) {
           const gCol = segY === 4 || segY === 5 ? PAL.goldBright : segY === 0 ? PAL.goldDeep : PAL.goldVein;
-          setSafe(g, cx + dx, y, cz + dz, gCol, MAT_FORGED);
+          setSafe(g, cx + dx, y, cz + dz, gCol, MAT_BRASS);
           continue;
         }
 
@@ -379,7 +387,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           continue;
         }
 
-        // 锻钢双刃口（metallic_forged）
+        // 锻钢双刃口（forged_metal）
         let mCol = PAL.steelMid;
         if (fromEdge === 0) {
           mCol = PAL.edgeSilver;
@@ -440,7 +448,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

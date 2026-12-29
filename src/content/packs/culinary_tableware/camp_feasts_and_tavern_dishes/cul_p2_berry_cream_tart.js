@@ -66,7 +66,7 @@ function buildPorcelainPlate(g, pal, isLod1) {
     for (let dx = -15; dx <= 15; dx += 1) {
       const r = Math.hypot(dx, dz);
       if (r >= 10.6 && r <= 14.4) {
-        g.set(CX + dx, 0, CZ + dz, pal.porcelainWarm(CX + dx, 0, CZ + dz), 'glazed_ceramic');
+        g.set(CX + dx, 0, CZ + dz, pal.porcelainWarm(CX + dx, 0, CZ + dz), 'glaze');
       }
     }
   }
@@ -81,7 +81,7 @@ function buildPorcelainPlate(g, pal, isLod1) {
       [2, 19.6],
     ],
     pal.porcelain,
-    'glazed_ceramic'
+    'glaze'
   );
 
   // Subtle champagne-gold inner fillet ring on plate floor at gy = 2
@@ -89,7 +89,7 @@ function buildPorcelainPlate(g, pal, isLod1) {
     for (let dx = -19; dx <= 19; dx += 1) {
       const r = Math.hypot(dx, dz);
       if (r >= 16.9 && r <= 17.8) {
-        g.set(CX + dx, 2, CZ + dz, pal.laceGold(CX + dx, 2, CZ + dz), 'gilded_trim');
+        g.set(CX + dx, 2, CZ + dz, pal.laceGold(CX + dx, 2, CZ + dz), 'brass');
       }
     }
   }
@@ -112,9 +112,9 @@ function buildPorcelainPlate(g, pal, isLod1) {
         if (!isEyelet) {
           const isRimBead = r >= rOuter3 - 0.85;
           if (isRimBead) {
-            g.set(CX + dx, 3, CZ + dz, pal.porcelainRim(CX + dx, 3, CZ + dz), 'glazed_ceramic');
+            g.set(CX + dx, 3, CZ + dz, pal.porcelainRim(CX + dx, 3, CZ + dz), 'glaze');
           } else {
-            g.set(CX + dx, 3, CZ + dz, pal.porcelain(CX + dx, 3, CZ + dz), 'glazed_ceramic');
+            g.set(CX + dx, 3, CZ + dz, pal.porcelain(CX + dx, 3, CZ + dz), 'glaze');
           }
         }
       }
@@ -123,9 +123,9 @@ function buildPorcelainPlate(g, pal, isLod1) {
       if (r >= 19.8 && r <= rOuter4) {
         const isOuterGilt = r >= rOuter4 - 0.95;
         if (isOuterGilt) {
-          g.set(CX + dx, 4, CZ + dz, pal.laceGold(CX + dx, 4, CZ + dz), 'gilded_trim');
+          g.set(CX + dx, 4, CZ + dz, pal.laceGold(CX + dx, 4, CZ + dz), 'brass');
         } else if (!isLod1 && lobe > 0.35 && r >= 20.2 && r <= 20.9) {
-          g.set(CX + dx, 4, CZ + dz, pal.porcelainRim(CX + dx, 4, CZ + dz), 'glazed_ceramic');
+          g.set(CX + dx, 4, CZ + dz, pal.porcelainRim(CX + dx, 4, CZ + dz), 'glaze');
         }
       }
     }
@@ -289,7 +289,7 @@ function stampStrawberry(g, cx, cy, cz, angle, scale, pal, isLod1, withCalyx) {
           col = pal.berrySeed(gx, gy, gz);
         }
 
-        g.set(gx, gy, gz, col, 'glazed_ceramic');
+        g.set(gx, gy, gz, col, 'glaze');
       }
     }
   }
@@ -298,10 +298,10 @@ function stampStrawberry(g, cx, cy, cz, angle, scale, pal, isLod1, withCalyx) {
   if (withCalyx) {
     const hx = cx - ca * (len * 0.72);
     const hz = cz - sa * (len * 0.72);
-    g.ellipsoid(hx, cy + 0.6, hz, 1.05, 0.75, 1.05, pal.mintDark);
+    g.ellipsoid(hx, cy + 0.6, hz, 1.05, 0.75, 1.05, pal.mintDark, 'foliage');
     if (!isLod1) {
-      g.set(hx - sa * 1.1, cy + 1.0, hz + ca * 1.1, pal.mintMid(hx, cy + 1, hz));
-      g.set(hx + sa * 1.1, cy + 1.0, hz - ca * 1.1, pal.mintMid(hx, cy + 1, hz));
+      g.set(hx - sa * 1.1, cy + 1.0, hz + ca * 1.1, pal.mintMid(hx, cy + 1, hz), 'foliage');
+      g.set(hx + sa * 1.1, cy + 1.0, hz - ca * 1.1, pal.mintMid(hx, cy + 1, hz), 'foliage');
     }
   }
 }
@@ -328,14 +328,14 @@ function stampBlueberry(g, cx, cy, cz, r, pal, isLod1) {
         } else if (dy < 0) {
           col = pal.blueberryDeep(gx, gy, gz);
         }
-        g.set(gx, gy, gz, col, 'glazed_ceramic');
+        g.set(gx, gy, gz, col, 'glaze');
       }
     }
   }
 
   // Dark calyx dimple at crown in LOD0
   if (!isLod1) {
-    g.set(cx, cy + Math.round(r * 0.8), cz, pal.blueberryDeep(cx, cy + 1, cz), 'glazed_ceramic');
+    g.set(cx, cy + Math.round(r * 0.8), cz, pal.blueberryDeep(cx, cy + 1, cz), 'glaze');
   }
 }
 
@@ -367,7 +367,7 @@ function stampRaspberry(g, cx, cy, cz, pal, isLod1) {
  * Stamps a glossy blackberry drupelet cluster (dark plum-obsidian, never black 0).
  */
 function stampBlackberry(g, cx, cy, cz, pal, isLod1) {
-  g.ellipsoid(cx, cy + 0.7, cz, 1.85, 1.65, 1.85, pal.blackberryDark, 'glazed_ceramic');
+  g.ellipsoid(cx, cy + 0.7, cz, 1.85, 1.65, 1.85, pal.blackberryDark, 'glaze');
   const offsets = isLod1
     ? [
         [1.1, 1.1, 0],
@@ -389,7 +389,7 @@ function stampBlackberry(g, cx, cy, cz, pal, isLod1) {
   for (let i = 0; i < offsets.length; i += 1) {
     const [ox, oy, oz] = offsets[i];
     const col = i >= offsets.length - 3 ? pal.blackberryPlum : pal.blackberryMid;
-    g.set(cx + ox, cy + oy, cz + oz, col(cx + ox, cy + oy, cz + oz), 'glazed_ceramic');
+    g.set(cx + ox, cy + oy, cz + oz, col(cx + ox, cy + oy, cz + oz), 'glaze');
   }
 }
 
@@ -460,7 +460,8 @@ function buildCenterMintCrown(g, pal, isLod1) {
       [CX, 15, CZ],
     ],
     pal.mintDark,
-    0
+    0,
+    'foliage'
   );
 
   // 4 radiating, gently cupped bright mint leaves
@@ -501,7 +502,7 @@ function buildCenterMintCrown(g, pal, isLod1) {
         } else if (t > 0.55 || Math.abs(w) >= halfW - 0.5) {
           col = pal.mintBright(gx, gy, gz);
         }
-        g.set(gx, gy, gz, col);
+        g.set(gx, gy, gz, col, 'foliage');
       }
     }
   }
@@ -515,7 +516,8 @@ function buildCenterMintCrown(g, pal, isLod1) {
       [CX + 2, 17, CZ + 1],
     ],
     pal.mintBright,
-    0
+    0,
+    'foliage'
   );
   strand(
     g,
@@ -525,7 +527,8 @@ function buildCenterMintCrown(g, pal, isLod1) {
       [CX - 2, 17, CZ - 1],
     ],
     pal.mintBright,
-    0
+    0,
+    'foliage'
   );
 }
 
@@ -563,6 +566,8 @@ function applyPowderedSugarDusting(g, pal, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
 
   const pal = {
     porcelain: paint('glaze', 0xf6f0e4),

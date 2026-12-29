@@ -110,7 +110,10 @@ export function build(id = entryId, ctx = {}) {
       if (oct <= 30) g.box(CX + i, 11, CZ + j, CX + i, 15, CZ + j, paleAshlar, 'ashlar');
     }
   }
-  relief(g, CX - 10, 6, CZ + 36, 20, 4, giltBronze, 'brass');
+  for (let i = 0; i < 2; i += 1) {
+    const x = CX - 10 + i, y = 6 + i, z = CZ + 36 + i, w = 20 - 2 * i, h = 4 - 2 * i;
+    strand(g, [[x, y, z], [x + w, y, z], [x + w, y + h, z], [x, y + h, z], [x, y, z]], giltBronze, 0, 'brass');
+  }
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       lathe(g, CX + sx * 25, CZ + sz * 25, [[10, 3.0], [16, 2.2], [20, 3.2], [23, 1.2]], giltBronze, 'brass');

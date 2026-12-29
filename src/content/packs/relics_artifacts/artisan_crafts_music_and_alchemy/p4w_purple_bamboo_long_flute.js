@@ -39,9 +39,10 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'timber';
+const MAT_FORGED = 'brass';
+const MAT_CRYSTAL = 'glaze';
+const MAT_SILK = 'silk';
 
 // 21 阶紫竹斑纹、玄黑缠丝、白玉笛头、鎏金调音箍与朱红金丝流苏色板（全整数 RGB）
 const PAL = Object.freeze({
@@ -119,7 +120,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // 网格尺寸：X=112 (0.875m), Y=14 (0.109m), Z=36 (0.281m)
-  const g = _w7CraftPaint(grid(112, 14, 36, VS));
+  const g = grid(112, 14, 36, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
+  _w7CraftPaint(g, 'timber');
   const cy = 4; // 笛身横卧高度中心，外半径 ~3.6 使竹节与玉头自然触地 y = 0
   const cz = 10;
 
@@ -225,7 +229,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else if (isSilkWrap) {
           // 节间玄黑丝线缠箍
           const sCol = (x & 1) === 0 ? PAL.silkBlack : dy > 1 ? PAL.silkSheen : PAL.silkCharcoal;
-          setSafe(g, x, vy, vz, sCol, MAT_SOLID);
+          setSafe(g, x, vy, vz, sCol, MAT_SILK);
         } else {
           // 老紫竹自然斑纹与竹节高光
           const mottle = ((x * 5 + dy * 7 + dz * 11) & 15);
@@ -260,7 +264,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     ],
     1.15,
     (x, y, z, seg) => (seg === 0 ? PAL.tasselCrimson : PAL.tasselBright),
-    MAT_SOLID
+    MAT_SILK
   );
 
   // 镂空菱形朱红盘长中国结（中心 x=84, y=1..2, z=cz+13）
@@ -279,10 +283,10 @@ export function build(idOrCtx = {}, maybeCtx) {
           : ((dx + dz) & 1) === 0
           ? PAL.tasselBright
           : PAL.tasselCrimson;
-      setSafe(g, knotX + dx, 0, knotZ + dz, PAL.tasselDeep, MAT_SOLID);
-      setSafe(g, knotX + dx, 1, knotZ + dz, kCol, MAT_SOLID);
+      setSafe(g, knotX + dx, 0, knotZ + dz, PAL.tasselDeep, MAT_SILK);
+      setSafe(g, knotX + dx, 1, knotZ + dz, kCol, m === 0 ? MAT_FORGED : MAT_SILK);
       if (m <= 2) {
-        setSafe(g, knotX + dx, 2, knotZ + dz, PAL.tasselCoral, MAT_SOLID);
+        setSafe(g, knotX + dx, 2, knotZ + dz, PAL.tasselCoral, MAT_SILK);
       }
     }
   }
@@ -295,7 +299,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     ],
     1.1,
     PAL.tasselCrimson,
-    MAT_SOLID
+    MAT_SILK
   );
 
   // 结下白玉平安扣（环状半透白玉，中心 x=77, z=cz+17）
@@ -354,7 +358,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (y === 0) return PAL.tasselDeep;
         return (si + seg) % 2 === 0 ? PAL.tasselBright : PAL.tasselCrimson;
       },
-      MAT_SOLID
+      MAT_SILK
     );
   }
 
@@ -377,7 +381,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

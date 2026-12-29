@@ -96,7 +96,7 @@ function buildCarvingPlatter(g, pal) {
 
         // Subtle roast jus sheen pooling along the floor of the juice trench at gy = 3
         if (y === 3 && d <= -3.1 && d >= -4.6) {
-          g.set(x, y, z, pal.roastJus(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.roastJus(x, y, z), 'glaze');
           continue;
         }
 
@@ -113,7 +113,7 @@ function buildCarvingPlatter(g, pal) {
           colorFn = pal.walnutWarm;
         }
 
-        g.set(x, y, z, colorFn(x, y, z), 1);
+        g.set(x, y, z, colorFn(x, y, z), 'timber');
       }
     }
   }
@@ -132,9 +132,9 @@ function buildCarvingPlatter(g, pal) {
       for (let ox = -1; ox <= 1; ox += 1) {
         if (Math.hypot(ox, oz) <= 1.2) {
           const isCenter = ox === 0 && oz === 0;
-          g.set(px + ox, 4, pz + oz, (isCenter ? pal.brassBright : pal.brassMid)(px + ox, 4, pz + oz), 'glazed_ceramic');
+          g.set(px + ox, 4, pz + oz, (isCenter ? pal.brassBright : pal.brassMid)(px + ox, 4, pz + oz), 'brass');
           if (isCenter) {
-            g.set(px, 5, pz, pal.brassBright(px, 5, pz), 'glazed_ceramic');
+            g.set(px, 5, pz, pal.brassBright(px, 5, pz), 'brass');
           }
         }
       }
@@ -181,7 +181,7 @@ function buildRoastChicken(g, pal, isLod1) {
         // Honey-golden crispy skin shading: deepest roast mahogany along the high breast ridge
         const h = hash2D(x * 3 + y, z * 5 - y, 41);
         let colorFn = pal.skinGolden;
-        let mat = 'glazed_ceramic';
+        let mat = 'glaze';
 
         if (dy >= 5.5 && Math.abs(dz) < 5.5) {
           colorFn = h > 0.55 ? pal.skinMahogany : pal.skinAmber;
@@ -211,7 +211,7 @@ function buildRoastChicken(g, pal, isLod1) {
       [bx - 4, 10.6, bz + side * 12.0],
       [bx + 1, 9.2, bz + side * 11.8],
     ];
-    strand(g, wingUpper, pal.skinAmber, 2.1, 'glazed_ceramic');
+    strand(g, wingUpper, pal.skinAmber, 2.1, 'glaze');
 
     // Folded wingtip tucked back under the shoulder
     const wingTip = [
@@ -219,7 +219,7 @@ function buildRoastChicken(g, pal, isLod1) {
       [bx - 3, 7.6, bz + side * 11.6],
       [bx - 9, 8.2, bz + side * 10.4],
     ];
-    strand(g, wingTip, pal.skinMahogany, 1.35, 'glazed_ceramic');
+    strand(g, wingTip, pal.skinMahogany, 1.35, 'glaze');
   }
 
   // 3. Plump thighs & raised crossed drumsticks with pale exposed knuckle bones
@@ -233,7 +233,7 @@ function buildRoastChicken(g, pal, isLod1) {
       4.8,
       3.8,
       pal.skinHoney,
-      'glazed_ceramic'
+      'glaze'
     );
 
     // Meaty lower drumstick curving upward and inward toward the rear
@@ -243,8 +243,8 @@ function buildRoastChicken(g, pal, isLod1) {
       [bx + 15.5, 19.6, bz + side * 5.8],
       [bx + 17.6, 22.0, bz + side * 3.8],
     ];
-    strand(g, drumMeat.slice(0, 3), pal.skinAmber, 2.35, 'glazed_ceramic');
-    strand(g, drumMeat.slice(2), pal.skinMahogany, 1.65, 'glazed_ceramic');
+    strand(g, drumMeat.slice(0, 3), pal.skinAmber, 2.35, 'glaze');
+    strand(g, drumMeat.slice(2), pal.skinMahogany, 1.65, 'glaze');
 
     // Exposed roasted ankle bone shaft & pale knuckle knob
     const bonePts = [
@@ -264,7 +264,7 @@ function buildRoastChicken(g, pal, isLod1) {
     [bx + 18.0, 21.6, bz],
     [bx + 18.2, 22.5, bz - 3.6],
   ];
-  strand(g, ankleTie, pal.twineLight, 0.55, 1);
+  strand(g, ankleTie, pal.twineLight, 0.55, 'fabric');
 
   // Mid-body trussing cord cinching the wings and thighs snugly
   for (const xTie of [bx - 4, bx + 5]) {
@@ -275,7 +275,7 @@ function buildRoastChicken(g, pal, isLod1) {
       const ty = 8.0 + Math.sin(ang) * 12.4;
       tiePts.push([xTie, ty, tz]);
     }
-    strand(g, tiePts, pal.twineDark, 0.45, 1);
+    strand(g, tiePts, pal.twineDark, 0.45, 'fabric');
   }
 
   // 5. Halved roasted lemon tucked inside the rear cavity (+X opening)
@@ -294,7 +294,7 @@ function buildRoastChicken(g, pal, isLod1) {
         const rFace = Math.hypot(dy, dz);
 
         let colorFn = pal.lemonRind;
-        let mat = 'glazed_ceramic';
+        let mat = 'glaze';
         if (dx >= 1) {
           // Flat caramelized cut citrus face showing pith ring & juicy segments
           const ang = Math.atan2(dy, dz);
@@ -344,7 +344,7 @@ function stampBabyPotato(g, pal, cx, cz, rx, ry, rz, halved) {
           colorFn = Math.hypot(dx / rx, dz / rz) > 0.78 ? pal.potatoChar : pal.potatoFlesh;
         } else if (dy >= ry * 1.45) {
           colorFn = pal.potatoChar;
-          mat = 'glazed_ceramic';
+          mat = 'glaze';
         } else if (hash2D(x, z, 53) > 0.6) {
           colorFn = pal.potatoGold;
         }
@@ -386,7 +386,7 @@ function stampRoastedCarrot(g, pal, cx, cz, len, rad, yaw) {
         } else if (dy >= localR * 1.35) {
           colorFn = pal.carrotBright;
         }
-        g.set(x, y, z, colorFn(x, y, z), 'glazed_ceramic');
+        g.set(x, y, z, colorFn(x, y, z), 'glaze');
       }
     }
   }
@@ -443,7 +443,7 @@ function stampRosemarySprig(g, pal, startX, startY, startZ, dirX, dirZ, steps, i
   }
 
   // Woody central rosemary stem
-  strand(g, pts, pal.rosemaryStem, 0, 1);
+  strand(g, pts, pal.rosemaryStem, 0, 'foliage');
 
   // Opposite needle pairs along the stem (sparse in LOD1, lush in LOD0)
   const stride = isLod1 ? 3 : 1;
@@ -454,13 +454,13 @@ function stampRosemarySprig(g, pal, startX, startY, startZ, dirX, dirZ, steps, i
       const nx = Math.round(sx + perpX * s * 1.5 + dirX * 0.5);
       const ny = Math.round(sy + 0.5);
       const nz = Math.round(sz + perpZ * s * 1.5 + dirZ * 0.5);
-      g.set(nx, ny, nz, needleFn(nx, ny, nz), 1);
+      g.set(nx, ny, nz, needleFn(nx, ny, nz), 'foliage');
 
       if (!isLod1) {
         const tipX = Math.round(sx + perpX * s * 2.4 + dirX * 1.1);
         const tipY = Math.round(sy + 1.0);
         const tipZ = Math.round(sz + perpZ * s * 2.4 + dirZ * 1.1);
-        g.set(tipX, tipY, tipZ, pal.rosemaryDeep(tipX, tipY, tipZ), 1);
+        g.set(tipX, tipY, tipZ, pal.rosemaryDeep(tipX, tipY, tipZ), 'foliage');
       }
     }
   }
@@ -525,6 +525,8 @@ function buildPlatterGarnishes(g, pal, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
 
   const pal = {
     // Grooved walnut carving platter, roast jus & brass corner pins

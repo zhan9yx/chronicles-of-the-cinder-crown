@@ -6,12 +6,12 @@
  *
  * Sculpted at 9mm voxel resolution (<= 0.010m, ~1.95m heavy jousting lance resting directly on
  * its forged-steel counterweight pommel spike at Y = 0 without any welded base):
- *  - Flared deep-sea electric-shark dorsal-fin vamplate guard cone (`iridescent_scale`) with
+ *  - Flared deep-sea electric-shark dorsal-fin vamplate guard cone (`scale`) with
  *    three swept fin crests and glowing cyan gill vents (`emissive_rune`).
  *  - Spiral-fluted conical lance barrel studded along helical ridges with serrated pearlescent
- *    white shark teeth and inlaid with cyan-blue electric-arc rune channels.
- *  - Four stacked hammered-copper capacitor induction coils (`metallic_forged`) and steel-wire
- *    wrapped sharkskin counterweight grip.
+ *    white shark teeth (`plaster`) and inlaid with cyan-blue electric-arc rune channels.
+ *  - Four stacked hammered-copper capacitor induction coils (`brass`) and steel-wire
+ *    wrapped sharkskin counterweight grip (`fur` & `forged_metal`).
  */
 
 import {
@@ -28,8 +28,11 @@ const DIM_Z = 44; // 0.396m grid span
 const CX = 24;
 const CZ = 22;
 
-const MAT_METAL = 'metallic_forged';
-const MAT_SCALE = 'iridescent_scale';
+const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_SCALE = 'scale';
+const MAT_FUR = 'fur';
+const MAT_PLASTER = 'plaster';
 const MAT_GLOW = 'emissive_rune';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
@@ -145,7 +148,7 @@ function buildVoltfinSharktoothLance(g, lodLevel) {
         if (Math.hypot(dx, dz) > r) continue;
         const isCopperRing = y === 9 || y === 10;
         const col = isCopperRing ? copperBright : (Math.abs(dx) === 0 || Math.abs(dz) === 0) ? steelBright : ironDark;
-        g.set(CX + dx, y, CZ + dz, col, MAT_METAL);
+        g.set(CX + dx, y, CZ + dz, col, isCopperRing ? MAT_BRASS : MAT_METAL);
       }
     }
   }
@@ -159,7 +162,7 @@ function buildVoltfinSharktoothLance(g, lodLevel) {
       for (let dz = -ri; dz <= ri; dz++) {
         if (Math.hypot(dx, dz) > r) continue;
         if (isCollar) {
-          g.set(CX + dx, y, CZ + dz, (y === 17 || y === 53) ? copperBright : copperDark, MAT_METAL);
+          g.set(CX + dx, y, CZ + dz, (y === 17 || y === 53) ? copperBright : copperDark, MAT_BRASS);
         } else {
           // Spiral steel-wire wrap ribs over dark abyssal sharkskin
           const ang = Math.atan2(dz, dx);
@@ -167,7 +170,7 @@ function buildVoltfinSharktoothLance(g, lodLevel) {
           if (spiral > 0.55) {
             g.set(CX + dx, y, CZ + dz, steelBright, MAT_METAL);
           } else {
-            g.set(CX + dx, y, CZ + dz, (y % 4 === 0) ? sharkHideMid : sharkHideDark);
+            g.set(CX + dx, y, CZ + dz, (y % 4 === 0) ? sharkHideMid : sharkHideDark, MAT_FUR);
           }
         }
       }
@@ -195,7 +198,7 @@ function buildVoltfinSharktoothLance(g, lodLevel) {
           Math.abs(Math.cos(ang * 3)) > 0.65;
 
         if (isRim) {
-          g.set(CX + dx, y, CZ + dz, y === 54 || y === 91 ? copperBright : steelMid, MAT_METAL);
+          g.set(CX + dx, y, CZ + dz, y === 54 || y === 91 ? copperBright : steelMid, (y === 54 || y === 91) ? MAT_BRASS : MAT_METAL);
         } else if (isGillSlit) {
           g.set(CX + dx, y, CZ + dz, arcCyan, MAT_GLOW);
         } else if (isRib) {
@@ -274,7 +277,7 @@ function buildVoltfinSharktoothLance(g, lodLevel) {
 
         if (inCoil && d >= baseR - 0.6) {
           const isCoilCrest = coilYs.includes(y);
-          g.set(CX + dx, y, CZ + dz, isCoilCrest ? copperBright : copperMid, MAT_METAL);
+          g.set(CX + dx, y, CZ + dz, isCoilCrest ? copperBright : copperMid, MAT_BRASS);
         } else if (t > 0.88) {
           // Razor-honed forged-steel & lightning-charged lance tip
           const isArcTip = t < 0.95 && d >= localR - 1.0 && fluteWave < -0.4;
@@ -308,9 +311,9 @@ function buildVoltfinSharktoothLance(g, lodLevel) {
           // Slight upward-swept triangular sharktooth fang
           const ty = y + Math.round(s * 0.65);
           const col = s <= 1 ? toothRoot : toothWhite;
-          g.set(tx, ty, tz, col);
+          g.set(tx, ty, tz, col, MAT_PLASTER);
           if (lodLevel === 0 && s <= 1) {
-            g.set(tx, ty - 1, tz, toothRoot);
+            g.set(tx, ty - 1, tz, toothRoot, MAT_PLASTER);
           }
         }
       }
@@ -323,7 +326,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const assetId = typeof idOrCtx === 'string' ? idOrCtx : id;
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  const baseGrid = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  baseGrid.materialKeys = ['scale'];
+  baseGrid._matIndexByKey = new Map([['scale', 1]]);
+  const g = _w7CraftPaint(baseGrid, 'scale');
   buildVoltfinSharktoothLance(g, lod);
   ctx.inspectGrid?.(g, 'root');
 
@@ -348,13 +354,13 @@ export const spec = Object.freeze({
 
 export default spec;
 
-function _w7CraftPaint(g, defaultPreset = 'metal') {
+function _w7CraftPaint(g, defaultPreset = 'scale') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -4,11 +4,11 @@
  *
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c11_snk_griddle_oyster_omelet` (`pack_c11_tavern_banquets_and_regional_snacks`):
- * - Black cast-iron sizzling round griddle pan (`metallic_forged`) with twin
+ * - Black cast-iron sizzling round griddle pan (`iron`) with twin
  *   lug handles seated inside a thick wooden heat-trivet board grounded flush
  *   at y = 0 across both LOD0 and LOD1.
  * - Topped with a crispy-edged golden egg omelet folded with glossy translucent
- *   sweet-potato starch gel (`translucent_crystal`), studded with plump fresh
+ *   sweet-potato starch gel (`glaze`), studded with plump fresh
  *   oysters and crisp green bok choy leaves, drizzled with glossy coral-red
  *   sweet-chili sauce and chopped scallions.
  * - Accompanied by a pair of tapered bamboo chopsticks resting along the wooden
@@ -95,14 +95,14 @@ function buildWoodenHeatBoard(g, pal) {
         const col = y === 0
           ? pal.woodChar(x, y, z)
           : (isOuter ? pal.woodDark(x, y, z) : pal.woodWarm(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
 }
 
 /**
- * Sculpts the black cast-iron sizzling round griddle pan (`metallic_forged`)
+ * Sculpts the black cast-iron sizzling round griddle pan (`iron`)
  * with raised lip and twin curved side lug handles.
  */
 function buildCastIronGriddle(g, pal, isLod1) {
@@ -116,7 +116,7 @@ function buildCastIronGriddle(g, pal, isLod1) {
       [3, 18.2],
     ],
     pal.castIronDark,
-    'metallic_forged',
+    'iron',
   );
 
   // Flared cast-iron skillet rim wall (gy = 4..6)
@@ -132,7 +132,7 @@ function buildCastIronGriddle(g, pal, isLod1) {
         const z = PZ + dz;
         if (!inBounds(x, y, z)) continue;
         const col = y === 6 ? pal.castIronSheen(x, y, z) : pal.castIronDark(x, y, z);
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'iron');
       }
     }
   }
@@ -150,7 +150,7 @@ function buildCastIronGriddle(g, pal, isLod1) {
           const isGap = Math.abs(dx) <= 2 && k === 1 && y === 6;
           if (!isArch || isGap) continue;
           const col = (!isLod1 && y === 7) ? pal.castIronSheen(x, y, z) : pal.castIronDark(x, y, z);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'iron');
         }
       }
     }
@@ -159,7 +159,7 @@ function buildCastIronGriddle(g, pal, isLod1) {
 
 /**
  * Sculpts the crispy-edged golden egg omelet folded with translucent shimmering
- * sweet-potato starch gel (`translucent_crystal`).
+ * sweet-potato starch gel (`glaze`).
  */
 function buildOysterOmeletBase(g, pal, isLod1) {
   for (let dz = -17; dz <= 17; dz += 1) {
@@ -180,15 +180,15 @@ function buildOysterOmeletBase(g, pal, isLod1) {
       // Golden fried egg base layers (gy = 4..topY)
       for (let y = 4; y <= topY; y += 1) {
         if (isCrispyRim) {
-          g.set(x, y, z, y === topY ? pal.eggCrisp(x, y, z) : pal.eggBrown(x, y, z), 'matte_voxel');
+          g.set(x, y, z, y === topY ? pal.eggCrisp(x, y, z) : pal.eggBrown(x, y, z), 'plaster');
         } else if (y === topY && foldHeight > 0.08 && !isLod1) {
-          // Glossy translucent sweet-potato starch gel pockets (`translucent_crystal`)
-          g.set(x, y, z, pal.starchGel(x, y, z), 'translucent_crystal');
+          // Glossy translucent sweet-potato starch gel pockets (`glaze`)
+          g.set(x, y, z, pal.starchGel(x, y, z), 'glaze');
         } else if (y === topY && foldHeight > 0.22 && isLod1) {
-          g.set(x, y, z, pal.starchGel(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.starchGel(x, y, z), 'glaze');
         } else {
           const eggCol = y === topY ? pal.eggBright(x, y, z) : pal.eggGolden(x, y, z);
-          g.set(x, y, z, eggCol, 'matte_voxel');
+          g.set(x, y, z, eggCol, 'plaster');
         }
       }
     }
@@ -197,7 +197,7 @@ function buildOysterOmeletBase(g, pal, isLod1) {
 
 /**
  * Embeds plump fresh oysters, crisp green bok choy leaves, glossy coral-red
- * sweet-chili haishan sauce ribbons (`translucent_crystal`), and chopped scallions.
+ * sweet-chili haishan sauce ribbons (`glaze`), and chopped scallions.
  */
 function buildOystersGreensAndSauce(g, pal, isLod1) {
   // 1. Crisp emerald bok choy leaves peeking out of the omelet folds
@@ -215,9 +215,9 @@ function buildOystersGreensAndSauce(g, pal, isLod1) {
         const x = lf.cx + dx;
         const z = lf.cz + dz;
         const isStem = Math.abs(dx - lf.dx) <= 0 && Math.abs(dz - lf.dz) <= 0;
-        g.set(x, 7, z, isStem ? pal.bokChoyStem(x, 7, z) : pal.bokChoyGreen(x, 7, z), 'matte_voxel');
+        g.set(x, 7, z, isStem ? pal.bokChoyStem(x, 7, z) : pal.bokChoyGreen(x, 7, z), 'foliage');
         if (!isLod1 && Math.hypot(dx, dz) <= 1.2) {
-          g.set(x, 8, z, pal.bokChoyBright(x, 8, z), 'matte_voxel');
+          g.set(x, 8, z, pal.bokChoyBright(x, 8, z), 'foliage');
         }
       }
     }
@@ -247,13 +247,13 @@ function buildOystersGreensAndSauce(g, pal, isLod1) {
           if (!inBounds(x, y, z)) continue;
           const isRim = Math.abs(u) >= 2 && dy === 0;
           const col = isRim ? pal.oysterRim(x, y, z) : (dy === 2 ? pal.oysterBright(x, y, z) : pal.oysterMeat(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'plaster');
         }
       }
     }
   }
 
-  // 3. Glossy coral-red sweet-chili haishan sauce zigzag drizzle (`translucent_crystal`)
+  // 3. Glossy coral-red sweet-chili haishan sauce zigzag drizzle (`glaze`)
   const saucePoints = [
     [PX - 9, PZ - 5],
     [PX - 2, PZ - 7],
@@ -271,10 +271,10 @@ function buildOystersGreensAndSauce(g, pal, isLod1) {
       const t = s / steps;
       const x = Math.round(x0 + (x1 - x0) * t);
       const z = Math.round(z0 + (z1 - z0) * t);
-      g.set(x, 8, z, pal.sauceCoral(x, 8, z), 'translucent_crystal');
+      g.set(x, 8, z, pal.sauceCoral(x, 8, z), 'glaze');
       if (!isLod1) {
-        g.set(x + 1, 8, z, pal.sauceBright(x + 1, 8, z), 'translucent_crystal');
-        if (s % 2 === 0) g.set(x, 9, z, pal.sauceBright(x, 9, z), 'translucent_crystal');
+        g.set(x + 1, 8, z, pal.sauceBright(x + 1, 8, z), 'glaze');
+        if (s % 2 === 0) g.set(x, 9, z, pal.sauceBright(x, 9, z), 'glaze');
       }
     }
   }
@@ -298,9 +298,9 @@ function buildOystersGreensAndSauce(g, pal, isLod1) {
         [PX + 4, PZ + 6],
       ];
   for (const [sx, sz] of scallions) {
-    g.set(sx, 9, sz, pal.scallionBright(sx, 9, sz), 'matte_voxel');
+    g.set(sx, 9, sz, pal.scallionBright(sx, 9, sz), 'foliage');
     if (!isLod1) {
-      g.set(sx + 1, 9, sz, pal.bokChoyGreen(sx + 1, 9, sz), 'matte_voxel');
+      g.set(sx + 1, 9, sz, pal.bokChoyGreen(sx + 1, 9, sz), 'foliage');
     }
   }
 }
@@ -320,10 +320,10 @@ function buildBambooChopsticks(g, pal) {
       const x = Math.round(st.x0 + (st.x1 - st.x0) * t);
       if (!inBounds(x, 3, z)) continue;
       const col = z % 9 === 0 ? pal.bambooNode(x, 2, z) : pal.bambooLight(x, 2, z);
-      g.set(x, 2, z, col, 'matte_voxel');
+      g.set(x, 2, z, col, 'timber');
       // Tapered thickness: thicker grip at high z, fine tip at low z
       if (t > 0.35) {
-        g.set(x, 3, z, col, 'matte_voxel');
+        g.set(x, 3, z, col, 'timber');
       }
     }
   }
@@ -333,6 +333,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['iron'];
+  g._matIndexByKey = new Map([['iron', 1]]);
 
   const pal = {
     woodWarm: paint('timber', 0xa67346),
@@ -368,10 +370,10 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 1. Thick wooden heat-trivet board grounded strictly at gy = 0
   buildWoodenHeatBoard(g, pal);
 
-  // 2. Black cast-iron sizzling round griddle pan (`metallic_forged`)
+  // 2. Black cast-iron sizzling round griddle pan (`iron`)
   buildCastIronGriddle(g, pal, isLod1);
 
-  // 3. Crispy-edged golden egg omelet & translucent sweet-potato starch gel (`translucent_crystal`)
+  // 3. Crispy-edged golden egg omelet & translucent sweet-potato starch gel (`glaze`)
   buildOysterOmeletBase(g, pal, isLod1);
 
   // 4. Plump oysters, bok choy leaves, coral-red sweet-chili sauce, and scallions
@@ -451,7 +453,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['iron', 'timber', 'plaster', 'glaze', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

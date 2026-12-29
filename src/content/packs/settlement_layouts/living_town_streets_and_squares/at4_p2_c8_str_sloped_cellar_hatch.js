@@ -248,39 +248,39 @@ function slopeTopYAtZ(z) {
 
 function buildStoneBulkheadCurb(g, P, isHighDetail) {
   // Stepped moisture-barrier bluestone foundation curbing strictly flush on Y = 0 (y = 0..4)
-  g.box(6, 0, 6, 106, 3, 90, P.stoneDeep);
-  g.box(8, 4, 8, 104, 5, 88, P.stoneMid);
+  g.box(6, 0, 6, 106, 3, 90, P.stoneDeep, 'ashlar');
+  g.box(8, 4, 8, 104, 5, 88, P.stoneMid, 'ashlar');
 
   if (isHighDetail) {
     // Subtle mossy stone seam tufts at the ground plinth perimeter
     for (let mx = 12; mx <= 100; mx += 14) {
-      g.box(mx, 0, 90, mx + 2, 0, 90, P.mossSeam);
+      g.box(mx, 0, 90, mx + 2, 0, 90, P.mossSeam, 'foliage');
     }
     for (let mz = 16; mz <= 80; mz += 16) {
-      g.box(6, 0, mz, 6, 0, mz + 2, P.mossSeam);
-      g.box(106, 0, mz, 106, 0, mz + 2, P.mossSeam);
+      g.box(6, 0, mz, 6, 0, mz + 2, P.mossSeam, 'foliage');
+      g.box(106, 0, mz, 106, 0, mz + 2, P.mossSeam, 'foliage');
     }
   }
 
   // Rear dressed-stone bulkhead header wall (z = 8..18, x = 8..104, y = 5..44)
-  g.box(8, 5, 8, 104, 43, 18, P.stoneMid);
+  g.box(8, 5, 8, 104, 43, 18, P.stoneMid, 'ashlar');
   // Overhanging pale-granite flat rear coping ledge (y = 44..46 -> SURFACE_TOP_Y = 0.799m)
-  g.box(7, 44, 7, 105, 45, 19, P.stoneLight);
-  g.box(8, 46, 8, 104, 46, 18, P.graniteCoping);
+  g.box(7, 44, 7, 105, 45, 19, P.stoneLight, 'stone');
+  g.box(8, 46, 8, 104, 46, 18, P.graniteCoping, 'stone');
 
   // Twin sloped bluestone side cheek walls (x = 8..17 and x = 95..104, z = 18..86)
   for (let z = 18; z <= 86; z += 1) {
     const sy = slopeTopYAtZ(z);
-    g.box(8, 5, z, 17, sy + 1, z, P.stoneMid);
-    g.box(95, 5, z, 104, sy + 1, z, P.stoneMid);
+    g.box(8, 5, z, 17, sy + 1, z, P.stoneMid, 'ashlar');
+    g.box(95, 5, z, 104, sy + 1, z, P.stoneMid, 'ashlar');
     // Beveled pale-granite sloped coping stone capping each cheek wall
-    g.box(7, sy + 2, z, 18, sy + 3, z, P.graniteCoping);
-    g.box(94, sy + 2, z, 105, sy + 3, z, P.graniteCoping);
+    g.box(7, sy + 2, z, 18, sy + 3, z, P.graniteCoping, 'stone');
+    g.box(94, sy + 2, z, 105, sy + 3, z, P.graniteCoping, 'stone');
   }
 
   // Front low bluestone rain-shedding threshold sill curb (z = 82..88, x = 8..104, y = 5..14)
-  g.box(8, 5, 82, 104, 13, 88, P.stoneMid);
-  g.box(9, 14, 83, 103, 14, 87, P.stoneLight);
+  g.box(8, 5, 82, 104, 13, 88, P.stoneMid, 'ashlar');
+  g.box(9, 14, 83, 103, 14, 87, P.stoneLight, 'stone');
 
   // Hollow interior cellar stairwell recess underneath the closed hatch doors (cleanly via g.clearBox)
   g.clearBox(18, 5, 19, 94, 12, 81);
@@ -291,19 +291,19 @@ function buildSlopedOakHatchDoors(g, P, isHighDetail) {
   for (let z = 18; z <= 84; z += 1) {
     const topY = slopeTopYAtZ(z);
     // Left door leaf (x = 18..55) & right door leaf (x = 57..94)
-    g.box(18, topY - 2, z, 55, topY, z, P.oakMain);
-    g.box(57, topY - 2, z, 94, topY, z, P.oakMain);
+    g.box(18, topY - 2, z, 55, topY, z, P.oakMain, 'timber');
+    g.box(57, topY - 2, z, 94, topY, z, P.oakMain, 'timber');
     // Center overlapping oak rain-batten strip sealing the meeting joint (x = 55..57)
-    g.box(55, topY, z, 57, topY + 1, z, P.oakDeep);
+    g.box(55, topY, z, 57, topY + 1, z, P.oakDeep, 'timber');
 
     if (isHighDetail) {
       // Longitudinal oak plank groove lines along each sloped door leaf
       for (const px of [26, 36, 46, 66, 76, 86]) {
-        g.set(px, topY, z, P.oakDeep);
+        g.set(px, topY, z, P.oakDeep, 'timber');
       }
       // Subtle oak border stiles along outer door edges
-      g.box(18, topY, z, 20, topY, z, P.oakWarm);
-      g.box(92, topY, z, 94, topY, z, P.oakWarm);
+      g.box(18, topY, z, 20, topY, z, P.oakWarm, 'timber');
+      g.box(92, topY, z, 94, topY, z, P.oakWarm, 'timber');
     }
   }
 
@@ -321,7 +321,7 @@ function buildSlopedOakHatchDoors(g, P, isHighDetail) {
     if (isHighDetail) {
       // Brass hinge rivet studs marching along each forged-iron strap
       for (const rx of [22, 29, 36, 76, 83, 90]) {
-        g.set(rx, hy + 1, hz, P.brassRing, MAT_METAL);
+        g.set(rx, hy + 1, hz, P.brassRing, 'brass');
       }
     }
   }
@@ -330,7 +330,7 @@ function buildSlopedOakHatchDoors(g, P, isHighDetail) {
   const ringY = slopeTopYAtZ(78);
   for (const rx of [46, 66]) {
     g.box(rx - 2, ringY + 1, 76, rx + 2, ringY + 1, 80, P.ironDark, MAT_METAL);
-    g.box(rx - 2, ringY + 2, 77, rx + 2, ringY + 2, 80, P.brassRing, MAT_METAL);
+    g.box(rx - 2, ringY + 2, 77, rx + 2, ringY + 2, 80, P.brassRing, 'brass');
     if (isHighDetail) {
       g.clearBox(rx - 1, ringY + 2, 78, rx + 1, ringY + 2, 79);
     }
@@ -340,19 +340,19 @@ function buildSlopedOakHatchDoors(g, P, isHighDetail) {
   g.box(53, 12, 83, 59, 15, 88, P.ironDark, MAT_METAL);
   g.box(55, 11, 88, 57, 15, 89, P.ironMid, MAT_METAL);
   if (isHighDetail) {
-    g.set(56, 13, 89, P.brassRing, MAT_METAL);
+    g.set(56, 13, 89, P.brassRing, 'brass');
   }
 }
 
 function buildCellarNumberPlaque(g, P, isHighDetail) {
   // Engraved bronze cellar vault number plaque mounted on front-left bluestone curb (x = 20..36, y = 6..12, z = 88..89)
   g.box(20, 6, 88, 36, 12, 88, P.ironDark, MAT_METAL);
-  g.box(21, 7, 89, 35, 11, 89, P.bronzePlaque, MAT_METAL);
+  g.box(21, 7, 89, 35, 11, 89, P.bronzePlaque, 'brass');
   if (isHighDetail) {
-    g.set(21, 7, 89, P.brassRing, MAT_METAL);
-    g.set(35, 7, 89, P.brassRing, MAT_METAL);
-    g.set(21, 11, 89, P.brassRing, MAT_METAL);
-    g.set(35, 11, 89, P.brassRing, MAT_METAL);
+    g.set(21, 7, 89, P.brassRing, 'brass');
+    g.set(35, 7, 89, P.brassRing, 'brass');
+    g.set(21, 11, 89, P.brassRing, 'brass');
+    g.set(35, 11, 89, P.brassRing, 'brass');
     g.box(24, 9, 89, 32, 9, 89, P.ironDark, MAT_METAL);
   }
 }

@@ -1075,55 +1075,73 @@ function buildInnCopperWashbasinMirrorVanity(id, ctx) {
   const copper = paint('metal', 0xc96f3c);
   const brass = paint('metal', 0xd9a846);
   const mirrorGlass = paint('glaze', 0xa8cde0);
-  const water = paint('glaze', 0x54a8cc);
   const towel = paint('silk', 0xe6dec8);
   const blueStripe = paint('silk', 0x2c5a8f);
+
+  const reliefMat = (x, y, z, w, h, color, mat) => {
+    for (let i = 0; i < 2; i += 1) {
+      strand(
+        g,
+        [
+          [x + i, y + i, z + i],
+          [x + w - i, y + i, z + i],
+          [x + w - i, y + h - i, z + i],
+          [x + i, y + h - i, z + i],
+          [x + i, y + i, z + i],
+        ],
+        color,
+        0,
+        mat
+      );
+    }
+  };
 
   // Turned cabriole legs & twin-door walnut-and-birch linen vanity cabinet (x = 12..86, z = 6..41, y = 0..50)
   for (const lx of [13, 82]) {
     for (const lz of [7, 37]) {
-      lathe(g, lx + 1, lz + 1, [[0, 2], [5, 1], [10, 3]], walnut);
+      lathe(g, lx + 1, lz + 1, [[0, 2], [5, 1], [10, 3]], walnut, 'timber');
     }
   }
-  g.box(12, 10, 6, 86, 48, 41, walnut);
+  g.box(12, 10, 6, 86, 48, 41, walnut, 'timber');
   for (const dx of [16, 51]) {
-    g.box(dx, 14, 41, dx + 30, 44, 42, birch);
-    relief(g, dx + 1, 15, 42, 28, 28, walnut);
-    g.box(dx + 13, 28, 43, dx + 16, 31, 44, brass);
+    g.box(dx, 14, 41, dx + 30, 44, 42, birch, 'timber');
+    reliefMat(dx + 1, 15, 42, 28, 28, walnut, 'timber');
+    g.box(dx + 13, 28, 43, dx + 16, 31, 44, brass, 'brass');
   }
 
   // Side brass towel bar (x = 4..12) draping a blue-striped linen hand towel via continuous drape()
-  g.box(4, 44, 12, 12, 46, 14, brass);
-  g.box(4, 44, 34, 12, 46, 36, brass);
-  g.box(4, 44, 13, 6, 46, 35, brass);
+  g.box(4, 44, 12, 12, 46, 14, brass, 'brass');
+  g.box(4, 44, 34, 12, 46, 36, brass, 'brass');
+  g.box(4, 44, 13, 6, 46, 35, brass, 'brass');
   drape(g, 18, 28, (u, v) => [
     4 + (v > 14 ? 2 : 0),
     46 - (v <= 14 ? v : 28 - v) - (v > 14 ? 2 : 0),
     15 + u,
-  ], (x, y, z) => (y % 7 === 0 ? blueStripe(x, y, z) : towel(x, y, z)));
+  ], (x, y, z) => (y % 7 === 0 ? blueStripe(x, y, z) : towel(x, y, z)), 'fabric');
 
   // Chamfered cream marble vanity slab (y = 49..52)
-  g.box(10, 49, 4, 88, 52, 44, marble);
+  g.box(10, 49, 4, 88, 52, 44, marble, 'ashlar');
 
-  // Hammered red-copper washbasin filled with water, slender copper ewer pitcher & ceramic soap dish
-  lathe(g, 44, 27, [[53, 8], [57, 13], [60, 15]], copper);
-  g.ellipsoid(44, 58, 27, 11, 2, 11, water);
-  lathe(g, 72, 26, [[53, 5], [60, 7], [67, 3], [72, 4]], copper);
-  strand(g, [[76, 70, 26], [81, 66, 26], [78, 58, 26]], brass, 1);
-  g.box(18, 53, 25, 27, 55, 33, marble);
-  g.ellipsoid(22, 56, 29, 3, 2, 2, towel);
+  // Hammered dry red-copper washbasin, slender copper ewer pitcher & ceramic soap dish
+  lathe(g, 44, 27, [[53, 8], [57, 13], [60, 15]], copper, 'brass');
+  g.ellipsoid(44, 58, 27, 11, 2, 11, copper, 'brass');
+  g.clearBox(36, 57, 19, 52, 60, 35);
+  lathe(g, 72, 26, [[53, 5], [60, 7], [67, 3], [72, 4]], copper, 'brass');
+  strand(g, [[76, 70, 26], [81, 66, 26], [78, 58, 26]], brass, 1, 'brass');
+  g.box(18, 53, 25, 27, 55, 33, marble, 'glaze');
+  g.ellipsoid(22, 56, 29, 3, 2, 2, towel, 'plaster');
 
   // Carved gilt-and-walnut tilting oval vanity mirror frame on twin scroll uprights (y = 53..112)
   for (const mx of [24, 72]) {
-    g.box(mx, 53, 8, mx + 3, 88, 12, walnut);
-    lathe(g, mx + 1, 10, [[88, 3], [92, 2]], brass);
+    g.box(mx, 53, 8, mx + 3, 88, 12, walnut, 'timber');
+    lathe(g, mx + 1, 10, [[88, 3], [92, 2]], brass, 'brass');
   }
-  g.box(24, 82, 9, 74, 84, 11, brass);
-  g.ellipsoid(49, 84, 11, 20, 26, 2, walnut);
-  g.ellipsoid(49, 84, 12, 17, 23, 2, brass);
-  g.ellipsoid(49, 84, 13, 14, 20, 1, mirrorGlass);
+  g.box(24, 82, 9, 74, 84, 11, brass, 'brass');
+  g.ellipsoid(49, 84, 11, 20, 26, 2, walnut, 'timber');
+  g.ellipsoid(49, 84, 12, 17, 23, 2, brass, 'brass');
+  g.ellipsoid(49, 84, 13, 14, 20, 1, mirrorGlass, 'glass');
   // Crown crest finial at top of mirror frame
-  g.ellipsoid(49, 110, 11, 5, 3, 2, brass);
+  g.ellipsoid(49, 110, 11, 5, 3, 2, brass, 'brass');
 
   return finalizeGrid(id, g, ctx);
 }

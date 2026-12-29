@@ -68,16 +68,16 @@ function stampUprightBarrel(g, cx, y0, cz, height, maxR, oak, oakDark, iron, bra
         if (isHoop && dist >= r - 1.0) {
           g.set(cx + dx, y0 + dy, cz + dz, iron, 'forged_metal');
         } else if (isHead) {
-          g.set(cx + dx, y0 + dy, cz + dz, oakDark);
+          g.set(cx + dx, y0 + dy, cz + dz, oakDark, 'timber');
         } else {
           const staveSeam = Math.abs(Math.sin(Math.atan2(dz, dx) * 8)) < 0.08;
-          g.set(cx + dx, y0 + dy, cz + dz, staveSeam ? oakDark : oak);
+          g.set(cx + dx, y0 + dy, cz + dz, staveSeam ? oakDark : oak, 'timber');
         }
       }
     }
   }
   // Top cork bung & front brass spigot tap
-  g.box(cx + 3, y0 + height - 2, cz - 1, cx + 5, y0 + height - 1, cz + 1, cork);
+  g.box(cx + 3, y0 + height - 2, cz - 1, cx + 5, y0 + height - 1, cz + 1, cork, 'endgrain');
   g.box(cx - 1, y0 + 10, cz + maxR - 1, cx + 1, y0 + 12, cz + maxR + 4, brass, 'forged_metal');
   g.box(cx, y0 + 8, cz + maxR + 3, cx, y0 + 11, cz + maxR + 4, brass, 'forged_metal');
 }
@@ -101,10 +101,10 @@ function stampFallenBrokenBarrel(g, x0, cy, cz, length, maxR, oak, oakDark, iron
         if (isHoop && dist >= r - 1.0) {
           g.set(x0 + dx, wy, cz + dz, iron, 'forged_metal');
         } else if (isRearHead) {
-          g.set(x0 + dx, wy, cz + dz, oakDark);
+          g.set(x0 + dx, wy, cz + dz, oakDark, 'timber');
         } else {
           const staveSeam = Math.abs(Math.sin(Math.atan2(dz, dy) * 8)) < 0.08;
-          g.set(x0 + dx, wy, cz + dz, staveSeam ? oakDark : oak);
+          g.set(x0 + dx, wy, cz + dz, staveSeam ? oakDark : oak, 'timber');
         }
       }
     }
@@ -126,13 +126,13 @@ function buildSpilledAleBarrelsGrid(isHighDetail) {
   const corkWood = isHighDetail ? paint('endgrain', 0xb58d63) : shadeColorHex(0xb58d63, 1.0); // timber_cork_stop
 
   // 1. Grounded roadside stone apron & broken wooden wagon skid pallet (flush on y = 0)
-  g.box(10, 0, 12, 101, 1, 84, roadCobble);
+  g.box(10, 0, 12, 101, 1, 84, roadCobble, 'ashlar');
   // Splintered pallet runners & deck slats
   for (const rz of [20, 38, 56]) {
-    g.box(16, 2, rz, 68, 4, rz + 3, oakDark);
+    g.box(16, 2, rz, 68, 4, rz + 3, oakDark, 'timber');
   }
   for (let sx = 18; sx <= 64; sx += 7) {
-    g.box(sx, 5, 18, sx + 4, 6, 62, pineCrate);
+    g.box(sx, 5, 18, sx + 4, 6, 62, pineCrate, 'timber');
   }
 
   // 2. Two upright full oak ale barrels on the skid pallet
@@ -142,16 +142,16 @@ function buildSpilledAleBarrelsGrid(isHighDetail) {
   // 3. Fallen, cracked & burst-open dry ale barrel resting on its side (East-South side)
   stampFallenBrokenBarrel(g, 52, 16, 64, 42, 14, oakBarrel, oakDark, ironHoop);
   // Wooden chock wedges stabilizing the fallen barrel on the ground
-  g.box(62, 2, 48, 70, 5, 52, oakDark);
-  g.box(64, 2, 76, 72, 5, 80, oakDark);
+  g.box(62, 2, 48, 70, 5, 52, oakDark, 'timber');
+  g.box(64, 2, 76, 72, 5, 80, oakDark, 'timber');
 
   // 4. Popped-out circular barrel head disc, loose iron hoop, scattered oak staves & cork bungs (dry solid debris only)
   // Popped barrel head resting flat on cobbles near broken barrel mouth
   for (let dx = -10; dx <= 10; dx += 1) {
     for (let dz = -10; dz <= 10; dz += 1) {
       if (Math.hypot(dx, dz) <= 9.6) {
-        g.set(96 + dx, 2, 50 + dz, oakDark);
-        g.set(96 + dx, 3, 50 + dz, oakBarrel);
+        g.set(96 + dx, 2, 50 + dz, oakDark, 'timber');
+        g.set(96 + dx, 3, 50 + dz, oakBarrel, 'timber');
       }
     }
   }
@@ -166,28 +166,28 @@ function buildSpilledAleBarrelsGrid(isHighDetail) {
     }
   }
   // Scattered splintered oak barrel staves & cork bungs
-  g.box(16, 2, 66, 36, 3, 69, oakBarrel);
-  g.box(22, 2, 75, 44, 3, 78, oakDark);
-  g.box(78, 2, 24, 96, 3, 27, oakBarrel);
-  g.box(88, 2, 68, 92, 4, 71, corkWood);
-  g.box(46, 2, 64, 49, 4, 67, corkWood);
+  g.box(16, 2, 66, 36, 3, 69, oakBarrel, 'timber');
+  g.box(22, 2, 75, 44, 3, 78, oakDark, 'timber');
+  g.box(78, 2, 24, 96, 3, 27, oakBarrel, 'timber');
+  g.box(88, 2, 68, 92, 4, 71, corkWood, 'endgrain');
+  g.box(46, 2, 64, 49, 4, 67, corkWood, 'endgrain');
 
   // 5. Cracked merchant pine supply crate & tied golden straw cushion bundle (North-East)
-  g.box(74, 2, 14, 98, 22, 36, pineCrate);
+  g.box(74, 2, 14, 98, 22, 36, pineCrate, 'timber');
   g.clearBox(77, 5, 17, 95, 22, 33);
   // Corner framing battens & iron straps on crate
   for (const [cx, cz] of [[74, 14], [96, 14], [74, 34], [96, 34]]) {
-    g.box(cx, 2, cz, cx + 2, 22, cz + 2, oakDark);
+    g.box(cx, 2, cz, cx + 2, 22, cz + 2, oakDark, 'timber');
   }
-  g.box(74, 2, 14, 98, 4, 36, oakDark);
-  g.box(74, 20, 14, 98, 22, 36, oakDark);
+  g.box(74, 2, 14, 98, 4, 36, oakDark, 'timber');
+  g.box(74, 20, 14, 98, 22, 36, oakDark, 'timber');
   g.box(74, 11, 14, 98, 12, 36, ironHoop, 'forged_metal');
   // Crooked half-open crate lid resting on top
-  g.box(72, 23, 18, 96, 24, 34, pineCrate);
+  g.box(72, 23, 18, 96, 24, 34, pineCrate, 'timber');
   // Straw packing bundle tucked inside crate and spilled beside barrels
-  g.box(78, 5, 18, 94, 16, 32, strawGold);
-  g.box(14, 2, 42, 26, 10, 56, strawGold);
-  g.box(14, 5, 47, 26, 6, 49, oakDark); // twine band
+  g.box(78, 5, 18, 94, 16, 32, strawGold, 'thatch');
+  g.box(14, 2, 42, 26, 10, 56, strawGold, 'thatch');
+  g.box(14, 5, 47, 26, 6, 49, oakDark, 'fabric'); // twine band
 
   // 6. Small brass tavern tankard sitting atop the upright barrel
   g.box(52, 47, 26, 58, 55, 32, brassTap, 'forged_metal');

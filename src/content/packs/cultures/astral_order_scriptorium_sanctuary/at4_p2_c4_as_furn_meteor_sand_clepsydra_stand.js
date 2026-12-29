@@ -35,6 +35,8 @@ const DIM_Z = 64; // 0.960m grid span
 const CX = 32;
 const CZ = 32;
 const MAT_METAL = 'forged_metal';
+const MAT_ASHLAR = 'ashlar';
+const MAT_PLASTER = 'plaster';
 
 const SURFACE_TOP_Y = +((32 + 1) * VS).toFixed(4); // 0.495m bare octagonal calibration tray ledge
 
@@ -266,15 +268,15 @@ function stampOctagonRing(g, y0, y1, outerR, innerR, painter, matId) {
 
 function buildSteppedOctagonalPlinth(g, P, isHighDetail) {
   // Tier 1 moisture-proof midnight-blue marble base resting strictly flush on Y = 0 (y = 0..5)
-  stampOctagonSlab(g, 0, 5, 22, P.marbleDeep);
+  stampOctagonSlab(g, 0, 5, 22, P.marbleDeep, MAT_ASHLAR);
   // Tier 2 stepped slate-indigo marble plinth (y = 6..10)
-  stampOctagonSlab(g, 6, 10, 19, P.marbleMid);
+  stampOctagonSlab(g, 6, 10, 19, P.marbleMid, MAT_ASHLAR);
   // Tier 3 lower octagonal pedestal shaft (y = 11..28)
-  stampOctagonSlab(g, 11, 28, 16, P.marbleDeep);
+  stampOctagonSlab(g, 11, 28, 16, P.marbleDeep, MAT_ASHLAR);
 
   if (isHighDetail) {
     // Pale alabaster inlaid fillet molding rings on plinth steps
-    stampOctagonRing(g, 5, 5, 22, 20, P.alabasterPale);
+    stampOctagonRing(g, 5, 5, 22, 20, P.alabasterPale, MAT_PLASTER);
     stampOctagonRing(g, 10, 10, 19, 17, P.brassGilt, MAT_METAL);
     // Vertical gilded-brass corner ribs climbing the pedestal shaft (y = 11..28)
     for (const [ox, oz] of [[-12, -12], [12, -12], [-12, 12], [12, 12]]) {
@@ -297,8 +299,8 @@ function buildSteppedOctagonalPlinth(g, P, isHighDetail) {
 
 function buildCalibrationTrayAndColumns(g, P, isHighDetail) {
   // Mid-height bare octagonal calibration tool tray (y = 29..32, radius 19 -> SURFACE_TOP_Y = 0.495m)
-  stampOctagonSlab(g, 29, 31, 18, P.marbleMid);
-  stampOctagonSlab(g, 32, 32, 18, P.alabasterPale);
+  stampOctagonSlab(g, 29, 31, 18, P.marbleMid, MAT_ASHLAR);
+  stampOctagonSlab(g, 32, 32, 18, P.alabasterPale, MAT_PLASTER);
   // Gilded brass perimeter rim collar flush around calibration tray outer edge
   stampOctagonRing(g, 31, 32, 19, 17, P.brassGilt, MAT_METAL);
 
@@ -308,8 +310,8 @@ function buildCalibrationTrayAndColumns(g, P, isHighDetail) {
       g.box(CX + bx - 1, 25, CZ + bz - 1, CX + bx + 1, 29, CZ + bz + 1, P.brassDeep, MAT_METAL);
     }
     // Inlaid dark-blue astral compass cross lines flush on calibration tray surface (y = 32)
-    g.box(CX - 15, 32, CZ, CX + 15, 32, CZ, P.marbleLight);
-    g.box(CX, 32, CZ - 15, CX, 32, CZ + 15, P.marbleLight);
+    g.box(CX - 15, 32, CZ, CX + 15, 32, CZ, P.marbleLight, MAT_ASHLAR);
+    g.box(CX, 32, CZ - 15, CX, 32, CZ + 15, P.marbleLight, MAT_ASHLAR);
   }
 
   // Four slender gilded-brass astral-fluted columns rising from calibration tray to crown (y = 33..94)
@@ -362,7 +364,7 @@ function buildOpenRingCradlesAndCrown(g, P, isHighDetail) {
 
   // 3. Upper empty brass retaining ring cradle & crown cornice (y = 89..98, hollow chronometer cavity!)
   stampOctagonRing(g, 89, 93, 11, 7, P.brassGilt, MAT_METAL);
-  stampOctagonRing(g, 94, 96, 17, 10, P.marbleDeep);
+  stampOctagonRing(g, 94, 96, 17, 10, P.marbleDeep, MAT_ASHLAR);
   stampOctagonRing(g, 95, 97, 18, 15, P.brassGilt, MAT_METAL);
 
   // Diagonal upper arch ribs converging from the 4 column capitals to the central astral spire finial (y = 96..101)

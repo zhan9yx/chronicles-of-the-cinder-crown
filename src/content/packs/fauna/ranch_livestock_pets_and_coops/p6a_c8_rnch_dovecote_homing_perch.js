@@ -79,12 +79,12 @@ function buildDovecoteGrid(isHighDetail) {
   const nestDark = shadeColorHex(0x28211b, 1.0); // interior_cubby_shadow
 
   // 1. Grounded stepped octagonal cobblestone plinth (flush on y = 0)
-  stampOctagon(g, cx, cz, 0, 5, 28, stonePlinth);
-  stampOctagon(g, cx, cz, 6, 8, 22, stoneCap);
+  stampOctagon(g, cx, cz, 0, 5, 28, stonePlinth, 'stone');
+  stampOctagon(g, cx, cz, 6, 8, 22, stoneCap, 'ashlar');
 
   // 2. Heavy chamfered oak central post with 4 diagonal knee braces (y=9..54)
-  g.box(cx - 5, 9, cz - 5, cx + 5, 16, cz + 5, oakPost);
-  g.box(cx - 4, 17, cz - 4, cx + 4, 54, cz + 4, oakPost);
+  g.box(cx - 5, 9, cz - 5, cx + 5, 16, cz + 5, oakPost, 'timber');
+  g.box(cx - 4, 17, cz - 4, cx + 4, 54, cz + 4, oakPost, 'timber');
   // Forged iron collar bands around post base and waist
   g.box(cx - 5, 16, cz - 5, cx + 5, 18, cz + 5, ironWork, 'forged_metal');
   g.box(cx - 5, 36, cz - 5, cx + 5, 37, cz + 5, ironWork, 'forged_metal');
@@ -101,7 +101,8 @@ function buildDovecoteGrid(isHighDetail) {
         cx + dx * r + (dz === 0 ? 1 : 2),
         y + 2,
         cz + dz * r + (dx === 0 ? 1 : 2),
-        oakPost
+        oakPost,
+        'timber'
       );
     }
     // Lower foot buttresses anchoring post to plinth
@@ -115,23 +116,24 @@ function buildDovecoteGrid(isHighDetail) {
         cx + dx * r + 1,
         y + 2,
         cz + dz * r + 1,
-        cedarTrim
+        cedarTrim,
+        'timber'
       );
     }
   }
 
   // 3. Overhanging octagonal timber dovecote platform & carved fascia (y=53..57)
-  stampOctagon(g, cx, cz, 53, 55, 22, oakPost);
-  stampOctagon(g, cx, cz, 56, 57, 24, cedarTrim);
+  stampOctagon(g, cx, cz, 53, 55, 22, oakPost, 'timber');
+  stampOctagon(g, cx, cz, 56, 57, 24, cedarTrim, 'timber');
 
   // 4. Two-tier whitewashed-plaster & cedar timber-framed pigeon house (y=58..90)
-  stampOctagon(g, cx, cz, 58, 89, 19, plasterWall);
+  stampOctagon(g, cx, cz, 58, 89, 19, plasterWall, 'plaster');
   // Timber corner mullions & mid-belt molding
   for (const [ox, oz] of [[18, 7], [18, -7], [-18, 7], [-18, -7], [7, 18], [-7, 18], [7, -18], [-7, -18]]) {
-    g.box(cx + ox - 1, 58, cz + oz - 1, cx + ox + 1, 90, cz + oz + 1, oakPost);
+    g.box(cx + ox - 1, 58, cz + oz - 1, cx + ox + 1, 90, cz + oz + 1, oakPost, 'timber');
   }
-  stampOctagon(g, cx, cz, 73, 74, 21, cedarTrim); // mid-tier landing ledge
-  stampOctagon(g, cx, cz, 89, 91, 21, oakPost); // eaves cornice
+  stampOctagon(g, cx, cz, 73, 74, 21, cedarTrim, 'timber'); // mid-tier landing ledge
+  stampOctagon(g, cx, cz, 89, 91, 21, oakPost, 'timber'); // eaves cornice
 
   // Recessed arched pigeonhole cubbies & projecting cedar landing perches on all 4 cardinal faces
   for (const tierY of [61, 77]) {
@@ -142,16 +144,16 @@ function buildDovecoteGrid(isHighDetail) {
         const hz = isZ ? cz + dz * 18 : cz + offset;
         // Recessed dark nest opening
         if (isZ) {
-          g.box(hx - 2, tierY, hz - dz * 3, hx + 2, tierY + 7, hz + dz * 1, nestDark);
-          g.box(hx - 1, tierY + 8, hz - dz * 3, hx + 1, tierY + 9, hz + dz * 1, nestDark);
+          g.box(hx - 2, tierY, hz - dz * 3, hx + 2, tierY + 7, hz + dz * 1, nestDark, 'timber');
+          g.box(hx - 1, tierY + 8, hz - dz * 3, hx + 1, tierY + 9, hz + dz * 1, nestDark, 'timber');
           // Cedar arch trim & projecting perch bar
-          g.box(hx - 3, tierY - 1, hz + dz * 1, hx + 3, tierY, hz + dz * 5, cedarTrim);
+          g.box(hx - 3, tierY - 1, hz + dz * 1, hx + 3, tierY, hz + dz * 5, cedarTrim, 'timber');
           g.box(hx - 2, tierY - 2, hz + dz * 2, hx - 2, tierY - 1, hz + dz * 4, ironWork, 'forged_metal');
           g.box(hx + 2, tierY - 2, hz + dz * 2, hx + 2, tierY - 1, hz + dz * 4, ironWork, 'forged_metal');
         } else {
-          g.box(hx - dx * 3, tierY, hz - 2, hx + dx * 1, tierY + 7, hz + 2, nestDark);
-          g.box(hx - dx * 3, tierY + 8, hz - 1, hx + dx * 1, tierY + 9, hz + 1, nestDark);
-          g.box(hx + dx * 1, tierY - 1, hz - 3, hx + dx * 5, tierY, hz + 3, cedarTrim);
+          g.box(hx - dx * 3, tierY, hz - 2, hx + dx * 1, tierY + 7, hz + 2, nestDark, 'timber');
+          g.box(hx - dx * 3, tierY + 8, hz - 1, hx + dx * 1, tierY + 9, hz + 1, nestDark, 'timber');
+          g.box(hx + dx * 1, tierY - 1, hz - 3, hx + dx * 5, tierY, hz + 3, cedarTrim, 'timber');
           g.box(hx + dx * 2, tierY - 2, hz - 2, hx + dx * 4, tierY - 1, hz - 2, ironWork, 'forged_metal');
           g.box(hx + dx * 2, tierY - 2, hz + 2, hx + dx * 4, tierY - 1, hz + 2, ironWork, 'forged_metal');
         }
@@ -162,24 +164,24 @@ function buildDovecoteGrid(isHighDetail) {
   // 5. Steep flared octagonal slate-shingle turret roof (y=92..113)
   for (let step = 0; step < 22; step += 1) {
     const rad = Math.max(2, Math.round(25 - step * 1.08));
-    stampOctagon(g, cx, cz, 92 + step, 92 + step, rad, slateRoof);
+    stampOctagon(g, cx, cz, 92 + step, 92 + step, rad, slateRoof, 'tile');
   }
   // Bronze cupola cap, homing bell & arrow weathervane finial (y=114..122)
-  stampOctagon(g, cx, cz, 113, 115, 4, bronzeVane, 'forged_metal');
+  stampOctagon(g, cx, cz, 113, 115, 4, bronzeVane, 'brass');
   g.box(cx - 1, 115, cz - 1, cx + 1, 122, cz + 1, ironWork, 'forged_metal');
-  g.box(cx - 10, 119, cz, cx + 10, 120, cz, bronzeVane, 'forged_metal');
-  g.box(cx + 8, 118, cz, cx + 11, 121, cz, bronzeVane, 'forged_metal');
-  g.box(cx - 11, 118, cz, cx - 8, 122, cz, bronzeVane, 'forged_metal');
+  g.box(cx - 10, 119, cz, cx + 10, 120, cz, bronzeVane, 'brass');
+  g.box(cx + 8, 118, cz, cx + 11, 121, cz, bronzeVane, 'brass');
+  g.box(cx - 11, 118, cz, cx - 8, 122, cz, bronzeVane, 'brass');
 
   // 6. Ground-level feed grain burlap sack & wooden millet bucket resting on plinth
-  g.box(cx + 10, 9, cz + 8, cx + 20, 21, cz + 18, burlapSack);
-  g.box(cx + 12, 22, cz + 10, cx + 18, 24, cz + 16, oakPost); // tied neck
-  g.box(cx + 11, 24, cz + 9, cx + 19, 26, cz + 17, burlapSack);
+  g.box(cx + 10, 9, cz + 8, cx + 20, 21, cz + 18, burlapSack, 'fabric');
+  g.box(cx + 12, 22, cz + 10, cx + 18, 24, cz + 16, oakPost, 'timber'); // tied neck
+  g.box(cx + 11, 24, cz + 9, cx + 19, 26, cz + 17, burlapSack, 'fabric');
   // Open wooden grain bucket on West plinth edge
-  g.box(cx - 21, 9, cz + 7, cx - 12, 18, cz + 16, cedarTrim);
+  g.box(cx - 21, 9, cz + 7, cx - 12, 18, cz + 16, cedarTrim, 'timber');
   g.box(cx - 21, 11, cz + 7, cx - 12, 12, cz + 16, ironWork, 'forged_metal');
   g.box(cx - 21, 16, cz + 7, cx - 12, 17, cz + 16, ironWork, 'forged_metal');
-  g.box(cx - 19, 17, cz + 9, cx - 14, 19, cz + 14, grainSeed);
+  g.box(cx - 19, 17, cz + 9, cx - 14, 19, cz + 14, grainSeed, 'thatch');
 
   return g;
 }

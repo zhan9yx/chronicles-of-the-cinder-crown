@@ -133,7 +133,7 @@ function sweepCoralBranch(g, pts, rStart, rEnd, steps = 26) {
         if (u > 0.35) return ((px + py) & 1) === 0 ? PAL.coralMid : PAL.coralCrimson;
         return ((py + pz) & 1) === 0 ? PAL.coralCrimson : PAL.coralDeep;
       },
-      1
+      'plaster'
     );
   }
 }
@@ -156,7 +156,10 @@ function scuteEdgeMetric(dx, dz) {
 export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
-  const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  const rawG = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  rawG.materialKeys = ['scale'];
+  rawG._matIndexByKey = new Map([['scale', 1]]);
+  const g = _w7CraftPaint(rawG, 'scale');
 
   // =========================================================================
   // 1. DOMED BLUE-GREY REEF-STONE TURTLE CARAPACE & MOTHER-OF-PEARL SCUTES
@@ -192,30 +195,30 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (y <= underY + 1 && ell < 0.82) {
           // Inner vaulted bone ribs & dark shell cavity
           const isRib = (Math.abs(dz) % 7 === 0 || Math.abs(dx) <= 1) && y === underY;
-          g.set(px, y, pz, isRib ? PAL.boneInner : PAL.boneDeep, 1);
+          g.set(px, y, pz, isRib ? PAL.boneInner : PAL.boneDeep, 'plaster');
         } else if (depth === 0) {
           if (isSuture) {
             // Glowing deep-azure sea-crystal seam embedded in scute sutures
             const isCore = ((dx + dz) % 3 === 0);
-            g.set(px, y, pz, isCore ? PAL.seaGlow : PAL.seaCyan, isCore ? 'emissive_rune' : 'translucent_crystal');
+            g.set(px, y, pz, isCore ? PAL.seaGlow : PAL.seaCyan, isCore ? 'emissive_rune' : 'glass');
           } else if (isNacreRing) {
             // Iridescent mother-of-pearl concentric scute growth ring
             const nCol = ((dx + dz) & 1) === 0 ? PAL.nacreWhite : (scuteM > 0.72 ? PAL.nacreBlush : PAL.nacreCream);
-            g.set(px, y, pz, nCol, 1);
+            g.set(px, y, pz, nCol, 'glaze');
           } else if (isMarginalRim) {
             // Beveled reef-stone marginal scute skirt with subtle verdigris weathering
             const mCol = ((Math.round(ang * 6) + y) & 1) === 0 ? PAL.reefLight : (y <= 2 ? PAL.reefDeep : PAL.slateTeal);
-            g.set(px, y, pz, mCol, 1);
+            g.set(px, y, pz, mCol, 'scale');
           } else {
             const cCol = scuteM < 0.35
               ? PAL.reefLight
               : (((dx + dz) & 2) === 0 ? PAL.slateTeal : PAL.reefMid);
-            g.set(px, y, pz, cCol, 1);
+            g.set(px, y, pz, cCol, 'scale');
           }
         } else if (depth === 1 && isSuture) {
-          g.set(px, y, pz, PAL.seaDeep, 'translucent_crystal');
+          g.set(px, y, pz, PAL.seaDeep, 'glass');
         } else {
-          g.set(px, y, pz, ((y + dx + dz) & 2) === 0 ? PAL.reefMid : PAL.reefDeep, 1);
+          g.set(px, y, pz, ((y + dx + dz) & 2) === 0 ? PAL.reefMid : PAL.reefDeep, 'scale');
         }
       }
     }
@@ -252,7 +255,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     [CX - 9, 14, CZ + 13, 1.9],
   ];
   for (const [nx, ny, nz, nr] of nodules) {
-    paintBrush(g, nx, ny, nz, nr, (x, y) => (y > ny + 0.5 ? PAL.coralPeach : PAL.coralCrimson), 1);
+    paintBrush(g, nx, ny, nz, nr, (x, y) => (y > ny + 0.5 ? PAL.coralPeach : PAL.coralCrimson), 'plaster');
   }
 
   // =========================================================================
@@ -272,12 +275,12 @@ export function build(idOrCtx = {}, maybeCtx) {
         ? PAL.brassBright
         : (isEdge ? PAL.bronzeDark : ((Math.abs(dx) % 4 === 0) ? PAL.verdigrisMid : PAL.bronzeMid));
       if (topY < DIM_Y) {
-        g.set(CX + dx, topY, CZ + dz, col, 'metallic_forged');
+        g.set(CX + dx, topY, CZ + dz, col, 'brass');
       }
       // Side bronze anchor flange wrapping down to the grounded shell rim at |dx| >= 22
       if (Math.abs(dx) >= 22) {
         for (let y = 1; y <= topY; y += 1) {
-          g.set(CX + dx, y, CZ + dz, dz === 0 ? PAL.brassBright : PAL.bronzeMid, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, dz === 0 ? PAL.brassBright : PAL.bronzeMid, 'brass');
         }
       }
     }
@@ -288,7 +291,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const rxCenter = CX + side * 25;
     const ryCenter = 5;
     // Solid bronze mounting lug bridging flange to ring
-    g.box(CX + side * 23, 5, CZ - 1, rxCenter, 7, CZ + 1, PAL.bronzeMid, 'metallic_forged');
+    g.box(CX + side * 23, 5, CZ - 1, rxCenter, 7, CZ + 1, PAL.bronzeMid, 'brass');
     // Circular bronze anchor ring (YZ plane)
     for (let dy = -3; dy <= 3; dy += 1) {
       for (let dz = -3; dz <= 3; dz += 1) {
@@ -297,7 +300,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (py < 0) continue;
         if (r >= 1.8 && r <= 3.4) {
           const col = r > 2.8 ? PAL.brassBright : ((dy + dz) & 1) === 0 ? PAL.bronzeMid : PAL.bronzeDark;
-          g.set(rxCenter, py, CZ + dz, col, 'metallic_forged');
+          g.set(rxCenter, py, CZ + dz, col, 'brass');
         } else if (r < 1.8) {
           g.clear(rxCenter, py, CZ + dz);
         }
@@ -333,7 +336,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

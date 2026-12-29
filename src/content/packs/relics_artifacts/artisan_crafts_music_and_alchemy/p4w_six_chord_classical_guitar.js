@@ -11,7 +11,7 @@
  * - Rosewood tie-block bridge with carved bone saddle transmitting six individually
  *   separated strings (three bronze-wound bass strings and three pale gut treble strings).
  * - Spanish cedar neck with sculpted heel, dark ebony fretboard inlaid with 14 nickel-silver
- *   frets (metallic_forged), carved bone nut, and a slotted rosewood classical headstock
+ *   frets (metal), carved bone nut, and a slotted rosewood classical headstock
  *   fitted with six brass geared tuners and mother-of-pearl buttons.
  */
 
@@ -114,53 +114,55 @@ function sculptFigure8Soundbox(g) {
         if (holeDist <= holeR && dz >= 1) {
           if (dz === 1) {
             const isLabel = Math.abs(x - CX) <= 2.8 && Math.abs(y - holeY) <= 2.0;
-            g.set(x, y, z, isLabel ? PAL.labelCream : PAL.cavityDark);
+            g.set(x, y, z, isLabel ? PAL.labelCream : PAL.cavityDark, isLabel ? 'plaster' : 'timber');
           }
           continue;
         }
 
         if (isFront) {
           if (isEdge) {
-            g.set(x, y, z, PAL.ivoryBinding);
+            g.set(x, y, z, PAL.ivoryBinding, 'plaster');
           } else if (holeDist > holeR && holeDist <= holeR + 2.9) {
             const ring = holeDist - holeR;
             const ang = Math.atan2(y - holeY, x - CX);
             const tile = Math.floor((ang + Math.PI) * 8) % 4;
             let col = PAL.ivoryBinding;
+            let mat = 'plaster';
             if (ring > 0.75 && ring < 2.2) {
               col = tile === 0 ? PAL.rosetteCrimson : (tile === 1 ? PAL.rosetteTeal : (tile === 2 ? PAL.brassMid : PAL.ivoryBinding));
+              mat = tile === 2 ? 'brass' : (tile === 3 ? 'plaster' : 'glaze');
             }
-            g.set(x, y, z, col);
+            g.set(x, y, z, col, mat);
           } else {
             const isGrain = (x % 3 === 0);
-            g.set(x, y, z, isGrain ? PAL.spruceWarm : PAL.spruceLight);
+            g.set(x, y, z, isGrain ? PAL.spruceWarm : PAL.spruceLight, 'timber');
           }
         } else if (isBack) {
           if (isEdge) {
-            g.set(x, y, z, PAL.ivoryBinding);
+            g.set(x, y, z, PAL.ivoryBinding, 'plaster');
           } else if (dx <= 0.6) {
-            g.set(x, y, z, PAL.ivoryBinding);
+            g.set(x, y, z, PAL.ivoryBinding, 'plaster');
           } else {
             const col = (x % 3 === 0) ? PAL.rosewoodDark : PAL.rosewoodMid;
-            g.set(x, y, z, col);
+            g.set(x, y, z, col, 'timber');
           }
         } else if (isEdge) {
           const col = (dz === -4 || dz === 4) ? PAL.rosewoodDeep : PAL.rosewoodDark;
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, 'timber');
         } else if (holeDist <= holeR + 1.5 && dz === 0) {
-          g.set(x, y, z, PAL.cavityDark);
+          g.set(x, y, z, PAL.cavityDark, 'timber');
         } else if (dz <= 0) {
-          g.set(x, y, z, PAL.rosewoodDeep);
+          g.set(x, y, z, PAL.rosewoodDeep, 'timber');
         } else {
-          g.set(x, y, z, PAL.cedarDark);
+          g.set(x, y, z, PAL.cedarDark, 'timber');
         }
       }
     }
   }
 
   // Brass strap end-pin button at bottom center (y = 0, z = CZ)
-  g.set(CX, 0, CZ, PAL.brassMid, 'metallic_forged');
-  g.set(CX, 0, CZ + 1, PAL.brassMid, 'metallic_forged');
+  g.set(CX, 0, CZ, PAL.brassMid, 'brass');
+  g.set(CX, 0, CZ + 1, PAL.brassMid, 'brass');
 }
 
 function sculptBridgeAndSaddle(g) {
@@ -174,12 +176,12 @@ function sculptBridgeAndSaddle(g) {
       const isSaddle = !isWing && y === 18;
 
       if (isSaddle) {
-        g.set(x, y, zFront, PAL.boneSaddle);
-        g.set(x, y, zFront + 1, PAL.boneSaddle);
+        g.set(x, y, zFront, PAL.boneSaddle, 'plaster');
+        g.set(x, y, zFront + 1, PAL.boneSaddle, 'plaster');
       } else if (isTieBlock && y === 15) {
-        g.set(x, y, zFront, (x % 2 === 0) ? PAL.ivoryBinding : PAL.rosewoodDeep);
+        g.set(x, y, zFront, (x % 2 === 0) ? PAL.ivoryBinding : PAL.rosewoodDeep, (x % 2 === 0) ? 'plaster' : 'timber');
       } else {
-        g.set(x, y, zFront, isWing ? PAL.rosewoodDark : PAL.rosewoodDeep);
+        g.set(x, y, zFront, isWing ? PAL.rosewoodDark : PAL.rosewoodDeep, 'timber');
       }
     }
   }
@@ -192,7 +194,7 @@ function sculptNeckFretboardAndHeadstock(g) {
     const zBack = Math.round(CZ - 4 + t * 4);
     for (let x = 19; x <= 25; x++) {
       for (let z = zBack; z <= CZ + 4; z++) {
-        g.set(x, y, z, z === zBack ? PAL.cedarDark : PAL.cedarMid);
+        g.set(x, y, z, z === zBack ? PAL.cedarDark : PAL.cedarMid, 'timber');
       }
     }
   }
@@ -205,15 +207,15 @@ function sculptNeckFretboardAndHeadstock(g) {
     // Ebony fretboard (7 voxels wide: x = 19..25)
     for (let x = 19; x <= 25; x++) {
       if (y === 84) {
-        g.set(x, y, CZ + 6, PAL.boneSaddle);
-        g.set(x, y, CZ + 5, PAL.boneSaddle);
+        g.set(x, y, CZ + 6, PAL.boneSaddle, 'plaster');
+        g.set(x, y, CZ + 5, PAL.boneSaddle, 'plaster');
       } else if (fretSet.has(y)) {
-        g.set(x, y, CZ + 6, PAL.fretSilver, 'metallic_forged');
-        g.set(x, y, CZ + 5, PAL.ebonyWood);
+        g.set(x, y, CZ + 6, PAL.fretSilver, 'metal');
+        g.set(x, y, CZ + 5, PAL.ebonyWood, 'timber');
       } else {
         const isDot = (y === 55 || y === 61 || y === 67 || y === 74) && x === CX;
-        g.set(x, y, CZ + 6, isDot ? PAL.ivoryBinding : PAL.ebonyWood);
-        g.set(x, y, CZ + 5, PAL.ebonyWood);
+        g.set(x, y, CZ + 6, isDot ? PAL.ivoryBinding : PAL.ebonyWood, isDot ? 'plaster' : 'timber');
+        g.set(x, y, CZ + 5, PAL.ebonyWood, 'timber');
       }
     }
 
@@ -222,7 +224,7 @@ function sculptNeckFretboardAndHeadstock(g) {
         const isSide = x === 19 || x === 25;
         const zStart = isSide ? CZ + 2 : CZ + 1;
         for (let z = zStart; z <= CZ + 4; z++) {
-          g.set(x, y, z, z === zStart ? PAL.cedarDark : PAL.cedarMid);
+          g.set(x, y, z, z === zStart ? PAL.cedarDark : PAL.cedarMid, 'timber');
         }
       }
     }
@@ -247,14 +249,14 @@ function sculptNeckFretboardAndHeadstock(g) {
         const isVeneer = dz === 1;
         const isTrim = y === 98 && isVeneer && (x >= 21 && x <= 23);
         const col = isTrim ? PAL.ivoryBinding : (isVeneer ? PAL.rosewoodDark : PAL.cedarMid);
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, isTrim ? 'plaster' : 'timber');
       }
     }
 
     // Brass geared tuner baseplates along both outer headstock cheeks (y = 88..96)
     if (y >= 88 && y <= 96) {
-      g.set(17, y, zBase, PAL.brassMid, 'metallic_forged');
-      g.set(27, y, zBase, PAL.brassMid, 'metallic_forged');
+      g.set(17, y, zBase, PAL.brassMid, 'brass');
+      g.set(27, y, zBase, PAL.brassMid, 'brass');
     }
   }
 
@@ -264,16 +266,16 @@ function sculptNeckFretboardAndHeadstock(g) {
     const t = (ty - 85) / 14;
     const zBase = CZ + 4 + Math.round(-t * 3.8);
     for (let x = 18; x <= 26; x++) {
-      g.set(x, ty, zBase, PAL.brassMid, 'metallic_forged');
+      g.set(x, ty, zBase, PAL.brassMid, 'brass');
     }
     // Left & right protruding brass tuner stems + mother-of-pearl buttons
-    g.set(16, ty, zBase, PAL.brassMid, 'metallic_forged');
-    g.set(15, ty, zBase, PAL.pearlButton);
-    g.set(15, ty, zBase - 1, PAL.pearlButton);
+    g.set(16, ty, zBase, PAL.brassMid, 'brass');
+    g.set(15, ty, zBase, PAL.pearlButton, 'glaze');
+    g.set(15, ty, zBase - 1, PAL.pearlButton, 'glaze');
 
-    g.set(28, ty, zBase, PAL.brassMid, 'metallic_forged');
-    g.set(29, ty, zBase, PAL.pearlButton);
-    g.set(29, ty, zBase - 1, PAL.pearlButton);
+    g.set(28, ty, zBase, PAL.brassMid, 'brass');
+    g.set(29, ty, zBase, PAL.pearlButton, 'glaze');
+    g.set(29, ty, zBase - 1, PAL.pearlButton, 'glaze');
   }
 }
 
@@ -287,7 +289,7 @@ function sculptSixClassicalStrings(g) {
     const sx = stringXs[i];
     const isBass = i < 3;
     const col = isBass ? PAL.stringBronze : PAL.stringNylon;
-    const mat = isBass ? 'metallic_forged' : undefined;
+    const mat = isBass ? 'brass' : 'silk';
 
     for (let y = 18; y <= 84; y++) {
       g.set(sx, y, zStr, col, mat);
@@ -315,6 +317,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
   const g = _w7CraftPaint(grid(W, H, D, VS));
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   sculptFigure8Soundbox(g);
   sculptBridgeAndSaddle(g);
@@ -339,7 +343,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';
@@ -367,21 +371,21 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const origSet = g.set.bind(g);
   const origBox = g.box.bind(g);
   const origEllipsoid = g.ellipsoid.bind(g);
-  g.set = (x, y, z, colorHex, matKey = 1) => {
+  g.set = (x, y, z, colorHex, matKey = 'timber') => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origSet(x, y, z, sampler(preset, colorHex), matKey);
     }
     return origSet(x, y, z, colorHex, matKey);
   };
-  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 'timber') => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origBox(x0, y0, z0, x1, y1, z1, sampler(preset, colorHex), matKey);
     }
     return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
   };
-  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 1) => {
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 'timber') => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origEllipsoid(cx, cy, cz, rx, ry, rz, sampler(preset, colorHex), matKey);

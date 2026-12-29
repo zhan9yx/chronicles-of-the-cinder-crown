@@ -221,7 +221,7 @@ function setCell(g, x, y, z, surface, baseHex, matKey = undefined) {
     if (matKey) {
         g.set(x, y, z, col, matKey);
     } else {
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, surface);
     }
 }
 
@@ -375,26 +375,26 @@ function attachSwayingLanternChild(parentHandle, nodeName, subGrid, worldPivot, 
 function sculptBountyPoster(g, x0, y0, w, h, zFace, dirZ, paperHex, sealHex, hasIllustration = false) {
     const x1 = x0 + w - 1;
     const y1 = y0 + h - 1;
-    fillBox(g, x0, y0, zFace, x1, y1, zFace, 'plaster', paperHex);
+    fillBox(g, x0, y0, zFace, x1, y1, zFace, 'silk', paperHex, 'fabric');
     // Brass tack at top center
     const mx = Math.floor((x0 + x1) * 0.5);
     setCell(g, mx, y1 - 1, zFace + dirZ, 'metal', PALETTE.brassGold);
     // Ink title bar & written bounty text lines
     if (w >= 7 && h >= 9) {
-        fillBox(g, x0 + 2, y1 - 3, zFace, x1 - 2, y1 - 3, zFace, 'plaster', PALETTE.inkDark);
+        fillBox(g, x0 + 2, y1 - 3, zFace, x1 - 2, y1 - 3, zFace, 'silk', PALETTE.inkDark, 'fabric');
         if (hasIllustration && h >= 13) {
             // Monster silhouette sketch box on major wanted poster
-            fillBox(g, x0 + 2, y0 + 5, zFace, x1 - 2, y1 - 5, zFace, 'plaster', PALETTE.parchmentAged);
-            fillBox(g, x0 + 3, y0 + 6, zFace, x1 - 3, y1 - 6, zFace, 'plaster', PALETTE.inkDark);
-            setCell(g, mx, y0 + 8, zFace, 'plaster', PALETTE.waxCrimson);
+            fillBox(g, x0 + 2, y0 + 5, zFace, x1 - 2, y1 - 5, zFace, 'silk', PALETTE.parchmentAged, 'fabric');
+            fillBox(g, x0 + 3, y0 + 6, zFace, x1 - 3, y1 - 6, zFace, 'silk', PALETTE.inkDark, 'fabric');
+            setCell(g, mx, y0 + 8, zFace, 'glaze', PALETTE.waxCrimson);
         } else {
             for (let ly = y0 + 3; ly <= y1 - 5; ly += 2) {
-                fillBox(g, x0 + 2, ly, zFace, x1 - 3, ly, zFace, 'plaster', PALETTE.inkDark);
+                fillBox(g, x0 + 2, ly, zFace, x1 - 3, ly, zFace, 'silk', PALETTE.inkDark, 'fabric');
             }
         }
     }
     // Raised wax seal stamp at lower-right corner
-    fillBox(g, x1 - 2, y0 + 1, zFace, x1 - 1, y0 + 2, zFace + dirZ, 'plaster', sealHex);
+    fillBox(g, x1 - 2, y0 + 1, zFace, x1 - 1, y0 + 2, zFace + dirZ, 'glaze', sealHex);
 }
 
 // =============================================================================
@@ -454,10 +454,10 @@ function buildBaseGrid() {
     // -------------------------------------------------------------------------
     // Outer oak molding surround & cork bulletin core
     fillBox(g, 23, 27, 19, 80, 68, 24, 'timber', PALETTE.oakWarm);
-    fillBox(g, 25, 29, 20, 78, 66, 23, 'fur', PALETTE.corkDark);
+    fillBox(g, 25, 29, 20, 78, 66, 23, 'timber', PALETTE.corkDark);
     // Subtle cork board vertical plank seams
     for (let cx = 33; cx <= 71; cx += 12) {
-        fillBox(g, cx, 29, 20, cx, 66, 23, 'fur', PALETTE.corkLight);
+        fillBox(g, cx, 29, 20, cx, 66, 23, 'timber', PALETTE.corkLight);
     }
     // Wrought-iron corner reinforcement plates on board frame
     for (const [bx, by] of [[23, 27], [77, 27], [23, 65], [77, 65]]) {
@@ -505,14 +505,14 @@ function buildBaseGrid() {
     for (const [cx0, cx1] of [[27, 37], [40, 50], [53, 63], [66, 76]]) {
         clearBox(g, cx0, 17, 26, cx1, 21, 30);
         // Rolled white bounty claim receipt slips tucked inside each cubby
-        fillBox(g, cx0 + 1, 17, 26, cx0 + 4, 19, 29, 'plaster', PALETTE.parchmentCream);
-        fillBox(g, cx1 - 3, 17, 26, cx1 - 1, 18, 29, 'plaster', PALETTE.parchmentAged);
+        fillBox(g, cx0 + 1, 17, 26, cx0 + 4, 19, 29, 'silk', PALETTE.parchmentCream, 'fabric');
+        fillBox(g, cx1 - 3, 17, 26, cx1 - 1, 18, 29, 'silk', PALETTE.parchmentAged, 'fabric');
     }
     // Red wax-seal inkpad box, brass guild stamp & stacked blank slips resting on counter top (y = 26..28)
     fillBox(g, 28, 26, 26, 35, 27, 30, 'timber', PALETTE.oakDeep);
-    fillBox(g, 29, 27, 27, 34, 28, 29, 'plaster', PALETTE.waxCrimson);
+    fillBox(g, 29, 27, 27, 34, 28, 29, 'glaze', PALETTE.waxCrimson);
     fillBox(g, 37, 26, 27, 39, 28, 29, 'metal', PALETTE.brassGold);
-    fillBox(g, 66, 26, 26, 75, 27, 30, 'plaster', PALETTE.parchmentIvory);
+    fillBox(g, 66, 26, 26, 75, 27, 30, 'silk', PALETTE.parchmentIvory, 'fabric');
 
     // -------------------------------------------------------------------------
     // 5. GILDED CROSSED-SWORDS HERALDIC GUILD SHIELD CREST (CENTER UNDER EAVE, y = 67..81)

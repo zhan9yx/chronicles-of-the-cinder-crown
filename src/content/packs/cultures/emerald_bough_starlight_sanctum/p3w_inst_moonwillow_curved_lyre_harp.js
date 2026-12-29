@@ -80,24 +80,26 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const P = {
-    // Pale moonwillow whitewood (`matte_voxel`)
+    // Pale moonwillow whitewood (`timber`)
     willowDeep: coarsePaint('timber', 0x9c988c, 3),
     willowMid: coarsePaint('timber', 0xc9c6ba, 3),
     willowPale: coarsePaint('timber', 0xe8e6dc, 3),
     willowWhite: 0xf5f4ed,
-    // Carved emerald-leaf scrollwork & willow foliage (`matte_voxel`)
+    // Carved emerald-leaf scrollwork & willow foliage (`foliage`)
     leafDeep: 0x175232,
     leafEmerald: coarsePaint('thatch', 0x26824d, 3),
     leafBright: 0x4db874,
     cavityBlack: 0x101412,
-    // Starlight-silver strings, filigree vines & crown twigs (`metallic_forged`)
+    // Starlight-silver strings, filigree vines & crown twigs (`forged_metal` / `brass`)
     silverDark: 0x7b8d9c,
     silverMid: coarsePaint('metal', 0xbdcedb, 3),
     silverBright: 0xeef7fc,
     goldHint: 0xe8d084,
-    // Celadon-jade tuning pegs & moonlight crystal crown (`translucent_crystal`)
+    // Celadon-jade tuning pegs & moonlight crystal crown (`glass`)
     jadeDeep: 0x228c68,
     jadeCore: 0x52d6a6,
     jadePale: 0xaefae0,
@@ -128,7 +130,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           y >= 23;
         if (!isShell) {
           // Hollow interior acoustic chamber darkened along the back wall
-          if (dz === -localHz + 2) g.set(px, y, pz, P.cavityBlack);
+          if (dz === -localHz + 2) g.set(px, y, pz, P.cavityBlack, 'timber');
           continue;
         }
 
@@ -136,7 +138,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isRim = Math.abs(dx) >= hw - 1 || y === 0 || y === 25;
 
         if (isRim && y > 0) {
-          g.set(px, y, pz, y % 4 === 0 ? P.silverBright : P.willowDeep, y % 4 === 0 ? 'metallic_forged' : 1);
+          g.set(px, y, pz, y % 4 === 0 ? P.silverBright : P.willowDeep, y % 4 === 0 ? 'forged_metal' : 'timber');
         } else if (isFace && y >= 4 && y <= 21) {
           // Carved emerald-green willow-leaf scrollwork across both front & back soundbox faces
           const scroll = Math.sin(dx * 0.36) * 3.0 + (y - 12);
@@ -147,9 +149,9 @@ export function build(idOrCtx = {}, maybeCtx) {
             : isBorderLeaf
               ? P.leafDeep
               : ((px + y) % 5 === 0 ? P.willowWhite : P.willowPale);
-          g.set(px, y, pz, col);
+          g.set(px, y, pz, col, (isLeafVein || isBorderLeaf) ? 'foliage' : 'timber');
         } else {
-          g.set(px, y, pz, y % 3 === 0 ? P.willowMid : P.willowPale);
+          g.set(px, y, pz, y % 3 === 0 ? P.willowMid : P.willowPale, 'timber');
         }
       }
     }
@@ -168,14 +170,14 @@ export function build(idOrCtx = {}, maybeCtx) {
         g.clear(px, py, CZ + 5);
         g.clear(px, py, CZ + 4);
       } else if (dOuter <= 4.4 && dOuter > 3.6) {
-        g.set(px, py, CZ + 6, P.silverBright, 'metallic_forged');
+        g.set(px, py, CZ + 6, P.silverBright, 'forged_metal');
       }
     }
   }
 
   // Silver-bound moonwillow bridge & tailpiece bar across the upper soundbox (`y = 22..25`)
-  clampBox(g, CX - 17, 23, CZ - 2, CX + 17, 25, CZ + 2, P.willowWhite);
-  clampBox(g, CX - 16, 25, CZ - 1, CX + 16, 25, CZ + 1, P.silverBright, 'metallic_forged');
+  clampBox(g, CX - 17, 23, CZ - 2, CX + 17, 25, CZ + 2, P.willowWhite, 'timber');
+  clampBox(g, CX - 16, 25, CZ - 1, CX + 16, 25, CZ + 1, P.silverBright, 'forged_metal');
 
   // =========================================================================
   // 2. SWEEPING CRESCENT MOONWILLOW ARMS (y = 22..88, OPEN HOLLOW FRAME)
@@ -188,24 +190,24 @@ export function build(idOrCtx = {}, maybeCtx) {
       const halfZ = u < 0.3 ? 3 : 2;
 
       const armCol = y % 4 === 0 ? P.willowWhite : y % 3 === 0 ? P.willowMid : P.willowPale;
-      clampBox(g, ax - halfW, y, CZ - halfZ, ax + halfW, y, CZ + halfZ, armCol);
+      clampBox(g, ax - halfW, y, CZ - halfZ, ax + halfW, y, CZ + halfZ, armCol, 'timber');
 
-      // Spiraling silver filigree willow vine hugging both curved arms (`metallic_forged`)
+      // Spiraling silver filigree willow vine hugging both curved arms (`forged_metal`)
       const vineZ = CZ + Math.round(Math.sin(y * 0.28) * (halfZ + 0.5));
-      clampBox(g, ax + side * halfW, y, vineZ, ax + side * (halfW + 1), y, vineZ, P.silverBright, 'metallic_forged');
+      clampBox(g, ax + side * halfW, y, vineZ, ax + side * (halfW + 1), y, vineZ, P.silverBright, 'forged_metal');
 
       // Sculpted emerald willow leaves sprouting gracefully along the outer crescent curve
       if (y >= 30 && y <= 76 && y % 9 === 0) {
         const lx = ax + side * (halfW + 1);
-        clampBox(g, lx, y - 1, CZ - 1, lx + side * 2, y + 1, CZ + 1, P.leafEmerald);
-        clampBox(g, lx + side * 2, y + 1, CZ, lx + side * 3, y + 2, CZ, P.leafBright);
+        clampBox(g, lx, y - 1, CZ - 1, lx + side * 2, y + 1, CZ + 1, P.leafEmerald, 'foliage');
+        clampBox(g, lx + side * 2, y + 1, CZ, lx + side * 3, y + 2, CZ, P.leafBright, 'foliage');
       }
     }
 
     // Twin sculpted crescent-scroll arm finials tipped with moonlight crystals (`y = 85..92`)
     const tipX = CX + side * armOffsetX(88);
-    clampBox(g, tipX - side * 2, 87, CZ - 2, tipX + side * 2, 90, CZ + 2, P.silverMid, 'metallic_forged');
-    clampBox(g, tipX - side * 1, 90, CZ - 1, tipX + side * 1, 92, CZ + 1, P.crystalMoon, 'translucent_crystal');
+    clampBox(g, tipX - side * 2, 87, CZ - 2, tipX + side * 2, 90, CZ + 2, P.silverMid, 'forged_metal');
+    clampBox(g, tipX - side * 1, 90, CZ - 1, tipX + side * 1, 92, CZ + 1, P.crystalMoon, 'glass');
   }
 
   // =========================================================================
@@ -215,9 +217,9 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (let dx = -20; dx <= 20; dx += 1) {
     const px = CX + dx;
     const archY = 76 + Math.round(Math.cos((dx / 21) * Math.PI * 0.5) * 3.0);
-    clampBox(g, px, archY, CZ - 2, px, archY + 3, CZ + 2, P.willowPale);
-    clampBox(g, px, archY, CZ - 2, px, archY, CZ + 2, P.silverMid, 'metallic_forged');
-    clampBox(g, px, archY + 3, CZ - 2, px, archY + 3, CZ + 2, P.silverBright, 'metallic_forged');
+    clampBox(g, px, archY, CZ - 2, px, archY + 3, CZ + 2, P.willowPale, 'timber');
+    clampBox(g, px, archY, CZ - 2, px, archY, CZ + 2, P.silverMid, 'forged_metal');
+    clampBox(g, px, archY + 3, CZ - 2, px, archY + 3, CZ + 2, P.silverBright, 'forged_metal');
   }
 
   // Seven finely spaced starlight-silver strings (`x = CX - 15 .. CX + 15`, step 5)
@@ -226,12 +228,12 @@ export function build(idOrCtx = {}, maybeCtx) {
     const topY = 76 + Math.round(Math.cos(((s * 5) / 21) * Math.PI * 0.5) * 3.0);
 
     // Taut vertical starlight-silver string spanning open frame (`y = 25..topY`)
-    clampBox(g, sx, 25, CZ, sx, topY, CZ, s % 2 === 0 ? P.silverBright : P.silverMid, 'metallic_forged');
+    clampBox(g, sx, 25, CZ, sx, topY, CZ, s % 2 === 0 ? P.silverBright : P.silverMid, 'forged_metal');
 
-    // Silver tuning-pin bushing + carved translucent celadon-jade tuning peg (`y = topY+3..topY+7`)
-    clampBox(g, sx, topY + 3, CZ - 1, sx, topY + 4, CZ + 1, P.goldHint, 'metallic_forged');
-    clampBox(g, sx, topY + 5, CZ - 1, sx, topY + 7, CZ + 1, s % 2 === 0 ? P.jadePale : P.jadeCore, 'translucent_crystal');
-    g.set(sx, topY + 8, CZ, P.jadePale, 'translucent_crystal');
+    // Gold tuning-pin bushing + carved translucent celadon-jade tuning peg (`y = topY+3..topY+7`)
+    clampBox(g, sx, topY + 3, CZ - 1, sx, topY + 4, CZ + 1, P.goldHint, 'brass');
+    clampBox(g, sx, topY + 5, CZ - 1, sx, topY + 7, CZ + 1, s % 2 === 0 ? P.jadePale : P.jadeCore, 'glass');
+    g.set(sx, topY + 8, CZ, P.jadePale, 'glass');
   }
 
   // =========================================================================
@@ -243,19 +245,19 @@ export function build(idOrCtx = {}, maybeCtx) {
       const t = i / 7;
       const bx = CX + side * Math.round(2 + Math.sin(t * Math.PI * 0.85) * 5.5);
       const by = Math.round(82 + t * 10.5);
-      clampBox(g, bx, by, CZ - 1, bx, by + 1, CZ + 1, P.silverBright, 'metallic_forged');
+      clampBox(g, bx, by, CZ - 1, bx, by + 1, CZ + 1, P.silverBright, 'forged_metal');
       if (i === 3 || i === 6) {
-        clampBox(g, bx + side, by, CZ, bx + side * 2, by + 1, CZ, P.leafBright);
+        clampBox(g, bx + side, by, CZ, bx + side * 2, by + 1, CZ, P.leafBright, 'foliage');
       }
     }
   }
   // Central faceted translucent moonlight-crystal prism (`y = 85..95`)
-  clampBox(g, CX - 2, 87, CZ - 2, CX + 2, 91, CZ + 2, P.crystalCore, 'translucent_crystal');
-  clampBox(g, CX - 1, 86, CZ - 1, CX + 1, 93, CZ + 1, P.crystalMoon, 'translucent_crystal');
-  g.set(CX, 94, CZ, P.crystalMoon, 'translucent_crystal');
+  clampBox(g, CX - 2, 87, CZ - 2, CX + 2, 91, CZ + 2, P.crystalCore, 'glass');
+  clampBox(g, CX - 1, 86, CZ - 1, CX + 1, 93, CZ + 1, P.crystalMoon, 'glass');
+  g.set(CX, 94, CZ, P.crystalMoon, 'glass');
   // Twin flanking miniature jade dew-buds on the crown branches
-  g.set(CX - 6, 89, CZ, P.jadePale, 'translucent_crystal');
-  g.set(CX + 6, 89, CZ, P.jadePale, 'translucent_crystal');
+  g.set(CX - 6, 89, CZ, P.jadePale, 'glass');
+  g.set(CX + 6, 89, CZ, P.jadePale, 'glass');
 
   return finish(ITEM_ID, g, finishOpts, {
     spec: {

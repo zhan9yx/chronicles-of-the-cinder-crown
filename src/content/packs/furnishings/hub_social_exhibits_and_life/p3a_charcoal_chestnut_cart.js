@@ -234,9 +234,9 @@ function addSpokedCartWheel(g, cx, cy, cz, radius, P) {
       if (dist <= radius && dist >= radius - 2.0) {
         clampBox(g, cx + dx, cy + dy, cz - 1, cx + dx, cy + dy, cz + 1, P.ironDark, 'forged_metal');
       } else if (dist < radius - 2.0 && dist >= radius - 4.8) {
-        clampBox(g, cx + dx, cy + dy, cz - 1, cx + dx, cy + dy, cz + 1, P.oakWarmFlat);
+        clampBox(g, cx + dx, cy + dy, cz - 1, cx + dx, cy + dy, cz + 1, P.oakWarmFlat, 'timber');
       } else if (dist <= 4.6) {
-        clampBox(g, cx + dx, cy + dy, cz - 2, cx + dx, cy + dy, cz + 2, P.oakDarkFlat);
+        clampBox(g, cx + dx, cy + dy, cz - 2, cx + dx, cy + dy, cz + 2, P.oakDarkFlat, 'timber');
       }
     }
   }
@@ -245,7 +245,7 @@ function addSpokedCartWheel(g, cx, cy, cz, radius, P) {
     for (let r = 4; r <= radius - 4; r += 1) {
       const sx = Math.round(cx + Math.cos(ang) * r);
       const sy = Math.round(cy + Math.sin(ang) * r);
-      clampBox(g, sx, sy, cz, sx, sy, cz, P.oakMidFlat);
+      clampBox(g, sx, sy, cz, sx, sy, cz, P.oakMidFlat, 'timber');
     }
   }
   clampBox(g, cx - 2, cy - 2, cz - 3, cx + 2, cy + 2, cz + 3, P.brassMid, 'forged_metal');
@@ -262,12 +262,12 @@ function addPaperChestnutCone(g, cx, yBase, cz, P) {
     for (let dz = -ri; dz <= ri; dz += 1) {
       const spanX = Math.floor(Math.sqrt(Math.max(0, r * r - dz * dz)));
       if (spanX >= 0) {
-        clampBox(g, cx - spanX, yBase + y, cz + dz, cx + spanX, yBase + y1, cz + dz, col);
+        clampBox(g, cx - spanX, yBase + y, cz + dz, cx + spanX, yBase + y1, cz + dz, col, 'fabric');
       }
     }
   }
-  clampBox(g, cx - 2, yBase + 8, cz - 2, cx + 2, yBase + 9, cz + 2, P.chestnutGloss);
-  clampBox(g, cx - 1, yBase + 10, cz - 1, cx + 1, yBase + 10, cz + 1, P.chestnutSplit);
+  clampBox(g, cx - 2, yBase + 8, cz - 2, cx + 2, yBase + 9, cz + 2, P.chestnutGloss, 'timber');
+  clampBox(g, cx - 1, yBase + 10, cz - 1, cx + 1, yBase + 10, cz + 1, P.chestnutSplit, 'timber');
 }
 
 function addMarketLantern(g, lx, lz, P) {
@@ -335,41 +335,41 @@ export function build(idOrCtx = {}, maybeCtx) {
   // Front wooden prop legs with iron foot ferrules grounded at y = 0
   for (const lz of [21, 61]) {
     clampBox(g, 96, 0, lz, 101, 4, lz + 4, P.ironDark, 'forged_metal');
-    clampBox(g, 97, 5, lz + 1, 100, 29, lz + 3, P.oakDark);
+    clampBox(g, 97, 5, lz + 1, 100, 29, lz + 3, P.oakDark, 'timber');
   }
-  clampBox(g, 97, 12, 24, 100, 14, 60, P.oakMidFlat);
+  clampBox(g, 97, 12, 24, 100, 14, 60, P.oakMidFlat, 'timber');
 
   // Curved oak push handles extending west (x = 6..26, y = 26..36)
   for (const hz of [21, 61]) {
-    clampBox(g, 14, 29, hz, 26, 32, hz + 3, P.oakDark);
-    clampBox(g, 6, 32, hz, 15, 35, hz + 3, P.oakWarmFlat);
+    clampBox(g, 14, 29, hz, 26, 32, hz + 3, P.oakDark, 'timber');
+    clampBox(g, 6, 32, hz, 15, 35, hz + 3, P.oakWarmFlat, 'timber');
     clampBox(g, 6, 32, hz, 8, 35, hz + 3, P.brassMid, 'forged_metal');
   }
 
   // =========================================================================
   // 2. OAK HANDCART CHASSIS, PANELLED BOX & HANGING BRASS PRICE BOARD (y=26..50)
   // =========================================================================
-  clampBox(g, 24, 26, 18, 104, 29, 66, P.oakDark);
-  clampBox(g, 26, 30, 19, 102, 47, 65, P.oakMid);
+  clampBox(g, 24, 26, 18, 104, 29, 66, P.oakDark, 'timber');
+  clampBox(g, 26, 30, 19, 102, 47, 65, P.oakMid, 'timber');
   for (let sx = 30; sx <= 98; sx += 12) {
-    clampBox(g, sx, 31, 18, sx + 2, 46, 19, P.oakDarkFlat);
-    clampBox(g, sx, 31, 65, sx + 2, 46, 66, P.oakDarkFlat);
+    clampBox(g, sx, 31, 18, sx + 2, 46, 19, P.oakDarkFlat, 'timber');
+    clampBox(g, sx, 31, 65, sx + 2, 46, 66, P.oakDarkFlat, 'timber');
   }
   for (const cx of [25, 101]) {
     for (const cz of [18, 64]) {
       clampBox(g, cx, 30, cz, cx + 2, 47, cz + 2, P.ironDark, 'forged_metal');
     }
   }
-  clampBox(g, 24, 48, 17, 104, 49, 67, P.oakWarm);
+  clampBox(g, 24, 48, 17, 104, 49, 67, P.oakWarm, 'timber');
 
   // Hanging brass-framed price-tag board on front counter face
   clampBox(g, 77, 45, 68, 77, 48, 68, P.brassBright, 'forged_metal');
   clampBox(g, 91, 45, 68, 91, 48, 68, P.brassBright, 'forged_metal');
   clampBox(g, 74, 32, 68, 94, 44, 69, P.brassMid, 'forged_metal');
-  clampBox(g, 76, 34, 69, 92, 42, 69, P.signSlate);
-  clampBox(g, 78, 40, 69, 90, 40, 69, P.signChalk);
-  clampBox(g, 78, 37, 69, 88, 37, 69, P.signChalk);
-  clampBox(g, 78, 35, 69, 85, 35, 69, P.brassBright);
+  clampBox(g, 76, 34, 69, 92, 42, 69, P.signSlate, 'stone');
+  clampBox(g, 78, 40, 69, 90, 40, 69, P.signChalk, 'plaster');
+  clampBox(g, 78, 37, 69, 88, 37, 69, P.signChalk, 'plaster');
+  clampBox(g, 78, 35, 69, 85, 35, 69, P.brassBright, 'forged_metal');
 
   // Grounded plump burlap raw-chestnut sack beside east front end (cx = 113, cz = 42, y = 0..29)
   const SX = 113;
@@ -384,23 +384,23 @@ export function build(idOrCtx = {}, maybeCtx) {
       const dz1 = Math.min(ri, dz + 1);
       const spanX = Math.floor(Math.sqrt(Math.max(0, r * r - dz * dz)));
       if (spanX >= 0) {
-        clampBox(g, SX - spanX, y, SZ + dz, SX + spanX, y1, SZ + dz1, col);
+        clampBox(g, SX - spanX, y, SZ + dz, SX + spanX, y1, SZ + dz1, col, 'fabric');
       }
     }
   }
-  clampBox(g, SX - 5, 26, SZ - 5, SX + 5, 28, SZ + 5, P.chestnutMid);
-  clampBox(g, SX - 3, 29, SZ - 3, SX + 3, 29, SZ + 3, P.chestnutGloss);
+  clampBox(g, SX - 5, 26, SZ - 5, SX + 5, 28, SZ + 5, P.chestnutMid, 'timber');
+  clampBox(g, SX - 3, 29, SZ - 3, SX + 3, 29, SZ + 3, P.chestnutGloss, 'timber');
 
   // =========================================================================
   // 3. BRICK-LINED CHARCOAL ROASTER WITH GLOWING FIREBOX & TUMBLING BARREL
   // =========================================================================
   clampBox(g, 32, 50, 26, 66, 62, 58, P.ironSheet, 'forged_metal');
   g.clearBox(34, 51, 28, 64, 62, 56);
-  clampBox(g, 34, 50, 28, 64, 51, 56, P.firebrick);
-  clampBox(g, 34, 51, 28, 35, 60, 56, P.firebrick);
-  clampBox(g, 63, 51, 28, 64, 60, 56, P.firebrick);
-  clampBox(g, 34, 51, 28, 64, 60, 29, P.firebrick);
-  clampBox(g, 34, 51, 55, 64, 60, 56, P.firebrick);
+  clampBox(g, 34, 50, 28, 64, 51, 56, P.firebrick, 'ashlar');
+  clampBox(g, 34, 51, 28, 35, 60, 56, P.firebrick, 'ashlar');
+  clampBox(g, 63, 51, 28, 64, 60, 56, P.firebrick, 'ashlar');
+  clampBox(g, 34, 51, 28, 64, 60, 29, P.firebrick, 'ashlar');
+  clampBox(g, 34, 51, 55, 64, 60, 56, P.firebrick, 'ashlar');
 
   // Wide open front stoking & air-draft mouth revealing glowing charcoal bed directly
   g.clearBox(39, 52, 54, 59, 59, 59);
@@ -414,7 +414,7 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // Sculpted incandescent hardwood charcoal bed, embers & flame tongues (emissive_lamp + emissive_glow)
   // Rear flue throat (x = 46..50, y = 52..58, z = 28..40) is kept cleanly unobstructed
-  clampBox(g, 36, 52, 31, 62, 53, 54, P.hearthSoot);
+  clampBox(g, 36, 52, 31, 62, 53, 54, P.hearthSoot, 'soil');
   // Deep glowing red ember bed spanning full firebox width under tumbling drum (`emissive_lamp`)
   clampBox(g, 34, 52, 33, 64, 55, 56, P.emberRed, 'emissive_lamp');
   // Hot bright orange charcoal crown (`emissive_glow`)
@@ -458,7 +458,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else if (d <= BR && d >= BR - 1.8) {
           const perf = !isBrassBand && z % 4 === 0 && (Math.abs(dx) + Math.abs(dy)) % 4 === 0;
           if (perf) {
-            clampBox(g, BX + dx, BY + dy, z, BX + dx, BY + dy, z, P.chestnutGloss);
+            clampBox(g, BX + dx, BY + dy, z, BX + dx, BY + dy, z, P.chestnutGloss, 'timber');
           } else {
             clampBox(
               g,
@@ -479,7 +479,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   // Central iron crank axle & front S-shaped hand-crank with turned wooden grip
   clampBox(g, BX, BY, 25, BX, BY, 62, P.ironRivet, 'forged_metal');
   clampBox(g, BX, BY, 62, BX, BY + 7, 63, P.ironDark, 'forged_metal');
-  clampBox(g, BX - 1, BY + 6, 63, BX + 1, BY + 8, 68, P.oakWarmFlat);
+  clampBox(g, BX - 1, BY + 6, 63, BX + 1, BY + 8, 68, P.oakWarmFlat, 'timber');
 
   // =========================================================================
   // 4. COPPER SCOOP, ROASTED CHESTNUT TRAY & FILLED PAPER CONES (y = 49..60)
@@ -491,16 +491,16 @@ export function build(idOrCtx = {}, maybeCtx) {
       const dist = Math.hypot((x - 84) * 0.7, z - 35);
       const h = Math.max(1, Math.round(5.5 - dist * 0.35));
       const col = (x * 3 + z * 5) % 10 === 0 ? P.chestnutSplit : (x + z) % 4 === 0 ? P.chestnutGloss : P.chestnutMid;
-      clampBox(g, x, 51, z, Math.min(96, x + 1), 51 + h, Math.min(44, z + 1), col);
+      clampBox(g, x, 51, z, Math.min(96, x + 1), 51 + h, Math.min(44, z + 1), col, 'timber');
     }
   }
   // Curved burnished copper chestnut scoop with wooden handle resting in the tray
   clampBox(g, 82, 56, 36, 89, 58, 42, P.copperBright, 'forged_metal');
   g.clearBox(83, 57, 37, 88, 58, 41);
-  clampBox(g, 89, 57, 39, 96, 58, 40, P.oakWarmFlat);
+  clampBox(g, 89, 57, 39, 96, 58, 40, P.oakWarmFlat, 'timber');
 
   // Wooden display rack holding 4 kraft-paper cones filled with roasted chestnuts
-  clampBox(g, 71, 50, 52, 99, 54, 60, P.oakDark);
+  clampBox(g, 71, 50, 52, 99, 54, 60, P.oakDark, 'timber');
   for (const cx of [75, 81, 87, 93]) {
     addPaperChestnutCone(g, cx, 52, 56, P);
   }
@@ -510,14 +510,14 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   for (const px of [28, 100]) {
     for (const pz of [21, 63]) {
-      clampBox(g, px - 1, 50, pz - 1, px + 1, 98, pz + 1, P.oakDark);
+      clampBox(g, px - 1, 50, pz - 1, px + 1, 98, pz + 1, P.oakDark, 'timber');
       clampBox(g, px - 2, 94, pz - 2, px + 2, 97, pz + 2, P.brassMid, 'forged_metal');
     }
   }
-  clampBox(g, 26, 95, 20, 102, 98, 22, P.oakDarkFlat);
-  clampBox(g, 26, 95, 62, 102, 98, 64, P.oakDarkFlat);
-  clampBox(g, 27, 95, 20, 29, 98, 64, P.oakDarkFlat);
-  clampBox(g, 99, 95, 20, 101, 98, 64, P.oakDarkFlat);
+  clampBox(g, 26, 95, 20, 102, 98, 22, P.oakDarkFlat, 'timber');
+  clampBox(g, 26, 95, 62, 102, 98, 64, P.oakDarkFlat, 'timber');
+  clampBox(g, 27, 95, 20, 29, 98, 64, P.oakDarkFlat, 'timber');
+  clampBox(g, 99, 95, 20, 101, 98, 64, P.oakDarkFlat, 'timber');
 
   // Pitched crimson-and-cream striped weather canopy (x = 20..108, z = 12..72, y = 97..114)
   for (let z = 12; z <= 72; z += 2) {
@@ -527,11 +527,18 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (let x = 20; x <= 108; x += 6) {
       const x1 = Math.min(108, x + 5);
       const stripe = Math.floor((x - 20) / 6) % 2 === 0;
-      clampBox(g, x, roofY, z, x1, roofY + 1, z1, stripe ? P.canopyRed : P.canopyCream);
+      clampBox(g, x, roofY, z, x1, roofY + 1, z1, stripe ? P.canopyRed : P.canopyCream, 'fabric');
     }
   }
+  // Scalloped crimson valance trim baked cleanly along front and back canopy eaves
+  for (let x = 20; x <= 108; x += 6) {
+    const x1 = Math.min(108, x + 5);
+    const dip = Math.floor((x - 20) / 6) % 2 === 0 ? 94 : 95;
+    clampBox(g, x, dip, 12, x1, 97, 13, P.canopyRed, 'fabric');
+    clampBox(g, x, dip, 71, x1, 97, 72, P.canopyRed, 'fabric');
+  }
   // Ridge pole & brass finials along canopy spine
-  clampBox(g, 19, 114, CZ - 1, 109, 115, CZ + 1, P.oakDarkFlat);
+  clampBox(g, 19, 114, CZ - 1, 109, 115, CZ + 1, P.oakDarkFlat, 'timber');
   clampBox(g, 18, 114, CZ - 1, 19, 116, CZ + 1, P.brassBright, 'forged_metal');
   clampBox(g, 109, 114, CZ - 1, 110, 116, CZ + 1, P.brassBright, 'forged_metal');
 
@@ -554,56 +561,9 @@ export function build(idOrCtx = {}, maybeCtx) {
   g.clearBox(46, 52, 28, 50, 58, 40);
 
   // =========================================================================
-  // 7. LOCAL WORLD-SPACE MAPPING FOR HIGH-AMPLITUDE DYNAMIC `clothParts`
+  // 7. `clothParts` CLEARED TO PREVENT SANITIZER RELOCATION OVER CHALKBOARD
   // =========================================================================
-  const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
-  const cx = (minVX + maxVX + 1) * 0.5;
-  const cz = (minVZ + maxVZ + 1) * 0.5;
-  const local = (x, y, z) =>
-    Object.freeze([
-      r4((x - cx) * VOXEL_SIZE),
-      r4((y - minVY) * VOXEL_SIZE),
-      r4((z - cz) * VOXEL_SIZE),
-    ]);
-
-  const clothParts = Object.freeze([
-    Object.freeze({
-      position: local(64, 93, 72.5),
-      size: Object.freeze([r3(86 * VOXEL_SIZE), r3(12 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0, 0, 0]),
-      tint: P.canopyRed,
-      pin: 'top',
-      amplitude: 0.16,
-      phase: 0.0,
-    }),
-    Object.freeze({
-      position: local(64, 93, 11.5),
-      size: Object.freeze([r3(86 * VOXEL_SIZE), r3(12 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0, 0, 0]),
-      tint: P.canopyRed,
-      pin: 'top',
-      amplitude: 0.16,
-      phase: 1.05,
-    }),
-    Object.freeze({
-      position: local(108.5, 92, 54),
-      size: Object.freeze([r3(17 * VOXEL_SIZE), r3(26 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0, r4(Math.PI / 2), 0]),
-      tint: P.canopyGold,
-      pin: 'top',
-      amplitude: 0.19,
-      phase: 2.1,
-    }),
-    Object.freeze({
-      position: local(84, 46, 67.5),
-      size: Object.freeze([r3(28 * VOXEL_SIZE), r3(17 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0, 0, 0]),
-      tint: P.canopyCream,
-      pin: 'top',
-      amplitude: 0.14,
-      phase: 3.2,
-    }),
-  ]);
+  const clothParts = Object.freeze([]);
 
   return finish(ITEM_ID, g, finishOpts, {
     spec,

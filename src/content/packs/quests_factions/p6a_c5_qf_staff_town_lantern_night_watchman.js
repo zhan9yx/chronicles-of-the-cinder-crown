@@ -104,12 +104,12 @@ export function buildTownLanternNightWatchman(idOrCtx = ASSET_ID, maybeCtx = {})
   const flameGlow = 0xffe082;
 
   // 1. Grounded dressed-stone octagonal curb base (y = 0..14)
-  g.box(CX - 12, 0, CZ - 12, CX + 12, 5, CZ + 12, stoneDark);
-  g.box(CX - 9, 6, CZ - 9, CX + 9, 11, CZ + 9, stoneLight);
+  g.box(CX - 12, 0, CZ - 12, CX + 12, 5, CZ + 12, stoneDark, 'stone');
+  g.box(CX - 9, 6, CZ - 9, CX + 9, 11, CZ + 9, stoneLight, 'ashlar');
   g.box(CX - 6, 12, CZ - 6, CX + 6, 15, CZ + 6, ironDark, 'forged_metal');
 
   // 2. Stout chamfered dark-oak watchman's post shaft (y = 15..84)
-  g.box(CX - 4, 15, CZ - 4, CX + 4, 83, CZ + 4, oakMid);
+  g.box(CX - 4, 15, CZ - 4, CX + 4, 83, CZ + 4, oakMid, 'timber');
   for (const [sx, sz] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) {
     g.clearBox(CX + sx, 17, CZ + sz, CX + sx, 81, CZ + sz);
   }
@@ -147,7 +147,7 @@ export function buildTownLanternNightWatchman(idOrCtx = ASSET_ID, maybeCtx = {})
   g.box(LX - 6, 68, CZ - 6, LX + 6, 70, CZ + 6, ironDark, 'forged_metal');
   g.box(LX - 4, 71, CZ - 4, LX + 4, 72, CZ + 4, brassDark, 'forged_metal');
   // Warm amber flame core inside lantern cage
-  g.box(LX - 3, 59, CZ - 3, LX + 3, 67, CZ + 3, flameGlow, 'emissive_lamp');
+  g.box(LX - 3, 59, CZ - 3, LX + 3, 67, CZ + 3, flameGlow, 'emissive_rune');
   // 4 corner brass mullions & bottom oil reservoir pan
   for (const [mx, mz] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) {
     g.box(LX + mx, 58, CZ + mz, LX + mx + (mx < 0 ? 1 : -1), 68, CZ + mz + (mz < 0 ? 1 : -1), brassBell, 'forged_metal');
@@ -156,9 +156,9 @@ export function buildTownLanternNightWatchman(idOrCtx = ASSET_ID, maybeCtx = {})
   g.box(LX - 3, 54, CZ - 3, LX + 3, 55, CZ + 3, ironDark, 'forged_metal');
 
   // Oak duty notice board mounted on front (+Z) of lower shaft
-  g.box(CX - 6, 32, CZ + 4, CX + 6, 44, CZ + 5, oakDark);
+  g.box(CX - 6, 32, CZ + 4, CX + 6, 44, CZ + 5, oakDark, 'timber');
   if (isHighDetail) {
-    g.box(CX - 4, 34, CZ + 6, CX + 4, 42, CZ + 6, stoneLight);
+    g.box(CX - 4, 34, CZ + 6, CX + 4, 42, CZ + 6, stoneLight, 'ashlar');
   }
 
   ctx?.inspectGrid?.(g, 'root');

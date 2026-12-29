@@ -192,8 +192,8 @@ const P = Object.freeze({
   bronzeSeam: paint('metal', 0x705434),
   oakDark: paint('timber', 0x4a2f1d),
   oakWarm: paint('timber', 0x734b2e),
-  parchment: paint('plaster', 0xf0e6ce),
-  inkDark: paint('plaster', 0x2c2724),
+  parchment: paint('silk', 0xf0e6ce),
+  inkDark: paint('silk', 0x2c2724),
   waxSeal: paint('glaze', 0xc7222b),
   doveWhite: paint('silk', 0xf2f0eb),
   doveSilver: paint('silk', 0xcfd4dc),
@@ -306,10 +306,10 @@ function measureOccupied(g) {
 
 function buildStonePedestalAndCrimsonPillar(g) {
   // 1) Stepped octagonal dressed-bluestone pedestal (y = 0..10)
-  fillOctagonY(g, CX, CZ, 0, 4, 15, 6, P.stoneDark);
-  fillOctagonY(g, CX, CZ, 5, 5, 15, 6, P.stoneLight);
-  fillOctagonY(g, CX, CZ, 6, 9, 12, 5, P.stoneMid);
-  fillOctagonY(g, CX, CZ, 10, 10, 12, 5, P.stoneLight);
+  fillOctagonY(g, CX, CZ, 0, 4, 15, 6, P.stoneDark, 'ashlar');
+  fillOctagonY(g, CX, CZ, 5, 5, 15, 6, P.stoneLight, 'ashlar');
+  fillOctagonY(g, CX, CZ, 6, 9, 12, 5, P.stoneMid, 'ashlar');
+  fillOctagonY(g, CX, CZ, 10, 10, 12, 5, P.stoneLight, 'ashlar');
   // Cast-iron bolted base flange (y = 11..13)
   fillCylY(g, CX, CZ, 11, 13, 11.2, P.ironDark, 'metal');
   for (let a = 0; a < 8; a++) {
@@ -328,7 +328,7 @@ function buildStonePedestalAndCrimsonPillar(g) {
           // Subtle fluted crimson cast-iron ribs along outer perimeter
           const isRib = d2 >= 76 && (Math.abs(dx) === 4 || Math.abs(dz) === 4);
           const col = isRib ? P.crimsonBright : y < 22 ? P.crimsonDeep : P.crimsonRich;
-          setV(g, x, y, z, col);
+          setV(g, x, y, z, col, 'glaze');
         }
       }
     }
@@ -355,26 +355,26 @@ function buildStonePedestalAndCrimsonPillar(g) {
   clearBox(g, 29, 55, 36, 39, 58, 39); // genuine hollowed mail chute slot
   fillBox(g, 29, 55, 35, 39, 58, 35, P.ironDark, 'metal'); // dark interior backing
   // Corner of a cream envelope with red wax seal resting on the chute lip
-  fillBox(g, 31, 55, 36, 36, 56, 38, P.parchment);
-  setV(g, 34, 56, 38, P.waxSeal);
+  fillBox(g, 31, 55, 36, 36, 56, 38, P.parchment, 'fabric');
+  setV(g, 34, 56, 38, P.waxSeal, 'glaze');
 
   // Embossed Gilded Postal-Horn & Crown Relief above mail slot (y = 61..66, z = 38)
   fillBox(g, 30, 62, 38, 38, 64, 38, P.brassBright, 'metal');
   setV(g, 34, 65, 38, P.brassBright, 'metal');
   setV(g, 32, 65, 38, P.brassMid, 'metal');
   setV(g, 36, 65, 38, P.brassMid, 'metal');
-  setV(g, 34, 63, 38, P.crimsonDeep);
+  setV(g, 34, 63, 38, P.crimsonDeep, 'glaze');
 
   // Engraved Brass Collection Timetable Plaque (铜牌时刻表) below mail slot (y = 46..52, z = 38)
   fillBox(g, 29, 46, 37, 39, 52, 38, P.brassDark, 'metal');
-  fillBox(g, 30, 47, 38, 38, 51, 38, P.parchment);
-  fillBox(g, 31, 50, 38, 37, 50, 38, P.inkDark);
-  fillBox(g, 31, 48, 38, 36, 48, 38, P.inkDark);
+  fillBox(g, 30, 47, 38, 38, 51, 38, P.parchment, 'fabric');
+  fillBox(g, 31, 50, 38, 37, 50, 38, P.inkDark, 'fabric');
+  fillBox(g, 31, 48, 38, 36, 48, 38, P.inkDark, 'fabric');
 
   // Lower Locked Mail-Retrieval Door (下段取信锁门) at x = 28..40, y = 19..41, z = 36..38
   fillBox(g, 28, 19, 37, 40, 41, 38, P.ironDark, 'metal');
-  fillBox(g, 29, 20, 38, 39, 40, 38, P.crimsonDeep);
-  fillBox(g, 30, 21, 38, 38, 39, 38, P.crimsonRich);
+  fillBox(g, 29, 20, 38, 39, 40, 38, P.crimsonDeep, 'glaze');
+  fillBox(g, 30, 21, 38, 38, 39, 38, P.crimsonRich, 'glaze');
   // Brass door frame trim, left hinges, and right keyhole handle
   fillBox(g, 29, 23, 38, 29, 25, 39, P.brassMid, 'metal');
   fillBox(g, 29, 35, 38, 29, 37, 39, P.brassMid, 'metal');
@@ -382,12 +382,12 @@ function buildStonePedestalAndCrimsonPillar(g) {
   setV(g, 38, 30, 39, P.ironDark, 'metal');
 
   // Side Mini Express-Letter Writing Ledge (右肩寄信小搁板) at x = 43..49, y = 47..49, z = 24..32
-  fillBox(g, 43, 48, 24, 49, 49, 32, P.oakWarm);
+  fillBox(g, 43, 48, 24, 49, 49, 32, P.oakWarm, 'timber');
   fillBox(g, 43, 47, 25, 47, 47, 31, P.ironDark, 'metal'); // wrought support bracket
   fillBox(g, 43, 45, 27, 45, 47, 29, P.ironDark, 'metal');
   // Wax-sealed dispatch letter resting on side ledge
-  fillBox(g, 45, 50, 26, 48, 50, 30, P.parchment);
-  setV(g, 46, 50, 28, P.waxSeal);
+  fillBox(g, 45, 50, 26, 48, 50, 30, P.parchment, 'fabric');
+  setV(g, 46, 50, 28, P.waxSeal, 'glaze');
 }
 
 function buildShoulderPostalGlobeLamps(g) {
@@ -424,26 +424,26 @@ function buildShoulderPostalGlobeLamps(g) {
 function buildDovecoteLoftRoofAndDoves(g) {
   // 1) Flared octagonal oak & stone dovecote landing platform (y = 69..73)
   fillOctagonY(g, CX, CZ, 69, 70, 11, 4, P.ironDark, 'metal');
-  fillOctagonY(g, CX, CZ, 71, 72, 13, 5, P.oakDark);
-  fillOctagonY(g, CX, CZ, 73, 73, 13, 5, P.oakWarm);
+  fillOctagonY(g, CX, CZ, 71, 72, 13, 5, P.oakDark, 'timber');
+  fillOctagonY(g, CX, CZ, 73, 73, 13, 5, P.oakWarm, 'timber');
   // Brass perimeter trim & projecting wooden perch rods (z = 41..43, x = 20..48)
-  fillBox(g, 25, 73, 41, 43, 73, 42, P.oakDark);
-  fillBox(g, 21, 73, 27, 22, 73, 29, P.oakDark);
-  fillBox(g, 46, 73, 27, 47, 73, 29, P.oakDark);
+  fillBox(g, 25, 73, 41, 43, 73, 42, P.oakDark, 'timber');
+  fillBox(g, 21, 73, 27, 22, 73, 29, P.oakDark, 'timber');
+  fillBox(g, 46, 73, 27, 47, 73, 29, P.oakDark, 'timber');
 
   // 2) Miniature octagonal timber dovecote house with 4 arched nesting cubbies (y = 74..90)
-  fillOctagonY(g, CX, CZ, 74, 90, 8, 3, P.oakWarm);
+  fillOctagonY(g, CX, CZ, 74, 90, 8, 3, P.oakWarm, 'timber');
   // Hollow 4 arched nesting cubbies (front +Z, back -Z, left -X, right +X)
   clearBox(g, 32, 76, 33, 36, 83, 37);
   clearBox(g, 32, 76, 19, 36, 83, 23);
   clearBox(g, 25, 76, 26, 29, 83, 30);
   clearBox(g, 39, 76, 26, 43, 83, 30);
   // Dark interior cubby shadow backing
-  fillBox(g, 32, 75, 26, 36, 84, 30, P.oakDark);
+  fillBox(g, 32, 75, 26, 36, 84, 30, P.oakDark, 'timber');
   // Brass cornice trim & cubby arch lintels
   fillBox(g, 31, 84, 36, 37, 85, 36, P.brassBright, 'metal');
   fillBox(g, 31, 84, 20, 37, 85, 20, P.brassBright, 'metal');
-  fillOctagonY(g, CX, CZ, 89, 90, 9, 3, P.oakDark);
+  fillOctagonY(g, CX, CZ, 89, 90, 9, 3, P.oakDark, 'timber');
 
   // 3) Stepped Patinated Verdigris-Copper Conical Spire Roof (氧化铜尖顶, y = 91..108)
   for (let i = 0; i <= 17; i++) {
@@ -477,28 +477,28 @@ function buildDovecoteLoftRoofAndDoves(g) {
 
   // 4) Two Perched White Carrier Doves with Strapped Brass Message Cylinders (两只绑信筒白鸽)
   // Dove 1: Front-left landing deck (grounded solidly at y = 74, x = 25..29, z = 36..40)
-  setV(g, 27, 74, 38, P.doveFoot);
-  setV(g, 28, 74, 38, P.doveFoot);
-  fillBox(g, 26, 75, 37, 29, 77, 39, P.doveWhite); // plump dove body
-  fillBox(g, 26, 76, 36, 28, 77, 37, P.doveSilver); // folded tail & wing tips
-  fillBox(g, 27, 78, 38, 28, 79, 39, P.doveWhite); // head
-  setV(g, 27, 78, 40, P.doveBeak); // golden beak facing outward
-  setV(g, 26, 79, 39, P.doveEye);
+  setV(g, 27, 74, 38, P.doveFoot, 'plaster');
+  setV(g, 28, 74, 38, P.doveFoot, 'plaster');
+  fillBox(g, 26, 75, 37, 29, 77, 39, P.doveWhite, 'feather'); // plump dove body
+  fillBox(g, 26, 76, 36, 28, 77, 37, P.doveSilver, 'feather'); // folded tail & wing tips
+  fillBox(g, 27, 78, 38, 28, 79, 39, P.doveWhite, 'feather'); // head
+  setV(g, 27, 78, 40, P.doveBeak, 'plaster'); // golden beak facing outward
+  setV(g, 26, 79, 39, P.doveEye, 'glaze');
   // Miniature brass message cylinder strapped to Dove 1's leg/chest
   fillBox(g, 28, 74, 39, 29, 75, 39, P.brassBright, 'metal');
-  setV(g, 29, 75, 39, P.waxSeal);
+  setV(g, 29, 75, 39, P.waxSeal, 'glaze');
 
   // Dove 2: Front-right landing deck (grounded solidly at y = 74, x = 39..43, z = 36..40)
-  setV(g, 40, 74, 38, P.doveFoot);
-  setV(g, 41, 74, 38, P.doveFoot);
-  fillBox(g, 39, 75, 37, 42, 77, 39, P.doveWhite);
-  fillBox(g, 41, 76, 36, 43, 77, 37, P.doveSilver);
-  fillBox(g, 39, 78, 38, 41, 79, 39, P.doveWhite);
-  setV(g, 39, 78, 40, P.doveBeak);
-  setV(g, 41, 79, 39, P.doveEye);
+  setV(g, 40, 74, 38, P.doveFoot, 'plaster');
+  setV(g, 41, 74, 38, P.doveFoot, 'plaster');
+  fillBox(g, 39, 75, 37, 42, 77, 39, P.doveWhite, 'feather');
+  fillBox(g, 41, 76, 36, 43, 77, 37, P.doveSilver, 'feather');
+  fillBox(g, 39, 78, 38, 41, 79, 39, P.doveWhite, 'feather');
+  setV(g, 39, 78, 40, P.doveBeak, 'plaster');
+  setV(g, 41, 79, 39, P.doveEye, 'glaze');
   // Miniature brass message cylinder strapped to Dove 2
   fillBox(g, 39, 74, 39, 40, 75, 39, P.brassBright, 'metal');
-  setV(g, 39, 75, 39, P.waxSeal);
+  setV(g, 39, 75, 39, P.waxSeal, 'glaze');
 }
 
 function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {

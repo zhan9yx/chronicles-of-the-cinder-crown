@@ -4,7 +4,7 @@
  * High-precision hard-surface micro-voxel wyvern chest/neck reverse-scale cluster sculpted at 1/80m
  * (0.0125m) grain: multi-layered overlapping crimson wyvern scales crowned by a towering shield-like
  * central reverse scale (gekirin) veined with incandescent gold-red ember channels (`emissive_rune`)
- * and beveled scorched-gold rims (`metallic_forged`), backed by an exposed curved dark-bone attachment
+ * and beveled scorched-gold rims (`forged_metal`), backed by an exposed curved dark-bone attachment
  * plate cinched with hunter's oiled-leather straps and a riveted black-iron binding ring resting
  * stably on y = 0 (minY = 0, groundOffsetY = 0, zero pedestal).
  */
@@ -71,7 +71,7 @@ const PAL = Object.freeze({
   flameGold: 0xfbbf24,
   emberCore: 0xfef08a,
 
-  // Scorched-gold metallic scale rims (metallic_forged)
+  // Scorched-gold metallic scale rims (forged_metal)
   bronzeScorch: 0x6e471a,
   giltEdge: 0xc48b2d,
   goldBright: 0xf0c254,
@@ -131,7 +131,7 @@ function paintDragonScale(g, cx, y0, y1, zFrontBase, halfWMax, tiltZ, isMaster) 
           const col = (isFrontFace && (t > 0.65 || adx === halfW))
             ? PAL.goldBright
             : (isFrontFace ? PAL.giltEdge : PAL.bronzeScorch);
-          g.set(px, y, z, col, 'metallic_forged');
+          g.set(px, y, z, col, 'brass');
         } else if (isFrontFace && (isKeelVein || isBranchVein)) {
           // Incandescent gold-red ember vein glowing along the master reverse scale
           let eCol = PAL.flameOrange;
@@ -159,7 +159,10 @@ function paintDragonScale(g, cx, y0, y1, zFrontBase, halfWMax, tiltZ, isMaster) 
 export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
-  const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
+  _w7CraftPaint(g, 'scale');
 
   // =========================================================================
   // 1. GROUNDED CURVED DARK-BONE & SINEW DORSAL ATTACHMENT PLATE (y = 0..40, minY = 0)
@@ -183,7 +186,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (isSinewEdge) col = PAL.sinewDeep;
         else if (isRib) col = PAL.boneAsh;
         else if (isRear || y <= 2) col = PAL.boneDark;
-        g.set(CX + dx, y, z, col, 1);
+        g.set(CX + dx, y, z, col, 'plaster');
       }
     }
   }
@@ -224,16 +227,16 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isIronRim = Math.abs(dy) === 1 || Math.abs(dx) >= halfW - 1 || Math.abs(dx) <= 2;
         const isRivet = dy === 0 && (Math.abs(dx) === 6 || Math.abs(dx) === 12 || dx === 0);
         if (isRivet) {
-          g.set(CX + dx, sy + dy, pz, PAL.ironBright, 'metallic_forged');
+          g.set(CX + dx, sy + dy, pz, PAL.ironBright, 'forged_metal');
         } else if (isIronRim) {
-          g.set(CX + dx, sy + dy, pz, Math.abs(dx) <= 2 ? PAL.ironMid : PAL.ironDark, 'metallic_forged');
+          g.set(CX + dx, sy + dy, pz, Math.abs(dx) <= 2 ? PAL.ironMid : PAL.ironDark, 'forged_metal');
         } else {
-          g.set(CX + dx, sy + dy, pz, (dx & 1) === 0 ? PAL.leatherMid : PAL.leatherDark, 1);
+          g.set(CX + dx, sy + dy, pz, (dx & 1) === 0 ? PAL.leatherMid : PAL.leatherDark, 'fur');
         }
       }
       // Side iron hook clamping around flank bone edges
       if (Math.abs(dx) >= halfW) {
-        g.box(CX + dx, sy - 1, pz, CX + dx, sy + 1, pz + 5, PAL.ironMid, 'metallic_forged');
+        g.box(CX + dx, sy - 1, pz, CX + dx, sy + 1, pz + 5, PAL.ironMid, 'forged_metal');
       }
     }
   }
@@ -242,9 +245,9 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ringZ = CZ - 8;
   const ringY = 20;
   // Riveted iron anchor plate bridging the two horizontal straps
-  g.box(CX - 2, 13, ringZ + 1, CX + 2, 27, ringZ + 2, PAL.ironDark, 'metallic_forged');
-  g.box(CX - 2, 23, ringZ - 1, CX + 2, 26, ringZ + 1, PAL.ironMid, 'metallic_forged');
-  g.set(CX, 25, ringZ - 1, PAL.ironBright, 'metallic_forged');
+  g.box(CX - 2, 13, ringZ + 1, CX + 2, 27, ringZ + 2, PAL.ironDark, 'forged_metal');
+  g.box(CX - 2, 23, ringZ - 1, CX + 2, 26, ringZ + 1, PAL.ironMid, 'forged_metal');
+  g.set(CX, 25, ringZ - 1, PAL.ironBright, 'forged_metal');
 
   // Forged black-iron circular ring (r = 3.8) with hollow center cleanly carved via g.clear()
   for (let dy = -4; dy <= 4; dy += 1) {
@@ -252,7 +255,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const r = Math.hypot(dx, dy);
       if (r >= 2.3 && r <= 4.1) {
         const col = r > 3.5 ? PAL.ironBright : ((dx + dy) & 1) === 0 ? PAL.ironMid : PAL.ironDark;
-        g.box(CX + dx, ringY + dy, ringZ - 2, CX + dx, ringY + dy, ringZ - 1, col, 'metallic_forged');
+        g.box(CX + dx, ringY + dy, ringZ - 2, CX + dx, ringY + dy, ringZ - 1, col, 'forged_metal');
       } else if (r < 2.3) {
         g.clear(CX + dx, ringY + dy, ringZ - 2);
         g.clear(CX + dx, ringY + dy, ringZ - 1);
@@ -288,7 +291,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

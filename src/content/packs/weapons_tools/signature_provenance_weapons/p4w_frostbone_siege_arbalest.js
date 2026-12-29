@@ -6,13 +6,13 @@
  * (prod span 0.81m, full length 1.20m, depth 0.25m, standing directly on its forged
  * cold-iron foot-stirrup at y = 0 with no base or display pedestal):
  * - Forged cold-iron D-shaped spanning foot-stirrup bolted to a heavy riveted prod
- *   housing carrying laminated frostbone and spring-steel recurve bow limbs
- *   (metallic_forged) with brass compression bands and glacier-cyan rune inlays
+ *   housing carrying laminated frostbone (plaster) and spring-steel recurve bow limbs
+ *   (forged_metal) with brass compression bands (brass) and glacier-cyan rune inlays
  *   (emissive_rune).
- * - Heavy ironwood tiller stock inlaid with carved frostbone cheek plates, underside
+ * - Heavy ironwood tiller stock (timber) inlaid with carved frostbone cheek plates, underside
  *   iron tickler trigger, bone rolling-nut, and a loaded four-edged frost-steel quarrel.
  * - Rear twin-crank brass-and-steel windlass spanning drum with spoked ratchet gears,
- *   turned wooden crank handles, and taut braided bowstring cables.
+ *   turned wooden crank handles, and taut braided bowstring cables (fabric).
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -103,13 +103,13 @@ function sculptFootStirrupAndTillerStock(g) {
     for (let y = 0; y <= 2; y++) {
       for (let dz = -1; dz <= 1; dz++) {
         const isStud = y === 0 && (x % 3 === 0) && dz === 0;
-        g.set(x, y, CZ + dz, isStud ? PAL.steelBright : PAL.ironDark, 'metallic_forged');
+        g.set(x, y, CZ + dz, isStud ? PAL.steelBright : PAL.ironDark, 'forged_metal');
       }
     }
   }
   for (const side of [-1, 1]) {
-    setLine(g, CX + side * 9, 2, CZ, CX + side * 6, 13, CZ, 1.2, PAL.ironDark, 'metallic_forged');
-    setLine(g, CX + side * 6, 13, CZ, CX + side * 3, 15, CZ, 1.3, PAL.steelMid, 'metallic_forged');
+    setLine(g, CX + side * 9, 2, CZ, CX + side * 6, 13, CZ, 1.2, PAL.ironDark, 'forged_metal');
+    setLine(g, CX + side * 6, 13, CZ, CX + side * 3, 15, CZ, 1.3, PAL.steelMid, 'forged_metal');
   }
 
   // 2. Heavy ironwood tiller stock with frostbone cheek inlays & buttstock (y = 14..95)
@@ -133,12 +133,12 @@ function sculptFootStirrupAndTillerStock(g) {
           const isBrassStrap = y === 15 || y === 21;
           const isRivet = (y === 18) && ax === halfX && (z === CZ || z === CZ - 2);
           if (isRivet) {
-            g.set(x, y, z, PAL.brassBright, 'metallic_forged');
+            g.set(x, y, z, PAL.brassBright, 'brass');
           } else if (isBrassStrap && (ax === halfX || z === zBot || z === zTop)) {
-            g.set(x, y, z, PAL.brassMid, 'metallic_forged');
+            g.set(x, y, z, PAL.brassMid, 'brass');
           } else {
             const col = ax === halfX ? PAL.steelMid : PAL.ironDark;
-            g.set(x, y, z, col, 'metallic_forged');
+            g.set(x, y, z, col, 'forged_metal');
           }
           continue;
         }
@@ -147,9 +147,9 @@ function sculptFootStirrupAndTillerStock(g) {
           // Frostbone-and-iron reinforced shoulder buttplate (y = 92..95)
           const isRim = ax === halfX || z === zBot || z === zTop || y === 95;
           if (y === 95 && ax <= halfX - 1 && z > zBot && z < zTop) {
-            g.set(x, y, z, PAL.ironDark, 'metallic_forged');
+            g.set(x, y, z, PAL.ironDark, 'forged_metal');
           } else {
-            g.set(x, y, z, isRim ? PAL.steelMid : PAL.boneIvory, isRim ? 'metallic_forged' : undefined);
+            g.set(x, y, z, isRim ? PAL.steelMid : PAL.boneIvory, isRim ? 'forged_metal' : 'plaster');
           }
           continue;
         }
@@ -157,9 +157,9 @@ function sculptFootStirrupAndTillerStock(g) {
         // Top bone bolt-flight track (y = 23..58, z = CZ + 3)
         if (z === zTop && y <= 58) {
           if (ax <= 1) {
-            g.set(x, y, z, PAL.boneBright);
+            g.set(x, y, z, PAL.boneBright, 'plaster');
           } else {
-            g.set(x, y, z, PAL.ironDark, 'metallic_forged');
+            g.set(x, y, z, PAL.ironDark, 'forged_metal');
           }
           continue;
         }
@@ -172,13 +172,13 @@ function sculptFootStirrupAndTillerStock(g) {
             g.set(x, y, z, PAL.frostCyan, 'emissive_rune');
           } else {
             const bCol = (y % 4 === 0) ? PAL.boneAged : PAL.boneIvory;
-            g.set(x, y, z, bCol);
+            g.set(x, y, z, bCol, 'plaster');
           }
         } else if (y >= 60 && y <= 71 && ax === halfX) {
-          g.set(x, y, z, PAL.hideWrap);
+          g.set(x, y, z, PAL.hideWrap, 'fur');
         } else {
           const wCol = (z === zBot || ax === halfX) ? PAL.woodMid : PAL.woodDeep;
-          g.set(x, y, z, wCol);
+          g.set(x, y, z, wCol, 'timber');
         }
       }
     }
@@ -187,14 +187,14 @@ function sculptFootStirrupAndTillerStock(g) {
   // Revolving ivory-bone rolling-nut lock at y = 57..59
   for (let dx = -2; dx <= 2; dx++) {
     for (let dy = 0; dy <= 2; dy++) {
-      g.set(CX + dx, 57 + dy, CZ + 3, Math.abs(dx) === 2 ? PAL.brassMid : PAL.boneBright, Math.abs(dx) === 2 ? 'metallic_forged' : undefined);
+      g.set(CX + dx, 57 + dy, CZ + 3, Math.abs(dx) === 2 ? PAL.brassMid : PAL.boneBright, Math.abs(dx) === 2 ? 'brass' : 'plaster');
     }
   }
 
   // Underside curved forged-iron tickler trigger lever (y = 59..75, z = CZ - 4..-7)
-  setLine(g, CX, 59, CZ - 3, CX, 63, CZ - 6, 0.9, PAL.steelMid, 'metallic_forged');
-  setLine(g, CX, 63, CZ - 6, CX, 74, CZ - 7, 0.9, PAL.steelBright, 'metallic_forged');
-  setLine(g, CX, 74, CZ - 7, CX, 76, CZ - 6, 0.9, PAL.brassMid, 'metallic_forged');
+  setLine(g, CX, 59, CZ - 3, CX, 63, CZ - 6, 0.9, PAL.steelMid, 'forged_metal');
+  setLine(g, CX, 63, CZ - 6, CX, 74, CZ - 7, 0.9, PAL.steelBright, 'forged_metal');
+  setLine(g, CX, 74, CZ - 7, CX, 76, CZ - 6, 0.9, PAL.brassMid, 'brass');
 }
 
 function sculptFrostboneProdAndBowstring(g) {
@@ -220,22 +220,22 @@ function sculptFrostboneProdAndBowstring(g) {
 
           if (isNock) {
             const col = i === 32 ? PAL.boneBright : PAL.steelBright;
-            g.set(x, y, z, col, i < 32 ? 'metallic_forged' : undefined);
+            g.set(x, y, z, col, i < 32 ? 'forged_metal' : 'plaster');
           } else if (isBand) {
             const col = (Math.abs(dy) >= Math.floor(halfY) || Math.abs(dz) >= Math.floor(halfZ)) ? PAL.brassBright : PAL.brassDark;
-            g.set(x, y, z, col, 'metallic_forged');
+            g.set(x, y, z, col, 'brass');
           } else if (dy <= 0) {
             // Front face (-Y): laminated pale carved frostbone belly with frost-cyan rune
             if (i >= 7 && i <= 16 && dy === -Math.ceil(halfY) && dz === 0 && (i % 3 === 0)) {
               g.set(x, y, z, PAL.frostCyan, 'emissive_rune');
             } else {
               const col = (dy === -Math.ceil(halfY)) ? PAL.boneIvory : (i % 4 === 0 ? PAL.boneSeam : PAL.boneAged);
-              g.set(x, y, z, col);
+              g.set(x, y, z, col, 'plaster');
             }
           } else {
             // Rear face (+Y): quenched spring-steel backing laminate
             const col = (dy === Math.ceil(halfY)) ? PAL.steelBright : (dz === 0 ? PAL.steelMid : PAL.ironDark);
-            g.set(x, y, z, col, 'metallic_forged');
+            g.set(x, y, z, col, 'forged_metal');
           }
         }
       }
@@ -243,7 +243,7 @@ function sculptFrostboneProdAndBowstring(g) {
 
     // Heavy taut braided bowstring drawn back in a V from prod nock (x = CX ± 31, y = 29) to rolling-nut (CX, y = 58)
     const nx = CX + side * 31;
-    setLine(g, nx, 29, CZ + 2, CX + side * 2, 58, CZ + 4, 0.75, PAL.stringCord);
+    setLine(g, nx, 29, CZ + 2, CX + side * 2, 58, CZ + 4, 0.75, PAL.stringCord, 'fabric');
   }
 }
 
@@ -255,7 +255,7 @@ function sculptWindlassAndQuarrelBolt(g) {
         if (Math.abs(dx) === 4 && (dz === 1 || dz === 5)) continue;
         const isCap = y <= 71 || y >= 81;
         const col = isCap ? PAL.brassMid : (Math.abs(dx) === 4 ? PAL.steelMid : PAL.ironDeep);
-        g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+        g.set(CX + dx, y, CZ + dz, col, isCap ? 'brass' : 'forged_metal');
       }
     }
   }
@@ -269,23 +269,23 @@ function sculptWindlassAndQuarrelBolt(g) {
         if (dist > 3.4) continue;
         const isTooth = dist >= 2.5 && ((dy + dz) & 1) === 0;
         const col = isTooth ? PAL.brassBright : (dist <= 1.2 ? PAL.steelBright : PAL.brassMid);
-        g.set(CX + side * 5, 76 + dy, CZ + 3 + dz, col, 'metallic_forged');
+        g.set(CX + side * 5, 76 + dy, CZ + 3 + dz, col, (!isTooth && dist <= 1.2) ? 'forged_metal' : 'brass');
       }
     }
     // Crank arm extending outward and forward/back + turned oak grip handle
     const dirY = side > 0 ? 5 : -5;
-    setLine(g, CX + side * 5, 76, CZ + 3, CX + side * 8, 76 + dirY, CZ + 3, 0.9, PAL.steelMid, 'metallic_forged');
-    setLine(g, CX + side * 8, 76 + dirY, CZ + 3, CX + side * 12, 76 + dirY, CZ + 3, 1.15, PAL.woodWarm);
-    g.set(CX + side * 12, 76 + dirY, CZ + 3, PAL.brassBright, 'metallic_forged');
+    setLine(g, CX + side * 5, 76, CZ + 3, CX + side * 8, 76 + dirY, CZ + 3, 0.9, PAL.steelMid, 'forged_metal');
+    setLine(g, CX + side * 8, 76 + dirY, CZ + 3, CX + side * 12, 76 + dirY, CZ + 3, 1.15, PAL.woodWarm, 'timber');
+    g.set(CX + side * 12, 76 + dirY, CZ + 3, PAL.brassBright, 'brass');
 
     // Taut steel windlass spanning hooks/cables linking drum forward to bowstring nut (y = 58..70)
-    setLine(g, CX + side * 3, 70, CZ + 4, CX + side * 2, 58, CZ + 4, 0.65, PAL.steelBright, 'metallic_forged');
+    setLine(g, CX + side * 3, 70, CZ + 4, CX + side * 2, 58, CZ + 4, 0.65, PAL.steelBright, 'forged_metal');
   }
 
   // 2. Loaded heavy four-edged armor-piercing frost-steel quarrel bolt seated in flight groove (y = 9..58)
   for (let y = 18; y <= 57; y++) {
-    g.set(CX, y, CZ + 4, (y % 4 === 0) ? PAL.woodWarm : PAL.woodMid);
-    g.set(CX, y, CZ + 5, PAL.woodDeep);
+    g.set(CX, y, CZ + 4, (y % 4 === 0) ? PAL.woodWarm : PAL.woodMid, 'timber');
+    g.set(CX, y, CZ + 5, PAL.woodDeep, 'timber');
   }
   // Four-edged diamond frost-steel broadhead jutting forward past the prod housing (y = 9..18)
   for (let y = 9; y <= 18; y++) {
@@ -296,7 +296,7 @@ function sculptWindlassAndQuarrelBolt(g) {
         if (Math.abs(dx) + Math.abs(dz) > r) continue;
         const isEdge = Math.abs(dx) + Math.abs(dz) === r;
         const col = (y <= 11 && dx === 0 && dz === 0) ? PAL.frostIce : (isEdge ? PAL.steelBright : PAL.steelMid);
-        g.set(CX + dx, y, CZ + 4 + dz, col, y <= 11 ? 'emissive_rune' : 'metallic_forged');
+        g.set(CX + dx, y, CZ + 4 + dz, col, y <= 11 ? 'emissive_rune' : 'forged_metal');
       }
     }
   }
@@ -305,8 +305,8 @@ function sculptWindlassAndQuarrelBolt(g) {
     const span = y <= 50 ? 1 : (y <= 54 ? 2 : 1);
     for (let s = 1; s <= span; s++) {
       const col = s === span ? PAL.frostCyan : PAL.steelBright;
-      g.set(CX - s, y, CZ + 4, col, s === span ? 'emissive_rune' : 'metallic_forged');
-      g.set(CX + s, y, CZ + 4, col, s === span ? 'emissive_rune' : 'metallic_forged');
+      g.set(CX - s, y, CZ + 4, col, s === span ? 'emissive_rune' : 'forged_metal');
+      g.set(CX + s, y, CZ + 4, col, s === span ? 'emissive_rune' : 'forged_metal');
     }
   }
 }
@@ -316,7 +316,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' ? idOrCtx : (ctx.id || id);
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = grid(W, H, D, VS);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
+  _w7CraftPaint(g, 'metal');
 
   sculptFootStirrupAndTillerStock(g);
   sculptFrostboneProdAndBowstring(g);
@@ -340,7 +343,7 @@ function _w7CraftPaint(g, defaultPreset = 'plaster') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

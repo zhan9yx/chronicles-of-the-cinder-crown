@@ -5,9 +5,9 @@
  * (0.01m) grain: turned hardwood circular base resting stably on y = 0 with a riveted forged-brass
  * collar, warp-and-weft interlaced hard warm-brown wicker openwork cage with genuinely pierced
  * lattice windows (`g.clear()`), an interior forged-brass multi-branch cradle holding a cluster of
- * glowing warm-yellow and emerald-lime firefly crystal orbs (`emissive_rune` + `translucent_crystal`),
+ * glowing warm-yellow and emerald-lime firefly crystal orbs (`emissive_rune` + `glass`),
  * a stepped ventilated forged-brass crown cap (`g.clear()` vents), and an arched forged-brass
- * carrying handle with a turned wood grip (`metallic_forged`), zero pedestal, groundOffsetY = 0.
+ * carrying handle with a turned wood grip (`forged_metal`), zero pedestal, groundOffsetY = 0.
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -73,14 +73,14 @@ const PAL = Object.freeze({
   wickerHoney: 0xdca86e,
   wickerReed: 0xecd09e,
 
-  // Forged brass crown cap, base hoop, inner cradle & carrying bail (metallic_forged)
+  // Forged brass crown cap, base hoop, inner cradle & carrying bail (forged_metal)
   brassDark: 0x5e431a,
   bronzeTrim: 0x784f21,
   brassMid: 0x996d28,
   brassGold: 0xc79638,
   brassBright: 0xebcb6c,
 
-  // Luminous warm-yellow & emerald-lime firefly crystal orbs (emissive_rune / translucent_crystal)
+  // Luminous warm-yellow & emerald-lime firefly crystal orbs (emissive_rune / glass)
   fireflyWhite: 0xfefce8,
   fireflyGold: 0xfde047,
   fireflyAmber: 0xf59e0b,
@@ -116,7 +116,7 @@ function paintOrb(g, cx, cy, cz, rad, isLime) {
           const outerCol = isLime
             ? (((px + py + pz) & 1) === 0 ? PAL.fireflyEmerald : PAL.fireflyTeal)
             : (((px + py + pz) & 1) === 0 ? PAL.fireflyAmber : PAL.fireflyGold);
-          g.set(px, py, pz, outerCol, 'translucent_crystal');
+          g.set(px, py, pz, outerCol, 'glass');
         }
       }
     }
@@ -175,15 +175,15 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (y >= 4 && y <= 5 && r >= rOuter - 1.4) {
           // Forged brass base clamping hoop with brass rivets
           const isRivet = y === 5 && (Math.abs(Math.sin(ang * 6)) > 0.92);
-          g.set(px, y, pz, isRivet ? PAL.brassBright : (y === 5 ? PAL.brassGold : PAL.brassMid), 'metallic_forged');
+          g.set(px, y, pz, isRivet ? PAL.brassBright : (y === 5 ? PAL.brassGold : PAL.brassMid), 'forged_metal');
         } else if (y === 6) {
           if (r >= rOuter - 1.8) {
             g.set(px, y, pz, ((dx + dz) & 1) === 0 ? PAL.wickerUmber : PAL.wickerDark, 1);
           } else if (r <= 5.5) {
             // Inner brass reflector dish supporting the central firefly cradle
-            g.set(px, y, pz, r < 3.0 ? PAL.brassBright : PAL.brassGold, 'metallic_forged');
+            g.set(px, y, pz, r < 3.0 ? PAL.brassBright : PAL.brassGold, 'forged_metal');
           } else {
-            g.set(px, y, pz, PAL.woodMid, 1);
+            g.set(px, y, pz, PAL.woodMid, 'timber');
           }
         } else {
           // Turned walnut wood grain rings
@@ -191,7 +191,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = y === 0
             ? PAL.woodDeep
             : (r > rOuter - 1.3 ? (isGrain ? PAL.woodLight : PAL.woodMid) : PAL.woodDeep);
-          g.set(px, y, pz, col, 1);
+          g.set(px, y, pz, col, 'timber');
         }
       }
     }
@@ -280,7 +280,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (let dz = -1; dz <= 1; dz += 1) {
       for (let dx = -1; dx <= 1; dx += 1) {
         if (Math.hypot(dx, dz) <= rStem) {
-          g.set(CX + dx, y, CZ + dz, (y & 2) === 0 ? PAL.brassGold : PAL.brassDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, (y & 2) === 0 ? PAL.brassGold : PAL.brassDark, 'forged_metal');
         }
       }
     }
@@ -301,7 +301,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const [fx, fy, fz] = ff.pos;
     if (fx !== CX || fz !== CZ) {
       // Forged brass cradle arm connecting central stem to orb underside
-      paintLine(g, [CX, Math.max(7, fy - 3), CZ], [fx, fy - 1, fz], 0.85, PAL.brassMid, 'metallic_forged');
+      paintLine(g, [CX, Math.max(7, fy - 3), CZ], [fx, fy - 1, fz], 0.85, PAL.brassMid, 'forged_metal');
     }
     paintOrb(g, fx, fy, fz, ff.rad, ff.lime);
   }
@@ -331,19 +331,19 @@ export function build(idOrCtx = {}, maybeCtx) {
         const col = isRivet
           ? PAL.brassBright
           : (y === 40 || y === 46 ? PAL.brassBright : (isRim ? PAL.brassGold : PAL.bronzeTrim));
-        g.set(px, y, pz, col, 'metallic_forged');
+        g.set(px, y, pz, col, 'forged_metal');
       }
     }
   }
   // Tiny finial knob atop crown cap
-  g.set(CX, 47, CZ, PAL.brassBright, 'metallic_forged');
+  g.set(CX, 47, CZ, PAL.brassBright, 'forged_metal');
 
   // =========================================================================
   // 5. ARCHED FORGED-BRASS CARRYING HANDLE WITH TURNED WOOD GRIP (y = 40..55)
   // =========================================================================
   // Twin side mounting lugs bolted to the brass crown rim at x = CX +/- 11
   for (const side of [-1, 1]) {
-    g.box(CX + side * 9, 40, CZ - 1, CX + side * 12, 42, CZ + 1, PAL.brassGold, 'metallic_forged');
+    g.box(CX + side * 9, 40, CZ - 1, CX + side * 12, 42, CZ + 1, PAL.brassGold, 'forged_metal');
   }
   // Semicircular forged-brass carrying bail rising smoothly from x = CX - 11 to x = CX + 11 (y = 42..55)
   const bailSteps = 64;
@@ -371,10 +371,10 @@ export function build(idOrCtx = {}, maybeCtx) {
               py,
               pz,
               isRing ? PAL.brassBright : (dy >= 0 ? PAL.woodLight : PAL.woodDeep),
-              isRing ? 'metallic_forged' : 1
+              isRing ? 'forged_metal' : 'timber'
             );
           } else {
-            g.set(px, py, pz, dy >= 0 ? PAL.brassBright : PAL.brassMid, 'metallic_forged');
+            g.set(px, py, pz, dy >= 0 ? PAL.brassBright : PAL.brassMid, 'forged_metal');
           }
         }
       }
@@ -406,10 +406,12 @@ export default Object.freeze({
 function _w7CraftPaint(g, defaultPreset = 'metal') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['thatch'];
+  g._matIndexByKey = new Map([['thatch', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

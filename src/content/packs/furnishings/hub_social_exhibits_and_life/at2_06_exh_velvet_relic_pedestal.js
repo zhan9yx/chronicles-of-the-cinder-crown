@@ -168,15 +168,15 @@ function clampInt(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v | 0));
 }
 
-function setVox(g, x, y, z, col) {
+function setVox(g, x, y, z, col, matKey) {
   const ix = x | 0;
   const iy = y | 0;
   const iz = z | 0;
   if (ix < 0 || ix >= DIM_X || iy < 0 || iy >= DIM_Y || iz < 0 || iz >= DIM_Z) return;
-  g.set(ix, iy, iz, col);
+  g.set(ix, iy, iz, col, matKey);
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, col) {
+function fillBox(g, x0, y0, z0, x1, y1, z1, col, matKey) {
   const ax = clampInt(x0, 0, DIM_X - 1);
   const bx = clampInt(x1, 0, DIM_X - 1);
   const ay = clampInt(y0, 0, DIM_Y - 1);
@@ -186,13 +186,13 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, col) {
   for (let y = ay; y <= by; y++) {
     for (let z = az; z <= bz; z++) {
       for (let x = ax; x <= bx; x++) {
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, matKey);
       }
     }
   }
 }
 
-function fillOctagon(g, cx, cz, y0, y1, radius, colorFn) {
+function fillOctagon(g, cx, cz, y0, y1, radius, colorFn, matFn) {
   const ay = clampInt(y0, 0, DIM_Y - 1);
   const by = clampInt(y1, 0, DIM_Y - 1);
   const r = Math.floor(radius);
@@ -201,7 +201,10 @@ function fillOctagon(g, cx, cz, y0, y1, radius, colorFn) {
     for (let dz = -r; dz <= r; dz++) {
       for (let dx = -r; dx <= r; dx++) {
         if (Math.abs(dx) + Math.abs(dz) > diagLimit) continue;
-        setVox(g, cx + dx, y, cz + dz, colorFn(cx + dx, y, cz + dz));
+        const px = cx + dx;
+        const pz = cz + dz;
+        const mk = typeof matFn === 'function' ? matFn(px, y, pz) : matFn;
+        setVox(g, px, y, pz, colorFn(px, y, pz), mk);
       }
     }
   }
@@ -209,16 +212,16 @@ function fillOctagon(g, cx, cz, y0, y1, radius, colorFn) {
 
 function buildVelvetRelicPedestalVoxels(g, isHi) {
   const p = spec.palette;
-  const stoneDark = p.stoneDark;
-  const stoneMain = p.stoneMain;
-  const stoneLight = 0xa9aebc;
-  const iron = p.ironDark;
-  const brass = p.brass;
-  const bronze = p.bronze;
-  const velvetDeep = p.velvetA;
-  const velvetMid = p.velvetB;
-  const velvetHi = 0xb34b85;
-  const woodDark = p.woodDark;
+  const stoneDark = paint('ashlar', p.stoneDark);
+  const stoneMain = paint('ashlar', p.stoneMain);
+  const stoneLight = paint('ashlar', 0xa9aebc);
+  const iron = paint('metal', p.ironDark);
+  const brass = paint('metal', p.brass);
+  const bronze = paint('metal', p.bronze);
+  const velvetDeep = paint('silk', p.velvetA);
+  const velvetMid = paint('silk', p.velvetB);
+  const velvetHi = paint('silk', 0xb34b85);
+  const woodDark = paint('timber', p.woodDark);
 
   const marbleCol = (x, y, z, base, dark, light) => {
     const vein = ((x * 3 + y * 5 + z * 7) % 19 + 19) % 19;
@@ -228,11 +231,36 @@ function buildVelvetRelicPedestalVoxels(g, isHi) {
   };
 
   // 1. Octagonal Stepped Alabaster & Dark Marble Pedestal Plinth (flush on Y=0..14)
-  fillOctagon(g, 32, 32, 0, 4, 24, (x, y, z) => (y === 0 ? iron : marbleCol(x, y, z, stoneDark, iron, stoneMain)));
-  fillOctagon(g, 32, 32, 5, 5, 22, () => brass);
-  fillOctagon(g, 32, 32, 6, 9, 21, (x, y, z) => marbleCol(x, y, z, stoneMain, stoneDark, stoneLight));
-  fillOctagon(g, 32, 32, 10, 12, 18, (x, y, z) => marbleCol(x, y, z, stoneDark, iron, stoneMain));
-  fillOctagon(g, 32, 32, 13, 14, 16, () => bronze);
+  fillOctagon(
+    g,
+    32,
+    32,
+    0,
+    4,
+    24,
+    (x, y, z) => (y === 0 ? iron : marbleCol(x, y, z, stoneDark, iron, stoneMain)),
+    (x, y, z) => {
+      if (y === 0) return 'iron';
+      const vein = ((x * 3 + y * 5 + z * 7) % 19 + 19) % 19;
+      return vein === 9 ? 'iron' : 'ashlar';
+    },
+  );
+  fillOctagon(g, 32, 32, 5, 5, 22, () => brass, 'brass');
+  fillOctagon(g, 32, 32, 6, 9, 21, (x, y, z) => marbleCol(x, y, z, stoneMain, stoneDark, stoneLight), 'ashlar');
+  fillOctagon(
+    g,
+    32,
+    32,
+    10,
+    12,
+    18,
+    (x, y, z) => marbleCol(x, y, z, stoneDark, iron, stoneMain),
+    (x, y, z) => {
+      const vein = ((x * 3 + y * 5 + z * 7) % 19 + 19) % 19;
+      return vein === 9 ? 'iron' : 'ashlar';
+    },
+  );
+  fillOctagon(g, 32, 32, 13, 14, 16, () => bronze, 'metal');
 
   // 2. Classical Chamfered Stone Pedestal Column Shaft (Y=15..60)
   for (let y = 15; y <= 60; y++) {
@@ -251,7 +279,7 @@ function buildVelvetRelicPedestalVoxels(g, isHi) {
             if ((x === 18 || x === 46) && dz <= 9 && (z - 23) % 3 === 0) continue;
           }
         }
-        g.set(x, y, z, marbleCol(x, y, z, stoneMain, stoneDark, stoneLight));
+        g.set(x, y, z, marbleCol(x, y, z, stoneMain, stoneDark, stoneLight), 'ashlar');
       }
     }
   }
@@ -260,42 +288,42 @@ function buildVelvetRelicPedestalVoxels(g, isHi) {
   for (const [cx, cz] of [[18, 18], [46, 18], [18, 46], [46, 46]]) {
     const sx = cx < 32 ? 18 : 45;
     const sz = cz < 32 ? 18 : 45;
-    fillBox(g, sx, 15, sz, sx + 1, 60, sz + 1, bronze);
-    fillBox(g, sx, 16, sz, sx + 1, 18, sz + 1, brass);
-    fillBox(g, sx, 57, sz, sx + 1, 59, sz + 1, brass);
+    fillBox(g, sx, 15, sz, sx + 1, 60, sz + 1, bronze, 'metal');
+    fillBox(g, sx, 16, sz, sx + 1, 18, sz + 1, brass, 'brass');
+    fillBox(g, sx, 57, sz, sx + 1, 59, sz + 1, brass, 'brass');
   }
 
   // 3. Concealed Lockable Pedestal Vault Door on Rear Face (Z=46, X=24..40, Y=22..48)
-  fillBox(g, 24, 22, 46, 40, 48, 46, stoneDark);
-  fillBox(g, 25, 23, 46, 39, 47, 46, stoneMain);
+  fillBox(g, 24, 22, 46, 40, 48, 46, stoneDark, 'ashlar');
+  fillBox(g, 25, 23, 46, 39, 47, 46, stoneMain, 'ashlar');
   // Subtle brass lock seam & recessed keyhole escutcheon
-  fillBox(g, 24, 22, 47, 25, 48, 47, bronze);
-  fillBox(g, 37, 34, 47, 39, 37, 47, brass);
-  setVox(g, 38, 35, 47, iron);
+  fillBox(g, 24, 22, 47, 25, 48, 47, bronze, 'metal');
+  fillBox(g, 37, 34, 47, 39, 37, 47, brass, 'brass');
+  setVox(g, 38, 35, 47, iron, 'iron');
 
   // 4. Front Slanted Brass Relic Inscription Plaque (Z=14..18, X=23..41, Y=44..54)
-  fillBox(g, 23, 44, 16, 41, 46, 18, woodDark);
+  fillBox(g, 23, 44, 16, 41, 46, 18, woodDark, 'timber');
   for (let i = 0; i <= 8; i++) {
     const py = 45 + i;
     const pz = 14 + Math.round(i * 0.36);
-    fillBox(g, 23, py, pz, 41, py, pz + 1, bronze);
+    fillBox(g, 23, py, pz, 41, py, pz + 1, bronze, 'metal');
     if (i >= 1 && i <= 7) {
-      fillBox(g, 25, py, pz, 39, py, pz, iron);
+      fillBox(g, 25, py, pz, 39, py, pz, iron, 'iron');
     }
   }
   // Raised brass top/bottom border & engraved inscription lines
-  fillBox(g, 24, 45, 14, 40, 45, 14, brass);
-  fillBox(g, 24, 53, 17, 40, 53, 17, brass);
+  fillBox(g, 24, 45, 14, 40, 45, 14, brass, 'brass');
+  fillBox(g, 24, 53, 17, 40, 53, 17, brass, 'brass');
   if (isHi) {
-    fillBox(g, 27, 50, 16, 37, 50, 16, brass);
-    fillBox(g, 28, 48, 15, 36, 48, 15, brass);
+    fillBox(g, 27, 50, 16, 37, 50, 16, brass, 'brass');
+    fillBox(g, 28, 48, 15, 36, 48, 15, brass, 'brass');
   }
 
   // 5. Stepped Capital Crown Cornice & Gilded-Trim Deep Crimson Velvet Cushion (Y=61..74)
-  fillBox(g, 15, 61, 15, 49, 63, 49, stoneDark);
-  fillBox(g, 13, 64, 13, 51, 66, 51, stoneMain);
-  fillBox(g, 12, 67, 12, 52, 68, 52, bronze);
-  fillBox(g, 13, 68, 13, 51, 68, 51, brass);
+  fillBox(g, 15, 61, 15, 49, 63, 49, stoneDark, 'ashlar');
+  fillBox(g, 13, 64, 13, 51, 66, 51, stoneMain, 'ashlar');
+  fillBox(g, 12, 67, 12, 52, 68, 52, bronze, 'metal');
+  fillBox(g, 13, 68, 13, 51, 68, 51, brass, 'brass');
 
   // Plump Sculpted Empty Velvet Cushion Display Stage (Y=69..74, ZERO baked relic items!)
   for (let z = 16; z <= 48; z++) {
@@ -307,20 +335,22 @@ function buildVelvetRelicPedestalVoxels(g, isHi) {
       const topY = clampInt(Math.round(70 + dome * 3.8), 70, 74);
       for (let y = 69; y <= topY; y++) {
         let col = velvetMid;
+        let matKey = 'silk';
         if (y === 69 && edgeDist > 0.92) {
           col = brass; // golden braided piping trim around cushion base
+          matKey = 'brass';
         } else if (y === topY) {
           col = topY >= 74 ? velvetHi : topY <= 71 ? velvetDeep : velvetMid;
         } else {
           col = velvetDeep;
         }
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, matKey);
       }
     }
   }
   // Four golden corner velvet tassels draping over cushion corners
   for (const [tx, tz] of [[16, 16], [48, 16], [16, 48], [48, 48]]) {
-    fillBox(g, tx, 68, tz, tx, 70, tz, brass);
+    fillBox(g, tx, 68, tz, tx, 70, tz, brass, 'brass');
   }
 
   // 6. Four-Corner Brass Vitrine Hood Frame (Y=69..109, open sides fitted with glassPanes)
@@ -332,42 +362,42 @@ function buildVelvetRelicPedestalVoxels(g, isHi) {
   ];
   for (const [px, pz] of postCorners) {
     // Corner bronze clasp shoe at tabletop
-    fillBox(g, px, 69, pz, px + 2, 71, pz + 2, bronze);
+    fillBox(g, px, 69, pz, px + 2, 71, pz + 2, bronze, 'metal');
     // Slender gilded-brass corner stanchion (Y=72..104)
-    fillBox(g, px, 72, pz, px + 1, 104, pz + 1, brass);
+    fillBox(g, px, 72, pz, px + 1, 104, pz + 1, brass, 'brass');
     // Corner finial orb atop crown
-    fillBox(g, px, 107, pz, px + 1, 108, pz + 1, brass);
+    fillBox(g, px, 107, pz, px + 1, 108, pz + 1, brass, 'brass');
   }
   // Open rectangular brass crown frame rails (Y=104..106)
-  fillBox(g, 13, 104, 13, 50, 106, 14, brass);
-  fillBox(g, 13, 104, 49, 50, 106, 50, brass);
-  fillBox(g, 13, 104, 15, 14, 106, 48, brass);
-  fillBox(g, 49, 104, 15, 50, 106, 48, brass);
+  fillBox(g, 13, 104, 13, 50, 106, 14, brass, 'brass');
+  fillBox(g, 13, 104, 49, 50, 106, 50, brass, 'brass');
+  fillBox(g, 13, 104, 15, 14, 106, 48, brass, 'brass');
+  fillBox(g, 49, 104, 15, 50, 106, 48, brass, 'brass');
   // Subtle bronze crown bead trim
-  fillBox(g, 15, 106, 14, 48, 106, 14, bronze);
-  fillBox(g, 15, 106, 49, 48, 106, 49, bronze);
+  fillBox(g, 15, 106, 14, 48, 106, 14, bronze, 'metal');
+  fillBox(g, 15, 106, 49, 48, 106, 49, bronze, 'metal');
 
   // 7. LOD0-only fine craftsmanship details (guarantees clean LOD1 < LOD0 delta)
   if (isHi) {
     // Carved dentil blocks under capital overhang
     for (let d = 15; d <= 49; d += 3) {
-      setVox(g, d, 63, 13, stoneLight);
-      setVox(g, d, 63, 51, stoneLight);
-      setVox(g, 13, 63, d, stoneLight);
-      setVox(g, 51, 63, d, stoneLight);
+      setVox(g, d, 63, 13, stoneLight, 'ashlar');
+      setVox(g, d, 63, 51, stoneLight, 'ashlar');
+      setVox(g, 13, 63, d, stoneLight, 'ashlar');
+      setVox(g, 51, 63, d, stoneLight, 'ashlar');
     }
     // Brass rivets along the four bronze corner scroll guards
     for (const [cx, cz] of [[18, 18], [46, 18], [18, 46], [46, 46]]) {
       const fx = cx < 32 ? 17 : 47;
       const fz = cz < 32 ? 17 : 47;
       for (let ry = 22; ry <= 52; ry += 6) {
-        setVox(g, fx, ry, cz < 32 ? 19 : 45, brass);
-        setVox(g, cx < 32 ? 19 : 45, ry, fz, brass);
+        setVox(g, fx, ry, cz < 32 ? 19 : 45, brass, 'brass');
+        setVox(g, cx < 32 ? 19 : 45, ry, fz, brass, 'brass');
       }
     }
     // Subtle diamond tufting dimples on the empty velvet cushion surface
     for (const [qx, qz] of [[24, 24], [40, 24], [24, 40], [40, 40]]) {
-      setVox(g, qx, 73, qz, velvetDeep);
+      setVox(g, qx, 73, qz, velvetDeep, 'silk');
     }
   }
 }
@@ -375,7 +405,7 @@ function buildVelvetRelicPedestalVoxels(g, isHi) {
 export function build(id = entryId, ctx = {}) {
   const lodLevel = Number(ctx.lod ?? ctx.lodLevel ?? 0) >= 1 ? 1 : 0;
   const isHi = lodLevel === 0;
-  const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   buildVelvetRelicPedestalVoxels(g, isHi);
   ctx.inspectGrid?.(g, 'root');
 
@@ -470,62 +500,4 @@ export function build(id = entryId, ctx = {}) {
   handle.kineticParts = [];
   handle.kineticMetadata = KINETIC_METADATA;
   return handle;
-}
-
-function _w7CraftPaint(g, defaultPreset = 'silk') {
-  if (!g || g._w7CraftPainted) return g;
-  g._w7CraftPainted = true;
-  const cache = new Map();
-  const pickPreset = (matKey) => {
-    const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
-    if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
-    if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
-    if (/endgrain/.test(k)) return 'endgrain';
-    if (/timber|wood|oak|birch|bark|bamboo|walnut/.test(k)) return 'timber';
-    if (/ashlar|stone|granite|slate|marble|obsidian|basalt|rock/.test(k)) return 'ashlar';
-    if (/plaster|clay|terracotta|bone|ivory|horn|chalk|parchment/.test(k)) return 'plaster';
-    if (/tile|brick/.test(k)) return 'tile';
-    if (/thatch|straw|rope|hemp|wicker|rattan|burlap/.test(k)) return 'thatch';
-    if (/silk|cloth|fabric|velvet|linen|banner|tapestry/.test(k)) return 'silk';
-    if (/fur|hide|leather|pelt/.test(k)) return 'fur';
-    if (/feather|plume/.test(k)) return 'feather';
-    if (/scale|chitin|shell|carapace/.test(k)) return 'scale';
-    if (/glaze|ceramic|porcelain|glass|crystal|gem|amber|jade/.test(k)) return 'glaze';
-    return defaultPreset;
-  };
-  const sampler = (preset, hex) => {
-    const key = preset + ':' + (hex >>> 0);
-    let fn = cache.get(key);
-    if (!fn) {
-      fn = paint(preset, hex);
-      cache.set(key, fn);
-    }
-    return fn;
-  };
-  const origSet = g.set.bind(g);
-  const origBox = g.box.bind(g);
-  const origEllipsoid = g.ellipsoid.bind(g);
-  g.set = (x, y, z, colorHex, matKey = 1) => {
-    if (typeof colorHex === 'number') {
-      const preset = pickPreset(matKey);
-      if (preset) return origSet(x, y, z, sampler(preset, colorHex), matKey);
-    }
-    return origSet(x, y, z, colorHex, matKey);
-  };
-  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
-    if (typeof colorHex === 'number') {
-      const preset = pickPreset(matKey);
-      if (preset) return origBox(x0, y0, z0, x1, y1, z1, sampler(preset, colorHex), matKey);
-    }
-    return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
-  };
-  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 1) => {
-    if (typeof colorHex === 'number') {
-      const preset = pickPreset(matKey);
-      if (preset) return origEllipsoid(cx, cy, cz, rx, ry, rz, sampler(preset, colorHex), matKey);
-    }
-    return origEllipsoid(cx, cy, cz, rx, ry, rz, colorHex, matKey);
-  };
-  return g;
 }

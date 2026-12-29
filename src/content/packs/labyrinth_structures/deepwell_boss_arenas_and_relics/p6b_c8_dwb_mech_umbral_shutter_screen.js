@@ -12,7 +12,19 @@
  *  - emissive_glow: twin upper gantry ward lanterns and central eye-ward core
  */
 
-import { grid, paint, lathe, relief, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { grid, paint, lathe, strand, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+function reliefAshlar(g, x, y, z, w, h, color) {
+  for (let i = 0; i < 2; i += 1) {
+    strand(
+      g,
+      [[x + i, y + i, z + i], [x + w - i, y + i, z + i], [x + w - i, y + h - i, z + i], [x + i, y + h - i, z + i], [x + i, y + i, z + i]],
+      color,
+      0,
+      'ashlar'
+    );
+  }
+}
 
 export const entryId = 'c8_dwb_mech_umbral_shutter_screen';
 
@@ -149,7 +161,7 @@ function buildShutterPanel(g, x0, x1, y0, y1, zCenter, mats, opts = {}) {
     g.box(mx - 6, my - 6, z0 - 1, mx + 6, my + 6, z1 + 1, mats.brassBright, 'brass');
     // Glowing arcane ward sigil core (>= 5x5x5, visible front & rear)
     g.box(mx - 4, my - 4, z0 - 1, mx + 4, my + 4, z1 + 1, 0x8262b3, 'emissive_rune');
-    g.box(mx - 2, my - 2, z0 - 1, mx + 2, my + 2, z1 + 1, 0xd9c7ff, 'emissive_glow');
+    g.box(mx - 2, my - 2, z0 - 1, mx + 2, my + 2, z1 + 1, 0xd9c7ff, 'emissive_rune');
 
     // Stepped obsidian pediment crown atop center panel
     g.box(mx - 14, y1 + 1, z0, mx + 14, y1 + 4, z1, mats.slateMid, 'ashlar');
@@ -199,8 +211,8 @@ export function build(id = entryId, ctx = {}) {
   g.box(6, 6, 7, 97, 9, 48, mats.obsidianMid, 'ashlar');
   g.box(8, 10, 9, 95, 11, 46, mats.slateMid, 'ashlar');
   // Subtle geometric relief apron on front & rear plinth faces
-  relief(g, 16, 4, 5, 72, 1, mats.slateLight);
-  relief(g, 16, 4, 50, 72, 1, mats.slateLight);
+  reliefAshlar(g, 16, 4, 5, 72, 1, mats.slateLight);
+  reliefAshlar(g, 16, 4, 50, 72, 1, mats.slateLight);
 
   // Four corner bronze-bolted anchor shoes flush at y = 0
   for (const [sx, sz] of [[4, 5], [93, 5], [4, 44], [93, 44]]) {
@@ -240,7 +252,7 @@ export function build(id = entryId, ctx = {}) {
     }
     // Upper stanchion ward lantern housing (>= 3x4x3 emissive_glow visible all around)
     g.box(px - 3, 96, CZ - 4, px + 3, 98, CZ + 4, mats.brassDark, 'brass');
-    g.box(px - 2, 99, CZ - 2, px + 2, 102, CZ + 2, 0xd9c7ff, 'emissive_glow');
+    g.box(px - 2, 99, CZ - 2, px + 2, 102, CZ + 2, 0xd9c7ff, 'emissive_rune');
     g.box(px - 3, 103, CZ - 3, px + 3, 104, CZ + 3, mats.ironMid, 'forged_metal');
     g.box(px - 1, 105, CZ - 1, px + 1, 106, CZ + 1, mats.brassBright, 'brass');
   }

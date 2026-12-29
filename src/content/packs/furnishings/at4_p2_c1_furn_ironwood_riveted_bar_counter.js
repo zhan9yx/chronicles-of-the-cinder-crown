@@ -303,7 +303,7 @@ function createPainters() {
 
 function buildPlinthAndFootrail(g, P, isHighDetail) {
   // Heavy iron-clad kickplate plinth resting strictly flush on Y = 0 (y = 0..6, x = 10..118, z = 16..42)
-  g.box(10, 0, 16, 118, 6, 42, P.ironwoodDeep);
+  g.box(10, 0, 16, 118, 6, 42, P.ironwoodDeep, 'timber');
   // Forged-iron scuff guard band along front & side floor base (y = 0..5)
   g.box(9, 0, 42, 119, 5, 43, P.ironDark, MAT_METAL);
   g.box(9, 0, 16, 10, 5, 42, P.ironDark, MAT_METAL);
@@ -333,18 +333,18 @@ function buildPlinthAndFootrail(g, P, isHighDetail) {
 
 function buildCarcassAndWainscot(g, P, isHighDetail) {
   // Main ironwood bar carcass walls (x = 10..118, y = 7..55, z = 16..42)
-  g.box(10, 7, 16, 118, 55, 42, P.ironwoodMain);
+  g.box(10, 7, 16, 118, 55, 42, P.ironwoodMain, 'timber');
 
   // Genuinely hollow rear barkeep storage cavity via g.clearBox (NEVER colorHex = 0)
   g.clearBox(14, 7, 16, 114, 55, 37);
 
   // Lower & mid internal horizontal ironwood storage shelves inside the rear cavity
-  g.box(14, 7, 17, 114, 9, 37, P.ironwoodDeep);
-  g.box(14, 31, 17, 114, 33, 37, P.ironwoodWarm);
+  g.box(14, 7, 17, 114, 9, 37, P.ironwoodDeep, 'timber');
+  g.box(14, 31, 17, 114, 33, 37, P.ironwoodWarm, 'timber');
 
   // Two internal vertical partition dividers creating 3 clean double-tier stock bays
-  g.box(46, 7, 18, 48, 55, 37, P.ironwoodDeep);
-  g.box(80, 7, 18, 82, 55, 37, P.ironwoodDeep);
+  g.box(46, 7, 18, 48, 55, 37, P.ironwoodDeep, 'timber');
+  g.box(80, 7, 18, 82, 55, 37, P.ironwoodDeep, 'timber');
 
   if (isHighDetail) {
     // Low brass retainer rail along rear mid-shelf edge so placed glassware & bottles stay neat
@@ -354,15 +354,15 @@ function buildCarcassAndWainscot(g, P, isHighDetail) {
   }
 
   // Patron-side vertical-planked ironwood wainscot paneling (z = 42..43, y = 7..55)
-  g.box(11, 7, 42, 117, 55, 42, P.ironwoodMain);
+  g.box(11, 7, 42, 117, 55, 42, P.ironwoodMain, 'timber');
   // Horizontal top & bottom wainscot rails
-  g.box(11, 7, 43, 117, 11, 43, P.ironwoodDeep);
-  g.box(11, 49, 43, 117, 55, 43, P.ironwoodDeep);
+  g.box(11, 7, 43, 117, 11, 43, P.ironwoodDeep, 'timber');
+  g.box(11, 49, 43, 117, 55, 43, P.ironwoodDeep, 'timber');
 
   // Vertical wainscot pilasters & recessed plank grooves across front facade
   const pilasterXs = [14, 42, 86, 114];
   for (const px of pilasterXs) {
-    g.box(px - 2, 11, 43, px + 2, 49, 43, P.ironwoodWarm);
+    g.box(px - 2, 11, 43, px + 2, 49, 43, P.ironwoodWarm, 'timber');
   }
   if (isHighDetail) {
     // Vertical tongue-and-groove ironwood plank seams inside the 3 recessed bays
@@ -375,14 +375,14 @@ function buildCarcassAndWainscot(g, P, isHighDetail) {
       ) {
         continue;
       }
-      g.box(bx, 12, 42, bx, 48, 42, P.ironwoodDeep);
+      g.box(bx, 12, 42, bx, 48, 42, P.ironwoodDeep, 'timber');
     }
     // Carved raised molding frames inside left & right front bays
     for (const [x0, x1] of [[19, 37], [91, 109]]) {
-      g.box(x0, 14, 43, x1, 15, 43, P.ironwoodPolish);
-      g.box(x0, 45, 43, x1, 46, 43, P.ironwoodPolish);
-      g.box(x0, 14, 43, x0 + 1, 46, 43, P.ironwoodPolish);
-      g.box(x1 - 1, 14, 43, x1, 46, 43, P.ironwoodPolish);
+      g.box(x0, 14, 43, x1, 15, 43, P.ironwoodPolish, 'timber');
+      g.box(x0, 45, 43, x1, 46, 43, P.ironwoodPolish, 'timber');
+      g.box(x0, 14, 43, x0 + 1, 46, 43, P.ironwoodPolish, 'timber');
+      g.box(x1 - 1, 14, 43, x1, 46, 43, P.ironwoodPolish, 'timber');
     }
   }
 
@@ -424,15 +424,15 @@ function buildProsperityPlaque(g, P, isHighDetail) {
 
 function buildCountertopAndDripGrate(g, P, isHighDetail) {
   // Under-counter corbel apron & forged-iron support brackets (y = 56)
-  g.box(9, 56, 15, 119, 56, 45, P.ironwoodDeep);
+  g.box(9, 56, 15, 119, 56, 45, P.ironwoodDeep, 'timber');
   for (const bx of [20, 44, 84, 108]) {
     g.box(bx - 1, 52, 43, bx + 1, 56, 46, P.ironMid, MAT_METAL);
   }
 
   // Thick polished solid ironwood countertop slab (x = 8..120, y = 57..61, z = 14..48)
   // Completely bare serving surface at y = 61 -> SURFACE_TOP_Y = 1.116m
-  g.box(8, 57, 14, 120, 60, 48, P.ironwoodWarm);
-  g.box(9, 61, 15, 119, 61, 47, P.ironwoodPolish);
+  g.box(8, 57, 14, 120, 60, 48, P.ironwoodWarm, 'timber');
+  g.box(9, 61, 15, 119, 61, 47, P.ironwoodPolish, 'timber');
 
   // Inset brass drip-tray grate recessed flush into center barkeep-side countertop (x = 52..76, z = 22..30)
   g.box(51, 60, 21, 77, 61, 31, P.brassPolished, MAT_METAL);

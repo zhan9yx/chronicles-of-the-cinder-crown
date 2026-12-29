@@ -4,12 +4,12 @@
  *
  * Pure hard-surface micro-voxel apex monster ecology specimen (VS = 0.008m, groundOffsetY === 0):
  * - Stepped volcanic-obsidian specimen plinth with under-arch recess (g.clear()) and riveted
- *   scorched-bronze corner claws and twin containment hoops (metallic_forged) firmly grounded at y = 0.
+ *   scorched-bronze corner claws and twin containment hoops (forged_metal) firmly grounded at y = 0.
  * - Symmetric apex bifurcated charred-bone horn-crests sweeping outward and upward with forked
  *   secondary tines, osteoderm ridges, and inlaid glowing brimstone-orange fissure veins (emissive_rune).
  * - Central lava-cracked osteoderm bone bridge (hollowed archway via g.clear()) cinched with a
  *   scorched-bronze keystone collar linking the twin bright-yellow faceted sulfur crystal gland sacs
- *   (translucent_crystal + emissive_rune).
+ *   (glass + emissive_rune).
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -70,9 +70,9 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_METAL = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'stone';
+const MAT_METAL = 'brass';
+const MAT_CRYSTAL = 'glass';
 const MAT_RUNE = 'emissive_rune';
 
 // 22-shade charred obsidian bone, volcanic slag, scorched bronze, bright yellow sulfur crystals & brimstone lava fire
@@ -89,13 +89,13 @@ const PAL = Object.freeze({
   slagDark: 0x4d2618,
   slagHot: 0x75381d,
 
-  // Scorched forged-bronze hoops, keystone collar & rivets (metallic_forged)
+  // Scorched forged-bronze hoops, keystone collar & rivets (forged_metal)
   bronzeDeep: 0x3d2817,
   bronzeDark: 0x694524,
   bronzeMid: 0x996934,
   bronzeBright: 0xcf974e,
 
-  // Faceted bright-yellow sulfur crystal clusters (translucent_crystal)
+  // Faceted bright-yellow sulfur crystal clusters (glass)
   sulfurDeep: 0xbfa10a,
   sulfurGold: 0xe6c817,
   sulfurBright: 0xf7e340,
@@ -142,6 +142,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cz = 32;
 
   const g = _w7CraftPaint(grid(W, H, D, VS));
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   const put = (x, y, z, color, mat = MAT_SOLID) => {
     const ix = Math.round(x);
@@ -282,7 +284,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     }
   }
 
-  // Four riveted scorched-bronze corner clamp claws & front nameplate (metallic_forged)
+  // Four riveted scorched-bronze corner clamp claws & front nameplate (forged_metal)
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const gx = cx + sx * 25;
@@ -333,7 +335,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             put(x, wy, wz, PAL.slagHot, MAT_SOLID);
           } else {
             const isVertebra = Math.abs(x - cx) % 4 === 0 && dy > 2;
-            put(x, wy, wz, charredBoneShade(x, wy, wz, isVertebra ? 0.65 : (dy > 0 ? 0.25 : -0.2)), MAT_SOLID);
+            put(x, wy, wz, charredBoneShade(x, wy, wz, isVertebra ? 0.65 : (dy > 0 ? 0.25 : -0.2)), 'plaster');
           }
         }
       }
@@ -401,7 +403,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (onVein) return t > 0.55 ? PAL.fireSulfur : (t > 0.25 ? PAL.fireBright : PAL.fireOrange);
         if (segWave > 0.65 && t < 0.82) return PAL.boneHighlight;
         return charredBoneShade(x, y, z, dy * 0.5 + t * 0.35);
-      }, MAT_SOLID);
+      }, 'plaster');
 
       // Explicit emissive_rune brimstone fissure stripe along inner edge of the charred horn
       if (t > 0.10 && t < 0.85 && i % 2 === 0) {
@@ -425,7 +427,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       fillSphere(fx, fy, fz, r, r, r, (x, y, z, _dx, dy) => {
         if (t > 0.78) return PAL.boneHighlight;
         return charredBoneShade(x, y, z, dy * 0.4 + 0.2);
-      }, MAT_SOLID);
+      }, 'plaster');
       if (t > 0.12 && t < 0.72 && i % 3 === 0) {
         put(fx, fy - r * 0.75, fz + 0.5, PAL.fireBright, MAT_RUNE);
       }
@@ -447,7 +449,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       if (rib > 0.58 && radial > 0.74) return PAL.slagDark;
       if (dy > 0.15) return radial < 0.7 ? PAL.fireWhiteHot : PAL.fireSulfur;
       return rib < -0.2 ? PAL.fireAmber : PAL.fireOrange;
-    }, MAT_SOLID);
+    }, 'scale');
 
     // Paint bright emissive_rune brimstone-fire ducts wrapping each gland sac
     for (let a = 0; a < 24; a += 1) {
@@ -518,7 +520,7 @@ function _w7CraftPaint(g, defaultPreset = 'ashlar') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

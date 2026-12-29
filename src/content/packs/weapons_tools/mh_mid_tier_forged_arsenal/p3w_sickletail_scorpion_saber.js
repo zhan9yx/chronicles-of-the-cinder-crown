@@ -5,11 +5,11 @@
  *
  * High-detail 8mm voxel sculpt proportional to a 1.75m hunter (~1.13m long):
  * - Sweeping curved saber blade backed by 7 overlapping purple-black chitinous scorpion-tail
- *   carapace segments (`iridescent_scale`) with serrated dorsal crests.
- * - Honed dark-forged steel cutting edge (`metallic_forged`) paired with a recessed emerald
- *   venom-crystal duct culminating in a barbed emerald crystal stinger tip (`translucent_crystal`).
- * - Burnished brass twin-pincer handguard (`metallic_forged`) with inlaid chitin plates and
- *   central emerald crystal eye, dark-brown sand-lizard leather wrapped hilt, and a brass
+ *   carapace segments (`scale`) with serrated dorsal crests.
+ * - Honed dark-forged steel cutting edge (`forged_metal`) paired with a recessed emerald
+ *   venom-crystal duct culminating in a barbed emerald crystal stinger tip (`glass`).
+ * - Burnished brass twin-pincer handguard (`brass`) with inlaid chitin plates and
+ *   central emerald crystal eye, dark-brown sand-lizard leather wrapped hilt (`fur`), and a brass
  *   counterweight tail-stinger pommel grounded cleanly at y = 0 (no stand or base).
  * - Exports strict AtomicSpec v1 `item` metadata with `display`, `surface`, and `cargo` mounts.
  */
@@ -80,26 +80,28 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
 
   const P = {
-    // Sand-lizard leather grip (`matte_voxel`)
+    // Sand-lizard leather grip (`fur`)
     lizardDark: coarsePaint('scale', 0x3b2618, 4),
     lizardMid: coarsePaint('scale', 0x5c3c24, 4),
     lizardTan: 0x8c643c,
     cordOchre: 0xb38246,
-    // Purple-black scorpion chitin (`iridescent_scale`)
+    // Purple-black scorpion chitin (`scale`)
     chitinObsidian: 0x1a1224,
     chitinDeep: coarsePaint('scale', 0x2c1b3d, 4),
     chitinViolet: 0x4b2b66,
     chitinRidge: 0x6f4391,
-    // Burnished brass & honed dark steel (`metallic_forged`)
+    // Burnished brass (`brass`) & honed dark steel (`forged_metal`)
     brassDark: 0x73521e,
     brassMid: coarsePaint('metal', 0xb88932, 4),
     brassBright: 0xe3b859,
     steelDark: coarsePaint('metal', 0x2b3138, 4),
     steelMid: 0x58636e,
     steelEdge: 0x9aa6b2,
-    // Emerald venom crystal (`translucent_crystal`)
+    // Emerald venom crystal (`glass`)
     venomDeep: 0x0f753c,
     venomCore: 0x22c764,
     venomBright: 0x78ffa8,
@@ -109,16 +111,16 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 1. BRASS COUNTERWEIGHT TAIL-STINGER POMMEL (y = 0..10, grounded at y = 0)
   // =========================================================================
   // Compact brass pommel heel resting cleanly at y = 0 (no display stand)
-  clampBox(g, CX - 2, 0, CZ - 2, CX + 2, 2, CZ + 2, P.brassDark, 'metallic_forged');
-  clampBox(g, CX - 3, 2, CZ - 2, CX + 3, 6, CZ + 2, P.brassMid, 'metallic_forged');
-  clampBox(g, CX - 2, 7, CZ - 2, CX + 2, 9, CZ + 2, P.brassBright, 'metallic_forged');
+  clampBox(g, CX - 2, 0, CZ - 2, CX + 2, 2, CZ + 2, P.brassDark, 'brass');
+  clampBox(g, CX - 3, 2, CZ - 2, CX + 3, 6, CZ + 2, P.brassMid, 'brass');
+  clampBox(g, CX - 2, 7, CZ - 2, CX + 2, 9, CZ + 2, P.brassBright, 'brass');
   // Curled rear counterweight stinger barb curving backward (+X)
-  clampBox(g, CX + 3, 3, CZ - 1, CX + 6, 5, CZ + 1, P.brassMid, 'metallic_forged');
-  clampBox(g, CX + 6, 4, CZ - 1, CX + 8, 7, CZ + 1, P.brassBright, 'metallic_forged');
-  clampBox(g, CX + 7, 7, CZ, CX + 9, 9, CZ, P.venomCore, 'translucent_crystal');
+  clampBox(g, CX + 3, 3, CZ - 1, CX + 6, 5, CZ + 1, P.brassMid, 'brass');
+  clampBox(g, CX + 6, 4, CZ - 1, CX + 8, 7, CZ + 1, P.brassBright, 'brass');
+  clampBox(g, CX + 7, 7, CZ, CX + 9, 9, CZ, P.venomCore, 'glass');
   // Recessed emerald venom gem in pommel sides
-  clampBox(g, CX - 1, 4, CZ - 3, CX + 1, 5, CZ - 3, P.venomCore, 'translucent_crystal');
-  clampBox(g, CX - 1, 4, CZ + 3, CX + 1, 5, CZ + 3, P.venomCore, 'translucent_crystal');
+  clampBox(g, CX - 1, 4, CZ - 3, CX + 1, 5, CZ - 3, P.venomCore, 'glass');
+  clampBox(g, CX - 1, 4, CZ + 3, CX + 1, 5, CZ + 3, P.venomCore, 'glass');
 
   // =========================================================================
   // 2. DARK-BROWN SAND-LIZARD LEATHER HILT (y = 10..34)
@@ -127,28 +129,28 @@ export function build(idOrCtx = {}, maybeCtx) {
     // Gentle ergonomic curve leaning slightly forward toward the guard
     const hx = CX - Math.round(Math.sin(((y - 10) / 24) * Math.PI) * 1.2);
     const col = y % 4 === 0 ? P.lizardDark : P.lizardMid;
-    clampBox(g, hx - 2, y, CZ - 2, hx + 2, y, CZ + 2, col);
+    clampBox(g, hx - 2, y, CZ - 2, hx + 2, y, CZ + 2, col, 'fur');
     // Diagonal ochre wrapping cord ribs every 5 voxels
     if (y >= 13 && y <= 31 && (y - 13) % 5 === 0) {
-      clampBox(g, hx - 2, y, CZ - 2, hx + 2, y, CZ + 2, P.cordOchre);
-      clampBox(g, hx - 3, y, CZ - 1, hx + 3, y, CZ + 1, P.lizardTan);
+      clampBox(g, hx - 2, y, CZ - 2, hx + 2, y, CZ + 2, P.cordOchre, 'fabric');
+      clampBox(g, hx - 3, y, CZ - 1, hx + 3, y, CZ + 1, P.lizardTan, 'fur');
     }
   }
   // Upper & lower brass grip ferrule bands
-  clampBox(g, CX - 3, 10, CZ - 2, CX + 3, 11, CZ + 2, P.brassMid, 'metallic_forged');
-  clampBox(g, CX - 3, 32, CZ - 2, CX + 3, 34, CZ + 2, P.brassMid, 'metallic_forged');
+  clampBox(g, CX - 3, 10, CZ - 2, CX + 3, 11, CZ + 2, P.brassMid, 'brass');
+  clampBox(g, CX - 3, 32, CZ - 2, CX + 3, 34, CZ + 2, P.brassMid, 'brass');
 
   // =========================================================================
   // 3. BURNISHED BRASS TWIN-PINCER HANDGUARD (y = 33..48)
   // =========================================================================
   // Central sculpted brass guard block with inlaid purple chitin knuckle cap
-  clampBox(g, CX - 5, 34, CZ - 3, CX + 5, 40, CZ + 3, P.brassMid, 'metallic_forged');
-  clampBox(g, CX - 4, 40, CZ - 3, CX + 4, 42, CZ + 3, P.brassBright, 'metallic_forged');
-  clampBox(g, CX - 3, 35, CZ - 4, CX + 3, 39, CZ - 4, P.chitinDeep, 'iridescent_scale');
-  clampBox(g, CX - 3, 35, CZ + 4, CX + 3, 39, CZ + 4, P.chitinDeep, 'iridescent_scale');
+  clampBox(g, CX - 5, 34, CZ - 3, CX + 5, 40, CZ + 3, P.brassMid, 'brass');
+  clampBox(g, CX - 4, 40, CZ - 3, CX + 4, 42, CZ + 3, P.brassBright, 'brass');
+  clampBox(g, CX - 3, 35, CZ - 4, CX + 3, 39, CZ - 4, P.chitinDeep, 'scale');
+  clampBox(g, CX - 3, 35, CZ + 4, CX + 3, 39, CZ + 4, P.chitinDeep, 'scale');
   // Central emerald crystal eye gem on both guard faces
-  clampBox(g, CX - 1, 36, CZ - 4, CX + 1, 38, CZ - 4, P.venomBright, 'translucent_crystal');
-  clampBox(g, CX - 1, 36, CZ + 4, CX + 1, 38, CZ + 4, P.venomBright, 'translucent_crystal');
+  clampBox(g, CX - 1, 36, CZ - 4, CX + 1, 38, CZ - 4, P.venomBright, 'glass');
+  clampBox(g, CX - 1, 36, CZ + 4, CX + 1, 38, CZ + 4, P.venomBright, 'glass');
 
   // Left (-X, forward-edge) and Right (+X, spine-side) curved scorpion pincer arms
   for (const side of [-1, 1]) {
@@ -158,10 +160,10 @@ export function build(idOrCtx = {}, maybeCtx) {
       const py = Math.round(36 + Math.pow(t, 1.25) * 11.5);
       const thickZ = t < 0.6 ? 2 : 1;
       const col = t > 0.7 ? P.brassBright : t > 0.3 ? P.brassMid : P.brassDark;
-      clampBox(g, px - 1, py - 1, CZ - thickZ, px + 1, py + 1, CZ + thickZ, col, 'metallic_forged');
+      clampBox(g, px - 1, py - 1, CZ - thickZ, px + 1, py + 1, CZ + thickZ, col, 'brass');
       // Inner pincer tooth serration
       if (i === 5 || i === 8) {
-        clampBox(g, px - side * 2, py, CZ - 1, px - side, py + 1, CZ + 1, P.brassBright, 'metallic_forged');
+        clampBox(g, px - side * 2, py, CZ - 1, px - side, py + 1, CZ + 1, P.brassBright, 'brass');
       }
     }
   }
@@ -177,7 +179,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const segPhase = (y - 42) % 12; // 7 distinct overlapping chitinous tail segments
     const segFlare = segPhase >= 9 ? 2 : segPhase >= 6 ? 1 : 0;
 
-    // A) Purple-black overlapping chitin carapace spine (`iridescent_scale`)
+    // A) Purple-black overlapping chitin carapace spine (`scale`)
     const spineCol = segPhase >= 10
       ? P.chitinRidge
       : segPhase >= 7
@@ -186,23 +188,23 @@ export function build(idOrCtx = {}, maybeCtx) {
           ? P.chitinObsidian
           : P.chitinDeep;
     const spineHalfZ = segPhase >= 8 ? 2 : 1;
-    clampBox(g, sx - 1, y, CZ - spineHalfZ, sx + 2 + segFlare, y, CZ + spineHalfZ, spineCol, 'iridescent_scale');
+    clampBox(g, sx - 1, y, CZ - spineHalfZ, sx + 2 + segFlare, y, CZ + spineHalfZ, spineCol, 'scale');
 
     // Dorsal chitin crest spike at the top lip of each scorpion-tail segment
     if (segPhase === 11) {
-      clampBox(g, sx + 2, y, CZ - 1, sx + 4, y + 1, CZ + 1, P.chitinRidge, 'iridescent_scale');
+      clampBox(g, sx + 2, y, CZ - 1, sx + 4, y + 1, CZ + 1, P.chitinRidge, 'scale');
     }
 
-    // B) Recessed emerald venom-crystal fuller channel (`translucent_crystal`)
+    // B) Recessed emerald venom-crystal fuller channel (`glass`)
     const ductX = sx - 2;
     const venomCol = segPhase % 4 === 0 ? P.venomBright : segPhase % 2 === 0 ? P.venomCore : P.venomDeep;
-    clampBox(g, ductX - 1, y, CZ - 1, ductX, y, CZ + 1, venomCol, 'translucent_crystal');
+    clampBox(g, ductX - 1, y, CZ - 1, ductX, y, CZ + 1, venomCol, 'glass');
 
-    // C) Honed dark-forged steel cutting blade & bright razor bevel (`metallic_forged`)
+    // C) Honed dark-forged steel cutting blade & bright razor bevel (`forged_metal`)
     const edgeX = sx - bladeW;
-    clampBox(g, edgeX + 2, y, CZ - 1, ductX - 2, y, CZ + 1, P.steelDark, 'metallic_forged');
-    clampBox(g, edgeX + 1, y, CZ - 1, edgeX + 1, y, CZ + 1, P.steelMid, 'metallic_forged');
-    clampBox(g, edgeX, y, CZ, edgeX, y, CZ, P.steelEdge, 'metallic_forged');
+    clampBox(g, edgeX + 2, y, CZ - 1, ductX - 2, y, CZ + 1, P.steelDark, 'forged_metal');
+    clampBox(g, edgeX + 1, y, CZ - 1, edgeX + 1, y, CZ + 1, P.steelMid, 'forged_metal');
+    clampBox(g, edgeX, y, CZ, edgeX, y, CZ, P.steelEdge, 'forged_metal');
   }
 
   // =========================================================================
@@ -213,10 +215,10 @@ export function build(idOrCtx = {}, maybeCtx) {
     const t = (y - 124) / 9;
     const sx = bladeSpineX(y);
     const col = t > 0.6 ? P.chitinRidge : P.chitinViolet;
-    clampBox(g, sx - 1, y, CZ - 2, sx + 3 - Math.round(t * 2), y, CZ + 2, col, 'iridescent_scale');
+    clampBox(g, sx - 1, y, CZ - 2, sx + 3 - Math.round(t * 2), y, CZ + 2, col, 'scale');
   }
 
-  // Sweeping hooked emerald venom-crystal stinger apex (`translucent_crystal`)
+  // Sweeping hooked emerald venom-crystal stinger apex (`glass`)
   for (let i = 0; i <= 15; i += 1) {
     const t = i / 15;
     const sy = Math.round(126 + Math.sin(t * Math.PI * 0.72) * 14.5);
@@ -224,13 +226,13 @@ export function build(idOrCtx = {}, maybeCtx) {
     const halfW = t < 0.45 ? 2 : t < 0.8 ? 1 : 0;
     const halfZ = t < 0.55 ? 2 : 1;
     const vCol = t > 0.7 ? P.venomBright : t > 0.3 ? P.venomCore : P.venomDeep;
-    clampBox(g, sx - halfW, sy - 1, CZ - halfZ, sx + halfW, sy + 1, CZ + halfZ, vCol, 'translucent_crystal');
+    clampBox(g, sx - halfW, sy - 1, CZ - halfZ, sx + halfW, sy + 1, CZ + halfZ, vCol, 'glass');
   }
 
   // Vicious downward-hooking inner crystal barb beneath the sickle apex
-  clampBox(g, 8, 128, CZ - 1, 11, 132, CZ + 1, P.venomCore, 'translucent_crystal');
-  clampBox(g, 9, 125, CZ - 1, 11, 128, CZ + 1, P.venomBright, 'translucent_crystal');
-  clampBox(g, 10, 123, CZ, 11, 125, CZ, P.venomBright, 'translucent_crystal');
+  clampBox(g, 8, 128, CZ - 1, 11, 132, CZ + 1, P.venomCore, 'glass');
+  clampBox(g, 9, 125, CZ - 1, 11, 128, CZ + 1, P.venomBright, 'glass');
+  clampBox(g, 10, 123, CZ, 11, 125, CZ, P.venomBright, 'glass');
 
   return finish(ITEM_ID, g, finishOpts, {
     spec: {

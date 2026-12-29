@@ -101,50 +101,50 @@ export function buildAstralCartographerScribe(id = entryId, ctx = {}) {
 
   for (const lx of [x0 + 2, x1 - 2]) {
     for (const lz of [z0 + 2, z1 - 2]) {
-      g.box(lx - 2, 0, lz - 2, lx + 2, 3, lz + 2, brassAged, 'forged_metal');
-      g.box(lx - 2, 3, lz - 2, lx + 2, 24, lz + 2, cedarDark);
+      g.box(lx - 2, 0, lz - 2, lx + 2, 3, lz + 2, brassAged, 'brass');
+      g.box(lx - 2, 3, lz - 2, lx + 2, 24, lz + 2, cedarDark, 'timber');
     }
   }
   // Lower H-stretcher & rolled star-chart scroll shelf (Y = 7..13)
-  g.box(x0 + 2, 7, z0 + 2, x0 + 4, 9, z1 - 2, cedarDark);
-  g.box(x1 - 4, 7, z0 + 2, x1 - 2, 9, z1 - 2, cedarDark);
-  g.box(x0 + 2, 7, CZ - 5, x1 - 2, 9, CZ + 5, cedarWarm);
+  g.box(x0 + 2, 7, z0 + 2, x0 + 4, 9, z1 - 2, cedarDark, 'timber');
+  g.box(x1 - 4, 7, z0 + 2, x1 - 2, 9, z1 - 2, cedarDark, 'timber');
+  g.box(x0 + 2, 7, CZ - 5, x1 - 2, 9, CZ + 5, cedarWarm, 'timber');
   // 4 rolled celestial scroll tubes resting cleanly on lower shelf
   for (const sz of [CZ - 3, CZ, CZ + 3]) {
-    g.box(x0 + 9, 10, sz - 1, x1 - 9, 12, sz + 1, parchment);
-    g.box(x0 + 9, 10, sz - 1, x0 + 10, 12, sz + 1, brassGold, 'forged_metal');
-    g.box(x1 - 10, 10, sz - 1, x1 - 9, 12, sz + 1, brassGold, 'forged_metal');
+    g.box(x0 + 9, 10, sz - 1, x1 - 9, 12, sz + 1, parchment, 'plaster');
+    g.box(x0 + 9, 10, sz - 1, x0 + 10, 12, sz + 1, brassGold, 'brass');
+    g.box(x1 - 10, 10, sz - 1, x1 - 9, 12, sz + 1, brassGold, 'brass');
   }
 
   // Apron frame with brass celestial ornament plaques (Y = 21..25)
-  g.box(x0 + 2, 21, z0 + 2, x1 - 2, 25, z1 - 2, cedarDark);
+  g.box(x0 + 2, 21, z0 + 2, x1 - 2, 25, z1 - 2, cedarDark, 'timber');
   g.clearBox(x0 + 5, 21, z0 + 5, x1 - 5, 24, z1 - 5);
   for (const px of [CX - 14, CX, CX + 14]) {
-    g.box(px - 2, 22, z1 - 1, px + 2, 24, z1 - 1, brassGold, 'forged_metal');
+    g.box(px - 2, 22, z1 - 1, px + 2, 24, z1 - 1, brassGold, 'brass');
   }
 
   // Molded desktop with inlaid indigo velvet drafting surface & brass border trim (Y = 25..29)
-  g.box(x0, 25, z0, x1, 28, z1, cedarWarm);
-  g.box(x0 + 2, 28, z0 + 2, x1 - 2, 29, z1 - 2, velvetIndigo);
-  g.box(x0, 27, z1, x1, 28, z1 + 1, brassAged, 'forged_metal');
-  g.box(x0, 27, z0 - 1, x1, 28, z0, brassAged, 'forged_metal');
+  g.box(x0, 25, z0, x1, 28, z1, cedarWarm, 'timber');
+  g.box(x0 + 2, 28, z0 + 2, x1 - 2, 29, z1 - 2, velvetIndigo, 'fabric');
+  g.box(x0, 27, z1, x1, 28, z1 + 1, brassAged, 'brass');
+  g.box(x0, 27, z0 - 1, x1, 28, z0, brassAged, 'brass');
 
   // 2. Center desktop: Unrolled Celestial Star Chart with golden star-node runes & brass dividers
-  g.box(CX - 11, 30, CZ - 7, CX + 11, 30, CZ + 11, parchment);
-  g.box(CX - 12, 30, CZ - 8, CX + 12, 32, CZ - 6, parchment);
+  g.box(CX - 11, 30, CZ - 7, CX + 11, 30, CZ + 11, parchment, 'plaster');
+  g.box(CX - 12, 30, CZ - 8, CX + 12, 32, CZ - 6, parchment, 'plaster');
   // Constellation lines & luminous star nodes on chart
-  drawLineVoxel(g, CX - 7, 30, CZ - 2, CX - 1, 30, CZ + 4, 0, velvetIndigo);
-  drawLineVoxel(g, CX - 1, 30, CZ + 4, CX + 6, 30, CZ + 1, 0, velvetIndigo);
-  drawLineVoxel(g, CX + 6, 30, CZ + 1, CX + 3, 30, CZ + 8, 0, velvetIndigo);
+  drawLineVoxel(g, CX - 7, 30, CZ - 2, CX - 1, 30, CZ + 4, 0, velvetIndigo, 'fabric');
+  drawLineVoxel(g, CX - 1, 30, CZ + 4, CX + 6, 30, CZ + 1, 0, velvetIndigo, 'fabric');
+  drawLineVoxel(g, CX + 6, 30, CZ + 1, CX + 3, 30, CZ + 8, 0, velvetIndigo, 'fabric');
   for (const [sx, sz] of [[CX - 7, CZ - 2], [CX - 1, CZ + 4], [CX + 6, CZ + 1], [CX + 3, CZ + 8]]) {
-    g.box(sx, 30, sz, sx, 31, sz, starGlow, 'emissive_lamp');
+    g.box(sx, 30, sz, sx, 31, sz, starGlow, 'emissive_rune');
   }
   // Brass chart-weight corners & open brass compass dividers
   for (const [wx, wz] of [[CX - 10, CZ + 10], [CX + 10, CZ + 10]]) {
-    g.box(wx - 1, 31, wz - 1, wx + 1, 32, wz + 1, brassGold, 'forged_metal');
+    g.box(wx - 1, 31, wz - 1, wx + 1, 32, wz + 1, brassGold, 'brass');
   }
-  drawLineVoxel(g, CX + 6, 31, CZ + 8, CX + 11, 31, CZ + 12, 0, brassGold, 'forged_metal');
-  drawLineVoxel(g, CX + 6, 31, CZ + 8, CX + 13, 31, CZ + 7, 0, brassGold, 'forged_metal');
+  drawLineVoxel(g, CX + 6, 31, CZ + 8, CX + 11, 31, CZ + 12, 0, brassGold, 'brass');
+  drawLineVoxel(g, CX + 6, 31, CZ + 8, CX + 13, 31, CZ + 7, 0, brassGold, 'brass');
 
   // 3. Left-rear desktop (-X): Tall Brass Armillary Sphere / Equatorial Astrolabe (Y = 30..54)
   const armX = CX - 17;
@@ -152,47 +152,47 @@ export function buildAstralCartographerScribe(id = entryId, ctx = {}) {
   const armY = 44;
   const armR = 8;
   // Turned pale-marble & brass pedestal base
-  g.box(armX - 4, 30, armZ - 4, armX + 4, 32, armZ + 4, marblePale);
-  g.box(armX - 2, 32, armZ - 2, armX + 2, 35, armZ + 2, brassAged, 'forged_metal');
-  g.box(armX - 1, 35, armZ - 1, armX + 1, 37, armZ + 1, brassGold, 'forged_metal');
+  g.box(armX - 4, 30, armZ - 4, armX + 4, 32, armZ + 4, marblePale, 'ashlar');
+  g.box(armX - 2, 32, armZ - 2, armX + 2, 35, armZ + 2, brassAged, 'brass');
+  g.box(armX - 1, 35, armZ - 1, armX + 1, 37, armZ + 1, brassGold, 'brass');
   // Outer meridian ring (XY plane) & equatorial ring (XZ plane) + tilted ecliptic ring
   for (let a = 0; a < 48; a += 1) {
     const ang = (a * Math.PI * 2) / 48;
     const c = Math.round(Math.cos(ang) * armR);
     const s = Math.round(Math.sin(ang) * armR);
-    g.box(armX + c, armY + s, armZ, armX + c, armY + s, armZ, brassGold, 'forged_metal');
-    g.box(armX + c, armY, armZ + s, armX + c, armY, armZ + s, brassAged, 'forged_metal');
-    g.box(armX, armY + s, armZ + c, armX, armY + s, armZ + c, brassGold, 'forged_metal');
+    g.box(armX + c, armY + s, armZ, armX + c, armY + s, armZ, brassGold, 'brass');
+    g.box(armX + c, armY, armZ + s, armX + c, armY, armZ + s, brassAged, 'brass');
+    g.box(armX, armY + s, armZ + c, armX, armY + s, armZ + c, brassGold, 'brass');
   }
   // Polar axis needle & luminous golden sun-core inside armillary sphere
   drawLineVoxel(g, armX - 5, armY - 6, armZ, armX + 5, armY + 6, armZ, 0, ironDark, 'forged_metal');
-  g.box(armX - 2, armY - 2, armZ - 2, armX + 2, armY + 2, armZ + 2, starGlow, 'emissive_lamp');
+  g.box(armX - 2, armY - 2, armZ - 2, armX + 2, armY + 2, armZ + 2, starGlow, 'emissive_rune');
 
   // 4. Right-rear desktop (+X): Carved Lectern with Open Astral Codex, Quill Inkpot & Brass Spyglass
   const lecX = CX + 17;
   const lecZ = CZ - 6;
-  g.box(lecX - 6, 30, lecZ - 5, lecX + 6, 33, lecZ + 4, cedarDark);
-  g.box(lecX - 6, 33, lecZ - 5, lecX + 6, 36, lecZ - 1, cedarDark);
+  g.box(lecX - 6, 30, lecZ - 5, lecX + 6, 33, lecZ + 4, cedarDark, 'timber');
+  g.box(lecX - 6, 33, lecZ - 5, lecX + 6, 36, lecZ - 1, cedarDark, 'timber');
   // Open leather-bound illuminated astral codex
-  g.box(lecX - 6, 34, lecZ - 4, lecX + 6, 35, lecZ + 3, codexBlue);
-  g.box(lecX - 5, 35, lecZ - 3, lecX - 1, 36, lecZ + 2, parchment);
-  g.box(lecX + 1, 35, lecZ - 3, lecX + 5, 36, lecZ + 2, parchment);
-  g.box(lecX, 35, lecZ - 3, lecX, 36, lecZ + 2, brassGold, 'forged_metal');
+  g.box(lecX - 6, 34, lecZ - 4, lecX + 6, 35, lecZ + 3, codexBlue, 'fur');
+  g.box(lecX - 5, 35, lecZ - 3, lecX - 1, 36, lecZ + 2, parchment, 'plaster');
+  g.box(lecX + 1, 35, lecZ - 3, lecX + 5, 36, lecZ + 2, parchment, 'plaster');
+  g.box(lecX, 35, lecZ - 3, lecX, 36, lecZ + 2, brassGold, 'brass');
 
   // Brass spyglass resting on twin cradle forks at front-left desktop
   const spX = CX - 19;
   const spZ = CZ + 8;
-  g.box(spX - 4, 30, spZ, spX - 4, 33, spZ + 1, brassAged, 'forged_metal');
-  g.box(spX + 3, 30, spZ, spX + 3, 33, spZ + 1, brassAged, 'forged_metal');
-  g.box(spX - 6, 33, spZ - 1, spX + 5, 35, spZ + 2, brassGold, 'forged_metal');
+  g.box(spX - 4, 30, spZ, spX - 4, 33, spZ + 1, brassAged, 'brass');
+  g.box(spX + 3, 30, spZ, spX + 3, 33, spZ + 1, brassAged, 'brass');
+  g.box(spX - 6, 33, spZ - 1, spX + 5, 35, spZ + 2, brassGold, 'brass');
   g.box(spX - 7, 33, spZ - 1, spX - 6, 35, spZ + 2, ironDark, 'forged_metal');
 
   // Lapis inkpot & white feather quill at front-right desktop
   const inkX = CX + 20;
   const inkZ = CZ + 7;
-  g.box(inkX - 2, 30, inkZ - 2, inkX + 2, 33, inkZ + 2, codexBlue);
-  g.box(inkX - 1, 33, inkZ - 1, inkX + 1, 34, inkZ + 1, brassGold, 'forged_metal');
-  drawLineVoxel(g, inkX, 34, inkZ, inkX + 3, 42, inkZ - 2, 0, quillWhite);
+  g.box(inkX - 2, 30, inkZ - 2, inkX + 2, 33, inkZ + 2, codexBlue, 'fur');
+  g.box(inkX - 1, 33, inkZ - 1, inkX + 1, 34, inkZ + 1, brassGold, 'brass');
+  drawLineVoxel(g, inkX, 34, inkZ, inkX + 3, 42, inkZ - 2, 0, quillWhite, 'feather');
 
   ctx.inspectGrid?.(g, 'root');
   const handle = finish(id, g, effectiveCtx, {

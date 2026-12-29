@@ -235,39 +235,39 @@ export function build(id = entryId, ctx = {}) {
       for (let gy = archBottom; gy <= archTop; gy += 1) {
         const isToe = gy <= 2 && (gz <= 9 || gz >= 35);
         const isVine = gy === archTop && gz % 4 === 0;
-        g.box(rx0, gy, gz, rx0 + 6, gy + 1, gz + 1, isToe ? pal.woodDark : (isVine ? pal.silverMid : pal.woodMain));
+        g.box(rx0, gy, gz, rx0 + 6, gy + 1, gz + 1, isToe ? pal.woodDark : (isVine ? pal.silverMid : pal.woodMain), isToe ? 'timber' : (isVine ? 'metal' : 'timber'));
       }
       // Outward flared root toe scrollwork at front & rear feet (Y = 0..2)
       if (gz <= 8 || gz >= 36) {
         const flareX = isWest ? rx0 - 2 : rx0 + 6;
-        g.box(flareX, 0, gz, flareX + 2, 2, gz + 1, pal.woodDark);
-        g.set(flareX, 2, gz, pal.goldWarm);
+        g.box(flareX, 0, gz, flareX + 2, 2, gz + 1, pal.woodDark, 'timber');
+        g.set(flareX, 2, gz, pal.goldWarm, 'brass');
       }
     }
   }
 
   // Connecting low curved hardwood plinth deck & front empty bolt-scroll cradle trough
-  g.box(14, 5, 11, 74, 10, 38, pal.woodDark);
-  g.box(15, 7, 12, 73, 10, 37, pal.woodMain);
+  g.box(14, 5, 11, 74, 10, 38, pal.woodDark, 'timber');
+  g.box(15, 7, 12, 73, 10, 37, pal.woodMain, 'timber');
   // Front empty concave scroll-bolt cradle trough (gz = 25..37, gy = 10..15, top floor at gy = 12)
-  g.box(16, 10, 25, 72, 15, 37, pal.woodMain);
+  g.box(16, 10, 25, 72, 15, 37, pal.woodMain, 'timber');
   // Hollow out the trough interior cleanly via clearBox (zero baked silk bolts!)
   g.clearBox(18, 12, 27, 70, 16, 35);
   // Smooth satin floor inside cradle trough with inlaid gold-and-silver separator ribs
-  g.box(18, 11, 27, 70, 12, 35, pal.woodSatin);
+  g.box(18, 11, 27, 70, 12, 35, pal.woodSatin, 'timber');
   for (const ribX of [28, 44, 60]) {
-    g.box(ribX, 11, 27, ribX + 1, 13, 35, pal.goldWarm);
+    g.box(ribX, 11, 27, ribX + 1, 13, 35, pal.goldWarm, 'brass');
   }
   // Scalloped bronze-trimmed front lip along scroll trough
-  g.box(16, 14, 36, 72, 15, 37, pal.woodLight);
-  g.box(18, 14, 37, 70, 15, 38, pal.silverMid);
+  g.box(16, 14, 36, 72, 15, 37, pal.woodLight, 'timber');
+  g.box(18, 14, 37, 70, 15, 38, pal.silverMid, 'metal');
 
   // Leaf-engraved bronze plaque centered on front plinth apron (`text_leaf_bronze_plaque`)
-  g.box(35, 5, 37, 53, 11, 39, pal.bronzePlaque);
-  g.box(36, 6, 38, 52, 10, 39, pal.goldWarm);
+  g.box(35, 5, 37, 53, 11, 39, pal.bronzePlaque, 'metal');
+  g.box(36, 6, 38, 52, 10, 39, pal.goldWarm, 'brass');
   // Stylized emerald-and-gold leaf motif in plaque center
-  g.box(40, 7, 38, 48, 9, 39, pal.emeraldLeaf);
-  g.box(42, 7, 38, 46, 9, 39, pal.goldBright);
+  g.box(40, 7, 38, 48, 9, 39, pal.emeraldLeaf, 'glaze');
+  g.box(42, 7, 38, 46, 9, 39, pal.goldBright, 'brass');
 
   // 2. Twin slender sinuous vine-inlaid bentwood uprights (West & East) sweeping smoothly back with height
   // Upright Z-curve smoothly tracks the 3 stepped silk rails: gz=28 at gy=41, gz=21 at gy=67, gz=14 at gy=92
@@ -283,17 +283,17 @@ export function build(id = entryId, ctx = {}) {
       // Slight gentle inward botanical taper near top
       const xShift = gy > 72 ? (isWest ? Math.round(((gy - 72) / 25) * 2) : -Math.round(((gy - 72) / 25) * 2)) : 0;
       const gx0 = ux0 + xShift;
-      g.box(gx0, gy, zc - 2, gx0 + 4, gy + 1, zc + 2, pal.woodMain);
-      g.box(gx0 + 1, gy, zc - 1, gx0 + 3, gy + 1, zc + 1, pal.woodLight);
+      g.box(gx0, gy, zc - 2, gx0 + 4, gy + 1, zc + 2, pal.woodMain, 'timber');
+      g.box(gx0 + 1, gy, zc - 1, gx0 + 3, gy + 1, zc + 1, pal.woodLight, 'timber');
 
       // Spiraling silver-and-gold vine inlay wrapping around each upright
       const phase = (gy % 12) / 12;
       const vx = gx0 + Math.round((Math.sin(phase * Math.PI * 2) * 0.5 + 0.5) * 3);
       const vz = zc + Math.round(Math.cos(phase * Math.PI * 2) * 1.6);
-      g.set(vx, gy, vz, gy % 6 === 0 ? pal.goldBright : pal.silverBright);
+      g.set(vx, gy, vz, gy % 6 === 0 ? pal.goldBright : pal.silverBright, gy % 6 === 0 ? 'brass' : 'metal');
       if (gy % 9 === 0) {
         // Tiny inlaid emerald-jade leaf bud
-        g.set(isWest ? gx0 : gx0 + 3, gy, zc + 2, pal.emeraldBright);
+        g.set(isWest ? gx0 : gx0 + 3, gy, zc + 2, pal.emeraldBright, 'glaze');
       }
     }
 
@@ -301,8 +301,8 @@ export function build(id = entryId, ctx = {}) {
     for (let gy = 9; gy <= 56; gy += 1) {
       const t = (gy - 9) / 47;
       const bz = Math.round(9 + t * (uprightZ(56) - 9));
-      g.box(ux0 + 1, gy, bz - 1, ux0 + 3, gy + 1, bz + 1, pal.woodDark);
-      if (gy % 5 === 0) g.set(ux0 + 1, gy, bz - 1, pal.silverMid);
+      g.box(ux0 + 1, gy, bz - 1, ux0 + 3, gy + 1, bz + 1, pal.woodDark, 'timber');
+      if (gy % 5 === 0) g.set(ux0 + 1, gy, bz - 1, pal.silverMid, 'metal');
     }
   }
 
@@ -315,12 +315,12 @@ export function build(id = entryId, ctx = {}) {
 
   for (const { y: by, z: bz } of barSpecs) {
     // Smooth cylindrical satin-polished empty wooden silk crossbar (gx = 13..75)
-    g.box(13, by, bz - 1, 75, by + 3, bz + 2, pal.woodSatin);
-    g.box(13, by + 2, bz, 75, by + 3, bz + 1, pal.woodLight);
+    g.box(13, by, bz - 1, 75, by + 3, bz + 2, pal.woodSatin, 'timber');
+    g.box(13, by + 2, bz, 75, by + 3, bz + 1, pal.woodLight, 'timber');
     // Silver-and-gold leaf ferrule endcaps where bar meets uprights
     for (const ex0 of [12, 73]) {
-      g.box(ex0, by, bz - 2, ex0 + 3, by + 3, bz + 2, pal.silverBright);
-      g.set(ex0 + 1, by + 2, bz + 1, pal.goldBright);
+      g.box(ex0, by, bz - 2, ex0 + 3, by + 3, bz + 2, pal.silverBright, 'metal');
+      g.set(ex0 + 1, by + 2, bz + 1, pal.goldBright, 'brass');
     }
 
     // Openwork leaf-vein curved corner brackets beneath both ends of each crossbar
@@ -329,14 +329,14 @@ export function build(id = entryId, ctx = {}) {
         const bx = startX + dir * i;
         const arcDrop = Math.round(((10 - i) * (10 - i)) / 10);
         const gy = by - 1 - arcDrop;
-        g.set(bx, gy, bz, pal.goldWarm);
-        g.set(bx, gy, bz + 1, pal.woodDark);
+        g.set(bx, gy, bz, pal.goldWarm, 'brass');
+        g.set(bx, gy, bz + 1, pal.woodDark, 'timber');
         // Delicate openwork inner leaf-vein rib every 3 voxels (leaving clean open air gaps!)
         if (i === 3 || i === 6) {
           for (let ry = gy + 1; ry < by; ry += 1) {
-            g.set(bx, ry, bz, pal.silverMid);
+            g.set(bx, ry, bz, pal.silverMid, 'metal');
           }
-          g.set(bx, Math.round((gy + by) * 0.5), bz + 1, pal.emeraldBright);
+          g.set(bx, Math.round((gy + by) * 0.5), bz + 1, pal.emeraldBright, 'glaze');
         }
       }
     }
@@ -346,19 +346,19 @@ export function build(id = entryId, ctx = {}) {
   for (let gx = 14; gx <= 74; gx += 1) {
     const u = (gx - CX) / 30;
     const archY = Math.round(104 - u * u * 10);
-    g.box(gx, archY, 13, gx + 1, archY + 2, 16, pal.woodMain);
+    g.box(gx, archY, 13, gx + 1, archY + 2, 16, pal.woodMain, 'timber');
     if (gx % 3 === 0) {
-      g.set(gx, archY + 1, 15, pal.silverBright);
+      g.set(gx, archY + 1, 15, pal.silverBright, 'metal');
     }
     if (gx % 6 === 0 && Math.abs(gx - CX) > 5) {
-      g.set(gx, archY - 1, 14, pal.emeraldLeaf);
+      g.set(gx, archY - 1, 14, pal.emeraldLeaf, 'glaze');
     }
   }
   // Central carved emerald-bough leaf & gold finial crest at arch apex
-  g.box(41, 102, 13, 47, 106, 16, pal.goldWarm);
-  g.box(42, 103, 13, 46, 107, 16, pal.emeraldBright);
-  g.set(43, 107, 14, pal.goldBright);
-  g.set(44, 107, 14, pal.goldBright);
+  g.box(41, 102, 13, 47, 106, 16, pal.goldWarm, 'brass');
+  g.box(42, 103, 13, 46, 107, 16, pal.emeraldBright, 'glaze');
+  g.set(43, 107, 14, pal.goldBright, 'brass');
+  g.set(44, 107, 14, pal.goldBright, 'brass');
 
   ctx.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };

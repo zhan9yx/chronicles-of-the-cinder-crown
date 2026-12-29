@@ -247,15 +247,48 @@ export function build(id = entryId, ctx = {}) {
     bookOchre: paint('plaster', 0xb08035),
     bookBrown: paint('timber', 0x5c3a21),
     bookPlum: paint('plaster', 0x59304f),
-    pageCream: paint('plaster', 0xe8dfc8),
-    parchment: paint('plaster', 0xd9c7a3),
+    pageCream: paint('silk', 0xe8dfc8),
+    parchment: paint('silk', 0xd9c7a3),
     waxRed: paint('plaster', 0xa62626),
     jadeCeramic: paint('plaster', 0x457d72),
     porcelainBlue: paint('plaster', 0x3b6796),
     amberGlass: paint('plaster', 0xc98b2c),
-    inkBlack: paint('metal', 0x1d2026),
+    inkBlack: paint('silk', 0x1d2026),
     quillWhite: paint('plaster', 0xf0ece1),
   };
+
+  const palMat = {
+    woodMain: 'timber',
+    woodLight: 'timber',
+    woodDark: 'timber',
+    baizeGreen: 'fabric',
+    canopyRust: 'fabric',
+    canopyCream: 'fabric',
+    ironDark: 'forged_metal',
+    ironMid: 'forged_metal',
+    brassGold: 'brass',
+    brassDeep: 'brass',
+    signCream: 'plaster',
+    bookCrimson: 'fur',
+    bookNavy: 'fur',
+    bookEmerald: 'fur',
+    bookOchre: 'fur',
+    bookBrown: 'fur',
+    bookPlum: 'fur',
+    pageCream: 'fabric',
+    parchment: 'fabric',
+    waxRed: 'glaze',
+    jadeCeramic: 'glaze',
+    porcelainBlue: 'glaze',
+    amberGlass: 'glass',
+    inkBlack: 'fabric',
+    quillWhite: 'feather',
+  };
+  const matOf = new Map(Object.keys(pal).map((k) => [pal[k], palMat[k]]));
+  const rawBox = g.box.bind(g);
+  const rawSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mk) => rawBox(x0, y0, z0, x1, y1, z1, col, mk || matOf.get(col) || 'timber');
+  g.set = (x, y, z, col, mk) => rawSet(x, y, z, col, mk || matOf.get(col) || 'timber');
 
   // 1. Iron-shod anti-damp oak feet grounded flush on Y = 0 & lower empty 3-bay crate cabinet
   for (const fx0 of [8, 48, 88]) {

@@ -6,7 +6,7 @@
  *
  * Sculpted at 8mm voxel resolution (<= 0.010m, ~0.76m tall concert/marching dwarven basshorn
  * resting directly on its reinforced bottom brass bow at Y = 0 — NO welded base):
- *  - Coiled heavy forged-brass main tubing (`metallic_forged`) with copper bow guard and three
+ *  - Coiled heavy forged-brass main tubing (`brass`) with copper bow guard and three
  *    hammered-copper U-shaped tuning crooks.
  *  - Wide flared hollow bell throat carved deeply via `g.clear` and crowned with a geometric
  *    dwarven key-rune engraved bronze-and-gold garland rim.
@@ -28,7 +28,7 @@ const DIM_Y = 100; // 0.800m grid span
 const DIM_Z = 54; // 0.432m grid span
 const CZ = 26;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_METAL = 'brass';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.416, 0.768, 0.296]);
@@ -201,7 +201,7 @@ function buildDwarfBrassBasshorn(g, lodLevel) {
   g.box(25, 46, CZ - 2, 43, 48, CZ, bronzeRune, MAT_METAL);
 
   // ---------------------------------------------------------------------------
-  // 2. Three hammered-copper U-shaped tuning crooks (`metallic_forged`)
+  // 2. Three hammered-copper U-shaped tuning crooks (`brass`)
   // ---------------------------------------------------------------------------
   const crookCol = (x, y) => ((x + y) % 3 === 0 ? copperBright : copperMid);
   // First tuning crook (tall upper loop behind valves)
@@ -322,9 +322,9 @@ function buildDwarfBrassBasshorn(g, lodLevel) {
       }
     }
     // Raised brass valve stem (y = 41..43) & ivory-pearl inlaid finger button (y = 44..45)
-    g.box(vx, 41, valveZ, vx, 43, valveZ, silverMouth, MAT_METAL);
+    g.box(vx, 41, valveZ, vx, 43, valveZ, silverMouth, 'metal');
     g.box(vx - 1, 44, valveZ - 1, vx + 1, 44, valveZ + 1, brassBright, MAT_METAL);
-    g.box(vx - 1, 45, valveZ - 1, vx + 1, 45, valveZ + 1, pearlIvory);
+    g.box(vx - 1, 45, valveZ - 1, vx + 1, 45, valveZ + 1, pearlIvory, 'plaster');
   }
   // Brass pinky finger-hook ring next to 3rd valve
   g.box(43, 39, valveZ - 1, 46, 43, valveZ + 1, brassBright, MAT_METAL);
@@ -349,7 +349,7 @@ function buildDwarfBrassBasshorn(g, lodLevel) {
   for (let dx = -2; dx <= 2; dx++) {
     for (let dy = -2; dy <= 2; dy++) {
       if (dx * dx + dy * dy <= 5.2) {
-        g.box(53, 44 + dy, valveZ + 4 + dx, 55, 44 + dy, valveZ + 4 + dx, silverMouth, MAT_METAL);
+        g.box(53, 44 + dy, valveZ + 4 + dx, 55, 44 + dy, valveZ + 4 + dx, silverMouth, 'metal');
       }
     }
   }
@@ -366,7 +366,7 @@ function buildDwarfBrassBasshorn(g, lodLevel) {
         if (d > 4.4 || d < 3.4) continue;
         const isStitch = lodLevel === 0 && dz >= 3 && y % 3 === 0;
         const col = isStitch ? leatherStitch : (y % 4 === 0 ? leatherDark : leatherMid);
-        g.set(48 + dx, y, CZ + dz, col);
+        g.set(48 + dx, y, CZ + dz, col, 'fur');
       }
     }
   }
@@ -384,12 +384,13 @@ function buildDwarfBrassBasshorn(g, lodLevel) {
       [14, 61, CZ - 2],
     ],
     leatherMid,
-    1.35
+    1.35,
+    'fur'
   );
   // Forged brass strap buckle at mid-strap
   g.box(8, 39, CZ - 8, 11, 43, CZ - 5, brassBright, MAT_METAL);
   if (lodLevel === 0) {
-    g.box(9, 40, CZ - 7, 10, 42, CZ - 6, leatherDark);
+    g.box(9, 40, CZ - 7, 10, 42, CZ - 6, leatherDark, 'fur');
   }
 }
 
@@ -399,6 +400,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
   buildDwarfBrassBasshorn(g, lod);
   ctx.inspectGrid?.(g, 'root');
 
@@ -429,7 +432,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';
@@ -457,21 +460,21 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const origSet = g.set.bind(g);
   const origBox = g.box.bind(g);
   const origEllipsoid = g.ellipsoid.bind(g);
-  g.set = (x, y, z, colorHex, matKey = 1) => {
+  g.set = (x, y, z, colorHex, matKey = 'brass') => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origSet(x, y, z, sampler(preset, colorHex), matKey);
     }
     return origSet(x, y, z, colorHex, matKey);
   };
-  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 'brass') => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origBox(x0, y0, z0, x1, y1, z1, sampler(preset, colorHex), matKey);
     }
     return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
   };
-  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 1) => {
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 'brass') => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origEllipsoid(cx, cy, cz, rx, ry, rz, sampler(preset, colorHex), matKey);

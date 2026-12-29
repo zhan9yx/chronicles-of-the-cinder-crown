@@ -110,7 +110,7 @@ function chevronCenterZ(x) {
   return 40 - Math.abs(x - CX) * 0.62;
 }
 
-function setV(g, x, y, z, shader, mat = 1) {
+function setV(g, x, y, z, shader, mat = 'stone') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -119,7 +119,7 @@ function setV(g, x, y, z, shader, mat = 1) {
   g.set(ix, iy, iz, col, mat);
 }
 
-function fillBoxPainted(g, x0, y0, z0, x1, y1, z1, shader, mat = 1) {
+function fillBoxPainted(g, x0, y0, z0, x1, y1, z1, shader, mat = 'stone') {
   const ax0 = Math.max(0, Math.round(Math.min(x0, x1)));
   const ax1 = Math.min(GRID_W - 1, Math.round(Math.max(x0, x1)));
   const ay0 = Math.max(0, Math.round(Math.min(y0, y1)));
@@ -135,7 +135,7 @@ function fillBoxPainted(g, x0, y0, z0, x1, y1, z1, shader, mat = 1) {
   }
 }
 
-function drawBeam3D(g, x0, y0, z0, x1, y1, z1, rx, ry, rz, shader, mat = 1) {
+function drawBeam3D(g, x0, y0, z0, x1, y1, z1, rx, ry, rz, shader, mat = 'stone') {
   const steps = Math.max(
     1,
     Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)) * 1.6)
@@ -195,7 +195,7 @@ function drawCurvedRib(g, p0, p1, p2, baseRx, baseRz, pal, isLod1) {
           if (!isLod1 && t > 0.18 && t < 0.85 && nz > 0.45) {
             boneFn = pal.boneTip;
           }
-          g.set(x, y, z, boneFn(x, y, z), 1);
+          g.set(x, y, z, boneFn(x, y, z), 'plaster');
         }
       }
     }
@@ -279,8 +279,8 @@ function buildTimberFrameAndTotems(g, pal, isLod1) {
     fillBoxPainted(g, tx - 4, 47, tz - 4, tx + 4, 48, tz + 4, pal.ironDark, 'metal');
     fillBoxPainted(g, tx - 5, 49, tz - 5, tx + 5, 50, tz + 5, pal.ironMid, 'metal');
     // Glowing ember-orange coal bed inside dish (y = 50..53)
-    fillBoxPainted(g, tx - 3, 50, tz - 3, tx + 3, 52, tz + 3, pal.emberGlow, 'emissive');
-    fillBoxPainted(g, tx - 2, 53, tz - 2, tx + 2, 53, tz + 2, pal.emberHot, 'emissive');
+    fillBoxPainted(g, tx - 3, 50, tz - 3, tx + 3, 52, tz + 3, pal.emberGlow, 'emissive_rune');
+    fillBoxPainted(g, tx - 2, 53, tz - 2, tx + 2, 53, tz + 2, pal.emberHot, 'emissive_rune');
     // Four corner iron cage prongs rising around coals
     for (const cx of [-4, 4]) {
       for (const cz of [-4, 4]) {
@@ -372,9 +372,9 @@ function buildBonespikesAndSkull(g, pal, isLod1) {
   // Central weathered megafauna horned skull trophy lashed to the chevron apex (x = CX, y = 21..35, z = 44..52)
   const skullZ = Math.round(chevronCenterZ(CX)) + 5;
   // Cranium & snout
-  fillBoxPainted(g, CX - 5, 25, skullZ - 2, CX + 5, 33, skullZ + 3, pal.boneMid, 1);
-  fillBoxPainted(g, CX - 4, 26, skullZ + 4, CX + 4, 32, skullZ + 5, pal.boneTip, 1);
-  fillBoxPainted(g, CX - 3, 20, skullZ, CX + 3, 25, skullZ + 5, pal.boneTip, 1);
+  fillBoxPainted(g, CX - 5, 25, skullZ - 2, CX + 5, 33, skullZ + 3, pal.boneMid, 'plaster');
+  fillBoxPainted(g, CX - 4, 26, skullZ + 4, CX + 4, 32, skullZ + 5, pal.boneTip, 'plaster');
+  fillBoxPainted(g, CX - 3, 20, skullZ, CX + 3, 25, skullZ + 5, pal.boneTip, 'plaster');
   // Dark recessed eye sockets & nasal cavity
   fillBoxPainted(g, CX - 4, 27, skullZ + 4, CX - 2, 29, skullZ + 5, pal.stoneDeep, 'stone');
   fillBoxPainted(g, CX + 2, 27, skullZ + 4, CX + 4, 29, skullZ + 5, pal.stoneDeep, 'stone');

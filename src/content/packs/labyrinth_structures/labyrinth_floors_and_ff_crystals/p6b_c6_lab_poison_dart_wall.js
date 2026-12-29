@@ -197,7 +197,15 @@ export function build(id = entryId, ctx = {}) {
   g.box(8, 120, 12, 127, 127, 52, P.bluestoneTrim, 'ashlar');
   g.box(12, 127, 14, 123, 133, 49, P.ashlarLight, 'ashlar');
   g.box(16, 133, 18, 119, 136, 45, P.brassDark, 'brass');
-  relief(g, 30, 22, 44, 75, 92, P.brassDark);
+  for (let i = 0; i < 2; i += 1) {
+    strand(g, [
+      [30 + i, 22 + i, 44 + i],
+      [30 + 75 - i, 22 + i, 44 + i],
+      [30 + 75 - i, 22 + 92 - i, 44 + i],
+      [30 + i, 22 + 92 - i, 44 + i],
+      [30 + i, 22 + i, 44 + i],
+    ], P.brassDark, 0, 'brass');
+  }
 
   // 4. Rear copper pneumatic pressure manifold, iron valve wheel & venom flask (z = 10..16)
   for (const my of [34, 66, 98]) {

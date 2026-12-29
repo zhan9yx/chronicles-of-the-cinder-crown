@@ -225,42 +225,42 @@ export function build(id = entryId, ctx = {}) {
   // 1. Six dressed-stone anti-damp footing blocks grounded flush on Y = 0
   for (const sx0 of [7, 48, 88]) {
     for (const sz0 of [7, 35]) {
-      g.box(sx0, 0, sz0, sx0 + 9, 5, sz0 + 8, pal.stoneMain);
-      g.box(sx0, 0, sz0, sx0 + 9, 2, sz0 + 8, pal.stoneDark);
-      g.box(sx0 + 1, 4, sz0 + 1, sx0 + 8, 6, sz0 + 7, pal.stoneLight);
+      g.box(sx0, 0, sz0, sx0 + 9, 5, sz0 + 8, pal.stoneMain, 'ashlar');
+      g.box(sx0, 0, sz0, sx0 + 9, 2, sz0 + 8, pal.stoneDark, 'ashlar');
+      g.box(sx0 + 1, 4, sz0 + 1, sx0 + 8, 6, sz0 + 7, pal.stoneLight, 'ashlar');
     }
   }
 
   // Two longitudinal heavy timber floor sleepers & elevated ventilated slatted grate deck (top = gy 11 => 0.198m)
-  g.box(8, 6, 9, 96, 9, 13, pal.timberDark);
-  g.box(8, 6, 37, 96, 9, 41, pal.timberDark);
-  g.box(8, 6, 23, 96, 9, 27, pal.timberDark);
+  g.box(8, 6, 9, 96, 9, 13, pal.timberDark, 'timber');
+  g.box(8, 6, 37, 96, 9, 41, pal.timberDark, 'timber');
+  g.box(8, 6, 23, 96, 9, 27, pal.timberDark, 'timber');
   for (let gx = 10; gx <= 92; gx += 4) {
     const col = (gx / 4) % 2 === 0 ? pal.timberMain : pal.timberLight;
-    g.box(gx, 9, 9, gx + 3, 11, 41, col);
+    g.box(gx, 9, 9, gx + 3, 11, 41, col, 'timber');
   }
 
   // 2. Four heavy corner timber posts, central rear stud & cross-braced slatted walls
   // Rear tall posts (gy = 6..84)
   for (const px0 of [9, 90]) {
-    g.box(px0, 6, 9, px0 + 5, 84, 14, pal.timberDark);
-    g.box(px0 + 1, 6, 10, px0 + 4, 84, 13, pal.timberMain);
-    g.box(px0, 6, 9, px0 + 5, 11, 14, pal.ironDark);
+    g.box(px0, 6, 9, px0 + 5, 84, 14, pal.timberDark, 'timber');
+    g.box(px0 + 1, 6, 10, px0 + 4, 84, 13, pal.timberMain, 'timber');
+    g.box(px0, 6, 9, px0 + 5, 11, 14, pal.ironDark, 'forged_metal');
   }
   // Central rear reinforcing stud (keeps bay divided cleanly into West/East loading zones)
-  g.box(50, 6, 9, 54, 84, 13, pal.timberWeathered);
+  g.box(50, 6, 9, 54, 84, 13, pal.timberWeathered, 'timber');
 
   // Front shorter posts (gy = 6..72)
   for (const px0 of [9, 90]) {
-    g.box(px0, 6, 37, px0 + 5, 72, 42, pal.timberDark);
-    g.box(px0 + 1, 6, 38, px0 + 4, 72, 41, pal.timberMain);
-    g.box(px0, 6, 37, px0 + 5, 11, 42, pal.ironDark);
+    g.box(px0, 6, 37, px0 + 5, 72, 42, pal.timberDark, 'timber');
+    g.box(px0 + 1, 6, 38, px0 + 4, 72, 41, pal.timberMain, 'timber');
+    g.box(px0, 6, 37, px0 + 5, 11, 42, pal.ironDark, 'forged_metal');
   }
 
   // Sidewalls: horizontal rails + diagonal X-brace slats on West (gx = 10..12) and East (gx = 91..93)
   for (const wx0 of [10, 91]) {
     for (const ry of [18, 36, 54, 67]) {
-      g.box(wx0, ry, 14, wx0 + 3, ry + 3, 37, pal.timberMain);
+      g.box(wx0, ry, 14, wx0 + 3, ry + 3, 37, pal.timberMain, 'timber');
     }
     // Diagonal X-bracing inside each sidewall frame (gy = 14..66)
     for (let i = 0; i <= 23; i += 1) {
@@ -268,22 +268,22 @@ export function build(id = entryId, ctx = {}) {
       const t = i / 23;
       const yA = Math.round(14 + t * 50);
       const yB = Math.round(64 - t * 50);
-      g.box(wx0, yA, gz, wx0 + 3, yA + 3, gz + 1, pal.timberWeathered);
-      g.box(wx0, yB, gz, wx0 + 3, yB + 3, gz + 1, pal.timberWeathered);
+      g.box(wx0, yA, gz, wx0 + 3, yA + 3, gz + 1, pal.timberWeathered, 'timber');
+      g.box(wx0, yB, gz, wx0 + 3, yB + 3, gz + 1, pal.timberWeathered, 'timber');
     }
   }
 
   // Rear ventilated horizontal backboard slats (spaced with air gaps for firewood seasoning)
   for (let ry = 16; ry <= 76; ry += 7) {
-    g.box(14, ry, 10, 90, ry + 4, 12, ry % 2 === 0 ? pal.timberMain : pal.timberWeathered);
+    g.box(14, ry, 10, 90, ry + 4, 12, ry % 2 === 0 ? pal.timberMain : pal.timberWeathered, 'timber');
   }
 
   // Upper front & rear timber wall plates + diagonal corner knee braces under front header
-  g.box(8, 81, 9, 96, 85, 14, pal.timberDark);
-  g.box(8, 69, 37, 96, 73, 42, pal.timberDark);
+  g.box(8, 81, 9, 96, 85, 14, pal.timberDark, 'timber');
+  g.box(8, 69, 37, 96, 73, 42, pal.timberDark, 'timber');
   for (const [startX, dir] of [[14, 1], [89, -1]]) {
     for (let k = 0; k <= 8; k += 1) {
-      g.box(startX + dir * k, 61 + k, 38, startX + dir * k + 1, 63 + k, 41, pal.timberMain);
+      g.box(startX + dir * k, 61 + k, 38, startX + dir * k + 1, 63 + k, 41, pal.timberMain, 'timber');
     }
   }
 
@@ -298,7 +298,7 @@ export function build(id = entryId, ctx = {}) {
   for (const rx0 of [10, 31, 51, 71, 91]) {
     for (let gz = 5; gz <= 47; gz += 1) {
       const ry = roofBaseY(gz);
-      g.box(rx0, ry - 3, gz, rx0 + 3, ry, gz + 1, pal.timberDark);
+      g.box(rx0, ry - 3, gz, rx0 + 3, ry, gz + 1, pal.timberDark, 'timber');
     }
   }
 
@@ -313,37 +313,37 @@ export function build(id = entryId, ctx = {}) {
       const col = isSeam
         ? pal.slateDark
         : (shingleIdx % 3 === 0 ? pal.slateLight : (shingleIdx % 2 === 0 ? pal.slateMid : pal.slateDark));
-      g.set(gx, ry, gz, pal.timberWeathered);
-      g.set(gx, ry + 1, gz, col);
+      g.set(gx, ry, gz, pal.timberWeathered, 'timber');
+      g.set(gx, ry + 1, gz, col, 'tile');
       if (isOverlapStep) {
-        g.set(gx, ry + 2, gz, col);
+        g.set(gx, ry + 2, gz, col, 'tile');
       }
     }
   }
   // Wrought-iron ridge flashing cap along high rear edge & timber fascia drip board along front eave
-  g.box(4, 88, 4, 100, 90, 7, pal.ironDark);
-  g.box(4, 67, 47, 100, 71, 49, pal.timberDark);
-  g.box(4, 69, 48, 100, 70, 49, pal.ironMid);
+  g.box(4, 88, 4, 100, 90, 7, pal.ironDark, 'forged_metal');
+  g.box(4, 67, 47, 100, 71, 49, pal.timberDark, 'timber');
+  g.box(4, 69, 48, 100, 70, 49, pal.ironMid, 'forged_metal');
 
   // 4. East-post empty forged-iron axe-hanging ring & handle-rest fork (`display_axe_hook_east`)
   // Upper wall plate & hollow forged-iron ring (gx = 95..99, gy = 45..52, gz = 33..38)
-  g.box(95, 45, 34, 96, 52, 38, pal.ironDark);
-  g.box(96, 47, 33, 100, 50, 39, pal.ironMid);
+  g.box(95, 45, 34, 96, 52, 38, pal.ironDark, 'forged_metal');
+  g.box(96, 47, 33, 100, 50, 39, pal.ironMid, 'forged_metal');
   g.clearBox(97, 47, 34, 99, 50, 38);
   // Lower forged-iron handle-rest fork (gy = 24..27)
-  g.box(95, 24, 34, 99, 27, 38, pal.ironDark);
+  g.box(95, 24, 34, 99, 27, 38, pal.ironDark, 'forged_metal');
   g.clearBox(97, 25, 35, 99, 27, 37);
 
   // 5. West-post weathered street-corner allotment number plaque (`text_alley_shed_plaque`)
-  g.box(8, 54, 42, 15, 63, 44, pal.timberDark);
-  g.box(9, 55, 43, 14, 62, 44, pal.timberWeathered);
+  g.box(8, 54, 42, 15, 63, 44, pal.timberDark, 'timber');
+  g.box(9, 55, 43, 14, 62, 44, pal.timberWeathered, 'timber');
   // Iron corner tacks & chalk-painted registry numeral bars
-  g.set(9, 55, 43, pal.ironMid);
-  g.set(13, 55, 43, pal.ironMid);
-  g.set(9, 61, 43, pal.ironMid);
-  g.set(13, 61, 43, pal.ironMid);
-  g.box(10, 57, 43, 13, 58, 44, pal.plaqueChalk);
-  g.box(10, 59, 43, 13, 60, 44, pal.plaqueChalk);
+  g.set(9, 55, 43, pal.ironMid, 'iron');
+  g.set(13, 55, 43, pal.ironMid, 'iron');
+  g.set(9, 61, 43, pal.ironMid, 'iron');
+  g.set(13, 61, 43, pal.ironMid, 'iron');
+  g.box(10, 57, 43, 13, 58, 44, pal.plaqueChalk, 'plaster');
+  g.box(10, 59, 43, 13, 60, 44, pal.plaqueChalk, 'plaster');
 
   ctx.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };

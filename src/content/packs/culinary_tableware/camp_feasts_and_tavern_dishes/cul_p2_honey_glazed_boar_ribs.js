@@ -73,8 +73,8 @@ function stampTrencherBoard(g, pal, isLod1) {
 
   // Forged-iron end-straps wrapping left (x = 3..6) and right (x = 67..70) ends
   for (const [x0, x1, handleX] of [[3, 6, 1], [67, 70, 72]]) {
-    g.box(x0, 1, 5, x1, 4, 44, pal.iron);
-    g.box(x0, 4, 5, x1, 5, 44, pal.ironDark);
+    g.box(x0, 1, 5, x1, 4, 44, pal.iron, 'iron');
+    g.box(x0, 4, 5, x1, 5, 44, pal.ironDark, 'iron');
     // Forged side carry handle loop
     strand(
       g,
@@ -85,11 +85,12 @@ function stampTrencherBoard(g, pal, isLod1) {
         [x0 === 3 ? 3 : 70, 3, 31],
       ],
       pal.ironBright,
-      0.85
+      0.85,
+      'iron'
     );
     if (!isLod1) {
       for (const rz of [9, 17, 25, 33, 40]) {
-        g.set(x0 === 3 ? 5 : 68, 5, rz, pal.ironBright(5, 5, rz));
+        g.set(x0 === 3 ? 5 : 68, 5, rz, pal.ironBright(5, 5, rz), 'iron');
       }
     }
   }
@@ -142,17 +143,17 @@ function stampBoarRibRack(g, pal, isLod1) {
           col = pal.ribGlaze;
         }
 
-        g.set(x, y, vz, col(x, y, vz));
+        g.set(x, y, vz, col(x, y, vz), 'glaze');
       }
 
       // LOD0 only: toasted sesame seeds & chopped green scallions on glossy honey crown
       if (!isLod1 && Math.abs(zNorm) < 0.62 && !isCutEnd) {
         const h = hash2D(x, vz, 89);
         if (h > 0.935) {
-          g.set(x, topY, vz, pal.sesame(x, topY, vz));
+          g.set(x, topY, vz, pal.sesame(x, topY, vz), 'plaster');
         } else if (h > 0.89 && h <= 0.915) {
           const scCol = h > 0.902 ? pal.scallionBright : pal.scallionGreen;
-          g.set(x, topY, vz, scCol(x, topY, vz));
+          g.set(x, topY, vz, scCol(x, topY, vz), 'foliage');
         }
       }
     }
@@ -175,10 +176,11 @@ function stampBoarRibRack(g, pal, isLod1) {
         [rx, 18.8, bz2],
       ],
       pal.boneIvory,
-      1.05
+      1.05,
+      'plaster'
     );
     // Charred amber-brown caramelized bone tip
-    g.ellipsoid(rx, 19.2, bz2 - 0.3, 1.0, 0.8, 1.0, pal.boneTip);
+    g.ellipsoid(rx, 19.2, bz2 - 0.3, 1.0, 0.8, 1.0, pal.boneTip, 'plaster');
   }
 }
 
@@ -207,7 +209,7 @@ function stampGrilledCornCob(g, x0, z0, x1, z1, yCenter, pal, isLod1) {
         if (vy < 5 || vx < 6 || vx > 67 || vz < 5 || vz > 44) continue;
 
         if (isEnd && d < 1.8) {
-          g.set(vx, vy, vz, pal.cobCore(vx, vy, vz));
+          g.set(vx, vy, vz, pal.cobCore(vx, vy, vz), 'plaster');
         } else {
           // Alternating kernel rows with smoky grill-char flecks
           const kernelRow = Math.floor(t * 9) + Math.floor(Math.atan2(dy, s) * 2.5);
@@ -217,7 +219,7 @@ function stampGrilledCornCob(g, x0, z0, x1, z1, yCenter, pal, isLod1) {
             : kernelRow % 2 === 0
               ? pal.cornGold
               : pal.cornBright;
-          g.set(vx, vy, vz, col(vx, vy, vz));
+          g.set(vx, vy, vz, col(vx, vy, vz), 'plaster');
         }
       }
     }
@@ -239,9 +241,9 @@ function stampPickledOnionRings(g, pal) {
           const vx = cx + dx;
           const vz = cz + dz;
           const col = d > rad - 0.5 ? pal.onionPurple : pal.onionPink;
-          g.set(vx, cy, vz, col(vx, cy, vz));
+          g.set(vx, cy, vz, col(vx, cy, vz), 'glaze');
           if (cy > 5) {
-            g.set(vx, 5, vz, pal.onionPurple(vx, 5, vz));
+            g.set(vx, 5, vz, pal.onionPurple(vx, 5, vz), 'glaze');
           }
         }
       }
@@ -262,11 +264,12 @@ function stampCopperSauceBowl(g, cx, cz, pal, isLod1) {
       [10, 6.5],
       [11, 6.3],
     ],
-    pal.copper
+    pal.copper,
+    'brass'
   );
 
   // Rolled copper rim accent
-  g.ellipsoid(cx, 11, cz, 6.4, 0.55, 6.4, pal.copperBright);
+  g.ellipsoid(cx, 11, cz, 6.4, 0.55, 6.4, pal.copperBright, 'brass');
 
   // Hollow interior (y = 6..11)
   for (let y = 6; y <= 11; y += 1) {
@@ -295,7 +298,7 @@ function stampCopperSauceBowl(g, cx, cz, pal, isLod1) {
               : d < 2.2
                 ? pal.mustardHighlight
                 : pal.mustardGold;
-          g.set(cx + dx, y, cz + dz, col(cx + dx, y, cz + dz));
+          g.set(cx + dx, y, cz + dz, col(cx + dx, y, cz + dz), 'glaze');
         }
       }
     }
@@ -306,6 +309,8 @@ export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(74, 24, 50, VS);
 
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   const pal = {
     oakDark: paint('timber', 0x362113),
     oakMid: paint('timber', 0x54341e),

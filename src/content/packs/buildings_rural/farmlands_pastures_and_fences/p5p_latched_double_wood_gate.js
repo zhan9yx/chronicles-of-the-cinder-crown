@@ -51,8 +51,9 @@ export const atomicSpec = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_STONE = 'ashlar';
+const MAT_TIMBER = 'timber';
+const MAT_FORGED = 'forged_metal';
 
 // 19 阶石墩柱础、粗壮方木门柱、风化木栅板、斜撑横梁与锻铁五金色板（全整数 RGB）
 const PAL = Object.freeze({
@@ -81,7 +82,7 @@ const PAL = Object.freeze({
   ironRust: 0x663826,
 });
 
-function setV(g, x, y, z, color, mat = MAT_SOLID) {
+function setV(g, x, y, z, color, mat = MAT_TIMBER) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -117,7 +118,7 @@ function buildGatePostsAndStonePlinths(g, cx, cz) {
       for (let y = 0; y <= 1; y++) {
         if (y === 1 && (isJoint || Math.abs(dz) === 4)) continue;
         const col = y === 0 ? PAL.stoneDeep : (Math.abs(dx) % 3 === 0 ? PAL.stoneWarm : PAL.stoneMid);
-        setV(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+        setV(g, cx + dx, y, cz + dz, col, MAT_STONE);
       }
     }
   }
@@ -139,7 +140,7 @@ function buildGatePostsAndStonePlinths(g, cx, cz) {
           else if (isMortar) col = PAL.stoneDark;
           else if (y === 9 || y === 10) col = PAL.stoneLight;
           else if ((Math.abs(ox * 3 + oz * 5 + y) % 7) === 0) col = PAL.stoneWarm;
-          setV(g, px + ox, y, cz + oz, col, MAT_SOLID);
+          setV(g, px + ox, y, cz + oz, col, MAT_STONE);
         }
       }
     }
@@ -156,7 +157,7 @@ function buildGatePostsAndStonePlinths(g, cx, cz) {
             setV(g, px + ox, y, cz + oz, isBolt ? PAL.ironSpec : PAL.ironMid, MAT_FORGED);
           } else {
             const col = woodGrain(px + ox, y, cz + oz, PAL.postLight, PAL.postMid, PAL.postWarm, PAL.postDark);
-            setV(g, px + ox, y, cz + oz, col, MAT_SOLID);
+            setV(g, px + ox, y, cz + oz, col, MAT_TIMBER);
           }
         }
       }
@@ -173,10 +174,10 @@ function buildGatePostsAndStonePlinths(g, cx, cz) {
           if (onHipRidge) {
             setV(g, px + ox, y, cz + oz, dy === 4 ? PAL.ironSpec : PAL.ironMid, MAT_FORGED);
           } else if (onEave) {
-            setV(g, px + ox, y, cz + oz, PAL.postDeep, MAT_SOLID);
+            setV(g, px + ox, y, cz + oz, PAL.postDeep, MAT_TIMBER);
           } else {
             const col = (dy >= 3) ? PAL.postLight : ((Math.abs(ox) + Math.abs(oz)) & 1 ? PAL.postWarm : PAL.postDark);
-            setV(g, px + ox, y, cz + oz, col, MAT_SOLID);
+            setV(g, px + ox, y, cz + oz, col, MAT_TIMBER);
           }
         }
       }
@@ -217,7 +218,7 @@ function buildGateLeaf(g, cx, cz, side, openAngleRad) {
           if (y === st.yTop && Math.abs(t) > 0.7) continue;
           const [wx, wy, wz] = leafToWorld(u, y, t);
           const col = woodGrain(Math.round(u * 2), y, Math.round(t * 2), PAL.postLight, PAL.postMid, PAL.postWarm, PAL.postDark);
-          setV(g, wx, wy, wz, col, MAT_SOLID);
+          setV(g, wx, wy, wz, col, MAT_TIMBER);
         }
       }
     }
@@ -235,7 +236,7 @@ function buildGateLeaf(g, cx, cz, side, openAngleRad) {
         for (let t = -1.2; t <= 1.2; t += 0.6) {
           const [wx, wy, wz] = leafToWorld(u, y, t);
           const col = woodGrain(Math.round(u), y * 2, Math.round(t), PAL.plankLight, PAL.plankMid, PAL.plankWarm, PAL.plankDark);
-          setV(g, wx, wy, wz, col, MAT_SOLID);
+          setV(g, wx, wy, wz, col, MAT_TIMBER);
         }
       }
     }
@@ -251,7 +252,7 @@ function buildGateLeaf(g, cx, cz, side, openAngleRad) {
       for (let t = -1.6; t <= 0.4; t += 0.6) {
         const [wx, wy, wz] = leafToWorld(bu, by + dy, t);
         const col = (Math.abs(dy) > 1.2) ? PAL.postDark : PAL.postWarm;
-        setV(g, wx, wy, wz, col, MAT_SOLID);
+        setV(g, wx, wy, wz, col, MAT_TIMBER);
       }
     }
   }
@@ -271,7 +272,7 @@ function buildGateLeaf(g, cx, cz, side, openAngleRad) {
           const col = isPeg
             ? PAL.postDeep
             : woodGrain(idx * 7 + Math.round(du * 2), y, Math.round(t * 2), PAL.plankLight, PAL.plankMid, PAL.plankWarm, PAL.plankDark);
-          setV(g, wx, wy, wz, col, MAT_SOLID);
+          setV(g, wx, wy, wz, col, MAT_TIMBER);
         }
       }
     }

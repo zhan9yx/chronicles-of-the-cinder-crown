@@ -83,11 +83,11 @@ function sculptCapstanPommelAndWhaleboneGrip(g) {
           const jCol = (y === 4 && dx === 0) ? PAL.aquaCore : PAL.aquaBright;
           g.set(CX + dx, y, CZ + dz, jCol, 'emissive_rune');
         } else if (y === 7 && isOuter) {
-          g.set(CX + dx, y, CZ + dz, PAL.navyEnamel);
+          g.set(CX + dx, y, CZ + dz, PAL.navyEnamel, 'glaze');
         } else {
           const isFlute = (Math.abs(dx) === 0 || Math.abs(dz) === 0) && isOuter;
           const col = y === 0 || isFlute ? PAL.brassBright : (isOuter ? PAL.brassMid : PAL.brassDeep);
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         }
       }
     }
@@ -110,10 +110,10 @@ function sculptCapstanPommelAndWhaleboneGrip(g) {
 
         if (isFerrule) {
           if ((y === 12 || y === 33) && isOuter) {
-            g.set(CX + dx, y, CZ + dz, PAL.navyEnamel);
+            g.set(CX + dx, y, CZ + dz, PAL.navyEnamel, 'glaze');
           } else {
             const col = (y === 11 || y === 34) ? PAL.brassBright : PAL.brassDark;
-            g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+            g.set(CX + dx, y, CZ + dz, col, 'brass');
           }
           continue;
         }
@@ -122,13 +122,13 @@ function sculptCapstanPommelAndWhaleboneGrip(g) {
         const ang = Math.atan2(dz, dx);
         const spiral = Math.sin(ang * 3 + y * 0.52);
         if (isOuter && spiral < -0.78) {
-          g.set(CX + dx, y, CZ + dz, PAL.brassBright, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.brassBright, 'brass');
         } else if (isOuter && spiral < -0.45) {
-          g.set(CX + dx, y, CZ + dz, PAL.boneSeam);
+          g.set(CX + dx, y, CZ + dz, PAL.boneSeam, 'plaster');
         } else if (isOuter && spiral > 0.55) {
-          g.set(CX + dx, y, CZ + dz, PAL.boneLight);
+          g.set(CX + dx, y, CZ + dz, PAL.boneLight, 'plaster');
         } else {
-          g.set(CX + dx, y, CZ + dz, spiral > 0 ? PAL.boneMid : PAL.boneCarve);
+          g.set(CX + dx, y, CZ + dz, spiral > 0 ? PAL.boneMid : PAL.boneCarve, 'plaster');
         }
       }
     }
@@ -153,14 +153,14 @@ function sculptAnchorCrossguardAndShellLanget(g) {
         const isFlukeTip = ax >= 14;
         const isVerdigris = (ax === 7 || ax === 11) && az === halfZ && Math.abs(y - curveY) < 0.6;
         if (isVerdigris) {
-          g.set(CX + dx, y, CZ + dz, PAL.verdigris);
+          g.set(CX + dx, y, CZ + dz, PAL.verdigris, 'glaze');
         } else if (isFlukeTip) {
           const col = ax >= 16 ? PAL.brassBright : PAL.brassMid;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         } else {
           const isRim = az === halfZ || Math.abs(y - curveY) >= halfY - 0.6;
           const col = isRim ? PAL.brassBright : (az === 0 ? PAL.brassDeep : PAL.brassDark);
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         }
       }
     }
@@ -179,7 +179,7 @@ function sculptAnchorCrossguardAndShellLanget(g) {
           g.set(CX + dx, y, z, gCol, 'emissive_rune');
         } else {
           const isRib = Math.abs(dx) % 2 === 0;
-          g.set(CX + dx, y, z, isRib ? PAL.brassBright : PAL.brassDark, 'metallic_forged');
+          g.set(CX + dx, y, z, isRib ? PAL.brassBright : PAL.brassDark, 'brass');
         }
       }
     }
@@ -217,20 +217,20 @@ function sculptDoubleFulleredNavalBlade(g) {
         const z = CZ + dz;
 
         if (frac > 0.82 || ax === wi) {
-          g.set(x, y, z, PAL.steelEdge, 'metallic_forged');
+          g.set(x, y, z, PAL.steelEdge, 'forged_metal');
         } else if (isTwinFuller && az === halfZ) {
-          g.set(x, y, z, PAL.steelFuller, 'metallic_forged');
+          g.set(x, y, z, PAL.steelFuller, 'forged_metal');
         } else if (y >= 42 && y <= 55 && ax <= 2 && az === halfZ && ((y + ax) % 3 === 0)) {
           // Gilt naval wave-etching on the ricasso
-          g.set(x, y, z, PAL.brassBright, 'metallic_forged');
+          g.set(x, y, z, PAL.brassBright, 'brass');
         } else if (ax === 0 && az === halfZ) {
           // Raised central spine ridge catching mirror light
-          g.set(x, y, z, PAL.steelEdge, 'metallic_forged');
+          g.set(x, y, z, PAL.steelEdge, 'forged_metal');
         } else if (frac > 0.55) {
-          g.set(x, y, z, PAL.steelBevel, 'metallic_forged');
+          g.set(x, y, z, PAL.steelBevel, 'forged_metal');
         } else {
           const col = az === halfZ ? PAL.steelMid : PAL.steelCore;
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'forged_metal');
         }
       }
     }
@@ -263,10 +263,12 @@ export default { id, atomicSpec, furnishingMeta, build };
 function _w7CraftPaint(g, defaultPreset = 'metal') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

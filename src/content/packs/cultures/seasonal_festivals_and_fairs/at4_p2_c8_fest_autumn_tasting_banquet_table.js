@@ -324,7 +324,7 @@ export const atomicSpec = Object.freeze({
 const CLOTH_PARTS = Object.freeze([
   Object.freeze({
     id: 'west_end_runner_drape_north',
-    position: Object.freeze([-1.192, 0.65, -0.256]),
+    position: Object.freeze([-1.192, 0.67, -0.256]),
     rotation: Object.freeze([0, round4(-Math.PI / 2), 0]),
     size: Object.freeze([0.11, 0.28]),
     tint: 0x9c3d24,
@@ -334,7 +334,7 @@ const CLOTH_PARTS = Object.freeze([
   }),
   Object.freeze({
     id: 'west_end_runner_drape_south',
-    position: Object.freeze([-1.192, 0.65, 0.256]),
+    position: Object.freeze([-1.192, 0.67, 0.256]),
     rotation: Object.freeze([0, round4(-Math.PI / 2), 0]),
     size: Object.freeze([0.11, 0.28]),
     tint: 0x9c3d24,
@@ -344,7 +344,7 @@ const CLOTH_PARTS = Object.freeze([
   }),
   Object.freeze({
     id: 'east_end_runner_drape',
-    position: Object.freeze([1.228, 0.65, 0]),
+    position: Object.freeze([1.192, 0.67, 0]),
     rotation: Object.freeze([0, round4(Math.PI / 2), 0]),
     size: Object.freeze([0.252, 0.28]),
     tint: 0x9c3d24,
@@ -386,16 +386,16 @@ function alignFloorToZero(handle) {
 
 function buildCarvedTrestle(g, x0, x1) {
   // Broad sled foot flush on Y = 0 (y=0..5, z=18..58)
-  g.box(x0 - 1, 0, 18, x1 + 1, 3, 58, P.oakDark);
-  g.box(x0, 3, 21, x1, 6, 55, P.oakMain);
+  g.box(x0 - 1, 0, 18, x1 + 1, 3, 58, P.oakDark, 'timber');
+  g.box(x0, 3, 21, x1, 6, 55, P.oakMain, 'timber');
   // Forged-bronze protective toe caps on both sled foot ends
   g.box(x0 - 1, 0, 18, x1 + 1, 4, 21, P.bronzeDark, 'forged_metal');
   g.box(x0 - 1, 0, 55, x1 + 1, 4, 58, P.bronzeDark, 'forged_metal');
 
   // Sculpted pedestal column body (y=6..36, z=25..51)
-  g.box(x0 + 1, 6, 25, x1 - 1, 36, 51, P.oakMain);
+  g.box(x0 + 1, 6, 25, x1 - 1, 36, 51, P.oakMain, 'timber');
   // Upper spreading trestle bolster supporting tabletop (y=34..41, z=19..57)
-  g.box(x0, 34, 19, x1, 41, 57, P.oakDark);
+  g.box(x0, 34, 19, x1, 41, 57, P.oakDark, 'timber');
 
   // Carve decorative concave waist notches and a centered autumn arch hollow via g.clear
   for (let y = 11; y <= 30; y++) {
@@ -422,17 +422,17 @@ function buildLowBench(g, zStart, zEnd) {
   const zMid = Math.floor((zStart + zEnd) / 2);
   // Three stout bench legs flush on Y = 0 (y=0..22)
   for (const bx of [23, 71, 119]) {
-    g.box(bx, 0, zStart, bx + 6, 3, zEnd, P.oakDark);
-    g.box(bx + 1, 3, zStart + 1, bx + 5, 22, zEnd - 1, P.oakMain);
+    g.box(bx, 0, zStart, bx + 6, 3, zEnd, P.oakDark, 'timber');
+    g.box(bx + 1, 3, zStart + 1, bx + 5, 22, zEnd - 1, P.oakMain, 'timber');
     // Brass base collar accent
     g.box(bx, 2, zStart, bx + 6, 3, zStart + 1, P.bronzeDark, 'forged_metal');
     g.box(bx, 2, zEnd - 1, bx + 6, 3, zEnd, P.bronzeDark, 'forged_metal');
   }
   // Lower longitudinal bench tie rail
-  g.box(24, 9, zMid - 1, 124, 12, zMid + 2, P.oakDark);
+  g.box(24, 9, zMid - 1, 124, 12, zMid + 2, P.oakDark, 'timber');
   // Flat empty plank bench seat (y=22..25, x=18..130)
-  g.box(18, 22, zStart, 130, 25, zEnd, P.oakWarm);
-  g.box(18, 22, zStart, 130, 23, zEnd, P.oakDark);
+  g.box(18, 22, zStart, 130, 25, zEnd, P.oakWarm, 'timber');
+  g.box(18, 22, zStart, 130, 23, zEnd, P.oakDark, 'timber');
 }
 
 export function build(idOrThree = entryId, ctx = {}) {
@@ -450,25 +450,25 @@ export function build(idOrThree = entryId, ctx = {}) {
   buildCarvedTrestle(g, 118, 126);
 
   // Heavy mortise-and-tenon through-stretcher beam with wedged tenon keys (y=13..18, z=35..41)
-  g.box(16, 13, 35, 132, 18, 41, P.oakDark);
-  g.box(17, 11, 37, 19, 20, 39, P.autumnMaple);
-  g.box(129, 11, 37, 131, 20, 39, P.autumnMaple);
+  g.box(16, 13, 35, 132, 18, 41, P.oakDark, 'timber');
+  g.box(17, 11, 37, 19, 20, 39, P.autumnMaple, 'timber');
+  g.box(129, 11, 37, 131, 20, 39, P.autumnMaple, 'timber');
 
   // Angled longitudinal knee braces from stretcher up to under-table frame
   for (let k = 0; k < 10; k++) {
-    g.box(30 + k, 18 + k * 2, 36, 32 + k, 20 + k * 2, 40, P.oakMain);
-    g.box(116 - k, 18 + k * 2, 36, 118 - k, 20 + k * 2, 40, P.oakMain);
+    g.box(30 + k, 18 + k * 2, 36, 32 + k, 20 + k * 2, 40, P.oakMain, 'timber');
+    g.box(116 - k, 18 + k * 2, 36, 118 - k, 20 + k * 2, 40, P.oakMain, 'timber');
   }
 
   // 2. Autumn-maple decorated skirt apron with burnished brass stud trim (y=35..41)
-  g.box(12, 35, 19, 136, 41, 22, P.oakDark);
-  g.box(12, 35, 54, 136, 41, 57, P.oakDark);
-  g.box(12, 35, 22, 15, 41, 54, P.oakDark);
-  g.box(133, 35, 22, 136, 41, 54, P.oakDark);
+  g.box(12, 35, 19, 136, 41, 22, P.oakDark, 'timber');
+  g.box(12, 35, 54, 136, 41, 57, P.oakDark, 'timber');
+  g.box(12, 35, 22, 15, 41, 54, P.oakDark, 'timber');
+  g.box(133, 35, 22, 136, 41, 54, P.oakDark, 'timber');
 
   // Recessed autumn-maple ornamental fascia bands along front & rear aprons
-  g.box(15, 36, 56, 133, 40, 58, P.autumnMaple);
-  g.box(15, 36, 18, 133, 40, 20, P.autumnMaple);
+  g.box(15, 36, 56, 133, 40, 58, P.autumnMaple, 'timber');
+  g.box(15, 36, 18, 133, 40, 20, P.autumnMaple, 'timber');
   // Burnished brass festival studs evenly spaced along both long aprons
   for (let sx = 18; sx <= 130; sx += 8) {
     g.box(sx, 37, 57, sx + 2, 39, 59, P.brassStud, 'forged_metal');
@@ -477,18 +477,18 @@ export function build(idOrThree = entryId, ctx = {}) {
 
   // 3. Spacious flat empty joined-oak banquet tabletop (x=8..140, y=41..45, z=16..60)
   // Lower bevel lip
-  g.box(9, 41, 17, 139, 43, 59, P.oakDark);
+  g.box(9, 41, 17, 139, 43, 59, P.oakDark, 'timber');
   // Main flat tabletop slab (top strictly flush at y=45 -> surfaceTopY = 0.81m)
-  g.box(8, 43, 16, 140, 45, 60, P.oakWarm);
+  g.box(8, 43, 16, 140, 45, 60, P.oakWarm, 'timber');
   // Subtle perimeter dark-oak framing band flush at y=44..45
-  g.box(8, 44, 16, 140, 45, 18, P.oakMain);
-  g.box(8, 44, 58, 140, 45, 60, P.oakMain);
-  g.box(8, 44, 18, 10, 45, 58, P.oakMain);
-  g.box(138, 44, 18, 140, 45, 58, P.oakMain);
+  g.box(8, 44, 16, 140, 45, 18, P.oakMain, 'timber');
+  g.box(8, 44, 58, 140, 45, 60, P.oakMain, 'timber');
+  g.box(8, 44, 18, 10, 45, 58, P.oakMain, 'timber');
+  g.box(138, 44, 18, 140, 45, 58, P.oakMain, 'timber');
 
   // Flush central inlaid burnished-copper runner strip flanked by dark walnut borders (y=44..45)
-  g.box(12, 44, 35, 136, 45, 36, P.walnutInlay);
-  g.box(12, 44, 40, 136, 45, 41, P.walnutInlay);
+  g.box(12, 44, 35, 136, 45, 36, P.walnutInlay, 'timber');
+  g.box(12, 44, 40, 136, 45, 41, P.walnutInlay, 'timber');
   g.box(12, 44, 36, 136, 45, 40, P.copperInlay, 'forged_metal');
   // Periodic brass diamond inlays flush along the central copper runner
   for (let ix = 22; ix <= 126; ix += 16) {
@@ -507,7 +507,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   }
 
   // 4. West-end carved autumn-harvest festival heraldic plaque (x=5..9, y=26..40, z=28..48)
-  g.box(7, 26, 28, 12, 40, 48, P.oakDark);
+  g.box(7, 26, 28, 12, 40, 48, P.oakDark, 'timber');
   g.box(6, 27, 29, 8, 39, 47, P.copperInlay, 'forged_metal');
   // Carve recessed slate tablet face cleanly via g.clear and inset dark slate + brass motif
   for (let y = 29; y < 37; y++) {
@@ -517,7 +517,7 @@ export function build(idOrThree = entryId, ctx = {}) {
         (y === 33 && z >= 34 && z <= 41) ||
         (z === 38 && y >= 30 && y <= 35) ||
         (Math.abs(y - 33) === 2 && Math.abs(z - 38) === 2);
-      g.set(7, y, z, (isGlyph ? P.plaqueGlyph : P.plaqueSlate)(7, y, z), isGlyph ? 'forged_metal' : undefined);
+      g.set(7, y, z, (isGlyph ? P.plaqueGlyph : P.plaqueSlate)(7, y, z), isGlyph ? 'forged_metal' : 'ashlar');
     }
   }
   // Corner brass rivets on the festival plaque

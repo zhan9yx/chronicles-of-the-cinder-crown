@@ -12,7 +12,7 @@
  *  - emissive_glow: warm-amber hanging roadside milestone lantern
  */
 
-import { grid, paint, lathe, strand, relief, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { grid, paint, lathe, strand, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_homeland_human_bluestone_stele';
 
@@ -39,7 +39,7 @@ export const spec = Object.freeze({
     'thatch',
     'brass',
     'forged_metal',
-    'emissive_glow',
+    'emissive_rune',
   ]),
   tags: Object.freeze(['homeland', 'human', 'stele', 'boundary', 'morningstar']),
 });
@@ -138,7 +138,15 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // 3. INSCRIPTION TABLET, WHEAT-EAR RELIEF & BRASS SUNDIAL MEDALLION
   // =========================================================================
-  relief(g, CX - 10, 34, CZ + 9, 20, 56, bluestoneDark);
+  for (let i = 0; i < 2; i += 1) {
+    strand(g, [
+      [CX - 10 + i, 34 + i, CZ + 9 + i],
+      [CX + 10 - i, 34 + i, CZ + 9 + i],
+      [CX + 10 - i, 90 - i, CZ + 9 + i],
+      [CX - 10 + i, 90 - i, CZ + 9 + i],
+      [CX - 10 + i, 34 + i, CZ + 9 + i],
+    ], bluestoneDark, 1, 'ashlar');
+  }
   for (let row = 42; row <= 80; row += 8) {
     g.box(CX - 6, row, CZ + 9, CX + 6, row + 2, CZ + 9, sailCream, 'plaster');
   }
@@ -163,7 +171,7 @@ export function build(id = entryId, ctx = {}) {
   strand(g, [[CX, 118, CZ + 11], [CX, 122, CZ + 14]], darkIron, 1, 'forged_metal');
 
   // =========================================================================
-  // 4. SIDE WROUGHT-IRON SCROLL BRACKET & HANGING ROAD LANTERN (emissive_glow)
+  // 4. SIDE WROUGHT-IRON SCROLL BRACKET & HANGING ROAD LANTERN (emissive_rune)
   // =========================================================================
   strand(
     g,
@@ -178,7 +186,7 @@ export function build(id = entryId, ctx = {}) {
     'forged_metal',
   );
   strand(g, [[CX + 13, 92, CZ], [CX + 23, 106, CZ]], darkIron, 1.2, 'forged_metal');
-  lathe(g, CX + 32, CZ, [[78, 3], [82, 6], [93, 6], [97, 2.5]], 0xffcf66, 'emissive_glow');
+  lathe(g, CX + 32, CZ, [[78, 3], [82, 6], [93, 6], [97, 2.5]], 0xffcf66, 'emissive_rune');
   g.box(CX + 26, 93, CZ - 6, CX + 38, 95, CZ + 6, darkIron, 'forged_metal');
   g.box(CX + 27, 77, CZ - 5, CX + 37, 79, CZ + 5, darkIron, 'forged_metal');
 

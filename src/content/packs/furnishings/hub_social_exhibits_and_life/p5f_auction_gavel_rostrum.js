@@ -221,11 +221,11 @@ const P = Object.freeze({
   brassBright: paint('metal', 0xedd068),
   bronzeTrim: paint('metal', 0x735224),
   ironLock: paint('metal', 0x2c3038),
-  parchment: paint('plaster', 0xebe0c6),
-  parchmentEdge: paint('plaster', 0xd1c2a0),
-  inkDark: paint('plaster', 0x352c26),
+  parchment: paint('silk', 0xebe0c6),
+  parchmentEdge: paint('silk', 0xd1c2a0),
+  inkDark: paint('silk', 0x352c26),
   waxRed: paint('glaze', 0xb3202a),
-  candleWax: paint('plaster', 0xf4ecd8),
+  candleWax: paint('glaze', 0xf4ecd8),
   crystalRim: paint('glaze', 0xd8f0f7),
   flameAmber: paint('glaze', 0xffbe4f),
   flameCore: paint('glaze', 0xfff3c8),
@@ -334,8 +334,8 @@ function measureOccupied(g) {
 
 function buildSteppedOctagonalBase(g) {
   // Tier 1: Grounded octagonal obsidian plinth (y = 0..4)
-  fillOctagonY(g, 42, 30, 0, 3, 34, 22, 10, P.obsidianDark);
-  fillOctagonY(g, 42, 30, 4, 4, 34, 22, 10, P.obsidianEdge);
+  fillOctagonY(g, 42, 30, 0, 3, 34, 22, 10, P.obsidianDark, 'ashlar');
+  fillOctagonY(g, 42, 30, 4, 4, 34, 22, 10, P.obsidianEdge, 'ashlar');
   // Gilded brass inlay strip along tier-1 top edge
   for (let x = 18; x <= 66; x++) {
     setV(g, x, 4, 8, P.brassMid, 'metal');
@@ -343,37 +343,37 @@ function buildSteppedOctagonalBase(g) {
   }
 
   // Tier 2: Recessed octagonal obsidian & rosewood dais step (y = 5..9)
-  fillOctagonY(g, 42, 29, 5, 8, 30, 19, 9, P.obsidianMid);
-  fillOctagonY(g, 42, 29, 9, 9, 30, 19, 9, P.rosewoodDeep);
+  fillOctagonY(g, 42, 29, 5, 8, 30, 19, 9, P.obsidianMid, 'ashlar');
+  fillOctagonY(g, 42, 29, 9, 9, 30, 19, 9, P.rosewoodDeep, 'timber');
   for (let x = 21; x <= 63; x++) {
     setV(g, x, 9, 10, P.brassBright, 'metal');
   }
 
   // Rear two-tier crimson-carpeted auctioneer footsteps (z = 42..54, y = 0..10)
-  fillBox(g, 24, 0, 48, 60, 4, 54, P.obsidianDark);
-  fillBox(g, 26, 5, 48, 58, 5, 53, P.velvetCrimson);
+  fillBox(g, 24, 0, 48, 60, 4, 54, P.obsidianDark, 'ashlar');
+  fillBox(g, 26, 5, 48, 58, 5, 53, P.velvetCrimson, 'silk');
   fillBox(g, 26, 5, 54, 58, 5, 54, P.brassBright, 'metal'); // stair brass nosing
-  fillBox(g, 26, 5, 42, 58, 9, 48, P.obsidianMid);
-  fillBox(g, 28, 10, 42, 56, 10, 47, P.velvetBright);
+  fillBox(g, 26, 5, 42, 58, 9, 48, P.obsidianMid, 'ashlar');
+  fillBox(g, 28, 10, 42, 56, 10, 47, P.velvetBright, 'silk');
   fillBox(g, 28, 10, 48, 56, 10, 48, P.brassBright, 'metal');
   // Gold carpet runner side borders
   for (const bx of [28, 56]) {
-    fillBox(g, bx, 10, 42, bx, 10, 47, P.goldThread);
-    fillBox(g, bx - 2, 5, 48, bx - 2, 5, 53, P.goldThread);
+    fillBox(g, bx, 10, 42, bx, 10, 47, P.goldThread, 'silk');
+    fillBox(g, bx - 2, 5, 48, bx - 2, 5, 53, P.goldThread, 'silk');
   }
 }
 
 function buildRostrumBodyAndCrest(g) {
   // Semi-octagonal carved rosewood rostrum body (y = 10..49, centered at x=42, z=27)
-  fillOctagonY(g, 42, 27, 10, 49, 26, 14, 7, P.rosewoodMid);
+  fillOctagonY(g, 42, 27, 10, 49, 26, 14, 7, P.rosewoodMid, 'timber');
   // Carve rear auctioneer knee & standing niche (x = 24..60, y = 11..48, z = 34..42)
   clearBox(g, 24, 11, 35, 60, 48, 42);
   // Rear standing floor platform continues cleanly under niche
-  fillBox(g, 24, 10, 35, 60, 10, 42, P.velvetDeep);
+  fillBox(g, 24, 10, 35, 60, 10, 42, P.velvetDeep, 'silk');
 
   // Rear locked auction-registry drawer inside niche (x = 28..56, y = 38..46, z = 33..35)
-  fillBox(g, 28, 38, 33, 56, 46, 35, P.rosewoodDeep);
-  fillBox(g, 30, 39, 35, 54, 45, 35, P.rosewoodWarm);
+  fillBox(g, 28, 38, 33, 56, 46, 35, P.rosewoodDeep, 'timber');
+  fillBox(g, 30, 39, 35, 54, 45, 35, P.rosewoodWarm, 'timber');
   fillBox(g, 40, 41, 36, 44, 43, 36, P.brassBright, 'metal'); // brass keyhole escutcheon
   setV(g, 42, 42, 36, P.ironLock, 'metal');
   fillBox(g, 32, 42, 36, 34, 42, 36, P.brassMid, 'metal'); // left pull
@@ -390,40 +390,40 @@ function buildRostrumBodyAndCrest(g) {
   ];
   for (const [px, pz] of pilasters) {
     fillBox(g, px - 1, 10, pz - 1, px + 1, 12, pz + 1, P.brassDark, 'metal');
-    fillBox(g, px - 1, 13, pz - 1, px + 1, 46, pz + 1, P.obsidianMid);
-    setV(g, px, 20, pz - 1, P.obsidianEdge);
-    setV(g, px, 30, pz - 1, P.obsidianEdge);
-    setV(g, px, 40, pz - 1, P.obsidianEdge);
+    fillBox(g, px - 1, 13, pz - 1, px + 1, 46, pz + 1, P.obsidianMid, 'ashlar');
+    setV(g, px, 20, pz - 1, P.obsidianEdge, 'ashlar');
+    setV(g, px, 30, pz - 1, P.obsidianEdge, 'ashlar');
+    setV(g, px, 40, pz - 1, P.obsidianEdge, 'ashlar');
     fillBox(g, px - 1, 47, pz - 1, px + 1, 49, pz + 1, P.brassBright, 'metal');
   }
 
   // Horizontal rosewood & brass waist moldings around body
-  fillOctagonY(g, 42, 27, 13, 14, 27, 15, 7, P.rosewoodDeep);
-  fillOctagonY(g, 42, 27, 46, 47, 27, 15, 7, P.rosewoodDeep);
+  fillOctagonY(g, 42, 27, 13, 14, 27, 15, 7, P.rosewoodDeep, 'timber');
+  fillOctagonY(g, 42, 27, 46, 47, 27, 15, 7, P.rosewoodDeep, 'timber');
   clearBox(g, 24, 11, 35, 60, 48, 43);
 
   // Front Chest Crimson Velvet Brocade Tapestry & Gold-Thread Fringe (z = 12..13, x = 25..59, y = 16..46)
-  fillBox(g, 25, 17, 12, 59, 46, 13, P.velvetCrimson);
+  fillBox(g, 25, 17, 12, 59, 46, 13, P.velvetCrimson, 'silk');
   // Subtle vertical pleated folds in pure hard micro-voxels
   for (let x = 27; x <= 57; x += 4) {
-    fillBox(g, x, 18, 12, x, 45, 12, P.velvetDeep);
-    fillBox(g, x + 2, 18, 12, x + 2, 45, 12, P.velvetBright);
+    fillBox(g, x, 18, 12, x, 45, 12, P.velvetDeep, 'silk');
+    fillBox(g, x + 2, 18, 12, x + 2, 45, 12, P.velvetBright, 'silk');
   }
   // Gold-thread embroidered tapestry border frame
-  fillBox(g, 25, 45, 12, 59, 46, 12, P.goldThread);
-  fillBox(g, 25, 17, 12, 59, 18, 12, P.goldThread);
-  fillBox(g, 25, 17, 12, 26, 46, 12, P.goldThread);
-  fillBox(g, 58, 17, 12, 59, 46, 12, P.goldThread);
+  fillBox(g, 25, 45, 12, 59, 46, 12, P.goldThread, 'silk');
+  fillBox(g, 25, 17, 12, 59, 18, 12, P.goldThread, 'silk');
+  fillBox(g, 25, 17, 12, 26, 46, 12, P.goldThread, 'silk');
+  fillBox(g, 58, 17, 12, 59, 46, 12, P.goldThread, 'silk');
   // Scalloped gold fringe tassels hanging along bottom hem (y = 15..16)
   for (let x = 26; x <= 58; x += 2) {
     setV(g, x, 16, 12, P.brassBright, 'metal');
-    if (x % 4 === 0) setV(g, x, 15, 12, P.goldThread);
+    if (x % 4 === 0) setV(g, x, 15, 12, P.goldThread, 'silk');
   }
 
   // Raised 3D Gilded Auction House Balance-Scales Emblem (拍卖行天平徽章) at z = 11..12
   // Central shield medallion backdrop
-  fillBox(g, 33, 23, 12, 51, 41, 12, P.obsidianDark);
-  fillBox(g, 34, 24, 12, 50, 40, 12, P.velvetDeep);
+  fillBox(g, 33, 23, 12, 51, 41, 12, P.obsidianDark, 'ashlar');
+  fillBox(g, 34, 24, 12, 50, 40, 12, P.velvetDeep, 'silk');
   // Gilded octagon crest rim
   fillBox(g, 34, 41, 11, 50, 41, 11, P.brassBright, 'metal');
   fillBox(g, 34, 23, 11, 50, 23, 11, P.brassBright, 'metal');
@@ -437,7 +437,7 @@ function buildRostrumBodyAndCrest(g) {
   fillBox(g, 35, 36, 11, 49, 37, 11, P.brassBright, 'metal');
   // Left & right suspended scale chains and pans
   for (const sx of [36, 48]) {
-    fillBox(g, sx, 31, 11, sx, 35, 11, P.goldThread);
+    fillBox(g, sx, 31, 11, sx, 35, 11, P.goldThread, 'silk');
     fillBox(g, sx - 2, 29, 11, sx + 2, 30, 11, P.brassBright, 'metal');
     fillBox(g, sx - 1, 28, 11, sx + 1, 28, 11, P.brassMid, 'metal');
   }
@@ -445,8 +445,8 @@ function buildRostrumBodyAndCrest(g) {
 
 function buildCounterDeckPropsAndCandelabras(g) {
   // Overhanging stepped rosewood & brass-molded rostrum counter (y = 50..54)
-  fillOctagonY(g, 42, 26, 50, 51, 28, 15, 7, P.rosewoodDeep);
-  fillOctagonY(g, 42, 26, 52, 54, 30, 16, 7, P.rosewoodPolished);
+  fillOctagonY(g, 42, 26, 50, 51, 28, 15, 7, P.rosewoodDeep, 'timber');
+  fillOctagonY(g, 42, 26, 52, 54, 30, 16, 7, P.rosewoodPolished, 'timber');
   // Brass perimeter rail around counter edge
   for (let x = 19; x <= 65; x++) {
     setV(g, x, 53, 10, P.brassBright, 'metal');
@@ -458,14 +458,14 @@ function buildCounterDeckPropsAndCandelabras(g) {
     setV(g, 72, 53, z, P.brassBright, 'metal');
   }
   // Inlaid crimson velvet counter blotter pad (y = 54)
-  fillBox(g, 24, 54, 17, 60, 54, 36, P.velvetCrimson);
-  fillBox(g, 24, 54, 17, 60, 54, 17, P.goldThread);
-  fillBox(g, 24, 54, 36, 60, 54, 36, P.goldThread);
+  fillBox(g, 24, 54, 17, 60, 54, 36, P.velvetCrimson, 'silk');
+  fillBox(g, 24, 54, 17, 60, 54, 17, P.goldThread, 'silk');
+  fillBox(g, 24, 54, 36, 60, 54, 36, P.goldThread, 'silk');
 
   // 1) Heavy Turned Rosewood Sounding Block (重型红木敲槌墩) at x: 44..54, y: 55..58, z: 21..31
   fillCylY(g, 49, 26, 55, 56, 4.6, P.brassDark, 'metal');
-  fillCylY(g, 49, 26, 57, 58, 4.0, P.rosewoodDeep);
-  fillCylY(g, 49, 26, 58, 58, 2.8, P.rosewoodWarm);
+  fillCylY(g, 49, 26, 57, 58, 4.0, P.rosewoodDeep, 'timber');
+  fillCylY(g, 49, 26, 58, 58, 2.8, P.rosewoodWarm, 'timber');
   // Rear brass mechanical pivot yoke supporting kinetic `auction_gavel_arm` at [49, 59, 31]
   fillBox(g, 46, 55, 30, 52, 56, 33, P.brassDark, 'metal');
   fillBox(g, 46, 57, 30, 47, 60, 32, P.brassBright, 'metal');
@@ -480,21 +480,21 @@ function buildCounterDeckPropsAndCandelabras(g) {
   // 3) Slanted Lectern & Open Auction Lot Catalogue Ledger (拍品目录册) at x: 26..40, y: 55..61, z: 20..32
   for (let dz = 0; dz <= 10; dz++) {
     const ly = 55 + Math.floor((10 - dz) * 0.35);
-    fillBox(g, 26, 55, 21 + dz, 40, ly, 21 + dz, P.rosewoodDeep);
+    fillBox(g, 26, 55, 21 + dz, 40, ly, 21 + dz, P.rosewoodDeep, 'timber');
     // Open crimson leather cover & cream parchment pages
-    fillBox(g, 27, ly + 1, 22 + dz, 39, ly + 1, 22 + dz, P.velvetDeep);
-    fillBox(g, 28, ly + 2, 22 + dz, 32, ly + 2, 22 + dz, P.parchment);
-    fillBox(g, 34, ly + 2, 22 + dz, 38, ly + 2, 22 + dz, P.parchment);
-    setV(g, 33, ly + 1, 22 + dz, P.parchmentEdge); // book spine gutter
+    fillBox(g, 27, ly + 1, 22 + dz, 39, ly + 1, 22 + dz, P.velvetDeep, 'silk');
+    fillBox(g, 28, ly + 2, 22 + dz, 32, ly + 2, 22 + dz, P.parchment, 'fabric');
+    fillBox(g, 34, ly + 2, 22 + dz, 38, ly + 2, 22 + dz, P.parchment, 'fabric');
+    setV(g, 33, ly + 1, 22 + dz, P.parchmentEdge, 'fabric'); // book spine gutter
     if (dz % 2 === 1 && dz >= 2 && dz <= 8) {
-      fillBox(g, 29, ly + 2, 22 + dz, 31, ly + 2, 22 + dz, P.inkDark);
-      fillBox(g, 35, ly + 2, 22 + dz, 37, ly + 2, 22 + dz, P.inkDark);
+      fillBox(g, 29, ly + 2, 22 + dz, 31, ly + 2, 22 + dz, P.inkDark, 'fabric');
+      fillBox(g, 35, ly + 2, 22 + dz, 37, ly + 2, 22 + dz, P.inkDark, 'fabric');
     }
   }
   // Brass book-stop ledge & red wax seal on catalogue page
   fillBox(g, 26, 56, 32, 40, 57, 32, P.brassBright, 'metal');
-  setV(g, 37, 58, 29, P.waxRed);
-  setV(g, 33, 58, 30, P.goldThread);
+  setV(g, 37, 58, 29, P.waxRed, 'glaze');
+  setV(g, 33, 58, 30, P.goldThread, 'silk');
 
   // 4) Gilded Bidding Paddle Rack (鎏金竞价号牌架) on left counter wing (x: 15..23, y: 55..66, z: 25..34)
   fillBox(g, 15, 55, 25, 23, 57, 34, P.brassDark, 'metal');
@@ -503,9 +503,9 @@ function buildCounterDeckPropsAndCandelabras(g) {
   // Three upright carved rosewood & gold-numbered bidding paddles
   for (let i = 0; i < 3; i++) {
     const pz = 27 + i * 2;
-    fillBox(g, 18, 57, pz, 20, 61, pz, P.rosewoodWarm); // paddle handle
-    fillBox(g, 16, 61, pz, 22, 66, pz, P.rosewoodPolished); // paddle face
-    fillBox(g, 17, 62, pz, 21, 65, pz, P.parchment); // ivory number plate
+    fillBox(g, 18, 57, pz, 20, 61, pz, P.rosewoodWarm, 'timber'); // paddle handle
+    fillBox(g, 16, 61, pz, 22, 66, pz, P.rosewoodPolished, 'timber'); // paddle face
+    fillBox(g, 17, 62, pz, 21, 65, pz, P.parchment, 'fabric'); // ivory number plate
     setV(g, 19, 63, pz, P.brassBright, 'metal'); // gilded lot number
     setV(g, 19, 64, pz, P.brassBright, 'metal');
   }
@@ -521,7 +521,7 @@ function buildCounterDeckPropsAndCandelabras(g) {
     for (const ax of [cx - 4, cx + 4]) {
       // Bobeche wax saucer & crystal collar
       fillBox(g, ax - 1, 67, cz - 1, ax + 1, 68, cz + 2, P.brassBright, 'metal');
-      fillBox(g, ax - 1, 69, cz, ax + 1, 70, cz + 1, P.candleWax);
+      fillBox(g, ax - 1, 69, cz, ax + 1, 70, cz + 1, P.candleWax, 'glaze');
       // Warm glowing crystal-shielded candle flame core (3x4x3 >= 2x2x2, visible 360 degrees)
       fillBox(g, ax - 1, 71, cz - 1, ax + 1, 74, cz + 1, P.flameAmber, 'emissive_glow');
       fillBox(g, ax, 72, cz, ax, 73, cz, P.flameCore, 'emissive_glow');
@@ -533,7 +533,7 @@ function buildCounterDeckPropsAndCandelabras(g) {
     }
     // Central decorative brass finial spire between twin arms
     fillBox(g, cx, 67, cz, cx + 1, 72, cz + 1, P.brassBright, 'metal');
-    setV(g, cx, 73, cz, P.crystalRim);
+    setV(g, cx, 73, cz, P.crystalRim, 'glaze');
   };
 
   buildCandelabra(19, 17); // Left shoulder candelabra
@@ -601,12 +601,12 @@ function buildAuctionGavelGrid() {
   // Brass pivot axle collar at back (+Z = 11..12)
   fillBox(sg, 4, 2, 11, 7, 4, 12, P.brassBright, 'metal');
   // Turned rosewood gavel handle extending forward to z = 3
-  fillBox(sg, 5, 3, 3, 6, 4, 11, P.rosewoodPolished);
+  fillBox(sg, 5, 3, 3, 6, 4, 11, P.rosewoodPolished, 'timber');
   fillBox(sg, 5, 3, 7, 6, 4, 8, P.brassMid, 'metal'); // brass grip ferrule
   // Heavy cylindrical brass-banded gavel head along X (x: 1..10, y: 2..6, z: 1..5)
   fillBox(sg, 2, 2, 2, 9, 6, 5, P.brassMid, 'metal');
   fillBox(sg, 1, 3, 2, 10, 5, 5, P.brassBright, 'metal'); // polished striking faces
-  fillBox(sg, 4, 2, 2, 7, 6, 5, P.rosewoodDeep); // central rosewood core band
+  fillBox(sg, 4, 2, 2, 7, 6, 5, P.rosewoodDeep, 'timber'); // central rosewood core band
   fillBox(sg, 3, 2, 2, 3, 6, 5, P.brassBright, 'metal');
   fillBox(sg, 8, 2, 2, 8, 6, 5, P.brassBright, 'metal');
   return sg;

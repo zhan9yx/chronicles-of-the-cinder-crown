@@ -114,9 +114,9 @@ function buildHollowDyeVat(g, cx, cz, baseY, rimY, floorY, stainColor) {
       if (m <= 16) {
         const isEdge = Math.abs(dx) >= R - 1 || Math.abs(dz) >= R - 1 || m >= 15;
         const bodyCol = isEdge ? PALETTE.ceramicDark : PALETTE.ceramicBody;
-        g.box(cx + dx, baseY, cz + dz, cx + dx, rimY - 2, cz + dz, bodyCol);
+        g.box(cx + dx, baseY, cz + dz, cx + dx, rimY - 2, cz + dz, bodyCol, 'glaze');
         // Pigment-stained upper vat rim collar
-        g.box(cx + dx, rimY - 1, cz + dz, cx + dx, rimY, cz + dz, stainColor);
+        g.box(cx + dx, rimY - 1, cz + dz, cx + dx, rimY, cz + dz, stainColor, 'glaze');
       }
     }
   }
@@ -126,7 +126,7 @@ function buildHollowDyeVat(g, cx, cz, baseY, rimY, floorY, stainColor) {
       for (let dx = -R - 1; dx <= R + 1; dx++) {
         const m = Math.abs(dx) + Math.abs(dz);
         if (m >= 16 && m <= 17 && Math.abs(dx) <= R + 1 && Math.abs(dz) <= R + 1) {
-          g.box(cx + dx, hy, cz + dz, cx + dx, hy + 1, cz + dz, PALETTE.ironDark, 'metal');
+          g.box(cx + dx, hy, cz + dz, cx + dx, hy + 1, cz + dz, PALETTE.ironDark, 'forged_metal');
         }
       }
     }
@@ -155,13 +155,13 @@ export function build(id = entryId, ctx = {}) {
   ];
 
   for (const v of VATS) {
-    g.box(v.x0, 0, 14, v.x1, Math.max(2, v.baseY - 2), 50, PALETTE.stoneDark);
-    g.box(v.x0, Math.max(2, v.baseY - 2), 13, v.x1, v.baseY, 51, PALETTE.stoneLight);
+    g.box(v.x0, 0, 14, v.x1, Math.max(2, v.baseY - 2), 50, PALETTE.stoneDark, 'ashlar');
+    g.box(v.x0, Math.max(2, v.baseY - 2), 13, v.x1, v.baseY, 51, PALETTE.stoneLight, 'ashlar');
     // Stone step coping along front edge
-    g.box(v.x0 + 1, 0, 50, v.x1 - 1, Math.max(2, v.baseY - 3), 52, PALETTE.stoneMid);
+    g.box(v.x0 + 1, 0, 50, v.x1 - 1, Math.max(2, v.baseY - 3), 52, PALETTE.stoneMid, 'ashlar');
   }
   // Rightmost bottom drain spout (bottom_drain) protruding from Tier 4 stone plinth
-  g.box(118, 8, CZ - 2, 123, 11, CZ + 2, PALETTE.ironMid, 'metal');
+  g.box(118, 8, CZ - 2, 123, 11, CZ + 2, PALETTE.ironMid, 'forged_metal');
   g.clear(119, 9, CZ - 1, 123, 10, CZ + 1);
 
   // 2. Four Stepped Hollow Dye Vats (ZERO static water voxels!) & Inter-Vat Spill Chutes
@@ -176,9 +176,9 @@ export function build(id = entryId, ctx = {}) {
     const xStart = hi.cx + 9;
     const xEnd = lo.cx - 8;
     // U-shaped timber overflow trough
-    g.box(xStart, chuteY - 1, CZ + 1, xEnd, chuteY + 1, CZ + 5, PALETTE.oakMid);
+    g.box(xStart, chuteY - 1, CZ + 1, xEnd, chuteY + 1, CZ + 5, PALETTE.oakMid, 'timber');
     g.clear(xStart, chuteY, CZ + 2, xEnd, chuteY + 2, CZ + 4);
-    g.box(xStart + 2, chuteY - 2, CZ + 1, xStart + 4, chuteY - 1, CZ + 5, PALETTE.ironDark, 'metal');
+    g.box(xStart + 2, chuteY - 2, CZ + 1, xStart + 4, chuteY - 1, CZ + 5, PALETTE.ironDark, 'forged_metal');
   }
 
   // 3. Long-Handled Dye-Stirring Paddles leaning against Vat 1 & Vat 3
@@ -190,7 +190,8 @@ export function build(id = entryId, ctx = {}) {
       const py = baseY + 14 + s;
       const pz = CZ + 5 + Math.round(s * 0.16);
       const col = s < 8 ? tipCol : PALETTE.oakLight;
-      g.box(vx - 1, py, pz, vx, py, pz + 1, col);
+      const mat = s < 8 ? 'fabric' : 'timber';
+      g.box(vx - 1, py, pz, vx, py, pz + 1, col, mat);
     }
   }
 
@@ -198,28 +199,28 @@ export function build(id = entryId, ctx = {}) {
   const RACK_Z = 18;
   const BAR_Y = 68; // 1.36 m
   for (const px of [13, 113]) {
-    g.box(px, 0, RACK_Z - 2, px + 4, 84, RACK_Z + 2, PALETTE.oakDark);
-    g.box(px - 1, 0, RACK_Z - 3, px + 5, 3, RACK_Z + 3, PALETTE.ironDark, 'metal');
+    g.box(px, 0, RACK_Z - 2, px + 4, 84, RACK_Z + 2, PALETTE.oakDark, 'timber');
+    g.box(px - 1, 0, RACK_Z - 3, px + 5, 3, RACK_Z + 3, PALETTE.ironDark, 'forged_metal');
     // Diagonal timber knee braces supporting horizontal drying crossbar
     for (let k = 0; k < 10; k++) {
       const dir = px < 64 ? 1 : -1;
-      g.box(px + dir * (4 + k), BAR_Y - 10 + k, RACK_Z - 1, px + dir * (5 + k), BAR_Y - 9 + k, RACK_Z + 1, PALETTE.oakMid);
+      g.box(px + dir * (4 + k), BAR_Y - 10 + k, RACK_Z - 1, px + dir * (5 + k), BAR_Y - 9 + k, RACK_Z + 1, PALETTE.oakMid, 'timber');
     }
   }
   // Primary cloth-drying crossbar at y = 68..70 (1.36 m) & upper auxiliary bar at y = 80..82
-  g.box(12, BAR_Y, RACK_Z - 1, 118, BAR_Y + 2, RACK_Z + 1, PALETTE.oakLight);
-  g.box(12, 80, RACK_Z - 1, 118, 82, RACK_Z + 1, PALETTE.oakMid);
+  g.box(12, BAR_Y, RACK_Z - 1, 118, BAR_Y + 2, RACK_Z + 1, PALETTE.oakLight, 'timber');
+  g.box(12, 80, RACK_Z - 1, 118, 82, RACK_Z + 1, PALETTE.oakMid, 'timber');
   // Iron tie-straps securing crossbars to uprights
   for (const px of [13, 113]) {
-    g.box(px - 1, BAR_Y - 1, RACK_Z - 2, px + 5, BAR_Y + 3, RACK_Z + 2, PALETTE.ironMid, 'metal');
+    g.box(px - 1, BAR_Y - 1, RACK_Z - 2, px + 5, BAR_Y + 3, RACK_Z + 2, PALETTE.ironMid, 'forged_metal');
   }
 
   // 5. Four Draped Dyed Cloth Bolts (Indigo, Madder Red, Turmeric Gold, Pine Green; pin: 'top')
   for (const v of VATS) {
     clothRecords.push({
       x: v.cx,
-      y: BAR_Y - 10,
-      z: RACK_Z + 3,
+      y: BAR_Y - 17,
+      z: RACK_Z + 1,
       w: 0.42,
       h: 0.68,
       tint: v.stain,

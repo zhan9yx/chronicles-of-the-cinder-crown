@@ -211,11 +211,7 @@ function evalPaint(surface, baseHex, x, y, z) {
 function setCell(g, x, y, z, surface, baseHex, matKey = undefined) {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     const col = evalPaint(surface, baseHex, x, y, z);
-    if (matKey) {
-        g.set(x, y, z, col, matKey);
-    } else {
-        g.set(x, y, z, col);
-    }
+    g.set(x, y, z, col, matKey || surface);
 }
 
 function clearBox(g, x0, y0, z0, x1, y1, z1) {

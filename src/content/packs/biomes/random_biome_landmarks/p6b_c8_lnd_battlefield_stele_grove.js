@@ -169,7 +169,7 @@ function sculptLeaningStele(g, { x, z, yBase, height, halfW, halfD, leanX, leanZ
         const fn = isLichen
           ? pal.lichenGreen
           : (isEpitaph ? pal.sandDark : (Math.abs(dx) === hw || Math.abs(dz) === hd ? pal.sandLight : pal.sandMid));
-        setV(g, sx + dx, y, sz + dz, fn, 1);
+        setV(g, sx + dx, y, sz + dz, fn, isLichen ? 'foliage' : 'ashlar');
       }
     }
   }
@@ -207,7 +207,8 @@ export function build(id = entryId, ctx = {}) {
         const isTop = y === hillH;
         const isCobble = isTop && ((dx * 11 + dz * 17) & 15) === 0;
         const fn = isCobble ? pal.screeGrey : (isTop ? pal.turfOlive : pal.earthDark);
-        setV(g, CX + dx, y, CZ + dz, fn, 1);
+        const mat = isCobble ? 'stone' : (isTop ? 'foliage' : 'soil');
+        setV(g, CX + dx, y, CZ + dz, fn, mat);
       }
     }
   }
@@ -230,8 +231,8 @@ export function build(id = entryId, ctx = {}) {
   fillBox(g, CX - 2, 54, CZ + 2, CX + 4, 59, CZ + 4, pal.bronzeAged, 'metallic_forged');
 
   // 3. Fallen broken stele slab lying across front-west grass & offering stone
-  fillBox(g, CX - 18, 5, CZ + 18, CX - 2, 11, CZ + 27, pal.sandMid, 1);
-  fillBox(g, CX - 16, 11, CZ + 20, CX - 4, 12, CZ + 25, pal.lichenGreen, 1);
+  fillBox(g, CX - 18, 5, CZ + 18, CX - 2, 11, CZ + 27, pal.sandMid, 'ashlar');
+  fillBox(g, CX - 16, 11, CZ + 20, CX - 4, 12, CZ + 25, pal.lichenGreen, 'foliage');
 
   // 4. Embedded battlefield relics: half-buried rusted heater shield & snapped bronze spear
   for (let sy = 0; sy <= 14; sy += 1) {
@@ -241,11 +242,11 @@ export function build(id = entryId, ctx = {}) {
   fillBox(g, CX - 7, 13, CZ + 8, CX - 5, 19, CZ + 9, pal.bronzeAged, 'metallic_forged');
 
   // Snapped bronze spearhead & splintered ashwood shaft driven into scree at (+X, +Z)
-  strand(g, [[CX + 12, 6, CZ + 16], [CX + 22, 24, CZ + 10]], pal.ashWood, 1.3);
+  strand(g, [[CX + 12, 6, CZ + 16], [CX + 22, 24, CZ + 10]], pal.ashWood, 1.3, 'timber');
   strand(g, [[CX + 22, 24, CZ + 10], [CX + 26, 31, CZ + 8]], pal.bronzeVerdigris, 1.8, 'metallic_forged');
 
   // 5. Small traveler's iron vigil lantern resting on front offering stone (CX + 4, y = 9..18, CZ + 14)
-  fillBox(g, CX + 1, 7, CZ + 11, CX + 9, 11, CZ + 19, pal.sandLight, 1);
+  fillBox(g, CX + 1, 7, CZ + 11, CX + 9, 11, CZ + 19, pal.sandLight, 'ashlar');
   fillBox(g, CX + 3, 12, CZ + 13, CX + 7, 13, CZ + 17, pal.darkIron, 'metallic_forged');
   fillBox(g, CX + 4, 14, CZ + 14, CX + 6, 17, CZ + 16, pal.vigilFlame, 'emissive_rune');
   fillBox(g, CX + 3, 18, CZ + 13, CX + 7, 19, CZ + 17, pal.darkIron, 'metallic_forged');

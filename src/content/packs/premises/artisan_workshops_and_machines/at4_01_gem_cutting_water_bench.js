@@ -122,39 +122,39 @@ export function build(id = entryId, ctx = {}) {
     [bx0, bz1 - 4],
     [bx1 - 4, bz1 - 4],
   ]) {
-    g.box(lx, 0, lz, lx + 4, 40, lz + 4, PALETTE.woodDark);
-    g.box(lx - 1, 0, lz - 1, lx + 5, 3, lz + 5, PALETTE.ironDark, 'metal');
+    g.box(lx, 0, lz, lx + 4, 40, lz + 4, PALETTE.woodDark, 'timber');
+    g.box(lx - 1, 0, lz - 1, lx + 5, 3, lz + 5, PALETTE.ironDark, 'forged_metal');
   }
   // Lower horizontal stretcher rails
-  g.box(bx0, 6, bz0 + 1, bx1, 9, bz0 + 3, PALETTE.woodMid);
-  g.box(bx0, 6, bz1 - 3, bx1, 9, bz1 - 1, PALETTE.woodMid);
-  g.box(bx0 + 1, 6, bz0, bx0 + 3, 9, bz1, PALETTE.woodMid);
-  g.box(bx1 - 3, 6, bz0, bx1 - 1, 9, bz1, PALETTE.woodMid);
+  g.box(bx0, 6, bz0 + 1, bx1, 9, bz0 + 3, PALETTE.woodMid, 'timber');
+  g.box(bx0, 6, bz1 - 3, bx1, 9, bz1 - 1, PALETTE.woodMid, 'timber');
+  g.box(bx0 + 1, 6, bz0, bx0 + 3, 9, bz1, PALETTE.woodMid, 'timber');
+  g.box(bx1 - 3, 6, bz0, bx1 - 1, 9, bz1, PALETTE.woodMid, 'timber');
   // Under-bench apron skirt & tool drawer on right half
-  g.box(bx0 + 2, 34, bz0 + 1, bx1 - 2, 40, bz1 - 1, PALETTE.woodMid);
+  g.box(bx0 + 2, 34, bz0 + 1, bx1 - 2, 40, bz1 - 1, PALETTE.woodMid, 'timber');
   g.clearBox(bx0 + 4, 34, bz0 + 3, 52, 39, bz1 - 3);
-  g.box(55, 34, bz1 - 1, 71, 39, bz1, PALETTE.woodLight);
-  g.box(62, 36, bz1, 64, 37, bz1 + 1, PALETTE.brassBright, 'metal');
+  g.box(55, 34, bz1 - 1, 71, 39, bz1, PALETTE.woodLight, 'timber');
+  g.box(62, 36, bz1, 64, 37, bz1 + 1, PALETTE.brassBright, 'brass');
 
   // Heavy hardwood workbench tabletop (y = 40..42, 0.84m)
-  g.box(bx0 - 1, 40, bz0 - 1, bx1 + 1, 42, bz1 + 1, PALETTE.woodLight);
+  g.box(bx0 - 1, 40, bz0 - 1, bx1 + 1, 42, bz1 + 1, PALETTE.woodLight, 'endgrain');
   // Raised wood splash-guard rim around left lapidary grinding bay
-  g.box(bx0 - 1, 43, bz0 - 1, 52, 45, bz0 + 1, PALETTE.woodDark);
-  g.box(bx0 - 1, 43, bz0 - 1, bx0 + 1, 45, bz1 + 1, PALETTE.woodDark);
-  g.box(51, 43, bz0 - 1, 52, 45, bz1 + 1, PALETTE.woodDark);
+  g.box(bx0 - 1, 43, bz0 - 1, 52, 45, bz0 + 1, PALETTE.woodDark, 'timber');
+  g.box(bx0 - 1, 43, bz0 - 1, bx0 + 1, 45, bz1 + 1, PALETTE.woodDark, 'timber');
+  g.box(51, 43, bz0 - 1, 52, 45, bz1 + 1, PALETTE.woodDark, 'timber');
 
   // 2. Carved Hollow Dry Cooling Catch Trough (floorY=0.24 -> y=12, rimY=0.44 -> y=22, zero static water!)
-  g.box(14, 9, 16, 52, 22, 40, PALETTE.stoneTrough);
+  g.box(14, 9, 16, 52, 22, 40, PALETTE.stoneTrough, 'ashlar');
   g.clearBox(17, 12, 19, 49, 23, 37);
-  g.box(14, 21, 16, 52, 22, 19, PALETTE.stoneRim);
-  g.box(14, 21, 37, 52, 22, 40, PALETTE.stoneRim);
+  g.box(14, 21, 16, 52, 22, 19, PALETTE.stoneRim, 'ashlar');
+  g.box(14, 21, 37, 52, 22, 40, PALETTE.stoneRim, 'ashlar');
   // Trough support posts grounded to gy = 0
-  g.box(15, 0, 17, 18, 9, 20, PALETTE.woodDark);
-  g.box(15, 0, 36, 18, 9, 39, PALETTE.woodDark);
-  g.box(48, 0, 17, 51, 9, 20, PALETTE.woodDark);
-  g.box(48, 0, 36, 51, 9, 39, PALETTE.woodDark);
+  g.box(15, 0, 17, 18, 9, 20, PALETTE.woodDark, 'timber');
+  g.box(15, 0, 36, 18, 9, 39, PALETTE.woodDark, 'timber');
+  g.box(48, 0, 17, 51, 9, 20, PALETTE.woodDark, 'timber');
+  g.box(48, 0, 36, 51, 9, 39, PALETTE.woodDark, 'timber');
   // Dry brass cooling_trough_drain pipe at rear of basin
-  g.box(32, 12, 12, 34, 14, 16, PALETTE.brassMid, 'metal');
+  g.box(32, 12, 12, 34, 14, 16, PALETTE.brassMid, 'brass');
 
   // 3. Side-Mounted Vertical Mini Drive Waterwheel & Belt Pulley (Left -X, x = 5..15)
   const wwX0 = 6;
@@ -163,22 +163,22 @@ export function build(id = entryId, ctx = {}) {
   const wwCz = MID_Z;
   const wwR = 14;
   // Grounded A-frame outer bearing stanchion for waterwheel shaft (gy = 0)
-  g.box(3, 0, MID_Z - 3, 5, 29, MID_Z + 3, PALETTE.woodDark);
-  g.box(2, 24, MID_Z - 2, 6, 28, MID_Z + 2, PALETTE.ironDark, 'metal');
+  g.box(3, 0, MID_Z - 3, 5, 29, MID_Z + 3, PALETTE.woodDark, 'timber');
+  g.box(2, 24, MID_Z - 2, 6, 28, MID_Z + 2, PALETTE.ironDark, 'forged_metal');
 
   for (let dy = -wwR; dy <= wwR; dy++) {
     for (let dz = -wwR; dz <= wwR; dz++) {
       const d = Math.hypot(dy, dz);
       if (d <= wwR && d >= wwR - 2.2) {
-        g.box(wwX0, wwCy + dy, wwCz + dz, wwX1, wwCy + dy, wwCz + dz, PALETTE.woodMid);
+        g.box(wwX0, wwCy + dy, wwCz + dz, wwX1, wwCy + dy, wwCz + dz, PALETTE.woodMid, 'timber');
       } else if (d <= 3) {
-        g.box(wwX0, wwCy + dy, wwCz + dz, wwX1, wwCy + dy, wwCz + dz, PALETTE.ironDark, 'metal');
+        g.box(wwX0, wwCy + dy, wwCz + dz, wwX1, wwCy + dy, wwCz + dz, PALETTE.ironDark, 'forged_metal');
       }
     }
   }
   // Radial spokes & outer water-paddle buckets
-  g.box(wwX0 + 1, wwCy - wwR + 1, wwCz - 1, wwX1 - 1, wwCy + wwR - 1, wwCz + 1, PALETTE.woodDark);
-  g.box(wwX0 + 1, wwCy - 1, wwCz - wwR + 1, wwX1 - 1, wwCy + 1, wwCz + wwR - 1, PALETTE.woodDark);
+  g.box(wwX0 + 1, wwCy - wwR + 1, wwCz - 1, wwX1 - 1, wwCy + wwR - 1, wwCz + 1, PALETTE.woodDark, 'timber');
+  g.box(wwX0 + 1, wwCy - 1, wwCz - wwR + 1, wwX1 - 1, wwCy + 1, wwCz + wwR - 1, PALETTE.woodDark, 'timber');
   for (const [py, pz] of [
     [wwCy + wwR + 1, wwCz],
     [wwCy - wwR - 1, wwCz],
@@ -189,13 +189,13 @@ export function build(id = entryId, ctx = {}) {
     [wwCy + 10, wwCz - 10],
     [wwCy - 10, wwCz - 10],
   ]) {
-    g.box(wwX0, py - 1, pz - 1, wwX1, py + 1, pz + 1, PALETTE.woodLight);
+    g.box(wwX0, py - 1, pz - 1, wwX1, py + 1, pz + 1, PALETTE.woodLight, 'timber');
   }
   // Horizontal drive shaft & under-bench pulley belt to vertical lapidary spindle
-  g.box(4, wwCy - 1, wwCz - 1, 37, wwCy + 1, wwCz + 1, PALETTE.ironMid, 'metal');
-  g.box(34, 24, wwCz - 3, 38, 28, wwCz + 3, PALETTE.brassMid, 'metal');
+  g.box(4, wwCy - 1, wwCz - 1, 37, wwCy + 1, wwCz + 1, PALETTE.ironMid, 'forged_metal');
+  g.box(34, 24, wwCz - 3, 38, 28, wwCz + 3, PALETTE.brassMid, 'brass');
   // Vertical lapidary spindle shaft rising through tabletop
-  g.box(35, 24, wwCz - 1, 37, 45, wwCz + 1, PALETTE.ironLight, 'metal');
+  g.box(35, 24, wwCz - 1, 37, 45, wwCz + 1, PALETTE.ironMid, 'iron');
 
   // 4. Horizontal Emery Polishing Lapidary Disc & Brass Faceting Index Arm (x = 24..48)
   const lapCx = 36;
@@ -206,45 +206,46 @@ export function build(id = entryId, ctx = {}) {
       const d = Math.hypot(dx, dz);
       if (d > lapR) continue;
       const col = d > lapR - 1.5 ? PALETTE.emeryRim : d < 2.2 ? PALETTE.brassBright : PALETTE.emeryDisc;
-      g.box(lapCx + dx, 43, lapCz + dz, lapCx + dx, 44, lapCz + dz, col, 'metal');
+      const mat = d < 2.2 ? 'brass' : 'stone';
+      g.box(lapCx + dx, 43, lapCz + dz, lapCx + dx, 44, lapCz + dz, col, mat);
     }
   }
 
   // Brass faceting index mast, toothed protractor wheel & hinged dop-stick arm
-  g.box(46, 43, 33, 49, 54, 36, PALETTE.brassMid, 'metal');
-  g.box(45, 50, 32, 50, 53, 37, PALETTE.brassBright, 'metal');
+  g.box(46, 43, 33, 49, 54, 36, PALETTE.brassMid, 'brass');
+  g.box(45, 50, 32, 50, 53, 37, PALETTE.brassBright, 'brass');
   // Angled dop-stick holding a faceted ruby against the emery wheel
   for (let k = 0; k < 8; k++) {
-    g.box(45 - k, 52 - Math.floor(k * 0.8), 33 - Math.floor(k * 0.5), 46 - k, 53 - Math.floor(k * 0.8), 34 - Math.floor(k * 0.5), PALETTE.brassBright, 'metal');
+    g.box(45 - k, 52 - Math.floor(k * 0.8), 33 - Math.floor(k * 0.5), 46 - k, 53 - Math.floor(k * 0.8), 34 - Math.floor(k * 0.5), PALETTE.brassBright, 'brass');
   }
-  g.box(37, 45, 29, 39, 47, 31, PALETTE.gemRuby);
+  g.box(37, 45, 29, 39, 47, 31, PALETTE.gemRuby, 'glass');
 
   // 5. Overhead Brass Drip-Cooling Kettle on Curved Iron Stand (Rear-Left of Tabletop)
-  g.box(22, 43, 13, 24, 62, 15, PALETTE.ironDark, 'metal');
-  g.box(22, 60, 14, 34, 62, 24, PALETTE.ironDark, 'metal');
+  g.box(22, 43, 13, 24, 62, 15, PALETTE.ironDark, 'forged_metal');
+  g.box(22, 60, 14, 34, 62, 24, PALETTE.ironDark, 'forged_metal');
   // Round copper-and-brass drip kettle suspended over grinding wheel
-  g.box(31, 53, 21, 39, 59, 29, PALETTE.copperKettle, 'metal');
-  g.box(32, 59, 22, 38, 61, 28, PALETTE.brassBright, 'metal');
+  g.box(31, 53, 21, 39, 59, 29, PALETTE.copperKettle, 'brass');
+  g.box(32, 59, 22, 38, 61, 28, PALETTE.brassBright, 'brass');
   // Fine brass cooling drip nozzle (zero water voxels)
-  g.box(34, 50, 24, 36, 53, 26, PALETTE.brassMid, 'metal');
+  g.box(34, 50, 24, 36, 53, 26, PALETTE.brassMid, 'brass');
 
-  // 6. Right-Side Velvet Gem Sorting Tray & Articulated Jeweler's Task Lamp (emissive_lamp)
-  g.box(55, 43, 16, 73, 44, 40, PALETTE.woodDark);
-  g.box(56, 44, 17, 72, 44, 39, PALETTE.velvetNavy);
+  // 6. Right-Side Velvet Gem Sorting Tray & Articulated Jeweler's Task Lamp (emissive_rune)
+  g.box(55, 43, 16, 73, 44, 40, PALETTE.woodDark, 'timber');
+  g.box(56, 44, 17, 72, 44, 39, PALETTE.velvetNavy, 'fabric');
   // Rough & faceted gemstones + ceramic polishing powder jar
-  g.box(58, 45, 20, 60, 46, 22, PALETTE.gemEmerald);
-  g.box(63, 45, 23, 65, 46, 25, PALETTE.gemSapphire);
-  g.box(59, 45, 31, 61, 46, 33, PALETTE.gemRuby);
-  g.box(66, 45, 30, 70, 49, 34, PALETTE.powderJar);
-  g.box(67, 49, 31, 69, 50, 33, PALETTE.woodDark);
+  g.box(58, 45, 20, 60, 46, 22, PALETTE.gemEmerald, 'glass');
+  g.box(63, 45, 23, 65, 46, 25, PALETTE.gemSapphire, 'glass');
+  g.box(59, 45, 31, 61, 46, 33, PALETTE.gemRuby, 'glass');
+  g.box(66, 45, 30, 70, 49, 34, PALETTE.powderJar, 'glaze');
+  g.box(67, 49, 31, 69, 50, 33, PALETTE.woodDark, 'timber');
 
-  // Articulated brass jeweler's task lamp at rear-right corner (emissive_lamp)
-  g.box(68, 43, 13, 72, 45, 17, PALETTE.brassMid, 'metal');
-  g.box(69, 45, 14, 71, 61, 16, PALETTE.brassBright, 'metal');
-  g.box(60, 59, 15, 70, 61, 21, PALETTE.brassMid, 'metal');
+  // Articulated brass jeweler's task lamp at rear-right corner (emissive_rune)
+  g.box(68, 43, 13, 72, 45, 17, PALETTE.brassMid, 'brass');
+  g.box(69, 45, 14, 71, 61, 16, PALETTE.brassBright, 'brass');
+  g.box(60, 59, 15, 70, 61, 21, PALETTE.brassMid, 'brass');
   // Hooded lamp shade & warm bulb
-  g.box(58, 57, 19, 64, 59, 25, PALETTE.copperKettle, 'metal');
-  g.box(60, 55, 21, 62, 57, 23, PALETTE.lampGlow, 'emissive_lamp');
+  g.box(58, 57, 19, 64, 59, 25, PALETTE.copperKettle, 'brass');
+  g.box(60, 55, 21, 62, 57, 23, PALETTE.lampGlow, 'emissive_rune');
 
   const { cx: occX, cz: occZ } = measureOccupiedCenter(g);
   const toLocal = (gx, gy, gz) => [
@@ -258,7 +259,7 @@ export function build(id = entryId, ctx = {}) {
     ? []
     : [
         {
-          position: toLocal(36, 41, bz1 + 1.6),
+          position: toLocal(36, 32, bz1 + 1.05),
           size: [+(22 * VS).toFixed(4), +(18 * VS).toFixed(4)],
           tint: 0x5e6e68,
           pin: 'top',
@@ -266,8 +267,9 @@ export function build(id = entryId, ctx = {}) {
           phase: 0.35,
         },
         {
-          position: toLocal(bx1 + 1.6, 41, MID_Z),
+          position: toLocal(bx1 + 1.05, 34, MID_Z),
           size: [+(10 * VS).toFixed(4), +(14 * VS).toFixed(4)],
+          rotation: [0, Math.PI * 0.5, 0],
           tint: 0xdcc99c,
           pin: 'top',
           amplitude: 0.02,

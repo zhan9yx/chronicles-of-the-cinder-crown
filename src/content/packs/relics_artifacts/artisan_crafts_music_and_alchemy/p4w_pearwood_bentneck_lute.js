@@ -95,8 +95,10 @@ const PAL = Object.freeze({
   silkCrimson: 0x8f242c,
 });
 
-const MAT_MATTE = 'matte_voxel';
-const MAT_METAL = 'metallic_forged';
+const MAT_MATTE = 'timber';
+const MAT_METAL = 'brass';
+const MAT_IVORY = 'plaster';
+const MAT_SILK = 'silk';
 
 /**
  * 1. Coopered teardrop vaulted gourd bowl (y = 0..38, soundboard at zBoard = 26)
@@ -135,7 +137,7 @@ function buildLuteBowlAndSoundboard(g, cx, zBoard) {
             const grain = ((cx + dx) % 4 === 0) ? PAL.spruceDark : (((cx + dx) % 2 === 0) ? PAL.spruceLight : PAL.spruceMid);
             col = grain;
           }
-          g.set(cx + dx, y, z, col, MAT_MATTE);
+          g.set(cx + dx, y, z, col, isPurfling ? MAT_IVORY : MAT_MATTE);
         } else {
           // Hollow acoustic interior cavity behind rosette (keep 2-cell solid shell wall)
           if (z > zBack + 2 && Math.abs(dx) < rx - 2 && y > 4 && y < 34) continue;
@@ -152,7 +154,7 @@ function buildLuteBowlAndSoundboard(g, cx, zBoard) {
           } else {
             col = (y % 4 === 0) ? PAL.roseLight : ((y % 4 === 2) ? PAL.roseAbyss : PAL.roseMid);
           }
-          g.set(cx + dx, y, z, col, MAT_MATTE);
+          g.set(cx + dx, y, z, col, nearSeam ? MAT_IVORY : MAT_MATTE);
         }
       }
     }
@@ -186,9 +188,9 @@ function buildLuteBowlAndSoundboard(g, cx, zBoard) {
   // Decorative carved rosewood bridge wings & ivory string saddle
   g.set(cx - 7, 10, zBoard + 1, PAL.roseLight, MAT_MATTE);
   g.set(cx + 7, 10, zBoard + 1, PAL.roseLight, MAT_MATTE);
-  g.box(cx - 4, 11, zBoard + 1, cx + 4, 11, zBoard + 1, PAL.ivoryBright, MAT_MATTE);
+  g.box(cx - 4, 11, zBoard + 1, cx + 4, 11, zBoard + 1, PAL.ivoryBright, MAT_IVORY);
   // Crimson silk decorative knot at tailblock clasp
-  g.box(cx - 1, 2, zBoard + 1, cx + 1, 3, zBoard + 1, PAL.silkCrimson, MAT_MATTE);
+  g.box(cx - 1, 2, zBoard + 1, cx + 1, 3, zBoard + 1, PAL.silkCrimson, MAT_SILK);
 }
 
 /**
@@ -216,14 +218,14 @@ function buildNeckAndFingerboard(g, cx, zBoard) {
     // Polished ebony fingerboard flush with soundboard (z = zBoard .. zBoard + 1)
     for (let dx = -halfW; dx <= halfW; dx++) {
       if (isNut) {
-        g.box(cx + dx, y, zBoard, cx + dx, y, zBoard + 1, PAL.ivoryBright, MAT_MATTE);
+        g.box(cx + dx, y, zBoard, cx + dx, y, zBoard + 1, PAL.ivoryBright, MAT_IVORY);
       } else if (isFret) {
         g.set(cx + dx, y, zBoard, PAL.ebonyDark, MAT_MATTE);
         g.set(cx + dx, y, zBoard + 1, PAL.brassBright, MAT_METAL);
       } else {
         const isDot = dx === 0 && (y === 44 || y === 50 || y === 53);
         g.set(cx + dx, y, zBoard, PAL.ebonyDark, MAT_MATTE);
-        g.set(cx + dx, y, zBoard + 1, isDot ? PAL.ivoryBright : (Math.abs(dx) === halfW ? PAL.ebonyMid : PAL.ebonyDark), MAT_MATTE);
+        g.set(cx + dx, y, zBoard + 1, isDot ? PAL.ivoryBright : (Math.abs(dx) === halfW ? PAL.ebonyMid : PAL.ebonyDark), isDot ? MAT_IVORY : MAT_MATTE);
       }
     }
 
@@ -257,7 +259,7 @@ function buildBentPegbox(g, cx, zBoard) {
       g.box(cx + halfW - 1, yRun, z, cx + halfW, yRun + 1, z, (step % 2 === 0) ? PAL.pearMid : PAL.pearDark, MAT_MATTE);
       // Coiled gut string turns visible inside the open pegbox trough
       if (step >= 2 && step <= 11 && step % 3 === 0) {
-        g.box(cx - 1, yRun, z, cx + 1, yRun, z, PAL.ivoryShaded, MAT_MATTE);
+        g.box(cx - 1, yRun, z, cx + 1, yRun, z, PAL.ivoryShaded, MAT_SILK);
       }
     }
   }
@@ -278,7 +280,7 @@ function buildBentPegbox(g, cx, zBoard) {
       // Carved flat boxwood tuning paddle head
       g.box(cx + side * 6, yp - 1, zp, cx + side * 7, yp + 1, zp, PAL.boxwoodLight, MAT_MATTE);
       // Ivory peg button tip
-      g.set(cx + side * 8, yp, zp, PAL.ivoryBright, MAT_MATTE);
+      g.set(cx + side * 8, yp, zp, PAL.ivoryBright, MAT_IVORY);
     }
   }
 }
@@ -300,7 +302,7 @@ function buildGutStrings(g, cx, zBoard) {
       [xBridge, 12, zBoard + 2],
       [xNut, 56, zBoard + 2],
       [xNut, 57, zBoard + 1],
-    ], i % 2 === 0 ? PAL.gutString : PAL.ivoryShaded, 0, MAT_MATTE);
+    ], i % 2 === 0 ? PAL.gutString : PAL.ivoryShaded, 0, MAT_SILK);
   }
 }
 
@@ -310,6 +312,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = isId ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   const cx = Math.floor(DIM_X / 2);
   const zBoard = 26;
 

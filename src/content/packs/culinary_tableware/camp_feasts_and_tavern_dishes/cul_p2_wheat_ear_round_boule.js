@@ -61,31 +61,31 @@ function buildBreadboardAndNapkin(g, cx, cz) {
       const stripe = (x + z) % 9 === 0 || (x + z) % 9 === 1;
       const weave = (x + z) % 2 === 0;
       const col = stripe ? (weave ? 0x4f647a : 0x62788f) : weave ? 0xe6dcc8 : 0xd9cbb2;
-      g.set(x, 0, z, col, 1);
+      g.set(x, 0, z, col, 'fabric');
       if (x <= 8 || z >= 42) {
-        g.set(x, 1, z, col, 1);
+        g.set(x, 1, z, col, 'fabric');
       }
     }
   }
 
   // Strictly flat grounded round turned maple breadboard (gy = 0..3, bufMinY = 0)
-  lathe(g, cx, cz, [[0, 20.6], [1, 21.2], [2, 21.2], [3, 20.8]], maple, 1);
+  lathe(g, cx, cz, [[0, 20.6], [1, 21.2], [2, 21.2], [3, 20.8]], maple, 'timber');
 
   // Carved crumb groove & dark bevel edge on board top (y = 3)
   for (let z = cz - 22; z <= cz + 22; z += 1) {
     for (let x = cx - 22; x <= cx + 22; x += 1) {
       const r = Math.hypot(x - cx, z - cz);
       if (r >= 18.4 && r <= 19.3) {
-        g.set(x, 3, z, darkMaple(x, 3, z), 1);
+        g.set(x, 3, z, darkMaple(x, 3, z), 'timber');
       } else if (r > 20.2 && r <= 21.0) {
-        g.set(x, 3, z, darkMaple(x, 3, z), 1);
+        g.set(x, 3, z, darkMaple(x, 3, z), 'timber');
       }
     }
   }
 
   // Short rounded paddle handle extending along +X (x = 45..52, z = 19..27, y = 1..3)
-  g.box(44, 1, 19, 51, 3, 27, maple, 1);
-  g.ellipsoid(50.5, 2, 23, 2.2, 1.3, 3.8, maple, 1);
+  g.box(44, 1, 19, 51, 3, 27, maple, 'timber');
+  g.ellipsoid(50.5, 2, 23, 2.2, 1.3, 3.8, maple, 'timber');
   // Hanging hole through paddle handle
   g.clearBox(49, 1, 22, 50, 3, 24);
 }
@@ -216,7 +216,7 @@ function buildButterDishAndKnife(g, isLod1) {
       [8, 5.0],
     ],
     creamGlaze,
-    'glazed_ceramic'
+    'glaze'
   );
 
   // Hollow interior and fill with whipped salted butter swirl
@@ -230,10 +230,10 @@ function buildButterDishAndKnife(g, isLod1) {
             const h = hash01(x, y, z, 107);
             let col = h > 0.55 ? 0xfbe999 : h > 0.25 ? 0xf2d872 : 0xfff3b8;
             if (!isLod1 && y >= 8 && h > 0.84) col = 0xfaf8f2;
-            g.set(x, y, z, col, 'glazed_ceramic');
+            g.set(x, y, z, col, 'glaze');
           }
         } else if (y === 8 && r <= 5.1) {
-          g.set(x, y, z, slateRim, 'glazed_ceramic');
+          g.set(x, y, z, slateRim, 'glaze');
         }
       }
     }
@@ -251,12 +251,12 @@ function buildButterDishAndKnife(g, isLod1) {
     ],
     boxwood,
     0.7,
-    1
+    'timber'
   );
   // Wider spreader blade tip with tiny dab of whipped butter
-  g.box(42, 4, 8, 44, 4, 12, 0xd4a46a, 1);
-  g.set(42, 5, 9, 0xfae896, 'glazed_ceramic');
-  g.set(43, 5, 10, 0xf2d872, 'glazed_ceramic');
+  g.box(42, 4, 8, 44, 4, 12, 0xd4a46a, 'timber');
+  g.set(42, 5, 9, 0xfae896, 'glaze');
+  g.set(43, 5, 10, 0xf2d872, 'glaze');
 }
 
 function buildWheatStalks(g, isLod1) {
@@ -278,7 +278,7 @@ function buildWheatStalks(g, isLod1) {
 
   for (let si = 0; si < stalks.length; si += 1) {
     const st = stalks[si];
-    strand(g, st.stem, 0xc7963a, 0, 1);
+    strand(g, st.stem, 0xc7963a, 0, 'thatch');
 
     // Braided golden wheat ear kernels
     for (let k = 0; k < 6; k += 1) {
@@ -286,13 +286,13 @@ function buildWheatStalks(g, isLod1) {
       const kz = Math.round(st.headStart[2] + k * 1.45 * st.dz);
       const ky = Math.round(st.headStart[1] + (k % 2) * 0.4);
       const side = k % 2 === 0 ? 1 : -1;
-      g.set(kx, ky, kz, 0xe8be5e, 1);
-      g.set(kx + 1, ky, kz + side, 0xd4a342, 1);
-      g.set(kx, ky + 1, kz, 0xf2d27e, 1);
+      g.set(kx, ky, kz, 0xe8be5e, 'thatch');
+      g.set(kx + 1, ky, kz + side, 0xd4a342, 'thatch');
+      g.set(kx, ky + 1, kz, 0xf2d27e, 'thatch');
 
       // Fine golden wheat awns (LOD0 only)
       if (!isLod1 && k >= 2) {
-        g.set(kx + 2, ky + 1, kz + side, 0xdec06c, 1);
+        g.set(kx + 2, ky + 1, kz + side, 0xdec06c, 'thatch');
       }
     }
   }
@@ -301,6 +301,8 @@ function buildWheatStalks(g, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(54, 24, 48, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
   const cx = 26;
   const cz = 23;
 

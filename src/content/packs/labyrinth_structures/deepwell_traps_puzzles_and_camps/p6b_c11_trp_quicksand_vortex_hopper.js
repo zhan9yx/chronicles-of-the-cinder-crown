@@ -13,7 +13,7 @@
  *  - emissive_glow: four corner desert-amber hazard beacons and central chute depth-marker glow
  */
 
-import { grid, paint, lathe, relief, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { grid, paint, lathe, strand, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c11_trp_quicksand_vortex_hopper';
 
@@ -35,7 +35,7 @@ export const spec = Object.freeze({
   groundOffsetY: 0,
   semanticMaterials: Object.freeze([
     'ashlar',
-    'plaster',
+    'sand',
     'brass',
     'forged_metal',
     'timber',
@@ -125,8 +125,11 @@ export function build(id = entryId, ctx = {}) {
   g.box(44, 5, 44, 59, 6, 59, ironDark, 'forged_metal');
 
   // Decorative steppe geometric relief bands along all 4 exterior hopper faces
-  relief(g, 18, 16, 6, 68, 1, sandstoneDark);
-  relief(g, 18, 16, 97, 68, 1, sandstoneDark);
+  for (const rz of [6, 97]) {
+    for (let i = 0; i < 2; i += 1) {
+      strand(g, [[18 + i, 16 + i, rz + i], [86 - i, 16 + i, rz + i], [86 - i, 17 - i, rz + i], [18 + i, 17 - i, rz + i], [18 + i, 16 + i, rz + i]], sandstoneDark, 0, 'ashlar');
+    }
+  }
 
   // =========================================================================
   // 2. FOUR CORNER RIVETED BRONZE STANCHIONS & AMBER BEACONS (y = 0..41)
@@ -160,7 +163,7 @@ export function build(id = entryId, ctx = {}) {
       const sandFn = spiral > 0.35 ? sandBright : (spiral < -0.35 ? sandDeep : sandMid);
       for (let y = 9; y <= topY; y += 1) {
         if (g.get(x, y, z) === 0) {
-          g.set(x, y, z, sandFn(x, y, z), 'plaster');
+          g.set(x, y, z, sandFn(x, y, z), 'sand');
         }
       }
     }
@@ -191,10 +194,10 @@ export function build(id = entryId, ctx = {}) {
   g.box(68, 26, 95, 73, 30, 100, oakWood, 'timber');
 
   // Spilled golden sand drift piled flush on the ground beneath the South chute (y = 0..7)
-  g.ellipsoid(CX, 2, 99, 13, 4.5, 4.5, sandMid, 'plaster');
-  g.ellipsoid(CX - 3, 4, 99, 8, 3.0, 3.2, sandBright, 'plaster');
+  g.ellipsoid(CX, 2, 99, 13, 4.5, 4.5, sandMid, 'sand');
+  g.ellipsoid(CX - 3, 4, 99, 8, 3.0, 3.2, sandBright, 'sand');
   // Ensure bottom of sand drift stays flush at y >= 0
-  g.box(40, 0, 96, 64, 1, 102, sandDeep, 'plaster');
+  g.box(40, 0, 96, 64, 1, 102, sandDeep, 'sand');
 
   g.pruneFloatingVoxels?.({ policy: 'ground' });
   effectiveCtx?.inspectGrid?.(g, 'root');

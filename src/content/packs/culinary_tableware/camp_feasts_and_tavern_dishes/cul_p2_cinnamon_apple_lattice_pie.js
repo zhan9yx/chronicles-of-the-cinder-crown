@@ -73,7 +73,7 @@ function buildCeramicPieDish(g, pal) {
       [1, 16.4],
     ],
     pal.terracottaDark,
-    'glazed_ceramic'
+    'glaze'
   );
 
   // Inner cream ceramic floor at gy = 2
@@ -85,7 +85,7 @@ function buildCeramicPieDish(g, pal) {
       [2, 16.8],
     ],
     pal.creamGlaze,
-    'glazed_ceramic'
+    'glaze'
   );
 
   // Flared fluted terracotta exterior and cream interior walls (gy = 2..8)
@@ -118,7 +118,7 @@ function buildCeramicPieDish(g, pal) {
           } else {
             col = pal.terracottaMid(x, y, z);
           }
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -137,10 +137,10 @@ function buildCeramicPieDish(g, pal) {
         const z = CZ + dz;
         const isEdgeBand = r > rOut - 1.05;
         const col8 = isEdgeBand ? pal.terracottaMid(x, 8, z) : pal.creamRim(x, 8, z);
-        g.set(x, 8, z, col8, 'glazed_ceramic');
+        g.set(x, 8, z, col8, 'glaze');
         if (r >= 19.8) {
           const col9 = isEdgeBand ? pal.terracottaBright(x, 9, z) : pal.creamRim(x, 9, z);
-          g.set(x, 9, z, col9, 'glazed_ceramic');
+          g.set(x, 9, z, col9, 'glaze');
         }
       }
     }
@@ -176,7 +176,7 @@ function buildAppleFilling(g, pal, isLod1) {
         const sliceBand = Math.sin(dx * 0.72 + dz * 0.54 + h * 1.4);
 
         let col;
-        let mat = 'glazed_ceramic';
+        let mat = 'glaze';
         if (isSurface) {
           if (sliceBand > 0.42) {
             col = pal.appleChunkGold(x, y, z);
@@ -199,7 +199,7 @@ function buildAppleFilling(g, pal, isLod1) {
         const bubbleH = hash2D(x, z, 83);
         if (bubbleH > 0.91 && topY + 1 < GRID_H) {
           const bCol = bubbleH > 0.96 ? pal.syrupBubble(x, topY + 1, z) : pal.appleRuby(x, topY + 1, z);
-          g.set(x, topY + 1, z, bCol, 'glazed_ceramic');
+          g.set(x, topY + 1, z, bCol, 'glaze');
         }
       }
     }
@@ -238,7 +238,7 @@ function buildPastryCrustAndLattice(g, pal, isLod1) {
           // Subtle egg-wash sheen on toasted crimp crests
           if (y === 11 && hash2D(x, z, 29) > 0.55) {
             col = pal.eggWash(x, y, z);
-            mat = 'glazed_ceramic';
+            mat = 'glaze';
           }
         } else if (isInnerCrumb) {
           col = pal.crustButter(x, y, z);
@@ -309,7 +309,7 @@ function buildPastryCrustAndLattice(g, pal, isLod1) {
           // Amber egg-wash glaze on the raised lattice ridge
           if (hash2D(x, z, 61) > 0.42) {
             col = pal.eggWash(x, y, z);
-            mat = 'glazed_ceramic';
+            mat = 'glaze';
           } else {
             col = pal.crustButter(x, y, z);
           }
@@ -426,11 +426,11 @@ function buildSpiceGarnishAndBrassServer(g, pal, isLod1) {
     const bz = CZ - 11 - Math.round(i * 0.45);
     const halfSpan = Math.max(0, 2 - Math.floor(i * 0.45));
     for (let w = -halfSpan; w <= halfSpan; w += 1) {
-      g.set(bx, 11, bz + w, pal.brassBright(bx, 11, bz + w), 'glazed_ceramic');
+      g.set(bx, 11, bz + w, pal.brassBright(bx, 11, bz + w), 'brass');
     }
   }
   // Ornate stepped bolster collar
-  g.ellipsoid(CX + 18, 11, CZ - 13, 1.1, 0.9, 1.1, pal.brassMid, 'glazed_ceramic');
+  g.ellipsoid(CX + 18, 11, CZ - 13, 1.1, 0.9, 1.1, pal.brassMid, 'brass');
 
   // Gently arched vintage brass server handle extending along the outer rim
   strand(
@@ -443,15 +443,17 @@ function buildSpiceGarnishAndBrassServer(g, pal, isLod1) {
     ],
     pal.brassMid,
     0.75,
-    'glazed_ceramic'
+    'brass'
   );
   // Rounded brass finial knob at handle end
-  g.ellipsoid(CX + 23, 10, CZ - 19, 1.2, 0.9, 1.2, pal.brassBright, 'glazed_ceramic');
+  g.ellipsoid(CX + 23, 10, CZ - 19, 1.2, 0.9, 1.2, pal.brassBright, 'brass');
 }
 
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
 
   const pal = {
     terracottaMid: paint('glaze', 0xb85533),

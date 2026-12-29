@@ -5,9 +5,9 @@
  * (0.0125m) grain: layered radiating collar of 14 sculpted charred-black and crimson-gold hardened
  * flame-mane spikes fanning around a genuinely hollowed mane wreath (`g.clear()`), cradling a
  * central cracked volcanic-obsidian flame-core with incandescent molten fissures (`emissive_rune` +
- * `translucent_crystal`), twin forward-curving scorched-gold broken lion fangs (with a hollow
+ * `glass`), twin forward-curving scorched-gold broken lion fangs (with a hollow
  * chipped pulp tip via `g.clear()`), and a riveted scorched-bronze clamping cradle with twin hollow
- * anchor rings (`metallic_forged`), resting stably on y = 0, groundOffsetY = 0.
+ * anchor rings (`forged_metal`), resting stably on y = 0, groundOffsetY = 0.
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -73,7 +73,7 @@ const PAL = Object.freeze({
   maneFlame: 0xf56a1d,
   maneGold: 0xf7a828,
 
-  // Incandescent lava-vein core & molten fissures (emissive_rune / translucent_crystal)
+  // Incandescent lava-vein core & molten fissures (emissive_rune / glass)
   emberRed: 0xdc2626,
   emberOrange: 0xf97316,
   emberAmber: 0xfbbf24,
@@ -85,7 +85,7 @@ const PAL = Object.freeze({
   fangIvory: 0xe6cfa1,
   fangTip: 0xf7ebd2,
 
-  // Hunter's scorched forged-bronze clamping collar & rivets (metallic_forged)
+  // Hunter's scorched forged-bronze clamping collar & rivets (forged_metal)
   bronzeChar: 0x452b16,
   bronzeDark: 0x704822,
   bronzeMid: 0xa86f32,
@@ -168,11 +168,11 @@ function sweepFang(g, pts, rStart, rEnd, steps = 28, chipped = false) {
           if (chipped && u > 0.82 && dist <= rad - 0.6) {
             g.set(px, py, pz, PAL.emberOrange, 'emissive_rune');
           } else if (u < 0.22) {
-            g.set(px, py, pz, ((px + py) & 1) === 0 ? PAL.fangChar : PAL.charDeep, 1);
+            g.set(px, py, pz, ((px + py) & 1) === 0 ? PAL.fangChar : PAL.charDeep, 'plaster');
           } else if (u < 0.62) {
-            g.set(px, py, pz, ((px + py + pz) & 2) === 0 ? PAL.fangIvory : PAL.fangGold, 1);
+            g.set(px, py, pz, ((px + py + pz) & 2) === 0 ? PAL.fangIvory : PAL.fangGold, 'plaster');
           } else {
-            g.set(px, py, pz, u > 0.82 ? PAL.fangTip : PAL.fangIvory, 1);
+            g.set(px, py, pz, u > 0.82 ? PAL.fangTip : PAL.fangIvory, 'plaster');
           }
         }
       }
@@ -284,7 +284,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const py = Math.round(RING_Y + sa * s);
       for (let dz = -1; dz <= 1; dz += 1) {
         if (g.inBounds(px, py, CZ + dz)) {
-          g.set(px, py, CZ + dz, s < 10 ? PAL.brassBright : PAL.bronzeMid, 'metallic_forged');
+          g.set(px, py, CZ + dz, s < 10 ? PAL.brassBright : PAL.bronzeMid, 'forged_metal');
         }
       }
     }
@@ -316,12 +316,12 @@ export function build(idOrCtx = {}, maybeCtx) {
             : ((px + py + pz) % 2 === 0 ? PAL.emberAmber : PAL.emberOrange);
           g.set(px, py, pz, col, 'emissive_rune');
         } else if (isCrackGlow) {
-          g.set(px, py, pz, ((px + py) & 1) === 0 ? PAL.emberOrange : PAL.emberRed, 'translucent_crystal');
+          g.set(px, py, pz, ((px + py) & 1) === 0 ? PAL.emberOrange : PAL.emberRed, 'glass');
         } else {
           const col = d > CORE_R * 0.85
             ? (((px + py + pz) & 2) === 0 ? PAL.cinderSlate : PAL.charAsh)
             : PAL.charBlack;
-          g.set(px, py, pz, col, 1);
+          g.set(px, py, pz, col, 'stone');
         }
       }
     }
@@ -375,10 +375,10 @@ export function build(idOrCtx = {}, maybeCtx) {
       const col = isRivet
         ? PAL.brassBright
         : (isRim ? PAL.bronzeChar : ((Math.abs(dx) & 2) === 0 ? PAL.bronzeMid : PAL.bronzeDark));
-      g.set(px, y, zFront, col, 'metallic_forged');
-      g.set(px, y, zFront - 1, PAL.bronzeDark, 'metallic_forged');
-      g.set(px, y, zBack, col, 'metallic_forged');
-      g.set(px, y, zBack + 1, PAL.bronzeDark, 'metallic_forged');
+      g.set(px, y, zFront, col, 'forged_metal');
+      g.set(px, y, zFront - 1, PAL.bronzeDark, 'forged_metal');
+      g.set(px, y, zBack, col, 'forged_metal');
+      g.set(px, y, zBack + 1, PAL.bronzeDark, 'forged_metal');
     }
   }
 
@@ -386,7 +386,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (const side of [-1, 1]) {
     const rx = CX + side * 21;
     const ry = 5;
-    g.box(CX + side * 18, 4, CZ - 1, rx, 6, CZ + 1, PAL.bronzeDark, 'metallic_forged');
+    g.box(CX + side * 18, 4, CZ - 1, rx, 6, CZ + 1, PAL.bronzeDark, 'forged_metal');
     for (let dy = -3; dy <= 3; dy += 1) {
       for (let dz = -3; dz <= 3; dz += 1) {
         const r = Math.hypot(dy, dz);
@@ -395,7 +395,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (py < 0 || !g.inBounds(rx, py, pz)) continue;
         if (r >= 1.8 && r <= 3.3) {
           const col = r > 2.7 ? PAL.brassBright : ((dy + dz) & 1) === 0 ? PAL.bronzeMid : PAL.bronzeChar;
-          g.set(rx, py, pz, col, 'metallic_forged');
+          g.set(rx, py, pz, col, 'forged_metal');
         } else if (r < 1.8) {
           g.clear(rx, py, pz);
         }
@@ -428,10 +428,12 @@ export default Object.freeze({
 function _w7CraftPaint(g, defaultPreset = 'fur') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['fur'];
+  g._matIndexByKey = new Map([['fur', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === 'fur' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -281,18 +281,18 @@ function createPainters() {
 
 function buildSlattedCrate(g, P, x0, y0, z0, x1, y1, z1, bodyMat, openTop, isHighDetail) {
   // Base crate carcass
-  g.box(x0, y0, z0, x1, y1, z1, bodyMat);
+  g.box(x0, y0, z0, x1, y1, z1, bodyMat, 'timber');
 
   // Heavy perimeter corner posts & top/bottom framing rails
   for (const cx of [x0, x1 - 2]) {
     for (const cz of [z0, z1 - 2]) {
-      g.box(cx, y0, cz, cx + 2, y1, cz + 2, P.ashDark);
+      g.box(cx, y0, cz, cx + 2, y1, cz + 2, P.ashDark, 'timber');
     }
   }
-  g.box(x0, y0, z0, x1, y0 + 2, z0 + 1, P.ashDark);
-  g.box(x0, y0, z1 - 1, x1, y0 + 2, z1, P.ashDark);
-  g.box(x0, y1 - 2, z0, x1, y1, z0 + 1, P.ashDark);
-  g.box(x0, y1 - 2, z1 - 1, x1, y1, z1, P.ashDark);
+  g.box(x0, y0, z0, x1, y0 + 2, z0 + 1, P.ashDark, 'timber');
+  g.box(x0, y0, z1 - 1, x1, y0 + 2, z1, P.ashDark, 'timber');
+  g.box(x0, y1 - 2, z0, x1, y1, z0 + 1, P.ashDark, 'timber');
+  g.box(x0, y1 - 2, z1 - 1, x1, y1, z1, P.ashDark, 'timber');
 
   // Forged-iron L-corner reinforcement brackets at top & bottom corners
   for (const [ix0, ix1] of [[x0, x0 + 3], [x1 - 3, x1]]) {
@@ -305,16 +305,16 @@ function buildSlattedCrate(g, P, x0, y0, z0, x1, y1, z1, bodyMat, openTop, isHig
   if (isHighDetail) {
     // Horizontal slatted plank shadow seams along front/rear/side crate faces
     for (let sy = y0 + 6; sy <= y1 - 6; sy += 5) {
-      g.box(x0 + 3, sy, z0, x1 - 3, sy, z0, P.ashDark);
-      g.box(x0 + 3, sy, z1, x1 - 3, sy, z1, P.ashDark);
-      g.box(x0, sy, z0 + 3, x0, sy, z1 - 3, P.ashDark);
-      g.box(x1, sy, z0 + 3, x1, sy, z1 - 3, P.ashDark);
+      g.box(x0 + 3, sy, z0, x1 - 3, sy, z0, P.ashDark, 'timber');
+      g.box(x0 + 3, sy, z1, x1 - 3, sy, z1, P.ashDark, 'timber');
+      g.box(x0, sy, z0 + 3, x0, sy, z1 - 3, P.ashDark, 'timber');
+      g.box(x1, sy, z0 + 3, x1, sy, z1 - 3, P.ashDark, 'timber');
     }
-    // Corner iron rivet studs
+    // Corner brass rivet studs
     for (const rx of [x0 + 1, x1 - 1]) {
       for (const rz of [z0 + 1, z1 - 1]) {
-        g.set(rx, y0 + 1, rz, P.brassNail, MAT_METAL);
-        g.set(rx, y1 - 1, rz, P.brassNail, MAT_METAL);
+        g.set(rx, y0 + 1, rz, P.brassNail, 'brass');
+        g.set(rx, y1 - 1, rz, P.brassNail, 'brass');
       }
     }
   }
@@ -328,7 +328,7 @@ function buildSlattedCrate(g, P, x0, y0, z0, x1, y1, z1, bodyMat, openTop, isHig
 function buildPalletBaseAndAnchorRings(g, P, isHighDetail) {
   // Three moisture-proof dark-ash floor stringers resting strictly flush on Y = 0 (y = 0..4)
   for (const sx of [8, 52, 97]) {
-    g.box(sx, 0, 8, sx + 7, 4, 72, P.ashDark);
+    g.box(sx, 0, 8, sx + 7, 4, 72, P.ashDark, 'timber');
     if (isHighDetail) {
       g.box(sx, 0, 70, sx + 7, 3, 72, P.ironDark, MAT_METAL);
       g.box(sx, 0, 8, sx + 7, 3, 10, P.ironDark, MAT_METAL);
@@ -338,7 +338,7 @@ function buildPalletBaseAndAnchorRings(g, P, isHighDetail) {
   // Transverse slatted pine pallet deck boards (y = 5..7, x = 6..106)
   const deckStep = isHighDetail ? 7 : 10;
   for (let dz = 8; dz <= 68; dz += deckStep) {
-    g.box(6, 5, dz, 106, 7, Math.min(72, dz + 4), P.pineMain);
+    g.box(6, 5, dz, 106, 7, Math.min(72, dz + 4), P.pineMain, 'timber');
   }
 
   // Forged-iron lashing anchor rings bolted along pallet front & side edges
@@ -359,17 +359,17 @@ function buildPalletBaseAndAnchorRings(g, P, isHighDetail) {
 
 function buildFreightCatalogBoard(g, P, isHighDetail) {
   // Nailed freight catalog wooden signboard mounted on front of lower-left sealed crate (x = 24..48, y = 24..36, z = 64..65)
-  g.box(24, 24, 64, 48, 36, 64, P.ashDark);
-  g.box(25, 25, 65, 47, 35, 65, P.boardPale);
+  g.box(24, 24, 64, 48, 36, 64, P.ashDark, 'timber');
+  g.box(25, 25, 65, 47, 35, 65, P.boardPale, 'endgrain');
   if (isHighDetail) {
     // Corner brass nails & stenciled dark-ink freight catalog lines
-    g.set(25, 25, 65, P.brassNail, MAT_METAL);
-    g.set(47, 25, 65, P.brassNail, MAT_METAL);
-    g.set(25, 35, 65, P.brassNail, MAT_METAL);
-    g.set(47, 35, 65, P.brassNail, MAT_METAL);
-    g.box(28, 32, 65, 44, 32, 65, P.inkDark);
-    g.box(28, 29, 65, 41, 29, 65, P.inkDark);
-    g.box(28, 27, 65, 37, 27, 65, P.inkDark);
+    g.set(25, 25, 65, P.brassNail, 'brass');
+    g.set(47, 25, 65, P.brassNail, 'brass');
+    g.set(25, 35, 65, P.brassNail, 'brass');
+    g.set(47, 35, 65, P.brassNail, 'brass');
+    g.box(28, 32, 65, 44, 32, 65, P.inkDark, 'iron');
+    g.box(28, 29, 65, 41, 29, 65, P.inkDark, 'iron');
+    g.box(28, 27, 65, 37, 27, 65, P.inkDark, 'iron');
   }
 }
 
@@ -429,7 +429,7 @@ export function build(id = entryId, ctx = {}) {
 
   // 2. Sealed lower-left iron-cornered slatted crate with flat bare staging top (y = 8..44)
   buildSlattedCrate(g, P, 10, 8, 12, 62, 44, 64, P.pineMain, false, isHighDetail);
-  g.box(13, 44, 15, 59, 44, 61, P.pineWarm);
+  g.box(13, 44, 15, 59, 44, 61, P.pineWarm, 'timber');
   buildFreightCatalogBoard(g, P, isHighDetail);
 
   // 3. Staggered open-top empty right-side cedar slatted crate (genuinely hollowed via g.clearBox)

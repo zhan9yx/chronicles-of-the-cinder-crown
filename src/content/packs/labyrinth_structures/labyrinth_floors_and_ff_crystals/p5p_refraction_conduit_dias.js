@@ -128,7 +128,7 @@ function paintBrush(g, fx, fy, fz, rad, color, mat = 1) {
   }
 }
 
-function sweepCurve(g, pts, rStart, rEnd, colorFn, mat = 'metallic_forged', steps = 32) {
+function sweepCurve(g, pts, rStart, rEnd, colorFn, mat = 'forged_metal', steps = 32) {
   for (let s = 0; s <= steps; s += 1) {
     const u = s / steps;
     const segF = u * (pts.length - 1);
@@ -161,6 +161,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   // =========================================================================
   // 1. THREE-TIER STEPPED CIRCULAR CARVED STONE DAIS (y = 0..24, minY = 0)
@@ -177,7 +179,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const th = (deg * Math.PI) / 180;
     const px = Math.round(CX + 26.8 * Math.cos(th));
     const pz = Math.round(CZ + 26.8 * Math.sin(th));
-    g.set(px, 6, pz, deg % 30 === 0 ? PAL.brassBright : PAL.copperMid, 'metallic_forged');
+    g.set(px, 6, pz, deg % 30 === 0 ? PAL.brassBright : PAL.copperMid, 'forged_metal');
   }
 
   // Tier 2: Stepped slate-marble circular dais (y = 7..14, r = 22.5)
@@ -197,7 +199,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (d > r) continue;
         if (y === 19 || y === 20) {
           // Dark forged iron reinforcing belly band
-          g.set(CX + dx, y, CZ + dz, d > 17.8 ? PAL.ironMid : PAL.ironDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, d > 17.8 ? PAL.ironMid : PAL.ironDark, 'forged_metal');
           continue;
         }
         // Subtle vertical stone flutes around the drum exterior
@@ -239,20 +241,20 @@ export function build(idOrCtx = {}, maybeCtx) {
       if (d >= 15.6 && d <= 18.4) {
         // Outer warm-copper energy conduit track (metallic_forged)
         const col = d > 17.6 ? PAL.copperDark : (d > 16.4 ? PAL.copperBright : PAL.copperMid);
-        g.box(CX + dx, 24, CZ + dz, CX + dx, 25, CZ + dz, col, 'metallic_forged');
+        g.box(CX + dx, 24, CZ + dz, CX + dx, 25, CZ + dz, col, 'forged_metal');
       } else if (d >= 12.2 && d <= 14.0) {
         // Recessed glowing cyan mana conduit ring groove (emissive_rune)
         g.set(CX + dx, 24, CZ + dz, d > 12.8 && d < 13.4 ? PAL.whiteGlow : PAL.iceCyan, 'emissive_rune');
       } else if (d >= 8.4 && d <= 10.6) {
         // Inner forged-brass azimuth turntable rail
         const col = d > 9.6 ? PAL.brassBright : PAL.brassMid;
-        g.box(CX + dx, 24, CZ + dz, CX + dx, 25, CZ + dz, col, 'metallic_forged');
+        g.box(CX + dx, 24, CZ + dz, CX + dx, 25, CZ + dz, col, 'forged_metal');
       } else if (d <= 4.8) {
         // Central dark-iron emitter hub with glowing core
         if (d <= 2.2) {
           g.box(CX + dx, 24, CZ + dz, CX + dx, 25, CZ + dz, d < 1.2 ? PAL.whiteGlow : PAL.iceBright, 'emissive_rune');
         } else {
-          g.box(CX + dx, 24, CZ + dz, CX + dx, 25, CZ + dz, d > 3.8 ? PAL.brassMid : PAL.ironMid, 'metallic_forged');
+          g.box(CX + dx, 24, CZ + dz, CX + dx, 25, CZ + dz, d > 3.8 ? PAL.brassMid : PAL.ironMid, 'forged_metal');
         }
       } else {
         g.set(CX + dx, 24, CZ + dz, PAL.graniteDeep, 1);
@@ -264,7 +266,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const ang = (k * Math.PI) / 4;
     const px = Math.round(CX + Math.cos(ang) * 17.0);
     const pz = Math.round(CZ + Math.sin(ang) * 17.0);
-    g.box(px - 1, 25, pz - 1, px + 1, 27, pz + 1, k % 2 === 0 ? PAL.giltBright : PAL.brassMid, 'metallic_forged');
+    g.box(px - 1, 25, pz - 1, px + 1, 27, pz + 1, k % 2 === 0 ? PAL.giltBright : PAL.brassMid, 'forged_metal');
     if (k % 2 === 0) {
       g.set(px, 28, pz, PAL.iceCyan, 'emissive_rune');
     }
@@ -284,8 +286,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     // Copper-and-brass clamping foot shoe anchored onto conduit track
     const fx = Math.round(CX + ca * 14.5);
     const fz = Math.round(CZ + sa * 14.5);
-    g.box(fx - 2, 24, fz - 2, fx + 2, 27, fz + 2, PAL.copperDark, 'metallic_forged');
-    g.box(fx - 1, 27, fz - 1, fx + 1, 29, fz + 1, PAL.brassBright, 'metallic_forged');
+    g.box(fx - 2, 24, fz - 2, fx + 2, 27, fz + 2, PAL.copperDark, 'forged_metal');
+    g.box(fx - 1, 27, fz - 1, fx + 1, 29, fz + 1, PAL.brassBright, 'forged_metal');
 
     // Radial glowing rune conduit feeding from central hub to each tripod foot
     for (let r = 3; r <= 14; r += 0.7) {
@@ -304,7 +306,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       1.75,
       1.55,
       (s) => (s % 4 === 0 ? PAL.giltBright : (s % 2 === 0 ? PAL.brassBright : PAL.brassMid)),
-      'metallic_forged',
+      'forged_metal',
       30
     );
 
@@ -319,7 +321,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       1.1,
       1.05,
       (s) => (s % 3 === 0 ? PAL.copperBright : PAL.bronzeDark),
-      'metallic_forged',
+      'forged_metal',
       20
     );
 
@@ -331,8 +333,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     // Bolted bronze-and-gilt gimbal pivot housing at y = CY
     const jx = Math.round(CX + ca * GIMBAL_R);
     const jz = Math.round(CZ + sa * GIMBAL_R);
-    g.box(jx - 2, CY - 2, jz - 2, jx + 2, CY + 2, jz + 2, PAL.bronzeDark, 'metallic_forged');
-    g.box(jx - 1, CY - 1, jz - 1, jx + 1, CY + 1, jz + 1, PAL.giltBright, 'metallic_forged');
+    g.box(jx - 2, CY - 2, jz - 2, jx + 2, CY + 2, jz + 2, PAL.bronzeDark, 'forged_metal');
+    g.box(jx - 1, CY - 1, jz - 1, jx + 1, CY + 1, jz + 1, PAL.giltBright, 'forged_metal');
   }
 
   // Equatorial Forged-Brass Universal Gimbal Ring (r = 15.2, y = CY)
@@ -341,7 +343,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const rx = CX + GIMBAL_R * Math.cos(th);
     const rz = CZ + GIMBAL_R * Math.sin(th);
     const isGrad = deg % 15 === 0;
-    paintBrush(g, rx, CY, rz, isGrad ? 1.55 : 1.3, isGrad ? PAL.giltBright : PAL.brassMid, 'metallic_forged');
+    paintBrush(g, rx, CY, rz, isGrad ? 1.55 : 1.3, isGrad ? PAL.giltBright : PAL.brassMid, 'forged_metal');
   }
 
   // Central Forged-Brass & Iron Conduit Spindle rising from tabletop hub into prism base (y = 25..44)
@@ -353,7 +355,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (dx * dx + dz * dz > rad * rad) continue;
         const isRing = y === 31 || y === 36 || y === 42;
         const col = isRing ? PAL.giltBright : (y >= 40 ? PAL.brassBright : (y % 2 === 0 ? PAL.copperMid : PAL.ironMid));
-        g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+        g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
       }
     }
   }
@@ -364,11 +366,11 @@ export function build(idOrCtx = {}, maybeCtx) {
     const rx = CX - 13.8 * Math.cos(th);
     const ry = CY + 14.5 * Math.sin(th);
     const isTooth = deg % 12 === 0;
-    paintBrush(g, rx, ry, CZ, isTooth ? 1.45 : 1.15, isTooth ? PAL.giltBright : PAL.copperMid, 'metallic_forged');
+    paintBrush(g, rx, ry, CZ, isTooth ? 1.45 : 1.15, isTooth ? PAL.giltBright : PAL.copperMid, 'forged_metal');
   }
   // Cross-axle pins anchoring the prism waist directly to the equatorial gimbal ring
-  g.box(CX - 15, CY, CZ, CX + 15, CY, CZ, PAL.brassBright, 'metallic_forged');
-  g.box(CX, CY, CZ - 15, CX, CY, CZ + 15, PAL.bronzeDark, 'metallic_forged');
+  g.box(CX - 15, CY, CZ, CX + 15, CY, CZ, PAL.brassBright, 'forged_metal');
+  g.box(CX, CY, CZ - 15, CX, CY, CZ + 15, PAL.bronzeDark, 'forged_metal');
 
   // Forward Condenser Focusing Lens Ring on the front (+Z) of the gimbal ring
   const LENS_Z = CZ + 15;
@@ -376,7 +378,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const th = (deg * Math.PI) / 180;
     const lx = CX + 5.6 * Math.cos(th);
     const ly = CY + 5.6 * Math.sin(th);
-    paintBrush(g, lx, ly, LENS_Z, 1.15, deg % 45 === 0 ? PAL.giltBright : PAL.brassBright, 'metallic_forged');
+    paintBrush(g, lx, ly, LENS_Z, 1.15, deg % 45 === 0 ? PAL.giltBright : PAL.brassBright, 'forged_metal');
   }
   for (let dy = -4; dy <= 4; dy += 1) {
     for (let dx = -4; dx <= 4; dx += 1) {
@@ -385,7 +387,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       if (r <= 1.8) {
         g.set(CX + dx, CY + dy, LENS_Z, PAL.whiteGlow, 'emissive_rune');
       } else {
-        g.set(CX + dx, CY + dy, LENS_Z, r < 3.2 ? PAL.crystalWhite : PAL.iceCyan, 'translucent_crystal');
+        g.set(CX + dx, CY + dy, LENS_Z, r < 3.2 ? PAL.crystalWhite : PAL.iceCyan, 'glass');
       }
     }
   }
@@ -415,7 +417,7 @@ export function build(idOrCtx = {}, maybeCtx) {
 
         // Equatorial gilt-brass prism mounting bezel (y = 59..61 on outer rim)
         if (y >= 59 && y <= 61 && oct >= rad - 1.2) {
-          g.set(CX + dx, y, CZ + dz, y === 60 ? PAL.giltBright : PAL.brassMid, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, y === 60 ? PAL.giltBright : PAL.brassMid, 'forged_metal');
           continue;
         }
 
@@ -443,7 +445,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else {
           col = PAL.azureMid;
         }
-        g.set(CX + dx, y, CZ + dz, col, 'translucent_crystal');
+        g.set(CX + dx, y, CZ + dz, col, 'glass');
       }
     }
   }
@@ -460,8 +462,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     groundOffsetY: 0,
   });
   const prismG = grid(6, 6, 6, VS);
-  prismG.box(1, 1, 1, 4, 4, 4, PAL.giltBright, 'metallic_forged');
-  attachKineticNode(handle, 'refraction_prism_gimbal', prismG, [0, 1.24, 0], ctx?.lodLevel >= 1 ? 2 : 1, 'metallic_forged');
+  prismG.box(1, 1, 1, 4, 4, 4, PAL.giltBright, 'forged_metal');
+  attachKineticNode(handle, 'refraction_prism_gimbal', prismG, [0, 1.24, 0], ctx?.lodLevel >= 1 ? 2 : 1, 'forged_metal');
   return handle;
 }
 

@@ -41,8 +41,8 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'ashlar';
+const MAT_FORGED = 'forged_metal';
 
 // 19 阶风化灰白石灰岩、暖褐砂岩、灰浆碎石芯与古锻铁榫扣色板（全整数 RGB）
 const PAL = Object.freeze({

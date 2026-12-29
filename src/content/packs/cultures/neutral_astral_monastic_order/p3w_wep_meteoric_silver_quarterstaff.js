@@ -31,9 +31,11 @@ const DIM_Z = 44; // 0.352m grid span
 const CX = 22;
 const CZ = 22;
 
-const MAT_METAL = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_METAL = 'forged_metal';
+const MAT_CRYSTAL = 'glass';
 const MAT_RUNE = 'emissive_rune';
+const MAT_TIMBER = 'timber';
+const MAT_FABRIC = 'fabric';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.28, 1.888, 0.232]);
@@ -205,10 +207,10 @@ function sculptQuarterstaff(g) {
           if (isRuneStitch) {
             g.set(x, y, z, RUNE_BRIGHT, MAT_RUNE);
           } else if (isSeam) {
-            g.set(x, y, z, CLOTH_DEEP);
+            g.set(x, y, z, CLOTH_DEEP, MAT_FABRIC);
           } else {
             const c = pickPalette(CLOTH_PAL, 0.25 + n * 0.72);
-            g.set(x, y, z, c);
+            g.set(x, y, z, c, MAT_FABRIC);
           }
         } else {
           // Carved dark ebony wood with vertical grain and inlaid astral runes
@@ -224,7 +226,7 @@ function sculptQuarterstaff(g) {
             g.set(x, y, z, y % 2 === 0 ? RUNE_BRIGHT : RUNE_DEEP, MAT_RUNE);
           } else {
             const c = pickPalette(EBONY_PAL, grain * 0.65 + n * 0.35);
-            g.set(x, y, z, c);
+            g.set(x, y, z, c, MAT_TIMBER);
           }
         }
       }
@@ -285,10 +287,10 @@ function sculptQuarterstaff(g) {
         if (isRuneDot) {
           g.set(px, y, pz, RUNE_BRIGHT, MAT_RUNE);
         } else if (isEdge && i % 2 === 0) {
-          g.set(px, y, pz, CLOTH_SILVER_TRIM);
+          g.set(px, y, pz, CLOTH_SILVER_TRIM, MAT_FABRIC);
         } else {
           const n = hash3(px, y, pz);
-          g.set(px, y, pz, pickPalette(CLOTH_PAL, 0.2 + n * 0.75));
+          g.set(px, y, pz, pickPalette(CLOTH_PAL, 0.2 + n * 0.75), MAT_FABRIC);
         }
       }
     }
@@ -550,6 +552,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const assetId = typeof idOrCtx === 'string' ? idOrCtx : id;
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = [MAT_METAL];
+  g._matIndexByKey = new Map([[MAT_METAL, 1]]);
 
   sculptQuarterstaff(g);
   ctx.inspectGrid?.(g, 'root');

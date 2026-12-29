@@ -4,9 +4,9 @@
  * Hard-surface micro-voxel artisan workshop apparatus sculpted at VS = 0.025m (1/40m):
  * brick-and-stone furnace base grounded at y = 0 with a hollowed arched firebox and glowing ember bed
  * (emissive_glow), a riveted pot-bellied hammered red-copper alembic boiler with dome helmet and brass
- * pressure gauge (metallic_forged), a soaring swan-neck copper conduit feeding an open-frame helical
+ * pressure gauge (forged_metal), a soaring swan-neck copper conduit feeding an open-frame helical
  * condenser coil tower with a steam valve wheel, and a side receiving flask with a translucent crystal
- * glass shell (translucent_crystal) enclosing solid amber elixir micro-voxels on an oak stool.
+ * glass shell (glass) enclosing solid amber elixir micro-voxels on an oak stool.
  */
 
 import {
@@ -72,6 +72,8 @@ export const atomicSpec = Object.freeze({
 });
 
 export const furnishingMeta = Object.freeze({
+  defaultRecipe: 'herbal_distillate_elixir',
+  fluidContainers: Object.freeze([Object.freeze({ id: 'glass_receiving_flask', closedShell: true, initialMass: 0, initialVolumeLiters: 0, defaultRecipe: 'herbal_distillate_elixir' })]),
   category: 'artisan_machine',
   subcategory: 'alchemy_copper_still_tower',
   functionalSlotType: 'alchemy_distillation_station',
@@ -98,10 +100,10 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'stone';
+const MAT_FORGED = 'forged_metal';
 const MAT_GLOW = 'emissive_glow';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_CRYSTAL = 'glass';
 
 const PAL = Object.freeze({
   // Masonry furnace plinth & firebrick hearth
@@ -119,14 +121,14 @@ const PAL = Object.freeze({
   emberBright: 0xff7b1c,
   emberCore: 0xffc44d,
 
-  // Hammered red-copper alembic, swan-neck & condenser coil (metallic_forged)
+  // Hammered red-copper alembic, swan-neck & condenser coil (forged_metal)
   copperDark: 0x7d3b22,
   copperMid: 0xb55d38,
   copperBright: 0xd97d4e,
   copperSpec: 0xf0a675,
   patinaHint: 0x5c8276,
 
-  // Brass flanges, rivets, pressure gauge & iron frame (metallic_forged)
+  // Brass flanges, rivets, pressure gauge & iron frame (forged_metal)
   brassMid: 0xc29842,
   brassSpec: 0xe8c46b,
   ironDark: 0x262a30,
@@ -180,7 +182,7 @@ function buildFurnaceBase(g, isLod1, stonePaint, brickPaint, ironPaint) {
         const oct = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.72);
         if (oct > rad) continue;
         const col = y === 0 ? PAL.stoneDark : y === 3 ? PAL.stoneLight : stonePaint(fx + dx, y, CZ + dz);
-        setV(g, fx + dx, y, CZ + dz, col, MAT_SOLID);
+        setV(g, fx + dx, y, CZ + dz, col, 'ashlar');
       }
     }
   }
@@ -202,7 +204,7 @@ function buildFurnaceBase(g, isLod1, stonePaint, brickPaint, ironPaint) {
         } else {
           col = brickPaint(fx + dx, y, CZ + dz);
         }
-        setV(g, fx + dx, y, CZ + dz, col, MAT_SOLID);
+        setV(g, fx + dx, y, CZ + dz, col, 'ashlar');
       }
     }
   }
@@ -236,7 +238,7 @@ function buildFurnaceBase(g, isLod1, stonePaint, brickPaint, ironPaint) {
     }
   }
 
-  // Cast-iron arched firebox bezel & vertical draft grate bars (metallic_forged)
+  // Cast-iron arched firebox bezel & vertical draft grate bars (forged_metal)
   for (let y = 4; y <= 14; y += 1) {
     const archHalfW = y <= 9 ? 6 : Math.max(1, Math.round(6 - (y - 9) * 1.1));
     setV(g, fx - archHalfW, y, CZ + 11, ironPaint(fx - archHalfW, y, CZ + 11), MAT_FORGED);
@@ -272,7 +274,7 @@ function buildFurnaceBase(g, isLod1, stonePaint, brickPaint, ironPaint) {
       for (let dz = -2; dz <= 2; dz += 1) {
         const isWall = Math.abs(dx) === 2 || Math.abs(dz) === 2 || y <= 16;
         if (!isWall) continue;
-        setV(g, 9 + dx, y, CZ - 2 + dz, y === 32 ? PAL.ironDark : brickPaint(9 + dx, y, CZ - 2 + dz), y === 32 ? MAT_FORGED : MAT_SOLID);
+        setV(g, 9 + dx, y, CZ - 2 + dz, y === 32 ? PAL.ironDark : brickPaint(9 + dx, y, CZ - 2 + dz), y === 32 ? MAT_FORGED : 'ashlar');
       }
     }
   }
@@ -280,7 +282,7 @@ function buildFurnaceBase(g, isLod1, stonePaint, brickPaint, ironPaint) {
   for (let x = 11; x <= 14; x += 1) {
     for (let y = 15; y <= 20; y += 1) {
       for (let dz = -2; dz <= 2; dz += 1) {
-        setV(g, x, y, CZ - 2 + dz, brickPaint(x, y, CZ - 2 + dz), MAT_SOLID);
+        setV(g, x, y, CZ - 2 + dz, brickPaint(x, y, CZ - 2 + dz), 'ashlar');
       }
     }
   }
@@ -360,13 +362,13 @@ function buildCopperAlembicBoiler(g, isLod1, copperPaint, brassPaint, ironPaint)
         setV(g, 33 + dx, 47 + dy, CZ + 7, PAL.brassSpec, MAT_FORGED);
       } else {
         setV(g, 33 + dx, 47 + dy, CZ + 6, PAL.ironDark, MAT_FORGED);
-        setV(g, 33 + dx, 47 + dy, CZ + 7, PAL.gaugeFace, MAT_SOLID);
+        setV(g, 33 + dx, 47 + dy, CZ + 7, PAL.gaugeFace, 'plaster');
       }
     }
   }
   // Red gauge needle on the ivory dial face
-  setV(g, 33, 47, CZ + 7, PAL.gaugeNeedle, MAT_SOLID);
-  setV(g, 34, 48, CZ + 7, PAL.gaugeNeedle, MAT_SOLID);
+  setV(g, 33, 47, CZ + 7, PAL.gaugeNeedle, 'metal');
+  setV(g, 34, 48, CZ + 7, PAL.gaugeNeedle, 'metal');
 }
 
 /**
@@ -431,7 +433,7 @@ function buildSwanNeckAndCondenserTower(g, isLod1, copperPaint, brassPaint, iron
             y,
             CZ + oz + dz,
             isFootIron ? ironPaint(cx + ox + dx, y, CZ + oz + dz) : oakPaint(cx + ox + dx, y, CZ + oz + dz),
-            isFootIron ? MAT_FORGED : MAT_SOLID,
+            isFootIron ? MAT_FORGED : 'timber',
           );
         }
       }
@@ -444,9 +446,9 @@ function buildSwanNeckAndCondenserTower(g, isLod1, copperPaint, brassPaint, iron
         const isEdge = Math.abs(dx) >= 6 || Math.abs(dz) >= 6;
         if (sy === 8 && !isEdge) continue;
         if (sy === 21 && Math.hypot(dx, dz) > 9.4) continue;
-        setV(g, cx + dx, sy, CZ + dz, oakPaint(cx + dx, sy, CZ + dz), MAT_SOLID);
+        setV(g, cx + dx, sy, CZ + dz, oakPaint(cx + dx, sy, CZ + dz), 'timber');
         if (sy === 21) {
-          setV(g, cx + dx, 22, CZ + dz, Math.hypot(dx, dz) > 8.1 ? PAL.ironMid : PAL.oakLight, Math.hypot(dx, dz) > 8.1 ? MAT_FORGED : MAT_SOLID);
+          setV(g, cx + dx, 22, CZ + dz, Math.hypot(dx, dz) > 8.1 ? PAL.ironMid : PAL.oakLight, Math.hypot(dx, dz) > 8.1 ? MAT_FORGED : 'timber');
         }
       }
     }
@@ -523,7 +525,7 @@ function buildSwanNeckAndCondenserTower(g, isLod1, copperPaint, brassPaint, iron
 
 /**
  * 4. Side glass receiving flask on an oak stool (cx = 64, cz = CZ):
- * translucent_crystal glass shell enclosing a solid micro-voxel golden-amber elixir core,
+ * glass glass shell enclosing a solid micro-voxel golden-amber elixir core,
  * fed by the copper drip spout from the condenser coil.
  */
 function buildReceivingFlaskAndStool(g, copperPaint, brassPaint, ironPaint, oakPaint) {
@@ -551,8 +553,8 @@ function buildReceivingFlaskAndStool(g, copperPaint, brassPaint, ironPaint, oakP
   // Low 4-legged oak receiving stool grounded at y = 0..14
   for (const [ox, oz] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) {
     for (let y = 0; y <= 13; y += 1) {
-      setV(g, rx + ox, y, CZ + oz, y <= 1 ? PAL.oakDark : oakPaint(rx + ox, y, CZ + oz), MAT_SOLID);
-      setV(g, rx + ox + (ox > 0 ? -1 : 1), y, CZ + oz, oakPaint(rx + ox, y, CZ + oz), MAT_SOLID);
+      setV(g, rx + ox, y, CZ + oz, y <= 1 ? PAL.oakDark : oakPaint(rx + ox, y, CZ + oz), 'timber');
+      setV(g, rx + ox + (ox > 0 ? -1 : 1), y, CZ + oz, oakPaint(rx + ox, y, CZ + oz), 'timber');
     }
   }
   // Round oak stool top (y = 13..14) + iron flask cradle ring (y = 15..16)
@@ -560,8 +562,8 @@ function buildReceivingFlaskAndStool(g, copperPaint, brassPaint, ironPaint, oakP
     for (let dx = -6; dx <= 6; dx += 1) {
       const d = Math.hypot(dx, dz);
       if (d <= 6.2) {
-        setV(g, rx + dx, 13, CZ + dz, PAL.oakDark, MAT_SOLID);
-        setV(g, rx + dx, 14, CZ + dz, oakPaint(rx + dx, 14, CZ + dz), MAT_SOLID);
+        setV(g, rx + dx, 13, CZ + dz, PAL.oakDark, 'timber');
+        setV(g, rx + dx, 14, CZ + dz, oakPaint(rx + dx, 14, CZ + dz), 'timber');
       }
       if (d >= 4.2 && d <= 5.4) {
         setV(g, rx + dx, 15, CZ + dz, ironPaint(rx + dx, 15, CZ + dz), MAT_FORGED);
@@ -570,7 +572,7 @@ function buildReceivingFlaskAndStool(g, copperPaint, brassPaint, ironPaint, oakP
   }
 
   // Spherical alchemical receiving flask centered at (rx, 20.5, CZ), outer radius 5.4
-  // Outer translucent_crystal glass shell + solid micro-voxel amber elixir inside (y = 16..21)
+  // Outer translucent glass shell enclosing a dry empty interior cavity
   const fy = 20.5;
   const rOut = 5.4;
   for (let dy = -5; dy <= 5; dy += 1) {
@@ -582,14 +584,9 @@ function buildReceivingFlaskAndStool(g, copperPaint, brassPaint, ironPaint, oakP
         if (py < 15) continue;
 
         if (d >= rOut - 1.15) {
-          // Outer translucent crystal glass shell
+          // Outer translucent glass shell
           const col = dy > 2 ? PAL.glassRim : PAL.glassShell;
           setV(g, rx + dx, py, CZ + dz, col, MAT_CRYSTAL);
-        } else if (py <= 21) {
-          // Solid micro-voxel golden-amber elixir filling the lower half of the flask
-          const isGlowHeart = py >= 19 && d < 2.3;
-          const col = isGlowHeart ? PAL.amberGlow : py <= 17 ? PAL.amberDeep : PAL.amberMid;
-          setV(g, rx + dx, py, CZ + dz, col, isGlowHeart ? MAT_GLOW : MAT_SOLID);
         }
       }
     }

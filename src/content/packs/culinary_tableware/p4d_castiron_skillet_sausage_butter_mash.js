@@ -4,11 +4,11 @@
  * `c5_cul_castiron_skillet_sausage_butter_mash` (pack_c2_culinary_tableware_feasts).
  *
  * Sculpted Cast-Iron Skillet Sausage & Butter Mash (`铸铁煎锅香肠黄油土豆泥` / `Cast-Iron Skillet Sausage & Butter Mash`):
- * - Heavy round dark-walnut trivet grounded strictly flush at y = 0 (`matte_voxel`),
+ * - Heavy round dark-walnut trivet grounded strictly flush at y = 0 (`timber`),
  * supporting a seasoned matte-black cast-iron skillet with side pour spouts,
- * helper tab, and a long forged handle with teardrop hanging hole (`metallic_forged`).
+ * helper tab, and a long forged handle with teardrop hanging hole (`iron`).
  * - Filled with swirled creamy ivory-gold whipped buttered mashed potatoes and
- * a central glossy caramelized onion-gravy well (`glazed_ceramic`), crowned
+ * a central glossy caramelized onion-gravy well (`glaze`), crowned
  * with three plump seared coiled tavern pork sausages, bright chopped green
  * chives.
  */
@@ -97,7 +97,7 @@ function buildWalnutTrivet(g, pal, isLod1) {
       [2, 18.8],
     ],
     pal.walnutBase,
-    'matte_voxel',
+    'timber',
   );
 
   for (let dz = -20; dz <= 20; dz += 1) {
@@ -107,12 +107,12 @@ function buildWalnutTrivet(g, pal, isLod1) {
       const x = CX + dx;
       const z = CZ + dz;
       if (r >= 17.8) {
-        setSafe(g, x, 1, z, pal.walnutDark(x, 1, z), 'matte_voxel');
-        if (r <= 18.8) setSafe(g, x, 2, z, pal.walnutDark(x, 2, z), 'matte_voxel');
+        setSafe(g, x, 1, z, pal.walnutDark(x, 1, z), 'timber');
+        if (r <= 18.8) setSafe(g, x, 2, z, pal.walnutDark(x, 2, z), 'timber');
       } else if (!isLod1 && (Math.abs(dz) === 6 || Math.abs(dz) === 12)) {
-        setSafe(g, x, 2, z, pal.walnutDark(x, 2, z), 'matte_voxel');
+        setSafe(g, x, 2, z, pal.walnutDark(x, 2, z), 'timber');
       } else if (hash3(x, 2, z >> 2) > 0.72) {
-        setSafe(g, x, 2, z, pal.walnutLight(x, 2, z), 'matte_voxel');
+        setSafe(g, x, 2, z, pal.walnutLight(x, 2, z), 'timber');
       }
     }
   }
@@ -120,7 +120,7 @@ function buildWalnutTrivet(g, pal, isLod1) {
 
 /**
  * Sculpts the heavy cast-iron skillet with sloped walls, twin side pour spouts,
- * opposite helper tab, and long forged skillet handle (`metallic_forged`).
+ * opposite helper tab, and long forged skillet handle (`iron`).
  */
 function buildCastIronSkillet(g, pal) {
   // 1. Thick cast-iron skillet floor (gy = 3..4)
@@ -130,7 +130,7 @@ function buildCastIronSkillet(g, pal) {
     for (let dz = -span; dz <= span; dz += 1) {
       for (let dx = -span; dx <= span; dx += 1) {
         if (Math.hypot(dx, dz) > rOut) continue;
-        setSafe(g, CX + dx, y, CZ + dz, pal.ironDark(CX + dx, y, CZ + dz), 'metallic_forged');
+        setSafe(g, CX + dx, y, CZ + dz, pal.ironDark(CX + dx, y, CZ + dz), 'iron');
       }
     }
   }
@@ -151,7 +151,7 @@ function buildCastIronSkillet(g, pal) {
         const x = CX + dx;
         const z = CZ + dz;
         const col = y === 10 ? pal.ironEdge(x, y, z) : pal.ironBase(x, y, z);
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'iron');
       }
     }
   }
@@ -162,7 +162,7 @@ function buildCastIronSkillet(g, pal) {
       for (let x = 4; x <= 7; x += 1) {
         if (x === 4 && Math.abs(dz) === 3) continue;
         const col = y === 10 ? pal.ironEdge(x, y, CZ + dz) : pal.ironDark(x, y, CZ + dz);
-        setSafe(g, x, y, CZ + dz, col, 'metallic_forged');
+        setSafe(g, x, y, CZ + dz, col, 'iron');
       }
     }
   }
@@ -178,8 +178,8 @@ function buildCastIronSkillet(g, pal) {
       if (x >= 54 && x <= 56 && dz === 0) continue;
       if (x === 58 && Math.abs(dz) >= 2) continue;
       const z = CZ + dz;
-      setSafe(g, x, yBase, z, pal.ironDark(x, yBase, z), 'metallic_forged');
-      setSafe(g, x, yBase + 1, z, Math.abs(dz) >= hw - 0.8 ? pal.ironEdge(x, yBase + 1, z) : pal.ironBase(x, yBase + 1, z), 'metallic_forged');
+      setSafe(g, x, yBase, z, pal.ironDark(x, yBase, z), 'iron');
+      setSafe(g, x, yBase + 1, z, Math.abs(dz) >= hw - 0.8 ? pal.ironEdge(x, yBase + 1, z) : pal.ironBase(x, yBase + 1, z), 'iron');
     }
   }
 }
@@ -211,7 +211,7 @@ function buildMashAndSausages(g, pal, isLod1) {
         const col = isRidge
           ? pal.mashCreamLight(x, y, z)
           : (h > 0.62 ? pal.mashButterGold(x, y, z) : pal.mashIvory(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'plaster');
       }
 
       // Glossy caramelized onion-gravy pool filling the central crater well (r <= 5.4)
@@ -223,7 +223,7 @@ function buildMashAndSausages(g, pal, isLod1) {
           const col = isOnionBit
             ? pal.onionCaramel(x, y, z)
             : (h > 0.45 ? pal.gravyAmber(x, y, z) : pal.gravyDark(x, y, z));
-          setSafe(g, x, y, z, col, 'glazed_ceramic');
+          setSafe(g, x, y, z, col, 'glaze');
         }
       }
     }
@@ -232,7 +232,7 @@ function buildMashAndSausages(g, pal, isLod1) {
   // Melting golden butter pat nestled on the edge of the gravy well
   for (let dz = -1; dz <= 1; dz += 1) {
     for (let dx = -1; dx <= 1; dx += 1) {
-      setSafe(g, CX + 3 + dx, 11, CZ - 2 + dz, pal.butterMelt(CX + 3 + dx, 11, CZ - 2 + dz), 'glazed_ceramic');
+      setSafe(g, CX + 3 + dx, 11, CZ - 2 + dz, pal.butterMelt(CX + 3 + dx, 11, CZ - 2 + dz), 'glaze');
     }
   }
 
@@ -266,12 +266,12 @@ function buildMashAndSausages(g, pal, isLod1) {
             const z = Math.round(sz + dz);
             const isTopGloss = dy >= 1 && d > tubeR - 0.85 && !isSearBand;
             if (isSearBand && dy >= 0) {
-              setSafe(g, x, y, z, pal.sausageChar(x, y, z), 'matte_voxel');
+              setSafe(g, x, y, z, pal.sausageChar(x, y, z), 'fur');
             } else if (isTopGloss && hash3(x, y, z) > 0.45) {
-              setSafe(g, x, y, z, pal.sausageGlaze(x, y, z), 'glazed_ceramic');
+              setSafe(g, x, y, z, pal.sausageGlaze(x, y, z), 'glaze');
             } else {
               const col = hash3(x, y, z) > 0.5 ? pal.sausageRoast(x, y, z) : pal.sausageDeep(x, y, z);
-              setSafe(g, x, y, z, col, 'matte_voxel');
+              setSafe(g, x, y, z, col, 'fur');
             }
           }
         }
@@ -293,7 +293,7 @@ function buildMashAndSausages(g, pal, isLod1) {
     // Place chive speck right on the visible top surface
     for (let y = 14; y >= 9; y -= 1) {
       if (g.get(x, y, z) !== 0) {
-        setSafe(g, x, y + 1, z, i % 3 === 0 ? pal.chiveBright(x, y + 1, z) : pal.chiveGreen(x, y + 1, z), 'matte_voxel');
+        setSafe(g, x, y + 1, z, i % 3 === 0 ? pal.chiveBright(x, y + 1, z) : pal.chiveGreen(x, y + 1, z), 'foliage');
         break;
       }
     }
@@ -305,6 +305,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['iron'];
+  g._matIndexByKey = new Map([['iron', 1]]);
 
   const pal = {
     walnutBase: paint('timber', 0x5c3c24),
@@ -414,7 +416,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 22000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['iron', 'timber', 'plaster', 'fur', 'glaze', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

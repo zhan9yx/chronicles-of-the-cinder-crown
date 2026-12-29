@@ -221,7 +221,7 @@ function buildSlattedShelves(g, pal, isLod1) {
         } else if (isWeaveCross) {
           cFn = pal.linenWeave;
         }
-        g.set(x, topY, z, cFn(x, topY, z), 1);
+        g.set(x, topY, z, cFn(x, topY, z), 'fabric');
       }
     }
 
@@ -299,6 +299,8 @@ function buildBakeryCrestFinial(g, pal, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     // Carved dark-oak side standards & bakery crest

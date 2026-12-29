@@ -4,7 +4,7 @@
  * 纯硬质微体素精雕（VS = 1/128m），无水体/布料/植被。
  * 结构包含：贴地锻造秘银八角托座与四向抱爪（y=0 稳固着地）、宽翼独眼巨兽额骨（后颅腔经 g.clear() 精准挖空）、
  * 额座正中嵌于秘银眼眶内的巨大多面虹膜水晶独眼核（紫金虹膜光环 + 竖瞳 + 晶面角膜），
- * 以及额顶昂起的虹彩多棱折光独角与双侧小晶角（translucent_crystal + iridescent_scale + emissive_rune + metallic_forged），
+ * 以及额顶昂起的虹彩多棱折光独角与双侧小晶角（glass + glaze + emissive_rune + forged_metal），
  * 经 pruneFloatingVoxels({ policy: 'ground' }) 确保整体实心 6-连通落地。
  */
 
@@ -41,15 +41,15 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
-const MAT_IRID = 'iridescent_scale';
+const MAT_SOLID = 'plaster';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'glass';
+const MAT_IRID = 'glass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶秘银托座、独眼巨兽额骨、虹彩紫金瞳光、竖瞳黑曜与多棱折光晶角色板（全整数 RGB）
 const PAL = Object.freeze({
-  // 秘银托座与角箍（metallic_forged）
+  // 秘银托座与角箍（forged_metal）
   mithrilSpec: 0xf2f7ff,
   mithrilBright: 0xc8d6eb,
   mithrilMid: 0x8698b5,
@@ -61,12 +61,12 @@ const PAL = Object.freeze({
   browSlate: 0x5c5866,
   browDark: 0x33303d,
   pupilObsidian: 0x0d0b14,
-  // 多棱折光晶角外壳（translucent_crystal）
+  // 多棱折光晶角外壳（glass）
   crystalWhite: 0xeaf5ff,
   crystalCyan: 0x6ce8ff,
   crystalAmethyst: 0xa666ff,
   crystalViolet: 0x622bc9,
-  // 虹彩棱脊折光（iridescent_scale）
+  // 虹彩棱脊折光（glaze）
   iridTeal: 0x38e0c8,
   iridMagenta: 0xf05ee8,
   // 虹彩紫金瞳光与折光内芯（emissive_rune）
@@ -114,7 +114,7 @@ function buildMithrilBaseAndCyclopsBrow(g, cx, cz) {
           const col = y === 6 ? PAL.mithrilSpec : (y === 0 ? PAL.mithrilDeep : PAL.mithrilBright);
           setV(g, cx + dx, y, cz + dz, col, MAT_FORGED);
         } else {
-          setV(g, cx + dx, y, cz + dz, PAL.browDark, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, PAL.browDark, 'stone');
         }
       }
     }
@@ -232,18 +232,18 @@ function buildMonocularCrystalEye(g, cx, cz) {
         const inPupilRim = !inSlitPupil && Math.abs(dx) <= 1.85 * (1 - Math.abs(dy) / 5.4) && Math.abs(dy) <= 4.7 && dz >= 0;
 
         if (isOuterCornea && r2 > 0.48) {
-          // 外层透明棱面水晶角膜（translucent_crystal）
+          // 外层透明棱面水晶角膜（glass）
           const col = Math.abs(Math.sin(ang * 4)) < 0.16 ? PAL.crystalWhite : PAL.crystalAmethyst;
           setV(g, cx + dx, eyeY + dy, eyeZ + dz, col, MAT_CRYSTAL);
         } else if (inSlitPupil) {
           // 深邃黑曜竖瞳 + 左上高光晶点
           const isGlint = dx === 0 && dy >= 1 && dy <= 2 && dz >= 3;
-          setV(g, cx + dx, eyeY + dy, eyeZ + dz, isGlint ? PAL.irisWhiteGold : PAL.pupilObsidian, isGlint ? MAT_EMISSIVE : MAT_SOLID);
+          setV(g, cx + dx, eyeY + dy, eyeZ + dz, isGlint ? PAL.irisWhiteGold : PAL.pupilObsidian, isGlint ? MAT_EMISSIVE : 'stone');
         } else if (inPupilRim) {
           // 竖瞳边缘炽烈白金/金瞳光环（emissive_rune）
           setV(g, cx + dx, eyeY + dy, eyeZ + dz, Math.abs(dy) < 2.2 ? PAL.irisWhiteGold : PAL.irisGold, MAT_EMISSIVE);
         } else if (r2 < 0.62) {
-          // 内层放射状金紫虹膜（emissive_rune + iridescent_scale 丝纹）
+          // 内层放射状金紫虹膜（emissive_rune + glaze 丝纹）
           const ray = Math.sin(ang * 12);
           if (ray > 0.35) {
             setV(g, cx + dx, eyeY + dy, eyeZ + dz, PAL.irisGold, MAT_EMISSIVE);
@@ -313,7 +313,7 @@ function buildIridescentPrismHorn(g, cx, cz) {
         } else if (isRidge) {
           setV(g, cx + dx, py, pz + dz, ((Math.floor(i / 4) & 1) ? PAL.iridMagenta : PAL.iridTeal), MAT_IRID);
         } else {
-          // 多面虹彩折光切面（translucent_crystal）
+          // 多面虹彩折光切面（glass）
           const band = Math.sin(ang * 2 + t * 6.0);
           let col = PAL.crystalAmethyst;
           if (band > 0.6) col = PAL.crystalWhite;
@@ -385,13 +385,15 @@ export default {
   furnishingMeta,
 };
 
-function _w7CraftPaint(g, defaultPreset = 'metal') {
+function _w7CraftPaint(g, defaultPreset = 'plaster') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

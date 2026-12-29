@@ -10,7 +10,7 @@
  *    tenons, and dark walnut locking wedges.
  *  - Multi-strand twisted hemp tension cord looping over carved upper cheek horns, tensioned by
  *    a central carved hardwood windlass toggle stick resting against the stretcher.
- *  - Taut serrated blued-steel saw blade (`metallic_forged`) with honed bright saw teeth, brass
+ *  - Taut serrated blued-steel saw blade (`forged_metal`) with honed bright saw teeth, brass
  *    split-pin tangs, and turned brass-ferruled swivel handle knobs on both lower cheeks.
  */
 
@@ -28,7 +28,10 @@ const DIM_Y = 62;  // 0.372m grid span
 const DIM_Z = 14;  // 0.084m grid span
 const CZ = 7;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_THATCH = 'fabric';
+const MAT_FUR = 'fur';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.648, 0.348, 0.042]);
@@ -164,19 +167,19 @@ function buildTensionFrameSaw(g, lodLevel) {
           // Chamfer corners on outer Z faces for refined hand-planed feel
           if (Math.abs(dz) === hz && (x === x0 || x === x1) && y > 2 && y < 54) continue;
           const col = (Math.abs(dz) === hz) ? beechLight : (x === x0 || x === x1) ? beechDark : beechMid;
-          g.set(x, y, CZ + dz, col);
+          g.set(x, y, CZ + dz, col, 'timber');
         }
       }
     }
 
     // Protruding stretcher through-tenon & walnut locking wedge on outer cheek face
     const tx = cx + dir * 4;
-    g.box(tx, 27, CZ - 1, tx, 31, CZ + 1, beechDark);
-    g.box(tx, 29, CZ - 1, tx + dir, 30, CZ + 1, walnutWedge);
+    g.box(tx, 27, CZ - 1, tx, 31, CZ + 1, beechDark, 'timber');
+    g.box(tx, 29, CZ - 1, tx + dir, 30, CZ + 1, walnutWedge, 'timber');
 
     // Brass reinforcement escutcheon plate around lower swivel-pin bore (y = 4..8)
-    g.box(cx - 2, 4, CZ - 3, cx + 2, 8, CZ - 3, brassAged, MAT_METAL);
-    g.box(cx - 2, 4, CZ + 3, cx + 2, 8, CZ + 3, brassAged, MAT_METAL);
+    g.box(cx - 2, 4, CZ - 3, cx + 2, 8, CZ - 3, brassAged, MAT_BRASS);
+    g.box(cx - 2, 4, CZ + 3, cx + 2, 8, CZ + 3, brassAged, MAT_BRASS);
   }
 
   // ---------------------------------------------------------------------------
@@ -191,12 +194,12 @@ function buildTensionFrameSaw(g, lodLevel) {
       for (let dz = -2; dz <= 2; dz++) {
         if (Math.abs(dz) === 2 && (y === yBot || y === yTop)) continue;
         const col = (y === yTop) ? beechLight : (y === yBot) ? beechDark : beechMid;
-        g.set(x, y, CZ + dz, col);
+        g.set(x, y, CZ + dz, col, 'timber');
       }
     }
   }
   // Walnut wear-pad inlaid at center of stretcher where windlass toggle rests
-  g.box(MID_X - 3, 32, CZ - 1, MID_X + 3, 32, CZ + 1, walnutWedge);
+  g.box(MID_X - 3, 32, CZ - 1, MID_X + 3, 32, CZ + 1, walnutWedge, 'timber');
 
   // ---------------------------------------------------------------------------
   // 3. Top twisted hemp tension cord & carved wooden windlass toggle stick
@@ -207,13 +210,13 @@ function buildTensionFrameSaw(g, lodLevel) {
     const zOff = Math.round(twist * 0.8);
     const cordCol = (x % 3 === 0) ? hempDark : (x % 3 === 1) ? hempLight : hempMid;
     // Upper and lower twisted rope strands (kept 2x2 thick for unbroken LOD1)
-    g.box(x, 51, CZ - 1 + zOff, x, 52, CZ + zOff, cordCol);
-    g.box(x, 52, CZ - zOff, x, 53, CZ + 1 - zOff, (x % 2 === 0) ? hempLight : hempMid);
+    g.box(x, 51, CZ - 1 + zOff, x, 52, CZ + zOff, cordCol, MAT_THATCH);
+    g.box(x, 52, CZ - zOff, x, 53, CZ + 1 - zOff, (x % 2 === 0) ? hempLight : hempMid, MAT_THATCH);
   }
   // Hemp cord horn-wrap collars around upper cheeks
   for (const cx of [LEFT_X, RIGHT_X]) {
-    g.box(cx - 3, 50, CZ - 2, cx + 3, 53, CZ + 2, hempDark);
-    g.box(cx - 3, 51, CZ - 2, cx + 3, 52, CZ + 2, hempLight);
+    g.box(cx - 3, 50, CZ - 2, cx + 3, 53, CZ + 2, hempDark, MAT_THATCH);
+    g.box(cx - 3, 51, CZ - 2, cx + 3, 52, CZ + 2, hempLight, MAT_THATCH);
   }
 
   // Carved walnut & beech windlass toggle stick threaded through cord (y = 33..57)
@@ -222,14 +225,14 @@ function buildTensionFrameSaw(g, lodLevel) {
     const isTopKnob = y >= 54;
     const xw = isTopKnob ? 2 : 1;
     const col = isTopKnob ? walnutWedge : (y % 4 === 0 ? handleDark : handleWood);
-    g.box(MID_X - xw, y, CZ + 1, MID_X + xw, y, CZ + 3, col);
+    g.box(MID_X - xw, y, CZ + 1, MID_X + xw, y, CZ + 3, col, 'timber');
   }
   // Brass cap ferrule on windlass toggle tip & brass binding ring at cord pass-through
-  g.box(MID_X - 2, 56, CZ + 1, MID_X + 2, 57, CZ + 3, brassBright, MAT_METAL);
-  g.box(MID_X - 2, 51, CZ, MID_X + 2, 53, CZ + 3, brassAged, MAT_METAL);
+  g.box(MID_X - 2, 56, CZ + 1, MID_X + 2, 57, CZ + 3, brassBright, MAT_BRASS);
+  g.box(MID_X - 2, 51, CZ, MID_X + 2, 53, CZ + 3, brassAged, MAT_BRASS);
 
   // ---------------------------------------------------------------------------
-  // 4. Taut serrated blued-steel saw blade (`metallic_forged`, y = 3..8)
+  // 4. Taut serrated blued-steel saw blade (`forged_metal`, y = 3..8)
   // ---------------------------------------------------------------------------
   // Blade back & body kept 2 voxels thick in Z (CZ..CZ+1) so LOD1 `lodStep: 2` never breaks it
   for (let x = LEFT_X + 2; x <= RIGHT_X - 2; x++) {
@@ -245,7 +248,7 @@ function buildTensionFrameSaw(g, lodLevel) {
   }
   // Forged brass split-pin blade-holder tangs & locking pins at both blade ends
   for (const bx of [LEFT_X + 2, RIGHT_X - 4]) {
-    g.box(bx, 4, CZ - 1, bx + 2, 8, CZ + 2, brassBright, MAT_METAL);
+    g.box(bx, 4, CZ - 1, bx + 2, 8, CZ + 2, brassBright, MAT_BRASS);
     g.box(bx + 1, 5, CZ - 2, bx + 1, 7, CZ + 3, ironPin, MAT_METAL);
   }
 
@@ -256,7 +259,7 @@ function buildTensionFrameSaw(g, lodLevel) {
     // Brass thrust washer & knurled tension ferrule flush against outer cheek
     const f0 = cx + dir * 4;
     const f1 = cx + dir * 5;
-    g.box(Math.min(f0, f1), 3, CZ - 2, Math.max(f0, f1), 9, CZ + 2, brassBright, MAT_METAL);
+    g.box(Math.min(f0, f1), 3, CZ - 2, Math.max(f0, f1), 9, CZ + 2, brassBright, MAT_BRASS);
 
     // Turned pear-shaped swivel handle shaft extending outward (length = 9 voxels)
     for (let s = 6; s <= 13; s++) {
@@ -271,15 +274,15 @@ function buildTensionFrameSaw(g, lodLevel) {
           const col = isWrap
             ? ((s % 2 === 0) ? leatherGrip : handleDark)
             : ((s % 2 === 0) ? handleWood : handleDark);
-          g.set(hx, 6 + dy, CZ + dz, col);
+          g.set(hx, 6 + dy, CZ + dz, col, isWrap ? MAT_FUR : 'timber');
         }
       }
     }
     // Turned brass end-pommel knob cap
     const px0 = cx + dir * 14;
     const px1 = cx + dir * 15;
-    g.box(Math.min(px0, px1), 4, CZ - 2, Math.max(px0, px1), 8, CZ + 2, brassBright, MAT_METAL);
-    g.set(cx + dir * 15, 6, CZ, bronzeDark, MAT_METAL);
+    g.box(Math.min(px0, px1), 4, CZ - 2, Math.max(px0, px1), 8, CZ + 2, brassBright, MAT_BRASS);
+    g.set(cx + dir * 15, 6, CZ, bronzeDark, MAT_BRASS);
   }
 }
 
@@ -289,6 +292,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   buildTensionFrameSaw(g, lodLevel);
   ctx.inspectGrid?.(g, 'root');
 

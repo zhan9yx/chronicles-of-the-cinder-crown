@@ -8,7 +8,7 @@
  *   chisel-beveled leading edge with authentic hearth-scorched toasted rim, organic
  *   flour-dusting smudges, and a recessed golden wheat-sheaf relief carving.
  * - Turned round oak long handle with dual heat-insulated leather grip sleeves, riveted
- *   forged-brass anti-scald collar rings and neck ferrule (`metallic_forged`), and a
+ *   forged-brass anti-scald collar rings and neck ferrule (`forged_metal`), and a
  *   grounded handle butt at y = 0 with a brass-grommet hanging leather loop (no base).
  * - Exports strict AtomicSpec v1 `item` metadata with `display`, `surface`, and `cargo` mounts.
  */
@@ -48,7 +48,7 @@ export const atomicSpec = Object.freeze({
   }),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'timber') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -70,6 +70,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const P = {
     oakLight: coarsePaint('timber', 0xb08452, 4),
@@ -94,22 +96,22 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 1. GROUNDED HANDLE BUTT, BRASS GROMMET & HANGING LEATHER LOOP (y = 0..14)
   // =========================================================================
   // Flat rounded oak butt resting cleanly on y = 0..2 (minY === 0)
-  clampBox(g, CX - 2, 0, CZ - 2, CX + 2, 2, CZ + 2, P.oakDark);
+  clampBox(g, CX - 2, 0, CZ - 2, CX + 2, 2, CZ + 2, P.oakDark, 'timber');
   // Main turned round oak handle shaft (y = 3..94)
   for (let dz = -2; dz <= 2; dz += 1) {
     for (let dx = -2; dx <= 2; dx += 1) {
       if (Math.abs(dx) + Math.abs(dz) <= 3) {
-        clampBox(g, CX + dx, 3, CZ + dz, CX + dx, 94, CZ + dz, P.oakMid);
+        clampBox(g, CX + dx, 3, CZ + dz, CX + dx, 94, CZ + dz, P.oakMid, 'timber');
       }
     }
   }
   // Pierced hanging loop hole with forged brass grommet (y = 5..8)
-  clampBox(g, CX - 2, 4, CZ - 2, CX + 2, 9, CZ + 2, P.brassMid, 'metallic_forged');
+  clampBox(g, CX - 2, 4, CZ - 2, CX + 2, 9, CZ + 2, P.brassMid, 'brass');
   g.clearBox(CX - 1, 5, CZ - 2, CX + 1, 7, CZ + 2);
   // Looped hanging leather strap curving cleanly on +X side (above y = 2)
-  clampBox(g, CX + 2, 6, CZ, CX + 6, 7, CZ, P.leatherWarm);
-  clampBox(g, CX + 6, 3, CZ, CX + 7, 6, CZ, P.leatherDark);
-  clampBox(g, CX + 3, 2, CZ, CX + 6, 3, CZ, P.leatherWarm);
+  clampBox(g, CX + 2, 6, CZ, CX + 6, 7, CZ, P.leatherWarm, 'fur');
+  clampBox(g, CX + 6, 3, CZ, CX + 7, 6, CZ, P.leatherDark, 'fur');
+  clampBox(g, CX + 3, 2, CZ, CX + 6, 3, CZ, P.leatherWarm, 'fur');
 
   // =========================================================================
   // 2. DUAL HEAT-INSULATED LEATHER GRIPS & BRASS ANTI-SCALD COLLARS (y=16..96)
@@ -119,19 +121,19 @@ export function build(idOrCtx = {}, maybeCtx) {
     [58, 76],
   ]) {
     // Brass anti-scald heat-shield collars at both ends of each grip
-    clampBox(g, CX - 2, y0 - 2, CZ - 2, CX + 2, y0 - 1, CZ + 2, P.brassBright, 'metallic_forged');
-    clampBox(g, CX - 2, y1 + 1, CZ - 2, CX + 2, y1 + 2, CZ + 2, P.brassBright, 'metallic_forged');
+    clampBox(g, CX - 2, y0 - 2, CZ - 2, CX + 2, y0 - 1, CZ + 2, P.brassBright, 'brass');
+    clampBox(g, CX - 2, y1 + 1, CZ - 2, CX + 2, y1 + 2, CZ + 2, P.brassBright, 'brass');
     for (let y = y0; y <= y1; y += 2) {
       const col = Math.floor((y - y0) / 2) % 2 === 0 ? P.leatherTan : P.leatherWarm;
-      clampBox(g, CX - 2, y, CZ - 2, CX + 2, Math.min(y1, y + 1), CZ + 2, col);
+      clampBox(g, CX - 2, y, CZ - 2, CX + 2, Math.min(y1, y + 1), CZ + 2, col, 'fur');
     }
   }
 
   // Heavy forged-brass neck reinforcement ferrule locking handle to peel blade (y = 89..96)
-  clampBox(g, CX - 3, 89, CZ - 2, CX + 3, 95, CZ + 2, P.brassMid, 'metallic_forged');
-  clampBox(g, CX - 4, 94, CZ - 2, CX + 4, 96, CZ + 2, P.brassBright, 'metallic_forged');
-  clampBox(g, CX, 91, CZ - 2, CX, 92, CZ - 2, P.copperMid, 'metallic_forged');
-  clampBox(g, CX, 91, CZ + 2, CX, 92, CZ + 2, P.copperMid, 'metallic_forged');
+  clampBox(g, CX - 3, 89, CZ - 2, CX + 3, 95, CZ + 2, P.brassMid, 'brass');
+  clampBox(g, CX - 4, 94, CZ - 2, CX + 4, 96, CZ + 2, P.brassBright, 'brass');
+  clampBox(g, CX, 91, CZ - 2, CX, 92, CZ - 2, P.copperMid, 'brass');
+  clampBox(g, CX, 91, CZ + 2, CX, 92, CZ + 2, P.copperMid, 'brass');
 
   // =========================================================================
   // 3. WIDE FLAT BEVELED SCORCHED-OAK OVEN PEEL BLADE (y = 95..149)
@@ -159,12 +161,12 @@ export function build(idOrCtx = {}, maybeCtx) {
     const isFrontToast = y >= 143 && y < 147;
     const baseCol = isFrontScorch ? P.oakScorch : isFrontToast ? P.oakToast : P.oakLight;
 
-    clampBox(g, CX - halfW, y, zBack, CX + halfW, y, zFront, baseCol);
+    clampBox(g, CX - halfW, y, zBack, CX + halfW, y, zFront, baseCol, 'timber');
 
     // Subtle toasted/scorched side edges along paddle flanks
     if (y >= 106 && y < 147) {
-      clampBox(g, CX - halfW, y, zBack, CX - halfW + 1, y, zFront, P.oakToast);
-      clampBox(g, CX + halfW - 1, y, zBack, CX + halfW, y, zFront, P.oakToast);
+      clampBox(g, CX - halfW, y, zBack, CX - halfW + 1, y, zFront, P.oakToast, 'timber');
+      clampBox(g, CX + halfW - 1, y, zBack, CX + halfW, y, zFront, P.oakToast, 'timber');
     }
   }
 
@@ -173,28 +175,28 @@ export function build(idOrCtx = {}, maybeCtx) {
     const t = (y - 95) / 33;
     const rx = Math.max(1, Math.round(4 * (1 - t * 0.72)));
     const zExt = y <= 116 ? CZ - 3 : CZ - 2;
-    clampBox(g, CX - rx, y, zExt, CX + rx, y, CZ - 2, P.oakDark);
+    clampBox(g, CX - rx, y, zExt, CX + rx, y, CZ - 2, P.oakDark, 'timber');
   }
   // Forged-brass neck rivets securing blade shoulder
-  clampBox(g, CX - 5, 97, CZ - 1, CX - 4, 98, CZ + 1, P.brassBright, 'metallic_forged');
-  clampBox(g, CX + 4, 97, CZ - 1, CX + 5, 98, CZ + 1, P.brassBright, 'metallic_forged');
+  clampBox(g, CX - 5, 97, CZ - 1, CX - 4, 98, CZ + 1, P.brassBright, 'brass');
+  clampBox(g, CX + 4, 97, CZ - 1, CX + 5, 98, CZ + 1, P.brassBright, 'brass');
 
   // =========================================================================
   // 4. CARVED WHEAT-SHEAF RELIEF & ORGANIC FLOUR-DUSTING SMUDGES (+Z FACE)
   // =========================================================================
   // Carved artisan wheat-sheaf emblem (麦穗浮雕) on lower-center front face (y=107..127)
   // Central stem
-  clampBox(g, CX, 107, CZ + 1, CX, 126, CZ + 2, P.wheatGold);
+  clampBox(g, CX, 107, CZ + 1, CX, 126, CZ + 2, P.wheatGold, 'endgrain');
   // Symmetrical paired wheat-ear grains climbing the stalk
   for (const wy of [111, 115, 119, 123]) {
-    clampBox(g, CX - 4, wy, CZ + 1, CX - 2, wy + 1, CZ + 2, P.wheatGold);
-    clampBox(g, CX + 2, wy, CZ + 1, CX + 4, wy + 1, CZ + 2, P.wheatGold);
-    clampBox(g, CX - 5, wy + 1, CZ + 1, CX - 5, wy + 1, CZ + 1, P.wheatShade);
-    clampBox(g, CX + 5, wy + 1, CZ + 1, CX + 5, wy + 1, CZ + 1, P.wheatShade);
+    clampBox(g, CX - 4, wy, CZ + 1, CX - 2, wy + 1, CZ + 2, P.wheatGold, 'endgrain');
+    clampBox(g, CX + 2, wy, CZ + 1, CX + 4, wy + 1, CZ + 2, P.wheatGold, 'endgrain');
+    clampBox(g, CX - 5, wy + 1, CZ + 1, CX - 5, wy + 1, CZ + 1, P.wheatShade, 'endgrain');
+    clampBox(g, CX + 5, wy + 1, CZ + 1, CX + 5, wy + 1, CZ + 1, P.wheatShade, 'endgrain');
   }
   // Curved basal wheat leaves flanking stem base
-  clampBox(g, CX - 7, 108, CZ + 1, CX - 2, 109, CZ + 1, P.wheatShade);
-  clampBox(g, CX + 2, 108, CZ + 1, CX + 7, 109, CZ + 1, P.wheatShade);
+  clampBox(g, CX - 7, 108, CZ + 1, CX - 2, 109, CZ + 1, P.wheatShade, 'endgrain');
+  clampBox(g, CX + 2, 108, CZ + 1, CX + 7, 109, CZ + 1, P.wheatShade, 'endgrain');
 
   // Organic light flour-dusting smudges across working upper peel surface (y = 128..143)
   for (const [fx0, fy0, fx1, fy1, col] of [
@@ -204,7 +206,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     [CX + 10, 127, CX + 17, 137, P.flourPale],
     [CX - 4, 134, CX + 5, 138, P.flourDust],
   ]) {
-    clampBox(g, fx0, fy0, CZ + 1, fx1, fy1, CZ + 1, col);
+    clampBox(g, fx0, fy0, CZ + 1, fx1, fy1, CZ + 1, col, 'sand');
   }
 
   return finish(ITEM_ID, g, finishOpts, {

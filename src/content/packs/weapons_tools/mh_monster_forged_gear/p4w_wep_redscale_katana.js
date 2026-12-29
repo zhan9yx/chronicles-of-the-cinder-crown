@@ -38,9 +38,10 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_SCALE = 'iridescent_scale';
+const MAT_SOLID = 'silk';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_SCALE = 'scale';
 const MAT_RUNE = 'emissive_rune';
 
 // 22 阶猩红炎鳞、灼炎锻钢、暗橘火纹、赤铜与鎏金色板（全整数 RGB）
@@ -121,15 +122,15 @@ export function build(idOrCtx = {}, maybeCtx) {
           : isRim
           ? ((dx + y) % 2 === 0 ? PAL.goldBright : PAL.goldDeep)
           : PAL.copperDark;
-        setSafe(g, bx + dx, y, cz + dz, col, MAT_FORGED);
+        setSafe(g, bx + dx, y, cz + dz, col, MAT_BRASS);
       }
     }
   }
   // 刀首侧缘火焰金纹扣环（紧贴刀首侧壁无悬浮）
   const pomX = spineCurveX(2, cx);
   for (let dy = 1; dy <= 3; dy += 1) {
-    setSafe(g, pomX + 3, dy, cz, dy === 2 ? PAL.goldBright : PAL.goldMid, MAT_FORGED);
-    setSafe(g, pomX + 4, dy, cz, PAL.scaleCrimson, MAT_SOLID);
+    setSafe(g, pomX + 3, dy, cz, dy === 2 ? PAL.goldBright : PAL.goldMid, MAT_BRASS);
+    setSafe(g, pomX + 4, dy, cz, PAL.scaleCrimson, MAT_SCALE);
   }
 
   // ---------------------------------------------------------------------------
@@ -147,7 +148,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (isFuchi) {
           // 刀柄上端赤铜鎏金缘（fuchi）
           const col = y === 29 || Math.abs(dx) >= 2 ? PAL.goldMid : PAL.copperMid;
-          setSafe(g, bx + dx, y, cz + dz, col, MAT_FORGED);
+          setSafe(g, bx + dx, y, cz + dz, col, MAT_BRASS);
           continue;
         }
         // 黑红菱格柄卷（tsuka-ito）：外侧黑色丝带斜向交叉，露出的菱心为猩红鲛皮/赤鳞
@@ -155,7 +156,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const phaseB = ((y - dx * 2) % 6 + 6) % 6;
         const onMenuki = Math.abs(dz) >= 1 && Math.abs(dx) <= 1 && (y === 14 || y === 15 || y === 22 || y === 23);
         if (onMenuki && Math.abs(dz) === 2) {
-          setSafe(g, bx + dx, y, cz + dz, PAL.goldBright, MAT_FORGED);
+          setSafe(g, bx + dx, y, cz + dz, PAL.goldBright, MAT_BRASS);
         } else if (phaseA <= 1 || phaseB <= 1) {
           const wCol = (phaseA === 0 || phaseB === 0) ? PAL.wrapBlack : PAL.wrapCharcoal;
           setSafe(g, bx + dx, y, cz + dz, wCol, MAT_SOLID);
@@ -197,7 +198,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else {
           tCol = onScaleRing ? PAL.copperBright : PAL.copperDark;
         }
-        setSafe(g, tsubaX + dx, y, cz + dz, tCol, MAT_FORGED);
+        setSafe(g, tsubaX + dx, y, cz + dz, tCol, MAT_BRASS);
       }
     }
   }
@@ -210,8 +211,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     const px = tsubaX + Math.cos(ang) * rx;
     const pz = cz + Math.sin(ang) * rz;
     const col = a % 2 === 0 ? PAL.goldBright : PAL.copperBright;
-    setSafe(g, px, 29, pz, col, MAT_FORGED);
-    setSafe(g, px, 33, pz, col, MAT_FORGED);
+    setSafe(g, px, 29, pz, col, MAT_BRASS);
+    setSafe(g, px, 33, pz, col, MAT_BRASS);
   }
 
   // 鎏金刀鎺（habaki，紧箍刀根 y = 33..36）
@@ -221,7 +222,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const halfZ = dx <= -3 ? 1 : 2;
       for (let dz = -halfZ; dz <= halfZ; dz += 1) {
         const col = dx === 3 ? PAL.goldDeep : ((dx + y) & 1) === 0 ? PAL.goldBright : PAL.goldMid;
-        setSafe(g, bx + dx, y, cz + dz, col, MAT_FORGED);
+        setSafe(g, bx + dx, y, cz + dz, col, MAT_BRASS);
       }
     }
   }
@@ -337,10 +338,12 @@ export function build(idOrCtx = {}, maybeCtx) {
 function _w7CraftPaint(g, defaultPreset = 'scale') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

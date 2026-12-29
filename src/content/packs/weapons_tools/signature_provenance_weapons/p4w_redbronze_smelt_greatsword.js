@@ -40,8 +40,9 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'fur';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
 const MAT_RUNE = 'emissive_rune';
 
 // 19 阶高锡赤铜、乌钢重芯、深炉黄铜、熔核火纹与耐火石棉皮色板（全整数 RGB）
@@ -157,7 +158,7 @@ function buildCruciblePommel(g, cx, cz) {
         } else {
           col = PAL.redBronzeDeep;
         }
-        setV(g, x, y, z, col, MAT_FORGED);
+        setV(g, x, y, z, col, MAT_BRASS);
       }
     }
   }
@@ -171,7 +172,7 @@ function buildCruciblePommel(g, cx, cz) {
         if (dist > 2) continue;
         if (dist === 0) setV(g, x, y, zFace, PAL.emberCore, MAT_RUNE);
         else if (dist === 1) setV(g, x, y, zFace, PAL.emberBright, MAT_RUNE);
-        else setV(g, x, y, zFace, PAL.brassDeep, MAT_FORGED);
+        else setV(g, x, y, zFace, PAL.brassDeep, MAT_BRASS);
       }
     }
   }
@@ -198,9 +199,9 @@ function buildTwoHandGrip(g, cx, cz) {
         if (dx * dx + dz * dz > 1.04) continue;
 
         if (isWaistRing) {
-          setV(g, x, y, z, y === 23 ? PAL.brassBright : PAL.brassDeep, MAT_FORGED);
+          setV(g, x, y, z, y === 23 ? PAL.brassBright : PAL.brassDeep, MAT_BRASS);
         } else if (isEndCollar) {
-          setV(g, x, y, z, (y === 11 || y === 35) ? PAL.brassDeep : PAL.brassMid, MAT_FORGED);
+          setV(g, x, y, z, (y === 11 || y === 35) ? PAL.brassDeep : PAL.brassMid, MAT_BRASS);
         } else {
           // 耐火石棉皮条斜缠纹理
           const wrap = ((y + Math.round((x - cx) * 0.7)) % 4 + 4) % 4;
@@ -229,7 +230,7 @@ function buildFoundryCrossguard(g, cx, cz) {
         if (isCornerRivet) col = PAL.brassBright;
         else if (isFrame) col = PAL.redBronzeShadow;
         else if (Math.abs(z - cz) === 4) col = PAL.redBronzeMid;
-        setV(g, x, y, z, col, MAT_FORGED);
+        setV(g, x, y, z, col, MAT_BRASS);
       }
     }
   }
@@ -249,7 +250,7 @@ function buildFoundryCrossguard(g, cx, cz) {
         } else if (dx <= 2) {
           setV(g, x, y, zCore, PAL.emberMid, MAT_RUNE);
         } else {
-          setV(g, x, y, zCore, PAL.brassMid, MAT_FORGED);
+          setV(g, x, y, zCore, PAL.brassMid, MAT_BRASS);
         }
       }
     }
@@ -275,7 +276,7 @@ function buildFoundryCrossguard(g, cx, cz) {
         if (Math.abs(z - cz) >= 2) return PAL.redBronzeBright;
         return y >= 41 ? PAL.redBronzeMid : PAL.redBronzeDeep;
       },
-      MAT_FORGED,
+      MAT_BRASS,
       20
     );
   }
@@ -296,11 +297,11 @@ function buildRicassoAndParryHooks(g, cx, cz) {
         if (dx === hw && dz === hz) continue;
         if (y === 55 || y === 56) {
           // 半剑握段上端黄铜束箍
-          setV(g, x, y, z, dz === hz ? PAL.brassBright : PAL.brassMid, MAT_FORGED);
+          setV(g, x, y, z, dz === hz ? PAL.brassBright : PAL.brassMid, MAT_BRASS);
         } else if (dx === hw) {
           setV(g, x, y, z, PAL.steelLight, MAT_FORGED);
         } else if (dx === hw - 1 && dz === hz) {
-          setV(g, x, y, z, PAL.redBronzeDeep, MAT_FORGED);
+          setV(g, x, y, z, PAL.redBronzeDeep, MAT_BRASS);
         } else {
           const wrap = ((y + dx) % 3 + 3) % 3;
           setV(g, x, y, z, wrap === 0 ? PAL.asbestosDark : (wrap === 1 ? PAL.asbestosMid : PAL.asbestosLight), MAT_SOLID);
@@ -323,7 +324,7 @@ function buildRicassoAndParryHooks(g, cx, cz) {
       0.85,
       0.9,
       (x, y, z, t) => (t > 0.72 ? PAL.copperEdge : (t > 0.3 ? PAL.redBronzeBright : PAL.redBronzeMid)),
-      MAT_FORGED,
+      MAT_BRASS,
       16
     );
   }
@@ -377,17 +378,20 @@ function buildSmeltGreatswordBlade(g, cx, cz) {
         const adz = Math.abs(dz);
 
         let col = PAL.redBronzeMid;
-        let mat = MAT_FORGED;
+        let mat = MAT_BRASS;
 
         if (iw === 0 || adx === iw) {
           // 锻白高锡赤铜刃锋
           col = PAL.copperEdge;
+          mat = MAT_BRASS;
         } else if (fracX >= 0.74) {
           // 高锡赤铜宽刃坡
           col = (adz === 0 && (y & 3) === 0) ? PAL.copperEdge : PAL.redBronzeBright;
+          mat = MAT_BRASS;
         } else if (fracX >= 0.45) {
           // 赤铜包覆颊板与铆棱
           col = adz === maxDz ? PAL.redBronzeMid : PAL.redBronzeDeep;
+          mat = MAT_BRASS;
         } else if (inEmberChannel && adx === 0 && adz === maxDz) {
           // 导热火槽底壁暗红火脉（实心嵌入血槽）
           const pulse = (y % 6);
@@ -401,11 +405,14 @@ function buildSmeltGreatswordBlade(g, cx, cz) {
           mat = (y % 6 === 0) ? MAT_RUNE : MAT_FORGED;
         } else if (adx === 2 && inEmberChannel && adz === maxDz) {
           col = PAL.steelLight;
+          mat = MAT_FORGED;
         } else if (!inEmberChannel && adx === 0 && adz === maxDz) {
           // 剑尖中脊亮钢棱线
           col = PAL.steelLight;
+          mat = MAT_FORGED;
         } else {
           col = adz === maxDz ? PAL.steelMid : PAL.steelDark;
+          mat = MAT_FORGED;
         }
 
         setV(g, x, y, z, col, mat);
@@ -451,10 +458,12 @@ export default build;
 function _w7CraftPaint(g, defaultPreset = 'metal') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

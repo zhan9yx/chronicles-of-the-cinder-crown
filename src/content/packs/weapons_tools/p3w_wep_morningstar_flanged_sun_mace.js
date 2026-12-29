@@ -92,6 +92,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
 
   const P = {
     steelDark: coarsePaint('metal', 0x2f3540, 4),
@@ -113,16 +115,16 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 1. GROUNDED BRASS-RINGED POMMEL SPHERE (y = 0..12, minY === 0)
   // =========================================================================
   // Flat forged-brass pommel base foot resting cleanly at y = 0..1
-  fillDiscY(g, 0, 1, 2.8, P.goldDark, 'metallic_forged');
+  fillDiscY(g, 0, 1, 2.8, P.goldDark, 'brass');
   // Faceted counterweight pommel orb (y = 2..10)
-  fillDiscY(g, 2, 3, 3.8, P.steelMid, 'metallic_forged');
-  fillDiscY(g, 4, 4, 4.6, P.steelDark, 'metallic_forged');
+  fillDiscY(g, 2, 3, 3.8, P.steelMid, 'forged_metal');
+  fillDiscY(g, 4, 4, 4.6, P.steelDark, 'forged_metal');
   // Gleaming raised equatorial brass ring around pommel
-  fillDiscY(g, 5, 7, 5.2, P.goldBright, 'metallic_forged');
-  fillDiscY(g, 8, 9, 4.4, P.steelDark, 'metallic_forged');
-  fillDiscY(g, 10, 10, 3.6, P.steelMid, 'metallic_forged');
+  fillDiscY(g, 5, 7, 5.2, P.goldBright, 'brass');
+  fillDiscY(g, 8, 9, 4.4, P.steelDark, 'forged_metal');
+  fillDiscY(g, 10, 10, 3.6, P.steelMid, 'forged_metal');
   // Stepped brass collar entering grip
-  fillDiscY(g, 11, 12, 3.2, P.goldMid, 'metallic_forged');
+  fillDiscY(g, 11, 12, 3.2, P.goldMid, 'brass');
 
   // =========================================================================
   // 2. CRIMSON LEATHER GRIP, RONDEL GUARD & OCTAGONAL STEEL HAFT (y=13..82)
@@ -131,37 +133,37 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (let y = 13; y <= 40; y += 1) {
     const isWire = y === 19 || y === 26 || y === 33;
     if (isWire) {
-      fillOctaY(g, y, y, 3, 2, P.goldBright, 'metallic_forged');
+      fillOctaY(g, y, y, 3, 2, P.goldBright, 'brass');
     } else {
       const band = Math.floor((y - 13) / 2) % 3;
       const col = band === 0 ? P.crimsonMid : band === 1 ? P.crimsonDark : P.crimsonLight;
-      fillOctaY(g, y, y, 3, 2, col);
+      fillOctaY(g, y, y, 3, 2, col, 'fur');
     }
   }
 
   // Circular gilt-rimmed rondel hand guard (y = 41..44)
-  fillDiscY(g, 41, 41, 4.6, P.goldDark, 'metallic_forged');
-  fillDiscY(g, 42, 43, 6.2, P.goldBright, 'metallic_forged');
-  fillDiscY(g, 42, 43, 4.8, P.steelDark, 'metallic_forged');
-  fillDiscY(g, 44, 44, 4.2, P.goldMid, 'metallic_forged');
+  fillDiscY(g, 41, 41, 4.6, P.goldDark, 'brass');
+  fillDiscY(g, 42, 43, 6.2, P.goldBright, 'brass');
+  fillDiscY(g, 42, 43, 4.8, P.steelDark, 'forged_metal');
+  fillDiscY(g, 44, 44, 4.2, P.goldMid, 'brass');
 
   // Sleek octagonal forged-steel mace shaft (y = 45..78) with twin gilt collar nodes
-  fillOctaY(g, 45, 78, 3, 2, P.steelMid, 'metallic_forged');
+  fillOctaY(g, 45, 78, 3, 2, P.steelMid, 'forged_metal');
   // Twin decorative gilt node rings along shaft
-  fillOctaY(g, 56, 58, 3, 1, P.goldMid, 'metallic_forged');
-  fillOctaY(g, 57, 57, 4, 3, P.goldBright, 'metallic_forged');
-  fillOctaY(g, 69, 71, 3, 1, P.goldMid, 'metallic_forged');
-  fillOctaY(g, 70, 70, 4, 3, P.goldBright, 'metallic_forged');
+  fillOctaY(g, 56, 58, 3, 1, P.goldMid, 'brass');
+  fillOctaY(g, 57, 57, 4, 3, P.goldBright, 'brass');
+  fillOctaY(g, 69, 71, 3, 1, P.goldMid, 'brass');
+  fillOctaY(g, 70, 70, 4, 3, P.goldBright, 'brass');
   // Flared gilt-and-steel neck collar entering mace head (y = 78..82)
-  fillDiscY(g, 78, 79, 4.2, P.goldMid, 'metallic_forged');
-  fillDiscY(g, 80, 82, 5.0, P.steelDark, 'metallic_forged');
+  fillDiscY(g, 78, 79, 4.2, P.goldMid, 'brass');
+  fillDiscY(g, 80, 82, 5.0, P.steelDark, 'forged_metal');
 
   // =========================================================================
   // 3. SIX RADIATING SUNBURST GILT-STEEL FLANGES & CORE RUNES (y = 82..112)
   // =========================================================================
   // Central heavy steel mace core
-  fillDiscY(g, 82, 111, 4.5, P.steelDark, 'metallic_forged');
-  fillDiscY(g, 92, 102, 5.2, P.steelMid, 'metallic_forged');
+  fillDiscY(g, 82, 111, 4.5, P.steelDark, 'forged_metal');
+  fillDiscY(g, 92, 102, 5.2, P.steelMid, 'forged_metal');
 
   // Six symmetric sunburst flanges at 60-degree intervals (0, 60, 120, 180, 240, 300 deg)
   for (let k = 0; k < 6; k += 1) {
@@ -198,12 +200,12 @@ export function build(idOrCtx = {}, maybeCtx) {
           ? P.steelDark
           : P.steelLight;
 
-        clampBox(g, fx, y, fz, fx, y, fz, col, 'metallic_forged');
+        clampBox(g, fx, y, fz, fx, y, fz, col, isGiltTrim ? 'brass' : 'forged_metal');
         // Thicken inner structural flange base so it feels solid at both LOD0 & LOD1
         if (r <= maxR - 2) {
           const tx = Math.round(CX + cosA * r + perpX * 0.8);
           const tz = Math.round(CZ + sinA * r + perpZ * 0.8);
-          clampBox(g, tx, y, tz, tx, y, tz, isGiltTrim ? P.goldMid : P.steelMid, 'metallic_forged');
+          clampBox(g, tx, y, tz, tx, y, tz, isGiltTrim ? P.goldMid : P.steelMid, isGiltTrim ? 'brass' : 'forged_metal');
         }
       }
     }
@@ -220,22 +222,22 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 4. RISING-SUN CRIMSON-GOLD CRYSTAL CROWN & FINIAL SPIKE (y = 111..122)
   // =========================================================================
   // Stepped gilt sunburst chalice pedestal
-  fillDiscY(g, 111, 113, 5.6, P.goldMid, 'metallic_forged');
-  fillDiscY(g, 112, 113, 4.6, P.goldBright, 'metallic_forged');
+  fillDiscY(g, 111, 113, 5.6, P.goldMid, 'brass');
+  fillDiscY(g, 112, 113, 4.6, P.goldBright, 'brass');
   // Six raised gilt crown prongs gripping the sun crystal
   for (let k = 0; k < 6; k += 1) {
     const ang = (k * Math.PI) / 3;
     const px = Math.round(CX + Math.cos(ang) * 4.4);
     const pz = Math.round(CZ + Math.sin(ang) * 4.4);
-    clampBox(g, px, 113, pz, px, 116, pz, P.goldBright, 'metallic_forged');
+    clampBox(g, px, 113, pz, px, 116, pz, P.goldBright, 'brass');
   }
   // Thick luminous rising-sun crimson-gold crystal core (vivid at LOD0 & LOD1)
   fillDiscY(g, 113, 115, 3.2, P.sunCrimson, 'emissive_rune');
   fillDiscY(g, 116, 117, 2.8, P.sunOrange, 'emissive_rune');
   fillDiscY(g, 118, 119, 2.0, P.sunGold, 'emissive_rune');
   // Sharp gilt-steel helm-piercing top finial spike (y = 120..122)
-  clampBox(g, CX - 1, 120, CZ - 1, CX + 1, 120, CZ + 1, P.goldBright, 'metallic_forged');
-  clampBox(g, CX, 121, CZ, CX, 122, CZ, P.steelEdge, 'metallic_forged');
+  clampBox(g, CX - 1, 120, CZ - 1, CX + 1, 120, CZ + 1, P.goldBright, 'brass');
+  clampBox(g, CX, 121, CZ, CX, 122, CZ, P.steelEdge, 'forged_metal');
 
   return finish(ITEM_ID, g, finishOpts, {
     spec: {

@@ -104,7 +104,7 @@ function sculptCoreLimbsAndNocks(g) {
           let col = PAL.boneMid;
           if (tipFrac > 0.55) col = PAL.boneIvory;
           else if (dz <= 0) col = PAL.hornDark;
-          g.set(CX + dx, y, zc + dz, col);
+          g.set(CX + dx, y, zc + dz, col, 'plaster');
         }
       }
 
@@ -113,7 +113,7 @@ function sculptCoreLimbsAndNocks(g) {
         for (let dx = -2; dx <= 2; dx++) {
           for (let dz = -1; dz <= 2; dz++) {
             const col = (y === 9 || y === 104) ? PAL.windJade : PAL.bronzeGold;
-            g.set(CX + dx, y, zc + dz, col, (y === 9 || y === 104) ? undefined : 'metallic_forged');
+            g.set(CX + dx, y, zc + dz, col, (y === 9 || y === 104) ? 'emissive_rune' : 'brass');
           }
         }
       }
@@ -128,10 +128,10 @@ function sculptCoreLimbsAndNocks(g) {
           const isGrip = y >= 49 && y <= 63;
           if (isGrip) {
             const spiral = ((y + dx + dz) % 4 === 0) ? PAL.leatherWarm : PAL.leatherDark;
-            g.set(CX + dx, y, zc + dz, spiral);
+            g.set(CX + dx, y, zc + dz, spiral, 'fur');
           } else {
             const col = dz >= 1 ? PAL.steelBright : PAL.steelMid;
-            g.set(CX + dx, y, zc + dz, col, 'metallic_forged');
+            g.set(CX + dx, y, zc + dz, col, 'forged_metal');
           }
         }
       }
@@ -150,16 +150,16 @@ function sculptCoreLimbsAndNocks(g) {
         if (dz <= 0) {
           // Inner forged-steel wing-bone structural rib
           const steelCol = Math.abs(dx) <= 1 ? PAL.steelBright : PAL.steelDark;
-          g.set(CX + dx, y, zc + dz, steelCol, 'metallic_forged');
+          g.set(CX + dx, y, zc + dz, steelCol, 'forged_metal');
         } else if (dz === 1) {
           // Wind-rune inlaid mid-channel along the wing spine
           const isRune = Math.abs(dx) === 0 && (y % 5 === 0 || y % 5 === 1);
           const col = isRune ? PAL.windJade : (Math.abs(dx) <= 1 ? PAL.windTeal : PAL.featherDeep);
-          g.set(CX + dx, y, zc + dz, col);
+          g.set(CX + dx, y, zc + dz, col, isRune ? 'emissive_rune' : 'feather');
         } else {
           // Outer slate-grey carapace/feather base
           const col = Math.abs(dx) === 0 ? PAL.featherLight : PAL.featherMid;
-          g.set(CX + dx, y, zc + dz, col);
+          g.set(CX + dx, y, zc + dz, col, 'feather');
         }
       }
     }
@@ -191,22 +191,26 @@ function sculptPinionFeatherVanes(g) {
             const sweepBack = Math.floor(w * 0.65);
             const z = zFwd - sweepBack;
             let col = PAL.featherMid;
+            let mk = 'feather';
             if (w === 1) col = PAL.featherLight;
-            else if (w === halfW) col = frac > 0.65 ? PAL.windJade : PAL.featherEdge;
-            else if (frac < 0.25) col = PAL.featherDark;
-            g.set(x, y, z, col);
-            g.set(x, y, z - 1, w === halfW ? PAL.featherDeep : PAL.featherDark);
+            else if (w === halfW) {
+              col = frac > 0.65 ? PAL.windJade : PAL.featherEdge;
+              if (frac > 0.65) mk = 'emissive_rune';
+            } else if (frac < 0.25) col = PAL.featherDark;
+            g.set(x, y, z, col, mk);
+            g.set(x, y, z - 1, w === halfW ? PAL.featherDeep : PAL.featherDark, 'feather');
           }
         }
 
         // Raised forward central feather rachis crest
         const rachisCol = frac > 0.72 ? PAL.windJade : (frac > 0.35 ? PAL.featherEdge : PAL.steelBright);
-        g.set(CX, y, zFwd, rachisCol);
-        g.set(CX, y, zFwd - 1, PAL.featherLight);
+        const rachisMat = frac > 0.72 ? 'emissive_rune' : (frac > 0.35 ? 'feather' : 'forged_metal');
+        g.set(CX, y, zFwd, rachisCol, rachisMat);
+        g.set(CX, y, zFwd - 1, PAL.featherLight, 'feather');
         if (s <= 2) {
           // Solid root bridge into the limb core
           for (let z = zc + 1; z <= zFwd; z++) {
-            g.set(CX, y, z, PAL.steelMid, 'metallic_forged');
+            g.set(CX, y, z, PAL.steelMid, 'forged_metal');
           }
         }
       }
@@ -223,7 +227,7 @@ function sculptHawkBeakRiserGuard(g) {
     for (let dx = -3; dx <= 3; dx++) {
       for (let dz = -2; dz <= 3; dz++) {
         if (Math.abs(dx) === 3 && (dz === -2 || dz === 3)) continue;
-        g.set(CX + dx, bandY, zc + dz, col, 'metallic_forged');
+        g.set(CX + dx, bandY, zc + dz, col, 'brass');
       }
     }
   }
@@ -244,36 +248,36 @@ function sculptHawkBeakRiserGuard(g) {
         if (isTip) col = PAL.bronzeGold;
         else if (isCrest) col = PAL.steelBright;
         else if (Math.abs(dx) === taper) col = PAL.steelDark;
-        g.set(CX + dx, y, zc + dz, col, 'metallic_forged');
+        g.set(CX + dx, y, zc + dz, col, isTip ? 'brass' : 'forged_metal');
       }
     }
 
     // Hooked downward hawk beak tip at upper prow (y = 57..62)
     if (y >= 57 && y <= 61) {
       const zTip = zc + beakProj;
-      g.set(CX, y - 1, zTip, PAL.bronzeGold, 'metallic_forged');
-      g.set(CX, y - 2, zTip, PAL.bronzeDark, 'metallic_forged');
+      g.set(CX, y - 1, zTip, PAL.bronzeGold, 'brass');
+      g.set(CX, y - 2, zTip, PAL.bronzeDark, 'brass');
     }
   }
 
   // Inlaid jade-cyan hawk eyes on both sides of the sculpted riser head
   const zEye = Math.round(bowSpineZ(60)) + 4;
   for (const side of [-1, 1]) {
-    g.set(CX + side * 3, 60, zEye, PAL.windJade);
-    g.set(CX + side * 3, 61, zEye, PAL.windTeal);
-    g.set(CX + side * 3, 60, zEye - 1, PAL.bronzeGold, 'metallic_forged');
+    g.set(CX + side * 3, 60, zEye, PAL.windJade, 'emissive_rune');
+    g.set(CX + side * 3, 61, zEye, PAL.windTeal, 'emissive_rune');
+    g.set(CX + side * 3, 60, zEye - 1, PAL.bronzeGold, 'brass');
   }
 
   // Gilded bronze hawk-claw arrow rest shelf on the right (+X) cheek at y = 57..59
   const zShelf = Math.round(bowSpineZ(58)) + 2;
   for (let dx = 2; dx <= 5; dx++) {
-    g.set(CX + dx, 57, zShelf, PAL.bronzeGold, 'metallic_forged');
-    g.set(CX + dx, 57, zShelf + 1, PAL.bronzeDark, 'metallic_forged');
-    g.set(CX + dx, 58, zShelf, PAL.bronzeGold, 'metallic_forged');
+    g.set(CX + dx, 57, zShelf, PAL.bronzeGold, 'brass');
+    g.set(CX + dx, 57, zShelf + 1, PAL.bronzeDark, 'brass');
+    g.set(CX + dx, 58, zShelf, PAL.bronzeGold, 'brass');
   }
   // Upturned claw tip keeping the arrow seated
-  g.set(CX + 5, 59, zShelf, PAL.bronzeGold, 'metallic_forged');
-  g.set(CX + 5, 59, zShelf + 1, PAL.windJade);
+  g.set(CX + 5, 59, zShelf, PAL.bronzeGold, 'brass');
+  g.set(CX + 5, 59, zShelf + 1, PAL.windJade, 'emissive_rune');
 }
 
 function sculptBowstringAndNockBridges(g) {
@@ -283,12 +287,12 @@ function sculptBowstringAndNockBridges(g) {
     const z0 = Math.min(Z_STRING, zTip);
     const z1 = Math.max(Z_STRING, zTip);
     for (let z = z0; z <= z1; z++) {
-      g.set(CX, tipY, z, PAL.stringSinew);
-      g.set(CX, tipY + (tipY < 50 ? 1 : -1), z, z <= Z_STRING + 2 ? PAL.stringSinew : PAL.hornDark);
+      g.set(CX, tipY, z, PAL.stringSinew, 'fabric');
+      g.set(CX, tipY + (tipY < 50 ? 1 : -1), z, z <= Z_STRING + 2 ? PAL.stringSinew : PAL.hornDark, z <= Z_STRING + 2 ? 'fabric' : 'plaster');
     }
     // Wind-sinew loop wrapping around the nock groove
     for (let dx = -1; dx <= 1; dx++) {
-      g.set(CX + dx, tipY, Z_STRING, PAL.windJade);
+      g.set(CX + dx, tipY, Z_STRING, PAL.windJade, 'emissive_rune');
     }
   }
 
@@ -297,13 +301,13 @@ function sculptBowstringAndNockBridges(g) {
     const isServing = y >= 51 && y <= 63;
     const isNockRing = y === 57 || y === 58;
     if (isNockRing) {
-      g.set(CX, y, Z_STRING, PAL.bronzeGold, 'metallic_forged');
-      g.set(CX, y, Z_STRING + 1, PAL.bronzeGold, 'metallic_forged');
+      g.set(CX, y, Z_STRING, PAL.bronzeGold, 'brass');
+      g.set(CX, y, Z_STRING + 1, PAL.bronzeGold, 'brass');
     } else if (isServing) {
-      g.set(CX, y, Z_STRING, PAL.stringServe);
-      g.set(CX, y, Z_STRING + 1, PAL.stringServe);
+      g.set(CX, y, Z_STRING, PAL.stringServe, 'fabric');
+      g.set(CX, y, Z_STRING + 1, PAL.stringServe, 'fabric');
     } else {
-      g.set(CX, y, Z_STRING, PAL.stringSinew);
+      g.set(CX, y, Z_STRING, PAL.stringSinew, 'fabric');
     }
   }
 }
@@ -313,7 +317,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' ? idOrCtx : (ctx.id || id);
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const baseGrid = grid(W, H, D, VS);
+  baseGrid.materialKeys = ['feather'];
+  baseGrid._matIndexByKey = new Map([['feather', 1]]);
+  const g = _w7CraftPaint(baseGrid, 'feather');
 
   sculptCoreLimbsAndNocks(g);
   sculptPinionFeatherVanes(g);
@@ -338,7 +345,7 @@ function _w7CraftPaint(g, defaultPreset = 'feather') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

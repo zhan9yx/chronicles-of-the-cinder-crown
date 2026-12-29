@@ -135,7 +135,7 @@ function stampRoastedSandScorpion(g, cx, cz, yBase, dir, pal, isLod1) {
   // 1. Toasted bamboo skewer running cleanly through the scorpion body
   const skStart = [cx - 21 * dir, yBase + 1, cz];
   const skEnd = [cx + 19 * dir, yBase + 1, cz];
-  strand(g, [skStart, skEnd], pal.bamboo, 0.55);
+  strand(g, [skStart, skEnd], pal.bamboo, 0.55, 'timber');
   // Subtle toasted dark bamboo grip end
   g.box(
     Math.round(cx - 21 * dir),
@@ -144,7 +144,8 @@ function stampRoastedSandScorpion(g, cx, cz, yBase, dir, pal, isLod1) {
     Math.round(cx - 18 * dir),
     yBase + 1,
     cz,
-    pal.bambooChar
+    pal.bambooChar,
+    'timber'
   );
 
   // 2. Articulated segmented roasted carapace & mesosoma (7 overlapping tergite plates)
@@ -336,16 +337,23 @@ function stampMintYogurtCup(g, cx, cz, pal, isLod1) {
   }
 
   // Fresh green mint leaf garnish perched atop the yogurt
-  strand(g, [[cx - 2, 10, cz], [cx, 11, cz], [cx + 2, 10, cz + 1]], pal.mintGreen, 0.7);
+  strand(g, [[cx - 2, 10, cz], [cx, 11, cz], [cx + 2, 10, cz + 1]], pal.mintGreen, 0.7, 'foliage');
   if (!isLod1) {
-    g.set(cx, 11, cz - 1, pal.mintBright(cx, 11, cz - 1));
-    g.set(cx + 1, 11, cz, pal.mintBright(cx + 1, 11, cz));
+    g.set(cx, 11, cz - 1, pal.mintBright(cx, 11, cz - 1), 'foliage');
+    g.set(cx + 1, 11, cz, pal.mintBright(cx + 1, 11, cz), 'foliage');
   }
 }
 
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(64, 22, 50, VS);
+  g.materialKeys = ['tile'];
+  g._matIndexByKey = new Map([['tile', 1]]);
+  let activeMat = 'tile';
+  const _origSet = g.set.bind(g);
+  const _origEllipsoid = g.ellipsoid.bind(g);
+  g.set = (x, y, z, c, m) => _origSet(x, y, z, c, m === undefined || m === 1 ? activeMat : m);
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, c, m) => _origEllipsoid(cx, cy, cz, rx, ry, rz, c, m === undefined || m === 1 ? activeMat : m);
 
   const pal = {
     terraFoot: paint('ashlar', 0x995834),
@@ -355,13 +363,13 @@ export function build(id = entryId, ctx = {}) {
     turqMid: paint('glaze', 0x268f94),
     turqBright: paint('glaze', 0x45bab8),
     breadBase: paint('plaster', 0xdfb97a),
-    breadWarm: paint('glaze', 0xc99a54),
+    breadWarm: paint('plaster', 0xc99a54),
     breadChar: paint('ashlar', 0x4a2914),
     bamboo: paint('timber', 0xd6b672),
     bambooChar: paint('timber', 0x7d572a),
-    scorpAmber: paint('glaze', 0xc94b1a),
-    scorpCrimson: paint('glaze', 0x992610),
-    scorpHighlight: paint('glaze', 0xe87b2c),
+    scorpAmber: paint('scale', 0xc94b1a),
+    scorpCrimson: paint('scale', 0x992610),
+    scorpHighlight: paint('scale', 0xe87b2c),
     scorpChar: paint('ashlar', 0x4a160a),
     cuminDust: paint('plaster', 0xa87628),
     paprikaRed: paint('plaster', 0xd43818),
@@ -369,7 +377,7 @@ export function build(id = entryId, ctx = {}) {
     chiliRed: paint('glaze', 0xc91e16),
     chiliChar: paint('ashlar', 0x3b120c),
     chiliStem: paint('silk', 0x396324),
-    limeRind: paint('glaze', 0x2f7d24),
+    limeRind: paint('silk', 0x2f7d24),
     limePith: paint('plaster', 0xdfedd1),
     limePulp: paint('glaze', 0x8fd142),
     yogurtWhite: paint('plaster', 0xf7f5eb),
@@ -379,9 +387,11 @@ export function build(id = entryId, ctx = {}) {
   };
 
   // 1. Grounded sun-baked ochre terracotta desert platter with geometric turquoise rim
+  activeMat = 'tile';
   stampDesertTerracottaPlatter(g, 31.5, 24.5, pal);
 
   // 2. Bed of blistered flatbread
+  activeMat = 'plaster';
   stampBlisteredFlatbread(g, 28.5, 23.5, pal, isLod1);
 
   // 3. Charred red chili peppers tucked around the flatbread
@@ -391,20 +401,23 @@ export function build(id = entryId, ctx = {}) {
     [[29, 6, 37], [35, 7, 38], [40, 6, 37]],
   ];
   for (const pts of chilies) {
-    strand(g, pts, pal.chiliRed, 0.8);
-    g.set(Math.round(pts[1][0]), Math.round(pts[1][1] + 1), Math.round(pts[1][2]), pal.chiliChar(pts[1][0], pts[1][1], pts[1][2]));
-    g.set(Math.round(pts[0][0]), Math.round(pts[0][1]), Math.round(pts[0][2]), pal.chiliStem(pts[0][0], pts[0][1], pts[0][2]));
+    strand(g, pts, pal.chiliRed, 0.8, 'foliage');
+    g.set(Math.round(pts[1][0]), Math.round(pts[1][1] + 1), Math.round(pts[1][2]), pal.chiliChar(pts[1][0], pts[1][1], pts[1][2]), 'foliage');
+    g.set(Math.round(pts[0][0]), Math.round(pts[0][1]), Math.round(pts[0][2]), pal.chiliStem(pts[0][0], pts[0][1], pts[0][2]), 'foliage');
   }
 
   // 4. Two crisp roasted crimson-amber desert sand scorpions on bamboo skewers
+  activeMat = 'scale';
   stampRoastedSandScorpion(g, 29, 17, 6, 1, pal, isLod1);
   stampRoastedSandScorpion(g, 26, 29, 6, -1, pal, isLod1);
 
   // 5. Two fresh green lime wedges tucked along the front-left of the platter
+  activeMat = 'foliage';
   stampLimeWedge(g, 16, 6, 36, 0.55, pal);
   stampLimeWedge(g, 24, 6, 39, -0.25, pal);
 
   // 6. Cooling mint yogurt dip cup on the front-right of the platter
+  activeMat = 'glaze';
   stampMintYogurtCup(g, 49, 32, pal, isLod1);
 
   const handle = finish(id, g, ctx, {

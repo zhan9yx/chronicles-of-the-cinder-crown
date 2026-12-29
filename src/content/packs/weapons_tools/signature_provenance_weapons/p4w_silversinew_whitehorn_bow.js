@@ -40,8 +40,14 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'plaster';
+const MAT_WOOD = 'timber';
+const MAT_LACQUER = 'glaze';
+const MAT_LEATHER = 'fur';
+const MAT_FEATHER = 'feather';
+const MAT_SILK = 'silk';
+const MAT_BRASS = 'brass';
+const MAT_FORGED = 'forged_metal';
 const MAT_RUNE = 'emissive_rune';
 
 // 19 阶雪白盘羊角、朱红牛筋漆、草原鎏金、脉银弦镞、鞍革缠柄与桦木胎骨色板（全整数 RGB）
@@ -54,11 +60,11 @@ const PAL = Object.freeze({
   lacquerBright: 0xe35644,
   lacquerMid: 0xc93b2b,
   lacquerDeep: 0x802117,
-  // 草原鎏金箍环与桥耳饰（metallic_forged）
+  // 草原鎏金箍环与桥耳饰（brass）
   goldBright: 0xf2ca66,
   goldMid: 0xd9a838,
   goldDeep: 0x8c681c,
-  // 脉银混编弓弦与破甲箭镞（metallic_forged / emissive_rune）
+  // 脉银混编弓弦与破甲箭镞（forged_metal / emissive_rune）
   silverGlow: 0xe8f3ff,
   silverBright: 0xdbe8f7,
   silverMid: 0xa9bfd9,
@@ -173,7 +179,7 @@ function buildWhitehornSiyah(g, cx, yBase, dir) {
           const r2 = dx * dx + dz * dz;
           if (r2 >= 0.55 && r2 <= 1.12) {
             const col = step === 9 ? PAL.goldBright : (step === 8 ? PAL.goldMid : PAL.goldDeep);
-            setV(g, x, y, z, col, MAT_FORGED);
+            setV(g, x, y, z, col, MAT_BRASS);
           }
         }
       }
@@ -230,24 +236,28 @@ function buildReflexedHornLimbs(g, cx) {
         if (dx * dx + dz * dz > 1.08) continue;
 
         let col = PAL.birchMid;
-        let mat = MAT_SOLID;
+        let mat = MAT_WOOD;
         if (z < zC - 0.4) {
           // 弓腹(-z)：雪白盘羊角厚层
           col = z <= zLo ? PAL.hornShadow : (Math.abs(x - cx) <= 1 ? PAL.hornBright : PAL.hornMid);
+          mat = MAT_SOLID;
         } else if (z > zC + 0.55) {
           // 弓背(+z)：朱红与深朱牛筋防潮漆纹
           const band = ((y >> 2) & 3);
           if (band === 0 && Math.abs(x - cx) <= 1) {
             col = PAL.goldMid;
-            mat = MAT_FORGED;
+            mat = MAT_BRASS;
           } else if (band === 1 || band === 2) {
             col = z >= zHi ? PAL.lacquerBright : PAL.lacquerMid;
+            mat = MAT_LACQUER;
           } else {
             col = PAL.lacquerDeep;
+            mat = MAT_LACQUER;
           }
         } else {
           // 中央桦木胎骨夹层
           col = ((y + x) & 1) === 0 ? PAL.birchLight : PAL.birchDark;
+          mat = MAT_WOOD;
         }
         setV(g, x, y, z, col, mat);
       }
@@ -260,7 +270,7 @@ function buildReflexedHornLimbs(g, cx) {
         for (let z = Math.floor(zC - 3.2); z <= Math.ceil(zC + 2.6); z += 1) {
           if (Math.abs(x - cx) === 4 && !isCenter) continue;
           if (Math.abs(x - cx) <= 3 && z <= zC - 2) {
-            setV(g, x, y, z, isCenter ? PAL.goldBright : PAL.goldMid, MAT_FORGED);
+            setV(g, x, y, z, isCenter ? PAL.goldBright : PAL.goldMid, MAT_BRASS);
           } else if (Math.abs(x - cx) >= 3) {
             setV(g, x, y, z, isCenter ? PAL.hornBright : PAL.hornMid, MAT_SOLID);
           }
@@ -289,7 +299,7 @@ function buildCavalryGrip(g, cx) {
         let col = PAL.leatherMid;
         if (wrap === 0) col = PAL.leatherDark;
         else if (wrap === 2) col = PAL.leatherLight;
-        setV(g, x, y, z, col, MAT_SOLID);
+        setV(g, x, y, z, col, MAT_LEATHER);
       }
     }
   }
@@ -306,7 +316,7 @@ function buildCavalryGrip(g, cx) {
         const r2 = dx * dx + dz * dz;
         if (r2 >= 0.55 && r2 <= 1.08) {
           const col = isOuter ? PAL.goldDeep : (Math.abs(x - cx) >= 2.2 ? PAL.goldBright : PAL.goldMid);
-          setV(g, x, yc, z, col, MAT_FORGED);
+          setV(g, x, yc, z, col, MAT_BRASS);
         }
       }
     }
@@ -322,7 +332,7 @@ function buildCavalryGrip(g, cx) {
         } else if (Math.abs(x - cx) <= 1 && y >= 55 && y <= 57) {
           setV(g, x, y, z, PAL.hornBright, MAT_SOLID);
         } else {
-          setV(g, x, y, z, PAL.goldMid, MAT_FORGED);
+          setV(g, x, y, z, PAL.goldMid, MAT_BRASS);
         }
       }
     }
@@ -379,7 +389,7 @@ function buildVeinsilverBowstring(g, cx) {
   for (let y = 4; y <= 106; y += 1) {
     const isServing = y >= 50 && y <= 62;
     if (isServing) {
-      setV(g, cx, y, zStr, ((y & 1) === 0) ? PAL.lacquerDeep : PAL.lacquerMid, MAT_SOLID);
+      setV(g, cx, y, zStr, ((y & 1) === 0) ? PAL.lacquerDeep : PAL.lacquerMid, MAT_SILK);
     } else {
       const col = ((y & 3) === 0) ? PAL.silverGlow : (((y & 1) === 0) ? PAL.silverBright : PAL.silverMid);
       const mat = ((y & 7) === 0) ? MAT_RUNE : MAT_FORGED;
@@ -388,8 +398,8 @@ function buildVeinsilverBowstring(g, cx) {
   }
   for (const yLoop of [4, 5, 105, 106]) {
     setV(g, cx, yLoop, zStr + 1, PAL.silverMid, MAT_FORGED);
-    setV(g, cx - 1, yLoop, zStr + 1, PAL.lacquerDeep, MAT_SOLID);
-    setV(g, cx + 1, yLoop, zStr + 1, PAL.lacquerDeep, MAT_SOLID);
+    setV(g, cx - 1, yLoop, zStr + 1, PAL.lacquerDeep, MAT_SILK);
+    setV(g, cx + 1, yLoop, zStr + 1, PAL.lacquerDeep, MAT_SILK);
   }
 }
 
@@ -401,17 +411,17 @@ function buildSteppeWarArrow(g, cx) {
 
   // 1. 白角箭尾扣与朱金扎线（z = 9..11）
   setV(g, cx, ay, 9, PAL.hornBright, MAT_SOLID);
-  setV(g, cx, ay, 10, PAL.goldMid, MAT_FORGED);
+  setV(g, cx, ay, 10, PAL.goldMid, MAT_BRASS);
   setV(g, cx, ay + 1, 10, PAL.hornMid, MAT_SOLID);
   setV(g, cx, ay - 1, 10, PAL.hornMid, MAT_SOLID);
 
   // 2. 草原桦木箭杆（z = 11..35，与弓弦和弓把护箭台双点实心连接）
   for (let z = 11; z <= 35; z += 1) {
     const col = ((z % 5) === 0) ? PAL.birchDark : PAL.birchLight;
-    setV(g, cx, ay, z, col, MAT_SOLID);
-    setV(g, cx, ay + 1, z, PAL.birchMid, MAT_SOLID);
+    setV(g, cx, ay, z, col, MAT_WOOD);
+    setV(g, cx, ay + 1, z, PAL.birchMid, MAT_WOOD);
     if (z >= 20 && z <= 26) {
-      setV(g, cx, ay - 1, z, PAL.birchMid, MAT_SOLID);
+      setV(g, cx, ay - 1, z, PAL.birchMid, MAT_WOOD);
     }
   }
 
@@ -421,21 +431,21 @@ function buildSteppeWarArrow(g, cx) {
     const span = Math.round(3.6 * Math.sin(Math.PI * (0.15 + 0.85 * t)));
     for (let d = 1; d <= span; d += 1) {
       const fCol = d === span ? PAL.hornBright : (z <= 14 ? PAL.lacquerBright : PAL.lacquerMid);
-      setV(g, cx - d, ay, z, fCol, MAT_SOLID);
-      setV(g, cx + d, ay, z, fCol, MAT_SOLID);
-      setV(g, cx, ay + 1 + d, z, fCol, MAT_SOLID);
+      setV(g, cx - d, ay, z, fCol, MAT_FEATHER);
+      setV(g, cx + d, ay, z, fCol, MAT_FEATHER);
+      setV(g, cx, ay + 1 + d, z, fCol, MAT_FEATHER);
     }
   }
-  setV(g, cx - 1, ay, 20, PAL.goldMid, MAT_FORGED);
-  setV(g, cx + 1, ay, 20, PAL.goldMid, MAT_FORGED);
-  setV(g, cx, ay + 2, 20, PAL.goldMid, MAT_FORGED);
+  setV(g, cx - 1, ay, 20, PAL.goldMid, MAT_BRASS);
+  setV(g, cx + 1, ay, 20, PAL.goldMid, MAT_BRASS);
+  setV(g, cx, ay + 2, 20, PAL.goldMid, MAT_BRASS);
 
   // 4. 箭镞鎏金套箍（z = 34..35）
   for (let z = 34; z <= 35; z += 1) {
-    setV(g, cx - 1, ay, z, PAL.goldMid, MAT_FORGED);
-    setV(g, cx + 1, ay, z, PAL.goldMid, MAT_FORGED);
-    setV(g, cx, ay + 1, z, PAL.goldBright, MAT_FORGED);
-    setV(g, cx, ay - 1, z, PAL.goldDeep, MAT_FORGED);
+    setV(g, cx - 1, ay, z, PAL.goldMid, MAT_BRASS);
+    setV(g, cx + 1, ay, z, PAL.goldMid, MAT_BRASS);
+    setV(g, cx, ay + 1, z, PAL.goldBright, MAT_BRASS);
+    setV(g, cx, ay - 1, z, PAL.goldDeep, MAT_BRASS);
   }
 
   // 5. 脉银三棱破甲箭镞（z = 36..43）
@@ -462,7 +472,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' && idOrCtx ? idOrCtx : DEFAULT_ID;
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
-  const g = _w7CraftPaint(grid(28, 114, 46, VS));
+  const rawG = grid(28, 114, 46, VS);
+  rawG.materialKeys = [MAT_SOLID];
+  rawG._matIndexByKey = new Map([[MAT_SOLID, 1]]);
+  const g = _w7CraftPaint(rawG, 'plaster');
   const cx = 14;
 
   // 1. 接地雪白盘羊角雕纹下弓弰（y = 0..10）与顶峰上弓弰（y = 110..100）
@@ -501,7 +514,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

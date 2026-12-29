@@ -100,12 +100,12 @@ function sculptJadeFishtailPommel(g) {
         if (Math.abs(dx) === xHalf && Math.abs(dz) >= zHalf - 1) continue;
         if (y >= 8) {
           const col = y === 10 ? PAL.bronzeGold : PAL.bronzeDark;
-          g.set(CX + dx, y, zc + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, zc + dz, col, 'brass');
         } else {
           const isRib = Math.abs(dz) === Math.floor(zHalf * 0.6);
           const isOuter = Math.abs(dz) >= zHalf - 1 || y <= 1;
           const col = isOuter ? PAL.jadeBright : (isRib ? PAL.jadeMid : (Math.abs(dx) === 0 ? PAL.jadeDark : PAL.jadeDeep));
-          g.set(CX + dx, y, zc + dz, col);
+          g.set(CX + dx, y, zc + dz, col, 'scale');
         }
       }
     }
@@ -123,7 +123,7 @@ function sculptTsukaHandle(g) {
         for (let dz = -3; dz <= 4; dz++) {
           if (Math.abs(dx) === 3 && (dz <= -2 || dz >= 3)) continue;
           const col = (y === 39 || y === 41) ? PAL.bronzeGold : PAL.bronzeDark;
-          g.set(CX + dx, y, zc + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, zc + dz, col, 'brass');
         }
       }
       continue;
@@ -138,31 +138,31 @@ function sculptTsukaHandle(g) {
         const isDiamondWindow = isSideFace && winSpan >= 0 && Math.abs(dz) <= winSpan;
 
         if (isDiamondWindow) {
-          g.set(CX + dx, y, zc + dz, PAL.samegawa);
+          g.set(CX + dx, y, zc + dz, PAL.samegawa, 'plaster');
         } else if (Math.abs(dz) === 3) {
           const col = phase === 0 ? PAL.cordTrim : (phase === 3 ? PAL.cordMid : PAL.cordDeep);
-          g.set(CX + dx, y, zc + dz, col);
+          g.set(CX + dx, y, zc + dz, col, phase === 0 ? 'brass' : 'silk');
         } else {
           const col = ((y + dz) % 3 === 0) ? PAL.cordMid : PAL.cordDeep;
-          g.set(CX + dx, y, zc + dz, col);
+          g.set(CX + dx, y, zc + dz, col, 'silk');
         }
       }
     }
 
     // Raised relief cord X-crossings along sides for crisp diamond silhouette
     if (phase === 0 || phase === 5) {
-      g.set(CX - 3, y, zc, PAL.cordMid);
-      g.set(CX + 3, y, zc, PAL.cordMid);
+      g.set(CX - 3, y, zc, PAL.cordMid, 'silk');
+      g.set(CX + 3, y, zc, PAL.cordMid, 'silk');
     }
 
     // Gilded bronze fish-scale menuki ornaments on opposite flanks
     if (y >= 19 && y <= 23) {
-      g.set(CX + 3, y, zc, PAL.bronzeGold, 'metallic_forged');
-      if (y === 21) g.set(CX + 3, y, zc + 1, PAL.jadeBright);
+      g.set(CX + 3, y, zc, PAL.bronzeGold, 'brass');
+      if (y === 21) g.set(CX + 3, y, zc + 1, PAL.jadeBright, 'scale');
     }
     if (y >= 28 && y <= 32) {
-      g.set(CX - 3, y, zc, PAL.bronzeGold, 'metallic_forged');
-      if (y === 30) g.set(CX - 3, y, zc - 1, PAL.jadeBright);
+      g.set(CX - 3, y, zc, PAL.bronzeGold, 'brass');
+      if (y === 30) g.set(CX - 3, y, zc - 1, PAL.jadeBright, 'scale');
     }
   }
 }
@@ -186,14 +186,14 @@ function sculptFinTsubaAndHabaki(g) {
         const isRim = r2 > 0.78;
         const isWaveRecess = !isRim && r2 > 0.34 && Math.abs(dx) >= 2 && Math.abs(dz) >= 2 && (y === 42 || y === 46 || ((dx + dz) & 1) === 0);
         if (isWaveRecess && (y === 42 || y === 46)) {
-          g.set(CX + dx, y, zTsuba + dz, PAL.bronzeVerd);
+          g.set(CX + dx, y, zTsuba + dz, PAL.bronzeVerd, 'brass');
         } else if (isRim && (Math.abs(dx) >= 7 || Math.abs(dz) >= 8)) {
-          g.set(CX + dx, y, zTsuba + dz, PAL.jadeBright);
+          g.set(CX + dx, y, zTsuba + dz, PAL.jadeBright, 'scale');
         } else if (isRim && ((Math.abs(dx) + Math.abs(dz)) % 3 === 0)) {
-          g.set(CX + dx, y, zTsuba + dz, PAL.jadeMid);
+          g.set(CX + dx, y, zTsuba + dz, PAL.jadeMid, 'scale');
         } else {
           const col = isRim || r2 < 0.24 ? PAL.bronzeGold : PAL.bronzeDark;
-          g.set(CX + dx, y, zTsuba + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, zTsuba + dz, col, 'brass');
         }
       }
     }
@@ -207,7 +207,7 @@ function sculptFinTsubaAndHabaki(g) {
         if (Math.abs(dx) === 2 && (dz <= -2 || dz >= 3)) continue;
         if (y === 52 && Math.abs(dx) === 2) continue;
         const col = (y === 47 || y === 52 || (dz % 2 === 0)) ? PAL.bronzeGold : PAL.bronzeDark;
-        g.set(CX + dx, y, zc + dz, col, 'metallic_forged');
+        g.set(CX + dx, y, zc + dz, col, 'brass');
       }
     }
   }
@@ -243,17 +243,17 @@ function sculptCurvedBladeAndJadeSpine(g) {
           } else {
             col = scaleBand === 0 ? PAL.jadeDeep : PAL.jadeDark;
           }
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, 'scale');
         } else if (dz === zBack + 2 && !isKissaki && y <= 121 && Math.abs(dx) === 1) {
           const col = (y % 7 === 0 || y % 7 === 1) ? PAL.fullerMist : PAL.fullerCyan;
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, 'glass');
         } else if (dz === zFront) {
-          g.set(x, y, z, PAL.steelEdge, 'metallic_forged');
+          g.set(x, y, z, PAL.steelEdge, 'forged_metal');
         } else if (dz >= hamonWave) {
-          g.set(x, y, z, PAL.steelHamon, 'metallic_forged');
+          g.set(x, y, z, PAL.steelHamon, 'forged_metal');
         } else {
           const col = Math.abs(dx) === 0 ? PAL.steelDark : (dz === zBack + 2 ? PAL.steelMid : PAL.steelLight);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'forged_metal');
         }
       }
     }
@@ -266,10 +266,10 @@ function sculptCurvedBladeAndJadeSpine(g) {
         for (let s = 1; s <= spurLen; s++) {
           const z = zc + zBack - s;
           const col = s === spurLen ? PAL.jadeBright : (s === 1 ? PAL.jadeDark : PAL.jadeMid);
-          g.set(CX, y, z, col);
+          g.set(CX, y, z, col, 'scale');
           if (s <= 2 && finCycle >= 1 && finCycle <= 4) {
-            g.set(CX - 1, y, z, PAL.jadeDeep);
-            g.set(CX + 1, y, z, PAL.jadeDeep);
+            g.set(CX - 1, y, z, PAL.jadeDeep, 'scale');
+            g.set(CX + 1, y, z, PAL.jadeDeep, 'scale');
           }
         }
       }
@@ -282,7 +282,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' ? idOrCtx : (ctx.id || id);
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = _w7CraftPaint(grid(W, H, D, VS), 'forged_metal');
 
   sculptJadeFishtailPommel(g);
   sculptTsukaHandle(g);
@@ -304,10 +304,12 @@ export default { id, atomicSpec, furnishingMeta, build };
 function _w7CraftPaint(g, defaultPreset = 'scale') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -156,7 +156,7 @@ export const spec = Object.freeze({
 function createScaledOps(g, step) {
   const s = (v, max) => Math.max(0, Math.min(max, Math.floor(v / step)));
   return {
-    box(x0, y0, z0, x1, y1, z1, color, mat = 1) {
+    box(x0, y0, z0, x1, y1, z1, color, mat = 'stone') {
       g.box(
         s(Math.min(x0, x1), g.dimX - 1),
         s(Math.min(y0, y1), g.dimY - 1),
@@ -232,37 +232,37 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 1. GROUNDED COASTAL SEA-STONE APRON & ASH HEARTH PAD (y = 0..6)
   // =========================================================================
-  op.box(6, 0, 8, 141, 3, 111, P.seaStoneDark);
-  op.box(8, 4, 10, 139, 5, 109, P.seaStoneMid);
-  op.box(6, 3, 108, 141, 5, 111, P.stoneTrim);
-  op.box(6, 3, 8, 141, 5, 11, P.stoneTrim);
-  op.box(42, 5, 92, 92, 5, 107, P.ashGrey);
+  op.box(6, 0, 8, 141, 3, 111, P.seaStoneDark, 'stone');
+  op.box(8, 4, 10, 139, 5, 109, P.seaStoneMid, 'stone');
+  op.box(6, 3, 108, 141, 5, 111, P.stoneTrim, 'ashlar');
+  op.box(6, 3, 8, 141, 5, 11, P.stoneTrim, 'ashlar');
+  op.box(42, 5, 92, 92, 5, 107, P.ashGrey, 'stone');
   if (lod === 0) {
     for (const [mx, mz] of [[10, 20], [10, 102], [136, 16], [136, 104]]) {
-      op.box(mx - 2, 4, mz - 2, mx + 2, 6, mz + 2, P.seaMoss);
+      op.box(mx - 2, 4, mz - 2, mx + 2, 6, mz + 2, P.seaMoss, 'foliage');
     }
   }
 
   // =========================================================================
   // 2. LOW MORTARED SEA-STONE FURNACE & ARCHED STOKING MOUTH (y = 6..52)
   // =========================================================================
-  op.box(26, 6, 28, 108, 18, 92, P.seaStoneDark);
-  op.box(28, 19, 30, 106, 49, 90, P.seaStoneMid);
-  op.box(27, 32, 29, 107, 34, 91, P.mortarLight);
+  op.box(26, 6, 28, 108, 18, 92, P.seaStoneDark, 'stone');
+  op.box(28, 19, 30, 106, 49, 90, P.seaStoneMid, 'stone');
+  op.box(27, 32, 29, 107, 34, 91, P.mortarLight, 'plaster');
   for (const qx of [27, 103]) {
     for (const qz of [29, 87]) {
       for (let qy = 10; qy <= 46; qy += 8) {
-        op.box(qx, qy, qz, qx + 4, qy + 3, qz + 4, P.seaStoneLight);
+        op.box(qx, qy, qz, qx + 4, qy + 3, qz + 4, P.seaStoneLight, 'ashlar');
       }
     }
   }
-  op.box(26, 49, 28, 108, 52, 92, P.stoneTrim);
+  op.box(26, 49, 28, 108, 52, 92, P.stoneTrim, 'ashlar');
 
   // Carve hollow firebox interior chamber (x = 40..94, y = 10..44, z = 34..88)
   op.clearBox(40, 10, 34, 94, 44, 88);
-  op.box(40, 6, 34, 94, 9, 88, P.hearthSoot);
-  op.box(39, 10, 34, 39, 44, 88, P.hearthSoot);
-  op.box(95, 10, 34, 95, 44, 88, P.hearthSoot);
+  op.box(40, 6, 34, 94, 9, 88, P.hearthSoot, 'stone');
+  op.box(39, 10, 34, 39, 44, 88, P.hearthSoot, 'stone');
+  op.box(95, 10, 34, 95, 44, 88, P.hearthSoot, 'stone');
 
   // Forged iron firebox grate bars resting on low stone ledges (y = 10..12)
   op.box(40, 10, 44, 94, 11, 46, P.castIronFlat, 'forged_metal');
@@ -280,60 +280,60 @@ export function build(idOrCtx = {}, maybeCtx) {
     const yMax = ARCH_SPRING + Math.floor(Math.sqrt(Math.max(0, ARCH_R * ARCH_R - dx * dx)));
     op.clearBox(x, 10, 82, x + step - 1, yMax, 94);
     const yOut = ARCH_SPRING + Math.ceil(Math.sqrt((ARCH_R + 4) * (ARCH_R + 4) - dx * dx));
-    op.box(x, yMax + 1, 89, x + step - 1, yOut, 93, Math.abs(dx) <= 2 ? P.stoneTrim : P.seaStoneLight);
+    op.box(x, yMax + 1, 89, x + step - 1, yOut, 93, Math.abs(dx) <= 2 ? P.stoneTrim : P.seaStoneLight, 'ashlar');
   }
-  op.box(50, 6, 89, 53, 24, 93, P.seaStoneLight);
-  op.box(81, 6, 89, 84, 24, 93, P.seaStoneLight);
-  op.box(49, 6, 91, 85, 9, 95, P.stoneTrim);
+  op.box(50, 6, 89, 53, 24, 93, P.seaStoneLight, 'ashlar');
+  op.box(81, 6, 89, 84, 24, 93, P.seaStoneLight, 'ashlar');
+  op.box(49, 6, 91, 85, 9, 95, P.stoneTrim, 'ashlar');
   // Forged iron hinged ash-draft door swung open beside right arch jamb
   op.box(85, 11, 92, 92, 24, 93, P.castIronFlat, 'forged_metal');
   op.box(85, 14, 94, 92, 15, 94, P.ironRust, 'forged_metal');
   op.box(85, 21, 94, 92, 22, 94, P.ironRust, 'forged_metal');
 
   // =========================================================================
-  // 2B. GLOWING CHARCOAL BED, EMBERS & FLAME CORE (`emissive_lamp`, >= 2x2x2 at LOD1)
+  // 2B. GLOWING CHARCOAL BED, EMBERS & FLAME CORE (`emissive_rune`, >= 2x2x2 at LOD1)
   // =========================================================================
   // Dense glowing ember & charcoal bed across the iron grate, visible from stoking arch
-  op.box(48, 13, 52, 86, 16, 86, P.emberDeep, 'emissive_lamp');
-  op.box(52, 15, 58, 82, 19, 85, P.emberBright, 'emissive_lamp');
-  op.box(58, 17, 66, 76, 21, 83, P.flameGold, 'emissive_lamp');
+  op.box(48, 13, 52, 86, 16, 86, P.emberDeep, 'emissive_rune');
+  op.box(52, 15, 58, 82, 19, 85, P.emberBright, 'emissive_rune');
+  op.box(58, 17, 66, 76, 21, 83, P.flameGold, 'emissive_rune');
 
   // Charred driftwood logs nestled in the glowing coal bed
-  op.box(50, 16, 70, 62, 19, 75, P.charcoalDark);
-  op.box(72, 16, 68, 84, 19, 73, P.charcoalDark);
+  op.box(50, 16, 70, 62, 19, 75, P.charcoalDark, 'timber');
+  op.box(72, 16, 68, 84, 19, 73, P.charcoalDark, 'timber');
 
   // Central tall flame tongue (8x14x10 at LOD0 -> 4x7x5 at LOD1)
-  op.box(62, 19, 71, 72, 26, 83, P.emberBright, 'emissive_lamp');
-  op.box(64, 22, 73, 70, 30, 81, P.flameGold, 'emissive_lamp');
-  op.box(65, 29, 75, 69, 32, 79, P.flameGold, 'emissive_lamp');
+  op.box(62, 19, 71, 72, 26, 83, P.emberBright, 'emissive_rune');
+  op.box(64, 22, 73, 70, 30, 81, P.flameGold, 'emissive_rune');
+  op.box(65, 29, 75, 69, 32, 79, P.flameGold, 'emissive_rune');
 
   // West & East flanking flame tongues (6x10x8 at LOD0 -> 3x5x4 at LOD1)
-  op.box(55, 18, 73, 61, 24, 82, P.emberDeep, 'emissive_lamp');
-  op.box(56, 22, 75, 60, 27, 80, P.emberBright, 'emissive_lamp');
-  op.box(73, 18, 72, 79, 25, 81, P.emberDeep, 'emissive_lamp');
-  op.box(74, 22, 74, 78, 28, 79, P.emberBright, 'emissive_lamp');
+  op.box(55, 18, 73, 61, 24, 82, P.emberDeep, 'emissive_rune');
+  op.box(56, 22, 75, 60, 27, 80, P.emberBright, 'emissive_rune');
+  op.box(73, 18, 72, 79, 25, 81, P.emberDeep, 'emissive_rune');
+  op.box(74, 22, 74, 78, 28, 79, P.emberBright, 'emissive_rune');
 
   // Glowing spilled coals & warm ember reflection on front arch sill
-  op.box(60, 10, 86, 74, 12, 91, P.emberDeep, 'emissive_lamp');
-  op.box(63, 11, 87, 71, 13, 90, P.emberBright, 'emissive_lamp');
+  op.box(60, 10, 86, 74, 12, 91, P.emberDeep, 'emissive_rune');
+  op.box(63, 11, 87, 71, 13, 90, P.emberBright, 'emissive_rune');
 
   // =========================================================================
   // 3. REAR MASONRY STUB CHIMNEY WITH TRUE HOLLOW VERTICAL FLUE (y = 0..119)
   // =========================================================================
-  op.box(52, 0, 8, 82, 16, 32, P.seaStoneDark);
-  op.box(54, 17, 10, 80, 56, 30, P.seaStoneMid);
-  op.box(52, 54, 8, 82, 56, 32, P.stoneTrim);
-  op.box(56, 57, 11, 78, 107, 29, P.chimneyBrick);
+  op.box(52, 0, 8, 82, 16, 32, P.seaStoneDark, 'stone');
+  op.box(54, 17, 10, 80, 56, 30, P.seaStoneMid, 'stone');
+  op.box(52, 54, 8, 82, 56, 32, P.stoneTrim, 'ashlar');
+  op.box(56, 57, 11, 78, 107, 29, P.chimneyBrick, 'ashlar');
   for (let qy = 60; qy <= 102; qy += 8) {
-    op.box(55, qy, 10, 58, qy + 3, 13, P.stoneTrim);
-    op.box(76, qy, 10, 79, qy + 3, 13, P.stoneTrim);
-    op.box(55, qy, 27, 58, qy + 3, 30, P.stoneTrim);
-    op.box(76, qy, 27, 79, qy + 3, 30, P.stoneTrim);
+    op.box(55, qy, 10, 58, qy + 3, 13, P.stoneTrim, 'ashlar');
+    op.box(76, qy, 10, 79, qy + 3, 13, P.stoneTrim, 'ashlar');
+    op.box(55, qy, 27, 58, qy + 3, 30, P.stoneTrim, 'ashlar');
+    op.box(76, qy, 27, 79, qy + 3, 30, P.stoneTrim, 'ashlar');
   }
-  op.box(54, 108, 9, 80, 110, 31, P.chimneyBrickDark);
-  op.box(52, 111, 8, 82, 113, 32, P.stoneTrim);
-  op.box(55, 114, 10, 79, 115, 30, P.chimneyBrickDark);
-  op.box(59, 115, 13, 75, 119, 27, P.chimneyBrick);
+  op.box(54, 108, 9, 80, 110, 31, P.chimneyBrickDark, 'ashlar');
+  op.box(52, 111, 8, 82, 113, 32, P.stoneTrim, 'ashlar');
+  op.box(55, 114, 10, 79, 115, 30, P.chimneyBrickDark, 'ashlar');
+  op.box(59, 115, 13, 75, 119, 27, P.chimneyBrick, 'ashlar');
 
   // =========================================================================
   // 4. WIDE RIVETED CAST-IRON SALT-EVAPORATION PAN & SALT CRUST RIM (y = 48..66)
@@ -380,17 +380,17 @@ export function build(idOrCtx = {}, maybeCtx) {
   // Crystalline white sea-salt crust rim & raked dry salt ridges inside the pan
   for (let x = 26; x <= 108; x += 2 * step) {
     const wave = Math.round(Math.sin(x * 0.25) * 1.5);
-    op.box(x, 58 + wave, 31, x + 2 * step - 1, 65, 34, x % 4 === 0 ? P.saltPure : P.saltCrystal);
-    op.box(x, 58 - wave, 87, x + 2 * step - 1, 65, 90, x % 4 === 0 ? P.saltPure : P.saltCrystal);
+    op.box(x, 58 + wave, 31, x + 2 * step - 1, 65, 34, x % 4 === 0 ? P.saltPure : P.saltCrystal, 'stone');
+    op.box(x, 58 - wave, 87, x + 2 * step - 1, 65, 90, x % 4 === 0 ? P.saltPure : P.saltCrystal, 'stone');
     if (lod === 0 && x % 6 === 0) {
-      op.box(x, 64, 91, x + 1, 66, 93, P.saltPure);
-      op.box(x, 64, 28, x + 1, 66, 30, P.saltPure);
+      op.box(x, 64, 91, x + 1, 66, 93, P.saltPure, 'stone');
+      op.box(x, 64, 28, x + 1, 66, 30, P.saltPure, 'stone');
     }
   }
   for (let z = 32; z <= 89; z += 2 * step) {
     const wave = Math.round(Math.cos(z * 0.28) * 1.5);
-    op.box(27, 58 + wave, z, 30, 65, z + 2 * step - 1, z % 4 === 0 ? P.saltPure : P.saltCrystal);
-    op.box(104, 58 - wave, z, 107, 65, z + 2 * step - 1, z % 4 === 0 ? P.saltPure : P.saltCrystal);
+    op.box(27, 58 + wave, z, 30, 65, z + 2 * step - 1, z % 4 === 0 ? P.saltPure : P.saltCrystal, 'stone');
+    op.box(104, 58 - wave, z, 107, 65, z + 2 * step - 1, z % 4 === 0 ? P.saltPure : P.saltCrystal, 'stone');
   }
   for (let z = 35; z <= 86; z += step) {
     for (let x = 31; x <= 103; x += step) {
@@ -399,15 +399,15 @@ export function build(idOrCtx = {}, maybeCtx) {
       const furrow = Math.round(Math.sin((x + z * 0.5) * 0.45) * 1.1 + 1.2);
       const saltTop = 51 + Math.max(pileH, furrow);
       const tone = saltTop >= 56 ? P.saltPure : saltTop >= 53 ? P.saltCrystal : P.saltFrost;
-      op.box(x, 51, z, x + step - 1, saltTop, z + step - 1, tone);
+      op.box(x, 51, z, x + step - 1, saltTop, z + step - 1, tone, 'stone');
     }
   }
 
   // =========================================================================
   // 5. WEST DRIFTWOOD FUEL STACK (x = 8..24, z = 44..86, y = 6..34)
   // =========================================================================
-  op.box(10, 6, 44, 12, 34, 46, P.rakeWoodDark);
-  op.box(10, 6, 84, 12, 34, 86, P.rakeWoodDark);
+  op.box(10, 6, 44, 12, 34, 46, P.rakeWoodDark, 'timber');
+  op.box(10, 6, 84, 12, 34, 86, P.rakeWoodDark, 'timber');
   const logSpecs = [
     [9, 6, 48, 22, 11, 55],
     [10, 6, 57, 23, 12, 64],
@@ -421,21 +421,21 @@ export function build(idOrCtx = {}, maybeCtx) {
     [12, 24, 60, 21, 29, 68],
   ];
   for (const [lx0, ly0, lz0, lx1, ly1, lz1] of logSpecs) {
-    op.box(lx0, ly0, lz0, lx1, ly1, lz1, P.driftwoodGrey);
+    op.box(lx0, ly0, lz0, lx1, ly1, lz1, P.driftwoodGrey, 'timber');
     if (lod === 0) {
-      op.box(lx0, ly0 + 1, lz0 + 1, lx0, ly1 - 1, lz1 - 1, P.driftwoodEnd);
-      op.box(lx1, ly0 + 1, lz0 + 1, lx1, ly1 - 1, lz1 - 1, P.driftwoodEnd);
-      op.box(lx0 + 2, ly0, lz0, lx1 - 2, ly0, lz1, P.driftwoodDark);
+      op.box(lx0, ly0 + 1, lz0 + 1, lx0, ly1 - 1, lz1 - 1, P.driftwoodEnd, 'endgrain');
+      op.box(lx1, ly0 + 1, lz0 + 1, lx1, ly1 - 1, lz1 - 1, P.driftwoodEnd, 'endgrain');
+      op.box(lx0 + 2, ly0, lz0, lx1 - 2, ly0, lz1, P.driftwoodDark, 'timber');
     }
   }
 
   // =========================================================================
   // 6. EAST WOVEN SALT-DRAIN BASKET & WOODEN SALT-RAKE (x = 112..140)
   // =========================================================================
-  op.box(115, 6, 62, 139, 7, 65, P.rakeWoodDark);
-  op.box(115, 6, 83, 139, 7, 86, P.rakeWoodDark);
+  op.box(115, 6, 62, 139, 7, 65, P.rakeWoodDark, 'timber');
+  op.box(115, 6, 83, 139, 7, 86, P.rakeWoodDark, 'timber');
   for (let dx = 115; dx <= 139; dx += 4) {
-    op.box(dx, 8, 61, dx + 2, 8, 87, P.rakeWood);
+    op.box(dx, 8, 61, dx + 2, 8, 87, P.rakeWood, 'timber');
   }
 
   const BX = 127;
@@ -448,37 +448,37 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let x = BX - 15; x <= BX + 15; x += step) {
         const dist = Math.hypot(x - BX, z - BZ);
         if (y <= 11 && dist <= outerR) {
-          op.box(x, y, z, x + step - 1, y + step - 1, z + step - 1, P.basketDark);
+          op.box(x, y, z, x + step - 1, y + step - 1, z + step - 1, P.basketDark, 'timber');
         } else if (dist <= outerR && dist >= innerR) {
           const weave = (Math.floor(y / 2) + Math.floor((x + z) / 3)) % 2 === 0;
           const col = y >= 34 ? P.ropeTan : weave ? P.basketLight : P.basketMid;
-          op.box(x, y, z, x + step - 1, y + step - 1, z + step - 1, col);
+          op.box(x, y, z, x + step - 1, y + step - 1, z + step - 1, col, y >= 34 ? 'fabric' : 'timber');
         }
       }
     }
   }
-  op.box(BX - 15, 32, BZ - 3, BX - 13, 37, BZ + 3, P.ropeTan);
-  op.box(BX + 13, 32, BZ - 3, BX + 15, 37, BZ + 3, P.ropeTan);
+  op.box(BX - 15, 32, BZ - 3, BX - 13, 37, BZ + 3, P.ropeTan, 'fabric');
+  op.box(BX + 13, 32, BZ - 3, BX + 15, 37, BZ + 3, P.ropeTan, 'fabric');
 
   for (let z = BZ - 12; z <= BZ + 12; z += step) {
     for (let x = BX - 12; x <= BX + 12; x += step) {
       const dist = Math.hypot(x - BX, z - BZ);
       if (dist <= 11.2) {
         const topY = Math.round(43 - dist * 0.85);
-        op.box(x, 12, z, x + step - 1, topY, z + step - 1, topY >= 38 ? P.saltPure : P.saltCrystal);
+        op.box(x, 12, z, x + step - 1, topY, z + step - 1, topY >= 38 ? P.saltPure : P.saltCrystal, 'stone');
       }
     }
   }
 
   // Leaning wooden salt-rake on east side of furnace
-  op.box(116, 6, 42, 134, 15, 45, P.rakeWood);
-  op.box(116, 6, 42, 134, 8, 45, P.saltFrost);
-  op.box(123, 12, 41, 127, 17, 46, P.rakeWoodDark);
-  for (let y = 16; y <= 106; y += step) {
-    const t = (y - 16) / 90;
+  op.box(116, 6, 42, 134, 15, 45, P.rakeWood, 'timber');
+  op.box(116, 6, 42, 134, 8, 45, P.saltFrost, 'stone');
+  op.box(123, 12, 41, 127, 17, 46, P.rakeWoodDark, 'timber');
+  for (let y = 16; y <= 92; y += step) {
+    const t = (y - 16) / 48;
     const hx = Math.round(125 - t * 13);
-    const hz = Math.round(44 + t * 4);
-    op.box(hx - 1, y, hz - 1, hx + 1, y + step - 1, hz + 1, y % 12 < 2 ? P.rakeWoodDark : P.rakeWood);
+    const hz = Math.round(44 + Math.min(1.5, t) * 2);
+    op.box(hx - 1, y, hz - 1, hx + 1, y + step - 1, hz + 1, y % 12 < 2 ? P.rakeWoodDark : P.rakeWood, 'timber');
   }
 
   // =========================================================================

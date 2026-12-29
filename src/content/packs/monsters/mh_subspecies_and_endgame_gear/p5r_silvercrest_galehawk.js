@@ -133,7 +133,7 @@ function sweepWindPlume(g, pts, halfWidthMax, steps = 42, tiltVec = [0, 1, 0]) {
           const col = t === 0
             ? (u > 0.65 ? PAL.mithrilGleam : PAL.mithrilBright)
             : PAL.mithrilMid;
-          g.set(tx, ty, tz, col, 'metallic_forged');
+          g.set(tx, ty, tz, col, 'forged_metal');
         } else if (isGaleVein) {
           const isPulse = ((s + Math.abs(wi)) % 4 === 0);
           g.set(
@@ -141,19 +141,19 @@ function sweepWindPlume(g, pts, halfWidthMax, steps = 42, tiltVec = [0, 1, 0]) {
             ty,
             tz,
             isPulse ? PAL.galeWhite : (u > 0.55 ? PAL.galeBright : PAL.galeCyan),
-            isPulse ? 'emissive_rune' : 'translucent_crystal'
+            isPulse ? 'emissive_rune' : 'glass'
           );
         } else if (isBladeEdge) {
           // Razor silver-white metallic plumage edge
           const col = u > 0.88 ? PAL.mithrilGleam : (absW > 0.9 ? PAL.mithrilBright : PAL.featherPearl);
-          g.set(tx, ty, tz, col, 'metallic_forged');
+          g.set(tx, ty, tz, col, 'forged_metal');
         } else {
           // Layered storm-blue to mist-azure hard feather barbs
           const barbStripe = ((s + Math.abs(wi)) & 2) === 0;
           const col = u < 0.35
             ? (barbStripe ? PAL.stormCobalt : PAL.stormNavy)
             : (u < 0.68 ? (barbStripe ? PAL.stormBlue : PAL.stormCobalt) : (barbStripe ? PAL.stormMist : PAL.featherPearl));
-          g.set(tx, ty, tz, col, 1);
+          g.set(tx, ty, tz, col, 'feather');
         }
       }
     }
@@ -163,7 +163,10 @@ function sweepWindPlume(g, pts, halfWidthMax, steps = 42, tiltVec = [0, 1, 0]) {
 export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
-  const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  const rawG = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  rawG.materialKeys = ['feather'];
+  rawG._matIndexByKey = new Map([['feather', 1]]);
+  const g = _w7CraftPaint(rawG, 'feather');
 
   // =========================================================================
   // 1. WIND-EMBLEM FORGED-BRONZE CRADLE MOUNT (Grounded y = 0..10)
@@ -195,18 +198,18 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isRivet = (y === 2 || y === 8) && isRim && Math.abs(Math.cos(ang * 4)) > 0.92;
 
         if (isWindCrest) {
-          g.set(px, y, pz, y === 5 ? PAL.galeBright : PAL.brassBright, y === 5 ? 'emissive_rune' : 'metallic_forged');
+          g.set(px, y, pz, y === 5 ? PAL.galeBright : PAL.brassBright, y === 5 ? 'emissive_rune' : 'brass');
         } else if (isRivet) {
-          g.set(px, y, pz, PAL.brassBright, 'metallic_forged');
+          g.set(px, y, pz, PAL.brassBright, 'brass');
         } else if (y === 0) {
-          g.set(px, y, pz, PAL.bronzeDark, 'metallic_forged');
+          g.set(px, y, pz, PAL.bronzeDark, 'brass');
         } else if (y === 4 && isRim && ((dx + dz) & 2) === 0) {
-          g.set(px, y, pz, PAL.verdigrisAccent, 1);
+          g.set(px, y, pz, PAL.verdigrisAccent, 'glaze');
         } else {
           const col = y === 9
             ? PAL.brassBright
             : (isRim ? PAL.brassGold : PAL.bronzeMid);
-          g.set(px, y, pz, col, 'metallic_forged');
+          g.set(px, y, pz, col, 'brass');
         }
       }
     }
@@ -216,7 +219,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (const side of [-1, 1]) {
     const rx = CX + side * 12;
     const ry = 4;
-    g.box(CX + side * 9, 3, CZ - 1, rx, 5, CZ + 1, PAL.bronzeMid, 'metallic_forged');
+    g.box(CX + side * 9, 3, CZ - 1, rx, 5, CZ + 1, PAL.bronzeMid, 'brass');
     for (let dy = -3; dy <= 3; dy += 1) {
       for (let dz = -3; dz <= 3; dz += 1) {
         const r = Math.hypot(dy, dz);
@@ -224,7 +227,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const pz = CZ + dz;
         if (py < 0 || !g.inBounds(rx, py, pz)) continue;
         if (r >= 1.6 && r <= 3.0) {
-          g.set(rx, py, pz, r > 2.4 ? PAL.brassBright : PAL.bronzeDark, 'metallic_forged');
+          g.set(rx, py, pz, r > 2.4 ? PAL.brassBright : PAL.bronzeDark, 'brass');
         } else if (r < 1.6) {
           g.clear(rx, py, pz);
         }
@@ -258,14 +261,14 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (isEyeSlit) {
           g.set(px, y, z, y === 15 ? PAL.galeWhite : PAL.galeCyan, 'emissive_rune');
         } else if (isSilverKeel) {
-          g.set(px, y, z, PAL.mithrilGleam, 'metallic_forged');
+          g.set(px, y, z, PAL.mithrilGleam, 'forged_metal');
         } else if (isShell) {
           const col = y >= archY - 1
             ? (nx > 0.55 ? PAL.stormBlue : PAL.stormCobalt)
             : PAL.stormDeep;
-          g.set(px, y, z, col, 1);
+          g.set(px, y, z, col, 'feather');
         } else {
-          g.set(px, y, z, PAL.boneSlate, 1);
+          g.set(px, y, z, PAL.boneSlate, 'plaster');
         }
       }
     }
@@ -302,10 +305,10 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (isNostril) {
           g.set(px, y, iz, PAL.galeCyan, 'emissive_rune');
         } else if (isCulmen || isEdge) {
-          g.set(px, y, iz, PAL.mithrilGleam, 'metallic_forged');
+          g.set(px, y, iz, PAL.mithrilGleam, 'forged_metal');
         } else {
           const col = vy > 0.5 ? PAL.mithrilBright : (((px + y) & 1) === 0 ? PAL.mithrilMid : PAL.mithrilShadow);
-          g.set(px, y, iz, col, 'metallic_forged');
+          g.set(px, y, iz, col, 'forged_metal');
         }
       }
     }
@@ -418,7 +421,7 @@ function _w7CraftPaint(g, defaultPreset = 'feather') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

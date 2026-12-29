@@ -39,8 +39,8 @@ const P = Object.freeze({
   willowMain: paint('timber', 0xb88b4d),
   willowLight: paint('timber', 0xd1a869),
   wickerDark: paint('timber', 0x8a6130),
-  hempRope: paint('timber', 0xc7a770),
-  hempDark: paint('timber', 0x9c7e4c),
+  hempRope: paint('silk', 0xc7a770),
+  hempDark: paint('silk', 0x9c7e4c),
   signDark: paint('timber', 0x3d2a1d),
   chalkGlyph: paint('timber', 0xe5dcc8),
   forgedIron: paint('metal', 0x332d29),
@@ -335,37 +335,37 @@ export function build(id = entryId, ctx = {}) {
 
   // 1. Crossed low wooden X-frame stand grounded flush on Y = 0 (y=0..19)
   // Front & rear ground skids flush on Y = 0
-  g.box(14, 0, 12, 50, 3, 16, P.standDark);
-  g.box(14, 0, 40, 50, 3, 44, P.standDark);
+  g.box(14, 0, 12, 50, 3, 16, P.standDark, 'timber');
+  g.box(14, 0, 40, 50, 3, 44, P.standDark, 'timber');
   // Diagonal X-crossed wooden legs on front and rear planes
   for (let y = 2; y <= 17; y++) {
     const t = (y - 2) / 15;
     const xA = Math.round(16 + t * 30);
     const xB = Math.round(46 - t * 30);
-    g.box(xA, y, 13, xA + 3, y + 1, 16, P.standMain);
-    g.box(xB, y, 13, xB + 3, y + 1, 16, P.standDark);
-    g.box(xA, y, 40, xA + 3, y + 1, 43, P.standMain);
-    g.box(xB, y, 40, xB + 3, y + 1, 43, P.standDark);
+    g.box(xA, y, 13, xA + 3, y + 1, 16, P.standMain, 'timber');
+    g.box(xB, y, 13, xB + 3, y + 1, 16, P.standDark, 'timber');
+    g.box(xA, y, 40, xA + 3, y + 1, 43, P.standMain, 'timber');
+    g.box(xB, y, 40, xB + 3, y + 1, 43, P.standDark, 'timber');
   }
   // Brass pivot bolts at the X-frame crossings & longitudinal tie stretchers
-  g.box(31, 9, 12, 33, 11, 17, P.brass, 'forged_metal');
-  g.box(31, 9, 39, 33, 11, 44, P.brass, 'forged_metal');
-  g.box(21, 5, 14, 24, 7, 42, P.standLight);
-  g.box(40, 5, 14, 43, 7, 42, P.standLight);
+  g.box(31, 9, 12, 33, 11, 17, P.brass, 'brass');
+  g.box(31, 9, 39, 33, 11, 44, P.brass, 'brass');
+  g.box(21, 5, 14, 24, 7, 42, P.standLight, 'timber');
+  g.box(40, 5, 14, 43, 7, 42, P.standLight, 'timber');
 
   // Upper slatted cradle frame supporting the basket (y=16..19)
-  g.box(13, 16, 12, 51, 19, 15, P.standDark);
-  g.box(13, 16, 41, 51, 19, 44, P.standDark);
+  g.box(13, 16, 12, 51, 19, 15, P.standDark, 'timber');
+  g.box(13, 16, 41, 51, 19, 44, P.standDark, 'timber');
   for (let sx = 15; sx <= 48; sx += 5) {
-    g.box(sx, 17, 14, sx + 3, 19, 42, P.standLight);
+    g.box(sx, 17, 14, sx + 3, 19, 42, P.standLight, 'endgrain');
   }
 
   // Compact empty side utility shelf cantilevered off the left stand rail (x=4..14, z=18..38, y=17..19)
-  g.box(4, 17, 18, 14, 19, 38, P.standLight);
-  g.box(4, 17, 18, 6, 20, 38, P.standDark);
+  g.box(4, 17, 18, 14, 19, 38, P.standLight, 'endgrain');
+  g.box(4, 17, 18, 6, 20, 38, P.standDark, 'timber');
   for (const bz of [20, 34]) {
     for (let k = 0; k < 8; k++) {
-      g.box(6 + k, 10 + k, bz, 8 + k, 12 + k, bz + 2, P.standMain);
+      g.box(6 + k, 10 + k, bz, 8 + k, 12 + k, bz + 2, P.standMain, 'timber');
     }
   }
 
@@ -395,7 +395,7 @@ export function build(id = entryId, ctx = {}) {
         const band = Math.floor((y - 19) / 3) % 3;
         let mat = band === 0 ? P.willowMain : band === 1 ? P.willowLight : P.wickerDark;
         if (isRib) mat = P.wickerDark;
-        g.set(CX + dx, y, CZ + dz, mat);
+        g.set(CX + dx, y, CZ + dz, mat, 'thatch');
       }
     }
   }
@@ -429,7 +429,7 @@ export function build(id = entryId, ctx = {}) {
         if (dOut <= 1.02 && dIn >= 0.98) {
           const isWrap = Math.abs(dx) % 8 <= 1 || Math.abs(dz) % 8 <= 1;
           const mat = y === 48 || isWrap ? P.hempDark : P.hempRope;
-          g.set(CX + dx, y, CZ + dz, mat);
+          g.set(CX + dx, y, CZ + dz, mat, 'fabric');
         }
       }
     }
@@ -443,8 +443,9 @@ export function build(id = entryId, ctx = {}) {
       const hz = CZ + Math.round(Math.cos(ang) * 7.5);
       const hy = 47 + Math.round(Math.sin(ang) * 10.5);
       const hx = baseX + side * Math.round(Math.sin(ang) * 2.8);
-      const mat = Math.floor(step / 3) % 2 === 0 ? P.hempRope : P.wickerDark;
-      g.box(hx - 1, hy - 1, hz - 1, hx + 2, hy + 1, hz + 2, mat);
+      const isRope = Math.floor(step / 3) % 2 === 0;
+      const mat = isRope ? P.hempRope : P.wickerDark;
+      g.box(hx - 1, hy - 1, hz - 1, hx + 2, hy + 1, hz + 2, mat, isRope ? 'fabric' : 'thatch');
     }
   }
 
@@ -454,14 +455,14 @@ export function build(id = entryId, ctx = {}) {
     g.box(rx, 36, CZ + 17, rx + 1, 45, CZ + 18, P.forgedIron, 'forged_metal');
   }
   // Beveled dark timber plaque with pale chalk faux-glyph rows
-  g.box(CX - 9, 26, CZ + 17, CX + 10, 36, CZ + 19, P.signDark);
-  g.box(CX - 10, 25, CZ + 17, CX + 11, 27, CZ + 19, P.standMain);
-  g.box(CX - 10, 35, CZ + 17, CX + 11, 37, CZ + 19, P.standMain);
-  g.box(CX - 10, 25, CZ + 17, CX - 8, 37, CZ + 19, P.standMain);
-  g.box(CX + 9, 25, CZ + 17, CX + 11, 37, CZ + 19, P.standMain);
+  g.box(CX - 9, 26, CZ + 17, CX + 10, 36, CZ + 19, P.signDark, 'timber');
+  g.box(CX - 10, 25, CZ + 17, CX + 11, 27, CZ + 19, P.standMain, 'timber');
+  g.box(CX - 10, 35, CZ + 17, CX + 11, 37, CZ + 19, P.standMain, 'timber');
+  g.box(CX - 10, 25, CZ + 17, CX - 8, 37, CZ + 19, P.standMain, 'timber');
+  g.box(CX + 9, 25, CZ + 17, CX + 11, 37, CZ + 19, P.standMain, 'timber');
   for (const gx of [CX - 6, CX - 2, CX + 2, CX + 6]) {
-    g.box(gx, 32, CZ + 18, gx + 2, 34, CZ + 19, P.chalkGlyph);
-    g.box(gx, 28, CZ + 18, gx + 2, 30, CZ + 19, P.hempRope);
+    g.box(gx, 32, CZ + 18, gx + 2, 34, CZ + 19, P.chalkGlyph, 'plaster');
+    g.box(gx, 28, CZ + 18, gx + 2, 30, CZ + 19, P.hempRope, 'fabric');
   }
 
   ctx.inspectGrid?.(g, 'root');

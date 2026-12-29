@@ -5,7 +5,7 @@
  * grain: upright openwork 60-degree forged-brass A-frame with genuinely pierced triangular lattice
  * bays (`g.clear()`), inlaid silver graduated degree arc limb, pivoting brass index vernier arm
  * with micrometer drum and viewing aperture, miniature stepped monocular brass telescope with coated
- * objective lens (`g.clear()` hood + `translucent_crystal` + `emissive_rune` optical glint), index
+ * objective lens (`g.clear()` hood + `glass` + `emissive_rune` optical glint), index
  * and horizon mirrors with 3 colored solar shade filter lenses (ruby, emerald, amber), and a turned
  * walnut wood handle & triple brass leveling feet resting stably on y = 0, groundOffsetY = 0.
  */
@@ -60,14 +60,14 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Polished & aged forged brass frame, limb & telescope barrel (metallic_forged)
+  // Polished & aged forged brass frame, limb & telescope barrel (forged_metal)
   brassDark: 0x5c4119,
   bronzeMid: 0x7d5320,
   brassMid: 0x9e7129,
   brassGold: 0xc99638,
   brassBright: 0xedd072,
 
-  // Inlaid silver graduated arc scale & etched vernier ticks (metallic_forged)
+  // Inlaid silver graduated arc scale & etched vernier ticks (forged_metal)
   silverDark: 0x7a8591,
   silverMid: 0xbcc7d4,
   silverBright: 0xeaf1f7,
@@ -90,7 +90,7 @@ const PAL = Object.freeze({
   filterAmber: 0xf59e0b,
 });
 
-function paintTube(g, p0, p1, rad, colorFn, mat = 'metallic_forged') {
+function paintTube(g, p0, p1, rad, colorFn, mat = 'brass') {
   const dist = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
   const steps = Math.max(10, Math.ceil(dist * 2.2));
   const r = Math.ceil(rad);
@@ -120,6 +120,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
   const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   const PX = CX;
   const PY = 45; // Top index-mirror pivot apex
@@ -171,22 +173,22 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = isMajorTick
             ? PAL.tickInk
             : (isMinorTick ? PAL.silverDark : (r > 35.6 ? PAL.silverBright : PAL.silverMid));
-          g.set(x, y, pz, col, 'metallic_forged');
+          g.set(x, y, pz, col, 'brass');
         } else if (inPivotBoss) {
           const col = r < 2.2
             ? PAL.brassBright
             : (dz === 1 ? PAL.brassGold : (r > 4.2 ? PAL.brassDark : PAL.brassMid));
-          g.set(x, y, pz, col, 'metallic_forged');
+          g.set(x, y, pz, col, 'brass');
         } else if (inArcLimb) {
           const isEdge = r < 32.9 || r > 37.1;
           const col = isEdge ? PAL.brassBright : (dz === 1 ? PAL.brassGold : PAL.bronzeMid);
-          g.set(x, y, pz, col, 'metallic_forged');
+          g.set(x, y, pz, col, 'brass');
         } else {
           // Openwork forged brass A-frame ribs & legs
           const col = dz === 1
             ? PAL.brassGold
             : (dz === 0 ? PAL.brassMid : PAL.brassDark);
-          g.set(x, y, pz, col, 'metallic_forged');
+          g.set(x, y, pz, col, 'brass');
         }
       }
     }
@@ -212,7 +214,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             const col = y === 0
               ? PAL.brassDark
               : (y === 2 || y === 5 ? PAL.brassBright : PAL.brassGold);
-            g.set(px, y, pz, col, 'metallic_forged');
+            g.set(px, y, pz, col, 'brass');
           }
         }
       }
@@ -221,8 +223,8 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // Turned walnut wood maritime handle mounted behind the frame (z = PZ - 9..-2) with grounded brass foot
   // Upper & lower forged-brass handle brackets connecting handle cleanly to the rear of the A-frame
-  g.box(PX - 2, 23, PZ - 7, PX + 2, 25, PZ - 1, PAL.brassMid, 'metallic_forged');
-  g.box(PX - 2, 10, PZ - 7, PX + 2, 12, PZ - 1, PAL.brassMid, 'metallic_forged');
+  g.box(PX - 2, 23, PZ - 7, PX + 2, 25, PZ - 1, PAL.brassMid, 'brass');
+  g.box(PX - 2, 10, PZ - 7, PX + 2, 12, PZ - 1, PAL.brassMid, 'brass');
 
   // Turned walnut cylindrical grip with ergonomic waist & grounded brass pommel base at y = 0
   for (let y = 0; y <= 26; y += 1) {
@@ -238,11 +240,11 @@ export function build(idOrCtx = {}, maybeCtx) {
         const pz = PZ - 7 + dz;
         if (!g.inBounds(px, y, pz)) continue;
         if (isBrassCap) {
-          g.set(px, y, pz, y === 2 || y === 25 ? PAL.brassBright : PAL.brassGold, 'metallic_forged');
+          g.set(px, y, pz, y === 2 || y === 25 ? PAL.brassBright : PAL.brassGold, 'brass');
         } else {
           const grain = ((y + Math.round(Math.atan2(dz, dx) * 3)) & 1) === 0;
           const col = d > rGrip - 0.9 ? (grain ? PAL.walnutLight : PAL.walnutMid) : PAL.walnutDeep;
-          g.set(px, y, pz, col, 1);
+          g.set(px, y, pz, col, 'timber');
         }
       }
     }
@@ -277,9 +279,9 @@ export function build(idOrCtx = {}, maybeCtx) {
         continue;
       }
       const isBevel = Math.abs(w) >= halfW - 0.7;
-      g.set(px, py, PZ + 2, isBevel ? PAL.brassBright : PAL.brassGold, 'metallic_forged');
+      g.set(px, py, PZ + 2, isBevel ? PAL.brassBright : PAL.brassGold, 'brass');
       if (isShoe && Math.abs(w) <= 2.4 && s >= 36.5) {
-        g.set(px, py, PZ + 3, PAL.brassMid, 'metallic_forged');
+        g.set(px, py, PZ + 3, PAL.brassMid, 'brass');
       }
     }
   }
@@ -292,7 +294,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dz = 1; dz <= 4; dz += 1) {
         if (Math.hypot(dy, dz - 2.5) <= 2.0 && drumY + dy >= 2 && g.inBounds(drumX + dx, drumY + dy, PZ + dz)) {
           const col = (dx & 1) === 0 ? PAL.silverBright : PAL.brassDark;
-          g.set(drumX + dx, drumY + dy, PZ + dz, col, 'metallic_forged');
+          g.set(drumX + dx, drumY + dy, PZ + dz, col, 'brass');
         }
       }
     }
@@ -301,20 +303,20 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 4. INDEX MIRROR AT APEX (PX, PY = 45, z = PZ + 2..6)
   // =========================================================================
-  g.box(PX - 3, PY - 2, PZ + 2, PX + 3, PY + 3, PZ + 5, PAL.brassGold, 'metallic_forged');
+  g.box(PX - 3, PY - 2, PZ + 2, PX + 3, PY + 3, PZ + 5, PAL.brassGold, 'brass');
   // Reflective coated index mirror face facing lower-left toward horizon mirror
   for (let dy = -1; dy <= 2; dy += 1) {
     for (let dz = 3; dz <= 5; dz += 1) {
-      g.set(PX - 3, PY + dy, PZ + dz, dy === 1 && dz === 4 ? PAL.glintWhite : PAL.mirrorIce, dy === 1 && dz === 4 ? 'emissive_rune' : 'translucent_crystal');
+      g.set(PX - 3, PY + dy, PZ + dz, dy === 1 && dz === 4 ? PAL.glintWhite : PAL.mirrorIce, dy === 1 && dz === 4 ? 'emissive_rune' : 'glass');
     }
   }
-  g.set(PX, PY + 4, PZ + 3, PAL.brassBright, 'metallic_forged');
+  g.set(PX, PY + 4, PZ + 3, PAL.brassBright, 'brass');
 
   // =========================================================================
   // 5. MINIATURE STEPPED MONOCULAR BRASS TELESCOPE (Right Leg -> Horizon Mirror)
   // =========================================================================
   // Mounted via brass collar bracket onto the right sector leg (x = PX + 11, y = 29)
-  g.box(PX + 9, 27, PZ + 1, PX + 13, 31, PZ + 5, PAL.brassMid, 'metallic_forged');
+  g.box(PX + 9, 27, PZ + 1, PX + 13, 31, PZ + 5, PAL.brassMid, 'brass');
 
   // Telescope optical tube spanning from eyepiece (PX + 22, 31) to flared objective hood (PX + 4, 27)
   const teleSteps = 34;
@@ -343,14 +345,14 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else if (u >= 0.80 && u <= 0.86 && d < rTube - 0.8) {
           // Coated sapphire-cyan objective glass lens with optical specular glint
           const isGlint = dy === 1 && dz === 1;
-          g.set(px, py, pz, isGlint ? PAL.glintWhite : (d < 1.1 ? PAL.lensCyan : PAL.lensDeep), isGlint ? 'emissive_rune' : 'translucent_crystal');
+          g.set(px, py, pz, isGlint ? PAL.glintWhite : (d < 1.1 ? PAL.lensCyan : PAL.lensDeep), isGlint ? 'emissive_rune' : 'glass');
         } else if (u < 0.14) {
-          g.set(px, py, pz, d > 1.3 ? PAL.ebonyGrip : PAL.walnutDeep, 1);
+          g.set(px, py, pz, d > 1.3 ? PAL.ebonyGrip : PAL.walnutDeep, 'timber');
         } else {
           const col = isRing
             ? PAL.brassBright
             : (dy >= 1 ? PAL.brassGold : (dy <= -1 ? PAL.brassDark : PAL.brassMid));
-          g.set(px, py, pz, col, 'metallic_forged');
+          g.set(px, py, pz, col, 'brass');
         }
       }
     }
@@ -360,16 +362,16 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 6. HORIZON MIRROR & 3 COLORED SOLAR SHADE FILTER LENSES (Left Sector Leg)
   // =========================================================================
   // Horizon mirror mounted on left sector leg at (PX - 10, 26, PZ + 3..6)
-  g.box(PX - 12, 23, PZ + 1, PX - 8, 29, PZ + 5, PAL.brassMid, 'metallic_forged');
+  g.box(PX - 12, 23, PZ + 1, PX - 8, 29, PZ + 5, PAL.brassMid, 'brass');
   for (let dy = 24; dy <= 28; dy += 1) {
     for (let dz = 3; dz <= 5; dz += 1) {
       const isGlint = dy === 27 && dz === 4;
-      g.set(PX - 8, dy, PZ + dz, isGlint ? PAL.glintWhite : (dy >= 26 ? PAL.mirrorIce : PAL.lensCyan), isGlint ? 'emissive_rune' : 'translucent_crystal');
+      g.set(PX - 8, dy, PZ + dz, isGlint ? PAL.glintWhite : (dy >= 26 ? PAL.mirrorIce : PAL.lensCyan), isGlint ? 'emissive_rune' : 'glass');
     }
   }
 
   // Hinged brass filter bar holding 3 circular colored solar shade filters (ruby, emerald, amber)
-  paintTube(g, [PX - 12, 30, PZ + 4], [PX - 4, 34, PZ + 4], 0.9, PAL.brassGold, 'metallic_forged');
+  paintTube(g, [PX - 12, 30, PZ + 4], [PX - 4, 34, PZ + 4], 0.9, PAL.brassGold, 'brass');
   const shades = [
     { cx: PX - 11, cy: 33, col: PAL.filterRuby, hi: PAL.filterRubyGlow },
     { cx: PX - 7, cy: 35, col: PAL.filterEmerald, hi: PAL.glintWhite },
@@ -385,10 +387,10 @@ export function build(idOrCtx = {}, maybeCtx) {
         const pz = PZ + 4 + dz;
         if (!g.inBounds(px, py, pz)) continue;
         if (d >= 1.55) {
-          g.set(px, py, pz, PAL.brassBright, 'metallic_forged');
+          g.set(px, py, pz, PAL.brassBright, 'brass');
         } else {
           const isGlint = dy === 1 && dz === 0;
-          g.set(px, py, pz, isGlint ? sh.hi : sh.col, isGlint ? 'emissive_rune' : 'translucent_crystal');
+          g.set(px, py, pz, isGlint ? sh.hi : sh.col, isGlint ? 'emissive_rune' : 'glass');
         }
       }
     }
@@ -422,7 +424,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

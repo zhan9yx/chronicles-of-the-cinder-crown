@@ -5,9 +5,9 @@
  *
  * Sculpted Birchsap Clear Carafe (`白桦树汁清澄玻璃壶` / `Birchsap Clear Carafe`):
  * - Pale turned round birchwood serving tray with a strictly flat foot ring
- *   grounded at y = 0 (`matte_voxel`), featuring subtle pale-cream wood grain
+ *   grounded at y = 0 (`timber`), featuring subtle pale-cream wood grain
  *   and a bark-flecked rim edge.
- * - Slender-necked, softly curved clear glass decanter (`translucent_crystal`)
+ * - Slender-necked, softly curved clear glass decanter (`glass`)
  *   filled with luminous pale silver-green spring birch sap, topped with
  *   floating fresh mint leaves and faceted crushed ice crystals.
  * - Coiled natural hemp twine wrapped around the carafe neck with a hanging
@@ -98,7 +98,7 @@ function buildBirchTray(g, pal, isLod1) {
       if (r >= 12.2 && r <= 17.6) {
         const x = CX + dx;
         const z = CZ + dz;
-        setSafe(g, x, 0, z, pal.birchFoot(x, 0, z), 'matte_voxel');
+        setSafe(g, x, 0, z, pal.birchFoot(x, 0, z), 'timber');
       }
     }
   }
@@ -113,7 +113,7 @@ function buildBirchTray(g, pal, isLod1) {
       [2, 21.8],
     ],
     pal.birchPale,
-    'matte_voxel',
+    'timber',
   );
 
   // Raised beveled birch tray rim (gy = 3..4) with subtle bark-flecked outer band
@@ -126,9 +126,9 @@ function buildBirchTray(g, pal, isLod1) {
       const isOuter = r >= 21.6;
       const isBarkDash = isOuter && hash2D(x >> 1, z >> 1, 17) > 0.78;
       const col3 = isBarkDash ? pal.barkDash(x, 3, z) : (isOuter ? pal.birchEdge(x, 3, z) : pal.birchPale(x, 3, z));
-      setSafe(g, x, 3, z, col3, 'matte_voxel');
+      setSafe(g, x, 3, z, col3, 'timber');
       if (r >= 20.6) {
-        setSafe(g, x, 4, z, isOuter ? pal.birchEdge(x, 4, z) : pal.birchCream(x, 4, z), 'matte_voxel');
+        setSafe(g, x, 4, z, isOuter ? pal.birchEdge(x, 4, z) : pal.birchCream(x, 4, z), 'timber');
       }
     }
   }
@@ -141,7 +141,7 @@ function buildBirchTray(g, pal, isLod1) {
         if (r >= 18.2 && r <= 19.0) {
           const x = CX + dx;
           const z = CZ + dz;
-          setSafe(g, x, 2, z, pal.birchEdge(x, 2, z), 'matte_voxel');
+          setSafe(g, x, 2, z, pal.birchEdge(x, 2, z), 'timber');
         }
       }
     }
@@ -164,7 +164,7 @@ function carafeRadiusAt(y) {
 }
 
 /**
- * Sculpts the slender-necked, softly curved clear glass decanter (`translucent_crystal`),
+ * Sculpts the slender-necked, softly curved clear glass decanter (`glass`),
  * filled with pale silver-green birch sap, floating fresh mint leaves, crushed ice cubes,
  * and neck-tied hemp twine with a hanging birch-bark tag.
  */
@@ -181,7 +181,7 @@ function buildClearCarafe(g, cx, cz, pal, isLod1) {
         if (r > rOut) continue;
         const x = cx + dx;
         const z = cz + dz;
-        setSafe(g, x, y, z, r > rOut - 1.5 ? pal.glassRim(x, y, z) : pal.glassBase(x, y, z), 'translucent_crystal');
+        setSafe(g, x, y, z, r > rOut - 1.5 ? pal.glassRim(x, y, z) : pal.glassBase(x, y, z), 'glass');
       }
     }
   }
@@ -204,7 +204,7 @@ function buildClearCarafe(g, cx, cz, pal, isLod1) {
         if (r >= rIn && r <= rOut + spoutBonus * 0.35) {
           const isHighlight = (dx + dz) >= rOut * 0.65 || y === 41;
           const gCol = isHighlight ? pal.glassHighlight(x, y, z) : pal.glassClear(x, y, z);
-          setSafe(g, x, y, z, gCol, 'translucent_crystal');
+          setSafe(g, x, y, z, gCol, 'glass');
         }
       }
     }
@@ -221,7 +221,7 @@ function buildClearCarafe(g, cx, cz, pal, isLod1) {
           const x = cx + dx;
           const z = cz + dz;
           const isDark = (y + dx + dz) % 2 === 0;
-          setSafe(g, x, y, z, isDark ? pal.twineDark(x, y, z) : pal.twineWarm(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, isDark ? pal.twineDark(x, y, z) : pal.twineWarm(x, y, z), 'thatch');
         }
       }
     }
@@ -230,9 +230,9 @@ function buildClearCarafe(g, cx, cz, pal, isLod1) {
   // Twine knot & hanging pale birch-bark tag on front-right of carafe neck (+Z/+X)
   const knotX = cx + 4;
   const knotZ = cz + 4;
-  setSafe(g, knotX, 28, knotZ, pal.twineWarm(knotX, 28, knotZ), 'matte_voxel');
-  setSafe(g, knotX + 1, 28, knotZ + 1, pal.twineDark(knotX + 1, 28, knotZ + 1), 'matte_voxel');
-  setSafe(g, knotX + 1, 27, knotZ + 1, pal.twineWarm(knotX + 1, 27, knotZ + 1), 'matte_voxel');
+  setSafe(g, knotX, 28, knotZ, pal.twineWarm(knotX, 28, knotZ), 'thatch');
+  setSafe(g, knotX + 1, 28, knotZ + 1, pal.twineDark(knotX + 1, 28, knotZ + 1), 'thatch');
+  setSafe(g, knotX + 1, 27, knotZ + 1, pal.twineWarm(knotX + 1, 27, knotZ + 1), 'thatch');
 
   // Birch-bark hanging label tag (gy = 21..26) with authentic dark lenticel dashes
   for (let y = 21; y <= 26; y += 1) {
@@ -242,7 +242,7 @@ function buildClearCarafe(g, cx, cz, pal, isLod1) {
       if (y === 26 && (dx === 0 || dx === 3)) continue;
       const isLenticel = (y === 24 && dx >= 1 && dx <= 2) || (y === 22 && dx === 1);
       const tCol = isLenticel ? pal.barkDash(tx, y, tz) : pal.barkPaper(tx, y, tz);
-      setSafe(g, tx, y, tz, tCol, 'matte_voxel');
+      setSafe(g, tx, y, tz, tCol, 'thatch');
     }
   }
 }
@@ -262,7 +262,7 @@ function buildTastingTumbler(g, cx, cz, pal, isLod1) {
         if (r > 5.6) continue;
         const x = cx + dx;
         const z = cz + dz;
-        setSafe(g, x, y, z, pal.glassBase(x, y, z), 'translucent_crystal');
+        setSafe(g, x, y, z, pal.glassBase(x, y, z), 'glass');
       }
     }
   }
@@ -280,7 +280,7 @@ function buildTastingTumbler(g, cx, cz, pal, isLod1) {
         const z = cz + dz;
         if (r >= rIn && r <= rOut) {
           const isRim = y === 16 || (dx + dz) >= rOut * 0.7;
-          setSafe(g, x, y, z, isRim ? pal.glassHighlight(x, y, z) : pal.glassClear(x, y, z), 'translucent_crystal');
+          setSafe(g, x, y, z, isRim ? pal.glassHighlight(x, y, z) : pal.glassClear(x, y, z), 'glass');
         }
       }
     }
@@ -302,7 +302,7 @@ function buildTastingTumbler(g, cx, cz, pal, isLod1) {
         [cx + 3, 17, cz + 4],
       ];
   for (const [mx, my, mz] of sprig) {
-    setSafe(g, mx, my, mz, (mx + mz) % 2 === 0 ? pal.mintBright(mx, my, mz) : pal.mintDark(mx, my, mz), 'matte_voxel');
+    setSafe(g, mx, my, mz, (mx + mz) % 2 === 0 ? pal.mintBright(mx, my, mz) : pal.mintDark(mx, my, mz), 'foliage');
   }
 }
 
@@ -310,6 +310,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     birchPale: paint('timber', 0xe6dac4),
@@ -418,7 +420,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 3,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['timber', 'thatch', 'glass', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

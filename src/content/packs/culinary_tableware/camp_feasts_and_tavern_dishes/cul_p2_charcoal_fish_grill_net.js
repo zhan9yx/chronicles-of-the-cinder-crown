@@ -345,6 +345,8 @@ function stampUpperLidAndHandle(g, pal, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(80, 18, 44, VS);
+  g.materialKeys = ['iron'];
+  g._matIndexByKey = new Map([['iron', 1]]);
 
   const pal = {
     ironDark: paint('metal', 0x26292e),

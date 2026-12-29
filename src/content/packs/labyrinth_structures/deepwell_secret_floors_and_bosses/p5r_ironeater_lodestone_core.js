@@ -42,8 +42,8 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'stone';
+const MAT_FORGED = 'forged_metal';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶暗黑天然磁石、陨铁吸附铁片、锻钢锈铜齿轮碎块与电紫磁力纹路色板（全整数 RGB）
@@ -391,6 +391,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(54, 54, 54, VS);
+  g.materialKeys = [MAT_SOLID];
+  g._matIndexByKey = new Map([[MAT_SOLID, 1]]);
   const cx = 27;
   const cy = 27;
   const cz = 27;

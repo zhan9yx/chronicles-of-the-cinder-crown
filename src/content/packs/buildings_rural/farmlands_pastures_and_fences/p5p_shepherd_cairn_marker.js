@@ -98,8 +98,12 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_STONE = 'stone';
+const MAT_ASHLAR = 'ashlar';
+const MAT_TIMBER = 'timber';
+const MAT_ENDGRAIN = 'endgrain';
+const MAT_FABRIC = 'fabric';
+const MAT_FORGED = 'forged_metal';
 
 const PAL = Object.freeze({
   // Weathered granite boulders (matte solid)
@@ -141,7 +145,7 @@ const PAL = Object.freeze({
   ironRust: 0x784326,
 });
 
-function setV(g, x, y, z, colorHex, mat = MAT_SOLID) {
+function setV(g, x, y, z, colorHex, mat = MAT_STONE) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -204,7 +208,7 @@ function stampCairnStone(g, cfg, granitePaint, slatePaint) {
           else if (speckle === 5 && py >= yMid) col = PAL.graniteOchre;
           else if (py === y1 && r2 < 0.55) col = PAL.granitePale;
         }
-        setV(g, px, py, pz, col, MAT_SOLID);
+        setV(g, px, py, pz, col, MAT_STONE);
       }
     }
   }
@@ -266,7 +270,7 @@ function buildCairnStoneTower(g, granitePaint, slatePaint, isLod1) {
     ];
     for (const [sx, sy, sz] of shims) {
       for (let dx = -1; dx <= 1; dx += 1) {
-        setV(g, sx + dx, sy, sz, PAL.slateLight, MAT_SOLID);
+        setV(g, sx + dx, sy, sz, PAL.slateLight, MAT_STONE);
       }
     }
   }
@@ -288,7 +292,7 @@ function buildLimestoneArrowPlaque(g, limePaint, isLod1) {
       const isBorder = Math.abs(dx) >= 7 || py === 16 || py === 31;
       for (let pz = zFace - 3; pz <= zFace; pz += 1) {
         const col = isBorder ? PAL.limeEdge : pz === zFace ? PAL.limeBright : limePaint(CX + dx, py, pz);
-        setV(g, CX + dx, py, pz, col, MAT_SOLID);
+        setV(g, CX + dx, py, pz, col, MAT_ASHLAR);
       }
     }
   }
@@ -320,7 +324,7 @@ function buildLimestoneArrowPlaque(g, limePaint, isLod1) {
 
   for (const [dx, py] of arrowCoords) {
     clearV(g, CX + dx, py, zFace);
-    setV(g, CX + dx, py, zFace - 1, dx >= 4 ? PAL.arrowDeep : PAL.arrowOchre, MAT_SOLID);
+    setV(g, CX + dx, py, zFace - 1, dx >= 4 ? PAL.arrowDeep : PAL.arrowOchre, MAT_ASHLAR);
   }
 
   // 3. Forged-iron cramp pins wedging the limestone plaque into the slate courses
@@ -361,7 +365,7 @@ function buildSlantedWoodenPointerStaff(g, timberPaint, isLod1) {
         const col = isTopEnd
           ? PAL.woodRing
           : timberPaint(Math.round(sx + dx), Math.round(sy), Math.round(sz + dz));
-        setV(g, sx + dx, sy, sz + dz, col, MAT_SOLID);
+        setV(g, sx + dx, sy, sz + dz, col, isTopEnd ? MAT_ENDGRAIN : MAT_TIMBER);
       }
     }
   }
@@ -385,7 +389,7 @@ function buildSlantedWoodenPointerStaff(g, timberPaint, isLod1) {
         const rx = cx + Math.cos(ang) * rad;
         const rz = cz + Math.sin(ang) * rad;
         const ridge = ((s + a) & 1) === 0;
-        setV(g, rx, cy, rz, ridge ? PAL.ropeBright : PAL.ropeShadow, MAT_SOLID);
+        setV(g, rx, cy, rz, ridge ? PAL.ropeBright : PAL.ropeShadow, MAT_FABRIC);
       }
     }
   }
@@ -395,8 +399,8 @@ function buildSlantedWoodenPointerStaff(g, timberPaint, isLod1) {
     const ty = p0[1] + (p1[1] - p0[1]) * 0.70;
     const tz = p0[2] + (p1[2] - p0[2]) * 0.70;
     for (let dy = 0; dy < 4; dy += 1) {
-      setV(g, tx - 2, ty - dy, tz + 2, dy === 3 ? PAL.ropeShadow : PAL.ropeHighlight, MAT_SOLID);
-      setV(g, tx - 3, ty - dy - 1, tz + 1, PAL.ropeMid, MAT_SOLID);
+      setV(g, tx - 2, ty - dy, tz + 2, dy === 3 ? PAL.ropeShadow : PAL.ropeHighlight, MAT_FABRIC);
+      setV(g, tx - 3, ty - dy - 1, tz + 1, PAL.ropeMid, MAT_FABRIC);
     }
   }
 
@@ -411,8 +415,8 @@ function buildSlantedWoodenPointerStaff(g, timberPaint, isLod1) {
     for (let dy = -3; dy <= 3; dy += 1) {
       if (Math.abs(dy) > halfH) continue;
       const col = dx > 7 ? PAL.woodWarm : timberPaint(bxBase + dx, byMid + dy, bzFront);
-      setV(g, bxBase + dx, byMid + dy, bzFront, col, MAT_SOLID);
-      setV(g, bxBase + dx, byMid + dy, bzFront - 1, PAL.woodDeep, MAT_SOLID);
+      setV(g, bxBase + dx, byMid + dy, bzFront, col, MAT_TIMBER);
+      setV(g, bxBase + dx, byMid + dy, bzFront - 1, PAL.woodDeep, MAT_TIMBER);
     }
   }
 

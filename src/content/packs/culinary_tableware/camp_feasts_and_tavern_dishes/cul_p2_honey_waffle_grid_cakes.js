@@ -66,7 +66,7 @@ function buildFloralPorcelainPlate(g, pal) {
     for (let dx = -15; dx <= 15; dx += 1) {
       const r = Math.hypot(dx, dz);
       if (r >= 10.8 && r <= 14.6) {
-        g.set(CX + dx, 0, CZ + dz, pal.porcelainWarm(CX + dx, 0, CZ + dz), 'glazed_ceramic');
+        g.set(CX + dx, 0, CZ + dz, pal.porcelainWarm(CX + dx, 0, CZ + dz), 'glaze');
       }
     }
   }
@@ -81,7 +81,7 @@ function buildFloralPorcelainPlate(g, pal) {
       [2, 19.6],
     ],
     pal.porcelainWhite,
-    'glazed_ceramic'
+    'glaze'
   );
 
   // Subtle pale-blue inner accent fillet at gy = 2
@@ -89,7 +89,7 @@ function buildFloralPorcelainPlate(g, pal) {
     for (let dx = -19; dx <= 19; dx += 1) {
       const r = Math.hypot(dx, dz);
       if (r >= 16.8 && r <= 17.7) {
-        g.set(CX + dx, 2, CZ + dz, pal.bluePale(CX + dx, 2, CZ + dz), 'glazed_ceramic');
+        g.set(CX + dx, 2, CZ + dz, pal.bluePale(CX + dx, 2, CZ + dz), 'glaze');
       }
     }
   }
@@ -121,7 +121,7 @@ function buildFloralPorcelainPlate(g, pal) {
         } else if (y === 3 && r < 18.4) {
           col = pal.porcelainWhite(x, y, z);
         }
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -176,10 +176,10 @@ function stampBelgianWaffle(g, pal, cx, cz, yBase, radius, yaw, honeyFillChance)
           const hCol = cellHash < honeyFillChance * 0.45
             ? pal.honeyBright(x, yBase + 2, z)
             : pal.honeyAmber(x, yBase + 2, z);
-          g.set(x, yBase + 2, z, hCol, 'glazed_ceramic');
+          g.set(x, yBase + 2, z, hCol, 'glaze');
           // Fuller central pockets brim up to yBase + 3
           if (r < radius * 0.68) {
-            g.set(x, yBase + 3, z, pal.honeyBright(x, yBase + 3, z), 'glazed_ceramic');
+            g.set(x, yBase + 3, z, pal.honeyBright(x, yBase + 3, z), 'glaze');
           }
         } else {
           g.set(x, yBase + 2, z, pal.wafflePocketDark(x, yBase + 2, z));
@@ -217,12 +217,12 @@ function buildHoneyDrizzle(g, pal) {
   ];
 
   for (const pts of ribbons) {
-    strand(g, pts, pal.honeyAmber, 0, 'glazed_ceramic');
+    strand(g, pts, pal.honeyAmber, 0, 'glaze');
   }
 
   // Small glistening amber honey pool on the plate floor beneath the front-right drip
-  g.ellipsoid(CX + 13, 3, CZ + 9, 3.2, 0.55, 2.6, pal.honeyDeep, 'glazed_ceramic');
-  g.ellipsoid(CX + 12.5, 3, CZ + 8.5, 1.8, 0.55, 1.5, pal.honeyBright, 'glazed_ceramic');
+  g.ellipsoid(CX + 13, 3, CZ + 9, 3.2, 0.55, 2.6, pal.honeyDeep, 'glaze');
+  g.ellipsoid(CX + 12.5, 3, CZ + 8.5, 1.8, 0.55, 1.5, pal.honeyBright, 'glaze');
 }
 
 /**
@@ -238,7 +238,7 @@ function buildWaffleToppings(g, pal, isLod1) {
     for (let dx = -3; dx <= 3; dx += 1) {
       const r = Math.hypot(dx / 3.3, dz / 3.0);
       if (r <= 1.0) {
-        g.set(tx + dx, 12, tz + dz, pal.butterMelted(tx + dx, 12, tz + dz), 'glazed_ceramic');
+        g.set(tx + dx, 12, tz + dz, pal.butterMelted(tx + dx, 12, tz + dz), 'glaze');
       }
     }
   }
@@ -252,8 +252,8 @@ function buildWaffleToppings(g, pal, isLod1) {
     { x: tx - 3, y: 13.7, z: tz + 5, rx: 2.2, ry: 1.9, rz: 2.0 },
   ];
   for (const b of redBerries) {
-    g.ellipsoid(b.x, b.y, b.z, b.rx, b.ry, b.rz, pal.berryRed, 'glazed_ceramic');
-    g.set(b.x - 1, Math.round(b.y + 1.5), b.z - 1, pal.berryGloss(b.x - 1, Math.round(b.y + 1.5), b.z - 1), 'glazed_ceramic');
+    g.ellipsoid(b.x, b.y, b.z, b.rx, b.ry, b.rz, pal.berryRed, 'glaze');
+    g.set(b.x - 1, Math.round(b.y + 1.5), b.z - 1, pal.berryGloss(b.x - 1, Math.round(b.y + 1.5), b.z - 1), 'glaze');
     // Tiny golden berry seeds (LOD0 only)
     if (!isLod1) {
       g.set(b.x + 1, Math.round(b.y + 1), b.z + 1, pal.berrySeed(b.x + 1, Math.round(b.y + 1), b.z + 1));
@@ -269,10 +269,10 @@ function buildWaffleToppings(g, pal, isLod1) {
     { x: tx + 1, y: 13.8, z: tz - 6, rx: 1.8, ry: 1.7, rz: 1.8 },
   ];
   for (const bb of blackberries) {
-    g.ellipsoid(bb.x, bb.y, bb.z, bb.rx, bb.ry, bb.rz, pal.blackberryDark, 'glazed_ceramic');
-    g.set(bb.x - 1, Math.round(bb.y + 1.4), bb.z, pal.blackberryPlum(bb.x - 1, Math.round(bb.y + 1.4), bb.z), 'glazed_ceramic');
+    g.ellipsoid(bb.x, bb.y, bb.z, bb.rx, bb.ry, bb.rz, pal.blackberryDark, 'glaze');
+    g.set(bb.x - 1, Math.round(bb.y + 1.4), bb.z, pal.blackberryPlum(bb.x - 1, Math.round(bb.y + 1.4), bb.z), 'glaze');
     if (!isLod1) {
-      g.set(bb.x + 1, Math.round(bb.y + 1.2), bb.z + 1, pal.blackberryMid(bb.x + 1, Math.round(bb.y + 1.2), bb.z + 1), 'glazed_ceramic');
+      g.set(bb.x + 1, Math.round(bb.y + 1.2), bb.z + 1, pal.blackberryMid(bb.x + 1, Math.round(bb.y + 1.2), bb.z + 1), 'glaze');
     }
   }
 
@@ -357,13 +357,15 @@ function buildHoneyDipper(g, pal) {
   for (let i = 0; i < headCenters.length; i += 1) {
     const [hx, hy, hz, hr] = headCenters[i];
     const colFn = i === 1 ? pal.honeyBright : pal.honeyAmber;
-    g.ellipsoid(hx, hy, hz, hr, hr * 0.9, hr, colFn, 'glazed_ceramic');
+    g.ellipsoid(hx, hy, hz, hr, hr * 0.9, hr, colFn, 'glaze');
   }
 }
 
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     porcelainWhite: paint('glaze', 0xf7f4ec),

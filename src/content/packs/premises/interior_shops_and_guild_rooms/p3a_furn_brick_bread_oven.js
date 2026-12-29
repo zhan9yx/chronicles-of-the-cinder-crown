@@ -192,7 +192,7 @@ function addSourdoughBoule(g, cx, baseY, cz, r, h, P) {
               : y >= 2
                 ? P.crustGolden
                 : P.crustBase;
-          g.set(Math.round(cx + dx), baseY + y, Math.round(cz + dz), col, 1);
+          g.set(Math.round(cx + dx), baseY + y, Math.round(cz + dz), col, isScore ? 'sand' : 'thatch');
         }
       }
     }
@@ -207,8 +207,8 @@ function addBraidedLoaf(g, cx, baseY, cz, halfLenX, P) {
     for (let dz = -halfZ; dz <= halfZ; dz += 1) {
       const braidBump = (dx + dz + 20) % 4 === 0 ? 1 : 0;
       const topY = baseY + h + braidBump;
-      clampBox(g, cx + dx, baseY, cz + dz, cx + dx, topY - 1, cz + dz, P.crustGolden);
-      g.set(cx + dx, topY, cz + dz, braidBump ? P.crustBright : P.crustDark, 1);
+      clampBox(g, cx + dx, baseY, cz + dz, cx + dx, topY - 1, cz + dz, P.crustGolden, 'thatch');
+      g.set(cx + dx, topY, cz + dz, braidBump ? P.crustBright : P.crustDark, 'thatch');
     }
   }
 }
@@ -269,36 +269,36 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 1. GROUNDED STONE-FLAGGED BAKERY PLINTH (y = 0..4)
   // =========================================================================
-  clampBox(g, 4, 0, 4, 119, 2, 87, P.plinthDark);
-  clampBox(g, 6, 3, 6, 117, 4, 85, P.plinthFlag);
-  clampBox(g, 4, 3, 4, 119, 3, 6, P.plinthLight);
-  clampBox(g, 4, 3, 85, 119, 3, 87, P.plinthLight);
+  clampBox(g, 4, 0, 4, 119, 2, 87, P.plinthDark, 'stone');
+  clampBox(g, 6, 3, 6, 117, 4, 85, P.plinthFlag, 'stone');
+  clampBox(g, 4, 3, 4, 119, 3, 6, P.plinthLight, 'stone');
+  clampBox(g, 4, 3, 85, 119, 3, 87, P.plinthLight, 'stone');
 
   // =========================================================================
   // 2. LOWER UNDER-HEARTH WOOD & GLOWING ASH CHAMBER (y = 5..34)
   // =========================================================================
-  clampBox(g, 12, 5, 10, 88, 10, 66, P.plinthDark);
-  clampBox(g, 12, 11, 10, 88, 34, 66, P.brickBody);
+  clampBox(g, 12, 5, 10, 88, 10, 66, P.plinthDark, 'stone');
+  clampBox(g, 12, 11, 10, 88, 34, 66, P.brickBody, 'ashlar');
   for (const px of [12, 84]) {
     for (const pz of [10, 62]) {
-      clampBox(g, px, 5, pz, px + 4, 86, pz + 4, P.brickDark);
+      clampBox(g, px, 5, pz, px + 4, 86, pz + 4, P.brickDark, 'ashlar');
     }
   }
-  clampBox(g, 11, 33, 9, 89, 34, 67, P.brickDark);
+  clampBox(g, 11, 33, 9, 89, 34, 67, P.brickDark, 'ashlar');
 
   // West Under-Hearth Arched Firewood Storage Niche (x = 20..52, y = 6..27, z = 20..67)
   for (let x = 20; x <= 52; x += 1) {
     const dx = x - 36;
     const archTop = 20 + Math.round(Math.sqrt(Math.max(0, 256 - dx * dx)) * 0.45);
     g.clearBox(x, 6, 20, x, archTop, 68);
-    clampBox(g, x, archTop + 1, 64, x, archTop + 3, 67, Math.abs(dx) % 2 === 0 ? P.brickBright : P.fireclay);
+    clampBox(g, x, archTop + 1, 64, x, archTop + 3, 67, Math.abs(dx) % 2 === 0 ? P.brickBright : P.fireclay, 'ashlar');
   }
   for (let row = 0; row < 3; row += 1) {
     const ly = 6 + row * 5;
     for (let lx = 23 + row * 2; lx <= 47 - row * 2; lx += 5) {
-      clampBox(g, lx, ly, 24, lx + 4, ly + 4, 61, P.logBark);
-      clampBox(g, lx + 1, ly + 4, 25, lx + 3, ly + 4, 60, P.logSplit);
-      clampBox(g, lx + 1, ly + 1, 61, lx + 3, ly + 3, 61, P.logEndgrain);
+      clampBox(g, lx, ly, 24, lx + 4, ly + 4, 61, P.logBark, 'timber');
+      clampBox(g, lx + 1, ly + 4, 25, lx + 3, ly + 4, 60, P.logSplit, 'timber');
+      clampBox(g, lx + 1, ly + 1, 61, lx + 3, ly + 3, 61, P.logEndgrain, 'endgrain');
     }
   }
 
@@ -307,33 +307,33 @@ export function build(idOrCtx = {}, maybeCtx) {
     const dx = x - 70;
     const archTop = 18 + Math.round(Math.sqrt(Math.max(0, 81 - dx * dx)) * 0.55);
     g.clearBox(x, 6, 26, x, archTop, 68);
-    clampBox(g, x, archTop + 1, 64, x, archTop + 2, 67, P.fireclay);
+    clampBox(g, x, archTop + 1, 64, x, archTop + 2, 67, P.fireclay, 'ashlar');
   }
-  clampBox(g, 62, 6, 28, 78, 7, 60, P.ashPale);
+  clampBox(g, 62, 6, 28, 78, 7, 60, P.ashPale, 'stone');
   // Warm fallen embers glowing inside the open ash cleanout bay (`emissive_lamp`)
   clampBox(g, 64, 7, 46, 75, 9, 61, P.emberDeep, 'emissive_lamp');
   clampBox(g, 66, 8, 50, 73, 10, 59, P.emberMid, 'emissive_lamp');
   // Half-open cast-iron ash cleanout door hinged on the east jamb
   clampBox(g, 77, 7, 65, 79, 19, 75, P.ironDark, 'forged_metal');
-  clampBox(g, 76, 12, 72, 80, 14, 74, P.brass, 'forged_metal');
+  clampBox(g, 76, 12, 72, 80, 14, 74, P.brass, 'brass');
 
   // =========================================================================
   // 3. DOUBLE-DECK MASONRY ARCH OVEN BODY & TWIN GLOWING BAKING MOUTHS
   // =========================================================================
-  clampBox(g, 10, 35, 10, 90, 38, 69, P.stoneShelf);
-  clampBox(g, 11, 36, 69, 89, 38, 81, P.oakMid);
-  clampBox(g, 10, 38, 69, 90, 38, 82, P.oakLight);
+  clampBox(g, 10, 35, 10, 90, 38, 69, P.stoneShelf, 'ashlar');
+  clampBox(g, 11, 36, 69, 89, 38, 81, P.oakMid, 'timber');
+  clampBox(g, 10, 38, 69, 90, 38, 82, P.oakLight, 'timber');
   for (const bx of [16, 40, 60, 84]) {
     clampBox(g, bx - 1, 28, 67, bx + 1, 35, 70, P.ironDark, 'forged_metal');
     clampBox(g, bx - 1, 33, 70, bx + 1, 35, 78, P.ironMid, 'forged_metal');
     strand(g, [[bx, 28, 69], [bx, 34, 77]], P.ironDark, 0.7, 'forged_metal');
   }
 
-  clampBox(g, 12, 39, 10, 88, 84, 66, P.brickBody);
-  clampBox(g, 10, 58, 9, 90, 60, 68, P.stoneShelf);
-  clampBox(g, 11, 60, 9, 89, 60, 69, P.stoneShelfEdge);
-  clampBox(g, 10, 85, 9, 90, 87, 68, P.brickDark);
-  clampBox(g, 9, 88, 8, 91, 90, 69, P.stoneShelf);
+  clampBox(g, 12, 39, 10, 88, 84, 66, P.brickBody, 'ashlar');
+  clampBox(g, 10, 58, 9, 90, 60, 68, P.stoneShelf, 'ashlar');
+  clampBox(g, 11, 60, 9, 89, 60, 69, P.stoneShelfEdge, 'ashlar');
+  clampBox(g, 10, 85, 9, 90, 87, 68, P.brickDark, 'ashlar');
+  clampBox(g, 9, 88, 8, 91, 90, 69, P.stoneShelf, 'ashlar');
 
   for (const sy of [48, 72]) {
     for (const sx of [11, 89]) {
@@ -344,7 +344,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   }
 
   // --- DECK 1 (LOWER BAKING MOUTH & GLOWING EMBER VAULT, y = 39..56) ---
-  clampBox(g, 20, 39, 18, 80, 40, 62, P.fireclay);
+  clampBox(g, 20, 39, 18, 80, 40, 62, P.fireclay, 'ashlar');
   for (let x = 22; x <= 78; x += 1) {
     const dx = x - OCX;
     const vaultH = 51 + Math.round(Math.sqrt(Math.max(0, 784 - dx * dx)) * 0.22);
@@ -354,9 +354,9 @@ export function build(idOrCtx = {}, maybeCtx) {
     const dx = x - OCX;
     const archTop = 48 + Math.round(Math.sqrt(Math.max(0, 256 - dx * dx)) * 0.42);
     g.clearBox(x, 39, 54, x, archTop, 68);
-    clampBox(g, x, archTop + 1, 64, x, archTop + 3, 67, Math.abs(dx) % 2 === 0 ? P.fireclay : P.brickBright);
+    clampBox(g, x, archTop + 1, 64, x, archTop + 3, 67, Math.abs(dx) % 2 === 0 ? P.fireclay : P.brickBright, 'ashlar');
   }
-  clampBox(g, 24, 41, 18, 76, 52, 19, P.sootDark);
+  clampBox(g, 24, 41, 18, 76, 52, 19, P.sootDark, 'stone');
 
   // Thick glowing incandescent ember bed & three leaping flames inside lower baking mouth
   // Strictly z <= 56 so the front-throat flue (z = 58..64) remains 100% unobstructed!
@@ -376,10 +376,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   clampBox(g, 31, 40, 66, 33, 52, 78, P.ironDark, 'forged_metal');
   clampBox(g, 30, 43, 68, 34, 44, 76, P.ironLight, 'forged_metal');
   clampBox(g, 30, 48, 68, 34, 49, 76, P.ironLight, 'forged_metal');
-  clampBox(g, 31, 45, 77, 33, 47, 79, P.brass, 'forged_metal');
+  clampBox(g, 31, 45, 77, 33, 47, 79, P.brass, 'brass');
 
   // --- DECK 2 (UPPER BAKING MOUTH & GLOWING EMBER VAULT, y = 61..78) ---
-  clampBox(g, 22, 61, 18, 78, 62, 62, P.fireclay);
+  clampBox(g, 22, 61, 18, 78, 62, 62, P.fireclay, 'ashlar');
   for (let x = 24; x <= 76; x += 1) {
     const dx = x - OCX;
     const vaultH = 73 + Math.round(Math.sqrt(Math.max(0, 676 - dx * dx)) * 0.22);
@@ -389,9 +389,9 @@ export function build(idOrCtx = {}, maybeCtx) {
     const dx = x - OCX;
     const archTop = 70 + Math.round(Math.sqrt(Math.max(0, 196 - dx * dx)) * 0.42);
     g.clearBox(x, 61, 54, x, archTop, 68);
-    clampBox(g, x, archTop + 1, 64, x, archTop + 3, 67, Math.abs(dx) % 2 === 0 ? P.fireclay : P.brickBright);
+    clampBox(g, x, archTop + 1, 64, x, archTop + 3, 67, Math.abs(dx) % 2 === 0 ? P.fireclay : P.brickBright, 'ashlar');
   }
-  clampBox(g, 26, 63, 18, 74, 74, 19, P.sootDark);
+  clampBox(g, 26, 63, 18, 74, 74, 19, P.sootDark, 'stone');
 
   // Glowing incandescent charcoal bed & leaping flames visible through open west half of upper mouth
   clampBox(g, 36, 62, 30, 56, 64, 56, P.emberDeep, 'emissive_lamp');
@@ -403,22 +403,22 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // Upper Cast-Iron Damper Door (half-closed on east side with brass draft wheel & oak handle)
   clampBox(g, 52, 62, 66, 65, 73, 68, P.ironDark, 'forged_metal');
-  clampBox(g, 55, 65, 68, 61, 69, 69, P.brass, 'forged_metal');
-  clampBox(g, 52, 66, 69, 54, 68, 71, P.oakLight);
-  clampBox(g, 74, 68, 66, 78, 72, 68, P.brass, 'forged_metal');
-  clampBox(g, 75, 69, 68, 77, 71, 68, P.flourDust);
+  clampBox(g, 55, 65, 68, 61, 69, 69, P.brass, 'brass');
+  clampBox(g, 52, 66, 69, 54, 68, 71, P.oakLight, 'timber');
+  clampBox(g, 74, 68, 66, 78, 72, 68, P.brass, 'brass');
+  clampBox(g, 75, 69, 68, 77, 71, 68, P.flourDust, 'sand');
 
   // =========================================================================
   // 4. TALL SQUARE FRONT-THROAT BRICK CHIMNEY STACK (y = 85..131)
   // =========================================================================
-  clampBox(g, 42, 85, 54, 58, 123, 68, P.brickBody);
+  clampBox(g, 42, 85, 54, 58, 123, 68, P.brickBody, 'ashlar');
   for (let cy = 92; cy <= 120; cy += 8) {
-    clampBox(g, 41, cy, 53, 59, cy + 1, 69, P.brickDark);
+    clampBox(g, 41, cy, 53, 59, cy + 1, 69, P.brickDark, 'ashlar');
   }
   clampBox(g, 41, 104, 53, 59, 106, 69, P.ironDark, 'forged_metal');
-  clampBox(g, 40, 124, 52, 60, 126, 70, P.brickBright);
-  clampBox(g, 41, 127, 53, 59, 129, 69, P.fireclay);
-  clampBox(g, 43, 130, 55, 57, 131, 67, P.brickDark);
+  clampBox(g, 40, 124, 52, 60, 126, 70, P.brickBright, 'ashlar');
+  clampBox(g, 41, 127, 53, 59, 129, 69, P.fireclay, 'ashlar');
+  clampBox(g, 43, 130, 55, 57, 131, 67, P.brickDark, 'ashlar');
 
   // =========================================================================
   // 5. COOLING SHELF LOAVES, PROOFING TRAY RACK & WOODEN BREAD PEELS
@@ -428,11 +428,11 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   for (const lx of [94, 113]) {
     for (const lz of [16, 49]) {
-      clampBox(g, lx, 5, lz, lx + 2, 45, lz + 2, P.oakDark);
+      clampBox(g, lx, 5, lz, lx + 2, 45, lz + 2, P.oakDark, 'timber');
     }
   }
-  clampBox(g, 92, 22, 14, 116, 24, 52, P.oakMid);
-  clampBox(g, 94, 24, 16, 114, 24, 50, P.flourDust);
+  clampBox(g, 92, 22, 14, 116, 24, 52, P.oakMid, 'timber');
+  clampBox(g, 94, 24, 16, 114, 24, 50, P.flourDust, 'sand');
   for (const [dx, dz] of [
     [100, 23],
     [109, 23],
@@ -441,23 +441,23 @@ export function build(idOrCtx = {}, maybeCtx) {
     [100, 44],
     [109, 44],
   ]) {
-    clampBox(g, dx - 3, 25, dz - 3, dx + 3, 27, dz + 3, P.doughPale);
-    clampBox(g, dx - 2, 28, dz - 2, dx + 2, 28, dz + 2, P.flourDust);
+    clampBox(g, dx - 3, 25, dz - 3, dx + 3, 27, dz + 3, P.doughPale, 'thatch');
+    clampBox(g, dx - 2, 28, dz - 2, dx + 2, 28, dz + 2, P.flourDust, 'sand');
   }
-  clampBox(g, 92, 42, 14, 116, 44, 52, P.oakLight);
-  clampBox(g, 94, 44, 16, 114, 44, 50, P.flourDust);
+  clampBox(g, 92, 42, 14, 116, 44, 52, P.oakLight, 'timber');
+  clampBox(g, 94, 44, 16, 114, 44, 50, P.flourDust, 'sand');
   addSourdoughBoule(g, 100, 45, 23, 5, 5, P);
   addSourdoughBoule(g, 109, 45, 34, 5, 5, P);
   addBraidedLoaf(g, 104, 45, 45, 8, P);
 
-  clampBox(g, 96, 5, 60, 114, 8, 78, P.oakDark);
+  clampBox(g, 96, 5, 60, 114, 8, 78, P.oakDark, 'timber');
   clampBox(g, 98, 9, 62, 112, 11, 76, P.ironDark, 'forged_metal');
   g.clearBox(100, 9, 64, 110, 11, 74);
-  clampBox(g, 99, 9, 65, 106, 24, 67, P.peelWood);
-  clampBox(g, 100, 11, 65, 105, 22, 67, P.oakLight);
-  strand(g, [[102, 24, 66], [102, 88, 66]], P.peelWood, 1.0);
-  clampBox(g, 106, 9, 71, 113, 22, 73, P.peelWood);
-  strand(g, [[109, 22, 72], [109, 84, 72]], P.oakLight, 1.0);
+  clampBox(g, 99, 9, 65, 106, 24, 67, P.peelWood, 'timber');
+  clampBox(g, 100, 11, 65, 105, 22, 67, P.oakLight, 'timber');
+  strand(g, [[102, 24, 66], [102, 88, 66]], P.peelWood, 1.0, 'timber');
+  clampBox(g, 106, 9, 71, 113, 22, 73, P.peelWood, 'timber');
+  strand(g, [[109, 22, 72], [109, 84, 72]], P.oakLight, 1.0, 'timber');
 
   // =========================================================================
   // 6. FINAL SAFETY PASS: CARVE TRUE HOLLOW UNOBSTRUCTED VERTICAL CHIMNEY FLUE

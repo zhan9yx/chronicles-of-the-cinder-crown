@@ -196,7 +196,7 @@ function createPalette() {
     firWeathered: paint('timber', 0x735238),
     oakHoney: paint('timber', 0x9b7044),
     pegLight: paint('timber', 0xc29b62),
-    ropeHemp: paint('plaster', 0xbca982),
+    ropeHemp: paint('silk', 0xbca982),
     castIron: paint('metal', 0x363b42),
     cobbleAnchor: paint('ashlar', 0x676d73),
   };
@@ -205,61 +205,61 @@ function createPalette() {
 function buildAFrameAndPeggedBeam(g, P) {
   // Twin heavy salt-cured fir foot skids resting flush on Y = 0 (x = 13..21 and x = 115..123, z = 6..52)
   for (const fx of [13, 115]) {
-    g.box(fx, 0, 6, fx + 8, 4, 52, P.firDark);
-    g.box(fx, 0, 6, fx + 8, 2, 10, P.castIron, MAT_METAL);
-    g.box(fx, 0, 48, fx + 8, 2, 52, P.castIron, MAT_METAL);
-    g.box(fx + 1, 5, 7, fx + 7, 9, 13, P.cobbleAnchor);
+    g.box(fx, 0, 6, fx + 8, 4, 52, P.firDark, 'timber');
+    g.box(fx, 0, 6, fx + 8, 2, 10, P.castIron, 'forged_metal');
+    g.box(fx, 0, 48, fx + 8, 2, 52, P.castIron, 'forged_metal');
+    g.box(fx + 1, 5, 7, fx + 7, 9, 13, P.cobbleAnchor, 'ashlar');
 
     // Classic A-frame twin shear-legs crossing at top (y = 109, z = 29)
     const cx = fx + 4;
-    strand(g, [[cx, 4, 11], [cx, 111, 28]], P.firWeathered, 2.3, 1);
-    strand(g, [[cx, 4, 47], [cx, 111, 30]], P.firWeathered, 2.3, 1);
+    strand(g, [[cx, 4, 11], [cx, 111, 28]], P.firWeathered, 2.3, 'timber');
+    strand(g, [[cx, 4, 47], [cx, 111, 30]], P.firWeathered, 2.3, 'timber');
 
     // Mid-height cross-tie timber strut & upper lashing collar
-    g.box(cx - 2, 54, 19, cx + 2, 57, 39, P.firDark);
-    g.box(cx - 3, 102, 26, cx + 3, 106, 32, P.ropeHemp);
-    g.box(cx - 3, 106, 26, cx + 3, 108, 32, P.castIron, MAT_METAL);
+    g.box(cx - 2, 54, 19, cx + 2, 57, 39, P.firDark, 'timber');
+    g.box(cx - 3, 102, 26, cx + 3, 106, 32, P.ropeHemp, 'fabric');
+    g.box(cx - 3, 106, 26, cx + 3, 108, 32, P.castIron, 'forged_metal');
   }
 
   // Overhanging pegged cedar ridge drying beam (x = 4..132, y = 106..110, z = 27..31)
-  g.box(4, 106, 27, 132, 110, 31, P.oakHoney);
-  g.box(4, 106, 27, 6, 110, 31, P.castIron, MAT_METAL);
-  g.box(130, 106, 27, 132, 110, 31, P.castIron, MAT_METAL);
+  g.box(4, 106, 27, 132, 110, 31, P.oakHoney, 'timber');
+  g.box(4, 106, 27, 6, 110, 31, P.castIron, 'forged_metal');
+  g.box(130, 106, 27, 132, 110, 31, P.castIron, 'forged_metal');
 
   // Hemp rope binding collars along ridge beam anchoring the two hanging net panels
   for (const rx of [28, 42, 56, 80, 94, 108]) {
-    g.box(rx, 105, 26, rx + 2, 111, 32, P.ropeHemp);
+    g.box(rx, 105, 26, rx + 2, 111, 32, P.ropeHemp, 'fabric');
   }
 
   // 8 angled wooden drying pegs projecting along front & rear of ridge beam
   for (let px = 26; px <= 110; px += 12) {
-    g.box(px, 109, 25, px + 1, 111, 27, P.pegLight);
-    g.box(px, 109, 31, px + 1, 111, 33, P.pegLight);
+    g.box(px, 109, 25, px + 1, 111, 27, P.pegLight, 'endgrain');
+    g.box(px, 109, 31, px + 1, 111, 33, P.pegLight, 'endgrain');
   }
 
   // Mid-level net spreader crossbars (y = 68..70) keeping hanging nets open to the breeze
-  g.box(16, 68, 22, 120, 70, 24, P.firWeathered);
-  g.box(16, 68, 34, 120, 70, 36, P.firWeathered);
+  g.box(16, 68, 22, 120, 70, 24, P.firWeathered, 'timber');
+  g.box(16, 68, 34, 120, 70, 36, P.firWeathered, 'timber');
   // Diagonal anti-sway wind braces under ridge beam
-  strand(g, [[17, 84, 29], [36, 106, 29]], P.firDark, 1.5, 1);
-  strand(g, [[119, 84, 29], [100, 106, 29]], P.firDark, 1.5, 1);
+  strand(g, [[17, 84, 29], [36, 106, 29]], P.firDark, 1.5, 'timber');
+  strand(g, [[119, 84, 29], [100, 106, 29]], P.firDark, 1.5, 'timber');
 }
 
 function buildSlattedBaseAndMendingBench(g, P) {
   // Lower empty ventilated slatted storage rack spanning between rear A-frame skids (y = 8..11, z = 14..32)
-  g.box(21, 7, 15, 115, 9, 17, P.firDark);
-  g.box(21, 7, 29, 115, 9, 31, P.firDark);
+  g.box(21, 7, 15, 115, 9, 17, P.firDark, 'timber');
+  g.box(21, 7, 29, 115, 9, 31, P.firDark, 'timber');
   for (let sx = 24; sx <= 112; sx += 5) {
-    g.box(sx, 10, 14, sx + 3, 11, 32, P.oakHoney);
+    g.box(sx, 10, 14, sx + 3, 11, 32, P.oakHoney, 'timber');
   }
 
   // Front empty oak net-mending bench (x = 34..102, y = 0..26, z = 42..51 -> surfaceTopY = 0.459m)
   for (const bx of [37, 95]) {
-    g.box(bx, 0, 43, bx + 4, 23, 50, P.firDark);
-    g.box(bx, 0, 43, bx + 4, 2, 50, P.castIron, MAT_METAL);
+    g.box(bx, 0, 43, bx + 4, 23, 50, P.firDark, 'timber');
+    g.box(bx, 0, 43, bx + 4, 2, 50, P.castIron, 'iron');
   }
-  g.box(41, 10, 45, 95, 13, 48, P.firWeathered);
-  g.box(34, 24, 42, 102, 26, 51, P.oakHoney);
+  g.box(41, 10, 45, 95, 13, 48, P.firWeathered, 'timber');
+  g.box(34, 24, 42, 102, 26, 51, P.oakHoney, 'timber');
 }
 
 export function build(idOrCtx = {}, maybeCtx) {

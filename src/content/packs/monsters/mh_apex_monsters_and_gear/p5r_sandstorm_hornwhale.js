@@ -40,9 +40,9 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'plaster';
+const MAT_FORGED = 'brass';
+const MAT_CRYSTAL = 'glass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶沙岩螺旋角、砂褐鲸颅骨座、琥珀砂晶、砂金风纹微光与锻铜铁箍色板（全整数 RGB）
@@ -359,7 +359,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' && idOrCtx ? idOrCtx : DEFAULT_ID;
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
-  const g = _w7CraftPaint(grid(76, 46, 36, VS));
+  const g = grid(76, 46, 36, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
+  _w7CraftPaint(g, 'plaster');
   const cz = 18;
 
   // 1. 贴地锻铜铁箍双托架（y = 0..25）
@@ -396,7 +399,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -85,16 +85,16 @@ function lidSurfaceY(dz) {
 function buildTrunkBodyAndLid(g, pal) {
   // 1. Grounded oak-and-iron base skids at gy = 0..2 (bufMinY = 0)
   for (const sz of [CZ - BODY_HZ + 1, CZ + BODY_HZ - 1]) {
-    g.box(CX - BODY_HX, 0, sz - 1, CX + BODY_HX, 2, sz + 1, pal.oakSkid);
+    g.box(CX - BODY_HX, 0, sz - 1, CX + BODY_HX, 2, sz + 1, pal.oakSkid, 'timber');
     // Forged iron wear shoes at the skid corners (gy = 0..1)
     for (const side of [-1, 1]) {
       const sx = CX + side * (BODY_HX - 2);
-      g.box(sx - 2, 0, sz - 1, sx + 2, 1, sz + 1, pal.ironDark, 'hammered_iron');
+      g.box(sx - 2, 0, sz - 1, sx + 2, 1, sz + 1, pal.ironDark, 'forged_metal');
     }
   }
   // Transverse oak cross-battens under the trunk bottom (gy = 1..2)
   for (const sx of [CX - 20, CX, CX + 20]) {
-    g.box(sx - 1, 1, CZ - BODY_HZ + 2, sx + 1, 2, CZ + BODY_HZ - 2, pal.oakSkidDark);
+    g.box(sx - 1, 1, CZ - BODY_HZ + 2, sx + 1, 2, CZ + BODY_HZ - 2, pal.oakSkidDark, 'timber');
   }
 
   // 2. Lower scuffed oxblood leather trunk body (gy = 3..SEAM_Y - 1)
@@ -112,11 +112,12 @@ function buildTrunkBodyAndLid(g, pal) {
       const edgeProx = Math.abs(x - CX) > BODY_HX - 5 && y < 9;
       if (edgeProx && hash2D(x, z + y, 17) > 0.65) return pal.oxbloodScuff(x, y, z);
       return y <= 6 ? pal.oxbloodDark(x, y, z) : pal.oxbloodMid(x, y, z);
-    }
+    },
+    'fabric'
   );
 
   // Dark recessed iron lid-closing valence seam at gy = SEAM_Y
-  g.box(CX - BODY_HX, SEAM_Y, CZ - BODY_HZ, CX + BODY_HX, SEAM_Y, CZ + BODY_HZ, pal.ironDark, 'hammered_iron');
+  g.box(CX - BODY_HX, SEAM_Y, CZ - BODY_HZ, CX + BODY_HX, SEAM_Y, CZ + BODY_HZ, pal.ironDark, 'forged_metal');
 
   // 3. Barrel-vaulted domed steamer lid (gy = SEAM_Y + 1 .. 38)
   for (let dz = -BODY_HZ; dz <= BODY_HZ; dz += 1) {
@@ -127,7 +128,7 @@ function buildTrunkBodyAndLid(g, pal) {
         return Math.abs(dz) > 10 ? pal.oxbloodDark(x, y, cz) : pal.oxbloodMid(x, y, cz);
       }
       return Math.abs(x - CX) >= BODY_HX - 1 ? pal.oxbloodDark(x, y, cz) : 0x451715;
-    });
+    }, 'fabric');
   }
 }
 
@@ -142,16 +143,16 @@ function buildAshSlatsAndBrassBumpers(g, pal, isLod1) {
     [18, 20],
   ];
   for (const [y0, y1] of bodySlatYs) {
-    g.box(CX - BODY_HX, y0, CZ + BODY_HZ + 1, CX + BODY_HX, y1, CZ + BODY_HZ + 1, pal.ashWood);
-    g.box(CX - BODY_HX, y0, CZ - BODY_HZ - 1, CX + BODY_HX, y1, CZ - BODY_HZ - 1, pal.ashWood);
-    g.box(CX - BODY_HX - 1, y0, CZ - BODY_HZ, CX - BODY_HX - 1, y1, CZ + BODY_HZ, pal.ashWoodDark);
-    g.box(CX + BODY_HX + 1, y0, CZ - BODY_HZ, CX + BODY_HX + 1, y1, CZ + BODY_HZ, pal.ashWoodDark);
+    g.box(CX - BODY_HX, y0, CZ + BODY_HZ + 1, CX + BODY_HX, y1, CZ + BODY_HZ + 1, pal.ashWood, 'timber');
+    g.box(CX - BODY_HX, y0, CZ - BODY_HZ - 1, CX + BODY_HX, y1, CZ - BODY_HZ - 1, pal.ashWood, 'timber');
+    g.box(CX - BODY_HX - 1, y0, CZ - BODY_HZ, CX - BODY_HX - 1, y1, CZ + BODY_HZ, pal.ashWoodDark, 'timber');
+    g.box(CX + BODY_HX + 1, y0, CZ - BODY_HZ, CX + BODY_HX + 1, y1, CZ + BODY_HZ, pal.ashWoodDark, 'timber');
 
     // Tiny brass tack nails along the front & back slats (LOD0 only)
     if (!isLod1) {
       for (let x = CX - BODY_HX + 4; x <= CX + BODY_HX - 4; x += 6) {
-        g.set(x, y0 + 1, CZ + BODY_HZ + 1, pal.brassBright(x, y0 + 1, CZ + BODY_HZ + 1), 'gilded_trim');
-        g.set(x, y0 + 1, CZ - BODY_HZ - 1, pal.brassBright(x, y0 + 1, CZ - BODY_HZ - 1), 'gilded_trim');
+        g.set(x, y0 + 1, CZ + BODY_HZ + 1, pal.brassBright(x, y0 + 1, CZ + BODY_HZ + 1), 'brass');
+        g.set(x, y0 + 1, CZ - BODY_HZ - 1, pal.brassBright(x, y0 + 1, CZ - BODY_HZ - 1), 'brass');
       }
     }
   }
@@ -162,11 +163,11 @@ function buildAshSlatsAndBrassBumpers(g, pal, isLod1) {
     for (let zOff = -1; zOff <= 1; zOff += 1) {
       const z = CZ + dz + zOff;
       const sy = lidSurfaceY(dz + zOff) + 1;
-      g.box(CX - BODY_HX, sy, z, CX + BODY_HX, sy, z, pal.ashWood);
+      g.box(CX - BODY_HX, sy, z, CX + BODY_HX, sy, z, pal.ashWood, 'timber');
       // Small brass rivets along top lid slats (LOD0 only)
       if (!isLod1 && zOff === 0) {
         for (let x = CX - BODY_HX + 4; x <= CX + BODY_HX - 4; x += 7) {
-          g.set(x, sy, z, pal.brassBright(x, sy, z), 'gilded_trim');
+          g.set(x, sy, z, pal.brassBright(x, sy, z), 'brass');
         }
       }
     }
@@ -181,16 +182,16 @@ function buildAshSlatsAndBrassBumpers(g, pal, isLod1) {
       const bz1 = sz < 0 ? CZ - BODY_HZ + 3 : CZ + BODY_HZ + 1;
 
       // Bottom brass bumper caps (gy = 3..6)
-      g.box(bx0, 3, bz0, bx1, 6, bz1, pal.brassMid, 'gilded_trim');
+      g.box(bx0, 3, bz0, bx1, 6, bz1, pal.brassMid, 'brass');
       // Seam-level brass corner brackets (gy = 24..28)
-      g.box(bx0, 24, bz0, bx1, 28, bz1, pal.brassBright, 'gilded_trim');
+      g.box(bx0, 24, bz0, bx1, 28, bz1, pal.brassBright, 'brass');
 
       // Arched brass end-trim bands framing the left and right domed lid edges
       const ex = sx < 0 ? CX - BODY_HX - 1 : CX + BODY_HX + 1;
       for (let dz = -BODY_HZ; dz <= BODY_HZ; dz += 1) {
         const topY = lidSurfaceY(dz);
-        g.set(ex, topY, CZ + dz, pal.brassMid(ex, topY, CZ + dz), 'gilded_trim');
-        g.set(ex, topY - 1, CZ + dz, pal.brassDark(ex, topY - 1, CZ + dz), 'gilded_trim');
+        g.set(ex, topY, CZ + dz, pal.brassMid(ex, topY, CZ + dz), 'brass');
+        g.set(ex, topY - 1, CZ + dz, pal.brassDark(ex, topY - 1, CZ + dz), 'brass');
       }
     }
   }
@@ -206,40 +207,40 @@ function buildStrapsLockplateAndHandles(g, pal, isLod1) {
   // 1. Twin saddle-leather straps wrapping front, domed top, and back
   for (const sx of strapCenters) {
     // Front & back vertical leather belt runs (gy = 3..SEAM_Y)
-    g.box(sx - 1, 3, CZ + BODY_HZ + 1, sx + 1, SEAM_Y + 1, CZ + BODY_HZ + 2, pal.saddleLeather);
-    g.box(sx - 1, 3, CZ - BODY_HZ - 2, sx + 1, SEAM_Y + 1, CZ - BODY_HZ - 1, pal.saddleLeather);
+    g.box(sx - 1, 3, CZ + BODY_HZ + 1, sx + 1, SEAM_Y + 1, CZ + BODY_HZ + 2, pal.saddleLeather, 'fur');
+    g.box(sx - 1, 3, CZ - BODY_HZ - 2, sx + 1, SEAM_Y + 1, CZ - BODY_HZ - 1, pal.saddleLeather, 'fur');
 
     // Arched strap wrapping cleanly over the domed lid (2 voxels proud)
     for (let dz = -BODY_HZ; dz <= BODY_HZ; dz += 1) {
       const sy = lidSurfaceY(dz) + 1;
       const z = CZ + dz;
-      g.box(sx - 1, sy, z, sx + 1, sy + 1, z, pal.saddleLeather);
+      g.box(sx - 1, sy, z, sx + 1, sy + 1, z, pal.saddleLeather, 'fur');
       // Subtle stitched strap edge highlight in LOD0
       if (!isLod1 && dz % 3 === 0) {
-        g.set(sx - 1, sy + 1, z, pal.saddleLight(sx - 1, sy + 1, z));
-        g.set(sx + 1, sy + 1, z, pal.saddleLight(sx + 1, sy + 1, z));
+        g.set(sx - 1, sy + 1, z, pal.saddleLight(sx - 1, sy + 1, z), 'fur');
+        g.set(sx + 1, sy + 1, z, pal.saddleLight(sx + 1, sy + 1, z), 'fur');
       }
     }
 
     // Heavy brass roller buckle on the front face of each strap (gy = 19..24)
-    g.box(sx - 2, 19, CZ + BODY_HZ + 2, sx + 2, 24, CZ + BODY_HZ + 2, pal.brassBright, 'gilded_trim');
-    g.box(sx - 1, 20, CZ + BODY_HZ + 2, sx + 1, 23, CZ + BODY_HZ + 2, pal.saddleDark);
+    g.box(sx - 2, 19, CZ + BODY_HZ + 2, sx + 2, 24, CZ + BODY_HZ + 2, pal.brassBright, 'brass');
+    g.box(sx - 1, 20, CZ + BODY_HZ + 2, sx + 1, 23, CZ + BODY_HZ + 2, pal.saddleDark, 'fur');
     // Brass buckle tongue pin
-    g.box(sx, 21, CZ + BODY_HZ + 2, sx, 22, CZ + BODY_HZ + 3, pal.brassBright, 'gilded_trim');
+    g.box(sx, 21, CZ + BODY_HZ + 2, sx, 22, CZ + BODY_HZ + 3, pal.brassBright, 'brass');
   }
 
   // 2. Heavy forged iron central lockplate & hasp on the front face (gy = 20..30)
-  g.box(CX - 4, 21, CZ + BODY_HZ + 1, CX + 4, 29, CZ + BODY_HZ + 2, pal.ironBody, 'hammered_iron');
-  g.box(CX - 3, 20, CZ + BODY_HZ + 1, CX + 3, 20, CZ + BODY_HZ + 2, pal.ironDark, 'hammered_iron');
+  g.box(CX - 4, 21, CZ + BODY_HZ + 1, CX + 4, 29, CZ + BODY_HZ + 2, pal.ironBody, 'forged_metal');
+  g.box(CX - 3, 20, CZ + BODY_HZ + 1, CX + 3, 20, CZ + BODY_HZ + 2, pal.ironDark, 'forged_metal');
   // Hinged vertical iron hasp bar & lock staple
-  g.box(CX - 1, 23, CZ + BODY_HZ + 2, CX + 1, 29, CZ + BODY_HZ + 3, pal.ironHighlight, 'hammered_iron');
+  g.box(CX - 1, 23, CZ + BODY_HZ + 2, CX + 1, 29, CZ + BODY_HZ + 3, pal.ironHighlight, 'forged_metal');
   // Brass keyhole escutcheon centered on the lockplate
-  g.box(CX, 22, CZ + BODY_HZ + 2, CX, 24, CZ + BODY_HZ + 2, pal.brassBright, 'gilded_trim');
+  g.box(CX, 22, CZ + BODY_HZ + 2, CX, 24, CZ + BODY_HZ + 2, pal.brassBright, 'brass');
 
   // 3. Twin forged iron rear lid hinges on the back face
   for (const hx of [CX - 22, CX + 22]) {
-    g.box(hx - 2, 23, CZ - BODY_HZ - 1, hx + 2, 29, CZ - BODY_HZ - 1, pal.ironBody, 'hammered_iron');
-    g.box(hx - 2, 26, CZ - BODY_HZ - 2, hx + 2, 26, CZ - BODY_HZ - 2, pal.ironHighlight, 'hammered_iron');
+    g.box(hx - 2, 23, CZ - BODY_HZ - 1, hx + 2, 29, CZ - BODY_HZ - 1, pal.ironBody, 'forged_metal');
+    g.box(hx - 2, 26, CZ - BODY_HZ - 2, hx + 2, 26, CZ - BODY_HZ - 2, pal.ironHighlight, 'forged_metal');
   }
 
   // 4. Heavy forged iron side carrying bail handles on left and right ends
@@ -247,7 +248,7 @@ function buildStrapsLockplateAndHandles(g, pal, isLod1) {
     const hx = CX + side * (BODY_HX + 1);
     const hOut = CX + side * (BODY_HX + 3);
     // Mounting plate
-    g.box(hx, 15, CZ - 5, hx, 19, CZ + 5, pal.ironDark, 'hammered_iron');
+    g.box(hx, 15, CZ - 5, hx, 19, CZ + 5, pal.ironDark, 'forged_metal');
     // Forged iron handle loop
     strand(
       g,
@@ -259,7 +260,7 @@ function buildStrapsLockplateAndHandles(g, pal, isLod1) {
       ],
       pal.ironHighlight,
       0.55,
-      'hammered_iron'
+      'forged_metal'
     );
   }
 }
@@ -278,15 +279,21 @@ function buildShippingLabelsAndClaimTag(g, pal, isLod1) {
       const isBorder = dz === 2 || dz === 9 || x === CX - 11 || x === CX + 2;
       const isInkLine = !isLod1 && (dz === 4 || dz === 6 || dz === 7) && x >= CX - 9 && x <= CX && (x + dz) % 2 === 0;
       let col = pal.parchmentLight(x, sy, z);
-      if (isBorder) col = pal.labelRedBorder(x, sy, z);
-      else if (isInkLine) col = pal.inkDark(x, sy, z);
-      g.set(x, sy, z, col);
+      let mat = 'silk';
+      if (isBorder) {
+        col = pal.labelRedBorder(x, sy, z);
+        mat = 'fabric';
+      } else if (isInkLine) {
+        col = pal.inkDark(x, sy, z);
+        mat = 'fabric';
+      }
+      g.set(x, sy, z, col, mat);
     }
   }
   // Crimson wax stamp seal pressed onto the lower-right corner of the manifest
   const sealZ = CZ + 8;
   const sealY = lidSurfaceY(8) + 1;
-  g.ellipsoid(CX, sealY + 0.3, sealZ, 1.4, 0.7, 1.4, pal.waxCrimson);
+  g.ellipsoid(CX, sealY + 0.3, sealZ, 1.4, 0.7, 1.4, pal.waxCrimson, 'glaze');
 
   // 2. Faded blue-grey transit customs label on lid right slope
   for (let dz = 3; dz <= 8; dz += 1) {
@@ -294,7 +301,7 @@ function buildShippingLabelsAndClaimTag(g, pal, isLod1) {
     const z = CZ + dz;
     for (let x = CX + 6; x <= CX + 12; x += 1) {
       const isInk = !isLod1 && dz === 5 && x >= CX + 7 && x <= CX + 11;
-      g.set(x, sy, z, isInk ? pal.inkDark(x, sy, z) : pal.labelBlue(x, sy, z));
+      g.set(x, sy, z, isInk ? pal.inkDark(x, sy, z) : pal.labelBlue(x, sy, z), isInk ? 'fabric' : 'silk');
     }
   }
 
@@ -305,7 +312,7 @@ function buildShippingLabelsAndClaimTag(g, pal, isLod1) {
     for (let x = CX - 10; x <= CX - 2; x += 1) {
       if (Math.hypot((x - (CX - 6)) / 4.2, (dz + 5.5) / 2.8) > 1.0) continue;
       const isRim = Math.hypot((x - (CX - 6)) / 4.2, (dz + 5.5) / 2.8) > 0.78;
-      g.set(x, sy, z, isRim ? pal.labelOchreDark(x, sy, z) : pal.labelOchre(x, sy, z));
+      g.set(x, sy, z, isRim ? pal.labelOchreDark(x, sy, z) : pal.labelOchre(x, sy, z), 'fabric');
     }
   }
 
@@ -314,7 +321,7 @@ function buildShippingLabelsAndClaimTag(g, pal, isLod1) {
   const tagX = CX + 15;
   const tagZ = CZ + BODY_HZ + 3;
   // Iron D-ring mounted at front-right handle/strap junction (gy = 26)
-  g.box(tagX - 1, 26, tagZ - 1, tagX + 1, 27, tagZ, pal.ironHighlight, 'hammered_iron');
+  g.box(tagX - 1, 26, tagZ - 1, tagX + 1, 27, tagZ, pal.ironHighlight, 'forged_metal');
 
   // Twisted hemp string hanging down from the D-ring to the parchment tag
   strand(
@@ -325,7 +332,8 @@ function buildShippingLabelsAndClaimTag(g, pal, isLod1) {
       [tagX, 22, tagZ + 1],
     ],
     pal.hempTwine,
-    0
+    0,
+    'fabric'
   );
 
   // Hanging clipped-corner aged parchment claim tag (gy = 15..22, z = tagZ + 1)
@@ -338,14 +346,22 @@ function buildShippingLabelsAndClaimTag(g, pal, isLod1) {
       const isEyelet = y === 21 && dx === 0;
       const isInk = !isLod1 && (y === 19 || y === 17) && Math.abs(dx) <= 1;
       let col = pal.parchmentLight(x, y, z);
-      if (isEyelet) col = pal.brassMid(x, y, z);
-      else if (y === 15 || Math.abs(dx) === 2) col = pal.parchmentAged(x, y, z);
-      else if (isInk) col = pal.inkDark(x, y, z);
-      g.set(x, y, z, col, isEyelet ? 'gilded_trim' : 1);
+      let mat = 'silk';
+      if (isEyelet) {
+        col = pal.brassMid(x, y, z);
+        mat = 'brass';
+      } else if (y === 15 || Math.abs(dx) === 2) {
+        col = pal.parchmentAged(x, y, z);
+        mat = 'fabric';
+      } else if (isInk) {
+        col = pal.inkDark(x, y, z);
+        mat = 'fabric';
+      }
+      g.set(x, y, z, col, mat);
     }
   }
   // Tiny crimson wax stamp dot on the lower corner of the dangling claim tag
-  g.set(tagX + 1, 16, tagZ + 1, pal.waxCrimson(tagX + 1, 16, tagZ + 1));
+  g.set(tagX + 1, 16, tagZ + 1, pal.waxCrimson(tagX + 1, 16, tagZ + 1), 'glaze');
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -363,9 +379,9 @@ export function build(id = entryId, ctx = {}) {
     ashWood: paint('timber', 0xc7a372),
     ashWoodDark: paint('timber', 0xa37f50),
 
-    saddleLeather: paint('plaster', 0x7d4522),
-    saddleDark: paint('plaster', 0x542c13),
-    saddleLight: paint('plaster', 0x9e5c30),
+    saddleLeather: paint('fur', 0x7d4522),
+    saddleDark: paint('fur', 0x542c13),
+    saddleLight: paint('fur', 0x9e5c30),
 
     brassMid: paint('metal', 0xc99636),
     brassBright: paint('metal', 0xebd072),
@@ -376,14 +392,14 @@ export function build(id = entryId, ctx = {}) {
     ironHighlight: paint('metal', 0x545961),
 
     parchmentLight: paint('silk', 0xede0c2),
-    parchmentAged: paint('plaster', 0xd1bf99),
-    labelRedBorder: paint('plaster', 0x9e322a),
+    parchmentAged: paint('silk', 0xd1bf99),
+    labelRedBorder: paint('silk', 0x9e322a),
     labelBlue: paint('silk', 0x9eb8c9),
-    labelOchre: paint('plaster', 0xd6a854),
-    labelOchreDark: paint('plaster', 0x9e7128),
+    labelOchre: paint('silk', 0xd6a854),
+    labelOchreDark: paint('silk', 0x9e7128),
     waxCrimson: paint('glaze', 0xad221e),
-    inkDark: paint('ashlar', 0x2b2420),
-    hempTwine: paint('thatch', 0xb89c6c),
+    inkDark: paint('silk', 0x2b2420),
+    hempTwine: paint('silk', 0xb89c6c),
   };
 
   // 1. Flat grounded oak-and-iron skids, oxblood leather body & domed steamer lid

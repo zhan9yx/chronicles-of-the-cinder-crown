@@ -5,13 +5,13 @@
  *
  * Sculpted Slate Frostserpent Sashimi Boat (`青石板冰蛇刺身船` / `Slate Frostserpent Sashimi Boat`):
  * - Two transverse warm-cedar wooden support slats resting strictly flush at
- *   y = 0 (`matte_voxel`), cradling a long chiseled dark-charcoal slate boat
+ *   y = 0 (`canonical PBR`), cradling a long chiseled dark-charcoal slate boat
  *   platter with a sweeping curved prow.
- * - Basin packed with sparkling crushed translucent ice crystals (`translucent_crystal`),
+ * - Basin packed with sparkling crushed translucent ice crystals (`glaze`),
  *   lined with serrated green shiso leaves and topped with fanned rows of
  *   translucent pale-ice-blue and pearly-white frostserpent sashimi slices.
  * - Garnished with a conical mound of freshly grated pale-green wasabi, pickled
- *   pink ginger curls, and a small black-glazed soy dipping saucer (`glazed_ceramic`)
+ *   pink ginger curls, and a small black-glazed soy dipping saucer (`glaze`)
  *   nestled at the stern deck.
  */
 
@@ -119,7 +119,7 @@ function buildCedarSupportSlats(g, pal) {
           const col = isEnd
             ? pal.cedarDark(x, y, z)
             : (y === 1 ? pal.cedarWarm(x, y, z) : pal.cedarBase(x, y, z));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'timber');
         }
       }
     }
@@ -150,7 +150,7 @@ function buildSlateBoatHull(g, pal, isLod1) {
         if (y === floorY && az > hw - 1.1 && x >= 10 && x <= 48) continue;
         const cleft = !isLod1 && ((x + z) % 7 === 0);
         const col = cleft ? pal.slateLight(x, y, z) : pal.slateBase(x, y, z);
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'stone');
       }
     }
 
@@ -166,7 +166,7 @@ function buildSlateBoatHull(g, pal, isLod1) {
         const z = CZ + dz;
         const isRim = y === gunwaleY;
         const col = isRim ? pal.slateRim(x, y, z) : pal.slateDark(x, y, z);
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'stone');
       }
     }
   }
@@ -190,7 +190,7 @@ function buildIceSashimiAndGarnishes(g, pal, isLod1) {
         const col = h > 0.75
           ? pal.iceBright(x, y, z)
           : (h < 0.3 ? pal.iceCyan(x, y, z) : pal.iceClear(x, y, z));
-        setSafe(g, x, y, z, col, 'translucent_crystal');
+        setSafe(g, x, y, z, col, 'ice');
       }
     }
   }
@@ -210,7 +210,7 @@ function buildIceSashimiAndGarnishes(g, pal, isLod1) {
         const z = sb.cz + dz;
         const isVein = dz === 0 || (!isLod1 && Math.abs(dx - Math.abs(dz)) <= 0);
         const col = isVein ? pal.shisoVein(x, 6, z) : pal.shisoGreen(x, 6, z);
-        setSafe(g, x, 6, z, col, 'matte_voxel');
+        setSafe(g, x, 6, z, col, 'foliage');
       }
     }
   }
@@ -235,12 +235,12 @@ function buildIceSashimiAndGarnishes(g, pal, isLod1) {
           const isSkinEdge = v === (rIdx === 0 ? -2 : 2);
           const isFrostVein = !isLod1 && (u === 2 || (u + v) % 3 === 0);
           if (isSkinEdge) {
-            setSafe(g, x, y, z, pal.serpentSkin(x, y, z), 'glazed_ceramic');
+            setSafe(g, x, y, z, pal.serpentSkin(x, y, z), 'glaze');
           } else {
             const col = isFrostVein
               ? pal.sashimiIceBlue(x, y, z)
               : (u >= 3 ? pal.sashimiPearl(x, y, z) : pal.sashimiPale(x, y, z));
-            setSafe(g, x, y, z, col, 'translucent_crystal');
+            setSafe(g, x, y, z, col, 'ice');
           }
         }
       }
@@ -259,7 +259,7 @@ function buildIceSashimiAndGarnishes(g, pal, isLod1) {
         const y = 6 + dy;
         const z = wz + dz;
         const col = dy >= 2 ? pal.wasabiLight(x, y, z) : pal.wasabiBase(x, y, z);
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'plaster');
       }
     }
   }
@@ -279,7 +279,7 @@ function buildIceSashimiAndGarnishes(g, pal, isLod1) {
         const y = 6 + dy;
         const z = gz + dz;
         const col = dy === 2 || r > 1.8 ? pal.gingerTip(x, y, z) : pal.gingerPink(x, y, z);
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'plaster');
       }
     }
   }
@@ -298,15 +298,8 @@ function buildIceSashimiAndGarnishes(g, pal, isLod1) {
         const x = dx0 + dx;
         const z = dz0 + dz;
         const col = y === 6 ? pal.saucerRim(x, y, z) : pal.saucerBlack(x, y, z);
-        setSafe(g, x, y, z, col, 'glazed_ceramic');
+        setSafe(g, x, y, z, col, 'glaze');
       }
-    }
-  }
-  // Dark glossy soy sauce pool inside saucer (gy = 5)
-  for (let dz = -3; dz <= 3; dz += 1) {
-    for (let dx = -3; dx <= 3; dx += 1) {
-      if (Math.hypot(dx, dz) > 2.9) continue;
-      setSafe(g, dx0 + dx, 5, dz0 + dz, pal.soySauce(dx0 + dx, 5, dz0 + dz), 'translucent_crystal');
     }
   }
 }
@@ -315,6 +308,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   const pal = {
     cedarBase: paint('timber', 0xa66f42),
@@ -429,7 +424,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 16000,
     maxDrawCalls: 3,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'translucent_crystal', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['scale', 'ice', 'glaze']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

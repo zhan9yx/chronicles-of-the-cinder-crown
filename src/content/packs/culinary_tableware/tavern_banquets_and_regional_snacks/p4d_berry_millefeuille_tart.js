@@ -5,13 +5,13 @@
  *
  * Berry Millefeuille Tart (莓果千层酥挞):
  * - Gold-rimmed white porcelain dessert plate with strictly grounded foot ring at
- *   y = 0 (`glazed_ceramic` + `metallic_forged` gold trim), three crisp caramelized
+ *   y = 0 (`glaze` + `brass` gold trim), three crisp caramelized
  *   puff-pastry millefeuille tiers sandwiching pale-yellow vanilla custard cream
- *   rosettes (`matte_voxel`), crowned with plump indigo blueberries, crimson
+ *   rosettes (`plaster`), crowned with plump indigo blueberries, crimson
  *   raspberries, and halved ruby strawberries draped in glistening translucent
- *   berry glaze (`translucent_crystal`), dusted with fine powdered sugar, accented
+ *   berry glaze (`glaze`), dusted with fine powdered sugar, accented
  *   with fresh green mint leaves, and accompanied by a small forged silver dessert
- *   fork (`metallic_forged`) resting along the plate rim.
+ *   fork (`metal`) resting along the plate rim.
  */
 
 import { grid, paint, lathe, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -109,7 +109,7 @@ function buildPorcelainPlate(g, pal, isLod1) {
     for (let dx = -20; dx <= 20; dx += 1) {
       const r = Math.hypot(dx, dz);
       if (r >= 18.2 && r <= 19.1) {
-        g.set(CX + dx, 2, CZ + dz, pal.goldTrim(CX + dx, 2, CZ + dz), 'metallic_forged');
+        g.set(CX + dx, 2, CZ + dz, pal.goldTrim(CX + dx, 2, CZ + dz), 'brass');
       }
     }
   }
@@ -134,7 +134,7 @@ function buildPorcelainPlate(g, pal, isLod1) {
           4,
           CZ + dz,
           isGoldRim ? pal.goldTrim(CX + dx, 4, CZ + dz) : pal.porcelainRim(CX + dx, 4, CZ + dz),
-          isGoldRim ? 'metallic_forged' : 1
+          isGoldRim ? 'brass' : 'glaze'
         );
       }
     }
@@ -166,7 +166,7 @@ function stampPastryLayer(g, mx, mz, yBot, yTop, halfX, halfZ, pal, isLod1) {
         } else if (isEdge && (dx + dz + y) % 2 === 0) {
           col = pal.pastryFlake(gx, y, gz);
         }
-        g.set(gx, y, gz, col);
+        g.set(gx, y, gz, col, 'plaster');
       }
     }
   }
@@ -191,7 +191,7 @@ function stampCustardLayer(g, mx, mz, yBot, yTop, halfX, halfZ, pal, isLod1) {
         if (!isLod1 && isPipedBulge && hash2D(gx, gz, y * 19) > 0.88) {
           col = pal.vanillaBean(gx, y, gz);
         }
-        g.set(gx, y, gz, col);
+        g.set(gx, y, gz, col, 'plaster');
       }
     }
   }
@@ -200,12 +200,12 @@ function stampCustardLayer(g, mx, mz, yBot, yTop, halfX, halfZ, pal, isLod1) {
   if (!isLod1) {
     const yMid = (yBot + yTop) * 0.5;
     for (let dx = -halfX + 2; dx <= halfX - 2; dx += 3) {
-      g.ellipsoid(mx + dx, yMid, mz + halfZ + 0.3, 1.35, 1.0, 1.15, pal.custardLight);
-      g.ellipsoid(mx + dx, yMid, mz - halfZ - 0.3, 1.35, 1.0, 1.15, pal.custardLight);
+      g.ellipsoid(mx + dx, yMid, mz + halfZ + 0.3, 1.35, 1.0, 1.15, pal.custardLight, 'plaster');
+      g.ellipsoid(mx + dx, yMid, mz - halfZ - 0.3, 1.35, 1.0, 1.15, pal.custardLight, 'plaster');
     }
     for (let dz = -halfZ + 2; dz <= halfZ - 2; dz += 3) {
-      g.ellipsoid(mx + halfX + 0.3, yMid, mz + dz, 1.15, 1.0, 1.35, pal.custardLight);
-      g.ellipsoid(mx - halfX - 0.3, yMid, mz + dz, 1.15, 1.0, 1.35, pal.custardLight);
+      g.ellipsoid(mx + halfX + 0.3, yMid, mz + dz, 1.15, 1.0, 1.35, pal.custardLight, 'plaster');
+      g.ellipsoid(mx - halfX - 0.3, yMid, mz + dz, 1.15, 1.0, 1.35, pal.custardLight, 'plaster');
     }
   }
 }
@@ -294,7 +294,7 @@ function stampRaspberry(g, cx, cy, cz, pal, isLod1) {
 }
 
 /**
- * Drapes glistening translucent berry sugar glaze (`translucent_crystal`) over
+ * Drapes glistening translucent berry sugar glaze (`glaze`) over
  * the top pastry surface, berry shoulders, and delicate edge drips.
  */
 function applyBerryGlaze(g, mx, mz, halfX, halfZ, pal, isLod1) {
@@ -304,7 +304,7 @@ function applyBerryGlaze(g, mx, mz, halfX, halfZ, pal, isLod1) {
       const gx = mx + dx;
       const gz = mz + dz;
       if ((Math.abs(dx) + Math.abs(dz)) % (isLod1 ? 3 : 2) === 0 && !g.isSolid(gx, 14, gz)) {
-        g.set(gx, 14, gz, pal.glazeRuby(gx, 14, gz), 'translucent_crystal');
+        g.set(gx, 14, gz, pal.glazeRuby(gx, 14, gz), 'glaze');
       }
     }
   }
@@ -319,7 +319,7 @@ function applyBerryGlaze(g, mx, mz, halfX, halfZ, pal, isLod1) {
   ];
   for (const [dx, dz, len] of drips) {
     for (let dy = 0; dy < len; dy += 1) {
-      g.set(dx, 13 - dy, dz, dy === len - 1 ? pal.glazeBright(dx, 13 - dy, dz) : pal.glazeRuby(dx, 13 - dy, dz), 'translucent_crystal');
+      g.set(dx, 13 - dy, dz, dy === len - 1 ? pal.glazeBright(dx, 13 - dy, dz) : pal.glazeRuby(dx, 13 - dy, dz), 'glaze');
     }
   }
 }
@@ -351,7 +351,7 @@ function buildMintGarnish(g, mx, mz, pal, isLod1) {
         const gy = Math.round(yc + Math.abs(w) * 0.25);
         if (gy >= GRID_H) continue;
         const col = w === 0 ? pal.mintDark(gx, gy, gz) : t > 0.55 ? pal.mintBright(gx, gy, gz) : pal.mintMid(gx, gy, gz);
-        g.set(gx, gy, gz, col);
+        g.set(gx, gy, gz, col, 'foliage');
       }
     }
   }
@@ -363,12 +363,13 @@ function buildMintGarnish(g, mx, mz, pal, isLod1) {
       [mx + 1, 20, mz + 1],
     ],
     pal.mintBright,
-    0
+    0,
+    'foliage'
   );
 }
 
 /**
- * Stamps a small forged silver dessert fork (`metallic_forged`) resting neatly
+ * Stamps a small forged silver dessert fork (`metal`) resting neatly
  * along the right side of the porcelain plate (x = 37..42, z = 14..38, gy = 3..4).
  */
 function buildSilverDessertFork(g, pal, isLod1) {
@@ -376,23 +377,23 @@ function buildSilverDessertFork(g, pal, isLod1) {
   // Tapered silver handle resting on the plate floor/rim (z = 24..38)
   for (let z = 24; z <= 38; z += 1) {
     const y = z >= 34 ? 4 : 3;
-    g.set(fx, y, z, pal.silverPolished(fx, y, z), 'metallic_forged');
+    g.set(fx, y, z, pal.silverPolished(fx, y, z), 'metal');
     if (z >= 33) {
       // Widened ornate silver handle finial
-      g.set(fx - 1, y, z, pal.silverBright(fx - 1, y, z), 'metallic_forged');
-      g.set(fx + 1, y, z, pal.silverBright(fx + 1, y, z), 'metallic_forged');
+      g.set(fx - 1, y, z, pal.silverBright(fx - 1, y, z), 'metal');
+      g.set(fx + 1, y, z, pal.silverBright(fx + 1, y, z), 'metal');
     }
   }
   // Fork shoulder & 3 crisp silver tines pointing toward -Z (z = 14..23)
   for (let dx = -1; dx <= 1; dx += 1) {
-    g.set(fx + dx, 3, 23, pal.silverPolished(fx + dx, 3, 23), 'metallic_forged');
-    g.set(fx + dx, 3, 22, pal.silverPolished(fx + dx, 3, 22), 'metallic_forged');
+    g.set(fx + dx, 3, 23, pal.silverPolished(fx + dx, 3, 23), 'metal');
+    g.set(fx + dx, 3, 22, pal.silverPolished(fx + dx, 3, 22), 'metal');
   }
   const tineOffsets = isLod1 ? [-1, 1] : [-1, 0, 1];
   for (const dx of tineOffsets) {
     for (let z = 15; z <= 21; z += 1) {
       const y = z <= 17 ? 4 : 3;
-      g.set(fx + dx, y, z, pal.silverBright(fx + dx, y, z), 'metallic_forged');
+      g.set(fx + dx, y, z, pal.silverBright(fx + dx, y, z), 'metal');
     }
   }
 }
@@ -411,7 +412,7 @@ function applyPowderedSugarDusting(g, mx, mz, halfX, halfZ, pal, isLod1) {
       for (let y = GRID_H - 2; y >= 12; y -= 1) {
         if (g.isSolid(gx, y, gz)) {
           if (y === 13 || (y >= 15 && y <= 18 && h > 0.91)) {
-            g.set(gx, y, gz, pal.sugarDust(gx, y, gz));
+            g.set(gx, y, gz, pal.sugarDust(gx, y, gz), 'plaster');
           }
           break;
         }
@@ -423,6 +424,8 @@ function applyPowderedSugarDusting(g, mx, mz, halfX, halfZ, pal, isLod1) {
 export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     porcelain: paint('glaze', 0xf8f6f2),
@@ -436,8 +439,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     pastryCaramel: paint('plaster', 0x9e581b),
     pastryFlake: paint('plaster', 0xebbc70),
 
-    custardLight: paint('silk', 0xfcf2bd),
-    custardRich: paint('silk', 0xf3dc88),
+    custardLight: paint('plaster', 0xfcf2bd),
+    custardRich: paint('plaster', 0xf3dc88),
     vanillaBean: paint('ashlar', 0x453120),
 
     strawberryRuby: paint('glaze', 0xcc1d2a),
@@ -502,14 +505,14 @@ export function build(id = ASSET_ID, ctx = {}) {
     stampBlueberry(g, bx, 14.6, bz, br, pal, isLod1);
   }
 
-  // 4. Translucent glossy berry sugar glaze pooling & dripping over the millefeuille (`translucent_crystal`)
+  // 4. Translucent glossy berry sugar glaze pooling & dripping over the millefeuille (`glaze`)
   applyBerryGlaze(g, mx, mz, halfX, halfZ, pal, isLod1);
 
   // 5. Fresh green mint leaf garnish & sifted powdered sugar dusting (LOD0)
   buildMintGarnish(g, mx, mz, pal, isLod1);
   applyPowderedSugarDusting(g, mx, mz, halfX, halfZ, pal, isLod1);
 
-  // 6. Small forged silver dessert fork resting along the right rim of the plate (`metallic_forged`)
+  // 6. Small forged silver dessert fork resting along the right rim of the plate (`metal`)
   buildSilverDessertFork(g, pal, isLod1);
 
   const resolvedCtx = isLod1 ? { ...ctx, lodLevel: ctx?.lodLevel ?? ctx?.lod ?? 1, lod: ctx?.lod ?? ctx?.lodLevel ?? 1 } : ctx;

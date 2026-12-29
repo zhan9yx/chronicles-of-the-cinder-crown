@@ -3,7 +3,7 @@
  * Phase 5 Wave P5A20 - c8_end_part_quicksand_goldmantis (流沙金螳鎏金双镰爪素材 / Quicksand Goldmantis Part).
  * Hard-surface micro-voxel endgame monster material trophy sculpted at VS = 0.008m:
  * twin articulated sand-gold metallic chitin raptorial forelimbs with swept curved scythe blades
- * (metallic_forged), dense inner serrated raptorial teeth, luminous amber-gold sand-crystal veins
+ * (forged_metal), dense inner serrated raptorial teeth, luminous amber-gold sand-crystal veins
  * (emissive_rune), hollowed blade fuller vents and buckle apertures carved via g.clear(), mounted
  * securely on a leather-strapped & bronze-buckled trophy cradle grounded at y = 0.
  * Zero fluid, cloth, or vegetation features.
@@ -92,12 +92,12 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'timber';
+const MAT_FORGED = 'brass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 const PAL = Object.freeze({
-  // Seasoned desert-oak cradle & saddle leather straps (matte)
+  // Seasoned desert-oak cradle & saddle leather straps (timber)
   woodDeep: 0x2b1d14,
   woodMid: 0x473020,
   woodLight: 0x63452e,
@@ -105,7 +105,7 @@ const PAL = Object.freeze({
   leatherMid: 0x734122,
   leatherStitch: 0x9c6238,
 
-  // Forged desert-bronze buckles & sand-gold metallic mantis chitin (metallic_forged)
+  // Forged desert-bronze buckles & sand-gold metallic mantis chitin (forged_metal)
   bronzeDeep: 0x422b14,
   bronzeMid: 0x7a5024,
   copperRed: 0xa64e24,
@@ -192,7 +192,7 @@ function buildLeatherBronzeCradle(g, isLod1, woodPaint, leatherPaint, bronzePain
       const topY = Math.round(9.5 - d * d * 2.5);
       for (let y = 3; y <= topY; y += 1) {
         const isStitch = y === topY && d > 0.72 && ((x + z) & 1) === 0;
-        setV(g, x, y, z, isStitch ? PAL.leatherStitch : leatherPaint(x, y, z), MAT_SOLID);
+        setV(g, x, y, z, isStitch ? PAL.leatherStitch : leatherPaint(x, y, z), 'fur');
       }
     }
   }
@@ -204,8 +204,8 @@ function buildLeatherBronzeCradle(g, isLod1, woodPaint, leatherPaint, bronzePain
     for (let y = 2; y <= 14; y += 1) {
       for (let dz = -2; dz <= 2; dz += 1) {
         const isBorder = Math.abs(dz) === 2;
-        setV(g, sx + side * 4, y, CZ + dz, isBorder ? PAL.leatherDark : leatherPaint(sx, y, CZ + dz), MAT_SOLID);
-        setV(g, sx - side * 4, y, CZ + dz, isBorder ? PAL.leatherDark : leatherPaint(sx, y, CZ + dz), MAT_SOLID);
+        setV(g, sx + side * 4, y, CZ + dz, isBorder ? PAL.leatherDark : leatherPaint(sx, y, CZ + dz), 'fur');
+        setV(g, sx - side * 4, y, CZ + dz, isBorder ? PAL.leatherDark : leatherPaint(sx, y, CZ + dz), 'fur');
       }
     }
     // Forged-bronze rectangular buckle frame on the front (+Z) face with genuinely hollowed aperture (g.clear)
@@ -280,13 +280,13 @@ function buildMantisScytheForelimb(g, side, isLod1, goldPaint, bronzePaint) {
           if (isAmberVein) {
             setV(g, x, y, z, u > 0.5 ? PAL.amberGlow : PAL.amberBright, MAT_EMISSIVE);
           } else if (isSegmentSeam) {
-            setV(g, x, y, z, PAL.copperRed, MAT_FORGED);
+            setV(g, x, y, z, PAL.copperRed, 'scale');
           } else if (dy > 0.45) {
-            setV(g, x, y, z, PAL.sandGoldBright, MAT_FORGED);
+            setV(g, x, y, z, PAL.sandGoldBright, 'scale');
           } else if (dy < -0.45) {
-            setV(g, x, y, z, bronzePaint(x, y, z), MAT_FORGED);
+            setV(g, x, y, z, bronzePaint(x, y, z), 'scale');
           } else {
-            setV(g, x, y, z, goldPaint(x, y, z), MAT_FORGED);
+            setV(g, x, y, z, goldPaint(x, y, z), 'scale');
           }
         }
       }
@@ -306,7 +306,7 @@ function buildMantisScytheForelimb(g, side, isLod1, goldPaint, bronzePaint) {
     ],
     PAL.sandGoldBright,
     1.1,
-    MAT_FORGED,
+    'scale',
   );
   setV(g, elbowX + side * 2, elbowY + 2, elbowZ - 1, PAL.amberCore, MAT_EMISSIVE);
 
@@ -361,12 +361,12 @@ function buildMantisScytheForelimb(g, side, isLod1, goldPaint, bronzePaint) {
           const vCol = (i % 7 === 0) ? PAL.amberCore : (cNorm < 0.43 ? PAL.amberGlow : PAL.amberBright);
           setV(g, wx, wy, wz, vCol, MAT_EMISSIVE);
         } else if (isRazorEdge) {
-          setV(g, wx, wy, wz, u > 0.65 ? PAL.sandGoldSpec : PAL.sandGoldBright, MAT_FORGED);
+          setV(g, wx, wy, wz, u > 0.65 ? PAL.sandGoldSpec : PAL.sandGoldBright, 'scale');
         } else if (isDorsalSpine) {
           const ridgeCol = Math.abs(tx) === 0 ? PAL.copperRed : bronzePaint(wx, wy, wz);
-          setV(g, wx, wy, wz, ridgeCol, MAT_FORGED);
+          setV(g, wx, wy, wz, ridgeCol, 'scale');
         } else {
-          setV(g, wx, wy, wz, goldPaint(wx, wy, wz), MAT_FORGED);
+          setV(g, wx, wy, wz, goldPaint(wx, wy, wz), 'scale');
         }
       }
     }
@@ -380,7 +380,7 @@ function buildMantisScytheForelimb(g, side, isLod1, goldPaint, bronzePaint) {
         const ey = by + ny * (chord + ti);
         const ez = bz + nz * (chord + ti) - ti * 0.28;
         const tCol = ti >= Math.ceil(toothLen) ? PAL.toothTip : PAL.toothBase;
-        setV(g, ex, ey, ez, tCol, MAT_SOLID);
+        setV(g, ex, ey, ez, tCol, 'scale');
       }
     }
   }
@@ -415,11 +415,13 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const woodPaint = paint('timber', PAL.woodMid);
-  const leatherPaint = paint('plaster', PAL.leatherMid);
+  const leatherPaint = paint('fur', PAL.leatherMid);
   const bronzePaint = paint('metal', PAL.bronzeMid);
-  const goldPaint = paint('metal', PAL.sandGoldMid);
+  const goldPaint = paint('scale', PAL.sandGoldMid);
 
   buildLeatherBronzeCradle(g, isLod1, woodPaint, leatherPaint, bronzePaint);
   buildMantisScytheForelimb(g, -1, isLod1, goldPaint, bronzePaint);

@@ -206,15 +206,15 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-function setCell(g, x, y, z, col) {
+function setCell(g, x, y, z, col, mat) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
   if (ix < 0 || ix >= g.nx || iy < 0 || iy >= g.ny || iz < 0 || iz >= g.nz) return;
-  g.set(ix, iy, iz, col);
+  g.set(ix, iy, iz, col, mat);
 }
 
-function stampStrand(g, pts, col, r) {
+function stampStrand(g, pts, col, r, mat) {
   const ri = Math.ceil(r);
   const r2 = r * r + 0.2;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -230,7 +230,7 @@ function stampStrand(g, pts, col, r) {
         for (let dy = -ri; dy <= ri; dy++) {
           for (let dx = -ri; dx <= ri; dx++) {
             if (dx * dx + dy * dy + dz * dz <= r2) {
-              setCell(g, px + dx, py + dy, pz + dz, col);
+              setCell(g, px + dx, py + dy, pz + dz, col, mat);
             }
           }
         }
@@ -239,12 +239,12 @@ function stampStrand(g, pts, col, r) {
   }
 }
 
-function stampIronHook(g, hx, topY, hz, ironCol) {
+function stampIronHook(g, hx, topY, hz, ironCol, mat = 'forged_metal') {
   // Forged-iron collar + empty J-shaped hanging hook below cross-pole
-  g.box(hx - 1, topY, hz - 2, hx + 1, topY + 3, hz + 2, ironCol);
-  g.box(hx, topY - 4, hz, hx, topY, hz, ironCol);
-  g.box(hx, topY - 5, hz, hx, topY - 4, hz + 2, ironCol);
-  g.box(hx, topY - 4, hz + 2, hx, topY - 2, hz + 2, ironCol);
+  g.box(hx - 1, topY, hz - 2, hx + 1, topY + 3, hz + 2, ironCol, mat);
+  g.box(hx, topY - 4, hz, hx, topY, hz, ironCol, mat);
+  g.box(hx, topY - 5, hz, hx, topY - 4, hz + 2, ironCol, mat);
+  g.box(hx, topY - 4, hz + 2, hx, topY - 2, hz + 2, ironCol, mat);
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -255,7 +255,7 @@ export function build(id = entryId, ctx = {}) {
   const cedarDark = paint('timber', 0x50341e);
   const cedarMain = paint('timber', 0x7b5230);
   const pinePlank = paint('timber', 0xa4794b);
-  const hempRope = paint('thatch', 0xd1b379);
+  const hempRope = paint('silk', 0xd1b379);
   const ironDark = paint('metal', 0x242830);
   const ironCast = paint('metal', 0x454d5c);
   const brass = paint('metal', 0xd6a43e);
@@ -264,11 +264,11 @@ export function build(id = entryId, ctx = {}) {
   // 1. Two dressed-bluestone anti-damp sleeper plinths resting strictly flush on Y = 0
   //    & two pairs of crossed weathered-cedar A-frame uprights (x=12 & x=102)
   for (const lx of [12, 102]) {
-    g.box(lx - 4, 0, 5, lx + 4, 3, 51, bluestoneDark);
-    g.box(lx - 3, 3, 6, lx + 3, 6, 50, bluestone);
+    g.box(lx - 4, 0, 5, lx + 4, 3, 51, bluestoneDark, 'ashlar');
+    g.box(lx - 3, 3, 6, lx + 3, 6, 50, bluestone, 'ashlar');
     // Forged-iron leg anchor brackets on bluestone plinths
-    g.box(lx - 2, 6, 7, lx + 2, 9, 12, ironDark);
-    g.box(lx - 2, 6, 44, lx + 2, 9, 49, ironDark);
+    g.box(lx - 2, 6, 7, lx + 2, 9, 12, ironDark, 'forged_metal');
+    g.box(lx - 2, 6, 44, lx + 2, 9, 49, ironDark, 'forged_metal');
     // Crossed cedar A-frame uprights meeting cleanly at apex (y=92, z=28)
     stampStrand(
       g,
@@ -277,7 +277,8 @@ export function build(id = entryId, ctx = {}) {
         [lx, 98, 30],
       ],
       cedarMain,
-      2.2
+      2.2,
+      'timber'
     );
     stampStrand(
       g,
@@ -286,29 +287,30 @@ export function build(id = entryId, ctx = {}) {
         [lx, 98, 26],
       ],
       cedarMain,
-      2.2
+      2.2,
+      'timber'
     );
     // Hemp-rope X-lashing collars at A-frame apex & mid tie-beam joints
-    g.box(lx - 3, 89, 25, lx + 3, 95, 31, hempRope);
-    g.box(lx - 2, 54, 15, lx + 2, 58, 41, cedarDark);
-    g.box(lx - 3, 53, 16, lx + 3, 59, 20, hempRope);
-    g.box(lx - 3, 53, 36, lx + 3, 59, 40, hempRope);
+    g.box(lx - 3, 89, 25, lx + 3, 95, 31, hempRope, 'fabric');
+    g.box(lx - 2, 54, 15, lx + 2, 58, 41, cedarDark, 'timber');
+    g.box(lx - 3, 53, 16, lx + 3, 59, 20, hempRope, 'fabric');
+    g.box(lx - 3, 53, 36, lx + 3, 59, 40, hempRope, 'fabric');
   }
 
   // 2. Bottom dry slatted timber drip-catch & empty recessed salt-pan deck (`SURFACE_TOP_Y = 0.252m`)
   // Longitudinal oak stringers uniting both bluestone plinths (y=6..10)
-  g.box(12, 6, 14, 102, 10, 18, cedarDark);
-  g.box(12, 6, 38, 102, 10, 42, cedarDark);
+  g.box(12, 6, 14, 102, 10, 18, cedarDark, 'timber');
+  g.box(12, 6, 38, 102, 10, 42, cedarDark, 'timber');
   // Slatted pine tray deck & raised perimeter drip-guard curbs (y=10..14)
   for (let x = 14; x <= 98; x += 4) {
-    g.box(x, 10, 14, x + 3, 12, 42, x % 8 === 6 ? pinePlank : cedarMain);
+    g.box(x, 10, 14, x + 3, 12, 42, x % 8 === 6 ? pinePlank : cedarMain, 'timber');
   }
-  g.box(14, 12, 13, 100, 14, 15, cedarDark);
-  g.box(14, 12, 41, 100, 14, 43, cedarDark);
-  g.box(14, 12, 13, 16, 14, 43, cedarDark);
-  g.box(98, 12, 13, 100, 14, 43, cedarDark);
+  g.box(14, 12, 13, 100, 14, 15, cedarDark, 'timber');
+  g.box(14, 12, 41, 100, 14, 43, cedarDark, 'timber');
+  g.box(14, 12, 13, 16, 14, 43, cedarDark, 'timber');
+  g.box(98, 12, 13, 100, 14, 43, cedarDark, 'timber');
   // Center wooden divider creating two empty dry drip/salt tray bays (ZERO baked water or salt!)
-  g.box(CX - 1, 12, 14, CX + 1, 14, 42, cedarDark);
+  g.box(CX - 1, 12, 14, CX + 1, 14, 42, cedarDark, 'timber');
   // Corner iron reinforcement straps on bottom tray frame
   for (const [cx0, cz0] of [
     [14, 13],
@@ -316,39 +318,39 @@ export function build(id = entryId, ctx = {}) {
     [14, 41],
     [98, 41],
   ]) {
-    g.box(cx0, 11, cz0, cx0 + 2, 14, cz0 + 2, ironDark);
+    g.box(cx0, 11, cz0, cx0 + 2, 14, cz0 + 2, ironDark, 'forged_metal');
   }
 
   // 3. Upper & mid-front empty ventilated drying cross-poles + 13 empty forged-iron J-hooks
   // Upper cross-pole (y=90..94, z=26..30, x=6..108) with carved ventilation notches along top
-  g.box(6, 90, 26, 108, 94, 30, pinePlank);
+  g.box(6, 90, 26, 108, 94, 30, pinePlank, 'timber');
   for (let nx = 20; nx <= 96; nx += 12) {
     g.clearBox(nx, 93, 27, nx + 2, 94, 29);
   }
   // 7 empty forged-iron hanging hooks along upper pole (ZERO baked fish!)
   for (let i = 0; i < 7; i++) {
-    stampIronHook(g, 21 + i * 12, 90, CZ, ironCast);
+    stampIronHook(g, 21 + i * 12, 90, CZ, ironCast, 'forged_metal');
   }
 
   // Mid-front cross-pole (y=55..59, z=37..41, x=8..106) with carved ventilation notches
-  g.box(8, 55, 37, 106, 59, 41, pinePlank);
+  g.box(8, 55, 37, 106, 59, 41, pinePlank, 'timber');
   for (let nx = 24; nx <= 92; nx += 13) {
     g.clearBox(nx, 58, 38, nx + 2, 59, 40);
   }
   // 6 empty forged-iron hanging hooks along mid-front pole (ZERO baked squid!)
   for (let j = 0; j < 6; j++) {
-    stampIronHook(g, 24 + j * 13, 55, 39, ironCast);
+    stampIronHook(g, 24 + j * 13, 55, 39, ironCast, 'forged_metal');
   }
 
   // Mid-rear horizontal stabilizer beam (y=55..58, z=15..18, x=10..104)
-  g.box(10, 55, 15, 104, 58, 18, cedarDark);
+  g.box(10, 55, 15, 104, 58, 18, cedarDark, 'timber');
 
   // 4. West-side brass-trimmed harbor fishery berth plaque (`text_harbor_rack_plaque`, y=62..76)
-  g.box(6, 62, 34, 17, 76, 37, cedarDark);
-  g.box(7, 63, 36, 16, 75, 38, brass);
-  g.box(8, 72, 38, 15, 73, 39, bronze);
-  g.box(8, 69, 38, 14, 70, 39, ironDark);
-  g.box(8, 66, 38, 13, 67, 39, ironDark);
+  g.box(6, 62, 34, 17, 76, 37, cedarDark, 'timber');
+  g.box(7, 63, 36, 16, 75, 38, brass, 'brass');
+  g.box(8, 72, 38, 15, 73, 39, bronze, 'brass');
+  g.box(8, 69, 38, 14, 70, 39, ironDark, 'forged_metal');
+  g.box(8, 66, 38, 13, 67, 39, ironDark, 'forged_metal');
 
   ctx.inspectGrid?.(g, 'root');
 

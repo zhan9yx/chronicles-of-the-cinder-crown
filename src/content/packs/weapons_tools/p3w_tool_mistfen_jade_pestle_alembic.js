@@ -5,12 +5,12 @@
  * (Mistfen Celadon-Jade Mortar-Pestle & Copper-Banded Alembic).
  *
  * Sculpted at 5mm voxel resolution (<= 0.008m, human 1.75m tabletop scale, NO welded base):
- *  - Celadon-jade mortar resting directly on Y = 0 with hammered bronze foot collar, copper
- *    waist band, hollowed bowl cavity, translucent crushed emerald elixir (`translucent_crystal`)
- *    with soft bioluminescent spore glow (`emissive_rune`), and angled leather-wrapped jade pestle.
- *  - Side-by-side copper-banded slim-neck glass alembic flask resting on a flush copper foot ring
- *    at Y = 0, filled with glowing emerald distillate, topped with a hammered-copper domed retort
- *    helm and curving swan-neck condenser spout (`metallic_forged`) with a glowing condensate drop.
+ *  - Celadon-jade mortar (`glaze`) resting directly on Y = 0 with hammered bronze foot collar, copper
+ *    waist band (`brass`), clean dry hollowed bowl cavity (zero baked liquid/potion voxels),
+ *    and angled leather-wrapped (`fur`) jade pestle.
+ *  - Side-by-side copper-banded slim-neck blown-glass alembic flask (`glass`) resting on a flush
+ *    copper foot ring at Y = 0 as a strictly dry closed shell (zero static distillate inside),
+ *    topped with a hammered-copper domed retort helm and curving swan-neck condenser spout (`brass`).
  */
 
 import {
@@ -28,12 +28,29 @@ const DIM_Y = 60; // 0.300m grid span
 const DIM_Z = 38; // 0.190m grid span
 const CZ = 19;
 
-const MAT_METAL = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
-const MAT_GLOW = 'emissive_rune';
+const MAT_BRASS = 'brass';
+const MAT_GLASS = 'glass';
+const MAT_JADE = 'glaze';
+const MAT_LEATHER = 'fur';
+const MAT_WOOD = 'timber';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.315, 0.275, 0.145]);
+
+export const FLUID_CONTAINERS = Object.freeze([
+      Object.freeze({
+        id: 'alembic_flask',
+        capacityLiters: 0.75,
+        initialVolumeLiters: 0,
+        initialFluidMass: 0,
+      }),
+      Object.freeze({
+        id: 'mortar_bowl',
+        capacityLiters: 0.35,
+        initialVolumeLiters: 0,
+        initialFluidMass: 0,
+      }),
+    ]);
 
 export const atomicSpec = Object.freeze({
   version: 1,
@@ -66,6 +83,15 @@ export const atomicSpec = Object.freeze({
       }),
     ]),
   }),
+});
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  name: '雾沼翠玉研杵蒸馏瓶',
+  category: 'alchemical_tool',
+  dryShellOnly: true,
+  fluidContainers: FLUID_CONTAINERS,
+  interactionSockets: Object.freeze([]),
 });
 
 function alignFloorToZero(handle) {
@@ -160,60 +186,39 @@ function buildJadePestleAndAlembic(g, lodLevel) {
 
         // Hammered bronze foot ring (y=0..2), copper waist band (y=12..13), brass lip inlay (y=22)
         if (y <= 1 && d >= outerR - 1.6) {
-          g.set(mx + dx, y, CZ + dz, bronzeDark, MAT_METAL);
+          g.set(mx + dx, y, CZ + dz, bronzeDark, MAT_BRASS);
         } else if ((y === 12 || y === 13) && d >= outerR - 1.2) {
-          g.set(mx + dx, y, CZ + dz, y === 12 ? copperMid : brassBright, MAT_METAL);
+          g.set(mx + dx, y, CZ + dz, y === 12 ? copperMid : brassBright, MAT_BRASS);
         } else if (y === 22 && d >= outerR - 1.1 && lodLevel === 0) {
-          g.set(mx + dx, y, CZ + dz, copperBright, MAT_METAL);
+          g.set(mx + dx, y, CZ + dz, copperBright, MAT_BRASS);
         } else {
           // Layered celadon jade with subtle swirling nephrite veins
           const vein = Math.sin(dx * 0.45 + y * 0.35 + dz * 0.3) > 0.72;
           const col = vein ? jadeVein : (y >= 18 || d >= outerR - 1.5) ? jadeLight : y <= 4 ? jadeDeep : jadeMid;
-          g.set(mx + dx, y, CZ + dz, col);
+          g.set(mx + dx, y, CZ + dz, col, MAT_JADE);
         }
       }
     }
   }
   // Twin ornamental copper ring lugs on mortar sides (-Z and +Z at y = 13..16)
   for (const sgn of [-1, 1]) {
-    g.box(mx - 2, 13, CZ + sgn * 13, mx + 2, 16, CZ + sgn * 14, brassBright, MAT_METAL);
+    g.box(mx - 2, 13, CZ + sgn * 13, mx + 2, 16, CZ + sgn * 14, brassBright, MAT_BRASS);
     if (lodLevel === 0) {
       g.clear(mx, 14, CZ + sgn * 14);
     }
   }
 
-  // Hollow interior elixir pool & luminescent mistfen spore crystals (y = 6..11)
-  for (let y = 6; y <= 10; y++) {
-    const poolR = y <= 8 ? 7.5 : 8.2;
-    const ri = Math.ceil(poolR);
-    for (let dz = -ri; dz <= ri; dz++) {
-      for (let dx = -ri; dx <= ri; dx++) {
-        const d = Math.hypot(dx, dz);
-        if (d > poolR) continue;
-        if (y === 10 && d <= 3.2) {
-          // Glowing bioluminescent essence center
-          g.set(mx + dx, y, CZ + dz, d <= 1.8 ? glowCore : glowSoft, MAT_GLOW);
-        } else if (y === 10 && ((dx * 3 + dz * 5) % 7 === 0)) {
-          g.set(mx + dx, y, CZ + dz, herbLeaf);
-        } else {
-          g.set(mx + dx, y, CZ + dz, y <= 7 ? elixirDeep : elixirMid, MAT_CRYSTAL);
-        }
-      }
-    }
-  }
-  // Faceted glowing crystal shard resting on rim edge inside mortar
-  g.box(mx - 6, 10, CZ - 3, mx - 4, 14, CZ - 1, elixirMid, MAT_CRYSTAL);
-  g.box(mx - 5, 13, CZ - 2, mx - 5, 15, CZ - 2, glowCore, MAT_GLOW);
+  // Strictly dry hollowed mortar bowl interior (zero baked liquid/potion voxels)
 
   // ---------------------------------------------------------------------------
-  // 2. Angled Celadon-Jade Pestle resting inside mortar
+  // 2. Angled Celadon-Jade Pestle resting inside dry mortar
   // ---------------------------------------------------------------------------
-  // Sweeps diagonally from grinding head at (18, 9, CZ) up to pommel at (29, 36, CZ+2)
-  const pestleSteps = 28;
+  // Sweeps diagonally from grinding head at (18, 6, CZ) up to pommel at (29, 36, CZ+2)
+  const pestleSteps = 30;
   for (let s = 0; s <= pestleSteps; s++) {
     const t = s / pestleSteps;
     const px = Math.round(18 + 11 * t);
-    const py = Math.round(9 + 27 * t);
+    const py = Math.round(6 + 30 * t);
     const pz = Math.round(CZ + 2 * t);
     // Bulbous grinding head -> slender leather grip -> flared jade pommel
     const r = t < 0.25 ? 2.8 : t < 0.65 ? 1.8 : 2.3;
@@ -224,19 +229,19 @@ function buildJadePestleAndAlembic(g, lodLevel) {
       for (let dz = -ri; dz <= ri; dz++) {
         if (dx * dx + dz * dz > r * r) continue;
         if (isCollar) {
-          g.set(px + dx, py, pz + dz, brassBright, MAT_METAL);
+          g.set(px + dx, py, pz + dz, brassBright, MAT_BRASS);
         } else if (isGrip) {
-          g.set(px + dx, py, pz + dz, (s % 2 === 0) ? leatherDark : leatherMid);
+          g.set(px + dx, py, pz + dz, (s % 2 === 0) ? leatherDark : leatherMid, MAT_LEATHER);
         } else {
-          const col = t < 0.16 ? elixirMid : t > 0.85 ? jadeVein : jadeLight;
-          g.set(px + dx, py, pz + dz, col, t < 0.16 ? MAT_CRYSTAL : undefined);
+          const col = t < 0.16 ? jadeDeep : t > 0.85 ? jadeVein : jadeLight;
+          g.set(px + dx, py, pz + dz, col, MAT_JADE);
         }
       }
     }
   }
 
   // ---------------------------------------------------------------------------
-  // 3. Copper-Banded Slim-Neck Glass Alembic Flask resting directly on Y = 0
+  // 3. Copper-Banded Slim-Neck Dry Glass Alembic Flask resting directly on Y = 0
   // ---------------------------------------------------------------------------
   const ax = 53;
   // Flush hammered-copper foot ring on Y = 0..2
@@ -245,13 +250,13 @@ function buildJadePestleAndAlembic(g, lodLevel) {
       for (let dx = -9; dx <= 9; dx++) {
         const d = Math.hypot(dx, dz);
         if (d <= 9.2 && d >= 6.4) {
-          g.set(ax + dx, y, CZ + dz, y === 0 ? bronzeDark : copperMid, MAT_METAL);
+          g.set(ax + dx, y, CZ + dz, y === 0 ? bronzeDark : copperMid, MAT_BRASS);
         }
       }
     }
   }
 
-  // Bulbous translucent blown-glass alembic vessel (y = 2..25, center y = 13.5, r = 11.5)
+  // Strictly dry hollow blown-glass alembic shell (y = 2..25, center y = 13.5, r = 11.5)
   for (let y = 2; y <= 25; y++) {
     const dy = y - 13.5;
     const r = Math.sqrt(Math.max(0, 11.5 * 11.5 - dy * dy * 0.92));
@@ -268,23 +273,16 @@ function buildJadePestleAndAlembic(g, lodLevel) {
 
         if ((isEquatorialBand && d >= r - 1.5) || isMeridianStrap) {
           const metalCol = y === 13 ? brassBright : ((dx + dz + y) % 5 === 0 ? copperPatina : copperBright);
-          g.set(ax + dx, y, CZ + dz, metalCol, MAT_METAL);
-        } else if (y <= 14) {
-          // Lower half filled with glowing emerald-teal alchemical distillate
-          if (y >= 6 && y <= 11 && d <= 4.2) {
-            g.set(ax + dx, y, CZ + dz, d <= 2.4 ? glowCore : glowSoft, MAT_GLOW);
-          } else {
-            g.set(ax + dx, y, CZ + dz, y <= 7 ? elixirDeep : elixirMid, MAT_CRYSTAL);
-          }
+          g.set(ax + dx, y, CZ + dz, metalCol, MAT_BRASS);
         } else if (isShell) {
-          // Upper translucent blown-glass vapor dome
-          g.set(ax + dx, y, CZ + dz, y >= 20 ? glassClear : glassTint, MAT_CRYSTAL);
+          // Clean dry blown-glass shell with zero static liquid fill inside
+          g.set(ax + dx, y, CZ + dz, y >= 20 ? glassClear : glassTint, MAT_GLASS);
         }
       }
     }
   }
 
-  // Brass neck clamp collar (y = 24..26) & slim blown-glass neck (y = 26..37)
+  // Brass neck clamp collar (y = 24..26) & dry hollow slim blown-glass neck (y = 26..37)
   for (let y = 24; y <= 37; y++) {
     const isCollar = y <= 26 || y === 36 || y === 37;
     const r = isCollar ? 4.8 : 3.6;
@@ -294,12 +292,9 @@ function buildJadePestleAndAlembic(g, lodLevel) {
         const d = Math.hypot(dx, dz);
         if (d > r) continue;
         if (isCollar) {
-          g.set(ax + dx, y, CZ + dz, y === 25 || y === 37 ? brassBright : copperMid, MAT_METAL);
+          g.set(ax + dx, y, CZ + dz, y === 25 || y === 37 ? brassBright : copperMid, MAT_BRASS);
         } else if (d >= r - 1.4) {
-          g.set(ax + dx, y, CZ + dz, glassClear, MAT_CRYSTAL);
-        } else if (y <= 32 && d <= 1.2) {
-          // Faint rising luminous vapor wisp inside slim neck
-          g.set(ax + dx, y, CZ + dz, glowSoft, MAT_GLOW);
+          g.set(ax + dx, y, CZ + dz, glassClear, MAT_GLASS);
         }
       }
     }
@@ -317,7 +312,7 @@ function buildJadePestleAndAlembic(g, lodLevel) {
         const d = Math.hypot(dx, dz);
         if (d > r) continue;
         const col = y >= 51 ? brassBright : (y === 41 || y === 45) ? copperBright : copperMid;
-        g.set(ax + dx, y, CZ + dz, col, MAT_METAL);
+        g.set(ax + dx, y, CZ + dz, col, MAT_BRASS);
       }
     }
   }
@@ -334,13 +329,12 @@ function buildJadePestleAndAlembic(g, lodLevel) {
     ],
     copperBright,
     1.35,
-    MAT_METAL
+    MAT_BRASS
   );
-  // Brass nozzle collar & luminous emerald condensate drop poised at spout tip
-  g.box(ax - 22, 24, CZ - 3, ax - 20, 26, CZ - 1, brassBright, MAT_METAL);
-  g.box(ax - 22, 21, CZ - 3, ax - 21, 23, CZ - 2, glowCore, MAT_GLOW);
+  // Brass nozzle collar (dry spout tip, zero static condensate drop)
+  g.box(ax - 22, 24, CZ - 3, ax - 20, 26, CZ - 1, brassBright, MAT_BRASS);
 
-  // Small corked sample reagent phial nestled beside alembic base (flush on Y = 0)
+  // Small corked dry sample reagent phial nestled beside alembic base (flush on Y = 0)
   if (lodLevel < 2) {
     const vx = 66;
     const vz = CZ + 7;
@@ -349,13 +343,14 @@ function buildJadePestleAndAlembic(g, lodLevel) {
       const ri = Math.ceil(r);
       for (let dz = -ri; dz <= ri; dz++) {
         for (let dx = -ri; dx <= ri; dx++) {
-          if (dx * dx + dz * dz > r * r) continue;
+          const d2 = dx * dx + dz * dz;
+          if (d2 > r * r) continue;
           if (y >= 10) {
-            g.set(vx + dx, y, vz + dz, corkTan);
+            g.set(vx + dx, y, vz + dz, corkTan, MAT_WOOD);
           } else if (y === 8) {
-            g.set(vx + dx, y, vz + dz, brassBright, MAT_METAL);
-          } else {
-            g.set(vx + dx, y, vz + dz, y <= 5 ? elixirMid : glassClear, MAT_CRYSTAL);
+            g.set(vx + dx, y, vz + dz, brassBright, MAT_BRASS);
+          } else if (y === 0 || y === 7 || d2 >= (r - 1.1) * (r - 1.1)) {
+            g.set(vx + dx, y, vz + dz, y <= 2 ? glassTint : glassClear, MAT_GLASS);
           }
         }
       }
@@ -369,12 +364,15 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = [MAT_JADE];
+  g._matIndexByKey = new Map([[MAT_JADE, 1]]);
   buildJadePestleAndAlembic(g, lodLevel);
   ctx.inspectGrid?.(g, 'root');
 
   const handle = finish(id, g, { ...ctx, lodLevel, lodStep: lodLevel >= 1 ? 2 : 1 }, {
     spec,
     atomicSpec,
+    furnishingMeta,
     groundOffsetY: 0,
   });
 

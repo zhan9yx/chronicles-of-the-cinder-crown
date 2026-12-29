@@ -87,8 +87,8 @@ function stampArrow(g, xTip, yTip, zTip, dx, dy, dz, len, shaftCol, ironCol, fle
   // Forged iron bodkin arrowhead embedded in wood (semantic: forged_metal)
   drawLineVoxel(g, xTip, yTip, zTip, xTip + ux * 2.2, yTip + uy * 2.2, zTip + uz * 2.2, 0, ironCol, 'forged_metal');
   // Ash arrow shaft (semantic: timber)
-  drawLineVoxel(g, xTip + ux * 2, yTip + uy * 2, zTip + uz * 2, xTail, yTail, zTail, 0, shaftCol);
-  // Fletching feathers near tail (semantic: fabric)
+  drawLineVoxel(g, xTip + ux * 2, yTip + uy * 2, zTip + uz * 2, xTail, yTail, zTail, 0, shaftCol, 'timber');
+  // Fletching feathers near tail (semantic: feather)
   const fx0 = xTip + ux * (len - 4.2);
   const fy0 = yTip + uy * (len - 4.2);
   const fz0 = zTip + uz * (len - 4.2);
@@ -97,8 +97,8 @@ function stampArrow(g, xTip, yTip, zTip, dx, dy, dz, len, shaftCol, ironCol, fle
     const fx = Math.round(fx0 + (xTail - fx0) * t);
     const fy = Math.round(fy0 + (yTail - fy0) * t);
     const fz = Math.round(fz0 + (zTail - fz0) * t);
-    g.box(fx, fy - 1, fz, fx, fy + 1, fz, fletchCol);
-    g.box(fx - 1, fy, fz, fx + 1, fy, fz, fletchCol);
+    g.box(fx, fy - 1, fz, fx, fy + 1, fz, fletchCol, 'feather');
+    g.box(fx - 1, fy, fz, fx + 1, fy, fz, fletchCol, 'feather');
   }
 }
 
@@ -109,7 +109,7 @@ export function buildArrowRiddledSignpost(id = entryId, ctx = {}) {
   // Per-voxel 1-cell (0.03125m) surface craft shaders (aligned to semantic_material_table.json)
   const cobbleDark = paint('ashlar', 0x484d54); // semantic: stone
   const cobbleMid = paint('ashlar', 0x676d73); // semantic: ashlar
-  const earthBed = paint('ashlar', 0x4a3d31); // semantic: stone
+  const earthBed = paint('ashlar', 0x4a3d31); // semantic: soil
   const oakDark = paint('timber', 0x4b3423); // semantic: timber
   const oakWeathered = paint('timber', 0x6b4e37); // semantic: timber
   const oakBoard = paint('timber', 0x826347); // semantic: timber
@@ -119,8 +119,8 @@ export function buildArrowRiddledSignpost(id = entryId, ctx = {}) {
   const ironRust = paint('metal', 0x4a3b34); // semantic: forged_metal
   const brassTrim = paint('metal', 0xb38a42); // semantic: brass
   const shaftWood = paint('timber', 0x997a54); // semantic: timber
-  const fletchRed = paint('silk', 0x942926); // semantic: fabric
-  const fletchBlack = paint('silk', 0x22252b); // semantic: fabric
+  const fletchRed = paint('silk', 0x942926); // semantic: feather
+  const fletchBlack = paint('silk', 0x22252b); // semantic: feather
   const lanternGlow = 0xffc85c; // semantic: emissive_rune
 
   // 1. Grounded roadside stone cairn & compacted earth mound (Y = 0..10)
@@ -129,68 +129,68 @@ export function buildArrowRiddledSignpost(id = entryId, ctx = {}) {
       const r = Math.hypot(dx / 15, dz / 13);
       if (r <= 1.0) {
         const h = Math.max(1, Math.round((1 - r * r) * 5));
-        g.box(CX + dx, 0, CZ + dz, CX + dx, h, CZ + dz, earthBed);
+        g.box(CX + dx, 0, CZ + dz, CX + dx, h, CZ + dz, earthBed, 'soil');
       }
     }
   }
   const cairnRocks = [
-    [-7, 0, -5, -2, 6, 1, cobbleDark],
-    [2, 0, -6, 8, 7, 0, cobbleMid],
-    [-8, 0, 2, -1, 7, 8, cobbleMid],
-    [1, 0, 2, 8, 6, 7, cobbleDark],
-    [-5, 5, -4, 5, 10, 4, cobbleMid],
-    [-11, 0, -2, -7, 4, 3, cobbleDark],
-    [8, 0, -3, 12, 4, 3, cobbleDark],
-    [-3, 0, 7, 4, 4, 11, cobbleMid],
+    [-7, 0, -5, -2, 6, 1, cobbleDark, 'stone'],
+    [2, 0, -6, 8, 7, 0, cobbleMid, 'ashlar'],
+    [-8, 0, 2, -1, 7, 8, cobbleMid, 'ashlar'],
+    [1, 0, 2, 8, 6, 7, cobbleDark, 'stone'],
+    [-5, 5, -4, 5, 10, 4, cobbleMid, 'ashlar'],
+    [-11, 0, -2, -7, 4, 3, cobbleDark, 'stone'],
+    [8, 0, -3, 12, 4, 3, cobbleDark, 'stone'],
+    [-3, 0, 7, 4, 4, 11, cobbleMid, 'ashlar'],
   ];
-  for (const [x0, y0, z0, x1, y1, z1, col] of cairnRocks) {
-    g.box(CX + x0, y0, CZ + z0, CX + x1, y1, CZ + z1, col);
+  for (const [x0, y0, z0, x1, y1, z1, col, mat] of cairnRocks) {
+    g.box(CX + x0, y0, CZ + z0, CX + x1, y1, CZ + z1, col, mat);
   }
 
   // 2. Main weathered oak crossroads post (square chamfered timber, Y = 4..78)
-  g.box(CX - 3, 4, CZ - 3, CX + 3, 76, CZ + 3, oakWeathered);
+  g.box(CX - 3, 4, CZ - 3, CX + 3, 76, CZ + 3, oakWeathered, 'timber');
   // Subtle post cap & iron reinforcing collar bands
-  g.box(CX - 4, 76, CZ - 4, CX + 4, 78, CZ + 4, oakDark);
+  g.box(CX - 4, 76, CZ - 4, CX + 4, 78, CZ + 4, oakDark, 'timber');
   g.box(CX - 3, 79, CZ - 3, CX + 3, 80, CZ + 3, ironDark, 'forged_metal');
   for (const by of [12, 36, 62]) {
     g.box(CX - 4, by, CZ - 4, CX + 4, by + 1, CZ + 4, ironDark, 'forged_metal');
   }
   // Diagonal timber base braces anchored into cairn
-  drawLineVoxel(g, CX - 8, 5, CZ, CX - 3, 16, CZ, 1, oakDark);
-  drawLineVoxel(g, CX + 8, 5, CZ, CX + 3, 16, CZ, 1, oakDark);
-  drawLineVoxel(g, CX, 5, CZ - 7, CX, 16, CZ - 3, 1, oakDark);
+  drawLineVoxel(g, CX - 8, 5, CZ, CX - 3, 16, CZ, 1, oakDark, 'timber');
+  drawLineVoxel(g, CX + 8, 5, CZ, CX + 3, 16, CZ, 1, oakDark, 'timber');
+  drawLineVoxel(g, CX, 5, CZ - 7, CX, 16, CZ - 3, 1, oakDark, 'timber');
 
   // 3. Three staggered directional wooden arrow signboards
   // Top board pointing +X (East road)
-  g.box(CX - 5, 65, CZ - 1, CX + 17, 71, CZ + 2, oakBoard);
-  g.box(CX + 18, 66, CZ - 1, CX + 20, 70, CZ + 2, oakBoard);
-  g.box(CX + 21, 67, CZ, CX + 23, 69, CZ + 1, oakDark);
+  g.box(CX - 5, 65, CZ - 1, CX + 17, 71, CZ + 2, oakBoard, 'timber');
+  g.box(CX + 18, 66, CZ - 1, CX + 20, 70, CZ + 2, oakBoard, 'timber');
+  g.box(CX + 21, 67, CZ, CX + 23, 69, CZ + 1, oakDark, 'timber');
   // Painted dark inscription bars on top board
-  g.box(CX + 4, 67, CZ + 2, CX + 15, 67, CZ + 2, oakDark);
-  g.box(CX + 5, 69, CZ + 2, CX + 13, 69, CZ + 2, oakDark);
+  g.box(CX + 4, 67, CZ + 2, CX + 15, 67, CZ + 2, oakDark, 'timber');
+  g.box(CX + 5, 69, CZ + 2, CX + 13, 69, CZ + 2, oakDark, 'timber');
 
   // Middle board pointing -X (West border heath)
-  g.box(CX - 18, 54, CZ - 2, CX + 5, 60, CZ + 1, oakWeathered);
-  g.box(CX - 21, 55, CZ - 2, CX - 19, 59, CZ + 1, oakWeathered);
-  g.box(CX - 24, 56, CZ - 1, CX - 22, 58, CZ, oakDark);
-  g.box(CX - 15, 56, CZ + 1, CX - 5, 56, CZ + 1, oakDark);
-  g.box(CX - 14, 58, CZ + 1, CX - 6, 58, CZ + 1, oakDark);
+  g.box(CX - 18, 54, CZ - 2, CX + 5, 60, CZ + 1, oakWeathered, 'timber');
+  g.box(CX - 21, 55, CZ - 2, CX - 19, 59, CZ + 1, oakWeathered, 'timber');
+  g.box(CX - 24, 56, CZ - 1, CX - 22, 58, CZ, oakDark, 'timber');
+  g.box(CX - 15, 56, CZ + 1, CX - 5, 56, CZ + 1, oakDark, 'timber');
+  g.box(CX - 14, 58, CZ + 1, CX - 6, 58, CZ + 1, oakDark, 'timber');
 
   // Lower board pointing -Z (North ridge)
-  g.box(CX - 1, 44, CZ - 16, CX + 2, 50, CZ + 4, oakBoard);
-  g.box(CX - 1, 45, CZ - 19, CX + 2, 49, CZ - 17, oakBoard);
-  g.box(CX, 46, CZ - 21, CX + 1, 48, CZ - 20, oakDark);
+  g.box(CX - 1, 44, CZ - 16, CX + 2, 50, CZ + 4, oakBoard, 'timber');
+  g.box(CX - 1, 45, CZ - 19, CX + 2, 49, CZ - 17, oakBoard, 'timber');
+  g.box(CX, 46, CZ - 21, CX + 1, 48, CZ - 20, oakDark, 'timber');
 
   // 4. Nailed tattered wanted parchment notice with crimson wax seal on front (+Z) face
-  g.box(CX - 4, 24, CZ + 4, CX + 4, 37, CZ + 5, parchment);
+  g.box(CX - 4, 24, CZ + 4, CX + 4, 37, CZ + 5, parchment, 'plaster');
   // Torn corner notch at bottom-right
   g.clearBox(CX + 2, 24, CZ + 4, CX + 4, 26, CZ + 5);
   // Portrait silhouette & text lines on parchment
-  g.box(CX - 2, 31, CZ + 5, CX + 2, 35, CZ + 5, oakDark);
-  g.box(CX - 3, 28, CZ + 5, CX + 2, 28, CZ + 5, ironRust);
-  g.box(CX - 3, 26, CZ + 5, CX + 1, 26, CZ + 5, ironRust);
+  g.box(CX - 2, 31, CZ + 5, CX + 2, 35, CZ + 5, oakDark, 'timber');
+  g.box(CX - 3, 28, CZ + 5, CX + 2, 28, CZ + 5, ironRust, 'forged_metal');
+  g.box(CX - 3, 26, CZ + 5, CX + 1, 26, CZ + 5, ironRust, 'forged_metal');
   // Crimson wax seal
-  g.box(CX - 3, 25, CZ + 5, CX - 2, 26, CZ + 6, waxSeal);
+  g.box(CX - 3, 25, CZ + 5, CX - 2, 26, CZ + 6, waxSeal, 'fabric');
 
   // 5. Tilted forged-iron lantern arm & hanging warm beacon lantern on +X upper post
   g.box(CX + 3, 73, CZ, CX + 15, 74, CZ + 1, ironDark, 'forged_metal');
@@ -198,8 +198,8 @@ export function buildArrowRiddledSignpost(id = entryId, ctx = {}) {
   // Iron chain & slightly tilted lantern body hanging below arm (y = 58..72)
   g.box(CX + 14, 68, CZ, CX + 14, 72, CZ + 1, ironRust, 'forged_metal');
   g.box(CX + 12, 66, CZ - 2, CX + 16, 67, CZ + 2, ironDark, 'forged_metal');
-  g.box(CX + 11, 65, CZ - 3, CX + 17, 65, CZ + 3, brassTrim, 'forged_metal');
-  g.box(CX + 12, 59, CZ - 2, CX + 16, 64, CZ + 2, lanternGlow, 'emissive_lamp');
+  g.box(CX + 11, 65, CZ - 3, CX + 17, 65, CZ + 3, brassTrim, 'brass');
+  g.box(CX + 12, 59, CZ - 2, CX + 16, 64, CZ + 2, lanternGlow, 'emissive_rune');
   // Corner iron cage bars around lantern glow
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {

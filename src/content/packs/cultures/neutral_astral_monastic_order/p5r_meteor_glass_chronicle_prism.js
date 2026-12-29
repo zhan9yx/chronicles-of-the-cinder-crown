@@ -6,17 +6,17 @@
  * `c3_as_relic_meteor_glass_chronicle_prism`
  * (`pack_c3_culture_astral_monastic_order`):
  * - Stepped octagonal observatory dark-stone plinth grounded strictly flush at
- *   y = 0 across both LOD0 and LOD1 (`matte_voxel`), carved with recessed
+ *   y = 0 across both LOD0 and LOD1 (`stone`), carved with recessed
  *   cardinal sightline notches via `g.clear()`.
- * - Four-claw brass octagram star-frame reliquary cradle (`metallic_forged`)
+ * - Four-claw brass octagram star-frame reliquary cradle (`brass`)
  *   featuring an eight-pointed star deck, four sweeping articulated brass
  *   claws, a hollowed mid-height octagonal celestial orbit ring (`g.clear()`),
  *   and a pierced zenith star-halo finial.
- * - Multifaceted stepped azure meteor-glass obelisk prism (`translucent_crystal`)
+ * - Multifaceted stepped azure meteor-glass obelisk prism (`glass`)
  *   tapering in crystalline terraces from cobalt-cerulean to sky-azure.
  * - Suspended golden star-map pulse, fissured astral orbit arcs, and epochal
  *   sun-gold star nodes sealed inside the translucent crystal heart
- *   (`emissive_glow`).
+ *   (`emissive_rune`).
  */
 
 import {
@@ -98,7 +98,7 @@ function inBounds(x, y, z) {
 
 /**
  * 1. Builds the stepped octagonal observatory dark-stone plinth grounded
- * strictly flush at gy = 0..7 across both LOD0 and LOD1 (`matte_voxel`),
+ * strictly flush at gy = 0..7 across both LOD0 and LOD1 (`stone`),
  * with recessed cardinal sightline notches (`g.clear()`) and inlaid brass
  * solstice calibration lines.
  */
@@ -133,7 +133,7 @@ function buildObservatoryStonePlinth(g, pal) {
             (y === 2 || y === 5) &&
             ((dx === 0 && Math.abs(dz) >= tier.rad - 3) || (dz === 0 && Math.abs(dx) >= tier.rad - 3));
           if (isBrassInlay) {
-            g.set(x, y, z, pal.brassMid, 'metallic_forged');
+            g.set(x, y, z, pal.brassMid, 'brass');
             continue;
           }
 
@@ -146,7 +146,7 @@ function buildObservatoryStonePlinth(g, pal) {
           if (y === 0) col = pal.stoneDark;
           else if (isEdge && y === tier.y1) col = pal.stoneLight;
           else col = hash <= 4 ? pal.stoneDark : (hash >= 14 ? pal.stoneLight : pal.stoneMid);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'stone');
         }
       }
     }
@@ -155,7 +155,7 @@ function buildObservatoryStonePlinth(g, pal) {
 
 /**
  * 2. Builds the four-claw brass octagram star-frame reliquary cradle
- * (`metallic_forged`): eight-pointed star deck at gy = 8..10, four sweeping
+ * (`brass`): eight-pointed star deck at gy = 8..10, four sweeping
  * stepped brass claws rising to embrace the prism, a hollowed mid-height
  * octagonal celestial star-ring (`g.clear()`), and a pierced zenith star halo.
  */
@@ -184,7 +184,7 @@ function buildBrassOctagramCradle(g, pal) {
             (Math.abs(dx) === 17 && dz === 0) ||
             (dx === 0 && Math.abs(dz) === 17));
         if (isStarTip) {
-          g.set(x, y, z, pal.starGold, 'emissive_glow');
+          g.set(x, y, z, pal.starGold, 'emissive_rune');
           continue;
         }
 
@@ -194,7 +194,7 @@ function buildBrassOctagramCradle(g, pal) {
         const col = isBevel && y >= 9
           ? pal.brassBright
           : (y === 8 ? pal.brassDark : pal.brassMid);
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'brass');
       }
     }
   }
@@ -222,7 +222,7 @@ function buildBrassOctagramCradle(g, pal) {
           const col = isNode || t > 0.85
             ? pal.brassBright
             : (ox === 0 && oz === 0 ? pal.brassMid : pal.brassDark);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'brass');
         }
       }
     }
@@ -262,11 +262,11 @@ function buildBrassOctagramCradle(g, pal) {
           y === 32 &&
           ((dx === 0 && Math.abs(dz) === rOut) || (dz === 0 && Math.abs(dx) === rOut));
         if (isCardinalStar) {
-          g.set(x, y, z, pal.starCore, 'emissive_glow');
+          g.set(x, y, z, pal.starCore, 'emissive_rune');
         } else {
           const isRim = mAbs === rOut || sAbs === cutOut;
           const col = (y === 33 || isRim) ? pal.brassBright : (y === 30 ? pal.brassDark : pal.brassMid);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'brass');
         }
       }
     }
@@ -283,13 +283,13 @@ function buildBrassOctagramCradle(g, pal) {
         if (!inBounds(x, y, z)) continue;
         if (r < 2.2) {
           if (dx === 0 && y === 61 && dz === 0) {
-            g.set(x, y, z, pal.starCore, 'emissive_glow');
+            g.set(x, y, z, pal.starCore, 'emissive_rune');
           } else {
             g.clear(x, y, z);
           }
           continue;
         }
-        g.set(x, y, z, y >= 62 ? pal.brassBright : pal.brassMid, 'metallic_forged');
+        g.set(x, y, z, y >= 62 ? pal.brassBright : pal.brassMid, 'brass');
       }
     }
   }
@@ -297,8 +297,8 @@ function buildBrassOctagramCradle(g, pal) {
 
 /**
  * 3. Builds the tall multifaceted stepped azure meteor-glass obelisk prism
- * (`translucent_crystal`, gy = 11..57) cradling a suspended golden star-map
- * pulse and fissured astral orbit arcs inside its crystal heart (`emissive_glow`).
+ * (`glass`, gy = 11..57) cradling a suspended golden star-map
+ * pulse and fissured astral orbit arcs inside its crystal heart (`emissive_rune`).
  */
 function buildMeteorGlassPrism(g, pal) {
   for (let y = 11; y <= 57; y++) {
@@ -346,9 +346,9 @@ function buildMeteorGlassPrism(g, pal) {
         const isStarNode = mAbs <= rad - 2.2 && y >= 16 && y <= 48 && starHash === 0;
 
         if (isEpochCore) {
-          g.set(x, y, z, r3d <= 1.2 ? pal.starCore : pal.starGold, 'emissive_glow');
+          g.set(x, y, z, r3d <= 1.2 ? pal.starCore : pal.starGold, 'emissive_rune');
         } else if (orbit1 || orbit2 || isPulseAxis || isStarNode) {
-          g.set(x, y, z, (orbit1 || isStarNode) ? pal.starGold : pal.starEmber, 'emissive_glow');
+          g.set(x, y, z, (orbit1 || isStarNode) ? pal.starGold : pal.starEmber, 'emissive_rune');
         } else {
           // Multifaceted azure meteor-glass crystal exterior
           const isBevelEdge = mAbs >= rad - 0.9 || sAbs >= cut - 1;
@@ -357,7 +357,7 @@ function buildMeteorGlassPrism(g, pal) {
           if (isTerraceStep || (isBevelEdge && (dx + dz > 0))) col = pal.glassCyanBright;
           else if (t < 0.25 || (isBevelEdge && dx + dz < -4)) col = pal.glassCobaltDeep;
           else if (t > 0.72) col = pal.glassSkyMid;
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glass');
         }
       }
     }
@@ -373,25 +373,27 @@ export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = lodLevel >= 1;
 
   const g = grid(GRID_W, GRID_H, GRID_D, VS, { lodStep: isLod1 ? 2 : 1 });
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
   const rawSet = g.set.bind(g);
   g.set = (x, y, z, color, mat) =>
     rawSet(x, y, z, typeof color === 'function' ? color(x, y, z) : color, mat);
 
   const pal = {
-    // Stepped observatory dark-stone plinth (matte_voxel)
+    // Stepped observatory dark-stone plinth (stone)
     stoneDark: paint('ashlar', 0x1c202a),
     stoneMid: paint('ashlar', 0x303746),
     stoneLight: paint('ashlar', 0x4b5568),
-    // Four-claw brass octagram star-frame cradle & celestial ring (metallic_forged)
+    // Four-claw brass octagram star-frame cradle & celestial ring (brass)
     brassDark: paint('metal', 0x74531a),
     brassMid: paint('metal', 0xbd8f32),
     brassBright: paint('metal', 0xf0cf6e),
-    // Multifaceted stepped azure meteor-glass obelisk prism (translucent_crystal)
+    // Multifaceted stepped azure meteor-glass obelisk prism (glass)
     glassCobaltDeep: paint('glaze', 0x164a8c),
     glassAzure: paint('glaze', 0x267ec4),
     glassSkyMid: paint('glaze', 0x52b6e6),
     glassCyanBright: paint('glaze', 0xb6ecff),
-    // Suspended golden star-map pulse & epochal fission orbits (emissive_glow)
+    // Suspended golden star-map pulse & epochal fission orbits (emissive_rune)
     starEmber: paint('glaze', 0xff8a24),
     starGold: paint('glaze', 0xffcf48),
     starCore: paint('glaze', 0xfff8d2),
@@ -478,10 +480,10 @@ export const ASSET_ENTRY = Object.freeze({
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
     sharedMaterialKeys: Object.freeze([
-      'matte_voxel',
-      'metallic_forged',
-      'translucent_crystal',
-      'emissive_glow',
+      'stone',
+      'brass',
+      'glass',
+      'emissive_rune',
     ]),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,

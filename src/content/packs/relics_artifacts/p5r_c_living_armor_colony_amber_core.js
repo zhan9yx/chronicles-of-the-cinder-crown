@@ -9,13 +9,13 @@
  *   across both LOD0 and LOD1, carved with a recessed perimeter molding cove
  *   (`g.clear()`), fitted with a riveted front Artificer Guild forged-brass
  *   nameplate, and hollowed (`g.clear()`) atop to seat a tufted royal-burgundy
- *   velvet exhibition cushion (`matte_voxel` + `metallic_forged`).
+ *   velvet exhibition cushion (`timber` + `silk` + `brass`).
  * - Four articulated curved black-iron holding claws with brass knuckle rivets
  *   springing from a central iron pedestal cup to cradle the relic
- *   (`metallic_forged`).
+ *   (`iron` + `brass`).
  * - Multifaceted golden-amber polyhedral symbiotic mother core
- *   (`translucent_crystal`) housing an incandescent pulsing amber-orange hive
- *   nucleus and six branching neural symbiote filaments (`emissive_glow`).
+ *   (`glass`) housing an incandescent pulsing amber-orange hive
+ *   nucleus and six branching neural symbiote filaments (`emissive_rune`).
  */
 
 import {
@@ -121,7 +121,7 @@ function buildWalnutPlinthVelvetAndNameplate(g, pal) {
         } else if (y === 9 || (y === 2 && isRim) || (y === 6 && isRim)) {
           col = pal.walnutLight(gx, y, gz);
         }
-        g.set(gx, y, gz, col, 'matte_voxel');
+        g.set(gx, y, gz, col, 'timber');
       }
     }
   }
@@ -146,15 +146,15 @@ function buildWalnutPlinthVelvetAndNameplate(g, pal) {
       const isPin = (y === 3 || y === 6) && Math.abs(dx) === 4;
       const isEmblem = (y === 4 || y === 5) && (Math.abs(dx) <= 3) && ((dx + y) % 2 === 0);
 
-      g.set(gx, y, cz + 13, pal.brassDark(gx, y, cz + 13), 'metallic_forged');
+      g.set(gx, y, cz + 13, pal.brassDark(gx, y, cz + 13), 'brass');
       if (isPin) {
-        g.set(gx, y, cz + 14, pal.brassBright(gx, y, cz + 14), 'metallic_forged');
+        g.set(gx, y, cz + 14, pal.brassBright(gx, y, cz + 14), 'brass');
       } else if (isBorder) {
-        g.set(gx, y, cz + 14, pal.brassMain(gx, y, cz + 14), 'metallic_forged');
+        g.set(gx, y, cz + 14, pal.brassMain(gx, y, cz + 14), 'brass');
       } else if (isEmblem) {
-        g.set(gx, y, cz + 14, pal.brassDark(gx, y, cz + 14), 'metallic_forged');
+        g.set(gx, y, cz + 14, pal.brassDark(gx, y, cz + 14), 'brass');
       } else {
-        g.set(gx, y, cz + 14, pal.brassMain(gx, y, cz + 14), 'metallic_forged');
+        g.set(gx, y, cz + 14, pal.brassMain(gx, y, cz + 14), 'brass');
       }
     }
   }
@@ -176,10 +176,10 @@ function buildWalnutPlinthVelvetAndNameplate(g, pal) {
       const gz = cz + dz;
       const r = Math.hypot(dx, dz);
       const isTuft = (Math.abs(dx) % 4 === 0 && Math.abs(dz) % 4 === 0);
-      g.set(gx, 8, gz, pal.velvetDeep(gx, 8, gz), 'matte_voxel');
-      g.set(gx, 9, gz, isTuft ? pal.velvetDeep(gx, 9, gz) : pal.velvetMain(gx, 9, gz), 'matte_voxel');
+      g.set(gx, 8, gz, pal.velvetDeep(gx, 8, gz), 'silk');
+      g.set(gx, 9, gz, isTuft ? pal.velvetDeep(gx, 9, gz) : pal.velvetMain(gx, 9, gz), 'silk');
       if (r <= 7.4) {
-        g.set(gx, 10, gz, isTuft ? pal.velvetMain(gx, 10, gz) : pal.velvetHighlight(gx, 10, gz), 'matte_voxel');
+        g.set(gx, 10, gz, isTuft ? pal.velvetMain(gx, 10, gz) : pal.velvetHighlight(gx, 10, gz), 'silk');
       }
     }
   }
@@ -207,7 +207,7 @@ function buildBlackIronHoldingClaws(g, pal) {
         const col = isRivet
           ? pal.brassBright(gx, y, gz)
           : (y === 14 ? pal.ironEdge(gx, y, gz) : (y === 10 ? pal.ironDeep(gx, y, gz) : pal.ironMain(gx, y, gz)));
-        g.set(gx, y, gz, col, 'metallic_forged');
+        g.set(gx, y, gz, col, isRivet ? 'brass' : 'iron');
       }
     }
   }
@@ -244,12 +244,12 @@ function buildBlackIronHoldingClaws(g, pal) {
           const gx = px + dx;
           const gz = pz + dz;
           if (isKnuckleJoint && dx === 0 && dz === 0) {
-            g.set(gx, y, gz, pal.brassBright(gx, y, gz), 'metallic_forged');
+            g.set(gx, y, gz, pal.brassBright(gx, y, gz), 'brass');
           } else {
             const col = y >= 28
               ? pal.ironEdge(gx, y, gz)
               : (y <= 14 ? pal.ironDeep(gx, y, gz) : pal.ironMain(gx, y, gz));
-            g.set(gx, y, gz, col, 'metallic_forged');
+            g.set(gx, y, gz, col, 'iron');
           }
         }
       }
@@ -259,9 +259,9 @@ function buildBlackIronHoldingClaws(g, pal) {
 
 /**
  * Sculpts the multifaceted golden-amber polyhedral symbiotic mother core
- * (`translucent_crystal`, `y = 14..39`) housing the pulsing incandescent
+ * (`glass`, `y = 14..39`) housing the pulsing incandescent
  * amber-orange living hive nucleus and branching neural symbiote filaments
- * (`emissive_glow`).
+ * (`emissive_rune`).
  */
 function buildAmberMotherCoreAndHiveNucleus(g, pal) {
   const cx = 21;
@@ -298,7 +298,7 @@ function buildAmberMotherCoreAndHiveNucleus(g, pal) {
         if (r3d <= 1.0) {
           // Incandescent pulsing living hive nucleus at heart of amber core
           const col = r3d <= 0.55 ? pal.hiveCoreBright(gx, y, gz) : pal.hiveEmber(gx, y, gz);
-          g.set(gx, y, gz, col, 'emissive_glow');
+          g.set(gx, y, gz, col, 'emissive_rune');
         } else {
           // Faceted translucent golden-amber crystal shell
           const isFacetRidge = octDist >= rMax - 0.75;
@@ -308,7 +308,7 @@ function buildAmberMotherCoreAndHiveNucleus(g, pal) {
           } else if (ady <= 0.25 && octDist >= rMax - 1.6) {
             col = pal.amberDeep(gx, y, gz);
           }
-          g.set(gx, y, gz, col, 'translucent_crystal');
+          g.set(gx, y, gz, col, 'glass');
         }
       }
     }
@@ -328,7 +328,7 @@ function buildAmberMotherCoreAndHiveNucleus(g, pal) {
       const gz = Math.round(cz + uz * s * 0.95);
       if (gx < 2 || gx >= GRID_W - 2 || gy < 14 || gy >= 39 || gz < 2 || gz >= GRID_D - 2) continue;
       const col = s <= 4 ? pal.hiveCoreBright(gx, gy, gz) : pal.hiveFilament(gx, gy, gz);
-      g.set(gx, gy, gz, col, 'emissive_glow');
+      g.set(gx, gy, gz, col, 'emissive_rune');
     }
   }
 
@@ -338,7 +338,7 @@ function buildAmberMotherCoreAndHiveNucleus(g, pal) {
   ];
   for (const [nx, nz] of notchOffsets) {
     g.clear(cx + nx, cy, cz + nz);
-    g.set(cx + Math.round(nx * 0.85), cy, cz + Math.round(nz * 0.85), pal.hiveCoreBright(cx + Math.round(nx * 0.85), cy, cz + Math.round(nz * 0.85)), 'emissive_glow');
+    g.set(cx + Math.round(nx * 0.85), cy, cz + Math.round(nz * 0.85), pal.hiveCoreBright(cx + Math.round(nx * 0.85), cy, cz + Math.round(nz * 0.85)), 'emissive_rune');
   }
 }
 
@@ -349,6 +349,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     walnutDark: paint('timber', 0x301c12),
@@ -456,7 +458,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['timber', 'silk', 'iron', 'brass', 'glass', 'emissive_rune']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

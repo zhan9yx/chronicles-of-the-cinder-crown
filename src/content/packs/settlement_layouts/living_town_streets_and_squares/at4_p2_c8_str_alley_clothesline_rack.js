@@ -248,21 +248,21 @@ function alignBuffersGroundZero(handle) {
 
 function buildDryingPole(g, yCenter, zCenter, isHighDetail) {
   // Smooth cylindrical wooden drying bar spanning full width (x = 7..105)
-  g.box(7, yCenter - 1, zCenter - 1, 105, yCenter + 1, zCenter + 1, P.poleSmooth);
+  g.box(7, yCenter - 1, zCenter - 1, 105, yCenter + 1, zCenter + 1, P.poleSmooth, 'endgrain');
   // Turned darker wooden end-caps preventing hangers/ropes from slipping off
-  g.box(6, yCenter - 2, zCenter - 2, 7, yCenter + 2, zCenter + 2, P.oakDark);
-  g.box(105, yCenter - 2, zCenter - 2, 106, yCenter + 2, zCenter + 2, P.oakDark);
+  g.box(6, yCenter - 2, zCenter - 2, 7, yCenter + 2, zCenter + 2, P.oakDark, 'timber');
+  g.box(105, yCenter - 2, zCenter - 2, 106, yCenter + 2, zCenter + 2, P.oakDark, 'timber');
   // Forged-iron U-saddle cradles mounting the bar onto left (x = 12..16) & right (x = 96..100) posts
   for (const sx of [12, 96]) {
-    g.box(sx, yCenter - 3, zCenter - 2, sx + 4, yCenter, zCenter + 2, P.ironDark);
+    g.box(sx, yCenter - 3, zCenter - 2, sx + 4, yCenter, zCenter + 2, P.ironDark, 'forged_metal');
     if (isHighDetail) {
-      g.set(sx + 2, yCenter - 2, zCenter - 2, P.ironRivet);
-      g.set(sx + 2, yCenter - 2, zCenter + 2, P.ironRivet);
+      g.set(sx + 2, yCenter - 2, zCenter - 2, P.ironRivet, 'iron');
+      g.set(sx + 2, yCenter - 2, zCenter + 2, P.ironRivet, 'iron');
     }
   }
   // Outward-facing forged-iron guy-rope tie rings at both pole ends
   for (const rx of [4, 107]) {
-    g.box(rx, yCenter - 2, zCenter - 1, rx + 1, yCenter + 1, zCenter + 1, P.ironMid);
+    g.box(rx, yCenter - 2, zCenter - 1, rx + 1, yCenter + 1, zCenter + 1, P.ironMid, 'forged_metal');
     g.clearBox(rx, yCenter - 1, zCenter, rx + 1, yCenter, zCenter);
   }
 }
@@ -274,8 +274,8 @@ export function build(id = entryId, ctx = {}) {
 
   // 1. Heavy tarred-oak A-frame / cross-trestle ground sleds flush at Y = 0 (y = 0..4)
   for (const sx of [10, 94]) {
-    g.box(sx, 0, 6, sx + 8, 2, 46, P.tarredOak);
-    g.box(sx, 3, 6, sx + 8, 4, 46, P.oakDark);
+    g.box(sx, 0, 6, sx + 8, 2, 46, P.tarredOak, 'timber');
+    g.box(sx, 3, 6, sx + 8, 4, 46, P.oakDark, 'timber');
     if (isHighDetail) {
       // Chamfered sled ends & center rainwater drainage arch
       g.clearBox(sx, 3, 6, sx + 8, 4, 7);
@@ -287,49 +287,49 @@ export function build(id = entryId, ctx = {}) {
   // 2. Wind-braced stepped side timber uprights & diagonal A-frame struts
   for (const px of [12, 96]) {
     // Tall rear-offset upright post for upper drying bar (z = 19..23, y = 5..91)
-    g.box(px, 5, 19, px + 4, 91, 23, P.pineMain);
+    g.box(px, 5, 19, px + 4, 91, 23, P.pineMain, 'timber');
     // Stepped front-offset upright post for lower drying bar (z = 30..34, y = 5..72)
-    g.box(px, 5, 30, px + 4, 72, 34, P.pineMain);
+    g.box(px, 5, 30, px + 4, 72, 34, P.pineMain, 'timber');
     // Horizontal side tie-bars uniting the twin uprights into a rigid wind-proof ladder frame
     for (const ty of [12, 42, 66]) {
-      g.box(px + 1, ty, 14, px + 3, ty + 3, 38, P.oakDark);
+      g.box(px + 1, ty, 14, px + 3, ty + 3, 38, P.oakDark, 'timber');
     }
     // Symmetrical diagonal A-frame wind-brace struts rising from sled ends up to uprights
     for (let i = 0; i < 12; i += 1) {
-      g.box(px + 1, 5 + i * 2, 8 + i, px + 3, 7 + i * 2, 10 + i, P.oakDark);
-      g.box(px + 1, 5 + i * 2, 44 - i, px + 3, 7 + i * 2, 42 - i, P.oakDark);
+      g.box(px + 1, 5 + i * 2, 8 + i, px + 3, 7 + i * 2, 10 + i, P.oakDark, 'timber');
+      g.box(px + 1, 5 + i * 2, 44 - i, px + 3, 7 + i * 2, 42 - i, P.oakDark, 'timber');
     }
     // Forged-iron base corner L-brackets & mid-height iron reinforcement collars
-    g.box(px - 1, 4, 18, px + 5, 8, 24, P.ironDark);
-    g.box(px - 1, 4, 29, px + 5, 8, 35, P.ironDark);
+    g.box(px - 1, 4, 18, px + 5, 8, 24, P.ironDark, 'forged_metal');
+    g.box(px - 1, 4, 29, px + 5, 8, 35, P.ironDark, 'forged_metal');
     if (isHighDetail) {
-      g.set(px + 2, 6, 18, P.ironRivet);
-      g.set(px + 2, 6, 35, P.ironRivet);
+      g.set(px + 2, 6, 18, P.ironRivet, 'iron');
+      g.set(px + 2, 6, 35, P.ironRivet, 'iron');
       // Mid-height iron line-cleat eyes on outer faces
       const eyeX = px === 12 ? 10 : 101;
-      g.box(eyeX, 52, 20, eyeX + 1, 55, 22, P.ironMid);
+      g.box(eyeX, 52, 20, eyeX + 1, 55, 22, P.ironMid, 'forged_metal');
       g.clearBox(eyeX, 53, 21, eyeX + 1, 54, 21);
     }
   }
 
   // Upper longitudinal wind-brace knee struts connecting uprights to lower stretcher
   for (let i = 0; i < 8; i += 1) {
-    g.box(17 + i, 15 + i, 20, 19 + i, 17 + i, 22, P.oakDark);
-    g.box(95 - i, 15 + i, 20, 93 - i, 17 + i, 22, P.oakDark);
-    g.box(17 + i, 83 + i, 20, 19 + i, 85 + i, 22, P.oakDark);
-    g.box(95 - i, 83 + i, 20, 93 - i, 85 + i, 22, P.oakDark);
+    g.box(17 + i, 15 + i, 20, 19 + i, 17 + i, 22, P.oakDark, 'timber');
+    g.box(95 - i, 15 + i, 20, 93 - i, 17 + i, 22, P.oakDark, 'timber');
+    g.box(17 + i, 83 + i, 20, 19 + i, 85 + i, 22, P.oakDark, 'timber');
+    g.box(95 - i, 83 + i, 20, 93 - i, 85 + i, 22, P.oakDark, 'timber');
   }
 
   // 3. Bottom elevated empty slatted laundry-basket rack shelf (y = 12..14, top = 0.270m)
   // Front & rear longitudinal bearer rails
-  g.box(16, 11, 13, 96, 14, 15, P.oakDark);
-  g.box(16, 11, 37, 96, 14, 39, P.oakDark);
+  g.box(16, 11, 13, 96, 14, 15, P.oakDark, 'timber');
+  g.box(16, 11, 37, 96, 14, 39, P.oakDark, 'timber');
   // Spaced ventilated pine slats running along X across z = 16..36
   for (let sz = 16; sz <= 34; sz += 4) {
-    g.box(16, 13, sz, 96, 14, sz + 2, sz % 8 === 0 ? P.pineLight : P.pineMain);
+    g.box(16, 13, sz, 96, 14, sz + 2, sz % 8 === 0 ? P.pineLight : P.pineMain, 'timber');
   }
   // Center cross-support cleat under basket shelf
-  g.box(54, 10, 13, 58, 12, 39, P.oakDark);
+  g.box(54, 10, 13, 58, 12, 39, P.oakDark, 'timber');
 
   // 4. High & low stepped smooth wooden drying poles with wrought-iron rope-tie rings
   buildDryingPole(g, 93, 21, isHighDetail); // High bar (~1.674m)

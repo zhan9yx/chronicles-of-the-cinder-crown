@@ -408,15 +408,15 @@ function buildCardinalCorkBoard(g, axis, sign) {
         !isOuterFrame && (Math.abs(u) === uSpan - 2 || y === y0 + 2 || y === y1 - 2);
 
       if (isOuterFrame) {
-        setFace(u, y, 0, P.walnutDark);
-        setFace(u, y, 1, P.walnutMain);
+        setFace(u, y, 0, P.walnutDark, 'timber');
+        setFace(u, y, 1, P.walnutMain, 'timber');
       } else if (isInnerBevel) {
-        setFace(u, y, 0, P.walnutDark);
+        setFace(u, y, 0, P.walnutDark, 'timber');
       } else {
         // Carve 1-voxel recess cleanly and lay bare cork pinning surface behind
         clearFace(u, y, 0);
         const isSeam = y === 59 || u === 0;
-        setFace(u, y, -1, isSeam ? P.corkDark : P.corkMain);
+        setFace(u, y, -1, isSeam ? P.corkDark : P.corkMain, 'timber');
       }
     }
   }
@@ -424,14 +424,14 @@ function buildCardinalCorkBoard(g, axis, sign) {
   // Horizontal brass tack-rail batten strips across top, mid-upper, and bottom
   for (const ry of [y0 + 3, y1 - 3]) {
     for (let u = -(uSpan - 3); u <= uSpan - 3; u++) {
-      setFace(u, ry, 0, P.brass, 'forged_metal');
+      setFace(u, ry, 0, P.brass, 'brass');
     }
   }
   // Brass corner angle plates on the walnut frame
   for (const su of [-1, 1]) {
     for (const sy of [y0, y1 - 1]) {
-      setFace(su * uSpan, sy, 1, P.brassDark, 'forged_metal');
-      setFace(su * (uSpan - 1), sy, 1, P.brass, 'forged_metal');
+      setFace(su * uSpan, sy, 1, P.brassDark, 'brass');
+      setFace(su * (uSpan - 1), sy, 1, P.brass, 'brass');
     }
   }
 }
@@ -489,39 +489,39 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(SX, SY, SZ, VS);
 
   // 1. Three-tier chamfered bluestone stepped pedestal flush on Y = 0 (y=0..20)
-  stampChamferedTier(g, 0, 6, 28, 10, P.bluestoneDark);
-  stampChamferedTier(g, 6, 7, 27, 10, P.bluestoneLight);
-  stampChamferedTier(g, 7, 13, 24, 8, P.bluestone);
-  stampChamferedTier(g, 13, 14, 23, 8, P.bluestoneLight);
-  stampChamferedTier(g, 14, 20, 20, 6, P.graniteWarm);
+  stampChamferedTier(g, 0, 6, 28, 10, P.bluestoneDark, 'ashlar');
+  stampChamferedTier(g, 6, 7, 27, 10, P.bluestoneLight, 'ashlar');
+  stampChamferedTier(g, 7, 13, 24, 8, P.bluestone, 'ashlar');
+  stampChamferedTier(g, 13, 14, 23, 8, P.bluestoneLight, 'ashlar');
+  stampChamferedTier(g, 14, 20, 20, 6, P.graniteWarm, 'ashlar');
 
   // 2. Empty four-sided stone shoulder ledge with molded drip lip (y=20..25, surfaceTopY=0.45m)
-  stampChamferedTier(g, 20, 22, 19, 5, P.bluestoneDark);
-  stampChamferedTier(g, 22, 25, 22, 6, P.bluestoneLight);
+  stampChamferedTier(g, 20, 22, 19, 5, P.bluestoneDark, 'ashlar');
+  stampChamferedTier(g, 22, 25, 22, 6, P.bluestoneLight, 'ashlar');
   // Subtle recessed lip perimeter on top of the stone shoulder
   for (let u = -12; u <= 12; u++) {
-    g.set(CX + u, 25, CZ + 22, P.bluestoneDark);
-    g.set(CX + u, 25, CZ - 22, P.bluestoneDark);
-    g.set(CX + 22, 25, CZ + u, P.bluestoneDark);
-    g.set(CX - 22, 25, CZ + u, P.bluestoneDark);
+    g.set(CX + u, 25, CZ + 22, P.bluestoneDark, 'ashlar');
+    g.set(CX + u, 25, CZ - 22, P.bluestoneDark, 'ashlar');
+    g.set(CX + 22, 25, CZ + u, P.bluestoneDark, 'ashlar');
+    g.set(CX - 22, 25, CZ + u, P.bluestoneDark, 'ashlar');
   }
   // Stone corbel brackets supporting the four shoulder ledges
   for (const s of [-1, 1]) {
     for (const u of [-9, 9]) {
-      g.box(CX + u - 1, 18, CZ + s * 19, CX + u + 2, 22, CZ + s * 22, P.bluestoneDark);
-      g.box(CX + s * 19, 18, CZ + u - 1, CX + s * 22, 22, CZ + u + 2, P.bluestoneDark);
+      g.box(CX + u - 1, 18, CZ + s * 19, CX + u + 2, 22, CZ + s * 22, P.bluestoneDark, 'ashlar');
+      g.box(CX + s * 19, 18, CZ + u - 1, CX + s * 22, 22, CZ + u + 2, P.bluestoneDark, 'ashlar');
     }
   }
 
   // 3. Dressed bluestone pillar shaft with alternating ashlar corner quoins (y=25..95)
-  g.box(CX - 16, 25, CZ - 16, CX + 17, 95, CZ + 17, P.bluestone);
+  g.box(CX - 16, 25, CZ - 16, CX + 17, 95, CZ + 17, P.bluestone, 'ashlar');
   for (let y = 26; y <= 92; y += 6) {
     const qMat = ((y - 26) / 6) % 2 === 0 ? P.bluestoneLight : P.bluestoneDark;
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         const qx = sx > 0 ? CX + 14 : CX - 17;
         const qz = sz > 0 ? CZ + 14 : CZ - 17;
-        g.box(qx, y, qz, qx + 4, y + 5, qz + 4, qMat);
+        g.box(qx, y, qz, qx + 4, y + 5, qz + 4, qMat, 'ashlar');
       }
     }
   }
@@ -533,8 +533,8 @@ export function build(id = entryId, ctx = {}) {
   buildCardinalCorkBoard(g, 'x', -1);
 
   // 5. Upper stone neck molding & forged-iron collar band (y=93..99)
-  stampChamferedTier(g, 93, 96, 18, 5, P.bluestoneDark);
-  stampChamferedTier(g, 96, 99, 20, 6, P.bluestoneLight);
+  stampChamferedTier(g, 93, 96, 18, 5, P.bluestoneDark, 'ashlar');
+  stampChamferedTier(g, 96, 99, 20, 6, P.bluestoneLight, 'ashlar');
   // Forged-iron structural collar ring with corner studs
   for (let u = -17; u <= 17; u++) {
     g.set(CX + u, 94, CZ + 18, P.forgedIron, 'forged_metal');
@@ -563,8 +563,8 @@ export function build(id = entryId, ctx = {}) {
       // Empty brass hook loop at the arm tip
       const hx = CX + sx * 24;
       const hz = CZ + sz * 24;
-      g.box(hx, 92, hz, hx + 1, 95, hz + 1, P.brass, 'forged_metal');
-      g.set(hx + sx, 92, hz + sz, P.brassDark, 'forged_metal');
+      g.box(hx, 92, hz, hx + 1, 95, hz + 1, P.brass, 'brass');
+      g.set(hx + sx, 92, hz + sz, P.brassDark, 'brass');
     }
   }
 
@@ -579,25 +579,25 @@ export function build(id = entryId, ctx = {}) {
         : h % 2 === 0
           ? P.bluestoneDark
           : P.bluestone;
-    const chan = h === 0 || h === 7 ? 'forged_metal' : undefined;
+    const chan = h === 0 || h === 7 ? 'glaze' : 'ashlar';
     stampChamferedTier(g, 99 + h, 100 + h, span, chamfer, mat, chan);
   }
   // Upper lantern-drum collar (y=113..117)
-  stampChamferedTier(g, 113, 117, 14, 4, P.graniteWarm);
+  stampChamferedTier(g, 113, 117, 14, 4, P.graniteWarm, 'ashlar');
   // Upper stepped stone cap (y=117..128)
   for (let h = 0; h < 11; h++) {
     const span = Math.max(4, 19 - Math.floor(h * 1.4));
     const chamfer = Math.max(1, Math.floor(span * 0.3));
     const mat = h === 0 || h === 6 ? P.bronzePatina : h % 2 === 0 ? P.bluestoneLight : P.bluestone;
-    const chan = h === 0 || h === 6 ? 'forged_metal' : undefined;
+    const chan = h === 0 || h === 6 ? 'glaze' : 'ashlar';
     stampChamferedTier(g, 117 + h, 118 + h, span, chamfer, mat, chan);
   }
 
   // 8. Patinated-bronze & gilded-brass finial spire (y=128..136)
-  stampChamferedTier(g, 128, 130, 4, 1, P.bronzePatina, 'forged_metal');
-  g.box(CX - 2, 130, CZ - 2, CX + 3, 132, CZ + 3, P.brass, 'forged_metal');
-  g.box(CX - 1, 132, CZ - 1, CX + 2, 134, CZ + 2, P.brassDark, 'forged_metal');
-  g.box(CX, 134, CZ, CX + 1, 137, CZ + 1, P.brass, 'forged_metal');
+  stampChamferedTier(g, 128, 130, 4, 1, P.bronzePatina, 'glaze');
+  g.box(CX - 2, 130, CZ - 2, CX + 3, 132, CZ + 3, P.brass, 'brass');
+  g.box(CX - 1, 132, CZ - 1, CX + 2, 134, CZ + 2, P.brassDark, 'brass');
+  g.box(CX, 134, CZ, CX + 1, 137, CZ + 1, P.brass, 'brass');
 
   ctx.inspectGrid?.(g, 'root');
 

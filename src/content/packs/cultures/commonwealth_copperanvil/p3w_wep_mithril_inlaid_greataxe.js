@@ -30,8 +30,10 @@ const DIM_Z = 24; // 0.192m grid span
 const CX = 38;
 const CZ = 12;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_METAL = 'forged_metal';
 const MAT_RUNE = 'emissive_rune';
+const MAT_TIMBER = 'timber';
+const MAT_LEATHER = 'fur';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.536, 1.536, 0.088]);
@@ -229,9 +231,9 @@ function sculptGreataxe(g) {
           if (isCopperPin) {
             g.set(x, y, z, COPPER_BRIGHT, MAT_METAL);
           } else if (isSeam) {
-            g.set(x, y, z, LEATHER_SEAM);
+            g.set(x, y, z, LEATHER_SEAM, MAT_LEATHER);
           } else {
-            g.set(x, y, z, pickPalette(LEATHER_PAL, 0.2 + n * 0.75));
+            g.set(x, y, z, pickPalette(LEATHER_PAL, 0.2 + n * 0.75), MAT_LEATHER);
           }
         } else {
           // Dense dark ironwood with longitudinal grain and inlaid mithril vertical wire
@@ -245,7 +247,7 @@ function sculptGreataxe(g) {
           if (isMithrilWire) {
             g.set(x, y, z, MITHRIL_MID, MAT_METAL);
           } else {
-            g.set(x, y, z, pickPalette(IRONWOOD_PAL, grain * 0.65 + n * 0.35));
+            g.set(x, y, z, pickPalette(IRONWOOD_PAL, grain * 0.65 + n * 0.35), MAT_TIMBER);
           }
         }
       }
@@ -480,6 +482,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const assetId = typeof idOrCtx === 'string' ? idOrCtx : id;
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
 
   sculptGreataxe(g);
   ctx.inspectGrid?.(g, 'root');

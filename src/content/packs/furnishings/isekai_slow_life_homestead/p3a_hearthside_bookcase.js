@@ -153,7 +153,7 @@ export const spec = Object.freeze({
   tags: Object.freeze(['homestead', 'fireplace', 'bookcase', 'library', 'hearth', 'furnishing']),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'timber') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -190,44 +190,44 @@ function addBookRow(g, xStart, xEnd, shelfY, zBack, zFront, P, seed, leaveRightG
     const depthOffset = idx % 2 === 0 ? 0 : 1;
     const col = spines[idx % spines.length];
     // Book cover & spine facing front (+Z)
-    clampBox(g, x, shelfY, zBack + 2, x + thick - 1, shelfY + h - 1, zFront - depthOffset, col);
+    clampBox(g, x, shelfY, zBack + 2, x + thick - 1, shelfY + h - 1, zFront - depthOffset, col, 'fabric');
     // Cream page block inset on top edge
     if (thick >= 3) {
-      clampBox(g, x + 1, shelfY + h - 1, zBack + 3, x + 1, shelfY + h - 1, zFront - depthOffset - 1, P.pageCream);
+      clampBox(g, x + 1, shelfY + h - 1, zBack + 3, x + 1, shelfY + h - 1, zFront - depthOffset - 1, P.pageCream, 'fabric');
     }
     // Gilded gold spine band accents
     if (idx % 2 === 0) {
-      clampBox(g, x, shelfY + h - 3, zFront - depthOffset, x + thick - 1, shelfY + h - 3, zFront - depthOffset, P.brass, 'forged_metal');
-      clampBox(g, x, shelfY + 2, zFront - depthOffset, x + thick - 1, shelfY + 2, zFront - depthOffset, P.brass, 'forged_metal');
+      clampBox(g, x, shelfY + h - 3, zFront - depthOffset, x + thick - 1, shelfY + h - 3, zFront - depthOffset, P.brass, 'brass');
+      clampBox(g, x, shelfY + 2, zFront - depthOffset, x + thick - 1, shelfY + 2, zFront - depthOffset, P.brass, 'brass');
     }
     x += thick;
     idx += 1;
   }
   // Sculpted brass bookend holding the row if a gap was left
   if (leaveRightGap >= 4 && x + 1 <= xEnd) {
-    clampBox(g, x, shelfY, zBack + 5, x + 1, shelfY + 9, zFront - 1, P.brass, 'forged_metal');
-    clampBox(g, x, shelfY, zBack + 5, x + 3, shelfY + 1, zFront - 1, P.brass, 'forged_metal');
+    clampBox(g, x, shelfY, zBack + 5, x + 1, shelfY + 9, zFront - 1, P.brass, 'brass');
+    clampBox(g, x, shelfY, zBack + 5, x + 3, shelfY + 1, zFront - 1, P.brass, 'brass');
   }
 }
 
 function addPorcelainTeacup(g, cx, baseY, cz, P) {
   // Saucer
-  clampBox(g, cx - 3, baseY, cz - 3, cx + 3, baseY, cz + 3, P.porcelainWhite);
+  clampBox(g, cx - 3, baseY, cz - 3, cx + 3, baseY, cz + 3, P.porcelainWhite, 'glaze');
   // Cup body with cobalt-blue rim band
-  clampBox(g, cx - 2, baseY + 1, cz - 2, cx + 2, baseY + 4, cz + 2, P.porcelainWhite);
-  clampBox(g, cx - 2, baseY + 3, cz - 2, cx + 2, baseY + 3, cz + 2, P.porcelainBlue);
+  clampBox(g, cx - 2, baseY + 1, cz - 2, cx + 2, baseY + 4, cz + 2, P.porcelainWhite, 'glaze');
+  clampBox(g, cx - 2, baseY + 3, cz - 2, cx + 2, baseY + 3, cz + 2, P.porcelainBlue, 'glaze');
   // Delicate side ear handle
-  clampBox(g, cx + 3, baseY + 2, cz, cx + 3, baseY + 3, cz, P.porcelainWhite);
+  clampBox(g, cx + 3, baseY + 2, cz, cx + 3, baseY + 3, cz, P.porcelainWhite, 'glaze');
 }
 
 function addPottedIvy(g, cx, baseY, cz, drapeDirX, P) {
   // Terracotta planter pot
-  clampBox(g, cx - 3, baseY, cz - 3, cx + 3, baseY + 4, cz + 3, P.terracotta);
-  clampBox(g, cx - 4, baseY + 5, cz - 4, cx + 4, baseY + 6, cz + 4, P.terracottaRim);
-  clampBox(g, cx - 2, baseY + 6, cz - 2, cx + 2, baseY + 6, cz + 2, P.sootDark);
+  clampBox(g, cx - 3, baseY, cz - 3, cx + 3, baseY + 4, cz + 3, P.terracotta, 'tile');
+  clampBox(g, cx - 4, baseY + 5, cz - 4, cx + 4, baseY + 6, cz + 4, P.terracottaRim, 'tile');
+  clampBox(g, cx - 2, baseY + 6, cz - 2, cx + 2, baseY + 6, cz + 2, P.sootDark, 'soil');
   // Bushy emerald & sage ivy crown
-  clampBox(g, cx - 4, baseY + 7, cz - 4, cx + 4, baseY + 10, cz + 4, P.ivyDark);
-  clampBox(g, cx - 3, baseY + 10, cz - 3, cx + 3, baseY + 12, cz + 3, P.ivyBright);
+  clampBox(g, cx - 4, baseY + 7, cz - 4, cx + 4, baseY + 10, cz + 4, P.ivyDark, 'foliage');
+  clampBox(g, cx - 3, baseY + 10, cz - 3, cx + 3, baseY + 12, cz + 3, P.ivyBright, 'foliage');
   // Trailing ivy vines cascading over the front/side edge
   strand(
     g,
@@ -238,7 +238,8 @@ function addPottedIvy(g, cx, baseY, cz, drapeDirX, P) {
       [cx + drapeDirX * 5, baseY - 8, cz + 5],
     ],
     P.ivyDark,
-    1.0
+    1.0,
+    'foliage'
   );
   strand(
     g,
@@ -248,7 +249,8 @@ function addPottedIvy(g, cx, baseY, cz, drapeDirX, P) {
       [cx + drapeDirX * 3, baseY - 5, cz + 6],
     ],
     P.ivyBright,
-    0.9
+    0.9,
+    'foliage'
   );
 }
 
@@ -319,110 +321,110 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 1. GROUNDED SLATE HEARTH APRON & BASE PLINTH (y = 0..4)
   // =========================================================================
-  clampBox(g, 4, 0, 4, 155, 2, 34, P.oakDark);
-  clampBox(g, 48, 0, 4, 112, 3, 51, P.slateDark);
-  clampBox(g, 50, 4, 6, 110, 4, 49, P.slateBody);
-  clampBox(g, 48, 4, 50, 112, 4, 51, P.slateTrim);
-  clampBox(g, 48, 4, 34, 49, 4, 51, P.slateTrim);
-  clampBox(g, 111, 4, 34, 112, 4, 51, P.slateTrim);
+  clampBox(g, 4, 0, 4, 155, 2, 34, P.oakDark, 'timber');
+  clampBox(g, 48, 0, 4, 112, 3, 51, P.slateDark, 'ashlar');
+  clampBox(g, 50, 4, 6, 110, 4, 49, P.slateBody, 'ashlar');
+  clampBox(g, 48, 4, 50, 112, 4, 51, P.slateTrim, 'ashlar');
+  clampBox(g, 48, 4, 34, 49, 4, 51, P.slateTrim, 'ashlar');
+  clampBox(g, 111, 4, 34, 112, 4, 51, P.slateTrim, 'ashlar');
 
   // =========================================================================
   // 2. CENTRAL WARM-BRICK FIREPLACE, GRATE, GLOWING FIRE, MANTEL & CHIMNEY
   // =========================================================================
-  clampBox(g, 56, 5, 6, 104, 52, 36, P.brickMid);
-  clampBox(g, 56, 5, 35, 63, 52, 38, P.brickDark);
-  clampBox(g, 97, 5, 35, 104, 52, 38, P.brickDark);
+  clampBox(g, 56, 5, 6, 104, 52, 36, P.brickMid, 'tile');
+  clampBox(g, 56, 5, 35, 63, 52, 38, P.brickDark, 'tile');
+  clampBox(g, 97, 5, 35, 104, 52, 38, P.brickDark, 'tile');
 
   // Carve hollow cambered-arch firebox opening (x = 66..94, y = 5..39, z = 14..39)
   for (let x = 66; x <= 94; x += 1) {
     const dx = x - CX;
     const archTop = 34 + Math.round(Math.sqrt(Math.max(0, 225 - dx * dx)) * 0.35);
     g.clearBox(x, 5, 14, x, archTop, 39);
-    clampBox(g, x, archTop + 1, 35, x, archTop + 3, 38, Math.abs(dx) % 3 === 0 ? P.fireclay : P.brickWarm);
+    clampBox(g, x, archTop + 1, 35, x, archTop + 3, 38, Math.abs(dx) % 3 === 0 ? P.fireclay : P.brickWarm, Math.abs(dx) % 3 === 0 ? 'plaster' : 'tile');
   }
-  clampBox(g, CX - 2, 39, 35, CX + 2, 43, 39, P.fireclay);
+  clampBox(g, CX - 2, 39, 35, CX + 2, 43, 39, P.fireclay, 'plaster');
 
   // Soot-darkened firebrick interior lining & ash bed
-  clampBox(g, 66, 5, 12, 94, 38, 13, P.sootDark);
-  clampBox(g, 65, 5, 14, 65, 36, 33, P.sootDark);
-  clampBox(g, 95, 5, 14, 95, 36, 33, P.sootDark);
-  clampBox(g, 68, 5, 15, 92, 5, 32, P.ashPale);
+  clampBox(g, 66, 5, 12, 94, 38, 13, P.sootDark, 'stone');
+  clampBox(g, 65, 5, 14, 65, 36, 33, P.sootDark, 'stone');
+  clampBox(g, 95, 5, 14, 95, 36, 33, P.sootDark, 'stone');
+  clampBox(g, 68, 5, 15, 92, 5, 32, P.ashPale, 'plaster');
 
   // Wrought-Iron Log Grate & Scrolled Andirons (y = 5..17)
   for (const ax of [71, 89]) {
-    clampBox(g, ax - 1, 5, 19, ax + 1, 7, 32, P.ironDark, 'forged_metal');
+    clampBox(g, ax - 1, 5, 19, ax + 1, 7, 32, P.ironDark, 'iron');
     clampBox(g, ax - 1, 8, 30, ax + 1, 15, 32, P.ironMid, 'forged_metal');
-    clampBox(g, ax - 1, 16, 30, ax + 1, 17, 32, P.brass, 'forged_metal');
+    clampBox(g, ax - 1, 16, 30, ax + 1, 17, 32, P.brass, 'brass');
   }
   for (let gx = 72; gx <= 88; gx += 3) {
-    clampBox(g, gx, 8, 20, gx + 1, 9, 29, P.ironDark, 'forged_metal');
+    clampBox(g, gx, 8, 20, gx + 1, 9, 29, P.ironDark, 'iron');
   }
 
-  // Thick glowing incandescent coal & ember bed under and between the oak logs (`emissive_lamp`)
-  clampBox(g, 70, 6, 19, 90, 8, 30, P.emberDeep, 'emissive_lamp');
-  clampBox(g, 72, 7, 20, 88, 10, 29, P.emberMid, 'emissive_lamp');
-  clampBox(g, 75, 8, 22, 85, 11, 27, P.emberGold, 'emissive_lamp');
+  // Thick glowing incandescent coal & ember bed under and between the oak logs (`emissive_rune`)
+  clampBox(g, 70, 6, 19, 90, 8, 30, P.emberDeep, 'emissive_rune');
+  clampBox(g, 72, 7, 20, 88, 10, 29, P.emberMid, 'emissive_rune');
+  clampBox(g, 75, 8, 22, 85, 11, 27, P.emberGold, 'emissive_rune');
 
   // Burning seasoned split oak logs resting on the glowing grate
-  clampBox(g, 70, 10, 21, 90, 13, 24, P.logBark);
-  clampBox(g, 72, 10, 26, 88, 12, 29, P.logBark);
+  clampBox(g, 70, 10, 21, 90, 13, 24, P.logBark, 'timber');
+  clampBox(g, 72, 10, 26, 88, 12, 29, P.logBark, 'timber');
   // Glowing ember cracks along front/center of burning logs
-  clampBox(g, 74, 10, 24, 86, 13, 27, P.emberDeep, 'emissive_lamp');
-  clampBox(g, 76, 11, 25, 84, 13, 28, P.emberMid, 'emissive_lamp');
+  clampBox(g, 74, 10, 24, 86, 13, 27, P.emberDeep, 'emissive_rune');
+  clampBox(g, 76, 11, 25, 84, 13, 28, P.emberMid, 'emissive_rune');
 
   // Three thick multi-voxel leaping flames rising from the logs (y = 13..26, strictly < FLUE_BOTTOM_V = 28)
   // Central main flame
-  clampBox(g, 76, 13, 21, 84, 24, 27, P.emberMid, 'emissive_lamp');
-  clampBox(g, 78, 13, 22, 82, 22, 26, P.emberGold, 'emissive_lamp');
-  clampBox(g, 78, 23, 22, 82, 26, 26, P.emberMid, 'emissive_lamp');
+  clampBox(g, 76, 13, 21, 84, 24, 27, P.emberMid, 'emissive_rune');
+  clampBox(g, 78, 13, 22, 82, 22, 26, P.emberGold, 'emissive_rune');
+  clampBox(g, 78, 23, 22, 82, 26, 26, P.emberMid, 'emissive_rune');
   // Left flame tongue
-  clampBox(g, 71, 13, 22, 75, 21, 27, P.emberDeep, 'emissive_lamp');
-  clampBox(g, 72, 13, 23, 74, 19, 26, P.emberMid, 'emissive_lamp');
+  clampBox(g, 71, 13, 22, 75, 21, 27, P.emberDeep, 'emissive_rune');
+  clampBox(g, 72, 13, 23, 74, 19, 26, P.emberMid, 'emissive_rune');
   // Right flame tongue
-  clampBox(g, 85, 13, 22, 89, 21, 27, P.emberDeep, 'emissive_lamp');
-  clampBox(g, 86, 13, 23, 88, 19, 26, P.emberMid, 'emissive_lamp');
+  clampBox(g, 85, 13, 22, 89, 21, 27, P.emberDeep, 'emissive_rune');
+  clampBox(g, 86, 13, 23, 88, 19, 26, P.emberMid, 'emissive_rune');
 
   // Forged-iron fireplace tool stand on east slate apron (x = 104, z = 42, y = 5..30)
-  clampBox(g, 102, 5, 40, 106, 6, 44, P.ironDark, 'forged_metal');
+  clampBox(g, 102, 5, 40, 106, 6, 44, P.ironDark, 'iron');
   clampBox(g, 104, 7, 42, 104, 28, 42, P.ironMid, 'forged_metal');
-  clampBox(g, 103, 29, 41, 105, 30, 43, P.brass, 'forged_metal');
-  clampBox(g, 102, 10, 42, 102, 26, 42, P.ironDark, 'forged_metal');
+  clampBox(g, 103, 29, 41, 105, 30, 43, P.brass, 'brass');
+  clampBox(g, 102, 10, 42, 102, 26, 42, P.ironDark, 'iron');
 
   // Heavy Carved Honey-Oak Timber Mantel Shelf & Corbel Brackets (y = 46..57)
   for (const bx of [58, 63, 97, 102]) {
-    clampBox(g, bx - 1, 46, 36, bx + 1, 52, 40, P.oakDark);
-    clampBox(g, bx - 1, 49, 38, bx + 1, 52, 41, P.oakHoney);
+    clampBox(g, bx - 1, 46, 36, bx + 1, 52, 40, P.oakDark, 'timber');
+    clampBox(g, bx - 1, 49, 38, bx + 1, 52, 41, P.oakHoney, 'timber');
   }
-  clampBox(g, 52, 53, 30, 108, 56, 42, P.oakHoney);
-  clampBox(g, 51, 56, 29, 109, 57, 43, P.oakTrim);
+  clampBox(g, 52, 53, 30, 108, 56, 42, P.oakHoney, 'timber');
+  clampBox(g, 51, 56, 29, 109, 57, 43, P.oakTrim, 'endgrain');
 
   // Upper Tapered Central Brick Chimney Breast (y = 58..123)
-  clampBox(g, 58, 58, 6, 102, 88, 34, P.brickMid);
-  clampBox(g, 60, 89, 6, 100, 117, 32, P.brickMid);
-  clampBox(g, 59, 89, 6, 101, 90, 33, P.brickDark);
-  clampBox(g, 58, 118, 5, 102, 120, 34, P.brickDark);
-  clampBox(g, 57, 121, 5, 103, 123, 35, P.brickWarm);
+  clampBox(g, 58, 58, 6, 102, 88, 34, P.brickMid, 'tile');
+  clampBox(g, 60, 89, 6, 100, 117, 32, P.brickMid, 'tile');
+  clampBox(g, 59, 89, 6, 101, 90, 33, P.brickDark, 'tile');
+  clampBox(g, 58, 118, 5, 102, 120, 34, P.brickDark, 'tile');
+  clampBox(g, 57, 121, 5, 103, 123, 35, P.brickWarm, 'tile');
 
   // Framed Miniature Pastoral Landscape Painting Over the Timber Mantel (x = 67..93, y = 64..86, z = 34..37)
-  clampBox(g, 67, 64, 34, 93, 86, 36, P.walnutFrame);
-  clampBox(g, 68, 65, 36, 92, 85, 36, P.brass, 'forged_metal');
-  clampBox(g, 70, 76, 36, 90, 83, 36, P.paintSky);
+  clampBox(g, 67, 64, 34, 93, 86, 36, P.walnutFrame, 'timber');
+  clampBox(g, 68, 65, 36, 92, 85, 36, P.brass, 'brass');
+  clampBox(g, 70, 76, 36, 90, 83, 36, P.paintSky, 'plaster');
   for (let x = 70; x <= 90; x += 1) {
     const ridgeY = 74 + Math.round(Math.sin((x - 70) * 0.35) * 3 + Math.cos((x - 70) * 0.18) * 2);
-    clampBox(g, x, 73, 36, x, ridgeY, 36, P.paintMountain);
+    clampBox(g, x, 73, 36, x, ridgeY, 36, P.paintMountain, 'stone');
   }
-  clampBox(g, 70, 67, 36, 90, 72, 36, P.paintMeadow);
-  clampBox(g, 70, 67, 36, 82, 70, 36, P.paintWheat);
-  clampBox(g, 83, 70, 36, 87, 72, 36, P.porcelainWhite);
-  clampBox(g, 82, 73, 36, 88, 74, 36, P.paintRoof);
+  clampBox(g, 70, 67, 36, 90, 72, 36, P.paintMeadow, 'foliage');
+  clampBox(g, 70, 67, 36, 82, 70, 36, P.paintWheat, 'thatch');
+  clampBox(g, 83, 70, 36, 87, 72, 36, P.porcelainWhite, 'fabric');
+  clampBox(g, 82, 73, 36, 88, 74, 36, P.paintRoof, 'tile');
 
-  // Cozy Mantel Decor: Lit Brass Candlesticks (`emissive_lamp` flames), Porcelain Teacup & Potted Trailing Ivy
+  // Cozy Mantel Decor: Lit Brass Candlesticks (`emissive_rune` flames), Porcelain Teacup & Potted Trailing Ivy
   for (const cx of [56, 104]) {
-    clampBox(g, cx - 1, 58, 36, cx + 1, 59, 39, P.brass, 'forged_metal');
-    clampBox(g, cx, 60, 37, cx + 1, 64, 38, P.brass, 'forged_metal');
-    clampBox(g, cx, 65, 37, cx + 1, 68, 38, P.porcelainWhite);
-    // Thick 2x3x2 glowing candle flame (`emissive_lamp`, survives LOD1)
-    clampBox(g, cx, 69, 37, cx + 1, 71, 38, P.emberGold, 'emissive_lamp');
+    clampBox(g, cx - 1, 58, 36, cx + 1, 59, 39, P.brass, 'brass');
+    clampBox(g, cx, 60, 37, cx + 1, 64, 38, P.brass, 'brass');
+    clampBox(g, cx, 65, 37, cx + 1, 68, 38, P.porcelainWhite, 'glaze');
+    // Thick 2x3x2 glowing candle flame (`emissive_rune`, survives LOD1)
+    clampBox(g, cx, 69, 37, cx + 1, 71, 38, P.emberGold, 'emissive_rune');
   }
   addPorcelainTeacup(g, 64, 58, 37, P);
   addPottedIvy(g, 95, 58, 37, 1, P);
@@ -436,30 +438,30 @@ export function build(idOrCtx = {}, maybeCtx) {
   ];
 
   for (const w of wings) {
-    clampBox(g, w.x0, 3, 6, w.x1, 112, 8, P.oakBack);
-    clampBox(g, w.x0, 3, 6, w.x1, 30, 30, P.oakHoney);
-    clampBox(g, w.x0, 3, 6, w.x0 + 2, 112, 31, P.oakHoney);
-    clampBox(g, w.xMid - 1, 3, 6, w.xMid + 1, 112, 31, P.oakHoney);
-    clampBox(g, w.x1 - 2, 3, 6, w.x1, 112, 31, P.oakHoney);
+    clampBox(g, w.x0, 3, 6, w.x1, 112, 8, P.oakBack, 'timber');
+    clampBox(g, w.x0, 3, 6, w.x1, 30, 30, P.oakHoney, 'timber');
+    clampBox(g, w.x0, 3, 6, w.x0 + 2, 112, 31, P.oakHoney, 'timber');
+    clampBox(g, w.xMid - 1, 3, 6, w.xMid + 1, 112, 31, P.oakHoney, 'timber');
+    clampBox(g, w.x1 - 2, 3, 6, w.x1, 112, 31, P.oakHoney, 'timber');
 
     for (const [dx0, dx1] of [
       [w.x0 + 4, w.xMid - 3],
       [w.xMid + 3, w.x1 - 4],
     ]) {
-      clampBox(g, dx0, 7, 30, dx1, 27, 31, P.oakTrim);
-      clampBox(g, dx0 + 2, 9, 31, dx1 - 2, 25, 31, P.oakDark);
+      clampBox(g, dx0, 7, 30, dx1, 27, 31, P.oakTrim, 'timber');
+      clampBox(g, dx0 + 2, 9, 31, dx1 - 2, 25, 31, P.oakDark, 'timber');
       const knobX = Math.round((dx0 + dx1) * 0.5);
-      clampBox(g, knobX, 20, 32, knobX + 1, 21, 32, P.brass, 'forged_metal');
+      clampBox(g, knobX, 20, 32, knobX + 1, 21, 32, P.brass, 'brass');
     }
 
-    clampBox(g, w.x0 - 1, 30, 6, w.x1 + 1, 31, 32, P.oakTrim);
+    clampBox(g, w.x0 - 1, 30, 6, w.x1 + 1, 31, 32, P.oakTrim, 'endgrain');
     for (const sy of [50, 70, 90]) {
-      clampBox(g, w.x0 + 2, sy, 8, w.x1 - 2, sy + 1, 30, P.oakHoney);
-      clampBox(g, w.x0 + 2, sy + 1, 30, w.x1 - 2, sy + 1, 31, P.oakTrim);
+      clampBox(g, w.x0 + 2, sy, 8, w.x1 - 2, sy + 1, 30, P.oakHoney, 'timber');
+      clampBox(g, w.x0 + 2, sy + 1, 30, w.x1 - 2, sy + 1, 31, P.oakTrim, 'endgrain');
     }
 
-    clampBox(g, w.x0 - 1, 109, 6, w.x1 + 1, 111, 32, P.oakDark);
-    clampBox(g, w.x0 - 2, 112, 5, w.x1 + 2, 114, 34, P.oakTrim);
+    clampBox(g, w.x0 - 1, 109, 6, w.x1 + 1, 111, 32, P.oakDark, 'timber');
+    clampBox(g, w.x0 - 2, 112, 5, w.x1 + 2, 114, 34, P.oakTrim, 'endgrain');
 
     const bayA = [w.x0 + 3, w.xMid - 2];
     const bayB = [w.xMid + 2, w.x1 - 3];

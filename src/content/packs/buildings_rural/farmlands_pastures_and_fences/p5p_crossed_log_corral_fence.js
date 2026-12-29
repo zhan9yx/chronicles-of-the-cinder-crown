@@ -98,8 +98,12 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_STONE = 'stone';
+const MAT_ASHLAR = 'ashlar';
+const MAT_TIMBER = 'timber';
+const MAT_ENDGRAIN = 'endgrain';
+const MAT_FABRIC = 'fabric';
+const MAT_FORGED = 'forged_metal';
 
 const PAL = Object.freeze({
   // Fieldstone footing pads & cobble wedges (matte solid)
@@ -133,7 +137,7 @@ const PAL = Object.freeze({
   ironRust: 0x7a4224,
 });
 
-function setV(g, x, y, z, colorHex, mat = MAT_SOLID) {
+function setV(g, x, y, z, colorHex, mat = MAT_STONE) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -197,16 +201,18 @@ function stampTimberLog(g, p0, p1, radius, timberPaint, endgrainPaint, isLod1) {
           // Concentric annual growth rings on saw-cut log end face
           const ringIdx = Math.floor(rr * 1.45);
           let rCol = endgrainPaint(Math.round(px), Math.round(py), Math.round(pz));
+          let rMat = MAT_ENDGRAIN;
           if (rr < 0.75) {
             rCol = PAL.ringCore;
           } else if (rr > radius - 0.65) {
             rCol = PAL.barkDark;
+            rMat = MAT_TIMBER;
           } else if ((ringIdx & 1) === 0) {
             rCol = PAL.ringLight;
           } else {
             rCol = PAL.ringMid;
           }
-          setV(g, px, py, pz, rCol, MAT_SOLID);
+          setV(g, px, py, pz, rCol, rMat);
         } else {
           // Longitudinal peeled-pine wood grain with occasional clinging dark bark strips
           const barkPatch = Math.sin(t * 9.0 + Math.atan2(lw, lv) * 2.2);
@@ -217,7 +223,7 @@ function stampTimberLog(g, p0, p1, radius, timberPaint, endgrainPaint, isLod1) {
           } else if (rr > radius - 0.8 && barkPatch < -0.55) {
             wCol = PAL.woodSap;
           }
-          setV(g, px, py, pz, wCol, MAT_SOLID);
+          setV(g, px, py, pz, wCol, MAT_TIMBER);
         }
       }
     }
@@ -240,9 +246,9 @@ function buildFieldstoneFootings(g, stonePaint, isLod1) {
         if (Math.abs(dx) === 3 && ((dz + bIdx) & 1) === 0) continue;
         const px = bx + dx;
         const pz = CZ + dz;
-        setV(g, px, 0, pz, stonePaint(px, 0, pz), MAT_SOLID);
+        setV(g, px, 0, pz, stonePaint(px, 0, pz), MAT_STONE);
         if (Math.abs(dx) <= 2 && Math.abs(dz) <= 9 && ((dx + dz) & 3) !== 0) {
-          setV(g, px, 1, pz, ((dz & 3) === 0) ? PAL.stoneWarm : stonePaint(px, 1, pz), MAT_SOLID);
+          setV(g, px, 1, pz, ((dz & 3) === 0) ? PAL.stoneWarm : stonePaint(px, 1, pz), MAT_ASHLAR);
         }
       }
     }
@@ -261,18 +267,24 @@ function buildFieldstoneFootings(g, stonePaint, isLod1) {
           const pz = Math.round(fz + dz);
           for (let py = 0; py <= h; py += 1) {
             let col = stonePaint(px, py, pz);
-            if (py === 0) col = PAL.stoneAbyss;
-            else if (py === h && r < 2.2) col = PAL.stonePale;
-            else if (((px + pz) & 5) === 0) col = PAL.stoneWarm;
-            setV(g, px, py, pz, col, MAT_SOLID);
+            let mat = MAT_ASHLAR;
+            if (py === 0) {
+              col = PAL.stoneAbyss;
+              mat = MAT_STONE;
+            } else if (py === h && r < 2.2) {
+              col = PAL.stonePale;
+            } else if (((px + pz) & 5) === 0) {
+              col = PAL.stoneWarm;
+            }
+            setV(g, px, py, pz, col, mat);
           }
         }
       }
       // Extra angular wedge cobbles tucked beside each stake heel (LOD0 only)
       if (!isLod1) {
         for (const ox of [-5, 5]) {
-          setV(g, bx + ox, 0, fz + zSide * 2, PAL.stoneDeep, MAT_SOLID);
-          setV(g, bx + ox, 1, fz + zSide * 2, PAL.stonePale, MAT_SOLID);
+          setV(g, bx + ox, 0, fz + zSide * 2, PAL.stoneDeep, MAT_STONE);
+          setV(g, bx + ox, 1, fz + zSide * 2, PAL.stonePale, MAT_ASHLAR);
         }
       }
     }
@@ -308,7 +320,7 @@ function buildRopeLashingAndSpike(g, cx, cy, cz, rx, ry, rz, isLod1) {
         if (ridge > 0.65) col = PAL.ropeHighlight;
         else if (ridge > 0.20) col = PAL.ropeBright;
         else col = PAL.ropeShadow;
-        setV(g, x, y, z, col, MAT_SOLID);
+        setV(g, x, y, z, col, MAT_FABRIC);
       }
     }
   }
@@ -316,8 +328,8 @@ function buildRopeLashingAndSpike(g, cx, cy, cz, rx, ry, rz, isLod1) {
   // Dangling knotted hemp-rope tail stubs below the lashing (LOD0 only)
   if (!isLod1) {
     for (let dy = 1; dy <= 4; dy += 1) {
-      setV(g, cx + 1, cy - ry - dy + 1, cz + rz, dy === 4 ? PAL.ropeShadow : PAL.ropeBright, MAT_SOLID);
-      setV(g, cx - 1, cy - ry - dy + 2, cz + rz - 1, PAL.ropeMid, MAT_SOLID);
+      setV(g, cx + 1, cy - ry - dy + 1, cz + rz, dy === 4 ? PAL.ropeShadow : PAL.ropeBright, MAT_FABRIC);
+      setV(g, cx - 1, cy - ry - dy + 2, cz + rz - 1, PAL.ropeMid, MAT_FABRIC);
     }
   }
 

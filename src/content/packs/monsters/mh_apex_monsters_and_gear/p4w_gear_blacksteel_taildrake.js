@@ -83,13 +83,13 @@ function sculptTailClubPommelAndGrip(g) {
         if (y === 3 && isOuter && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1)) {
           g.set(CX + dx, y, CZ + dz, PAL.slagOrange, 'emissive_rune');
         } else if (y === 5 && isOuter && Math.abs(dx) === r) {
-          g.set(CX + dx, y, CZ + dz, PAL.boneSpur);
+          g.set(CX + dx, y, CZ + dz, PAL.boneSpur, 'plaster');
         } else if (y >= 8) {
           const col = isOuter ? PAL.bronzeBright : PAL.bronzeDark;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         } else {
           const col = isOuter ? PAL.bsteelLight : (y <= 1 ? PAL.bsteelMid : PAL.bsteelDark);
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
         }
       }
     }
@@ -105,11 +105,11 @@ function sculptTailClubPommelAndGrip(g) {
         if (Math.abs(dx) === rx && Math.abs(dz) === rz) continue;
         if (isRing) {
           const col = (Math.abs(dx) === rx || Math.abs(dz) === rz) ? PAL.bronzeMid : PAL.bronzeDark;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         } else {
           const spiral = (y + dx + dz) % 4;
           const col = spiral === 0 ? PAL.hideStitch : (spiral === 2 ? PAL.hideMid : PAL.hideDeep);
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, 'fur');
         }
       }
     }
@@ -143,15 +143,15 @@ function sculptWingedAnvilCrossguard(g) {
         } else if (isWingVent) {
           g.set(CX + dx, y, CZ + dz, PAL.slagOrange, 'emissive_rune');
         } else if (isRivet) {
-          g.set(CX + dx, y, CZ + dz, PAL.bronzeBright, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.bronzeBright, 'brass');
         } else if (isBronzeTrim) {
-          g.set(CX + dx, y, CZ + dz, PAL.bronzeMid, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.bronzeMid, 'brass');
         } else if (ax >= 15 && y >= 39) {
-          g.set(CX + dx, y, CZ + dz, PAL.boneSpur);
+          g.set(CX + dx, y, CZ + dz, PAL.boneSpur, 'plaster');
         } else {
           const isBevel = az === halfZ || y === 34 || y === 43 || ax === halfX;
           const col = isBevel ? PAL.bsteelLight : (t < 0.4 ? PAL.bsteelDeep : PAL.bsteelDark);
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
         }
       }
     }
@@ -202,14 +202,14 @@ function sculptTailCleaverBlade(g) {
         if (frac <= 0.28 && t < 0.86) {
           const plateBand = (y - 43) % 10;
           if (plateBand === 0) {
-            g.set(x, y, z, PAL.scaleChar);
+            g.set(x, y, z, PAL.scaleChar, 'scale');
           } else if (plateBand === 1 && az === halfZ) {
-            g.set(x, y, z, PAL.bronzeMid, 'metallic_forged');
+            g.set(x, y, z, PAL.bronzeMid, 'brass');
           } else if (dx === leftEdge && plateBand >= 4 && plateBand <= 7) {
-            g.set(x, y, z, PAL.scaleIron);
+            g.set(x, y, z, PAL.scaleIron, 'scale');
           } else {
             const col = az === halfZ ? PAL.bsteelMid : PAL.bsteelDeep;
-            g.set(x, y, z, col, 'metallic_forged');
+            g.set(x, y, z, col, 'forged_metal');
           }
           continue;
         }
@@ -226,14 +226,14 @@ function sculptTailCleaverBlade(g) {
 
         // Razor serrated silver-steel cutting edge & bevel
         if (frac > 0.86 || dx === rightEdge) {
-          g.set(x, y, z, PAL.steelEdge, 'metallic_forged');
+          g.set(x, y, z, PAL.steelEdge, 'forged_metal');
         } else if (frac > 0.68) {
           const col = (y % 4 === 0 && az === halfZ) ? PAL.steelEdge : PAL.steelSilver;
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'forged_metal');
         } else {
           // Forged blacksteel main flat with hammer-forged rib shading
           const col = az === halfZ ? PAL.bsteelMid : PAL.bsteelDark;
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'forged_metal');
         }
       }
     }
@@ -247,10 +247,10 @@ function sculptTailCleaverBlade(g) {
           const x = CX + leftEdge - s;
           if (x < 0) continue;
           const col = s === reach ? PAL.boneSpur : PAL.bsteelLight;
-          g.set(x, y, CZ, col);
+          g.set(x, y, CZ, col, s === reach ? 'plaster' : 'forged_metal');
           if (s === 1) {
-            g.set(x, y, CZ - 1, PAL.bsteelDark, 'metallic_forged');
-            g.set(x, y, CZ + 1, PAL.bsteelDark, 'metallic_forged');
+            g.set(x, y, CZ - 1, PAL.bsteelDark, 'forged_metal');
+            g.set(x, y, CZ + 1, PAL.bsteelDark, 'forged_metal');
           }
         }
       }
@@ -264,6 +264,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
   const g = _w7CraftPaint(grid(W, H, D, VS));
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
 
   sculptTailClubPommelAndGrip(g);
   sculptWingedAnvilCrossguard(g);
@@ -287,7 +289,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

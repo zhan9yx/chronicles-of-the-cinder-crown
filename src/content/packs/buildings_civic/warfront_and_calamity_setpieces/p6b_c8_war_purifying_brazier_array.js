@@ -267,7 +267,15 @@ export function build(id = entryId, ctx = {}) {
   // Wooden salt offering scoop resting on the salt mound
   g.box(CX + 2, 22, CZ + 1, CX + 14, 24, CZ + 3, scoopWood, 'timber');
   g.box(CX - 2, 21, CZ, CX + 3, 24, CZ + 4, scoopWood, 'timber');
-  relief(g, CX - 10, 12, CZ + 9, 20, 2, brassGold);
+  for (let i = 0; i < 2; i++) {
+    strand(g, [
+      [CX - 10 + i, 12 + i, CZ + 9 + i],
+      [CX + 10 - i, 12 + i, CZ + 9 + i],
+      [CX + 10 - i, 14 - i, CZ + 9 + i],
+      [CX - 10 + i, 14 - i, CZ + 9 + i],
+      [CX - 10 + i, 12 + i, CZ + 9 + i],
+    ], brassGold, 0, 'brass');
+  }
 
   // =========================================================================
   // 3. THREE CAST-IRON TRIPOD PURIFYING BRAZIERS IN EQUILATERAL TRIANGLE

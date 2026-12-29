@@ -269,23 +269,23 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(GRID_SX, GRID_SY, GRID_SZ, VOXEL_SIZE_METERS);
 
   // 1. Moisture-proof molded plinth base & recessed kickplate flush at Y = 0 (y = 0..7)
-  g.box(6, 0, 6, 128, 4, 46, P.plinthDark);
+  g.box(6, 0, 6, 128, 4, 46, P.plinthDark, 'timber');
   // Recessed front toe-kick shadow strip
   g.clearBox(12, 0, 45, 122, 3, 46);
   // Stepped upper plinth molding ledge (y = 5..7)
-  g.box(7, 5, 7, 127, 7, 45, P.walnutTrim);
+  g.box(7, 5, 7, 127, 7, 45, P.walnutTrim, 'timber');
   if (isHighDetail) {
     // Brass scuff-plate corner protectors on front-left & front-right base
-    g.box(6, 1, 44, 11, 5, 46, P.brassDeep);
-    g.box(123, 1, 44, 128, 5, 46, P.brassDeep);
+    g.box(6, 1, 44, 11, 5, 46, P.brassDeep, 'brass');
+    g.box(123, 1, 44, 128, 5, 46, P.brassDeep, 'brass');
   }
 
   // 2. Main carved oak counter carcass (x = 8..126, y = 8..57, z = 8..44)
-  g.box(8, 8, 8, 126, 57, 44, P.oakMain);
+  g.box(8, 8, 8, 126, 57, 44, P.oakMain, 'timber');
 
   // Front four vertical fluted pilasters dividing apron into 3 carved wainscot panels
   for (const px of [8, 46, 84, 121]) {
-    g.box(px, 8, 43, px + 5, 57, 45, P.oakDark);
+    g.box(px, 8, 43, px + 5, 57, 45, P.oakDark, 'timber');
     if (isHighDetail) {
       // Twin vertical decorative flutes carved down each pilaster face
       g.clearBox(px + 1, 13, 45, px + 1, 52, 45);
@@ -300,26 +300,26 @@ export function build(id = entryId, ctx = {}) {
     [92, 119],
   ]) {
     // Outer raised molding frame
-    g.box(bx0, 11, 44, bx1, 52, 45, P.walnutTrim);
+    g.box(bx0, 11, 44, bx1, 52, 45, P.walnutTrim, 'timber');
     // Recessed inner coffer field
     g.clearBox(bx0 + 3, 14, 44, bx1 - 3, 49, 45);
-    g.box(bx0 + 3, 14, 43, bx1 - 3, 49, 43, P.oakPolished);
+    g.box(bx0 + 3, 14, 43, bx1 - 3, 49, 43, P.oakPolished, 'timber');
     if (isHighDetail) {
       // Inner raised beveled panel plaque & center diamond relief boss
-      g.box(bx0 + 6, 17, 44, bx1 - 6, 46, 44, P.oakMain);
+      g.box(bx0 + 6, 17, 44, bx1 - 6, 46, 44, P.oakMain, 'timber');
       const midX = Math.round((bx0 + bx1) / 2);
       const midY = 31;
-      g.box(midX - 3, midY - 3, 45, midX + 3, midY + 3, 45, P.oakDark);
-      g.box(midX - 1, midY - 1, 45, midX + 1, midY + 1, 45, P.brassDeep);
+      g.box(midX - 3, midY - 3, 45, midX + 3, midY + 3, 45, P.oakDark, 'timber');
+      g.box(midX - 1, midY - 1, 45, midX + 1, midY + 1, 45, P.brassDeep, 'brass');
     }
   }
 
   // Side carved wainscot panels on left (x = 7..9) & right (x = 125..127)
   for (const sx of [8, 126]) {
     const outX = sx === 8 ? 7 : 127;
-    g.box(outX, 12, 13, outX, 51, 39, P.walnutTrim);
+    g.box(outX, 12, 13, outX, 51, 39, P.walnutTrim, 'timber');
     g.clearBox(outX, 15, 16, outX, 48, 36);
-    g.box(sx, 15, 16, sx, 48, 36, P.oakPolished);
+    g.box(sx, 15, 16, sx, 48, 36, P.oakPolished, 'timber');
   }
 
   // Riveted brass corner L-brackets at base, waist, and crown of front corners
@@ -330,9 +330,9 @@ export function build(id = entryId, ctx = {}) {
     [124, 7],
   ]) {
     for (const by of [8, 31, 53]) {
-      g.box(cx, by, cz, cx + 3, by + 3, cz + 3, P.brassBright);
+      g.box(cx, by, cz, cx + 3, by + 3, cz + 3, P.brassBright, 'brass');
       if (isHighDetail) {
-        g.set(cx + 1, by + 1, cz === 43 ? 46 : 7, P.ironDark);
+        g.set(cx + 1, by + 1, cz === 43 ? 46 : 7, P.ironDark, 'iron');
       }
     }
   }
@@ -343,9 +343,9 @@ export function build(id = entryId, ctx = {}) {
   g.clearBox(52, 9, 8, 82, 39, 38);
   g.clearBox(86, 9, 8, 120, 39, 38);
   // Mid-height oak divider shelf inside all three cubbies (y = 23..24)
-  g.box(14, 23, 10, 48, 24, 38, P.oakPolished);
-  g.box(52, 23, 10, 82, 24, 38, P.oakPolished);
-  g.box(86, 23, 10, 120, 24, 38, P.oakPolished);
+  g.box(14, 23, 10, 48, 24, 38, P.oakPolished, 'timber');
+  g.box(52, 23, 10, 82, 24, 38, P.oakPolished, 'timber');
+  g.box(86, 23, 10, 120, 24, 38, P.oakPolished, 'timber');
 
   // Upper clerk-side twin brass-handled ledger & cash drawers (y = 42..55, z = 8..11)
   for (const [dx0, dx1] of [
@@ -355,46 +355,46 @@ export function build(id = entryId, ctx = {}) {
     // Recessed drawer reveal seam
     g.clearBox(dx0, 42, 8, dx1, 55, 9);
     // Raised oak drawer front panel
-    g.box(dx0 + 1, 43, 8, dx1 - 1, 54, 10, P.oakDark);
+    g.box(dx0 + 1, 43, 8, dx1 - 1, 54, 10, P.oakDark, 'timber');
     const dMid = Math.round((dx0 + dx1) / 2);
     // Bowed brass bail pull handle & keyhole escutcheon
-    g.box(dMid - 5, 48, 7, dMid + 5, 50, 8, P.brassBright);
+    g.box(dMid - 5, 48, 7, dMid + 5, 50, 8, P.brassBright, 'brass');
     g.clearBox(dMid - 3, 48, 7, dMid + 3, 49, 7);
-    g.box(dMid - 1, 52, 7, dMid + 1, 53, 8, P.brassDeep);
+    g.box(dMid - 1, 52, 7, dMid + 1, 53, 8, P.brassDeep, 'brass');
     if (isHighDetail) {
-      g.set(dMid, 52, 7, P.ironDark);
+      g.set(dMid, 52, 7, P.ironDark, 'iron');
     }
   }
 
   // 4. Front-left corner iron-framed merchant guild brass nameplate plaque (x = 16..43, y = 44..52, z = 45..47)
-  g.box(16, 44, 45, 43, 52, 46, P.ironDark);
-  g.box(18, 45, 46, 41, 51, 47, P.plaqueBrass);
+  g.box(16, 44, 45, 43, 52, 46, P.ironDark, 'iron');
+  g.box(18, 45, 46, 41, 51, 47, P.plaqueBrass, 'brass');
   if (isHighDetail) {
-    g.set(17, 45, 46, P.brassBright);
-    g.set(42, 45, 46, P.brassBright);
-    g.set(17, 51, 46, P.brassBright);
-    g.set(42, 51, 46, P.brassBright);
+    g.set(17, 45, 46, P.brassBright, 'brass');
+    g.set(42, 45, 46, P.brassBright, 'brass');
+    g.set(17, 51, 46, P.brassBright, 'brass');
+    g.set(42, 51, 46, P.brassBright, 'brass');
   }
 
   // 5. Wide polished empty oak transaction countertop (x = 5..129, y = 58..61, top = 0.992m, z = 5..47)
-  g.box(5, 58, 5, 129, 61, 47, P.oakPolished);
+  g.box(5, 58, 5, 129, 61, 47, P.oakPolished, 'timber');
   // Dark walnut under-bevel crown molding directly beneath countertop overhang
-  g.box(6, 56, 6, 128, 57, 46, P.walnutTrim);
+  g.box(6, 56, 6, 128, 57, 46, P.walnutTrim, 'timber');
   if (isHighDetail) {
     // Chamfered outer bullnose bottom edge along countertop overhang
     g.clearBox(5, 58, 47, 129, 58, 47);
     g.clearBox(5, 58, 5, 129, 58, 5);
     // Subtle dark walnut decorative inlay border across top perimeter
-    g.box(7, 61, 7, 127, 61, 7, P.walnutTrim);
-    g.box(7, 61, 45, 127, 61, 45, P.walnutTrim);
-    g.box(7, 61, 7, 7, 61, 45, P.walnutTrim);
-    g.box(127, 61, 7, 127, 61, 45, P.walnutTrim);
+    g.box(7, 61, 7, 127, 61, 7, P.walnutTrim, 'timber');
+    g.box(7, 61, 45, 127, 61, 45, P.walnutTrim, 'timber');
+    g.box(7, 61, 7, 7, 61, 45, P.walnutTrim, 'timber');
+    g.box(127, 61, 7, 127, 61, 45, P.walnutTrim, 'timber');
   }
 
   // Built-in recessed brass-rimmed coin-change dish on front-right countertop (x = 84..102, z = 28..40)
-  g.box(84, 60, 28, 102, 61, 40, P.brassBright);
+  g.box(84, 60, 28, 102, 61, 40, P.brassBright, 'brass');
   g.clearBox(86, 61, 30, 100, 61, 38);
-  g.box(86, 60, 30, 100, 60, 38, P.trayLining);
+  g.box(86, 60, 30, 100, 60, 38, P.trayLining, 'silk');
 
   ctx.inspectGrid?.(g, 'root');
 

@@ -6,7 +6,7 @@
  * High-detail 5mm voxel sculpt proportional to a 1.75m musician (~0.34m flute body + silk tassel):
  * - Warm turned cherrywood conical tube with genuinely hollow open footjoint bore.
  * - Engraved silver headjoint crown, middle tenon ferrule, footjoint ring, and raised
- *   oval silver embouchure lip plate (`metallic_forged`) framing a recessed blow hole.
+ *   oval silver embouchure lip plate (`metal`) framing a recessed blow hole.
  * - Six precision recessed tone holes opening into the dark inner bore, paired with a
  *   delicate lateral silver keywork rod, miniature hinged key cups, and pinky touch-lever.
  * - Trailing meadow-green and cream-white braided silk tassel tied to a silver footjoint
@@ -49,7 +49,7 @@ export const atomicSpec = Object.freeze({
   }),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'timber') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -77,21 +77,23 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const P = {
-    // Warm turned cherrywood (`matte_voxel`)
+    // Warm turned cherrywood (`timber`)
     cherryDeep: coarsePaint('timber', 0x5c2314, 2),
     cherryMid: coarsePaint('timber', 0x873720, 2),
     cherryWarm: coarsePaint('timber', 0xad4c2a, 2),
     cherryHighlight: 0xc96b3e,
     boreDark: 0x170d0a,
     corkWarm: 0xa88254,
-    // Polished silver ferrules, embouchure plate & keywork (`metallic_forged`)
+    // Polished silver ferrules, embouchure plate & keywork (`metal` / `brass`)
     silverDark: 0x7b8691,
     silverMid: coarsePaint('metal', 0xb8c4cf, 2),
     silverBright: 0xe6eff5,
     goldTrim: 0xd9b35b,
-    // Halfling meadow-green & cream-white silk tassel (`matte_voxel`)
+    // Halfling meadow-green & cream-white silk tassel (`silk`)
     silkGreenDeep: 0x1e6132,
     silkGreenMid: coarsePaint('silk', 0x338f48, 2),
     silkGreenBright: 0x5cb866,
@@ -120,14 +122,14 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (dist > rEff) continue;
 
         if (dist <= rIn) {
-          if (x === 11) g.set(x, py, pz, P.corkWarm);
+          if (x === 11) g.set(x, py, pz, P.corkWarm, 'timber');
           continue;
         }
 
         if (isFerrule) {
           const isBead = x === 5 || x === 7 || x === 27 || x === 30 || x === 67 || x === 70;
           const sCol = isBead ? P.silverBright : dy > 1 ? P.silverBright : dy < -1 ? P.silverDark : P.silverMid;
-          g.set(x, py, pz, sCol, 'metallic_forged');
+          g.set(x, py, pz, sCol, 'metal');
         } else {
           const isInnerWall = dist < rIn + 0.65 && x >= 12;
           const wCol = isInnerWall
@@ -139,7 +141,7 @@ export function build(idOrCtx = {}, maybeCtx) {
                 : dy <= -2
                   ? P.cherryDeep
                   : (x % 5 === 0 ? P.cherryDeep : P.cherryMid);
-          g.set(x, py, pz, wCol);
+          g.set(x, py, pz, wCol, 'timber');
         }
       }
     }
@@ -149,9 +151,9 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (let dy = -2; dy <= 2; dy += 1) {
     for (let dz = -2; dz <= 2; dz += 1) {
       const d = Math.hypot(dy, dz);
-      if (d <= 2.3) g.set(4, CY + dy, CZ + dz, P.silverMid, 'metallic_forged');
-      if (d <= 1.5) g.set(3, CY + dy, CZ + dz, P.silverBright, 'metallic_forged');
-      if (d <= 0.8) g.set(2, CY + dy, CZ + dz, P.goldTrim, 'metallic_forged');
+      if (d <= 2.3) g.set(4, CY + dy, CZ + dz, P.silverMid, 'metal');
+      if (d <= 1.5) g.set(3, CY + dy, CZ + dz, P.silverBright, 'metal');
+      if (d <= 0.8) g.set(2, CY + dy, CZ + dz, P.goldTrim, 'brass');
     }
   }
 
@@ -169,10 +171,10 @@ export function build(idOrCtx = {}, maybeCtx) {
           g.clear(px, CY + 4, pz);
           g.clear(px, CY + 3, pz);
           g.clear(px, CY + 2, pz);
-          g.set(px, CY - 1, pz, P.boreDark);
+          g.set(px, CY - 1, pz, P.boreDark, 'timber');
         } else {
-          g.set(px, CY + 3, pz, P.silverMid, 'metallic_forged');
-          g.set(px, CY + 4, pz, P.silverBright, 'metallic_forged');
+          g.set(px, CY + 3, pz, P.silverMid, 'metal');
+          g.set(px, CY + 4, pz, P.silverBright, 'metal');
         }
       }
     }
@@ -188,38 +190,38 @@ export function build(idOrCtx = {}, maybeCtx) {
     // Carve precision recessed tone hole straight down into the dark inner bore
     g.clear(hx, CY + 3, CZ);
     g.clear(hx, CY + 2, CZ);
-    g.set(hx, CY - 1, CZ, P.boreDark);
+    g.set(hx, CY - 1, CZ, P.boreDark, 'timber');
 
-    // Delicate silver chimney rim encircling each recessed tone hole (`metallic_forged`)
-    g.set(hx - 1, CY + 3, CZ, P.silverBright, 'metallic_forged');
-    g.set(hx + 1, CY + 3, CZ, P.silverBright, 'metallic_forged');
-    g.set(hx, CY + 3, CZ - 1, P.silverMid, 'metallic_forged');
-    g.set(hx, CY + 3, CZ + 1, P.silverMid, 'metallic_forged');
+    // Delicate silver chimney rim encircling each recessed tone hole (`metal`)
+    g.set(hx - 1, CY + 3, CZ, P.silverBright, 'metal');
+    g.set(hx + 1, CY + 3, CZ, P.silverBright, 'metal');
+    g.set(hx, CY + 3, CZ - 1, P.silverMid, 'metal');
+    g.set(hx, CY + 3, CZ + 1, P.silverMid, 'metal');
 
     // Miniature silver key cup & hinge arm flanking each hole on the +Z keywork side
-    clampBox(g, hx, CY + 2, CZ + 2, hx, CY + 3, CZ + 3, P.silverBright, 'metallic_forged');
+    clampBox(g, hx, CY + 2, CZ + 2, hx, CY + 3, CZ + 3, P.silverBright, 'metal');
     if (i === 2 || i === 5) {
-      clampBox(g, hx - 1, CY + 4, CZ + 1, hx + 1, CY + 4, CZ + 2, P.silverBright, 'metallic_forged');
+      clampBox(g, hx - 1, CY + 4, CZ + 1, hx + 1, CY + 4, CZ + 2, P.silverBright, 'metal');
     }
   }
 
   // Lateral silver keywork axle rod & mounting posts (`x = 32..65`)
-  clampBox(g, 32, CY + 1, CZ + 3, 65, CY + 2, CZ + 3, P.silverMid, 'metallic_forged');
+  clampBox(g, 32, CY + 1, CZ + 3, 65, CY + 2, CZ + 3, P.silverMid, 'metal');
   for (const postX of [32, 47, 65]) {
-    clampBox(g, postX, CY, CZ + 2, postX, CY + 2, CZ + 3, P.silverDark, 'metallic_forged');
+    clampBox(g, postX, CY, CZ + 2, postX, CY + 2, CZ + 3, P.silverDark, 'metal');
   }
   // Silver pinky spatula key lever & gold-trim accent near the footjoint (`x = 62..66`)
-  clampBox(g, 62, CY + 2, CZ + 2, 66, CY + 3, CZ + 3, P.silverBright, 'metallic_forged');
-  clampBox(g, 65, CY + 3, CZ + 1, 66, CY + 3, CZ + 2, P.goldTrim, 'metallic_forged');
+  clampBox(g, 62, CY + 2, CZ + 2, 66, CY + 3, CZ + 3, P.silverBright, 'metal');
+  clampBox(g, 65, CY + 3, CZ + 1, 66, CY + 3, CZ + 2, P.goldTrim, 'brass');
 
   // =========================================================================
   // 4. GREEN & WHITE SILK TASSEL TIED TO TAIL EYELET (x = 69..81)
   // =========================================================================
-  // Silver eyelet ring brazed onto the footjoint ferrule (`metallic_forged`)
-  clampBox(g, 69, CY, CZ + 2, 71, CY + 1, CZ + 4, P.silverBright, 'metallic_forged');
+  // Silver eyelet ring brazed onto the footjoint ferrule (`metal`)
+  clampBox(g, 69, CY, CZ + 2, 71, CY + 1, CZ + 4, P.silverBright, 'metal');
   // Braided emerald-green silk cord & gold-banded Turk's-head knot
-  clampBox(g, 71, CY - 1, CZ + 3, 73, CY, CZ + 5, P.silkGreenDeep);
-  clampBox(g, 72, CY - 1, CZ + 4, 72, CY, CZ + 5, P.goldTrim, 'metallic_forged');
+  clampBox(g, 71, CY - 1, CZ + 3, 73, CY, CZ + 5, P.silkGreenDeep, 'silk');
+  clampBox(g, 72, CY - 1, CZ + 4, 72, CY, CZ + 5, P.goldTrim, 'brass');
 
   // Flowing multi-strand meadow-green & cream-white silk tassel fanning gently onto y = 0
   for (let i = 0; i <= 8; i += 1) {
@@ -234,7 +236,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const sCol = isWhiteStrand
         ? (i % 2 === 0 ? P.silkWhite : P.silkCream)
         : (dz % 2 === 0 ? P.silkGreenBright : P.silkGreenMid);
-      clampBox(g, tx, 0, pz, tx, ty, pz, sCol);
+      clampBox(g, tx, 0, pz, tx, ty, pz, sCol, 'silk');
     }
   }
 

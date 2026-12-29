@@ -7,10 +7,11 @@
  * silver compass needle on a jeweled central pivot (`kineticParts` oscillate on [0,1,0]), openwork
  * graduated azimuth ring with sighting notches and a hollow forged-brass carrying bail (`g.clear()`),
  * and a hinged brass lid opened at 105 deg revealing an engraved inner star-azimuth chart with a
- * luminous Polaris North Star jewel (`metallic_forged` + `emissive_rune` + `translucent_crystal`).
+ * luminous Polaris North Star jewel (`forged_metal` + `emissive_rune` + `glass`).
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 
 export const entryId = 'c8_art_astral_brass_compass';
 export const id = entryId;
@@ -71,7 +72,7 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Forged engraved & polished brass casing, hinge, azimuth ring & bail (metallic_forged)
+  // Forged engraved & polished brass casing, hinge, azimuth ring & bail (forged_metal)
   brassDark: 0x5c4119,
   bronzeTrim: 0x734b20,
   brassMid: 0x996d29,
@@ -84,7 +85,7 @@ const PAL = Object.freeze({
   enamelRoyal: 0x2a4a8f,
   enamelRim: 0x3b64b3,
 
-  // Dual-headed red-copper (North) & mithril-silver (South) compass needle (metallic_forged)
+  // Dual-headed red-copper (North) & mithril-silver (South) compass needle (forged_metal)
   copperDark: 0x7a2614,
   copperRed: 0xc44221,
   copperBright: 0xeb6a38,
@@ -92,7 +93,7 @@ const PAL = Object.freeze({
   mithrilMid: 0xb2c1d1,
   mithrilBright: 0xe6eff7,
 
-  // Polaris North Star jewel & celestial degree markers (emissive_rune / translucent_crystal)
+  // Polaris North Star jewel & celestial degree markers (emissive_rune / glass)
   starWhite: 0xf8fafc,
   polarisCyan: 0x38bdf8,
   polarisDeep: 0x0284c7,
@@ -104,42 +105,81 @@ const PAL = Object.freeze({
 });
 
 
-function ensureKineticChildren(handle, parts) {
-  const root = handle?.object3D;
-  if (!root || !Array.isArray(parts) || parts.length === 0) return handle;
-  if (!Array.isArray(root.children)) root.children = [];
-  const existing = new Set();
-  const walk = (n) => {
-    if (!n || typeof n !== 'object') return;
-    if (n.name) existing.add(n.name);
-    if (Array.isArray(n.children)) {
-      for (const c of n.children) walk(c);
+function getOccupiedOffsets(g) {
+  const vs = g.voxelSizeMeters;
+  let minX = g.dimX, minY = g.dimY, minZ = g.dimZ;
+  let maxX = -1, maxY = -1, maxZ = -1;
+  const cells = g.cells;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const base = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (cells[base + x] === 0) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
     }
-  };
-  walk(root);
-  for (const p of parts) {
-    if (!p?.node || existing.has(p.node)) continue;
-    const piv = Array.isArray(p.pivot) && p.pivot.length === 3 ? p.pivot : [0, 0, 0];
-    let child;
-    if (typeof root.constructor === 'function' && root.constructor !== Object) {
-      child = new root.constructor();
-      child.name = p.node;
-      child.position.set(piv[0], piv[1], piv[2]);
-    } else {
-      child = {
-        isObject3D: true,
-        type: 'Group',
-        name: p.node,
-        position: { x: piv[0], y: piv[1], z: piv[2] },
-        rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 },
-        children: [],
-      };
-    }
-    if (typeof root.add === 'function' && child.isObject3D) root.add(child);
-    else root.children.push(child);
-    existing.add(p.node);
   }
+  if (maxX < minX) return { offX: 0, offY: 0, offZ: 0 };
+  return {
+    offX: -((minX + maxX + 1) * 0.5) * vs,
+    offY: -(minY * vs),
+    offZ: -((minZ + maxZ + 1) * 0.5) * vs,
+  };
+}
+
+function attachKineticChild(handle, nodeName, rootGrid, childGrid, pivotVox, lodLevel) {
+  const rootOff = getOccupiedOffsets(rootGrid);
+  const childOff = getOccupiedOffsets(childGrid);
+  const vs = rootGrid.voxelSizeMeters;
+  const px = pivotVox[0] * vs + rootOff.offX;
+  const py = pivotVox[1] * vs + rootOff.offY;
+  const pz = pivotVox[2] * vs + rootOff.offZ;
+  const shiftX = (rootOff.offX - childOff.offX) - px;
+  const shiftY = (rootOff.offY - childOff.offY) - py;
+  const shiftZ = (rootOff.offZ - childOff.offZ) - pz;
+
+  const childHandle = buildCraftAssetHandle(`${entryId}__${nodeName}`, childGrid, {
+    lodLevel,
+    aoStrength: 1.0,
+    heightGroundShade: 0.08,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  const rawBufs = childHandle?.object3D?.buffers || childHandle?.buffers || [];
+  const buffers = rawBufs.map((b) => {
+    const oldPos = b.positions;
+    const shiftedPos = new Float32Array(oldPos.length);
+    for (let i = 0; i < oldPos.length; i += 3) {
+      shiftedPos[i] = oldPos[i] + shiftX;
+      shiftedPos[i + 1] = oldPos[i + 1] + shiftY;
+      shiftedPos[i + 2] = oldPos[i + 2] + shiftZ;
+    }
+    return {
+      ...b,
+      positions: shiftedPos,
+      name: b.materialKey || b.name || 'brass',
+    };
+  });
+
+  const node = {
+    isObject3D: true,
+    type: 'Group',
+    name: nodeName,
+    isBone: true,
+    position: { x: px, y: py, z: pz },
+    pivot: [px, py, pz],
+    rotation: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
+    buffers,
+    children: [],
+  };
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  handle.object3D.children.push(node);
   return handle;
 }
 
@@ -147,6 +187,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
   const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   const R_CASE = 16.5;
 
@@ -174,13 +216,13 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = y === 0
             ? PAL.brassDark
             : (r > rOuter - 1.3 ? (isFlute ? PAL.brassGold : PAL.bronzeTrim) : PAL.brassMid);
-          g.set(px, y, pz, col, 'metallic_forged');
+          g.set(px, y, pz, col, 'brass');
         } else if (y === 4) {
           // Deep midnight-blue enamel celestial dial floor surrounded by brass wall
           if (r >= R_CASE - 2.3) {
-            g.set(px, y, pz, isFlute ? PAL.brassGold : PAL.brassMid, 'metallic_forged');
+            g.set(px, y, pz, isFlute ? PAL.brassGold : PAL.brassMid, 'brass');
           } else if (r >= R_CASE - 3.2) {
-            g.set(px, y, pz, PAL.ebonyInner, 1);
+            g.set(px, y, pz, PAL.ebonyInner, 'timber');
           } else {
             // 8-point golden compass rose & concentric celestial circles inlaid in enamel
             const onCardinal = Math.abs(dx) === 0 || Math.abs(dz) === 0;
@@ -192,16 +234,16 @@ export function build(idOrCtx = {}, maybeCtx) {
               // Glowing Polaris North Star marker at +Z on the dial
               g.set(px, y, pz, dz === 11 ? PAL.starWhite : PAL.polarisCyan, 'emissive_rune');
             } else if (onCardinal && r <= 12.2) {
-              g.set(px, y, pz, r > 9.5 ? PAL.amberStar : PAL.brassBright, r > 9.5 ? 'emissive_rune' : 'metallic_forged');
+              g.set(px, y, pz, r > 9.5 ? PAL.amberStar : PAL.brassBright, r > 9.5 ? 'emissive_rune' : 'brass');
             } else if (onDiag || onRing) {
-              g.set(px, y, pz, PAL.brassGold, 'metallic_forged');
+              g.set(px, y, pz, PAL.brassGold, 'brass');
             } else if (isStarPip) {
               g.set(px, y, pz, PAL.goldGlow, 'emissive_rune');
             } else {
               const eCol = r < 5.5
                 ? PAL.enamelDeep
                 : (((dx + dz) & 1) === 0 ? PAL.enamelMid : (r > 9.5 ? PAL.enamelRoyal : PAL.enamelDeep));
-              g.set(px, y, pz, eCol, 1);
+              g.set(px, y, pz, eCol, 'glaze');
             }
           }
         } else {
@@ -212,7 +254,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             const col = isTick
               ? PAL.brassBright
               : (isBand ? (isFlute ? PAL.brassBright : PAL.brassGold) : (isFlute ? PAL.brassMid : PAL.bronzeTrim));
-            g.set(px, y, pz, col, 'metallic_forged');
+            g.set(px, y, pz, col, 'brass');
           } else {
             g.clear(px, y, pz);
           }
@@ -243,18 +285,18 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isCardinalStud = Math.abs(dx) <= 1 || Math.abs(dz) <= 1;
         if (y === 11 && Math.abs(dx) <= 1 && dz > 14) {
           // Raised North Polaris bezel gem on the azimuth ring (+Z)
-          g.set(px, y, pz, dx === 0 ? PAL.polarisCyan : PAL.brassBright, dx === 0 ? 'emissive_rune' : 'metallic_forged');
+          g.set(px, y, pz, dx === 0 ? PAL.polarisCyan : PAL.brassBright, dx === 0 ? 'emissive_rune' : 'brass');
         } else {
           const col = isCardinalStud ? PAL.brassBright : (y === 11 ? PAL.brassGold : PAL.brassDark);
-          g.set(px, y, pz, col, 'metallic_forged');
+          g.set(px, y, pz, col, 'brass');
         }
       }
     }
   }
 
   // Front thumb-latch clasp button at +Z (z = CZ + 16..CZ + 19, y = 4..8)
-  g.box(CX - 3, 4, CZ + 16, CX + 3, 8, CZ + 18, PAL.brassMid, 'metallic_forged');
-  g.box(CX - 2, 5, CZ + 18, CX + 2, 7, CZ + 19, PAL.brassBright, 'metallic_forged');
+  g.box(CX - 3, 4, CZ + 16, CX + 3, 8, CZ + 18, PAL.brassMid, 'brass');
+  g.box(CX - 2, 5, CZ + 18, CX + 2, 7, CZ + 19, PAL.brassBright, 'brass');
   g.set(CX, 6, CZ + 19, PAL.amberStar, 'emissive_rune');
 
   // =========================================================================
@@ -266,13 +308,16 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (let dz = -rPin; dz <= rPin; dz += 1) {
       for (let dx = -rPin; dx <= rPin; dx += 1) {
         if (Math.hypot(dx, dz) <= rPin + 0.2) {
-          g.set(CX + dx, y, CZ + dz, y >= 9 ? PAL.brassBright : PAL.brassGold, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, y >= 9 ? PAL.brassBright : PAL.brassGold, 'brass');
         }
       }
     }
   }
 
-  // Sculpted diamond-profile dual needle floating above dial (y = 8..10, z = CZ - 12..CZ + 12)
+  // Sculpted diamond-profile dual needle built in dedicated kinetic needleGrid (y = 8..10, z = CZ - 12..CZ + 12)
+  const needleGrid = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  needleGrid.materialKeys = ['brass'];
+  needleGrid._matIndexByKey = new Map([['brass', 1]]);
   // Oriented slightly at 12 deg to feel dynamically alive on its gimbal pivot
   const needleSteps = 26;
   for (let s = -needleSteps; s <= needleSteps; s += 1) {
@@ -293,27 +338,27 @@ export function build(idOrCtx = {}, maybeCtx) {
       const isSpine = Math.abs(wf) < 0.35;
 
       for (let y = 8; y <= (isSpine ? 10 : 9); y += 1) {
-        if (!g.inBounds(px, y, pz)) continue;
+        if (!needleGrid.inBounds(px, y, pz)) continue;
         if (u >= 0) {
           // North needle half: gleaming red-copper spearhead
           const col = dist > 0.78
             ? PAL.copperBright
             : (y === 10 ? PAL.copperBright : (isSpine ? PAL.copperRed : PAL.copperDark));
-          g.set(px, y, pz, col, 'metallic_forged');
+          needleGrid.set(px, y, pz, col, 'brass');
         } else {
           // South needle half: forged mithril-silver counterweight tail
           const col = dist > 0.78
             ? PAL.mithrilBright
             : (y === 10 ? PAL.mithrilBright : (isSpine ? PAL.mithrilMid : PAL.mithrilDark));
-          g.set(px, y, pz, col, 'metallic_forged');
+          needleGrid.set(px, y, pz, col, 'brass');
         }
       }
     }
   }
 
   // Luminous Polaris sapphire cap-jewel atop the central needle pivot (y = 10..11)
-  g.set(CX, 10, CZ, PAL.polarisCyan, 'translucent_crystal');
-  g.set(CX, 11, CZ, PAL.starWhite, 'emissive_rune');
+  needleGrid.set(CX, 10, CZ, PAL.polarisCyan, 'glass');
+  needleGrid.set(CX, 11, CZ, PAL.starWhite, 'emissive_rune');
 
   // =========================================================================
   // 4. REAR 3-KNUCKLE BARREL HINGE & HINGED LID OPENED AT 105 DEGREES
@@ -331,7 +376,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const py = Math.round(yHinge) + dy;
           const pz = Math.round(zHinge) + dz;
           if (g.inBounds(px, py, pz)) {
-            g.set(px, py, pz, isKnuckle ? PAL.brassBright : PAL.brassDark, 'metallic_forged');
+            g.set(px, py, pz, isKnuckle ? PAL.brassBright : PAL.brassDark, 'brass');
           }
         }
       }
@@ -370,32 +415,32 @@ export function build(idOrCtx = {}, maybeCtx) {
           // Inner lid face (facing forward +Z): recessed star-azimuth chart & Polaris jewel
           if (isRim) {
             const tick = (Math.round(Math.atan2(lc, dx) * 12) & 1) === 0;
-            g.set(px, py, pz, tick ? PAL.brassBright : PAL.brassGold, 'metallic_forged');
+            g.set(px, py, pz, tick ? PAL.brassBright : PAL.brassGold, 'brass');
           } else if (isPolarisGem) {
             const col = r < 0.9 ? PAL.starWhite : PAL.polarisCyan;
-            g.set(px, py, pz, col, r < 1.3 ? 'emissive_rune' : 'translucent_crystal');
+            g.set(px, py, pz, col, r < 1.3 ? 'emissive_rune' : 'glass');
           } else if (onInnerCross || onInnerRing || onDiag) {
             const isStarTip = onInnerCross && r > 9.5 && r < 11.8;
-            g.set(px, py, pz, isStarTip ? PAL.amberStar : PAL.brassBright, isStarTip ? 'emissive_rune' : 'metallic_forged');
+            g.set(px, py, pz, isStarTip ? PAL.amberStar : PAL.brassBright, isStarTip ? 'emissive_rune' : 'brass');
           } else {
             const isStar = r > 3.2 && r < 12.8 && (((Math.round(dx) * 7 + Math.round(lc) * 11) & 31) === 0);
             if (isStar) {
               g.set(px, py, pz, PAL.goldGlow, 'emissive_rune');
             } else {
-              g.set(px, py, pz, ((Math.round(dx) + Math.round(lc)) & 1) === 0 ? PAL.enamelMid : PAL.enamelDeep, 1);
+              g.set(px, py, pz, ((Math.round(dx) + Math.round(lc)) & 1) === 0 ? PAL.enamelMid : PAL.enamelDeep, 'glaze');
             }
           }
         } else if (t >= domeDepth - 0.8) {
           // Outer domed brass lid cover: concentric engraved astrolabe rings & central sun boss
           if (r < 3.2) {
-            g.set(px, py, pz, r < 1.6 ? PAL.amberStar : PAL.brassBright, r < 1.6 ? 'emissive_rune' : 'metallic_forged');
+            g.set(px, py, pz, r < 1.6 ? PAL.amberStar : PAL.brassBright, r < 1.6 ? 'emissive_rune' : 'brass');
           } else if (Math.abs(r - 12.5) < 1.0 || Math.abs(r - 7.5) < 0.9 || onInnerCross) {
-            g.set(px, py, pz, PAL.brassBright, 'metallic_forged');
+            g.set(px, py, pz, PAL.brassBright, 'brass');
           } else {
-            g.set(px, py, pz, ((Math.round(dx) + Math.round(lc)) & 2) === 0 ? PAL.brassGold : PAL.bronzeTrim, 'metallic_forged');
+            g.set(px, py, pz, ((Math.round(dx) + Math.round(lc)) & 2) === 0 ? PAL.brassGold : PAL.bronzeTrim, 'brass');
           }
         } else {
-          g.set(px, py, pz, PAL.brassDark, 'metallic_forged');
+          g.set(px, py, pz, PAL.brassDark, 'brass');
         }
       }
     }
@@ -405,7 +450,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 5. FORGED-BRASS CARRYING BAIL / SUSPENSION RING (Rear -Z, hollow via g.clear())
   // =========================================================================
   // Crown stem extending behind the rear hinge at z = CZ - 18..CZ - 21, y = 4..8
-  g.box(CX - 2, 4, CZ - 20, CX + 2, 8, CZ - 16, PAL.brassMid, 'metallic_forged');
+  g.box(CX - 2, 4, CZ - 20, CX + 2, 8, CZ - 16, PAL.brassMid, 'brass');
   // Hollow circular forged-brass carrying bail ring resting cleanly in the XZ/YZ plane (y = 2..7)
   const bailCenterZ = CZ - 23;
   const bailY = 4;
@@ -420,7 +465,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const py = bailY + dy;
           if (py >= 0 && g.inBounds(px, py, pz)) {
             const col = dy === 1 ? PAL.brassBright : (dy === 0 ? PAL.brassGold : PAL.brassDark);
-            g.set(px, py, pz, col, 'metallic_forged');
+            g.set(px, py, pz, col, 'brass');
           }
         }
       } else if (r < 0.62) {
@@ -433,12 +478,14 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   g.pruneFloatingVoxels({ policy: 'ground' });
   typeof ctx.inspectGrid === "function" && ctx.inspectGrid(g, 'root');
-  return ensureKineticChildren(finish(resolvedId, g, ctx, {
+  typeof ctx.inspectGrid === "function" && ctx.inspectGrid(needleGrid, 'astral_compass_needle');
+  const handle = finish(resolvedId, g, ctx, {
     atomicSpec,
     furnishingMeta,
     kineticParts,
     groundOffsetY: 0,
-  }), kineticParts);
+  });
+  return attachKineticChild(handle, 'astral_compass_needle', g, needleGrid, [CX + 0.5, 9.5, CZ + 0.5], ctx?.lodLevel ?? 0);
 }
 
 export const buildVisual = build;
@@ -461,7 +508,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

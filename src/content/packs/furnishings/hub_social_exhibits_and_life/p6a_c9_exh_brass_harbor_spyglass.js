@@ -86,8 +86,8 @@ function buildBrassHarborSpyglassGrid(isHighDetail) {
   const opticalLens = isHighDetail ? paint('glaze', 0x4fa3c7) : shadeColorHex(0x4fa3c7, 1.0); // glaze_optical_lens
 
   // 1. Grounded octagonal granite promenade pedestal with inlaid brass compass ring (flush on y = 0)
-  stampOctagon(g, cx, cz, 0, 6, 28, graniteBase);
-  stampOctagon(g, cx, cz, 7, 11, 23, graniteTrim);
+  stampOctagon(g, cx, cz, 0, 6, 28, graniteBase, 'ashlar');
+  stampOctagon(g, cx, cz, 7, 11, 23, graniteTrim, 'ashlar');
   stampOctagon(g, cx, cz, 12, 13, 18, bronzeAged, 'forged_metal');
   // Brass cardinal compass studs on stone ledge
   g.box(cx - 24, 7, cz - 1, cx + 24, 7, cz + 1, brassGold, 'forged_metal');
@@ -95,9 +95,9 @@ function buildBrassHarborSpyglassGrid(isHighDetail) {
 
   // 2. Turned mahogany tripod-and-column marine stand (y=14..68)
   // Central turned brass-ringed pillar
-  stampOctagon(g, cx, cz, 14, 24, 6, mahogany);
+  stampOctagon(g, cx, cz, 14, 24, 6, mahogany, 'timber');
   stampOctagon(g, cx, cz, 25, 28, 7, bronzeAged, 'forged_metal');
-  stampOctagon(g, cx, cz, 29, 54, 5, mahogany);
+  stampOctagon(g, cx, cz, 29, 54, 5, mahogany, 'timber');
   stampOctagon(g, cx, cz, 55, 60, 7, bronzeAged, 'forged_metal');
   stampOctagon(g, cx, cz, 61, 66, 9, brassGold, 'forged_metal'); // azimuth compass drum
 
@@ -111,7 +111,7 @@ function buildBrassHarborSpyglassGrid(isHighDetail) {
       const lz = cz + Math.round(Math.sin(ang) * r);
       const ly = 12 + s;
       const isCollar = s < 4 || s === 22 || s > 42;
-      g.box(lx - 2, ly, lz - 2, lx + 2, ly + 1, lz + 2, isCollar ? bronzeAged : mahogany, isCollar ? 'forged_metal' : undefined);
+      g.box(lx - 2, ly, lz - 2, lx + 2, ly + 1, lz + 2, isCollar ? bronzeAged : mahogany, isCollar ? 'forged_metal' : 'timber');
     }
   }
 
@@ -151,7 +151,7 @@ function buildBrassHarborSpyglassGrid(isHighDetail) {
       r = 6;
       const isRing = step === 18 || step === 19 || step === 36 || step === 37;
       col = isRing ? brassGold : leatherWrap;
-      mKey = isRing ? 'forged_metal' : undefined;
+      mKey = isRing ? 'forged_metal' : 'fur';
     } else if (step < 56) {
       // Main polished-brass optical barrel
       r = 7;
@@ -164,8 +164,8 @@ function buildBrassHarborSpyglassGrid(isHighDetail) {
     stampDiscZ(g, cx, ty, tz, r, col, mKey);
   }
   // Glazed optical sapphire-blue objective lens seated inside dew shield front
-  stampDiscZ(g, cx, Math.round(74 + 61 * 0.34), 75, 6, opticalLens);
-  stampDiscZ(g, cx, Math.round(74 + 62 * 0.34), 76, 6, opticalLens);
+  stampDiscZ(g, cx, Math.round(74 + 61 * 0.34), 75, 6, opticalLens, 'glass');
+  stampDiscZ(g, cx, Math.round(74 + 62 * 0.34), 76, 6, opticalLens, 'glass');
 
   // 5. Mounted parallel brass finder scope atop the main optical barrel
   g.box(cx - 1, 88, 36, cx + 1, 95, 38, bronzeAged, 'forged_metal');
@@ -175,7 +175,7 @@ function buildBrassHarborSpyglassGrid(isHighDetail) {
     const fy = Math.round(93 + step * 0.34);
     stampDiscZ(g, cx, fy, fz, 2, step > 22 ? bronzeAged : brassGold, 'forged_metal');
   }
-  stampDiscZ(g, cx, Math.round(93 + 25 * 0.34), 57, 1, opticalLens);
+  stampDiscZ(g, cx, Math.round(93 + 25 * 0.34), 57, 1, opticalLens, 'glass');
 
   return g;
 }

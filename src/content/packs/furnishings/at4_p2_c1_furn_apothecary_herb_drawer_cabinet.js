@@ -375,7 +375,7 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(SX, SY, SZ, VS);
 
   // 1. Thick moisture-proof walnut plinth base flush on Y = 0 (y=0..8)
-  g.box(5, 0, 6, 91, 7, 41, P.walnutDark);
+  g.box(5, 0, 6, 91, 7, 41, P.walnutDark, 'timber');
   // Carve recessed front toe-kick cleanly with g.clear (never colorHex = 0)
   for (let x = 11; x < 85; x++) {
     for (let y = 0; y < 4; y++) {
@@ -385,20 +385,20 @@ export function build(id = entryId, ctx = {}) {
     }
   }
   // Stepped base molding & brass corner kick guards
-  g.box(6, 7, 6, 90, 9, 41, P.walnutMain);
+  g.box(6, 7, 6, 90, 9, 41, P.walnutMain, 'timber');
   for (const bx of [5, 88]) {
     g.box(bx, 0, 38, bx + 3, 5, 41, P.brassDark, 'forged_metal');
     g.box(bx, 0, 6, bx + 3, 5, 9, P.brassDark, 'forged_metal');
   }
 
   // 2. Lower bulk-herb cabinet carcass & 3x2 deep drawer bank (y=9..52, z=6..40)
-  g.box(6, 9, 6, 90, 52, 39, P.walnutMain);
+  g.box(6, 9, 6, 90, 52, 39, P.walnutMain, 'timber');
   // Side recessed panel frames on left & right lower walls
   for (const sx of [6, 89]) {
     for (let y = 14; y < 47; y++) {
       for (let z = 11; z < 34; z++) {
         g.clear(sx, y, z);
-        g.set(sx === 6 ? 7 : 88, y, z, P.walnutDark);
+        g.set(sx === 6 ? 7 : 88, y, z, P.walnutDark, 'timber');
       }
     }
   }
@@ -414,15 +414,15 @@ export function build(id = entryId, ctx = {}) {
   ];
   for (const [x0, x1] of deepCols) {
     for (const [y0, y1] of deepRows) {
-      g.box(x0, y0, 39, x1, y1, 41, P.walnutWarm);
+      g.box(x0, y0, 39, x1, y1, 41, P.walnutWarm, 'timber');
       // Inner recessed frame border
-      g.box(x0 + 1, y0 + 1, 40, x1 - 1, y0 + 2, 41, P.walnutDark);
-      g.box(x0 + 1, y1 - 2, 40, x1 - 1, y1 - 1, 41, P.walnutDark);
+      g.box(x0 + 1, y0 + 1, 40, x1 - 1, y0 + 2, 41, P.walnutDark, 'timber');
+      g.box(x0 + 1, y1 - 2, 40, x1 - 1, y1 - 1, 41, P.walnutDark, 'timber');
       // Brass-framed porcelain herb-category label plate
       const midX = Math.floor((x0 + x1) / 2);
       const midY = Math.floor((y0 + y1) / 2);
       g.box(midX - 5, midY + 1, 40, midX + 5, midY + 5, 42, P.brassDark, 'forged_metal');
-      g.box(midX - 4, midY + 2, 41, midX + 4, midY + 4, 42, P.porcelain);
+      g.box(midX - 4, midY + 2, 41, midX + 4, midY + 4, 42, P.porcelain, 'glaze');
       // Brass bail-pull handle below label
       g.box(midX - 4, midY - 4, 41, midX + 4, midY - 2, 42, P.brass, 'forged_metal');
       g.box(midX - 3, midY - 3, 41, midX + 3, midY - 2, 42, P.forgedIron, 'forged_metal');
@@ -430,23 +430,23 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 3. Mid-level protruding flat empty compounding work counter (y=52..56, surfaceTopY=0.896m)
-  g.box(4, 52, 6, 92, 55, 44, P.walnutDark);
-  g.box(5, 55, 7, 91, 56, 43, P.bluestone);
+  g.box(4, 52, 6, 92, 55, 44, P.walnutDark, 'timber');
+  g.box(5, 55, 7, 91, 56, 43, P.bluestone, 'ashlar');
   // Walnut perimeter banding & inlaid brass dosing scale bar along front edge
-  g.box(4, 55, 42, 92, 56, 44, P.walnutWarm);
-  g.box(4, 55, 6, 6, 56, 44, P.walnutWarm);
-  g.box(90, 55, 6, 92, 56, 44, P.walnutWarm);
+  g.box(4, 55, 42, 92, 56, 44, P.walnutWarm, 'timber');
+  g.box(4, 55, 6, 6, 56, 44, P.walnutWarm, 'timber');
+  g.box(90, 55, 6, 92, 56, 44, P.walnutWarm, 'timber');
   g.box(16, 55, 42, 80, 56, 43, P.brass, 'forged_metal');
   for (const cx of [4, 90]) {
     g.box(cx, 52, 42, cx + 2, 56, 44, P.brassDark, 'forged_metal');
   }
 
   // 4. Upper recessed hundred-herb cabinet carcass & 5x4 small drawer matrix (y=56..113, z=6..28)
-  g.box(6, 56, 6, 90, 113, 27, P.walnutMain);
+  g.box(6, 56, 6, 90, 113, 27, P.walnutMain, 'timber');
   // Fluted corner pilasters flanking the upper drawer matrix
   for (const px of [6, 86]) {
-    g.box(px, 56, 25, px + 4, 113, 29, P.walnutDark);
-    g.box(px + 1, 60, 28, px + 3, 109, 30, P.walnutLight);
+    g.box(px, 56, 25, px + 4, 113, 29, P.walnutDark, 'timber');
+    g.box(px + 1, 60, 28, px + 3, 109, 30, P.walnutLight, 'timber');
     g.box(px, 56, 26, px + 4, 59, 30, P.brassDark, 'forged_metal');
     g.box(px, 110, 26, px + 4, 113, 30, P.brassDark, 'forged_metal');
   }
@@ -458,13 +458,13 @@ export function build(id = entryId, ctx = {}) {
     for (let row = 0; row < 4; row++) {
       const y0 = 58 + row * 13;
       const y1 = y0 + 12;
-      g.box(x0, y0, 27, x1, y1, 29, P.walnutWarm);
+      g.box(x0, y0, 27, x1, y1, 29, P.walnutWarm, 'timber');
       // Subtle top/bottom walnut trim bevel
-      g.box(x0, y0, 28, x1, y0 + 1, 29, P.walnutDark);
+      g.box(x0, y0, 28, x1, y0 + 1, 29, P.walnutDark, 'timber');
       const midX = x0 + 7;
       // Brass label frame + white porcelain herb name plaque
       g.box(midX - 4, y0 + 6, 28, midX + 4, y0 + 10, 30, P.brassDark, 'forged_metal');
-      g.box(midX - 3, y0 + 7, 29, midX + 3, y0 + 9, 30, P.porcelain);
+      g.box(midX - 3, y0 + 7, 29, midX + 3, y0 + 9, 30, P.porcelain, 'glaze');
       // Centered brass ring pull below the label
       g.box(midX - 2, y0 + 2, 29, midX + 2, y0 + 5, 30, P.brass, 'forged_metal');
       g.clear(midX, y0 + 3, 29);
@@ -472,22 +472,22 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 5. Carved walnut dentil crown cornice & empty top display shoulder (y=113..123)
-  g.box(5, 113, 5, 91, 115, 30, P.walnutDark);
+  g.box(5, 113, 5, 91, 115, 30, P.walnutDark, 'timber');
   // Dentil molding blocks along front and sides
   for (let dx = 5; dx <= 89; dx += 4) {
-    g.box(dx, 115, 29, dx + 2, 117, 31, P.walnutLight);
+    g.box(dx, 115, 29, dx + 2, 117, 31, P.walnutLight, 'timber');
   }
-  g.box(4, 115, 5, 92, 117, 30, P.walnutMain);
-  g.box(3, 117, 4, 93, 119, 32, P.walnutDark);
+  g.box(4, 115, 5, 92, 117, 30, P.walnutMain, 'timber');
+  g.box(3, 117, 4, 93, 119, 32, P.walnutDark, 'timber');
   // Brass frieze accent strip along the crown front
   g.box(5, 117, 31, 91, 118, 32, P.brass, 'forged_metal');
   // Empty top display shoulder with low scalloped rear & side gallery rails (y=119..123)
-  g.box(5, 119, 6, 91, 120, 29, P.bluestoneLight);
-  g.box(5, 119, 5, 91, 122, 7, P.walnutWarm);
-  g.box(5, 119, 5, 7, 122, 29, P.walnutWarm);
-  g.box(89, 119, 5, 91, 122, 29, P.walnutWarm);
+  g.box(5, 119, 6, 91, 120, 29, P.bluestoneLight, 'ashlar');
+  g.box(5, 119, 5, 91, 122, 7, P.walnutWarm, 'timber');
+  g.box(5, 119, 5, 7, 122, 29, P.walnutWarm, 'timber');
+  g.box(89, 119, 5, 91, 122, 29, P.walnutWarm, 'timber');
   for (let sx = 9; sx <= 85; sx += 8) {
-    g.box(sx, 122, 5, sx + 5, 123, 7, P.walnutLight);
+    g.box(sx, 122, 5, sx + 5, 123, 7, P.walnutLight, 'timber');
   }
 
   ctx.inspectGrid?.(g, 'root');

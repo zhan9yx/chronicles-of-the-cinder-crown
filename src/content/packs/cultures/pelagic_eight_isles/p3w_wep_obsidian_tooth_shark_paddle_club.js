@@ -30,8 +30,11 @@ const DIM_Z = 22; // 0.154m grid span
 const CX = 24;
 const CZ = 11;
 
-const MAT_OBSIDIAN = 'metallic_forged';
-const MAT_PEARL = 'iridescent_scale';
+const MAT_OBSIDIAN = 'glass';
+const MAT_PEARL = 'scale';
+const MAT_WOOD = 'timber';
+const MAT_COIR = 'fabric';
+const MAT_TOOTH = 'plaster';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.273, 1.127, 0.063]);
@@ -158,9 +161,9 @@ function sculptPaddleClub(g) {
     const lz = Math.round(CZ + Math.sin(ang * 2) * 1.2);
     if (ly < 0) continue;
     const col = a % 4 === 0 ? COIR_SEAM : a % 2 === 0 ? COIR_LIGHT : COIR_MID;
-    g.set(lx, ly, lz, col);
+    g.set(lx, ly, lz, col, MAT_COIR);
     if (a % 2 === 0 && ly >= 1) {
-      g.set(lx, ly, lz + (ang < Math.PI ? 1 : -1), COIR_DARK);
+      g.set(lx, ly, lz + (ang < Math.PI ? 1 : -1), COIR_DARK, MAT_COIR);
     }
   }
 
@@ -223,9 +226,9 @@ function sculptPaddleClub(g) {
           if (isShoulderPearl) {
             g.set(x, y, z, pickPalette(PEARL_PAL, (y + dx) % 4 / 4), MAT_PEARL);
           } else if (isSeam) {
-            g.set(x, y, z, COIR_SEAM);
+            g.set(x, y, z, COIR_SEAM, MAT_COIR);
           } else {
-            g.set(x, y, z, pickPalette(COIR_PAL, 0.2 + n * 0.78));
+            g.set(x, y, z, pickPalette(COIR_PAL, 0.2 + n * 0.78), MAT_COIR);
           }
         } else {
           // Carved deep-brown ironwood with mother-of-pearl pelagic totem motifs
@@ -262,9 +265,9 @@ function sculptPaddleClub(g) {
             const pt = ((y * 0.13 + adx * 0.27 + n * 0.35) % 1 + 1) % 1;
             g.set(x, y, z, pickPalette(PEARL_PAL, pt), MAT_PEARL);
           } else if (isCoirRim) {
-            g.set(x, y, z, n > 0.45 ? COIR_LIGHT : COIR_MID);
+            g.set(x, y, z, n > 0.45 ? COIR_LIGHT : COIR_MID, MAT_COIR);
           } else {
-            g.set(x, y, z, pickPalette(WOOD_PAL, grain * 0.65 + n * 0.35));
+            g.set(x, y, z, pickPalette(WOOD_PAL, grain * 0.65 + n * 0.35), MAT_WOOD);
           }
         }
       }
@@ -289,7 +292,7 @@ function sculptPaddleClub(g) {
       // Coir lashing knot right at the tooth socket rim
       const rimX = Math.round(CX + side * (baseHalfW - 0.5));
       for (let dz = -1; dz <= 1; dz++) {
-        g.set(rimX, cy, CZ + dz, dz === 0 ? COIR_LIGHT : COIR_DARK);
+        g.set(rimX, cy, CZ + dz, dz === 0 ? COIR_LIGHT : COIR_DARK, MAT_COIR);
       }
 
       // Sculpt each embedded tooth projecting outward along +side * X
@@ -327,7 +330,7 @@ function sculptPaddleClub(g) {
                   : f > 0.78
                     ? TOOTH_EDGE
                     : (n > 0.45 ? TOOTH_LIGHT : TOOTH_MID);
-              g.set(gx, gy, gz, col);
+              g.set(gx, gy, gz, col, MAT_TOOTH);
             }
           }
         }
@@ -396,6 +399,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const assetId = typeof idOrCtx === 'string' ? idOrCtx : id;
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = [MAT_WOOD];
+  g._matIndexByKey = new Map([[MAT_WOOD, 1]]);
 
   sculptPaddleClub(g);
   ctx.inspectGrid?.(g, 'root');

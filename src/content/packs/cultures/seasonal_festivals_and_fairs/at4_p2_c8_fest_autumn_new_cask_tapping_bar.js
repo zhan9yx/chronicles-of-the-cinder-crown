@@ -45,9 +45,9 @@ const P = Object.freeze({
 const CLOTH_PARTS = Object.freeze([
   Object.freeze({
     name: 'autumn_harvest_eave_valance',
-    position: Object.freeze([0, 1.84, 0.56]),
-    size: Object.freeze([1.74, 0.2]),
-    rotation: Object.freeze([0.18, 0, 0]),
+    position: Object.freeze([0, 1.84, 0.485]),
+    size: Object.freeze([1.94, 0.16]),
+    rotation: Object.freeze([0.08, 0, 0]),
     pin: 'top',
     tint: 0xa63428,
     amplitude: 0.015,
@@ -232,71 +232,71 @@ function sculptBaseAndFootRail(g, isHighDetail) {
   const postZs = [12, 56];
   for (const px of postXs) {
     for (const pz of postZs) {
-      g.box(px - 2, 0, pz - 2, px + 7, 4, pz + 7, P.tarredOak);
-      g.box(px - 1, 5, pz - 1, px + 6, 7, pz + 6, P.oakDark);
+      g.box(px - 2, 0, pz - 2, px + 7, 4, pz + 7, P.tarredOak, 'timber');
+      g.box(px - 1, 5, pz - 1, px + 6, 7, pz + 6, P.oakDark, 'timber');
       if (isHighDetail) {
-        g.box(px - 2, 2, pz - 2, px + 7, 3, pz + 7, P.ironDark);
+        g.box(px - 2, 2, pz - 2, px + 7, 3, pz + 7, P.ironDark, 'iron');
       }
     }
   }
 
   // Perimeter moisture-proof timber base sill frame flush at Y = 0
-  g.box(10, 0, 14, 109, 4, 60, P.tarredOak);
-  g.box(12, 5, 16, 107, 6, 58, P.oakDark);
+  g.box(10, 0, 14, 109, 4, 60, P.tarredOak, 'timber');
+  g.box(12, 5, 16, 107, 6, 58, P.oakDark, 'timber');
 
   // Bartender rear slatted duckboard floor deck (z = 6..15, flush at Y = 0)
   if (isHighDetail) {
     for (let x = 14; x <= 104; x += 6) {
-      g.box(x, 0, 6, x + 3, 2, 15, P.tarredOak);
+      g.box(x, 0, 6, x + 3, 2, 15, P.tarredOak, 'timber');
     }
   } else {
-    g.box(14, 0, 6, 107, 2, 15, P.tarredOak);
+    g.box(14, 0, 6, 107, 2, 15, P.tarredOak, 'timber');
   }
-  g.box(12, 0, 8, 107, 1, 10, P.oakDark);
-  g.box(12, 0, 13, 107, 1, 15, P.oakDark);
+  g.box(12, 0, 8, 107, 1, 10, P.oakDark, 'timber');
+  g.box(12, 0, 13, 107, 1, 15, P.oakDark, 'timber');
 
   // Guest-side brass/iron foot rail & cast-iron floor brackets (z = 61..70, flush at Y = 0)
   for (const bx of [18, 46, 73, 101]) {
-    g.box(bx - 1, 0, 60, bx + 1, 2, 70, P.ironDark);
-    g.box(bx - 1, 3, 66, bx + 1, 8, 69, P.ironDark);
-    g.box(bx - 1, 6, 60, bx + 1, 8, 66, P.ironDark);
+    g.box(bx - 1, 0, 60, bx + 1, 2, 70, P.ironDark, 'iron');
+    g.box(bx - 1, 3, 66, bx + 1, 8, 69, P.ironDark, 'iron');
+    g.box(bx - 1, 6, 60, bx + 1, 8, 66, P.ironDark, 'iron');
   }
-  g.box(15, 7, 66, 104, 9, 69, P.brassGold);
+  g.box(15, 7, 66, 104, 9, 69, P.brassGold, 'brass');
   if (isHighDetail) {
-    g.box(14, 7, 66, 16, 9, 69, P.copperWarm);
-    g.box(103, 7, 66, 105, 9, 69, P.copperWarm);
+    g.box(14, 7, 66, 16, 9, 69, P.copperWarm, 'metal');
+    g.box(103, 7, 66, 105, 9, 69, P.copperWarm, 'metal');
   }
 }
 
 function sculptCounterBodyAndWheatRelief(g, isHighDetail) {
   // Main oak counter cabinet body (y = 7..45, x = 11..108, z = 18..58)
-  g.box(11, 7, 18, 108, 45, 58, P.oakMain);
+  g.box(11, 7, 18, 108, 45, 58, P.oakMain, 'timber');
 
   // Carve bartender-side twin empty under-counter storage bays with g.clearBox
   g.clearBox(17, 10, 18, 56, 42, 48);
   g.clearBox(63, 10, 18, 102, 42, 48);
 
   // Mid-height slatted empty oak storage shelves inside both rear bays
-  g.box(17, 24, 20, 56, 26, 47, P.oakPolished);
-  g.box(63, 24, 20, 102, 26, 47, P.oakPolished);
+  g.box(17, 24, 20, 56, 26, 47, P.oakPolished, 'timber');
+  g.box(63, 24, 20, 102, 26, 47, P.oakPolished, 'timber');
   // Bottom liner planks inside rear bays
-  g.box(17, 9, 20, 56, 10, 47, P.oakDark);
-  g.box(63, 9, 20, 102, 10, 47, P.oakDark);
+  g.box(17, 9, 20, 56, 10, 47, P.oakDark, 'timber');
+  g.box(63, 9, 20, 102, 10, 47, P.oakDark, 'timber');
 
   // Central divider stile and side cheeks reinforcing rear bays
-  g.box(57, 7, 18, 62, 45, 50, P.oakDark);
-  g.box(11, 7, 18, 16, 45, 58, P.oakDark);
-  g.box(103, 7, 18, 108, 45, 58, P.oakDark);
+  g.box(57, 7, 18, 62, 45, 50, P.oakDark, 'timber');
+  g.box(11, 7, 18, 16, 45, 58, P.oakDark, 'timber');
+  g.box(103, 7, 18, 108, 45, 58, P.oakDark, 'timber');
 
   // Front wainscot trim moldings & 4 vertical fluted pilasters (z = 58..61)
-  g.box(11, 7, 58, 108, 10, 61, P.oakDark);
-  g.box(11, 41, 58, 108, 45, 61, P.oakDark);
+  g.box(11, 7, 58, 108, 10, 61, P.oakDark, 'timber');
+  g.box(11, 41, 58, 108, 45, 61, P.oakDark, 'timber');
   for (const px of [12, 40, 77, 105]) {
-    g.box(px, 10, 58, px + 3, 41, 61, P.oakDark);
+    g.box(px, 10, 58, px + 3, 41, 61, P.oakDark, 'timber');
     if (isHighDetail) {
-      g.box(px + 1, 13, 61, px + 2, 38, 61, P.cedarLight);
-      g.box(px, 11, 61, px + 3, 12, 61, P.brassGold);
-      g.box(px, 39, 61, px + 3, 40, 61, P.brassGold);
+      g.box(px + 1, 13, 61, px + 2, 38, 61, P.cedarLight, 'timber');
+      g.box(px, 11, 61, px + 3, 12, 61, P.brassGold, 'brass');
+      g.box(px, 39, 61, px + 3, 40, 61, P.brassGold, 'brass');
     }
   }
 
@@ -307,32 +307,32 @@ function sculptCounterBodyAndWheatRelief(g, isHighDetail) {
     [82, 103],
   ];
   for (const [x0, x1] of panels) {
-    g.box(x0, 12, 57, x1, 39, 59, P.oakDark);
-    g.box(x0 + 2, 14, 58, x1 - 2, 37, 59, P.oakMain);
+    g.box(x0, 12, 57, x1, 39, 59, P.oakDark, 'timber');
+    g.box(x0 + 2, 14, 58, x1 - 2, 37, 59, P.oakMain, 'timber');
     if (isHighDetail) {
       // Copper corner bosses
-      g.box(x0 + 2, 14, 59, x0 + 3, 15, 60, P.copperWarm);
-      g.box(x1 - 3, 14, 59, x1 - 2, 15, 60, P.copperWarm);
-      g.box(x0 + 2, 36, 59, x0 + 3, 37, 60, P.copperWarm);
-      g.box(x1 - 3, 36, 59, x1 - 2, 37, 60, P.copperWarm);
+      g.box(x0 + 2, 14, 59, x0 + 3, 15, 60, P.copperWarm, 'metal');
+      g.box(x1 - 3, 14, 59, x1 - 2, 15, 60, P.copperWarm, 'metal');
+      g.box(x0 + 2, 36, 59, x0 + 3, 37, 60, P.copperWarm, 'metal');
+      g.box(x1 - 3, 36, 59, x1 - 2, 37, 60, P.copperWarm, 'metal');
 
       // Sculpted copper/brass autumn wheat-sheaf relief motif centered in each panel
       const cx = Math.floor((x0 + x1) / 2);
-      g.box(cx - 3, 22, 59, cx + 3, 24, 60, P.copperWarm);
-      g.box(cx, 16, 59, cx, 34, 60, P.brassGold);
+      g.box(cx - 3, 22, 59, cx + 3, 24, 60, P.copperWarm, 'metal');
+      g.box(cx, 16, 59, cx, 34, 60, P.brassGold, 'brass');
       for (let dy = 0; dy <= 7; dy += 1) {
         const spread = Math.min(5, Math.floor(dy / 2) + 1);
-        g.set(cx - spread, 25 + dy, 60, P.brassGold);
-        g.set(cx + spread, 25 + dy, 60, P.brassGold);
+        g.set(cx - spread, 25 + dy, 60, P.brassGold, 'brass');
+        g.set(cx + spread, 25 + dy, 60, P.brassGold, 'brass');
         if (dy % 2 === 0) {
-          g.set(cx - spread + 1, 26 + dy, 60, P.copperWarm);
-          g.set(cx + spread - 1, 26 + dy, 60, P.copperWarm);
+          g.set(cx - spread + 1, 26 + dy, 60, P.copperWarm, 'metal');
+          g.set(cx + spread - 1, 26 + dy, 60, P.copperWarm, 'metal');
         }
       }
       for (let dy = 1; dy <= 5; dy += 1) {
         const spread = Math.min(4, Math.floor(dy / 2) + 1);
-        g.set(cx - spread, 22 - dy, 60, P.copperWarm);
-        g.set(cx + spread, 22 - dy, 60, P.copperWarm);
+        g.set(cx - spread, 22 - dy, 60, P.copperWarm, 'metal');
+        g.set(cx + spread, 22 - dy, 60, P.copperWarm, 'metal');
       }
     }
   }
@@ -340,37 +340,37 @@ function sculptCounterBodyAndWheatRelief(g, isHighDetail) {
   // Side-panel iron corner straps
   if (isHighDetail) {
     for (const sx of [10, 109]) {
-      g.box(sx, 14, 22, sx, 16, 55, P.ironDark);
-      g.box(sx, 36, 22, sx, 38, 55, P.ironDark);
+      g.box(sx, 14, 22, sx, 16, 55, P.ironDark, 'iron');
+      g.box(sx, 36, 22, sx, 38, 55, P.ironDark, 'iron');
     }
   }
 }
 
 function sculptCountertopDripGrateAndCradle(g, isHighDetail) {
   // Thick cantilevered polished oak bar countertop (y = 46..48 -> top at Y = 48 * 0.018 = 0.864m)
-  g.box(7, 45, 16, 112, 46, 62, P.oakDark);
-  g.box(6, 46, 15, 113, 48, 63, P.oakPolished);
+  g.box(7, 45, 16, 112, 46, 62, P.oakDark, 'timber');
+  g.box(6, 46, 15, 113, 48, 63, P.oakPolished, 'timber');
   if (isHighDetail) {
     // Decorative plank seam inlays along the wide countertop
-    g.box(8, 48, 44, 111, 48, 44, P.oakDark);
-    g.box(8, 48, 55, 111, 48, 55, P.oakDark);
+    g.box(8, 48, 44, 111, 48, 44, P.oakDark, 'timber');
+    g.box(8, 48, 55, 111, 48, 55, P.oakDark, 'timber');
     // Brass front bullnose edge bumper strip
-    g.box(7, 46, 63, 112, 47, 63, P.brassGold);
+    g.box(7, 46, 63, 112, 47, 63, P.brassGold, 'brass');
   }
 
   // Recessed copper-and-iron slotted drip grate at front-center (x = 49..70, z = 47..57)
   g.clearBox(50, 47, 48, 69, 48, 56);
-  g.box(49, 46, 47, 70, 48, 47, P.copperWarm);
-  g.box(49, 46, 57, 70, 48, 57, P.copperWarm);
-  g.box(49, 46, 47, 49, 48, 57, P.copperWarm);
-  g.box(70, 46, 47, 70, 48, 57, P.copperWarm);
-  g.box(50, 46, 48, 69, 46, 56, P.copperWarm);
+  g.box(49, 46, 47, 70, 48, 47, P.copperWarm, 'metal');
+  g.box(49, 46, 57, 70, 48, 57, P.copperWarm, 'metal');
+  g.box(49, 46, 47, 49, 48, 57, P.copperWarm, 'metal');
+  g.box(70, 46, 47, 70, 48, 57, P.copperWarm, 'metal');
+  g.box(50, 46, 48, 69, 46, 56, P.copperWarm, 'metal');
   if (isHighDetail) {
     for (let gx = 51; gx <= 68; gx += 2) {
-      g.box(gx, 47, 48, gx, 47, 56, P.ironDark);
+      g.box(gx, 47, 48, gx, 47, 56, P.ironDark, 'iron');
     }
   } else {
-    g.box(51, 47, 48, 68, 47, 56, P.ironDark);
+    g.box(51, 47, 48, 68, 47, 56, P.ironDark, 'iron');
   }
 
   // Empty curved horizontal oak cask-tapping cradle on rear-center of countertop
@@ -380,7 +380,7 @@ function sculptCountertopDripGrateAndCradle(g, isHighDetail) {
     [75, 80],
   ];
   for (const [x0, x1] of saddleXs) {
-    g.box(x0, 49, 19, x1, 62, 41, P.oakDark);
+    g.box(x0, 49, 19, x1, 62, 41, P.oakDark, 'timber');
     // Carve smooth concave circular arc into each saddle chock (center z = 30, y = 69, radius = 12)
     for (let z = 19; z <= 41; z += 1) {
       const dz = z - 30;
@@ -390,20 +390,20 @@ function sculptCountertopDripGrateAndCradle(g, isHighDetail) {
         if (dist2 < 144) {
           g.clearBox(x0, y, z, x1, y, z);
         } else if (isHighDetail && dist2 <= 172) {
-          g.box(x0 + 1, y, z, x1 - 1, y, z, P.brassGold);
+          g.box(x0 + 1, y, z, x1 - 1, y, z, P.brassGold, 'brass');
         }
       }
     }
     if (isHighDetail) {
-      g.box(x0 - 1, 49, 20, x1 + 1, 51, 22, P.ironDark);
-      g.box(x0 - 1, 49, 38, x1 + 1, 51, 40, P.ironDark);
+      g.box(x0 - 1, 49, 20, x1 + 1, 51, 22, P.ironDark, 'iron');
+      g.box(x0 - 1, 49, 38, x1 + 1, 51, 40, P.ironDark, 'iron');
     }
   }
 
   // Horizontal mortised cross-tie stretchers uniting the two empty saddle chocks
-  g.box(44, 51, 21, 75, 54, 24, P.oakMain);
-  g.box(44, 51, 36, 75, 54, 39, P.oakMain);
-  g.box(55, 49, 41, 64, 51, 43, P.copperWarm);
+  g.box(44, 51, 21, 75, 54, 24, P.oakMain, 'timber');
+  g.box(44, 51, 36, 75, 54, 39, P.oakMain, 'timber');
+  g.box(55, 49, 41, 64, 51, 43, P.copperWarm, 'metal');
 }
 
 function sculptFourPostCanopyAndSignboard(g, isHighDetail) {
@@ -415,45 +415,45 @@ function sculptFourPostCanopyAndSignboard(g, isHighDetail) {
     [106, 56],
   ];
   for (const [px, pz] of corners) {
-    g.box(px, 7, pz, px + 5, 106, pz + 5, P.oakDark);
+    g.box(px, 7, pz, px + 5, 106, pz + 5, P.oakDark, 'timber');
     if (isHighDetail) {
-      g.box(px - 1, 48, pz - 1, px + 6, 50, pz + 6, P.ironDark);
-      g.box(px - 1, 90, pz - 1, px + 6, 92, pz + 6, P.ironDark);
-      g.box(px, 68, pz, px + 5, 70, pz + 5, P.copperWarm);
+      g.box(px - 1, 48, pz - 1, px + 6, 50, pz + 6, P.ironDark, 'iron');
+      g.box(px - 1, 90, pz - 1, px + 6, 92, pz + 6, P.ironDark, 'iron');
+      g.box(px, 68, pz, px + 5, 70, pz + 5, P.copperWarm, 'metal');
     }
   }
 
   // Overhead perimeter eave beams (y = 102..107)
-  g.box(6, 102, 11, 113, 107, 17, P.oakDark);
-  g.box(6, 102, 55, 113, 107, 61, P.oakDark);
-  g.box(7, 102, 12, 13, 107, 60, P.oakDark);
-  g.box(106, 102, 12, 112, 107, 60, P.oakDark);
+  g.box(6, 102, 11, 113, 107, 17, P.oakDark, 'timber');
+  g.box(6, 102, 55, 113, 107, 61, P.oakDark, 'timber');
+  g.box(7, 102, 12, 13, 107, 60, P.oakDark, 'timber');
+  g.box(106, 102, 12, 112, 107, 60, P.oakDark, 'timber');
 
   // Carved diagonal knee braces at all four posts
   if (isHighDetail) {
     for (let i = 0; i < 8; i += 1) {
       const y = 94 + i;
-      g.box(14 + i, y, 13, 16 + i, y + 1, 16, P.oakMain);
-      g.box(103 - i, y, 13, 105 - i, y + 1, 16, P.oakMain);
-      g.box(14 + i, y, 57, 16 + i, y + 1, 60, P.oakMain);
-      g.box(103 - i, y, 57, 105 - i, y + 1, 60, P.oakMain);
-      g.box(9, y, 18 + i, 12, y + 1, 20 + i, P.oakMain);
-      g.box(9, y, 53 - i, 12, y + 1, 55 - i, P.oakMain);
-      g.box(107, y, 18 + i, 110, y + 1, 20 + i, P.oakMain);
-      g.box(107, y, 53 - i, 110, y + 1, 55 - i, P.oakMain);
+      g.box(14 + i, y, 13, 16 + i, y + 1, 16, P.oakMain, 'timber');
+      g.box(103 - i, y, 13, 105 - i, y + 1, 16, P.oakMain, 'timber');
+      g.box(14 + i, y, 57, 16 + i, y + 1, 60, P.oakMain, 'timber');
+      g.box(103 - i, y, 57, 105 - i, y + 1, 60, P.oakMain, 'timber');
+      g.box(9, y, 18 + i, 12, y + 1, 20 + i, P.oakMain, 'timber');
+      g.box(9, y, 53 - i, 12, y + 1, 55 - i, P.oakMain, 'timber');
+      g.box(107, y, 18 + i, 110, y + 1, 20 + i, P.oakMain, 'timber');
+      g.box(107, y, 53 - i, 110, y + 1, 55 - i, P.oakMain, 'timber');
     }
   }
 
   // Pitched timber roof truss gable & shingled awning slopes (ridge at z = 36, y = 121)
-  g.box(4, 119, 34, 115, 122, 38, P.oakDark);
+  g.box(4, 119, 34, 115, 122, 38, P.oakDark, 'timber');
   if (isHighDetail) {
-    g.box(4, 122, 35, 115, 123, 37, P.brassGold);
+    g.box(4, 122, 35, 115, 123, 37, P.brassGold, 'brass');
   }
 
   // End gable king posts & collar ties
   for (const gx of [9, 108]) {
-    g.box(gx, 107, 34, gx + 2, 119, 38, P.oakMain);
-    g.box(gx, 111, 20, gx + 2, 113, 52, P.oakMain);
+    g.box(gx, 107, 34, gx + 2, 119, 38, P.oakMain, 'timber');
+    g.box(gx, 111, 20, gx + 2, 113, 52, P.oakMain, 'timber');
   }
 
   // Sloped timber rafters + layered autumn terracotta roof shingles (front & rear pitches)
@@ -464,35 +464,35 @@ function sculptFourPostCanopyAndSignboard(g, isHighDetail) {
     const zRear = 35 - step;
     const shingle = isHighDetail && step % 3 === 0 ? P.roofShingleWarm : P.roofShingle;
     if (zFront <= 65) {
-      g.box(5, ry, zFront, 114, ry + 1, Math.min(65, zFront + stepInc - 1), shingle);
+      g.box(5, ry, zFront, 114, ry + 1, Math.min(65, zFront + stepInc - 1), shingle, 'tile');
       if (isHighDetail) {
         for (const rx of [10, 32, 59, 86, 108]) {
-          g.box(rx, ry - 2, zFront, rx + 2, ry - 1, zFront, P.oakDark);
+          g.box(rx, ry - 2, zFront, rx + 2, ry - 1, zFront, P.oakDark, 'timber');
         }
       }
     }
     if (zRear >= 7) {
-      g.box(5, ry, Math.max(7, zRear - stepInc + 1), 114, ry + 1, zRear, shingle);
+      g.box(5, ry, Math.max(7, zRear - stepInc + 1), 114, ry + 1, zRear, shingle, 'tile');
       if (isHighDetail) {
         for (const rx of [10, 32, 59, 86, 108]) {
-          g.box(rx, ry - 2, zRear, rx + 2, ry - 1, zRear, P.oakDark);
+          g.box(rx, ry - 2, zRear, rx + 2, ry - 1, zRear, P.oakDark, 'timber');
         }
       }
     }
   }
 
   // Front-center ceremonial tapping-festival wooden signboard (x = 34..85, y = 94..105, z = 59..63)
-  g.box(34, 94, 59, 85, 105, 62, P.oakDark);
-  g.box(36, 96, 61, 83, 103, 62, P.signFace);
+  g.box(34, 94, 59, 85, 105, 62, P.oakDark, 'timber');
+  g.box(36, 96, 61, 83, 103, 62, P.signFace, 'endgrain');
   if (isHighDetail) {
-    g.box(33, 94, 59, 35, 106, 63, P.ironDark);
-    g.box(84, 94, 59, 86, 106, 63, P.ironDark);
-    g.box(36, 95, 62, 37, 96, 63, P.brassGold);
-    g.box(82, 95, 62, 83, 96, 63, P.brassGold);
-    g.box(36, 103, 62, 37, 104, 63, P.brassGold);
-    g.box(82, 103, 62, 83, 104, 63, P.brassGold);
-    g.box(56, 105, 61, 63, 108, 63, P.copperWarm);
-    g.box(58, 108, 61, 61, 110, 63, P.brassGold);
+    g.box(33, 94, 59, 35, 106, 63, P.ironDark, 'iron');
+    g.box(84, 94, 59, 86, 106, 63, P.ironDark, 'iron');
+    g.box(36, 95, 62, 37, 96, 63, P.brassGold, 'brass');
+    g.box(82, 95, 62, 83, 96, 63, P.brassGold, 'brass');
+    g.box(36, 103, 62, 37, 104, 63, P.brassGold, 'brass');
+    g.box(82, 103, 62, 83, 104, 63, P.brassGold, 'brass');
+    g.box(56, 105, 61, 63, 108, 63, P.copperWarm, 'metal');
+    g.box(58, 108, 61, 61, 110, 63, P.brassGold, 'brass');
   }
 }
 

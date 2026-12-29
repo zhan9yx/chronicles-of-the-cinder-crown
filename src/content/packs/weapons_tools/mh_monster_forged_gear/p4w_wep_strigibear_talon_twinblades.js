@@ -105,7 +105,7 @@ function sculptSingleTalonBlade(g, angleRad, offsetX, offsetZ, flipV, liftFn) {
       if (dist > 3.1 || dist < 1.35) continue;
       const col = dist > 2.4 ? PAL.bronzeMid : PAL.bronzeDark;
       for (let dy = 0; dy <= 2; dy++) {
-        plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, baseY + dy, col, 'metallic_forged');
+        plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, baseY + dy, col, 'brass');
       }
     }
   }
@@ -122,12 +122,12 @@ function sculptSingleTalonBlade(g, angleRad, offsetX, offsetZ, flipV, liftFn) {
         const wrapPhase = Math.floor(u * 1.2 + v * 1.1) % 4;
         let col = PAL.hideAsh;
         if (u <= -20.5 || u >= -8.5) {
-          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v + vCenter, baseY + dy, PAL.bronzeMid, 'metallic_forged');
+          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v + vCenter, baseY + dy, PAL.bronzeMid, 'brass');
           continue;
         }
         if (wrapPhase === 0) col = PAL.hideStitch;
         else if (wrapPhase === 2) col = PAL.hideDark;
-        plotLocal(g, cx, cz, cosA, sinA, flipV, u, v + vCenter, baseY + dy, col);
+        plotLocal(g, cx, cz, cosA, sinA, flipV, u, v + vCenter, baseY + dy, col, 'fur');
       }
     }
   }
@@ -145,15 +145,15 @@ function sculptSingleTalonBlade(g, angleRad, offsetX, offsetZ, flipV, liftFn) {
         if (featherFan && dy === 0 && Math.abs(v) > 4.2) continue;
         if (!featherFan && Math.abs(v) <= 1.2 && dy >= 3 && u >= -5 && u <= -3) {
           // Amber owl-eye jewel set in the bolster centerpiece
-          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, baseY + dy, PAL.amberEye);
+          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, baseY + dy, PAL.amberEye, 'glaze');
         } else if (u <= -5.2 || Math.abs(v) <= 1.6) {
           const col = dy >= 3 ? PAL.bronzeMid : PAL.bronzeDark;
-          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, baseY + dy, col, 'metallic_forged');
+          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, baseY + dy, col, 'brass');
         } else {
           // Swept layered dusk owl-plumage collar vanes
           const tip = Math.abs(v) > 4.2 || u > -2.2;
           const col = tip ? PAL.featherTip : (Math.floor(u + v) % 2 === 0 ? PAL.featherMid : PAL.featherDeep);
-          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, baseY + dy, col);
+          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, baseY + dy, col, 'feather');
         }
       }
     }
@@ -189,18 +189,18 @@ function sculptSingleTalonBlade(g, angleRad, offsetX, offsetZ, flipV, liftFn) {
           if (frac > 0.88) col = ridgeBand === 0 ? PAL.boneIvory : PAL.boneMid;
           else if (ridgeBand === 0) col = PAL.boneDeep;
           else col = PAL.boneDark;
-          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, yPlot, col);
+          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, yPlot, col, 'plaster');
         } else if (frac >= 0.48 && frac < 0.60 && t > 0.08 && t < 0.86 && dy === thick - 1) {
           // Subtle moonlit-violet stealth rune fuller channel
           const isPulse = Math.floor(u) % 5 === 0;
           plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, yPlot, isPulse ? PAL.runePale : PAL.runeViolet, 'emissive_rune');
         } else if (frac <= 0.18) {
           // Razor moonlit steel cutting edge
-          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, yPlot, PAL.steelEdge, 'metallic_forged');
+          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, yPlot, PAL.steelEdge, 'forged_metal');
         } else {
           // Quenched midnight-steel blade bevel
           const col = frac < 0.36 ? PAL.steelMid : PAL.steelDark;
-          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, yPlot, col, 'metallic_forged');
+          plotLocal(g, cx, cz, cosA, sinA, flipV, u, v, yPlot, col, 'forged_metal');
         }
       }
     }
@@ -212,7 +212,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' ? idOrCtx : (ctx.id || id);
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = grid(W, H, D, VS);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
+  _w7CraftPaint(g);
 
   // Blade A: resting flat on the ground plane (y = 0) at +28 deg
   sculptSingleTalonBlade(g, (28 * Math.PI) / 180, -1, 1, false, () => 0);
@@ -243,7 +246,7 @@ function _w7CraftPaint(g, defaultPreset = 'fur') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

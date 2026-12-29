@@ -53,7 +53,7 @@ export const spec = Object.freeze({
     'brass',
     'iron',
     'fabric',
-    'crystal',
+    'emissive_rune',
   ]),
   homelandMeta: Object.freeze({
     zoneKey: 'harbor_isles',
@@ -184,7 +184,7 @@ export function build(id = entryId, ctx = {}) {
         const isRim = od > r - 1.6;
         const isMoss = y <= 7 && isRim && ((dx * 5 + dz * 7 + y * 3) & 7) === 0;
         const fn = isMoss ? pal.seaMoss : (y <= 3 ? pal.coralDark : (isRim ? pal.coralLight : pal.coralMid));
-        setV(g, CX + dx, y, CZ + dz, fn, 1);
+        setV(g, CX + dx, y, CZ + dz, fn, isMoss ? 'foliage' : 'ashlar');
       }
     }
   }
@@ -202,7 +202,8 @@ export function build(id = entryId, ctx = {}) {
         for (let dx = -rx; dx <= rx; dx += 1) {
           if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) + (dz * dz) / (rz * rz) <= 1.0) {
             if (by + dy >= 0) {
-              setV(g, bx + dx, by + dy, bz + dz, (dy > 1 && ((dx + dz) & 3) === 0) ? pal.seaMoss : pal.reefRock, 1);
+              const isMoss = dy > 1 && ((dx + dz) & 3) === 0;
+              setV(g, bx + dx, by + dy, bz + dz, isMoss ? pal.seaMoss : pal.reefRock, isMoss ? 'foliage' : 'stone');
             }
           }
         }
@@ -214,8 +215,8 @@ export function build(id = entryId, ctx = {}) {
     const rr = 3.5 + ring * 1.4;
     for (let i = 0; i < 24; i += 1) {
       const a = (i / 24) * Math.PI * 2;
-      setV(g, CX - 13 + Math.cos(a) * rr, 10 + (ring === 0 ? 2 : 1), CZ + 14 + Math.sin(a) * rr, pal.hempRope, 1);
-      setV(g, CX - 13 + Math.cos(a) * rr, 10, CZ + 14 + Math.sin(a) * rr, pal.hempRope, 1);
+      setV(g, CX - 13 + Math.cos(a) * rr, 10 + (ring === 0 ? 2 : 1), CZ + 14 + Math.sin(a) * rr, pal.hempRope, 'fabric');
+      setV(g, CX - 13 + Math.cos(a) * rr, 10, CZ + 14 + Math.sin(a) * rr, pal.hempRope, 'fabric');
     }
   }
 
@@ -231,33 +232,33 @@ export function build(id = entryId, ctx = {}) {
         const isEdge = Math.abs(dx) >= hw - 1 || Math.abs(dz) >= hd - 1;
         const isTideNotch = Math.abs(dx) === hw && (y === 28 || y === 40 || y === 52 || y === 64 || y === 76);
         if (isTideNotch) {
-          setV(g, CX + dx, y, CZ + dz, pal.bronzeGold, 'metallic_forged');
+          setV(g, CX + dx, y, CZ + dz, pal.bronzeGold, 'brass');
         } else {
           const fn = isEdge ? pal.coralLight : pal.coralMid;
-          setV(g, CX + dx, y, CZ + dz, fn, 1);
+          setV(g, CX + dx, y, CZ + dz, fn, 'ashlar');
         }
       }
     }
   }
   // Stepped stone cornice cap & bronze collar atop stele (y = 84..90)
-  fillBox(g, CX - 10, 84, CZ - 8, CX + 10, 86, CZ + 8, pal.coralDark, 1);
-  fillBox(g, CX - 11, 87, CZ - 9, CX + 11, 89, CZ + 9, pal.coralLight, 1);
-  fillBox(g, CX - 9, 90, CZ - 7, CX + 9, 91, CZ + 7, pal.verdigris, 'metallic_forged');
+  fillBox(g, CX - 10, 84, CZ - 8, CX + 10, 86, CZ + 8, pal.coralDark, 'ashlar');
+  fillBox(g, CX - 11, 87, CZ - 9, CX + 11, 89, CZ + 9, pal.coralLight, 'ashlar');
+  fillBox(g, CX - 9, 90, CZ - 7, CX + 9, 91, CZ + 7, pal.verdigris, 'brass');
 
   // 3. Full 3D Verdigris-Patinated Bronze Ship Anchor bolted onto Front (+Z) Stele Face (y = 22..76)
   const az = CZ + 9;
   // Vertical anchor shank & crown block
-  fillBox(g, CX - 2, 26, az - 1, CX + 2, 72, az + 2, pal.verdigris, 'metallic_forged');
-  fillBox(g, CX - 1, 28, az + 2, CX + 1, 70, az + 2, pal.bronzeGold, 'metallic_forged');
+  fillBox(g, CX - 2, 26, az - 1, CX + 2, 72, az + 2, pal.verdigris, 'brass');
+  fillBox(g, CX - 1, 28, az + 2, CX + 1, 70, az + 2, pal.bronzeGold, 'brass');
   // Upper horizontal bronze anchor stock bar (y = 63..67)
-  fillBox(g, CX - 13, 63, az, CX + 13, 66, az + 3, pal.bronzeDark, 'metallic_forged');
-  fillBox(g, CX - 14, 62, az, CX - 12, 67, az + 3, pal.bronzeGold, 'metallic_forged');
-  fillBox(g, CX + 12, 62, az, CX + 14, 67, az + 3, pal.bronzeGold, 'metallic_forged');
+  fillBox(g, CX - 13, 63, az, CX + 13, 66, az + 3, pal.bronzeDark, 'brass');
+  fillBox(g, CX - 14, 62, az, CX - 12, 67, az + 3, pal.bronzeGold, 'brass');
+  fillBox(g, CX + 12, 62, az, CX + 14, 67, az + 3, pal.bronzeGold, 'brass');
   // Top wrought-iron shackle ring (y = 72..78)
   for (let i = 0; i < 20; i += 1) {
     const a = (i / 20) * Math.PI * 2;
-    setV(g, CX + Math.cos(a) * 3.5, 75 + Math.sin(a) * 3.5, az + 1, pal.wroughtIron, 'metallic_forged');
-    setV(g, CX + Math.cos(a) * 3.5, 75 + Math.sin(a) * 3.5, az + 2, pal.wroughtIron, 'metallic_forged');
+    setV(g, CX + Math.cos(a) * 3.5, 75 + Math.sin(a) * 3.5, az + 1, pal.wroughtIron, 'iron');
+    setV(g, CX + Math.cos(a) * 3.5, 75 + Math.sin(a) * 3.5, az + 2, pal.wroughtIron, 'iron');
   }
   // Curved anchor arms & flared triangular flukes sweeping outward at y = 24..44
   strand(
@@ -271,12 +272,12 @@ export function build(id = entryId, ctx = {}) {
     ],
     pal.verdigris,
     2.2,
-    'metallic_forged'
+    'brass'
   );
   // Fluke arrowheads at both tips
   for (const s of [-1, 1]) {
-    fillBox(g, CX + s * 13 - 2, 38, az, CX + s * 13 + 2, 43, az + 3, pal.bronzeGold, 'metallic_forged');
-    fillBox(g, CX + s * 14 - 1, 43, az, CX + s * 14 + 1, 46, az + 2, pal.verdigris, 'metallic_forged');
+    fillBox(g, CX + s * 13 - 2, 38, az, CX + s * 13 + 2, 43, az + 3, pal.bronzeGold, 'brass');
+    fillBox(g, CX + s * 14 - 1, 43, az, CX + s * 14 + 1, 46, az + 2, pal.verdigris, 'brass');
   }
   // Short iron mooring chain draping from anchor shackle down to east plinth lug
   if (!isLod1) {
@@ -290,30 +291,30 @@ export function build(id = entryId, ctx = {}) {
       ],
       pal.wroughtIron,
       1.2,
-      'metallic_forged'
+      'iron'
     );
   }
 
   // 4. Rear (-Z) recessed bronze compass rose plaque on stele back
-  fillBox(g, CX - 5, 48, CZ - 9, CX + 5, 58, CZ - 7, pal.bronzeDark, 'metallic_forged');
-  fillBox(g, CX - 3, 50, CZ - 10, CX + 3, 56, CZ - 9, pal.bronzeGold, 'metallic_forged');
+  fillBox(g, CX - 5, 48, CZ - 9, CX + 5, 58, CZ - 7, pal.bronzeDark, 'brass');
+  fillBox(g, CX - 3, 50, CZ - 10, CX + 3, 56, CZ - 9, pal.bronzeGold, 'brass');
 
   // 5. Crown Wrought-Iron & Bronze Harbor Storm-Lantern Beacon (y = 91..114)
-  fillBox(g, CX - 6, 91, CZ - 6, CX + 6, 93, CZ + 6, pal.wroughtIron, 'metallic_forged');
+  fillBox(g, CX - 6, 91, CZ - 6, CX + 6, 93, CZ + 6, pal.wroughtIron, 'iron');
   // Four corner iron lantern stanchions
   for (const sx of [-5, 5]) {
     for (const sz of [-5, 5]) {
-      fillBox(g, CX + sx, 93, CZ + sz, CX + sx, 105, CZ + sz, pal.wroughtIron, 'metallic_forged');
+      fillBox(g, CX + sx, 93, CZ + sz, CX + sx, 105, CZ + sz, pal.wroughtIron, 'iron');
     }
   }
   // Glowing warm amber beacon lantern core
   fillBox(g, CX - 3, 94, CZ - 3, CX + 3, 104, CZ + 3, pal.beaconAmber, 'emissive_rune');
   fillBox(g, CX - 2, 96, CZ - 2, CX + 2, 102, CZ + 2, pal.beaconCore, 'emissive_rune');
   // Stepped verdigris storm-lantern hood & bronze finial
-  fillBox(g, CX - 7, 105, CZ - 7, CX + 7, 107, CZ + 7, pal.verdigris, 'metallic_forged');
-  fillBox(g, CX - 5, 108, CZ - 5, CX + 5, 109, CZ + 5, pal.bronzeDark, 'metallic_forged');
-  fillBox(g, CX - 3, 110, CZ - 3, CX + 3, 111, CZ + 3, pal.verdigris, 'metallic_forged');
-  fillBox(g, CX - 1, 112, CZ - 1, CX + 1, 114, CZ + 1, pal.bronzeGold, 'metallic_forged');
+  fillBox(g, CX - 7, 105, CZ - 7, CX + 7, 107, CZ + 7, pal.verdigris, 'brass');
+  fillBox(g, CX - 5, 108, CZ - 5, CX + 5, 109, CZ + 5, pal.bronzeDark, 'brass');
+  fillBox(g, CX - 3, 110, CZ - 3, CX + 3, 111, CZ + 3, pal.verdigris, 'brass');
+  fillBox(g, CX - 1, 112, CZ - 1, CX + 1, 114, CZ + 1, pal.bronzeGold, 'brass');
 
   ctx?.inspectGrid?.(g, 'root');
 

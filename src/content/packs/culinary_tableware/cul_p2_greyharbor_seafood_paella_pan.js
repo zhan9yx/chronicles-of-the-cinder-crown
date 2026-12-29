@@ -36,6 +36,8 @@ export const atomicSpec = Object.freeze({
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(70, 26, 60, spec.voxelSizeMeters);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
   const cx = 35;
   const cz = 30;
 
@@ -58,7 +60,7 @@ export function build(id = entryId, ctx = {}) {
       [10, 28],
     ],
     iron,
-    'hammered_iron',
+    'iron',
   );
 
   // Raised flared rolled rim lip around the outer perimeter
@@ -66,7 +68,7 @@ export function build(id = entryId, ctx = {}) {
     const th = (a / 160) * Math.PI * 2;
     const rx = cx + Math.cos(th) * 27.6;
     const rz = cz + Math.sin(th) * 27.6;
-    g.ellipsoid(rx, 10.5, rz, 1.1, 0.9, 1.1, iron, 'hammered_iron');
+    g.ellipsoid(rx, 10.5, rz, 1.1, 0.9, 1.1, iron, 'iron');
   }
 
   // Two curved riveted loop handles on -X and +X sides with brass rivets
@@ -85,12 +87,12 @@ export function build(id = entryId, ctx = {}) {
       ],
       iron,
       1.15,
-      'hammered_iron',
+      'iron',
     );
     // Rivet flange pads and proud brass rivets on the outer handle mounts
     for (const z of [22, 38]) {
-      g.ellipsoid(X(26.8), 8.5, z, 1.5, 1.4, 1.6, iron, 'hammered_iron');
-      g.ellipsoid(X(28.0), 10.4, z, 1.35, 1.25, 1.35, brass, 'hammered_iron');
+      g.ellipsoid(X(26.8), 8.5, z, 1.5, 1.4, 1.6, iron, 'iron');
+      g.ellipsoid(X(28.0), 10.4, z, 1.35, 1.25, 1.35, brass, 'iron');
     }
   }
 

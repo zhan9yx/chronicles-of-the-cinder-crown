@@ -6,12 +6,12 @@
  *
  * Sculpted at 8mm voxel resolution (<= 0.010m, ~0.95m x 0.76m heavy windlass arbalest resting
  * naturally on Y = 0 via its front iron stirrup, trigger guard, and stock heel — NO welded base):
- *  - Curved volcanic lava-tortoise-shell composite prod inlaid with glowing magma-fissure veins
- *    (`emissive_rune`) and bound with forged-iron clamp bands (`metallic_forged`).
- *  - Glossy obsidian bolt-flight track (`iridescent_scale`) with recessed heat-storing rune
- *    channel, seated magma-tipped siege quarrel, and continuous 2x2 braided steel bowstring.
+ *  - Curved volcanic lava-tortoise-shell composite prod inlaid with glowing ember-fissure veins
+ *    (`emissive_rune`) and bound with forged-iron clamp bands (`forged_metal`).
+ *  - Glossy obsidian bolt-flight track (`scale`) with recessed heat-storing rune
+ *    channel, seated ember-tipped siege quarrel, and continuous 2x2 braided steel bowstring.
  *  - Forged-iron windlass gear drum & twin winding cranks, riveted trigger lockbox, stitched
- *    leather shoulder stock & cheek guard, and front forged-iron cocking stirrup.
+ *    leather shoulder stock & cheek guard (`fur`), charred-oak tiller (`timber`), and brass trim (`brass`).
  */
 
 import {
@@ -30,8 +30,11 @@ const DIM_Y = 38;  // 0.304m grid span
 const DIM_Z = 104; // 0.832m grid span
 const CZ = 52;
 
-const MAT_METAL = 'metallic_forged';
-const MAT_OBSIDIAN = 'iridescent_scale';
+const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_SCALE = 'scale';
+const MAT_TIMBER = 'timber';
+const MAT_FUR = 'fur';
 const MAT_GLOW = 'emissive_rune';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
@@ -154,18 +157,18 @@ function buildMoltenshellArbalest(g, lodLevel) {
         const isButtPad = x <= 7;
         const isCheekPad = x >= 12 && x <= 28 && y >= yTop - 3;
         if (isButtPad) {
-          g.set(x, y, CZ + dz, (y % 3 === 0) ? leatherDark : leatherMid);
+          g.set(x, y, CZ + dz, (y % 3 === 0) ? leatherDark : leatherMid, MAT_FUR);
         } else if (isCheekPad) {
           const isStitch = lodLevel === 0 && y === yTop - 3 && x % 3 === 0;
-          g.set(x, y, CZ + dz, isStitch ? leatherStitch : ((x % 4 === 0) ? leatherDark : leatherMid));
+          g.set(x, y, CZ + dz, isStitch ? leatherStitch : ((x % 4 === 0) ? leatherDark : leatherMid), MAT_FUR);
         } else {
-          g.set(x, y, CZ + dz, (Math.abs(dz) === hw) ? stockDark : stockWood);
+          g.set(x, y, CZ + dz, (Math.abs(dz) === hw) ? stockDark : stockWood, MAT_TIMBER);
         }
       }
     }
   }
   // Brass butt-plate heel cap resting flush on Y = 0
-  g.box(4, 0, CZ - 2, 6, 3, CZ + 2, bronzeRivet, MAT_METAL);
+  g.box(4, 0, CZ - 2, 6, 3, CZ + 2, bronzeRivet, MAT_BRASS);
 
   // Forged-iron trigger lockbox, roller nut & trigger guard resting on Y = 0 (x = 36..58)
   g.box(36, 9, CZ - 4, 56, 18, CZ + 4, ironBlack, MAT_METAL);
@@ -195,7 +198,7 @@ function buildMoltenshellArbalest(g, lodLevel) {
     for (let dx = -3; dx <= 3; dx++) {
       for (let dy = -3; dy <= 3; dy++) {
         if (dx * dx + dy * dy <= 10) {
-          g.set(33 + dx, 21 + dy, CZ + sgn * 7, (dx === 0 || dy === 0) ? bronzeRivet : steelSatin, MAT_METAL);
+          g.set(33 + dx, 21 + dy, CZ + sgn * 7, (dx === 0 || dy === 0) ? bronzeRivet : steelSatin, (dx === 0 || dy === 0) ? MAT_BRASS : MAT_METAL);
         }
       }
     }
@@ -211,8 +214,8 @@ function buildMoltenshellArbalest(g, lodLevel) {
       1.05,
       MAT_METAL
     );
-    g.box(26, 28, CZ + sgn * 10, 28, 30, CZ + sgn * 14, leatherMid);
-    g.box(26, 28, CZ + sgn * 14, 28, 30, CZ + sgn * 14, bronzeRivet, MAT_METAL);
+    g.box(26, 28, CZ + sgn * 10, 28, 30, CZ + sgn * 14, leatherMid, MAT_FUR);
+    g.box(26, 28, CZ + sgn * 14, 28, 30, CZ + sgn * 14, bronzeRivet, MAT_BRASS);
   }
 
   // ---------------------------------------------------------------------------
@@ -221,13 +224,13 @@ function buildMoltenshellArbalest(g, lodLevel) {
   // Tiller body & glossy obsidian upper flight deck (x = 56..106)
   for (let x = 56; x <= 106; x++) {
     // Lower iron-strapped charred-oak tiller belly (y = 10..15)
-    g.box(x, 10, CZ - 4, x, 15, CZ + 4, (x % 8 === 0) ? ironForged : stockWood, (x % 8 === 0) ? MAT_METAL : undefined);
+    g.box(x, 10, CZ - 4, x, 15, CZ + 4, (x % 8 === 0) ? ironForged : stockWood, (x % 8 === 0) ? MAT_METAL : MAT_TIMBER);
     // Gleaming beveled obsidian flight deck (y = 16..19, z = CZ-5..CZ+5)
-    g.box(x, 16, CZ - 5, x, 19, CZ + 5, (x % 4 === 0) ? obsidianSheen : obsidianBlack, MAT_OBSIDIAN);
+    g.box(x, 16, CZ - 5, x, 19, CZ + 5, (x % 4 === 0) ? obsidianSheen : obsidianBlack, MAT_SCALE);
     // Brass side studs along obsidian rail
     if (lodLevel === 0 && x % 10 === 0) {
-      g.set(x, 17, CZ - 5, bronzeRivet, MAT_METAL);
-      g.set(x, 17, CZ + 5, bronzeRivet, MAT_METAL);
+      g.set(x, 17, CZ - 5, bronzeRivet, MAT_BRASS);
+      g.set(x, 17, CZ + 5, bronzeRivet, MAT_BRASS);
     }
   }
   // Carve recessed central bolt-flight channel (y = 18..19, z = CZ-2..CZ+2)
@@ -242,7 +245,7 @@ function buildMoltenshellArbalest(g, lodLevel) {
   // Heavy siege quarrel (bolt) seated in the rune groove (x = 49..112, y = 19..20)
   g.box(49, 19, CZ, 106, 20, CZ, ironForged, MAT_METAL);
   // Crimson-bronze fletching fins at rear of bolt (x = 50..57)
-  g.box(50, 20, CZ - 1, 56, 22, CZ + 1, bronzeRivet, MAT_METAL);
+  g.box(50, 20, CZ - 1, 56, 22, CZ + 1, bronzeRivet, MAT_BRASS);
   // Glowing molten-core siege broadhead at bolt tip (x = 106..113)
   g.box(106, 18, CZ - 2, 109, 21, CZ + 2, steelBright, MAT_METAL);
   g.box(108, 19, CZ - 1, 112, 20, CZ + 1, magmaGold, MAT_GLOW);
@@ -277,21 +280,21 @@ function buildMoltenshellArbalest(g, lodLevel) {
         for (let y = y0; y <= y1; y++) {
           if ((x === x0 || x === x1) && (y === y0 || y === y1)) continue;
           if (isIronClamp) {
-            g.set(x, y, z, (x === x1 || y === y1) ? bronzeRivet : ironForged, MAT_METAL);
+            g.set(x, y, z, (x === x1 || y === y1) ? bronzeRivet : ironForged, (x === x1 || y === y1) ? MAT_BRASS : MAT_METAL);
           } else if (isLavaFissure && (x === x1 || y === y1 || y === y0)) {
             g.set(x, y, z, (s % 14 === 0) ? magmaGold : magmaRed, MAT_GLOW);
           } else {
             // Layered volcanic basalt tortoise-shell carapace plates
             const isRidge = y === y1 || x === x1;
             const col = isRidge ? shellRidge : ((x + y + s) % 3 === 0 ? shellChar : shellBasalt);
-            g.set(x, y, z, col);
+            g.set(x, y, z, col, MAT_SCALE);
           }
         }
       }
 
       // Sculpted volcanic carapace dorsal spurs along front face of prod
       if (lodLevel < 2 && (s === 18 || s === 33)) {
-        g.box(x1, 16, z - 1, x1 + 3, 19, z + 1, shellRidge);
+        g.box(x1, 16, z - 1, x1 + 3, 19, z + 1, shellRidge, MAT_SCALE);
         g.set(x1 + 2, 18, z, magmaOrange, MAT_GLOW);
       }
     }
@@ -299,7 +302,7 @@ function buildMoltenshellArbalest(g, lodLevel) {
     // Forged-steel prod-tip nock cap (z = CZ + sgn * 48)
     const tipZ = CZ + sgn * 47;
     g.box(74, 15, tipZ - 1, 78, 19, tipZ + 1, steelBright, MAT_METAL);
-    g.set(73, 17, tipZ, bronzeRivet, MAT_METAL);
+    g.set(73, 17, tipZ, bronzeRivet, MAT_BRASS);
   }
 
   // Continuous taut braided steel bowstring (2x2 thick so LOD1 `lodStep: 2` NEVER breaks!)
@@ -345,6 +348,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
   buildMoltenshellArbalest(g, lod);
   ctx.inspectGrid?.(g, 'root');
 

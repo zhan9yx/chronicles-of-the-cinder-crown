@@ -169,7 +169,7 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'ashlar') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -289,15 +289,15 @@ export function build(ctx = {}) {
 
   // Front Brass Drain Spigot & Cross-Spoke Valve Wheel (x = 24, y = 19..22, z = 60..69)
   clampBox(g, 21, 17, 60, 27, 23, 62, P.brassDark, 'forged_metal');
-  clampBox(g, 20, 16, 61, 22, 17, 61, P.verdigrisPatina);
-  clampBox(g, 26, 16, 61, 28, 17, 61, P.slagAmber);
+  clampBox(g, 20, 16, 61, 22, 17, 61, P.verdigrisPatina, 'brass');
+  clampBox(g, 26, 16, 61, 28, 17, 61, P.slagAmber, 'metal');
   clampBox(g, 23, 19, 62, 25, 21, 68, P.brassBright, 'forged_metal');
   clampBox(g, 23, 17, 67, 25, 19, 68, P.brassMid, 'forged_metal');
   // Valve stem & red-bronze wheel atop spigot
   clampBox(g, 24, 22, 65, 24, 25, 65, P.ironMid, 'forged_metal');
   clampBox(g, 21, 25, 63, 27, 26, 67, P.brassBright, 'forged_metal');
   // Small carved basalt oil-drip catch bowl directly underneath spigot (y = 0..7, z = 63..70)
-  clampBox(g, 19, 0, 63, 29, 7, 70, P.basaltBody);
+  clampBox(g, 19, 0, 63, 29, 7, 70, P.basaltBody, 'ashlar');
   g.clearBox(21, 3, 65, 27, 8, 68);
 
   // =========================================================================
@@ -347,8 +347,8 @@ export function build(ctx = {}) {
     clampBox(g, tx, 49, 34, tx + 1, 51, 38, P.ironDark, 'forged_metal');
   }
   // Hanging heavy forging hammer at x = 104
-  clampBox(g, 104, 54, 36, 104, 63, 36, P.timberHandle);
-  clampBox(g, 104, 64, 36, 104, 67, 36, P.timberGrip);
+  clampBox(g, 104, 54, 36, 104, 63, 36, P.timberHandle, 'timber');
+  clampBox(g, 104, 64, 36, 104, 67, 36, P.timberGrip, 'timber');
   clampBox(g, 102, 51, 33, 106, 55, 39, P.ironDark, 'forged_metal');
 
   // =========================================================================

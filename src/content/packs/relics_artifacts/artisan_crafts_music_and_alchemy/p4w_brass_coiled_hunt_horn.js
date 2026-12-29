@@ -39,8 +39,11 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'brass';
+const MAT_FORGED = 'brass';
+const MAT_SILVER = 'forged_metal';
+const MAT_LEATHER = 'fur';
+const MAT_CORD = 'silk';
 
 // 21 阶锤纹黄铜、古铜内膛、红铜接箍、镀银吹嘴、赤褐鞍革与森绿挂绳色板（全整数 RGB）
 const PAL = Object.freeze({
@@ -118,7 +121,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // 网格尺寸：X=54 (0.675m), Y=48 (0.60m), Z=32 (0.40m)
-  const g = _w7CraftPaint(grid(54, 48, 32, VS));
+  const g = grid(54, 48, 32, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
+  _w7CraftPaint(g, 'metal');
   const cx = 22;
   const cy = 20;
   const cz = 14;
@@ -182,7 +188,7 @@ export function build(idOrCtx = {}, maybeCtx) {
               : dz >= 0
               ? PAL.leatherTan
               : PAL.leatherRusset;
-            setSafe(g, vx, vy, vz, lCol, MAT_SOLID);
+            setSafe(g, vx, vy, vz, lCol, isStitch ? MAT_CORD : MAT_LEATHER);
           } else {
             // 锤纹黄铜管身：自然高光与微锤纹变化
             const hammer = ((vx * 3 + vy * 5 + vz * 7) & 7) === 0;
@@ -262,8 +268,11 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isInterior = rs === 0 && u > 0.25;
 
         let col = PAL.brassMid;
+        let mat = MAT_FORGED;
         if (isRim) {
-          col = k % 3 === 0 ? PAL.silverRim : PAL.brassHighlight;
+          const isSilver = k % 3 === 0;
+          col = isSilver ? PAL.silverRim : PAL.brassHighlight;
+          mat = isSilver ? MAT_SILVER : MAT_FORGED;
         } else if (isGarland) {
           col = (k + s) % 4 === 0 ? PAL.copperBright : PAL.brassBright;
         } else if (isInterior) {
@@ -271,7 +280,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else {
           col = cp > 0.2 ? PAL.brassHighlight : cp < -0.3 ? PAL.brassDeep : PAL.brassMid;
         }
-        setSafe(g, vx, vy, vz, col, MAT_FORGED);
+        setSafe(g, vx, vy, vz, col, mat);
       }
     }
     // 咽喉根部（u < 0.15）实心过渡防任何缝隙
@@ -297,7 +306,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     ],
     (seg, t) => (seg === 0 ? 1.5 - t * 0.25 : 1.25 + t * 0.15),
     (x, y, z, seg, t) => (seg === 1 && t > 0.55 ? PAL.silverMid : PAL.brassBright),
-    MAT_FORGED
+    (x, y, z, seg, t) => (seg === 1 && t > 0.55 ? MAT_SILVER : MAT_FORGED)
   );
   // 镀银杯形吹嘴喇叭唇口
   const cupPts = [
@@ -309,7 +318,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     cupPts,
     (seg, t) => 1.3 + t * 1.15,
     (x, y, z, seg, t) => (t > 0.7 ? PAL.silverRim : t > 0.35 ? PAL.silverMid : PAL.silverDark),
-    MAT_FORGED
+    MAT_SILVER
   );
 
   // ---------------------------------------------------------------------------
@@ -333,7 +342,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     cordPts,
     0.85,
     (x, y, z, seg) => (seg % 4 === 0 ? PAL.cordGold : seg % 2 === 0 ? PAL.cordGreen : PAL.cordDeep),
-    MAT_SOLID
+    (x, y, z, seg) => (seg % 4 === 0 ? MAT_FORGED : MAT_CORD)
   );
   // 挂绳收束金穗结（紧贴右侧撑柱处）
   const [knX, knY, knZ] = coilPoint(0.28);
@@ -345,7 +354,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     ],
     (seg, t) => (t < 0.3 ? 1.2 : 1.5 - t * 0.4),
     (x, y, z, seg, t) => (t > 0.45 ? PAL.cordGold : t > 0.25 ? PAL.cordTrim : PAL.cordLight),
-    MAT_SOLID
+    (x, y, z, seg, t) => (t > 0.45 ? MAT_FORGED : MAT_CORD)
   );
 
   // 清除任何潜在孤立悬浮体素，确保 100% 连通
@@ -367,7 +376,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

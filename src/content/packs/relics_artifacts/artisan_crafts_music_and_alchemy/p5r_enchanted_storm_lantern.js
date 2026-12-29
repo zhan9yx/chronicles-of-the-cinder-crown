@@ -5,7 +5,7 @@
  * 结构包含：贴地厚重防风锻铜八角灯座（y=0 稳固着地）、四根镂空护笼锻铜秘银灯柱与防风透光灯壁、
  * 经 g.clear() 精准挖空的透空灯腔与中央多棱蓝金附魔电弧晶芯（配秘银聚焦爪与弧形电纹），
  * 顶部通风尖顶烟帽（含镂空排气槽）与拱形锻铜皮裹提环，
- * 善用 metallic_forged、emissive_rune、translucent_crystal 与 glass_window，保证 6-连通稳固落地。
+ * 善用 forged_metal、emissive_rune、glass 与 glass_window，保证 6-连通稳固落地。
  */
 
 import {
@@ -41,21 +41,21 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'forged_metal';
+const MAT_FORGED = 'brass';
 const MAT_EMISSIVE = 'emissive_rune';
-const MAT_CRYSTAL = 'translucent_crystal';
-const MAT_GLASS = 'glass_window';
+const MAT_CRYSTAL = 'glass';
+const MAT_GLASS = 'glass';
 
 // 20 阶防风锻铜、秘银灯架、蓝金附魔电弧晶芯、风暴灯玻与皮裹提手色板（全整数 RGB）
 const PAL = Object.freeze({
-  // 防风锻铜灯座与尖顶烟帽（metallic_forged）
+  // 防风锻铜灯座与尖顶烟帽（forged_metal）
   bronzeSpec: 0xf5c878,
   bronzeBright: 0xd99b43,
   bronzeMid: 0xa66a24,
   bronzeDark: 0x6b4014,
   bronzeDeep: 0x3d220a,
-  // 秘银护笼与符文镶环（metallic_forged）
+  // 秘银护笼与符文镶环（forged_metal）
   mithrilSpec: 0xf0f6ff,
   mithrilBright: 0xc4d4eb,
   mithrilMid: 0x8296b5,
@@ -387,7 +387,7 @@ function buildVentilatedCapAndHandle(g, cx, cz) {
           if (Math.hypot(ox, oy, oz) > thick) continue;
           if (isLeatherGrip) {
             const band = ((Math.round(px) & 1) === 0);
-            setV(g, px + ox, py + oy, cz + oz, band ? PAL.leatherWarm : PAL.leatherDark, MAT_SOLID);
+            setV(g, px + ox, py + oy, cz + oz, band ? PAL.leatherWarm : PAL.leatherDark, 'fur');
           } else {
             const col = oy > 0 ? PAL.bronzeSpec : PAL.bronzeMid;
             setV(g, px + ox, py + oy, cz + oz, col, MAT_FORGED);
@@ -403,6 +403,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = _w7CraftPaint(grid(40, 62, 40, VS));
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
   const cx = 20;
   const cz = 20;
 
@@ -443,7 +445,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

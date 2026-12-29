@@ -257,48 +257,48 @@ export function build(id = entryId, ctx = {}) {
   };
 
   // 1. Anti-damp dressed-stone & walnut kickplate plinth flush on Y = 0
-  g.box(4, 0, 5, 110, 4, 37, pal.stoneDark);
-  g.box(5, 1, 6, 109, 4, 36, pal.stoneMid);
-  g.box(4, 4, 5, 110, 7, 37, pal.walnutDark);
+  g.box(4, 0, 5, 110, 4, 37, pal.stoneDark, 'ashlar');
+  g.box(5, 1, 6, 109, 4, 36, pal.stoneMid, 'ashlar');
+  g.box(4, 4, 5, 110, 7, 37, pal.walnutDark, 'timber');
   // Brass front corner kick-plates
-  g.box(4, 1, 36, 9, 4, 38, pal.brassDeep);
-  g.box(105, 1, 36, 110, 4, 38, pal.brassDeep);
+  g.box(4, 1, 36, 9, 4, 38, pal.brassDeep, 'brass');
+  g.box(105, 1, 36, 110, 4, 38, pal.brassDeep, 'brass');
 
   // 2. Heavy walnut counter carcass (gy = 7..47)
-  g.box(5, 7, 6, 109, 47, 36, pal.walnutMain);
+  g.box(5, 7, 6, 109, 47, 36, pal.walnutMain, 'timber');
   // Recessed rear interior bays genuinely hollowed via clearBox (zero baked dossiers!)
   // West two-tier dossier bay (gx = 11..37)
   g.clearBox(11, 8, 6, 37, 34, 24);
-  g.box(11, 8, 6, 37, 10, 24, pal.walnutInner);
-  g.box(11, 21, 7, 37, 23, 24, pal.walnutInner);
+  g.box(11, 8, 6, 37, 10, 24, pal.walnutInner, 'timber');
+  g.box(11, 21, 7, 37, 23, 24, pal.walnutInner, 'timber');
   // East two-tier dossier bay (gx = 77..103)
   g.clearBox(77, 8, 6, 103, 34, 24);
-  g.box(77, 8, 6, 103, 10, 24, pal.walnutInner);
-  g.box(77, 21, 7, 103, 23, 24, pal.walnutInner);
+  g.box(77, 8, 6, 103, 10, 24, pal.walnutInner, 'timber');
+  g.box(77, 21, 7, 103, 23, 24, pal.walnutInner, 'timber');
   // Central teller knee-well recess (gx = 41..73)
   g.clearBox(41, 4, 5, 73, 34, 24);
 
   // Rear upper row of three flush-fitted walnut ledger drawers with brass cup pulls (gy = 36..45)
   for (const [dx0, dx1] of [[10, 38], [41, 73], [76, 104]]) {
-    g.box(dx0, 36, 5, dx1, 45, 7, pal.walnutDark);
-    g.box(dx0 + 1, 37, 5, dx1 - 1, 44, 6, pal.walnutLight);
+    g.box(dx0, 36, 5, dx1, 45, 7, pal.walnutDark, 'timber');
+    g.box(dx0 + 1, 37, 5, dx1 - 1, 44, 6, pal.walnutLight, 'timber');
     const midX = Math.round((dx0 + dx1) * 0.5);
-    g.box(midX - 3, 40, 4, midX + 3, 42, 6, pal.brassDeep);
-    g.box(midX - 2, 40, 4, midX + 2, 41, 5, pal.brassGold);
+    g.box(midX - 3, 40, 4, midX + 3, 42, 6, pal.brassDeep, 'brass');
+    g.box(midX - 2, 40, 4, midX + 2, 41, 5, pal.brassGold, 'brass');
   }
 
   // 3. Front client-facing coffered walnut paneling, fluted pilasters & brass guild crest
   // Four vertical fluted walnut pilasters with brass capitals
   for (const px0 of [6, 36, 73, 103]) {
-    g.box(px0, 7, 35, px0 + 5, 47, 38, pal.walnutDark);
-    g.box(px0 + 1, 9, 36, px0 + 4, 45, 38, pal.walnutLight);
-    g.box(px0, 43, 35, px0 + 5, 46, 38, pal.brassDeep);
-    g.box(px0 + 1, 44, 37, px0 + 4, 45, 38, pal.brassGold);
+    g.box(px0, 7, 35, px0 + 5, 47, 38, pal.walnutDark, 'timber');
+    g.box(px0 + 1, 9, 36, px0 + 4, 45, 38, pal.walnutLight, 'timber');
+    g.box(px0, 43, 35, px0 + 5, 46, 38, pal.brassDeep, 'brass');
+    g.box(px0 + 1, 44, 37, px0 + 4, 45, 38, pal.brassGold, 'brass');
   }
   // Three recessed coffered wainscot panels between pilasters
   for (const [x0, x1] of [[13, 34], [43, 71], [80, 101]]) {
-    g.box(x0, 11, 35, x1, 41, 37, pal.walnutDark);
-    g.box(x0 + 2, 13, 36, x1 - 2, 39, 37, pal.walnutMain);
+    g.box(x0, 11, 35, x1, 41, 37, pal.walnutDark, 'timber');
+    g.box(x0 + 2, 13, 36, x1 - 2, 39, 37, pal.walnutMain, 'timber');
   }
 
   // Center front burnished brass Guild Emblem Relief (scales-and-coin crest)
@@ -308,57 +308,57 @@ export function build(id = entryId, ctx = {}) {
       const dy = Math.abs(gy - 26);
       if (dx <= 7 && dy <= 7 && dx + dy <= 10) {
         const isRim = dx === 7 || dy === 7 || dx + dy === 10;
-        g.set(gx, gy, 36, isRim ? pal.brassDeep : pal.brassGold);
+        g.set(gx, gy, 36, isRim ? pal.brassDeep : pal.brassGold, 'brass');
         if (!isRim && (dx <= 1 || dy === 0 || (dy === -3 && dx <= 5))) {
-          g.set(gx, gy, 37, pal.brassBright);
+          g.set(gx, gy, 37, pal.brassBright, 'brass');
         }
       }
     }
   }
   // Balance scale pans inside guild emblem
-  g.box(51, 22, 37, 54, 24, 38, pal.brassBright);
-  g.box(60, 22, 37, 63, 24, 38, pal.brassBright);
+  g.box(51, 22, 37, 54, 24, 38, pal.brassBright, 'brass');
+  g.box(60, 22, 37, 63, 24, 38, pal.brassBright, 'brass');
 
   // Front-East corner Guild Teller Window Plaque (`text_guild_window_plaque` target)
-  g.box(83, 33, 36, 100, 43, 38, pal.ironDark);
-  g.box(84, 34, 37, 99, 42, 38, pal.brassDeep);
-  g.box(85, 35, 37, 98, 41, 38, pal.walnutDark);
-  g.box(87, 37, 37, 96, 39, 38, pal.brassBright);
+  g.box(83, 33, 36, 100, 43, 38, pal.ironDark, 'iron');
+  g.box(84, 34, 37, 99, 42, 38, pal.brassDeep, 'brass');
+  g.box(85, 35, 37, 98, 41, 38, pal.walnutDark, 'timber');
+  g.box(87, 37, 37, 96, 39, 38, pal.brassBright, 'brass');
 
   // 4. Broad empty walnut teller desktop (`gy = 47..49`, top at `gy = 50` => 0.95m)
-  g.box(3, 47, 4, 111, 50, 38, pal.walnutDark);
-  g.box(4, 48, 5, 110, 50, 37, pal.walnutLight);
-  g.box(5, 49, 6, 109, 50, 36, pal.walnutMain);
+  g.box(3, 47, 4, 111, 50, 38, pal.walnutDark, 'timber');
+  g.box(4, 48, 5, 110, 50, 37, pal.walnutLight, 'timber');
+  g.box(5, 49, 6, 109, 50, 36, pal.walnutMain, 'timber');
   // Flush inlaid dark-slate & brass-rimmed coin-pass sliding tray centered at window
-  g.box(46, 49, 24, 68, 50, 35, pal.brassDeep);
-  g.box(47, 49, 25, 67, 50, 34, pal.slateInlay);
+  g.box(46, 49, 24, 68, 50, 35, pal.brassDeep, 'brass');
+  g.box(47, 49, 25, 67, 50, 34, pal.slateInlay, 'ashlar');
 
   // 5. Vertical wrought-iron security grille & central arched brass-rimmed coin-pass window
   const grilleZ = 30;
   // Four primary wrought-iron stanchion posts (gy = 50..88) with brass base collars & finials
   for (const sx0 of [6, 43, 68, 105]) {
-    g.box(sx0, 50, grilleZ, sx0 + 3, 52, grilleZ + 3, pal.brassDeep);
-    g.box(sx0, 52, grilleZ, sx0 + 3, 88, grilleZ + 3, pal.ironDark);
-    g.box(sx0 + 1, 52, grilleZ + 1, sx0 + 2, 87, grilleZ + 3, pal.ironMid);
+    g.box(sx0, 50, grilleZ, sx0 + 3, 52, grilleZ + 3, pal.brassDeep, 'brass');
+    g.box(sx0, 52, grilleZ, sx0 + 3, 88, grilleZ + 3, pal.ironDark, 'iron');
+    g.box(sx0 + 1, 52, grilleZ + 1, sx0 + 2, 87, grilleZ + 3, pal.ironMid, 'iron');
     // Turned brass top finial
-    g.box(sx0, 88, grilleZ, sx0 + 3, 90, grilleZ + 3, pal.brassGold);
-    g.set(sx0 + 1, 90, grilleZ + 1, pal.brassBright);
-    g.set(sx0 + 1, 91, grilleZ + 1, pal.brassBright);
+    g.box(sx0, 88, grilleZ, sx0 + 3, 90, grilleZ + 3, pal.brassGold, 'brass');
+    g.set(sx0 + 1, 90, grilleZ + 1, pal.brassBright, 'brass');
+    g.set(sx0 + 1, 91, grilleZ + 1, pal.brassBright, 'brass');
   }
 
   // Heavy wrought-iron top cornice header & brass decorative crest rail (gy = 85..88)
-  g.box(6, 85, grilleZ, 108, 88, grilleZ + 3, pal.ironDark);
-  g.box(9, 86, grilleZ + 1, 105, 87, grilleZ + 3, pal.brassDeep);
+  g.box(6, 85, grilleZ, 108, 88, grilleZ + 3, pal.ironDark, 'iron');
+  g.box(9, 86, grilleZ + 1, 105, 87, grilleZ + 3, pal.brassDeep, 'brass');
 
   // West & East wing vertical security grille bars + mid decorative cross-rail
   for (const [xStart, xEnd] of [[9, 43], [71, 105]]) {
-    g.box(xStart, 50, grilleZ + 1, xEnd, 52, grilleZ + 2, pal.ironDark);
-    g.box(xStart, 67, grilleZ, xEnd, 70, grilleZ + 3, pal.ironDark);
-    g.box(xStart, 68, grilleZ + 1, xEnd, 69, grilleZ + 3, pal.ironMid);
+    g.box(xStart, 50, grilleZ + 1, xEnd, 52, grilleZ + 2, pal.ironDark, 'iron');
+    g.box(xStart, 67, grilleZ, xEnd, 70, grilleZ + 3, pal.ironDark, 'iron');
+    g.box(xStart, 68, grilleZ + 1, xEnd, 69, grilleZ + 3, pal.ironMid, 'iron');
     for (let gx = xStart + 4; gx <= xEnd - 4; gx += 5) {
-      g.box(gx, 52, grilleZ + 1, gx + 1, 85, grilleZ + 2, pal.ironMid);
+      g.box(gx, 52, grilleZ + 1, gx + 1, 85, grilleZ + 2, pal.ironMid, 'iron');
       // Small brass collar bead at mid-rail crossing
-      g.set(gx, 68, grilleZ + 2, pal.brassGold);
+      g.set(gx, 68, grilleZ + 2, pal.brassGold, 'brass');
     }
   }
 
@@ -367,16 +367,16 @@ export function build(id = entryId, ctx = {}) {
     const u = (gx - CX + 0.5) / 11;
     const archY = Math.round(67 - u * u * 7);
     // Brass arch rim spanning across window top
-    g.box(gx, archY, grilleZ, gx + 1, archY + 2, grilleZ + 3, pal.brassGold);
-    g.set(gx, archY, grilleZ + 2, pal.brassBright);
+    g.box(gx, archY, grilleZ, gx + 1, archY + 2, grilleZ + 3, pal.brassGold, 'brass');
+    g.set(gx, archY, grilleZ + 2, pal.brassBright, 'brass');
     // Short vertical wrought-iron transom grille bars above arch up to header
     if ((gx - 46) % 4 === 2) {
-      g.box(gx, archY + 2, grilleZ + 1, gx + 1, 85, grilleZ + 2, pal.ironMid);
+      g.box(gx, archY + 2, grilleZ + 1, gx + 1, 85, grilleZ + 2, pal.ironMid, 'iron');
     }
   }
   // Centered brass guild medallion above the coin-pass arch
-  g.box(54, 73, grilleZ, 60, 79, grilleZ + 3, pal.brassDeep);
-  g.box(55, 74, grilleZ + 1, 59, 78, grilleZ + 3, pal.brassBright);
+  g.box(54, 73, grilleZ, 60, 79, grilleZ + 3, pal.brassDeep, 'brass');
+  g.box(55, 74, grilleZ + 1, 59, 78, grilleZ + 3, pal.brassBright, 'brass');
 
   ctx.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };

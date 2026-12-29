@@ -87,8 +87,11 @@ const PAL = Object.freeze({
   venomLimeCore: 0xb4ff6e,
 });
 
-const MAT_MATTE = 'matte_voxel';
-const MAT_METAL = 'metallic_forged';
+const MAT_BONE = 'plaster';
+const MAT_SCALE = 'scale';
+const MAT_SILK = 'silk';
+const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
 const MAT_RUNE = 'emissive_rune';
 
 /**
@@ -106,12 +109,12 @@ function buildPommelAndTsuka(g, cx, cz) {
         const col = isRing
           ? (y === 5 ? PAL.steelBright : PAL.steelDark)
           : ((dx + dz + y) % 2 === 0 ? PAL.boneIvory : PAL.boneShaded);
-        g.set(cx + dx, y, cz + dz, col, isRing ? MAT_METAL : MAT_MATTE);
+        g.set(cx + dx, y, cz + dz, col, isRing ? MAT_METAL : MAT_BONE);
       }
     }
   }
   // Curved miniature venom-fang spur on spine side (-X) of kashira
-  g.box(cx - 3, 2, cz - 1, cx - 3, 4, cz + 1, PAL.boneIvory, MAT_MATTE);
+  g.box(cx - 3, 2, cz - 1, cx - 3, 4, cz + 1, PAL.boneIvory, MAT_BONE);
   g.set(cx - 4, 3, cz, PAL.venomMagentaBright, MAT_RUNE);
 
   // Plum salamander-skin wrapped tsuka hilt with diamond ito lacing (y = 6..26)
@@ -127,8 +130,9 @@ function buildPommelAndTsuka(g, cx, cz) {
         const z = cz + dz;
 
         if (isFuchi) {
-          const col = (y === 26 && (dx === 0 || dz === 0)) ? PAL.brassWarm : PAL.steelMid;
-          g.set(x, y, z, col, MAT_METAL);
+          const isBrass = y === 26 && (dx === 0 || dz === 0);
+          const col = isBrass ? PAL.brassWarm : PAL.steelMid;
+          g.set(x, y, z, col, isBrass ? MAT_BRASS : MAT_METAL);
           continue;
         }
 
@@ -137,15 +141,15 @@ function buildPommelAndTsuka(g, cx, cz) {
         const isDiamondCenter = Math.abs(dz) === halfZ && dx === 0 && phase === 2;
         const isMenuki = Math.abs(dz) === halfZ && dx === 0 && (y === 13 || y === 19);
         if (isMenuki) {
-          g.set(x, y, z, PAL.brassWarm, MAT_METAL);
+          g.set(x, y, z, PAL.brassWarm, MAT_BRASS);
         } else if (isDiamondCenter) {
-          g.set(x, y, z, PAL.boneIvory, MAT_MATTE);
+          g.set(x, y, z, PAL.boneIvory, MAT_BONE);
         } else {
           const isCord = phase === 0 || phase === 4 || (Math.abs(dx) === halfX);
           const col = isCord
             ? ((y % 2 === 0) ? PAL.plumDark : PAL.plumAbyss)
             : PAL.plumBright;
-          g.set(x, y, z, col, MAT_MATTE);
+          g.set(x, y, z, col, isCord ? MAT_SILK : MAT_SCALE);
         }
       }
     }
@@ -166,10 +170,11 @@ function buildVenomFinTsubaAndHabaki(g, cx, cz) {
         const ell = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
         if (ell > 1.0) continue;
         const isRim = ell > 0.68;
+        const isBrass = isRim && (dx + dz) % 2 !== 0;
         const col = isRim
-          ? ((dx + dz) % 2 === 0 ? PAL.steelBright : PAL.brassDark)
+          ? (isBrass ? PAL.brassDark : PAL.steelBright)
           : PAL.steelDark;
-        g.set(cx + dx, y, cz + dz, col, MAT_METAL);
+        g.set(cx + dx, y, cz + dz, col, isBrass ? MAT_BRASS : MAT_METAL);
       }
     }
   }
@@ -187,7 +192,7 @@ function buildVenomFinTsubaAndHabaki(g, cx, cz) {
   ];
   for (const ray of finRays) {
     // Solid plum-chitin ray stem
-    strand(g, [ray[0], ray[1]], PAL.plumBright, 1, MAT_MATTE);
+    strand(g, [ray[0], ray[1]], PAL.plumBright, 1, MAT_SCALE);
     // Glowing magenta-to-lime venom gland tip along outer ray
     strand(g, [ray[1], ray[2]], PAL.venomMagentaBright, 0, MAT_RUNE);
     const tip = ray[2];
@@ -204,8 +209,8 @@ function buildVenomFinTsubaAndHabaki(g, cx, cz) {
     [cx - 8, 39, cz],
     [cx - 4, 35, cz],
   ];
-  strand(g, webArc, PAL.plumMid, 1, MAT_MATTE);
-  strand(g, [[cx - 8, 29, cz], [cx - 9, 33, cz], [cx - 7, 36, cz]], PAL.plumHighlight, 0, MAT_MATTE);
+  strand(g, webArc, PAL.plumMid, 1, MAT_SCALE);
+  strand(g, [[cx - 8, 29, cz], [cx - 9, 33, cz], [cx - 7, 36, cz]], PAL.plumHighlight, 0, MAT_SCALE);
 
   // Forged antique-brass & dark-steel habaki blade collar right above tsuba (y = 31..34)
   for (let y = 31; y <= 34; y++) {
@@ -214,7 +219,7 @@ function buildVenomFinTsubaAndHabaki(g, cx, cz) {
         if (dx === 4 && Math.abs(dz) === 2) continue;
         const isAccent = y === 32 && Math.abs(dz) === 2 && dx >= -1 && dx <= 2;
         const col = isAccent ? PAL.brassWarm : (dx === 4 ? PAL.steelBright : PAL.steelDark);
-        g.set(cx + dx, y, cz + dz, col, MAT_METAL);
+        g.set(cx + dx, y, cz + dz, col, isAccent ? MAT_BRASS : MAT_METAL);
       }
     }
   }
@@ -262,7 +267,7 @@ function buildToxinTachiBlade(g, cx, cz) {
         if (distFromSpine === 0 && y <= 104) {
           const isNotch = (y % 9 === 0) && dz === 0;
           const col = isNotch ? PAL.plumHighlight : ((y % 3 === 0) ? PAL.plumBright : PAL.plumDark);
-          g.set(x, y, z, col, MAT_MATTE);
+          g.set(x, y, z, col, MAT_SCALE);
           continue;
         }
 
@@ -309,7 +314,7 @@ function buildToxinTachiBlade(g, cx, cz) {
 
     // Subtle dorsal salamander micro-barbs along upper spine (y = 48, 66, 84)
     if (y === 48 || y === 66 || y === 84) {
-      g.box(bx + xSpine - 1, y, cz - 1, bx + xSpine - 1, y + 1, cz + 1, PAL.plumBright, MAT_MATTE);
+      g.box(bx + xSpine - 1, y, cz - 1, bx + xSpine - 1, y + 1, cz + 1, PAL.plumBright, MAT_SCALE);
       g.set(bx + xSpine - 2, y + 1, cz, PAL.venomMagentaBright, MAT_RUNE);
     }
   }
@@ -321,6 +326,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = isId ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
   const cx = 20;
   const cz = Math.floor(DIM_Z / 2);
 

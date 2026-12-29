@@ -49,7 +49,7 @@ export const atomicSpec = Object.freeze({
   }),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'timber') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -78,36 +78,36 @@ function addRosetteSoundhole(g, rcx, rcz, P) {
       const d = Math.hypot(dx, dz);
       if (d <= R - 0.5) {
         g.clearBox(rcx + dx, 11, rcz + dz, rcx + dx, 12, rcz + dz);
-        clampBox(g, rcx + dx, 5, rcz + dz, rcx + dx, 5, rcz + dz, P.cavityDark);
+        clampBox(g, rcx + dx, 5, rcz + dz, rcx + dx, 5, rcz + dz, P.cavityDark, 'timber');
       } else if (d <= R + 1.2) {
         // Inlaid brass rosette collar ring
-        clampBox(g, rcx + dx, 12, rcz + dz, rcx + dx, 12, rcz + dz, P.brassBright, 'metallic_forged');
+        clampBox(g, rcx + dx, 12, rcz + dz, rcx + dx, 12, rcz + dz, P.brassBright, 'brass');
       }
     }
   }
   // Dwarven geometric brass openwork cross-rosette lattice inside soundhole
-  clampBox(g, rcx - 4, 11, rcz, rcx + 4, 11, rcz, P.brassMid, 'metallic_forged');
-  clampBox(g, rcx, 11, rcz - 4, rcx, 11, rcz + 4, P.brassMid, 'metallic_forged');
-  clampBox(g, rcx - 2, 11, rcz - 2, rcx + 2, 11, rcz + 2, P.copperBright, 'metallic_forged');
+  clampBox(g, rcx - 4, 11, rcz, rcx + 4, 11, rcz, P.brassMid, 'brass');
+  clampBox(g, rcx, 11, rcz - 4, rcx, 11, rcz + 4, P.brassMid, 'brass');
+  clampBox(g, rcx - 2, 11, rcz - 2, rcx + 2, 11, rcz + 2, P.copperBright, 'brass');
   g.clearBox(rcx - 1, 11, rcz - 1, rcx + 1, 11, rcz + 1);
-  clampBox(g, rcx, 11, rcz, rcx, 11, rcz, P.brassBright, 'metallic_forged');
+  clampBox(g, rcx, 11, rcz, rcx, 11, rcz, P.brassBright, 'brass');
 }
 
 function addDulcimerMallet(g, xStart, xEnd, zPos, headSide, P) {
   const x0 = Math.min(xStart, xEnd);
   const x1 = Math.max(xStart, xEnd);
   // Slender bamboo/rosewood shaft resting cleanly on front rail (y = 14..15)
-  clampBox(g, x0, 14, zPos, x1, 14, zPos, P.bambooLight);
+  clampBox(g, x0, 14, zPos, x1, 14, zPos, P.bambooLight, 'timber');
   // Handle leather grip wrap & brass balance ring
   const gripX0 = headSide < 0 ? x1 - 10 : x0;
   const gripX1 = headSide < 0 ? x1 : x0 + 10;
-  clampBox(g, gripX0, 14, zPos, gripX1, 15, zPos + 1, P.leatherOxblood);
+  clampBox(g, gripX0, 14, zPos, gripX1, 15, zPos + 1, P.leatherOxblood, 'fur');
   const collarX = headSide < 0 ? gripX0 - 1 : gripX1 + 1;
-  clampBox(g, collarX, 14, zPos, collarX, 15, zPos + 1, P.brassBright, 'metallic_forged');
+  clampBox(g, collarX, 14, zPos, collarX, 15, zPos + 1, P.brassBright, 'brass');
   // Curved striking head with cream felt hammer pad
   const hx = headSide < 0 ? x0 : x1;
-  clampBox(g, hx - 1, 14, zPos - 1, hx + 1, 15, zPos + 1, P.rosewoodMid);
-  clampBox(g, hx - 1, 15, zPos - 2, hx + 1, 16, zPos - 1, P.feltCream);
+  clampBox(g, hx - 1, 14, zPos - 1, hx + 1, 15, zPos + 1, P.rosewoodMid, 'timber');
+  clampBox(g, hx - 1, 15, zPos - 2, hx + 1, 16, zPos - 1, P.feltCream, 'fabric');
 }
 
 export function build(idOrCtx = {}, maybeCtx) {
@@ -116,6 +116,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const P = {
     rosewoodDark: coarsePaint('timber', 0x451c16, 4),
@@ -149,7 +151,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     [CX - frontHW + 2, 42],
     [CX + frontHW - 2, 42],
   ]) {
-    clampBox(g, fx - 2, 0, fz - 2, fx + 2, 1, fz + 2, P.brassDark, 'metallic_forged');
+    clampBox(g, fx - 2, 0, fz - 2, fx + 2, 1, fz + 2, P.brassDark, 'brass');
   }
 
   // =========================================================================
@@ -184,30 +186,30 @@ export function build(idOrCtx = {}, maybeCtx) {
   clampBox(g, CX - trapHalfWidth(41) + 5, 12, 41, CX + trapHalfWidth(41) - 5, 12, 41, P.purflingDark);
 
   // =========================================================================
-  // 3. DWARVEN GEOMETRIC FORGED-COPPER & BRASS CORNER GUARDS (metallic_forged)
+  // 3. DWARVEN GEOMETRIC FORGED-COPPER & BRASS CORNER GUARDS (brass)
   // =========================================================================
   // Rear corners (z = 5..12)
   for (const side of [-1, 1]) {
     const cxCorner = CX + side * (rearHW - 1);
     const x0 = side < 0 ? cxCorner - 1 : cxCorner - 5;
     const x1 = side < 0 ? cxCorner + 5 : cxCorner + 1;
-    clampBox(g, x0, 2, 5, x1, 13, 9, P.brassMid, 'metallic_forged');
-    clampBox(g, x0, 12, 5, x1, 14, 10, P.copperMid, 'metallic_forged');
-    clampBox(g, side < 0 ? x0 + 1 : x1 - 1, 14, 7, side < 0 ? x0 + 1 : x1 - 1, 14, 7, P.brassBright, 'metallic_forged');
+    clampBox(g, x0, 2, 5, x1, 13, 9, P.brassMid, 'brass');
+    clampBox(g, x0, 12, 5, x1, 14, 10, P.copperMid, 'brass');
+    clampBox(g, side < 0 ? x0 + 1 : x1 - 1, 14, 7, side < 0 ? x0 + 1 : x1 - 1, 14, 7, P.brassBright, 'brass');
   }
   // Front corners (z = 39..45)
   for (const side of [-1, 1]) {
     const cxCorner = CX + side * (frontHW - 1);
     const x0 = side < 0 ? cxCorner - 1 : cxCorner - 6;
     const x1 = side < 0 ? cxCorner + 6 : cxCorner + 1;
-    clampBox(g, x0, 2, 41, x1, 13, 45, P.brassMid, 'metallic_forged');
-    clampBox(g, x0, 12, 40, x1, 14, 45, P.copperMid, 'metallic_forged');
-    clampBox(g, side < 0 ? x0 + 1 : x1 - 1, 14, 43, side < 0 ? x0 + 1 : x1 - 1, 14, 43, P.brassBright, 'metallic_forged');
+    clampBox(g, x0, 2, 41, x1, 13, 45, P.brassMid, 'brass');
+    clampBox(g, x0, 12, 40, x1, 14, 45, P.copperMid, 'brass');
+    clampBox(g, side < 0 ? x0 + 1 : x1 - 1, 14, 43, side < 0 ? x0 + 1 : x1 - 1, 14, 43, P.brassBright, 'brass');
   }
   // Decorative dwarven brass front medallion plaque (center front rail)
-  clampBox(g, CX - 6, 5, 45, CX + 6, 10, 45, P.brassMid, 'metallic_forged');
-  clampBox(g, CX - 4, 6, 45, CX + 4, 9, 45, P.copperBright, 'metallic_forged');
-  clampBox(g, CX - 1, 7, 45, CX + 1, 8, 45, P.brassBright, 'metallic_forged');
+  clampBox(g, CX - 6, 5, 45, CX + 6, 10, 45, P.brassMid, 'brass');
+  clampBox(g, CX - 4, 6, 45, CX + 4, 9, 45, P.copperBright, 'brass');
+  clampBox(g, CX - 1, 7, 45, CX + 1, 8, 45, P.brassBright, 'brass');
 
   // =========================================================================
   // 4. TWIN CARVED OPENWORK ROSETTE SOUNDHOLES (z = 26)
@@ -221,15 +223,15 @@ export function build(idOrCtx = {}, maybeCtx) {
   // Left & right angled brass pinblock plates along the slanted rails
   for (let z = 11; z <= 39; z += 1) {
     const hw = trapHalfWidth(z);
-    clampBox(g, CX - hw + 1, 13, z, CX - hw + 4, 14, z, P.brassDark, 'metallic_forged');
-    clampBox(g, CX + hw - 4, 13, z, CX + hw - 1, 14, z, P.brassDark, 'metallic_forged');
+    clampBox(g, CX - hw + 1, 13, z, CX - hw + 4, 14, z, P.brassDark, 'brass');
+    clampBox(g, CX + hw - 4, 13, z, CX + hw - 1, 14, z, P.brassDark, 'brass');
   }
 
   // Treble bridge (left-center, x = CX - 6) & Bass bridge (right-center, x = CX + 8)
-  clampBox(g, CX - 7, 13, 11, CX - 5, 15, 39, P.walnutDark);
-  clampBox(g, CX - 6, 16, 11, CX - 6, 16, 39, P.brassBright, 'metallic_forged');
-  clampBox(g, CX + 7, 13, 12, CX + 9, 15, 39, P.walnutDark);
-  clampBox(g, CX + 8, 16, 12, CX + 8, 16, 39, P.brassBright, 'metallic_forged');
+  clampBox(g, CX - 7, 13, 11, CX - 5, 15, 39, P.walnutDark, 'timber');
+  clampBox(g, CX - 6, 16, 11, CX - 6, 16, 39, P.brassBright, 'brass');
+  clampBox(g, CX + 7, 13, 12, CX + 9, 15, 39, P.walnutDark, 'timber');
+  clampBox(g, CX + 8, 16, 12, CX + 8, 16, 39, P.brassBright, 'brass');
   // Scalloped acoustic arches cut through bridge bases
   for (let az = 14; az <= 36; az += 6) {
     g.clearBox(CX - 7, 13, az, CX - 5, 14, az + 2);
@@ -243,11 +245,12 @@ export function build(idOrCtx = {}, maybeCtx) {
     const xLeftPin = CX - hw + 3;
     const xRightPin = CX + hw - 3;
     // Left steel hitch pin & right brass zither tuning pin
-    clampBox(g, xLeftPin, 14, z, xLeftPin, 16, z, P.steelMid, 'metallic_forged');
-    clampBox(g, xRightPin, 14, z, xRightPin, 17, z, P.brassBright, 'metallic_forged');
+    clampBox(g, xLeftPin, 14, z, xLeftPin, 16, z, P.steelMid, 'forged_metal');
+    clampBox(g, xRightPin, 14, z, xRightPin, 17, z, P.brassBright, 'brass');
     // Taut gleaming metal string course spanning across both brass-capped bridges
     const stringCol = i % 2 === 0 ? P.steelBright : P.copperBright;
-    clampBox(g, xLeftPin + 1, 16, z, xRightPin - 1, 16, z, stringCol, 'metallic_forged');
+    const stringMat = i % 2 === 0 ? 'forged_metal' : 'brass';
+    clampBox(g, xLeftPin + 1, 16, z, xRightPin - 1, 16, z, stringCol, stringMat);
   }
 
   // =========================================================================

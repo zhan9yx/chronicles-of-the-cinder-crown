@@ -250,8 +250,8 @@ export function build(id = entryId, ctx = {}) {
 
   // 1. Thickened marine keel plinth skids flush at Y = 0 (y = 0..5)
   for (const sx of [10, 51, 92]) {
-    g.box(sx, 0, 8, sx + 10, 2, 64, P.pitchCaulk);
-    g.box(sx, 3, 8, sx + 10, 5, 64, P.tarredKeel);
+    g.box(sx, 0, 8, sx + 10, 2, 64, P.pitchCaulk, 'timber');
+    g.box(sx, 3, 8, sx + 10, 5, 64, P.tarredKeel, 'timber');
     if (isHighDetail) {
       // Bilge drainage notches along underside of keel skids
       g.clearBox(sx, 0, 26, sx + 10, 2, 30);
@@ -259,23 +259,23 @@ export function build(id = entryId, ctx = {}) {
     }
   }
   // Heavy pitch-caulked perimeter coaming plinth skirt (y = 5..10)
-  g.box(8, 5, 8, 104, 10, 64, P.tarredKeel);
-  g.box(9, 10, 9, 103, 11, 63, P.pitchCaulk);
+  g.box(8, 5, 8, 104, 10, 64, P.tarredKeel, 'timber');
+  g.box(9, 10, 9, 103, 11, 63, P.pitchCaulk, 'timber');
   if (isHighDetail) {
     // Forged-iron deck tie-down cleats on left & right plinth flanks
     for (const cz of [18, 52]) {
-      g.box(6, 6, cz, 8, 9, cz + 4, P.ironDark);
-      g.box(104, 6, cz, 106, 9, cz + 4, P.ironDark);
-      g.set(6, 7, cz + 2, P.brassBright);
-      g.set(106, 7, cz + 2, P.brassBright);
+      g.box(6, 6, cz, 8, 9, cz + 4, P.ironDark, 'forged_metal');
+      g.box(104, 6, cz, 106, 9, cz + 4, P.ironDark, 'forged_metal');
+      g.set(6, 7, cz + 2, P.brassBright, 'brass');
+      g.set(106, 7, cz + 2, P.brassBright, 'brass');
     }
   }
 
   // 2. Pitch-caulked moisture-proof oak dry-hold carcass (x = 10..102, y = 11..62, z = 10..60)
-  g.box(10, 11, 10, 102, 62, 60, P.marineOakMain);
+  g.box(10, 11, 10, 102, 62, 60, P.marineOakMain, 'timber');
   // Horizontal pitch-caulked waterproofing seams around all four walls
   for (let sy = 18; sy <= 56; sy += 8) {
-    g.box(10, sy, 10, 102, sy, 60, P.pitchCaulk);
+    g.box(10, sy, 10, 102, sy, 60, P.pitchCaulk, 'timber');
   }
   // Heavy brass-bound corner armor plates & vertical edge straps
   for (const [cx, cz] of [
@@ -284,14 +284,14 @@ export function build(id = entryId, ctx = {}) {
     [9, 57],
     [99, 57],
   ]) {
-    g.box(cx, 11, cz, cx + 4, 62, cz + 4, P.brassDeep);
+    g.box(cx, 11, cz, cx + 4, 62, cz + 4, P.brassDeep, 'brass');
     // Reinforced brass corner caps at base, waist, and crown
     for (const by of [11, 34, 57]) {
-      g.box(cx - 1, by, cz - 1, cx + 5, by + 4, cz + 5, P.brassBright);
+      g.box(cx - 1, by, cz - 1, cx + 5, by + 4, cz + 5, P.brassBright, 'brass');
     }
     if (isHighDetail) {
       for (let ry = 13; ry <= 60; ry += 6) {
-        g.set(cx === 9 ? 9 : 103, ry, cz + 2, P.ironDark);
+        g.set(cx === 9 ? 9 : 103, ry, cz + 2, P.ironDark, 'forged_metal');
       }
     }
   }
@@ -301,83 +301,83 @@ export function build(id = entryId, ctx = {}) {
     const outerX = sideX === 9 ? 9 : 103;
     const innerX = sideX === 9 ? 11 : 101;
     // Outer bronze louver frame
-    g.box(sideX, 36, 22, sideX + 3, 54, 48, P.brassDeep);
+    g.box(sideX, 36, 22, sideX + 3, 54, 48, P.brassDeep, 'brass');
     // Carve interior louver well
     g.clearBox(Math.min(outerX, innerX), 38, 24, Math.max(outerX, innerX), 52, 46);
     // Slatted horizontal brass louver blades inside well
     for (let ly = 39; ly <= 51; ly += 3) {
-      g.box(outerX, ly, 24, innerX, ly + 1, 46, P.brassBright);
+      g.box(outerX, ly, 24, innerX, ly + 1, 46, P.brassBright, 'brass');
     }
     if (isHighDetail) {
       // Corner rivets on louver frame
-      g.set(outerX, 37, 23, P.ironDark);
-      g.set(outerX, 37, 47, P.ironDark);
-      g.set(outerX, 53, 23, P.ironDark);
-      g.set(outerX, 53, 47, P.ironDark);
+      g.set(outerX, 37, 23, P.ironDark, 'forged_metal');
+      g.set(outerX, 37, 47, P.ironDark, 'forged_metal');
+      g.set(outerX, 53, 23, P.ironDark, 'forged_metal');
+      g.set(outerX, 53, 47, P.ironDark, 'forged_metal');
     }
   }
 
   // 3. Front double-leaf brass-bolted dry-hold locker doors (x = 16..96, y = 13..56, z = 59..62)
   // Dark pitch-caulked recessed door frame surround
-  g.box(15, 13, 59, 97, 56, 61, P.marineOakDark);
+  g.box(15, 13, 59, 97, 56, 61, P.marineOakDark, 'timber');
   // Left & right raised oak door panels with recessed coffers
   for (const [dx0, dx1] of [
     [18, 53],
     [59, 94],
   ]) {
-    g.box(dx0, 15, 60, dx1, 54, 61, P.marineOakLight);
+    g.box(dx0, 15, 60, dx1, 54, 61, P.marineOakLight, 'timber');
     if (isHighDetail) {
       // Upper & lower recessed coffered door panels
       g.clearBox(dx0 + 3, 18, 61, dx1 - 3, 32, 61);
       g.clearBox(dx0 + 3, 37, 61, dx1 - 3, 51, 61);
-      g.box(dx0 + 3, 18, 60, dx1 - 3, 32, 60, P.marineOakDark);
-      g.box(dx0 + 3, 37, 60, dx1 - 3, 51, 60, P.marineOakDark);
+      g.box(dx0 + 3, 18, 60, dx1 - 3, 32, 60, P.marineOakDark, 'timber');
+      g.box(dx0 + 3, 37, 60, dx1 - 3, 51, 60, P.marineOakDark, 'timber');
     }
   }
   // Central pitch-sealed astragal stile & vertical brass sealing slide-bolt
-  g.box(54, 14, 60, 58, 55, 62, P.pitchCaulk);
-  g.box(55, 18, 62, 57, 51, 63, P.brassBright);
+  g.box(54, 14, 60, 58, 55, 62, P.pitchCaulk, 'timber');
+  g.box(55, 18, 62, 57, 51, 63, P.brassBright, 'brass');
   // Twin brass bolt keeper guides & central latch hasp handle
   for (const ky of [21, 47]) {
-    g.box(53, ky, 62, 59, ky + 2, 63, P.ironDark);
+    g.box(53, ky, 62, 59, ky + 2, 63, P.ironDark, 'forged_metal');
   }
-  g.box(51, 32, 62, 61, 38, 63, P.brassDeep);
-  g.box(53, 34, 63, 59, 36, 64, P.brassBright);
+  g.box(51, 32, 62, 61, 38, 63, P.brassDeep, 'brass');
+  g.box(53, 34, 63, 59, 36, 64, P.brassBright, 'brass');
 
   // Forged brass strap hinges on left & right door outer edges
   for (const hy of [21, 45]) {
-    g.box(15, hy, 61, 27, hy + 2, 62, P.brassBright);
-    g.box(85, hy, 61, 97, hy + 2, 62, P.brassBright);
+    g.box(15, hy, 61, 27, hy + 2, 62, P.brassBright, 'brass');
+    g.box(85, hy, 61, 97, hy + 2, 62, P.brassBright, 'brass');
     if (isHighDetail) {
-      g.set(17, hy + 1, 62, P.ironDark);
-      g.set(25, hy + 1, 62, P.ironDark);
-      g.set(87, hy + 1, 62, P.ironDark);
-      g.set(95, hy + 1, 62, P.ironDark);
+      g.set(17, hy + 1, 62, P.ironDark, 'forged_metal');
+      g.set(25, hy + 1, 62, P.ironDark, 'forged_metal');
+      g.set(87, hy + 1, 62, P.ironDark, 'forged_metal');
+      g.set(95, hy + 1, 62, P.ironDark, 'forged_metal');
     }
   }
 
   // 4. Front White Falcon ship-crest brass nameplate plaque (x = 34..78, y = 57..64, z = 60..63)
-  g.box(34, 57, 60, 78, 64, 62, P.ironDark);
-  g.box(36, 58, 62, 76, 63, 63, P.plaqueBrass);
+  g.box(34, 57, 60, 78, 64, 62, P.ironDark, 'forged_metal');
+  g.box(36, 58, 62, 76, 63, 63, P.plaqueBrass, 'brass');
   if (isHighDetail) {
     // Stylized silver-white falcon wing emblem reliefs flanking the brass plaque
-    g.box(37, 59, 63, 41, 62, 63, P.falconSilver);
-    g.box(71, 59, 63, 75, 62, 63, P.falconSilver);
-    g.set(35, 58, 62, P.brassBright);
-    g.set(77, 58, 62, P.brassBright);
-    g.set(35, 63, 62, P.brassBright);
-    g.set(77, 63, 62, P.brassBright);
+    g.box(37, 59, 63, 41, 62, 63, P.falconSilver, 'metal');
+    g.box(71, 59, 63, 75, 62, 63, P.falconSilver, 'metal');
+    g.set(35, 58, 62, P.brassBright, 'brass');
+    g.set(77, 58, 62, P.brassBright, 'brass');
+    g.set(35, 63, 62, P.brassBright, 'brass');
+    g.set(77, 63, 62, P.brassBright, 'brass');
   }
 
   // 5. Top empty maritime oak inspection deck (y = 63..66, top = 1.072m) + anti-slip brass fiddle guard rail
-  g.box(8, 63, 8, 104, 66, 62, P.marineOakMain);
+  g.box(8, 63, 8, 104, 66, 62, P.marineOakMain, 'timber');
   // Dark oak perimeter molding lip
-  g.box(8, 63, 8, 104, 64, 9, P.marineOakDark);
-  g.box(8, 63, 61, 104, 64, 62, P.marineOakDark);
+  g.box(8, 63, 8, 104, 64, 9, P.marineOakDark, 'timber');
+  g.box(8, 63, 61, 104, 64, 62, P.marineOakDark, 'timber');
   if (isHighDetail) {
     // Pitch-caulked deck seam stripes across top inspection surface
     for (let dz = 18; dz <= 52; dz += 11) {
-      g.box(10, 66, dz, 102, 66, dz, P.pitchCaulk);
+      g.box(10, 66, dz, 102, 66, dz, P.pitchCaulk, 'timber');
     }
   }
 
@@ -394,17 +394,17 @@ export function build(id = entryId, ctx = {}) {
   ];
   for (const [stx, stz] of stanchions) {
     // Turned brass stanchion post (y = 67..74)
-    g.box(stx - 1, 67, stz - 1, stx + 1, 68, stz + 1, P.brassDeep);
-    g.box(stx, 69, stz, stx, 74, stz, P.brassBright);
+    g.box(stx - 1, 67, stz - 1, stx + 1, 68, stz + 1, P.brassDeep, 'brass');
+    g.box(stx, 69, stz, stx, 74, stz, P.brassBright, 'brass');
   }
   // Upper & lower horizontal brass fiddle guard rails along rear, left, and right edges
-  g.box(11, 73, 11, 101, 74, 11, P.brassBright);
-  g.box(11, 73, 11, 11, 74, 57, P.brassBright);
-  g.box(101, 73, 11, 101, 74, 57, P.brassBright);
+  g.box(11, 73, 11, 101, 74, 11, P.brassBright, 'brass');
+  g.box(11, 73, 11, 11, 74, 57, P.brassBright, 'brass');
+  g.box(101, 73, 11, 101, 74, 57, P.brassBright, 'brass');
   if (isHighDetail) {
-    g.box(11, 70, 11, 101, 70, 11, P.brassDeep);
-    g.box(11, 70, 11, 11, 70, 57, P.brassDeep);
-    g.box(101, 70, 11, 101, 70, 57, P.brassDeep);
+    g.box(11, 70, 11, 101, 70, 11, P.brassDeep, 'brass');
+    g.box(11, 70, 11, 11, 70, 57, P.brassDeep, 'brass');
+    g.box(101, 70, 11, 101, 70, 57, P.brassDeep, 'brass');
   }
 
   ctx.inspectGrid?.(g, 'root');

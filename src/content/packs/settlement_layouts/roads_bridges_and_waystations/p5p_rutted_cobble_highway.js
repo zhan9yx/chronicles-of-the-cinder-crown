@@ -94,8 +94,10 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'ashlar';
+const MAT_SAND = 'sand';
+const MAT_STONE = 'stone';
+const MAT_FORGED = 'forged_metal';
 
 const PAL = Object.freeze({
   // Compacted sand-filled mortar joints & dry rut dust
@@ -177,15 +179,15 @@ function buildRuttedCobbleRoadbed(g, isLod1, sandPaint, bluePaint, ochrePaint, g
         const edgeDist = x <= 6 ? 7 - x : x - 88;
         const hVerge = Math.max(0, 3 - Math.floor(edgeDist * 0.7));
         for (let y = 0; y <= hVerge; y += 1) {
-          setV(g, x, y, z, y === 0 ? PAL.sandDark : sandPaint(x, y, z), MAT_SOLID);
+          setV(g, x, y, z, y === 0 ? PAL.sandDark : sandPaint(x, y, z), MAT_SAND);
         }
         continue;
       }
 
       // Curbstone footprint handled in buildBluestoneCurbs, just ensure y = 0..1 bed beneath
       if (x <= 12 || x >= 83) {
-        setV(g, x, 0, z, PAL.sandDark, MAT_SOLID);
-        setV(g, x, 1, z, PAL.sandMid, MAT_SOLID);
+        setV(g, x, 0, z, PAL.sandDark, MAT_SAND);
+        setV(g, x, 1, z, PAL.sandMid, MAT_SAND);
         continue;
       }
 
@@ -213,7 +215,7 @@ function buildRuttedCobbleRoadbed(g, isLod1, sandPaint, bluePaint, ochrePaint, g
           : inRut && y === bedTop
             ? PAL.rutDust
             : sandPaint(x, y, z);
-        setV(g, x, y, z, col, MAT_SOLID);
+        setV(g, x, y, z, col, MAT_SAND);
       }
 
       // Running-bond staggered cobble courses laid atop the sandy bed
@@ -249,7 +251,7 @@ function buildRuttedCobbleRoadbed(g, isLod1, sandPaint, bluePaint, ochrePaint, g
           : y === stoneTop && !isCorner && !isLod1
             ? highlight
             : stonePaint(x, y, z);
-        setV(g, x, y, z, col, MAT_SOLID);
+        setV(g, x, y, z, col, MAT_STONE);
       }
     }
   }

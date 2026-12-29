@@ -3,11 +3,11 @@
  * Phase 5 Wave P5A18 - c8_end_part_abyssjaw_lanternwhale (渊颚灯笼鲸巨颚荧光骨灯素材 / Abyssjaw Lanternwhale Part)
  *
  * Pure hard-surface micro-voxel endgame subspecies monster specimen (VS = 0.008m, groundOffsetY === 0):
- * - Grounded forged-iron & aged-bronze trophy cradle (metallic_forged) with carved under-arch reliefs (g.clear()).
+ * - Grounded forged-iron & aged-bronze trophy cradle (forged_metal) with carved under-arch reliefs (g.clear()).
  * - Sweeping curved giant abyssal whale mandible & overarching upper jawbone arch layered with overlapping
  *   deep-indigo abyssal scale plates, bioluminescent seam accents, and 24 curved serrated ivory whale fangs.
  * - Suspended inside the carved jaw arch (g.clear()): a faceted ghostly-blue abyssal lantern crystal core
- *   (translucent_crystal + emissive_rune) caged in riveted forged-iron & bronze meridian clasps.
+ *   (glass + emissive_rune) caged in riveted forged-iron & bronze meridian clasps.
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -69,10 +69,11 @@ export const furnishingMeta = Object.freeze({
 });
 
 // Valid engine material channels
-const MAT_SOLID = 1;
-const MAT_METAL = 'metallic_forged';
+const MAT_SOLID = 'plaster';
+const MAT_METAL = 'forged_metal';
 const MAT_RUNE = 'emissive_rune';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SCALE = 'scale';
+const MAT_CRYSTAL = 'glass';
 
 // 23-shade flat integer hex palette (zero 0x000000)
 const PAL = Object.freeze({
@@ -138,6 +139,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cz = 30;
 
   const g = _w7CraftPaint(grid(W, H, D, VS));
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
 
   const setV = (x, y, z, color, mat = MAT_SOLID) => {
     const xi = Math.round(x);
@@ -332,8 +335,9 @@ export function build(idOrCtx = {}, maybeCtx) {
           const pz = p0[2] + (p1[2] - p0[2]) * u;
           const isOuterFlank = (x - px) * side > 0.6 || (y - py) < -0.9 || (z - pz) > 1.2;
           const onSeam = Math.abs(t * 14 - Math.round(t * 14)) < 0.11;
-          if (isOuterFlank && d > rHere * 0.58 && onSeam && (y - py) > -0.6 && (y - py) < 1.2) {
-            return MAT_RUNE;
+          if (isOuterFlank && d > rHere * 0.58) {
+            if (onSeam && (y - py) > -0.6 && (y - py) < 1.2) return MAT_RUNE;
+            return MAT_SCALE;
           }
           return MAT_SOLID;
         }
@@ -376,8 +380,9 @@ export function build(idOrCtx = {}, maybeCtx) {
           const px = p0[0] + (p1[0] - p0[0]) * u;
           const isDorsalPlate = (y - py) > 0.5 || (x - px) * side > 0.8;
           const onSeam = Math.abs(t * 12 - Math.round(t * 12)) < 0.12;
-          if (isDorsalPlate && d > rHere * 0.54 && onSeam && (y - py) > 0.4 && (y - py) < 2.2) {
-            return MAT_RUNE;
+          if (isDorsalPlate && d > rHere * 0.54) {
+            if (onSeam && (y - py) > 0.4 && (y - py) < 2.2) return MAT_RUNE;
+            return MAT_SCALE;
           }
           return MAT_SOLID;
         }
@@ -393,7 +398,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         [bPt[0] + side * (5.5 - k * 0.8), bPt[1] + 6.5 - k * 0.6, bPt[2] - 2.5],
         (u) => (2.4 - k * 0.25) * (1 - u * 0.72),
         (_x, _y, _z, u) => (u > 0.72 ? PAL.indigoRim : (u > 0.35 ? PAL.indigoMid : PAL.indigoDark)),
-        MAT_SOLID
+        MAT_SCALE
       );
     }
 
@@ -423,7 +428,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     [cx, 60.5, cz + 8.5],
     (u) => 3.2 * (1 - u * 0.72),
     (_x, _y, _z, u) => (u > 0.65 ? PAL.indigoRim : (u > 0.3 ? PAL.indigoMid : PAL.indigoDark)),
-    MAT_SOLID
+    MAT_SCALE
   );
 
   // =========================================================================
@@ -604,7 +609,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

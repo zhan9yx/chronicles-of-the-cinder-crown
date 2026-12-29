@@ -38,10 +38,11 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
-const MAT_SCALE = 'iridescent_scale';
+const MAT_SOLID = 'fur';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_CRYSTAL = 'glass';
+const MAT_SCALE = 'scale';
 
 // 22 阶雾绿青玉、螳螂甲壳、锻钢内脊、深绿鞍革与古铜色板（全整数 RGB）
 const PAL = Object.freeze({
@@ -149,7 +150,7 @@ function buildSingleMantisBlade(g, cx, cyPivot, cz, side) {
     for (let dr = -0.8; dr <= 0.8; dr += 0.8) {
       for (let dw = -1; dw <= 1; dw += 1) {
         const col = Math.abs(dw) === 1 ? PAL.bronzeDark : a % 4 === 0 ? PAL.brassBright : PAL.bronzeMid;
-        setLocal(ru + Math.cos(ang) * dr, rv + Math.sin(ang) * dr, dw, col, MAT_FORGED);
+        setLocal(ru + Math.cos(ang) * dr, rv + Math.sin(ang) * dr, dw, col, MAT_BRASS);
       }
     }
   }
@@ -158,7 +159,7 @@ function buildSingleMantisBlade(g, cx, cyPivot, cz, side) {
     for (let v = -2; v <= 2; v += 0.5) {
       for (let w = -1.5; w <= 1.5; w += 0.5) {
         if (v * v + w * w <= 4.2) {
-          setLocal(u, v, w, u < 6 ? PAL.brassBright : PAL.bronzeDark, MAT_FORGED);
+          setLocal(u, v, w, u < 6 ? PAL.brassBright : PAL.bronzeDark, MAT_BRASS);
         }
       }
     }
@@ -175,7 +176,7 @@ function buildSingleMantisBlade(g, cx, cyPivot, cz, side) {
         if (norm > 1.05) continue;
         if (isFerrule) {
           const col = Math.abs(v) > 1.3 ? PAL.brassBright : PAL.bronzeMid;
-          setLocal(u, v, w, col, MAT_FORGED);
+          setLocal(u, v, w, col, MAT_BRASS);
         } else {
           const bandA = Math.round(u + v + w) % 4 === 0;
           const bandB = Math.round(u - v + w + 20) % 4 === 0;
@@ -222,7 +223,7 @@ function buildSingleMantisBlade(g, cx, cyPivot, cz, side) {
       [p0, p1],
       (seg, t) => 1.15 - t * 0.65,
       (x, y, z, seg, t) => (t > 0.55 ? PAL.spineIvory : t > 0.25 ? PAL.chitinJade : PAL.chitinDark),
-      MAT_SOLID
+      MAT_SCALE
     );
   }
 
@@ -259,7 +260,7 @@ function buildSingleMantisBlade(g, cx, cyPivot, cz, side) {
           const cCol = Math.round(u) % 4 === 0 ? PAL.chitinVoid : frac < 0.1 ? PAL.chitinJade : PAL.chitinEmerald;
           setLocal(u, v, w, cCol, MAT_SCALE);
         } else if (frac < 0.56) {
-          // 中段锻钢加固内脊（metallic_forged）
+          // 中段锻钢加固内脊（forged_metal）
           const sCol =
             frac < 0.32
               ? PAL.steelDark
@@ -268,7 +269,7 @@ function buildSingleMantisBlade(g, cx, cyPivot, cz, side) {
               : PAL.steelBright;
           setLocal(u, v, w, sCol, MAT_FORGED);
         } else {
-          // 内弧雾绿/青玉半透结晶刃缘（translucent_crystal）
+          // 内弧雾绿/青玉半透结晶刃缘（glass）
           let jCol = PAL.jadeMid;
           if (frac > 0.9) {
             jCol = PAL.jadeEdge;
@@ -309,7 +310,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // 网格尺寸：X=68 (0.85m), Y=82 (1.025m), Z=20 (0.25m)
-  const g = _w7CraftPaint(grid(68, 82, 20, VS));
+  const g = grid(68, 82, 20, VS);
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
+  _w7CraftPaint(g, 'scale');
   const cx = 34;
   const cyPivot = 21.5; // 令交叉两刃的古铜尾环下沿正好贴合 y = 0
   const cz = 10;
@@ -329,9 +333,9 @@ export function build(idOrCtx = {}, maybeCtx) {
         const onBuckle = Math.abs(dx) <= 1 && Math.abs(y - 21.5) <= 1.6 && Math.abs(dz) >= 3;
         const onEdge = y === 18 || y === 25;
         if (onBuckle) {
-          setSafe(g, cx + dx, y, cz + dz, Math.abs(dx) === 0 ? PAL.brassBright : PAL.bronzeMid, MAT_FORGED);
+          setSafe(g, cx + dx, y, cz + dz, Math.abs(dx) === 0 ? PAL.brassBright : PAL.bronzeMid, MAT_BRASS);
         } else if (onEdge) {
-          setSafe(g, cx + dx, y, cz + dz, PAL.bronzeDark, MAT_FORGED);
+          setSafe(g, cx + dx, y, cz + dz, PAL.bronzeDark, MAT_BRASS);
         } else {
           const lCol = ((dx + y) & 1) === 0 ? PAL.leatherGreen : PAL.leatherDeep;
           setSafe(g, cx + dx, y, cz + dz, lCol, MAT_SOLID);
@@ -367,7 +371,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

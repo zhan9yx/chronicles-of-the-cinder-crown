@@ -40,8 +40,10 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'feather';
+const MAT_LEATHER = 'fur';
+const MAT_BEAK = 'plaster';
+const MAT_FORGED = 'brass';
 const MAT_RUNE = 'emissive_rune';
 
 // 21 阶青玉风羽、金属羽轴、青白疾风微光、金骨鹰喙、锻铜箍与鞍革皮绳色板（全整数 RGB）
@@ -346,7 +348,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' && idOrCtx ? idOrCtx : DEFAULT_ID;
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
-  const g = _w7CraftPaint(grid(62, 76, 52, VS));
+  const rawG = grid(62, 76, 52, VS);
+  rawG.materialKeys = [MAT_SOLID];
+  rawG._matIndexByKey = new Map([[MAT_SOLID, 1]]);
+  const g = _w7CraftPaint(rawG, 'feather');
   const cx = 30;
   const cz = 24;
 
@@ -431,7 +436,7 @@ function _w7CraftPaint(g, defaultPreset = 'feather') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

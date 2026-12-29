@@ -55,7 +55,8 @@ export const spec = Object.freeze({
     'iron',
     'brass',
     'fabric',
-    'crystal',
+    'plaster',
+    'emissive_rune',
   ]),
   puzzleMeta: Object.freeze({
     mechanismGroup: 'optical_runic_puzzle',
@@ -122,7 +123,7 @@ function inBounds(g, x, y, z) {
   return x >= 0 && x < g.dimX && y >= 0 && y < g.dimY && z >= 0 && z < g.dimZ;
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'ashlar') {
   const ax = Math.max(0, Math.round(Math.min(x0, x1)));
   const bx = Math.min(g.dimX - 1, Math.round(Math.max(x0, x1)));
   const ay = Math.max(0, Math.round(Math.min(y0, y1)));
@@ -168,57 +169,57 @@ export function build(id = entryId, ctx = {}) {
   };
 
   // 1. Grounded dungeon stone threshold apron with curved brass pivot sweep groove (y = 0..8)
-  fillBox(g, 6, 0, 8, 120, 7, 66, pal.bluestoneTile, 1);
+  fillBox(g, 6, 0, 8, 120, 7, 66, pal.bluestoneTile, 'tile');
   for (let i = 0; i <= 26; i += 1) {
     const a = (i * Math.PI * 0.42) / 26;
     const tx = 24 + Math.round(Math.cos(a) * 68);
     const tz = 30 + Math.round(Math.sin(a) * 32);
-    fillBox(g, tx - 1, 7, tz - 1, tx + 1, 8, tz + 1, pal.agedBronze, 'metallic_forged');
+    fillBox(g, tx - 1, 7, tz - 1, tx + 1, 8, tz + 1, pal.agedBronze, 'brass');
   }
 
   // 2. Cutaway dungeon ashlar doorway jambs, lintel architrave & keystone (y = 8..147)
-  fillBox(g, 8, 8, 14, 24, 142, 38, pal.bluestoneAshlar, 1);
-  fillBox(g, 102, 8, 14, 118, 142, 38, pal.bluestoneAshlar, 1);
+  fillBox(g, 8, 8, 14, 24, 142, 38, pal.bluestoneAshlar, 'ashlar');
+  fillBox(g, 102, 8, 14, 118, 142, 38, pal.bluestoneAshlar, 'ashlar');
   // Base plinth blocks & carved jamb quoins
-  fillBox(g, 6, 8, 12, 25, 16, 40, pal.graniteAshlar, 1);
-  fillBox(g, 101, 8, 12, 120, 16, 40, pal.graniteAshlar, 1);
+  fillBox(g, 6, 8, 12, 25, 16, 40, pal.graniteAshlar, 'ashlar');
+  fillBox(g, 101, 8, 12, 120, 16, 40, pal.graniteAshlar, 'ashlar');
   if (!isLod1) {
     for (let qy = 24; qy <= 122; qy += 16) {
-      fillBox(g, 7, qy, 37, 13, qy + 7, 39, pal.graniteAshlar, 1);
-      fillBox(g, 113, qy, 37, 119, qy + 7, 39, pal.graniteAshlar, 1);
+      fillBox(g, 7, qy, 37, 13, qy + 7, 39, pal.graniteAshlar, 'ashlar');
+      fillBox(g, 113, qy, 37, 119, qy + 7, 39, pal.graniteAshlar, 'ashlar');
     }
   }
-  fillBox(g, 6, 132, 12, 120, 146, 40, pal.graniteAshlar, 1);
-  fillBox(g, 56, 130, 11, 70, 147, 41, pal.limestoneWarm, 1);
+  fillBox(g, 6, 132, 12, 120, 146, 40, pal.graniteAshlar, 'ashlar');
+  fillBox(g, 56, 130, 11, 70, 147, 41, pal.limestoneWarm, 'ashlar');
 
   // 3. Wall-mounted warm torch sconce lantern on west stone jamb (x = 13..19, y = 86..108)
-  fillBox(g, 13, 86, 38, 19, 94, 44, pal.wroughtIron, 'metallic_forged');
-  fillBox(g, 14, 94, 42, 18, 96, 46, pal.agedBronze, 'metallic_forged');
+  fillBox(g, 13, 86, 38, 19, 94, 44, pal.wroughtIron, 'iron');
+  fillBox(g, 14, 94, 42, 18, 96, 46, pal.agedBronze, 'brass');
   fillBox(g, 15, 97, 43, 17, 104, 45, pal.lampGlow, 'emissive_rune');
-  fillBox(g, 14, 105, 42, 18, 107, 46, pal.wroughtIron, 'metallic_forged');
-  fillBox(g, 15, 108, 43, 17, 109, 45, pal.agedBronze, 'metallic_forged');
+  fillBox(g, 14, 105, 42, 18, 107, 46, pal.wroughtIron, 'iron');
+  fillBox(g, 15, 108, 43, 17, 109, 45, pal.agedBronze, 'brass');
 
   // 4. Iron-bound dark oak secret bookcase (pivoted slightly ajar forward on east side)
-  fillBox(g, 24, 8, 20, 98, 131, 24, pal.darkOak, 1); // solid oak back panel
-  fillBox(g, 24, 8, 20, 29, 131, 42, pal.walnutBeam, 1); // west pivot stile
-  fillBox(g, 93, 8, 22, 98, 131, 44, pal.walnutBeam, 1); // east latch stile
-  fillBox(g, 24, 8, 20, 98, 13, 43, pal.darkOak, 1); // bottom plinth shelf
-  fillBox(g, 24, 125, 20, 98, 131, 44, pal.darkOak, 1); // top crown rail
+  fillBox(g, 24, 8, 20, 98, 131, 24, pal.darkOak, 'timber'); // solid oak back panel
+  fillBox(g, 24, 8, 20, 29, 131, 42, pal.walnutBeam, 'timber'); // west pivot stile
+  fillBox(g, 93, 8, 22, 98, 131, 44, pal.walnutBeam, 'timber'); // east latch stile
+  fillBox(g, 24, 8, 20, 98, 13, 43, pal.darkOak, 'timber'); // bottom plinth shelf
+  fillBox(g, 24, 125, 20, 98, 131, 44, pal.darkOak, 'timber'); // top crown rail
   // Carved crown molding cornice strip
-  fillBox(g, 23, 128, 43, 99, 131, 46, pal.walnutBeam, 1);
+  fillBox(g, 23, 128, 43, 99, 131, 46, pal.walnutBeam, 'timber');
 
   // Four horizontal oak shelves + riveted iron hinge/corner straps
   const shelfYs = [13, 39, 67, 95];
   for (const sy of [37, 65, 93]) {
-    fillBox(g, 28, sy, 23, 94, sy + 2, 43, pal.agedOak, 1);
+    fillBox(g, 28, sy, 23, 94, sy + 2, 43, pal.agedOak, 'timber');
   }
   for (const iy of [14, 123]) {
-    fillBox(g, 24, iy, 41, 36, iy + 4, 44, pal.darkIron, 'metallic_forged');
-    fillBox(g, 86, iy, 42, 98, iy + 4, 45, pal.darkIron, 'metallic_forged');
+    fillBox(g, 24, iy, 41, 36, iy + 4, 44, pal.darkIron, 'iron');
+    fillBox(g, 86, iy, 42, 98, iy + 4, 45, pal.darkIron, 'iron');
   }
   // West pivot iron pintle pin anchored into threshold & lintel
-  fillBox(g, 25, 6, 28, 28, 10, 31, pal.agedBronze, 'metallic_forged');
-  fillBox(g, 25, 130, 28, 28, 134, 31, pal.agedBronze, 'metallic_forged');
+  fillBox(g, 25, 6, 28, 28, 10, 31, pal.agedBronze, 'brass');
+  fillBox(g, 25, 130, 28, 28, 134, 31, pal.agedBronze, 'brass');
 
   // 5. Varied leather-bound codices & scrolls across all 4 shelves
   const bookPalettes = [
@@ -241,12 +242,12 @@ export function build(id = entryId, ctx = {}) {
       const bh = 18 + ((bIdx * 3 + sIdx * 2) % 6);
       const zFront = 39 + ((bIdx + sIdx) % 3);
       const cover = bookPalettes[(bIdx + sIdx * 2) % bookPalettes.length];
-      fillBox(g, x, baseY + 1, 24, x + bw, baseY + bh, zFront, cover, 1);
-      fillBox(g, x + 1, baseY + 2, 25, x + bw - 1, baseY + bh + 1, zFront - 1, pal.vellumPage, 1);
+      fillBox(g, x, baseY + 1, 24, x + bw, baseY + bh, zFront, cover, 'fabric');
+      fillBox(g, x + 1, baseY + 2, 25, x + bw - 1, baseY + bh + 1, zFront - 1, pal.vellumPage, 'plaster');
       // Gilded brass spine bands
       if (!isLod1) {
-        fillBox(g, x, baseY + 5, zFront, x + bw, baseY + 6, zFront, pal.brightBrass, 'metallic_forged');
-        fillBox(g, x, baseY + bh - 4, zFront, x + bw, baseY + bh - 3, zFront, pal.brightBrass, 'metallic_forged');
+        fillBox(g, x, baseY + 5, zFront, x + bw, baseY + 6, zFront, pal.brightBrass, 'brass');
+        fillBox(g, x, baseY + bh - 4, zFront, x + bw, baseY + bh - 3, zFront, pal.brightBrass, 'brass');
       }
       x += bw + 1;
       bIdx += 1;
@@ -256,16 +257,16 @@ export function build(id = entryId, ctx = {}) {
   // 6. 3rd-Shelf Tilted False-Spine Trigger Tome & Exposed Bronze Cam-Lever Bolt Linkage
   for (let h = 0; h <= 21; h += 1) {
     const tiltZ = Math.round(h * 0.42);
-    fillBox(g, 63, 68 + h, 28 + tiltZ, 69, 68 + h, 41 + tiltZ, pal.tomeCrimson, 1);
-    fillBox(g, 64, 68 + h, 29 + tiltZ, 68, 68 + h, 40 + tiltZ, pal.vellumPage, 1);
+    fillBox(g, 63, 68 + h, 28 + tiltZ, 69, 68 + h, 41 + tiltZ, pal.tomeCrimson, 'fabric');
+    fillBox(g, 64, 68 + h, 29 + tiltZ, 68, 68 + h, 40 + tiltZ, pal.vellumPage, 'plaster');
   }
   // Embossed brass false-spine latch plate & subtle indicator stud
-  fillBox(g, 63, 74, 44, 69, 84, 49, pal.brightBrass, 'metallic_forged');
+  fillBox(g, 63, 74, 44, 69, 84, 49, pal.brightBrass, 'brass');
   fillBox(g, 65, 78, 49, 67, 80, 50, pal.lampGlow, 'emissive_rune');
   // Exposed bronze cam-lever & horizontal iron locking bolt extending into east jamb
-  strand(g, [[69, 76, 36], [84, 76, 36], [96, 76, 38]], pal.agedBronze, 1.6, 'metallic_forged');
-  fillBox(g, 93, 72, 34, 102, 80, 41, pal.darkIron, 'metallic_forged');
-  fillBox(g, 97, 74, 36, 104, 78, 39, pal.brightBrass, 'metallic_forged');
+  strand(g, [[69, 76, 36], [84, 76, 36], [96, 76, 38]], pal.agedBronze, 1.6, 'brass');
+  fillBox(g, 93, 72, 34, 102, 80, 41, pal.darkIron, 'iron');
+  fillBox(g, 97, 74, 36, 104, 78, 39, pal.brightBrass, 'brass');
 
   ctx?.inspectGrid?.(g, 'root');
 

@@ -123,7 +123,7 @@ function inBounds(g, x, y, z) {
   return x >= 0 && x < g.dimX && y >= 0 && y < g.dimY && z >= 0 && z < g.dimZ;
 }
 
-function setV(g, x, y, z, colorOrFn, mat = 1) {
+function setV(g, x, y, z, colorOrFn, mat = 'ashlar') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -132,7 +132,7 @@ function setV(g, x, y, z, colorOrFn, mat = 1) {
   g.set(ix, iy, iz, col, mat);
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'ashlar') {
   const ax = Math.max(0, Math.round(Math.min(x0, x1)));
   const bx = Math.min(g.dimX - 1, Math.round(Math.max(x0, x1)));
   const ay = Math.max(0, Math.round(Math.min(y0, y1)));
@@ -149,7 +149,7 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
   }
 }
 
-function sculptBevelPlinth(g, { x0, x1, z0, z1, y0, y1, chamfer, bodyFn, rimFn, mat = 1 }) {
+function sculptBevelPlinth(g, { x0, x1, z0, z1, y0, y1, chamfer, bodyFn, rimFn, mat = 'ashlar' }) {
   for (let y = y0; y <= y1; y += 1) {
     const isRim = y === y0 || y === y1;
     for (let z = z0; z <= z1; z += 1) {
@@ -165,7 +165,7 @@ function sculptBevelPlinth(g, { x0, x1, z0, z1, y0, y1, chamfer, bodyFn, rimFn, 
   }
 }
 
-function sculptCylinderY(g, cx, cz, y0, y1, r0, r1, colorFn, mat = 'metallic_forged', threadStep = 0) {
+function sculptCylinderY(g, cx, cz, y0, y1, r0, r1, colorFn, mat = 'forged_metal', threadStep = 0) {
   for (let y = y0; y <= y1; y += 1) {
     const t = y1 > y0 ? (y - y0) / (y1 - y0) : 0;
     const baseR = r0 + (r1 - r0) * t;
@@ -182,7 +182,7 @@ function sculptCylinderY(g, cx, cz, y0, y1, r0, r1, colorFn, mat = 'metallic_for
   }
 }
 
-function sculptToothedGear(g, cx, cy, cz, radius, thickness, teeth, bodyFn, hubFn, mat = 'metallic_forged') {
+function sculptToothedGear(g, cx, cy, cz, radius, thickness, teeth, bodyFn, hubFn, mat = 'forged_metal') {
   const halfT = Math.floor(thickness / 2);
   const outerR = radius + 2.0;
   const span = Math.ceil(outerR);
@@ -205,7 +205,7 @@ function sculptToothedGear(g, cx, cy, cz, radius, thickness, teeth, bodyFn, hubF
   }
 }
 
-function sculptSegment(g, p0, p1, radius, colorFn, mat = 'metallic_forged') {
+function sculptSegment(g, p0, p1, radius, colorFn, mat = 'forged_metal') {
   const steps = Math.max(1, Math.ceil(Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) * 2));
   const span = Math.ceil(radius);
   const rr = radius * radius;
@@ -253,15 +253,15 @@ export function build(id = entryId, ctx = {}) {
   // 1. Grounded chamfered basalt & riveted cast-iron counterweight pit foundation (y = 0..13)
   sculptBevelPlinth(g, {
     x0: 1, x1: 86, z0: 2, z1: 81, y0: 0, y1: 10,
-    chamfer: 6, bodyFn: pal.basaltDeep, rimFn: pal.castIron, mat: 1,
+    chamfer: 6, bodyFn: pal.basaltDeep, rimFn: pal.castIron, mat: 'ashlar',
   });
-  fillBox(g, 8, 11, 8, 79, 13, 75, pal.basaltMid, 1);
+  fillBox(g, 8, 11, 8, 79, 13, 75, pal.basaltMid, 'ashlar');
   // Recessed pit iron floor grates & perimeter bolt collar
   for (let gx = 14; gx <= 74; gx += 6) {
-    fillBox(g, gx, 13, 14, gx + 1, 13, 69, pal.blackIron, 'metallic_forged');
+    fillBox(g, gx, 13, 14, gx + 1, 13, 69, pal.blackIron, 'forged_metal');
   }
   for (let gz = 16; gz <= 68; gz += 8) {
-    fillBox(g, 14, 13, gz, 74, 13, gz + 1, pal.blackIron, 'metallic_forged');
+    fillBox(g, 14, 13, gz, 74, 13, gz + 1, pal.blackIron, 'forged_metal');
   }
   // Glowing cyan clockwork power-conduit channels embedded in pit deck
   fillBox(g, 16, 13, 39, 71, 14, 44, pal.cyanGlow, 'emissive_rune');
@@ -269,8 +269,8 @@ export function build(id = entryId, ctx = {}) {
   // Four corner floor anchor plates at y = 0..5
   for (const ax of [5, 79]) {
     for (const az of [6, 74]) {
-      fillBox(g, ax, 0, az, ax + 3, 5, az + 3, pal.blackIron, 'metallic_forged');
-      fillBox(g, ax + 1, 5, az + 1, ax + 2, 6, az + 2, pal.brassGold, 'metallic_forged');
+      fillBox(g, ax, 0, az, ax + 3, 5, az + 3, pal.blackIron, 'forged_metal');
+      fillBox(g, ax + 1, 5, az + 1, ax + 2, 6, az + 2, pal.brassGold, 'forged_metal');
     }
   }
 
@@ -279,49 +279,49 @@ export function build(id = entryId, ctx = {}) {
     [6, 16, 17, 3, 1],
     [71, 81, 70, 84, -1],
   ]) {
-    fillBox(g, cx0, 11, 28, cx1, 93, 55, pal.castIron, 'metallic_forged');
+    fillBox(g, cx0, 11, 28, cx1, 93, 55, pal.castIron, 'forged_metal');
     // Heavy bolted column base plinth
-    fillBox(g, cx0 - 1, 11, 26, cx1 + 1, 18, 57, pal.blackIron, 'metallic_forged');
-    fillBox(g, cx0, 18, 27, cx1, 19, 56, pal.agedBronze, 'metallic_forged');
+    fillBox(g, cx0 - 1, 11, 26, cx1 + 1, 18, 57, pal.blackIron, 'forged_metal');
+    fillBox(g, cx0, 18, 27, cx1, 19, 56, pal.agedBronze, 'forged_metal');
     // Recessed web panels on front/back of box-girders for crisp architectural depth
     if (!isLod1) {
       for (const wy of [24, 40, 56, 72]) {
-        fillBox(g, cx0 + 2, wy, 28, cx1 - 2, wy + 10, 29, pal.blackIron, 'metallic_forged');
-        fillBox(g, cx0 + 2, wy, 54, cx1 - 2, wy + 10, 55, pal.blackIron, 'metallic_forged');
+        fillBox(g, cx0 + 2, wy, 28, cx1 - 2, wy + 10, 29, pal.blackIron, 'forged_metal');
+        fillBox(g, cx0 + 2, wy, 54, cx1 - 2, wy + 10, 55, pal.blackIron, 'forged_metal');
         // Brass structural bolts framing each bay
         for (const bx of [cx0 + 1, cx1 - 1]) {
-          setV(g, bx, wy, 27, pal.brassGold, 'metallic_forged');
-          setV(g, bx, wy + 10, 27, pal.brassGold, 'metallic_forged');
-          setV(g, bx, wy, 56, pal.brassGold, 'metallic_forged');
-          setV(g, bx, wy + 10, 56, pal.brassGold, 'metallic_forged');
+          setV(g, bx, wy, 27, pal.brassGold, 'forged_metal');
+          setV(g, bx, wy + 10, 27, pal.brassGold, 'forged_metal');
+          setV(g, bx, wy, 56, pal.brassGold, 'forged_metal');
+          setV(g, bx, wy + 10, 56, pal.brassGold, 'forged_metal');
         }
       }
     }
     // Precision square-cut bright steel rack teeth along inner column faces (y = 18..86)
     const toothStep = isLod1 ? 6 : 4;
     for (let ty = 18; ty <= 86; ty += toothStep) {
-      fillBox(g, toothX, ty, 31, toothX + dirIn, ty + 2, 36, pal.steelBright, 'metallic_forged');
-      fillBox(g, toothX, ty, 47, toothX + dirIn, ty + 2, 52, pal.steelBright, 'metallic_forged');
+      fillBox(g, toothX, ty, 31, toothX + dirIn, ty + 2, 36, pal.steelBright, 'forged_metal');
+      fillBox(g, toothX, ty, 47, toothX + dirIn, ty + 2, 52, pal.steelBright, 'forged_metal');
     }
     // Outer suspended cast-iron counterweight block, vertical chain & guide rail
-    fillBox(g, weightX - 2, 24, 36, weightX + 2, 46, 47, pal.leadWeight, 'metallic_forged');
-    fillBox(g, weightX - 2, 29, 35, weightX + 2, 31, 48, pal.agedBronze, 'metallic_forged');
-    fillBox(g, weightX - 2, 39, 35, weightX + 2, 41, 48, pal.agedBronze, 'metallic_forged');
-    fillBox(g, weightX - 1, 46, 40, weightX + 1, 91, 43, pal.steelBright, 'metallic_forged');
+    fillBox(g, weightX - 2, 24, 36, weightX + 2, 46, 47, pal.leadWeight, 'forged_metal');
+    fillBox(g, weightX - 2, 29, 35, weightX + 2, 31, 48, pal.agedBronze, 'forged_metal');
+    fillBox(g, weightX - 2, 39, 35, weightX + 2, 41, 48, pal.agedBronze, 'forged_metal');
+    fillBox(g, weightX - 1, 46, 40, weightX + 1, 91, 43, pal.steelBright, 'forged_metal');
     // Connect counterweight guide bracket solidly to column
     const brX0 = Math.min(weightX, cx0);
     const brX1 = Math.max(weightX, cx1);
-    fillBox(g, brX0, 24, 40, brX1, 26, 43, pal.blackIron, 'metallic_forged');
-    fillBox(g, brX0, 88, 39, brX1, 91, 44, pal.blackIron, 'metallic_forged');
+    fillBox(g, brX0, 24, 40, brX1, 26, 43, pal.blackIron, 'forged_metal');
+    fillBox(g, brX0, 88, 39, brX1, 91, 44, pal.blackIron, 'forged_metal');
     // Top brass chain sheave gear
     sculptToothedGear(g, Math.floor((cx0 + cx1) / 2), 91, 41, 6, 4, 8, pal.brassGold, pal.steelBright);
   }
 
   // Overhead riveted steel tie-gantry truss bridging the two columns (y = 88..96)
-  fillBox(g, 5, 88, 35, 82, 93, 48, pal.blackIron, 'metallic_forged');
-  fillBox(g, 8, 89, 34, 79, 92, 35, pal.castIron, 'metallic_forged');
-  fillBox(g, 8, 89, 48, 79, 92, 49, pal.castIron, 'metallic_forged');
-  fillBox(g, 36, 93, 37, 51, 96, 46, pal.brassGold, 'metallic_forged');
+  fillBox(g, 5, 88, 35, 82, 93, 48, pal.blackIron, 'forged_metal');
+  fillBox(g, 8, 89, 34, 79, 92, 35, pal.castIron, 'forged_metal');
+  fillBox(g, 8, 89, 48, 79, 92, 49, pal.castIron, 'forged_metal');
+  fillBox(g, 36, 93, 37, 51, 96, 46, pal.brassGold, 'forged_metal');
   // Twin glowing cyan status lanterns on overhead gantry
   for (const lx of [32, 55]) {
     fillBox(g, lx - 1, 86, 36, lx + 1, 88, 38, pal.cyanGlow, 'emissive_rune');
@@ -329,34 +329,34 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 3. Twin telescoping central screw-jack stanchions supporting elevator deck (y = 13..41)
-  sculptCylinderY(g, 32, 41, 13, 41, 4.6, 3.8, pal.steelBright, 'metallic_forged', isLod1 ? 0 : 3);
-  sculptCylinderY(g, 55, 41, 13, 41, 4.6, 3.8, pal.steelBright, 'metallic_forged', isLod1 ? 0 : 3);
+  sculptCylinderY(g, 32, 41, 13, 41, 4.6, 3.8, pal.steelBright, 'forged_metal', isLod1 ? 0 : 3);
+  sculptCylinderY(g, 55, 41, 13, 41, 4.6, 3.8, pal.steelBright, 'forged_metal', isLod1 ? 0 : 3);
   // Heavy bronze screw collars at base & underside of deck
-  sculptCylinderY(g, 32, 41, 13, 17, 6.0, 5.4, pal.agedBronze, 'metallic_forged', 0);
-  sculptCylinderY(g, 55, 41, 13, 17, 6.0, 5.4, pal.agedBronze, 'metallic_forged', 0);
-  sculptCylinderY(g, 32, 41, 37, 40, 5.4, 5.8, pal.brassGold, 'metallic_forged', 0);
-  sculptCylinderY(g, 55, 41, 37, 40, 5.4, 5.8, pal.brassGold, 'metallic_forged', 0);
+  sculptCylinderY(g, 32, 41, 13, 17, 6.0, 5.4, pal.agedBronze, 'forged_metal', 0);
+  sculptCylinderY(g, 55, 41, 13, 17, 6.0, 5.4, pal.agedBronze, 'forged_metal', 0);
+  sculptCylinderY(g, 32, 41, 37, 40, 5.4, 5.8, pal.brassGold, 'forged_metal', 0);
+  sculptCylinderY(g, 55, 41, 37, 40, 5.4, 5.8, pal.brassGold, 'forged_metal', 0);
 
   // 4. Heavy iron-bound oak personnel elevator deck at mid-elevation (x = 18..69, y = 40..46, z = 10..73)
-  fillBox(g, 18, 40, 10, 69, 43, 73, pal.castIron, 'metallic_forged');
+  fillBox(g, 18, 40, 10, 69, 43, 73, pal.castIron, 'forged_metal');
   // Under-deck stiffening cross-ribs
   for (const rz of [14, 28, 42, 56, 69]) {
-    fillBox(g, 19, 38, rz, 68, 39, rz + 1, pal.blackIron, 'metallic_forged');
+    fillBox(g, 19, 38, rz, 68, 39, rz + 1, pal.blackIron, 'forged_metal');
   }
-  fillBox(g, 20, 44, 12, 67, 46, 71, pal.warmOak, 1);
+  fillBox(g, 20, 44, 12, 67, 46, 71, pal.warmOak, 'timber');
   // Plank seam grooves & brass deck corner brackets
   for (let pz = 16; pz <= 68; pz += 6) {
-    fillBox(g, 20, 46, pz, 67, 46, pz, pal.darkWalnut, 1);
+    fillBox(g, 20, 46, pz, 67, 46, pz, pal.darkWalnut, 'timber');
   }
   for (const cx of [19, 66]) {
     for (const cz of [11, 70]) {
-      fillBox(g, cx, 44, cz, cx + 2, 47, cz + 2, pal.brassGold, 'metallic_forged');
+      fillBox(g, cx, 44, cz, cx + 2, 47, cz + 2, pal.brassGold, 'forged_metal');
     }
   }
   // Center brass foot-pedal clutch trigger & glowing cyan status bezel on deck
   sculptBevelPlinth(g, {
     x0: 38, x1: 49, z0: 36, z1: 47, y0: 47, y1: 49,
-    chamfer: 2, bodyFn: pal.brassBright, rimFn: pal.agedBronze, mat: 'metallic_forged',
+    chamfer: 2, bodyFn: pal.brassBright, rimFn: pal.agedBronze, mat: 'forged_metal',
   });
   fillBox(g, 41, 49, 39, 46, 50, 44, pal.cyanBright, 'emissive_rune');
 
@@ -364,26 +364,26 @@ export function build(id = entryId, ctx = {}) {
   for (const gx of [21, 66]) {
     for (const gz of [33, 50]) {
       sculptToothedGear(g, gx, 48, gz, 9, 4, isLod1 ? 8 : 12, pal.brassGold, pal.brassBright);
-      fillBox(g, gx - 3, 44, gz - 2, gx + 3, 50, gz + 2, pal.castIron, 'metallic_forged');
+      fillBox(g, gx - 3, 44, gz - 2, gx + 3, 50, gz + 2, pal.castIron, 'forged_metal');
     }
     // Drive axle linking front & rear spur gears
-    fillBox(g, gx - 1, 47, 30, gx + 1, 49, 53, pal.steelBright, 'metallic_forged');
+    fillBox(g, gx - 1, 47, 30, gx + 1, 49, 53, pal.steelBright, 'forged_metal');
   }
 
   // Ratchet brake quadrant & operator hand-lever on +X side of deck (x = 60..66, z = 58..68, y = 47..69)
-  fillBox(g, 61, 47, 60, 66, 54, 68, pal.agedBronze, 'metallic_forged');
-  fillBox(g, 62, 55, 61, 65, 56, 67, pal.brassGold, 'metallic_forged');
-  sculptSegment(g, [63, 51, 64], [63, 68, 56], 1.6, pal.redCopper, 'metallic_forged');
-  sculptSegment(g, [63, 68, 55], [63, 70, 55], 2.5, pal.brassBright, 'metallic_forged');
+  fillBox(g, 61, 47, 60, 66, 54, 68, pal.agedBronze, 'forged_metal');
+  fillBox(g, 62, 55, 61, 65, 56, 67, pal.brassGold, 'forged_metal');
+  sculptSegment(g, [63, 51, 64], [63, 68, 56], 1.6, pal.redCopper, 'forged_metal');
+  sculptSegment(g, [63, 68, 55], [63, 70, 55], 2.5, pal.brassBright, 'forged_metal');
 
   // 6. Wrought-iron safety handrails on left & right deck flanks (front +Z / rear -Z open for boarding)
   for (const rx of [19, 68]) {
     for (const rz of [12, 26, 57, 71]) {
-      fillBox(g, rx - 1, 47, rz - 1, rx + 1, 63, rz + 1, pal.castIron, 'metallic_forged');
-      fillBox(g, rx - 1, 47, rz - 1, rx + 1, 49, rz + 1, pal.agedBronze, 'metallic_forged');
+      fillBox(g, rx - 1, 47, rz - 1, rx + 1, 63, rz + 1, pal.castIron, 'forged_metal');
+      fillBox(g, rx - 1, 47, rz - 1, rx + 1, 49, rz + 1, pal.agedBronze, 'forged_metal');
     }
-    fillBox(g, rx - 1, 62, 11, rx + 1, 64, 72, pal.darkWalnut, 1);
-    fillBox(g, rx - 1, 54, 11, rx + 1, 55, 72, pal.castIron, 'metallic_forged');
+    fillBox(g, rx - 1, 62, 11, rx + 1, 64, 72, pal.darkWalnut, 'timber');
+    fillBox(g, rx - 1, 54, 11, rx + 1, 55, 72, pal.castIron, 'forged_metal');
   }
 
   ctx?.inspectGrid?.(g, 'root');

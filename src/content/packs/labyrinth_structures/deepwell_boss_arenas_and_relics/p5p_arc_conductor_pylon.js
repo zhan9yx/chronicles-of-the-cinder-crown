@@ -51,10 +51,11 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'stone';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
 const MAT_EMISSIVE = 'emissive_rune';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_CRYSTAL = 'glass';
 
 // 20 阶玄武岩基座、绝缘陶瓷/黑石碟环、粗锻紫铜线圈、避雷电极与电弧蓝白高能核心色板（全整数 RGB）
 const PAL = Object.freeze({
@@ -165,7 +166,7 @@ function buildBasaltBaseAndGroundingClaws(g, cx, cz) {
           const col = isBolt
             ? PAL.steelSpec
             : (isCrest ? PAL.copperSpec : (y === 0 ? PAL.copperDark : PAL.copperBright));
-          setV(g, vx, y, vz, col, MAT_FORGED);
+          setV(g, vx, y, vz, col, isBolt ? MAT_FORGED : MAT_BRASS);
         }
       }
     }
@@ -269,7 +270,7 @@ function buildShaftInsulatorsAndTeslaCoil(g, cx, cz) {
           const col = isSpark
             ? PAL.arcCyan
             : (oy === 1 ? PAL.copperSpec : (oy === -1 ? PAL.copperDark : PAL.copperBright));
-          setV(g, px + ox, py + oy, pz + oz, col, isSpark ? MAT_EMISSIVE : MAT_FORGED);
+          setV(g, px + ox, py + oy, pz + oz, col, isSpark ? MAT_EMISSIVE : MAT_BRASS);
         }
       }
     }
@@ -277,7 +278,7 @@ function buildShaftInsulatorsAndTeslaCoil(g, cx, cz) {
     // 每半圈加一道紫铜支架连接线圈与中央柱芯，保证线圈 100% 6-连通
     if (i % 16 === 0) {
       for (let sr = 3.5; sr <= coilR; sr += 0.8) {
-        setV(g, cx + Math.cos(ang) * sr, py, cz + Math.sin(ang) * sr, PAL.copperMid, MAT_FORGED);
+        setV(g, cx + Math.cos(ang) * sr, py, cz + Math.sin(ang) * sr, PAL.copperMid, MAT_BRASS);
       }
     }
   }
@@ -299,7 +300,7 @@ function buildCrownElectrodesAndArcCore(g, cx, cz) {
         if (isCoreStem) {
           setV(g, cx + dx, y, cz + dz, PAL.arcCyan, MAT_EMISSIVE);
         } else {
-          setV(g, cx + dx, y, cz + dz, isRim ? PAL.copperSpec : (y === 52 ? PAL.steelMid : PAL.copperMid), MAT_FORGED);
+          setV(g, cx + dx, y, cz + dz, isRim ? PAL.copperSpec : (y === 52 ? PAL.steelMid : PAL.copperMid), (y === 52 && !isRim) ? MAT_FORGED : MAT_BRASS);
         }
       }
     }
@@ -402,6 +403,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(38, 76, 38, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
   const cx = 19;
   const cz = 19;
 

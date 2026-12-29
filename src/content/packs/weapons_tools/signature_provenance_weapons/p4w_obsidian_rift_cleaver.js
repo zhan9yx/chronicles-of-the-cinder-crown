@@ -100,6 +100,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
   const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   // =========================================================================
   // 1. GROUNDED CARVED BEAST-BONE POMMEL & IRON COLLAR (y = 0..7, minY = 0)
@@ -123,19 +125,19 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (y === 6 || y === 7) {
           // Forged iron pommel retaining collar
           const col = d2 > 0.72 ? PAL.ironBright : (y === 6 ? PAL.ironDark : PAL.ironMid);
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
         } else {
           // Carved pale beast-bone with subtle flutes
           const isFlute = ((Math.abs(dx) + Math.abs(dz)) & 1) === 0 && d2 > 0.65;
           const col = y === 0 ? PAL.boneShadow : (isFlute ? PAL.boneMid : PAL.boneLight);
-          g.set(CX + dx, y, CZ + dz, col, 1);
+          g.set(CX + dx, y, CZ + dz, col, 'plaster');
         }
       }
     }
   }
   // Tiny violet rift-quartz inlay pips on pommel cheeks
   for (const sz of [-3, 3]) {
-    g.set(CX, 3, CZ + sz, PAL.riftMid, 'translucent_crystal');
+    g.set(CX, 3, CZ + sz, PAL.riftMid, 'glass');
   }
 
   // =========================================================================
@@ -150,18 +152,18 @@ export function build(idOrCtx = {}, maybeCtx) {
         const d2 = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
         if (d2 > 1.0) continue;
         if (isBoneRing) {
-          g.set(CX + dx, y, CZ + dz, y === 16 ? PAL.boneLight : PAL.boneMid, 1);
+          g.set(CX + dx, y, CZ + dz, y === 16 ? PAL.boneLight : PAL.boneMid, 'plaster');
           continue;
         }
         // Diagonal marsh-cord wrapping bands over bumpy gator-hide scales
         const spiralA = (y + dx + dz + 16) % 5 === 0;
         const spiralB = (y - dx + dz + 16) % 5 === 0;
         if (spiralA || spiralB) {
-          g.set(CX + dx, y, CZ + dz, PAL.cordDark, 1);
+          g.set(CX + dx, y, CZ + dz, PAL.cordDark, 'fabric');
         } else {
           const scaleBump = ((y * 3 + dx * 2 + dz) & 3) === 0;
           const col = scaleBump ? PAL.gatorLight : ((y & 1) === 0 ? PAL.gatorMid : PAL.gatorDark);
-          g.set(CX + dx, y, CZ + dz, col, 1);
+          g.set(CX + dx, y, CZ + dz, col, 'scale');
         }
       }
     }
@@ -183,26 +185,26 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isIronClamp = dx >= -3 && dx <= 3 && y >= 27 && y <= 30;
         if (isIronClamp && (Math.abs(dz) === maxZ || y === 27 || y === 30)) {
           const isEdge = Math.abs(dx) === 3 || y === 27 || y === 30;
-          g.set(CX + dx, y, CZ + dz, isEdge ? PAL.ironBright : PAL.ironMid, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isEdge ? PAL.ironBright : PAL.ironMid, 'forged_metal');
         } else {
           const isCarvedGroove = (dx === -5 || dx === 7) && Math.abs(dz) === maxZ;
           const col = isCarvedGroove
             ? PAL.boneShadow
             : (y === 26 || y === 31 ? PAL.boneMid : PAL.boneLight);
-          g.set(CX + dx, y, CZ + dz, col, 1);
+          g.set(CX + dx, y, CZ + dz, col, 'plaster');
         }
       }
     }
   }
   // Forward bone quill-hook & back bone spur on bolster
-  g.box(CX + 8, 28, CZ - 1, CX + 10, 30, CZ + 1, PAL.boneLight, 1);
-  g.box(CX + 10, 30, CZ - 1, CX + 11, 32, CZ + 1, PAL.boneMid, 1);
-  g.box(CX - 7, 27, CZ - 1, CX - 6, 29, CZ + 1, PAL.boneMid, 1);
+  g.box(CX + 8, 28, CZ - 1, CX + 10, 30, CZ + 1, PAL.boneLight, 'plaster');
+  g.box(CX + 10, 30, CZ - 1, CX + 11, 32, CZ + 1, PAL.boneMid, 'plaster');
+  g.box(CX - 7, 27, CZ - 1, CX - 6, 29, CZ + 1, PAL.boneMid, 'plaster');
 
   // Faceted violet rift-quartz crest mounted in iron bezel on front & back of bolster
   for (const sz of [-4, 4]) {
-    g.box(CX - 2, 27, CZ + sz, CX + 2, 30, CZ + sz, PAL.ironDark, 'metallic_forged');
-    g.box(CX - 1, 28, CZ + sz, CX + 1, 29, CZ + sz, PAL.riftMid, 'translucent_crystal');
+    g.box(CX - 2, 27, CZ + sz, CX + 2, 30, CZ + sz, PAL.ironDark, 'forged_metal');
+    g.box(CX - 1, 28, CZ + sz, CX + 1, 29, CZ + sz, PAL.riftMid, 'glass');
     g.set(CX, 28, CZ + sz, PAL.riftGlow, 'emissive_rune');
     g.set(CX, 29, CZ + sz, PAL.riftGlow, 'emissive_rune');
   }
@@ -243,7 +245,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (y >= 86 && Math.abs(dz) > 1) continue;
         // Modular slot cheek bevels
         if (x === spineX && Math.abs(dz) === 2 && (y % 4 === 0)) {
-          g.set(x, y, CZ + dz, PAL.ironDark, 'metallic_forged');
+          g.set(x, y, CZ + dz, PAL.ironDark, 'forged_metal');
           continue;
         }
         let col = PAL.ironMid;
@@ -254,15 +256,15 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else if (Math.abs(dz) === 2 && x === spineX + 1) {
           col = PAL.ironBright;
         }
-        g.set(x, y, CZ + dz, col, 'metallic_forged');
+        g.set(x, y, CZ + dz, col, 'forged_metal');
       }
     }
 
     // Modular retention rivets & bone-lacquer seal dots along iron channel (every 9 voxels)
     if (y >= 37 && y <= 82 && (y - 37) % 9 === 0) {
       for (const sz of [-2, 2]) {
-        g.set(spineX + 2, y, CZ + sz, PAL.boneLight, 1);
-        g.set(spineX + 2, y + 1, CZ + sz, PAL.ironBright, 'metallic_forged');
+        g.set(spineX + 2, y, CZ + sz, PAL.boneLight, 'plaster');
+        g.set(spineX + 2, y + 1, CZ + sz, PAL.ironBright, 'forged_metal');
       }
     }
 
@@ -275,7 +277,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (isNode) {
           g.set(veinX, y, CZ + sz, PAL.riftGlow, 'emissive_rune');
         } else {
-          g.set(veinX, y, CZ + sz, (y & 1) === 0 ? PAL.riftMid : PAL.riftDeep, 'translucent_crystal');
+          g.set(veinX, y, CZ + sz, (y & 1) === 0 ? PAL.riftMid : PAL.riftDeep, 'glass');
         }
       }
     }
@@ -300,36 +302,36 @@ export function build(idOrCtx = {}, maybeCtx) {
       if (fromEdge === 0) {
         // Razor volcanic glass cutting edge (1-voxel central plane)
         const edgeCol = (platePhase === 4 || platePhase === 5 || y >= 85) ? PAL.edgeBright : PAL.edgeSilver;
-        g.set(px, y, CZ, edgeCol, 'metallic_forged');
+        g.set(px, y, CZ, edgeCol, 'forged_metal');
       } else if (fromEdge === 1) {
         // Honed bevel shoulder (3 voxels thick in Z)
-        g.set(px, y, CZ, PAL.obsidianMid, 1);
+        g.set(px, y, CZ, PAL.obsidianMid, 'stone');
         const bevelCol = isPlateSeam
           ? PAL.obsidianDeep
           : (facetA ? PAL.edgeSilver : PAL.obsidianHighlight);
-        g.set(px, y, CZ - 1, bevelCol, 1);
-        g.set(px, y, CZ + 1, bevelCol, 1);
+        g.set(px, y, CZ - 1, bevelCol, 'stone');
+        g.set(px, y, CZ + 1, bevelCol, 'stone');
       } else if (fromEdge <= 3) {
         // Flaked conchoidal hollow (3 voxels thick in Z)
         const flakeCol = isPlateSeam
           ? PAL.obsidianDeep
           : (facetA ? PAL.obsidianViolet : (facetB ? PAL.obsidianHighlight : PAL.obsidianMid));
-        g.box(px, y, CZ - 1, px, y, CZ + 1, flakeCol, 1);
+        g.box(px, y, CZ - 1, px, y, CZ + 1, flakeCol, 'stone');
       } else {
         // Thick volcanic glass core seated into the iron spine (3-5 voxels thick)
         const halfZ = (i <= 7 && y < 84) ? 2 : 1;
         const bodyCol = isPlateSeam
           ? PAL.ironDark
           : (facetA ? PAL.obsidianDeep : (facetB ? PAL.obsidianMid : PAL.obsidianViolet));
-        g.box(px, y, CZ - halfZ, px, y, CZ + halfZ, bodyCol, 1);
+        g.box(px, y, CZ - halfZ, px, y, CZ + halfZ, bodyCol, isPlateSeam ? 'forged_metal' : 'stone');
       }
     }
   }
 
   // Reinforced clipped cleaver crown cap (y = 89)
   const tipSpineX = CX - 7;
-  g.box(tipSpineX, 89, CZ - 1, tipSpineX + 4, 89, CZ + 1, PAL.ironBright, 'metallic_forged');
-  g.set(tipSpineX + 5, 89, CZ, PAL.edgeBright, 'metallic_forged');
+  g.box(tipSpineX, 89, CZ - 1, tipSpineX + 4, 89, CZ + 1, PAL.ironBright, 'forged_metal');
+  g.set(tipSpineX + 5, 89, CZ, PAL.edgeBright, 'forged_metal');
 
   g.pruneFloatingVoxels({ policy: 'ground' });
   ctx.inspectGrid?.(g, 'root');
@@ -344,7 +346,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

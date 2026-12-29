@@ -88,8 +88,8 @@ function buildWoodTrivet(g, pal) {
       const x = CX + dx;
       const z = CZ + dz;
       const isBevel = r >= 15.6;
-      g.set(x, 0, z, pal.woodDeep(x, 0, z), 'matte_voxel');
-      g.set(x, 1, z, isBevel ? pal.woodEdge(x, 1, z) : pal.woodWarm(x, 1, z), 'matte_voxel');
+      g.set(x, 0, z, pal.woodDeep(x, 0, z), 'timber');
+      g.set(x, 1, z, isBevel ? pal.woodEdge(x, 1, z) : pal.woodWarm(x, 1, z), 'timber');
     }
   }
 }
@@ -110,7 +110,7 @@ function buildGlazedGratinBowl(g, pal) {
       [5, 14.4],
     ],
     pal.bowlCaramel,
-    'glazed_ceramic',
+    'glaze',
   );
 
   // Thick-walled fluted caramel-brown glazed sides (gy = 6..13)
@@ -138,7 +138,7 @@ function buildGlazedGratinBowl(g, pal) {
         let col = rib ? pal.bowlHighlight(x, y, z) : pal.bowlCaramel(x, y, z);
         if (y === 13 && r <= rIn + 1.2) col = pal.bowlCreamRim(x, y, z);
         else if (y <= 7) col = pal.bowlDeep(x, y, z);
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -155,7 +155,7 @@ function buildGlazedGratinBowl(g, pal) {
           // Hollow finger slot inside the ear handle
           if (distOut === 2 && Math.abs(dz) <= 1 && y === 11) continue;
           const gz = CZ + dz;
-          g.set(x, y, gz, y === 12 ? pal.bowlHighlight(x, y, gz) : pal.bowlCaramel(x, y, gz), 'glazed_ceramic');
+          g.set(x, y, gz, y === 12 ? pal.bowlHighlight(x, y, gz) : pal.bowlCaramel(x, y, gz), 'glaze');
         }
       }
     }
@@ -176,7 +176,7 @@ function buildMashAndCheeseGratin(g, pal, isLod1) {
         if (Math.hypot(dx, dz) > maxR) continue;
         const x = CX + dx;
         const z = CZ + dz;
-        g.set(x, y, z, y >= 11 ? pal.mashBright(x, y, z) : pal.mashCream(x, y, z), 'matte_voxel');
+        g.set(x, y, z, y >= 11 ? pal.mashBright(x, y, z) : pal.mashCream(x, y, z), 'plaster');
       }
     }
   }
@@ -197,11 +197,11 @@ function buildMashAndCheeseGratin(g, pal, isLod1) {
         const isMeltSheen = isTop && !isGratinBlister && (wave < -0.15 || h > 0.68);
         if (isMeltSheen) {
           // Glistening translucent melted cheese butter-oil sheen (`translucent_crystal`)
-          g.set(x, y, z, h > 0.82 ? pal.cheeseOilBright(x, y, z) : pal.cheeseOilAmber(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, h > 0.82 ? pal.cheeseOilBright(x, y, z) : pal.cheeseOilAmber(x, y, z), 'glaze');
         } else if (isGratinBlister) {
-          g.set(x, y, z, pal.cheeseBroiled(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.cheeseBroiled(x, y, z), 'plaster');
         } else {
-          g.set(x, y, z, y >= 14 ? pal.cheeseGold(x, y, z) : pal.cheeseCream(x, y, z), 'matte_voxel');
+          g.set(x, y, z, y >= 14 ? pal.cheeseGold(x, y, z) : pal.cheeseCream(x, y, z), 'plaster');
         }
       }
     }
@@ -213,9 +213,9 @@ function buildMashAndCheeseGratin(g, pal, isLod1) {
     [CX - 10, CZ + 9],
   ];
   for (const [dx0, dz0] of drips) {
-    g.set(dx0, 14, dz0, pal.cheeseOilAmber(dx0, 14, dz0), 'translucent_crystal');
-    g.set(dx0, 13, dz0 + 1, pal.cheeseOilBright(dx0, 13, dz0 + 1), 'translucent_crystal');
-    if (!isLod1) g.set(dx0, 12, dz0 + 1, pal.cheeseOilAmber(dx0, 12, dz0 + 1), 'translucent_crystal');
+    g.set(dx0, 14, dz0, pal.cheeseOilAmber(dx0, 14, dz0), 'glaze');
+    g.set(dx0, 13, dz0 + 1, pal.cheeseOilBright(dx0, 13, dz0 + 1), 'glaze');
+    if (!isLod1) g.set(dx0, 12, dz0 + 1, pal.cheeseOilAmber(dx0, 12, dz0 + 1), 'glaze');
   }
 
   // 4. Crispy seared bacon bits scattered over the golden cheese crust
@@ -248,10 +248,10 @@ function buildMashAndCheeseGratin(g, pal, isLod1) {
       }
     }
     if (topY >= GRID_H - 1) continue;
-    g.set(bx, topY, bz, pal.baconCrisp(bx, topY, bz), 'matte_voxel');
-    g.set(bx + 1, topY, bz, pal.baconDark(bx + 1, topY, bz), 'matte_voxel');
+    g.set(bx, topY, bz, pal.baconCrisp(bx, topY, bz), 'fur');
+    g.set(bx + 1, topY, bz, pal.baconDark(bx + 1, topY, bz), 'fur');
     if (!isLod1) {
-      g.set(bx, topY, bz + 1, pal.baconStreak(bx, topY, bz + 1), 'matte_voxel');
+      g.set(bx, topY, bz + 1, pal.baconStreak(bx, topY, bz + 1), 'fur');
     }
   }
 
@@ -263,8 +263,8 @@ function buildMashAndCheeseGratin(g, pal, isLod1) {
     for (let y = 17; y >= 13; y -= 1) {
       if (g.isSolid(px, y, pz)) {
         const ty = Math.min(GRID_H - 2, y + 1);
-        g.set(px, ty, pz, pal.parsleyBright(px, ty, pz), 'matte_voxel');
-        if (!isLod1) g.set(px + 1, ty, pz, pal.parsleyDark(px + 1, ty, pz), 'matte_voxel');
+        g.set(px, ty, pz, pal.parsleyBright(px, ty, pz), 'foliage');
+        if (!isLod1) g.set(px + 1, ty, pz, pal.parsleyDark(px + 1, ty, pz), 'foliage');
         break;
       }
     }
@@ -280,7 +280,7 @@ function buildMashAndCheeseGratin(g, pal, isLod1) {
         if (hash2D(x, z, 83) < 0.86) continue;
         for (let y = 16; y >= 13; y -= 1) {
           if (g.isSolid(x, y, z)) {
-            g.set(x, y, z, pal.pepperCrack(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.pepperCrack(x, y, z), 'plaster');
             break;
           }
         }
@@ -300,8 +300,8 @@ function buildBroadMetalSpoon(g, pal) {
     const halfW = z <= 13 ? 1 : 0;
     for (let dx = -halfW; dx <= halfW; dx += 1) {
       const gx = sx + dx;
-      g.set(gx, 0, z, pal.spoonDark(gx, 0, z), 'metallic_forged');
-      g.set(gx, 1, z, pal.spoonSilver(gx, 1, z), 'metallic_forged');
+      g.set(gx, 0, z, pal.spoonDark(gx, 0, z), 'metal');
+      g.set(gx, 1, z, pal.spoonSilver(gx, 1, z), 'metal');
     }
   }
   // Broad dished oval spoon bowl (z = 26..38, centered at z = 32)
@@ -312,12 +312,12 @@ function buildBroadMetalSpoon(g, pal) {
       const gx = sx + dx;
       const gz = 32 + dz;
       const isRim = d >= 0.68;
-      g.set(gx, 0, gz, pal.spoonDark(gx, 0, gz), 'metallic_forged');
+      g.set(gx, 0, gz, pal.spoonDark(gx, 0, gz), 'metal');
       if (isRim) {
-        g.set(gx, 1, gz, pal.spoonSilver(gx, 1, gz), 'metallic_forged');
-        g.set(gx, 2, gz, pal.spoonBright(gx, 2, gz), 'metallic_forged');
+        g.set(gx, 1, gz, pal.spoonSilver(gx, 1, gz), 'metal');
+        g.set(gx, 2, gz, pal.spoonBright(gx, 2, gz), 'metal');
       } else {
-        g.set(gx, 1, gz, pal.spoonBright(gx, 1, gz), 'metallic_forged');
+        g.set(gx, 1, gz, pal.spoonBright(gx, 1, gz), 'metal');
       }
     }
   }
@@ -327,6 +327,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     woodWarm: paint('timber', 0x8f5f38),
@@ -443,7 +445,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'timber', 'plaster', 'fur', 'foliage', 'metal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

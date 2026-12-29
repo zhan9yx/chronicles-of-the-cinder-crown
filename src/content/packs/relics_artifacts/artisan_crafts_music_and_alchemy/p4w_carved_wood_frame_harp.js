@@ -109,10 +109,10 @@ function sculptIntegralFootAndSoundbox(g) {
         const isTrim = y === 0 || Math.abs(dz) === halfZ;
         const isBrassFoot = (x <= x0 + 2 || x >= x1 - 2) && y <= 2;
         if (isBrassFoot) {
-          g.set(x, y, CZ + dz, y === 0 ? PAL.brassMid : PAL.brassDark, 'metallic_forged');
+          g.set(x, y, CZ + dz, y === 0 ? PAL.brassMid : PAL.brassDark, 'brass');
         } else {
           const col = isTrim ? PAL.ebonyTrim : (y >= 4 ? PAL.mapleMid : PAL.mapleDark);
-          g.set(x, y, CZ + dz, col);
+          g.set(x, y, CZ + dz, col, 'timber');
         }
       }
     }
@@ -152,12 +152,12 @@ function sculptIntegralFootAndSoundbox(g) {
         if (isSoundboard) {
           if (az === 0) {
             // Central mahogany string-rib running up the soundboard
-            g.set(x, y, z, PAL.ribMahogany);
+            g.set(x, y, z, PAL.ribMahogany, 'timber');
           } else if (isSideEdge) {
-            g.set(x, y, z, PAL.ivoryInlay);
+            g.set(x, y, z, PAL.ivoryInlay, 'plaster');
           } else {
             const grain = (Math.floor(t * 28) % 3 === 0) ? PAL.mapleWarm : PAL.spruceLight;
-            g.set(x, y, z, grain);
+            g.set(x, y, z, grain, 'timber');
           }
         } else if (isSideEdge) {
           // Carved acoustic soundhole rosettes along both cheeks of the soundbox
@@ -167,19 +167,19 @@ function sculptIntegralFootAndSoundbox(g) {
           const inRing2 = Math.abs(t - 0.56) < 0.072 && Math.abs(dFrac - 0.48) < 0.26;
 
           if (inHole1 || inHole2) {
-            g.set(x, y, z, PAL.cavityDark);
+            g.set(x, y, z, PAL.cavityDark, 'timber');
           } else if (inRing1 || inRing2) {
-            const leaf = ((x + y) & 1) === 0 ? PAL.emeraldBright : PAL.ivoryInlay;
-            g.set(x, y, z, leaf);
+            const isLeaf = ((x + y) & 1) === 0;
+            g.set(x, y, z, isLeaf ? PAL.emeraldBright : PAL.ivoryInlay, isLeaf ? 'glaze' : 'plaster');
           } else {
             const col = (Math.floor(d) % 2 === 0) ? PAL.mapleMid : PAL.mapleDark;
-            g.set(x, y, z, col);
+            g.set(x, y, z, col, 'timber');
           }
         } else if (isBackShell) {
           const rib = (az % 3 === 0) ? PAL.mapleDeep : PAL.mapleDark;
-          g.set(x, y, z, rib);
+          g.set(x, y, z, rib, 'timber');
         } else {
-          g.set(x, y, z, PAL.mapleDeep);
+          g.set(x, y, z, PAL.mapleDeep, 'timber');
         }
       }
     }
@@ -210,19 +210,20 @@ function sculptCarvedForepillar(g) {
           if (y >= 69 && Math.abs(dx) === rX && Math.abs(dz) === rZ) continue;
           const isScroll = y === 64 || y === 67 || y >= 70;
           const col = isScroll ? PAL.goldCarve : (isOuter ? PAL.brassMid : PAL.mapleDark);
-          g.set(x, y, z, col, isScroll || isOuter ? 'metallic_forged' : undefined);
+          g.set(x, y, z, col, isScroll || isOuter ? 'brass' : 'timber');
         } else if (isBaseCap) {
-          const col = (y === 5 || y === 9) ? PAL.brassMid : PAL.mapleDeep;
-          g.set(x, y, z, col, (y === 5 || y === 9) ? 'metallic_forged' : undefined);
+          const isBand = y === 5 || y === 9;
+          const col = isBand ? PAL.brassMid : PAL.mapleDeep;
+          g.set(x, y, z, col, isBand ? 'brass' : 'timber');
         } else if (isMedallion && isOuter && Math.abs(dx) <= 1 && Math.abs(dz) === rZ) {
           // Concord emerald-bough leaf medallion inlaid into pillar flanks
           const isCenter = y === 37 && dx === 0;
-          g.set(x, y, z, isCenter ? PAL.emeraldBright : PAL.emeraldDark);
+          g.set(x, y, z, isCenter ? PAL.emeraldBright : PAL.emeraldDark, 'glaze');
         } else {
           // Spiral-fluted honey-maple shaft
           const flute = (y + dx * 2 + dz * 2) % 5;
           const col = flute === 0 ? PAL.mapleWarm : (flute === 2 ? PAL.mapleDeep : PAL.mapleMid);
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, 'timber');
         }
       }
     }
@@ -231,12 +232,12 @@ function sculptCarvedForepillar(g) {
   // Carved finial scroll crest crowning the pillar at y = 72..74
   const xTop = Math.round(pillarCenterX(72));
   for (let dx = -2; dx <= 2; dx++) {
-    g.set(xTop + dx, 73, CZ, PAL.goldCarve, 'metallic_forged');
-    g.set(xTop + dx, 73, CZ - 1, PAL.brassMid, 'metallic_forged');
-    g.set(xTop + dx, 73, CZ + 1, PAL.brassMid, 'metallic_forged');
+    g.set(xTop + dx, 73, CZ, PAL.goldCarve, 'brass');
+    g.set(xTop + dx, 73, CZ - 1, PAL.brassMid, 'brass');
+    g.set(xTop + dx, 73, CZ + 1, PAL.brassMid, 'brass');
   }
-  g.set(xTop, 74, CZ, PAL.goldCarve, 'metallic_forged');
-  g.set(xTop + 1, 74, CZ, PAL.goldCarve, 'metallic_forged');
+  g.set(xTop, 74, CZ, PAL.goldCarve, 'brass');
+  g.set(xTop + 1, 74, CZ, PAL.goldCarve, 'brass');
 }
 
 function sculptHarmonicNeckAndPegs(g) {
@@ -257,14 +258,15 @@ function sculptHarmonicNeckAndPegs(g) {
 
         if (isCheekPlate) {
           const col = dy === 2 ? PAL.brassMid : PAL.brassDark;
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'brass');
         } else if (isInlay) {
-          g.set(x, y, z, (x % 4 === 0) ? PAL.emeraldBright : PAL.ivoryInlay);
+          const isGem = x % 4 === 0;
+          g.set(x, y, z, isGem ? PAL.emeraldBright : PAL.ivoryInlay, isGem ? 'glaze' : 'plaster');
         } else if (isTopRidge) {
-          g.set(x, y, z, PAL.mapleWarm);
+          g.set(x, y, z, PAL.mapleWarm, 'timber');
         } else {
           const col = (dy === 0) ? PAL.ebonyTrim : ((x + dy) % 3 === 0 ? PAL.mapleMid : PAL.mapleDark);
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, 'timber');
         }
       }
     }
@@ -283,14 +285,14 @@ function sculptSixteenStringsAndPegs(g) {
     // Authentic harp string color-coding: C = crimson, F = sapphire, bass = copper-wound, else pale gut
     const noteMod = i % 7;
     let strCol = PAL.stringGut;
-    let strMat;
+    let strMat = 'silk';
     if (noteMod === 0) {
       strCol = PAL.stringRed;
     } else if (noteMod === 3) {
       strCol = PAL.stringBlue;
     } else if (i >= 12) {
       strCol = PAL.stringCopper;
-      strMat = 'metallic_forged';
+      strMat = 'brass';
     }
 
     // String spanning solidly from inside the neck down into the soundboard eyelet
@@ -300,16 +302,16 @@ function sculptSixteenStringsAndPegs(g) {
 
     // Brass soundboard eyelet pin anchoring the string at yBot
     if (yBot >= 4 && yBot < H) {
-      g.set(sx, yBot + 1, CZ - 1, PAL.brassMid, 'metallic_forged');
-      g.set(sx, yBot + 1, CZ + 1, PAL.brassMid, 'metallic_forged');
+      g.set(sx, yBot + 1, CZ - 1, PAL.brassMid, 'brass');
+      g.set(sx, yBot + 1, CZ + 1, PAL.brassMid, 'brass');
     }
 
     // Protruding brass tuning peg & sharping lever on the neck cheek (+Z side)
     const yPeg = yTop + 1;
     if (yPeg < H - 1) {
-      g.set(sx, yPeg, CZ + 2, PAL.brassMid, 'metallic_forged');
-      g.set(sx, yPeg, CZ + 3, PAL.goldCarve, 'metallic_forged');
-      g.set(sx, yPeg - 1, CZ - 2, PAL.brassDark, 'metallic_forged');
+      g.set(sx, yPeg, CZ + 2, PAL.brassMid, 'brass');
+      g.set(sx, yPeg, CZ + 3, PAL.goldCarve, 'brass');
+      g.set(sx, yPeg - 1, CZ - 2, PAL.brassDark, 'brass');
     }
   }
 }
@@ -319,7 +321,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' ? idOrCtx : (ctx.id || id);
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = grid(W, H, D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
+  _w7CraftPaint(g, 'timber');
 
   sculptIntegralFootAndSoundbox(g);
   sculptCarvedForepillar(g);
@@ -344,7 +349,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

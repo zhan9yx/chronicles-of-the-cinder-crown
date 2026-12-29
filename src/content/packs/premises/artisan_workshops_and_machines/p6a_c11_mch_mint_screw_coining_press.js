@@ -89,8 +89,8 @@ export function buildMintScrewCoiningPress(id = entryId, ctx = {}) {
   const oakTray = paint('timber', 0x7a5436); // semantic: timber
 
   // 1. Heavy stepped granite masonry foundation plinth (Y = 0..10)
-  g.box(CX - 20, 0, CZ - 14, CX + 20, 4, CZ + 14, plinthDark);
-  g.box(CX - 18, 5, CZ - 12, CX + 18, 9, CZ + 12, plinthLight);
+  g.box(CX - 20, 0, CZ - 14, CX + 20, 4, CZ + 14, plinthDark, 'stone');
+  g.box(CX - 18, 5, CZ - 12, CX + 18, 9, CZ + 12, plinthLight, 'ashlar');
   // Cast-iron soleplate & anchor bolts seated flush atop plinth (Y = 10..12)
   g.box(CX - 16, 10, CZ - 10, CX + 16, 12, CZ + 10, ironDark, 'forged_metal');
   for (const bx of [-14, 14]) {
@@ -160,21 +160,21 @@ export function buildMintScrewCoiningPress(id = entryId, ctx = {}) {
   g.box(CX + 22, 60, CZ - 1, CX + 32, 60, CZ + 1, brassBright, 'forged_metal');
   // Turned oak operator pull-handles descending from both ends of fly-arm
   for (const s of [-1, 1]) {
-    g.box(CX + s * 20, 52, CZ - 1, CX + s * 21, 58, CZ + 1, oakHandle);
+    g.box(CX + s * 20, 52, CZ - 1, CX + s * 21, 58, CZ + 1, oakHandle, 'timber');
     g.box(CX + s * 20, 51, CZ - 1, CX + s * 21, 51, CZ + 1, brassBright, 'forged_metal');
   }
 
   // 6. Side oak coin-blank trays with stacked silver blanks (-X) & stamped gold coins (+X)
   // Left tray (silver blanks)
-  g.box(CX - 24, 10, CZ - 6, CX - 16, 17, CZ + 6, oakHandle);
-  g.box(CX - 25, 18, CZ - 7, CX - 16, 20, CZ + 7, oakTray);
+  g.box(CX - 24, 10, CZ - 6, CX - 16, 17, CZ + 6, oakHandle, 'timber');
+  g.box(CX - 25, 18, CZ - 7, CX - 16, 20, CZ + 7, oakTray, 'timber');
   g.clearBox(CX - 24, 19, CZ - 6, CX - 17, 20, CZ + 6);
   for (const [ox, oz, h] of [[-22, -3, 4], [-19, -2, 5], [-21, 2, 3], [-18, 3, 4]]) {
     g.box(CX + ox - 1, 19, CZ + oz - 1, CX + ox + 1, 19 + h, CZ + oz + 1, silverBlank, 'forged_metal');
   }
   // Right tray (minted gold coins)
-  g.box(CX + 16, 10, CZ - 6, CX + 24, 17, CZ + 6, oakHandle);
-  g.box(CX + 16, 18, CZ - 7, CX + 25, 20, CZ + 7, oakTray);
+  g.box(CX + 16, 10, CZ - 6, CX + 24, 17, CZ + 6, oakHandle, 'timber');
+  g.box(CX + 16, 18, CZ - 7, CX + 25, 20, CZ + 7, oakTray, 'timber');
   g.clearBox(CX + 17, 19, CZ - 6, CX + 24, 20, CZ + 6);
   for (const [ox, oz, h] of [[18, -3, 5], [22, -2, 4], [19, 2, 6], [22, 3, 3]]) {
     g.box(CX + ox - 1, 19, CZ + oz - 1, CX + ox + 1, 19 + h, CZ + oz + 1, brassBright, 'forged_metal');

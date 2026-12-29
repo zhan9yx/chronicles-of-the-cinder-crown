@@ -278,22 +278,22 @@ export function build(id = entryId, ctx = {}) {
   };
 
   // 1. Anti-damp stepped wood plinth resting flush on Y = 0 & lower dual-door stock cabinet
-  g.box(7, 0, 10, 93, 4, 42, pal.teakDark);
-  g.box(8, 3, 11, 92, 6, 41, pal.teakMain);
+  g.box(7, 0, 10, 93, 4, 42, pal.teakDark, 'timber');
+  g.box(8, 3, 11, 92, 6, 41, pal.teakMain, 'timber');
   // Gilded brass front corner kick guards
-  g.box(7, 1, 40, 12, 4, 43, pal.goldDeep);
-  g.box(88, 1, 40, 93, 4, 43, pal.goldDeep);
+  g.box(7, 1, 40, 12, 4, 43, pal.goldDeep, 'brass');
+  g.box(88, 1, 40, 93, 4, 43, pal.goldDeep, 'brass');
 
   // Main lower cabinet body (gy = 6..41) with genuinely hollowed interior cavity
-  g.box(8, 6, 10, 92, 41, 42, pal.teakMain);
+  g.box(8, 6, 10, 92, 41, 42, pal.teakMain, 'timber');
   g.clearBox(12, 8, 13, 88, 38, 38);
   // Internal empty stock shelf inside hollowed cabinet
-  g.box(12, 22, 13, 88, 24, 38, pal.teakLight);
+  g.box(12, 22, 13, 88, 24, 38, pal.teakLight, 'timber');
 
   // Front festive lacquered wainscot panels with gilded sun-burst medallions
   for (const [px0, px1] of [[12, 46], [54, 88]]) {
-    g.box(px0, 9, 41, px1, 37, 43, pal.teakDark);
-    g.box(px0 + 2, 11, 42, px1 - 2, 35, 43, pal.lacquerRed);
+    g.box(px0, 9, 41, px1, 37, 43, pal.teakDark, 'timber');
+    g.box(px0 + 2, 11, 42, px1 - 2, 35, 43, pal.lacquerRed, 'glaze');
     const mx = Math.round((px0 + px1) * 0.5);
     const my = 23;
     // Gilded diamond sunburst festival medallion
@@ -301,68 +301,68 @@ export function build(id = entryId, ctx = {}) {
       for (let dx = -5; dx <= 5; dx += 1) {
         const man = Math.abs(dx) + Math.abs(dy);
         if (man <= 5) {
-          g.set(mx + dx, my + dy, 42, man <= 2 ? pal.goldBright : pal.goldWarm);
+          g.set(mx + dx, my + dy, 42, man <= 2 ? pal.goldBright : pal.goldWarm, 'brass');
         }
       }
     }
   }
   // Center gilded vertical pilaster on front apron
-  g.box(48, 6, 41, 52, 41, 43, pal.teakDark);
-  g.box(49, 10, 42, 51, 37, 43, pal.goldDeep);
+  g.box(48, 6, 41, 52, 41, 43, pal.teakDark, 'timber');
+  g.box(49, 10, 42, 51, 37, 43, pal.goldDeep, 'brass');
 
   // Rear vendor-facing dual stock cabinet doors with brass strap hinges & ring pulls
   for (const [dx0, dx1, isWest] of [[12, 47, true], [53, 88, false]]) {
-    g.box(dx0, 8, 9, dx1, 38, 11, pal.teakDark);
-    g.box(dx0 + 2, 10, 9, dx1 - 2, 36, 10, pal.teakLight);
+    g.box(dx0, 8, 9, dx1, 38, 11, pal.teakDark, 'timber');
+    g.box(dx0 + 2, 10, 9, dx1 - 2, 36, 10, pal.teakLight, 'timber');
     const hx = isWest ? dx0 : dx1 - 4;
     for (const hy of [13, 32]) {
-      g.box(hx, hy, 9, hx + 4, hy + 2, 10, pal.goldDeep);
+      g.box(hx, hy, 9, hx + 4, hy + 2, 10, pal.goldDeep, 'brass');
     }
     const rx = isWest ? dx1 - 5 : dx0 + 3;
-    g.box(rx, 21, 8, rx + 2, 24, 10, pal.goldWarm);
+    g.box(rx, 21, 8, rx + 2, 24, 10, pal.goldWarm, 'brass');
   }
 
   // 2. Wide empty velvet-inlaid trying-on countertop (`SURFACE_TOP_Y = 0.836m`, gy = 41..44)
-  g.box(6, 41, 9, 94, 44, 44, pal.teakDark);
-  g.box(7, 42, 10, 93, 44, 43, pal.teakLight);
+  g.box(6, 41, 9, 94, 44, 44, pal.teakDark, 'timber');
+  g.box(7, 42, 10, 93, 44, 43, pal.teakLight, 'timber');
   // Gilded brass front counter trim edge
-  g.box(7, 43, 43, 93, 44, 44, pal.goldWarm);
+  g.box(7, 43, 43, 93, 44, 44, pal.goldWarm, 'brass');
   // Flush inlaid crimson-velvet trying-on display pad (strictly empty!)
-  g.box(16, 43, 22, 84, 44, 40, pal.goldDeep);
-  g.box(17, 43, 23, 83, 44, 39, pal.velvetRed);
+  g.box(16, 43, 22, 84, 44, 40, pal.goldDeep, 'brass');
+  g.box(17, 43, 23, 83, 44, 39, pal.velvetRed, 'silk');
 
   // 3. Four corner gilded-collar awning posts & rear empty angled-peg mask display backboard
   for (const px0 of [8, 88]) {
     // Rear tall posts (gy = 4..108)
-    g.box(px0, 4, 10, px0 + 4, 108, 14, pal.teakDark);
-    g.box(px0 + 1, 4, 11, px0 + 3, 108, 13, pal.teakMain);
-    g.box(px0, 44, 10, px0 + 4, 46, 14, pal.goldWarm);
-    g.box(px0, 94, 10, px0 + 4, 96, 14, pal.goldWarm);
+    g.box(px0, 4, 10, px0 + 4, 108, 14, pal.teakDark, 'timber');
+    g.box(px0 + 1, 4, 11, px0 + 3, 108, 13, pal.teakMain, 'timber');
+    g.box(px0, 44, 10, px0 + 4, 46, 14, pal.goldWarm, 'brass');
+    g.box(px0, 94, 10, px0 + 4, 96, 14, pal.goldWarm, 'brass');
     // Front awning posts (gy = 44..96)
-    g.box(px0, 44, 39, px0 + 4, 96, 42, pal.teakDark);
-    g.box(px0 + 1, 44, 40, px0 + 3, 96, 41, pal.teakMain);
-    g.box(px0, 44, 39, px0 + 4, 46, 42, pal.goldWarm);
-    g.box(px0, 92, 39, px0 + 4, 94, 42, pal.goldWarm);
+    g.box(px0, 44, 39, px0 + 4, 96, 42, pal.teakDark, 'timber');
+    g.box(px0 + 1, 44, 40, px0 + 3, 96, 41, pal.teakMain, 'timber');
+    g.box(px0, 44, 39, px0 + 4, 46, 42, pal.goldWarm, 'brass');
+    g.box(px0, 92, 39, px0 + 4, 94, 42, pal.goldWarm, 'brass');
   }
 
   // Rear dark-teak mask display backboard (gy = 44..94, gz = 10..12)
-  g.box(12, 44, 10, 88, 94, 12, pal.teakDark);
-  g.box(14, 46, 11, 86, 92, 12, pal.teakMain);
+  g.box(12, 44, 10, 88, 94, 12, pal.teakDark, 'timber');
+  g.box(14, 46, 11, 86, 92, 12, pal.teakMain, 'timber');
   // Gilded horizontal trim rails framing the two mask-peg rows
-  g.box(14, 52, 12, 86, 53, 13, pal.goldDeep);
-  g.box(14, 70, 12, 86, 71, 13, pal.goldDeep);
-  g.box(14, 88, 12, 86, 89, 13, pal.goldWarm);
+  g.box(14, 52, 12, 86, 53, 13, pal.goldDeep, 'brass');
+  g.box(14, 70, 12, 86, 71, 13, pal.goldDeep, 'brass');
+  g.box(14, 88, 12, 86, 89, 13, pal.goldWarm, 'brass');
 
   // Two rows of six bare angled wooden mounting pegs (12 empty pegs total, ZERO baked masks!)
   for (const pegY of [60, 78]) {
     for (const pegX of [18, 30, 42, 54, 66, 78]) {
       // Brass mounting rosette on backboard
-      g.box(pegX - 1, pegY - 1, 12, pegX + 2, pegY + 2, 13, pal.goldDeep);
+      g.box(pegX - 1, pegY - 1, 12, pegX + 2, pegY + 2, 13, pal.goldDeep, 'brass');
       // Angled wooden peg jutting forward & slightly upward (gz = 13..16)
-      g.set(pegX, pegY, 13, pal.teakLight);
-      g.set(pegX, pegY + 1, 14, pal.teakLight);
-      g.set(pegX, pegY + 1, 15, pal.goldBright);
-      g.set(pegX, pegY + 2, 16, pal.goldBright);
+      g.set(pegX, pegY, 13, pal.teakLight, 'timber');
+      g.set(pegX, pegY + 1, 14, pal.teakLight, 'timber');
+      g.set(pegX, pegY + 1, 15, pal.goldBright, 'brass');
+      g.set(pegX, pegY + 2, 16, pal.goldBright, 'brass');
     }
   }
 
@@ -374,11 +374,11 @@ export function build(id = entryId, ctx = {}) {
   for (const rx0 of [9, 49, 89]) {
     for (let gz = 8; gz <= 46; gz += 1) {
       const cy = canopyY(gz);
-      g.box(rx0, cy - 2, gz, rx0 + 2, cy, gz + 1, pal.teakDark);
+      g.box(rx0, cy - 2, gz, rx0 + 2, cy, gz + 1, pal.teakDark, 'timber');
     }
   }
-  g.box(8, 107, 10, 92, 110, 14, pal.teakDark);
-  g.box(8, 93, 39, 92, 96, 42, pal.teakDark);
+  g.box(8, 107, 10, 92, 110, 14, pal.teakDark, 'timber');
+  g.box(8, 93, 39, 92, 96, 42, pal.teakDark, 'timber');
 
   // Sloped crimson-red & golden-yellow striped festival canopy
   for (let gz = 7; gz <= 47; gz += 1) {
@@ -386,8 +386,8 @@ export function build(id = entryId, ctx = {}) {
     for (let gx = 5; gx < 95; gx += 1) {
       const stripe = Math.floor((gx - 5) / 6) % 2;
       const col = stripe === 0 ? pal.canopyRed : pal.canopyGold;
-      g.set(gx, cy, gz, col);
-      g.set(gx, cy + 1, gz, col);
+      g.set(gx, cy, gz, col, 'silk');
+      g.set(gx, cy + 1, gz, col, 'silk');
     }
   }
   // Scalloped gold-trimmed front valance fringe (`gz = 47`, `gy = 90..94`)
@@ -397,29 +397,29 @@ export function build(id = entryId, ctx = {}) {
     const wave = Math.abs(((gx - 5) % 6) - 2.5);
     const drop = wave <= 1.5 ? 4 : 2;
     for (let dy = 0; dy < drop; dy += 1) {
-      g.set(gx, 94 - dy, 47, dy === drop - 1 ? pal.goldBright : col);
+      g.set(gx, 94 - dy, 47, dy === drop - 1 ? pal.goldBright : col, dy === drop - 1 ? 'brass' : 'silk');
     }
   }
   // Decorative gilded brass eave finials on front corners
   for (const fx of [9, 89]) {
-    g.box(fx, 96, 40, fx + 2, 100, 42, pal.goldWarm);
-    g.set(fx, 100, 41, pal.goldBright);
+    g.box(fx, 96, 40, fx + 2, 100, 42, pal.goldWarm, 'brass');
+    g.set(fx, 100, 41, pal.goldBright, 'brass');
   }
 
   // 5. East-side gilded scroll bracket & hanging wooden Mask-Bazaar Signboard (`text_mask_bazaar_signboard`)
-  g.box(92, 86, 39, 103, 88, 41, pal.ironDark);
-  g.box(92, 82, 39, 96, 86, 41, pal.goldDeep);
-  g.set(95, 85, 40, pal.goldWarm);
-  g.set(101, 85, 40, pal.goldWarm);
+  g.box(92, 86, 39, 103, 88, 41, pal.ironDark, 'iron');
+  g.box(92, 82, 39, 96, 86, 41, pal.goldDeep, 'brass');
+  g.set(95, 85, 40, pal.goldWarm, 'brass');
+  g.set(101, 85, 40, pal.goldWarm, 'brass');
   // Lacquered crimson-and-gold double-sided wooden signboard
-  g.box(93, 74, 38, 103, 85, 42, pal.teakDark);
-  g.box(94, 75, 38, 102, 84, 42, pal.lacquerRed);
+  g.box(93, 74, 38, 103, 85, 42, pal.teakDark, 'timber');
+  g.box(94, 75, 38, 102, 84, 42, pal.lacquerRed, 'glaze');
   // Abstract gilded sunburst festival emblem on signboard
-  g.box(96, 77, 38, 100, 82, 42, pal.goldBright);
-  g.set(97, 79, 38, pal.lacquerRed);
-  g.set(99, 79, 38, pal.lacquerRed);
-  g.set(97, 79, 41, pal.lacquerRed);
-  g.set(99, 79, 41, pal.lacquerRed);
+  g.box(96, 77, 38, 100, 82, 42, pal.goldBright, 'brass');
+  g.set(97, 79, 38, pal.lacquerRed, 'glaze');
+  g.set(99, 79, 38, pal.lacquerRed, 'glaze');
+  g.set(97, 79, 41, pal.lacquerRed, 'glaze');
+  g.set(99, 79, 41, pal.lacquerRed, 'glaze');
 
   ctx.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };

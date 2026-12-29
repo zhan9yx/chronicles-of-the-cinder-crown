@@ -115,22 +115,22 @@ export function buildWinterIceGlazedPillar(idOrCtx = ASSET_ID, maybeCtx = {}) {
   const beaconWarm = 0xffd77a;
 
   // 1. Stepped octagonal dark-basalt plinth grounded flush on y = 0..15
-  fillOct(g, CX, CZ, 0, 5, 19, basaltDark);
-  fillOct(g, CX, CZ, 6, 11, 15, basaltMid);
+  fillOct(g, CX, CZ, 0, 5, 19, basaltDark, 'ashlar');
+  fillOct(g, CX, CZ, 6, 11, 15, basaltMid, 'ashlar');
   fillOct(g, CX, CZ, 12, 14, 12, bronzeDark, 'forged_metal');
   // Packed snow rim resting on plinth ledge
-  fillOct(g, CX, CZ, 6, 7, 17, snowBright);
-  fillOct(g, CX, CZ, 12, 13, 13, snowBright);
+  fillOct(g, CX, CZ, 6, 7, 17, snowBright, 'snow');
+  fillOct(g, CX, CZ, 12, 13, 13, snowBright, 'snow');
 
   // 2. Faceted ice-glazed ceramic column shaft (y = 15..58)
-  fillOct(g, CX, CZ, 15, 58, 8, iceGlaze, 'glazed_ceramic');
+  fillOct(g, CX, CZ, 15, 58, 8, iceGlaze, 'glaze');
   // Vertical ice-crystal fluting ribs & bronze festival rings
   if (isHighDetail) {
     for (const [rx, rz] of [[8, 0], [-8, 0], [0, 8], [0, -8]]) {
-      g.box(CX + rx - 1, 16, CZ + rz - 1, CX + rx + 1, 57, CZ + rz + 1, icePale, 'glazed_ceramic');
+      g.box(CX + rx - 1, 16, CZ + rz - 1, CX + rx + 1, 57, CZ + rz + 1, icePale, 'glaze');
     }
     for (const [rx, rz] of [[6, 6], [-6, 6], [6, -6], [-6, -6]]) {
-      g.box(CX + rx, 16, CZ + rz, CX + rx, 57, CZ + rz, iceDeep, 'glazed_ceramic');
+      g.box(CX + rx, 16, CZ + rz, CX + rx, 57, CZ + rz, iceDeep, 'glaze');
     }
   }
   for (const ry of [24, 38, 52]) {
@@ -139,12 +139,12 @@ export function buildWinterIceGlazedPillar(idOrCtx = ASSET_ID, maybeCtx = {}) {
 
   // 3. Flared lantern capital platform (y = 59..64)
   fillOct(g, CX, CZ, 59, 60, 11, bronzeDark, 'forged_metal');
-  fillOct(g, CX, CZ, 61, 63, 14, iceDeep, 'glazed_ceramic');
+  fillOct(g, CX, CZ, 61, 63, 14, iceDeep, 'glaze');
   fillOct(g, CX, CZ, 64, 64, 15, bronzeGilt, 'forged_metal');
 
   // 4. Openwork winter lantern chamber with warm beacon core (y = 65..78)
   // Glowing amber festival lantern core
-  g.box(CX - 5, 66, CZ - 5, CX + 5, 76, CZ + 5, beaconWarm, 'emissive_lamp');
+  g.box(CX - 5, 66, CZ - 5, CX + 5, 76, CZ + 5, beaconWarm, 'emissive_rune');
   // Thin translucent-style ice-glaze lattice framing
   for (const [px, pz] of [
     [-9, -9], [9, -9], [-9, 9], [9, 9],
@@ -161,10 +161,10 @@ export function buildWinterIceGlazedPillar(idOrCtx = ASSET_ID, maybeCtx = {}) {
   }
 
   // 5. Tiered ice-glazed pagoda lantern roof & frosted spire finial (y = 79..94)
-  fillOct(g, CX, CZ, 79, 80, 16, iceDeep, 'glazed_ceramic');
-  fillOct(g, CX, CZ, 81, 82, 13, iceGlaze, 'glazed_ceramic');
-  fillOct(g, CX, CZ, 83, 84, 10, snowBright);
-  fillOct(g, CX, CZ, 85, 86, 7, icePale, 'glazed_ceramic');
+  fillOct(g, CX, CZ, 79, 80, 16, iceDeep, 'glaze');
+  fillOct(g, CX, CZ, 81, 82, 13, iceGlaze, 'glaze');
+  fillOct(g, CX, CZ, 83, 84, 10, snowBright, 'snow');
+  fillOct(g, CX, CZ, 85, 86, 7, icePale, 'glaze');
   fillOct(g, CX, CZ, 87, 89, 4, bronzeGilt, 'forged_metal');
   g.box(CX - 1, 90, CZ - 1, CX + 1, 94, CZ + 1, bronzeGilt, 'forged_metal');
 

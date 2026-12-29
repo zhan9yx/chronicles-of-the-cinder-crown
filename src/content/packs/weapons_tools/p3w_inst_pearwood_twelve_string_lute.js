@@ -29,7 +29,10 @@ const DIM_Y = 38;  // 0.228m grid span
 const DIM_Z = 56;  // 0.336m grid span
 const CZ = 28;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_WOOD = 'timber';
+const MAT_IVORY = 'plaster';
+const MAT_BRASS = 'brass';
+const MAT_METAL = 'forged_metal';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.714, 0.156, 0.294]);
@@ -176,29 +179,29 @@ function buildPearwoodLute(g, lodLevel) {
       // Outer pearwood shell (2 voxels thick along bottom & edges)
       const shellThick = Math.abs(dz) >= hw - 1 ? localDepth : 2;
       g.box(x, yBot, CZ + dz, x, Math.min(TOP_Y - 1, yBot + shellThick - 1), CZ + dz,
-        yBot <= 2 ? pearRoasted : bowlMat);
+        yBot <= 2 ? pearRoasted : bowlMat, MAT_WOOD);
 
       // Dark acoustic interior liner right above shell floor so soundhole shows depth
       if (Math.abs(dz) < hw - 2 && x > 18 && x < 74 && yBot + 2 < TOP_Y - 1) {
-        g.set(x, yBot + 2, CZ + dz, interiorDark);
+        g.set(x, yBot + 2, CZ + dz, interiorDark, MAT_WOOD);
       }
 
       // Spruce soundboard deck at y = TOP_Y..TOP_Y+1 with ebony/ivory edge binding
       const isOuterRim = Math.abs(dz) === hw || x === 14 || x === 78;
       const isInnerBind = Math.abs(dz) === hw - 1 || x === 15;
       if (isOuterRim) {
-        g.box(x, TOP_Y, CZ + dz, x, TOP_Y + 1, CZ + dz, ebony);
+        g.box(x, TOP_Y, CZ + dz, x, TOP_Y + 1, CZ + dz, ebony, MAT_WOOD);
       } else if (isInnerBind) {
-        g.box(x, TOP_Y, CZ + dz, x, TOP_Y + 1, CZ + dz, ivoryWarm);
+        g.box(x, TOP_Y, CZ + dz, x, TOP_Y + 1, CZ + dz, ivoryWarm, MAT_IVORY);
       } else {
         const topCol = (dz % 3 === 0) ? spruceGrain : spruceTop;
-        g.box(x, TOP_Y, CZ + dz, x, TOP_Y + 1, CZ + dz, topCol);
+        g.box(x, TOP_Y, CZ + dz, x, TOP_Y + 1, CZ + dz, topCol, MAT_WOOD);
       }
     }
   }
   // Decorative ebony tail-clasp cap at bottom end of pearwood bowl (x = 13..15)
-  g.box(13, 15, CZ - 4, 15, 22, CZ + 4, ebony);
-  g.box(13, 18, CZ - 2, 14, 21, CZ + 2, ivory);
+  g.box(13, 15, CZ - 4, 15, 22, CZ + 4, ebony, MAT_WOOD);
+  g.box(13, 18, CZ - 2, 14, 21, CZ + 2, ivory, MAT_IVORY);
 
   // ---------------------------------------------------------------------------
   // 2. Carved Gothic/Renaissance pierced rose soundhole (x = 46, z = CZ, r = 9)
@@ -220,28 +223,29 @@ function buildPearwoodLute(g, lodLevel) {
         const spoke = sixFold < 0.18 && dist >= 1.5;
         const centerStar = dist <= 1.8;
         if (centerStar) {
-          g.set(roseX + dx, TOP_Y + 1, CZ + dz, brassFret, MAT_METAL);
+          g.set(roseX + dx, TOP_Y + 1, CZ + dz, brassFret, MAT_BRASS);
         } else if (innerRing || (lodLevel === 0 && spoke)) {
-          g.set(roseX + dx, TOP_Y + 1, CZ + dz, spruceShadow);
+          g.set(roseX + dx, TOP_Y + 1, CZ + dz, spruceShadow, MAT_WOOD);
         }
       } else if (dist <= roseR + 0.8) {
         // Outer inlaid ebony & ivory rosette border ring
-        g.set(roseX + dx, TOP_Y + 1, CZ + dz, ebony);
+        g.set(roseX + dx, TOP_Y + 1, CZ + dz, ebony, MAT_WOOD);
       } else if (dist <= roseR + 1.8) {
-        g.set(roseX + dx, TOP_Y + 1, CZ + dz, ((dx + dz) & 1) === 0 ? ivory : spruceShadow);
+        const isIvory = ((dx + dz) & 1) === 0;
+        g.set(roseX + dx, TOP_Y + 1, CZ + dz, isIvory ? ivory : spruceShadow, isIvory ? MAT_IVORY : MAT_WOOD);
       }
     }
   }
 
   // Carved ebony & ivory moustache bridge (x = 24..27, y = TOP_Y+2..TOP_Y+4)
-  g.box(24, TOP_Y + 2, CZ - 10, 27, TOP_Y + 3, CZ + 10, ebony);
-  g.box(25, TOP_Y + 4, CZ - 9, 26, TOP_Y + 4, CZ + 9, ivory);
+  g.box(24, TOP_Y + 2, CZ - 10, 27, TOP_Y + 3, CZ + 10, ebony, MAT_WOOD);
+  g.box(25, TOP_Y + 4, CZ - 9, 26, TOP_Y + 4, CZ + 9, ivory, MAT_IVORY);
   // Curling bridge moustache finials
   if (lodLevel < 2) {
-    g.box(25, TOP_Y + 2, CZ - 13, 27, TOP_Y + 2, CZ - 11, ebonyHighlight);
-    g.box(25, TOP_Y + 2, CZ + 11, 27, TOP_Y + 2, CZ + 13, ebonyHighlight);
-    g.set(27, TOP_Y + 2, CZ - 14, ivoryWarm);
-    g.set(27, TOP_Y + 2, CZ + 14, ivoryWarm);
+    g.box(25, TOP_Y + 2, CZ - 13, 27, TOP_Y + 2, CZ - 11, ebonyHighlight, MAT_WOOD);
+    g.box(25, TOP_Y + 2, CZ + 11, 27, TOP_Y + 2, CZ + 13, ebonyHighlight, MAT_WOOD);
+    g.set(27, TOP_Y + 2, CZ - 14, ivoryWarm, MAT_IVORY);
+    g.set(27, TOP_Y + 2, CZ + 14, ivoryWarm, MAT_IVORY);
   }
 
   // ---------------------------------------------------------------------------
@@ -255,22 +259,22 @@ function buildPearwoodLute(g, lodLevel) {
       const nz = dz / Math.max(1, hw);
       const neckDepth = Math.max(2, Math.round(6 * Math.sqrt(Math.max(0, 1 - nz * nz))));
       const stripe = Math.abs(dz) === 2 ? maplePurf : (Math.abs(dz) % 2 === 0 ? pearRed : pearRoasted);
-      g.box(x, TOP_Y - neckDepth, CZ + dz, x, TOP_Y - 1, CZ + dz, stripe);
+      g.box(x, TOP_Y - neckDepth, CZ + dz, x, TOP_Y - 1, CZ + dz, stripe, MAT_WOOD);
     }
     // Smooth ebony fingerboard flush with soundboard (y = TOP_Y..TOP_Y+1)
-    g.box(x, TOP_Y, CZ - hw, x, TOP_Y + 1, CZ + hw, ebony);
+    g.box(x, TOP_Y, CZ - hw, x, TOP_Y + 1, CZ + hw, ebony, MAT_WOOD);
     if (lodLevel === 0) {
-      g.set(x, TOP_Y + 1, CZ - hw, ivoryWarm);
-      g.set(x, TOP_Y + 1, CZ + hw, ivoryWarm);
+      g.set(x, TOP_Y + 1, CZ - hw, ivoryWarm, MAT_IVORY);
+      g.set(x, TOP_Y + 1, CZ + hw, ivoryWarm, MAT_IVORY);
     }
   }
   // 9 inlaid brass frets across ebony fingerboard
   const frets = lodLevel >= 2 ? [82, 90, 98, 106] : [81, 84, 87, 90, 94, 98, 102, 106, 110];
   for (const fx of frets) {
-    g.box(fx, TOP_Y + 2, CZ - 5, fx, TOP_Y + 2, CZ + 5, brassFret, MAT_METAL);
+    g.box(fx, TOP_Y + 2, CZ - 5, fx, TOP_Y + 2, CZ + 5, brassFret, MAT_BRASS);
   }
   // Carved ivory nut at x = 112
-  g.box(112, TOP_Y + 1, CZ - 5, 113, TOP_Y + 3, CZ + 5, ivory);
+  g.box(112, TOP_Y + 1, CZ - 5, 113, TOP_Y + 3, CZ + 5, ivory, MAT_IVORY);
 
   // ---------------------------------------------------------------------------
   // 4. Angled-back lute pegbox & 12 turned ebony/ivory tuning pegs (x = 112..130)
@@ -281,21 +285,21 @@ function buildPearwoodLute(g, lodLevel) {
     const py = 21 - Math.round(step * 0.85);
     const pw = step > 14 ? 3 : 4;
     // Left & right pearwood/ebony pegbox cheeks
-    g.box(px, py - 2, CZ - pw, px + 1, py + 2, CZ - pw + 1, pearRoasted);
-    g.box(px, py - 2, CZ + pw - 1, px + 1, py + 2, CZ + pw, pearRoasted);
+    g.box(px, py - 2, CZ - pw, px + 1, py + 2, CZ - pw + 1, pearRoasted, MAT_WOOD);
+    g.box(px, py - 2, CZ + pw - 1, px + 1, py + 2, CZ + pw, pearRoasted, MAT_WOOD);
     // Back spine of pegbox
-    g.box(px, py - 2, CZ - pw + 1, px + 1, py - 1, CZ + pw - 1, pearRed);
+    g.box(px, py - 2, CZ - pw + 1, px + 1, py - 1, CZ + pw - 1, pearRed, MAT_WOOD);
     // Ivory/maple cheek trim
     if (lodLevel === 0) {
-      g.set(px, py + 2, CZ - pw, maplePurf);
-      g.set(px, py + 2, CZ + pw, maplePurf);
+      g.set(px, py + 2, CZ - pw, maplePurf, MAT_WOOD);
+      g.set(px, py + 2, CZ + pw, maplePurf, MAT_WOOD);
     }
     // Keep inner peg trough hollow
     g.clearBox(px, py, CZ - pw + 2, px, py + 1, CZ + pw - 2);
   }
   // Carved pegbox finial endcap
-  g.box(128, 4, CZ - 3, 130, 8, CZ + 3, ebony);
-  g.box(130, 5, CZ - 1, 131, 7, CZ + 1, ivory);
+  g.box(128, 4, CZ - 3, 130, 8, CZ + 3, ebony, MAT_WOOD);
+  g.box(130, 5, CZ - 1, 131, 7, CZ + 1, ivory, MAT_IVORY);
 
   // 12 turned ebony & ivory-tipped tuning pegs (6 on -Z side, 6 on +Z side)
   for (let i = 0; i < 6; i++) {
@@ -303,11 +307,11 @@ function buildPearwoodLute(g, lodLevel) {
     const px = Math.round(112 + s * 0.9);
     const py = Math.round(21 - s * 0.85);
     // Left (-Z) tuning peg
-    g.box(px, py, CZ - 9, px + 1, py + 1, CZ - 3, ebony);
-    g.box(px, py, CZ - 10, px + 1, py + 1, CZ - 9, (i % 2 === 0) ? ivory : brassFret, (i % 2 === 0) ? undefined : MAT_METAL);
+    g.box(px, py, CZ - 9, px + 1, py + 1, CZ - 3, ebony, MAT_WOOD);
+    g.box(px, py, CZ - 10, px + 1, py + 1, CZ - 9, (i % 2 === 0) ? ivory : brassFret, (i % 2 === 0) ? MAT_IVORY : MAT_BRASS);
     // Right (+Z) tuning peg
-    g.box(px, py, CZ + 3, px + 1, py + 1, CZ + 9, ebony);
-    g.box(px, py, CZ + 9, px + 1, py + 1, CZ + 10, (i % 2 === 0) ? ivory : brassFret, (i % 2 === 0) ? undefined : MAT_METAL);
+    g.box(px, py, CZ + 3, px + 1, py + 1, CZ + 9, ebony, MAT_WOOD);
+    g.box(px, py, CZ + 9, px + 1, py + 1, CZ + 10, (i % 2 === 0) ? ivory : brassFret, (i % 2 === 0) ? MAT_IVORY : MAT_BRASS);
   }
 
   // ---------------------------------------------------------------------------
@@ -319,6 +323,7 @@ function buildPearwoodLute(g, lodLevel) {
   for (let ci = 0; ci < courses.length; ci++) {
     const dz = courses[ci];
     const stringCol = ci < 2 ? bronzeString : ci < 4 ? goldString : silverString;
+    const stringMat = ci < 4 ? MAT_BRASS : MAT_METAL;
     // Slight fan from bridge (wider) to nut (narrower)
     const zBridge = CZ + Math.round(dz * 1.5);
     const zNut = CZ + dz;
@@ -331,7 +336,7 @@ function buildPearwoodLute(g, lodLevel) {
       ],
       stringCol,
       0.35,
-      MAT_METAL
+      stringMat
     );
     // Strings dive cleanly into angled pegbox
     if (lodLevel === 0) {
@@ -344,7 +349,7 @@ function buildPearwoodLute(g, lodLevel) {
         ],
         stringCol,
         0.3,
-        MAT_METAL
+        stringMat
       );
     }
   }
@@ -356,6 +361,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   buildPearwoodLute(g, lodLevel);
   ctx.inspectGrid?.(g, 'root');
 

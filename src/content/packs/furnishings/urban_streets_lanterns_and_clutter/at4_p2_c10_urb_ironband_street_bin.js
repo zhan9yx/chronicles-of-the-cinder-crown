@@ -173,12 +173,12 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-function setCell(g, x, y, z, col) {
+function setCell(g, x, y, z, col, mat) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
   if (ix < 0 || ix >= g.nx || iy < 0 || iy >= g.ny || iz < 0 || iz >= g.nz) return;
-  g.set(ix, iy, iz, col);
+  g.set(ix, iy, iz, col, mat);
 }
 
 function clearCell(g, x, y, z) {
@@ -189,7 +189,7 @@ function clearCell(g, x, y, z) {
   g.clear(ix, iy, iz);
 }
 
-function stampStrand(g, pts, col, r) {
+function stampStrand(g, pts, col, r, mat) {
   const ri = Math.ceil(r);
   const r2 = r * r + 0.2;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -205,7 +205,7 @@ function stampStrand(g, pts, col, r) {
         for (let dy = -ri; dy <= ri; dy++) {
           for (let dx = -ri; dx <= ri; dx++) {
             if (dx * dx + dy * dy + dz * dz <= r2) {
-              setCell(g, px + dx, py + dy, pz + dz, col);
+              setCell(g, px + dx, py + dy, pz + dz, col, mat);
             }
           }
         }
@@ -232,9 +232,9 @@ export function build(id = entryId, ctx = {}) {
     const ang = (i * Math.PI * 2) / 3 + Math.PI / 6;
     const fx = Math.round(CX + Math.cos(ang) * 12);
     const fz = Math.round(CZ + Math.sin(ang) * 12);
-    g.box(fx - 3, 0, fz - 3, fx + 3, 3, fz + 3, bluestoneDark);
-    g.box(fx - 2, 3, fz - 2, fx + 2, 6, fz + 2, bluestone);
-    g.box(fx - 2, 5, fz - 2, fx + 2, 7, fz + 2, ironDark);
+    g.box(fx - 3, 0, fz - 3, fx + 3, 3, fz + 3, bluestoneDark, 'ashlar');
+    g.box(fx - 2, 3, fz - 2, fx + 2, 6, fz + 2, bluestone, 'ashlar');
+    g.box(fx - 2, 5, fz - 2, fx + 2, 7, fz + 2, ironDark, 'forged_metal');
   }
 
   // 2. Thick 16-stave tapered hardwood barrel body (y=6..58) with true hollowed cavity via g.clear()
@@ -248,7 +248,7 @@ export function build(id = entryId, ctx = {}) {
         if (d > rOut + 0.2) continue;
         const staveIdx = Math.floor(((Math.atan2(dz, dx) + Math.PI) / (Math.PI * 2)) * 16);
         const col = y <= 9 ? cedarDark : staveIdx % 2 === 0 ? cedarMain : cedarWarm;
-        setCell(g, CX + dx, y, CZ + dz, col);
+        setCell(g, CX + dx, y, CZ + dz, col, 'timber');
       }
     }
   }
@@ -279,7 +279,7 @@ export function build(id = entryId, ctx = {}) {
         for (let dx = -ri; dx <= ri; dx++) {
           const d = Math.hypot(dx, dz);
           if (d >= rBase - 1.4 && d <= rBase + 0.25) {
-            setCell(g, CX + dx, y, CZ + dz, y === y0 || y === y1 ? ironDark : ironCast);
+            setCell(g, CX + dx, y, CZ + dz, y === y0 || y === y1 ? ironDark : ironCast, 'forged_metal');
           }
         }
       }
@@ -288,7 +288,7 @@ export function build(id = entryId, ctx = {}) {
       const yMid = Math.round((y0 + y1) * 0.5);
       for (let k = 0; k < 12; k++) {
         const ang = (k / 12) * Math.PI * 2;
-        setCell(g, CX + Math.cos(ang) * (rBase + 0.6), yMid, CZ + Math.sin(ang) * (rBase + 0.6), brass);
+        setCell(g, CX + Math.cos(ang) * (rBase + 0.6), yMid, CZ + Math.sin(ang) * (rBase + 0.6), brass, 'brass');
       }
     }
   }
@@ -296,8 +296,8 @@ export function build(id = entryId, ctx = {}) {
   // 4. Twin side forged-iron carrying drop-ring handles (`x = CX +- 18`)
   for (const dir of [-1, 1]) {
     const hx = CX + dir * 16;
-    g.box(hx - 1, 36, CZ - 3, hx + 1, 41, CZ + 3, ironDark);
-    setCell(g, hx + dir, 39, CZ, brass);
+    g.box(hx - 1, 36, CZ - 3, hx + 1, 41, CZ + 3, ironDark, 'forged_metal');
+    setCell(g, hx + dir, 39, CZ, brass, 'brass');
     stampStrand(
       g,
       [
@@ -308,36 +308,39 @@ export function build(id = entryId, ctx = {}) {
         [hx + dir * 1, 38, CZ + 3],
       ],
       ironCast,
-      0.95
+      0.95,
+      'forged_metal'
     );
   }
 
   // 5. Front engraved brass civic sanitation plaque (`text_civic_bin_plaque`, z=CZ+16..18, y=26..37)
-  g.box(CX - 7, 26, CZ + 15, CX + 7, 37, CZ + 17, ironDark);
-  g.box(CX - 6, 27, CZ + 16, CX + 6, 36, CZ + 18, brass);
-  g.box(CX - 4, 33, CZ + 18, CX + 4, 34, CZ + 19, bronze);
-  g.box(CX - 4, 30, CZ + 18, CX + 3, 31, CZ + 19, ironDark);
-  g.box(CX - 3, 28, CZ + 18, CX + 2, 29, CZ + 19, ironDark);
+  g.box(CX - 7, 26, CZ + 15, CX + 7, 37, CZ + 17, ironDark, 'forged_metal');
+  g.box(CX - 6, 27, CZ + 16, CX + 6, 36, CZ + 18, brass, 'brass');
+  g.box(CX - 4, 33, CZ + 18, CX + 4, 34, CZ + 19, bronze, 'brass');
+  g.box(CX - 4, 30, CZ + 18, CX + 3, 31, CZ + 19, ironDark, 'forged_metal');
+  g.box(CX - 3, 28, CZ + 18, CX + 2, 29, CZ + 19, ironDark, 'forged_metal');
 
   // 6. Rear forged-iron hinge bracket & slightly-tilted rain-shedding oak lid (y=58..71)
-  g.box(CX - 3, 52, CZ - 18, CX + 3, 62, CZ - 15, ironDark);
-  g.box(CX - 4, 57, CZ - 18, CX + 4, 59, CZ - 16, brass);
+  g.box(CX - 3, 52, CZ - 18, CX + 3, 62, CZ - 15, ironDark, 'forged_metal');
+  g.box(CX - 4, 57, CZ - 18, CX + 4, 59, CZ - 16, brass, 'brass');
   for (let dz = -16; dz <= 16; dz++) {
     const lift = Math.max(0, Math.round((dz + 16) * 0.34));
     for (let dx = -16; dx <= 16; dx++) {
       const d = Math.hypot(dx, dz);
       if (d <= 16.8) {
-        const col = d >= 14.8 ? ironDark : Math.abs(dx) % 5 === 0 ? cedarDark : cedarMain;
-        setCell(g, CX + dx, 59 + lift, CZ + dz, col);
-        setCell(g, CX + dx, 60 + lift, CZ + dz, col);
+        const isRim = d >= 14.8;
+        const col = isRim ? ironDark : Math.abs(dx) % 5 === 0 ? cedarDark : cedarMain;
+        const mat = isRim ? 'forged_metal' : 'timber';
+        setCell(g, CX + dx, 59 + lift, CZ + dz, col, mat);
+        setCell(g, CX + dx, 60 + lift, CZ + dz, col, mat);
       }
     }
   }
   // Curved brass front lid-lift handle atop front lip of tilted lid
-  g.box(CX - 4, 69, CZ + 11, CX + 4, 71, CZ + 13, brass);
-  g.box(CX - 4, 71, CZ + 11, CX - 3, 73, CZ + 13, brass);
-  g.box(CX + 3, 71, CZ + 11, CX + 4, 73, CZ + 13, brass);
-  g.box(CX - 4, 72, CZ + 11, CX + 4, 73, CZ + 13, brass);
+  g.box(CX - 4, 69, CZ + 11, CX + 4, 71, CZ + 13, brass, 'brass');
+  g.box(CX - 4, 71, CZ + 11, CX - 3, 73, CZ + 13, brass, 'brass');
+  g.box(CX + 3, 71, CZ + 11, CX + 4, 73, CZ + 13, brass, 'brass');
+  g.box(CX - 4, 72, CZ + 11, CX + 4, 73, CZ + 13, brass, 'brass');
 
   ctx.inspectGrid?.(g, 'root');
 

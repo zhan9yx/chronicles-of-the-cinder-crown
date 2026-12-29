@@ -234,93 +234,94 @@ function createPalette() {
 function buildFrameAndCanopy(g, P) {
   // Twin splayed cedar foot skids resting flush on Y = 0 (x = 12..18 and x = 100..106, z = 8..48)
   for (const fx of [12, 100]) {
-    g.box(fx, 0, 8, fx + 6, 4, 48, P.cedarDark);
+    g.box(fx, 0, 8, fx + 6, 4, 48, P.cedarDark, 'timber');
     // Cast-iron foot guards at front & rear skid tips
-    g.box(fx, 0, 8, fx + 6, 2, 11, P.castIron, MAT_METAL);
-    g.box(fx, 0, 45, fx + 6, 2, 48, P.castIron, MAT_METAL);
+    g.box(fx, 0, 8, fx + 6, 2, 11, P.castIron, 'iron');
+    g.box(fx, 0, 45, fx + 6, 2, 48, P.castIron, 'iron');
 
     // Main mortised vertical cedar posts (y = 5..109, z = 25..31)
-    g.box(fx + 1, 5, 25, fx + 5, 109, 31, P.cedarWarm);
+    g.box(fx + 1, 5, 25, fx + 5, 109, 31, P.cedarWarm, 'timber');
     // Brass reinforcement collars on posts
-    g.box(fx + 1, 35, 25, fx + 5, 36, 31, P.brassGold, MAT_METAL);
-    g.box(fx + 1, 86, 25, fx + 5, 87, 31, P.brassGold, MAT_METAL);
+    g.box(fx + 1, 35, 25, fx + 5, 36, 31, P.brassGold, 'brass');
+    g.box(fx + 1, 86, 25, fx + 5, 87, 31, P.brassGold, 'brass');
 
     // Front & rear diagonal knee braces stabilizing the tall uprights
-    strand(g, [[fx + 3, 4, 12], [fx + 3, 28, 26]], P.oakHoney, 1.8, 1);
-    strand(g, [[fx + 3, 4, 44], [fx + 3, 28, 30]], P.oakHoney, 1.8, 1);
+    strand(g, [[fx + 3, 4, 12], [fx + 3, 28, 26]], P.oakHoney, 1.8, 'timber');
+    strand(g, [[fx + 3, 4, 44], [fx + 3, 28, 30]], P.oakHoney, 1.8, 'timber');
     // Upper canopy brackets
-    strand(g, [[fx + 3, 94, 26], [fx + 3, 108, 14]], P.cedarDark, 1.5, 1);
-    strand(g, [[fx + 3, 94, 30], [fx + 3, 108, 42]], P.cedarDark, 1.5, 1);
+    strand(g, [[fx + 3, 94, 26], [fx + 3, 108, 14]], P.cedarDark, 1.5, 'timber');
+    strand(g, [[fx + 3, 94, 30], [fx + 3, 108, 42]], P.cedarDark, 1.5, 'timber');
   }
 
   // Pitched wooden dew-shield shingle canopy (y = 108..120, x = 8..110, z = 12..44)
-  g.box(10, 107, 26, 108, 110, 30, P.cedarDark); // ridge purlin
+  g.box(10, 107, 26, 108, 110, 30, P.cedarDark, 'timber'); // ridge purlin
   for (let s = 0; s <= 10; s += 1) {
     const ry = 109 + s;
     const span = Math.max(0, 16 - Math.round(s * 1.55));
     const z0 = 28 - span;
     const z1 = 28 + span;
     const mat = s % 3 === 0 ? P.shingleDark : P.cedarDark;
-    g.box(8, ry, z0, 110, ry, Math.min(z0 + 2, 28), mat);
-    g.box(8, ry, Math.max(z1 - 2, 28), 110, ry, z1, mat);
+    const matKey = s % 3 === 0 ? 'tile' : 'timber';
+    g.box(8, ry, z0, 110, ry, Math.min(z0 + 2, 28), mat, matKey);
+    g.box(8, ry, Math.max(z1 - 2, 28), 110, ry, z1, mat, matKey);
   }
-  g.box(8, 119, 27, 110, 120, 29, P.oakHoney); // ridge cap beam
+  g.box(8, 119, 27, 110, 120, 29, P.oakHoney, 'endgrain'); // ridge cap beam
 }
 
 function buildUpperHangingBarsAndSieves(g, P) {
   // Upper twin drying crossbars studded with brass hooks (ZERO baked herb bundles!)
-  g.box(14, 100, 27, 104, 102, 29, P.oakHoney);
-  g.box(16, 87, 27, 102, 88, 29, P.oakHoney);
+  g.box(14, 100, 27, 104, 102, 29, P.oakHoney, 'timber');
+  g.box(16, 87, 27, 102, 88, 29, P.oakHoney, 'timber');
   for (let hx = 24; hx <= 94; hx += 14) {
     // Upper row brass S-hooks
-    g.box(hx, 97, 28, hx, 100, 28, P.brassGold, MAT_METAL);
-    g.box(hx, 97, 29, hx, 97, 29, P.brassGold, MAT_METAL);
+    g.box(hx, 97, 28, hx, 100, 28, P.brassGold, 'brass');
+    g.box(hx, 97, 29, hx, 97, 29, P.brassGold, 'brass');
     // Secondary row brass hooks
-    g.box(hx + 7, 84, 28, hx + 7, 87, 28, P.brassGold, MAT_METAL);
+    g.box(hx + 7, 84, 28, hx + 7, 87, 28, P.brassGold, 'brass');
   }
 
   // Mid-tier dual perforated woven-bamboo drying sieve trays (y = 66..69 and y = 46..49)
   for (const ty of [46, 66]) {
     // Side runner rails fixed to uprights
-    g.box(15, ty - 1, 15, 19, ty + 1, 41, P.cedarDark);
-    g.box(99, ty - 1, 15, 103, ty + 1, 41, P.cedarDark);
+    g.box(15, ty - 1, 15, 19, ty + 1, 41, P.cedarDark, 'timber');
+    g.box(99, ty - 1, 15, 103, ty + 1, 41, P.cedarDark, 'timber');
 
     // Outer oak tray rim frame (x = 19..99, z = 16..40)
-    g.box(19, ty, 16, 99, ty + 3, 18, P.oakHoney);
-    g.box(19, ty, 38, 99, ty + 3, 40, P.oakHoney);
-    g.box(19, ty, 16, 21, ty + 3, 40, P.oakHoney);
-    g.box(97, ty, 16, 99, ty + 3, 40, P.oakHoney);
+    g.box(19, ty, 16, 99, ty + 3, 18, P.oakHoney, 'timber');
+    g.box(19, ty, 38, 99, ty + 3, 40, P.oakHoney, 'timber');
+    g.box(19, ty, 16, 21, ty + 3, 40, P.oakHoney, 'timber');
+    g.box(97, ty, 16, 99, ty + 3, 40, P.oakHoney, 'timber');
     // Front brass finger-pull tab on sliding sieve trays
-    g.box(56, ty + 1, 41, 62, ty + 2, 41, P.brassGold, MAT_METAL);
+    g.box(56, ty + 1, 41, 62, ty + 2, 41, P.brassGold, 'brass');
 
     // Breathable perforated bamboo lattice floor (leaves clean ventilation slots; ZERO baked herbs!)
     for (let bx = 22; bx <= 96; bx += 4) {
-      g.box(bx, ty, 18, bx + 1, ty, 38, P.bambooGold);
+      g.box(bx, ty, 18, bx + 1, ty, 38, P.bambooGold, 'thatch');
     }
     for (let bz = 19; bz <= 37; bz += 4) {
-      g.box(21, ty, bz, 97, ty, bz + 1, P.bambooGold);
+      g.box(21, ty, bz, 97, ty, bz + 1, P.bambooGold, 'thatch');
     }
   }
 }
 
 function buildLowerDrawerAndVentilatedBase(g, P) {
   // Lower base cabinet deck (y = 11..32, x = 16..102, z = 14..42)
-  g.box(16, 11, 14, 102, 13, 42, P.cedarDark); // bottom base deck
-  g.box(16, 30, 14, 102, 32, 42, P.cedarWarm); // lower cabinet top deck
-  g.box(58, 13, 14, 60, 30, 41, P.cedarDark); // center divider wall
+  g.box(16, 11, 14, 102, 13, 42, P.cedarDark, 'timber'); // bottom base deck
+  g.box(16, 30, 14, 102, 32, 42, P.cedarWarm, 'timber'); // lower cabinet top deck
+  g.box(58, 13, 14, 60, 30, 41, P.cedarDark, 'timber'); // center divider wall
 
   // Complete ventilated louvered rear panel (z = 14..15, y = 13..30)
   for (let ly = 14; ly <= 29; ly += 3) {
-    g.box(18, ly, 14, 100, ly + 1, 15, P.cedarWarm);
+    g.box(18, ly, 14, 100, ly + 1, 15, P.cedarWarm, 'timber');
   }
 
   // Left half: Articulated pull-out wooden herb storage drawer (x = 19..57, y = 14..29)
-  g.box(19, 14, 39, 57, 29, 42, P.oakHoney); // drawer front panel
-  g.box(21, 16, 42, 55, 27, 42, P.cedarWarm); // recessed front molding
-  g.box(35, 21, 43, 41, 23, 44, P.brassGold, MAT_METAL); // brass drawer pull
+  g.box(19, 14, 39, 57, 29, 42, P.oakHoney, 'timber'); // drawer front panel
+  g.box(21, 16, 42, 55, 27, 42, P.cedarWarm, 'endgrain'); // recessed front molding
+  g.box(35, 21, 43, 41, 23, 44, P.brassGold, 'brass'); // brass drawer pull
 
   // Right half: Empty open ventilated storage cubby (x = 61..99, y = 14..29; ZERO baked jars!)
-  g.box(99, 13, 14, 101, 30, 42, P.cedarDark);
+  g.box(99, 13, 14, 101, 30, 42, P.cedarDark, 'timber');
 }
 
 function alignFloorToZero(handle) {

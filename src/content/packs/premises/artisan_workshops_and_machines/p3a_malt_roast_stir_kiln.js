@@ -320,25 +320,25 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 1. GROUNDED WORKSHOP STONE PLINTH & ASH-CATCH PLATE (y = 0..4)
   // =========================================================================
-  clampBox(g, 4, 0, 4, 111, 2, 91, P.plinthDark);
-  clampBox(g, 6, 3, 6, 109, 4, 89, P.plinthFlagstone);
-  clampBox(g, 4, 3, 4, 111, 3, 6, P.plinthTrim);
-  clampBox(g, 4, 3, 89, 111, 3, 91, P.plinthTrim);
+  clampBox(g, 4, 0, 4, 111, 2, 91, P.plinthDark, 'stone');
+  clampBox(g, 6, 3, 6, 109, 4, 89, P.plinthFlagstone, 'ashlar');
+  clampBox(g, 4, 3, 4, 111, 3, 6, P.plinthTrim, 'ashlar');
+  clampBox(g, 4, 3, 89, 111, 3, 91, P.plinthTrim, 'ashlar');
   clampBox(g, 34, 4, 68, 62, 4, 85, P.ironDark, 'forged_metal');
   clampBox(g, 35, 4, 69, 61, 4, 84, P.ironMid, 'forged_metal');
 
   // =========================================================================
   // 2. RED-BRICK & IRON-BANDED CYLINDRICAL KILN BODY (y = 5..63)
   // =========================================================================
-  addCylinderRing(g, KCX, KCZ, 5, 7, 25.2, 0, P.brickDark);
-  addCylinderRing(g, KCX, KCZ, 8, 34, 23.2, 14.5, P.brickBody);
-  addCylinderRing(g, KCX, KCZ, 8, 31, 16.2, 14.2, P.sootBlack);
-  addCylinderRing(g, KCX, KCZ, 7, 7, 14.2, 0, P.ashPale);
+  addCylinderRing(g, KCX, KCZ, 5, 7, 25.2, 0, P.brickDark, 'ashlar');
+  addCylinderRing(g, KCX, KCZ, 8, 34, 23.2, 14.5, P.brickBody, 'ashlar');
+  addCylinderRing(g, KCX, KCZ, 8, 31, 16.2, 14.2, P.sootBlack, 'stone');
+  addCylinderRing(g, KCX, KCZ, 7, 7, 14.2, 0, P.ashPale, 'stone');
 
   for (let gx = KCX - 11; gx <= KCX + 11; gx += 4) {
     clampBox(g, gx, 8, KCZ - 11, gx + 1, 9, KCZ + 11, P.ironDark, 'forged_metal');
   }
-  clampBox(g, KCX - 10, 9, KCZ - 8, KCX + 10, 10, KCZ + 12, P.charcoal);
+  clampBox(g, KCX - 10, 9, KCZ - 8, KCX + 10, 10, KCZ + 12, P.charcoal, 'stone');
 
   // Arched South Stoking Firebox Port (x = 40..56, y = 8..25, z = 56..74)
   for (let x = 40; x <= 56; x += 1) {
@@ -354,17 +354,18 @@ export function build(idOrCtx = {}, maybeCtx) {
       archTop + 3,
       72,
       Math.abs(dx) % 2 === 0 ? P.fireclayPale : P.brickWarm,
+      'ashlar',
     );
   }
-  clampBox(g, 37, 8, 67, 39, 20, 72, P.fireclayPale);
-  clampBox(g, 57, 8, 67, 59, 20, 72, P.fireclayPale);
+  clampBox(g, 37, 8, 67, 39, 20, 72, P.fireclayPale, 'ashlar');
+  clampBox(g, 57, 8, 67, 59, 20, 72, P.fireclayPale, 'ashlar');
   clampBox(g, 37, 7, 68, 59, 8, 74, P.ironMid, 'forged_metal');
 
   // Half-open forged-iron stoking door swung out on the west jamb
   clampBox(g, 35, 9, 72, 37, 21, 82, P.ironDark, 'forged_metal');
   clampBox(g, 34, 12, 73, 38, 13, 81, P.ironLight, 'forged_metal');
   clampBox(g, 34, 17, 73, 38, 18, 81, P.ironLight, 'forged_metal');
-  clampBox(g, 35, 14, 82, 37, 16, 83, P.brass, 'forged_metal');
+  clampBox(g, 35, 14, 82, 37, 16, 83, P.brass, 'brass');
 
   // =========================================================================
   // 2B. INCANDESCENT CHARCOAL BED, EMBERS & FLAME TONGUES (`emissive_lamp`)
@@ -407,7 +408,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         bandY + 1,
         KCZ + 1,
         P.brass,
-        'forged_metal',
+        'brass',
       );
     }
   }
@@ -415,8 +416,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 3. PERFORATED COPPER ROASTING FLOOR & GOLDEN-AMBER MALT BED (y = 32..48)
   // =========================================================================
-  addCylinderRing(g, KCX, KCZ, 33, 35, 20.5, 0, P.copperDark, 'forged_metal');
-  addCylinderRing(g, KCX, KCZ, 35, 35, 19.5, 0, P.copperBright, 'forged_metal');
+  addCylinderRing(g, KCX, KCZ, 33, 35, 20.5, 0, P.copperDark, 'metal');
+  addCylinderRing(g, KCX, KCZ, 35, 35, 19.5, 0, P.copperBright, 'metal');
   for (let pz = KCZ - 8; pz <= KCZ + 8; pz += 8) {
     for (let px = KCX - 8; px <= KCX + 8; px += 8) {
       if (Math.hypot(px - KCX, pz - KCZ) <= 13.0) {
@@ -425,12 +426,12 @@ export function build(idOrCtx = {}, maybeCtx) {
     }
   }
 
-  addCylinderRing(g, KCX, KCZ, 36, 48, 23.0, 18.2, P.brickBody);
-  addCylinderRing(g, KCX, KCZ, 49, 50, 23.8, 17.8, P.copperDark, 'forged_metal');
+  addCylinderRing(g, KCX, KCZ, 36, 48, 23.0, 18.2, P.brickBody, 'ashlar');
+  addCylinderRing(g, KCX, KCZ, 49, 50, 23.8, 17.8, P.copperDark, 'metal');
 
   // Wide front inspection & malt-raking bay window cut into the upper drum (south side)
   g.clearBox(34, 42, 60, 62, 64, 74);
-  clampBox(g, 34, 40, 64, 62, 41, 72, P.copperBright, 'forged_metal');
+  clampBox(g, 34, 40, 64, 62, 41, 72, P.copperBright, 'metal');
 
   // Golden-Amber Roasted Malt Grain Bed spread over the copper roasting floor (y = 36..39)
   for (let z = KCZ - 17; z <= KCZ + 17; z += 1) {
@@ -443,7 +444,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const col =
           (bx + bz) % 4 === 0 ? P.maltToasted : (bx + bz * 2) % 3 === 0 ? P.maltAmber : P.maltGold;
         const topY = d < 9 ? 38 : 37;
-        clampBox(g, x, 36, z, x, topY, z, col);
+        clampBox(g, x, 36, z, x, topY, z, col, 'sand');
       }
     }
   }
@@ -457,7 +458,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     clampBox(g, sx - 2, 49, sz - 2, sx + 2, 67, sz + 2, P.ironDark, 'forged_metal');
     clampBox(g, sx - 1, 52, sz - 1, sx + 1, 64, sz + 1, P.ironMid, 'forged_metal');
   }
-  clampBox(g, FLUE_X0 - 4, 32, FLUE_Z0 - 4, FLUE_X1 + 4, 66, FLUE_Z1 + 3, P.brickDark);
+  clampBox(g, FLUE_X0 - 4, 32, FLUE_Z0 - 4, FLUE_X1 + 4, 66, FLUE_Z1 + 3, P.brickDark, 'ashlar');
 
   // =========================================================================
   // 4. OVERHEAD CAST-IRON BEVEL-GEAR CROWN & VERTICAL STIRRING PADDLE SHAFT
@@ -466,18 +467,18 @@ export function build(idOrCtx = {}, maybeCtx) {
   clampBox(g, KCX - 4, 64, KCZ - 4, KCX + 4, 70, KCZ + 4, P.ironMid, 'forged_metal');
 
   clampBox(g, KCX - 1, 39, KCZ - 1, KCX + 1, 75, KCZ + 1, P.ironLight, 'forged_metal');
-  clampBox(g, KCX - 3, 41, KCZ - 3, KCX + 3, 44, KCZ + 3, P.brass, 'forged_metal');
+  clampBox(g, KCX - 3, 41, KCZ - 3, KCX + 3, 44, KCZ + 3, P.brass, 'brass');
   clampBox(g, KCX - 14, 42, KCZ - 1, KCX + 14, 43, KCZ + 1, P.ironMid, 'forged_metal');
   clampBox(g, KCX - 1, 42, KCZ - 6, KCX + 1, 43, KCZ + 14, P.ironMid, 'forged_metal');
   for (const px of [KCX - 13, KCX - 8, KCX + 8, KCX + 13]) {
-    clampBox(g, px, 39, KCZ - 2, px + 1, 43, KCZ + 2, P.copperBright, 'forged_metal');
+    clampBox(g, px, 39, KCZ - 2, px + 1, 43, KCZ + 2, P.copperBright, 'metal');
   }
   for (const pz of [KCZ + 7, KCZ + 12]) {
-    clampBox(g, KCX - 2, 39, pz, KCX + 2, 43, pz + 1, P.copperBright, 'forged_metal');
+    clampBox(g, KCX - 2, 39, pz, KCX + 2, 43, pz + 1, P.copperBright, 'metal');
   }
 
   addCylinderRing(g, KCX, KCZ, 70, 72, 9.2, 2.0, P.ironMid, 'forged_metal');
-  addCylinderRing(g, KCX, KCZ, 73, 73, 7.5, 2.5, P.brass, 'forged_metal');
+  addCylinderRing(g, KCX, KCZ, 73, 73, 7.5, 2.5, P.brass, 'brass');
   for (let i = 0; i < 12; i += 1) {
     const ang = (i / 12) * Math.PI * 2;
     const tx = Math.round(KCX + Math.cos(ang) * 9.0);
@@ -491,7 +492,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const ang = (i / 8) * Math.PI * 2;
     const py = Math.round(74 + Math.cos(ang) * 4.5);
     const pz = Math.round(KCZ + Math.sin(ang) * 4.5);
-    clampBox(g, KCX + 10, py, pz, KCX + 12, py + 1, pz + 1, P.brass, 'forged_metal');
+    clampBox(g, KCX + 10, py, pz, KCX + 12, py + 1, pz + 1, P.brass, 'brass');
   }
   for (let dy = -9; dy <= 9; dy += 1) {
     for (let dz = -9; dz <= 9; dz += 1) {
@@ -513,7 +514,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   }
   clampBox(g, KCX + 25, 66, KCZ - 1, KCX + 26, 82, KCZ, P.ironMid, 'forged_metal');
   clampBox(g, KCX + 25, 73, KCZ - 8, KCX + 26, 74, KCZ + 8, P.ironMid, 'forged_metal');
-  clampBox(g, KCX + 27, 81, KCZ - 1, KCX + 32, 83, KCZ + 1, P.ashHandle);
+  clampBox(g, KCX + 27, 81, KCZ - 1, KCX + 32, 83, KCZ + 1, P.ashHandle, 'timber');
 
   // =========================================================================
   // 5. CONICAL RIVETED IRON CHIMNEY HOOD & OPEN TOP STACK (y = 66..131)
@@ -543,7 +544,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const ang = (i / 8) * Math.PI * 2;
         const rx = Math.round(KCX + Math.cos(ang) * (rOut + 0.6));
         const rz = Math.round(hcz + Math.sin(ang) * (rOut + 0.6));
-        clampBox(g, rx, y, rz, rx, y, rz, P.brass, 'forged_metal');
+        clampBox(g, rx, y, rz, rx, y, rz, P.brass, 'brass');
       }
     }
   }
@@ -558,16 +559,16 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   for (const lx of [78, 103]) {
     for (const lz of [56, 81]) {
-      clampBox(g, lx, 5, lz, lx + 2, 18, lz + 2, P.oakDark);
+      clampBox(g, lx, 5, lz, lx + 2, 18, lz + 2, P.oakDark, 'timber');
     }
   }
-  clampBox(g, 78, 10, 57, 105, 11, 58, P.oakDark);
-  clampBox(g, 78, 10, 81, 105, 11, 82, P.oakDark);
-  clampBox(g, 76, 18, 54, 106, 19, 84, P.oakMid);
-  clampBox(g, 76, 20, 54, 106, 24, 56, P.oakLight);
-  clampBox(g, 76, 20, 82, 106, 24, 84, P.oakLight);
-  clampBox(g, 76, 20, 54, 78, 24, 84, P.oakMid);
-  clampBox(g, 104, 20, 54, 106, 24, 84, P.oakMid);
+  clampBox(g, 78, 10, 57, 105, 11, 58, P.oakDark, 'timber');
+  clampBox(g, 78, 10, 81, 105, 11, 82, P.oakDark, 'timber');
+  clampBox(g, 76, 18, 54, 106, 19, 84, P.oakMid, 'timber');
+  clampBox(g, 76, 20, 54, 106, 24, 56, P.oakLight, 'timber');
+  clampBox(g, 76, 20, 82, 106, 24, 84, P.oakLight, 'timber');
+  clampBox(g, 76, 20, 54, 78, 24, 84, P.oakMid, 'timber');
+  clampBox(g, 104, 20, 54, 106, 24, 84, P.oakMid, 'timber');
 
   for (let z = 57; z <= 81; z += 1) {
     for (let x = 79; x <= 103; x += 1) {
@@ -578,7 +579,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const bz = Math.floor(z / 3);
       const col =
         (bx + bz) % 4 === 0 ? P.maltToasted : (bx * 2 + bz) % 3 === 0 ? P.maltAmber : P.maltGold;
-      clampBox(g, x, 20, z, x, 21 + moundH, z, col);
+      clampBox(g, x, 20, z, x, 21 + moundH, z, col, 'sand');
     }
   }
 
@@ -594,27 +595,28 @@ export function build(idOrCtx = {}, maybeCtx) {
       rad,
       0,
       y % 6 === 1 ? P.burlapShadow : P.burlapLight,
+      'fabric',
     );
   }
-  addCylinderRing(g, 84, 24, 25, 26, 4.4, 0, P.hempRope);
-  addCylinderRing(g, 84, 24, 27, 29, 5.5, 2.2, P.burlapMid);
+  addCylinderRing(g, 84, 24, 25, 26, 4.4, 0, P.hempRope, 'fabric');
+  addCylinderRing(g, 84, 24, 27, 29, 5.5, 2.2, P.burlapMid, 'fabric');
 
   for (let y = 5; y <= 19; y += 2) {
     const t = (y - 5) / 14;
     const rad = 6.8 * (1 - 0.15 * t);
-    addCylinderRing(g, 98, 30, y, Math.min(19, y + 1), rad, 0, y >= 17 ? P.burlapLight : P.burlapMid);
+    addCylinderRing(g, 98, 30, y, Math.min(19, y + 1), rad, 0, y >= 17 ? P.burlapLight : P.burlapMid, 'fabric');
   }
-  addCylinderRing(g, 98, 30, 18, 20, 7.2, 5.4, P.burlapLight);
-  addCylinderRing(g, 98, 30, 18, 20, 5.2, 0, P.maltGold);
-  addCylinderRing(g, 98, 30, 21, 21, 3.6, 0, P.maltAmber);
+  addCylinderRing(g, 98, 30, 18, 20, 7.2, 5.4, P.burlapLight, 'fabric');
+  addCylinderRing(g, 98, 30, 18, 20, 5.2, 0, P.maltGold, 'sand');
+  addCylinderRing(g, 98, 30, 21, 21, 3.6, 0, P.maltAmber, 'sand');
 
-  clampBox(g, 101, 5, 43, 107, 17, 51, P.ashHandle);
-  clampBox(g, 102, 7, 44, 106, 16, 50, P.oakLight);
-  strand(g, [[104, 17, 47], [100, 49, 47]], P.ashHandle, 1.2);
-  clampBox(g, 98, 49, 44, 101, 50, 50, P.oakDark);
-  clampBox(g, 98, 51, 44, 101, 53, 45, P.oakDark);
-  clampBox(g, 98, 51, 49, 101, 53, 50, P.oakDark);
-  clampBox(g, 98, 53, 44, 101, 54, 50, P.ashHandle);
+  clampBox(g, 101, 5, 43, 107, 17, 51, P.ashHandle, 'timber');
+  clampBox(g, 102, 7, 44, 106, 16, 50, P.oakLight, 'timber');
+  strand(g, [[104, 17, 47], [100, 49, 47]], P.ashHandle, 1.2, 'timber');
+  clampBox(g, 98, 49, 44, 101, 50, 50, P.oakDark, 'timber');
+  clampBox(g, 98, 51, 44, 101, 53, 45, P.oakDark, 'timber');
+  clampBox(g, 98, 51, 49, 101, 53, 50, P.oakDark, 'timber');
+  clampBox(g, 98, 53, 44, 101, 54, 50, P.ashHandle, 'timber');
 
   // =========================================================================
   // 7. FINAL SAFETY PASS: CARVE TRUE HOLLOW UNOBSTRUCTED VERTICAL FLUE

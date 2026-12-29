@@ -98,19 +98,20 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'stone';
+const MAT_SCALE = 'scale';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'glass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 const PAL = Object.freeze({
-  // Dark basalt rimmed pedestal & inner shell substrate (matte solid)
+  // Dark basalt rimmed pedestal & inner shell substrate (stone)
   basaltAbyss: 0x14171f,
   basaltDeep: 0x1e2330,
   basaltMid: 0x2d3445,
   basaltEdge: 0x424c63,
 
-  // Stepped mineral carapace strata (matte solid)
+  // Stepped mineral carapace strata (stone)
   shellSlate: 0x263147,
   shellCobalt: 0x364766,
   shellSteel: 0x4e638a,
@@ -360,7 +361,7 @@ function buildSteppedPrismCarapace(g, basaltPaint, shellPaint, metalPaint, isLod
           const isFrontSkin = z >= zFront - 1;
           const isRimFlange = plan2 > 0.78;
           let col = shellPaint(x, y, z);
-          let mat = MAT_SOLID;
+          let mat = MAT_SCALE;
           if (isRimFlange && isFrontSkin) {
             col = sIdx % 2 === 0 ? PAL.basaltEdge : metalPaint(x, y, z);
             mat = sIdx % 2 === 0 ? MAT_SOLID : MAT_FORGED;
@@ -531,6 +532,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   const basaltPaint = paint('ashlar', PAL.basaltMid);
   const shellPaint = paint('scale', PAL.shellCobalt);

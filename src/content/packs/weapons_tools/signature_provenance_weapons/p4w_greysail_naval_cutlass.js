@@ -82,18 +82,17 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cx = 16;
   const cz = 12;
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const rawG = grid(W, H, D, VS);
+  rawG.materialKeys = ['forged_metal'];
+  rawG._matIndexByKey = new Map([['forged_metal', 1]]);
+  const g = _w7CraftPaint(rawG);
 
-  const put = (x, y, z, color, channel = 'opaque_voxel') => {
+  const put = (x, y, z, color, channel = 'forged_metal') => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (ix < 0 || ix >= W || iy < 0 || iy >= H || iz < 0 || iz >= D) return;
-    if (channel && channel !== 'opaque_voxel') {
-      g.set(ix, iy, iz, color, channel);
-    } else {
-      g.set(ix, iy, iz, color);
-    }
+    g.set(ix, iy, iz, color, channel);
   };
 
   // =========================================================================
@@ -144,7 +143,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else {
           col = dx < 0 ? C.brassMain : C.brassDeep;
         }
-        put(cx + dx, y, cz + dz, col, 'metallic_forged');
+        put(cx + dx, y, cz + dz, col, 'brass');
       }
     }
   }
@@ -155,7 +154,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dz = -1; dz <= 1; dz++) {
         if (dx === 5 && (y === 4 || y === 5) && dz === 0) continue;
         const col = dx === 6 ? C.brassHi : C.brassMid;
-        put(cx + dx, y, cz + dz, col, 'metallic_forged');
+        put(cx + dx, y, cz + dz, col, 'brass');
       }
     }
   }
@@ -179,7 +178,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (isFerrule) {
           const isRim = y === 12 || y === 29;
           const col = isRim ? C.brassHi : ((dx + dz) & 1 ? C.brassMain : C.brassDeep);
-          put(gripCx + dx, y, cz + dz, col, 'metallic_forged');
+          put(gripCx + dx, y, cz + dz, col, 'brass');
           continue;
         }
 
@@ -189,7 +188,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const onWire = d2 > 0.58 && spiral < 0.52;
         if (onWire) {
           const wireCol = dx < 0 ? C.brassHi : C.brassMain;
-          put(gripCx + dx, y, cz + dz, wireCol, 'metallic_forged');
+          put(gripCx + dx, y, cz + dz, wireCol, 'brass');
         } else {
           // Textured rayskin shagreen grain
           const grain = (Math.abs(Math.round(dx * 3 + y * 5 + dz * 7)) % 5);
@@ -197,7 +196,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           if (grain === 0) col = C.rayHi;
           else if (grain === 3) col = C.rayDark;
           else if (grain === 4) col = C.rayShadow;
-          put(gripCx + dx, y, cz + dz, col);
+          put(gripCx + dx, y, cz + dz, col, 'fur');
         }
       }
     }
@@ -220,7 +219,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (y === 32 && Math.abs(dz) >= maxZ - 0.9) col = C.brassHi;
         else if (y === 30 || y === 34) col = C.brassDeep;
         else if ((dx + y) % 5 === 0 && Math.abs(dz) < 2) col = C.verdigrisDark;
-        put(cx + dx, y, cz + dz, col, 'metallic_forged');
+        put(cx + dx, y, cz + dz, col, 'brass');
       }
     }
   }
@@ -236,7 +235,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         for (let dz = -2; dz <= 2; dz++) {
           if (dx * dx + dy * dy + dz * dz > rad * rad) continue;
           const col = t > 0.8 ? C.brassHi : (dy > 0 ? C.brassMain : C.brassDeep);
-          put(qx + dx, qy + dy, cz + dz, col, 'metallic_forged');
+          put(qx + dx, qy + dy, cz + dz, col, 'brass');
         }
       }
     }
@@ -258,7 +257,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const isEdge = Math.abs(dz) >= halfZ - 0.8 || dx === -1;
           let col = isEdge ? C.brassHi : C.brassMain;
           if (dx === 1 && Math.abs(dz) < 1) col = C.brassDeep;
-          put(bx + dx, by + dy, cz + dz, col, 'metallic_forged');
+          put(bx + dx, by + dy, cz + dz, col, 'brass');
         }
       }
     }
@@ -295,9 +294,9 @@ export function build(idOrCtx = {}, maybeCtx) {
       else if ((y + aStep) % 7 === 0) col = C.verdigrisLight;
       else col = C.brassDeep;
 
-      put(sx, y, sz, col, 'metallic_forged');
+      put(sx, y, sz, col, 'brass');
       // Give the cup-shell 2-voxel wall thickness for clean rendering
-      put(sx + Math.cos(a) * 0.9, y, sz - Math.sin(a) * 0.9, C.brassShadow, 'metallic_forged');
+      put(sx + Math.cos(a) * 0.9, y, sz - Math.sin(a) * 0.9, C.brassShadow, 'brass');
     }
   }
 
@@ -308,7 +307,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const x = cx - 2.0 - t * 6.5;
       const z = cz + side * (2.5 + Math.sin(t * Math.PI * 0.65) * 4.5);
       for (let dy = 0; dy <= 1; dy++) {
-        put(x, 31 + dy, z, dy === 1 ? C.brassHi : C.brassMid, 'metallic_forged');
+        put(x, 31 + dy, z, dy === 1 ? C.brassHi : C.brassMid, 'brass');
       }
     }
   }
@@ -319,7 +318,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const isCenter = (y === 19 || y === 20) && dz === 0;
       const bx = cx - 12;
       put(bx, y, cz + dz, isCenter ? C.seaGlassHi : C.seaGlassMid, 'emissive_rune');
-      put(bx + 1, y, cz + dz, C.brassHi, 'metallic_forged');
+      put(bx + 1, y, cz + dz, C.brassHi, 'brass');
     }
   }
 
@@ -336,7 +335,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (Math.abs(dz) === 2 && (y >= 38 || Math.abs(dx - 0.5) > halfW - 1.2)) continue;
         const isTrim = y === 34 || y === 39 || Math.abs(dz) === 2;
         const col = isTrim ? C.brassHi : (y === 36 ? C.verdigrisLight : C.brassMid);
-        put(cx + dx, y, cz + dz, col, 'metallic_forged');
+        put(cx + dx, y, cz + dz, col, 'brass');
       }
     }
   }
@@ -408,7 +407,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           col = Math.abs(dz) === zLim ? C.steelMid : C.spineDark;
         }
 
-        put(ix, y, cz + dz, col, 'metallic_forged');
+        put(ix, y, cz + dz, col, 'forged_metal');
       }
     }
   }
@@ -425,7 +424,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

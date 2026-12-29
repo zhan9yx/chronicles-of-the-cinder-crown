@@ -5,7 +5,7 @@
  * 结构包含：贴地黑檀黄铜鹅颈表架（y=0 稳固着地）、立式敞盖镂空雕花金怀表（内腔经 g.clear() 镂空透视）、
  * 左侧敞开雕花表盖、表盘内交错咬合的红铜/黄金微型齿轮系、蓝钢指针、外圈珐琅刻度环与发光红宝石轴承，
  * 顶部配棱纹洋葱表冠、提环与垂落至底座的短节金怀表链及流苏挂坠，
- * 善用 metallic_forged 与 emissive_rune，经 pruneFloatingVoxels({ policy: 'ground' }) 保证 6-连通稳固落地。
+ * 善用 forged_metal 与 emissive_rune，经 pruneFloatingVoxels({ policy: 'ground' }) 保证 6-连通稳固落地。
  */
 
 import {
@@ -41,23 +41,23 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'brass';
+const MAT_FORGED = 'forged_metal';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶黄金雕壳、红铜齿轮、烤蓝钢指针、白珐琅刻度、黑檀表座与红宝石轴承色板（全整数 RGB）
 const PAL = Object.freeze({
-  // 黄金表壳、表桥与表链（metallic_forged）
+  // 黄金表壳、表桥与表链（forged_metal）
   goldSpec: 0xfff3ba,
   goldBright: 0xf7d05c,
   goldMid: 0xd49d2a,
   goldDark: 0x946515,
   goldDeep: 0x593a0a,
-  // 红铜微型齿轮系（metallic_forged）
+  // 红铜微型齿轮系（forged_metal）
   roseSpec: 0xffbfa3,
   roseCopper: 0xd97652,
   roseDark: 0x96452b,
-  // 烤蓝精钢指针与轴心（metallic_forged）
+  // 烤蓝精钢指针与轴心（forged_metal）
   blueSteelHi: 0x6ba6ff,
   blueSteelMid: 0x2959b8,
   blueSteelDeep: 0x162e6b,
@@ -107,9 +107,9 @@ function buildWatchDisplayStand(g, cx, cz) {
         if (isBrassTrim) {
           setV(g, cx + dx, y, cz + dz, y === 5 ? PAL.goldBright : PAL.goldMid, MAT_FORGED);
         } else if (isVelvet) {
-          setV(g, cx + dx, y, cz + dz, PAL.velvetCrimson, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, PAL.velvetCrimson, 'fabric');
         } else {
-          setV(g, cx + dx, y, cz + dz, y === 0 ? PAL.ebonyDark : PAL.ebonyMid, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, y === 0 ? PAL.ebonyDark : PAL.ebonyMid, 'timber');
         }
       }
     }
@@ -223,7 +223,7 @@ function buildOpenworkPocketWatch(g, cx, cy, cz) {
         } else if (isHourMark) {
           setV(g, cx + dx, cy + dy, cz + dz, PAL.goldDark, MAT_FORGED);
         } else if (isEnamelRing) {
-          setV(g, cx + dx, cy + dy, cz + dz, d > 12.2 ? PAL.enamelCream : PAL.enamelWhite, MAT_SOLID);
+          setV(g, cx + dx, cy + dy, cz + dz, d > 12.2 ? PAL.enamelCream : PAL.enamelWhite, 'glaze');
         } else if (d > outerR - 1.0) {
           setV(g, cx + dx, cy + dy, cz + dz, coinEdge ? PAL.goldSpec : PAL.goldMid, MAT_FORGED);
         } else {
@@ -414,10 +414,12 @@ export default {
 function _w7CraftPaint(g, defaultPreset = 'metal') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

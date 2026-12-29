@@ -71,12 +71,12 @@ const PAL = Object.freeze({
   copperMid: P_COPPER(2, 6, 2),
   copperBright: 0xf2a86b,
 
-  // Seasoned ashwood haft (matte_voxel)
+  // Seasoned ashwood haft (timber)
   ashDark: 0x967448,
   ashMid: P_ASH(4, 10, 4),
   ashLight: 0xd4b180,
 
-  // Oiled cowhide leather grip (matte_voxel)
+  // Oiled cowhide leather grip (fur)
   hideDark: 0x382014,
   hideMid: P_HIDE(2, 6, 2),
   hideLight: 0x7a4d32,
@@ -87,8 +87,10 @@ const PAL = Object.freeze({
   runeCore: 0xfef08a,
 });
 
-const MAT_MATTE = 'matte_voxel';
-const MAT_METAL = 'metallic_forged';
+const MAT_TIMBER = 'timber';
+const MAT_LEATHER = 'fur';
+const MAT_STEEL = 'forged_metal';
+const MAT_COPPER = 'brass';
 const MAT_RUNE = 'emissive_rune';
 
 /**
@@ -107,7 +109,7 @@ function buildCopperPommel(g, cx, cz) {
         const col = isIronBand
           ? PAL.steelAbyss
           : (y === 0 || y === 6 ? PAL.copperBright : (d > r - 0.9 ? PAL.copperMid : PAL.copperDark));
-        g.set(cx + dx, y, cz + dz, col, MAT_METAL);
+        g.set(cx + dx, y, cz + dz, col, isIronBand ? MAT_STEEL : MAT_COPPER);
       }
     }
   }
@@ -135,7 +137,7 @@ function buildAshHaftAndLangets(g, cx, cz) {
           const col = (y % 2 === 0)
             ? ((dx + dz) % 2 === 0 ? PAL.copperBright : PAL.copperMid)
             : PAL.copperDark;
-          g.set(x, y, z, col, MAT_METAL);
+          g.set(x, y, z, col, MAT_COPPER);
           continue;
         }
 
@@ -144,9 +146,9 @@ function buildAshHaftAndLangets(g, cx, cz) {
           let col = spiral === 0 ? PAL.hideDark : (spiral === 3 ? PAL.hideLight : PAL.hideMid);
           if ((Math.abs(dx) === half || Math.abs(dz) === half) && spiral === 2) {
             col = PAL.copperMid;
-            g.set(x, y, z, col, MAT_METAL);
+            g.set(x, y, z, col, MAT_COPPER);
           } else {
-            g.set(x, y, z, col, MAT_MATTE);
+            g.set(x, y, z, col, MAT_LEATHER);
           }
           continue;
         }
@@ -154,7 +156,7 @@ function buildAshHaftAndLangets(g, cx, cz) {
         // Exposed seasoned ashwood shaft
         const grain = ((y >> 1) + dx * 3 + dz) % 4;
         const col = grain === 0 ? PAL.ashDark : (grain === 2 ? PAL.ashLight : PAL.ashMid);
-        g.set(x, y, z, col, MAT_MATTE);
+        g.set(x, y, z, col, MAT_TIMBER);
       }
     }
 
@@ -162,9 +164,9 @@ function buildAshHaftAndLangets(g, cx, cz) {
     if (y >= 39 && y <= 55 && !isCopperCollar) {
       const isRivet = y === 45 || y === 50;
       for (const side of [-2, 2]) {
-        g.set(cx + side, y, cz, isRivet ? PAL.copperBright : PAL.steelAbyss, MAT_METAL);
-        g.set(cx + side, y, cz - 1, PAL.steelDark, MAT_METAL);
-        g.set(cx + side, y, cz + 1, PAL.steelDark, MAT_METAL);
+        g.set(cx + side, y, cz, isRivet ? PAL.copperBright : PAL.steelAbyss, isRivet ? MAT_COPPER : MAT_STEEL);
+        g.set(cx + side, y, cz - 1, PAL.steelDark, MAT_STEEL);
+        g.set(cx + side, y, cz + 1, PAL.steelDark, MAT_STEEL);
       }
     }
   }
@@ -198,18 +200,18 @@ function buildRunicAnvilHead(g, cx, cz) {
 
         if (isStrikeFace) {
           const col = ex === 0 ? PAL.steelHoned : PAL.steelBright;
-          g.set(x, y, z, col, MAT_METAL);
+          g.set(x, y, z, col, MAT_STEEL);
         } else if (isCopperFrame || isCenterStrap) {
           const isHighlight = (ey + ez === 2) || (ey + ex === 2) || (ex + ez === 2);
           const col = isHighlight
             ? PAL.copperBright
             : (((x + y + z) % 3 === 0) ? PAL.copperDark : PAL.copperMid);
-          g.set(x, y, z, col, MAT_METAL);
+          g.set(x, y, z, col, MAT_COPPER);
         } else {
           // Dark forged dwarven steel block faces with subtle hammered-steel texture
           const hammer = ((x * 3 + y * 5 + z * 2) % 6 + 6) % 6;
           const col = hammer === 0 ? PAL.steelAbyss : (hammer === 3 ? PAL.steelMid : PAL.steelDark);
-          g.set(x, y, z, col, MAT_METAL);
+          g.set(x, y, z, col, MAT_STEEL);
         }
       }
     }
@@ -221,8 +223,8 @@ function buildRunicAnvilHead(g, cx, cz) {
   for (const sx of [x0 - 1, x1 + 1]) {
     for (const sy of studYs) {
       for (const sz of studZs) {
-        g.box(sx, sy - 1, sz - 1, sx, sy + 1, sz + 1, PAL.steelBright, MAT_METAL);
-        g.set(sx, sy, sz, PAL.steelHoned, MAT_METAL);
+        g.box(sx, sy - 1, sz - 1, sx, sy + 1, sz + 1, PAL.steelBright, MAT_STEEL);
+        g.set(sx, sy, sz, PAL.steelHoned, MAT_STEEL);
       }
     }
   }
@@ -231,8 +233,8 @@ function buildRunicAnvilHead(g, cx, cz) {
   const yMid = 64;
   for (const rz of [z0, z1]) {
     // Deep-copper architectural rune bezel
-    g.box(cx - 8, yMid - 4, rz, cx + 8, yMid + 4, rz, PAL.copperAbyss, MAT_METAL);
-    g.box(cx - 7, yMid - 3, rz, cx + 7, yMid + 3, rz, PAL.steelAbyss, MAT_METAL);
+    g.box(cx - 8, yMid - 4, rz, cx + 8, yMid + 4, rz, PAL.copperAbyss, MAT_COPPER);
+    g.box(cx - 7, yMid - 3, rz, cx + 7, yMid + 3, rz, PAL.steelAbyss, MAT_STEEL);
 
     // Carved geometric dwarven anvil-rune sigil glowing warm gold (emissive_rune)
     // Outer horizontal rune bars & central diamond anvil motif
@@ -245,10 +247,10 @@ function buildRunicAnvilHead(g, cx, cz) {
     g.box(cx - 1, yMid - 1, rz, cx + 1, yMid + 1, rz, PAL.runeGold, MAT_RUNE);
     g.set(cx, yMid, rz, PAL.runeCore, MAT_RUNE);
     // Corner copper rivets on the bezel
-    g.set(cx - 8, yMid - 4, rz, PAL.copperBright, MAT_METAL);
-    g.set(cx + 8, yMid - 4, rz, PAL.copperBright, MAT_METAL);
-    g.set(cx - 8, yMid + 4, rz, PAL.copperBright, MAT_METAL);
-    g.set(cx + 8, yMid + 4, rz, PAL.copperBright, MAT_METAL);
+    g.set(cx - 8, yMid - 4, rz, PAL.copperBright, MAT_COPPER);
+    g.set(cx + 8, yMid - 4, rz, PAL.copperBright, MAT_COPPER);
+    g.set(cx - 8, yMid + 4, rz, PAL.copperBright, MAT_COPPER);
+    g.set(cx + 8, yMid + 4, rz, PAL.copperBright, MAT_COPPER);
   }
 
   // 3d. Top copper-collared pyramidal steel armor-piercing spike (y = 72..79)
@@ -261,11 +263,11 @@ function buildRunicAnvilHead(g, cx, cz) {
         if (half >= 2 && Math.abs(dx) === half && Math.abs(dz) === half) continue;
         if (isCollar) {
           const col = (dx === 0 || dz === 0) ? PAL.copperBright : PAL.copperMid;
-          g.set(cx + dx, y, cz + dz, col, MAT_METAL);
+          g.set(cx + dx, y, cz + dz, col, MAT_COPPER);
         } else {
           const isRidge = dx === 0 || dz === 0 || step >= 6;
           const col = isRidge ? PAL.steelHoned : PAL.steelBright;
-          g.set(cx + dx, y, cz + dz, col, MAT_METAL);
+          g.set(cx + dx, y, cz + dz, col, MAT_STEEL);
         }
       }
     }
@@ -278,6 +280,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = isId ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = [MAT_STEEL];
+  g._matIndexByKey = new Map([[MAT_STEEL, 1]]);
   const cx = Math.floor(DIM_X / 2);
   const cz = Math.floor(DIM_Z / 2);
 

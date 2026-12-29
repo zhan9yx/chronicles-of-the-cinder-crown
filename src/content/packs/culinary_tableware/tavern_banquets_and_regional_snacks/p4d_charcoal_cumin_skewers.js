@@ -5,15 +5,15 @@
  *
  * Sculpted Charcoal Cumin Skewers (`炭烤孜然肉串盘` / `Charcoal Cumin Skewers`):
  * - Heavy dark rectangular cast-iron sizzle platter with side loop handles and
- *   grounded foot rails strictly flush at y = 0 (`metallic_forged`).
+ *   grounded foot rails strictly flush at y = 0 (`iron`).
  * - Four parallel charcoal-grilled skewers (paired forged iron rods and peeled
  *   red-willow branches) threaded with alternating lean seared meat and crisp
- *   golden fat chunks (`matte_voxel`), glazed with a glistening sizzling oil
- *   sheen (`translucent_crystal`), and generously dusted with golden cumin seeds
+ *   golden fat chunks (`fur`), glazed with a glistening sizzling oil
+ *   sheen (`glaze`), and generously dusted with golden cumin seeds
  *   and bright crimson chili flakes.
  * - Garnished with crisp purple-white sliced onion shreds, two juicy fresh lime
- *   wedges (`translucent_crystal` pulp), and a miniature glazed dipping saucer
- *   (`glazed_ceramic`) piled with dry crushed chili and toasted cumin spice.
+ *   wedges (`glaze` pulp), and a miniature glazed dipping saucer
+ *   (`glaze`) piled with dry crushed chili and toasted cumin spice.
  */
 
 import {
@@ -99,7 +99,7 @@ function buildCastIronPlatter(g, pal, isLod1) {
     for (let x = x0 + 2; x <= x1 - 2; x += 1) {
       const onRim = x <= x0 + 5 || x >= x1 - 5 || z <= z0 + 5 || z >= z1 - 5;
       if (!onRim) continue;
-      setSafe(g, x, 0, z, pal.ironDark(x, 0, z), 'metallic_forged');
+      setSafe(g, x, 0, z, pal.ironDark(x, 0, z), 'iron');
     }
   }
 
@@ -111,10 +111,10 @@ function buildCastIronPlatter(g, pal, isLod1) {
         + Math.max(0, (x0 + 3 - x) + (z - (z1 - 3)))
         + Math.max(0, (x - (x1 - 3)) + (z - (z1 - 3)));
       if (cornerDist > 3) continue;
-      setSafe(g, x, 1, z, pal.ironDark(x, 1, z), 'metallic_forged');
+      setSafe(g, x, 1, z, pal.ironDark(x, 1, z), 'iron');
       // Subtle cast-iron sear ribs inside platter in LOD0
       const isRib = !isLod1 && x >= x0 + 4 && x <= x1 - 12 && z >= z0 + 3 && z <= z1 - 3 && (x % 4 === 0);
-      setSafe(g, x, 2, z, isRib ? pal.ironEdge(x, 2, z) : pal.ironBase(x, 2, z), 'metallic_forged');
+      setSafe(g, x, 2, z, isRib ? pal.ironEdge(x, 2, z) : pal.ironBase(x, 2, z), 'iron');
     }
   }
 
@@ -128,9 +128,9 @@ function buildCastIronPlatter(g, pal, isLod1) {
       if (cornerDist > 3) continue;
       const onBorder = x <= x0 + 1 || x >= x1 - 1 || z <= z0 + 1 || z >= z1 - 1;
       if (!onBorder) continue;
-      setSafe(g, x, 3, z, pal.ironBase(x, 3, z), 'metallic_forged');
+      setSafe(g, x, 3, z, pal.ironBase(x, 3, z), 'iron');
       if (x === x0 || x === x1 || z === z0 || z === z1) {
-        setSafe(g, x, 4, z, pal.ironEdge(x, 4, z), 'metallic_forged');
+        setSafe(g, x, 4, z, pal.ironEdge(x, 4, z), 'iron');
       }
     }
   }
@@ -141,8 +141,8 @@ function buildCastIronPlatter(g, pal, isLod1) {
       for (let x = hx0; x <= hx1; x += 1) {
         const isLoop = z <= 17 || z >= 26 || x === hx0 || x === hx1;
         if (!isLoop) continue;
-        setSafe(g, x, 3, z, pal.ironDark(x, 3, z), 'metallic_forged');
-        setSafe(g, x, 4, z, pal.ironEdge(x, 4, z), 'metallic_forged');
+        setSafe(g, x, 3, z, pal.ironDark(x, 3, z), 'iron');
+        setSafe(g, x, 4, z, pal.ironEdge(x, 4, z), 'iron');
       }
     }
   }
@@ -151,7 +151,7 @@ function buildCastIronPlatter(g, pal, isLod1) {
 /**
  * Sculpts 4 parallel charcoal-grilled skewers (paired iron skewers & red-willow
  * branches) with alternating seared meat & rendered fat chunks, glistening oil
- * glaze (`translucent_crystal`), golden cumin seeds, and bright chili flakes.
+ * glaze (`glaze`), golden cumin seeds, and bright chili flakes.
  */
 function buildCharcoalSkewers(g, pal, isLod1) {
   const skewerRows = [
@@ -167,16 +167,16 @@ function buildCharcoalSkewers(g, pal, isLod1) {
     for (let x = 4; x <= 41; x += 1) {
       if (row.isWillow) {
         const wCol = (x % 3 === 0) ? pal.willowDark(x, 5, sz) : pal.willowRed(x, 5, sz);
-        setSafe(g, x, 5, sz, wCol, 'matte_voxel');
-        if (x <= 10) setSafe(g, x, 6, sz, pal.willowRed(x, 6, sz), 'matte_voxel');
+        setSafe(g, x, 5, sz, wCol, 'timber');
+        if (x <= 10) setSafe(g, x, 6, sz, pal.willowRed(x, 6, sz), 'timber');
       } else {
-        setSafe(g, x, 5, sz, pal.steelPin(x, 5, sz), 'metallic_forged');
+        setSafe(g, x, 5, sz, pal.steelPin(x, 5, sz), 'iron');
       }
     }
     // Forged iron loop ring on iron skewers (x = 3..6)
     if (!row.isWillow) {
       for (const [dx, dz] of [[3, -1], [3, 0], [3, 1], [4, -1], [4, 1], [5, -1], [5, 1]]) {
-        setSafe(g, dx, 5, sz + dz, pal.steelPin(dx, 5, sz + dz), 'metallic_forged');
+        setSafe(g, dx, 5, sz + dz, pal.steelPin(dx, 5, sz + dz), 'iron');
       }
     }
 
@@ -216,26 +216,26 @@ function buildCharcoalSkewers(g, pal, isLod1) {
             } else {
               col = pal.meatDeep(x, y, z);
             }
-            setSafe(g, x, y, z, col, 'matte_voxel');
+            setSafe(g, x, y, z, col, 'fur');
 
             // Top surface spice dusting (golden cumin seeds + bright crimson chili flakes)
             // and glistening translucent sizzling oil droplets
             if (y >= 7 && d > 0.68) {
               if (n > 0.86) {
-                setSafe(g, x, y + 1, z, pal.chiliFlake(x, y + 1, z), 'matte_voxel');
+                setSafe(g, x, y + 1, z, pal.chiliFlake(x, y + 1, z), 'plaster');
               } else if (n > 0.7) {
-                setSafe(g, x, y + 1, z, pal.cuminSeed(x, y + 1, z), 'matte_voxel');
+                setSafe(g, x, y + 1, z, pal.cuminSeed(x, y + 1, z), 'plaster');
               } else if (!isLod1 && n < 0.24) {
-                setSafe(g, x, y + 1, z, pal.oilSheen(x, y + 1, z), 'translucent_crystal');
+                setSafe(g, x, y + 1, z, pal.oilSheen(x, y + 1, z), 'glaze');
               }
             }
           }
         }
       }
       // Glossy oil sheen cap on every chunk (present on LOD0 & LOD1)
-      setSafe(g, ch.cx, 8, sz, pal.oilSheen(ch.cx, 8, sz), 'translucent_crystal');
+      setSafe(g, ch.cx, 8, sz, pal.oilSheen(ch.cx, 8, sz), 'glaze');
       if (!isLod1) {
-        setSafe(g, ch.cx + 1, 8, sz, pal.oilSheen(ch.cx + 1, 8, sz), 'translucent_crystal');
+        setSafe(g, ch.cx + 1, 8, sz, pal.oilSheen(ch.cx + 1, 8, sz), 'glaze');
       }
     }
   }
@@ -256,8 +256,8 @@ function buildGarnishesAndDipSaucer(g, pal, isLod1) {
       const a = (deg * Math.PI) / 180;
       const x = Math.round(ox + Math.cos(a) * rad);
       const z = Math.round(oz + Math.sin(a) * rad);
-      setSafe(g, x, 3, z, pal.onionWhite(x, 3, z), 'matte_voxel');
-      setSafe(g, x, 4, z, deg % 36 === 0 ? pal.onionPurple(x, 4, z) : pal.onionWhite(x, 4, z), 'matte_voxel');
+      setSafe(g, x, 3, z, pal.onionWhite(x, 3, z), 'plaster');
+      setSafe(g, x, 4, z, deg % 36 === 0 ? pal.onionPurple(x, 4, z) : pal.onionWhite(x, 4, z), 'plaster');
     }
   }
 
@@ -270,17 +270,17 @@ function buildGarnishesAndDipSaucer(g, pal, isLod1) {
       if (r > 4.2) continue;
       const x = dx0 + dx;
       const z = dz0 + dz;
-      setSafe(g, x, 3, z, pal.saucerGlaze(x, 3, z), 'glazed_ceramic');
+      setSafe(g, x, 3, z, pal.saucerGlaze(x, 3, z), 'glaze');
       if (r >= 3.1) {
-        setSafe(g, x, 4, z, pal.saucerRim(x, 4, z), 'glazed_ceramic');
-        setSafe(g, x, 5, z, pal.saucerRim(x, 5, z), 'glazed_ceramic');
+        setSafe(g, x, 4, z, pal.saucerRim(x, 4, z), 'glaze');
+        setSafe(g, x, 5, z, pal.saucerRim(x, 5, z), 'glaze');
       } else {
         // Mound of bright red crushed chili powder, cumin & sesame seeds
         const h = r < 1.6 ? 6 : 5;
         for (let y = 4; y <= h; y += 1) {
           const n = hash3(x, y, z);
           const spCol = n > 0.78 ? pal.cuminSeed(x, y, z) : (n > 0.35 ? pal.chiliFlake(x, y, z) : pal.chiliPowder(x, y, z));
-          setSafe(g, x, y, z, spCol, 'matte_voxel');
+          setSafe(g, x, y, z, spCol, 'plaster');
         }
       }
     }
@@ -303,9 +303,9 @@ function buildGarnishesAndDipSaucer(g, pal, isLod1) {
           const z = lm.cz + dz;
           const isRind = dy === 0 || r > 0.78;
           if (isRind) {
-            setSafe(g, x, y, z, pal.limeRind(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.limeRind(x, y, z), 'plaster');
           } else {
-            setSafe(g, x, y, z, pal.limePulp(x, y, z), 'translucent_crystal');
+            setSafe(g, x, y, z, pal.limePulp(x, y, z), 'glaze');
           }
         }
       }
@@ -317,6 +317,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['iron'];
+  g._matIndexByKey = new Map([['iron', 1]]);
 
   const pal = {
     ironDark: paint('metal', 0x262930),
@@ -337,8 +339,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     chiliFlake: paint('plaster', 0xd62828),
     chiliPowder: paint('plaster', 0xa81c1c),
 
-    onionWhite: paint('silk', 0xf2edf5),
-    onionPurple: paint('silk', 0x8f427d),
+    onionWhite: paint('plaster', 0xf2edf5),
+    onionPurple: paint('plaster', 0x8f427d),
 
     limeRind: paint('silk', 0x2d8a3e),
     limePulp: paint('glaze', 0xa7e864),
@@ -427,7 +429,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 22000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['iron', 'timber', 'fur', 'plaster', 'glaze', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -171,8 +171,8 @@ export function build(id = entryId, ctx = {}) {
   };
 
   // 1. Grounded basalt chasm floor slab (y = 0..5) with perimeter iron anchor lugs
-  fillBox(g, 6, 0, 12, 131, 5, 75, pal.basaltDeep, 1);
-  fillBox(g, 8, 5, 14, 129, 5, 73, pal.basaltMid, 1);
+  fillBox(g, 6, 0, 12, 131, 5, 75, pal.basaltDeep, 'ashlar');
+  fillBox(g, 8, 5, 14, 129, 5, 73, pal.basaltMid, 'ashlar');
   // Subtle chasm hazard iron rail inlaid along pit floor
   for (let rx = 38; rx <= 98; rx += 10) {
     fillBox(g, rx, 5, 22, rx + 3, 6, 65, pal.darkIron, 'metallic_forged');
@@ -188,17 +188,17 @@ export function build(id = entryId, ctx = {}) {
     [6, 31, 31],
     [106, 131, 106],
   ]) {
-    fillBox(g, x0, 6, 14, x1, 47, 73, pal.bluestoneMid, 1);
+    fillBox(g, x0, 6, 14, x1, 47, 73, pal.bluestoneMid, 'ashlar');
     // Lower plinth base skirt & upper stepped coping cornice
-    fillBox(g, x0 - 1, 6, 13, x1 + 1, 12, 74, pal.bluestoneDark, 1);
-    fillBox(g, x0 - 2, 48, 12, x1 + 2, 52, 75, pal.bluestoneTile, 1);
+    fillBox(g, x0 - 1, 6, 13, x1 + 1, 12, 74, pal.bluestoneDark, 'ashlar');
+    fillBox(g, x0 - 2, 48, 12, x1 + 2, 52, 75, pal.bluestoneTile, 'tile');
     // Rusticated corner stone quoins on outer faces
     if (!isLod1) {
       for (let qy = 14; qy <= 44; qy += 6) {
-        fillBox(g, x0 - 1, qy, 13, x0 + 3, qy + 3, 17, pal.bluestoneTile, 1);
-        fillBox(g, x0 - 1, qy, 70, x0 + 3, qy + 3, 74, pal.bluestoneTile, 1);
-        fillBox(g, x1 - 3, qy, 13, x1 + 1, qy + 3, 17, pal.bluestoneTile, 1);
-        fillBox(g, x1 - 3, qy, 70, x1 + 1, qy + 3, 74, pal.bluestoneTile, 1);
+        fillBox(g, x0 - 1, qy, 13, x0 + 3, qy + 3, 17, pal.bluestoneTile, 'tile');
+        fillBox(g, x0 - 1, qy, 70, x0 + 3, qy + 3, 74, pal.bluestoneTile, 'tile');
+        fillBox(g, x1 - 3, qy, 13, x1 + 1, qy + 3, 17, pal.bluestoneTile, 'tile');
+        fillBox(g, x1 - 3, qy, 70, x1 + 1, qy + 3, 74, pal.bluestoneTile, 'tile');
       }
     }
     // Riveted wrought-iron bumper guard plate on chasm-facing pier lip
@@ -217,8 +217,8 @@ export function build(id = entryId, ctx = {}) {
 
   // 3. Central pivot pedestals & heavy bolted cast-iron pillow-block axle bearings (x = 62..75)
   for (const sz of [14, 70]) {
-    fillBox(g, 62, 6, sz, 75, 49, sz + 5, pal.bluestoneDark, 1);
-    fillBox(g, 61, 6, sz - 1, 76, 12, sz + 6, pal.basaltMid, 1);
+    fillBox(g, 62, 6, sz, 75, 49, sz + 5, pal.bluestoneDark, 'ashlar');
+    fillBox(g, 61, 6, sz - 1, 76, 12, sz + 6, pal.basaltMid, 'ashlar');
     fillBox(g, 64, 44, sz - 2, 73, 53, sz + 7, pal.darkIron, 'metallic_forged');
     // Brass bearing cap & top oil-cup finial
     fillBox(g, 66, 54, sz, 71, 55, sz + 5, pal.agedBrass, 'metallic_forged');
@@ -235,9 +235,9 @@ export function build(id = entryId, ctx = {}) {
     const py = Math.round(50 + u * 0.34);
     const isSeam = (u + 48) % 9 === 0;
     if (!isSeam) {
-      fillBox(g, px, py, 21, px + 1, py + 3, 66, pal.oakPlank, 1);
+      fillBox(g, px, py, 21, px + 1, py + 3, 66, pal.oakPlank, 'timber');
     } else {
-      fillBox(g, px, py, 21, px + 1, py + 2, 66, pal.walnutSeam, 1);
+      fillBox(g, px, py, 21, px + 1, py + 2, 66, pal.walnutSeam, 'timber');
     }
     // Heavy wrought-iron side stringer channels
     fillBox(g, px, py - 2, 19, px + 1, py + 4, 22, pal.darkIron, 'metallic_forged');

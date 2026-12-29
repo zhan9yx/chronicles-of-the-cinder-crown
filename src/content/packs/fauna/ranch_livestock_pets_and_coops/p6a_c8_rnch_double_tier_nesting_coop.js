@@ -85,61 +85,63 @@ export function buildDoubleTierNestingCoop(id = entryId, ctx = {}) {
 
   for (const px of [xL, xR - 3]) {
     for (const pz of [zB, zF - 3]) {
-      g.box(px, 0, pz, px + 3, 47, pz + 3, oakPost);
+      g.box(px, 0, pz, px + 3, 47, pz + 3, oakPost, 'timber');
       g.box(px, 0, pz, px + 3, 1, pz + 3, ironDark, 'forged_metal');
     }
   }
   // Under-frame cross rails (Y = 5..7)
-  g.box(xL, 5, zB, xR, 6, zB + 2, oakPost);
-  g.box(xL, 5, zF - 2, xR, 6, zF, oakPost);
-  g.box(xL, 5, zB, xL + 2, 6, zF, oakPost);
-  g.box(xR - 2, 5, zB, xR, 6, zF, oakPost);
+  g.box(xL, 5, zB, xR, 6, zB + 2, oakPost, 'timber');
+  g.box(xL, 5, zF - 2, xR, 6, zF, oakPost, 'timber');
+  g.box(xL, 5, zB, xL + 2, 6, zF, oakPost, 'timber');
+  g.box(xR - 2, 5, zB, xR, 6, zF, oakPost, 'timber');
 
   // 2. Main two-tier timber coop body (Y = 10..47)
-  g.box(xL, 10, zB, xR, 47, zF, wallBoard);
+  g.box(xL, 10, zB, xR, 47, zF, wallBoard, 'timber');
   // Hollow two stories inside
   g.clearBox(xL + 2, 12, zB + 2, xR - 2, 27, zF);
   g.clearBox(xL + 2, 30, zB + 2, xR - 2, 45, zF);
   // Mid-tier floor deck (Y = 28..29)
-  g.box(xL + 1, 28, zB + 1, xR - 1, 29, zF, oakPost);
+  g.box(xL + 1, 28, zB + 1, xR - 1, 29, zF, oakPost, 'timber');
 
   // 3. Six nesting cubby stalls (3 lower + 3 upper) with interior dividers, straw beds & eggs
   for (const divX of [CX - 8, CX + 7]) {
-    g.box(divX, 12, zB + 2, divX + 1, 45, zF - 1, oakPost);
+    g.box(divX, 12, zB + 2, divX + 1, 45, zF - 1, oakPost, 'timber');
   }
   // Front low lip boards retaining straw in each tier + arched top fascia trim
-  g.box(xL + 1, 12, zF - 1, xR - 1, 15, zF, trimPine);
-  g.box(xL + 1, 30, zF - 1, xR - 1, 33, zF, trimPine);
-  g.box(xL, 26, zF - 1, xR, 28, zF + 1, trimPine);
-  g.box(xL, 45, zF - 1, xR, 47, zF + 1, trimPine);
+  g.box(xL + 1, 12, zF - 1, xR - 1, 15, zF, trimPine, 'timber');
+  g.box(xL + 1, 30, zF - 1, xR - 1, 33, zF, trimPine, 'timber');
+  g.box(xL, 26, zF - 1, xR, 28, zF + 1, trimPine, 'timber');
+  g.box(xL, 45, zF - 1, xR, 47, zF + 1, trimPine, 'timber');
 
   // Straw nests & eggs inside all 6 cubbies
   const bayCenters = [CX - 15, CX, CX + 15];
   for (const tierY of [12, 30]) {
     for (let bi = 0; bi < bayCenters.length; bi += 1) {
       const bx = bayCenters[bi];
-      g.box(bx - 5, tierY, zB + 3, bx + 5, tierY + 3, zF - 2, strawGold);
+      g.box(bx - 5, tierY, zB + 3, bx + 5, tierY + 3, zF - 2, strawGold, 'thatch');
       // 2 eggs per cubby
-      g.box(bx - 2, tierY + 4, CZ - 3, bx - 1, tierY + 5, CZ - 2, bi % 2 === 0 ? eggCream : eggBrown);
-      g.box(bx + 1, tierY + 4, CZ - 1, bx + 2, tierY + 5, CZ, eggCream);
+      g.box(bx - 2, tierY + 4, CZ - 3, bx - 1, tierY + 5, CZ - 2, bi % 2 === 0 ? eggCream : eggBrown, 'plaster');
+      g.box(bx + 1, tierY + 4, CZ - 1, bx + 2, tierY + 5, CZ, eggCream, 'plaster');
     }
   }
 
   // Horizontal oak roosting perch bars & support brackets in front of both tiers
   for (const py of [13, 31]) {
-    g.box(xL + 2, py, zF + 4, xR - 2, py + 1, zF + 5, trimPine);
+    g.box(xL + 2, py, zF + 4, xR - 2, py + 1, zF + 5, trimPine, 'timber');
     for (const sx of [xL + 4, CX, xR - 4]) {
-      g.box(sx, py - 1, zF, sx + 1, py, zF + 5, oakPost);
+      g.box(sx, py - 1, zF, sx + 1, py, zF + 5, oakPost, 'timber');
     }
   }
 
   // 4. Front slatted chicken ladder ramp descending from lower perch to ground (+Z side)
+  // Anchor ramp top flush to the front coop wall (zF..zF+1) so it never looks detached in side view.
+  g.box(CX - 5, 12, zF, CX + 5, 13, zF + 1, oakPost, 'timber');
   for (let i = 0; i <= 14; i += 1) {
     const z = zF + 2 + i;
     const y = Math.max(0, 12 - Math.round((i / 14) * 12));
-    g.box(CX - 5, y, z, CX + 5, y + 1, z, i % 3 === 0 ? oakPost : trimPine);
+    g.box(CX - 5, y, z, CX + 5, y + 1, z, i % 3 === 0 ? oakPost : trimPine, 'timber');
     if (i % 3 === 0) {
-      g.box(CX - 5, y + 2, z, CX + 5, y + 2, z, oakPost);
+      g.box(CX - 5, y + 2, z, CX + 5, y + 2, z, oakPost, 'timber');
     }
   }
 
@@ -152,27 +154,27 @@ export function buildDoubleTierNestingCoop(id = entryId, ctx = {}) {
     const z1 = CZ - 2 + halfD;
     // Left & right timber gable end triangles
     if (dy < roofH) {
-      g.box(xL, y, z0 + 2, xL + 2, y, z1 - 2, wallBoard);
-      g.box(xR - 2, y, z0 + 2, xR, y, z1 - 2, wallBoard);
+      g.box(xL, y, z0 + 2, xL + 2, y, z1 - 2, wallBoard, 'timber');
+      g.box(xR - 2, y, z0 + 2, xR, y, z1 - 2, wallBoard, 'timber');
     }
     // Overhanging shingled roof slopes
     const col = dy % 3 === 0 ? shingleDark : shingleRed;
-    g.box(xL - 3, y, z0 - 1, xR + 3, y + 1, z0 + 1, col);
-    g.box(xL - 3, y, z1 - 1, xR + 3, y + 1, z1 + 1, col);
+    g.box(xL - 3, y, z0 - 1, xR + 3, y + 1, z0 + 1, col, 'tile');
+    g.box(xL - 3, y, z1 - 1, xR + 3, y + 1, z1 + 1, col, 'tile');
   }
   // Timber ridge beam cap (Y = 62..64)
-  g.box(xL - 4, 62, CZ - 3, xR + 4, 64, CZ - 1, oakPost);
+  g.box(xL - 4, 62, CZ - 3, xR + 4, 64, CZ - 1, oakPost, 'timber');
 
   // Hanging warm ranch lantern beneath front roof eave
   g.box(CX, 44, zF + 3, CX, 47, zF + 4, ironDark, 'forged_metal');
   g.box(CX - 2, 43, zF + 2, CX + 2, 44, zF + 5, brassLamp, 'forged_metal');
-  g.box(CX - 1, 39, zF + 3, CX + 1, 42, zF + 4, lampGlow, 'emissive_lamp');
+  g.box(CX - 1, 39, zF + 3, CX + 1, 42, zF + 4, lampGlow, 'emissive_rune');
   g.box(CX - 2, 38, zF + 2, CX + 2, 38, zF + 5, ironDark, 'forged_metal');
 
   // 6. Side timber-and-iron grain feed trough on +X side (Y = 0..8)
-  g.box(xR + 2, 0, CZ - 7, xR + 8, 6, CZ + 5, oakPost);
+  g.box(xR + 2, 0, CZ - 7, xR + 8, 6, CZ + 5, oakPost, 'timber');
   g.clearBox(xR + 3, 4, CZ - 6, xR + 7, 6, CZ + 4);
-  g.box(xR + 3, 3, CZ - 6, xR + 7, 4, CZ + 4, strawGold);
+  g.box(xR + 3, 3, CZ - 6, xR + 7, 4, CZ + 4, strawGold, 'thatch');
   g.box(xR + 2, 6, CZ - 7, xR + 8, 6, CZ - 6, ironDark, 'forged_metal');
   g.box(xR + 2, 6, CZ + 4, xR + 8, 6, CZ + 5, ironDark, 'forged_metal');
 

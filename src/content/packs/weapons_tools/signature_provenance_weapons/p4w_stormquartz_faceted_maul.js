@@ -129,7 +129,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         else if (y === 2 || y === 6 || y === 9) col = C.brassHi;
         else if (y === 7 || y === 8) col = (dx + dz) % 2 === 0 ? C.copperMain : C.copperDeep;
         else col = dx < 0 ? C.brassMain : C.brassMid;
-        put(cx + dx, y, cz + dz, col, 'metallic_forged');
+        put(cx + dx, y, cz + dz, col, 'brass');
       }
     }
   }
@@ -158,7 +158,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (inCollar) {
           const isRim = y === 30 || y === 32 || y === 39 || y === 41 || y === 59 || y === 61 || y === 70 || y === 73;
           const col = isRim ? C.brassHi : ((Math.abs(dx) + Math.abs(dz)) % 2 === 0 ? C.brassMain : C.brassDeep);
-          put(cx + dx, y, cz + dz, col, 'metallic_forged');
+          put(cx + dx, y, cz + dz, col, 'brass');
           continue;
         }
 
@@ -167,22 +167,22 @@ export function build(idOrCtx = {}, maybeCtx) {
           const ang = Math.atan2(dz, dx);
           const spiral = ((y * 0.95 + ang * 1.15) % 3.0 + 3.0) % 3.0;
           if (oct > rad - 0.85 && spiral < 0.65) {
-            put(cx + dx, y, cz + dz, dx < 0 ? C.copperHi : C.copperMain, 'metallic_forged');
+            put(cx + dx, y, cz + dz, dx < 0 ? C.copperHi : C.copperMain, 'brass');
           } else {
             const col = spiral > 2.3 ? C.gripDark : (dx < 0 ? C.gripHi : C.gripMid);
-            put(cx + dx, y, cz + dz, col);
+            put(cx + dx, y, cz + dz, col, 'fur');
           }
           continue;
         }
 
         // Turned insulated rubberwood shaft with subtle copper conduit wire on ±x
         if (y >= 62 && y <= 69 && Math.abs(dx) === 2 && dz === 0) {
-          put(cx + dx, y, cz + dz, C.copperHi, 'metallic_forged');
+          put(cx + dx, y, cz + dz, C.copperHi, 'brass');
           continue;
         }
         const grain = Math.abs(dx * 3 + Math.floor(y / 3) + dz * 2) % 4;
         const col = grain === 0 ? C.woodHi : (grain === 3 ? C.woodDark : C.woodMain);
-        put(cx + dx, y, cz + dz, col);
+        put(cx + dx, y, cz + dz, col, 'timber');
       }
     }
   }
@@ -216,7 +216,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           else if (dy > 4) col = C.quartzBright;
           else if (dy < -4) col = C.quartzShadow;
           else if ((dx + dy + dz) % 4 === 0) col = C.quartzDeep;
-          put(cx + dx, y, cz + dz, col, 'iridescent_scale');
+          put(cx + dx, y, cz + dz, col, 'glass');
         }
       }
     }
@@ -233,7 +233,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dz = -halfZ; dz <= halfZ; dz++) {
         if (Math.abs(dx) === halfX && Math.abs(dz) === halfZ) continue;
         const col = y === 75 ? C.brassHi : (Math.abs(dz) === halfZ ? C.brassMain : C.brassDeep);
-        put(cx + dx, y, cz + dz, col, 'metallic_forged');
+        put(cx + dx, y, cz + dz, col, 'brass');
       }
     }
   }
@@ -256,7 +256,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             let col = ddz === 0 ? C.brassMain : C.brassDeep;
             if (isBolt) col = C.copperHi;
             else if (ddx === 0 && ddz === 0) col = C.brassHi;
-            put(xCenter + ddx, y, zPos, col, 'metallic_forged');
+            put(xCenter + ddx, y, zPos, col, 'brass');
           }
         }
       }
@@ -266,17 +266,17 @@ export function build(idOrCtx = {}, maybeCtx) {
         const zHook = cz + sz * (7.2 - s * 0.9);
         const yHook = 94.5 + Math.sin((s / 5) * Math.PI) * 1.3;
         for (let ddx = -1; ddx <= 1; ddx++) {
-          put(cx + sx * 7 + ddx, yHook, zHook, ddx === 0 ? C.brassHi : C.brassMid, 'metallic_forged');
-          put(cx + sx * 7 + ddx, yHook - 1, zHook, C.brassDeep, 'metallic_forged');
+          put(cx + sx * 7 + ddx, yHook, zHook, ddx === 0 ? C.brassHi : C.brassMid, 'brass');
+          put(cx + sx * 7 + ddx, yHook - 1, zHook, C.brassDeep, 'brass');
         }
       }
     }
 
     // Horizontal brass tie-strap connecting front and back claws across the crystal shoulder (y = 83..85)
     for (let dz = -7; dz <= 7; dz++) {
-      put(cx + sx * 10, 84, cz + dz, C.brassHi, 'metallic_forged');
-      put(cx + sx * 10, 83, cz + dz, C.brassDeep, 'metallic_forged');
-      put(cx + sx * 10, 85, cz + dz, C.brassDeep, 'metallic_forged');
+      put(cx + sx * 10, 84, cz + dz, C.brassHi, 'brass');
+      put(cx + sx * 10, 83, cz + dz, C.brassDeep, 'brass');
+      put(cx + sx * 10, 85, cz + dz, C.brassDeep, 'brass');
     }
   }
 
@@ -286,7 +286,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dz = -2; dz <= 2; dz++) {
         if (Math.abs(dy) === 2 && Math.abs(dz) === 2) continue;
         if (Math.abs(dx) <= 10) continue; // keep crystal core visible inside
-        put(cx + dx, headCy + dy, cz + dz, C.steelDark, 'metallic_forged');
+        put(cx + dx, headCy + dy, cz + dz, C.steelDark, 'forged_metal');
       }
     }
   }
@@ -313,10 +313,17 @@ export function build(idOrCtx = {}, maybeCtx) {
           }
 
           let col = C.steelDark;
-          if (ox === 12) col = oct > 0.85 ? C.brassMain : C.steelShadow;
-          else if (ox === 16) col = oct > 0.82 ? C.steelLight : C.steelMid;
+          let mk = 'forged_metal';
+          if (ox === 12) {
+            if (oct > 0.85) {
+              col = C.brassMain;
+              mk = 'brass';
+            } else {
+              col = C.steelShadow;
+            }
+          } else if (ox === 16) col = oct > 0.82 ? C.steelLight : C.steelMid;
           else col = (Math.abs(dy) === 0 || Math.abs(dz) === 0) ? C.steelMid : C.steelDark;
-          put(ix, headCy + dy, cz + dz, col, 'metallic_forged');
+          put(ix, headCy + dy, cz + dz, col, mk);
         }
       }
     }
@@ -335,7 +342,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           if (ox === 18 && (Math.abs(dy) % 3 === 1 || Math.abs(dz) % 3 === 1)) continue;
 
           const col = ox === 18 ? C.steelBright : (oct > 0.82 ? C.steelBright : C.steelLight);
-          put(ix, headCy + dy, cz + dz, col, 'metallic_forged');
+          put(ix, headCy + dy, cz + dz, col, 'forged_metal');
         }
       }
     }
@@ -354,7 +361,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (Math.abs(dx) + Math.abs(dz) > rad * 1.25) continue;
         const isTip = t > 0.55 || (dx === 0 && dz === 0);
         const col = isTip ? (t > 0.75 ? C.arcGlow : C.arcCore) : (dx < 0 ? C.quartzHi : C.quartzBright);
-        put(cx + dx, y, cz + dz, col, isTip ? 'emissive_rune' : 'iridescent_scale');
+        put(cx + dx, y, cz + dz, col, isTip ? 'emissive_rune' : 'glass');
       }
     }
   }
@@ -373,7 +380,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           for (let dz = -rLim; dz <= rLim; dz++) {
             if (dx * dx + dy * dy + dz * dz > rad * rad) continue;
             const col = t > 0.72 ? C.quartzHi : (dy > 0 ? C.quartzBright : C.quartzDeep);
-            put(sxPos + dx, syPos + dy, szPos + dz, col, 'iridescent_scale');
+            put(sxPos + dx, syPos + dy, szPos + dz, col, 'glass');
           }
         }
       }
@@ -389,10 +396,12 @@ export default { atomicSpec, furnishingMeta, build };
 function _w7CraftPaint(g, defaultPreset = 'metal') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

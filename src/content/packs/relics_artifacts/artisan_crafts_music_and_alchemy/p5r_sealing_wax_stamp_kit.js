@@ -5,7 +5,7 @@
  * 结构包含：贴地敞盖胡桃木绒布内衬礼盒（y=0 稳固着地，内格经 g.clear() 精准挖空）、
  * 敞开盒盖内侧镶嵌的火漆徽章浮雕与黄铜合页、红木车削柄黄铜纹章火漆印章、
  * 绛红与金粉两根六棱火漆蜡条、微型三足镂空黄铜熔蜡小炉（炉膛内含暖橙蜡火微光点 emissive_rune）
- * 与横架于炉口的长柄铜熔勺（勺内盛融化绛红火漆，metallic_forged），
+ * 与横架于炉口的长柄铜熔勺（勺内盛融化绛红火漆，forged_metal），
  * 经 pruneFloatingVoxels({ policy: 'ground' }) 确保整体实心 6-连通落地。
  */
 
@@ -42,8 +42,8 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'timber';
+const MAT_FORGED = 'brass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶胡桃木、红木印柄、抛光黄铜、深绒内衬、绛红/金粉火漆与暖橙蜡火色板（全整数 RGB）
@@ -56,7 +56,7 @@ const PAL = Object.freeze({
   // 红木印章与熔勺手柄
   rosewoodDark: 0x4f1512,
   rosewoodBright: 0x8a2820,
-  // 抛光黄铜包角、印头、三足小炉与熔勺（metallic_forged）
+  // 抛光黄铜包角、印头、三足小炉与熔勺（forged_metal）
   brassSpec: 0xfff0b0,
   brassBright: 0xf0c254,
   brassMid: 0xc28c28,
@@ -148,8 +148,8 @@ function buildWalnutGiftCaseAndLid(g) {
   // 4. 深藏蓝丝绒内衬底垫（y = 5..6）与中央胡桃木镶铜分隔条（x = 34..35，左侧放印章蜡条、右侧放熔蜡炉）
   for (let x = x0 + 3; x <= x1 - 3; x += 1) {
     for (let z = z0 + 3; z <= z1 - 3; z += 1) {
-      setV(g, x, 5, z, PAL.velvetDeep, MAT_SOLID);
-      setV(g, x, 6, z, ((x + z) & 1) ? PAL.velvetMid : PAL.velvetDeep, MAT_SOLID);
+      setV(g, x, 5, z, PAL.velvetDeep, 'fabric');
+      setV(g, x, 6, z, ((x + z) & 1) ? PAL.velvetMid : PAL.velvetDeep, 'fabric');
     }
   }
   for (let z = z0 + 3; z <= z1 - 3; z += 1) {
@@ -206,14 +206,14 @@ function buildWalnutGiftCaseAndLid(g) {
             if (isCrest) {
               setV(g, x, py, pz, PAL.brassSpec, MAT_FORGED);
             } else {
-              setV(g, x, py, pz, isWaxRim ? PAL.waxCrimsonBright : PAL.waxCrimsonMid, MAT_SOLID);
+              setV(g, x, py, pz, isWaxRim ? PAL.waxCrimsonBright : PAL.waxCrimsonMid, 'glaze');
             }
           } else if (isRibbon) {
             setV(g, x, py, pz, PAL.brassMid, MAT_FORGED);
           } else if (x === x0 + 4 || x === x1 - 4 || u === 3 || u === lidH - 3) {
             setV(g, x, py, pz, PAL.brassBright, MAT_FORGED);
           } else {
-            setV(g, x, py, pz, PAL.parchment, MAT_SOLID);
+            setV(g, x, py, pz, PAL.parchment, 'fabric');
           }
         } else if (isCornerBrass && (d === 0 || d === 3 || x === x0 || x === x1 || u === lidH)) {
           setV(g, x, py, pz, d === 0 ? PAL.brassSpec : PAL.brassBright, MAT_FORGED);
@@ -236,7 +236,7 @@ function buildStampAndWaxSticks(g) {
   // 绒布承托垫枕（稳固支撑印章不悬空）
   for (let x = 14; x <= 29; x += 1) {
     for (let dz = -2; dz <= 2; dz += 1) {
-      setV(g, x, 7, sz + dz, PAL.velvetMid, MAT_SOLID);
+      setV(g, x, 7, sz + dz, PAL.velvetMid, 'fabric');
     }
   }
   for (let x = 11; x <= 31; x += 1) {
@@ -288,14 +288,14 @@ function buildStampAndWaxSticks(g) {
       for (let dz = -1; dz <= 1; dz += 1) {
         if (dy === 2 && Math.abs(dz) === 1) continue;
         if (isWick) {
-          if (dy === 1 && dz === 0) setV(g, x, 7 + dy, 31 + dz, PAL.parchment, MAT_SOLID);
+          if (dy === 1 && dz === 0) setV(g, x, 7 + dy, 31 + dz, PAL.parchment, 'fabric');
           continue;
         }
         if (isBand) {
           setV(g, x, 7 + dy, 31 + dz, dy === 2 ? PAL.brassSpec : PAL.brassBright, MAT_FORGED);
         } else {
           const col = dy === 2 ? PAL.waxCrimsonBright : (dy === 0 ? PAL.waxCrimsonDark : PAL.waxCrimsonMid);
-          setV(g, x, 7 + dy, 31 + dz, col, MAT_SOLID);
+          setV(g, x, 7 + dy, 31 + dz, col, 'glaze');
         }
       }
     }
@@ -309,14 +309,14 @@ function buildStampAndWaxSticks(g) {
       for (let dz = -1; dz <= 1; dz += 1) {
         if (dy === 2 && Math.abs(dz) === 1) continue;
         if (isWick) {
-          if (dy === 1 && dz === 0) setV(g, x, 7 + dy, 35 + dz, PAL.parchment, MAT_SOLID);
+          if (dy === 1 && dz === 0) setV(g, x, 7 + dy, 35 + dz, PAL.parchment, 'fabric');
           continue;
         }
         if (isBand) {
-          setV(g, x, 7 + dy, 35 + dz, PAL.waxCrimsonBright, MAT_SOLID);
+          setV(g, x, 7 + dy, 35 + dz, PAL.waxCrimsonBright, 'glaze');
         } else {
           const isGoldFleck = ((x * 5 + dy * 3 + dz * 7) % 5) === 0;
-          setV(g, x, 7 + dy, 35 + dz, isGoldFleck ? PAL.brassSpec : PAL.waxGoldBase, isGoldFleck ? MAT_FORGED : MAT_SOLID);
+          setV(g, x, 7 + dy, 35 + dz, isGoldFleck ? PAL.brassSpec : PAL.waxGoldBase, isGoldFleck ? MAT_FORGED : 'glaze');
         }
       }
     }
@@ -339,27 +339,20 @@ function buildFurnaceAndMeltingSpoon(g) {
       const isRim = d > 5.0;
       setV(g, fx + dx, 7, fz + dz, isRim ? PAL.brassBright : PAL.brassDark, MAT_FORGED);
       if (isRim || d <= 2.4) {
-        setV(g, fx + dx, 8, fz + dz, d <= 2.4 ? PAL.parchment : PAL.brassSpec, d <= 2.4 ? MAT_SOLID : MAT_FORGED);
+        setV(g, fx + dx, 8, fz + dz, d <= 2.4 ? PAL.parchment : PAL.brassSpec, d <= 2.4 ? 'glaze' : MAT_FORGED);
       }
     }
   }
 
-  // 炉底中央微型茶蜡与暖橙蜡火微光点（emissive_rune，y = 9..13）
+  // 炉底中央微型茶蜡与未点燃深色棉芯（移除静态烘焙火焰体素）
   for (let dx = -2; dx <= 2; dx += 1) {
     for (let dz = -2; dz <= 2; dz += 1) {
       if (Math.hypot(dx, dz) <= 2.1) {
-        setV(g, fx + dx, 9, fz + dz, PAL.parchment, MAT_SOLID);
+        setV(g, fx + dx, 9, fz + dz, PAL.parchment, 'glaze');
       }
     }
   }
-  setV(g, fx, 10, fz, PAL.flameOrange, MAT_EMISSIVE);
-  setV(g, fx, 11, fz, PAL.flameCore, MAT_EMISSIVE);
-  setV(g, fx + 1, 11, fz, PAL.flameOrange, MAT_EMISSIVE);
-  setV(g, fx - 1, 11, fz, PAL.flameOrange, MAT_EMISSIVE);
-  setV(g, fx, 11, fz + 1, PAL.flameOrange, MAT_EMISSIVE);
-  setV(g, fx, 11, fz - 1, PAL.flameOrange, MAT_EMISSIVE);
-  setV(g, fx, 12, fz, PAL.flameCore, MAT_EMISSIVE);
-  setV(g, fx, 13, fz, PAL.flameOrange, MAT_EMISSIVE);
+  setV(g, fx, 10, fz, 0x2a2420, 'fabric');
 
   // 三根优雅黄铜炉足（120 度均布，稳固连接底盘 y = 7 至炉环 y = 16）
   for (let k = 0; k < 3; k += 1) {
@@ -396,12 +389,10 @@ function buildFurnaceAndMeltingSpoon(g) {
       const d = Math.hypot(dx, dz);
       if (d > 4.2) continue;
       if (d <= 3.0) {
-        // 勺底与融化绛红火漆池
+        // 勺底保持干爽黄铜空腔（清空静态熔蜡池）
         setV(g, fx + dx, 15, fz + dz, PAL.brassDark, MAT_FORGED);
-        setV(g, fx + dx, 16, fz + dz, d <= 1.2 ? PAL.flameOrange : PAL.waxCrimsonBright, d <= 1.2 ? MAT_EMISSIVE : MAT_SOLID);
-        if (d <= 2.2) {
-          setV(g, fx + dx, 17, fz + dz, d <= 0.8 ? PAL.brassSpec : PAL.waxCrimsonBright, d <= 0.8 ? MAT_FORGED : MAT_SOLID);
-        }
+        clearV(g, fx + dx, 16, fz + dz);
+        clearV(g, fx + dx, 17, fz + dz);
       } else {
         // 勺斗外沿铜壁与前侧尖嘴导流口
         setV(g, fx + dx, 16, fz + dz, PAL.brassMid, MAT_FORGED);
@@ -438,6 +429,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = _w7CraftPaint(grid(64, 40, 46, VS));
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   // 1. 贴地敞盖胡桃木绒布内衬礼盒（y = 0..35）
   buildWalnutGiftCaseAndLid(g);
@@ -473,7 +466,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -59,10 +59,10 @@ export const atomicSpec = Object.freeze({
 });
 
 // Material channels
-const MAT_STONE = 1;
-const MAT_METAL = 'metallic_forged';
+const MAT_STONE = 'stone';
+const MAT_METAL = 'brass';
 const MAT_RUNE = 'emissive_rune';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_CRYSTAL = 'glass';
 
 // 21-shade obsidian, granite, forged bronze, and cerulean aether crystal palette (flat hex ints)
 const PAL = Object.freeze({
@@ -120,6 +120,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cz = 48;
 
   const g = grid(W, H, D, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   const put = (x, y, z, color, mat = MAT_STONE) => {
     const ix = Math.round(x);
@@ -476,6 +478,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     groundOffsetY: 0,
   });
   const ringG = grid(6, 4, 6, VS);
+  ringG.materialKeys = ['brass'];
+  ringG._matIndexByKey = new Map([['brass', 1]]);
   ringG.box(1, 1, 1, 4, 2, 4, PAL.giltBright, MAT_METAL);
   attachKineticNode(handle, 'aether_astrolabe_ring', ringG, [0, 2.7, 0], finishOpts?.lodStep || 1, MAT_METAL);
   return handle;

@@ -4,7 +4,7 @@
  * 纯硬质微体素精雕（VS = 1/128m），无水体/布料/植被。
  * 结构包含：贴地锻银玄石标本托座（y=0 稳固着地）、远古苍白骨化猛犸颅冠（眼窝与鼻腔经 g.clear() 精准挖空）
  * 及额顶冰玉皇冠晶簇、左右对称双叉骨化巨牙（主牙宏阔上弯 + 中段分叉冰骨副牙），
- * 牙身缠绕冰晶霜裂、银蓝符文冻脉与锻银束环（emissive_rune + translucent_crystal + metallic_forged），
+ * 牙身缠绕冰晶霜裂、银蓝符文冻脉与锻银束环（emissive_rune + glass + forged_metal），
  * 经 pruneFloatingVoxels({ policy: 'ground' }) 确保整体实心 6-连通落地。
  */
 
@@ -41,9 +41,9 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'plaster';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'ice';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶苍白古骨、冰玉额冠、极寒银蓝符文冻脉与锻银束环色板（全整数 RGB）
@@ -55,7 +55,7 @@ const PAL = Object.freeze({
   boneWeather: 0x949899,
   boneCrevice: 0x5c636b,
   boneShadow: 0x353b42,
-  // 冰玉额冠与霜裂冰晶（translucent_crystal）
+  // 冰玉额冠与霜裂冰晶（glass）
   jadePale: 0xc2fff5,
   jadeIce: 0x7ae8df,
   jadeTeal: 0x38b8ba,
@@ -65,7 +65,7 @@ const PAL = Object.freeze({
   veinSilverBlue: 0x85d8ff,
   veinFrostBlue: 0x3b9eff,
   veinIndigo: 0x265ce6,
-  // 锻银束环与玄石托座（metallic_forged）
+  // 锻银束环与玄石托座（forged_metal）
   silverSpec: 0xf0f6ff,
   silverBright: 0xc4d4e8,
   silverMid: 0x7e92ad,
@@ -111,7 +111,7 @@ function buildOssifiedSkullAndBase(g, cx, cz) {
         } else if (isSilverHoop) {
           setV(g, cx + dx, y, cz + dz, y === 5 ? PAL.silverSpec : PAL.silverMid, MAT_FORGED);
         } else {
-          setV(g, cx + dx, y, cz + dz, y === 0 ? PAL.obsidianBase : PAL.obsidianRim, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, y === 0 ? PAL.obsidianBase : PAL.obsidianRim, 'stone');
         }
       }
     }
@@ -353,7 +353,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' && idOrCtx ? idOrCtx : DEFAULT_ID;
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
-  const g = _w7CraftPaint(grid(72, 60, 48, VS));
+  const g = grid(72, 60, 48, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
+  _w7CraftPaint(g, 'plaster');
   const cx = 36;
   const cz = 20;
 
@@ -391,7 +394,7 @@ function _w7CraftPaint(g, defaultPreset = 'fur') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';
@@ -404,7 +407,7 @@ function _w7CraftPaint(g, defaultPreset = 'fur') {
     if (/fur|hide|leather|pelt/.test(k)) return 'fur';
     if (/feather|plume/.test(k)) return 'feather';
     if (/scale|chitin|shell|carapace/.test(k)) return 'scale';
-    if (/glaze|ceramic|porcelain|glass|crystal|gem|amber|jade/.test(k)) return 'glaze';
+    if (/glaze|ceramic|porcelain|glass|crystal|gem|amber|jade|ice/.test(k)) return 'glaze';
     return defaultPreset;
   };
   const sampler = (preset, hex) => {

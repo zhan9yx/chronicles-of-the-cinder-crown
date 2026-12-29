@@ -131,6 +131,8 @@ function drawOctTubeSegment(g, cx, cy, cz, rad, colorFn, mat) {
 
 function buildCarillonHornVoxels(lod) {
   const g = grid(W, H, D, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   const loopCx = 23;
   const loopCy = 17;
@@ -153,15 +155,15 @@ function buildCarillonHornVoxels(lod) {
       drawOctTubeSegment(g, px, py, CZ, rad + 0.35, (dx, dy, dz) => {
         const stitch = ((Math.round(px) + Math.round(py) + dz) % 4) === 0;
         return stitch ? PALETTE.leatherDeep : dy > 0 ? PALETTE.leatherWarm : PALETTE.leatherMid;
-      }, undefined);
+      }, 'fur');
     } else if (isCopperCollar) {
-      drawOctTubeSegment(g, px, py, CZ, rad + 0.3, (dx, dy) => (dy > 0 ? PALETTE.copperBright : PALETTE.copperMid), 'metallic_forged');
+      drawOctTubeSegment(g, px, py, CZ, rad + 0.3, (dx, dy) => (dy > 0 ? PALETTE.copperBright : PALETTE.copperMid), 'brass');
     } else {
       drawOctTubeSegment(g, px, py, CZ, rad, (dx, dy, dz, d) => {
         if (dy > rad * 0.45) return PALETTE.bronzeBright;
         if (dy < -rad * 0.45) return PALETTE.bronzeDeep;
         return dz > 0 ? PALETTE.bronzeMid : PALETTE.bronzeDark;
-      }, 'metallic_forged');
+      }, 'brass');
     }
   }
 
@@ -176,7 +178,7 @@ function buildCarillonHornVoxels(lod) {
     drawOctTubeSegment(g, px, py, CZ - 2, isBand ? 2.15 : 1.85, (dx, dy) => {
       if (isBand) return PALETTE.copperMid;
       return dy > 0 ? PALETTE.bronzeBright : PALETTE.bronzeDark;
-    }, 'metallic_forged');
+    }, 'brass');
   }
 
   // 1c. Leadpipe & Hollowed Cupped Brass Mouthpiece (extending leftward X: 2..11, Y: 24..28)
@@ -184,31 +186,31 @@ function buildCarillonHornVoxels(lod) {
     const t = (11 - x) / 9; // 0 at coil junction, 1 at flared mouthpiece rim
     const y = 24.5 + t * 2.5;
     const r = x <= 4 ? 2.6 - (x - 2) * 0.35 : 1.7;
-    drawOctTubeSegment(g, x, y, CZ, r, (dx, dy) => (x <= 3 ? PALETTE.bronzeGlint : dy > 0 ? PALETTE.bronzeBright : PALETTE.bronzeMid), 'metallic_forged');
+    drawOctTubeSegment(g, x, y, CZ, r, (dx, dy) => (x <= 3 ? PALETTE.bronzeGlint : dy > 0 ? PALETTE.bronzeBright : PALETTE.bronzeMid), 'brass');
   }
   // Hollow mouthpiece cup via g.clear
   clearSafe(g, 2, 27, CZ);
   clearSafe(g, 3, 27, CZ);
 
   // 2. Central Forged Cross-Brace & Raised Red-Copper Dwarven Anvil Crest Badge (X: 16..30, Y: 12..22)
-  setBox(g, 11, 16, CZ - 1, 35, 18, CZ + 1, PALETTE.ironMid, 'metallic_forged');
-  setBox(g, 22, 6, CZ - 1, 24, 28, CZ + 1, PALETTE.ironDark, 'metallic_forged');
+  setBox(g, 11, 16, CZ - 1, 35, 18, CZ + 1, PALETTE.ironMid, 'iron');
+  setBox(g, 22, 6, CZ - 1, 24, 28, CZ + 1, PALETTE.ironDark, 'iron');
   // Octagonal forged-iron heraldic shield plaque centered inside the coils (X: 18..28, Y: 12..22, Z: CZ + 1..CZ + 2)
   for (let dy = -5; dy <= 5; dy++) {
     for (let dx = -5; dx <= 5; dx++) {
       if (Math.abs(dx) + Math.abs(dy) <= 7) {
         const isRim = Math.abs(dx) + Math.abs(dy) >= 6 || Math.abs(dx) === 5 || Math.abs(dy) === 5;
-        setSafe(g, loopCx + dx, loopCy + dy, CZ + 1, isRim ? PALETTE.bronzeBright : PALETTE.ironDark, 'metallic_forged');
-        setSafe(g, loopCx + dx, loopCy + dy, CZ + 2, isRim ? PALETTE.bronzeMid : PALETTE.ironMid, 'metallic_forged');
+        setSafe(g, loopCx + dx, loopCy + dy, CZ + 1, isRim ? PALETTE.bronzeBright : PALETTE.ironDark, isRim ? 'brass' : 'iron');
+        setSafe(g, loopCx + dx, loopCy + dy, CZ + 2, isRim ? PALETTE.bronzeMid : PALETTE.ironMid, isRim ? 'brass' : 'iron');
       }
     }
   }
   // Raised Red-Copper Dwarven Anvil Silhouette on Plaque Face (Z = CZ + 3)
   // Anvil top horn & face (Y = loopCy + 1..2), narrow waist (Y = loopCy - 1..0), flared base feet (Y = loopCy - 3..-2)
-  setBox(g, loopCx - 3, loopCy + 1, CZ + 3, loopCx + 3, loopCy + 2, CZ + 3, PALETTE.copperBright, 'metallic_forged');
-  setSafe(g, loopCx - 4, loopCy + 2, CZ + 3, PALETTE.copperBright, 'metallic_forged');
-  setBox(g, loopCx - 1, loopCy - 1, CZ + 3, loopCx + 1, loopCy, CZ + 3, PALETTE.copperMid, 'metallic_forged');
-  setBox(g, loopCx - 3, loopCy - 3, CZ + 3, loopCx + 3, loopCy - 2, CZ + 3, PALETTE.copperDeep, 'metallic_forged');
+  setBox(g, loopCx - 3, loopCy + 1, CZ + 3, loopCx + 3, loopCy + 2, CZ + 3, PALETTE.copperBright, 'brass');
+  setSafe(g, loopCx - 4, loopCy + 2, CZ + 3, PALETTE.copperBright, 'brass');
+  setBox(g, loopCx - 1, loopCy - 1, CZ + 3, loopCx + 1, loopCy, CZ + 3, PALETTE.copperMid, 'brass');
+  setBox(g, loopCx - 3, loopCy - 3, CZ + 3, loopCx + 3, loopCy - 2, CZ + 3, PALETTE.copperDeep, 'brass');
 
   // 3. Flared Octagonal Geometric Bell with Genuine Deep Hollow Bore (g.clear, X: 35..60, Y: 19..45)
   // Curves gently upward from (35, 25) to flared octagonal mouth centered at (59, 32)
@@ -247,7 +249,7 @@ function buildCarillonHornVoxels(lod) {
           } else {
             col = dz > 0 ? PALETTE.bronzeMid : PALETTE.bronzeDark;
           }
-          setSafe(g, bx, by + dy, CZ + dz, col, 'metallic_forged');
+          setSafe(g, bx, by + dy, CZ + dz, col, 'brass');
         }
       }
     }
@@ -272,10 +274,10 @@ function buildCarillonHornVoxels(lod) {
 
   // 4. Forged Side Carillon Rack & Three Graduated Miniature Bronze Resonance Bells (X: 37..55, Y: 5..18)
   // Forged iron & copper rack bar mounted beneath the flared horn bell
-  setBox(g, 35, 16, CZ - 1, 54, 17, CZ + 1, PALETTE.ironMid, 'metallic_forged');
+  setBox(g, 35, 16, CZ - 1, 54, 17, CZ + 1, PALETTE.ironMid, 'iron');
   // Support struts welding rack solidly to the horn coil & bell underside
-  setBox(g, 36, 17, CZ - 1, 38, 22, CZ + 1, PALETTE.copperMid, 'metallic_forged');
-  setBox(g, 50, 17, CZ - 1, 52, 23, CZ + 1, PALETTE.copperMid, 'metallic_forged');
+  setBox(g, 36, 17, CZ - 1, 38, 22, CZ + 1, PALETTE.copperMid, 'brass');
+  setBox(g, 50, 17, CZ - 1, 52, 23, CZ + 1, PALETTE.copperMid, 'brass');
 
   // Three graduated mini bronze resonance bells hanging from the rack (large, medium, small)
   const miniBells = [
@@ -285,7 +287,7 @@ function buildCarillonHornVoxels(lod) {
   ];
   for (const b of miniBells) {
     // Suspension loop ring
-    setSafe(g, b.x, b.topY, CZ, PALETTE.bronzeGlint, 'metallic_forged');
+    setSafe(g, b.x, b.topY, CZ, PALETTE.bronzeGlint, 'brass');
     // Bell dome & flared bronze skirt
     for (let step = 0; step < b.h; step++) {
       const y = b.topY - 1 - step;
@@ -302,7 +304,7 @@ function buildCarillonHornVoxels(lod) {
               : dx > 0
                 ? PALETTE.bronzeBright
                 : PALETTE.bronzeMid;
-            setSafe(g, b.x + dx, y, CZ + dz, col, 'metallic_forged');
+            setSafe(g, b.x + dx, y, CZ + dz, col, 'brass');
           }
         }
       }
@@ -318,7 +320,7 @@ function buildCarillonHornVoxels(lod) {
       }
     }
     // Iron clapper bead peeking out beneath each mini bronze bell
-    setSafe(g, b.x, b.topY - b.h, CZ, PALETTE.ironLight, 'metallic_forged');
+    setSafe(g, b.x, b.topY - b.h, CZ, PALETTE.ironLight, 'iron');
   }
 
   return g;

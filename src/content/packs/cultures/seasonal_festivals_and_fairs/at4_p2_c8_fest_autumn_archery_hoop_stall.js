@@ -284,31 +284,31 @@ function createPainters() {
 
 function buildFloorSillsAndFrontCounter(g, P, isHighDetail) {
   // Moisture-proof cedar perimeter floor sills resting strictly flush on Y = 0 (y = 0..4)
-  g.box(8, 0, 10, 120, 4, 15, P.cedarDeep);
-  g.box(8, 0, 64, 120, 4, 80, P.cedarDeep);
-  g.box(8, 0, 15, 14, 4, 64, P.cedarDeep);
-  g.box(114, 0, 15, 120, 4, 64, P.cedarDeep);
+  g.box(8, 0, 10, 120, 4, 15, P.cedarDeep, 'timber');
+  g.box(8, 0, 64, 120, 4, 80, P.cedarDeep, 'timber');
+  g.box(8, 0, 15, 14, 4, 64, P.cedarDeep, 'timber');
+  g.box(114, 0, 15, 120, 4, 64, P.cedarDeep, 'timber');
 
   // Front throwing & bow-draw counter carcass (x = 8..120, z = 64..80, y = 5..52)
-  g.box(8, 5, 64, 120, 52, 80, P.cedarMain);
+  g.box(8, 5, 64, 120, 52, 80, P.cedarMain, 'timber');
 
   // Genuinely hollowed rear under-counter gear storage compartment via g.clearBox
   g.clearBox(13, 6, 64, 115, 51, 76);
   // Internal horizontal storage shelf inside front counter
-  g.box(13, 26, 65, 115, 28, 76, P.cedarDeep);
-  g.box(63, 6, 65, 65, 51, 76, P.cedarDeep);
+  g.box(13, 26, 65, 115, 28, 76, P.cedarDeep, 'timber');
+  g.box(63, 6, 65, 65, 51, 76, P.cedarDeep, 'timber');
 
   // Festive front counter wainscot trim & autumn banner fascia (z = 80..81)
-  g.box(8, 5, 80, 120, 9, 81, P.cedarDeep);
-  g.box(8, 46, 80, 120, 52, 81, P.cedarDeep);
+  g.box(8, 5, 80, 120, 9, 81, P.cedarDeep, 'timber');
+  g.box(8, 46, 80, 120, 52, 81, P.cedarDeep, 'timber');
   for (const px of [8, 44, 82, 118]) {
-    g.box(px, 5, 80, px + 2, 52, 81, P.cedarDeep);
+    g.box(px, 5, 80, px + 2, 52, 81, P.cedarDeep, 'timber');
   }
   if (isHighDetail) {
     // Alternating autumn-crimson & harvest-gold painted scalloped frieze trim on front counter
     for (let sx = 12; sx <= 114; sx += 8) {
       const col = ((sx - 12) / 8) % 2 === 0 ? P.autumnCrimson : P.harvestGold;
-      g.box(sx, 47, 81, sx + 6, 50, 81, col);
+      g.box(sx, 47, 81, sx + 6, 50, 81, col, 'silk');
     }
     // Forged-iron counter corner brackets & brass rivets
     g.box(8, 5, 77, 10, 52, 81, P.ironDark, MAT_METAL);
@@ -320,32 +320,32 @@ function buildFloorSillsAndFrontCounter(g, P, isHighDetail) {
   }
 
   // Wide polished bare cedar throwing/archery counter top (y = 53..55 -> SURFACE_TOP_Y = 0.952m)
-  g.box(6, 53, 62, 122, 54, 82, P.cedarWarm);
-  g.box(7, 55, 63, 121, 55, 81, P.cedarPolish);
+  g.box(6, 53, 62, 122, 54, 82, P.cedarWarm, 'timber');
+  g.box(7, 55, 63, 121, 55, 81, P.cedarPolish, 'timber');
 }
 
 function buildRearFrameShelvesAndTargetBar(g, P, isHighDetail) {
   // Four corner timber canopy posts rising from floor sills to eaves (y = 4..108)
   for (const px of [9, 115]) {
-    g.box(px, 4, 11, px + 4, 106, 15, P.cedarDeep);
-    g.box(px, 4, 75, px + 4, 114, 79, P.cedarDeep);
+    g.box(px, 4, 11, px + 4, 106, 15, P.cedarDeep, 'timber');
+    g.box(px, 4, 75, px + 4, 114, 79, P.cedarDeep, 'timber');
   }
 
   // Slatted rear timber back-screen framing the target & prize zone (z = 10..12, y = 5..104)
-  g.box(13, 5, 10, 115, 104, 12, P.cedarMain);
+  g.box(13, 5, 10, 115, 104, 12, P.cedarMain, 'timber');
   if (isHighDetail) {
     for (let vx = 20; vx <= 108; vx += 8) {
-      g.box(vx, 6, 12, vx, 102, 12, P.cedarDeep);
+      g.box(vx, 6, 12, vx, 102, 12, P.cedarDeep, 'timber');
     }
   }
 
   // Two pure empty horizontal prize display shelves along rear wall (y = 36..38 and y = 62..64)
   for (const sy of [36, 62]) {
-    g.box(13, sy, 13, 115, sy + 2, 26, P.cedarWarm);
+    g.box(13, sy, 13, 115, sy + 2, 26, P.cedarWarm, 'timber');
     if (isHighDetail) {
       g.box(13, sy + 2, 25, 115, sy + 2, 26, P.brassStud, MAT_METAL);
       for (const kx of [15, 48, 80, 111]) {
-        g.box(kx, sy - 3, 13, kx + 2, sy - 1, 24, P.cedarDeep);
+        g.box(kx, sy - 3, 13, kx + 2, sy - 1, 24, P.cedarDeep, 'timber');
       }
     }
   }
@@ -367,10 +367,14 @@ function buildRearFrameShelvesAndTargetBar(g, P, isHighDetail) {
 
 function buildCanopyBuntingAndSignboard(g, P, isHighDetail) {
   // Side & front upper eave timber lintel beams tying all 4 posts together
-  g.box(9, 104, 11, 119, 107, 15, P.cedarDeep);
-  g.box(9, 111, 75, 119, 114, 79, P.cedarDeep);
-  g.box(9, 105, 15, 13, 112, 75, P.cedarDeep);
-  g.box(115, 105, 15, 119, 112, 75, P.cedarDeep);
+  g.box(9, 104, 11, 119, 107, 15, P.cedarDeep, 'timber');
+  g.box(9, 111, 75, 119, 114, 79, P.cedarDeep, 'timber');
+  for (let z = 15; z <= 75; z += 1) {
+    const t = (z - 8) / (84 - 8);
+    const ry = Math.round(108 + t * 11);
+    g.box(9, ry - 5, z, 13, ry - 2, z, P.cedarDeep, 'timber');
+    g.box(115, ry - 5, z, 119, ry - 2, z, P.cedarDeep, 'timber');
+  }
 
   // Sloped autumn-harvest striped roof awning (z = 8..84, sloping gently from y = 119 front to y = 108 rear)
   for (let z = 8; z <= 84; z += 1) {
@@ -378,7 +382,7 @@ function buildCanopyBuntingAndSignboard(g, P, isHighDetail) {
     const ry = Math.round(108 + t * 11);
     for (let x = 6; x <= 122; x += 8) {
       const stripe = Math.floor((x - 6) / 8) % 2 === 0 ? P.autumnCrimson : P.harvestGold;
-      g.box(x, ry, z, Math.min(122, x + 7), ry + 1, z, stripe);
+      g.box(x, ry, z, Math.min(122, x + 7), ry + 1, z, stripe, 'silk');
     }
   }
 
@@ -386,20 +390,20 @@ function buildCanopyBuntingAndSignboard(g, P, isHighDetail) {
   const pennantStep = isHighDetail ? 10 : 16;
   for (let px = 10; px <= 112; px += pennantStep) {
     const col = ((px - 10) / pennantStep) % 2 === 0 ? P.autumnCrimson : P.harvestGold;
-    g.box(px, 114, 83, px + 7, 117, 83, col);
-    g.box(px + 1, 112, 83, px + 6, 113, 83, col);
-    g.box(px + 2, 110, 83, px + 5, 111, 83, P.creamTrim);
+    g.box(px, 114, 83, px + 7, 117, 83, col, 'silk');
+    g.box(px + 1, 112, 83, px + 6, 113, 83, col, 'silk');
+    g.box(px + 2, 110, 83, px + 5, 111, 83, P.creamTrim, 'silk');
   }
 
   // Projecting front-left autumn festival wooden signboard mounted on front-left post (x = 2..18, y = 74..92, z = 77..79)
   g.box(2, 91, 77, 11, 93, 78, P.ironDark, MAT_METAL);
-  g.box(2, 75, 77, 18, 90, 78, P.cedarDeep);
-  g.box(4, 77, 79, 16, 88, 79, P.creamTrim);
+  g.box(2, 75, 77, 18, 90, 78, P.cedarDeep, 'timber');
+  g.box(4, 77, 79, 16, 88, 79, P.creamTrim, 'plaster');
   if (isHighDetail) {
     // Autumn crimson border accents & target emblem lines on wooden signboard
-    g.box(4, 87, 79, 16, 88, 79, P.autumnCrimson);
-    g.box(6, 83, 79, 14, 83, 79, P.cedarDeep);
-    g.box(7, 80, 79, 13, 80, 79, P.cedarDeep);
+    g.box(4, 87, 79, 16, 88, 79, P.autumnCrimson, 'silk');
+    g.box(6, 83, 79, 14, 83, 79, P.cedarDeep, 'timber');
+    g.box(7, 80, 79, 13, 80, 79, P.cedarDeep, 'timber');
     g.set(4, 77, 79, P.brassStud, MAT_METAL);
     g.set(16, 77, 79, P.brassStud, MAT_METAL);
   }

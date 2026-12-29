@@ -39,10 +39,10 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
-const MAT_SCALE = 'iridescent_scale';
+const MAT_SOLID = 'silk';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'ice';
+const MAT_SCALE = 'scale';
 const MAT_RUNE = 'emissive_rune';
 
 // 22 阶冰龙鳞、半透霜翼膜、寒铁波浪刃纹、凝霜符文与藏蓝柄卷色板（全整数 RGB）
@@ -102,6 +102,8 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // 网格尺寸：X=42 (0.525m), Y=120 (1.50m), Z=20 (0.25m)
   const g = _w7CraftPaint(grid(42, 120, 20, VS));
+  g.materialKeys = [MAT_FORGED];
+  g._matIndexByKey = new Map([[MAT_FORGED, 1]]);
   const cx = 15;
   const cz = 10;
 
@@ -321,7 +323,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

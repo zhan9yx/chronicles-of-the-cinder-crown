@@ -6,9 +6,9 @@
  *   zero display stand/pedestal, single 6-connected solid structure grounded cleanly at gy = 0).
  * - Sculpted four-clawed basalt & obsidian talon cradle physically clutching a faceted
  *   incandescent magma crystal core (emissive_rune with molten white-gold to crimson
- *   thermal gradient), red-copper binding hoops and claw clasps (metallic_forged),
- *   charred-rock-textured staff shaft with ember fissures, heatproof leather grip wrap,
- *   and a forged red-iron tail spike.
+ *   thermal gradient), red-copper binding hoops and claw clasps (brass),
+ *   charred-rock-textured staff shaft (stone) with ember fissures, heatproof leather grip wrap (fur),
+ *   and a forged red-iron tail spike (forged_metal).
  */
 
 import { grid, paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -65,18 +65,18 @@ const PAL = Object.freeze({
   basaltLight: 0x544c49,
   basaltAsh: 0x6b605c,
 
-  // Red-copper hoops, collar & claw clasps (metallic_forged)
+  // Red-copper hoops, collar & claw clasps (brass)
   copperHighlight: 0xf0a362,
   copperBright: P_COPPER(2, 6, 2),
   copperMid: 0xb85a28,
   copperDark: 0x853c18,
 
-  // Forged red-iron tail spike & crucible ribs (metallic_forged)
+  // Forged red-iron tail spike & crucible ribs (forged_metal)
   redIronDark: 0x453533,
   redIronMid: P_IRON(2, 6, 2),
   redIronLight: 0x876e6a,
 
-  // Heatproof wyvern-hide leather wrap & ash-gold lacing
+  // Heatproof wyvern-hide leather wrap & ash-gold lacing (fur)
   leatherMain: P_LEATHER(2, 6, 2),
   leatherDark: 0x2e150e,
   leatherLace: 0xb58c56,
@@ -88,8 +88,10 @@ const PAL = Object.freeze({
   magmaWhiteHot: 0xfff0a8,
 });
 
-const MAT_MATTE = 'matte_voxel';
-const MAT_METAL = 'metallic_forged';
+const MAT_STONE = 'stone';
+const MAT_LEATHER = 'fur';
+const MAT_COPPER = 'brass';
+const MAT_IRON = 'forged_metal';
 const MAT_RUNE = 'emissive_rune';
 
 /**
@@ -124,7 +126,7 @@ function buildTailSpike(g, cx, cz) {
         } else {
           col = PAL.redIronDark;
         }
-        g.set(cx + dx, y, cz + dz, col, MAT_METAL);
+        g.set(cx + dx, y, cz + dz, col, (isCopperFin || y === 10 || isRing) ? MAT_COPPER : MAT_IRON);
       }
     }
   }
@@ -155,7 +157,7 @@ function buildShaftAndGrip(g, cx, cz) {
         if (isCopperHoop) {
           const isHighlight = (y % 2 === 0) && (Math.abs(dx) === 0 || Math.abs(dz) === 0);
           const col = isHighlight ? PAL.copperHighlight : ((dx + dz + y) % 2 === 0 ? PAL.copperBright : PAL.copperMid);
-          g.set(x, y, z, col, MAT_METAL);
+          g.set(x, y, z, col, MAT_COPPER);
           continue;
         }
 
@@ -165,7 +167,7 @@ function buildShaftAndGrip(g, cx, cz) {
           if (d >= r - 0.7 && spiral === 2) {
             col = PAL.leatherLace;
           }
-          g.set(x, y, z, col, MAT_MATTE);
+          g.set(x, y, z, col, MAT_LEATHER);
           continue;
         }
 
@@ -178,7 +180,7 @@ function buildShaftAndGrip(g, cx, cz) {
           const col = ridge === 0
             ? PAL.obsidianDeep
             : (ridge === 3 ? PAL.basaltLight : (ridge === 5 ? PAL.basaltAsh : PAL.basaltMid));
-          g.set(x, y, z, col, MAT_MATTE);
+          g.set(x, y, z, col, MAT_STONE);
         }
       }
     }
@@ -208,11 +210,11 @@ function buildCrucibleCrown(g, cx, cz) {
           g.set(cx + dx, y, cz + dz, y === 77 ? PAL.magmaOrange : PAL.magmaGold, MAT_RUNE);
         } else if (y === 76 || y === 79) {
           // Red-copper crucible hoops
-          g.set(cx + dx, y, cz + dz, (dx + dz) % 2 === 0 ? PAL.copperHighlight : PAL.copperBright, MAT_METAL);
+          g.set(cx + dx, y, cz + dz, (dx + dz) % 2 === 0 ? PAL.copperHighlight : PAL.copperBright, MAT_COPPER);
         } else if (isCardinal && d > baseR - 1.3) {
-          g.set(cx + dx, y, cz + dz, PAL.redIronLight, MAT_METAL);
+          g.set(cx + dx, y, cz + dz, PAL.redIronLight, MAT_IRON);
         } else {
-          g.set(cx + dx, y, cz + dz, d > baseR - 1.2 ? PAL.basaltDark : PAL.obsidianDeep, MAT_MATTE);
+          g.set(cx + dx, y, cz + dz, d > baseR - 1.2 ? PAL.basaltDark : PAL.obsidianDeep, MAT_STONE);
         }
       }
     }
@@ -243,7 +245,7 @@ function buildMagmaCoreCrystal(g, cx, cz) {
 
         const isSlagCrust = (y <= 85 || y === 94) && l2 >= r - 0.85 && (dx + dz) % 2 === 0;
         if (isSlagCrust) {
-          g.set(cx + dx, y, cz + dz, PAL.obsidianDeep, MAT_MATTE);
+          g.set(cx + dx, y, cz + dz, PAL.obsidianDeep, MAT_STONE);
           continue;
         }
 
@@ -303,7 +305,7 @@ function buildFourObsidianClaws(g, cx, cz) {
 
             if (isCopperClasp) {
               const col = (dt === 0 && dr === 1) ? PAL.copperHighlight : PAL.copperBright;
-              g.set(x, y, z, col, MAT_METAL);
+              g.set(x, y, z, col, MAT_COPPER);
               continue;
             }
 
@@ -312,13 +314,13 @@ function buildFourObsidianClaws(g, cx, cz) {
               g.set(x, y, z, y >= 88 && y <= 92 ? PAL.magmaGold : PAL.magmaOrange, MAT_RUNE);
             } else if (t > 0.76 || (dr === 0 && Math.abs(dt) === halfThick)) {
               // Razor-sharp obsidian inner bevel & talon tip
-              g.set(x, y, z, t > 0.88 ? PAL.obsidianEdge : PAL.obsidianDeep, MAT_MATTE);
+              g.set(x, y, z, t > 0.88 ? PAL.obsidianEdge : PAL.obsidianDeep, MAT_STONE);
             } else {
               // Layered volcanic basalt outer armor
               const col = dr === 1
                 ? ((y % 3 === 0) ? PAL.basaltLight : PAL.basaltMid)
                 : PAL.basaltDark;
-              g.set(x, y, z, col, MAT_MATTE);
+              g.set(x, y, z, col, MAT_STONE);
             }
           }
         }
@@ -330,7 +332,7 @@ function buildFourObsidianClaws(g, cx, cz) {
           const x = cx + ux * rBridge;
           const z = cz + uz * rBridge;
           const col = y === 90 ? PAL.copperBright : PAL.obsidianDeep;
-          g.set(x, y, z, col, y === 90 ? MAT_METAL : MAT_MATTE);
+          g.set(x, y, z, col, y === 90 ? MAT_COPPER : MAT_STONE);
         }
       }
     }
@@ -343,6 +345,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = isId ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = [MAT_STONE];
+  g._matIndexByKey = new Map([[MAT_STONE, 1]]);
   const cx = Math.floor(DIM_X / 2);
   const cz = Math.floor(DIM_Z / 2);
 

@@ -141,7 +141,7 @@ function buildTeakBaseAndVelvetCushion(g, pal) {
           : isEdge
             ? pal.teakHighlight
             : pal.teakMid;
-        setSafe(g, x, y, z, p(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, p(x, y, z), 'timber');
       }
     }
   }
@@ -164,9 +164,9 @@ function buildTeakBaseAndVelvetCushion(g, pal) {
       const isCrown = x >= 12 && x <= 34 && z >= 10 && z <= 18;
       const h = hash3(x, 6, z);
       const pVel = h > 0.65 ? pal.indigoHighlight : (h < 0.25 ? pal.indigoDeep : pal.indigoVelvet);
-      setSafe(g, x, 5, z, pal.indigoDeep(x, 5, z), 'matte_voxel');
+      setSafe(g, x, 5, z, pal.indigoDeep(x, 5, z), 'silk');
       if (isCrown) {
-        setSafe(g, x, 6, z, pVel(x, 6, z), 'matte_voxel');
+        setSafe(g, x, 6, z, pVel(x, 6, z), 'silk');
       }
     }
   }
@@ -184,7 +184,7 @@ function buildTeakBaseAndVelvetCushion(g, pal) {
           : isGlyph
             ? pal.teakDark
             : pal.bronzeBright;
-      setSafe(g, x, y, 22, p(x, y, 22), 'metallic_forged');
+      setSafe(g, x, y, 22, p(x, y, 22), 'brass');
     }
   }
 
@@ -194,7 +194,7 @@ function buildTeakBaseAndVelvetCushion(g, pal) {
       for (let dz = -1; dz <= 1; dz += 1) {
         if (Math.abs(dx) === 2 && Math.abs(dz) === 1) continue;
         const p = dx === 0 ? pal.bronzeBright : pal.bronzeAged;
-        setSafe(g, CX + dx, y, CZ + dz, p(CX + dx, y, CZ + dz), 'metallic_forged');
+        setSafe(g, CX + dx, y, CZ + dz, p(CX + dx, y, CZ + dz), 'brass');
       }
     }
   }
@@ -205,8 +205,8 @@ function buildTeakBaseAndVelvetCushion(g, pal) {
       const ay = Math.round(8 + t * 6.5);
       for (let dz = -1; dz <= 1; dz += 1) {
         const p = dz === 0 ? pal.bronzeBright : pal.bronzePatina;
-        setSafe(g, ax, ay, CZ + dz, p(ax, ay, CZ + dz), 'metallic_forged');
-        setSafe(g, ax, ay + 1, CZ + dz, pal.bronzeMid(ax, ay + 1, CZ + dz), 'metallic_forged');
+        setSafe(g, ax, ay, CZ + dz, p(ax, ay, CZ + dz), 'brass');
+        setSafe(g, ax, ay + 1, CZ + dz, pal.bronzeMid(ax, ay + 1, CZ + dz), 'brass');
       }
     }
   }
@@ -252,7 +252,7 @@ function buildBlackPearlAstrolabe(g, pal) {
             : Math.abs(dz) === zHalf
               ? pal.bronzeBright
               : pal.bronzeAged;
-        setSafe(g, x, y, z, p(x, y, z), 'metallic_forged');
+        setSafe(g, x, y, z, p(x, y, z), 'brass');
       }
     }
   }
@@ -280,10 +280,10 @@ function buildBlackPearlAstrolabe(g, pal) {
           : hash3(x, y, CZ) > 0.74
             ? pal.bronzePatina
             : pal.bronzeMid;
-        setSafe(g, x, y, CZ, p(x, y, CZ), 'metallic_forged');
+        setSafe(g, x, y, CZ, p(x, y, CZ), 'brass');
         if (onCross && (Math.abs(dx) === 0 || Math.abs(dy) === 0)) {
-          setSafe(g, x, y, CZ + 1, pal.bronzeBright(x, y, CZ + 1), 'metallic_forged');
-          setSafe(g, x, y, CZ - 1, pal.bronzeAged(x, y, CZ - 1), 'metallic_forged');
+          setSafe(g, x, y, CZ + 1, pal.bronzeBright(x, y, CZ + 1), 'brass');
+          setSafe(g, x, y, CZ - 1, pal.bronzeAged(x, y, CZ - 1), 'brass');
         }
       }
     }
@@ -298,14 +298,14 @@ function buildBlackPearlAstrolabe(g, pal) {
     const ay = Math.round(AY + s * sinAl);
     const isPointer = Math.abs(s) >= 12;
     const p = isPointer ? pal.bronzeGold : pal.bronzeBright;
-    setSafe(g, ax, ay, CZ + 2, p(ax, ay, CZ + 2), 'metallic_forged');
+    setSafe(g, ax, ay, CZ + 2, p(ax, ay, CZ + 2), 'brass');
     if (Math.abs(s) <= 11) {
-      setSafe(g, ax, ay + 1, CZ + 2, pal.bronzeMid(ax, ay + 1, CZ + 2), 'metallic_forged');
+      setSafe(g, ax, ay + 1, CZ + 2, pal.bronzeMid(ax, ay + 1, CZ + 2), 'brass');
     }
     // Twin raised pinhole sight vanes projecting forward at s = +-9
     if (Math.abs(s) === 9) {
-      setSafe(g, ax, ay, CZ + 3, pal.bronzeGold(ax, ay, CZ + 3), 'metallic_forged');
-      setSafe(g, ax, ay, CZ + 4, pal.bronzeBright(ax, ay, CZ + 4), 'metallic_forged');
+      setSafe(g, ax, ay, CZ + 3, pal.bronzeGold(ax, ay, CZ + 3), 'brass');
+      setSafe(g, ax, ay, CZ + 4, pal.bronzeBright(ax, ay, CZ + 4), 'brass');
     }
   }
 
@@ -315,7 +315,7 @@ function buildBlackPearlAstrolabe(g, pal) {
     for (let dx = -hw; dx <= hw; dx += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
         const p = Math.abs(dx) === hw ? pal.bronzeGold : pal.bronzeMid;
-        setSafe(g, CX + dx, y, CZ + dz, p(CX + dx, y, CZ + dz), 'metallic_forged');
+        setSafe(g, CX + dx, y, CZ + dz, p(CX + dx, y, CZ + dz), 'brass');
       }
     }
   }
@@ -326,7 +326,7 @@ function buildBlackPearlAstrolabe(g, pal) {
       const x = CX + dx;
       const y = 46 + dy;
       if (r >= 1.2 && r <= 2.3) {
-        setSafe(g, x, y, CZ, pal.bronzeGold(x, y, CZ), 'metallic_forged');
+        setSafe(g, x, y, CZ, pal.bronzeGold(x, y, CZ), 'brass');
       } else if (r < 1.2) {
         clearSafe(g, x, y, CZ);
       }
@@ -342,7 +342,7 @@ function buildBlackPearlAstrolabe(g, pal) {
   ];
   for (const [hx, hy] of hubClaws) {
     for (let dz = -2; dz <= 2; dz += 1) {
-      setSafe(g, hx, hy, CZ + dz, pal.bronzeGold(hx, hy, CZ + dz), 'metallic_forged');
+      setSafe(g, hx, hy, CZ + dz, pal.bronzeGold(hx, hy, CZ + dz), 'brass');
     }
   }
 
@@ -365,7 +365,7 @@ function buildBlackPearlAstrolabe(g, pal) {
         } else if (dx >= 1 && dy <= 0) {
           p = pal.pearlViolet;
         }
-        setSafe(g, x, y, z, p(x, y, z), 'glazed_ceramic');
+        setSafe(g, x, y, z, p(x, y, z), 'glaze');
       }
     }
   }
@@ -399,6 +399,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     teakDark: paint('timber', 0x291a10),
@@ -498,7 +500,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 20000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['timber', 'silk', 'brass', 'glaze', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

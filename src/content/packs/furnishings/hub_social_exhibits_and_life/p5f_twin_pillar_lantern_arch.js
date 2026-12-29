@@ -190,17 +190,41 @@ const P = Object.freeze({
   lanternCore: paint('glaze', 0xfff3c9),
 });
 
+const PAINTER_MAT = new Map([
+  [P.stoneDark, 'ashlar'],
+  [P.stoneMid, 'ashlar'],
+  [P.stoneLight, 'ashlar'],
+  [P.vermilionDeep, 'timber'],
+  [P.vermilionRich, 'timber'],
+  [P.vermilionBright, 'glaze'],
+  [P.goldDark, 'metal'],
+  [P.goldMid, 'metal'],
+  [P.goldBright, 'metal'],
+  [P.beamAzure, 'glaze'],
+  [P.beamEmerald, 'glaze'],
+  [P.plaqueIndigo, 'ashlar'],
+  [P.tileTealDark, 'tile'],
+  [P.tileTealMid, 'tile'],
+  [P.tileEmerald, 'tile'],
+  [P.tileHighlight, 'tile'],
+  [P.ridgeGold, 'tile'],
+  [P.silkCrimson, 'silk'],
+  [P.silkScarlet, 'silk'],
+  [P.tasselGold, 'silk'],
+  [P.ironDark, 'metal'],
+  [P.lanternAmber, 'glaze'],
+  [P.lanternWarm, 'glaze'],
+  [P.lanternCore, 'glaze'],
+]);
+
 function setV(g, x, y, z, painter, mat) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
   if (ix < 0 || ix >= g.dimX || iy < 0 || iy >= g.dimY || iz < 0 || iz >= g.dimZ) return;
   const c = evalColor(painter, ix, iy, iz);
-  if (mat) {
-    g.set(ix, iy, iz, c, mat);
-  } else {
-    g.set(ix, iy, iz, c);
-  }
+  const resolvedMat = mat || PAINTER_MAT.get(painter) || 'ashlar';
+  g.set(ix, iy, iz, c, resolvedMat);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, painter, mat) {

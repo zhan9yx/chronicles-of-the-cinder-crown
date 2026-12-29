@@ -326,7 +326,7 @@ function stampBronzeHoop(g, y0, y1, rExtra, isLod1) {
       for (let dx = -rc; dx <= rc; dx++) {
         const d = Math.hypot(dx, dz);
         if (d <= rOuter && d >= rInner) {
-          put(g, CX + dx, y, CZ + dz, mat, 'gilded_trim');
+          put(g, CX + dx, y, CZ + dz, mat, 'brass');
         }
       }
     }
@@ -339,7 +339,7 @@ function stampBronzeHoop(g, y0, y1, rExtra, isLod1) {
     const ang = (k * Math.PI * 2) / rivetCount;
     const rx = CX + Math.round(Math.cos(ang) * rRivet);
     const rz = CZ + Math.round(Math.sin(ang) * rRivet);
-    g.box(rx, yMid - 1, rz, rx + 1, yMid, rz + 1, P.brass, 'gilded_trim');
+    g.box(rx, yMid - 1, rz, rx + 1, yMid, rz + 1, P.brass, 'brass');
   }
 }
 
@@ -410,14 +410,14 @@ export function build(id = entryId, ctx = {}) {
       const vz = CZ + dz;
       for (let y = 0; y <= 11; y++) {
         if (y <= 1) {
-          put(g, vx, y, vz, P.bluestoneDark);
+          put(g, vx, y, vz, P.bluestoneDark, 'ashlar');
         } else if (y <= 3) {
           if (across <= 4.1 && along >= 11.5 && along <= 23.4) {
-            put(g, vx, y, vz, P.bluestone);
+            put(g, vx, y, vz, P.bluestone, 'ashlar');
           }
         } else if (y <= 5) {
           if (across <= 3.5 && along >= 12.0 && along <= 22.0) {
-            put(g, vx, y, vz, P.bluestoneLight);
+            put(g, vx, y, vz, P.bluestoneLight, 'ashlar');
           }
         } else {
           // Cast-bronze stepped claw saddle gripping the lower vat belly
@@ -425,7 +425,7 @@ export function build(id = entryId, ctx = {}) {
           const clawOut = 20.6 - (y - 6) * 0.5;
           if (across <= clawSpan && along >= 11.5 && along <= clawOut) {
             const isToeTip = y <= 8 && along >= clawOut - 1.8;
-            put(g, vx, y, vz, isToeTip ? P.bronzeMid : P.bronzeDeep, 'gilded_trim');
+            put(g, vx, y, vz, isToeTip ? P.bronzeMid : P.bronzeDeep, 'brass');
           }
         }
       }
@@ -433,23 +433,22 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 1b. Independent dressed bluestone bucket drip pad centered under the front spigot (y=0..2)
-  g.box(CX - 8, 0, 50, CX + 8, 0, 62, P.bluestoneDark);
-  g.box(CX - 8, 1, 50, CX + 8, 1, 62, P.bluestone);
-  g.box(CX - 7, 2, 51, CX + 7, 2, 61, P.bluestoneLight);
+  g.box(CX - 8, 0, 50, CX + 8, 0, 62, P.bluestoneDark, 'ashlar');
+  g.box(CX - 8, 1, 50, CX + 8, 1, 62, P.bluestone, 'ashlar');
+  g.box(CX - 7, 2, 51, CX + 7, 2, 61, P.bluestoneLight, 'ashlar');
   g.clearBox(CX - 5, 2, 53, CX + 5, 2, 59);
   if (!isLod1) {
     // Subtle dark recessed drain-ring groove inside the drip pad
     for (let x = CX - 4; x <= CX + 4; x++) {
-      put(g, x, 1, 56, P.bluestoneDark);
+      put(g, x, 1, 56, P.bluestoneDark, 'ashlar');
     }
     for (let z = 54; z <= 58; z++) {
-      put(g, CX, 1, z, P.bluestoneDark);
+      put(g, CX, 1, z, P.bluestoneDark, 'ashlar');
     }
   }
 
   // 2. Thick-walled hammered warm red-copper wide-belly vat (y=9..53)
-  // Rendered via opaque_voxel / gilded_trim (not high-metalness forged_metal) so the warm
-  // hammered copper and verdigris patina stay consistent across all angles and LOD0/LOD1.
+  // Assigned canonical brass (copper/bronze) and glaze (verdigris patina) material keys.
   for (let y = 9; y <= 53; y++) {
     const rOut = vatOuterRadius(y);
     const rIn = y <= 12 ? 0 : Math.max(0, rOut - 3.3);
@@ -469,16 +468,31 @@ export function build(id = entryId, ctx = {}) {
           (y >= 9 && y <= 11);
 
         let mat = P.copperRed;
+        let matKey = 'brass';
         if (isInterior) {
-          mat = y >= 45 ? P.copperPatina : P.copperDark;
+          if (y >= 45) {
+            mat = P.copperPatina;
+            matKey = 'glaze';
+          } else {
+            mat = P.copperDark;
+            matKey = 'brass';
+          }
         } else if (isPatinaBand) {
-          mat = y >= 51 ? P.copperWarm : P.copperPatina;
+          if (y >= 51) {
+            mat = P.copperWarm;
+            matKey = 'brass';
+          } else {
+            mat = P.copperPatina;
+            matKey = 'glaze';
+          }
         } else if (y >= 26 && y <= 33) {
           mat = P.copperWarm;
+          matKey = 'brass';
         } else if (y >= 12 && y <= 15) {
           mat = P.copperDark;
+          matKey = 'brass';
         }
-        put(g, CX + dx, y, CZ + dz, mat);
+        put(g, CX + dx, y, CZ + dz, mat, matKey);
       }
     }
   }
@@ -499,9 +513,9 @@ export function build(id = entryId, ctx = {}) {
   // Rear vertical brazed copper seam strip with brass rivets (-Z)
   for (let y = 14; y <= 48; y++) {
     const rSeam = Math.round(vatOuterRadius(y));
-    g.box(CX - 1, y, CZ - rSeam - 1, CX + 1, y + 1, CZ - rSeam, P.bronzeDeep, 'gilded_trim');
+    g.box(CX - 1, y, CZ - rSeam - 1, CX + 1, y + 1, CZ - rSeam, P.bronzeDeep, 'brass');
     if (y % 4 === 0) {
-      g.box(CX, y, CZ - rSeam - 1, CX, y, CZ - rSeam - 1, P.brass, 'gilded_trim');
+      g.box(CX, y, CZ - rSeam - 1, CX, y, CZ - rSeam - 1, P.brass, 'brass');
     }
   }
 
@@ -513,40 +527,40 @@ export function build(id = entryId, ctx = {}) {
   for (const side of [-1, 1]) {
     const lugX0 = side > 0 ? CX + 24 : CX - 26;
     const lugX1 = side > 0 ? CX + 26 : CX - 24;
-    g.box(lugX0, 31, CZ - 3, lugX1, 38, CZ + 3, P.bronzeDeep, 'gilded_trim');
+    g.box(lugX0, 31, CZ - 3, lugX1, 38, CZ + 3, P.bronzeDeep, 'brass');
     const pinX0 = side > 0 ? CX + 26 : CX - 28;
     const pinX1 = side > 0 ? CX + 28 : CX - 26;
-    g.box(pinX0, 33, CZ - 2, pinX1, 36, CZ + 2, P.brass, 'gilded_trim');
+    g.box(pinX0, 33, CZ - 2, pinX1, 36, CZ + 2, P.brass, 'brass');
     // Hanging carrying ring loop (2 voxels thick for crisp LOD1 silhouette, hollow center)
     const ringX0 = side > 0 ? CX + 27 : CX - 28;
     for (let dy = -4; dy <= 4; dy++) {
       for (let dz = -4; dz <= 4; dz++) {
         const d = Math.hypot(dy, dz);
         if (d <= 4.3 && d >= 2.2) {
-          g.box(ringX0, 29 + dy, CZ + dz, ringX0 + 1, 30 + dy, CZ + dz + 1, P.forgedIron);
+          g.box(ringX0, 29 + dy, CZ + dz, ringX0 + 1, 30 + dy, CZ + dz + 1, P.forgedIron, 'forged_metal');
         }
       }
     }
   }
 
   // 5. Elevated front brass drain spigot with cross-bar T-handle valve (+Z, y=14..22)
-  g.box(CX - 2, 16, CZ + 20, CX + 2, 21, CZ + 23, P.bronzeDeep, 'gilded_trim');
-  g.box(CX - 1, 17, CZ + 22, CX + 1, 20, CZ + 28, P.brass, 'gilded_trim');
-  g.box(CX - 1, 14, CZ + 26, CX + 1, 18, CZ + 28, P.brassDark, 'gilded_trim');
+  g.box(CX - 2, 16, CZ + 20, CX + 2, 21, CZ + 23, P.bronzeDeep, 'brass');
+  g.box(CX - 1, 17, CZ + 22, CX + 1, 20, CZ + 28, P.brass, 'brass');
+  g.box(CX - 1, 14, CZ + 26, CX + 1, 18, CZ + 28, P.brassDark, 'brass');
   g.clear(CX, 14, CZ + 27);
-  g.box(CX, 20, CZ + 25, CX, 22, CZ + 26, P.brassDark, 'gilded_trim');
-  g.box(CX - 3, 22, CZ + 25, CX + 3, 22, CZ + 26, P.brass, 'gilded_trim');
+  g.box(CX, 20, CZ + 25, CX, 22, CZ + 26, P.brassDark, 'brass');
+  g.box(CX - 3, 22, CZ + 25, CX + 3, 22, CZ + 26, P.brass, 'brass');
 
   // 6. Upper side brass overflow spout (+X/+Z shoulder at y=45..48)
   for (let step = 0; step <= 6; step++) {
     const ox = CX + Math.round((17 + step) * 0.707);
     const oz = CZ + Math.round((17 + step) * 0.707);
-    g.box(ox - 1, 45, oz - 1, ox + 1, 48, oz + 1, P.brassDark, 'gilded_trim');
+    g.box(ox - 1, 45, oz - 1, ox + 1, 48, oz + 1, P.brassDark, 'brass');
     if (step <= 4) {
       g.clear(ox, 46, oz);
     }
   }
-  g.box(CX + 16, 43, CZ + 16, CX + 18, 46, CZ + 18, P.brass, 'gilded_trim');
+  g.box(CX + 16, 43, CZ + 16, CX + 18, 46, CZ + 18, P.brass, 'brass');
 
   // 7. Front cast-bronze municipal fire-ward plaque (+Z belly between hoops, y=26..34)
   for (let dx = -6; dx <= 6; dx++) {
@@ -560,8 +574,8 @@ export function build(id = entryId, ctx = {}) {
         ((y === 31 && Math.abs(dx) <= 4 && Math.abs(dx) % 2 === 1) ||
           (y === 29 && Math.abs(dx) <= 4 && dx % 2 === 0));
       const mat = isBorder ? P.brass : isGlyph ? P.plaqueGlyph : P.bronzeDeep;
-      put(g, CX + dx, y, zSurf, mat, 'gilded_trim');
-      put(g, CX + dx, y, zSurf + 1, mat, 'gilded_trim');
+      put(g, CX + dx, y, zSurf, mat, 'brass');
+      put(g, CX + dx, y, zSurf + 1, mat, 'brass');
     }
   }
 
@@ -576,20 +590,20 @@ export function build(id = entryId, ctx = {}) {
         !isLod1 && dz < -2 && d < 19.6 && (Math.abs(dx) % 4 === 0 || Math.abs(dz) % 4 === 0);
 
       if (isRim || isCrossbar) {
-        put(g, CX + dx, 52, CZ + dz, P.bronzeDeep, 'gilded_trim');
-        put(g, CX + dx, 53, CZ + dz, P.brassDark, 'gilded_trim');
+        put(g, CX + dx, 52, CZ + dz, P.bronzeDeep, 'brass');
+        put(g, CX + dx, 53, CZ + dz, P.brassDark, 'brass');
         if (isCrossbar && Math.abs(dx) <= 17) {
-          put(g, CX + dx, 54, CZ + dz, P.brass, 'gilded_trim');
+          put(g, CX + dx, 54, CZ + dz, P.brass, 'brass');
         }
       } else if (isMeshWire) {
-        put(g, CX + dx, 53, CZ + dz, P.copperWarm);
+        put(g, CX + dx, 53, CZ + dz, P.copperWarm, 'brass');
       }
     }
   }
 
   ctx.inspectGrid?.(g, 'root');
 
-  const handle = finish(id, __w25bTagGrid(g, __W25B_RULES), effectiveCtx, {
+  const handle = finish(id, g, effectiveCtx, {
     spec,
     furnishingMeta,
     atomicSpec,
@@ -675,7 +689,7 @@ function __w25bWrapHandle(buildFn, rules) {
     if (res && res.object3D && lastGrid) {
       const mKeys = lastGrid.materialKeys;
       res.object3D.traverse?.((node) => {
-        if (node && node.userData && node.userData.materialKey === 'matte_voxel') {
+        if (node && node.userData && node.userData.materialKey === 'stone') {
           node.userData.materialKey = mKeys[0] || rules.fallback;
         }
       });

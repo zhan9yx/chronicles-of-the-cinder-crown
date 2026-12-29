@@ -86,18 +86,17 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cx = 25;
   const cz = 9;
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const rawG = grid(W, H, D, VS);
+  rawG.materialKeys = ['brass'];
+  rawG._matIndexByKey = new Map([['brass', 1]]);
+  const g = _w7CraftPaint(rawG, 'metal');
 
-  const put = (x, y, z, color, channel = 'opaque_voxel') => {
+  const put = (x, y, z, color, channel = 'brass') => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (ix < 0 || ix >= W || iy < 0 || iy >= H || iz < 0 || iz >= D) return;
-    if (channel && channel !== 'opaque_voxel') {
-      g.set(ix, iy, iz, color, channel);
-    } else {
-      g.set(ix, iy, iz, color);
-    }
+    g.set(ix, iy, iz, color, channel || 'brass');
   };
 
   // =========================================================================
@@ -122,7 +121,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         else if (y === 2 || y === 7 || y === 10) col = C.brightBronze;
         else if (y >= 4 && y <= 5 && Math.abs(dx) + Math.abs(dz) > 3) col = C.verdigrisMid;
         else col = dx < 0 ? C.midBronze : C.darkBronze;
-        put(cx + dx, y, cz + dz, col, 'metallic_forged');
+        put(cx + dx, y, cz + dz, col, 'brass');
       }
     }
   }
@@ -133,7 +132,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dz = -1; dz <= 1; dz++) {
         if (Math.abs(dx) === 4 && Math.abs(dz) === 1) continue;
         const col = Math.abs(dx) >= 3 ? C.boneHi : (dy === 4 ? C.boneShadow : C.boneMain);
-        put(cx + dx, dy, cz + dz, col);
+        put(cx + dx, dy, cz + dz, col, 'plaster');
       }
     }
   }
@@ -157,7 +156,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (isCollar) {
           const isStud = (dx === 0 || dz === 0) && oct > rad - 0.8;
           const col = isStud ? C.bronzeHi : ((dx + dz) % 2 === 0 ? C.brightBronze : C.darkBronze);
-          put(cx + dx, y, cz + dz, col, 'metallic_forged');
+          put(cx + dx, y, cz + dz, col, 'brass');
           continue;
         }
 
@@ -169,7 +168,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           if (braid > 0.45) col = C.cordHi;
           else if (braid < -0.55) col = C.cordDark;
           else if (braid < -0.1) col = C.cordMid;
-          put(cx + dx, y, cz + dz, col);
+          put(cx + dx, y, cz + dz, col, 'fabric');
           continue;
         }
 
@@ -179,7 +178,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (grain === 0 && dx <= 0) col = C.birchHi;
         else if (grain === 2) col = C.birchMid;
         else if (grain === 3) col = C.birchDark;
-        put(cx + dx, y, cz + dz, col);
+        put(cx + dx, y, cz + dz, col, 'timber');
       }
     }
   }
@@ -190,7 +189,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dx = -1; dx <= 1; dx++) {
         if (Math.abs(dz) === 4 && Math.abs(dx) === 1) continue;
         const col = Math.abs(dz) >= 3 ? C.boneHi : (y === 71 ? C.boneShadow : C.boneMain);
-        put(cx + dx, y, cz + dz, col);
+        put(cx + dx, y, cz + dz, col, 'plaster');
       }
     }
   }
@@ -215,7 +214,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else if (Math.abs(dz) < 3) {
           col = C.verdigrisShadow;
         }
-        put(cx + dx, y, cz + dz, col, 'metallic_forged');
+        put(cx + dx, y, cz + dz, col, 'brass');
       }
     }
   }
@@ -244,7 +243,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else {
           col = C.darkBronze;
         }
-        put(ix, 88 + dy, cz + dz, col, 'metallic_forged');
+        put(ix, 88 + dy, cz + dz, col, 'brass');
       }
     }
   }
@@ -260,7 +259,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = manh <= 1 ? C.jadeGlow : C.jadeCore;
           put(cx + dx, 88 + dy, z, col, 'emissive_rune');
         } else {
-          put(cx + dx, 88 + dy, z, C.brightBronze, 'metallic_forged');
+          put(cx + dx, 88 + dy, z, C.brightBronze, 'brass');
         }
       }
     }
@@ -276,7 +275,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const oct = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.72);
         if (oct > rad) continue;
         const col = t > 0.65 ? C.goldEdge : (y === 101 ? C.darkBronze : C.brightBronze);
-        put(cx + dx, y, cz + dz, col, 'metallic_forged');
+        put(cx + dx, y, cz + dz, col, 'brass');
       }
     }
   }
@@ -345,7 +344,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           else if (mottling === 3) col = C.verdigrisDeep;
           else col = C.verdigrisShadow;
         }
-        put(ix, y, cz + dz, col, 'metallic_forged');
+        put(ix, y, cz + dz, col, 'brass');
       }
     }
   }
@@ -362,7 +361,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

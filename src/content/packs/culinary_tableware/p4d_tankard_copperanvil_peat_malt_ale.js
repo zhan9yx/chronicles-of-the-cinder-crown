@@ -5,14 +5,14 @@
  *
  * Sculpted Copperanvil Peat Malt Ale Tankard (`铜砧泥煤麦芽啤酒杯` / `Copperanvil Peat Malt Ale Tankard`):
  * - Iron-rimmed cleft-slate coaster grounded flush at y = 0 across both LOD0
- *   and LOD1 (`matte_voxel` + `metallic_forged`).
+ *   and LOD1 (`ashlar` + `iron`).
  * - Chunky dwarven riveted hammered-copper and oak-stave banded tankard with
- *   embossed anvil badge and heavy angular handle (`metallic_forged` +
- *   `matte_voxel`), filled with thick dark-amber peat-smoked ale
- *   (`translucent_crystal`) crowned by a billowing creamy-tan foam head
+ *   embossed anvil badge and heavy angular handle (`brass` +
+ *   `timber`), filled with thick dark-amber peat-smoked ale
+ *   (`glass`) crowned by a billowing creamy-tan foam head
  *   overflowing down one flank.
  * - Paired beside the tankard with a small glazed stoneware bowl heaped with
- *   roasted barley nuts (`glazed_ceramic` + `matte_voxel`, grounded at y = 0).
+ *   roasted barley nuts (`glaze` + `plaster`, grounded at y = 0).
  */
 
 import {
@@ -72,7 +72,7 @@ export const kineticParts = Object.freeze([]);
 
 /**
  * Sculpts the iron-rimmed cleft-slate coaster grounded strictly flush at
- * gy = 0..1 beneath the dwarven tankard (`matte_voxel` + `metallic_forged`).
+ * gy = 0..1 beneath the dwarven tankard (`ashlar` + `iron`).
  */
 function buildIronSlateCoaster(g, pal, isLod1) {
   const tx = 20;
@@ -85,15 +85,15 @@ function buildIronSlateCoaster(g, pal, isLod1) {
       if (r > 13.6) continue;
       const isIronRim = r >= 12.1;
       if (isIronRim) {
-        g.set(x, 0, z, pal.ironDeep(x, 0, z), 'metallic_forged');
-        g.set(x, 1, z, pal.ironMid(x, 1, z), 'metallic_forged');
+        g.set(x, 0, z, pal.ironDeep(x, 0, z), 'brass');
+        g.set(x, 1, z, pal.ironMid(x, 1, z), 'brass');
         const isRivet = !isLod1 && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) && r >= 12.4 && r <= 13.2;
         if (isRivet) {
-          g.set(x, 2, z, pal.ironBright(x, 2, z), 'metallic_forged');
+          g.set(x, 2, z, pal.ironBright(x, 2, z), 'brass');
         }
       } else {
-        g.set(x, 0, z, pal.slateDeep(x, 0, z), 'matte_voxel');
-        g.set(x, 1, z, pal.slateMain(x, 1, z), 'matte_voxel');
+        g.set(x, 0, z, pal.slateDeep(x, 0, z), 'ashlar');
+        g.set(x, 1, z, pal.slateMain(x, 1, z), 'ashlar');
       }
     }
   }
@@ -131,7 +131,7 @@ function buildDwarvenTankard(g, pal, isLod1) {
             const col = isRivet
               ? pal.brassBright(gx, y, gz)
               : (y === 25 ? pal.copperBright(gx, y, gz) : (((gx + y + gz) % 4 === 0) ? pal.copperBright(gx, y, gz) : pal.copperMain(gx, y, gz)));
-            g.set(gx, y, gz, col, 'metallic_forged');
+            g.set(gx, y, gz, col, 'brass');
           } else {
             // Vertical oak staves with subtle stave seams
             const staveBucket = Math.floor(((ang + Math.PI) / (2 * Math.PI)) * 14);
@@ -139,7 +139,7 @@ function buildDwarvenTankard(g, pal, isLod1) {
             const col = isSeam
               ? pal.oakSeam(gx, y, gz)
               : (staveBucket % 2 === 0 ? pal.oakMain(gx, y, gz) : pal.oakDark(gx, y, gz));
-            g.set(gx, y, gz, col, 'matte_voxel');
+            g.set(gx, y, gz, col, 'timber');
           }
         }
       }
@@ -152,7 +152,7 @@ function buildDwarvenTankard(g, pal, isLod1) {
     for (let dx = -xSpan; dx <= xSpan; dx += 1) {
       const gx = tx + dx;
       const gz = tz + 11;
-      g.set(gx, y, gz, y >= 19 ? pal.brassBright(gx, y, gz) : pal.copperBright(gx, y, gz), 'metallic_forged');
+      g.set(gx, y, gz, y >= 19 ? pal.brassBright(gx, y, gz) : pal.copperBright(gx, y, gz), 'brass');
     }
   }
 
@@ -166,9 +166,9 @@ function buildDwarvenTankard(g, pal, isLod1) {
         if (Math.abs(dz) === 1 && !isBracket && x === xInner) continue;
         const gz = tz + dz;
         if (isBracket) {
-          g.set(x, y, gz, pal.copperMain(x, y, gz), 'metallic_forged');
+          g.set(x, y, gz, pal.copperMain(x, y, gz), 'brass');
         } else {
-          g.set(x, y, gz, x === xOuter ? pal.copperDeep(x, y, gz) : pal.oakDark(x, y, gz), x === xOuter ? 'metallic_forged' : 'matte_voxel');
+          g.set(x, y, gz, x === xOuter ? pal.copperDeep(x, y, gz) : pal.oakDark(x, y, gz), x === xOuter ? 'brass' : 'timber');
         }
       }
     }
@@ -195,7 +195,7 @@ function buildBarleyNutBowl(g, pal, isLod1) {
         const gz = bz + dz;
         if (d >= rIn) {
           const col = y === 7 ? pal.bowlRim(gx, y, gz) : pal.bowlGlaze(gx, y, gz);
-          g.set(gx, y, gz, col, 'glazed_ceramic');
+          g.set(gx, y, gz, col, 'glaze');
         }
       }
     }
@@ -223,7 +223,7 @@ function buildBarleyNutBowl(g, pal, isLod1) {
         } else {
           col = pal.nutDark(gx, y, gz);
         }
-        g.set(gx, y, gz, col, 'matte_voxel');
+        g.set(gx, y, gz, col, 'plaster');
       }
     }
   }
@@ -233,6 +233,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     slateDeep: paint('ashlar', 0x2f333a),
@@ -345,7 +347,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['metallic_forged', 'matte_voxel', 'translucent_crystal', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['timber', 'brass', 'ashlar', 'glaze', 'plaster']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

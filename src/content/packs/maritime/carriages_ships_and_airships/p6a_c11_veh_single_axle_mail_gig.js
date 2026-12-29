@@ -84,7 +84,7 @@ function stampSpokedWheel(g, wx, cy, cz, radius, rimIron, woodCol, brassCol) {
       if (dist <= radius + 0.35 && dist >= radius - 1.45) {
         g.box(wx - 1, cy + dy, cz + dz, wx + 1, cy + dy, cz + dz, rimIron, 'forged_metal');
       } else if (dist < radius - 1.45 && dist >= radius - 3.3) {
-        g.box(wx - 1, cy + dy, cz + dz, wx + 1, cy + dy, cz + dz, woodCol);
+        g.box(wx - 1, cy + dy, cz + dz, wx + 1, cy + dy, cz + dz, woodCol, 'timber');
       }
     }
   }
@@ -93,10 +93,10 @@ function stampSpokedWheel(g, wx, cy, cz, radius, rimIron, woodCol, brassCol) {
     const ang = (i * Math.PI) / 4;
     const y1 = cy + Math.round(Math.sin(ang) * (radius - 2.2));
     const z1 = cz + Math.round(Math.cos(ang) * (radius - 2.2));
-    drawLineVoxel(g, wx, cy, cz, wx, y1, z1, 0, woodCol);
+    drawLineVoxel(g, wx, cy, cz, wx, y1, z1, 0, woodCol, 'timber');
   }
   // Central hub & brass axle cap
-  g.box(wx - 2, cy - 3, cz - 3, wx + 2, cy + 3, cz + 3, woodCol);
+  g.box(wx - 2, cy - 3, cz - 3, wx + 2, cy + 3, cz + 3, woodCol, 'timber');
   g.box(wx - 3, cy - 2, cz - 2, wx + 3, cy + 2, cz + 2, brassCol, 'forged_metal');
 }
 
@@ -128,7 +128,7 @@ export function buildSingleAxleMailGig(id = entryId, ctx = {}) {
 
   // 2. Heavy forged-iron single axle, wooden axle-bed & twin elliptical leaf springs
   g.box(wheelLX + 2, wheelY - 1, CZ - 1, wheelRX - 2, wheelY + 1, CZ + 1, ironDark, 'forged_metal');
-  g.box(wheelLX + 4, wheelY + 1, CZ - 2, wheelRX - 4, wheelY + 3, CZ + 2, oakChassis);
+  g.box(wheelLX + 4, wheelY + 1, CZ - 2, wheelRX - 4, wheelY + 3, CZ + 2, oakChassis, 'timber');
   // Elliptical leaf-spring stacks on left and right
   for (const sx of [CX - 21, CX + 21]) {
     g.box(sx - 1, wheelY + 3, CZ - 14, sx + 1, wheelY + 4, CZ + 14, ironDark, 'forged_metal');
@@ -140,32 +140,32 @@ export function buildSingleAxleMailGig(id = entryId, ctx = {}) {
 
   // 3. Underframe rails & forward-extending twin horse shafts (+Z) with grounded prop-stand
   const deckY = 27;
-  g.box(CX - 20, deckY - 1, CZ - 24, CX - 17, deckY + 1, CZ + 26, oakChassis);
-  g.box(CX + 17, deckY - 1, CZ - 24, CX + 20, deckY + 1, CZ + 26, oakChassis);
-  g.box(CX - 20, deckY - 1, CZ - 24, CX + 20, deckY + 1, CZ - 21, oakChassis);
-  g.box(CX - 20, deckY - 1, CZ + 22, CX + 20, deckY + 1, CZ + 25, oakChassis);
+  g.box(CX - 20, deckY - 1, CZ - 24, CX - 17, deckY + 1, CZ + 26, oakChassis, 'timber');
+  g.box(CX + 17, deckY - 1, CZ - 24, CX + 20, deckY + 1, CZ + 26, oakChassis, 'timber');
+  g.box(CX - 20, deckY - 1, CZ - 24, CX + 20, deckY + 1, CZ - 21, oakChassis, 'timber');
+  g.box(CX - 20, deckY - 1, CZ + 22, CX + 20, deckY + 1, CZ + 25, oakChassis, 'timber');
   // Twin tapered shafts extending forward to Z = 104
   for (const sx of [CX - 18, CX + 18]) {
-    drawLineVoxel(g, sx, deckY, CZ + 24, sx, deckY + 2, 104, 1, oakChassis);
+    drawLineVoxel(g, sx, deckY, CZ + 24, sx, deckY + 2, 104, 1, oakChassis, 'timber');
     // Brass harness trace rings & tip ferrules
     g.box(sx - 2, deckY + 1, 86, sx + 2, deckY + 4, 88, brassBright, 'forged_metal');
     g.box(sx - 1, deckY + 1, 102, sx + 1, deckY + 3, 106, brassAged, 'forged_metal');
   }
   // Whippletree crossbar & grounded hinged parking prop-leg (flush at Y = 0)
-  g.box(CX - 20, deckY - 1, CZ + 28, CX + 20, deckY + 1, CZ + 30, oakSpoke);
+  g.box(CX - 20, deckY - 1, CZ + 28, CX + 20, deckY + 1, CZ + 30, oakSpoke, 'timber');
   g.box(CX - 2, deckY - 2, CZ + 28, CX + 2, deckY + 1, CZ + 31, ironDark, 'forged_metal');
   // Twin parking drop-legs under front shafts touching Y = 0 for stable ground seating
-  g.box(CX - 18, 0, CZ + 38, CX - 17, deckY, CZ + 39, oakChassis);
-  g.box(CX + 17, 0, CZ + 38, CX + 18, deckY, CZ + 39, oakChassis);
+  g.box(CX - 18, 0, CZ + 38, CX - 17, deckY, CZ + 39, oakChassis, 'timber');
+  g.box(CX + 17, 0, CZ + 38, CX + 18, deckY, CZ + 39, oakChassis, 'timber');
   g.box(CX - 19, 0, CZ + 37, CX - 16, 1, CZ + 40, ironDark, 'forged_metal');
   g.box(CX + 16, 0, CZ + 37, CX + 19, 1, CZ + 40, ironDark, 'forged_metal');
 
   // 4. Crimson-lacquered courier body, curved dashboard & mudguards
   // Floorboard deck
-  g.box(CX - 17, deckY, CZ - 22, CX + 17, deckY + 1, CZ + 21, oakSpoke);
+  g.box(CX - 17, deckY, CZ - 22, CX + 17, deckY + 1, CZ + 21, oakSpoke, 'timber');
   // Slanted side walls of gig body
-  g.box(CX - 18, deckY + 1, CZ - 20, CX - 16, deckY + 14, CZ + 15, crimsonLacquer);
-  g.box(CX + 16, deckY + 1, CZ - 20, CX + 18, deckY + 14, CZ + 15, crimsonLacquer);
+  g.box(CX - 18, deckY + 1, CZ - 20, CX - 16, deckY + 14, CZ + 15, crimsonLacquer, 'timber');
+  g.box(CX + 16, deckY + 1, CZ - 20, CX + 18, deckY + 14, CZ + 15, crimsonLacquer, 'timber');
   // Lower recessed panel molding & brass royal post-horn emblem on both sides
   g.box(CX - 19, deckY + 12, CZ - 21, CX - 16, deckY + 14, CZ + 16, brassBright, 'forged_metal');
   g.box(CX + 16, deckY + 12, CZ - 21, CX + 19, deckY + 14, CZ + 16, brassBright, 'forged_metal');
@@ -174,8 +174,8 @@ export function buildSingleAxleMailGig(id = entryId, ctx = {}) {
     g.box(sx, deckY + 5, CZ - 2, sx, deckY + 9, CZ + 1, brassAged, 'forged_metal');
   }
   // Curved leather-faced front dashboard & iron step plates
-  g.box(CX - 17, deckY + 1, CZ + 17, CX + 17, deckY + 13, CZ + 19, crimsonDark);
-  g.box(CX - 16, deckY + 3, CZ + 19, CX + 16, deckY + 12, CZ + 20, leatherDark);
+  g.box(CX - 17, deckY + 1, CZ + 17, CX + 17, deckY + 13, CZ + 19, crimsonDark, 'timber');
+  g.box(CX - 16, deckY + 3, CZ + 19, CX + 16, deckY + 12, CZ + 20, leatherDark, 'fur');
   g.box(CX - 18, deckY + 13, CZ + 17, CX + 18, deckY + 14, CZ + 20, brassBright, 'forged_metal');
   // Iron mounting stirrup steps on left and right
   g.box(CX - 23, deckY - 7, CZ + 14, CX - 18, deckY - 6, CZ + 19, ironDark, 'forged_metal');
@@ -185,37 +185,37 @@ export function buildSingleAxleMailGig(id = entryId, ctx = {}) {
 
   // 5. Raised upholstered leather driver bench, iron rail backrest & rear brass-bound mail locker
   // Seat box
-  g.box(CX - 16, deckY + 2, CZ - 10, CX + 16, deckY + 12, CZ + 4, crimsonLacquer);
+  g.box(CX - 16, deckY + 2, CZ - 10, CX + 16, deckY + 12, CZ + 4, crimsonLacquer, 'timber');
   // Tufted tan leather seat cushion
-  g.box(CX - 16, deckY + 12, CZ - 10, CX + 16, deckY + 15, CZ + 5, leatherTan);
+  g.box(CX - 16, deckY + 12, CZ - 10, CX + 16, deckY + 15, CZ + 5, leatherTan, 'fur');
   // Padded backrest & forged-iron wrap-around armrest rail
-  g.box(CX - 16, deckY + 15, CZ - 11, CX + 16, deckY + 25, CZ - 8, leatherDark);
+  g.box(CX - 16, deckY + 15, CZ - 11, CX + 16, deckY + 25, CZ - 8, leatherDark, 'fur');
   g.box(CX - 17, deckY + 24, CZ - 12, CX + 17, deckY + 26, CZ - 8, brassBright, 'forged_metal');
   g.box(CX - 17, deckY + 15, CZ - 10, CX - 16, deckY + 22, CZ + 2, ironDark, 'forged_metal');
   g.box(CX + 16, deckY + 15, CZ - 10, CX + 17, deckY + 22, CZ + 2, ironDark, 'forged_metal');
 
   // 6. Rear locked courier strongbox, stacked canvas mailbags & wax seals
-  g.box(CX - 15, deckY + 2, CZ - 24, CX + 15, deckY + 13, CZ - 12, oakChassis);
-  g.box(CX - 16, deckY + 12, CZ - 25, CX + 16, deckY + 14, CZ - 11, crimsonDark);
+  g.box(CX - 15, deckY + 2, CZ - 24, CX + 15, deckY + 13, CZ - 12, oakChassis, 'timber');
+  g.box(CX - 16, deckY + 12, CZ - 25, CX + 16, deckY + 14, CZ - 11, crimsonDark, 'timber');
   // Brass corner straps & lock hasp on mail chest
   g.box(CX - 16, deckY + 2, CZ - 25, CX - 14, deckY + 14, CZ - 23, brassBright, 'forged_metal');
   g.box(CX + 14, deckY + 2, CZ - 25, CX + 16, deckY + 14, CZ - 23, brassBright, 'forged_metal');
   g.box(CX - 2, deckY + 8, CZ - 25, CX + 2, deckY + 13, CZ - 24, brassBright, 'forged_metal');
   // Two bulging canvas postbags strapped atop rear chest
-  g.box(CX - 12, deckY + 14, CZ - 23, CX - 1, deckY + 20, CZ - 14, canvasBag);
-  g.box(CX + 1, deckY + 14, CZ - 22, CX + 12, deckY + 19, CZ - 14, canvasBag);
+  g.box(CX - 12, deckY + 14, CZ - 23, CX - 1, deckY + 20, CZ - 14, canvasBag, 'fabric');
+  g.box(CX + 1, deckY + 14, CZ - 22, CX + 12, deckY + 19, CZ - 14, canvasBag, 'fabric');
   // Leather cinch straps & red royal wax seals on postbags
-  g.box(CX - 8, deckY + 14, CZ - 24, CX - 6, deckY + 21, CZ - 13, leatherDark);
-  g.box(CX + 5, deckY + 14, CZ - 23, CX + 7, deckY + 20, CZ - 13, leatherDark);
-  g.box(CX - 10, deckY + 16, CZ - 24, CX - 9, deckY + 18, CZ - 23, waxRed);
-  g.box(CX + 8, deckY + 16, CZ - 23, CX + 9, deckY + 17, CZ - 22, waxRed);
+  g.box(CX - 8, deckY + 14, CZ - 24, CX - 6, deckY + 21, CZ - 13, leatherDark, 'fur');
+  g.box(CX + 5, deckY + 14, CZ - 23, CX + 7, deckY + 20, CZ - 13, leatherDark, 'fur');
+  g.box(CX - 10, deckY + 16, CZ - 24, CX - 9, deckY + 18, CZ - 23, waxRed, 'fabric');
+  g.box(CX + 8, deckY + 16, CZ - 23, CX + 9, deckY + 17, CZ - 22, waxRed, 'fabric');
 
-  // 7. Twin brass side carriage lanterns flanking the dashboard (`emissive_lamp`)
+  // 7. Twin brass side carriage lanterns flanking the dashboard (`emissive_rune`)
   for (const lx of [CX - 21, CX + 21]) {
     const dir = lx < CX ? -1 : 1;
     g.box(lx - dir * 3, deckY + 11, CZ + 14, lx, deckY + 13, CZ + 16, ironDark, 'forged_metal');
     g.box(lx - 2, deckY + 13, CZ + 13, lx + 2, deckY + 15, CZ + 17, brassBright, 'forged_metal');
-    g.box(lx - 1, deckY + 15, CZ + 14, lx + 1, deckY + 20, CZ + 16, lampGlow, 'emissive_lamp');
+    g.box(lx - 1, deckY + 15, CZ + 14, lx + 1, deckY + 20, CZ + 16, lampGlow, 'emissive_rune');
     g.box(lx - 2, deckY + 20, CZ + 13, lx + 2, deckY + 22, CZ + 17, brassAged, 'forged_metal');
     g.box(lx - 1, deckY + 22, CZ + 14, lx + 1, deckY + 24, CZ + 16, brassBright, 'forged_metal');
   }

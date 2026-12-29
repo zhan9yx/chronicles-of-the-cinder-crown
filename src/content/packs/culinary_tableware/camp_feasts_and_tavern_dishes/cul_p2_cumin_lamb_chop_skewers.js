@@ -57,16 +57,16 @@ function buildCopperTray(g, isLod1) {
   const brightBrass = 0xe8c36b;
 
   // Strictly flat grounded hammered-copper tray base at gy = 0..2 (bufMinY = 0)
-  g.box(3, 0, 4, 66, 2, 43, copper, 'hammered_copper');
+  g.box(3, 0, 4, 66, 2, 43, copper, 'brass');
 
   // Subtle recessed hammered copper interior field on y = 2
-  g.box(5, 2, 6, 64, 2, 41, darkCopper, 'hammered_copper');
+  g.box(5, 2, 6, 64, 2, 41, darkCopper, 'brass');
 
   // Raised hammered-brass bazaar rim (y = 2..5)
-  g.box(2, 2, 3, 67, 5, 4, brass, 'hammered_copper');
-  g.box(2, 2, 43, 67, 5, 44, brass, 'hammered_copper');
-  g.box(2, 2, 3, 3, 5, 44, brass, 'hammered_copper');
-  g.box(66, 2, 3, 67, 5, 44, brass, 'hammered_copper');
+  g.box(2, 2, 3, 67, 5, 4, brass, 'brass');
+  g.box(2, 2, 43, 67, 5, 44, brass, 'brass');
+  g.box(2, 2, 3, 3, 5, 44, brass, 'brass');
+  g.box(66, 2, 3, 67, 5, 44, brass, 'brass');
 
   // Corner brass bosses
   const corners = [
@@ -76,18 +76,18 @@ function buildCopperTray(g, isLod1) {
     [65, 67, 42, 44],
   ];
   for (const [x0, x1, z0, z1] of corners) {
-    g.box(x0, 5, z0, x1, 5, z1, brightBrass, 'hammered_copper');
+    g.box(x0, 5, z0, x1, 5, z1, brightBrass, 'brass');
   }
 
   // Fine chased rim studs (LOD0 only)
   if (!isLod1) {
     for (let x = 8; x <= 61; x += 5) {
-      g.set(x, 6, 3, brightBrass, 'hammered_copper');
-      g.set(x, 6, 44, brightBrass, 'hammered_copper');
+      g.set(x, 6, 3, brightBrass, 'brass');
+      g.set(x, 6, 44, brightBrass, 'brass');
     }
     for (let z = 9; z <= 38; z += 5) {
-      g.set(2, 6, z, brightBrass, 'hammered_copper');
-      g.set(67, 6, z, brightBrass, 'hammered_copper');
+      g.set(2, 6, z, brightBrass, 'brass');
+      g.set(67, 6, z, brightBrass, 'brass');
     }
   }
 }
@@ -141,9 +141,9 @@ function buildLambSkewers(g, isLod1) {
     const xTip = 51 + xOff;
 
     // Flat forged-iron skewer blade
-    g.box(xStart, yBase, z, xTip, yBase, z + 1, iron, 'hammered_copper');
-    g.set(xTip + 1, yBase, z, brightIron, 'hammered_copper');
-    g.set(xTip + 2, yBase, z, brightIron, 'hammered_copper');
+    g.box(xStart, yBase, z, xTip, yBase, z + 1, iron, 'iron');
+    g.set(xTip + 1, yBase, z, brightIron, 'iron');
+    g.set(xTip + 2, yBase, z, brightIron, 'iron');
 
     // Looped forged-iron handle extending past left rim
     const hx = xStart - 1;
@@ -159,7 +159,7 @@ function buildLambSkewers(g, isLod1) {
       ],
       iron,
       0.55,
-      'hammered_copper'
+      'iron'
     );
 
     // Alternating morsels along the skewer:
@@ -212,7 +212,7 @@ function buildLambSkewers(g, isLod1) {
             if (y >= 10 && h > 0.6) return 0xc27b29;
             return h > 0.45 ? 0xf0c264 : 0xe0a240;
           },
-          'glazed_ceramic'
+          'glaze'
         );
       } else if (item.kind === 'pepper') {
         g.box(
@@ -287,7 +287,7 @@ function buildYogurtDipBowl(g, isLod1) {
       [9, 6.0],
     ],
     turquoise,
-    'glazed_ceramic'
+    'glaze'
   );
 
   // Hollow interior and fill with creamy yogurt-herb sauce
@@ -304,10 +304,10 @@ function buildYogurtDipBowl(g, isLod1) {
               if (r < 1.3) col = 0xcfb93a;
               else if (!isLod1 && h > 0.84) col = h > 0.92 ? 0x3e8528 : 0x5da341;
             }
-            g.set(x, y, z, col, 'glazed_ceramic');
+            g.set(x, y, z, col, 'glaze');
           }
         } else if (y === 9 && r <= 6.1) {
-          g.set(x, y, z, creamRim, 'glazed_ceramic');
+          g.set(x, y, z, creamRim, 'glaze');
         }
       }
     }
@@ -347,6 +347,8 @@ export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(70, 18, 48, VS);
 
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
   buildCopperTray(g, isLod1);
   buildFlatbreadLiner(g, isLod1);
   buildLambSkewers(g, isLod1);

@@ -51,14 +51,14 @@ export const atomicSpec = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'iron';
+const MAT_FORGED = 'brass';
 const MAT_CRYSTAL = 'translucent_crystal';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶重型锻铁、青铜液压导柱、翠青地脉晶柱与自发光脉纹色板（全整数 RGB）
 const PAL = Object.freeze({
-  // 重型铸铁锚爪与底座（matte_voxel / metallic_forged）
+  // 重型铸铁锚爪与底座（iron）
   ironSpec: 0x8a95a3,
   ironLight: 0x626b78,
   ironMid: 0x434a54,
@@ -487,6 +487,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(42, 78, 42, VS);
+  g.materialKeys = ['iron'];
+  g._matIndexByKey = new Map([['iron', 1]]);
   const cx = 21;
   const cz = 21;
 

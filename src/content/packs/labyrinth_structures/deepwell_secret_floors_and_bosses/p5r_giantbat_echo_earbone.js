@@ -3,10 +3,10 @@
  * Phase 5 Wave P5A23 - c9_dws_rel_giantbat_echo_earbone (巨蝠回声耳骨遗物 / Giantbat Echo Earbone).
  * Hard-surface micro-voxel Deepwell secret-floor boss relic sculpted at VS = 0.008m:
  * spiral cochlear acoustic earbone fossil mounted on a grounded forged-bronze specimen
- * pedestal (metallic_forged) at y = 0, framed by symmetrical twin bat-pinna dark-violet
+ * pedestal (forged_metal) at y = 0, framed by symmetrical twin bat-pinna dark-violet
  * cartilage-bone wing frames and slender dorsal resonance tuning-fork bone needles, with a
  * genuinely hollowed cochlear acoustic chamber carved via g.clear() housing a luminous
- * violet-cyan sonic resonance crystal core (emissive_rune + translucent_crystal).
+ * violet-cyan sonic resonance crystal core (emissive_rune + glass).
  * Pure hard-surface sculpture: zero water, cloth, or vegetation.
  */
 
@@ -99,13 +99,13 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'plaster';
+const MAT_FORGED = 'brass';
+const MAT_CRYSTAL = 'glass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 const PAL = Object.freeze({
-  // Forged bronze specimen pedestal & acoustic cradle clamps (metallic_forged)
+  // Forged bronze specimen pedestal & acoustic cradle clamps (brass)
   bronzeAbyss: 0x2b1d12,
   bronzeDeep: 0x4a321c,
   bronzeMid: 0x7a542e,
@@ -128,7 +128,7 @@ const PAL = Object.freeze({
   membraneRidge: 0x5c3e7d,
   membraneRim: 0x755299,
 
-  // Violet-cyan sonic crystal sheath (translucent_crystal)
+  // Violet-cyan sonic crystal sheath (glass)
   crystalViolet: 0x6d28d9,
   crystalOrchid: 0x9333ea,
   crystalTeal: 0x0891b2,
@@ -238,9 +238,16 @@ function buildBronzePedestal(g, bronzePaint, isLod1) {
     }
   }
 
-  // Four corner bronze claw feet extending slightly outward at y = 0..2
+  // Four corner bronze claw feet with welded diagonal struts at y = 0..2
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
+      for (let step = 0; step <= 8; step += 1) {
+        const u = step / 8;
+        const bx = CX + sx * (8.5 + u * 6.0);
+        const bz = CZ + sz * (6.8 + u * 4.7);
+        stampSphere(g, bx, 0.8 + (1 - u) * 1.1, bz, 1.5, 1.1, 1.5, PAL.bronzeMid, MAT_FORGED);
+        setV(g, bx, 0, bz, PAL.bronzeAbyss, MAT_FORGED);
+      }
       const fx = CX + sx * 14.5;
       const fz = CZ + sz * 11.5;
       stampSphere(g, fx, 0.8, fz, 2.8, 1.2, 2.6, PAL.bronzeDeep, MAT_FORGED);
@@ -414,8 +421,9 @@ function buildCochlearEarboneAndCore(g, bonePaint, isLod1) {
     for (let dx = -5; dx <= 5; dx += 1) {
       const d = Math.hypot(dx, dy);
       if (d <= 5.4) {
-        const col = d < 3.0 ? PAL.membraneAbyss : PAL.boneCrevice;
-        setV(g, CX + dx, centerY + dy, CZ - 2, col, MAT_SOLID);
+        const isMem = d < 3.0;
+        const col = isMem ? PAL.membraneAbyss : PAL.boneCrevice;
+        setV(g, CX + dx, centerY + dy, CZ - 2, col, isMem ? 'silk' : MAT_SOLID);
       }
     }
   }
@@ -567,9 +575,9 @@ function buildTwinEarWingFrames(g, bonePaint, membranePaint, isLod1) {
         } else if (u > 0.82) {
           col = PAL.membraneRim;
         }
-        setV(g, px, py, pz, col, MAT_SOLID);
+        setV(g, px, py, pz, col, 'silk');
         // Second voxel thickness along Z for structural solidity
-        setV(g, px, py, pz - 1, PAL.membraneAbyss, MAT_SOLID);
+        setV(g, px, py, pz - 1, PAL.membraneAbyss, 'silk');
       }
     }
 
@@ -676,6 +684,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
 
   const bronzePaint = paint('metal', PAL.bronzeMid);
   const bonePaint = paint('ashlar', PAL.boneParchment);

@@ -96,16 +96,16 @@ function addHollowBambooPipe(g, x0, x1, cy, cz, rOut, nodeXs, hasToneHoles, P) {
 
         // Truly hollow open acoustic bore inside every bamboo pipe
         if (d <= rIn) {
-          if (x === x0 + 2) g.set(x, py, pz, P.boreDark);
+          if (x === x0 + 2) g.set(x, py, pz, P.boreDark, 'timber');
           continue;
         }
 
         if (isFerrule) {
           const isJadeBand = x === x1 - 2 && rOut > 2.3;
           if (isJadeBand) {
-            g.set(x, py, pz, P.jadeCore, 'translucent_crystal');
+            g.set(x, py, pz, P.jadeCore, 'glass');
           } else {
-            g.set(x, py, pz, dy > 0 ? P.copperBright : P.copperMid, 'metallic_forged');
+            g.set(x, py, pz, dy > 0 ? P.copperBright : P.copperMid, 'brass');
           }
         } else {
           // Mottled dark-green & smoky purple-bamboo culm with raised pale-olive nodes
@@ -119,7 +119,7 @@ function addHollowBambooPipe(g, x0, x1, cy, cz, rOut, nodeXs, hasToneHoles, P) {
                 : dy > 0
                   ? P.bambooGreen
                   : P.bambooDark;
-          g.set(x, py, pz, bCol);
+          g.set(x, py, pz, bCol, 'timber');
         }
       }
     }
@@ -131,15 +131,15 @@ function addHollowBambooPipe(g, x0, x1, cy, cz, rOut, nodeXs, hasToneHoles, P) {
     for (const hx of topHoles) {
       g.clear(hx, cy + 3, cz);
       g.clear(hx, cy + 2, cz);
-      g.set(hx, cy - 1, cz, P.boreDark);
+      g.set(hx, cy - 1, cz, P.boreDark, 'timber');
       // Subtle pyro-scorched dark rim around each carved tone hole
-      g.set(hx - 1, cy + 2, cz, P.pyroDark);
-      g.set(hx + 1, cy + 2, cz, P.pyroDark);
+      g.set(hx - 1, cy + 2, cz, P.pyroDark, 'timber');
+      g.set(hx + 1, cy + 2, cz, P.pyroDark, 'timber');
     }
     // 7th tone hole: underside thumb hole at x = 38
     g.clear(38, cy - 3, cz);
     g.clear(38, cy - 2, cz);
-    g.set(38, cy + 1, cz, P.boreDark);
+    g.set(38, cy + 1, cz, P.boreDark, 'timber');
   }
 }
 
@@ -149,31 +149,33 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const P = {
-    // Natural golden-brown bottle gourd & sepia pyrography (`matte_voxel`)
+    // Natural golden-brown bottle gourd & sepia pyrography ('plaster')
     gourdDeep: coarsePaint('plaster', 0x7a4e1e, 3),
     gourdMid: coarsePaint('plaster', 0xb3782e, 3),
     gourdWarm: 0xd49a44,
     gourdHighlight: 0xe6b863,
     pyroDark: 0x2e1a0c,
     pyroMid: 0x523117,
-    // Dark-green & smoky purple-bamboo pipes (`matte_voxel`)
+    // Dark-green & smoky purple-bamboo pipes ('timber')
     bambooDark: 0x1a3022,
     bambooGreen: coarsePaint('timber', 0x2a4f34, 3),
     bambooPurple: 0x3b2c38,
     bambooNode: 0x5a7350,
     boreDark: 0x101210,
-    // Burnished copper & brass ferrules (`metallic_forged`)
+    // Burnished copper & brass ferrules ('brass')
     copperDark: 0x733c1e,
     copperMid: coarsePaint('metal', 0xb86632, 3),
     copperBright: 0xe39554,
     brassAccent: 0xdcb352,
-    // Translucent emerald jade mouthpiece & beads (`translucent_crystal`)
+    // Translucent emerald jade mouthpiece & beads ('glass')
     jadeDeep: 0x177d4c,
     jadeCore: 0x36c77d,
     jadeBright: 0x8effbf,
-    // Chinese-knot emerald silk tassel (`matte_voxel`)
+    // Chinese-knot emerald silk tassel ('silk')
     silkDeep: 0x145732,
     silkEmerald: coarsePaint('silk', 0x269956, 3),
     silkBright: 0x66db92,
@@ -191,7 +193,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         // Hollow blow-slot channel entering the mouthpiece tip (`x = 2..5`)
         if (d <= 0.85 && x <= 5) continue;
         const jCol = dy > 1 ? P.jadeBright : dy < -1 ? P.jadeDeep : P.jadeCore;
-        g.set(x, CY + dy, CZ + dz, jCol, 'translucent_crystal');
+        g.set(x, CY + dy, CZ + dz, jCol, 'glass');
       }
     }
   }
@@ -201,7 +203,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dz = -4; dz <= 4; dz += 1) {
         const d = Math.hypot(dy, dz);
         if (d <= 3.6 && d >= 1.5) {
-          g.set(x, CY + dy, CZ + dz, x === 10 ? P.brassAccent : P.copperMid, 'metallic_forged');
+          g.set(x, CY + dy, CZ + dz, x === 10 ? P.brassAccent : P.copperMid, 'brass');
         }
       }
     }
@@ -240,22 +242,22 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else {
           col = (x + Math.round(ang * 2)) % 4 === 0 ? P.gourdWarm : P.gourdMid;
         }
-        g.set(x, py, pz, col);
+        g.set(x, py, pz, col, 'plaster');
       }
     }
   }
 
-  // Burnished copper waist band & rear 3-pipe socket collar (`metallic_forged`)
+  // Burnished copper waist band & rear 3-pipe socket collar ('brass')
   for (let dy = -5; dy <= 5; dy += 1) {
     for (let dz = -5; dz <= 5; dz += 1) {
       const d = Math.hypot(dy, dz);
       if (d <= 4.3 && d >= 3.1) {
-        g.set(15, CY + dy, CZ + dz, P.copperBright, 'metallic_forged');
+        g.set(15, CY + dy, CZ + dz, P.copperBright, 'brass');
       }
     }
   }
-  clampBox(g, 32, CY - 3, CZ - 7, 33, CY + 3, CZ + 7, P.copperMid, 'metallic_forged');
-  clampBox(g, 33, CY - 2, CZ - 6, 33, CY + 2, CZ + 6, P.brassAccent, 'metallic_forged');
+  clampBox(g, 32, CY - 3, CZ - 7, 33, CY + 3, CZ + 7, P.copperMid, 'brass');
+  clampBox(g, 33, CY - 2, CZ - 6, 33, CY + 2, CZ + 6, P.brassAccent, 'brass');
 
   // =========================================================================
   // 3. THREE HOLLOW DARK-GREEN PURPLE-BAMBOO PIPES (x = 33..80)
@@ -268,15 +270,15 @@ export function build(idOrCtx = {}, maybeCtx) {
   addHollowBambooPipe(g, 33, 69, CY, CZ + 5, 2.05, [46, 61], false, P);
 
   // Burnished copper triple-pipe binding clamp (`x = 52..54`)
-  clampBox(g, 52, CY - 2, CZ - 7, 54, CY + 2, CZ + 7, P.copperMid, 'metallic_forged');
-  clampBox(g, 53, CY - 2, CZ - 7, 53, CY + 2, CZ + 7, P.brassAccent, 'metallic_forged');
+  clampBox(g, 52, CY - 2, CZ - 7, 54, CY + 2, CZ + 7, P.copperMid, 'brass');
+  clampBox(g, 53, CY - 2, CZ - 7, 53, CY + 2, CZ + 7, P.brassAccent, 'brass');
 
   // =========================================================================
   // 4. CHINESE KNOT & EMERALD SILK TASSEL (x = 76..93, draping onto y = 0)
   // =========================================================================
   // Silk suspension cord tied around the copper tail ferrule & draping gracefully downward
-  clampBox(g, 77, CY - 3, CZ + 2, 79, CY - 1, CZ + 4, P.silkEmerald);
-  clampBox(g, 78, 5, CZ + 4, 80, CY - 2, CZ + 5, P.silkDeep);
+  clampBox(g, 77, CY - 3, CZ + 2, 79, CY - 1, CZ + 4, P.silkEmerald, 'silk');
+  clampBox(g, 78, 5, CZ + 4, 80, CY - 2, CZ + 5, P.silkDeep, 'silk');
 
   // Sculpted diamond Chinese Pan-Chang knot (`x = 79..85, y = 2..6, z = CZ+3..CZ+8`)
   for (let dx = -3; dx <= 3; dx += 1) {
@@ -285,12 +287,12 @@ export function build(idOrCtx = {}, maybeCtx) {
         const kx = 82 + dx;
         const kz = CZ + 5 + dz;
         const kCol = (dx + dz) % 2 === 0 ? P.silkEmerald : P.silkDeep;
-        clampBox(g, kx, 3, kz, kx, 5, kz, kCol);
+        clampBox(g, kx, 3, kz, kx, 5, kz, kCol, 'silk');
       }
     }
   }
   // Central translucent emerald-jade bead set into the Chinese knot
-  clampBox(g, 82, 4, CZ + 5, 82, 5, CZ + 5, P.jadeBright, 'translucent_crystal');
+  clampBox(g, 82, 4, CZ + 5, 82, 5, CZ + 5, P.jadeBright, 'glass');
 
   // Flowing multi-strand emerald silk tassel resting naturally on y = 0 (`x = 85..93`)
   for (let i = 0; i <= 8; i += 1) {
@@ -302,7 +304,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       if (i > 6 && (dz + i) % 2 === 0) continue;
       const pz = CZ + 5 + dz;
       const sCol = dz === 0 ? P.silkBright : (i + dz) % 2 === 0 ? P.silkEmerald : P.silkDeep;
-      clampBox(g, tx, 0, pz, tx, ty, pz, sCol);
+      clampBox(g, tx, 0, pz, tx, ty, pz, sCol, 'silk');
     }
   }
 

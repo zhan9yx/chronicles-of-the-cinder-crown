@@ -268,15 +268,15 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-function setCell(g, x, y, z, col) {
+function setCell(g, x, y, z, col, matKey) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
   if (ix < 0 || ix >= g.nx || iy < 0 || iy >= g.ny || iz < 0 || iz >= g.nz) return;
-  g.set(ix, iy, iz, col);
+  g.set(ix, iy, iz, col, matKey);
 }
 
-function stampLathe(g, cx, cz, profile, col) {
+function stampLathe(g, cx, cz, profile, col, matKey) {
   for (let i = 0; i < profile.length - 1; i++) {
     const [y0, r0] = profile[i];
     const [y1, r1] = profile[i + 1];
@@ -289,7 +289,7 @@ function stampLathe(g, cx, cz, profile, col) {
       for (let dz = -ri; dz <= ri; dz++) {
         for (let dx = -ri; dx <= ri; dx++) {
           if (dx * dx + dz * dz <= r * r + 0.25) {
-            setCell(g, cx + dx, y, cz + dz, col);
+            setCell(g, cx + dx, y, cz + dz, col, matKey);
           }
         }
       }
@@ -297,7 +297,7 @@ function stampLathe(g, cx, cz, profile, col) {
   }
 }
 
-function stampStrand(g, pts, col, r) {
+function stampStrand(g, pts, col, r, matKey) {
   const ri = Math.ceil(r);
   const r2 = r * r + 0.2;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -313,7 +313,7 @@ function stampStrand(g, pts, col, r) {
         for (let dy = -ri; dy <= ri; dy++) {
           for (let dx = -ri; dx <= ri; dx++) {
             if (dx * dx + dy * dy + dz * dz <= r2) {
-              setCell(g, px + dx, py + dy, pz + dz, col);
+              setCell(g, px + dx, py + dy, pz + dz, col, matKey);
             }
           }
         }
@@ -322,7 +322,7 @@ function stampStrand(g, pts, col, r) {
   }
 }
 
-function stampGearWheelZ(g, cx, cy, z0, z1, rOuter, rInner, teeth, rimCol, hubCol) {
+function stampGearWheelZ(g, cx, cy, z0, z1, rOuter, rInner, teeth, rimCol, hubCol, rimMatKey, hubMatKey) {
   const ri = Math.ceil(rOuter + 1.5);
   for (let z = z0; z <= z1; z++) {
     for (let dy = -ri; dy <= ri; dy++) {
@@ -332,10 +332,11 @@ function stampGearWheelZ(g, cx, cy, z0, z1, rOuter, rInner, teeth, rimCol, hubCo
         const toothMod = Math.cos(ang * teeth) > 0.25 ? 1.2 : 0;
         if (d <= rOuter + toothMod) {
           if (d >= rInner || d <= 2.4) {
-            setCell(g, cx + dx, cy + dy, z, d >= rOuter - 1.4 ? rimCol : hubCol);
+            const isRim = d >= rOuter - 1.4;
+            setCell(g, cx + dx, cy + dy, z, isRim ? rimCol : hubCol, isRim ? rimMatKey : hubMatKey);
           } else {
             const spoke = Math.abs(Math.sin(ang * 2)) < 0.22;
-            if (spoke) setCell(g, cx + dx, cy + dy, z, hubCol);
+            if (spoke) setCell(g, cx + dx, cy + dy, z, hubCol, hubMatKey);
           }
         }
       }
@@ -343,20 +344,20 @@ function stampGearWheelZ(g, cx, cy, z0, z1, rOuter, rInner, teeth, rimCol, hubCo
   }
 }
 
-function stampHandwheelZ(g, cx, cy, z0, z1, rOuter, rimCol, spokeCol) {
+function stampHandwheelZ(g, cx, cy, z0, z1, rOuter, rimCol, spokeCol, rimMatKey, spokeMatKey) {
   const ri = Math.ceil(rOuter);
   for (let z = z0; z <= z1; z++) {
     for (let dy = -ri; dy <= ri; dy++) {
       for (let dx = -ri; dx <= ri; dx++) {
         const d = Math.hypot(dx, dy);
         if (d <= rOuter && d >= rOuter - 1.6) {
-          setCell(g, cx + dx, cy + dy, z, rimCol);
+          setCell(g, cx + dx, cy + dy, z, rimCol, rimMatKey);
         } else if (d <= 2.1) {
-          setCell(g, cx + dx, cy + dy, z, spokeCol);
+          setCell(g, cx + dx, cy + dy, z, spokeCol, spokeMatKey);
         } else if (d < rOuter - 1.4) {
           const ang = Math.atan2(dy, dx);
           if (Math.abs(Math.sin(ang * 2)) < 0.2) {
-            setCell(g, cx + dx, cy + dy, z, spokeCol);
+            setCell(g, cx + dx, cy + dy, z, spokeCol, spokeMatKey);
           }
         }
       }
@@ -377,16 +378,16 @@ export function build(id = entryId, ctx = {}) {
   const ironGunmetal = paint('metal', 0x3c434f);
   const brass = paint('metal', 0xdca842);
   const bronze = paint('metal', 0x8e622c);
-  const hempRope = paint('thatch', 0xc2a168);
+  const hempRope = paint('silk', 0xc2a168);
 
   // 1. Stepped iron-anchored granite counterweight pedestal (x=4..60, z=12..76, y=0..20, flush on Y=0)
-  g.box(4, 0, 12, 60, 10, 76, graniteDark);
-  g.box(7, 10, 15, 57, 18, 73, graniteMain);
-  g.box(6, 18, 14, 58, 20, 74, graniteCoping);
+  g.box(4, 0, 12, 60, 10, 76, graniteDark, 'ashlar');
+  g.box(7, 10, 15, 57, 18, 73, graniteMain, 'ashlar');
+  g.box(6, 18, 14, 58, 20, 74, graniteCoping, 'ashlar');
   // Ashlar mortar grooves along pedestal courses
   for (let x = 14; x <= 50; x += 12) {
-    g.box(x, 1, 12, x + 1, 9, 13, ironDark);
-    g.box(x, 1, 75, x + 1, 9, 76, ironDark);
+    g.box(x, 1, 12, x + 1, 9, 13, ironDark, 'forged_metal');
+    g.box(x, 1, 75, x + 1, 9, 76, ironDark, 'forged_metal');
   }
   // Heavy forged-iron corner anchor straps & brass hex bolts on all 4 pedestal corners
   for (const [ix, iz] of [
@@ -395,43 +396,43 @@ export function build(id = entryId, ctx = {}) {
     [6, 69],
     [53, 69],
   ]) {
-    g.box(ix, 0, iz, ix + 5, 21, iz + 5, ironDark);
+    g.box(ix, 0, iz, ix + 5, 21, iz + 5, ironDark, 'forged_metal');
     const boltZ = iz > 40 ? iz + 5 : iz - 1;
-    setCell(g, ix + 2, 6, boltZ, brass);
-    setCell(g, ix + 2, 15, boltZ, brass);
-    setCell(g, ix + 2, 21, iz + 2, brass);
+    setCell(g, ix + 2, 6, boltZ, brass, 'brass');
+    setCell(g, ix + 2, 15, boltZ, brass, 'brass');
+    setCell(g, ix + 2, 21, iz + 2, brass, 'brass');
   }
   // South-face engraved brass load-capacity & berth plaque (x=22..42, y=11..17, z=74..76)
-  g.box(21, 10, 73, 43, 18, 75, ironDark);
-  g.box(22, 11, 75, 42, 17, 76, brass);
-  g.box(24, 15, 76, 40, 16, 77, bronze);
-  g.box(25, 13, 76, 37, 14, 77, ironDark);
-  g.box(25, 12, 76, 33, 13, 77, ironDark);
+  g.box(21, 10, 73, 43, 18, 75, ironDark, 'forged_metal');
+  g.box(22, 11, 75, 42, 17, 76, brass, 'brass');
+  g.box(24, 15, 76, 40, 16, 77, bronze, 'brass');
+  g.box(25, 13, 76, 37, 14, 77, ironDark, 'forged_metal');
+  g.box(25, 12, 76, 33, 13, 77, ironDark, 'forged_metal');
 
   // 2. East-side empty dockside timber cargo landing skid (x=60..98, z=22..66, y=0..10, flush on Y=0)
   // Ground sleepers resting flat on Y = 0
   for (const sz of [24, 42, 60]) {
-    g.box(60, 0, sz, 98, 5, sz + 4, darkOak);
+    g.box(60, 0, sz, 98, 5, sz + 4, darkOak, 'timber');
   }
   // Cross-joists & recessed iron tie-down cleats
   for (const sx of [62, 78, 94]) {
-    g.box(sx, 5, 22, sx + 3, 7, 66, oakMast);
+    g.box(sx, 5, 22, sx + 3, 7, 66, oakMast, 'timber');
   }
   // Planked empty cargo landing deck (top flush at y = 10 -> SURFACE_TOP_Y = 0.20m)
   for (let px = 61; px <= 96; px += 5) {
-    g.box(px, 7, 23, px + 4, 10, 65, (px / 5) % 2 < 1 ? oakPlank : oakMast);
+    g.box(px, 7, 23, px + 4, 10, 65, (px / 5) % 2 < 1 ? oakPlank : oakMast, 'timber');
   }
   // Chamfered perimeter iron bumper rails & 4 brass corner lashing rings
-  g.box(60, 8, 22, 98, 10, 23, ironDark);
-  g.box(60, 8, 65, 98, 10, 66, ironDark);
-  g.box(97, 8, 22, 98, 10, 66, ironDark);
+  g.box(60, 8, 22, 98, 10, 23, ironDark, 'forged_metal');
+  g.box(60, 8, 65, 98, 10, 66, ironDark, 'forged_metal');
+  g.box(97, 8, 22, 98, 10, 66, ironDark, 'forged_metal');
   for (const [rx, rz] of [
     [63, 22],
     [95, 22],
     [63, 66],
     [95, 66],
   ]) {
-    g.box(rx - 1, 8, rz - 1, rx + 1, 10, rz + 1, brass);
+    g.box(rx - 1, 8, rz - 1, rx + 1, 10, rz + 1, brass, 'brass');
   }
 
   // 3. Cast-iron slewing turntable ring & iron-banded oak mast column (`mast_slewing_jib`)
@@ -445,20 +446,21 @@ export function build(id = entryId, ctx = {}) {
       [23, 12.2],
       [25, 11.5],
     ],
-    ironDark
+    ironDark,
+    'forged_metal'
   );
   // Brass turntable bearing rollers around slewing collar
   for (let i = 0; i < 12; i++) {
     const ang = (i / 12) * Math.PI * 2;
-    setCell(g, MAST_CX + Math.cos(ang) * 13.5, 21, MAST_CZ + Math.sin(ang) * 13.5, brass);
+    setCell(g, MAST_CX + Math.cos(ang) * 13.5, 21, MAST_CZ + Math.sin(ang) * 13.5, brass, 'brass');
   }
   // Heavy chamfered oak main mast column (x=26..38, z=38..50, y=24..124)
-  g.box(26, 24, 38, 38, 124, 50, oakMast);
-  g.box(27, 24, 37, 37, 124, 51, oakMast);
-  g.box(25, 24, 39, 39, 124, 49, darkOak);
+  g.box(26, 24, 38, 38, 124, 50, oakMast, 'timber');
+  g.box(27, 24, 37, 37, 124, 51, oakMast, 'timber');
+  g.box(25, 24, 39, 39, 124, 49, darkOak, 'timber');
   // 4 bolted forged-iron compression bands with brass rivet studs
   for (const hy of [28, 56, 86, 116]) {
-    g.box(24, hy, 36, 40, hy + 4, 52, ironDark);
+    g.box(24, hy, 36, 40, hy + 4, 52, ironDark, 'forged_metal');
     for (const [rx, rz] of [
       [24, 39],
       [24, 48],
@@ -469,12 +471,12 @@ export function build(id = entryId, ctx = {}) {
       [29, 52],
       [35, 52],
     ]) {
-      setCell(g, rx, hy + 2, rz, brass);
+      setCell(g, rx, hy + 2, rz, brass, 'brass');
     }
   }
   // West-side iron slewing lever bracket (control_jib_slew)
-  g.box(16, 48, 42, 26, 52, 46, ironGunmetal);
-  g.box(14, 47, 41, 17, 53, 47, brass);
+  g.box(16, 48, 42, 26, 52, 46, ironGunmetal, 'forged_metal');
+  g.box(14, 47, 41, 17, 53, 47, brass, 'brass');
   // Lathe-turned brass mast-head finial cap (y=124..134)
   stampLathe(
     g,
@@ -487,7 +489,8 @@ export function build(id = entryId, ctx = {}) {
       [133, 4.2],
       [135, 1.5],
     ],
-    brass
+    brass,
+    'brass'
   );
 
   // 4. Angled oak jib boom, diagonal knee strut, twin iron tension tie-rods & jib-head pulley
@@ -500,7 +503,8 @@ export function build(id = entryId, ctx = {}) {
       [93, 134, MAST_CZ],
     ],
     oakMast,
-    4.2
+    4.2,
+    'timber'
   );
   // Iron reinforcement side-straps along upper jib boom
   stampStrand(
@@ -510,7 +514,8 @@ export function build(id = entryId, ctx = {}) {
       [91, 134, MAST_CZ - 4],
     ],
     ironDark,
-    1.1
+    1.1,
+    'forged_metal'
   );
   stampStrand(
     g,
@@ -519,7 +524,8 @@ export function build(id = entryId, ctx = {}) {
       [91, 134, MAST_CZ + 4],
     ],
     ironDark,
-    1.1
+    1.1,
+    'forged_metal'
   );
   // Heavy dark-oak diagonal knee strut & iron gusset shoes
   stampStrand(
@@ -529,10 +535,11 @@ export function build(id = entryId, ctx = {}) {
       [70, 113, MAST_CZ],
     ],
     darkOak,
-    3.1
+    3.1,
+    'timber'
   );
-  g.box(36, 52, 40, 42, 60, 48, ironDark);
-  g.box(66, 108, 40, 74, 117, 48, ironDark);
+  g.box(36, 52, 40, 42, 60, 48, ironDark, 'forged_metal');
+  g.box(66, 108, 40, 74, 117, 48, ironDark, 'forged_metal');
   // Twin taut forged-iron tension tie-rods from mast-head band to jib tip clevis
   stampStrand(
     g,
@@ -541,7 +548,8 @@ export function build(id = entryId, ctx = {}) {
       [90, 133, MAST_CZ - 3],
     ],
     ironGunmetal,
-    1.3
+    1.3,
+    'forged_metal'
   );
   stampStrand(
     g,
@@ -550,25 +558,27 @@ export function build(id = entryId, ctx = {}) {
       [90, 133, MAST_CZ + 3],
     ],
     ironGunmetal,
-    1.3
+    1.3,
+    'forged_metal'
   );
   // Jib-head iron clevis housing & grooved brass top sheave pulley wheel (x=88..96, y=126..137)
-  g.box(86, 127, 39, 96, 137, 41, ironDark);
-  g.box(86, 127, 47, 96, 137, 49, ironDark);
-  stampGearWheelZ(g, 91, 132, 42, 46, 5.2, 3.0, 10, brass, bronze);
-  g.box(90, 131, 38, 92, 133, 50, brass);
+  g.box(86, 127, 39, 96, 137, 41, ironDark, 'forged_metal');
+  g.box(86, 127, 47, 96, 137, 49, ironDark, 'forged_metal');
+  stampGearWheelZ(g, 91, 132, 42, 46, 5.2, 3.0, 10, brass, bronze, 'brass', 'brass');
+  g.box(90, 131, 38, 92, 133, 50, brass, 'brass');
 
   // 5. Geared brass ratchet hand-crank winch & operating handwheel (`winch_ratchet_crank`)
   // Heavy riveted iron winch cheeks mounted on West face of mast (x=14..26, y=36..54, z=35..53)
-  g.box(14, 36, 35, 26, 54, 38, ironDark);
-  g.box(14, 36, 50, 26, 54, 53, ironDark);
-  g.box(14, 36, 35, 26, 39, 53, ironGunmetal);
+  g.box(14, 36, 35, 26, 54, 38, ironDark, 'forged_metal');
+  g.box(14, 36, 50, 26, 54, 53, ironDark, 'forged_metal');
+  g.box(14, 36, 35, 26, 39, 53, ironGunmetal, 'forged_metal');
   // Hemp-wound horizontal winch cable drum (centered at x=21, y=46, z=38..50)
   for (let z = 38; z <= 50; z++) {
     for (let dy = -6; dy <= 6; dy++) {
       for (let dx = -6; dx <= 6; dx++) {
         if (dx * dx + dy * dy <= 34) {
-          setCell(g, 21 + dx, 46 + dy, z, (z + dy) % 2 === 0 ? hempRope : oakPlank);
+          const isRope = (z + dy) % 2 === 0;
+          setCell(g, 21 + dx, 46 + dy, z, isRope ? hempRope : oakPlank, isRope ? 'fabric' : 'timber');
         }
       }
     }
@@ -582,26 +592,27 @@ export function build(id = entryId, ctx = {}) {
       [89, 133, MAST_CZ],
     ],
     hempRope,
-    1.2
+    1.2,
+    'fabric'
   );
   // Large toothed brass ratchet gear wheel + iron locking pawl on South face (z=53..55)
-  stampGearWheelZ(g, 21, 46, 53, 55, 8.2, 5.6, 14, brass, ironGunmetal);
-  g.box(13, 53, 52, 19, 56, 56, ironDark);
-  g.box(18, 52, 53, 21, 55, 55, brass); // ratchet pawl tooth
+  stampGearWheelZ(g, 21, 46, 53, 55, 8.2, 5.6, 14, brass, ironGunmetal, 'brass', 'forged_metal');
+  g.box(13, 53, 52, 19, 56, 56, ironDark, 'forged_metal');
+  g.box(18, 52, 53, 21, 55, 55, brass, 'brass'); // ratchet pawl tooth
   // Winch axle + spoked iron operating handwheel + turned dark-oak crank grip (z=55..65)
-  g.box(20, 45, 52, 22, 47, 61, ironDark);
-  stampHandwheelZ(g, 21, 46, 59, 61, 7.2, ironGunmetal, ironDark);
-  g.box(26, 45, 60, 29, 47, 66, darkOak);
-  g.box(26, 45, 65, 29, 47, 67, brass);
+  g.box(20, 45, 52, 22, 47, 61, ironDark, 'forged_metal');
+  stampHandwheelZ(g, 21, 46, 59, 61, 7.2, ironGunmetal, ironDark, 'forged_metal', 'forged_metal');
+  g.box(26, 45, 60, 29, 47, 66, darkOak, 'timber');
+  g.box(26, 45, 65, 29, 47, 67, brass, 'brass');
 
   // 6. Taut forged-iron hoist chain, weighted lower pulley block & EMPTY forged-iron cargo hook
   // (ZERO baked crates, barrels, baskets, or sacks!)
   for (let cy = 68; cy <= 130; cy++) {
     const wideX = cy % 4 < 2;
     if (wideX) {
-      g.box(HOOK_X - 1, cy, MAST_CZ, HOOK_X + 1, cy + 1, MAST_CZ + 1, ironDark);
+      g.box(HOOK_X - 1, cy, MAST_CZ, HOOK_X + 1, cy + 1, MAST_CZ + 1, ironDark, 'forged_metal');
     } else {
-      g.box(HOOK_X, cy, MAST_CZ - 1, HOOK_X + 1, cy + 1, MAST_CZ + 1, ironGunmetal);
+      g.box(HOOK_X, cy, MAST_CZ - 1, HOOK_X + 1, cy + 1, MAST_CZ + 1, ironGunmetal, 'forged_metal');
     }
   }
   // Chain lead-in from jib-head sheave (91, 131) to vertical drop (86, 129)
@@ -612,14 +623,15 @@ export function build(id = entryId, ctx = {}) {
       [HOOK_X, 129, MAST_CZ],
     ],
     ironDark,
-    1.3
+    1.3,
+    'forged_metal'
   );
   // Weighted brass-and-iron lower pulley block (x=83..89, y=60..69, z=41..47)
-  g.box(83, 61, 41, 89, 69, 47, ironDark);
-  g.box(84, 62, 40, 88, 68, 48, brass);
-  g.box(85, 64, 39, 87, 66, 49, ironGunmetal);
+  g.box(83, 61, 41, 89, 69, 47, ironDark, 'forged_metal');
+  g.box(84, 62, 40, 88, 68, 48, brass, 'brass');
+  g.box(85, 64, 39, 87, 66, 49, ironGunmetal, 'forged_metal');
   // Swivel eye & sculpted empty J-shaped forged-iron cargo hook (y=46..61, open at y=10..46 above skid)
-  g.box(85, 57, 43, 87, 61, 45, ironGunmetal);
+  g.box(85, 57, 43, 87, 61, 45, ironGunmetal, 'forged_metal');
   stampStrand(
     g,
     [
@@ -632,7 +644,8 @@ export function build(id = entryId, ctx = {}) {
       [HOOK_X - 4, 53, MAST_CZ],
     ],
     ironDark,
-    1.4
+    1.4,
+    'forged_metal'
   );
   // Brass spring safety latch across the open hook throat
   stampStrand(
@@ -642,7 +655,8 @@ export function build(id = entryId, ctx = {}) {
       [HOOK_X - 3, 52, MAST_CZ],
     ],
     brass,
-    0.8
+    0.8,
+    'brass'
   );
 
   ctx.inspectGrid?.(g, 'root');

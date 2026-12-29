@@ -97,7 +97,7 @@ export function buildCrystallizedCliffHive(id = entryId, ctx = {}) {
       const r = Math.hypot(dx / 23, dz / 17);
       if (r <= 1.0) {
         const h = Math.max(2, Math.round((1 - r * r) * 8));
-        g.box(CX + dx, 0, CZ + dz, CX + dx, h, CZ + dz, r > 0.72 ? limestoneDark : limestoneMid);
+        g.box(CX + dx, 0, CZ + dz, CX + dx, h, CZ + dz, r > 0.72 ? limestoneDark : limestoneMid, r > 0.72 ? 'stone' : 'ashlar');
       }
     }
   }
@@ -110,52 +110,53 @@ export function buildCrystallizedCliffHive(id = entryId, ctx = {}) {
       : CZ - 3 + strata;
     const zBack = CZ - 16 + Math.max(0, Math.round((y - 62) * 0.4));
     const col = y % 12 < 4 ? limestoneDark : y % 12 < 8 ? limestoneMid : limestoneLight;
-    g.box(CX - halfW, y, zBack, CX + halfW, y, zFront, col);
+    const mat = y % 12 < 4 ? 'stone' : 'ashlar';
+    g.box(CX - halfW, y, zBack, CX + halfW, y, zFront, col, mat);
   }
   // Crown rock cap over overhang (Y = 76..80)
-  g.box(CX - 14, 76, CZ - 10, CX + 14, 79, CZ + 8, limestoneLight);
-  g.box(CX - 9, 79, CZ - 7, CX + 9, 81, CZ + 4, limestoneMid);
+  g.box(CX - 14, 76, CZ - 10, CX + 14, 79, CZ + 8, limestoneLight, 'ashlar');
+  g.box(CX - 9, 79, CZ - 7, CX + 9, 81, CZ + 4, limestoneMid, 'ashlar');
 
   // 2. Tiered hanging hexagonal amber & amethyst crystallized honeycomb clusters (Y = 30..64)
   // Upper-center main amber comb cluster
-  stampHexPrism(g, CX, CZ + 4, 42, 62, 8, amberGold);
-  stampHexPrism(g, CX, CZ + 5, 34, 54, 6, amberDeep);
-  stampHexPrism(g, CX, CZ + 6, 28, 42, 4, amberGold);
+  stampHexPrism(g, CX, CZ + 4, 42, 62, 8, amberGold, 'glass');
+  stampHexPrism(g, CX, CZ + 5, 34, 54, 6, amberDeep, 'glass');
+  stampHexPrism(g, CX, CZ + 6, 28, 42, 4, amberGold, 'glass');
   // Glowing internal honey core accents
-  stampHexPrism(g, CX, CZ + 6, 44, 52, 3, amberCore, 'emissive_lamp');
+  stampHexPrism(g, CX, CZ + 6, 44, 52, 3, amberCore, 'emissive_rune');
 
   // Flanking amethyst-crystal & amber hexagonal side pods
-  stampHexPrism(g, CX - 10, CZ + 3, 40, 60, 6, amethystBright);
-  stampHexPrism(g, CX - 11, CZ + 4, 33, 46, 4, amethystDark);
-  stampHexPrism(g, CX + 10, CZ + 2, 44, 61, 6, amberDeep);
-  stampHexPrism(g, CX + 11, CZ + 4, 36, 48, 4, amethystBright);
+  stampHexPrism(g, CX - 10, CZ + 3, 40, 60, 6, amethystBright, 'glass');
+  stampHexPrism(g, CX - 11, CZ + 4, 33, 46, 4, amethystDark, 'glass');
+  stampHexPrism(g, CX + 10, CZ + 2, 44, 61, 6, amberDeep, 'glass');
+  stampHexPrism(g, CX + 11, CZ + 4, 36, 48, 4, amethystBright, 'glass');
   // Rear upper crystalline comb bridges connecting into cliff face
-  stampHexPrism(g, CX - 6, CZ - 1, 48, 63, 5, amberGold);
-  stampHexPrism(g, CX + 6, CZ - 1, 46, 62, 5, amethystDark);
+  stampHexPrism(g, CX - 6, CZ - 1, 48, 63, 5, amberGold, 'glass');
+  stampHexPrism(g, CX + 6, CZ - 1, 46, 62, 5, amethystDark, 'glass');
 
   // Carved dark hexagonal cell recesses on front face of main amber comb
   for (const [ox, oy] of [[-4, 54], [4, 54], [0, 48], [-4, 42], [4, 42], [0, 36]]) {
-    g.box(CX + ox - 1, oy - 1, CZ + 10, CX + ox + 1, oy + 1, CZ + 11, amberDeep);
+    g.box(CX + ox - 1, oy - 1, CZ + 10, CX + ox + 1, oy + 1, CZ + 11, amberDeep, 'glass');
     g.clearBox(CX + ox, oy, CZ + 11, CX + ox, oy, CZ + 12);
   }
 
   // 3. Solidified golden amber honey stalactite/stalagmite drip pillars down to rock terrace
   // Main continuous honey pillar on left-center (Y = 7..34)
-  g.box(CX - 2, 7, CZ + 5, CX + 1, 34, CZ + 8, amberGold);
-  g.box(CX - 4, 7, CZ + 4, CX + 3, 12, CZ + 9, amberDeep);
-  g.box(CX - 1, 14, CZ + 6, CX, 26, CZ + 7, amberCore, 'emissive_lamp');
+  g.box(CX - 2, 7, CZ + 5, CX + 1, 34, CZ + 8, amberGold, 'glass');
+  g.box(CX - 4, 7, CZ + 4, CX + 3, 12, CZ + 9, amberDeep, 'glass');
+  g.box(CX - 1, 14, CZ + 6, CX, 26, CZ + 7, amberCore, 'emissive_rune');
   // Secondary honey drip pillar on right-center (Y = 7..36)
-  g.box(CX + 9, 7, CZ + 3, CX + 11, 36, CZ + 5, amberDeep);
-  g.box(CX + 8, 7, CZ + 2, CX + 12, 11, CZ + 6, amberGold);
+  g.box(CX + 9, 7, CZ + 3, CX + 11, 36, CZ + 5, amberDeep, 'glass');
+  g.box(CX + 8, 7, CZ + 2, CX + 12, 11, CZ + 6, amberGold, 'glass');
   // Amethyst crystal cluster rising from base rock ledge on left (-X)
-  stampHexPrism(g, CX - 13, CZ + 6, 6, 20, 3, amethystBright);
-  stampHexPrism(g, CX - 16, CZ + 4, 5, 15, 2, amethystDark);
-  stampHexPrism(g, CX - 10, CZ + 9, 6, 14, 2, amethystBright);
+  stampHexPrism(g, CX - 13, CZ + 6, 6, 20, 3, amethystBright, 'glass');
+  stampHexPrism(g, CX - 16, CZ + 4, 5, 15, 2, amethystDark, 'glass');
+  stampHexPrism(g, CX - 10, CZ + 9, 6, 14, 2, amethystBright, 'glass');
 
   // 4. Cliffside violet blossom tuft & moss patch on rock terrace (-X, +Z)
-  g.box(CX - 9, 6, CZ + 10, CX - 3, 8, CZ + 14, mossGreen);
+  g.box(CX - 9, 6, CZ + 10, CX - 3, 8, CZ + 14, mossGreen, 'foliage');
   for (const [fx, fy, fz] of [[-8, 9, 11], [-6, 10, 12], [-4, 9, 11], [-7, 9, 13]]) {
-    g.box(CX + fx, fy, CZ + fz, CX + fx + 1, fy + 1, CZ + fz + 1, blossomViolet);
+    g.box(CX + fx, fy, CZ + fz, CX + fx + 1, fy + 1, CZ + fz + 1, blossomViolet, 'foliage');
   }
 
   // 5. Abandoned forged-iron beekeeper smoker canister resting on right rock terrace (+X, +Z)
@@ -167,17 +168,17 @@ export function buildCrystallizedCliffHive(id = entryId, ctx = {}) {
     for (let dz = -3; dz <= 3; dz += 1) {
       for (let dx = -3; dx <= 3; dx += 1) {
         if (Math.hypot(dx, dz) <= 3.2) {
-          g.box(sx + dx, sy + dy, sz + dz, sx + dx, sy + dy, sz + dz, dy === 5 ? brassNozzle : ironDark, 'forged_metal');
+          g.box(sx + dx, sy + dy, sz + dz, sx + dx, sy + dy, sz + dz, dy === 5 ? brassNozzle : ironDark, dy === 5 ? 'brass' : 'forged_metal');
         }
       }
     }
   }
   // Conical brass smoke nozzle cap
-  g.box(sx - 2, sy + 11, sz - 2, sx + 2, sy + 13, sz + 2, brassNozzle, 'forged_metal');
+  g.box(sx - 2, sy + 11, sz - 2, sx + 2, sy + 13, sz + 2, brassNozzle, 'brass');
   g.box(sx - 1, sy + 14, sz - 1, sx + 1, sy + 16, sz + 1, ironDark, 'forged_metal');
   // Side leather squeeze bellows attached to canister
-  g.box(sx + 4, sy + 1, sz - 2, sx + 7, sy + 8, sz + 2, leatherBellows);
-  g.box(sx + 3, sy + 2, sz - 1, sx + 4, sy + 4, sz + 1, brassNozzle, 'forged_metal');
+  g.box(sx + 4, sy + 1, sz - 2, sx + 7, sy + 8, sz + 2, leatherBellows, 'fur');
+  g.box(sx + 3, sy + 2, sz - 1, sx + 4, sy + 4, sz + 1, brassNozzle, 'brass');
 
   ctx.inspectGrid?.(g, 'root');
   const handle = finish(id, g, effectiveCtx, {

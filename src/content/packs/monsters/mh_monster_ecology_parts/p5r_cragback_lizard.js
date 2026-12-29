@@ -100,6 +100,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
   const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
 
   // =========================================================================
   // 1. ARCHED SHIELD-SHAPED KERATINOUS UNDERSHELL & THREE SHINGLED ROCKY TIERS
@@ -160,7 +162,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else if (depthFromTop === 0) {
           // Outer weathered crag armor surface
           if (isOreVein) {
-            g.set(CX + dx, y, z, (h & 1) === 0 ? PAL.oreBright : PAL.oreSteel, 'metallic_forged');
+            g.set(CX + dx, y, z, (h & 1) === 0 ? PAL.oreBright : PAL.oreSteel, 'forged_metal');
           } else if (isOchreCrack) {
             g.set(CX + dx, y, z, h < 6 ? PAL.ochreBright : PAL.ochreMid, 1);
           } else if (isTierEdge || Math.abs(dx) >= halfW - 1) {
@@ -214,7 +216,7 @@ export function build(idOrCtx = {}, maybeCtx) {
 
           if (dy >= sp.h - 2) {
             // Crystallized metallic ore-tip crest on dorsal spines
-            g.set(CX + dx, py, curZ + dz, dy === sp.h ? PAL.oreBright : PAL.oreSteel, 'metallic_forged');
+            g.set(CX + dx, py, curZ + dz, dy === sp.h ? PAL.oreBright : PAL.oreSteel, 'forged_metal');
           } else if (dy <= 2 && (Math.abs(dx) === radX || dz === -radZ)) {
             // Ochre-red magmatic fissure at spine root
             g.set(CX + dx, py, curZ + dz, dy === 0 ? PAL.ochreBright : PAL.ochreDeep, 1);
@@ -250,7 +252,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         for (let dx = -r; dx <= r; dx += 1) {
           if (dx * dx + dz * dz > r * r + 0.5) continue;
           const col = dy === kh ? PAL.oreBright : (dy === 0 ? PAL.ochreMid : (dy > kh - 2 ? PAL.cragDust : PAL.cragDark));
-          g.set(px + dx, baseY + dy, oz + dz, col, dy === kh ? 'metallic_forged' : 1);
+          g.set(px + dx, baseY + dy, oz + dz, col, dy === kh ? 'forged_metal' : 1);
         }
       }
     }
@@ -278,7 +280,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isEdge = Math.abs(dz) === 1;
         // Inner underside strap loop
         const iy = Math.max(0, underY - 1);
-        g.set(CX + dx, iy, bz + dz, isEdge ? PAL.copperDark : PAL.copperMid, 'metallic_forged');
+        g.set(CX + dx, iy, bz + dz, isEdge ? PAL.copperDark : PAL.copperMid, 'forged_metal');
 
         // Outer top strap loop (only outside the spine ridge base |dx| >= 4)
         if (Math.abs(dx) >= 4 && Math.abs(dx) <= halfW) {
@@ -286,14 +288,14 @@ export function build(idOrCtx = {}, maybeCtx) {
           if (oy < DIM_Y) {
             const isRivet = dz === 0 && (Math.abs(dx) === 7 || Math.abs(dx) === 13 || Math.abs(dx) === halfW - 1);
             const col = isRivet ? PAL.brassRivet : (isEdge ? PAL.copperDark : PAL.copperBright);
-            g.set(CX + dx, oy, bz + dz, col, 'metallic_forged');
+            g.set(CX + dx, oy, bz + dz, col, 'forged_metal');
           }
         }
         // Vertical side clasp connecting underside & topside strap on outer flank rim
         if (Math.abs(dx) >= halfW) {
           for (let y = iy; y <= topY + 1; y += 1) {
             if (y >= 0 && y < DIM_Y) {
-              g.set(CX + dx, y, bz + dz, dz === 0 ? PAL.brassRivet : PAL.copperMid, 'metallic_forged');
+              g.set(CX + dx, y, bz + dz, dz === 0 ? PAL.brassRivet : PAL.copperMid, 'forged_metal');
             }
           }
         }
@@ -329,7 +331,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

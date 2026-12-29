@@ -4,11 +4,11 @@
  *
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c2_dish_goblet_chilled_slime_berry_parfait` (`pack_c2_culinary_tableware_feasts`):
- * - Tall fluted crystal dessert goblet (`translucent_crystal`) seated on a
- *   silver-rimmed lace doily saucer (`metallic_forged` + `glazed_ceramic`)
+ * - Tall fluted crystal dessert goblet (`glass`) seated on a
+ *   silver-rimmed lace doily saucer (`metal` + `glaze`)
  *   grounded flush at y = 0 across both LOD0 and LOD1.
  * - Layered inside with ruby-purple berry compote, translucent emerald-lime
- *   chilled slime jelly (`translucent_crystal`), and velvety whipped cream bands,
+ *   chilled slime jelly (`glass`), and velvety whipped cream bands,
  *   crowned with a spiraling whipped cream swirl, ruby-purple forest berries, a
  *   crisp rolled wafer biscuit tucked at an angle, and a long-handled forged
  *   silver dessert spoon resting on the saucer.
@@ -90,7 +90,7 @@ function buildSilverDoilySaucer(g, pal, isLod1) {
       [1, 15.2],
     ],
     pal.silverDark,
-    'metallic_forged',
+    'metal',
   );
 
   // Flared silver rim (gy = 2..3)
@@ -101,9 +101,9 @@ function buildSilverDoilySaucer(g, pal, isLod1) {
       const x = CX + dx;
       const z = CZ + dz;
       if (!inBounds(x, 3, z)) continue;
-      g.set(x, 2, z, pal.silverBright(x, 2, z), 'metallic_forged');
+      g.set(x, 2, z, pal.silverBright(x, 2, z), 'metal');
       if (r >= 15.4) {
-        g.set(x, 3, z, pal.silverBright(x, 3, z), 'metallic_forged');
+        g.set(x, 3, z, pal.silverBright(x, 3, z), 'metal');
       }
     }
   }
@@ -120,13 +120,13 @@ function buildSilverDoilySaucer(g, pal, isLod1) {
       if (isEyelet) continue;
       const x = CX + dx;
       const z = CZ + dz;
-      g.set(x, 2, z, r > 11.5 ? pal.doilyBright(x, 2, z) : pal.doilyCream(x, 2, z), 'glazed_ceramic');
+      g.set(x, 2, z, r > 11.5 ? pal.doilyBright(x, 2, z) : pal.doilyCream(x, 2, z), 'glaze');
     }
   }
 }
 
 /**
- * Sculpts the tall fluted crystal parfait goblet (`translucent_crystal`):
+ * Sculpts the tall fluted crystal parfait goblet (`glass`):
  * flared pedestal foot, slender knopped stem, and fluted tulip bowl.
  */
 function buildFlutedCrystalGoblet(g, pal, isLod1) {
@@ -145,7 +145,7 @@ function buildFlutedCrystalGoblet(g, pal, isLod1) {
     [13, 2.8],
     [14, 4.2],
   ];
-  lathe(g, CX, CZ, stemProfile, pal.crystalClear, 'translucent_crystal');
+  lathe(g, CX, CZ, stemProfile, pal.crystalClear, 'glass');
 
   // Fluted crystal tulip bowl walls (gy = 15..32)
   for (let y = 15; y <= 32; y += 1) {
@@ -164,7 +164,7 @@ function buildFlutedCrystalGoblet(g, pal, isLod1) {
         const z = CZ + dz;
         if (!inBounds(x, y, z)) continue;
         const isEdge = y >= 31 || flute > 0.2;
-        g.set(x, y, z, isEdge ? pal.crystalEdge(x, y, z) : pal.crystalClear(x, y, z), 'translucent_crystal');
+        g.set(x, y, z, isEdge ? pal.crystalEdge(x, y, z) : pal.crystalClear(x, y, z), 'glass');
       }
     }
   }
@@ -186,23 +186,23 @@ function buildParfaitLayers(g, pal, isLod1) {
         const x = CX + dx;
         const z = CZ + dz;
         if (y <= 19) {
-          // Bottom ruby-purple berry compote layer (`translucent_crystal`)
-          g.set(x, y, z, pal.compotePurple(x, y, z), 'translucent_crystal');
+          // Bottom ruby-purple berry compote layer (`glass`)
+          g.set(x, y, z, pal.compotePurple(x, y, z), 'glass');
         } else if (y <= 24) {
-          // Lower chilled emerald-lime slime jelly layer (`translucent_crystal`)
+          // Lower chilled emerald-lime slime jelly layer (`glass`)
           const shimmer = !isLod1 && ((x + y + z) % 3 === 0);
-          g.set(x, y, z, shimmer ? pal.slimeLimeBright(x, y, z) : pal.slimeEmerald(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, shimmer ? pal.slimeLimeBright(x, y, z) : pal.slimeEmerald(x, y, z), 'glass');
         } else if (y <= 27) {
-          // Mid velvety whipped cream band (`matte_voxel`)
-          g.set(x, y, z, pal.creamIvory(x, y, z), 'matte_voxel');
+          // Mid velvety whipped cream band (`plaster`)
+          g.set(x, y, z, pal.creamIvory(x, y, z), 'plaster');
         } else {
-          // Upper chilled emerald-lime slime jelly layer (`translucent_crystal`)
+          // Upper chilled emerald-lime slime jelly layer (`glass`)
           const isBerryBit = !isLod1 && y === 29 && ((x * 7 + z * 11) % 17 === 0);
           if (isBerryBit) {
-            g.set(x, y, z, pal.berryRuby(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.berryRuby(x, y, z), 'glaze');
           } else {
             const bright = (y >= 30 || ((x + z) % 2 === 0));
-            g.set(x, y, z, bright ? pal.slimeLimeBright(x, y, z) : pal.slimeEmerald(x, y, z), 'translucent_crystal');
+            g.set(x, y, z, bright ? pal.slimeLimeBright(x, y, z) : pal.slimeEmerald(x, y, z), 'glass');
           }
         }
       }
@@ -234,7 +234,7 @@ function buildCreamBerriesAndWafer(g, pal, isLod1) {
         const z = CZ + dz;
         if (!inBounds(x, y, z)) continue;
         const col = ridge > 0.25 ? pal.creamBright(x, y, z) : pal.creamIvory(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'plaster');
       }
     }
   }
@@ -260,7 +260,7 @@ function buildCreamBerriesAndWafer(g, pal, isLod1) {
           const col = b.purple
             ? (isGlint ? pal.berryPurpleBright(x, y, z) : pal.berryPurple(x, y, z))
             : (isGlint ? pal.berryRubyBright(x, y, z) : pal.berryRuby(x, y, z));
-          g.set(x, y, z, col, isGlint ? 'translucent_crystal' : 'matte_voxel');
+          g.set(x, y, z, col, isGlint ? 'glass' : 'glaze');
         }
       }
     }
@@ -272,9 +272,9 @@ function buildCreamBerriesAndWafer(g, pal, isLod1) {
     const y = 37 + (i <= 2 ? 1 : 0);
     const z = CZ + Math.round(i * 0.5);
     if (inBounds(x, y, z)) {
-      g.set(x, y, z, pal.mintLeaf(x, y, z), 'matte_voxel');
+      g.set(x, y, z, pal.mintLeaf(x, y, z), 'foliage');
       if (!isLod1 && i === 2 && inBounds(x, y, z + 1)) {
-        g.set(x, y, z + 1, pal.mintLeaf(x, y, z + 1), 'matte_voxel');
+        g.set(x, y, z + 1, pal.mintLeaf(x, y, z + 1), 'foliage');
       }
     }
   }
@@ -294,14 +294,14 @@ function buildCreamBerriesAndWafer(g, pal, isLod1) {
         if (!inBounds(x, wy, z)) continue;
         const isStripe = ((i + dx + dz) % 3 === 0);
         const col = isStripe ? pal.waferStripe(x, wy, z) : pal.waferGold(x, wy, z);
-        g.set(x, wy, z, col, 'matte_voxel');
+        g.set(x, wy, z, col, 'plaster');
       }
     }
   }
 }
 
 /**
- * Places a long-handled forged silver dessert spoon (`metallic_forged`) resting
+ * Places a long-handled forged silver dessert spoon (`metal`) resting
  * neatly along the +X edge of the saucer.
  */
 function buildSilverParfaitSpoon(g, pal, isLod1) {
@@ -314,8 +314,8 @@ function buildSilverParfaitSpoon(g, pal, isLod1) {
       const x = sx + dx;
       const z = CZ - 6 + dz;
       if (!inBounds(x, 4, z)) continue;
-      g.set(x, 3, z, pal.silverDark(x, 3, z), 'metallic_forged');
-      if (d > 0.55) g.set(x, 4, z, pal.silverBright(x, 4, z), 'metallic_forged');
+      g.set(x, 3, z, pal.silverDark(x, 3, z), 'metal');
+      if (d > 0.55) g.set(x, 4, z, pal.silverBright(x, 4, z), 'metal');
     }
   }
 
@@ -325,9 +325,9 @@ function buildSilverParfaitSpoon(g, pal, isLod1) {
     const x = sx + (dz >= 12 ? 1 : 0);
     const y = dz >= 8 ? 4 : 3;
     if (!inBounds(x, y, z)) continue;
-    g.set(x, y, z, pal.silverBright(x, y, z), 'metallic_forged');
+    g.set(x, y, z, pal.silverBright(x, y, z), 'metal');
     if (!isLod1 && dz >= 14 && inBounds(x - 1, y, z)) {
-      g.set(x - 1, y, z, pal.silverDark(x - 1, y, z), 'metallic_forged');
+      g.set(x - 1, y, z, pal.silverDark(x - 1, y, z), 'metal');
     }
   }
 }
@@ -336,6 +336,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glass'];
+  g._matIndexByKey = new Map([['glass', 1]]);
 
   const pal = {
     silverBright: paint('metal', 0xdde4ec),
@@ -351,8 +353,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     slimeEmerald: paint('glaze', 0x2ec96b),
     slimeLimeBright: paint('glaze', 0x7ef065),
 
-    creamIvory: paint('silk', 0xf5ecd9),
-    creamBright: paint('silk', 0xfffdf7),
+    creamIvory: paint('plaster', 0xf5ecd9),
+    creamBright: paint('plaster', 0xfffdf7),
 
     berryRuby: paint('glaze', 0xc91e38),
     berryRubyBright: paint('glaze', 0xf24b64),
@@ -368,7 +370,7 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 1. Silver-rimmed lace doily saucer grounded strictly flush at gy = 0
   buildSilverDoilySaucer(g, pal, isLod1);
 
-  // 2. Tall fluted crystal dessert goblet (`translucent_crystal`)
+  // 2. Tall fluted crystal dessert goblet (`glass`)
   buildFlutedCrystalGoblet(g, pal, isLod1);
 
   // 3. Layered berry compote, emerald-lime slime jelly, and cream strata
@@ -377,7 +379,7 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 4. Whipped cream swirl crown, ruby-purple berries, mint, and rolled wafer
   buildCreamBerriesAndWafer(g, pal, isLod1);
 
-  // 5. Long-handled silver dessert spoon (`metallic_forged`)
+  // 5. Long-handled silver dessert spoon (`metal`)
   buildSilverParfaitSpoon(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
@@ -451,7 +453,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['glass', 'metal', 'glaze', 'plaster', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

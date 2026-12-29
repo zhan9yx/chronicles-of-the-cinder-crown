@@ -232,8 +232,8 @@ export function build(ctx = {}) {
   // 1. GROUNDED MOSSY PEBBLE SPLASH BED & TWIN CARVED STONE PLINTHS (y = 0..15)
   // =========================================================================
   // Solid grounded river-cobble splash bed across x = 4..111, z = 4..63, y = 0..3
-  clampBox(g, 4, 0, 4, 111, 2, 63, P.soilBed);
-  clampBox(g, 8, 3, 8, 107, 3, 59, P.pebbleDark);
+  clampBox(g, 4, 0, 4, 111, 2, 63, P.soilBed, 'soil');
+  clampBox(g, 8, 3, 8, 107, 3, 59, P.pebbleDark, 'stone');
 
   // Rounded river pebbles & lush moss cushions scattered along the splash bed
   const pebbles = [
@@ -247,7 +247,7 @@ export function build(ctx = {}) {
     [54, 4, 56, 3.5, P.pebbleLight],
   ];
   for (const [px, py, pz, r, col] of pebbles) {
-    g.ellipsoid(px, py, pz, r, 1.6, r * 0.85, col);
+    g.ellipsoid(px, py, pz, r, 1.6, r * 0.85, col, 'stone');
   }
   for (const [mx, my, mz, r] of [
     [26, 4, 14, 4],
@@ -257,50 +257,50 @@ export function build(ctx = {}) {
     [14, 4, 40, 3.5],
     [104, 4, 24, 3.5],
   ]) {
-    g.ellipsoid(mx, my, mz, r, 1.8, r, P.mossDark);
-    g.ellipsoid(mx + 1, my + 1, mz, r * 0.6, 1.2, r * 0.6, P.mossLight);
+    g.ellipsoid(mx, my, mz, r, 1.8, r, P.mossDark, 'foliage');
+    g.ellipsoid(mx + 1, my + 1, mz, r * 0.6, 1.2, r * 0.6, P.mossLight, 'foliage');
   }
 
   // Twin carved bluestone sleeper plinth blocks grounded to y = 0 (y = 0..14)
   for (const [px0, px1] of [[28, 42], [82, 96]]) {
-    clampBox(g, px0, 0, 16, px1, 12, 52, P.plinthDark);
-    clampBox(g, px0 + 1, 13, 17, px1 - 1, 14, 51, P.bluestoneMid);
+    clampBox(g, px0, 0, 16, px1, 12, 52, P.plinthDark, 'ashlar');
+    clampBox(g, px0 + 1, 13, 17, px1 - 1, 14, 51, P.bluestoneMid, 'ashlar');
   }
 
   // =========================================================================
   // 2. HAND-CHISELLED BLUESTONE WATERING TROUGH (DRY CAVITY ONLY - ZERO WATER!)
   // =========================================================================
   // Monolith bluestone trough shell (x = 20..104, z = 14..54, y = 14..42)
-  clampBox(g, 20, 14, 14, 104, RIM_VY - 2, 54, P.bluestoneMid);
+  clampBox(g, 20, 14, 14, 104, RIM_VY - 2, 54, P.bluestoneMid, 'ashlar');
   // Hand-chiselled horizontal relief grooves along front & rear stone faces
   for (const gy of [20, 28, 36]) {
-    clampBox(g, 22, gy, 13, 102, gy + 1, 14, P.bluestoneRim);
-    clampBox(g, 22, gy, 54, 102, gy + 1, 55, P.bluestoneRim);
+    clampBox(g, 22, gy, 13, 102, gy + 1, 14, P.bluestoneRim, 'ashlar');
+    clampBox(g, 22, gy, 54, 102, gy + 1, 55, P.bluestoneRim, 'ashlar');
   }
   // Projecting bevelled stone rim coping (y = 40..42)
-  clampBox(g, 19, RIM_VY - 2, 13, 105, RIM_VY, 55, P.bluestoneRim);
+  clampBox(g, 19, RIM_VY - 2, 13, 105, RIM_VY, 55, P.bluestoneRim, 'ashlar');
 
   // Carve deep recessed dry-stone watering cavity (x = 27..97, z = 21..47, y = 20..42)
   g.clearBox(27, FLOOR_VY, 21, 97, RIM_VY + 2, 47);
   // Dry-stone trough bed floor (y = 19)
-  clampBox(g, 27, FLOOR_VY - 1, 21, 97, FLOOR_VY - 1, 47, P.troughBed);
+  clampBox(g, 27, FLOOR_VY - 1, 21, 97, FLOOR_VY - 1, 47, P.troughBed, 'stone');
   // Subtle carved overflow notch on east rim & damp-stone runoff streak on east outer wall
   g.clearBox(98, RIM_VY - 2, 32, 106, RIM_VY + 1, 36);
-  clampBox(g, 104, 15, 32, 105, RIM_VY - 3, 36, P.bluestoneDamp);
+  clampBox(g, 104, 15, 32, 105, RIM_VY - 3, 36, P.bluestoneDamp, 'stone');
   // Moss tuft clinging to the damp lower west corner of the trough
-  g.ellipsoid(21, 16, 52, 3.2, 2.2, 2.5, P.mossDark);
-  g.ellipsoid(21, 17, 53, 2.0, 1.5, 1.8, P.mossLight);
+  g.ellipsoid(21, 16, 52, 3.2, 2.2, 2.5, P.mossDark, 'foliage');
+  g.ellipsoid(21, 17, 53, 2.0, 1.5, 1.8, P.mossLight, 'foliage');
 
   // =========================================================================
   // 3. BAMBOO SPRING-WATER SUPPLY PIPE, TWINE BINDINGS & FORKED WOOD SUPPORT
   // =========================================================================
   // Rustic forked timber support post grounded at y = 0..65 (x = 14..18, z = 34)
-  clampBox(g, 14, 0, 32, 18, 46, 36, P.woodPost);
+  clampBox(g, 14, 0, 32, 18, 46, 36, P.woodPost, 'timber');
   // Twin forked cradle prongs rising around the bamboo pipe (y = 47..65)
-  strand(g, [[16, 46, 33], [16, 56, 28], [16, 64, 27]], P.woodPost, 1.8);
-  strand(g, [[16, 46, 35], [16, 56, 40], [16, 64, 41]], P.woodPost, 1.8);
+  strand(g, [[16, 46, 33], [16, 56, 28], [16, 64, 27]], P.woodPost, 1.8, 'timber');
+  strand(g, [[16, 46, 35], [16, 56, 40], [16, 64, 41]], P.woodPost, 1.8, 'timber');
   // Cross-brace bark cleat anchoring the fork
-  clampBox(g, 13, 44, 31, 19, 46, 37, P.woodBark);
+  clampBox(g, 13, 44, 31, 19, 46, 37, P.woodBark, 'timber');
 
   // Segmented green-and-aged bamboo spring-water supply pipe sloping from (4, 60, 34) to (34, 52, 34)
   strand(
@@ -312,26 +312,27 @@ export function build(ctx = {}) {
       [SPOUT_TIP_X, SPOUT_TIP_Y, SPOUT_TIP_Z],
     ],
     P.bambooGreen,
-    2.6
+    2.6,
+    'timber'
   );
   // Carve hollow split-bamboo pouring lip trough at the discharge end (x = 29..36)
   g.clearBox(30, SPOUT_TIP_Y, 33, 37, SPOUT_TIP_Y + 4, 35);
   // Raised pale bamboo node rings along the supply pipe
   for (const [nx, ny] of [[9, 59], [21, 56], [29, 54]]) {
-    g.ellipsoid(nx, ny, 34, 1.2, 3.2, 3.2, P.bambooNode);
+    g.ellipsoid(nx, ny, 34, 1.2, 3.2, 3.2, P.bambooNode, 'timber');
   }
   // Woven hemp twine bindings lashing the bamboo pipe tightly to the forked timber post
   for (let tx = 13; tx <= 19; tx += 2) {
-    clampBox(g, tx, 51, 30, tx + 1, 59, 38, P.twineHemp);
+    clampBox(g, tx, 51, 30, tx + 1, 59, 38, P.twineHemp, 'fabric');
   }
   // Re-ensure bamboo core peeks cleanly through twine
-  strand(g, [[12, 58, 34], [20, 56, 34]], P.bambooAged, 2.2);
+  strand(g, [[12, 58, 34], [20, 56, 34]], P.bambooAged, 2.2, 'timber');
 
   // =========================================================================
   // 4. RESTING WOODEN DIPPER LADLE ACROSS THE STONE RIM
   // =========================================================================
   // Carved cedar dipper cup resting near the north-east trough rim (x = 84..94, y = 43..48, z = 23..33)
-  clampBox(g, 84, RIM_VY + 1, 23, 94, RIM_VY + 6, 33, P.cedarLadle);
+  clampBox(g, 84, RIM_VY + 1, 23, 94, RIM_VY + 6, 33, P.cedarLadle, 'timber');
   g.clearBox(86, RIM_VY + 2, 25, 92, RIM_VY + 7, 31);
   // Slender cedar ladle handle extending across the north stone rim (z = 12..23)
   strand(
@@ -342,7 +343,8 @@ export function build(ctx = {}) {
       [78, RIM_VY + 2, 12],
     ],
     P.cedarDark,
-    1.2
+    1.2,
+    'timber'
   );
 
   const kineticParts = Object.freeze([]);

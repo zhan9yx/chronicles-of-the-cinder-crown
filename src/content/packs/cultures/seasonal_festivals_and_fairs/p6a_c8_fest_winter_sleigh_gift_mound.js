@@ -78,16 +78,16 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-function addGiftBox(g, x0, y0, z0, x1, y1, z1, wrapMat, ribbonMat) {
-  g.box(x0, y0, z0, x1, y1, z1, wrapMat);
+function addGiftBox(g, x0, y0, z0, x1, y1, z1, wrapMat, ribbonMat, wrapKey = 'silk', ribbonKey = 'silk') {
+  g.box(x0, y0, z0, x1, y1, z1, wrapMat, wrapKey);
   const mx = Math.floor((x0 + x1) * 0.5);
   const mz = Math.floor((z0 + z1) * 0.5);
   // Crossed festive ribbon bands
-  g.box(mx - 1, y0, z0, mx, y1 + 1, z1, ribbonMat);
-  g.box(x0, y0, mz - 1, x1, y1 + 1, mz, ribbonMat);
+  g.box(mx - 1, y0, z0, mx, y1 + 1, z1, ribbonMat, ribbonKey);
+  g.box(x0, y0, mz - 1, x1, y1 + 1, mz, ribbonMat, ribbonKey);
   // Top bow knot
-  g.box(mx - 2, y1 + 1, mz - 1, mx + 1, y1 + 2, mz, ribbonMat);
-  g.box(mx - 1, y1 + 1, mz - 2, mx, y1 + 2, mz + 1, ribbonMat);
+  g.box(mx - 2, y1 + 1, mz - 1, mx + 1, y1 + 2, mz, ribbonMat, ribbonKey);
+  g.box(mx - 1, y1 + 1, mz - 2, mx, y1 + 2, mz + 1, ribbonMat, ribbonKey);
 }
 
 export function buildWinterSleighGiftMound(idOrCtx = ASSET_ID, maybeCtx = {}) {
@@ -128,7 +128,7 @@ export function buildWinterSleighGiftMound(idOrCtx = ASSET_ID, maybeCtx = {}) {
     for (let dx = -35; dx <= 35; dx += 1) {
       const n = (dx * dx) / (35 * 35) + (dz * dz) / (22 * 22);
       if (n > 1.0) continue;
-      g.box(CX + dx, 0, CZ + dz, CX + dx, n < 0.75 ? 2 : 1, CZ + dz, n > 0.85 ? snowShadow : snowBase);
+      g.box(CX + dx, 0, CZ + dz, CX + dx, n < 0.75 ? 2 : 1, CZ + dz, n > 0.85 ? snowShadow : snowBase, 'snow');
     }
   }
 
@@ -138,8 +138,8 @@ export function buildWinterSleighGiftMound(idOrCtx = ASSET_ID, maybeCtx = {}) {
     g.box(CX - 28, 2, rz - 1, CX + 24, 4, rz + 1, ironRunner, 'forged_metal');
     // Upward curved front prow curl (+X)
     g.box(CX + 25, 3, rz - 1, CX + 28, 6, rz + 1, ironRunner, 'forged_metal');
-    g.box(CX + 29, 6, rz - 1, CX + 31, 12, rz + 1, brassGilt, 'forged_metal');
-    g.box(CX + 27, 12, rz - 1, CX + 30, 15, rz + 1, brassGilt, 'forged_metal');
+    g.box(CX + 29, 6, rz - 1, CX + 31, 12, rz + 1, brassGilt, 'brass');
+    g.box(CX + 27, 12, rz - 1, CX + 30, 15, rz + 1, brassGilt, 'brass');
     // Vertical runner stanchions supporting sleigh chassis
     for (const sx of [CX - 22, CX - 6, CX + 10, CX + 20]) {
       g.box(sx - 1, 5, rz - 1, sx + 1, 11, rz + 1, ironRunner, 'forged_metal');
@@ -147,40 +147,40 @@ export function buildWinterSleighGiftMound(idOrCtx = ASSET_ID, maybeCtx = {}) {
   }
   // Cross tie-bars connecting left & right runners
   for (const sx of [CX - 22, CX - 6, CX + 10, CX + 20]) {
-    g.box(sx - 1, 9, CZ - 14, sx + 1, 10, CZ + 14, oakDeck);
+    g.box(sx - 1, 9, CZ - 14, sx + 1, 10, CZ + 14, oakDeck, 'timber');
   }
 
   // 3. Crimson-lacquered carved wooden sleigh body (y = 11..26)
   // Solid oak cargo deck floor
-  g.box(CX - 26, 11, CZ - 15, CX + 22, 13, CZ + 15, oakDeck);
+  g.box(CX - 26, 11, CZ - 15, CX + 22, 13, CZ + 15, oakDeck, 'timber');
   // Left & right crimson side panels with gilded top rails
   for (const sz of [CZ - 16, CZ + 14]) {
-    g.box(CX - 26, 12, sz, CX + 22, 23, sz + 2, sleighRed);
-    g.box(CX - 27, 23, sz, CX + 23, 25, sz + 2, brassGilt, 'forged_metal');
+    g.box(CX - 26, 12, sz, CX + 22, 23, sz + 2, sleighRed, 'timber');
+    g.box(CX - 27, 23, sz, CX + 23, 25, sz + 2, brassGilt, 'brass');
     if (isHighDetail) {
-      g.box(CX - 24, 15, sz, CX + 20, 16, sz + 2, sleighDark);
+      g.box(CX - 24, 15, sz, CX + 20, 16, sz + 2, sleighDark, 'timber');
     }
   }
   // High curved rear backrest (-X)
-  g.box(CX - 27, 12, CZ - 16, CX - 24, 29, CZ + 16, sleighRed);
-  g.box(CX - 28, 29, CZ - 16, CX - 23, 31, CZ + 16, brassGilt, 'forged_metal');
+  g.box(CX - 27, 12, CZ - 16, CX - 24, 29, CZ + 16, sleighRed, 'timber');
+  g.box(CX - 28, 29, CZ - 16, CX - 23, 31, CZ + 16, brassGilt, 'brass');
   // Curved front dashboard (+X)
-  g.box(CX + 21, 12, CZ - 16, CX + 24, 24, CZ + 16, sleighRed);
-  g.box(CX + 23, 24, CZ - 16, CX + 26, 26, CZ + 16, brassGilt, 'forged_metal');
+  g.box(CX + 21, 12, CZ - 16, CX + 24, 24, CZ + 16, sleighRed, 'timber');
+  g.box(CX + 23, 24, CZ - 16, CX + 26, 26, CZ + 16, brassGilt, 'brass');
 
   // 4. Stepped festive gift box mound piled inside sleigh bed (y = 14..48)
   // Lower layer of large parcels & woven wicker crate
-  addGiftBox(g, CX - 22, 14, CZ - 12, CX - 8, 28, CZ + 1, wrapGreen, ribbonGold);
-  addGiftBox(g, CX - 21, 14, CZ + 3, CX - 9, 26, CZ + 12, wrapBlue, wrapCream);
-  addGiftBox(g, CX - 6, 14, CZ - 12, CX + 8, 27, CZ + 2, wrapCream, ribbonRed);
-  g.box(CX + 10, 14, CZ - 11, CX + 20, 25, CZ + 1, wicker);
-  addGiftBox(g, CX - 4, 14, CZ + 4, CX + 14, 26, CZ + 13, wrapPlum, ribbonGold);
+  addGiftBox(g, CX - 22, 14, CZ - 12, CX - 8, 28, CZ + 1, wrapGreen, ribbonGold, 'silk', 'brass');
+  addGiftBox(g, CX - 21, 14, CZ + 3, CX - 9, 26, CZ + 12, wrapBlue, wrapCream, 'silk', 'silk');
+  addGiftBox(g, CX - 6, 14, CZ - 12, CX + 8, 27, CZ + 2, wrapCream, ribbonRed, 'silk', 'silk');
+  g.box(CX + 10, 14, CZ - 11, CX + 20, 25, CZ + 1, wicker, 'thatch');
+  addGiftBox(g, CX - 4, 14, CZ + 4, CX + 14, 26, CZ + 13, wrapPlum, ribbonGold, 'silk', 'brass');
 
   // Upper stacked gift boxes rising above the gilded sleigh rails
-  addGiftBox(g, CX - 18, 29, CZ - 9, CX - 5, 39, CZ + 4, sleighRed, ribbonGold);
-  addGiftBox(g, CX - 3, 28, CZ - 8, CX + 9, 37, CZ + 5, wrapBlue, ribbonGold);
+  addGiftBox(g, CX - 18, 29, CZ - 9, CX - 5, 39, CZ + 4, sleighRed, ribbonGold, 'silk', 'brass');
+  addGiftBox(g, CX - 3, 28, CZ - 8, CX + 9, 37, CZ + 5, wrapBlue, ribbonGold, 'silk', 'brass');
   if (isHighDetail) {
-    addGiftBox(g, CX - 12, 40, CZ - 6, CX - 2, 47, CZ + 3, wrapGreen, ribbonRed);
+    addGiftBox(g, CX - 12, 40, CZ - 6, CX - 2, 47, CZ + 3, wrapGreen, ribbonRed, 'silk', 'silk');
   }
 
   ctx?.inspectGrid?.(g, 'root');

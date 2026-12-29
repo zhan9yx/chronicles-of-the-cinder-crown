@@ -40,9 +40,11 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'forged_metal';
+const MAT_BONE = 'plaster';
+const MAT_SHAGREEN = 'scale';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'ice';
 const MAT_RUNE = 'emissive_rune';
 
 // 19 阶雪泉寒钢、铁棘枪铁、冰石英晶核、北境狼骨与炭灰鲨鱼皮色板（全整数 RGB）
@@ -155,7 +157,7 @@ function buildClawedFrostPommel(g, cx, cz) {
         } else if (dx > 0.78 && y >= 5 && y <= 8 && Math.abs(z - cz) <= 1) {
           // 两侧苍白狼骨嵌片
           col = y === 6 || y === 7 ? PAL.boneBright : PAL.boneMid;
-          mat = MAT_SOLID;
+          mat = MAT_BONE;
         } else if (dx + dz > 1.25) {
           col = PAL.gunmetalBright;
         } else {
@@ -221,7 +223,7 @@ function buildShagreenGrip(g, cx, cz) {
           if (spiral === 0) col = PAL.cordBlack;
           else if (pebble <= 1) col = PAL.shagreenDark;
           else if (pebble >= 6) col = PAL.shagreenLight;
-          setV(g, x, y, z, col, MAT_SOLID);
+          setV(g, x, y, z, col, spiral === 0 ? MAT_FORGED : MAT_SHAGREEN);
         }
       }
     }
@@ -312,7 +314,7 @@ function buildWolfFangCrossguard(g, cx, cz) {
       0.65,
       0.65,
       (x, y, z, t) => (t > 0.65 ? PAL.boneBright : (t > 0.25 ? PAL.boneMid : PAL.boneShadow)),
-      MAT_SOLID,
+      MAT_BONE,
       16
     );
 
@@ -329,7 +331,7 @@ function buildWolfFangCrossguard(g, cx, cz) {
       0.6,
       0.6,
       (x, y, z, t) => (t > 0.6 ? PAL.boneBright : (t > 0.25 ? PAL.boneMid : PAL.boneShadow)),
-      MAT_SOLID,
+      MAT_BONE,
       14
     );
   }
@@ -456,6 +458,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = _w7CraftPaint(grid(48, 160, 16, VS));
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
   const cx = 24;
   const cz = 8;
 
@@ -488,7 +492,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

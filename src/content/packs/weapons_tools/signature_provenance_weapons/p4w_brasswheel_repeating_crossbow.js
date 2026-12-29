@@ -39,8 +39,12 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'timber';
+const MAT_LEATHER = 'fur';
+const MAT_BRASS = 'brass';
+const MAT_FORGED = 'forged_metal';
+const MAT_FEATHER = 'feather';
+const MAT_SILK = 'silk';
 
 // 22 阶胡桃木、红木箭匣、发条黄铜、红铜棘爪、弹簧钢、鞍革与弩箭色板（全整数 RGB）
 const PAL = Object.freeze({
@@ -133,7 +137,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // 网格尺寸：X=62 (0.775m), Y=30 (0.375m), Z=82 (1.025m)
-  const g = _w7CraftPaint(grid(62, 30, 82, VS));
+  const rawG = grid(62, 30, 82, VS);
+  rawG.materialKeys = ['timber'];
+  rawG._matIndexByKey = new Map([['timber', 1]]);
+  const g = _w7CraftPaint(rawG, 'timber');
   const cx = 31;
 
   // ---------------------------------------------------------------------------
@@ -144,8 +151,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (let dx = -3; dx <= 3; dx += 1) {
       if (Math.abs(dx) === 3 && (y === 0 || y === 13)) continue;
       const bCol = y === 0 || y === 13 ? PAL.brassHighlight : Math.abs(dx) === 3 ? PAL.brassBright : PAL.brassDark;
-      setSafe(g, cx + dx, y, 2, bCol, MAT_FORGED);
-      setSafe(g, cx + dx, y, 3, PAL.brassMid, MAT_FORGED);
+      setSafe(g, cx + dx, y, 2, bCol, MAT_BRASS);
+      setSafe(g, cx + dx, y, 3, PAL.brassMid, MAT_BRASS);
     }
   }
 
@@ -161,7 +168,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (Math.abs(dx) === hw && (y === yBot || y === yTop)) continue;
         if (isGripWrap) {
           const col = ((y + z) & 1) === 0 ? PAL.leatherDark : PAL.walnutVoid;
-          setSafe(g, cx + dx, y, z, col, MAT_SOLID);
+          setSafe(g, cx + dx, y, z, col, MAT_LEATHER);
         } else {
           const grain = Math.sin(z * 0.35 + y * 0.7) > 0.35;
           const col = grain ? PAL.walnutGrain : ((z + y) & 3) === 0 ? PAL.walnutDark : PAL.walnutMid;
@@ -187,7 +194,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const onSidePlate = Math.abs(dx) === hw && z >= 26 && z <= 48 && y >= 9 && y <= 12;
         if (onSidePlate) {
           const isRivet = (y === 9 || y === 12) && z % 5 === 0;
-          setSafe(g, cx + dx, y, z, isRivet ? PAL.copperBright : y === 12 ? PAL.brassBright : PAL.brassMid, MAT_FORGED);
+          setSafe(g, cx + dx, y, z, isRivet ? PAL.copperBright : y === 12 ? PAL.brassBright : PAL.brassMid, MAT_BRASS);
           continue;
         }
         // 弩头箍铁（z = 61..67）
@@ -215,7 +222,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     ],
     1.15,
     (x, y) => (y <= 1 ? PAL.brassDark : y >= 5 ? PAL.brassBright : PAL.brassMid),
-    MAT_FORGED
+    MAT_BRASS
   );
   // 扳机舌片
   fillTube(
@@ -226,7 +233,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     ],
     0.85,
     PAL.copperBright,
-    MAT_FORGED
+    MAT_BRASS
   );
 
   // ---------------------------------------------------------------------------
@@ -251,9 +258,9 @@ export function build(idOrCtx = {}, maybeCtx) {
           if ((y === 17 || y === 19 || y === 21) && ax <= 1) {
             if (ax === 0) {
               const col = z >= 47 ? PAL.steelBright : z <= 33 ? PAL.fletchCrimson : PAL.boltShaft;
-              setSafe(g, cx + dx, y, z, col, z >= 47 ? MAT_FORGED : MAT_SOLID);
+              setSafe(g, cx + dx, y, z, col, z >= 47 ? MAT_FORGED : z <= 33 ? MAT_FEATHER : MAT_SOLID);
             } else if (z <= 34 && z >= 30) {
-              setSafe(g, cx + dx, y, z, PAL.fletchCrimson, MAT_SOLID);
+              setSafe(g, cx + dx, y, z, PAL.fletchCrimson, MAT_FEATHER);
             }
           }
           continue;
@@ -263,7 +270,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const isCorner = (z === 28 || z === 52) && (y === 14 || y === 24);
           const isBrassTrim = isCorner || (ax === 3 && (z === 28 || z === 52 || y === 14 || y === 24));
           if (isBrassTrim) {
-            setSafe(g, cx + dx, y, z, y === 24 ? PAL.brassHighlight : PAL.brassMid, MAT_FORGED);
+            setSafe(g, cx + dx, y, z, y === 24 ? PAL.brassHighlight : PAL.brassMid, MAT_BRASS);
           } else {
             const mCol = ((z + y) & 3) === 0 ? PAL.mahoganyDark : y >= 22 ? PAL.mahoganyBright : PAL.mahoganyMid;
             setSafe(g, cx + dx, y, z, mCol, MAT_SOLID);
@@ -277,9 +284,9 @@ export function build(idOrCtx = {}, maybeCtx) {
   }
   // 箭匣顶盖黄铜准星与推压锁扣（y = 25）
   for (let z = 36; z <= 44; z += 1) {
-    setSafe(g, cx, 25, z, z === 40 ? PAL.brassHighlight : PAL.brassMid, MAT_FORGED);
+    setSafe(g, cx, 25, z, z === 40 ? PAL.brassHighlight : PAL.brassMid, MAT_BRASS);
   }
-  setSafe(g, cx, 25, 51, PAL.copperBright, MAT_FORGED);
+  setSafe(g, cx, 25, 51, PAL.copperBright, MAT_BRASS);
 
   // ---------------------------------------------------------------------------
   // 3. 双侧十二齿发条黄铜棘轮与上弦摇柄（x = cx ± 4..6, 中心 y = 14, z = 34）
@@ -288,7 +295,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const gearZ = 34;
   // 贯通左右齿轮的精钢主轴
   for (let dx = -6; dx <= 6; dx += 1) {
-    setSafe(g, cx + dx, gearY, gearZ, Math.abs(dx) >= 5 ? PAL.copperBright : PAL.steelBright, MAT_FORGED);
+    setSafe(g, cx + dx, gearY, gearZ, Math.abs(dx) >= 5 ? PAL.copperBright : PAL.steelBright, Math.abs(dx) >= 5 ? MAT_BRASS : MAT_FORGED);
   }
   for (const side of [-1, 1]) {
     const gx = cx + side * 5;
@@ -312,15 +319,15 @@ export function build(idOrCtx = {}, maybeCtx) {
           : isRim
           ? PAL.brassBright
           : PAL.brassDark;
-        setSafe(g, gx, gearY + dy, gearZ + dz, col, MAT_FORGED);
+        setSafe(g, gx, gearY + dy, gearZ + dz, col, MAT_BRASS);
         // 齿轮轮毂加厚 1 格紧贴机匣侧壁确保刚性连接
         if (isHub) {
-          setSafe(g, gx - side, gearY + dy, gearZ + dz, PAL.brassDark, MAT_FORGED);
+          setSafe(g, gx - side, gearY + dy, gearZ + dz, PAL.brassDark, MAT_BRASS);
         }
       }
     }
     // 棘轮上方红铜止回棘爪
-    fillLine(g, gx, gearY + 5, gearZ + 4, gx, gearY + 3, gearZ + 7, PAL.copperMid, MAT_FORGED);
+    fillLine(g, gx, gearY + 5, gearZ + 4, gx, gearY + 3, gearZ + 7, PAL.copperMid, MAT_BRASS);
   }
   // 右侧（+x）外展黄铜上弦摇臂与胡桃木摇把
   fillTube(
@@ -332,7 +339,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     ],
     (seg, t) => (seg === 0 ? 1.05 : 1.2),
     (x, y, z, seg) => (seg === 1 ? PAL.walnutMid : PAL.brassBright),
-    (x, y, z, seg) => (seg === 1 ? MAT_SOLID : MAT_FORGED)
+    (x, y, z, seg) => (seg === 1 ? MAT_SOLID : MAT_BRASS)
   );
 
   // ---------------------------------------------------------------------------
@@ -343,7 +350,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (let y = 9; y <= 14; y += 1) {
       for (let dx = -4; dx <= 4; dx += 1) {
         if (y === 14 && Math.abs(dx) <= 1) continue; // 留出上膛箭槽
-        setSafe(g, cx + dx, y, z, (z === 61 || z === 65) ? PAL.brassBright : PAL.brassDark, MAT_FORGED);
+        setSafe(g, cx + dx, y, z, (z === 61 || z === 65) ? PAL.brassBright : PAL.brassDark, MAT_BRASS);
       }
     }
   }
@@ -371,7 +378,10 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (Math.abs(u - 0.5) < 0.05) return PAL.brassMid; // 中段黄铜防裂箍
         return y >= 13 ? PAL.steelBright : y <= 10 ? PAL.steelShadow : PAL.steelMid;
       },
-      MAT_FORGED
+      (x, y, z, seg, t) => {
+        const u = (seg + t) / 16;
+        return (u > 0.92 || Math.abs(u - 0.5) < 0.05) ? MAT_BRASS : MAT_FORGED;
+      }
     );
   }
 
@@ -389,14 +399,14 @@ export function build(idOrCtx = {}, maybeCtx) {
     ],
     1.1,
     (x, y, z) => (z >= 76 ? PAL.brassMid : y >= 10 ? PAL.steelBright : PAL.steelDark),
-    MAT_FORGED
+    (x, y, z) => (z >= 76 ? MAT_BRASS : MAT_FORGED)
   );
 
   // ---------------------------------------------------------------------------
   // 5. 紧绷绞合弓弦（双弓梢 -> 机匣挂弦槽）与上膛待发钢簇弩箭
   // ---------------------------------------------------------------------------
-  fillLine(g, cx - 28, 12, 48, cx, 13, 34, (x, y, z) => ((x & 1) === 0 ? PAL.stringCream : PAL.steelMid), MAT_SOLID);
-  fillLine(g, cx + 28, 12, 48, cx, 13, 34, (x, y, z) => ((x & 1) === 0 ? PAL.stringCream : PAL.steelMid), MAT_SOLID);
+  fillLine(g, cx - 28, 12, 48, cx, 13, 34, (x, y, z) => ((x & 1) === 0 ? PAL.stringCream : PAL.steelMid), MAT_SILK);
+  fillLine(g, cx + 28, 12, 48, cx, 13, 34, (x, y, z) => ((x & 1) === 0 ? PAL.stringCream : PAL.steelMid), MAT_SILK);
 
   // 箭槽中已上膛的钢簇弩箭（z = 35..70, y = 13..14）
   for (let z = 35; z <= 70; z += 1) {
@@ -408,7 +418,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         setSafe(g, cx + 1, 13, z, PAL.steelMid, MAT_FORGED);
       }
     } else {
-      setSafe(g, cx, 13, z, z <= 39 ? PAL.fletchCrimson : PAL.boltShaft, MAT_SOLID);
+      setSafe(g, cx, 13, z, z <= 39 ? PAL.fletchCrimson : PAL.boltShaft, z <= 39 ? MAT_FEATHER : MAT_SOLID);
     }
   }
 
@@ -431,7 +441,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

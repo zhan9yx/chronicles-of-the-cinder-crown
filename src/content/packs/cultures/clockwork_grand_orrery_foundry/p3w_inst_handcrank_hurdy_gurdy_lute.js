@@ -79,7 +79,7 @@ function addBrassGear(g, x0, x1, cy, cz, rOuter, rInner, teeth, colRim, colHub) 
         const pz = cz + dz;
         if (py >= 1 && py < g.dimY && pz >= 0 && pz < g.dimZ) {
           const col = inHub || dist > rOuter ? colHub : colRim;
-          clampBox(g, x0, py, pz, x1, py, pz, col, 'metallic_forged');
+          clampBox(g, x0, py, pz, x1, py, pz, col, 'brass');
         }
       }
     }
@@ -92,24 +92,26 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const P = {
-    // Deep walnut ribbed lute bowl & carved neck (`matte_voxel`)
+    // Deep walnut ribbed lute bowl & carved neck (`timber`)
     walnutDeep: coarsePaint('timber', 0x2e1a10, 3),
     walnutMid: coarsePaint('timber', 0x4d2c1b, 3),
     walnutWarm: coarsePaint('timber', 0x6e4128, 3),
     rosewood: coarsePaint('timber', 0x632218, 3),
-    // Spruce soundboard, rosin wheel & celestial indigo enamel (`matte_voxel`)
+    // Spruce soundboard, rosin wheel & celestial indigo enamel (`timber` / `glaze`)
     spruceWarm: coarsePaint('timber', 0xc79552, 3),
     sprucePale: coarsePaint('timber', 0xdeb172, 3),
     rosinCream: 0xf0e0bc,
     enamelIndigo: 0x1b335c,
     ebonyDark: 0x1a1615,
     cavityBlack: 0x0f0c0a,
-    // Ivory tangent keys & nut (`matte_voxel`)
+    // Ivory tangent keys & nut (`plaster`)
     ivoryLight: 0xf6f1e4,
     ivoryWarm: 0xe0d6be,
-    // Burnished brass, copper rivets & steel strings (`metallic_forged`)
+    // Burnished brass, copper rivets & steel strings (`brass` / `iron`)
     brassDark: 0x78551d,
     brassMid: coarsePaint('metal', 0xc79638, 3),
     brassBright: 0xf2d67c,
@@ -147,20 +149,20 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (y === 17) {
           // Spruce soundboard bordered by brass meridian rim & indigo celestial ring
           if (isRim) {
-            g.set(x, y, z, P.brassMid, 'metallic_forged');
+            g.set(x, y, z, P.brassMid, 'brass');
           } else if (ell > 0.80) {
-            g.set(x, y, z, (x + z) % 3 === 0 ? P.brassBright : P.enamelIndigo, (x + z) % 3 === 0 ? 'metallic_forged' : 1);
+            g.set(x, y, z, (x + z) % 3 === 0 ? P.brassBright : P.enamelIndigo, (x + z) % 3 === 0 ? 'brass' : 'glaze');
           } else {
-            g.set(x, y, z, (x + z) % 5 === 0 ? P.sprucePale : P.spruceWarm);
+            g.set(x, y, z, (x + z) % 5 === 0 ? P.sprucePale : P.spruceWarm, 'timber');
           }
         } else if (isBrassMeridian) {
           const isRivet = (y + z) % 5 === 0;
-          g.set(x, y, z, isRivet ? P.copperRivet : P.brassMid, 'metallic_forged');
+          g.set(x, y, z, isRivet ? P.copperRivet : P.brassMid, 'brass');
         } else {
           // Ribbed deep-walnut lute staves alternating dark & warm walnut strips
           const stave = Math.abs(Math.round(Math.atan2(dz, x - bowlCX) * 6)) % 2;
           const col = y === yBottom ? P.walnutDeep : stave === 0 ? P.walnutMid : P.walnutWarm;
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, 'timber');
         }
       }
     }
@@ -176,14 +178,14 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (d <= 0.78) {
           g.clear(shX + dx, 17, shZ + dz);
           g.clear(shX + dx, 16, shZ + dz);
-          g.set(shX + dx, 15, shZ + dz, P.cavityBlack);
+          g.set(shX + dx, 15, shZ + dz, P.cavityBlack, 'timber');
         } else if (d <= 1.05) {
-          g.set(shX + dx, 17, shZ + dz, P.brassBright, 'metallic_forged');
+          g.set(shX + dx, 17, shZ + dz, P.brassBright, 'brass');
         }
       }
     }
-    clampBox(g, shX - 2, 16, shZ, shX + 2, 16, shZ, P.brassMid, 'metallic_forged');
-    clampBox(g, shX, 16, shZ - 2, shX, 16, shZ + 2, P.brassMid, 'metallic_forged');
+    clampBox(g, shX - 2, 16, shZ, shX + 2, 16, shZ, P.brassMid, 'brass');
+    clampBox(g, shX, 16, shZ - 2, shX, 16, shZ + 2, P.brassMid, 'brass');
   }
 
   // =========================================================================
@@ -196,7 +198,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const d = Math.hypot(dx, dy);
       if (d <= 6.8) {
         const wCol = d > 5.4 ? P.rosinCream : d > 3.2 ? P.spruceWarm : P.brassMid;
-        const wMat = d <= 3.2 ? 'metallic_forged' : 1;
+        const wMat = d <= 3.2 ? 'brass' : 'timber';
         clampBox(g, wheelX + dx, 17 + dy, CZ - 2, wheelX + dx, 17 + dy, CZ + 2, wCol, wMat);
       }
     }
@@ -208,7 +210,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const ang = Math.atan2(dy, dx);
       const tooth = Math.cos(ang * 14) > 0.2 ? 1.1 : 0;
       if (d <= 6.8 + tooth && d >= 4.2) {
-        g.set(wheelX + dx, 17 + dy, CZ - 3, d > 6.5 ? P.brassBright : P.brassMid, 'metallic_forged');
+        g.set(wheelX + dx, 17 + dy, CZ - 3, d > 6.5 ? P.brassBright : P.brassMid, 'brass');
       }
     }
   }
@@ -221,11 +223,11 @@ export function build(idOrCtx = {}, maybeCtx) {
     const ay = Math.round(17 + Math.sin(ang) * 15.5);
     const isTick = i % 4 === 0;
     const col = isTick ? P.brassBright : P.brassMid;
-    clampBox(g, ax, ay, CZ - 5, ax, ay + 1, CZ - 4, col, 'metallic_forged');
-    clampBox(g, ax, ay, CZ + 4, ax, ay + 1, CZ + 5, col, 'metallic_forged');
+    clampBox(g, ax, ay, CZ - 5, ax, ay + 1, CZ - 4, col, 'brass');
+    clampBox(g, ax, ay, CZ + 4, ax, ay + 1, CZ + 5, col, 'brass');
     if (isTick) {
       // Transverse celestial degree tie-bars & graduation ticks
-      clampBox(g, ax, ay + 1, CZ - 4, ax, ay + 1, CZ + 4, P.brassDark, 'metallic_forged');
+      clampBox(g, ax, ay + 1, CZ - 4, ax, ay + 1, CZ + 4, P.brassDark, 'brass');
     }
   }
   // Secondary inclined brass ecliptic ring crossing at the zenith (`y = 32..34`)
@@ -234,37 +236,37 @@ export function build(idOrCtx = {}, maybeCtx) {
     const az = Math.round(CZ + Math.cos(ang) * 10.5);
     const ay = Math.round(17 + Math.sin(ang) * 15.0);
     const ax = Math.round(wheelX + Math.cos(ang) * 3.5);
-    clampBox(g, ax - 1, ay, az, ax, ay, az, i % 3 === 0 ? P.brassBright : P.brassMid, 'metallic_forged');
+    clampBox(g, ax - 1, ay, az, ax, ay, az, i % 3 === 0 ? P.brassBright : P.brassMid, 'brass');
   }
-  // Zenith star-compass pip & miniature orbiting brass planet bead (`emissive_rune` + `metallic_forged`)
-  clampBox(g, wheelX - 1, 33, CZ - 1, wheelX + 1, 34, CZ + 1, P.brassBright, 'metallic_forged');
+  // Zenith star-compass pip & miniature orbiting brass planet bead (`emissive_rune` + `brass`)
+  clampBox(g, wheelX - 1, 33, CZ - 1, wheelX + 1, 34, CZ + 1, P.brassBright, 'brass');
   g.set(wheelX, 34, CZ, P.starBright, 'emissive_rune');
-  clampBox(g, wheelX - 9, 27, CZ + 4, wheelX - 8, 28, CZ + 5, P.copperRivet, 'metallic_forged');
+  clampBox(g, wheelX - 9, 27, CZ + 4, wheelX - 8, 28, CZ + 5, P.copperRivet, 'brass');
 
   // =========================================================================
   // 3. CARVED 4-STRING LUTE NECK, IVORY KEY RANK & ANGLED PEGBOX (x = 4..62)
   // =========================================================================
   // Sculpted walnut neck & brass filigree edge trim (`x = 20..58, y = 12..19`)
-  clampBox(g, 20, 12, CZ - 5, 58, 18, CZ + 5, P.walnutMid);
-  clampBox(g, 20, 12, CZ - 5, 58, 13, CZ + 5, P.walnutDeep);
-  clampBox(g, 22, 18, CZ - 5, 56, 19, CZ - 4, P.brassMid, 'metallic_forged');
-  clampBox(g, 22, 18, CZ + 4, 56, 19, CZ + 5, P.brassMid, 'metallic_forged');
+  clampBox(g, 20, 12, CZ - 5, 58, 18, CZ + 5, P.walnutMid, 'timber');
+  clampBox(g, 20, 12, CZ - 5, 58, 13, CZ + 5, P.walnutDeep, 'timber');
+  clampBox(g, 22, 18, CZ - 5, 56, 19, CZ - 4, P.brassMid, 'brass');
+  clampBox(g, 22, 18, CZ + 4, 56, 19, CZ + 5, P.brassMid, 'brass');
   // Star-compass rune inlay at the neck-to-body join (`x = 55`)
   g.set(55, 19, CZ, P.starCyan, 'emissive_rune');
 
   // Integrated walnut & brass tangent keybox rail (`x = 24..60, y = 18..24, z = CZ-5..CZ+5`)
-  clampBox(g, 24, 19, CZ - 5, 60, 23, CZ + 5, P.walnutWarm);
-  clampBox(g, 26, 23, CZ - 4, 58, 24, CZ + 4, P.enamelIndigo);
-  clampBox(g, 25, 24, CZ - 5, 59, 24, CZ - 4, P.brassBright, 'metallic_forged');
-  clampBox(g, 25, 24, CZ + 4, 59, 24, CZ + 5, P.brassBright, 'metallic_forged');
+  clampBox(g, 24, 19, CZ - 5, 60, 23, CZ + 5, P.walnutWarm, 'timber');
+  clampBox(g, 26, 23, CZ - 4, 58, 24, CZ + 4, P.enamelIndigo, 'glaze');
+  clampBox(g, 25, 24, CZ - 5, 59, 24, CZ - 4, P.brassBright, 'brass');
+  clampBox(g, 25, 24, CZ + 4, 59, 24, CZ + 5, P.brassBright, 'brass');
 
   // Crisp ivory tangent key rank protruding cleanly along the +Z playing edge (`x = 26..58`)
   for (let k = 0; k < 10; k += 1) {
     const kx = 26 + k * 3;
-    clampBox(g, kx, 19, CZ + 5, kx + 1, 21, CZ + 9, P.ivoryLight);
-    clampBox(g, kx, 19, CZ + 8, kx + 1, 20, CZ + 9, P.ivoryWarm);
+    clampBox(g, kx, 19, CZ + 5, kx + 1, 21, CZ + 9, P.ivoryLight, 'plaster');
+    clampBox(g, kx, 19, CZ + 8, kx + 1, 20, CZ + 9, P.ivoryWarm, 'plaster');
     if (k % 3 !== 2 && k < 9) {
-      clampBox(g, kx + 1, 22, CZ + 5, kx + 2, 23, CZ + 8, P.ebonyDark);
+      clampBox(g, kx + 1, 22, CZ + 5, kx + 2, 23, CZ + 8, P.ebonyDark, 'timber');
     }
   }
 
@@ -272,52 +274,52 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (let x = 4; x <= 20; x += 1) {
     const t = (20 - x) / 16; // 0 at nut -> 1 at scroll tip
     const py = Math.round(15 - t * 6.0);
-    clampBox(g, x, py, CZ - 4, x, py + 4, CZ + 4, x % 4 === 0 ? P.walnutWarm : P.walnutDeep);
-    clampBox(g, x, py + 4, CZ - 4, x, py + 4, CZ - 3, P.brassMid, 'metallic_forged');
-    clampBox(g, x, py + 4, CZ + 3, x, py + 4, CZ + 4, P.brassMid, 'metallic_forged');
+    clampBox(g, x, py, CZ - 4, x, py + 4, CZ + 4, x % 4 === 0 ? P.walnutWarm : P.walnutDeep, 'timber');
+    clampBox(g, x, py + 4, CZ - 4, x, py + 4, CZ - 3, P.brassMid, 'brass');
+    clampBox(g, x, py + 4, CZ + 3, x, py + 4, CZ + 4, P.brassMid, 'brass');
   }
   // 4 carved ebony & brass-collared lute tuning pegs (`x = 8, 12, 16`)
   for (let p = 0; p < 2; p += 1) {
     const px = 9 + p * 5;
     const py = Math.round(15 - ((20 - px) / 16) * 6.0) + 2;
     // -Z pegs
-    clampBox(g, px, py, CZ - 9, px + 1, py + 1, CZ - 4, P.ebonyDark);
-    clampBox(g, px, py, CZ - 5, px + 1, py + 1, CZ - 4, P.brassBright, 'metallic_forged');
+    clampBox(g, px, py, CZ - 9, px + 1, py + 1, CZ - 4, P.ebonyDark, 'timber');
+    clampBox(g, px, py, CZ - 5, px + 1, py + 1, CZ - 4, P.brassBright, 'brass');
     // +Z pegs
-    clampBox(g, px, py, CZ + 4, px + 1, py + 1, CZ + 9, P.ebonyDark);
-    clampBox(g, px, py, CZ + 4, px + 1, py + 1, CZ + 5, P.brassBright, 'metallic_forged');
+    clampBox(g, px, py, CZ + 4, px + 1, py + 1, CZ + 9, P.ebonyDark, 'timber');
+    clampBox(g, px, py, CZ + 4, px + 1, py + 1, CZ + 5, P.brassBright, 'brass');
   }
 
   // Carved bridge, walnut tailpiece & 4 taut metallic strings (`x = 18..96`)
-  clampBox(g, 92, 18, CZ - 7, 94, 21, CZ + 7, P.ebonyDark);
-  clampBox(g, 92, 21, CZ - 6, 94, 22, CZ + 6, P.ivoryLight);
-  clampBox(g, 95, 18, CZ - 6, 100, 20, CZ + 6, P.walnutDeep);
-  clampBox(g, 96, 20, CZ - 5, 99, 20, CZ + 5, P.brassBright, 'metallic_forged');
+  clampBox(g, 92, 18, CZ - 7, 94, 21, CZ + 7, P.ebonyDark, 'timber');
+  clampBox(g, 92, 21, CZ - 6, 94, 22, CZ + 6, P.ivoryLight, 'plaster');
+  clampBox(g, 95, 18, CZ - 6, 100, 20, CZ + 6, P.walnutDeep, 'timber');
+  clampBox(g, 96, 20, CZ - 5, 99, 20, CZ + 5, P.brassBright, 'brass');
   // 4 taut metallic strings (2 outer brass drones + 2 inner steel melody strings)
-  clampBox(g, 18, 21, CZ - 6, 96, 21, CZ - 6, P.brassBright, 'metallic_forged');
-  clampBox(g, 18, 21, CZ + 6, 96, 21, CZ + 6, P.brassBright, 'metallic_forged');
-  clampBox(g, 18, 21, CZ - 2, 25, 21, CZ - 2, P.steelString, 'metallic_forged');
-  clampBox(g, 18, 21, CZ + 2, 25, 21, CZ + 2, P.steelString, 'metallic_forged');
-  clampBox(g, 88, 21, CZ - 2, 96, 21, CZ - 2, P.steelString, 'metallic_forged');
-  clampBox(g, 88, 21, CZ + 2, 96, 21, CZ + 2, P.steelString, 'metallic_forged');
+  clampBox(g, 18, 21, CZ - 6, 96, 21, CZ - 6, P.brassBright, 'brass');
+  clampBox(g, 18, 21, CZ + 6, 96, 21, CZ + 6, P.brassBright, 'brass');
+  clampBox(g, 18, 21, CZ - 2, 25, 21, CZ - 2, P.steelString, 'iron');
+  clampBox(g, 18, 21, CZ + 2, 25, 21, CZ + 2, P.steelString, 'iron');
+  clampBox(g, 88, 21, CZ - 2, 96, 21, CZ - 2, P.steelString, 'iron');
+  clampBox(g, 88, 21, CZ + 2, 96, 21, CZ + 2, P.steelString, 'iron');
 
   // =========================================================================
   // 4. RIGHT-SIDE CLOCKWORK DRIVE GEAR & CURVED BRASS HAND CRANK (x = 101..120)
   // =========================================================================
   addBrassGear(g, 102, 104, 13, CZ, 6.2, 4.3, 12, P.brassMid, P.brassBright);
-  clampBox(g, 102, 12, CZ - 1, 108, 14, CZ + 1, P.steelString, 'metallic_forged');
+  clampBox(g, 102, 12, CZ - 1, 108, 14, CZ + 1, P.steelString, 'iron');
   // Curved brass S-crank arm (`x = 107..113`)
   for (let i = 0; i <= 12; i += 1) {
     const t = i / 12;
     const cy = Math.round(13 + t * 9.0 + Math.sin(t * Math.PI * 2) * 1.2);
     const cz = Math.round(CZ + Math.sin(t * Math.PI) * 4.5 + t * 5.0);
     const cx = Math.round(107 + Math.sin(t * Math.PI * 0.5) * 4.0);
-    clampBox(g, cx, cy - 1, cz - 1, cx + 1, cy + 1, cz + 1, t > 0.55 ? P.brassBright : P.brassMid, 'metallic_forged');
+    clampBox(g, cx, cy - 1, cz - 1, cx + 1, cy + 1, cz + 1, t > 0.55 ? P.brassBright : P.brassMid, 'brass');
   }
   // Turned rosewood spinning crank knob with brass end cap (`x = 112..120`)
-  clampBox(g, 112, 20, CZ + 4, 118, 24, CZ + 8, P.rosewood);
-  clampBox(g, 114, 20, CZ + 4, 116, 24, CZ + 8, P.walnutWarm);
-  clampBox(g, 119, 21, CZ + 5, 120, 23, CZ + 7, P.brassBright, 'metallic_forged');
+  clampBox(g, 112, 20, CZ + 4, 118, 24, CZ + 8, P.rosewood, 'timber');
+  clampBox(g, 114, 20, CZ + 4, 116, 24, CZ + 8, P.walnutWarm, 'timber');
+  clampBox(g, 119, 21, CZ + 5, 120, 23, CZ + 7, P.brassBright, 'brass');
 
   return finish(ITEM_ID, g, finishOpts, {
     spec: {

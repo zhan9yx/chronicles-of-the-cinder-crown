@@ -93,9 +93,9 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_GLAZE = 'glazed_ceramic';
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'timber';
+const MAT_GLAZE = 'glaze';
+const MAT_FORGED = 'brass';
 
 const PAL = Object.freeze({
   // Carved dark-red rosewood stand
@@ -455,6 +455,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const rosewoodPaint = paint('timber', PAL.rosewoodMid);
   const celadonPaint = paint('glaze', PAL.celadonSky);

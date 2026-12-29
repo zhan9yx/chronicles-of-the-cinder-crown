@@ -4,8 +4,8 @@
  * Hard-surface micro-voxel signature heirloom relic sculpted at VS = 0.005m:
  * an octagonal ebony-and-bronze display box with a tufted crimson-velvet cushion grounded firmly
  * on y = 0, cradling an angled wide forged-gold signet band (hollow finger opening and base arches
- * carved via g.clear(), metallic_forged) engraved with wheat-ear and geometric inscriptions, and
- * crowned by a high-domed translucent honey-amber cabochon (translucent_crystal) encasing a
+ * carved via g.clear(), forged_metal) engraved with wheat-ear and geometric inscriptions, and
+ * crowned by a high-domed translucent honey-amber cabochon (glass) encasing a
  * micro-sculpted golden scarab beetle with subtle solar-gold luminescence (emissive_rune).
  * Zero fluid, cloth, or vegetation features.
  */
@@ -93,9 +93,9 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'timber';
+const MAT_FORGED = 'brass';
+const MAT_CRYSTAL = 'glass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 const PAL = Object.freeze({
@@ -110,7 +110,7 @@ const PAL = Object.freeze({
   velvetBright: 0x99233c,
   velvetSheen: 0xb8354f,
 
-  // Forged antique bronze & imperial gold signet ring (metallic_forged)
+  // Forged antique bronze & imperial gold signet ring (forged_metal)
   bronzeDeep: 0x4a3217,
   bronzeMid: 0x7d5626,
   goldAntique: 0xa67824,
@@ -118,7 +118,7 @@ const PAL = Object.freeze({
   goldBright: 0xf2c657,
   goldSpec: 0xffe89e,
 
-  // High-domed translucent honey-amber cabochon (translucent_crystal)
+  // High-domed translucent honey-amber cabochon (glass)
   amberCognac: 0xb45309,
   amberHoney: 0xd97706,
   amberGold: 0xf59e0b,
@@ -213,7 +213,7 @@ function buildEbonyVelvetBox(g, isLod1, ebonyPaint, velvetPaint, bronzePaint, go
         const isSeam = y === topY && Math.abs(dz) <= 1 && Math.abs(dx) <= 11;
         const px = CX + dx;
         const pz = CZ + dz;
-        setV(g, px, y, pz, isSeam ? PAL.velvetDeep : velvetPaint(px, y, pz), MAT_SOLID);
+        setV(g, px, y, pz, isSeam ? PAL.velvetDeep : velvetPaint(px, y, pz), 'silk');
       }
     }
   }
@@ -340,8 +340,8 @@ function buildAmberScarabRing(g, isLod1, goldPaint, bronzePaint) {
     strand(g, [p0, p1, p2], PAL.goldBright, 0.7, MAT_FORGED);
   }
 
-  // 3. High-domed translucent honey-amber cabochon gemstone (translucent_crystal)
-  // encasing a micro-sculpted golden scarab beetle (metallic_forged + emissive_rune)!
+  // 3. High-domed translucent honey-amber cabochon gemstone (glass)
+  // encasing a micro-sculpted golden scarab beetle (forged_metal + emissive_rune)!
   const domeBaseY = bezelBaseY + 2.2;
   const rxDome = 7.9;
   const rzDome = 6.4;
@@ -397,6 +397,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const ebonyPaint = paint('timber', PAL.ebonyMid);
   const velvetPaint = paint('silk', PAL.velvetMid);

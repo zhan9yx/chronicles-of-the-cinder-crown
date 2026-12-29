@@ -146,7 +146,7 @@ function paintBrush(g, fx, fy, fz, rad, color, mat = 1) {
   }
 }
 
-function sweepArc(g, pts, rStart, rEnd, colorFn, mat = 'metallic_forged', steps = 36) {
+function sweepArc(g, pts, rStart, rEnd, colorFn, mat = 'brass', steps = 36) {
   for (let s = 0; s <= steps; s += 1) {
     const u = s / steps;
     const segF = u * (pts.length - 1);
@@ -165,6 +165,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   // =========================================================================
   // 1. STEPPED OCTAGONAL CARVED BASALT STONE PLINTH (y = 0..12, minY = 0)
@@ -180,7 +182,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (let dx = -28; dx <= 28; dx += 1) {
       const d = octDist(dx, dz);
       if (d >= 26.8 && d <= 28.0) {
-        g.set(CX + dx, 4, CZ + dz, ((dx + dz) & 1) === 0 ? PAL.brassMid : PAL.bronzeMid, 'metallic_forged');
+        g.set(CX + dx, 4, CZ + dz, ((dx + dz) & 1) === 0 ? PAL.brassMid : PAL.bronzeMid, 'brass');
       }
     }
   }
@@ -217,17 +219,17 @@ export function build(idOrCtx = {}, maybeCtx) {
     g.clear(px - 3, 14, pz + 3);
     g.clear(px + 3, 14, pz + 3);
     // Forged brass calibration pin socket (y = 16..20)
-    g.box(px - 2, 16, pz - 2, px + 2, 19, pz + 2, PAL.brassMid, 'metallic_forged');
-    g.box(px - 1, 19, pz - 1, px + 1, 20, pz + 1, PAL.giltBright, 'metallic_forged');
+    g.box(px - 2, 16, pz - 2, px + 2, 19, pz + 2, PAL.brassMid, 'brass');
+    g.box(px - 1, 19, pz - 1, px + 1, 20, pz + 1, PAL.giltBright, 'brass');
     // Glowing celestial-cyan star-lock pin crystal (y = 21..24)
-    g.box(px - 1, 21, pz - 1, px + 1, 22, pz + 1, PAL.cyanDeep, 'translucent_crystal');
+    g.box(px - 1, 21, pz - 1, px + 1, 22, pz + 1, PAL.cyanDeep, 'glass');
     g.set(px, 22, pz, PAL.cyanRune, 'emissive_rune');
     g.set(px, 23, pz, PAL.cyanGlow, 'emissive_rune');
     // Brass conduit rib connecting bollard inward to Tier 2 dais
     const sx = bx > 0 ? -1 : 1;
     const sz = bz > 0 ? -1 : 1;
     for (let step = 0; step <= 6; step += 1) {
-      g.box(px + sx * step - 1, 10, pz + sz * step - 1, px + sx * step + 1, 11, pz + sz * step + 1, PAL.bronzeMid, 'metallic_forged');
+      g.box(px + sx * step - 1, 10, pz + sz * step - 1, px + sx * step + 1, 11, pz + sz * step + 1, PAL.bronzeMid, 'brass');
     }
   }
 
@@ -244,7 +246,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (d > r) continue;
         if (isBronzeBand) {
           const isHighlight = d > 14.6;
-          g.set(CX + dx, y, CZ + dz, isHighlight ? PAL.brassBright : PAL.bronzeMid, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isHighlight ? PAL.brassBright : PAL.bronzeMid, 'brass');
           continue;
         }
         // Carve recessed vertical stone flutes around the column exterior
@@ -261,7 +263,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const col = onOuter
           ? (((dx + dz + y) & 1) === 0 ? PAL.slateMid : PAL.basaltMid)
           : PAL.basaltDeep;
-        g.set(CX + dx, y, CZ + dz, col, 1);
+        g.set(CX + dx, y, CZ + dz, col, 'stone');
       }
     }
   }
@@ -283,31 +285,31 @@ export function build(idOrCtx = {}, maybeCtx) {
           const euclid = Math.hypot(dx, dz);
           if (d >= 22.2) {
             const isStud = (Math.abs(dx) <= 1 || Math.abs(dz) <= 1 || Math.abs(Math.abs(dx) - Math.abs(dz)) <= 1);
-            g.set(CX + dx, y, CZ + dz, isStud ? PAL.giltBright : PAL.brassMid, 'metallic_forged');
+            g.set(CX + dx, y, CZ + dz, isStud ? PAL.giltBright : PAL.brassMid, 'brass');
           } else if (Math.abs(euclid - 19.5) < 0.75 || Math.abs(euclid - 13.0) < 0.75 || Math.abs(euclid - 7.0) < 0.75) {
             // Concentric graduated brass star-chart circles
-            g.set(CX + dx, y, CZ + dz, PAL.brassBright, 'metallic_forged');
+            g.set(CX + dx, y, CZ + dz, PAL.brassBright, 'brass');
           } else if (
             euclid <= 19.5 &&
             (Math.abs(dx) === 0 || Math.abs(dz) === 0 || Math.abs(Math.abs(dx) - Math.abs(dz)) === 0)
           ) {
             // 8-point compass & zodiac alignment rays
             const isNode = Math.abs(euclid - 16.0) < 1.1 || Math.abs(euclid - 10.0) < 1.0;
-            g.set(CX + dx, y, CZ + dz, isNode ? PAL.amberGlow : PAL.brassMid, isNode ? 'emissive_rune' : 'metallic_forged');
+            g.set(CX + dx, y, CZ + dz, isNode ? PAL.amberGlow : PAL.brassMid, isNode ? 'emissive_rune' : 'brass');
           } else {
             // Midnight-lapis star-chart stone field with scattered cyan star pips
             const isStarPip = euclid > 4 && euclid < 19 && (((dx * 7 + dz * 13) & 31) === 0);
             if (isStarPip) {
               g.set(CX + dx, y, CZ + dz, PAL.cyanRune, 'emissive_rune');
             } else {
-              g.set(CX + dx, y, CZ + dz, ((dx + dz) & 1) === 0 ? PAL.lapisMid : PAL.lapisDeep, 1);
+              g.set(CX + dx, y, CZ + dz, ((dx + dz) & 1) === 0 ? PAL.lapisMid : PAL.lapisDeep, 'glaze');
             }
           }
         } else if (y === 43 && d > 22.8) {
-          g.set(CX + dx, y, CZ + dz, PAL.bronzeMid, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.bronzeMid, 'brass');
         } else {
           const isDentil = y === 41 && d > 20.8 && (((dx + dz) & 1) === 0);
-          g.set(CX + dx, y, CZ + dz, isDentil ? PAL.slateLight : (d > r - 1.5 ? PAL.slateMid : PAL.basaltMid), 1);
+          g.set(CX + dx, y, CZ + dz, isDentil ? PAL.slateLight : (d > r - 1.5 ? PAL.slateMid : PAL.basaltMid), 'stone');
         }
       }
     }
@@ -325,8 +327,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     // Seated forged-brass plinth shoe on tabletop corner
     const footX = Math.round(CX + ca * 19.5);
     const footZ = Math.round(CZ + sa * 19.5);
-    g.box(footX - 2, 44, footZ - 2, footX + 2, 47, footZ + 2, PAL.bronzeMid, 'metallic_forged');
-    g.box(footX - 1, 47, footZ - 1, footX + 1, 48, footZ + 1, PAL.brassBright, 'metallic_forged');
+    g.box(footX - 2, 44, footZ - 2, footX + 2, 47, footZ + 2, PAL.bronzeMid, 'brass');
+    g.box(footX - 1, 47, footZ - 1, footX + 1, 48, footZ + 1, PAL.brassBright, 'brass');
 
     // Outer sweeping arched brass buttress rising from tabletop to equatorial horizon ring
     sweepArc(
@@ -340,7 +342,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       1.6,
       1.45,
       (s) => (s % 4 === 0 ? PAL.giltBright : (s % 2 === 0 ? PAL.brassBright : PAL.brassMid)),
-      'metallic_forged',
+      'brass',
       30
     );
 
@@ -355,7 +357,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       1.15,
       1.05,
       (s) => (s % 3 === 0 ? PAL.brassMid : PAL.bronzeMid),
-      'metallic_forged',
+      'brass',
       22
     );
   }
@@ -368,7 +370,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dx = -ri; dx <= ri; dx += 1) {
         if (dx * dx + dz * dz > rad * rad) continue;
         const col = y === 46 || y === 50 ? PAL.giltBright : ((dx + dz) >= 0 ? PAL.brassMid : PAL.bronzeMid);
-        g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+        g.set(CX + dx, y, CZ + dz, col, 'brass');
       }
     }
   }
@@ -384,10 +386,10 @@ export function build(idOrCtx = {}, maybeCtx) {
     const isTick = deg % 15 === 0;
     const isCardinal = deg % 90 === 0;
     const col = isCardinal ? PAL.giltBright : (isTick ? PAL.brassBright : PAL.brassMid);
-    paintBrush(g, rx, CY, rz, isCardinal ? 1.7 : 1.35, col, 'metallic_forged');
+    paintBrush(g, rx, CY, rz, isCardinal ? 1.7 : 1.35, col, 'brass');
     if (isCardinal) {
       // Cardinal star-pointer finial protruding slightly outward
-      paintBrush(g, CX + (HORIZON_R + 2.2) * Math.cos(th), CY, CZ + (HORIZON_R + 2.2) * Math.sin(th), 1.0, PAL.giltBright, 'metallic_forged');
+      paintBrush(g, CX + (HORIZON_R + 2.2) * Math.cos(th), CY, CZ + (HORIZON_R + 2.2) * Math.sin(th), 1.0, PAL.giltBright, 'brass');
     }
   }
 
@@ -398,7 +400,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const ry = CY + 19.5 * Math.sin(th);
     const isTick = deg % 15 === 0;
     const col = isTick ? PAL.giltBright : PAL.bronzeMid;
-    paintBrush(g, rx, ry, CZ, 1.35, col, 'metallic_forged');
+    paintBrush(g, rx, ry, CZ, 1.35, col, 'brass');
   }
 
   // 5C. Tilted Ecliptic Zodiac Ring (r = 15.8, warm copper & gilt with glowing zodiac pips)
@@ -412,7 +414,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const ry = CY + uz * st1;
     const rz = CZ + uz * ct1;
     const isZodiac = deg % 45 === 0;
-    paintBrush(g, CX + ux, ry, rz, isZodiac ? 1.4 : 1.15, isZodiac ? PAL.giltBright : PAL.copperWarm, 'metallic_forged');
+    paintBrush(g, CX + ux, ry, rz, isZodiac ? 1.4 : 1.15, isZodiac ? PAL.giltBright : PAL.copperWarm, 'brass');
     if (isZodiac) {
       g.set(Math.round(CX + ux), Math.round(ry), Math.round(rz), PAL.amberGlow, 'emissive_rune');
     }
@@ -429,22 +431,22 @@ export function build(idOrCtx = {}, maybeCtx) {
     const rx = CX + ux0 * ct2;
     const rz = CZ + ux0 * st2;
     const col = (deg % 30 === 0) ? PAL.giltBright : PAL.brassBright;
-    paintBrush(g, rx, CY + uy, rz, 1.1, col, 'metallic_forged');
+    paintBrush(g, rx, CY + uy, rz, 1.1, col, 'brass');
   }
 
   // Polar Meridian Axle (y = 52..93) & Equatorial Cross-Axle (x = CX - 19..CX + 19)
   // Ensures every concentric ring & the central star-core are 100% solidly anchored
-  g.box(CX - 1, 52, CZ - 1, CX + 1, 93, CZ + 1, PAL.brassMid, 'metallic_forged');
+  g.box(CX - 1, 52, CZ - 1, CX + 1, 93, CZ + 1, PAL.brassMid, 'brass');
   for (let y = 54; y <= 92; y += 6) {
-    g.set(CX, y, CZ - 1, PAL.giltBright, 'metallic_forged');
-    g.set(CX, y, CZ + 1, PAL.giltBright, 'metallic_forged');
+    g.set(CX, y, CZ - 1, PAL.giltBright, 'brass');
+    g.set(CX, y, CZ + 1, PAL.giltBright, 'brass');
   }
-  g.box(CX - 19, CY, CZ, CX + 19, CY, CZ, PAL.brassBright, 'metallic_forged');
-  g.box(CX, CY, CZ - 19, CX, CY, CZ + 19, PAL.bronzeMid, 'metallic_forged');
+  g.box(CX - 19, CY, CZ, CX + 19, CY, CZ, PAL.brassBright, 'brass');
+  g.box(CX, CY, CZ - 19, CX, CY, CZ + 19, PAL.bronzeMid, 'brass');
 
   // Top Celestial Sunburst Finial atop the Meridian Ring (y = 92..96)
-  g.box(CX - 2, 92, CZ - 2, CX + 2, 93, CZ + 2, PAL.brassBright, 'metallic_forged');
-  g.box(CX - 1, 94, CZ - 1, CX + 1, 95, CZ + 1, PAL.giltBright, 'metallic_forged');
+  g.box(CX - 2, 92, CZ - 2, CX + 2, 93, CZ + 2, PAL.brassBright, 'brass');
+  g.box(CX - 1, 94, CZ - 1, CX + 1, 95, CZ + 1, PAL.giltBright, 'brass');
   g.set(CX, 96, CZ, PAL.amberGlow, 'emissive_rune');
 
   // =========================================================================
@@ -460,10 +462,10 @@ export function build(idOrCtx = {}, maybeCtx) {
           g.set(CX + dx, CY + dy, CZ + dz, oct <= 1.3 ? PAL.starWhite : PAL.amberGlow, 'emissive_rune');
         } else if (dy === 0 && oct >= 4.4) {
           // Equatorial gilt crystal-cradle bezel
-          g.set(CX + dx, CY + dy, CZ + dz, PAL.giltBright, 'metallic_forged');
+          g.set(CX + dx, CY + dy, CZ + dz, PAL.giltBright, 'brass');
         } else {
           const col = oct < 4.1 ? PAL.amberGlow : ((dx + dy + dz) & 1) === 0 ? PAL.amberMid : PAL.amberDeep;
-          g.set(CX + dx, CY + dy, CZ + dz, col, 'translucent_crystal');
+          g.set(CX + dx, CY + dy, CZ + dz, col, 'glass');
         }
       }
     }
@@ -478,8 +480,10 @@ export function build(idOrCtx = {}, maybeCtx) {
     groundOffsetY: 0,
   });
   const armG = grid(6, 4, 6, VS);
-  armG.box(1, 1, 1, 4, 2, 4, PAL.giltBright, 'metallic_forged');
-  attachKineticNode(handle, 'astrolabe_armillary_rings', armG, [0, 1.44, 0], ctx?.lodLevel >= 1 ? 2 : 1, 'metallic_forged');
+  armG.materialKeys = ['brass'];
+  armG._matIndexByKey = new Map([['brass', 1]]);
+  armG.box(1, 1, 1, 4, 2, 4, PAL.giltBright, 'brass');
+  attachKineticNode(handle, 'astrolabe_armillary_rings', armG, [0, 1.44, 0], ctx?.lodLevel >= 1 ? 2 : 1, 'brass');
   return handle;
 }
 

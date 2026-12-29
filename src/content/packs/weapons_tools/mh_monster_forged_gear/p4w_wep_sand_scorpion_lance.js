@@ -5,13 +5,13 @@
  * Portable heavy monster-forged cavalry lance sculpted at 1/64m lattice
  * (full length 1.75m, width 0.39m, depth 0.39m, grounded directly on its cast-bronze
  * counterweight butt-cap at y = 0 with no base or display pedestal):
- * - Six overlapping telescopic sandy-yellow and amber scorpion-tail carapace segments
- *   clamped by forged-bronze locking collars (metallic_forged) with thorn keels and
+ * - Six overlapping telescopic sandy-yellow and amber scorpion-tail carapace segments (scale)
+ *   clamped by forged-bronze locking collars (brass) with thorn keels (plaster) and
  *   incandescent emerald-venom delivery grooves (emissive_rune).
- * - Bulbous venom-sac collar tapering into a barbed stinger spearhead with glowing
+ * - Bulbous venom-sac collar tapering into a barbed stinger spearhead (forged_metal) with glowing
  *   emerald poison channels.
- * - Twin-lobed scorpion-pincer vamplate handguard shield flanking a spiral leather-wrapped
- *   ironwood long shaft and fluted bronze butt counterweight.
+ * - Twin-lobed scorpion-pincer vamplate handguard shield flanking a spiral leather-wrapped (fur)
+ *   ironwood long shaft (timber) and fluted bronze butt counterweight.
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -82,10 +82,10 @@ function sculptButtCapAndLeatherShaft(g) {
         if (Math.abs(dx) === r && Math.abs(dz) === r) continue;
         const isEdge = Math.abs(dx) === r || Math.abs(dz) === r;
         if (y === 3 && (Math.abs(dx) === 0 || Math.abs(dz) === 0) && isEdge) {
-          g.set(CX + dx, y, CZ + dz, PAL.chitinSand);
+          g.set(CX + dx, y, CZ + dz, PAL.chitinSand, 'scale');
         } else {
           const col = y === 0 || isEdge ? PAL.bronzeBright : PAL.bronzeDark;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         }
       }
     }
@@ -101,13 +101,13 @@ function sculptButtCapAndLeatherShaft(g) {
         if (Math.abs(dx) === r && Math.abs(dz) === r) continue;
         if (isRing) {
           const col = (Math.abs(dx) === r || Math.abs(dz) === r) ? PAL.bronzeMid : PAL.bronzeDark;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         } else if (isWrapped) {
           const spiral = (y + dx + dz) % 4;
           const col = spiral === 0 ? PAL.hideStitch : (spiral === 2 ? PAL.hideMid : PAL.hideDark);
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, 'fur');
         } else {
-          g.set(CX + dx, y, CZ + dz, ((dx + dz) & 1) === 0 ? PAL.woodMid : PAL.woodDark);
+          g.set(CX + dx, y, CZ + dz, ((dx + dz) & 1) === 0 ? PAL.woodMid : PAL.woodDark, 'timber');
         }
       }
     }
@@ -132,7 +132,7 @@ function sculptPincerVamplateGuard(g) {
         // Solid bronze central hub core connecting shaft to lance cone
         if (dist <= 3.4) {
           const col = y <= 34 || y >= 44 ? PAL.bronzeBright : PAL.bronzeMid;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
           continue;
         }
 
@@ -149,10 +149,10 @@ function sculptPincerVamplateGuard(g) {
         const isClawTip = y >= 43 && Math.abs(dx) >= 7;
 
         if (isClawTip) {
-          g.set(CX + dx, y, CZ + dz, PAL.boneBarb);
+          g.set(CX + dx, y, CZ + dz, PAL.boneBarb, 'plaster');
         } else if (isRim) {
           const isStud = ((dx + dz + y) % 5 === 0) && y >= 36 && y <= 40;
-          g.set(CX + dx, y, CZ + dz, isStud ? PAL.bronzeBright : PAL.bronzeDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isStud ? PAL.bronzeBright : PAL.bronzeDark, 'brass');
         } else if (y === 38 && Math.abs(dx) >= 7 && Math.abs(dz) <= 1) {
           // Glowing emerald venom-gland gem set into each pincer shield boss
           g.set(CX + dx, y, CZ + dz, PAL.venomBright, 'emissive_rune');
@@ -163,7 +163,7 @@ function sculptPincerVamplateGuard(g) {
           if (rib === 0) col = PAL.chitinSand;
           else if (dist < rOuter - 2.4) col = PAL.chitinDark;
           else if (t > 0.65) col = PAL.chitinPale;
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, 'scale');
         }
       }
     }
@@ -202,18 +202,18 @@ function sculptSegmentedScorpionCone(g) {
 
           if (isBronzeBand && isSurface) {
             const col = (ax === 0 || az === 0) ? PAL.bronzeBright : PAL.bronzeMid;
-            g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+            g.set(CX + dx, y, CZ + dz, col, 'brass');
           } else if (isCrease && isSurface) {
-            g.set(CX + dx, y, CZ + dz, PAL.chitinDeep);
+            g.set(CX + dx, y, CZ + dz, PAL.chitinDeep, 'scale');
           } else if (isCardinalGroove && y >= y0 + 2 && y <= y1 - 1) {
             // Glowing emerald-venom delivery groove running along the 4 cardinal channels
             const vCol = (y % 3 === 0) ? PAL.venomCore : (lt > 0.5 ? PAL.venomBright : PAL.venomDark);
             g.set(CX + dx, y, CZ + dz, vCol, 'emissive_rune');
           } else if (isDiagKeel) {
-            g.set(CX + dx, y, CZ + dz, lt < 0.35 ? PAL.chitinPale : PAL.chitinSand);
+            g.set(CX + dx, y, CZ + dz, lt < 0.35 ? PAL.chitinPale : PAL.chitinSand, 'scale');
           } else {
             const col = lt < 0.3 ? PAL.chitinDark : (lt < 0.72 ? PAL.chitinAmber : PAL.chitinSand);
-            g.set(CX + dx, y, CZ + dz, col);
+            g.set(CX + dx, y, CZ + dz, col, 'scale');
           }
         }
       }
@@ -225,8 +225,8 @@ function sculptSegmentedScorpionCone(g) {
           for (const sz of [-1, 1]) {
             const tx = CX + Math.round(sx * thornDist * 0.72);
             const tz = CZ + Math.round(sz * thornDist * 0.72);
-            g.set(tx, y, tz, PAL.boneBarb);
-            g.set(tx, y - 1, tz, PAL.chitinDark);
+            g.set(tx, y, tz, PAL.boneBarb, 'plaster');
+            g.set(tx, y - 1, tz, PAL.chitinDark, 'scale');
           }
         }
       }
@@ -245,12 +245,12 @@ function sculptVenomStingerTip(g) {
         const dist = Math.hypot(dx, dz);
         if (dist > r) continue;
         if (y === 95 || y === 100) {
-          g.set(CX + dx, y, CZ + dz, PAL.bronzeBright, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.bronzeBright, 'brass');
         } else if (dist >= r - 1.1 && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1)) {
           const vCol = (y === 97 || y === 98) ? PAL.venomCore : PAL.venomBright;
           g.set(CX + dx, y, CZ + dz, vCol, 'emissive_rune');
         } else {
-          g.set(CX + dx, y, CZ + dz, PAL.chitinAmber);
+          g.set(CX + dx, y, CZ + dz, PAL.chitinAmber, 'scale');
         }
       }
     }
@@ -271,17 +271,17 @@ function sculptVenomStingerTip(g) {
           g.set(CX + dx, y, CZ + dz, PAL.venomCore, 'emissive_rune');
         } else {
           const col = (Math.abs(dx) + Math.abs(dz) <= 1) ? PAL.stingerDark : PAL.stingerMid;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
         }
       }
     }
 
     // Twin downward-angled bone barbs near the stinger neck (y = 103..105)
     if (y === 104) {
-      g.set(CX - 2, y, CZ, PAL.boneBarb);
-      g.set(CX + 2, y, CZ, PAL.boneBarb);
-      g.set(CX - 2, y - 1, CZ, PAL.stingerDark, 'metallic_forged');
-      g.set(CX + 2, y - 1, CZ, PAL.stingerDark, 'metallic_forged');
+      g.set(CX - 2, y, CZ, PAL.boneBarb, 'plaster');
+      g.set(CX + 2, y, CZ, PAL.boneBarb, 'plaster');
+      g.set(CX - 2, y - 1, CZ, PAL.stingerDark, 'forged_metal');
+      g.set(CX + 2, y - 1, CZ, PAL.stingerDark, 'forged_metal');
     }
   }
 }
@@ -291,7 +291,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' ? idOrCtx : (ctx.id || id);
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = grid(W, H, D, VS);
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
+  _w7CraftPaint(g, 'scale');
 
   sculptButtCapAndLeatherShaft(g);
   sculptPincerVamplateGuard(g);
@@ -310,13 +313,13 @@ export function build(idOrCtx = {}, maybeCtx) {
 
 export default { id, atomicSpec, furnishingMeta, build };
 
-function _w7CraftPaint(g, defaultPreset = 'metal') {
+function _w7CraftPaint(g, defaultPreset = 'scale') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

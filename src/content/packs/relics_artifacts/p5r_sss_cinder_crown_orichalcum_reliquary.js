@@ -7,16 +7,16 @@
  * (`神代山铜余烬圣冠匣` / `Cinder Crown Orichalcum Reliquary`):
  * - Two-tier ceremonial crimson-velvet and dark-ebony stepped throne dais
  *   grounded strictly flush at y = 0 across both LOD0 and LOD1, trimmed with
- *   rose-gold orichalcum risers (`matte_voxel` + `metallic_forged`).
- * - Carved divine-era rose-gold orichalcum reliquary casket (`metallic_forged`)
+ *   rose-gold orichalcum risers (`silk` + `forged_metal`).
+ * - Carved divine-era rose-gold orichalcum reliquary casket (`forged_metal`)
  *   resting on four corner claws, featuring recessed sacred ember-gold
  *   inscription grooves (`g.clear()` + `emissive_glow`), twin rear double-knuckle
  *   orichalcum strap hinges, and a precision front relief lock clasp with a
- *   hollowed keyhole (`g.clear()`), ruby cabochons (`translucent_crystal`), and
+ *   hollowed keyhole (`g.clear()`), ruby cabochons (`glass`), and
  *   ember seal rune (`emissive_glow`).
- * - Crowning five-peaked micro-voxel Cinder Crown crest (`metallic_forged`)
+ * - Crowning five-peaked micro-voxel Cinder Crown crest (`forged_metal`)
  *   with hollowed inter-spire arches (`g.clear()`), ruby-and-topaz jewels
- *   (`translucent_crystal`), and a radiant ember-gold Cinder Crown core
+ *   (`glass`), and a radiant ember-gold Cinder Crown core
  *   (`emissive_glow`).
  */
 
@@ -111,14 +111,14 @@ function buildCrimsonVelvetThroneDais(g, pal) {
 
         if (isGoldRiser) {
           const col = (y === 4 || y === 9) ? pal.oriBright(x, y, z) : pal.oriMain(x, y, z);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'forged_metal');
         } else if (isEbonyFoot) {
-          g.set(x, y, z, pal.ebonyDark(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.ebonyDark(x, y, z), 'timber');
         } else {
           let col = pal.velvetMain(x, y, z);
           if (y === 0 || isTuft) col = pal.velvetDeep(x, y, z);
           else if (y === 4 || y === 9) col = pal.velvetBright(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'silk');
         }
       }
     }
@@ -129,8 +129,8 @@ function buildCrimsonVelvetThroneDais(g, pal) {
     [5, 5], [40, 5], [5, 34], [40, 34],
   ];
   for (const [fx, fz] of finials) {
-    g.set(fx, 5, fz, pal.oriMain(fx, 5, fz), 'metallic_forged');
-    g.set(fx, 6, fz, pal.oriBright(fx, 6, fz), 'metallic_forged');
+    g.set(fx, 5, fz, pal.oriMain(fx, 5, fz), 'forged_metal');
+    g.set(fx, 6, fz, pal.oriBright(fx, 6, fz), 'forged_metal');
   }
 }
 
@@ -159,8 +159,8 @@ function buildOrichalcumReliquaryCasket(g, pal) {
         if (dx + dz > 3) continue;
         const gx = cx + dx * sx;
         const gz = cz + dz * sz;
-        g.set(gx, 10, gz, pal.oriDeep(gx, 10, gz), 'metallic_forged');
-        g.set(gx, 11, gz, pal.oriMain(gx, 11, gz), 'metallic_forged');
+        g.set(gx, 10, gz, pal.oriDeep(gx, 10, gz), 'forged_metal');
+        g.set(gx, 11, gz, pal.oriMain(gx, 11, gz), 'forged_metal');
       }
     }
   }
@@ -184,7 +184,7 @@ function buildOrichalcumReliquaryCasket(g, pal) {
         } else if (isPilaster) {
           col = pal.oriBright(x, y, z);
         }
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'forged_metal');
       }
     }
   }
@@ -201,7 +201,7 @@ function buildOrichalcumReliquaryCasket(g, pal) {
           (y === 18 && (z === 16 || z === 23));
         if (isRuneGroove) {
           g.clear(wallX, y, z);
-          g.set(innerX, y, z, y === 16 ? pal.emberBright(innerX, y, z) : pal.emberGold(innerX, y, z), 'emissive_glow');
+          g.set(innerX, y, z, y === 16 ? pal.emberBright(innerX, y, z) : pal.emberGold(innerX, y, z), 'emissive_rune');
         }
       }
     }
@@ -213,7 +213,7 @@ function buildOrichalcumReliquaryCasket(g, pal) {
         const isGroove = (y === 16) || ((x === fx0 + 2 || x === fx1 - 2) && (y === 15 || y === 17));
         if (isGroove) {
           g.clear(x, y, zMax);
-          g.set(x, y, zMax - 1, y === 16 ? pal.emberBright(x, y, zMax - 1) : pal.emberGold(x, y, zMax - 1), 'emissive_glow');
+          g.set(x, y, zMax - 1, y === 16 ? pal.emberBright(x, y, zMax - 1) : pal.emberGold(x, y, zMax - 1), 'emissive_rune');
         }
       }
     }
@@ -232,7 +232,7 @@ function buildOrichalcumReliquaryCasket(g, pal) {
         if (!isSurface && y <= 26) continue;
         const isEdge = x === x0 || x === x1 || z === z0 || z === z1;
         const col = (y === 27 || isEdge) ? pal.oriBright(x, y, z) : pal.oriMain(x, y, z);
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'forged_metal');
       }
     }
   }
@@ -244,9 +244,9 @@ function buildOrichalcumReliquaryCasket(g, pal) {
       const zOut = isKnuckle ? zMin - 2 : zMin - 1;
       for (let x = hx0; x <= hx1; x += 1) {
         const col = isKnuckle ? pal.oriBright(x, y, zOut) : (y <= 17 ? pal.oriDeep(x, y, zOut) : pal.oriMain(x, y, zOut));
-        g.set(x, y, zOut, col, 'metallic_forged');
+        g.set(x, y, zOut, col, 'forged_metal');
         if (isKnuckle) {
-          g.set(x, y, zMin - 1, pal.oriMain(x, y, zMin - 1), 'metallic_forged');
+          g.set(x, y, zMin - 1, pal.oriMain(x, y, zMin - 1), 'forged_metal');
         }
       }
     }
@@ -258,9 +258,9 @@ function buildOrichalcumReliquaryCasket(g, pal) {
     for (let dx = -dxLim; dx <= dxLim; dx += 1) {
       const gx = 22 + dx + (dx >= 0 ? 1 : 0);
       const isRim = Math.abs(dx) === dxLim || y === 14 || y === 23;
-      g.set(gx, y, zMax + 1, isRim ? pal.oriBright(gx, y, zMax + 1) : pal.oriMain(gx, y, zMax + 1), 'metallic_forged');
+      g.set(gx, y, zMax + 1, isRim ? pal.oriBright(gx, y, zMax + 1) : pal.oriMain(gx, y, zMax + 1), 'forged_metal');
       if (!isRim && y >= 16 && y <= 21) {
-        g.set(gx, y, zMax + 2, pal.oriBright(gx, y, zMax + 2), 'metallic_forged');
+        g.set(gx, y, zMax + 2, pal.oriBright(gx, y, zMax + 2), 'forged_metal');
       }
     }
   }
@@ -269,17 +269,17 @@ function buildOrichalcumReliquaryCasket(g, pal) {
   g.clear(23, 16, zMax + 2);
   g.clear(22, 17, zMax + 2);
   g.clear(23, 17, zMax + 2);
-  // Flanking ruby crystal cabochons (`translucent_crystal`) & central ember seal (`emissive_glow`)
-  g.set(20, 19, zMax + 2, pal.rubyBright(20, 19, zMax + 2), 'translucent_crystal');
-  g.set(25, 19, zMax + 2, pal.rubyBright(25, 19, zMax + 2), 'translucent_crystal');
-  g.set(22, 20, zMax + 2, pal.emberBright(22, 20, zMax + 2), 'emissive_glow');
-  g.set(23, 20, zMax + 2, pal.emberBright(23, 20, zMax + 2), 'emissive_glow');
+  // Flanking ruby crystal cabochons (`glass`) & central ember seal (`emissive_glow`)
+  g.set(20, 19, zMax + 2, pal.rubyBright(20, 19, zMax + 2), 'glass');
+  g.set(25, 19, zMax + 2, pal.rubyBright(25, 19, zMax + 2), 'glass');
+  g.set(22, 20, zMax + 2, pal.emberBright(22, 20, zMax + 2), 'emissive_rune');
+  g.set(23, 20, zMax + 2, pal.emberBright(23, 20, zMax + 2), 'emissive_rune');
 }
 
 /**
  * Sculpts the crowning five-peaked micro-voxel Cinder Crown crest atop the
  * reliquary lid (`y = 27..39`), with hollowed inter-spire gothic arches
- * (`g.clear()`), faceted ruby & topaz jewels (`translucent_crystal`), and a
+ * (`g.clear()`), faceted ruby & topaz jewels (`glass`), and a
  * radiant glowing Cinder Crown ember core (`emissive_glow`).
  */
 function buildFivePeakedCinderCrownCrest(g, pal) {
@@ -298,12 +298,12 @@ function buildFivePeakedCinderCrownCrest(g, pal) {
         const isTopazSocket = y === 29 && r >= 5.6 && Math.abs(Math.cos(ang * 4)) < 0.25;
 
         if (isRubySocket) {
-          g.set(x, y, z, pal.rubyBright(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.rubyBright(x, y, z), 'glass');
         } else if (isTopazSocket) {
-          g.set(x, y, z, pal.topazBright(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.topazBright(x, y, z), 'glass');
         } else {
           const col = isRim ? pal.oriBright(x, y, z) : pal.oriMain(x, y, z);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'forged_metal');
         }
       }
     }
@@ -352,12 +352,12 @@ function buildFivePeakedCinderCrownCrest(g, pal) {
           const gz = Math.round(pz + dz);
           if (h === sp.peakH) {
             // Glowing ember spark crowning each spire tip
-            g.set(gx, gy, gz, pal.emberBright(gx, gy, gz), 'emissive_glow');
+            g.set(gx, gy, gz, pal.emberBright(gx, gy, gz), 'emissive_rune');
           } else if (h === 2 && dx === 0 && dz === 0) {
-            g.set(gx, gy, gz, pal.rubyMid(gx, gy, gz), 'translucent_crystal');
+            g.set(gx, gy, gz, pal.rubyMid(gx, gy, gz), 'glass');
           } else {
             const col = h >= sp.peakH - 2 ? pal.oriBright(gx, gy, gz) : pal.oriMain(gx, gy, gz);
-            g.set(gx, gy, gz, col, 'metallic_forged');
+            g.set(gx, gy, gz, col, 'forged_metal');
           }
         }
       }
@@ -373,9 +373,9 @@ function buildFivePeakedCinderCrownCrest(g, pal) {
         const r = Math.hypot(x - cx, z - cz);
         if (r > rLim) continue;
         if (r <= rLim * 0.58) {
-          g.set(x, y, z, y >= 32 ? pal.emberWhiteGold(x, y, z) : pal.emberBright(x, y, z), 'emissive_glow');
+          g.set(x, y, z, y >= 32 ? pal.emberWhiteGold(x, y, z) : pal.emberBright(x, y, z), 'emissive_rune');
         } else {
-          g.set(x, y, z, pal.emberGold(x, y, z), 'emissive_glow');
+          g.set(x, y, z, pal.emberGold(x, y, z), 'emissive_rune');
         }
       }
     }
@@ -389,6 +389,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     ebonyDark: paint('timber', 0x241612),
@@ -489,7 +491,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 36000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['timber', 'silk', 'forged_metal', 'glass', 'emissive_rune']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

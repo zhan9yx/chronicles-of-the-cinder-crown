@@ -208,21 +208,21 @@ export function build(id = entryId, ctx = {}) {
   ];
   for (const [fx0, fz0] of footCorners) {
     // Splayed bronze claw toes grounded flush at Y = 0..2
-    g.box(fx0, 0, fz0, fx0 + 8, 2, fz0 + 7, pal.bronzeDark);
-    g.box(fx0 + 1, 0, fz0 + 1, fx0 + 7, 3, fz0 + 6, pal.bronzeFoot);
+    g.box(fx0, 0, fz0, fx0 + 8, 2, fz0 + 7, pal.bronzeDark, 'brass');
+    g.box(fx0 + 1, 0, fz0 + 1, fx0 + 7, 3, fz0 + 6, pal.bronzeFoot, 'brass');
     // Raised claw ridges facing outward
     for (const dx of [1, 4, 6]) {
-      g.set(fx0 + dx, 1, fz0, pal.bronzeHighlight);
-      g.set(fx0 + dx, 1, fz0 + 6, pal.bronzeHighlight);
+      g.set(fx0 + dx, 1, fz0, pal.bronzeHighlight, 'brass');
+      g.set(fx0 + dx, 1, fz0 + 6, pal.bronzeHighlight, 'brass');
     }
     // Bronze ankle collar & carved dark-camphor plinth block (gy = 3..6)
-    g.box(fx0 + 1, 3, fz0 + 1, fx0 + 7, 4, fz0 + 6, pal.bronzeHighlight);
-    g.box(fx0 + 1, 4, fz0 + 1, fx0 + 7, 7, fz0 + 6, pal.camphorDark);
+    g.box(fx0 + 1, 3, fz0 + 1, fx0 + 7, 4, fz0 + 6, pal.bronzeHighlight, 'brass');
+    g.box(fx0 + 1, 4, fz0 + 1, fx0 + 7, 7, fz0 + 6, pal.camphorDark, 'timber');
   }
 
   // Beveled lower base plinth molding (gy = 6..8)
-  g.box(6, 6, 7, 90, 8, 45, pal.camphorDark);
-  g.box(7, 7, 8, 89, 9, 44, pal.camphorMain);
+  g.box(6, 6, 7, 90, 8, 45, pal.camphorDark, 'timber');
+  g.box(7, 7, 8, 89, 9, 44, pal.camphorMain, 'timber');
 
   // 2. Deep crimson camphorwood chest body (gy = 9..39) with beveled horizontal planks
   for (let gy = 9; gy < 39; gy += 1) {
@@ -231,18 +231,18 @@ export function build(id = entryId, ctx = {}) {
     const col = isUpperLip
       ? pal.camphorDark
       : (isSeam ? pal.camphorDark : (((gy >> 2) & 1) === 0 ? pal.camphorMain : pal.camphorRich));
-    g.box(7, gy, 8, 89, gy + 1, 44, col);
+    g.box(7, gy, 8, 89, gy + 1, 44, col, 'timber');
   }
   // Subtle dovetail corner tenon accents on left & right flanks
   for (let gy = 10; gy < 38; gy += 4) {
-    g.box(7, gy, 8, 9, gy + 2, 10, pal.camphorDark);
-    g.box(87, gy, 8, 89, gy + 2, 10, pal.camphorDark);
-    g.box(7, gy, 42, 9, gy + 2, 44, pal.camphorDark);
-    g.box(87, gy, 42, 89, gy + 2, 44, pal.camphorDark);
+    g.box(7, gy, 8, 9, gy + 2, 10, pal.camphorDark, 'timber');
+    g.box(87, gy, 8, 89, gy + 2, 10, pal.camphorDark, 'timber');
+    g.box(7, gy, 42, 9, gy + 2, 44, pal.camphorDark, 'timber');
+    g.box(87, gy, 42, 89, gy + 2, 44, pal.camphorDark, 'timber');
   }
 
   // True hollowed moth-proofing aromatic camphor interior cavity (using clearBox, never 0)
-  g.box(10, 9, 11, 86, 11, 41, pal.camphorInner);
+  g.box(10, 9, 11, 86, 11, 41, pal.camphorInner, 'timber');
   g.clearBox(11, 11, 12, 85, 39, 40);
 
   // 3. Gently arched lid with level flat top shoulder (gy = 40..52, top = 0.780m)
@@ -259,7 +259,7 @@ export function build(id = entryId, ctx = {}) {
     const isRim = gy === 40 || gy === 41;
     const isFlatTop = gy === 51;
     const col = isRim ? pal.camphorDark : (isFlatTop ? pal.camphorRich : pal.camphorMain);
-    g.box(6, gy, z0, 90, gy + 1, z1, col);
+    g.box(6, gy, z0, 90, gy + 1, z1, col, 'timber');
   }
   // Hollow the underside of the arched lid as well so interior chamber is authentically roomy
   g.clearBox(12, 40, 13, 84, 47, 39);
@@ -268,19 +268,19 @@ export function build(id = entryId, ctx = {}) {
   // Four vertical L-corner brackets on chest body + stepped lid corners
   for (const [cx0, isWest] of [[6, true], [87, false]]) {
     for (const [cz0, isRear] of [[7, true], [42, false]]) {
-      g.box(cx0, 8, cz0, cx0 + 3, 40, cz0 + 3, pal.silverMid);
+      g.box(cx0, 8, cz0, cx0 + 3, 40, cz0 + 3, pal.silverMid, 'metal');
       // Bright bevel & rivet studs along outer corner edge
       const rx = isWest ? cx0 : cx0 + 2;
       const rz = isRear ? cz0 : cz0 + 2;
       for (let gy = 10; gy <= 38; gy += 4) {
-        g.set(rx, gy, rz, pal.silverBright);
+        g.set(rx, gy, rz, pal.silverBright, 'metal');
       }
       // Corner flare tabs extending onto front/rear and side aprons
       for (const ty of [9, 36]) {
         const tx0 = isWest ? cx0 : cx0 - 4;
         const tx1 = isWest ? cx0 + 7 : cx0 + 3;
-        g.box(tx0, ty, cz0, tx1, ty + 3, cz0 + 3, pal.silverMid);
-        g.set(isWest ? cx0 + 5 : cx0 - 3, ty + 1, rz, pal.silverBright);
+        g.box(tx0, ty, cz0, tx1, ty + 3, cz0 + 3, pal.silverMid, 'metal');
+        g.set(isWest ? cx0 + 5 : cx0 - 3, ty + 1, rz, pal.silverBright, 'metal');
       }
     }
   }
@@ -288,14 +288,14 @@ export function build(id = entryId, ctx = {}) {
   // Twin continuous embossed veinsilver hoop bands (gx = 24..28 and gx = 68..72)
   for (const bx0 of [24, 68]) {
     // Front & rear vertical straps on chest body
-    g.box(bx0, 8, 43, bx0 + 5, 40, 45, pal.silverMid);
-    g.box(bx0 + 1, 9, 44, bx0 + 4, 39, 45, pal.silverBright);
-    g.box(bx0, 8, 7, bx0 + 5, 40, 9, pal.silverMid);
-    g.box(bx0 + 1, 9, 7, bx0 + 4, 39, 8, pal.silverDeep);
+    g.box(bx0, 8, 43, bx0 + 5, 40, 45, pal.silverMid, 'metal');
+    g.box(bx0 + 1, 9, 44, bx0 + 4, 39, 45, pal.silverBright, 'metal');
+    g.box(bx0, 8, 7, bx0 + 5, 40, 9, pal.silverMid, 'metal');
+    g.box(bx0 + 1, 9, 7, bx0 + 4, 39, 8, pal.silverDeep, 'metal');
 
     // Filigree diamond relief dots down front strap centerline
     for (let gy = 12; gy <= 36; gy += 4) {
-      g.set(bx0 + 2, gy, 44, pal.silverDeep);
+      g.set(bx0 + 2, gy, 44, pal.silverDeep, 'metal');
     }
 
     // Continuous arch straps across the lid and level top shoulder
@@ -308,63 +308,63 @@ export function build(id = entryId, ctx = {}) {
       else if (gy === 51) insetZ = 5;
       const z0 = 7 + insetZ;
       const z1 = 45 - insetZ;
-      g.box(bx0, gy, z0 - 1, bx0 + 5, gy + 1, z0 + 1, pal.silverMid);
-      g.box(bx0, gy, z1 - 1, bx0 + 5, gy + 1, z1 + 1, pal.silverMid);
-      g.box(bx0 + 1, gy, z1, bx0 + 4, gy + 1, z1 + 1, pal.silverBright);
+      g.box(bx0, gy, z0 - 1, bx0 + 5, gy + 1, z0 + 1, pal.silverMid, 'metal');
+      g.box(bx0, gy, z1 - 1, bx0 + 5, gy + 1, z1 + 1, pal.silverMid, 'metal');
+      g.box(bx0 + 1, gy, z1, bx0 + 4, gy + 1, z1 + 1, pal.silverBright, 'metal');
       if (gy === 51) {
-        g.box(bx0, 51, z0, bx0 + 5, 52, z1, pal.silverMid);
-        g.box(bx0 + 1, 51, z0 + 1, bx0 + 4, 52, z1 - 1, pal.silverBright);
+        g.box(bx0, 51, z0, bx0 + 5, 52, z1, pal.silverMid, 'metal');
+        g.box(bx0 + 1, 51, z0 + 1, bx0 + 4, 52, z1 - 1, pal.silverBright, 'metal');
       }
     }
 
     // Rear cylindrical hinge knuckle at lid parting line
-    g.box(bx0, 38, 5, bx0 + 5, 42, 8, pal.silverDeep);
-    g.box(bx0 + 1, 39, 5, bx0 + 4, 41, 7, pal.silverBright);
+    g.box(bx0, 38, 5, bx0 + 5, 42, 8, pal.silverDeep, 'metal');
+    g.box(bx0 + 1, 39, 5, bx0 + 4, 41, 7, pal.silverBright, 'metal');
 
     // Front carved veinsilver drop-hasp clasps spanning lid-to-body seam (gy = 31..44)
-    g.box(bx0, 33, 44, bx0 + 5, 44, 46, pal.silverBright);
-    g.box(bx0 + 1, 31, 45, bx0 + 4, 43, 47, pal.silverMid);
-    g.box(bx0 + 2, 34, 46, bx0 + 3, 41, 47, pal.silverBright);
+    g.box(bx0, 33, 44, bx0 + 5, 44, 46, pal.silverBright, 'metal');
+    g.box(bx0 + 1, 31, 45, bx0 + 4, 43, 47, pal.silverMid, 'metal');
+    g.box(bx0 + 2, 34, 46, bx0 + 3, 41, 47, pal.silverBright, 'metal');
     // Clasp staple loop at base
-    g.box(bx0 + 1, 32, 46, bx0 + 4, 34, 47, pal.bronzeHighlight);
+    g.box(bx0 + 1, 32, 46, bx0 + 4, 34, 47, pal.bronzeHighlight, 'brass');
   }
 
   // 5. Central ornate veinsilver keyhole escutcheon & inscribed crest plate (front face)
-  g.box(42, 29, 44, 54, 41, 46, pal.silverMid);
-  g.box(43, 30, 45, 53, 40, 46, pal.silverBright);
+  g.box(42, 29, 44, 54, 41, 46, pal.silverMid, 'metal');
+  g.box(43, 30, 45, 53, 40, 46, pal.silverBright, 'metal');
   // Decorative chamfered crest corners
   g.clear(42, 29, 45);
   g.clear(53, 29, 45);
   g.clear(42, 40, 45);
   g.clear(53, 40, 45);
   // Upper crown finial overlapping lid seam
-  g.box(45, 40, 44, 51, 43, 46, pal.silverBright);
-  g.box(47, 42, 45, 49, 44, 46, pal.bronzeHighlight);
+  g.box(45, 40, 44, 51, 43, 46, pal.silverBright, 'metal');
+  g.box(47, 42, 45, 49, 44, 46, pal.bronzeHighlight, 'brass');
   // Recessed dark keyhole slot in center of escutcheon
-  g.box(47, 33, 45, 49, 37, 46, pal.ironDark);
-  g.set(47, 36, 45, pal.ironDark);
-  g.set(48, 36, 45, pal.ironDark);
+  g.box(47, 33, 45, 49, 37, 46, pal.ironDark, 'iron');
+  g.set(47, 36, 45, pal.ironDark, 'iron');
+  g.set(48, 36, 45, pal.ironDark, 'iron');
   // Inscribed lower crest bar (`text` port target)
-  g.box(44, 30, 45, 52, 32, 46, pal.silverDeep);
-  g.box(45, 31, 45, 51, 32, 46, pal.bronzeHighlight);
+  g.box(44, 30, 45, 52, 32, 46, pal.silverDeep, 'metal');
+  g.box(45, 31, 45, 51, 32, 46, pal.bronzeHighlight, 'brass');
 
   // 6. Twin side veinsilver bail carrying handles (West & East flanks)
   for (const [sideX, outDir] of [[6, -1], [89, 1]]) {
     // Wall backplate with rivets
-    g.box(sideX, 24, 19, sideX + 1, 32, 33, pal.silverMid);
-    g.set(sideX, 25, 20, pal.silverBright);
-    g.set(sideX, 25, 31, pal.silverBright);
-    g.set(sideX, 30, 20, pal.silverBright);
-    g.set(sideX, 30, 31, pal.silverBright);
+    g.box(sideX, 24, 19, sideX + 1, 32, 33, pal.silverMid, 'metal');
+    g.set(sideX, 25, 20, pal.silverBright, 'metal');
+    g.set(sideX, 25, 31, pal.silverBright, 'metal');
+    g.set(sideX, 30, 20, pal.silverBright, 'metal');
+    g.set(sideX, 30, 31, pal.silverBright, 'metal');
     // Pivoting bail ring brackets
     const bx = sideX + outDir;
     const rx = sideX + outDir * 2;
-    g.box(bx, 28, 21, bx + 1, 30, 23, pal.silverDeep);
-    g.box(bx, 28, 29, bx + 1, 30, 31, pal.silverDeep);
+    g.box(bx, 28, 21, bx + 1, 30, 23, pal.silverDeep, 'metal');
+    g.box(bx, 28, 29, bx + 1, 30, 31, pal.silverDeep, 'metal');
     // Hanging U-shaped veinsilver bail handle (hollowed via clearBox)
     const minRx = Math.min(bx, rx);
     const maxRx = Math.max(bx, rx) + 1;
-    g.box(minRx, 21, 21, maxRx, 29, 31, pal.silverBright);
+    g.box(minRx, 21, 21, maxRx, 29, 31, pal.silverBright, 'metal');
     g.clearBox(minRx, 23, 23, maxRx, 29, 29);
   }
 

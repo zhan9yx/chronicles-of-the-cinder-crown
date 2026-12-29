@@ -38,9 +38,10 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'fur';
+const MAT_FANG = 'plaster';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'ice';
 const MAT_RUNE = 'emissive_rune';
 
 // 22 阶剑齿象牙、雪白虎鬃、寒铁颚格、冰髓血槽、半透冰晶与冻原兽皮色板（全整数 RGB）
@@ -215,7 +216,7 @@ function buildSingleFrostFang(g, cx, cyPivot, cz, side) {
     [pJaw0, pJaw1],
     (seg, t) => 1.2 - t * 0.65,
     (x, y, z, seg, t) => (t > 0.5 ? PAL.fangSnow : PAL.steelBright),
-    (x, y, z, seg, t) => (t > 0.5 ? MAT_SOLID : MAT_FORGED)
+    (x, y, z, seg, t) => (t > 0.5 ? MAT_FANG : MAT_FORGED)
   );
 
   // 4. 弧弯剑齿虎寒霜牙主刃（u = 24..64）：象牙霜齿背脊 + 中空冰髓血槽 + 锻钢内弧锋刃
@@ -268,7 +269,7 @@ function buildSingleFrostFang(g, cx, cyPivot, cz, side) {
             : frac < 0.24
             ? PAL.fangIvory
             : PAL.fangMid;
-          setLocal(u, v, w, fCol, MAT_SOLID);
+          setLocal(u, v, w, fCol, MAT_FANG);
           continue;
         }
 
@@ -313,6 +314,8 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // 网格尺寸：X=56 (0.70m), Y=76 (0.95m), Z=20 (0.25m)
   const g = _w7CraftPaint(grid(56, 76, 20, VS));
+  g.materialKeys = [MAT_FORGED];
+  g._matIndexByKey = new Map([[MAT_FORGED, 1]]);
   const cx = 28;
   const cyPivot = 18.8; // 令两把交叉寒牙刃的寒铁爪首下沿精准贴合 y = 0
   const cz = 10;
@@ -369,7 +372,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

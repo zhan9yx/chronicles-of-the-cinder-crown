@@ -5,7 +5,7 @@
  * - Portable heavy monster-forged jousting drill lance at VS = 1/64 m/voxel (~1.72 m length,
  *   zero display stand/base, single 6-connected solid structure grounded cleanly at gy = 0).
  * - Sculpted triple-helix Goldhorn drill-cone tip (gilt-bronze & forged-steel spiral ridges
- *   in metallic_forged, striated monster-horn flute valleys, and glowing amber crystal core
+ *   in forged_metal, striated monster-horn flute valleys, and glowing amber crystal core
  *   seams in emissive_rune), 8-petal corolla vamplate handguard shield disc, steel-ribbed
  *   ironwood lance shaft, spiral-laced leather grip, and heavy faceted counterweight tail cone.
  */
@@ -57,20 +57,20 @@ const P_WOOD = paint('timber', 0x5c3c24);
 const P_LEATHER = paint('fur', 0x4d2a1b);
 
 const PAL = Object.freeze({
-  // Gilt-bronze & gold-forged spiral drill ridges (metallic_forged)
+  // Gilt-bronze & gold-forged spiral drill ridges (forged_metal)
   goldHighlight: 0xf2d478,
   goldBright: P_GOLD(2, 6, 2),
   goldMid: 0xba882e,
   goldDark: 0x8a611c,
   copperTrim: 0xc9763a,
 
-  // Forged gunmetal steel armature & collar (metallic_forged)
+  // Forged gunmetal steel armature & collar (forged_metal)
   steelDark: 0x2f343c,
   steelMid: 0x4b525e,
   steelBright: P_STEEL(2, 6, 2),
   steelEdge: 0x919cab,
 
-  // Polished monster goldhorn core & flute valleys (matte_voxel)
+  // Polished monster goldhorn core & flute valleys (plaster)
   hornLight: 0xdcc28c,
   hornMid: P_HORN(4, 4, 4),
   hornDark: 0x876535,
@@ -92,8 +92,11 @@ const PAL = Object.freeze({
   amberCore: 0xffe073,
 });
 
-const MAT_MATTE = 'matte_voxel';
-const MAT_METAL = 'metallic_forged';
+const MAT_HORN = 'plaster';
+const MAT_WOOD = 'timber';
+const MAT_LEATHER = 'fur';
+const MAT_METAL = 'forged_metal';
+const MAT_GOLD = 'brass';
 const MAT_RUNE = 'emissive_rune';
 
 /**
@@ -121,16 +124,19 @@ function buildTailCounterweight(g, cx, cz) {
         const isCardinalRib = (Math.abs(dx) === 0 || Math.abs(dz) === 0) && d >= r - 1.0 && y >= 3 && y <= 9;
         const isBelt = y === 7 || y === 11 || y === 12;
         let col = PAL.steelMid;
+        let mat = MAT_METAL;
         if (isCardinalRib || y === 12) {
           col = PAL.goldBright;
+          mat = MAT_GOLD;
         } else if (isBelt) {
           col = PAL.goldMid;
+          mat = MAT_GOLD;
         } else if (d > r - 0.8) {
           col = PAL.steelBright;
         } else {
           col = PAL.steelDark;
         }
-        g.set(cx + dx, y, cz + dz, col, MAT_METAL);
+        g.set(cx + dx, y, cz + dz, col, mat);
       }
     }
   }
@@ -157,17 +163,24 @@ function buildShaftAndGrip(g, cx, cz) {
 
         if (isBolster) {
           const col = (dx + dz) % 2 === 0 ? PAL.goldBright : PAL.goldDark;
-          g.set(x, y, z, col, MAT_METAL);
+          g.set(x, y, z, col, MAT_GOLD);
           continue;
         }
 
         if (isGrip) {
           const spiral = ((y + dx * 2 + dz) % 4 + 4) % 4;
           let col = spiral === 0 ? PAL.leatherDark : PAL.leatherMain;
+          let mat = MAT_LEATHER;
           if (d >= r - 0.7 && spiral === 2) {
-            col = (y % 2 === 0) ? PAL.cordCrimson : PAL.goldMid;
+            if (y % 2 === 0) {
+              col = PAL.cordCrimson;
+              mat = 'fabric';
+            } else {
+              col = PAL.goldMid;
+              mat = MAT_GOLD;
+            }
           }
-          g.set(x, y, z, col, MAT_MATTE);
+          g.set(x, y, z, col, mat);
           continue;
         }
 
@@ -175,11 +188,11 @@ function buildShaftAndGrip(g, cx, cz) {
         const isSteelRib = (dx === 0 && Math.abs(dz) >= 2) || (dz === 0 && Math.abs(dx) >= 2);
         if (isSteelRib) {
           const isRivet = y === 36 || y === 40;
-          g.set(x, y, z, isRivet ? PAL.goldHighlight : PAL.steelBright, MAT_METAL);
+          g.set(x, y, z, isRivet ? PAL.goldHighlight : PAL.steelBright, isRivet ? MAT_GOLD : MAT_METAL);
         } else {
           const grain = ((x * 3 + z * 5 + (y >> 2)) % 4 + 4) % 4;
           const col = grain === 0 ? PAL.woodDark : (grain === 2 ? PAL.woodLight : PAL.woodMid);
-          g.set(x, y, z, col, MAT_MATTE);
+          g.set(x, y, z, col, MAT_WOOD);
         }
       }
     }
@@ -230,17 +243,17 @@ function buildCorollaVamplate(g, cx, cz) {
 
         if (isPetalSpine) {
           col = (y === 50 || d > localR - 2.0) ? PAL.goldHighlight : PAL.goldBright;
-          mat = MAT_METAL;
+          mat = MAT_GOLD;
         } else if (isOuterLip) {
           col = (y >= 48 && y <= 51) ? PAL.goldMid : PAL.steelEdge;
-          mat = MAT_METAL;
+          mat = (y >= 48 && y <= 51) ? MAT_GOLD : MAT_METAL;
         } else if (isNotch) {
           col = PAL.steelDark;
           mat = MAT_METAL;
         } else if (d > 4.2 && y <= 52) {
           // Monster goldhorn inner armor scales lining the corolla bowl
           col = (y % 2 === 0) ? PAL.hornMid : PAL.hornDark;
-          mat = MAT_MATTE;
+          mat = MAT_HORN;
         }
 
         g.set(cx + dx, y, cz + dz, col, mat);
@@ -254,7 +267,7 @@ function buildCorollaVamplate(g, cx, cz) {
     // Gilt bezel framing each crystal
     const bx = ox === 0 ? 1 : 0;
     const bz = oz === 0 ? 1 : 0;
-    g.box(cx + ox - bx, 51, cz + oz - bz, cx + ox + bx, 54, cz + oz + bz, PAL.goldBright, MAT_METAL);
+    g.box(cx + ox - bx, 51, cz + oz - bz, cx + ox + bx, 54, cz + oz + bz, PAL.goldBright, MAT_GOLD);
     // Glowing amber crystal center
     g.set(cx + ox, 52, cz + oz, PAL.amberMid, MAT_RUNE);
     g.set(cx + ox, 53, cz + oz, PAL.amberCore, MAT_RUNE);
@@ -281,7 +294,7 @@ function buildHelicalDrillCone(g, cx, cz) {
         if (isVent) {
           g.set(cx + dx, y, cz + dz, y === 58 ? PAL.amberMid : PAL.amberCore, MAT_RUNE);
         } else if (lug > 0 && d > baseR - 0.5) {
-          g.set(cx + dx, y, cz + dz, y === 58 ? PAL.goldHighlight : PAL.goldBright, MAT_METAL);
+          g.set(cx + dx, y, cz + dz, y === 58 ? PAL.goldHighlight : PAL.goldBright, MAT_GOLD);
         } else {
           g.set(cx + dx, y, cz + dz, d > baseR - 1.2 ? PAL.steelBright : PAL.steelDark, MAT_METAL);
         }
@@ -310,7 +323,7 @@ function buildHelicalDrillCone(g, cx, cz) {
         if (d === 0) {
           // Solid central spine guarantees 100% 6-connected tip all the way to y = 109
           const tipCol = t > 0.88 ? PAL.goldHighlight : PAL.hornLight;
-          g.set(cx, y, cz, tipCol, t > 0.82 ? MAT_METAL : MAT_MATTE);
+          g.set(cx, y, cz, tipCol, t > 0.82 ? MAT_GOLD : MAT_HORN);
           continue;
         }
 
@@ -321,12 +334,12 @@ function buildHelicalDrillCone(g, cx, cz) {
 
         const isSurface = d >= localR - 1.15;
         let col = PAL.hornMid;
-        let mat = MAT_MATTE;
+        let mat = MAT_HORN;
 
         if (t > 0.88) {
           // Solid forged gold-steel piercing point
           col = (d < 0.9) ? PAL.goldHighlight : PAL.goldBright;
-          mat = MAT_METAL;
+          mat = MAT_GOLD;
         } else if (helix > 0.38 && isSurface) {
           // Raised gilt-bronze & forged-steel helical drill ridge
           if (helix > 0.78) {
@@ -334,7 +347,7 @@ function buildHelicalDrillCone(g, cx, cz) {
           } else {
             col = (helix > 0.55) ? PAL.goldMid : PAL.copperTrim;
           }
-          mat = MAT_METAL;
+          mat = MAT_GOLD;
         } else if (helix < -0.68 && isSurface && y >= 63 && y <= 97) {
           // Glowing amber crystal core seam nestled in the deep helical flute root
           col = (helix < -0.88) ? PAL.amberCore : ((y % 2 === 0) ? PAL.amberMid : PAL.amberDeep);
@@ -347,7 +360,7 @@ function buildHelicalDrillCone(g, cx, cz) {
           // Striated monster goldhorn body
           const band = Math.floor((y + helix * 2) / 3) % 3;
           col = band === 0 ? PAL.hornLight : (band === 1 ? PAL.hornMid : PAL.hornDark);
-          mat = MAT_MATTE;
+          mat = MAT_HORN;
         }
 
         g.set(cx + dx, y, cz + dz, col, mat);
@@ -362,6 +375,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = isId ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = [MAT_METAL];
+  g._matIndexByKey = new Map([[MAT_METAL, 1]]);
   const cx = Math.floor(DIM_X / 2);
   const cz = Math.floor(DIM_Z / 2);
 

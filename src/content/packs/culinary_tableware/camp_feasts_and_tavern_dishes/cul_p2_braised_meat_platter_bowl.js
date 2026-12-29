@@ -87,7 +87,7 @@ function buildStonewareBowl(g, pal, isLod1) {
     for (let dx = -17; dx <= 17; dx += 1) {
       const r = Math.hypot(dx, dz);
       if (r >= 12.2 && r <= 15.8) {
-        g.set(CX + dx, 0, CZ + dz, pal.footClay(CX + dx, 0, CZ + dz), 1);
+        g.set(CX + dx, 0, CZ + dz, pal.footClay(CX + dx, 0, CZ + dz), 'plaster');
       }
     }
   }
@@ -102,7 +102,7 @@ function buildStonewareBowl(g, pal, isLod1) {
       [2, 17.85],
     ],
     pal.stoneBody,
-    'glazed_ceramic'
+    'glaze'
   );
 
   // 3. Hollowed deep bowl walls (gy = 3..16) with wheel-thrown ribbing and ochre rim glaze
@@ -144,7 +144,7 @@ function buildStonewareBowl(g, pal, isLod1) {
           colorFn = pal.stoneRib;
         }
 
-        g.set(x, y, z, colorFn(x, y, z), 'glazed_ceramic');
+        g.set(x, y, z, colorFn(x, y, z), 'glaze');
       }
     }
   }
@@ -155,8 +155,8 @@ function buildStonewareBowl(g, pal, isLod1) {
     const xOuter = CX + side * 27;
 
     // Upper and lower attachment lugs fused into the bowl wall
-    g.ellipsoid(xAttach, 14, CZ, 1.8, 1.3, 3.6, pal.ochreRim, 'glazed_ceramic');
-    g.ellipsoid(xAttach, 10, CZ, 1.8, 1.3, 3.2, pal.stoneRib, 'glazed_ceramic');
+    g.ellipsoid(xAttach, 14, CZ, 1.8, 1.3, 3.6, pal.ochreRim, 'glaze');
+    g.ellipsoid(xAttach, 10, CZ, 1.8, 1.3, 3.2, pal.stoneRib, 'glaze');
 
     // Arched loop handle curve
     const loopPts = [
@@ -166,7 +166,7 @@ function buildStonewareBowl(g, pal, isLod1) {
       [xOuter, 11, CZ + 2],
       [xAttach, 10, CZ + 3],
     ];
-    strand(g, loopPts, pal.ochreRim, 1.05, 'glazed_ceramic');
+    strand(g, loopPts, pal.ochreRim, 1.05, 'glaze');
 
     // Symmetrical return arch to form a sturdy wide tavern ear
     const loopPtsB = [
@@ -176,7 +176,7 @@ function buildStonewareBowl(g, pal, isLod1) {
       [xOuter, 11, CZ - 2],
       [xAttach, 10, CZ - 3],
     ];
-    strand(g, loopPtsB, pal.ochreGlazeDark, 0.95, 'glazed_ceramic');
+    strand(g, loopPtsB, pal.ochreGlazeDark, 0.95, 'glaze');
 
     // Carve clean thumb-loop aperture between bowl wall and outer ear bar
     const holeX = CX + side * 25;
@@ -209,7 +209,7 @@ function buildBraisedGravy(g, pal, isLod1) {
 
         if (y < 13) {
           // Solid interior broth mass beneath the surface
-          g.set(x, y, z, pal.gravyDeep(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.gravyDeep(x, y, z), 'glaze');
           continue;
         }
 
@@ -230,7 +230,7 @@ function buildBraisedGravy(g, pal, isLod1) {
           colorFn = pal.gravyDark;
         }
 
-        g.set(x, y, z, colorFn(x, y, z), 'glazed_ceramic');
+        g.set(x, y, z, colorFn(x, y, z), 'glaze');
       }
     }
   }
@@ -269,7 +269,7 @@ function stampBraisedMeatCube(g, pal, cx, cy, cz, rx, ry, rz, yaw) {
         const topRatio = (dy + ry) / (2 * ry);
         const marbling = Math.sin(lx * 1.15 + lz * 0.85) * 0.5 + 0.5;
         let colorFn = pal.meatBraised;
-        let mat = 'glazed_ceramic';
+        let mat = 'glaze';
 
         if (topRatio >= 0.78) {
           // Caramelized mahogany skin/glaze crown with fat highlights
@@ -328,7 +328,7 @@ function stampGlazedCarrot(g, pal, cx, cy, cz, len, rad, yaw) {
           colorFn = pal.carrotDeep;
         }
 
-        g.set(x, y, z, colorFn(x, y, z), 'glazed_ceramic');
+        g.set(x, y, z, colorFn(x, y, z), 'glaze');
       }
     }
   }
@@ -361,7 +361,7 @@ function stampPearlOnion(g, pal, cx, cy, cz, rx, ry) {
           colorFn = pal.onionSkin;
         }
 
-        g.set(x, y, z, colorFn(x, y, z), 'glazed_ceramic');
+        g.set(x, y, z, colorFn(x, y, z), 'glaze');
       }
     }
   }
@@ -388,7 +388,7 @@ function stampShiitakeCap(g, pal, cx, cy, cz, rad, height, isLod1) {
         if (dy < 0) {
           // Pale gill underside slightly above gravy
           if (r <= rad * 0.82) {
-            g.set(x, y, z, pal.mushroomGill(x, y, z), 1);
+            g.set(x, y, z, pal.mushroomGill(x, y, z), 'plaster');
           }
           continue;
         }
@@ -407,7 +407,7 @@ function stampShiitakeCap(g, pal, cx, cy, cz, rad, height, isLod1) {
           : r > rad * 0.78
             ? pal.mushroomRim
             : pal.mushroomCap;
-        g.set(x, y, z, colorFn(x, y, z), isScore ? 1 : 'glazed_ceramic');
+        g.set(x, y, z, colorFn(x, y, z), isScore ? 1 : 'glaze');
       }
     }
   }
@@ -516,11 +516,11 @@ function buildStewContents(g, pal, isLod1) {
       const greenFn = useBright ? pal.scallionBright : pal.scallionDeep;
 
       // Small chopped scallion ring / crescent
-      g.set(sx, ringY, sz, pal.scallionWhite(sx, ringY, sz), 1);
-      g.set(sx + 1, ringY, sz, greenFn(sx + 1, ringY, sz), 1);
-      g.set(sx, ringY, sz + 1, greenFn(sx, ringY, sz + 1), 1);
+      g.set(sx, ringY, sz, pal.scallionWhite(sx, ringY, sz), 'foliage');
+      g.set(sx + 1, ringY, sz, greenFn(sx + 1, ringY, sz), 'foliage');
+      g.set(sx, ringY, sz + 1, greenFn(sx, ringY, sz + 1), 'foliage');
       if (i % 2 === 0) {
-        g.set(sx - 1, ringY, sz + 1, pal.scallionMid(sx - 1, ringY, sz + 1), 1);
+        g.set(sx - 1, ringY, sz + 1, pal.scallionMid(sx - 1, ringY, sz + 1), 'foliage');
       }
     }
   }
@@ -551,7 +551,7 @@ function buildWoodenLadle(g, pal, isLod1) {
         if (dy >= 0 && r < 2.6) {
           // Little glossy pool of mahogany gravy held inside the ladle scoop
           if (dy === 0) {
-            g.set(x, y, z, pal.gravyRich(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, pal.gravyRich(x, y, z), 'glaze');
           } else {
             g.clear(x, y, z);
           }
@@ -559,7 +559,7 @@ function buildWoodenLadle(g, pal, isLod1) {
         }
 
         const isLip = dy >= 0 && r >= 2.6;
-        g.set(x, y, z, (isLip ? pal.woodHighlight : pal.woodDark)(x, y, z), 1);
+        g.set(x, y, z, (isLip ? pal.woodHighlight : pal.woodDark)(x, y, z), 'timber');
       }
     }
   }
@@ -576,27 +576,29 @@ function buildWoodenLadle(g, pal, isLod1) {
   ];
 
   // Main shaft
-  strand(g, handlePts, pal.woodMid, 0.95, 1);
+  strand(g, handlePts, pal.woodMid, 0.95, 'timber');
 
   // Subtle carved wooden ridge along the top of the handle
   const ridgePts = handlePts.slice(1).map(([px, py, pz]) => [px, py + 0.8, pz]);
-  strand(g, ridgePts, pal.woodHighlight, 0.55, 1);
+  strand(g, ridgePts, pal.woodHighlight, 0.55, 'timber');
 
   // Flared rounded pommel at the hanging end of the handle
   const tipX = CX + 24;
   const tipY = 21.6;
   const tipZ = CZ - 24;
-  g.ellipsoid(tipX, tipY, tipZ, 1.8, 1.1, 1.8, pal.woodDark, 1);
+  g.ellipsoid(tipX, tipY, tipZ, 1.8, 1.1, 1.8, pal.woodDark, 'timber');
 
   // Small carved hanging hole dimple in LOD0
   if (!isLod1) {
-    g.set(tipX, Math.round(tipY + 0.6), tipZ, pal.woodCrevice(tipX, Math.round(tipY + 0.6), tipZ), 1);
+    g.set(tipX, Math.round(tipY + 0.6), tipZ, pal.woodCrevice(tipX, Math.round(tipY + 0.6), tipZ), 'timber');
   }
 }
 
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     // Tavern stoneware & earthy ochre-brown rim glaze

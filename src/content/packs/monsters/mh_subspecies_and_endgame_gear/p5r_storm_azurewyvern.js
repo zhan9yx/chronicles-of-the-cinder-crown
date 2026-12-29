@@ -71,10 +71,10 @@ export const furnishingMeta = Object.freeze({
 });
 
 // Valid engine material channels
-const MAT_SOLID = 1;
-const MAT_METAL = 'metallic_forged';
+const MAT_SOLID = 'scale';
+const MAT_METAL = 'forged_metal';
 const MAT_RUNE = 'emissive_rune';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_CRYSTAL = 'glass';
 
 // 22-shade flat integer hex palette (zero 0x000000)
 const PAL = Object.freeze({
@@ -138,7 +138,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cx = 44;
   const cz = 26;
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = grid(W, H, D, VS);
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
+  _w7CraftPaint(g, 'scale');
 
   const setV = (x, y, z, color, mat = MAT_SOLID) => {
     const xi = Math.round(x);
@@ -528,7 +531,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

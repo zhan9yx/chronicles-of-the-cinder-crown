@@ -92,10 +92,10 @@ function sculptButtFinialAndEbonyShaft(g) {
         if (Math.abs(dx) === r && Math.abs(dz) === r) continue;
         const isOuter = Math.abs(dx) === r || Math.abs(dz) === r;
         if (y === 3 && isOuter && (Math.abs(dx) === 0 || Math.abs(dz) === 0)) {
-          g.set(CX + dx, y, CZ + dz, PAL.silverBright, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.silverBright, 'forged_metal');
         } else {
           const col = (y === 0 || y === 6 || isOuter) ? PAL.brassMid : PAL.brassDeep;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         }
       }
     }
@@ -114,21 +114,21 @@ function sculptButtFinialAndEbonyShaft(g) {
 
         if (isRing) {
           const isStud = isOuter && (dx === 0 || dz === 0);
-          g.set(CX + dx, y, CZ + dz, isStud ? PAL.brassBright : PAL.brassDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isStud ? PAL.brassBright : PAL.brassDark, 'brass');
         } else if (isGrip) {
           const spiral = (y + dx + dz) % 4;
           const col = spiral === 0 ? PAL.velvetStitch : (spiral === 2 ? PAL.velvetMid : PAL.velvetDeep);
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, 'fabric');
         } else {
           // Veinsilver star-dots & occasional glowing gold star-pin inlaid along ebony shaft
           const starHash = (y * 7 + dx * 13 + dz * 17) & 31;
           if (isOuter && starHash === 3) {
-            g.set(CX + dx, y, CZ + dz, PAL.silverBright, 'metallic_forged');
+            g.set(CX + dx, y, CZ + dz, PAL.silverBright, 'forged_metal');
           } else if (isOuter && starHash === 19 && (y % 6 === 0)) {
             g.set(CX + dx, y, CZ + dz, PAL.starGold, 'emissive_rune');
           } else {
             const col = isOuter ? ((dx === 0 || dz === 0) ? PAL.ebonyWarm : PAL.ebonyMid) : PAL.ebonyDeep;
-            g.set(CX + dx, y, CZ + dz, col);
+            g.set(CX + dx, y, CZ + dz, col, 'timber');
           }
         }
       }
@@ -148,10 +148,10 @@ function sculptButtFinialAndEbonyShaft(g) {
         const isRim = dist >= rOuter - 1.1;
         const isCardinal = Math.abs(dx) <= 1 || Math.abs(dz) <= 1;
         if (y === 74 && isRim && isCardinal) {
-          g.set(CX + dx, y, CZ + dz, PAL.lapisBright);
+          g.set(CX + dx, y, CZ + dz, PAL.lapisBright, 'glaze');
         } else {
           const col = isRim ? PAL.brassBright : (isCardinal ? PAL.brassMid : PAL.brassDark);
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         }
       }
     }
@@ -161,20 +161,20 @@ function sculptButtFinialAndEbonyShaft(g) {
 function sculptArmillaryRingsAndFinial(g) {
   // 1. Continuous veinsilver polar axis rod linking shaft cradle -> lapis core -> north crown (y = 75..104)
   for (let y = 75; y <= 104; y++) {
-    g.set(CX, y, CZ, PAL.silverBright, 'metallic_forged');
+    g.set(CX, y, CZ, PAL.silverBright, 'forged_metal');
     if (y <= 78 || y >= 100) {
-      g.set(CX - 1, y, CZ, PAL.silverMid, 'metallic_forged');
-      g.set(CX + 1, y, CZ, PAL.silverMid, 'metallic_forged');
-      g.set(CX, y, CZ - 1, PAL.silverMid, 'metallic_forged');
-      g.set(CX, y, CZ + 1, PAL.silverMid, 'metallic_forged');
+      g.set(CX - 1, y, CZ, PAL.silverMid, 'forged_metal');
+      g.set(CX + 1, y, CZ, PAL.silverMid, 'forged_metal');
+      g.set(CX, y, CZ - 1, PAL.silverMid, 'forged_metal');
+      g.set(CX, y, CZ + 1, PAL.silverMid, 'forged_metal');
     }
   }
 
   // Horizontal equatorial veinsilver gimbal pins locking inner/outer rings to the lapis core
   for (let d = -12; d <= 12; d++) {
-    g.set(CX + d, CY_CORE, CZ, Math.abs(d) % 3 === 0 ? PAL.brassBright : PAL.silverMid, 'metallic_forged');
+    g.set(CX + d, CY_CORE, CZ, Math.abs(d) % 3 === 0 ? PAL.brassBright : PAL.silverMid, Math.abs(d) % 3 === 0 ? 'brass' : 'forged_metal');
     if (Math.abs(d) <= 10) {
-      g.set(CX, CY_CORE, CZ + d, Math.abs(d) % 3 === 0 ? PAL.brassBright : PAL.silverMid, 'metallic_forged');
+      g.set(CX, CY_CORE, CZ + d, Math.abs(d) % 3 === 0 ? PAL.brassBright : PAL.silverMid, Math.abs(d) % 3 === 0 ? 'brass' : 'forged_metal');
     }
   }
 
@@ -191,12 +191,13 @@ function sculptArmillaryRingsAndFinial(g) {
       for (let dz = -1; dz <= 1; dz++) {
         if (Math.abs(dz) === 1 && Math.abs(dr) > 0.45) continue;
         let col = PAL.brassMid;
-        let mat = 'metallic_forged';
+        let mat = 'brass';
         if (isCardinal && dz === 0) {
           col = PAL.starCyan;
           mat = 'emissive_rune';
         } else if (isTick && Math.abs(dz) === 1) {
           col = PAL.silverBright;
+          mat = 'forged_metal';
         } else if (dr > 0.3) {
           col = PAL.brassBright;
         } else if (dr < -0.3) {
@@ -218,8 +219,9 @@ function sculptArmillaryRingsAndFinial(g) {
       const y = CY_CORE + Math.sin(a) * r;
       for (let dx = -1; dx <= 1; dx++) {
         if (Math.abs(dx) === 1 && Math.abs(dr) > 0.4) continue;
-        const col = isTick && dx === 0 ? PAL.silverBright : (dr > 0.2 ? PAL.brassBright : PAL.brassDark);
-        setPlot(g, CX + dx, y, z, col, 'metallic_forged');
+        const isSilverTick = isTick && dx === 0;
+        const col = isSilverTick ? PAL.silverBright : (dr > 0.2 ? PAL.brassBright : PAL.brassDark);
+        setPlot(g, CX + dx, y, z, col, isSilverTick ? 'forged_metal' : 'brass');
       }
     }
   }
@@ -250,7 +252,7 @@ function sculptArmillaryRingsAndFinial(g) {
           setPlot(g, px, py, pz, sCol, 'emissive_rune');
         } else {
           const col = Math.abs(band) > 0.7 ? PAL.brassDark : PAL.brassBright;
-          setPlot(g, px, py, pz, col, 'metallic_forged');
+          setPlot(g, px, py, pz, col, 'brass');
         }
       }
     }
@@ -268,16 +270,17 @@ function sculptArmillaryRingsAndFinial(g) {
         } else if (y >= 107) {
           g.set(CX + dx, y, CZ + dz, PAL.starGold, 'emissive_rune');
         } else {
-          const col = (dx === 0 && dz === 0) ? PAL.silverBright : PAL.brassBright;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          const isSilver = dx === 0 && dz === 0;
+          const col = isSilver ? PAL.silverBright : PAL.brassBright;
+          g.set(CX + dx, y, CZ + dz, col, isSilver ? 'forged_metal' : 'brass');
         }
       }
     }
   }
   // Four-point compass star cross-arms on the crown finial at y = 104
   for (const s of [-2, -1, 1, 2]) {
-    g.set(CX + s, 104, CZ, Math.abs(s) === 2 ? PAL.starGold : PAL.brassBright, Math.abs(s) === 2 ? 'emissive_rune' : 'metallic_forged');
-    g.set(CX, 104, CZ + s, Math.abs(s) === 2 ? PAL.starGold : PAL.brassBright, Math.abs(s) === 2 ? 'emissive_rune' : 'metallic_forged');
+    g.set(CX + s, 104, CZ, Math.abs(s) === 2 ? PAL.starGold : PAL.brassBright, Math.abs(s) === 2 ? 'emissive_rune' : 'brass');
+    g.set(CX, 104, CZ + s, Math.abs(s) === 2 ? PAL.starGold : PAL.brassBright, Math.abs(s) === 2 ? 'emissive_rune' : 'brass');
   }
 }
 
@@ -295,13 +298,13 @@ function sculptLapisStarCore(g) {
         const isSurface = dist >= rCore - 1.1;
 
         if (isEquator) {
-          g.set(CX + dx, CY_CORE + dy, CZ + dz, PAL.silverBright, 'metallic_forged');
+          g.set(CX + dx, CY_CORE + dy, CZ + dz, PAL.silverBright, 'forged_metal');
         } else if (isSurface && (starPattern === 2 || starPattern === 10)) {
           const sCol = starPattern === 2 ? PAL.starGold : PAL.starCyan;
           g.set(CX + dx, CY_CORE + dy, CZ + dz, sCol, 'emissive_rune');
         } else {
           const col = dy > 1 ? PAL.lapisBright : (dy < -1 ? PAL.lapisDeep : PAL.lapisMid);
-          g.set(CX + dx, CY_CORE + dy, CZ + dz, col);
+          g.set(CX + dx, CY_CORE + dy, CZ + dz, col, 'glaze');
         }
       }
     }
@@ -313,7 +316,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' ? idOrCtx : (ctx.id || id);
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = grid(W, H, D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
+  _w7CraftPaint(g, 'timber');
 
   sculptButtFinialAndEbonyShaft(g);
   sculptArmillaryRingsAndFinial(g);
@@ -331,13 +337,13 @@ export function build(idOrCtx = {}, maybeCtx) {
 
 export default { id, atomicSpec, furnishingMeta, build };
 
-function _w7CraftPaint(g, defaultPreset = 'metal') {
+function _w7CraftPaint(g, defaultPreset = 'timber') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

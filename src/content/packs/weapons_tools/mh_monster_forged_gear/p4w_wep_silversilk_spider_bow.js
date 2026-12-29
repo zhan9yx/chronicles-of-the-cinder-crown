@@ -5,7 +5,7 @@
  * - Portable monster-forged hunting bow at VS = 1/80 m/voxel (~1.41 m height,
  *   zero display stand/pedestal, single 6-connected solid structure grounded cleanly at gy = 0).
  * - Sculpted multi-segment silver-grey & dark-violet chitinous spider-leg limbs joined by
- *   forged silver-steel articulated joint rings (metallic_forged), cephalothorax riser with
+ *   forged silver-steel articulated joint rings (forged_metal), cephalothorax riser with
  *   6 glowing blue-violet ocelli (emissive_rune) and openwork silver-steel spiderweb handguard
  *   wings, plum-silk wrapped grip, and a taut silvery-white braided spidersilk bowstring.
  */
@@ -55,7 +55,7 @@ const P_SILVER = paint('metal', 0xbac5d6);
 const P_SILK = paint('silk', 0xdde5f0);
 
 const PAL = Object.freeze({
-  // Forged silver-steel articulated joint rings, web spokes & spines (metallic_forged)
+  // Forged silver-steel articulated joint rings, web spokes & spines (forged_metal)
   silverDark: 0x6b7585,
   silverMid: 0x99a5b8,
   silverBright: P_SILVER(2, 6, 2),
@@ -84,8 +84,9 @@ const PAL = Object.freeze({
   eyeCore: 0xd9d4ff,
 });
 
-const MAT_MATTE = 'matte_voxel';
-const MAT_METAL = 'metallic_forged';
+const MAT_CHITIN = 'scale';
+const MAT_SILK = 'silk';
+const MAT_METAL = 'forged_metal';
 const MAT_RUNE = 'emissive_rune';
 
 /**
@@ -159,7 +160,7 @@ function buildSpiderLimbs(g, cx) {
             if ((Math.abs(dx) === 2 || Math.abs(dz) === 2) && spiral === 2) {
               col = PAL.gripStitch;
             }
-            g.set(cx + dx, y, zRun + dz, col, MAT_MATTE);
+            g.set(cx + dx, y, zRun + dz, col, MAT_SILK);
           }
         }
         continue;
@@ -212,13 +213,13 @@ function buildSpiderLimbs(g, cx) {
             g.set(x, y, z, (y % 3 === 0) ? PAL.silverEdge : PAL.silverBright, MAT_METAL);
           } else if (dz === -halfD && dx === 0 && u < 0.76) {
             // Pale silver-lavender chitin belly keel
-            g.set(x, y, z, PAL.chitinRidge, MAT_MATTE);
+            g.set(x, y, z, PAL.chitinRidge, MAT_CHITIN);
           } else {
             // Segmented dark-violet chitin plates
             const seg = ((y >> 2) + Math.abs(dx)) % 3;
             let col = seg === 0 ? PAL.chitinMid : (seg === 1 ? PAL.chitinDark : PAL.chitinLight);
             if ((y % 6 === 0) && Math.abs(dx) === halfW) col = PAL.chitinAbyss;
-            g.set(x, y, z, col, MAT_MATTE);
+            g.set(x, y, z, col, MAT_CHITIN);
           }
         }
       }
@@ -227,7 +228,7 @@ function buildSpiderLimbs(g, cx) {
     // Protruding chitin/silver dorsal spurs at both spider knees (y = 31..33 and 79..81)
     if (y === 32 || y === 80) {
       const zSpur = zc + 3;
-      g.box(cx - 1, y - 1, zSpur, cx + 1, y + 1, zSpur + 1, PAL.chitinAbyss, MAT_MATTE);
+      g.box(cx - 1, y - 1, zSpur, cx + 1, y + 1, zSpur + 1, PAL.chitinAbyss, MAT_CHITIN);
       g.set(cx, y, zSpur + 2, PAL.silverEdge, MAT_METAL);
       g.set(cx, y, zSpur + 1, PAL.silverBright, MAT_METAL);
     }
@@ -253,7 +254,7 @@ function buildCephalothoraxAndWebWings(g, cx) {
         const col = isTrim
           ? PAL.silverMid
           : (dz === zDepth ? PAL.chitinLight : (dx === 0 ? PAL.chitinRidge : PAL.chitinDark));
-        g.set(x, y, z, col, isTrim ? MAT_METAL : MAT_MATTE);
+        g.set(x, y, z, col, isTrim ? MAT_METAL : MAT_CHITIN);
       }
     }
   }
@@ -287,8 +288,8 @@ function buildCephalothoraxAndWebWings(g, cx) {
     strand(g, [[xInner, 47, 29], [xWing, 42, 36]], PAL.silverMid, 0, MAT_METAL);
 
     // Concentric silvery-white spidersilk web cross-strands (leaving true openwork voids!)
-    strand(g, [[xWing, 60, 32], [xWing, 65, 32], [xWing, 69, 33]], PAL.silkWhite, 0, MAT_MATTE);
-    strand(g, [[xWing, 52, 32], [xWing, 47, 32], [xWing, 43, 33]], PAL.silkWhite, 0, MAT_MATTE);
+    strand(g, [[xWing, 60, 32], [xWing, 65, 32], [xWing, 69, 33]], PAL.silkWhite, 0, MAT_SILK);
+    strand(g, [[xWing, 52, 32], [xWing, 47, 32], [xWing, 43, 33]], PAL.silkWhite, 0, MAT_SILK);
 
     // Outer silver-steel wing tips accented with tiny glowing blue-violet beads
     g.set(xWing, 70, 37, PAL.silverEdge, MAT_METAL);
@@ -317,14 +318,14 @@ function buildSilversilkString(g, cx, zString) {
     [cx, 13, zString],
     [cx, 99, zString],
     [cx, yTopNock, zTopNock],
-  ], PAL.silkWhite, 0, MAT_MATTE);
+  ], PAL.silkWhite, 0, MAT_SILK);
 
   // Reinforce central vertical string & violet-silver serving around nocking point (y = 52..60)
   for (let y = 13; y <= 99; y++) {
     const isServing = y >= 52 && y <= 60;
     if (isServing) {
       const col = (y === 56) ? PAL.eyeCore : ((y % 2 === 0) ? PAL.servingViolet : PAL.silkSilver);
-      const mat = (y === 56) ? MAT_RUNE : MAT_MATTE;
+      const mat = (y === 56) ? MAT_RUNE : MAT_SILK;
       g.set(cx, y, zString, col, mat);
       g.set(cx, y, zString + 1, col, mat);
       if (y === 56) {
@@ -332,18 +333,18 @@ function buildSilversilkString(g, cx, zString) {
         g.set(cx + 1, y, zString, PAL.silverEdge, MAT_METAL);
       }
     } else {
-      g.set(cx, y, zString, (y % 4 === 0) ? PAL.silkSilver : PAL.silkWhite, MAT_MATTE);
+      g.set(cx, y, zString, (y % 4 === 0) ? PAL.silkSilver : PAL.silkWhite, MAT_SILK);
     }
   }
 
   // Braided spidersilk nock loops wrapping both claw nocks + ankle string-catch bridges
   for (const [yn, zn] of [[yBotNock, zBotNock], [yTopNock, zTopNock]]) {
-    g.box(cx - 1, yn, zn - 1, cx + 1, yn, zn + 1, PAL.silkSilver, MAT_MATTE);
+    g.box(cx - 1, yn, zn - 1, cx + 1, yn, zn + 1, PAL.silkSilver, MAT_SILK);
     const dir = yn < 56 ? 1 : -1;
     strand(g, [
       [cx, yn, zn - 1],
       [cx, yn + dir * 4, zString],
-    ], PAL.silkSilver, 0, MAT_MATTE);
+    ], PAL.silkSilver, 0, MAT_SILK);
   }
 }
 
@@ -353,6 +354,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = isId ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
   const cx = Math.floor(DIM_X / 2);
   const zString = 12;
 

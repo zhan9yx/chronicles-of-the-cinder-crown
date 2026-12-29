@@ -4,7 +4,7 @@
  * 纯硬质微体素精雕（VS = 1/128m），无水体/布料/植被。
  * 结构包含：贴地锻铜丝标本托环与四向铜爪座（y=0 稳固着地）、
  * 拱形前胸背甲盾与三角形宝石小盾片、前端弯曲分叉大颚角、
- * 以及半展开对称双瓣宝石虹彩鞘翅（青金/孔雀绿/紫罗兰折光切面，iridescent_scale + metallic_forged + emissive_rune 棱镜晶斑），
+ * 以及半展开对称双瓣宝石虹彩鞘翅（青金/孔雀绿/紫罗兰折光切面，scale + forged_metal + emissive_rune 棱镜晶斑），
  * 鞘翅内弧经 g.clear() 精准挖空并保持 6-连通稳固落地。
  */
 
@@ -41,23 +41,23 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_IRID = 'iridescent_scale';
+const MAT_SOLID = 'timber';
+const MAT_FORGED = 'brass';
+const MAT_IRID = 'scale';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶虹彩折光甲壳、棱镜晶斑、锻铜标本托环与黑曜底座色板（全整数 RGB）
 const PAL = Object.freeze({
-  // 青金 / 蓝宝折光切面（iridescent_scale）
+  // 青金 / 蓝宝折光切面（scale）
   lapisDeep: 0x16246e,
   lapisMid: 0x2446a8,
   lapisBright: 0x3b78e0,
   cyanCrest: 0x6ce2f0,
-  // 孔雀绿 / 翡翠折光切面（iridescent_scale）
+  // 孔雀绿 / 翡翠折光切面（scale）
   peacockDeep: 0x0d4f4a,
   peacockMid: 0x168a78,
   peacockBright: 0x34c49c,
-  // 紫罗兰 / 堇青折光切面（iridescent_scale）
+  // 紫罗兰 / 堇青折光切面（scale）
   violetDeep: 0x3a1869,
   violetMid: 0x6b2eb8,
   violetBright: 0xa652e8,
@@ -65,15 +65,15 @@ const PAL = Object.freeze({
   prismCore: 0xe6ffff,
   prismCyan: 0x66f5ff,
   prismMagenta: 0xf078ff,
-  // 深甲壳腹节与大颚角（metallic_forged）
+  // 深甲壳腹节与大颚角（brass）
   chitinDark: 0x191b26,
   chitinMid: 0x2c3247,
   chitinRim: 0x526082,
-  // 锻铜丝标本托环与金铜镶边（metallic_forged）
+  // 锻铜丝标本托环与金铜镶边（brass）
   copperBright: 0xf0b265,
   copperMid: 0xc27a34,
   copperDeep: 0x7a441a,
-  // 贴地黑曜木托座（matte_voxel）
+  // 贴地黑曜木托座（timber）
   plinthDark: 0x241d19,
 });
 
@@ -177,7 +177,7 @@ function buildThoraxAndScutellum(g, cx, cz) {
         if (u > 1.0) continue;
         const seg = (Math.round(dz) % 4 === 0) && y >= 13;
         const col = seg ? PAL.chitinRim : (y >= 15 ? PAL.chitinMid : PAL.chitinDark);
-        setV(g, cx + dx, y, cz - 1 + dz, col, MAT_FORGED);
+        setV(g, cx + dx, y, cz - 1 + dz, col, MAT_IRID);
       }
     }
   }
@@ -199,12 +199,12 @@ function buildThoraxAndScutellum(g, cx, cz) {
         if (y > crestH) continue;
         const isShell = y >= Math.floor(crestH) - 1 || fx > 0.84 || Math.abs(tz) > 0.86;
         if (!isShell) {
-          setV(g, cx + dx, y, pCz + dz, PAL.chitinDark, MAT_FORGED);
+          setV(g, cx + dx, y, pCz + dz, PAL.chitinDark, MAT_IRID);
           continue;
         }
         // 前胸背甲折光切面：中脊孔雀绿 -> 侧翼青金 -> 边檐紫罗兰与铜金滚边
         if (fx > 0.90 || Math.abs(tz) > 0.90) {
-          setV(g, cx + dx, y, pCz + dz, PAL.copperBright, MAT_FORGED);
+          setV(g, cx + dx, y, pCz + dz, PAL.copperBright, MAT_IRID);
         } else if (fx < 0.16 && Math.abs(dz) <= 2 && y >= Math.floor(crestH)) {
           setV(g, cx + dx, y, pCz + dz, PAL.prismCyan, MAT_EMISSIVE);
         } else if (fx < 0.34) {
@@ -231,7 +231,7 @@ function buildThoraxAndScutellum(g, cx, cz) {
         if (y === py && fx < 0.45 && dz >= 2 && dz <= 4) {
           setV(g, cx + dx, y, cz - 4 + dz, dz === 3 && Math.abs(dx) <= 1 ? PAL.prismCore : PAL.prismCyan, MAT_EMISSIVE);
         } else if (fx > 0.78) {
-          setV(g, cx + dx, y, cz - 4 + dz, PAL.copperBright, MAT_FORGED);
+          setV(g, cx + dx, y, cz - 4 + dz, PAL.copperBright, MAT_IRID);
         } else {
           setV(g, cx + dx, y, cz - 4 + dz, PAL.violetBright, MAT_IRID);
         }
@@ -255,7 +255,7 @@ function buildHeadAndMandibles(g, cx, cz) {
         if (isEye) {
           setV(g, cx + dx, y, headZ + dz, y === 18 ? PAL.prismCore : PAL.prismMagenta, MAT_EMISSIVE);
         } else {
-          setV(g, cx + dx, y, headZ + dz, y >= 20 ? PAL.lapisMid : PAL.chitinMid, y >= 20 ? MAT_IRID : MAT_FORGED);
+          setV(g, cx + dx, y, headZ + dz, y >= 20 ? PAL.lapisMid : PAL.chitinMid, MAT_IRID);
         }
       }
     }
@@ -280,7 +280,7 @@ function buildHeadAndMandibles(g, cx, cz) {
             const col = t > 0.84
               ? PAL.prismCyan
               : (isRidge ? (t > 0.45 ? PAL.cyanCrest : PAL.lapisBright) : (oy < 0 ? PAL.chitinDark : PAL.chitinMid));
-            const mat = t > 0.84 ? MAT_EMISSIVE : (isRidge ? MAT_IRID : MAT_FORGED);
+            const mat = t > 0.84 ? MAT_EMISSIVE : (MAT_IRID);
             setV(g, px + ox, py + oy, pz + oz, col, mat);
           }
         }
@@ -289,7 +289,7 @@ function buildHeadAndMandibles(g, cx, cz) {
       // 中段内侧锐利锯齿突刺
       if (i === 12 || i === 18) {
         for (let k = 1; k <= 3; k += 1) {
-          setV(g, px - side * k, py + (k === 3 ? 1 : 0), pz + k * 0.4, k === 3 ? PAL.copperBright : PAL.chitinRim, MAT_FORGED);
+          setV(g, px - side * k, py + (k === 3 ? 1 : 0), pz + k * 0.4, k === 3 ? PAL.copperBright : PAL.chitinRim, MAT_IRID);
         }
       }
 
@@ -300,7 +300,7 @@ function buildHeadAndMandibles(g, cx, cz) {
         const by = py + bt * 4.2;
         const bz = pz - bt * 1.2;
         setV(g, bx, by, bz, bt > 0.7 ? PAL.prismMagenta : PAL.violetBright, bt > 0.7 ? MAT_EMISSIVE : MAT_IRID);
-        setV(g, bx, by - 1, bz, PAL.chitinMid, MAT_FORGED);
+        setV(g, bx, by - 1, bz, PAL.chitinMid, MAT_IRID);
       }
     }
   }
@@ -366,10 +366,10 @@ function buildIridescentElytron(g, cx, cz, side) {
         if (!isSurface) {
           // 鞘翅内衬深黑曜金属层
           col = dy === 1 ? PAL.chitinMid : PAL.chitinDark;
-          mat = MAT_FORGED;
+          mat = MAT_IRID;
         } else if (isGoldRim) {
           col = Math.abs(v) > 0.93 ? PAL.copperBright : PAL.copperMid;
-          mat = MAT_FORGED;
+          mat = MAT_IRID;
         } else if (isPrismSpot) {
           col = isPrismCore ? PAL.prismCore : (dSpot2 < 0.22 ? PAL.prismMagenta : PAL.prismCyan);
           mat = MAT_EMISSIVE;
@@ -422,7 +422,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' && idOrCtx ? idOrCtx : DEFAULT_ID;
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
-  const g = _w7CraftPaint(grid(66, 48, 56, VS));
+  const rawG = grid(66, 48, 56, VS);
+  rawG.materialKeys = [MAT_SOLID];
+  rawG._matIndexByKey = new Map([[MAT_SOLID, 1]]);
+  const g = _w7CraftPaint(rawG, 'timber');
   const cx = 33;
   const cz = 26;
 
@@ -464,7 +467,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

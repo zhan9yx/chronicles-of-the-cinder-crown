@@ -83,8 +83,8 @@ function addHollowElderPipe(g, cx, cz, yBot, yTop, idx, P) {
     for (let dz = -1; dz <= 2; dz += 1) {
       const isCorner = (dx === -1 || dx === 2) && (dz === -1 || dz === 2);
       if (isCorner) continue;
-      g.set(cx + dx, yBot, cz + dz, P.elderDeep);
-      g.set(cx + dx, yBot + 1, cz + dz, P.silverMid, 'metallic_forged');
+      g.set(cx + dx, yBot, cz + dz, P.elderDeep, 'timber');
+      g.set(cx + dx, yBot + 1, cz + dz, P.silverMid, 'forged_metal');
     }
   }
 
@@ -102,7 +102,7 @@ function addHollowElderPipe(g, cx, cz, yBot, yTop, idx, P) {
         // Genuinely hollow open top bore (carved 6 voxels deep into every pipe!)
         if (isCore && y >= yTop - 5) {
           if (y === yTop - 5) {
-            g.set(px, y, pz, P.boreDark);
+            g.set(px, y, pz, P.boreDark, 'timber');
           } else {
             g.clear(px, y, pz);
           }
@@ -111,7 +111,7 @@ function addHollowElderPipe(g, cx, cz, yBot, yTop, idx, P) {
 
         if (isLip) {
           const lipCol = dz === 2 ? P.goldBright : P.silverBright;
-          g.set(px, y, pz, lipCol, 'metallic_forged');
+          g.set(px, y, pz, lipCol, dz === 2 ? 'brass' : 'forged_metal');
         } else {
           // Spiral emerald botanical vein inlaid into the warm pale elderwood grain
           const veinPhase = (y + idx * 3 + dx * 2) % 11;
@@ -123,7 +123,7 @@ function addHollowElderPipe(g, cx, cz, yBot, yTop, idx, P) {
               : dz === -1
                 ? P.elderDeep
                 : P.elderMid;
-          g.set(px, y, pz, col);
+          g.set(px, y, pz, col, isVein ? 'foliage' : 'timber');
         }
       }
     }
@@ -136,28 +136,30 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const P = {
-    // Aged elderwood with emerald botanical veining (`matte_voxel`)
+    // Aged elderwood with emerald botanical veining (`timber` / `foliage`)
     elderDeep: coarsePaint('timber', 0x4d4032, 3),
     elderMid: coarsePaint('timber', 0x7a6953, 3),
     elderWarm: coarsePaint('timber', 0xa69377, 3),
     emeraldVein: 0x2e8c57,
     boreDark: 0x141210,
-    // Living forest vine cord & emerald silk tassel (`matte_voxel`)
+    // Living forest vine cord & emerald silk tassel (`foliage` / `silk`)
     vineDeep: 0x1d4d2c,
     vineMid: coarsePaint('thatch', 0x2e7540, 3),
     silkDeep: 0x165e36,
     silkEmerald: coarsePaint('silk', 0x2ca862, 3),
     silkPale: 0x7ee0a3,
-    // Gold & silver filigree leaf-vein vine clasps (`metallic_forged`)
+    // Gold & silver filigree leaf-vein vine clasps (`brass` / `forged_metal`)
     goldDark: 0x8f6b24,
     goldMid: coarsePaint('metal', 0xcfa542, 3),
     goldBright: 0xf2d479,
     silverDark: 0x7d8c96,
     silverMid: coarsePaint('metal', 0xbcccd6, 3),
     silverBright: 0xebf5fa,
-    // Moonlight-jade teardrop pendant & dew-buds (`translucent_crystal`)
+    // Moonlight-jade teardrop pendant & dew-buds (`glass`)
     jadeDeep: 0x1a8f63,
     jadeCore: 0x4ae0a6,
     jadeMoonlight: 0xb8ffdf,
@@ -175,7 +177,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   }
 
   // =========================================================================
-  // 2. GOLD & SILVER LEAF-VEIN VINE BINDING CLASPS (`metallic_forged` + vine)
+  // 2. GOLD & SILVER LEAF-VEIN VINE BINDING CLASPS (`brass` / `forged_metal` + `foliage`)
   // =========================================================================
   // A) Upper horizontal filigree gold-and-silver leaf-vine band (`y = 43..48`)
   for (let i = 0; i < 9; i += 1) {
@@ -186,26 +188,27 @@ export function build(idOrCtx = {}, maybeCtx) {
 
     // Front & rear intertwined silver-gold vine rails wrapping each pipe
     const yWave = Math.round(Math.sin(i * 0.9) * 1.2);
-    clampBox(g, cx - 2, 44 + yWave, cz - 2, cx + 3, 45 + yWave, cz - 2, P.goldMid, 'metallic_forged');
-    clampBox(g, cx - 2, 46 - yWave, cz - 2, cx + 3, 47 - yWave, cz - 2, P.silverBright, 'metallic_forged');
-    clampBox(g, cx - 2, 44 + yWave, cz + 3, cx + 3, 45 + yWave, cz + 3, P.goldMid, 'metallic_forged');
-    clampBox(g, cx - 2, 46 - yWave, cz + 3, cx + 3, 47 - yWave, cz + 3, P.silverBright, 'metallic_forged');
+    clampBox(g, cx - 2, 44 + yWave, cz - 2, cx + 3, 45 + yWave, cz - 2, P.goldMid, 'brass');
+    clampBox(g, cx - 2, 46 - yWave, cz - 2, cx + 3, 47 - yWave, cz - 2, P.silverBright, 'forged_metal');
+    clampBox(g, cx - 2, 44 + yWave, cz + 3, cx + 3, 45 + yWave, cz + 3, P.goldMid, 'brass');
+    clampBox(g, cx - 2, 46 - yWave, cz + 3, cx + 3, 47 - yWave, cz + 3, P.silverBright, 'forged_metal');
 
     // Sculpted elven ivy leaves sprouting off the filigree rail (alternating gold & silver)
     const leafCol = i % 2 === 0 ? P.goldBright : P.silverBright;
+    const leafMat = i % 2 === 0 ? 'brass' : 'forged_metal';
     const leafDir = i % 2 === 0 ? 1 : -1;
-    clampBox(g, cx, 46 + leafDir * 2, cz + 3, cx + 1, 47 + leafDir * 3, cz + 3, leafCol, 'metallic_forged');
-    clampBox(g, cx, 46 - leafDir * 2, cz - 2, cx + 1, 47 - leafDir * 3, cz - 2, leafCol, 'metallic_forged');
+    clampBox(g, cx, 46 + leafDir * 2, cz + 3, cx + 1, 47 + leafDir * 3, cz + 3, leafCol, leafMat);
+    clampBox(g, cx, 46 - leafDir * 2, cz - 2, cx + 1, 47 - leafDir * 3, cz - 2, leafCol, leafMat);
 
     // Tiny moonlight-jade crystal dew-bud nestled at every 3rd leaf node
     if (i === 1 || i === 4 || i === 7) {
-      g.set(cx + 1, 45, cz + 3, P.jadeMoonlight, 'translucent_crystal');
-      g.set(cx + 1, 45, cz - 2, P.jadeMoonlight, 'translucent_crystal');
+      g.set(cx + 1, 45, cz + 3, P.jadeMoonlight, 'glass');
+      g.set(cx + 1, 45, cz - 2, P.jadeMoonlight, 'glass');
     }
 
     // Bridge connector between adjacent pipes
     if (i < 8) {
-      clampBox(g, cx + 2, 45, midZ - 2, cx + 4, 46, midZ + 3, P.vineDeep);
+      clampBox(g, cx + 2, 45, midZ - 2, cx + 4, 46, midZ + 3, P.vineDeep, 'foliage');
     }
   }
 
@@ -216,12 +219,12 @@ export function build(idOrCtx = {}, maybeCtx) {
     const braceY = Math.min(40, pipeBottomY(i) + 10);
 
     // Braided living emerald vine cord + gold-silver filigree overlay
-    clampBox(g, cx - 2, braceY, cz - 2, cx + 3, braceY + 2, cz - 2, P.vineMid);
-    clampBox(g, cx - 2, braceY, cz + 3, cx + 3, braceY + 2, cz + 3, P.vineMid);
-    clampBox(g, cx - 1, braceY + 1, cz - 2, cx + 2, braceY + 1, cz - 2, P.goldBright, 'metallic_forged');
-    clampBox(g, cx - 1, braceY + 1, cz + 3, cx + 2, braceY + 1, cz + 3, P.goldBright, 'metallic_forged');
+    clampBox(g, cx - 2, braceY, cz - 2, cx + 3, braceY + 2, cz - 2, P.vineMid, 'foliage');
+    clampBox(g, cx - 2, braceY, cz + 3, cx + 3, braceY + 2, cz + 3, P.vineMid, 'foliage');
+    clampBox(g, cx - 1, braceY + 1, cz - 2, cx + 2, braceY + 1, cz - 2, P.goldBright, 'brass');
+    clampBox(g, cx - 1, braceY + 1, cz + 3, cx + 2, braceY + 1, cz + 3, P.goldBright, 'brass');
     if (i < 8) {
-      clampBox(g, cx + 2, braceY + 1, cz - 1, cx + 4, braceY + 2, cz + 2, P.silverMid, 'metallic_forged');
+      clampBox(g, cx + 2, braceY + 1, cz - 1, cx + 4, braceY + 2, cz + 2, P.silverMid, 'forged_metal');
     }
   }
 
@@ -231,16 +234,16 @@ export function build(idOrCtx = {}, maybeCtx) {
   const pX = 54;
   const pZ = pipeArcZ(8);
   // Curved silver-gold vine loop & suspension chain hanging off the shortest treble pipe (`y = 29..42`)
-  clampBox(g, 51, 39, pZ, 54, 41, pZ + 1, P.goldBright, 'metallic_forged');
-  clampBox(g, pX, 29, pZ, pX, 39, pZ + 1, P.silverBright, 'metallic_forged');
+  clampBox(g, 51, 39, pZ, 54, 41, pZ + 1, P.goldBright, 'brass');
+  clampBox(g, pX, 29, pZ, pX, 39, pZ + 1, P.silverBright, 'forged_metal');
 
   // Filigree silver-gold crescent bezel cradling the moonlight-jade teardrop pendant (`y = 20..29`)
-  clampBox(g, pX - 2, 21, pZ, pX + 2, 28, pZ + 1, P.goldMid, 'metallic_forged');
-  clampBox(g, pX - 1, 22, pZ - 1, pX + 1, 27, pZ + 2, P.jadeCore, 'translucent_crystal');
-  clampBox(g, pX, 23, pZ - 1, pX, 26, pZ + 2, P.jadeMoonlight, 'translucent_crystal');
-  clampBox(g, pX - 1, 21, pZ, pX + 1, 22, pZ + 1, P.jadeDeep, 'translucent_crystal');
+  clampBox(g, pX - 2, 21, pZ, pX + 2, 28, pZ + 1, P.goldMid, 'brass');
+  clampBox(g, pX - 1, 22, pZ - 1, pX + 1, 27, pZ + 2, P.jadeCore, 'glass');
+  clampBox(g, pX, 23, pZ - 1, pX, 26, pZ + 2, P.jadeMoonlight, 'glass');
+  clampBox(g, pX - 1, 21, pZ, pX + 1, 22, pZ + 1, P.jadeDeep, 'glass');
   // Gold tassel bead cap beneath the pendant (`y = 18..20`)
-  clampBox(g, pX - 1, 18, pZ, pX + 1, 20, pZ + 1, P.goldBright, 'metallic_forged');
+  clampBox(g, pX - 1, 18, pZ, pX + 1, 20, pZ + 1, P.goldBright, 'brass');
 
   // Flowing emerald-green silk tassel draping gracefully beneath the pendant (`y = 6..17`)
   for (let y = 6; y <= 17; y += 1) {
@@ -250,7 +253,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dz = -1; dz <= 1; dz += 1) {
         if (y < 9 && (dx + dz + y) % 2 === 0) continue;
         const sCol = dx === 0 ? P.silkPale : (y + dx) % 2 === 0 ? P.silkEmerald : P.silkDeep;
-        g.set(pX + dx, y, pZ + dz, sCol);
+        g.set(pX + dx, y, pZ + dz, sCol, 'silk');
       }
     }
   }

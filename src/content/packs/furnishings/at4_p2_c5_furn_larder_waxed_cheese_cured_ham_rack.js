@@ -303,18 +303,18 @@ export const atomicSpec = Object.freeze({
  */
 function buildSlattedCheeseShelf(g, yShelf) {
   // Front & rear oak ledger beams
-  g.box(10, yShelf - 2, 8, 80, yShelf, 11, P.oakDark);
-  g.box(10, yShelf - 2, 29, 80, yShelf, 32, P.oakDark);
+  g.box(10, yShelf - 2, 8, 80, yShelf, 11, P.oakDark, 'timber');
+  g.box(10, yShelf - 2, 29, 80, yShelf, 32, P.oakDark, 'timber');
   // Side oak support cleats
-  g.box(9, yShelf - 2, 8, 12, yShelf, 32, P.oakMain);
-  g.box(78, yShelf - 2, 8, 81, yShelf, 32, P.oakMain);
+  g.box(9, yShelf - 2, 8, 12, yShelf, 32, P.oakMain, 'timber');
+  g.box(78, yShelf - 2, 8, 81, yShelf, 32, P.oakMain, 'timber');
   // Ventilated spruce aging slats with open airflow gaps between slats
   for (let sx = 12; sx <= 76; sx += 5) {
-    g.box(sx, yShelf, 8, sx + 3, yShelf + 2, 32, P.spruceSlat);
+    g.box(sx, yShelf, 8, sx + 3, yShelf + 2, 32, P.spruceSlat, 'timber');
   }
   // Low front & rear cheese-wheel roll-stop strips
-  g.box(12, yShelf + 2, 8, 78, yShelf + 3, 10, P.oakWarm);
-  g.box(12, yShelf + 2, 30, 78, yShelf + 3, 32, P.oakWarm);
+  g.box(12, yShelf + 2, 8, 78, yShelf + 3, 10, P.oakWarm, 'timber');
+  g.box(12, yShelf + 2, 30, 78, yShelf + 3, 32, P.oakWarm, 'timber');
 }
 
 /**
@@ -386,9 +386,9 @@ export function build(idOrThree = entryId, ctx = {}) {
   // 1. Four moisture-proof cut bluestone footing blocks flush on Y = 0 (y=0..7)
   for (const fx of [5, 77]) {
     for (const fz of [5, 27]) {
-      g.box(fx, 0, fz, fx + 8, 5, fz + 8, P.bluestone);
-      g.box(fx + 1, 5, fz + 1, fx + 7, 7, fz + 7, P.bluestoneLight);
-      g.box(fx, 0, fz, fx + 8, 2, fz + 8, P.bluestoneDark);
+      g.box(fx, 0, fz, fx + 8, 5, fz + 8, P.bluestone, 'ashlar');
+      g.box(fx + 1, 5, fz + 1, fx + 7, 7, fz + 7, P.bluestoneLight, 'ashlar');
+      g.box(fx, 0, fz, fx + 8, 2, fz + 8, P.bluestoneDark, 'ashlar');
     }
   }
 
@@ -396,8 +396,8 @@ export function build(idOrThree = entryId, ctx = {}) {
   for (const px of [7, 78]) {
     for (const pz of [7, 28]) {
       g.box(px - 1, 6, pz - 1, px + 6, 10, pz + 6, P.forgedIron, 'forged_metal');
-      g.box(px, 10, pz, px + 5, 112, pz + 5, P.oakDark);
-      g.box(px + 1, 12, pz + 1, px + 4, 110, pz + 4, P.oakMain);
+      g.box(px, 10, pz, px + 5, 112, pz + 5, P.oakDark, 'timber');
+      g.box(px + 1, 12, pz + 1, px + 4, 110, pz + 4, P.oakMain, 'timber');
     }
     // Side diagonal X-bracing between front & rear uprights (lower & upper bays)
     for (let step = 0; step <= 18; step++) {
@@ -405,10 +405,10 @@ export function build(idOrThree = entryId, ctx = {}) {
       const bzB = 29 - step;
       const byLow = 16 + Math.round(step * 1.8);
       const byHigh = 58 + Math.round(step * 2.2);
-      g.box(px + 1, byLow, bzA, px + 4, byLow + 2, bzA + 2, P.oakMain);
-      g.box(px + 1, byLow, bzB, px + 4, byLow + 2, bzB + 2, P.oakDark);
-      g.box(px + 1, byHigh, bzA, px + 4, byHigh + 2, bzA + 2, P.oakMain);
-      g.box(px + 1, byHigh, bzB, px + 4, byHigh + 2, bzB + 2, P.oakDark);
+      g.box(px + 1, byLow, bzA, px + 4, byLow + 2, bzA + 2, P.oakMain, 'timber');
+      g.box(px + 1, byLow, bzB, px + 4, byLow + 2, bzB + 2, P.oakDark, 'timber');
+      g.box(px + 1, byHigh, bzA, px + 4, byHigh + 2, bzA + 2, P.oakMain, 'timber');
+      g.box(px + 1, byHigh, bzB, px + 4, byHigh + 2, bzB + 2, P.oakDark, 'timber');
     }
     // Iron gusset brackets at mid-tray joint
     g.box(px - 1, 50, 7, px + 6, 54, 12, P.forgedIron, 'forged_metal');
@@ -420,8 +420,8 @@ export function build(idOrThree = entryId, ctx = {}) {
     const rxA = 12 + step * 2;
     const rxB = 76 - step * 2;
     const ry = 56 + Math.round(step * 1.5);
-    g.box(rxA, ry, 8, rxA + 3, ry + 2, 10, P.oakDark);
-    g.box(rxB, ry, 8, rxB + 3, ry + 2, 10, P.oakDark);
+    g.box(rxA, ry, 8, rxA + 3, ry + 2, 10, P.oakDark, 'timber');
+    g.box(rxB, ry, 8, rxB + 3, ry + 2, 10, P.oakDark, 'timber');
   }
 
   // 3. Lower twin-tier ventilated slatted spruce cheese-aging shelves (y=14..16 and y=34..36)
@@ -429,12 +429,12 @@ export function build(idOrThree = entryId, ctx = {}) {
   buildSlattedCheeseShelf(g, 34);
 
   // 4. Mid-level solid oak portioning & staging tray deck (y=51..54, surfaceTopY=0.864m)
-  g.box(8, 51, 7, 82, 54, 34, P.oakWarm);
-  g.box(8, 51, 33, 82, 53, 35, P.oakDark);
+  g.box(8, 51, 7, 82, 54, 34, P.oakWarm, 'timber');
+  g.box(8, 51, 33, 82, 53, 35, P.oakDark, 'timber');
   // Raised rear & side drip-curb lips
-  g.box(8, 54, 7, 82, 56, 9, P.oakDark);
-  g.box(8, 54, 7, 10, 56, 34, P.oakDark);
-  g.box(80, 54, 7, 82, 56, 34, P.oakDark);
+  g.box(8, 54, 7, 82, 56, 9, P.oakDark, 'timber');
+  g.box(8, 54, 7, 10, 56, 34, P.oakDark, 'timber');
+  g.box(80, 54, 7, 82, 56, 34, P.oakDark, 'timber');
   // Shallow perimeter whey/brine drainage groove carved cleanly with g.clear (never colorHex = 0)
   for (let gx = 13; gx <= 77; gx++) {
     g.clear(gx, 53, 11);
@@ -446,11 +446,11 @@ export function build(idOrThree = entryId, ctx = {}) {
   }
 
   // 5. Heavy overhanging top crown beam & diagonal knee braces (y=98..114)
-  g.box(4, 110, 6, 86, 114, 12, P.oakDark);
-  g.box(4, 110, 28, 86, 114, 34, P.oakDark);
-  g.box(6, 110, 6, 12, 114, 34, P.oakMain);
-  g.box(78, 110, 6, 84, 114, 34, P.oakMain);
-  g.box(43, 110, 6, 47, 114, 34, P.oakMain);
+  g.box(4, 110, 6, 86, 114, 12, P.oakDark, 'timber');
+  g.box(4, 110, 28, 86, 114, 34, P.oakDark, 'timber');
+  g.box(6, 110, 6, 12, 114, 34, P.oakMain, 'timber');
+  g.box(78, 110, 6, 84, 114, 34, P.oakMain, 'timber');
+  g.box(43, 110, 6, 47, 114, 34, P.oakMain, 'timber');
   // Forged-iron end straps on crown beams
   for (const bx of [4, 83]) {
     g.box(bx, 110, 6, bx + 3, 114, 12, P.forgedIron, 'forged_metal');
@@ -464,7 +464,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     for (const pz of [8, 29]) {
       for (let k = 0; k < 10; k++) {
         const kx = px + dir * k;
-        g.box(kx, 100 + k, pz, kx + 2, 102 + k, pz + 3, P.oakWarm);
+        g.box(kx, 100 + k, pz, kx + 2, 102 + k, pz + 3, P.oakWarm, 'timber');
       }
     }
   }

@@ -362,9 +362,9 @@ export function build(idOrThree = entryId, ctx = {}) {
   const g = grid(SX, SY, SZ, VS);
 
   // 1. Heavy basalt moisture-proof plinth base with cold-iron armor corners flush on Y = 0 (y=0..6)
-  g.box(5, 0, 6, 85, 5, 38, P.basalt);
-  g.box(5, 0, 6, 85, 2, 38, P.basaltDark);
-  g.box(6, 5, 7, 84, 6, 37, P.basaltLight);
+  g.box(5, 0, 6, 85, 5, 38, P.basalt, 'ashlar');
+  g.box(5, 0, 6, 85, 2, 38, P.basaltDark, 'ashlar');
+  g.box(6, 5, 7, 84, 6, 37, P.basaltLight, 'ashlar');
   // Cold-iron corner armor straps & steel rivets
   for (const bx of [5, 81]) {
     for (const bz of [6, 34]) {
@@ -374,9 +374,9 @@ export function build(idOrThree = entryId, ctx = {}) {
   }
 
   // 2. Dark smoked-larch sill deck with 4 polearm butt-cup recesses & front hollowed armor trough (y=6..16)
-  g.box(7, 6, 8, 83, 16, 36, P.larchMain);
-  g.box(7, 6, 35, 83, 16, 36, P.larchDark);
-  g.box(7, 6, 8, 83, 16, 9, P.larchDark);
+  g.box(7, 6, 8, 83, 16, 36, P.larchMain, 'timber');
+  g.box(7, 6, 35, 83, 16, 36, P.larchDark, 'timber');
+  g.box(7, 6, 8, 83, 16, 9, P.larchDark, 'timber');
 
   // Front hollowed lower armor/gear storage trough carved cleanly via g.clear (never colorHex = 0)
   for (let x = 16; x < 74; x++) {
@@ -388,7 +388,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   }
   // Ventilated trough bottom slats & front riveted cold-iron retaining lip
   for (let sx = 18; sx <= 70; sx += 6) {
-    g.box(sx, 9, 22, sx + 4, 10, 34, P.larchWarm);
+    g.box(sx, 9, 22, sx + 4, 10, 34, P.larchWarm, 'timber');
   }
   g.box(15, 14, 34, 75, 17, 36, P.coldIron, 'forged_metal');
   for (let rx = 20; rx <= 70; rx += 10) {
@@ -414,8 +414,8 @@ export function build(idOrThree = entryId, ctx = {}) {
 
   // 3. Twin spiked forged-iron braced A-frame timber uprights (y=6..102)
   for (const ux of [7, 77]) {
-    g.box(ux, 6, 12, ux + 6, 94, 22, P.larchDark);
-    g.box(ux + 1, 10, 13, ux + 5, 92, 21, P.larchMain);
+    g.box(ux, 6, 12, ux + 6, 94, 22, P.larchDark, 'timber');
+    g.box(ux + 1, 10, 13, ux + 5, 92, 21, P.larchMain, 'timber');
     // Riveted cold-iron armor bands around each upright
     for (const by of [18, 52, 86]) {
       g.box(ux - 1, by, 11, ux + 7, by + 4, 23, P.coldIron, 'forged_metal');
@@ -439,8 +439,8 @@ export function build(idOrThree = entryId, ctx = {}) {
   }
 
   // 4. Mid-level riveted shield-hook crossbeam & lower shield rest rail (y=26..58)
-  g.box(13, 27, 20, 77, 31, 24, P.larchWarm);
-  g.box(13, 52, 18, 77, 58, 24, P.larchMain);
+  g.box(13, 27, 20, 77, 31, 24, P.larchWarm, 'timber');
+  g.box(13, 52, 18, 77, 58, 24, P.larchMain, 'timber');
   g.box(13, 53, 23, 77, 57, 25, P.coldIron, 'forged_metal');
   // Two heavy double-pronged empty forged-iron shield hooks (zero baked shields!)
   for (const hx of [29, 61]) {
@@ -450,7 +450,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   }
 
   // 5. Upper notched polearm retaining yoke beam (y=85..91, z=11..18)
-  g.box(13, 85, 11, 77, 91, 18, P.larchMain);
+  g.box(13, 85, 11, 77, 91, 18, P.larchMain, 'timber');
   g.box(13, 86, 17, 77, 90, 19, P.coldIron, 'forged_metal');
   // Carve 4 U-shaped semicircular empty polearm shaft notches cleanly via g.clear
   for (const px of [19, 36, 54, 71]) {
@@ -469,7 +469,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   }
 
   // 6. Top Ironthorn Frostpass Garrison crossbeam & heraldic regiment plaque (y=91..106)
-  g.box(12, 91, 14, 78, 95, 19, P.larchDark);
+  g.box(12, 91, 14, 78, 95, 19, P.larchDark, 'timber');
   g.box(12, 94, 15, 78, 96, 18, P.coldIron, 'forged_metal');
   // Forged-iron thorn studs along top rail
   for (const tx of [18, 26, 64, 72]) {

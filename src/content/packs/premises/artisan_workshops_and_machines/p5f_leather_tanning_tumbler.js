@@ -216,9 +216,9 @@ const P = Object.freeze({
   steelBright: paint('metal', 0x76808c),
   brassGold: paint('metal', 0xd4a442),
   copperTrim: paint('metal', 0xad6238),
-  hideRusset: paint('plaster', 0x8a4524),
-  hideSaddle: paint('plaster', 0xaa6235),
-  hideRawTan: paint('plaster', 0xc99a64),
+  hideRusset: paint('fur', 0x8a4524),
+  hideSaddle: paint('fur', 0xaa6235),
+  hideRawTan: paint('fur', 0xc99a64),
   lampAmber: paint('glaze', 0xffae36),
   lampCore: paint('glaze', 0xfff1a8),
 });
@@ -300,103 +300,103 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, color, mat = null) {
 
 function buildTumblerFrameGeometry(g) {
   // 1. Grounded Impermeable Bluestone Catch-Trough Base (y = 0..9, zero detached voxels)
-  fillBox(g, 6, 0, 8, 84, 3, 52, P.stoneDark);
-  fillBox(g, 7, 3, 9, 83, 3, 51, P.stoneMid);
+  fillBox(g, 6, 0, 8, 84, 3, 52, P.stoneDark, 'stone');
+  fillBox(g, 7, 3, 9, 83, 3, 51, P.stoneMid, 'ashlar');
   // Raised dressed-bluestone catch-basin curbing around the central drip channel (x = 19..65, z = 11..49)
-  fillBox(g, 19, 4, 11, 65, 9, 49, P.stoneMid);
-  fillBox(g, 19, 9, 11, 65, 9, 49, P.stoneLight);
+  fillBox(g, 19, 4, 11, 65, 9, 49, P.stoneMid, 'ashlar');
+  fillBox(g, 19, 9, 11, 65, 9, 49, P.stoneLight, 'ashlar');
   // Dry-carved interior stone drip basin (pure solid stone floor at y = 3, zero fluid channels)
   g.clearBox(23, 4, 15, 61, 10, 45);
   // Brass center drainage grate inlaid into stone catch-trough floor
-  fillBox(g, 39, 3, 27, 45, 3, 33, P.brassGold);
-  fillBox(g, 40, 3, 28, 44, 3, 32, P.ironDark);
-  setCell(g, 42, 3, 30, P.brassGold);
+  fillBox(g, 39, 3, 27, 45, 3, 33, P.brassGold, 'brass');
+  fillBox(g, 40, 3, 28, 44, 3, 32, P.ironDark, 'iron');
+  setCell(g, 42, 3, 30, P.brassGold, 'brass');
 
   // 2. Heavy Hardwood A-Frame Twin Bearing Trestles (Left x = 21..25, Right x = 59..63)
   for (const ax of [21, 59]) {
     // Base sill beam seated firmly on stone curb
-    fillBox(g, ax, 8, 12, ax + 4, 12, 48, P.oakDark);
+    fillBox(g, ax, 8, 12, ax + 4, 12, 48, P.oakDark, 'timber');
     // Slanted front & rear A-frame legs rising from y = 12 to journal bearing at y = 42
     for (let y = 12; y <= 42; y++) {
       const t = (y - 12) / 30;
       const zFront = Math.round(45 - t * 14);
       const zRear = Math.round(15 + t * 14);
-      fillBox(g, ax, y, zFront - 2, ax + 4, y, zFront + 1, y % 5 === 0 ? P.oakDark : P.oakMid);
-      fillBox(g, ax, y, zRear - 1, ax + 4, y, zRear + 2, y % 5 === 0 ? P.oakDark : P.oakMid);
+      fillBox(g, ax, y, zFront - 2, ax + 4, y, zFront + 1, y % 5 === 0 ? P.oakDark : P.oakMid, 'timber');
+      fillBox(g, ax, y, zRear - 1, ax + 4, y, zRear + 2, y % 5 === 0 ? P.oakDark : P.oakMid, 'timber');
     }
     // Horizontal mid-height cross-tie beam
-    fillBox(g, ax, 22, 20, ax + 4, 26, 40, P.oakWarm);
+    fillBox(g, ax, 22, 20, ax + 4, 26, 40, P.oakWarm, 'timber');
     // Heavy bolted cast-iron journal bearing block & brass grease cup (y = 40..46, z = 27..33)
-    fillBox(g, ax - 1, 40, 27, ax + 5, 45, 33, P.ironDark);
-    fillBox(g, ax, 41, 28, ax + 4, 44, 32, P.ironMid);
-    fillBox(g, ax + 1, 46, 29, ax + 3, 47, 31, P.brassGold);
+    fillBox(g, ax - 1, 40, 27, ax + 5, 45, 33, P.ironDark, 'iron');
+    fillBox(g, ax, 41, 28, ax + 4, 44, 32, P.ironMid, 'forged_metal');
+    fillBox(g, ax + 1, 46, 29, ax + 3, 47, 31, P.brassGold, 'brass');
   }
   // Longitudinal tie-beams linking left and right A-frame bases along front & rear curbs
-  fillBox(g, 23, 10, 12, 61, 13, 15, P.oakDark);
-  fillBox(g, 23, 10, 45, 61, 13, 48, P.oakDark);
+  fillBox(g, 23, 10, 12, 61, 13, 15, P.oakDark, 'timber');
+  fillBox(g, 23, 10, 45, 61, 13, 48, P.oakDark, 'timber');
 
   // 3. Right-Side Cast-Iron Pinion & Handwheel Drive Pedestal (x = 64..75, z = 38..46, y = 4..29)
-  fillBox(g, 65, 4, 37, 74, 8, 47, P.stoneLight);
-  fillBox(g, 66, 9, 39, 73, 24, 45, P.oakDark);
-  fillBox(g, 65, 24, 39, 74, 28, 45, P.ironDark);
+  fillBox(g, 65, 4, 37, 74, 8, 47, P.stoneLight, 'ashlar');
+  fillBox(g, 66, 9, 39, 73, 24, 45, P.oakDark, 'timber');
+  fillBox(g, 65, 24, 39, 74, 28, 45, P.ironDark, 'iron');
   // Horizontal iron drive axle stub spanning from pinion (x = 61) to handwheel (x = 75)
-  fillBox(g, 60, 25, 41, 76, 27, 43, P.steelBright);
+  fillBox(g, 60, 25, 41, 76, 27, 43, P.steelBright, 'forged_metal');
 
   // 4. Left-Rear Staved Oak-Bark Tannin Vat (x = 8..18, z = 12..24, y = 4..24)
-  fillBox(g, 8, 4, 12, 18, 22, 24, P.oakWarm);
+  fillBox(g, 8, 4, 12, 18, 22, 24, P.oakWarm, 'timber');
   // Chamfer corners of barrel
   g.clearBox(8, 4, 12, 8, 22, 12);
   g.clearBox(18, 4, 12, 18, 22, 12);
   g.clearBox(8, 4, 24, 8, 22, 24);
   g.clearBox(18, 4, 24, 18, 22, 24);
   // Iron barrel hoops
-  fillBox(g, 8, 8, 13, 18, 9, 23, P.ironDark);
-  fillBox(g, 8, 19, 13, 18, 20, 23, P.ironDark);
+  fillBox(g, 8, 8, 13, 18, 9, 23, P.ironDark, 'iron');
+  fillBox(g, 8, 19, 13, 18, 20, 23, P.ironDark, 'iron');
   // Mound of sculpted oak-bark tannin chips filling top of vat
-  fillBox(g, 10, 22, 14, 16, 24, 22, P.barkChip);
-  fillBox(g, 11, 24, 15, 15, 25, 21, P.copperTrim);
+  fillBox(g, 10, 22, 14, 16, 24, 22, P.barkChip, 'timber');
+  fillBox(g, 11, 24, 15, 15, 25, 21, P.copperTrim, 'brass');
 
   // 5. Left-Front Oak Leather-Draping Rack & Folded Cured Hides (x = 8..18, z = 30..49, y = 4..20)
-  fillBox(g, 9, 4, 31, 11, 16, 33, P.oakDark);
-  fillBox(g, 9, 4, 46, 11, 16, 48, P.oakDark);
-  fillBox(g, 15, 4, 31, 17, 16, 33, P.oakDark);
-  fillBox(g, 15, 4, 46, 17, 16, 48, P.oakDark);
-  fillBox(g, 8, 16, 30, 18, 17, 49, P.oakMid);
+  fillBox(g, 9, 4, 31, 11, 16, 33, P.oakDark, 'timber');
+  fillBox(g, 9, 4, 46, 11, 16, 48, P.oakDark, 'timber');
+  fillBox(g, 15, 4, 31, 17, 16, 33, P.oakDark, 'timber');
+  fillBox(g, 15, 4, 46, 17, 16, 48, P.oakDark, 'timber');
+  fillBox(g, 8, 16, 30, 18, 17, 49, P.oakMid, 'timber');
   // Pure hard-voxel neatly folded cured hides stacked on the draping horse
-  fillBox(g, 9, 18, 32, 17, 19, 47, P.hideRusset);
-  fillBox(g, 10, 20, 34, 16, 21, 45, P.hideSaddle);
-  fillBox(g, 11, 22, 36, 15, 22, 43, P.hideRawTan);
+  fillBox(g, 9, 18, 32, 17, 19, 47, P.hideRusset, 'fur');
+  fillBox(g, 10, 20, 34, 16, 21, 45, P.hideSaddle, 'fur');
+  fillBox(g, 11, 22, 36, 15, 22, 43, P.hideRawTan, 'fur');
 
   // 6. Workshop Night-Illumination Fixtures (visible from Front, Back, AND Side/Night)
   // Fixture A: Right-rear iron & oak lantern gallows post arching forward with suspended work lantern
-  fillBox(g, 76, 4, 12, 81, 8, 17, P.stoneLight);
-  fillBox(g, 77, 9, 13, 80, 66, 16, P.oakDark);
-  fillBox(g, 76, 22, 12, 81, 24, 17, P.ironDark);
-  fillBox(g, 76, 48, 12, 81, 50, 17, P.ironDark);
+  fillBox(g, 76, 4, 12, 81, 8, 17, P.stoneLight, 'ashlar');
+  fillBox(g, 77, 9, 13, 80, 66, 16, P.oakDark, 'timber');
+  fillBox(g, 76, 22, 12, 81, 24, 17, P.ironDark, 'iron');
+  fillBox(g, 76, 48, 12, 81, 50, 17, P.ironDark, 'iron');
   // Horizontal iron gallows jib arm reaching to (72, 65, 24)
-  fillBox(g, 71, 64, 14, 80, 66, 16, P.ironDark);
-  fillBox(g, 71, 64, 15, 73, 66, 25, P.ironDark);
+  fillBox(g, 71, 64, 14, 80, 66, 16, P.ironDark, 'iron');
+  fillBox(g, 71, 64, 15, 73, 66, 25, P.ironDark, 'iron');
   // Diagonal iron brace strut
   for (let i = 0; i <= 7; i++) {
-    fillBox(g, 72, 57 + i, 16 + i, 73, 58 + i, 17 + i, P.ironMid);
+    fillBox(g, 72, 57 + i, 16 + i, 73, 58 + i, 17 + i, P.ironMid, 'forged_metal');
   }
   // Suspended brass-and-iron workshop work lantern at (72, 53..63, 24)
-  fillBox(g, 71, 62, 23, 73, 64, 25, P.brassGold);
-  fillBox(g, 69, 60, 21, 75, 61, 27, P.ironDark);
+  fillBox(g, 71, 62, 23, 73, 64, 25, P.brassGold, 'brass');
+  fillBox(g, 69, 60, 21, 75, 61, 27, P.ironDark, 'iron');
   for (const [lx, lz] of [[69, 21], [75, 21], [69, 27], [75, 27]]) {
-    fillBox(g, lx, 54, lz, lx, 59, lz, P.ironMid);
+    fillBox(g, lx, 54, lz, lx, 59, lz, P.ironMid, 'forged_metal');
   }
-  fillBox(g, 69, 52, 21, 75, 53, 27, P.brassGold);
+  fillBox(g, 69, 52, 21, 75, 53, 27, P.brassGold, 'brass');
   // Flush-connected 3x4x3 emissive_glow core inside overhead lantern
   fillBox(g, 71, 54, 23, 73, 58, 25, P.lampAmber, 'emissive_glow');
   fillBox(g, 71, 55, 23, 73, 57, 25, P.lampCore, 'emissive_glow');
 
   // Fixture B: Left A-frame top inspection lamp perched above left bearing cap (x = 21..25, y = 47..54, z = 28..32)
-  fillBox(g, 21, 47, 28, 25, 48, 32, P.ironDark);
+  fillBox(g, 21, 47, 28, 25, 48, 32, P.ironDark, 'iron');
   for (const [lx, lz] of [[21, 28], [25, 28], [21, 32], [25, 32]]) {
-    fillBox(g, lx, 49, lz, lx, 52, lz, P.ironMid);
+    fillBox(g, lx, 49, lz, lx, 52, lz, P.ironMid, 'forged_metal');
   }
-  fillBox(g, 21, 53, 28, 25, 54, 32, P.brassGold);
+  fillBox(g, 21, 53, 28, 25, 54, 32, P.brassGold, 'brass');
   fillBox(g, 22, 49, 29, 24, 52, 31, P.lampAmber, 'emissive_glow');
 }
 
@@ -463,7 +463,7 @@ function buildTanningDrumGrid() {
   const cz = 18.5;
 
   // Central iron axle extending through both A-frame bearings (x = 0..41)
-  fillBox(sg, 0, 17, 17, 41, 20, 20, P.steelBright);
+  fillBox(sg, 0, 17, 17, 41, 20, 20, P.steelBright, 'forged_metal');
 
   // Main staved oak barrel cylinder (x = 4..35)
   for (let x = 4; x <= 35; x++) {
@@ -475,14 +475,14 @@ function buildTanningDrumGrid() {
         const d = Math.hypot(y - cy, z - cz);
         if (isEndHead && d <= 15.2) {
           const isStaveSeam = Math.abs(y - cy) % 4 < 0.7;
-          setCell(sg, x, y, z, isStaveSeam ? P.oakDark : P.oakMid);
+          setCell(sg, x, y, z, isStaveSeam ? P.oakDark : P.oakMid, 'timber');
         } else if (!isEndHead && d >= 13.0 && d <= rMax) {
           if (isHoop && d >= 15.2) {
-            setCell(sg, x, y, z, P.ironDark);
+            setCell(sg, x, y, z, P.ironDark, 'iron');
           } else {
             const ang = Math.atan2(y - cy, z - cz);
             const staveIdx = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 20);
-            setCell(sg, x, y, z, staveIdx % 2 === 0 ? P.oakWarm : P.oakLight);
+            setCell(sg, x, y, z, staveIdx % 2 === 0 ? P.oakWarm : P.oakLight, 'timber');
           }
         }
       }
@@ -490,11 +490,11 @@ function buildTanningDrumGrid() {
   }
 
   // Bolted inspection hatch door on +Z side of barrel (x = 15..24, y = 14..23, z = 34..36)
-  fillBox(sg, 15, 14, 34, 24, 23, 35, P.ironDark);
-  fillBox(sg, 16, 15, 34, 23, 22, 35, P.oakDark);
-  fillBox(sg, 15, 18, 35, 24, 19, 36, P.ironMid);
-  setCell(sg, 16, 18, 36, P.brassGold);
-  setCell(sg, 23, 18, 36, P.brassGold);
+  fillBox(sg, 15, 14, 34, 24, 23, 35, P.ironDark, 'iron');
+  fillBox(sg, 16, 15, 34, 23, 22, 35, P.oakDark, 'timber');
+  fillBox(sg, 15, 18, 35, 24, 19, 36, P.ironMid, 'forged_metal');
+  setCell(sg, 16, 18, 36, P.brassGold, 'brass');
+  setCell(sg, 23, 18, 36, P.brassGold, 'brass');
 
   // Large toothed cast-iron bull gear ring mounted on +X end (x = 36..38, radius 18)
   for (let y = 0; y < 38; y++) {
@@ -503,9 +503,9 @@ function buildTanningDrumGrid() {
       const ang = Math.atan2(y - cy, z - cz);
       const tooth = Math.sin(ang * 18) > 0.2;
       if (d >= 14.2 && d <= (tooth ? 18.2 : 16.4)) {
-        fillBox(sg, 36, y, z, 38, y, z, d > 16.4 ? P.steelBright : P.ironDark);
+        fillBox(sg, 36, y, z, 38, y, z, d > 16.4 ? P.steelBright : P.ironDark, d > 16.4 ? 'forged_metal' : 'iron');
       } else if (d < 14.2 && (Math.abs(y - cy) <= 1.2 || Math.abs(z - cz) <= 1.2)) {
-        fillBox(sg, 37, y, z, 37, y, z, P.ironMid);
+        fillBox(sg, 37, y, z, 37, y, z, P.ironMid, 'forged_metal');
       }
     }
   }
@@ -522,7 +522,9 @@ function buildPinionGearGrid() {
       const ang = Math.atan2(y - c, z - c);
       const tooth = Math.sin(ang * 10) > 0.15;
       if (d <= (tooth ? 6.4 : 5.0)) {
-        fillBox(sg, 0, y, z, 3, y, z, d <= 2.0 ? P.brassGold : d > 5.0 ? P.steelBright : P.ironDark);
+        const col = d <= 2.0 ? P.brassGold : d > 5.0 ? P.steelBright : P.ironDark;
+        const mat = d <= 2.0 ? 'brass' : d > 5.0 ? 'forged_metal' : 'iron';
+        fillBox(sg, 0, y, z, 3, y, z, col, mat);
       }
     }
   }
@@ -537,13 +539,13 @@ function buildCrankFlywheelGrid() {
     for (let z = 0; z < 18; z++) {
       const d = Math.hypot(y - c, z - c);
       if ((d >= 6.4 && d <= 8.4) || d <= 2.4 || (d < 6.8 && (Math.abs(y - c) <= 1.0 || Math.abs(z - c) <= 1.0))) {
-        fillBox(sg, 0, y, z, 2, y, z, d <= 2.4 ? P.brassGold : P.ironDark);
+        fillBox(sg, 0, y, z, 2, y, z, d <= 2.4 ? P.brassGold : P.ironDark, d <= 2.4 ? 'brass' : 'iron');
       }
     }
   }
   // Turned oak operator crank handle projecting outward (+X)
-  fillBox(sg, 2, 15, 8, 5, 16, 9, P.oakWarm);
-  setCell(sg, 5, 15, 8, P.brassGold);
+  fillBox(sg, 2, 15, 8, 5, 16, 9, P.oakWarm, 'timber');
+  setCell(sg, 5, 15, 8, P.brassGold, 'brass');
   return sg;
 }
 

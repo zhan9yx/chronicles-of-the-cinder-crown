@@ -9,10 +9,10 @@
  *  - Authentic M-curved double-recurve composite limbs: striated dark water-buffalo/argali horn
  *    belly, laminated timber core, pale birch-bark outer wrapping with dark lenticel flecks, and
  *    crimson silk/sinew splice bindings.
- *  - Silver-and-bronze engraved string bridge pads (`metallic_forged`) at both siyah knees,
- *    carved ivory/bone nock overlays at upper & lower ear tips.
- *  - Crimson stitched leather grip with bone arrow-pass plate and gilt-bronze ferrules.
- *  - Continuous taut sinew bowstring with crimson center serving wrap & brass nocking collar
+ *  - Silver-and-bronze engraved string bridge pads (`brass` / `forged_metal`) at both siyah knees,
+ *    carved ivory/bone nock overlays (`plaster`) at upper & lower ear tips.
+ *  - Crimson stitched leather grip (`fur`) with bone arrow-pass plate and gilt-bronze ferrules.
+ *  - Continuous taut sinew bowstring (`silk`) with crimson center serving wrap & brass nocking collar
  *    (reinforced to 2x2 at LOD1+ so it never breaks under `lodStep: 2`).
  */
 
@@ -31,7 +31,12 @@ const DIM_Z = 16; // 0.112m width grid span
 const CY = 82;
 const CZ = 8;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_BRASS = 'brass';
+const MAT_STEEL = 'forged_metal';
+const MAT_TIMBER = 'timber';
+const MAT_HORN = 'plaster';
+const MAT_LEATHER = 'fur';
+const MAT_SILK = 'silk';
 
 // Exact outer bounding dimensions in meters (aligned to measured build bounds)
 const SIZE_M = Object.freeze([0.203, 1.155, 0.049]);
@@ -198,70 +203,71 @@ function buildSteppeRecurveBow(g, lodLevel) {
       if (isGrip) {
         // Crimson stitched leather riser grip with bone arrow-pass plate on +Z side
         const ribBand = (y % 3 === 0) ? crimsonDark : crimsonLeather;
-        g.box(cx - thickBelly, y, z, cx + thickBack, y, z, ribBand);
+        g.box(cx - thickBelly, y, z, cx + thickBack, y, z, ribBand, MAT_LEATHER);
         if (lodLevel === 0 && dz === 0 && y % 2 === 0) {
-          g.set(cx + thickBack, y, z, crimsonStitch);
+          g.set(cx + thickBack, y, z, crimsonStitch, MAT_SILK);
         }
         // White bone arrow-pass inlay just above grip center (y = 85..90)
         if (y >= 85 && y <= 90 && dz === hz) {
-          g.box(cx - 1, y, z, cx + 1, y, z, boneIvory);
+          g.box(cx - 1, y, z, cx + 1, y, z, boneIvory, MAT_HORN);
         }
       } else if (isFade) {
         // Engraved silver & gilt-bronze grip ferrule collars
-        const collarCol = (Math.abs(dy) === 10 || Math.abs(dy) === 11) ? bronzeGilt : silverBright;
-        g.box(cx - 1, y, z, cx + 2, y, z, collarCol, MAT_METAL);
+        const isGold = Math.abs(dy) === 10 || Math.abs(dy) === 11;
+        g.box(cx - 1, y, z, cx + 2, y, z, isGold ? bronzeGilt : silverBright, isGold ? MAT_BRASS : MAT_STEEL);
       } else if (isSplice) {
         // Crimson sinew/silk lashing binding where composite limb meets rigid siyah
         const lashCol = (y % 2 === 0) ? crimsonLeather : crimsonDark;
-        g.box(cx - 1, y, z, cx + 2, y, z, lashCol);
+        g.box(cx - 1, y, z, cx + 2, y, z, lashCol, MAT_SILK);
         if (lodLevel === 0 && (Math.abs(dy) === 59 || Math.abs(dy) === 61)) {
-          g.box(cx - 1, y, z, cx + 2, y, z, bronzeGilt, MAT_METAL);
+          g.box(cx - 1, y, z, cx + 2, y, z, bronzeGilt, MAT_BRASS);
         }
       } else if (isNockTip) {
         // Carved ivory/bone nock ear overlay with nock notch
         const col = (y === 0 || y === 164 || isEdgeZ) ? boneShade : boneIvory;
-        g.box(cx - 1, y, z, cx + 1, y, z, col);
+        g.box(cx - 1, y, z, cx + 1, y, z, col, MAT_HORN);
       } else if (isSiyah) {
         // Rigid lacquered hardwood siyah with horn front reinforcement
-        g.box(cx, y, z, cx + thickBack, y, z, siyahWood);
-        g.set(cx - 1, y, z, hornDark);
+        g.box(cx, y, z, cx + thickBack, y, z, siyahWood, MAT_TIMBER);
+        g.set(cx - 1, y, z, hornDark, MAT_HORN);
         if (lodLevel === 0 && dz === 0 && y % 4 === 0) {
-          g.set(cx + thickBack, y, z, bronzeDark, MAT_METAL);
+          g.set(cx + thickBack, y, z, bronzeDark, MAT_BRASS);
         }
       } else {
         // Working composite limb:
         // Inner belly (-X): dark striated buffalo/argali horn
         const hornCol = (lodLevel === 0 && ((y + dz * 3) % 7 === 0)) ? hornStreak : hornDark;
-        g.set(cx - 1, y, z, hornCol);
+        g.set(cx - 1, y, z, hornCol, MAT_HORN);
         // Laminated wood core (center X)
-        g.set(cx, y, z, woodCore);
+        g.set(cx, y, z, woodCore, MAT_TIMBER);
         // Outer back (+X): pale birch bark wrapping with horizontal lenticel flecks
         let barkCol = (y % 5 === 0) ? birchWarm : birchLight;
         if (lodLevel === 0 && ((y % 9 === 0 && Math.abs(dz) <= 1) || (y % 13 === 0 && dz === 0))) {
           barkCol = birchFleck;
         }
-        g.set(cx + 1, y, z, barkCol);
+        g.set(cx + 1, y, z, barkCol, MAT_TIMBER);
         // Decorative silver-bronze inlaid band at mid-limb crest (u ~ 0.40)
         if (Math.abs(u - 0.40) < 0.025) {
-          g.box(cx - 1, y, z, cx + 1, y, z, Math.abs(u - 0.40) < 0.01 ? bronzeGilt : silverShade, MAT_METAL);
+          const isGold = Math.abs(u - 0.40) < 0.01;
+          g.box(cx - 1, y, z, cx + 1, y, z, isGold ? bronzeGilt : silverShade, isGold ? MAT_BRASS : MAT_STEEL);
         }
       }
     }
   }
 
   // ---------------------------------------------------------------------------
-  // 2. Silver-and-bronze engraved string bridge pads (`metallic_forged`)
+  // 2. Silver-and-bronze engraved string bridge pads (`brass` / `forged_metal`)
   // ---------------------------------------------------------------------------
   // Mounted on the belly (-X) side of both siyah knees (y = 21..26 & y = 138..143)
   for (const sy of [23, 141]) {
     const u = Math.abs(sy - CY) / 82;
     const kneeX = Math.round(bowCurveX(u));
     // Ornate silver-bronze bracket extending inward to cushion the taut sinew string
-    g.box(14, sy - 2, CZ - 2, kneeX - 1, sy + 2, CZ + 2, silverBright, MAT_METAL);
+    g.box(14, sy - 2, CZ - 2, kneeX - 1, sy + 2, CZ + 2, silverBright, MAT_STEEL);
     // Engraved gilt-bronze center rib & saddle groove
-    g.box(14, sy - 1, CZ - 2, kneeX - 1, sy + 1, CZ - 2, bronzeGilt, MAT_METAL);
-    g.box(14, sy - 1, CZ + 2, kneeX - 1, sy + 1, CZ + 2, bronzeGilt, MAT_METAL);
-    g.box(15, sy, CZ - 1, kneeX - 2, sy, CZ + 1, bronzeDark, MAT_METAL);
+    g.box(14, sy - 1, CZ - 2, kneeX - 1, sy + 1, CZ - 2, bronzeGilt, MAT_BRASS);
+    g.box(14, sy - 1, CZ + 2, kneeX - 1, sy + 1, CZ + 2, bronzeGilt, MAT_BRASS);
+    g.box(15, sy, CZ - 1, kneeX - 2, sy, CZ + 1, bronzeDark, MAT_BRASS);
     // Hollow string-rest groove on outer edge of bridge pad
     g.clear(14, sy, CZ);
   }
@@ -278,20 +284,20 @@ function buildSteppeRecurveBow(g, lodLevel) {
     const isNockPoint = y === CY + 2 || y === CY + 3;
     const isLoopWrap = y <= 7 || y >= 157;
     if (isNockPoint) {
-      g.box(13, y, CZ - 1, 14, y, CZ + 1, bronzeGilt, MAT_METAL);
+      g.box(13, y, CZ - 1, 14, y, CZ + 1, bronzeGilt, MAT_BRASS);
     } else if (isCenterServing) {
       const col = (y % 2 === 0) ? crimsonLeather : crimsonStitch;
-      g.box(13, y, CZ - 1, 14, y, CZ + 1, col);
+      g.box(13, y, CZ - 1, 14, y, CZ + 1, col, MAT_SILK);
     } else if (isLoopWrap) {
-      g.box(13, y, CZ - 1, 14, y, CZ + 1, crimsonDark);
+      g.box(13, y, CZ - 1, 14, y, CZ + 1, crimsonDark, MAT_SILK);
     } else {
       const col = (y % 3 === 0) ? sinewTwist : sinewCord;
-      g.box(13, y, z0Str, 14, y, z1Str, col);
+      g.box(13, y, z0Str, 14, y, z1Str, col, MAT_SILK);
     }
   }
   // Nock string-loop collars clasping upper & lower bone ear tips
-  g.box(13, 2, CZ - 1, 15, 4, CZ + 1, crimsonLeather);
-  g.box(13, 160, CZ - 1, 15, 162, CZ + 1, crimsonLeather);
+  g.box(13, 2, CZ - 1, 15, 4, CZ + 1, crimsonLeather, MAT_LEATHER);
+  g.box(13, 160, CZ - 1, 15, 162, CZ + 1, crimsonLeather, MAT_LEATHER);
 }
 
 export function build(idOrCtx = {}, maybeCtx) {
@@ -300,6 +306,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = [MAT_TIMBER];
+  g._matIndexByKey = new Map([[MAT_TIMBER, 1]]);
   buildSteppeRecurveBow(g, lodLevel);
   ctx.inspectGrid?.(g, 'root');
 

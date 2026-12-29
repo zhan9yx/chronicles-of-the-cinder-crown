@@ -105,8 +105,8 @@ function buildStonewarePlatter(g, stoneware, stonewareBase, cobaltMain, cobaltDe
   }
 
   // Solid lower belly & platter floor (gy = 1..2)
-  g.ellipsoid(CX, 1, CZ, 24.4, 0.55, 16.4, stonewareBase, 'glazed_ceramic');
-  g.ellipsoid(CX, 2, CZ, 27.2, 0.55, 18.6, stoneware, 'glazed_ceramic');
+  g.ellipsoid(CX, 1, CZ, 24.4, 0.55, 16.4, stonewareBase, 'glaze');
+  g.ellipsoid(CX, 2, CZ, 27.2, 0.55, 18.6, stoneware, 'glaze');
 
   // Curved rising stoneware walls and rustic wide rim (gy = 3..5)
   const wallTiers = [
@@ -131,12 +131,12 @@ function buildStonewarePlatter(g, stoneware, stonewareBase, cobaltMain, cobaltDe
           const isMidBand = tier.y === 4 && outR >= 0.91;
           if (isOuterCobalt) {
             const brushShade = outR > 0.93 ? cobaltDeep : (hash01(x, tier.y, z) > 0.65 ? cobaltLight : cobaltMain);
-            g.set(x, tier.y, z, brushShade, 'glazed_ceramic');
+            g.set(x, tier.y, z, brushShade, 'glaze');
           } else if (isInnerCobaltLine || isMidBand) {
-            g.set(x, tier.y, z, cobaltMain, 'glazed_ceramic');
+            g.set(x, tier.y, z, cobaltMain, 'glaze');
           } else {
             const speckle = !isLod1 && hash01(x, tier.y, z) > 0.88 ? 0xa38f74 : stoneware;
-            g.set(x, tier.y, z, speckle, 'glazed_ceramic');
+            g.set(x, tier.y, z, speckle, 'glaze');
           }
         }
       }
@@ -149,17 +149,17 @@ function buildStonewarePlatter(g, stoneware, stonewareBase, cobaltMain, cobaltDe
     const x = Math.round(CX + Math.cos(a) * 32.0);
     const z = Math.round(CZ + Math.sin(a) * 22.4);
     const col = i % 5 === 0 ? cobaltLight : (i % 2 === 0 ? cobaltMain : cobaltDeep);
-    g.set(x, 6, z, col, 'glazed_ceramic');
+    g.set(x, 6, z, col, 'glaze');
   }
 
   // Rustic pinched stoneware ear lugs at -X and +X platter ends
   for (const side of [-1, 1]) {
     const lx = CX + side * 32.2;
-    g.ellipsoid(lx, 5, CZ, 2.0, 0.8, 5.2, stoneware, 'glazed_ceramic');
-    g.ellipsoid(lx + side * 0.6, 6, CZ, 1.4, 0.6, 4.4, cobaltMain, 'glazed_ceramic');
+    g.ellipsoid(lx, 5, CZ, 2.0, 0.8, 5.2, stoneware, 'glaze');
+    g.ellipsoid(lx + side * 0.6, 6, CZ, 1.4, 0.6, 4.4, cobaltMain, 'glaze');
     if (!isLod1) {
-      g.set(Math.round(lx + side * 1.1), 6, CZ - 2, cobaltLight, 'glazed_ceramic');
-      g.set(Math.round(lx + side * 1.1), 6, CZ + 2, cobaltLight, 'glazed_ceramic');
+      g.set(Math.round(lx + side * 1.1), 6, CZ - 2, cobaltLight, 'glaze');
+      g.set(Math.round(lx + side * 1.1), 6, CZ + 2, cobaltLight, 'glaze');
     }
   }
 }
@@ -176,8 +176,8 @@ function buildAmberPanGravy(g, gravyMid, gravyDeep, gravyAmber, isLod1) {
       const z = CZ + dz;
       const nearEdge = r2 > 0.74;
       const col = nearEdge ? gravyAmber : (r2 < 0.35 ? gravyDeep : gravyMid);
-      g.set(x, 3, z, gravyDeep, 'glazed_ceramic');
-      g.set(x, 4, z, col, 'glazed_ceramic');
+      g.set(x, 3, z, gravyDeep, 'glaze');
+      g.set(x, 4, z, col, 'glaze');
     }
   }
 
@@ -190,9 +190,9 @@ function buildAmberPanGravy(g, gravyMid, gravyDeep, gravyAmber, isLod1) {
     ];
     for (let i = 0; i < droplets.length; i += 1) {
       const [x, z] = droplets[i];
-      g.set(x, 4, z, i % 2 === 0 ? 0xc27b2b : 0xa6601e, 'glazed_ceramic');
+      g.set(x, 4, z, i % 2 === 0 ? 0xc27b2b : 0xa6601e, 'glaze');
       if (i % 3 === 0) {
-        g.set(x + 1, 4, z, 0x4b220b, 'glazed_ceramic');
+        g.set(x + 1, 4, z, 0x4b220b, 'glaze');
       }
     }
   }
@@ -492,14 +492,14 @@ function buildBlisteredCherryTomatoes(g, isLod1) {
 
     for (let i = 0; i < cluster.tomatoes.length; i += 1) {
       const [tx, ty, tz, r] = cluster.tomatoes[i];
-      g.ellipsoid(tx, ty, tz, r, r * 0.9, r, i % 2 === 0 ? tomatoMain : tomatoDeep, 'glazed_ceramic');
+      g.ellipsoid(tx, ty, tz, r, r * 0.9, r, i % 2 === 0 ? tomatoMain : tomatoDeep, 'glaze');
       // Green calyx star on top of each tomato
       g.set(Math.round(tx), Math.round(ty + r * 0.95), Math.round(tz), 0x3b6924, 1);
 
       // Blistered char spots & glossy burst-skin highlights (LOD0 only)
       if (!isLod1) {
-        g.set(Math.round(tx + 1), Math.round(ty + 1), Math.round(tz), 0x33120c, 'glazed_ceramic');
-        g.set(Math.round(tx - 1), Math.round(ty + 1), Math.round(tz - 1), 0xf06d4a, 'glazed_ceramic');
+        g.set(Math.round(tx + 1), Math.round(ty + 1), Math.round(tz), 0x33120c, 'glaze');
+        g.set(Math.round(tx - 1), Math.round(ty + 1), Math.round(tz - 1), 0xf06d4a, 'glaze');
         g.set(Math.round(tx + 1), Math.round(ty + r * 0.9), Math.round(tz), 0x2c521c, 1);
       }
     }
@@ -573,6 +573,8 @@ export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
   const stoneware = paint('glaze', 0xdfd3be);
   const stonewareBase = paint('plaster', 0xbda98c);
   const cobaltMain = paint('glaze', 0x274c8f);

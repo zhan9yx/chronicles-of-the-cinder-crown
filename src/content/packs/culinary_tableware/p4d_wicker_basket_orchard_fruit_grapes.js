@@ -5,11 +5,11 @@
  *
  * Wicker Basket Orchard Fruit & Grapes (柳编果篮果园鲜果葡萄):
  * - Oval braided-wicker harvest fruit basket with side grip loops strictly
- *   grounded at y = 0 and draped with a cream linen cloth liner (`matte_voxel`),
+ *   grounded at y = 0 and draped with a cream linen cloth liner (`timber`),
  *   heaped with glossy crimson orchard apples and golden-green pears
- *   (`glazed_ceramic`), fuzzy sunset-blush peaches (`matte_voxel`), cascading
+ *   (`glaze`), fuzzy sunset-blush peaches (`timber`), cascading
  *   clusters of deep-purple and emerald-green grapes draping over the basket
- *   rim (`translucent_crystal`), and fresh sculpted grapevine leaves.
+ *   rim (`glaze`), and fresh sculpted grapevine leaves.
  */
 
 import { grid, paint, finish, MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -130,7 +130,7 @@ function downsampleGrid2x(src) {
 
 /**
  * Stamps the oval braided-wicker harvest basket strictly grounded at gy = 0
- * with braided rim, side grip loops, and draped cream linen cloth (`matte_voxel`).
+ * with braided rim, side grip loops, and draped cream linen cloth (`timber`).
  */
 function buildWickerBasketAndLinen(g, pal) {
   for (let y = 0; y <= 11; y += 1) {
@@ -174,7 +174,7 @@ function buildWickerBasketAndLinen(g, pal) {
         } else if (y === 2 || dIn >= 0.86) {
           // Cream linen cloth lining the interior floor and inner walls
           const fold = Math.sin(ang * 8 + y * 0.6) > 0.2;
-          g.set(x, y, z, fold ? pal.linenCream(x, y, z) : pal.linenFold(x, y, z));
+          g.set(x, y, z, fold ? pal.linenCream(x, y, z) : pal.linenFold(x, y, z), 'fabric');
         }
       }
     }
@@ -196,7 +196,7 @@ function buildWickerBasketAndLinen(g, pal) {
         const yMin = Math.round(10 - (drapeWave - 0.62) * 10);
         for (let y = Math.max(6, yMin); y <= 11; y += 1) {
           const isFold = (x + z + y) % 3 === 0;
-          g.set(x, y, z, isFold ? pal.linenFold(x, y, z) : pal.linenCream(x, y, z));
+          g.set(x, y, z, isFold ? pal.linenFold(x, y, z) : pal.linenCream(x, y, z), 'fabric');
         }
       }
     }
@@ -221,8 +221,8 @@ function buildWickerBasketAndLinen(g, pal) {
 }
 
 /**
- * Stamps a glossy crimson orchard apple (`glazed_ceramic`) with subtle crown
- * dimple and woody stem (`matte_voxel`).
+ * Stamps a glossy crimson orchard apple (`glaze`) with subtle crown
+ * dimple and woody stem (`timber`).
  */
 function stampApple(g, cx, cy, cz, rad, pal) {
   const ir = Math.ceil(rad) + 1;
@@ -243,7 +243,7 @@ function stampApple(g, cx, cy, cz, rad, pal) {
         let col = pal.appleBright(gx, gy, gz);
         if (dy < -1) col = pal.appleDeep(gx, gy, gz);
         else if (dy >= 2 && dx < 0) col = pal.appleHighlight(gx, gy, gz);
-        g.set(gx, gy, gz, col, 'glazed_ceramic');
+        g.set(gx, gy, gz, col, 'glaze');
       }
     }
   }
@@ -252,14 +252,14 @@ function stampApple(g, cx, cy, cz, rad, pal) {
   const sz = Math.round(cz);
   const sy = Math.round(cy + rad);
   if (sy < GRID_H - 2) {
-    g.set(sx, sy, sz, pal.stemBrown(sx, sy, sz));
-    g.set(sx, sy + 1, sz, pal.stemBrown(sx, sy + 1, sz));
+    g.set(sx, sy, sz, pal.stemBrown(sx, sy, sz), 'timber');
+    g.set(sx, sy + 1, sz, pal.stemBrown(sx, sy + 1, sz), 'timber');
   }
 }
 
 /**
- * Stamps a glossy golden-green orchard pear (`glazed_ceramic`) with bulbous
- * lower belly, tapered upper neck, and woody stem (`matte_voxel`).
+ * Stamps a glossy golden-green orchard pear (`glaze`) with bulbous
+ * lower belly, tapered upper neck, and woody stem (`timber`).
  */
 function stampPear(g, cx, cy, cz, tiltX, tiltZ, pal) {
   for (let dy = -4; dy <= 6; dy += 1) {
@@ -282,7 +282,7 @@ function stampPear(g, cx, cy, cz, tiltX, tiltZ, pal) {
         let col = pal.pearGreen(gx, gy, gz);
         if (dx > 1 && dy <= 1) col = pal.pearBlush(gx, gy, gz);
         else if (dy >= 1 || dz < 0) col = pal.pearGold(gx, gy, gz);
-        g.set(gx, gy, gz, col, 'glazed_ceramic');
+        g.set(gx, gy, gz, col, 'glaze');
       }
     }
   }
@@ -290,11 +290,11 @@ function stampPear(g, cx, cy, cz, tiltX, tiltZ, pal) {
   const tx = Math.round(cx + 6 * tiltX);
   const ty = Math.min(GRID_H - 2, Math.round(cy + 7));
   const tz = Math.round(cz + 6 * tiltZ);
-  g.set(tx, ty, tz, pal.stemBrown(tx, ty, tz));
+  g.set(tx, ty, tz, pal.stemBrown(tx, ty, tz), 'timber');
 }
 
 /**
- * Stamps a velvety fuzzy sunset-blush peach (`matte_voxel`) with warm golden
+ * Stamps a velvety fuzzy sunset-blush peach (`timber`) with warm golden
  * base and rosy coral crown.
  */
 function stampPeach(g, cx, cy, cz, rad, pal) {
@@ -312,15 +312,15 @@ function stampPeach(g, cx, cy, cz, rad, pal) {
         let col = pal.peachCoral(gx, gy, gz);
         if (dy >= 1 && dx >= 0) col = pal.peachRose(gx, gy, gz);
         else if (dy <= -1) col = pal.peachGold(gx, gy, gz);
-        g.set(gx, gy, gz, col);
+        g.set(gx, gy, gz, col, 'plaster');
       }
     }
   }
 }
 
 /**
- * Stamps a cascading cluster of translucent jewel-like grapes (`translucent_crystal`)
- * draping gracefully over the basket rim, plus sculpted green vine leaves (`matte_voxel`).
+ * Stamps a cascading cluster of translucent jewel-like grapes (`glaze`)
+ * draping gracefully over the basket rim, plus sculpted green vine leaves (`timber`).
  */
 function buildGrapeClustersAndVineLeaves(g, pal) {
   const stampBerry = (bx, by, bz, isPurple) => {
@@ -344,7 +344,7 @@ function buildGrapeClustersAndVineLeaves(g, pal) {
               ? pal.grapeGreenBright(gx, gy, gz)
               : (dy <= -1 ? pal.grapeGreenDeep(gx, gy, gz) : pal.grapeGreenMid(gx, gy, gz));
           }
-          g.set(gx, gy, gz, col, 'translucent_crystal');
+          g.set(gx, gy, gz, col, 'glaze');
         }
       }
     }
@@ -370,7 +370,7 @@ function buildGrapeClustersAndVineLeaves(g, pal) {
     stampBerry(bx, by, bz, false);
   }
 
-  // 3. Fresh sculpted grapevine leaves framing the fruit mound & grape clusters (`matte_voxel`)
+  // 3. Fresh sculpted grapevine leaves framing the fruit mound & grape clusters (`timber`)
   const leaves = [
     { cx: 17, cy: 14, cz: 31, yaw: 0.7 },
     { cx: 28, cy: 17, cz: 29, yaw: -0.4 },
@@ -395,7 +395,7 @@ function buildGrapeClustersAndVineLeaves(g, pal) {
         const col = isVein
           ? pal.leafBright(gx, gy, gz)
           : (u < 0 ? pal.leafDark(gx, gy, gz) : pal.leafMid(gx, gy, gz));
-        g.set(gx, gy, gz, col);
+        g.set(gx, gy, gz, col, 'foliage');
       }
     }
   }
@@ -408,6 +408,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['thatch'];
+  g._matIndexByKey = new Map([['thatch', 1]]);
 
   const pal = {
     wickerDark: paint('timber', 0x6e4822),
@@ -447,16 +449,16 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 1. Oval braided-wicker harvest basket strictly grounded at gy = 0 & cream linen liner
   buildWickerBasketAndLinen(g, pal);
 
-  // 2. Glossy crimson orchard apples (`glazed_ceramic`)
+  // 2. Glossy crimson orchard apples (`glaze`)
   stampApple(g, 21.5, 11.8, 17.5, 4.6, pal);
   stampApple(g, 30.5, 15.8, 21.5, 4.7, pal);
   stampApple(g, 19.0, 11.2, 26.5, 4.5, pal);
 
-  // 3. Golden-green orchard pears (`glazed_ceramic`)
+  // 3. Golden-green orchard pears (`glaze`)
   stampPear(g, 40.5, 11.5, 18.0, 0.24, -0.08, pal);
   stampPear(g, 31.5, 11.5, 13.5, -0.10, -0.22, pal);
 
-  // 4. Fuzzy sunset-blush peaches (`matte_voxel`)
+  // 4. Fuzzy sunset-blush peaches (`timber`)
   stampPeach(g, 30.5, 11.8, 29.0, 4.5, pal);
   stampPeach(g, 42.5, 11.2, 25.5, 4.4, pal);
 

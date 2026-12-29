@@ -4,9 +4,9 @@
  * High-precision portable provenance maritime priest staff sculpted at 1/64m (0.015625m) grain for
  * 1.75m human scale (~1.52m tall): logarithmic chambered mother-of-pearl nautilus shell crown with
  * terracotta tiger-flame stripes, glowing aquamarine tidal pearl nestled in the shell aperture
- * (`translucent_crystal` + `emissive_rune`), branching red-coral sprigs rooted to both shell flanks
- * and coiling down the upper drift-ironwood shaft, verdigris-bronze wave collars (`metallic_forged`),
- * sea-teal leather cord-bound grip, and grounded sea-brass anti-slip reef ferrule (minY = 0,
+ * (`glass` + `emissive_rune`), branching red-coral sprigs (`stone`) rooted to both shell flanks
+ * and coiling down the upper drift-ironwood shaft (`timber`), verdigris-bronze wave collars (`brass`),
+ * sea-teal leather cord-bound grip (`fur`), and grounded sea-brass anti-slip reef ferrule (minY = 0,
  * groundOffsetY = 0, zero pedestal).
  */
 
@@ -143,7 +143,10 @@ function sweepBranch(g, pts, rStart, rEnd, colorOrFn, mat = 1, steps = 28) {
 export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
-  const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
+  _w7CraftPaint(g, 'scale');
 
   // =========================================================================
   // 1. GROUNDED SEA-BRASS ANTI-SLIP REEF FERRULE (y = 0..7, minY = 0)
@@ -157,10 +160,10 @@ export function build(idOrCtx = {}, maybeCtx) {
         const d2 = dx * dx + dz * dz;
         if (d2 > r2) continue;
         if (y === 3 || y === 6) {
-          g.set(CX + dx, y, CZ + dz, d2 > r2 * 0.55 ? PAL.verdigrisLight : PAL.verdigrisDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, d2 > r2 * 0.55 ? PAL.verdigrisLight : PAL.verdigrisDark, 'brass');
         } else {
           const col = y === 0 ? PAL.brassDeep : (d2 > r2 * 0.55 ? PAL.brassBright : PAL.brassMid);
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         }
       }
     }
@@ -187,10 +190,10 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (isWaveCollar || isCrownCup) {
           const waveCrest = ((Math.abs(dx) + Math.abs(dz) + y) % 3 === 0);
           if (y === 65 || y === 70) {
-            g.set(CX + dx, y, CZ + dz, waveCrest ? PAL.brassBright : PAL.brassMid, 'metallic_forged');
+            g.set(CX + dx, y, CZ + dz, waveCrest ? PAL.brassBright : PAL.brassMid, 'brass');
           } else {
             const col = waveCrest ? PAL.verdigrisLight : (d2 > r2 * 0.55 ? PAL.verdigrisMid : PAL.verdigrisDark);
-            g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+            g.set(CX + dx, y, CZ + dz, col, 'brass');
           }
           continue;
         }
@@ -199,10 +202,10 @@ export function build(idOrCtx = {}, maybeCtx) {
           const cordA = (y + dx + dz + 16) % 5 === 0;
           const cordB = (y - dx + dz + 16) % 5 === 0;
           if (cordA || cordB) {
-            g.set(CX + dx, y, CZ + dz, PAL.cordDark, 1);
+            g.set(CX + dx, y, CZ + dz, PAL.cordDark, 'fur');
           } else {
             const col = ((y + dx) & 1) === 0 ? PAL.gripLight : PAL.gripMid;
-            g.set(CX + dx, y, CZ + dz, col, 1);
+            g.set(CX + dx, y, CZ + dz, col, 'fur');
           }
           continue;
         }
@@ -210,7 +213,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         // Weathered drift-ironwood grain
         const ridge = ((dx * 2 + dz + Math.floor(y / 3)) % 4 === 0);
         const col = ridge ? PAL.ironwoodDeep : ((dx + dz) >= 0 ? PAL.ironwoodLight : PAL.ironwoodMid);
-        g.set(CX + dx, y, CZ + dz, col, 1);
+        g.set(CX + dx, y, CZ + dz, col, 'timber');
       }
     }
   }
@@ -234,7 +237,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     1.15,
     1.35,
     (x, y, z) => (((x + y + z) % 3 === 0) ? PAL.coralBright : ((y & 1) === 0 ? PAL.coralMid : PAL.coralDeep)),
-    1,
+    'stone',
     36
   );
 
@@ -276,7 +279,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         }
         return ((x + y) & 1) === 0 ? PAL.nacreWhite : (Math.abs(z - CZ) >= 2 ? PAL.nacreBlush : PAL.nacreCream);
       },
-      1
+      isFlameBand ? 'glaze' : 'scale'
     );
   }
 
@@ -290,7 +293,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     5.4,
     3.2,
     (x, y, z) => (Math.hypot(x - CX, y - NY) < 1.8 ? PAL.flameDeep : (((x + y) & 1) === 0 ? PAL.nacreWhite : PAL.nacreCream)),
-    1
+    'glaze'
   );
 
   // Verdigris-bronze wave collar cradling the lower nautilus shell
@@ -303,7 +306,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     2.4,
     3.8,
     (x, y) => ((x + y) % 3 === 0 ? PAL.brassBright : ((x & 1) === 0 ? PAL.verdigrisLight : PAL.verdigrisMid)),
-    'metallic_forged'
+    'brass'
   );
 
   // Luminous aquamarine tidal sea-pearl nestled in the nautilus aperture (+X, +Z)
@@ -320,12 +323,12 @@ export function build(idOrCtx = {}, maybeCtx) {
       if (d < 1.6) return PAL.pearlGlow;
       return d < 2.4 ? PAL.pearlMid : PAL.pearlDeep;
     },
-    'translucent_crystal'
+    'glass'
   );
   // Glowing inner tidal core (emissive_rune)
   g.box(CX + 3, NY - 2, CZ + 1, CX + 4, NY - 1, CZ + 2, PAL.pearlGlow, 'emissive_rune');
   // Verdigris-bronze clasp holding the tidal pearl lip
-  g.box(CX + 2, NY - 5, CZ - 1, CX + 6, NY - 4, CZ + 2, PAL.verdigrisLight, 'metallic_forged');
+  g.box(CX + 2, NY - 5, CZ - 1, CX + 6, NY - 4, CZ + 2, PAL.verdigrisLight, 'brass');
 
   // =========================================================================
   // 5. BRANCHING RED-CORAL ANTLERS ROOTED TO NAUTILUS FLANKS (ZERO FLOATING)
@@ -345,7 +348,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     1.7,
     0.85,
     coralColor,
-    1,
+    'stone',
     26
   );
   sweepBranch(
@@ -357,7 +360,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     1.2,
     0.75,
     coralColor,
-    1,
+    'stone',
     14
   );
 
@@ -372,7 +375,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     1.6,
     0.85,
     coralColor,
-    1,
+    'stone',
     26
   );
   sweepBranch(
@@ -384,7 +387,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     1.15,
     0.75,
     coralColor,
-    1,
+    'stone',
     14
   );
 
@@ -401,7 +404,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

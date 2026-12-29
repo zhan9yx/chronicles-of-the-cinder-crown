@@ -208,8 +208,10 @@ export function build(id = entryId, ctx = {}) {
   // Hanging wooden toll-tariff notice plaque suspended beneath the barrier boom (x = 76..102, y = 21..35)
   g.box(76, 21, CZ - 1, 102, 35, CZ + 1, oakDark, 'timber');
   g.box(78, 23, CZ - 2, 100, 33, CZ + 2, creamPaint, 'plaster');
-  relief(g, 80, 29, CZ + 2, 18, 2, redStripe);
-  relief(g, 80, 25, CZ + 2, 14, 1, oakDark);
+  for (let i = 0; i < 2; i++) {
+    strand(g, [[80 + i, 29 + i, CZ + 2 + i], [98 - i, 29 + i, CZ + 2 + i], [98 - i, 31 - i, CZ + 2 + i], [80 + i, 31 - i, CZ + 2 + i], [80 + i, 29 + i, CZ + 2 + i]], redStripe, 0, 'timber');
+    strand(g, [[80 + i, 25 + i, CZ + 2 + i], [94 - i, 25 + i, CZ + 2 + i], [94 - i, 26 - i, CZ + 2 + i], [80 + i, 26 - i, CZ + 2 + i], [80 + i, 25 + i, CZ + 2 + i]], oakDark, 0, 'timber');
+  }
   strand(g, [[80, 37, CZ], [80, 35, CZ]], ironDark, 0, 'forged_metal');
   strand(g, [[98, 37, CZ], [98, 35, CZ]], ironDark, 0, 'forged_metal');
 

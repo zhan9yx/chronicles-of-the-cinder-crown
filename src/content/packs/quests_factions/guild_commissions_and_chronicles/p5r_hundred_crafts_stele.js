@@ -5,7 +5,7 @@
  * 结构包含：贴地厚重须弥座青石碑基（y=0 稳固着地，束腰正面小龛经 g.clear() 精准挖空）、
  * 锻铜包边拱顶青石碑身、碑额锻铜铭牌与三枚微光工匠印记、
  * 碑身正反面浅浮雕工匠锤砧齿轮徽章与麦穗纹章、以及下段鎏金铭文微光点
- * （metallic_forged + emissive_rune + matte_voxel），经 pruneFloatingVoxels 保证 6-连通稳固落地。
+ * （brass + forged_metal + emissive_rune + ashlar），经 pruneFloatingVoxels 保证 6-连通稳固落地。
  */
 
 import {
@@ -50,8 +50,9 @@ export const atomicSpec = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'ashlar';
+const MAT_FORGED = 'brass';
+const MAT_STEEL = 'forged_metal';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶青石碑体、须弥座深岩、锻铜包边、鎏金麦穗锤砧与微光工匠印记色板（全整数 RGB）
@@ -271,10 +272,10 @@ function buildSteleBasReliefs(g, cx, cz) {
     // 3. 齿轮徽章中央浅浮雕：工匠铁砧（下方 y = 39..42）与交叉锻锤（上方 y = 42..48）
     // 铁砧（dx = -4..4, y = 39..42）
     for (let dx = -4; dx <= 4; dx += 1) {
-      if (Math.abs(dx) <= 3) setV(g, cx + dx, 39, faceZ, PAL.steelDark, MAT_FORGED);
-      if (Math.abs(dx) <= 2) setV(g, cx + dx, 40, faceZ, PAL.steelMid, MAT_FORGED);
-      setV(g, cx + dx, 41, faceZ, dx <= -3 ? PAL.steelBright : PAL.steelMid, MAT_FORGED);
-      if (dx >= -3 && dx <= 3) setV(g, cx + dx, 42, faceZ, PAL.steelBright, MAT_FORGED);
+      if (Math.abs(dx) <= 3) setV(g, cx + dx, 39, faceZ, PAL.steelDark, MAT_STEEL);
+      if (Math.abs(dx) <= 2) setV(g, cx + dx, 40, faceZ, PAL.steelMid, MAT_STEEL);
+      setV(g, cx + dx, 41, faceZ, dx <= -3 ? PAL.steelBright : PAL.steelMid, MAT_STEEL);
+      if (dx >= -3 && dx <= 3) setV(g, cx + dx, 42, faceZ, PAL.steelBright, MAT_STEEL);
     }
     // 锻锤（柄斜穿 + 精钢锤头位于右上）
     for (let i = -3; i <= 4; i += 1) {
@@ -282,7 +283,7 @@ function buildSteleBasReliefs(g, cx, cz) {
     }
     for (let ox = -2; ox <= 1; ox += 1) {
       for (let oy = -1; oy <= 1; oy += 1) {
-        setV(g, cx - 2 + ox, 46 + oy, faceZ, oy === 1 ? PAL.steelBright : PAL.steelMid, MAT_FORGED);
+        setV(g, cx - 2 + ox, 46 + oy, faceZ, oy === 1 ? PAL.steelBright : PAL.steelMid, MAT_STEEL);
       }
     }
     // 徽章中心工匠火花亮点
@@ -330,7 +331,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' && idOrCtx ? idOrCtx : DEFAULT_ID;
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
-  const g = _w7CraftPaint(grid(46, 76, 28, VS));
+  const rawG = grid(46, 76, 28, VS);
+  rawG.materialKeys = ['ashlar'];
+  rawG._matIndexByKey = new Map([['ashlar', 1]]);
+  const g = _w7CraftPaint(rawG, 'ashlar');
   const cx = 23;
   const cz = 14;
 
@@ -368,7 +372,7 @@ function _w7CraftPaint(g, defaultPreset = 'ashlar') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

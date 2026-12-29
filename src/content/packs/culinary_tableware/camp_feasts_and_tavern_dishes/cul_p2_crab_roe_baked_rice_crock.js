@@ -149,7 +149,7 @@ function buildBakingCrock(g, pal, isLod1) {
       [3, 15.35],
     ],
     pal.ochreBase,
-    'glazed_ceramic'
+    'glaze'
   );
 
   // Hollowed stoneware walls (gy = 4..17) with celadon upper glaze over earthy ochre belly
@@ -196,7 +196,7 @@ function buildBakingCrock(g, pal, isLod1) {
           colorFn = pal.ochreDark;
         }
 
-        g.set(x, y, z, colorFn(x, y, z), 'glazed_ceramic');
+        g.set(x, y, z, colorFn(x, y, z), 'glaze');
       }
     }
   }
@@ -224,7 +224,7 @@ function buildBakingCrock(g, pal, isLod1) {
             : y >= 14
               ? pal.celadonPale
               : pal.celadonMid;
-          g.set(x, y, z, colorFn(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, colorFn(x, y, z), 'glaze');
         }
       }
     }
@@ -283,13 +283,13 @@ function buildRiceAndCrabRoeCrust(g, pal, isLod1) {
       } else if (blisterWave < -0.3) {
         color15 = pal.roeDeepOrange;
       }
-      g.set(x, 15, z, color15(x, 15, z), 'glazed_ceramic');
+      g.set(x, 15, z, color15(x, 15, z), 'glaze');
 
       // Bubbling dome & golden blistered gratin peaks at gy = 16
       const domeAllow = r < rTop - 1.4 && (blisterWave > -0.25 || r < 9.5);
       if (domeAllow) {
         let color16 = pal.roeBright;
-        let mat16 = 'glazed_ceramic';
+        let mat16 = 'glaze';
 
         if (blisterWave > 0.72) {
           // Caramelized toasted cheese blister crown
@@ -332,14 +332,14 @@ function stampCrabClaw(g, pal, baseX, baseY, baseZ, yaw, tiltSign) {
     toWorld(-0.4, 0.8, 0.2 * tiltSign),
     toWorld(1.8, 1.9, 0.4 * tiltSign),
   ];
-  strand(g, palmPts, pal.crabCrimson, 1.55, 'glazed_ceramic');
+  strand(g, palmPts, pal.crabCrimson, 1.55, 'glaze');
 
   // Pale coral underside ridge on the claw palm
   const underPts = [
     toWorld(-1.5, -0.6, -0.4 * tiltSign),
     toWorld(0.8, 0.8, -0.2 * tiltSign),
   ];
-  strand(g, underPts, pal.crabCoral, 0.9, 'glazed_ceramic');
+  strand(g, underPts, pal.crabCoral, 0.9, 'glaze');
 
   // Upper curved pincer finger (dactyl) curving upward and inward
   const upperFinger = [
@@ -348,8 +348,8 @@ function stampCrabClaw(g, pal, baseX, baseY, baseZ, yaw, tiltSign) {
     toWorld(5.6, 3.3, 0.0),
     toWorld(6.6, 2.7, -0.4 * tiltSign),
   ];
-  strand(g, upperFinger.slice(0, 3), pal.crabBright, 0.95, 'glazed_ceramic');
-  strand(g, upperFinger.slice(2), pal.clawTipIvory, 0.65, 'glazed_ceramic');
+  strand(g, upperFinger.slice(0, 3), pal.crabBright, 0.95, 'glaze');
+  strand(g, upperFinger.slice(2), pal.clawTipIvory, 0.65, 'glaze');
 
   // Lower fixed pincer finger (pollex) slightly parted from the upper finger
   const lowerFinger = [
@@ -357,8 +357,8 @@ function stampCrabClaw(g, pal, baseX, baseY, baseZ, yaw, tiltSign) {
     toWorld(3.9, 1.6, -0.7 * tiltSign),
     toWorld(5.7, 2.0, -0.6 * tiltSign),
   ];
-  strand(g, lowerFinger.slice(0, 2), pal.crabDeep, 0.85, 'glazed_ceramic');
-  strand(g, lowerFinger.slice(1), pal.clawTipIvory, 0.58, 'glazed_ceramic');
+  strand(g, lowerFinger.slice(0, 2), pal.crabDeep, 0.85, 'glaze');
+  strand(g, lowerFinger.slice(1), pal.clawTipIvory, 0.58, 'glaze');
 }
 
 /**
@@ -446,7 +446,7 @@ function buildPorcelainSpoon(g, pal) {
         if (dy >= 0 && Math.hypot(u / 2.2, v / 1.4) < 1.0) {
           // Tiny golden dab of crab-roe scooped inside the porcelain spoon
           if (dy === 0) {
-            g.set(x, y, z, pal.roeBright(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, pal.roeBright(x, y, z), 'glaze');
           } else {
             g.clear(x, y, z);
           }
@@ -454,7 +454,7 @@ function buildPorcelainSpoon(g, pal) {
         }
 
         const isRim = dy >= 0 && Math.hypot(u / 2.5, v / 1.7) >= 0.95;
-        g.set(x, y, z, (isRim ? pal.spoonWhite : pal.spoonCream)(x, y, z), 'glazed_ceramic');
+        g.set(x, y, z, (isRim ? pal.spoonWhite : pal.spoonCream)(x, y, z), 'glaze');
       }
     }
   }
@@ -468,19 +468,21 @@ function buildPorcelainSpoon(g, pal) {
     [CX + 14, 19.2, CZ - 15],
     [CX + 18, 21.0, CZ - 19],
   ];
-  strand(g, handlePts, pal.spoonWhite, 0.75, 'glazed_ceramic');
+  strand(g, handlePts, pal.spoonWhite, 0.75, 'glaze');
 
   // Delicate celadon-blue glazed accent tip on the upturned spoon handle
   const tipX = CX + 18;
   const tipY = 21.2;
   const tipZ = CZ - 19;
-  g.ellipsoid(tipX, tipY, tipZ, 1.2, 0.85, 1.2, pal.spoonAccent, 'glazed_ceramic');
+  g.ellipsoid(tipX, tipY, tipZ, 1.2, 0.85, 1.2, pal.spoonAccent, 'glaze');
 }
 
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
   const pal = {
     // Braided straw trivet mat & unglazed ceramic foot
     footClay: paint('ashlar', 0x876a52),

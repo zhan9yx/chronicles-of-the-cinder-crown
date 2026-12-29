@@ -143,7 +143,7 @@ export function build(id = entryId, ctx = {}) {
           for (let dz = 0; dz <= 2; dz += 1) {
             if (isWaist && (dx === 0 || dx === 2) && (dz === 0 || dz === 2)) continue;
             const isBrass = y <= 2 || y === 17 || y === 23;
-            g.set(lx + dx, y, lz + dz, isBrass ? BRASS_GOLD : CHERRY_DARK, isBrass ? 'forged_metal' : undefined);
+            g.set(lx + dx, y, lz + dz, isBrass ? BRASS_GOLD : CHERRY_DARK, isBrass ? 'forged_metal' : 'timber');
           }
         }
       }
@@ -153,8 +153,8 @@ export function build(id = entryId, ctx = {}) {
   // Lower slatted silk-bolt storage shelf (y = 11..12, x = 11..58, z = 12..35)
   for (let z = 12; z <= 35; z += 1) {
     for (let x = 11; x <= 58; x += 1) {
-      g.set(x, 11, z, CHERRY_DARK);
-      g.set(x, 12, z, cherry(x, 12, z));
+      g.set(x, 11, z, CHERRY_DARK, 'timber');
+      g.set(x, 12, z, cherry(x, 12, z), 'timber');
     }
   }
   // Four colorful rolled silk bolts resting neatly across the lower cradle (y = 13..20, z = 14..33)
@@ -173,7 +173,8 @@ export function build(id = entryId, ctx = {}) {
           const isCore = r2 <= 1 && (z <= 15 || z >= 32);
           const isRibbon = z === 23 || z === 24;
           const hex = isCore ? CHERRY_LIGHT : isRibbon ? BRASS_GOLD : b.col;
-          g.set(b.bx + dx, 16 + dy, z, hex, isRibbon ? 'forged_metal' : undefined);
+          const mat = isCore ? 'endgrain' : isRibbon ? 'forged_metal' : 'silk';
+          g.set(b.bx + dx, 16 + dy, z, hex, mat);
         }
       }
     }
@@ -182,12 +183,12 @@ export function build(id = entryId, ctx = {}) {
   // Under-table apron & twin front notion drawers with brass pulls (y = 34..40)
   for (let y = 34; y <= 40; y += 1) {
     for (let x = 11; x <= 58; x += 1) {
-      g.set(x, y, 11, CHERRY_DARK);
-      g.set(x, y, 36, CHERRY_DARK);
+      g.set(x, y, 11, CHERRY_DARK, 'timber');
+      g.set(x, y, 36, CHERRY_DARK, 'timber');
     }
     for (let z = 11; z <= 36; z += 1) {
-      g.set(11, y, z, CHERRY_DARK);
-      g.set(58, y, z, CHERRY_DARK);
+      g.set(11, y, z, CHERRY_DARK, 'timber');
+      g.set(58, y, z, CHERRY_DARK, 'timber');
     }
   }
   for (const [dx0, dx1] of [[14, 32], [37, 55]]) {
@@ -195,7 +196,7 @@ export function build(id = entryId, ctx = {}) {
     for (let y = 35; y <= 39; y += 1) {
       for (let x = dx0; x <= dx1; x += 1) {
         const isBorder = y === 35 || y === 39 || x === dx0 || x === dx1;
-        g.set(x, y, 37, isBorder ? CHERRY_DARK : CHERRY_LIGHT);
+        g.set(x, y, 37, isBorder ? CHERRY_DARK : CHERRY_LIGHT, 'timber');
       }
     }
     g.set(mid - 1, 37, 38, BRASS_GOLD, 'forged_metal');
@@ -209,8 +210,14 @@ export function build(id = entryId, ctx = {}) {
       const inSwatch = x >= 22 && x <= 48 && z >= 16 && z <= 32;
       const isChalkMark = detail && inSwatch && ((x === 35 && (z & 1) === 0) || (z === 24 && (x & 1) === 0));
       const isBorder = x === TBL_X0 || x === TBL_X1 || z === TBL_Z0 || z === TBL_Z1;
-      g.set(x, 41, z, CHERRY_DARK);
-      g.set(x, 42, z, isBorder ? CHERRY_DARK : isChalkMark ? CHALK_WHITE : inSwatch ? PATTERN_CLOTH : cherry(x, 42, z));
+      g.set(x, 41, z, CHERRY_DARK, 'timber');
+      g.set(
+        x,
+        42,
+        z,
+        isBorder ? CHERRY_DARK : isChalkMark ? CHALK_WHITE : inSwatch ? PATTERN_CLOTH : cherry(x, 42, z),
+        !isBorder && (isChalkMark || inSwatch) ? 'fabric' : 'timber',
+      );
     }
   }
 
@@ -218,7 +225,7 @@ export function build(id = entryId, ctx = {}) {
   // Brass-tipped cherrywood yardstick along rear edge (x = 12..44, z = 10..11, y = 43)
   for (let x = 12; x <= 44; x += 1) {
     const isTip = x <= 13 || x >= 43 || ((x - 12) & 7) === 0;
-    g.set(x, 43, 10, isTip ? BRASS_GOLD : CHERRY_LIGHT, isTip ? 'forged_metal' : undefined);
+    g.set(x, 43, 10, isTip ? BRASS_GOLD : CHERRY_LIGHT, isTip ? 'forged_metal' : 'timber');
   }
   // Forged-iron tailor's shears tucked at front-left margin (x = 11..20, z = 35..37, y = 43)
   for (let x = 11; x <= 17; x += 1) {
@@ -232,9 +239,9 @@ export function build(id = entryId, ctx = {}) {
   // Velvet pincushion with brass pins (x = 54..57, z = 12..15, y = 43..45) & chalk box (x = 54..58, z = 33..36, y = 43..44)
   for (let dz = -1; dz <= 1; dz += 1) {
     for (let dx = -1; dx <= 1; dx += 1) {
-      g.set(56 + dx, 43, 13 + dz, SILK_CRIMSON);
+      g.set(56 + dx, 43, 13 + dz, SILK_CRIMSON, 'silk');
       if (Math.abs(dx) + Math.abs(dz) <= 1) {
-        g.set(56 + dx, 44, 13 + dz, SILK_CRIMSON);
+        g.set(56 + dx, 44, 13 + dz, SILK_CRIMSON, 'silk');
       }
     }
   }
@@ -243,7 +250,7 @@ export function build(id = entryId, ctx = {}) {
   for (let x = 54; x <= 58; x += 1) {
     for (let z = 33; z <= 36; z += 1) {
       const isChalk = x >= 55 && x <= 57 && z >= 34 && z <= 35;
-      g.set(x, 43, z, isChalk ? CHALK_WHITE : CHERRY_DARK);
+      g.set(x, 43, z, isChalk ? CHALK_WHITE : CHERRY_DARK, isChalk ? 'plaster' : 'timber');
     }
   }
 
@@ -262,8 +269,8 @@ export function build(id = entryId, ctx = {}) {
       const lx = Math.round(DF_X + dxDir * (10 - i * 0.9));
       const lz = Math.round(DF_Z + dzDir * (10 - i * 0.9));
       const ly = Math.round(t * t * 14);
-      g.set(lx, ly, lz, i <= 1 ? BRASS_GOLD : CHERRY_DARK, i <= 1 ? 'forged_metal' : undefined);
-      g.set(lx, ly + 1, lz, CHERRY_MID);
+      g.set(lx, ly, lz, i <= 1 ? BRASS_GOLD : CHERRY_DARK, i <= 1 ? 'forged_metal' : 'timber');
+      g.set(lx, ly + 1, lz, CHERRY_MID, 'timber');
     }
   }
   // Central turned cherry-wood dressform pedestal post (y = 12..46)
@@ -273,7 +280,7 @@ export function build(id = entryId, ctx = {}) {
       for (let dz = -1; dz <= 1; dz += 1) {
         if (Math.abs(dx) === 1 && Math.abs(dz) === 1) continue;
         if (y > 16 && y < 44 && (dx !== 0 || dz !== 0)) continue;
-        g.set(DF_X + dx, y, DF_Z + dz, isRing ? BRASS_GOLD : CHERRY_DARK, isRing ? 'forged_metal' : undefined);
+        g.set(DF_X + dx, y, DF_Z + dz, isRing ? BRASS_GOLD : CHERRY_DARK, isRing ? 'forged_metal' : 'timber');
       }
     }
   }
@@ -318,14 +325,16 @@ export function build(id = entryId, ctx = {}) {
         const isTape = y >= 55 && y <= 72 && dz > 0 && Math.abs(Math.abs(dx) - 2) <= 0.4 && norm >= 0.6;
         const isSeam = dx === 0 || y === 56;
         let hex = isSeam ? LINEN_SEAM : LINEN_TORSO;
-        let mat;
+        let mat = 'fabric';
         if (isTape) {
           hex = TAPE_YELLOW;
+          mat = 'fabric';
         } else if (isCapeTrim) {
           hex = BRASS_GOLD;
           mat = 'forged_metal';
         } else if (onCapelet) {
           hex = SILK_CRIMSON;
+          mat = 'silk';
         }
         g.set(DF_X + dx, y, DF_Z + dz, hex, mat);
       }
@@ -338,7 +347,7 @@ export function build(id = entryId, ctx = {}) {
       for (let dx = -2; dx <= 2; dx += 1) {
         if (dx * dx + dz * dz <= r * r) {
           const isBrass = y === 76 || y === 79;
-          g.set(DF_X + dx, y, DF_Z + dz, isBrass ? BRASS_GOLD : CHERRY_DARK, isBrass ? 'forged_metal' : undefined);
+          g.set(DF_X + dx, y, DF_Z + dz, isBrass ? BRASS_GOLD : CHERRY_DARK, isBrass ? 'forged_metal' : 'timber');
         }
       }
     }
@@ -411,7 +420,7 @@ function _w7CraftPaint(g, defaultPreset = 'silk') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';
@@ -439,21 +448,21 @@ function _w7CraftPaint(g, defaultPreset = 'silk') {
   const origSet = g.set.bind(g);
   const origBox = g.box.bind(g);
   const origEllipsoid = g.ellipsoid.bind(g);
-  g.set = (x, y, z, colorHex, matKey = 1) => {
+  g.set = (x, y, z, colorHex, matKey = defaultPreset) => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origSet(x, y, z, sampler(preset, colorHex), matKey);
     }
     return origSet(x, y, z, colorHex, matKey);
   };
-  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = defaultPreset) => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origBox(x0, y0, z0, x1, y1, z1, sampler(preset, colorHex), matKey);
     }
     return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
   };
-  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 1) => {
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = defaultPreset) => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origEllipsoid(cx, cy, cz, rx, ry, rz, sampler(preset, colorHex), matKey);

@@ -29,7 +29,11 @@ const DIM_Z = 28; // 0.224m grid span
 const CX = 22;
 const CZ = 14;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_METAL = 'iron';
+const MAT_BRASS = 'brass';
+const MAT_TIMBER = 'timber';
+const MAT_ROPE = 'fabric';
+const MAT_BONE = 'plaster';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.248, 1.848, 0.072]);
@@ -135,7 +139,7 @@ function sculptHarpoon(g) {
         const z = CZ + dz;
         const n = hash3(x, y, z);
         if (y === 15 || (y === 8 && (Math.abs(dx) === 2 || Math.abs(dz) === 2))) {
-          g.set(x, y, z, pickPalette(BRASS_PAL, 0.35 + n * 0.6), MAT_METAL);
+          g.set(x, y, z, pickPalette(BRASS_PAL, 0.35 + n * 0.6), MAT_BRASS);
         } else {
           g.set(x, y, z, pickPalette(IRON_PAL, 0.2 + n * 0.7), MAT_METAL);
         }
@@ -177,28 +181,28 @@ function sculptHarpoon(g) {
         if (onLanget) {
           const isBrassRivet = dz === 0 && (y === 132 || y === 140 || y === 148);
           if (isBrassRivet) {
-            g.set(x, y, z, BRASS_SPEC, MAT_METAL);
+            g.set(x, y, z, BRASS_SPEC, MAT_BRASS);
           } else {
             g.set(x, y, z, pickPalette(IRON_PAL, 0.25 + n * 0.65), MAT_METAL);
           }
         } else if (isRopeWhip && dist >= baseR - 0.9) {
           // Burnished brass whipping ring framing each rope grip
-          g.set(x, y, z, pickPalette(BRASS_PAL, 0.3 + n * 0.65), MAT_METAL);
+          g.set(x, y, z, pickPalette(BRASS_PAL, 0.3 + n * 0.65), MAT_BRASS);
         } else if (inRope) {
           // Tightly wound helical hemp rope strands
           const ang = Math.atan2(dz, dx);
           const coil = ((y * 0.72 + (ang / Math.PI) * 1.0) % 2.1 + 2.1) % 2.1;
           const twist = ((y * 1.4 - (ang / Math.PI) * 3.0) % 2.0 + 2.0) % 2.0;
           if (coil < 0.38) {
-            g.set(x, y, z, ROPE_CREVICE);
+            g.set(x, y, z, ROPE_CREVICE, MAT_ROPE);
           } else {
             const shade = twist < 0.8 ? 0.2 + n * 0.4 : 0.5 + n * 0.5;
-            g.set(x, y, z, pickPalette(ROPE_PAL, shade));
+            g.set(x, y, z, pickPalette(ROPE_PAL, shade), MAT_ROPE);
           }
         } else {
           // Oiled naval teak grain
           const grain = Math.sin(y * 0.15 + dx * 1.3 - dz * 0.9) * 0.5 + 0.5;
-          g.set(x, y, z, pickPalette(TEAK_PAL, grain * 0.65 + n * 0.35));
+          g.set(x, y, z, pickPalette(TEAK_PAL, grain * 0.65 + n * 0.35), MAT_TIMBER);
         }
       }
     }
@@ -234,7 +238,7 @@ function sculptHarpoon(g) {
           (Math.abs(dz) >= Math.floor(rz - 0.5) && Math.abs(dx) <= 1);
 
         if (isBrassBand || isRivet) {
-          g.set(x, y, z, pickPalette(BRASS_PAL, 0.35 + n * 0.6), MAT_METAL);
+          g.set(x, y, z, pickPalette(BRASS_PAL, 0.35 + n * 0.6), MAT_BRASS);
         } else {
           g.set(x, y, z, pickPalette(IRON_PAL, 0.2 + n * 0.72), MAT_METAL);
         }
@@ -266,17 +270,17 @@ function sculptHarpoon(g) {
     const rx = Math.round(ringCx + Math.cos(ang) * ringR);
     const ry = Math.round(ringCy + Math.sin(ang) * ringR);
     const col = a % 6 === 0 ? BRASS_SPEC : (a % 2 === 0 ? BRASS_BRIGHT : BRASS_MID);
-    g.set(rx, ry, CZ, col, MAT_METAL);
+    g.set(rx, ry, CZ, col, MAT_BRASS);
     if (a % 3 === 0) {
-      g.set(rx, ry, CZ + 1, BRASS_DARK, MAT_METAL);
+      g.set(rx, ry, CZ + 1, BRASS_DARK, MAT_BRASS);
     }
   }
   // Miniature anchor stock bar across the brass ring hub
   for (let dy = -2; dy <= 2; dy++) {
-    g.set(Math.round(ringCx), ringCy + dy, CZ, BRASS_SPEC, MAT_METAL);
+    g.set(Math.round(ringCx), ringCy + dy, CZ, BRASS_SPEC, MAT_BRASS);
   }
-  g.set(Math.round(ringCx) - 1, ringCy + 1, CZ, BRASS_BRIGHT, MAT_METAL);
-  g.set(Math.round(ringCx) + 1, ringCy + 1, CZ, BRASS_BRIGHT, MAT_METAL);
+  g.set(Math.round(ringCx) - 1, ringCy + 1, CZ, BRASS_BRIGHT, MAT_BRASS);
+  g.set(Math.round(ringCx) + 1, ringCy + 1, CZ, BRASS_BRIGHT, MAT_BRASS);
 
   // ---------------------------------------------------------------------------
   // 5. Braided Hemp Boarding Lanyard Coil (`缠绕麻绳索圈`)
@@ -304,10 +308,10 @@ function sculptHarpoon(g) {
       const gz = Math.round(pz);
       const twist = a % 4;
       const col = twist === 0 ? ROPE_CREVICE : twist === 2 ? ROPE_LIGHT : ROPE_MID;
-      g.set(gx, gy, gz, col);
+      g.set(gx, gy, gz, col, MAT_ROPE);
       // Give the hemp rope natural 2-voxel braided thickness
       if (a % 2 === 0) {
-        g.set(gx, gy, gz + (lp.zOff >= 0 ? 1 : -1), ROPE_DARK);
+        g.set(gx, gy, gz + (lp.zOff >= 0 ? 1 : -1), ROPE_DARK, MAT_ROPE);
       }
     }
   }
@@ -316,7 +320,7 @@ function sculptHarpoon(g) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dz = -1; dz <= 1; dz++) {
         if (Math.abs(dy) + Math.abs(dz) > 1) continue;
-        g.set(CX + dx, 158 + dy, CZ + dz, (dx + dy) % 2 === 0 ? ROPE_LIGHT : ROPE_DARK);
+        g.set(CX + dx, 158 + dy, CZ + dz, (dx + dy) % 2 === 0 ? ROPE_LIGHT : ROPE_DARK, MAT_ROPE);
       }
     }
   }
@@ -377,13 +381,13 @@ function sculptHarpoon(g) {
           ((y - adx) % 5 === 0);
 
         if (isScrimshaw) {
-          g.set(x, y, z, BONE_GROOVE);
+          g.set(x, y, z, BONE_GROOVE, MAT_BONE);
         } else if (isEdge || isCenterRidge) {
-          g.set(x, y, z, n > 0.3 ? BONE_IVORY : BONE_LIGHT);
+          g.set(x, y, z, n > 0.3 ? BONE_IVORY : BONE_LIGHT, MAT_BONE);
         } else {
           // Subtle longitudinal fibrous whalebone grain
           const grain = Math.sin(y * 0.22 + dx * 1.5) * 0.5 + 0.5;
-          g.set(x, y, z, pickPalette(BONE_PAL, grain * 0.55 + n * 0.45));
+          g.set(x, y, z, pickPalette(BONE_PAL, grain * 0.55 + n * 0.45), MAT_BONE);
         }
       }
     }
@@ -420,11 +424,11 @@ function sculptHarpoon(g) {
           const isOuterEdge = ox * side > wingW - 1.1 || f > 0.86;
           const isGroove = Math.abs(dz) === zSpan && Math.abs(ox) <= 0.6 && i % 7 === 0 && f < 0.75;
           if (isGroove) {
-            g.set(gx, gy, gz, BONE_GROOVE);
+            g.set(gx, gy, gz, BONE_GROOVE, MAT_BONE);
           } else if (isOuterEdge) {
-            g.set(gx, gy, gz, BONE_IVORY);
+            g.set(gx, gy, gz, BONE_IVORY, MAT_BONE);
           } else {
-            g.set(gx, gy, gz, pickPalette(BONE_PAL, 0.25 + n * 0.7));
+            g.set(gx, gy, gz, pickPalette(BONE_PAL, 0.25 + n * 0.7), MAT_BONE);
           }
         }
       }
@@ -435,11 +439,11 @@ function sculptHarpoon(g) {
       const f = i / 14;
       const sx = Math.round(CX + side * (3.2 + f * 5.2));
       const sy = Math.round(216 - f * 7.2);
-      g.set(sx, sy, CZ, f > 0.6 ? BONE_IVORY : BONE_LIGHT);
+      g.set(sx, sy, CZ, f > 0.6 ? BONE_IVORY : BONE_LIGHT, MAT_BONE);
       if (f < 0.65) {
-        g.set(sx, sy + 1, CZ, BONE_MID);
-        g.set(sx, sy, CZ + 1, BONE_AGED);
-        g.set(sx, sy, CZ - 1, BONE_AGED);
+        g.set(sx, sy + 1, CZ, BONE_MID, MAT_BONE);
+        g.set(sx, sy, CZ + 1, BONE_AGED, MAT_BONE);
+        g.set(sx, sy, CZ - 1, BONE_AGED, MAT_BONE);
       }
     }
   }
@@ -483,6 +487,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const assetId = typeof idOrCtx === 'string' ? idOrCtx : id;
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['iron'];
+  g._matIndexByKey = new Map([['iron', 1]]);
 
   sculptHarpoon(g);
   ctx.inspectGrid?.(g, 'root');

@@ -76,13 +76,13 @@ function addDrumstick(g, x0, z0, x1, z1, baseY, P) {
     const px = Math.round(x0 + (x1 - x0) * t);
     const pz = Math.round(z0 + (z1 - z0) * t);
     if (t < 0.08) {
-      clampBox(g, px, baseY, pz, px + 1, baseY + 1, pz + 1, P.ironBright, 'metallic_forged');
+      clampBox(g, px, baseY, pz, px + 1, baseY + 1, pz + 1, P.ironBright, 'iron');
     } else if (t > 0.85) {
       // Rounded padded rawhide beater ball
-      clampBox(g, px - 1, baseY, pz - 1, px + 1, baseY + 2, pz + 1, t > 0.92 ? P.rawhideLight : P.rawhideWarm);
+      clampBox(g, px - 1, baseY, pz - 1, px + 1, baseY + 2, pz + 1, t > 0.92 ? P.rawhideLight : P.rawhideWarm, 'fur');
     } else {
       const col = i % 5 === 0 ? P.ebonySheen : P.ebonyDark;
-      clampBox(g, px, baseY, pz, px, baseY + 1, pz + 1, col);
+      clampBox(g, px, baseY, pz, px, baseY + 1, pz + 1, col, 'timber');
     }
   }
 }
@@ -93,31 +93,33 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const P = {
-    // Charred-oak coopered barrel staves (`matte_voxel`)
+    // Charred-oak coopered barrel staves (`timber`)
     oakCharDeep: 0x241914,
     oakCharMid: coarsePaint('timber', 0x3b2920, 3),
     oakCharWarm: coarsePaint('timber', 0x543c2e, 3),
-    // Rough mottled rawhide drumheads (`matte_voxel`)
+    // Rough mottled rawhide drumheads (`fur`)
     rawhideLight: coarsePaint('plaster', 0xe3d1b0, 3),
     rawhideWarm: 0xcfb891,
     rawhideMottle: 0xb59b72,
     rawhideRim: 0x8f7653,
-    // Dark-red Ironthorn garrison painted crest (`matte_voxel`)
+    // Dark-red Ironthorn garrison painted crest (`fabric`)
     crestCrimson: 0x8c1c1c,
     crestDarkRed: 0x5c1111,
     crestCharcoal: 0x221f20,
-    // Hemp tension ropes & leather marching sling (`matte_voxel`)
+    // Hemp tension ropes (`fabric`) & leather marching sling (`fur`)
     ropePale: 0xcbb68a,
     ropeMid: 0xa68f63,
     leatherDeep: 0x2e1c14,
     leatherMid: coarsePaint('plaster', 0x4d3022, 3),
     leatherEdge: 0x734934,
-    // Ebony drumsticks (`matte_voxel`)
+    // Ebony drumsticks (`timber`)
     ebonyDark: 0x1b191a,
     ebonySheen: 0x343033,
-    // Forged iron hoops, tension buckles & D-rings (`metallic_forged`)
+    // Forged iron hoops, tension buckles & D-rings (`iron`)
     ironDark: 0x2c3238,
     ironMid: coarsePaint('metal', 0x4e5861, 3),
     ironBright: 0x84919c,
@@ -150,16 +152,16 @@ export function build(idOrCtx = {}, maybeCtx) {
           const isIronRim = y === 0 || y === 1 || y === 47 || y === 48;
           const isTuck = y === 3 || y === 45;
           if (isIronRim) {
-            g.set(px, y, pz, r > R_HOOP - 1.0 ? P.ironMid : P.ironDark, 'metallic_forged');
+            g.set(px, y, pz, r > R_HOOP - 1.0 ? P.ironMid : P.ironDark, 'iron');
           } else if (isTuck) {
-            g.set(px, y, pz, P.rawhideRim);
+            g.set(px, y, pz, P.rawhideRim, 'fur');
           } else {
-            g.set(px, y, pz, P.oakCharDeep);
+            g.set(px, y, pz, P.oakCharDeep, 'timber');
           }
         } else if (isIronBand) {
-          // Riveted forged-iron mid-barrel hoops (`metallic_forged`)
+          // Riveted forged-iron mid-barrel hoops (`iron`)
           const rivetSlot = Math.abs(Math.sin(ang * 10)) < 0.08 && (y === 14 || y === 34) && r > R_SHELL;
-          g.set(px, y, pz, rivetSlot ? P.ironRivet : P.ironMid, 'metallic_forged');
+          g.set(px, y, pz, rivetSlot ? P.ironRivet : P.ironMid, 'iron');
         } else {
           // Vertical coopered charred-oak staves with seam grooves every 20 degrees
           const staveIdx = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 18);
@@ -169,7 +171,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             : staveIdx % 3 === 0
               ? P.oakCharWarm
               : P.oakCharMid;
-          g.set(px, y, pz, col);
+          g.set(px, y, pz, col, 'timber');
         }
       }
     }
@@ -187,19 +189,21 @@ export function build(idOrCtx = {}, maybeCtx) {
       const ang = Math.atan2(dz, dx);
 
       // Bottom taut rawhide snare/resonance head (`y = 2`, interior hollow from y = 3..45)
-      g.set(px, 2, pz, r > 21.5 ? P.rawhideRim : P.rawhideMottle);
+      g.set(px, 2, pz, r > 21.5 ? P.rawhideRim : P.rawhideMottle, 'fur');
 
       // Top taut rawhide batter head (`y = 46..47`)
-      g.set(px, 46, pz, P.rawhideWarm);
+      g.set(px, 46, pz, P.rawhideWarm, 'fur');
       let topCol = r > 22.0
         ? P.rawhideRim
         : ((dx * 7 + dz * 11) & 7) === 0
           ? P.rawhideMottle
           : ((dx + dz) % 4 === 0 ? P.rawhideWarm : P.rawhideLight);
+      let topMat = 'fur';
 
       // Painted dark-crimson & charcoal Ironthorn Garrison border ring (`r = 18.8..20.5`)
       if (r >= 18.8 && r <= 20.5) {
         topCol = Math.sin(ang * 12) > 0.35 ? P.crestCharcoal : P.crestCrimson;
+        topMat = 'fabric';
       }
 
       // Central painted Ironthorn Frostpass Garrison Crest: thorny diamond + crossed iron thorns!
@@ -212,9 +216,11 @@ export function build(idOrCtx = {}, maybeCtx) {
 
       if (isDiamondFrame) {
         topCol = P.crestCrimson;
+        topMat = 'fabric';
       } else if (isCrossAxis && r > 9) {
         // Pointed thorn spikes radiating from the diamond crest
         topCol = P.crestDarkRed;
+        topMat = 'fabric';
       } else if (isInnerShield) {
         if (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) {
           topCol = P.crestCharcoal;
@@ -223,11 +229,13 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else {
           topCol = P.crestCrimson;
         }
+        topMat = 'fabric';
       } else if (isDiagThorn) {
         topCol = P.crestCharcoal;
+        topMat = 'fabric';
       }
 
-      g.set(px, 47, pz, topCol);
+      g.set(px, 47, pz, topCol, topMat);
     }
   }
 
@@ -249,19 +257,19 @@ export function build(idOrCtx = {}, maybeCtx) {
       const a1 = aStart + (aMid - aStart) * t;
       const x1 = Math.round(CX + Math.cos(a1) * R_ROPE);
       const z1 = Math.round(CZ + Math.sin(a1) * R_ROPE);
-      clampBox(g, x1, y, z1, x1, y, z1, s % 3 === 0 ? P.ropeMid : P.ropePale);
+      clampBox(g, x1, y, z1, x1, y, z1, s % 3 === 0 ? P.ropeMid : P.ropePale, 'fabric');
       // Upward leg (aMid -> aEnd)
       const a2 = aMid + (aEnd - aMid) * t;
       const x2 = Math.round(CX + Math.cos(a2) * R_ROPE);
       const z2 = Math.round(CZ + Math.sin(a2) * R_ROPE);
-      clampBox(g, x2, y, z2, x2, y, z2, s % 3 === 0 ? P.ropeMid : P.ropePale);
+      clampBox(g, x2, y, z2, x2, y, z2, s % 3 === 0 ? P.ropeMid : P.ropePale, 'fabric');
     }
 
     // Forged-iron tension buckle / slider (`锻铁张紧扣`) cinching the rope crossing at mid-height
     const bx = Math.round(CX + Math.cos(aMid) * (R_ROPE + 0.3));
     const bz = Math.round(CZ + Math.sin(aMid) * (R_ROPE + 0.3));
-    clampBox(g, bx - 1, 22, bz - 1, bx + 1, 26, bz + 1, P.ironDark, 'metallic_forged');
-    clampBox(g, bx, 23, bz, bx, 25, bz, P.ironBright, 'metallic_forged');
+    clampBox(g, bx - 1, 22, bz - 1, bx + 1, 26, bz + 1, P.ironDark, 'iron');
+    clampBox(g, bx, 23, bz, bx, 25, bz, P.ironBright, 'iron');
   }
 
   // =========================================================================
@@ -269,7 +277,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // Twin iron D-ring brackets bolted onto the +X side of the upper & lower counterhoops
   for (const [ry, rz] of [[42, CZ - 6], [42, CZ + 6]]) {
-    clampBox(g, CX + 27, ry - 1, rz - 1, CX + 29, ry + 1, rz + 1, P.ironBright, 'metallic_forged');
+    clampBox(g, CX + 27, ry - 1, rz - 1, CX + 29, ry + 1, rz + 1, P.ironBright, 'iron');
   }
   // Heavy stitched dark-leather marching strap draping gracefully from the upper D-rings down to y = 0
   for (let i = 0; i <= 48; i += 1) {
@@ -279,9 +287,9 @@ export function build(idOrCtx = {}, maybeCtx) {
     const sz = Math.round(CZ - 6 + t * 12.0 + Math.sin(t * Math.PI * 2) * 2.5);
     const isBuckle = Math.abs(t - 0.32) < 0.04;
     if (isBuckle) {
-      clampBox(g, sx - 1, sy, sz - 1, sx + 1, sy + 2, sz + 2, P.ironBright, 'metallic_forged');
+      clampBox(g, sx - 1, sy, sz - 1, sx + 1, sy + 2, sz + 2, P.ironBright, 'iron');
     } else {
-      clampBox(g, sx, sy, sz - 1, sx + 1, sy + 1, sz + 1, i % 4 === 0 ? P.leatherEdge : P.leatherMid);
+      clampBox(g, sx, sy, sz - 1, sx + 1, sy + 1, sz + 1, i % 4 === 0 ? P.leatherEdge : P.leatherMid, 'fur');
     }
   }
 

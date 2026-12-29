@@ -4,7 +4,7 @@
  * 纯硬质微体素精雕（VS = 1/128m），无水体/布料模拟/植被（缎带采用纯实体微体素折褶精雕）。
  * 结构包含：贴地深红漆木阶梯陈列托架与前缘铭文小铜牌（y=0 稳固着地，底框拱隙、托架背窗与勋章穿环孔经 g.clear() 精准镂空）、
  * 斜倚于托架上的厚重象牙骨雕盾形勋章（外圈铆接古铜齿环 + 中央阳刻巨像战盔高浮雕 + 眼缝微光点 emissive_rune），
- * 以及顶部锻铜穿环、实体折褶绯红金边缎带与古铜横扣（metallic_forged），
+ * 以及顶部锻铜穿环、实体折褶绯红金边缎带与古铜横扣（forged_metal），
  * 经 pruneFloatingVoxels({ policy: 'ground' }) 确保整体实心 6-连通落地。
  */
 
@@ -42,8 +42,8 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'plaster';
+const MAT_FORGED = 'brass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶深红漆木、古铜齿环与铭牌、象牙巨像骨雕、绯红实体折褶缎带与铭文微光色板（全整数 RGB）
@@ -53,7 +53,7 @@ const PAL = Object.freeze({
   lacqDark: 0x3b1216,
   lacqCrimson: 0x631c21,
   lacqBright: 0x87292d,
-  // 古铜齿环、穿环、横扣与铭文小铜牌（metallic_forged）
+  // 古铜齿环、穿环、横扣与铭文小铜牌（forged_metal）
   brassSpec: 0xfff0b0,
   bronzeBright: 0xe0b24c,
   bronzeMid: 0xad7b28,
@@ -120,12 +120,12 @@ function buildLacquerEaselAndPlaque(g, cx, cz) {
         if (Math.abs(dx) + Math.abs(dz) > halfX + halfZ - 4) continue;
         const onRim = Math.abs(dx) >= halfX - 1 || Math.abs(dz) >= halfZ - 1;
         if (y === 0) {
-          setV(g, cx + dx, y, cz + dz, onRim ? PAL.bronzeDark : PAL.lacqDeep, onRim ? MAT_FORGED : MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, onRim ? PAL.bronzeDark : PAL.lacqDeep, onRim ? MAT_FORGED : 'timber');
         } else if (onRim && (y === 2 || y === 6)) {
           setV(g, cx + dx, y, cz + dz, PAL.bronzeBright, MAT_FORGED);
         } else {
           const col = (y >= 5) ? PAL.lacqBright : (onRim ? PAL.lacqDark : PAL.lacqCrimson);
-          setV(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, col, 'timber');
         }
       }
     }
@@ -157,7 +157,7 @@ function buildLacquerEaselAndPlaque(g, cx, cz) {
         setV(g, cx + dx, y, cz + zOff, PAL.bronzeDark, MAT_FORGED);
       }
       // 背后实心衬托连接到底座
-      setV(g, cx + dx, y, cz + zOff - 1, PAL.lacqDark, MAT_SOLID);
+      setV(g, cx + dx, y, cz + zOff - 1, PAL.lacqDark, 'timber');
     }
   }
 
@@ -170,7 +170,7 @@ function buildLacquerEaselAndPlaque(g, cx, cz) {
       for (let oz = -2; oz <= 0; oz++) {
         const isEdge = Math.abs(dx) >= halfW - 1 || y === 49;
         const col = isEdge ? PAL.bronzeMid : (oz === 0 ? PAL.lacqCrimson : PAL.lacqDark);
-        setV(g, cx + dx, y, zBack + oz, col, isEdge ? MAT_FORGED : MAT_SOLID);
+        setV(g, cx + dx, y, zBack + oz, col, isEdge ? MAT_FORGED : 'timber');
       }
     }
   }
@@ -195,7 +195,7 @@ function buildLacquerEaselAndPlaque(g, cx, cz) {
       for (let ox = -1; ox <= 1; ox++) {
         for (let oz = -1; oz <= 1; oz++) {
           const isTrim = y === 6 || y === 20 || y === 34;
-          setV(g, lx + ox, y, lz + oz, isTrim ? PAL.bronzeMid : PAL.lacqDark, isTrim ? MAT_FORGED : MAT_SOLID);
+          setV(g, lx + ox, y, lz + oz, isTrim ? PAL.bronzeMid : PAL.lacqDark, isTrim ? MAT_FORGED : 'timber');
         }
       }
     }
@@ -244,7 +244,7 @@ function buildColossusBoneShieldMedal(g, cx, cz) {
       if (m > 1.0 && !isOuterTooth) continue;
 
       if (isOuterTooth) {
-        // 外圈古铜齿环凸齿（metallic_forged）
+        // 外圈古铜齿环凸齿（forged_metal）
         for (let w = -1; w <= 2; w++) {
           const [wx, wy, wz] = medalToWorld(cx, cz, u, v, w);
           const col = w === 2 ? PAL.brassSpec : (w === 1 ? PAL.bronzeBright : PAL.bronzeDark);
@@ -368,11 +368,11 @@ function buildSuspensionRingAndPleatedRibbon(g, cx, cz) {
         if (isGoldTrim || (isCenterStripe && v % 2 === 0)) {
           setV(g, wx, wy, wz, PAL.ribGold, MAT_FORGED);
         } else if (pleat > 0.35 && w >= 1) {
-          setV(g, wx, wy, wz, PAL.ribScarlet, MAT_SOLID);
+          setV(g, wx, wy, wz, PAL.ribScarlet, 'silk');
         } else if (pleat < -0.35) {
-          setV(g, wx, wy, wz, PAL.ribDeep, MAT_SOLID);
+          setV(g, wx, wy, wz, PAL.ribDeep, 'silk');
         } else {
-          setV(g, wx, wy, wz, PAL.ribCrimson, MAT_SOLID);
+          setV(g, wx, wy, wz, PAL.ribCrimson, 'silk');
         }
       }
     }
@@ -404,6 +404,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(48, 56, 40, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
   const cx = 24;
   const cz = 20;
 

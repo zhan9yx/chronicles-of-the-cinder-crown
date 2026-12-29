@@ -56,8 +56,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
-  // 立即求值的 21 色高工艺色板（胡桃木 / 锻造黄铜与镀金 / 切角水晶 / 实心深靛蓝墨水 / 雪白镶金羽毛）
+  // 立即求值的材质色板（胡桃木 / 锻造黄铜与镀金 / 切角水晶 / 雪白镶金羽毛 / 深蓝绒布）
   const WOOD_DARK = paint('timber', 0x3b2316)(0, 0, 0);
   const WOOD_MID = paint('timber', 0x5c3722)(0, 0, 0);
   const WOOD_WARM = paint('timber', 0x7a4a2d)(0, 0, 0);
@@ -73,10 +75,6 @@ export function build(idOrCtx = {}, maybeCtx) {
   const CRYSTAL_CLEAR = paint('ashlar', 0xcfe8f7)(0, 0, 0);
   const CRYSTAL_ICE = paint('ashlar', 0x98c4e0)(0, 0, 0);
 
-  const INK_ABYSS = paint('ashlar', 0x0e1430)(0, 0, 0);
-  const INK_INDIGO = paint('ashlar', 0x1a285c)(0, 0, 0);
-  const INK_SHEEN = paint('ashlar', 0x2d488f)(0, 0, 0);
-
   const FEATHER_SNOW = paint('silk', 0xfcfbf7)(0, 0, 0);
   const FEATHER_IVORY = paint('silk', 0xede8dc)(0, 0, 0);
   const FEATHER_SHADE = paint('silk', 0xd1cbbd)(0, 0, 0);
@@ -85,15 +83,17 @@ export function build(idOrCtx = {}, maybeCtx) {
   const FELT_DEEP = paint('silk', 0x1e2c4a)(0, 0, 0);
   const FELT_MID = paint('silk', 0x2c4066)(0, 0, 0);
 
-  const MAT_MATTE = 'matte_voxel';
-  const MAT_METAL = 'metallic_forged';
-  const MAT_CRYSTAL = 'translucent_crystal';
+  const MAT_WOOD = 'timber';
+  const MAT_FELT = 'fabric';
+  const MAT_FEATHER = 'feather';
+  const MAT_METAL = 'brass';
+  const MAT_CRYSTAL = 'glass';
 
   const inBounds = (x, y, z) => (
     x >= 0 && x < DIM_X && y >= 0 && y < DIM_Y && z >= 0 && z < DIM_Z
   );
 
-  const setVox = (x, y, z, col, mat = MAT_MATTE) => {
+  const setVox = (x, y, z, col, mat = MAT_WOOD) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -140,10 +140,10 @@ export function build(idOrCtx = {}, maybeCtx) {
         setVox(x, 0, z, dxEdge <= 1 || dzEdge <= 1 ? BRASS_DARK : BRASS_MID, MAT_METAL);
         setVox(x, 1, z, dxEdge === 0 || dzEdge === 0 ? BRASS_LIGHT : BRASS_MID, MAT_METAL);
       } else if (isOuterRing) {
-        setVox(x, 0, z, WOOD_DARK, MAT_MATTE);
-        setVox(x, 1, z, WOOD_MID, MAT_MATTE);
+        setVox(x, 0, z, WOOD_DARK, MAT_WOOD);
+        setVox(x, 1, z, WOOD_MID, MAT_WOOD);
       } else {
-        setVox(x, 1, z, WOOD_DARK, MAT_MATTE);
+        setVox(x, 1, z, WOOD_DARK, MAT_WOOD);
       }
     }
   }
@@ -159,10 +159,12 @@ export function build(idOrCtx = {}, maybeCtx) {
 
         const isEdge = dxEdge === 0 || dzEdge === 0;
         let col = WOOD_MID;
+        let mat = MAT_WOOD;
         if (y === 6) {
           const inVelvet = x >= xMin + 5 && x <= xMax - 5 && z >= zMin + 4 && z <= 25;
           if (inVelvet) {
             col = ((x + z) & 1) === 0 ? FELT_MID : FELT_DEEP;
+            mat = MAT_FELT;
           } else {
             col = isEdge ? WOOD_HIGH : WOOD_WARM;
           }
@@ -173,7 +175,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else {
           col = isEdge ? WOOD_WARM : WOOD_MID;
         }
-        setVox(x, y, z, col, MAT_MATTE);
+        setVox(x, y, z, col, mat);
       }
     }
   }
@@ -186,8 +188,8 @@ export function build(idOrCtx = {}, maybeCtx) {
         g.clear(x, 5, z);
       }
     }
-    setVox(x, 4, 29, WOOD_WARM, MAT_MATTE);
-    setVox(x, 4, 30, WOOD_WARM, MAT_MATTE);
+    setVox(x, 4, 29, WOOD_WARM, MAT_WOOD);
+    setVox(x, 4, 30, WOOD_WARM, MAT_WOOD);
   }
   // 凹槽两端黄铜笔托小鞍座（x = 18 和 x = 44，y = 5..7）
   for (const bx of [18, 44]) {
@@ -252,7 +254,7 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // =========================================================================
   // 2. 多面体切角水晶墨水瓶（左侧槽位 ix = 19, iz = 17, y = 6..25）
-  //    内含实心深靛蓝墨水体素 + 翻开的黄铜铰链瓶盖（纯实体体素）
+  //    中空干壳水晶墨水瓶（零静态墨水填充）+ 翻开的黄铜铰链瓶盖
   // =========================================================================
   for (let y = 6; y <= 21; y++) {
     let rOuter = 7.2;
@@ -282,12 +284,6 @@ export function build(idOrCtx = {}, maybeCtx) {
               ? CRYSTAL_BRIGHT
               : (dz > 0 ? CRYSTAL_CLEAR : CRYSTAL_ICE);
             setVox(inkX + dx, y, inkZ + dz, col, MAT_CRYSTAL);
-          } else {
-            let inkCol = INK_INDIGO;
-            if (y <= 11) inkCol = INK_ABYSS;
-            else if (y === 16) inkCol = (oct < rInner - 1.4 ? INK_SHEEN : INK_INDIGO);
-            else if (dz > 1 && dx < 1) inkCol = INK_SHEEN;
-            setVox(inkX + dx, y, inkZ + dz, inkCol, MAT_MATTE);
           }
         } else if (oct >= rInner) {
           const col = (y === 17 || isFacetRidge) ? CRYSTAL_BRIGHT : CRYSTAL_CLEAR;
@@ -418,7 +414,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const col = isNibCollar
       ? (t > 0.17 ? GOLD_BRIGHT : BRASS_LIGHT)
       : (t < 0.34 && (i % 4 === 0) ? GOLD_BRIGHT : QUILL_SHAFT);
-    const mat = isNibCollar || (t < 0.34 && (i % 4 === 0)) ? MAT_METAL : MAT_MATTE;
+    const mat = isNibCollar || (t < 0.34 && (i % 4 === 0)) ? MAT_METAL : MAT_FEATHER;
 
     if (prevShaft) {
       bridgeOrtho(prevShaft[0], prevShaft[1], prevShaft[2], ix, iy, iz, col, mat);
@@ -471,7 +467,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const isGoldEdge = frac > 0.82 && (u > 0.12 && u < 0.92);
       const isGoldVein = !isLod1 && Math.abs(frac - 0.45) < 0.12 && (i % 7 === 0);
       let col = FEATHER_SNOW;
-      let mat = MAT_MATTE;
+      let mat = MAT_FEATHER;
       if (isGoldEdge || isGoldVein) {
         col = frac > 0.9 ? GOLD_BRIGHT : BRASS_LIGHT;
         mat = MAT_METAL;
@@ -481,7 +477,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       bridgeOrtho(prevL[0], prevL[1], prevL[2], px, py, pz, col, mat);
       prevL = [px, py, pz];
       if (k <= wLeft * 0.7) {
-        setVox(px, py, pz - 1, FEATHER_SHADE, MAT_MATTE);
+        setVox(px, py, pz - 1, FEATHER_SHADE, MAT_FEATHER);
       }
     }
 
@@ -496,7 +492,7 @@ export function build(idOrCtx = {}, maybeCtx) {
 
       const isGoldEdge = frac > 0.78 && (u > 0.15 && u < 0.90);
       let col = FEATHER_IVORY;
-      let mat = MAT_MATTE;
+      let mat = MAT_FEATHER;
       if (isGoldEdge) {
         col = GOLD_BRIGHT;
         mat = MAT_METAL;

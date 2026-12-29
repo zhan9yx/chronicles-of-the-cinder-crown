@@ -355,15 +355,15 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-function setCell(g, x, y, z, col) {
+function setCell(g, x, y, z, col, matKey) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
   if (ix < 0 || ix >= g.nx || iy < 0 || iy >= g.ny || iz < 0 || iz >= g.nz) return;
-  g.set(ix, iy, iz, col);
+  g.set(ix, iy, iz, col, matKey);
 }
 
-function stampStrand(g, pts, col, r) {
+function stampStrand(g, pts, col, r, matKey) {
   const ri = Math.ceil(r);
   const r2 = r * r + 0.2;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -379,7 +379,7 @@ function stampStrand(g, pts, col, r) {
         for (let dy = -ri; dy <= ri; dy++) {
           for (let dx = -ri; dx <= ri; dx++) {
             if (dx * dx + dy * dy + dz * dz <= r2) {
-              setCell(g, px + dx, py + dy, pz + dz, col);
+              setCell(g, px + dx, py + dy, pz + dz, col, matKey);
             }
           }
         }
@@ -388,7 +388,7 @@ function stampStrand(g, pts, col, r) {
   }
 }
 
-function stampRollerX(g, x0, x1, cy, cz, r, col, flangeCol) {
+function stampRollerX(g, x0, x1, cy, cz, r, col, flangeCol, matKey, flangeMatKey) {
   const ri = Math.ceil(r);
   for (let x = x0; x <= x1; x++) {
     const isFlange = x <= x0 + 1 || x >= x1 - 1;
@@ -397,14 +397,14 @@ function stampRollerX(g, x0, x1, cy, cz, r, col, flangeCol) {
     for (let dy = -rf; dy <= rf; dy++) {
       for (let dz = -rf; dz <= rf; dz++) {
         if (dy * dy + dz * dz <= rad * rad + 0.2) {
-          setCell(g, x, cy + dy, cz + dz, isFlange ? flangeCol : col);
+          setCell(g, x, cy + dy, cz + dz, isFlange ? flangeCol : col, isFlange ? flangeMatKey : matKey);
         }
       }
     }
   }
   for (let dy = -ri; dy <= ri; dy++) {
-    setCell(g, x0 - 1, cy + dy, cz, flangeCol);
-    setCell(g, x1 + 1, cy + dy, cz, flangeCol);
+    setCell(g, x0 - 1, cy + dy, cz, flangeCol, flangeMatKey);
+    setCell(g, x1 + 1, cy + dy, cz, flangeCol, flangeMatKey);
   }
 }
 
@@ -421,15 +421,15 @@ export function build(id = entryId, ctx = {}) {
 
   // 1. Twin curved living-heartwood floor skids resting strictly flush on Y = 0 (z=8..78)
   for (const sx of [14, 72]) {
-    g.box(sx, 0, 8, sx + 4, 5, 78, heartwoodDark);
-    g.box(sx - 1, 0, 8, sx + 5, 2, 13, veinsilver);
-    g.box(sx - 1, 0, 73, sx + 5, 2, 78, veinsilver);
+    g.box(sx, 0, 8, sx + 4, 5, 78, heartwoodDark, 'timber');
+    g.box(sx - 1, 0, 8, sx + 5, 2, 13, veinsilver, 'metal');
+    g.box(sx - 1, 0, 73, sx + 5, 2, 78, veinsilver, 'metal');
     // Tall curved leaf-carved castle uprights (z=16..22, y=5..96)
-    g.box(sx, 5, 16, sx + 4, 96, 22, heartwoodMain);
+    g.box(sx, 5, 16, sx + 4, 96, 22, heartwoodMain, 'timber');
     // Front breast-beam upright posts (z=52..58, y=5..52)
-    g.box(sx, 5, 52, sx + 4, 52, 58, heartwoodMain);
+    g.box(sx, 5, 52, sx + 4, 52, 58, heartwoodMain, 'timber');
     // Graceful curved heartwood side tie-rails & diagonal knee braces
-    g.box(sx, 44, 22, sx + 4, 48, 52, heartwoodWarm);
+    g.box(sx, 44, 22, sx + 4, 48, 52, heartwoodWarm, 'timber');
     stampStrand(
       g,
       [
@@ -438,19 +438,20 @@ export function build(id = entryId, ctx = {}) {
         [sx + 2, 46, 38],
       ],
       heartwoodMain,
-      1.8
+      1.8,
+      'timber'
     );
     // Sculpted emerald leaf-crest relief along castle upright shoulders
-    g.box(sx - 1, 68, 17, sx + 5, 74, 21, emeraldLeaf);
-    g.box(sx - 1, 86, 17, sx + 5, 92, 21, emeraldLeaf);
-    setCell(g, sx + 2, 71, 22, starFluorite);
-    setCell(g, sx + 2, 89, 22, starFluorite);
+    g.box(sx - 1, 68, 17, sx + 5, 74, 21, emeraldLeaf, 'foliage');
+    g.box(sx - 1, 86, 17, sx + 5, 92, 21, emeraldLeaf, 'foliage');
+    setCell(g, sx + 2, 71, 22, starFluorite, 'glaze');
+    setCell(g, sx + 2, 89, 22, starFluorite, 'glaze');
   }
 
   // 2. Transverse floor stretchers & 4 articulated foot treadles (`treadle_foot_bank`, y=2..8)
-  g.box(18, 2, 16, 72, 5, 20, heartwoodWarm);
-  g.box(18, 2, 54, 72, 5, 58, heartwoodWarm);
-  g.box(22, 3, 19, 68, 5, 21, veinsilver); // treadle hinge axle rod
+  g.box(18, 2, 16, 72, 5, 20, heartwoodWarm, 'timber');
+  g.box(18, 2, 54, 72, 5, 58, heartwoodWarm, 'timber');
+  g.box(22, 3, 19, 68, 5, 21, veinsilver, 'metal'); // treadle hinge axle rod
   for (const [idx, tx] of [27, 39, 51, 63].entries()) {
     const lift = idx % 2 === 0 ? 7 : 5;
     stampStrand(
@@ -460,62 +461,64 @@ export function build(id = entryId, ctx = {}) {
         [tx, lift, 52],
       ],
       heartwoodWarm,
-      1.5
+      1.5,
+      'timber'
     );
-    g.box(tx - 2, lift - 1, 48, tx + 2, lift + 1, 54, heartwoodDark);
+    g.box(tx - 2, lift - 1, 48, tx + 2, lift + 1, 54, heartwoodDark, 'timber');
     // Vertical veinsilver harness pull-rods linking treadles to heddle frames
-    g.box(tx, lift + 1, 34, tx, 54, 35, veinsilver);
+    g.box(tx, lift + 1, 34, tx, 54, 35, veinsilver, 'metal');
   }
 
   // 3. Bare empty rear warp beam & front take-up cloth roller (ZERO baked silk cloth!)
-  stampRollerX(g, 19, 71, 46, 14, 3.2, heartwoodWarm, veinsilver);
-  stampRollerX(g, 19, 71, 46, 57, 3.2, heartwoodWarm, veinsilver);
+  stampRollerX(g, 19, 71, 46, 14, 3.2, heartwoodWarm, veinsilver, 'timber', 'metal');
+  stampRollerX(g, 19, 71, 46, 57, 3.2, heartwoodWarm, veinsilver, 'timber', 'metal');
   // Side brass ratchet gear wheels on East ends of both rollers
   for (const rz of [14, 57]) {
     for (let dy = -5; dy <= 5; dy++) {
       for (let dz = -5; dz <= 5; dz++) {
         if (dy * dy + dz * dz <= 25) {
-          setCell(g, 77, 46 + dy, rz + dz, dy * dy + dz * dz >= 14 ? brass : veinsilver);
+          const isRim = dy * dy + dz * dz >= 14;
+          setCell(g, 77, 46 + dy, rz + dz, isRim ? brass : veinsilver, isRim ? 'brass' : 'metal');
         }
       }
     }
   }
 
   // 4. Clear front weaver work-board (`SURFACE_TOP_Y = 52 * VS = 0.884m`) & East empty shuttle tray
-  g.box(12, 49, 54, 78, 52, 62, heartwoodWarm);
-  g.box(12, 49, 61, 78, 51, 62, veinsilver); // smooth silver breast-beam lip
+  g.box(12, 49, 54, 78, 52, 62, heartwoodWarm, 'timber');
+  g.box(12, 49, 61, 78, 51, 62, veinsilver, 'metal'); // smooth silver breast-beam lip
   // East-side empty recessed shuttle-trough tray (x=72..84, y=49..52, z=34..56, ZERO baked shuttle!)
-  g.box(72, 49, 34, 84, 52, 56, heartwoodWarm);
-  g.box(72, 52, 34, 84, 54, 35, heartwoodDark);
-  g.box(72, 52, 55, 84, 54, 56, heartwoodDark);
-  g.box(83, 52, 34, 84, 54, 56, heartwoodDark);
+  g.box(72, 49, 34, 84, 52, 56, heartwoodWarm, 'timber');
+  g.box(72, 52, 34, 84, 54, 35, heartwoodDark, 'timber');
+  g.box(72, 52, 55, 84, 54, 56, heartwoodDark, 'timber');
+  g.box(83, 52, 34, 84, 54, 56, heartwoodDark, 'timber');
 
   // 5. Integrated front weaver's bench & under-bench empty spool storage drawer (`drawer_spool_locker`)
   for (const bx of [14, 72]) {
-    g.box(bx, 5, 67, bx + 4, 26, 77, heartwoodMain);
+    g.box(bx, 5, 67, bx + 4, 26, 77, heartwoodMain, 'timber');
   }
-  g.box(12, 26, 65, 78, 29, 79, heartwoodWarm);
+  g.box(12, 26, 65, 78, 29, 79, heartwoodWarm, 'timber');
   // Under-bench spool locker housing & pull-out drawer front (`drawer_spool_locker`, x=22..68, y=7..22)
-  g.box(22, 7, 67, 68, 22, 77, heartwoodDark);
-  g.box(24, 9, 76, 66, 20, 78, heartwoodMain);
-  g.box(41, 13, 78, 49, 16, 79, brass); // brass drawer pull handle
+  g.box(22, 7, 67, 68, 22, 77, heartwoodDark, 'timber');
+  g.box(24, 9, 76, 66, 20, 78, heartwoodMain, 'timber');
+  g.box(41, 13, 78, 49, 16, 79, brass, 'brass'); // brass drawer pull handle
 
   // 6. Movable veinsilver heddle harness frames (`frame_jacquard_heddles`) & swinging beater reed
   // Twin suspended heddle frames (z=32..36, y=54..84) — open mechanical frames, ZERO baked fabric!
   for (const hz of [32, 36]) {
-    g.box(20, 54, hz, 70, 56, hz + 1, heartwoodDark);
-    g.box(20, 82, hz, 70, 84, hz + 1, heartwoodDark);
-    g.box(20, 54, hz, 22, 84, hz + 1, veinsilver);
-    g.box(68, 54, hz, 70, 84, hz + 1, veinsilver);
+    g.box(20, 54, hz, 70, 56, hz + 1, heartwoodDark, 'timber');
+    g.box(20, 82, hz, 70, 84, hz + 1, heartwoodDark, 'timber');
+    g.box(20, 54, hz, 22, 84, hz + 1, veinsilver, 'metal');
+    g.box(68, 54, hz, 70, 84, hz + 1, veinsilver, 'metal');
     for (let hx = 24; hx <= 66; hx += 4) {
-      g.box(hx, 56, hz, hx, 82, hz, veinsilver);
+      g.box(hx, 56, hz, hx, 82, hz, veinsilver, 'metal');
     }
   }
   // Swinging beater reed batten suspended from overhead gantry (z=43..45, y=47..65)
-  g.box(18, 47, 43, 72, 65, 45, heartwoodWarm);
+  g.box(18, 47, 43, 72, 65, 45, heartwoodWarm, 'timber');
   g.clearBox(22, 50, 43, 68, 62, 45);
   for (let rx = 24; rx <= 66; rx += 4) {
-    g.box(rx, 50, 44, rx, 62, 44, veinsilver);
+    g.box(rx, 50, 44, rx, 62, 44, veinsilver, 'metal');
   }
   // Batten suspension arms rising up to the top castle beam
   for (const bx of [19, 70]) {
@@ -526,36 +529,37 @@ export function build(id = entryId, ctx = {}) {
         [bx, 94, 24],
       ],
       heartwoodMain,
-      1.3
+      1.3,
+      'timber'
     );
   }
 
   // 7. Overhead carved jacquard pattern-card gantry & rotating perforated prism (`drum_jacquard_cards`)
-  g.box(12, 92, 16, 78, 97, 36, heartwoodMain);
+  g.box(12, 92, 16, 78, 97, 36, heartwoodMain, 'timber');
   // Arched living-leaf jacquard crown above gantry (y=97..112)
-  g.box(18, 97, 18, 72, 103, 34, emeraldLeaf);
+  g.box(18, 97, 18, 72, 103, 34, emeraldLeaf, 'foliage');
   g.clearBox(22, 97, 22, 68, 104, 31); // open window framing the rotating pattern-card prism!
-  g.box(24, 104, 20, 66, 108, 32, heartwoodWarm);
-  g.box(34, 108, 22, 56, 112, 30, heartwoodDark);
-  g.box(43, 108, 21, 47, 112, 31, veinsilver);
-  setCell(g, 45, 110, 31, starFluorite);
+  g.box(24, 104, 20, 66, 108, 32, heartwoodWarm, 'timber');
+  g.box(34, 108, 22, 56, 112, 30, heartwoodDark, 'timber');
+  g.box(43, 108, 21, 47, 112, 31, veinsilver, 'metal');
+  setCell(g, 45, 110, 31, starFluorite, 'glaze');
   // Perforated jacquard pattern-card prism cylinder (`drum_jacquard_cards`, y=98..103, z=25..29)
-  stampRollerX(g, 23, 67, 100, 27, 2.8, brass, veinsilver);
+  stampRollerX(g, 23, 67, 100, 27, 2.8, brass, veinsilver, 'brass', 'metal');
   // Punched jacquard card holes along the mechanical prism drum
   for (let px = 26; px <= 64; px += 4) {
-    setCell(g, px, 100, 30, heartwoodDark);
-    setCell(g, px + 2, 102, 29, heartwoodDark);
+    setCell(g, px, 100, 30, heartwoodDark, 'timber');
+    setCell(g, px + 2, 102, 29, heartwoodDark, 'timber');
   }
   // West-side brass jacquard pattern-advance handwheel (control_jacquard_cylinder)
   for (let dy = -5; dy <= 5; dy++) {
     for (let dz = -5; dz <= 5; dz++) {
       const d = Math.hypot(dy, dz);
       if (d <= 5.2 && (d >= 3.4 || d <= 1.8)) {
-        setCell(g, 15, 100 + dy, 27 + dz, brass);
+        setCell(g, 15, 100 + dy, 27 + dz, brass, 'brass');
       }
     }
   }
-  g.box(15, 99, 26, 23, 101, 28, veinsilver);
+  g.box(15, 99, 26, 23, 101, 28, veinsilver, 'metal');
 
   ctx.inspectGrid?.(g, 'root');
 

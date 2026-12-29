@@ -150,11 +150,11 @@ export function build(id = entryId, ctx = {}) {
         const isVatInnerWall = y >= 12 && dMin > VAT_R_IN && dMin <= VAT_R_RIM;
         const isTopCap = y === 38 && dMin > VAT_R_RIM;
         if (isVatFloor || isVatInnerWall) {
-          g.set(x, y, z, y === 38 ? VAT_CLAY_RIM : VAT_INDIGO_STAIN);
+          g.set(x, y, z, y === 38 ? VAT_CLAY_RIM : VAT_INDIGO_STAIN, y === 38 ? 'stone' : 'glaze');
         } else if (isTopCap) {
-          g.set(x, y, z, BRICK_CAP);
+          g.set(x, y, z, BRICK_CAP, 'stone');
         } else {
-          g.set(x, y, z, brick(x, y, z));
+          g.set(x, y, z, brick(x, y, z), 'ashlar');
         }
       }
     }
@@ -165,7 +165,7 @@ export function build(id = entryId, ctx = {}) {
       for (let dx = -10; dx <= 10; dx += 1) {
         const d = Math.hypot(dx, dz);
         if (d > VAT_R_IN && d <= VAT_R_RIM) {
-          g.set(vcx + dx, 39, VAT_CZ + dz, VAT_CLAY_RIM);
+          g.set(vcx + dx, 39, VAT_CZ + dz, VAT_CLAY_RIM, 'stone');
         }
       }
     }
@@ -190,7 +190,7 @@ export function build(id = entryId, ctx = {}) {
         for (let dx = 0; dx <= 1; dx += 1) {
           for (let dz = 0; dz <= 1; dz += 1) {
             const isShoe = y <= 2;
-            g.set(lx + dx, y, lz + dz, isShoe ? IRON_DARK : WOOD_DARK, isShoe ? 'forged_metal' : undefined);
+            g.set(lx + dx, y, lz + dz, isShoe ? IRON_DARK : WOOD_DARK, isShoe ? 'forged_metal' : 'timber');
           }
         }
       }
@@ -200,12 +200,12 @@ export function build(id = entryId, ctx = {}) {
   for (let z = 13; z <= 39; z += 1) {
     for (let x = 55; x <= 84; x += 1) {
       if (x >= 57 && x <= 82 && z >= 15 && z <= 37) {
-        g.set(x, 12, z, WOOD_DARK);
-        g.set(x, 13, z, WOOD_MID);
+        g.set(x, 12, z, WOOD_DARK, 'timber');
+        g.set(x, 13, z, WOOD_MID, 'timber');
       }
       const isTrim = x === 55 || x === 84 || z === 13 || z === 39;
-      g.set(x, 40, z, WOOD_DARK);
-      g.set(x, 41, z, isTrim ? WOOD_DARK : ((z & 2) === 0 ? WOOD_LIGHT : WOOD_MID));
+      g.set(x, 40, z, WOOD_DARK, 'timber');
+      g.set(x, 41, z, isTrim ? WOOD_DARK : ((z & 2) === 0 ? WOOD_LIGHT : WOOD_MID), 'timber');
     }
   }
 
@@ -214,21 +214,21 @@ export function build(id = entryId, ctx = {}) {
     for (let y = 42; y <= 56; y += 1) {
       for (let x = 56; x <= 59; x += 1) {
         const isBracket = y === 42 || y === 55;
-        g.set(x, y, sz, isBracket ? IRON_DARK : WOOD_DARK, isBracket ? 'forged_metal' : undefined);
+        g.set(x, y, sz, isBracket ? IRON_DARK : WOOD_DARK, isBracket ? 'forged_metal' : 'timber');
       }
     }
   }
   // Top tension crossbar & dual wooden squeeze rollers (z = 18..34)
   for (let z = 18; z <= 34; z += 1) {
-    g.set(57, 55, z, WOOD_DARK);
-    g.set(58, 55, z, WOOD_MID);
+    g.set(57, 55, z, WOOD_DARK, 'timber');
+    g.set(58, 55, z, WOOD_MID, 'timber');
     // Lower roller (y = 45..47) & upper roller (y = 49..51)
     for (const ry of [46, 50]) {
       for (let dy = -1; dy <= 1; dy += 1) {
         for (let dx = 0; dx <= 2; dx += 1) {
           if (Math.abs(dy) === 1 && (dx === 0 || dx === 2)) continue;
           const isCap = z === 18 || z === 34;
-          g.set(56 + dx, ry + dy, z, isCap ? IRON_DARK : WOOD_LIGHT, isCap ? 'forged_metal' : undefined);
+          g.set(56 + dx, ry + dy, z, isCap ? IRON_DARK : WOOD_LIGHT, isCap ? 'forged_metal' : 'timber');
         }
       }
     }
@@ -244,8 +244,8 @@ export function build(id = entryId, ctx = {}) {
   for (let y = 46; y <= 52; y += 1) {
     g.set(57, y, 37, IRON_DARK, 'forged_metal');
   }
-  g.set(57, 52, 38, WOOD_LIGHT);
-  g.set(57, 52, 39, WOOD_LIGHT);
+  g.set(57, 52, 38, WOOD_LIGHT, 'timber');
+  g.set(57, 52, 39, WOOD_LIGHT, 'timber');
 
   // =========================================================================
   // 3. OVERHEAD TIMBER DRYING RACK, STIRRING POLE & INDIGO PASTE CROCK JAR
@@ -256,32 +256,45 @@ export function build(id = entryId, ctx = {}) {
       for (let dx = 0; dx <= 2; dx += 1) {
         for (let dz = 0; dz <= 2; dz += 1) {
           const isBracket = y === 40 || y === 41 || y === 89;
-          g.set(ux + dx, y, 13 + dz, isBracket ? IRON_DARK : WOOD_DARK, isBracket ? 'forged_metal' : undefined);
+          g.set(ux + dx, y, 13 + dz, isBracket ? IRON_DARK : WOOD_DARK, isBracket ? 'forged_metal' : 'timber');
         }
       }
     }
   }
   // Angled knee braces supporting top drying pole (y = 82..89)
   for (let i = 0; i <= 7; i += 1) {
-    g.set(12 + i, 82 + i, 14, WOOD_MID);
-    g.set(80 - i, 82 + i, 14, WOOD_MID);
+    g.set(12 + i, 82 + i, 14, WOOD_MID, 'timber');
+    g.set(80 - i, 82 + i, 14, WOOD_MID, 'timber');
   }
   // High horizontal cypress cloth-hanging crossbar (x = 6..85, y = 90..92, z = 14)
   for (let x = 6; x <= 85; x += 1) {
-    g.set(x, 90, 14, WOOD_DARK);
-    g.set(x, 91, 14, WOOD_MID);
-    g.set(x, 92, 14, WOOD_LIGHT);
+    g.set(x, 90, 14, WOOD_DARK, 'timber');
+    g.set(x, 91, 14, WOOD_MID, 'timber');
+    g.set(x, 92, 14, WOOD_LIGHT, 'timber');
   }
 
-  // Leaning long indigo-stained wooden dye-stirring pole on left vat corner (gy = 0..56)
+  // Leaning long indigo-stained wooden dye-stirring pole on left vat corner (gy = 0..56), face-connected to brick wall
+  let prevPx = 6;
+  let prevPz = 40;
   for (let i = 0; i <= 56; i += 1) {
-    const px = 6 + Math.floor(i * 0.08);
-    const pz = 41 - Math.floor(i * 0.08);
+    const px = 6 + Math.min(2, Math.floor(i / 20)); // steps 6 -> 7 -> 8 (flush with brick wall at x=8)
+    const pz = 40 - Math.min(1, Math.floor(i / 40)); // steps 40 -> 39 (flush with front brick wall at z=39)
     const isStained = i <= 22;
-    g.set(px, i, pz, isStained ? VAT_INDIGO_STAIN : WOOD_LIGHT);
-    if (i <= 10) {
-      g.set(px + 1, i, pz, VAT_INDIGO_STAIN); // Flat stirring paddle blade at bottom
+    const matColor = isStained ? VAT_INDIGO_STAIN : WOOD_LIGHT;
+    if (px !== prevPx) {
+      g.set(prevPx, i, prevPz, matColor, 'timber');
     }
+    if (pz !== prevPz) {
+      g.set(px, i, prevPz, matColor, 'timber');
+    }
+    g.set(px, i, pz, matColor, 'timber');
+    g.set(px, i, Math.max(39, pz - 1), isStained ? VAT_INDIGO_STAIN : WOOD_MID, 'timber'); // 2-deep shaft seated against wall
+    if (i <= 12) {
+      g.set(px + 1, i, pz, VAT_INDIGO_STAIN, 'timber'); // Flat stirring paddle blade at bottom
+      g.set(px + 1, i, Math.max(39, pz - 1), VAT_INDIGO_STAIN, 'timber');
+    }
+    prevPx = px;
+    prevPz = pz;
   }
 
   // Earthenware indigo-paste crock jar stored on lower bench shelf (x = 67..75, z = 22..30, y = 14..26)
@@ -292,13 +305,13 @@ export function build(id = entryId, ctx = {}) {
         const d = Math.hypot(dx, dz);
         if (d > rad) continue;
         const hex = y === 25 ? WOOD_MID : (y === 23 ? VAT_INDIGO_STAIN : JAR_CLAY);
-        g.set(71 + dx, y, 26 + dz, hex);
+        g.set(71 + dx, y, 26 + dz, hex, y === 25 ? 'timber' : 'glaze');
       }
     }
   }
   if (detail) {
     // Lid knob & decorative forged iron corner ties on brick vat surround
-    g.set(71, 26, 26, WOOD_DARK);
+    g.set(71, 26, 26, WOOD_DARK, 'timber');
     for (const cx of [8, 54]) {
       for (const cz of [13, 39]) {
         for (const cy of [10, 24, 36]) {

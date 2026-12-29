@@ -98,7 +98,7 @@ export function buildShipwheelBrassLanternChandelier(id = entryId, ctx = {}) {
       const dist = Math.hypot(dx, dz);
       if (dist <= wheelR + 1.4 && dist >= wheelR - 2.6) {
         const isEdge = dist >= wheelR + 0.5 || dist <= wheelR - 1.8;
-        g.box(CX + dx, wheelY, CZ + dz, CX + dx, wheelY + 2, CZ + dz, isEdge ? brassAged : teakWood, isEdge ? 'forged_metal' : undefined);
+        g.box(CX + dx, wheelY, CZ + dz, CX + dx, wheelY + 2, CZ + dz, isEdge ? brassAged : teakWood, isEdge ? 'brass' : 'timber');
       }
     }
   }
@@ -108,7 +108,7 @@ export function buildShipwheelBrassLanternChandelier(id = entryId, ctx = {}) {
     const ang = (i * Math.PI) / 4;
     const xEnd = CX + Math.round(Math.cos(ang) * (wheelR + 7));
     const zEnd = CZ + Math.round(Math.sin(ang) * (wheelR + 7));
-    drawLineVoxel(g, CX, wheelY + 1, CZ, xEnd, wheelY + 1, zEnd, 1, oakTrim);
+    drawLineVoxel(g, CX, wheelY + 1, CZ, xEnd, wheelY + 1, zEnd, 1, oakTrim, 'timber');
     // Brass handle cap at outer tip of each spoke
     g.box(xEnd - 1, wheelY, zEnd - 1, xEnd + 1, wheelY + 2, zEnd + 1, brassBright, 'forged_metal');
   }
@@ -120,7 +120,7 @@ export function buildShipwheelBrassLanternChandelier(id = entryId, ctx = {}) {
       for (let dx = -r; dx <= r; dx += 1) {
         if (Math.hypot(dx, dz) <= r + 0.25) {
           const isBrass = y === 10 || y === 11 || y === 18 || y === 19;
-          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, isBrass ? brassBright : teakWood, isBrass ? 'forged_metal' : undefined);
+          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, isBrass ? brassBright : teakWood, isBrass ? 'brass' : 'timber');
         }
       }
     }

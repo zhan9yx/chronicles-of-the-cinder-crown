@@ -346,7 +346,7 @@ function fillCylinderY(g, cx, y0, y1, cz, radius, surface, baseHex, matKey = und
     }
 }
 
-function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_glow') {
+function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_rune') {
     for (let z = z0; z <= z1; z++) {
         for (let y = y0; y <= y1; y++) {
             for (let x = x0; x <= x1; x++) {
@@ -369,18 +369,18 @@ function buildSluiceGateGrid() {
     const pg = new VoxelCraftGrid(pw, ph, pd, { voxelSizeMeters: VS });
 
     // Solid datewood sluice paddle board (y = 0..13, z = 1..10)
-    fillBox(pg, 1, 0, 1, 2, 13, 10, 'timber', PALETTE.dateWood);
-    fillBox(pg, 1, 0, 1, 2, 1, 10, 'metal', PALETTE.copperDark); // Bottom copper seal edge
-    fillBox(pg, 1, 6, 1, 2, 7, 10, 'metal', PALETTE.brassMid);    // Mid brass reinforcement strap
-    fillBox(pg, 1, 12, 1, 2, 13, 10, 'metal', PALETTE.brassGold); // Upper brass collar
+    fillBox(pg, 1, 0, 1, 2, 13, 10, 'timber', PALETTE.dateWood, 'timber');
+    fillBox(pg, 1, 0, 1, 2, 1, 10, 'metal', PALETTE.copperDark, 'brass'); // Bottom copper seal edge
+    fillBox(pg, 1, 6, 1, 2, 7, 10, 'metal', PALETTE.brassMid, 'brass');    // Mid brass reinforcement strap
+    fillBox(pg, 1, 12, 1, 2, 13, 10, 'metal', PALETTE.brassGold, 'brass'); // Upper brass collar
     // Side brass guide shoes
-    fillBox(pg, 0, 1, 0, 3, 13, 1, 'metal', PALETTE.copperDark);
-    fillBox(pg, 0, 1, 10, 3, 13, 11, 'metal', PALETTE.copperDark);
+    fillBox(pg, 0, 1, 0, 3, 13, 1, 'metal', PALETTE.copperDark, 'brass');
+    fillBox(pg, 0, 1, 10, 3, 13, 11, 'metal', PALETTE.copperDark, 'brass');
     // Vertical brass threaded lifting stem & crossbar T-handle (y = 14..19)
-    fillBox(pg, 1, 14, 5, 2, 18, 6, 'metal', PALETTE.brassMid);
-    fillBox(pg, 0, 18, 2, 3, 19, 9, 'timber', PALETTE.dateDark);
-    fillBox(pg, 0, 18, 2, 3, 19, 2, 'metal', PALETTE.brassGold);
-    fillBox(pg, 0, 18, 9, 3, 19, 9, 'metal', PALETTE.brassGold);
+    fillBox(pg, 1, 14, 5, 2, 18, 6, 'metal', PALETTE.brassMid, 'brass');
+    fillBox(pg, 0, 18, 2, 3, 19, 9, 'timber', PALETTE.dateDark, 'timber');
+    fillBox(pg, 0, 18, 2, 3, 19, 2, 'metal', PALETTE.brassGold, 'brass');
+    fillBox(pg, 0, 18, 9, 3, 19, 9, 'metal', PALETTE.brassGold, 'brass');
 
     return pg;
 }
@@ -458,33 +458,33 @@ function attachSluiceGateChild(parentHandle, nodeName, subGrid, worldPivot, pivo
 
 function sculptOasisReedClump(g, cx, y0, cz, height) {
     // Grounded mossy base + slender swaying hard-voxel oasis reeds & arching palm frond blades
-    fillBox(g, cx - 2, y0, cz - 2, cx + 2, y0 + 1, cz + 2, 'fur', PALETTE.mossGreen);
+    fillBox(g, cx - 2, y0, cz - 2, cx + 2, y0 + 1, cz + 2, 'fur', PALETTE.mossGreen, 'foliage');
     const stems = [[0, 0, 0], [-1, 1, -2], [1, -1, -3], [2, 1, -4], [-2, -1, -3]];
     for (const [dx, dz, dh] of stems) {
         const h = Math.max(5, height + dh);
         for (let dy = 1; dy <= h; dy++) {
             const bend = dy > Math.floor(h * 0.65) ? Math.sign(dx || 1) : 0;
             const tone = dy >= h - 2 ? PALETTE.palmBright : ((dy % 2 === 0) ? PALETTE.reedGreen : PALETTE.palmFrond);
-            setCell(g, cx + dx + bend, y0 + dy, cz + dz, 'fur', tone);
+            setCell(g, cx + dx + bend, y0 + dy, cz + dz, 'fur', tone, 'foliage');
         }
     }
 }
 
 function sculptOasisOilLampColumn(g, cx, yBase, cz) {
     // Datewood & brass column rising from pier crown to support a pierced golden oasis oil lantern (360° GLOW!)
-    fillBox(g, cx - 1, yBase, cz - 1, cx + 1, yBase + 16, cz + 1, 'timber', PALETTE.dateDark);
-    fillBox(g, cx - 2, yBase + 1, cz - 2, cx + 2, yBase + 2, cz + 2, 'metal', PALETTE.copperDark);
-    fillBox(g, cx - 2, yBase + 15, cz - 2, cx + 2, yBase + 16, cz + 2, 'metal', PALETTE.brassMid);
-    // 3x5x3 solid emissive_glow warm golden oil-lamp flame core (yBase+17..yBase+21)
-    fillEmissiveBox(g, cx - 1, yBase + 17, cz - 1, cx + 1, yBase + 21, cz + 1, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
+    fillBox(g, cx - 1, yBase, cz - 1, cx + 1, yBase + 16, cz + 1, 'timber', PALETTE.dateDark, 'timber');
+    fillBox(g, cx - 2, yBase + 1, cz - 2, cx + 2, yBase + 2, cz + 2, 'metal', PALETTE.copperDark, 'brass');
+    fillBox(g, cx - 2, yBase + 15, cz - 2, cx + 2, yBase + 16, cz + 2, 'metal', PALETTE.brassMid, 'brass');
+    // 3x5x3 solid emissive_rune warm golden oil-lamp flame core (yBase+17..yBase+21)
+    fillEmissiveBox(g, cx - 1, yBase + 17, cz - 1, cx + 1, yBase + 21, cz + 1, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_rune');
     // Four slender filigree brass cage ribs (open 360°!)
     for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) {
-        fillBox(g, cx + dx, yBase + 16, cz + dz, cx + dx, yBase + 22, cz + dz, 'metal', PALETTE.brassGold);
+        fillBox(g, cx + dx, yBase + 16, cz + dz, cx + dx, yBase + 22, cz + dz, 'metal', PALETTE.brassGold, 'brass');
     }
     // Ornate Arabian-oasis pointed brass onion dome finial (yBase+22..yBase+27)
-    fillCylinderY(g, cx, yBase + 22, yBase + 23, cz, 3.0, 'metal', PALETTE.brassMid);
-    fillCylinderY(g, cx, yBase + 24, yBase + 25, cz, 2.0, 'metal', PALETTE.brassGold);
-    fillBox(g, cx, yBase + 26, cz, cx, yBase + 27, cz, 'metal', PALETTE.brassGold);
+    fillCylinderY(g, cx, yBase + 22, yBase + 23, cz, 3.0, 'metal', PALETTE.brassMid, 'brass');
+    fillCylinderY(g, cx, yBase + 24, yBase + 25, cz, 2.0, 'metal', PALETTE.brassGold, 'brass');
+    fillBox(g, cx, yBase + 26, cz, cx, yBase + 27, cz, 'metal', PALETTE.brassGold, 'brass');
 }
 
 // =============================================================================
@@ -505,12 +505,12 @@ function buildBaseGrid() {
             const nearFlume = Math.abs(z - 25) <= 10 || Math.hypot(x - 89, z - 25) <= 12;
             for (let y = 0; y <= hSand; y++) {
                 if (y === hSand && nearFlume && ((x * 3 + z * 5) % 5 <= 1)) {
-                    setCell(g, x, y, z, 'fur', PALETTE.mossGreen);
+                    setCell(g, x, y, z, 'fur', PALETTE.mossGreen, 'foliage');
                 } else if (nearFlume && y >= hSand - 1) {
-                    setCell(g, x, y, z, 'plaster', PALETTE.sandDamp);
+                    setCell(g, x, y, z, 'plaster', PALETTE.sandDamp, 'sand');
                 } else {
                     const sHex = ((x + z) % 4 === 0) ? PALETTE.sandLight : PALETTE.sandGold;
-                    setCell(g, x, y, z, 'plaster', sHex);
+                    setCell(g, x, y, z, 'plaster', sHex, 'sand');
                 }
             }
         }
@@ -520,11 +520,11 @@ function buildBaseGrid() {
     // 2. THREE ADOBE-BRICK & SANDSTONE ARCHED AQUEDUCT PIERS (x = 12..82, z = 16..34, y = 2..32)
     // -------------------------------------------------------------------------
     // Main solid masonry aqueduct viaduct spine (y = 2..32)
-    fillBox(g, 12, 2, 16, 82, 32, 34, 'ashlar', PALETTE.sandstoneWarm);
+    fillBox(g, 12, 2, 16, 82, 32, 34, 'ashlar', PALETTE.sandstoneWarm, 'ashlar');
     // Stepped sandstone pier footings grounded deep into the sand bed (y = 0..6)
     for (const [px0, px1] of [[10, 26], [42, 57], [70, 84]]) {
-        fillBox(g, px0, 0, 14, px1, 5, 36, 'ashlar', PALETTE.adobeShadow);
-        fillBox(g, px0 + 1, 6, 15, px1 - 1, 8, 35, 'ashlar', PALETTE.sandstoneLight);
+        fillBox(g, px0, 0, 14, px1, 5, 36, 'ashlar', PALETTE.adobeShadow, 'ashlar');
+        fillBox(g, px0 + 1, 6, 15, px1 - 1, 8, 35, 'ashlar', PALETTE.sandstoneLight, 'ashlar');
     }
     // Carve TWO graceful semicircular desert aqueduct archways through the viaduct!
     // Left Arch centered at x = 33.5 (span x = 25..42, arch top y = 26)
@@ -538,8 +538,8 @@ function buildBaseGrid() {
                     clearBox(g, x, y, 16, x, y, 34);
                 } else if (dx * dx + dy * dy <= (halfSpan + 2.2) * (halfSpan + 2.2)) {
                     // Sculpted pale sandstone voussoir arch ring stones
-                    fillBox(g, x, y, 16, x, y, 17, 'ashlar', PALETTE.sandstoneLight);
-                    fillBox(g, x, y, 33, x, y, 34, 'ashlar', PALETTE.sandstoneLight);
+                    fillBox(g, x, y, 16, x, y, 17, 'ashlar', PALETTE.sandstoneLight, 'ashlar');
+                    fillBox(g, x, y, 33, x, y, 34, 'ashlar', PALETTE.sandstoneLight, 'ashlar');
                 }
             }
         }
@@ -548,43 +548,43 @@ function buildBaseGrid() {
     for (let y = 10; y <= 30; y += 4) {
         for (let x = 12; x <= 82; x++) {
             if (g.get(x, y, 34) !== 0) {
-                setCell(g, x, y, 34, 'ashlar', PALETTE.adobeOchre);
-                setCell(g, x, y, 16, 'ashlar', PALETTE.adobeOchre);
+                setCell(g, x, y, 34, 'ashlar', PALETTE.adobeOchre, 'ashlar');
+                setCell(g, x, y, 16, 'ashlar', PALETTE.adobeOchre, 'ashlar');
             }
         }
     }
     // Turquoise glazed tile medallions inlaid in pier spandrels (front & rear)
     for (const tx of [18, 49, 77]) {
-        fillBox(g, tx - 1, 21, 34, tx + 1, 24, 34, 'tile', PALETTE.terraGlazeTeal);
-        fillBox(g, tx - 1, 21, 16, tx + 1, 24, 16, 'tile', PALETTE.terraGlazeTeal);
+        fillBox(g, tx - 1, 21, 34, tx + 1, 24, 34, 'tile', PALETTE.terraGlazeTeal, 'glaze');
+        fillBox(g, tx - 1, 21, 16, tx + 1, 24, 16, 'tile', PALETTE.terraGlazeTeal, 'glaze');
     }
     // Projecting sandstone cornice deck supporting the terracotta trough (y = 31..32, z = 15..35)
-    fillBox(g, 10, 31, 15, 84, 32, 35, 'ashlar', PALETTE.sandstoneLight);
+    fillBox(g, 10, 31, 15, 84, 32, 35, 'ashlar', PALETTE.sandstoneLight, 'ashlar');
 
     // -------------------------------------------------------------------------
     // 3. JOINED RED TERRACOTTA U-SHAPED FLUME TROUGH & SOLID TURQUOISE STREAM (x = 8..87, y = 33..41)
     // -------------------------------------------------------------------------
     // U-shaped kiln-fired red terracotta trough body (z = 18..32, y = 33..41)
-    fillBox(g, 8, 33, 19, 86, 35, 31, 'tile', PALETTE.terraDeep);  // Curved lower trough belly
-    fillBox(g, 8, 35, 18, 86, 41, 20, 'tile', PALETTE.terraMid);   // Rear terracotta side wall
-    fillBox(g, 8, 35, 30, 86, 41, 32, 'tile', PALETTE.terraMid);   // Front terracotta side wall
-    fillBox(g, 8, 41, 18, 86, 41, 20, 'tile', PALETTE.terraBright);// Rolled terracotta top rim
-    fillBox(g, 8, 41, 30, 86, 41, 32, 'tile', PALETTE.terraBright);
+    fillBox(g, 8, 33, 19, 86, 35, 31, 'tile', PALETTE.terraDeep, 'tile');  // Curved lower trough belly
+    fillBox(g, 8, 35, 18, 86, 41, 20, 'tile', PALETTE.terraMid, 'tile');   // Rear terracotta side wall
+    fillBox(g, 8, 35, 30, 86, 41, 32, 'tile', PALETTE.terraMid, 'tile');   // Front terracotta side wall
+    fillBox(g, 8, 41, 18, 86, 41, 20, 'tile', PALETTE.terraBright, 'tile');// Rolled terracotta top rim
+    fillBox(g, 8, 41, 30, 86, 41, 32, 'tile', PALETTE.terraBright, 'tile');
     // Left inflow terracotta headwall lip (x = 8..10)
-    fillBox(g, 8, 33, 18, 10, 41, 32, 'tile', PALETTE.terraDeep);
+    fillBox(g, 8, 33, 18, 10, 41, 32, 'tile', PALETTE.terraDeep, 'tile');
     // Raised terracotta collared pipe-joint bands every 18 voxels
     for (const jx of [22, 40, 58, 76]) {
-        fillBox(g, jx, 33, 17, jx + 2, 42, 33, 'tile', PALETTE.terraDeep);
-        fillBox(g, jx + 1, 34, 17, jx + 1, 42, 33, 'tile', PALETTE.terraBright);
+        fillBox(g, jx, 33, 17, jx + 2, 42, 33, 'tile', PALETTE.terraDeep, 'tile');
+        fillBox(g, jx + 1, 34, 17, jx + 1, 42, 33, 'tile', PALETTE.terraBright, 'tile');
     }
     // Wave-17C P0 Fix: EMPTY, watertight dry terracotta U-channel (ZERO baked static water voxels!)
     clearBox(g, 11, 35, 21, 86, 42, 29);
 
     // Center Datewood & Copper Sluice Gantry Frame straddling the flume at x = 48..51 (frames kinetic sluice gate!)
-    fillBox(g, 48, 33, 16, 51, 56, 18, 'timber', PALETTE.dateWood);
-    fillBox(g, 48, 33, 32, 51, 56, 34, 'timber', PALETTE.dateWood);
-    fillBox(g, 48, 54, 16, 51, 57, 34, 'timber', PALETTE.dateDark);
-    fillBox(g, 48, 55, 16, 51, 56, 34, 'metal', PALETTE.brassMid);
+    fillBox(g, 48, 33, 16, 51, 56, 18, 'timber', PALETTE.dateWood, 'timber');
+    fillBox(g, 48, 33, 32, 51, 56, 34, 'timber', PALETTE.dateWood, 'timber');
+    fillBox(g, 48, 54, 16, 51, 57, 34, 'timber', PALETTE.dateDark, 'timber');
+    fillBox(g, 48, 55, 16, 51, 56, 34, 'metal', PALETTE.brassMid, 'brass');
 
     // -------------------------------------------------------------------------
     // 4. RIGHT-END ARCHING WATERFALL SPOUT & LARGE TERRACOTTA CATCHMENT CISTERN URN (x = 82..97)
@@ -604,17 +604,17 @@ function buildBaseGrid() {
                         // Wave-17C P0 Fix: Hollow dry cistern urn interior (ZERO baked water/foam voxels!)
                         continue;
                     } else if (y === 14 || y === 15 || y === 23) {
-                        setCell(g, x, y, z, 'tile', PALETTE.terraGlazeTeal);
+                        setCell(g, x, y, z, 'tile', PALETTE.terraGlazeTeal, 'glaze');
                     } else {
-                        setCell(g, x, y, z, 'tile', y >= 24 ? PALETTE.terraBright : PALETTE.terraMid);
+                        setCell(g, x, y, z, 'tile', y >= 24 ? PALETTE.terraBright : PALETTE.terraMid, 'tile');
                     }
                 }
             }
         }
     }
     // Twin curved terracotta amphora handles on cistern urn
-    fillBox(g, 89, 16, 16, 91, 22, 17, 'tile', PALETTE.terraDeep);
-    fillBox(g, 89, 16, 33, 91, 22, 34, 'tile', PALETTE.terraDeep);
+    fillBox(g, 89, 16, 16, 91, 22, 17, 'tile', PALETTE.terraDeep, 'tile');
+    fillBox(g, 89, 16, 33, 91, 22, 34, 'tile', PALETTE.terraDeep, 'tile');
 
     // -------------------------------------------------------------------------
     // 5. LUSH SOLID MICRO-VOXEL OASIS REEDS & YOUNG DATE-PALM FRONDS AROUND DAMP PIERS

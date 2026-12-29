@@ -30,7 +30,9 @@ const DIM_Z = 34; // 0.204m grid span
 const HX = 20; // Grip center X
 const CZ = 17;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_METAL = 'brass';
+const MAT_STEEL = 'iron';
+const MAT_LEATHER = 'fur';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.174, 0.876, 0.138]);
@@ -179,7 +181,7 @@ function sculptCutlass(g) {
           // Pebbled deep navy sharkskin (shagreen) texture
           const pebble = hash3(x * 3, y * 5, z * 7);
           const col = pebble > 0.72 ? SHARK_PEBBLE : pickPalette(SHARK_PAL, pebble * 0.85);
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, MAT_LEATHER);
         }
       }
     }
@@ -189,7 +191,7 @@ function sculptCutlass(g) {
   for (let dx = -3; dx <= 3; dx++) {
     for (let dz = -2; dz <= 2; dz++) {
       if (dx * dx / 10 + dz * dz / 6 > 1.0) continue;
-      g.set(HX + dx, 28, CZ + dz, LEATHER_DARK);
+      g.set(HX + dx, 28, CZ + dz, LEATHER_DARK, MAT_LEATHER);
     }
   }
 
@@ -406,14 +408,14 @@ function sculptCutlass(g) {
 
         // Razor-bright honed cutting edge (+X) and sharpened clip-point tip
         if (uAcross >= 0.84 || t >= 0.94 || (t >= 0.84 && uAcross <= 0.18)) {
-          g.set(x, y, z, uAcross >= 0.92 || t >= 0.96 ? STEEL_RAZOR : STEEL_EDGE, MAT_METAL);
+          g.set(x, y, z, uAcross >= 0.92 || t >= 0.96 ? STEEL_RAZOR : STEEL_EDGE, MAT_STEEL);
         } else if (inFuller && Math.abs(dz) === zSpan) {
           // Recessed darker satin-forged fuller trough for crisp visual contrast
-          g.set(x, y, z, STEEL_FULLER, MAT_METAL);
+          g.set(x, y, z, STEEL_FULLER, MAT_STEEL);
         } else {
           // Forged directional grain along the naval cutlass steel
           const forgedBand = Math.sin(y * 0.25 + uAcross * 4.0) * 0.2 + n * 0.8;
-          g.set(x, y, z, pickPalette(STEEL_PAL, 0.2 + forgedBand * 0.72), MAT_METAL);
+          g.set(x, y, z, pickPalette(STEEL_PAL, 0.2 + forgedBand * 0.72), MAT_STEEL);
         }
       }
     }
@@ -458,6 +460,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const assetId = typeof idOrCtx === 'string' ? idOrCtx : id;
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   sculptCutlass(g);
   ctx.inspectGrid?.(g, 'root');

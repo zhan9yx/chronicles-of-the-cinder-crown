@@ -322,7 +322,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   const g = grid(SX, SY, SZ, VS);
 
   // 1. Moisture-proof oak plinth base flush on Y = 0 (y=0..5)
-  g.box(5, 0, 6, 85, 5, 38, P.oakDark);
+  g.box(5, 0, 6, 85, 5, 38, P.oakDark, 'timber');
   // Forged-iron moisture corner bumpers on plinth
   for (const bx of [5, 82]) {
     g.box(bx, 0, 35, bx + 3, 4, 38, P.forgedIron, 'forged_metal');
@@ -330,7 +330,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   }
 
   // 2. Lower boot-cubby bench carcass (y=5..27) + 3 hollowed open boot cubbies via g.clear
-  g.box(6, 5, 6, 75, 27, 37, P.oakMain);
+  g.box(6, 5, 6, 75, 27, 37, P.oakMain, 'timber');
   for (const [cx0, cx1] of [
     [9, 29],
     [31, 51],
@@ -345,14 +345,14 @@ export function build(idOrThree = entryId, ctx = {}) {
     }
     // Ventilated cedar slatted boot-drip grating at cubby floor (y=5..7)
     for (let sz = 12; sz <= 34; sz += 4) {
-      g.box(cx0, 5, sz, cx1, 7, sz + 2, P.cedarSlat);
+      g.box(cx0, 5, sz, cx1, 7, sz + 2, P.cedarSlat, 'timber');
     }
   }
 
   // Right-side built-in empty umbrella & walking-stick stand bay (x=75..85, y=5..36)
   g.box(75, 5, 10, 84, 6, 35, P.copperPan, 'forged_metal');
-  g.box(75, 5, 10, 77, 36, 36, P.oakDark);
-  g.box(82, 5, 10, 84, 36, 36, P.oakDark);
+  g.box(75, 5, 10, 77, 36, 36, P.oakDark, 'timber');
+  g.box(82, 5, 10, 84, 36, 36, P.oakDark, 'timber');
   // Forged-iron retaining ring collar at top of umbrella bay
   g.box(75, 34, 12, 84, 36, 14, P.forgedIron, 'forged_metal');
   g.box(75, 34, 33, 84, 36, 35, P.forgedIron, 'forged_metal');
@@ -360,34 +360,34 @@ export function build(idOrThree = entryId, ctx = {}) {
   g.box(82, 34, 12, 84, 36, 35, P.forgedIron, 'forged_metal');
 
   // 3. Thick polished solid-oak bench seat (y=27..30, surfaceTopY=0.48m)
-  g.box(4, 27, 6, 76, 30, 40, P.oakWarm);
+  g.box(4, 27, 6, 76, 30, 40, P.oakWarm, 'timber');
   // Bullnose front trim & rear brass lid-hinge strap accents
-  g.box(4, 27, 39, 76, 29, 40, P.oakDark);
-  g.box(5, 29, 8, 75, 30, 39, P.oakLight);
+  g.box(4, 27, 39, 76, 29, 40, P.oakDark, 'timber');
+  g.box(5, 29, 8, 75, 30, 39, P.oakLight, 'timber');
   for (const hx of [18, 58]) {
     g.box(hx, 29, 10, hx + 4, 30, 14, P.brassDark, 'forged_metal');
   }
   // Sculpted left armrest & right bench-end cheek (y=30..43)
-  g.box(5, 30, 10, 8, 42, 36, P.oakMain);
-  g.box(4, 41, 10, 9, 43, 37, P.oakDark);
-  g.box(73, 30, 10, 76, 42, 36, P.oakMain);
-  g.box(72, 41, 10, 77, 43, 37, P.oakDark);
+  g.box(5, 30, 10, 8, 42, 36, P.oakMain, 'timber');
+  g.box(4, 41, 10, 9, 43, 37, P.oakDark, 'timber');
+  g.box(73, 30, 10, 76, 42, 36, P.oakMain, 'timber');
+  g.box(72, 41, 10, 77, 43, 37, P.oakDark, 'timber');
 
   // 4. Tall vertical beadboard wainscoting backrest (y=30..114, z=6..12)
   // Left & right full-height structural oak stiles
   for (const sx of [6, 79]) {
-    g.box(sx, 30, 6, sx + 5, 114, 12, P.oakDark);
-    g.box(sx + 1, 34, 11, sx + 4, 110, 12, P.oakWarm);
+    g.box(sx, 30, 6, sx + 5, 114, 12, P.oakDark, 'timber');
+    g.box(sx + 1, 34, 11, sx + 4, 110, 12, P.oakWarm, 'timber');
   }
   // Rear backboard & vertical beadboard slats with shadow flutes
-  g.box(11, 30, 6, 79, 114, 9, P.oakDark);
+  g.box(11, 30, 6, 79, 114, 9, P.oakDark, 'timber');
   for (let bx = 11; bx < 79; bx += 4) {
-    g.box(bx, 30, 9, bx + 3, 114, 11, P.oakMain);
+    g.box(bx, 30, 9, bx + 3, 114, 11, P.oakMain, 'timber');
   }
   // Mid-height waist rail & upper cloak-hook rail batten
-  g.box(10, 58, 9, 80, 63, 12, P.oakDark);
-  g.box(10, 85, 9, 80, 92, 13, P.oakDark);
-  g.box(11, 86, 12, 79, 91, 13, P.oakWarm);
+  g.box(10, 58, 9, 80, 63, 12, P.oakDark, 'timber');
+  g.box(10, 85, 9, 80, 92, 13, P.oakDark, 'timber');
+  g.box(11, 86, 12, 79, 91, 13, P.oakWarm, 'timber');
 
   // 5 double-pronged empty brass cloak & hat hooks along the rail (zero baked garments!)
   for (const hx of [19, 32, 45, 58, 71]) {
@@ -404,16 +404,16 @@ export function build(idOrThree = entryId, ctx = {}) {
   // Corbeled side support brackets under the top shelf
   for (const cx of [7, 79]) {
     for (let k = 0; k < 10; k++) {
-      g.box(cx, 104 + k, 12, cx + 4, 106 + k, 14 + k, P.oakDark);
+      g.box(cx, 104 + k, 12, cx + 4, 106 + k, 14 + k, P.oakDark, 'timber');
     }
   }
-  g.box(4, 114, 5, 86, 117, 25, P.oakWarm);
+  g.box(4, 114, 5, 86, 117, 25, P.oakWarm, 'timber');
   // Decorative low gallery rail along the front & sides of the top shelf
-  g.box(4, 117, 5, 86, 120, 7, P.oakMain);
-  g.box(4, 117, 5, 6, 120, 25, P.oakMain);
-  g.box(84, 117, 5, 86, 120, 25, P.oakMain);
+  g.box(4, 117, 5, 86, 120, 7, P.oakMain, 'timber');
+  g.box(4, 117, 5, 6, 120, 25, P.oakMain, 'timber');
+  g.box(84, 117, 5, 86, 120, 25, P.oakMain, 'timber');
   // Stepped crown cornice molding with brass inlay fillet
-  g.box(3, 119, 4, 87, 123, 26, P.oakDark);
+  g.box(3, 119, 4, 87, 123, 26, P.oakDark, 'timber');
   g.box(5, 120, 25, 85, 121, 26, P.brass, 'forged_metal');
 
   // 6. Protruding scrolled forged-iron storm-lantern hanging bracket arm (right stile, zero baked lantern!)

@@ -31,8 +31,10 @@ const HX = 20; // Handle axis X
 const MX = 49; // Suspended censer mace-head axis X
 const CZ = 22;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_METAL = 'forged_metal';
 const MAT_RUNE = 'emissive_rune';
+const MAT_TIMBER = 'timber';
+const MAT_LEATHER = 'fur';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.372, 0.702, 0.234]);
@@ -202,9 +204,9 @@ function sculptFlailMace(g) {
           if (helix < 0.42 && dist >= r - 0.85) {
             g.set(x, y, z, SILVER_BRIGHT, MAT_METAL);
           } else if (helix < 0.8) {
-            g.set(x, y, z, GRIP_SEAM);
+            g.set(x, y, z, GRIP_SEAM, MAT_LEATHER);
           } else {
-            g.set(x, y, z, pickPalette(GRIP_PAL, n));
+            g.set(x, y, z, pickPalette(GRIP_PAL, n), MAT_LEATHER);
           }
         } else {
           // Polished monastic ebony with vertical inlaid silver filigree lines & star runes
@@ -217,7 +219,7 @@ function sculptFlailMace(g) {
             g.set(x, y, z, SILVER_BRIGHT, MAT_METAL);
           } else {
             const grain = Math.sin(y * 0.16 + dx * 1.1) * 0.5 + 0.5;
-            g.set(x, y, z, pickPalette(EBONY_PAL, grain * 0.6 + n * 0.4));
+            g.set(x, y, z, pickPalette(EBONY_PAL, grain * 0.6 + n * 0.4), MAT_TIMBER);
           }
         }
       }
@@ -489,6 +491,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const assetId = typeof idOrCtx === 'string' ? idOrCtx : id;
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
 
   sculptFlailMace(g);
   ctx.inspectGrid?.(g, 'root');

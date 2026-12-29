@@ -68,7 +68,7 @@ function buildTeapotBody(g, isLod1, cx, cz) {
   };
 
   // Strictly flat grounded hammered-copper foot ring at gy = 0..2 (bufMinY = 0)
-  lathe(g, cx, cz, [[0, 9.8], [1, 10.2], [2, 9.6]], darkCopper, 'hammered_copper');
+  lathe(g, cx, cz, [[0, 9.8], [1, 10.2], [2, 9.6]], darkCopper, 'brass');
   // Hollow center underside of foot ring at y = 0
   for (let z = cz - 8; z <= cz + 8; z += 1) {
     for (let x = cx - 8; x <= cx + 8; x += 1) {
@@ -97,7 +97,7 @@ function buildTeapotBody(g, isLod1, cx, cz) {
       [28, 9.1],
     ],
     copperColor,
-    'hammered_copper'
+    'brass'
   );
 
   // Chased brass waist band wrapping mid-belly (y = 13..16)
@@ -112,7 +112,7 @@ function buildTeapotBody(g, isLod1, cx, cz) {
       [16, 15.0],
     ],
     (x, y, z) => (y === 13 || y === 16 ? brightBrass : brass(x, y, z)),
-    'hammered_copper'
+    'brass'
   );
 
   // Fine chased waist band rivets / beading (LOD0 only)
@@ -121,7 +121,7 @@ function buildTeapotBody(g, isLod1, cx, cz) {
       const a = (i / 24) * Math.PI * 2;
       const rx = Math.round(cx + Math.cos(a) * 15.6);
       const rz = Math.round(cz + Math.sin(a) * 15.6);
-      g.set(rx, 14, rz, i % 2 === 0 ? brightBrass : 0xa87828, 'hammered_copper');
+      g.set(rx, 14, rz, i % 2 === 0 ? brightBrass : 0xa87828, 'brass');
     }
   }
 
@@ -131,7 +131,7 @@ function buildTeapotBody(g, isLod1, cx, cz) {
       for (let x = cx - 10; x <= cx + 10; x += 1) {
         const r = Math.hypot(x - cx, z - cz);
         if (r >= 7.8 && r <= 9.3) {
-          g.set(x, y, z, tin(x, y, z), 'hammered_copper');
+          g.set(x, y, z, tin(x, y, z), 'brass');
         }
       }
     }
@@ -160,11 +160,11 @@ function buildLidAndFinial(g, isLod1, cx, cz) {
       [34, 3.0],
     ],
     (x, y, z) => (y >= 32 ? brightCopper(x, y, z) : roseCopper(x, y, z)),
-    'hammered_copper'
+    'brass'
   );
 
   // Brass lotus seat collar under finial
-  lathe(g, cx, cz, [[34, 2.8], [35, 2.2]], brass, 'hammered_copper');
+  lathe(g, cx, cz, [[34, 2.8], [35, 2.2]], brass, 'brass');
 
   // Carved jade-green finial knob (y = 35..40)
   lathe(
@@ -184,16 +184,16 @@ function buildLidAndFinial(g, isLod1, cx, cz) {
       if (y === 36) return 0x2b6b46;
       return jade(x, y, z);
     },
-    'hammered_copper'
+    'glaze'
   );
 
   // Brass hinge knuckle and rivet connecting back of lid (-X) to rim
-  g.box(cx - 10, 27, cz - 2, cx - 8, 30, cz + 2, brass, 'hammered_copper');
-  g.box(cx - 10, 29, cz - 3, cx - 9, 29, cz + 3, brightBrass, 'hammered_copper');
+  g.box(cx - 10, 27, cz - 2, cx - 8, 30, cz + 2, brass, 'brass');
+  g.box(cx - 10, 29, cz - 3, cx - 9, 29, cz + 3, brightBrass, 'brass');
   if (!isLod1) {
-    g.set(cx - 10, 28, cz - 2, brightBrass, 'hammered_copper');
-    g.set(cx - 10, 28, cz + 2, brightBrass, 'hammered_copper');
-    g.set(cx - 9, 30, cz, brightBrass, 'hammered_copper');
+    g.set(cx - 10, 28, cz - 2, brightBrass, 'brass');
+    g.set(cx - 10, 28, cz + 2, brightBrass, 'brass');
+    g.set(cx - 9, 30, cz, brightBrass, 'brass');
   }
 }
 
@@ -204,7 +204,7 @@ function buildGooseneckSpout(g, isLod1, cx, cz) {
   const brightBrass = 0xebc872;
 
   // Chased brass spout collar mounting at lower-front belly (+X)
-  g.ellipsoid(cx + 13.5, 10.5, cz, 2.6, 3.3, 3.3, brass, 'hammered_copper');
+  g.ellipsoid(cx + 13.5, 10.5, cz, 2.6, 3.3, 3.3, brass, 'brass');
   if (!isLod1) {
     for (let i = 0; i < 8; i += 1) {
       const a = (i / 8) * Math.PI * 2;
@@ -213,7 +213,7 @@ function buildGooseneckSpout(g, isLod1, cx, cz) {
         Math.round(10.5 + Math.cos(a) * 3.1),
         Math.round(cz + Math.sin(a) * 3.1),
         brightBrass,
-        'hammered_copper'
+        'brass'
       );
     }
   }
@@ -231,7 +231,7 @@ function buildGooseneckSpout(g, isLod1, cx, cz) {
     ],
     {
       stepsPerSeg: 14,
-      matKey: 'hammered_copper',
+      matKey: 'brass',
       colorFn: (x, y, z, t) => {
         if (t > 0.93) return 0xd4dae0;
         if (t > 0.44 && t < 0.52) return brightBrass;
@@ -241,7 +241,7 @@ function buildGooseneckSpout(g, isLod1, cx, cz) {
   );
 
   // Decorative brass ring cuff mid-spout
-  g.ellipsoid(cx + 25.4, 20.2, cz, 1.7, 1.4, 1.7, brass, 'hammered_copper');
+  g.ellipsoid(cx + 25.4, 20.2, cz, 1.7, 1.4, 1.7, brass, 'brass');
 }
 
 function buildEbonyHandle(g, isLod1, cx, cz) {
@@ -251,8 +251,8 @@ function buildEbonyHandle(g, isLod1, cx, cz) {
   const ebony = paint('timber', 0x332823);
 
   // Upper and lower forged copper/brass scroll lugs on back of belly (-X)
-  g.box(cx - 13, 24, cz - 1, cx - 9, 26, cz + 1, brass, 'hammered_copper');
-  g.box(cx - 16, 9, cz - 1, cx - 12, 11, cz + 1, brass, 'hammered_copper');
+  g.box(cx - 13, 24, cz - 1, cx - 9, 26, cz + 1, brass, 'brass');
+  g.box(cx - 16, 9, cz - 1, cx - 12, 11, cz + 1, brass, 'brass');
 
   // Copper upper & lower D-handle arms
   strand(
@@ -265,7 +265,7 @@ function buildEbonyHandle(g, isLod1, cx, cz) {
     ],
     roseCopper,
     1.05,
-    'hammered_copper'
+    'brass'
   );
   strand(
     g,
@@ -277,7 +277,7 @@ function buildEbonyHandle(g, isLod1, cx, cz) {
     ],
     roseCopper,
     1.05,
-    'hammered_copper'
+    'brass'
   );
 
   // Arched ebony-wrapped vertical grip (y = 13..23)
@@ -291,26 +291,28 @@ function buildEbonyHandle(g, isLod1, cx, cz) {
     ],
     ebony,
     1.55,
-    1
+    'timber'
   );
 
   // Brass ferrule collars securing ebony grip to copper arms
-  g.ellipsoid(cx - 21, 13.2, cz, 1.5, 0.9, 1.5, brightBrass, 'hammered_copper');
-  g.ellipsoid(cx - 21, 22.8, cz, 1.5, 0.9, 1.5, brightBrass, 'hammered_copper');
+  g.ellipsoid(cx - 21, 13.2, cz, 1.5, 0.9, 1.5, brightBrass, 'brass');
+  g.ellipsoid(cx - 21, 22.8, cz, 1.5, 0.9, 1.5, brightBrass, 'brass');
 
   if (!isLod1) {
     // Brass thumb rest nub and grip pin rivets
-    g.ellipsoid(cx - 17, 27.3, cz, 1.1, 0.9, 1.1, brightBrass, 'hammered_copper');
-    g.set(cx - 22, 16, cz - 1, brightBrass, 'hammered_copper');
-    g.set(cx - 22, 16, cz + 1, brightBrass, 'hammered_copper');
-    g.set(cx - 22, 20, cz - 1, brightBrass, 'hammered_copper');
-    g.set(cx - 22, 20, cz + 1, brightBrass, 'hammered_copper');
+    g.ellipsoid(cx - 17, 27.3, cz, 1.1, 0.9, 1.1, brightBrass, 'brass');
+    g.set(cx - 22, 16, cz - 1, brightBrass, 'brass');
+    g.set(cx - 22, 16, cz + 1, brightBrass, 'brass');
+    g.set(cx - 22, 20, cz - 1, brightBrass, 'brass');
+    g.set(cx - 22, 20, cz + 1, brightBrass, 'brass');
   }
 }
 
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(60, 42, 34, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
   const cx = 26;
   const cz = 17;
 

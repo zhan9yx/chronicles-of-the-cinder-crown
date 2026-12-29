@@ -86,9 +86,9 @@ function buildIronTrivet(g, pal) {
       const isCross = r <= 14.0 && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1);
       if (!isOuterRing && !isInnerRing && !isCross) continue;
       if (isOuterRing) {
-        g.set(x, 0, z, pal.ironDark(x, 0, z), 'metallic_forged');
+        g.set(x, 0, z, pal.ironDark(x, 0, z), 'iron');
       }
-      g.set(x, 1, z, pal.ironMid(x, 1, z), 'metallic_forged');
+      g.set(x, 1, z, pal.ironMid(x, 1, z), 'iron');
     }
   }
 }
@@ -129,7 +129,7 @@ function buildDeepCopperStewpot(g, pal, isLod1) {
         } else {
           col = pal.copperMain(gx, y, gz);
         }
-        g.set(gx, y, gz, col, 'metallic_forged');
+        g.set(gx, y, gz, col, 'iron');
       }
     }
   }
@@ -139,18 +139,18 @@ function buildDeepCopperStewpot(g, pal, isLod1) {
     const baseX = cx + side * 14;
     // Brass rivet escutcheon plate
     for (let z = cz - 2; z <= cz + 2; z += 1) {
-      g.set(baseX, 13, z, pal.brassMid(baseX, 13, z), 'metallic_forged');
-      g.set(baseX, 14, z, pal.brassBright(baseX, 14, z), 'metallic_forged');
+      g.set(baseX, 13, z, pal.brassMid(baseX, 13, z), 'brass');
+      g.set(baseX, 14, z, pal.brassBright(baseX, 14, z), 'brass');
     }
     // Protruding curved brass loop
     for (let step = 1; step <= 4; step += 1) {
       const hx = baseX + side * step;
       const hy = step >= 3 ? 15 : 14;
-      g.set(hx, hy, cz - 2, pal.brassMid(hx, hy, cz - 2), 'metallic_forged');
-      g.set(hx, hy, cz + 2, pal.brassMid(hx, hy, cz + 2), 'metallic_forged');
+      g.set(hx, hy, cz - 2, pal.brassMid(hx, hy, cz - 2), 'brass');
+      g.set(hx, hy, cz + 2, pal.brassMid(hx, hy, cz + 2), 'brass');
       if (step === 4) {
         for (let z = cz - 2; z <= cz + 2; z += 1) {
-          g.set(hx, 15, z, pal.brassBright(hx, 15, z), 'metallic_forged');
+          g.set(hx, 15, z, pal.brassBright(hx, 15, z), 'brass');
         }
       }
     }
@@ -178,9 +178,9 @@ function buildBeefRootStewAndLadle(g, pal, isLod1) {
         if (y === 15) {
           const isFatPearl = !isLod1 && ((gx * 11 + gz * 7) % 13 === 0);
           const col = isFatPearl ? pal.brothGoldPearl(gx, y, gz) : pal.brothMahogany(gx, y, gz);
-          g.set(gx, y, gz, col, 'translucent_crystal');
+          g.set(gx, y, gz, col, 'glaze');
         } else {
-          g.set(gx, y, gz, pal.brothDeep(gx, y, gz), 'translucent_crystal');
+          g.set(gx, y, gz, pal.brothDeep(gx, y, gz), 'glaze');
         }
       }
     }
@@ -209,7 +209,7 @@ function buildBeefRootStewAndLadle(g, pal, isLod1) {
             gy,
             gz,
             isGlaze ? pal.beefGlaze(gx, gy, gz) : (dy === 2 ? pal.beefSear(gx, gy, gz) : pal.beefBraised(gx, gy, gz)),
-            isGlaze ? 'glazed_ceramic' : 'matte_voxel',
+            isGlaze ? 'glaze' : 'plaster',
           );
         }
       }
@@ -232,7 +232,7 @@ function buildBeefRootStewAndLadle(g, pal, isLod1) {
         const gx = c.x + dx;
         const gz = c.z + dz;
         const isCore = dx === 0 && dz === 0;
-        g.set(gx, 16, gz, isCore ? pal.carrotCore(gx, 16, gz) : pal.carrotBright(gx, 16, gz), 'matte_voxel');
+        g.set(gx, 16, gz, isCore ? pal.carrotCore(gx, 16, gz) : pal.carrotBright(gx, 16, gz), 'plaster');
       }
     }
   }
@@ -252,7 +252,7 @@ function buildBeefRootStewAndLadle(g, pal, isLod1) {
         const gx = rt.x + ox;
         const gz = rt.z + oz;
         const col = rt.parsnip ? pal.parsnipCream(gx, 16, gz) : pal.potatoGold(gx, 16, gz);
-        g.set(gx, 16, gz, col, 'matte_voxel');
+        g.set(gx, 16, gz, col, 'plaster');
       }
     }
   }
@@ -261,10 +261,10 @@ function buildBeefRootStewAndLadle(g, pal, isLod1) {
   for (let i = -2; i <= 2; i += 1) {
     const gx = cx + i;
     const gz = cz + 5 + Math.round(i * 0.3);
-    g.set(gx, 16, gz, pal.bayMidrib(gx, 16, gz), 'matte_voxel');
+    g.set(gx, 16, gz, pal.bayMidrib(gx, 16, gz), 'foliage');
     if (Math.abs(i) <= 1) {
-      g.set(gx, 16, gz - 1, pal.bayLeaf(gx, 16, gz - 1), 'matte_voxel');
-      g.set(gx, 16, gz + 1, pal.bayLeaf(gx, 16, gz + 1), 'matte_voxel');
+      g.set(gx, 16, gz - 1, pal.bayLeaf(gx, 16, gz - 1), 'foliage');
+      g.set(gx, 16, gz + 1, pal.bayLeaf(gx, 16, gz + 1), 'foliage');
     }
   }
 
@@ -276,10 +276,10 @@ function buildBeefRootStewAndLadle(g, pal, isLod1) {
       if (d > 2.4) continue;
       const gx = cx + 7 + dx;
       const gz = cz + 7 + dz;
-      g.set(gx, 14, gz, pal.brassDeep(gx, 14, gz), 'metallic_forged');
+      g.set(gx, 14, gz, pal.brassDeep(gx, 14, gz), 'brass');
       if (d >= 1.4) {
-        g.set(gx, 15, gz, pal.brassMid(gx, 15, gz), 'metallic_forged');
-        g.set(gx, 16, gz, pal.brassBright(gx, 16, gz), 'metallic_forged');
+        g.set(gx, 15, gz, pal.brassMid(gx, 15, gz), 'brass');
+        g.set(gx, 16, gz, pal.brassBright(gx, 16, gz), 'brass');
       }
     }
   }
@@ -289,12 +289,12 @@ function buildBeefRootStewAndLadle(g, pal, isLod1) {
     const lz = Math.round(cz + 8 + i * 0.85);
     const ly = Math.round(16 + i * 0.75);
     if (lx >= GRID_W - 1 || lz >= GRID_D - 1 || ly >= GRID_H - 1) break;
-    g.set(lx, ly, lz, pal.brassBright(lx, ly, lz), 'metallic_forged');
-    g.set(lx, ly - 1, lz, pal.brassMid(lx, ly - 1, lz), 'metallic_forged');
+    g.set(lx, ly, lz, pal.brassBright(lx, ly, lz), 'brass');
+    g.set(lx, ly - 1, lz, pal.brassMid(lx, ly - 1, lz), 'brass');
   }
   // Curved hanging hook tip at top of ladle handle
-  g.set(cx + 18, 24, cz + 18, pal.brassBright(cx + 18, 24, cz + 18), 'metallic_forged');
-  g.set(cx + 18, 23, cz + 19, pal.brassMid(cx + 18, 23, cz + 19), 'metallic_forged');
+  g.set(cx + 18, 24, cz + 18, pal.brassBright(cx + 18, 24, cz + 18), 'brass');
+  g.set(cx + 18, 23, cz + 19, pal.brassMid(cx + 18, 23, cz + 19), 'brass');
 
 }
 
@@ -303,6 +303,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
   const pal = {
     ironDark: paint('metal', 0x24272c),
     ironMid: paint('metal', 0x3a3f47),
@@ -414,7 +416,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['metallic_forged', 'translucent_crystal', 'matte_voxel', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['iron', 'brass', 'glaze', 'plaster', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

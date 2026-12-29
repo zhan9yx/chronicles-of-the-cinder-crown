@@ -3,7 +3,7 @@
  * Phase 5 Wave P5A03 - c6_mhe_part_abyss_lantern_shark (深渊灯笼鲨发光触角与颚骨素材 / Abyss Lantern Shark Part)
  *
  * Pure hard-surface micro-voxel trophy specimen (VS = 0.008m, ~0.44m x 0.70m x 0.48m, groundOffsetY === 0):
- * - Stepped obsidian-slate specimen cradle with leather lashing straps and forged brass clamps (metallic_forged).
+ * - Stepped obsidian-slate specimen cradle with leather lashing straps and forged brass clamps (forged_metal).
  * - Sculpted curved deep-sea shark serrated upper jawbone (hollowed palatal cavity via g.clear()) with
  *   two staggered rows of razor fangs and dark-blue dermal-scaled armored frontal cranium with carved eye sockets.
  * - Forward-arching segmented bone-knuckle illicium stalk with recessed bioluminescent nerve channel (emissive_rune).
@@ -68,8 +68,8 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_METAL = 'metallic_forged';
+const MAT_SOLID = 'scale';
+const MAT_METAL = 'forged_metal';
 const MAT_RUNE = 'emissive_rune';
 
 // 22-shade abyssal dermal scale, cartilaginous shark jaw, tanned leather, forged brass & bioluminescent esca palette
@@ -238,7 +238,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = y === 6
             ? (isRim ? PAL.slateEdge : PAL.slateMid)
             : (isRim ? PAL.slateMid : PAL.slateDeep);
-          put(x, y, z, col, MAT_SOLID);
+          put(x, y, z, col, 'stone');
         }
       }
     }
@@ -314,7 +314,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             const boost = isKeel ? 0.78 : (y > 22 ? 0.35 : 0.05);
             put(x, y, z, scaleShade(x, y, z, boost), MAT_SOLID);
           } else {
-            put(x, y, z, boneShade(x, y, z, -0.2), MAT_SOLID);
+            put(x, y, z, boneShade(x, y, z, -0.2), 'plaster');
           }
         }
       }
@@ -345,7 +345,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const rx = ex + sx * 1.2;
       const ry = ey + Math.sin(ang) * 4.2;
       const rz = ez + Math.cos(ang) * 4.8;
-      put(rx, ry, rz, a % 3 === 0 ? PAL.boneIvory : PAL.scaleHighlight, MAT_SOLID);
+      put(rx, ry, rz, a % 3 === 0 ? PAL.boneIvory : PAL.scaleHighlight, a % 3 === 0 ? 'plaster' : MAT_SOLID);
     }
     // 3 glowing lateral-line bioluminescent sensory pores behind each eye socket
     for (let p = 0; p < 3; p += 1) {
@@ -372,18 +372,18 @@ export function build(idOrCtx = {}, maybeCtx) {
     fillSphere(jx, jy, jz, rBone * 0.95, rBone * 1.05, rBone * 0.95, (x, y, z, _dx, dy) => {
       if (dy > 0.35 && Math.abs(u) < 0.75) return scaleShade(x, y, z, 0.3);
       return boneShade(x, y, z, dy > -0.1 ? 0.35 : -0.25);
-    }, MAT_SOLID);
+    }, 'plaster');
 
     // Lower mandibular support brace curving underneath to anchor jaw solidly into cradle base
     const ly = 9.5 + (1 - u * u) * 2.2;
     const lrad = 2.4 - Math.abs(u) * 0.4;
-    fillSphere(jx * 0.96 + cx * 0.04, ly, jz - 1.5, lrad, lrad * 0.85, lrad, (x, y, z) => boneShade(x, y, z, 0.1), MAT_SOLID);
+    fillSphere(jx * 0.96 + cx * 0.04, ly, jz - 1.5, lrad, lrad * 0.85, lrad, (x, y, z) => boneShade(x, y, z, 0.1), 'plaster');
   }
 
   // Rear mandibular hinge pillars connecting upper jaw corners to lower cradle base
   for (const sx of [-1, 1]) {
     for (let y = 7; y <= 17; y += 1) {
-      fillSphere(cx + sx * 17.5, y, cz + 1, 3.0, 1.8, 3.0, (x, y2, z) => boneShade(x, y2, z, 0.05), MAT_SOLID);
+      fillSphere(cx + sx * 17.5, y, cz + 1, 3.0, 1.8, 3.0, (x, y2, z) => boneShade(x, y2, z, 0.05), 'plaster');
     }
   }
 
@@ -407,7 +407,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const wTooth = Math.max(0.55, (1 - f) * 1.75);
       // Serrated notch modulation along tooth edge
       const serrate = s % 2 === 0 ? 0.25 : -0.15;
-      fillSphere(px, py, pz, wTooth + serrate, 0.85, wTooth * 0.75, f > 0.55 ? PAL.toothEnamel : PAL.boneIvory, MAT_SOLID);
+      fillSphere(px, py, pz, wTooth + serrate, 0.85, wTooth * 0.75, f > 0.55 ? PAL.toothEnamel : PAL.boneIvory, 'plaster');
     }
 
     // Inner staggered replacement fang
@@ -427,7 +427,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           0.75,
           Math.max(0.5, (1 - f) * 0.9),
           f > 0.5 ? PAL.toothEnamel : PAL.boneMid,
-          MAT_SOLID
+          'plaster'
         );
       }
     }
@@ -441,7 +441,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const tyBase = 11.2 + (1 - u * u) * 2.0;
     for (let s = 0; s <= 3; s += 1) {
       const f = s / 3;
-      fillSphere(tx, tyBase + s, tz - f * 0.8, 1.0 - f * 0.45, 0.7, 0.9 - f * 0.4, PAL.toothEnamel, MAT_SOLID);
+      fillSphere(tx, tyBase + s, tz - f * 0.8, 1.0 - f * 0.45, 0.7, 0.9 - f * 0.4, PAL.toothEnamel, 'plaster');
     }
   }
 
@@ -455,7 +455,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dz = -1; dz <= 1; dz += 1) {
         const isEdge = Math.abs(dz) === 1;
         const col = isEdge ? PAL.leatherDark : (a % 4 === 0 ? PAL.leatherLight : PAL.leatherMid);
-        fillSphere(lx, ly, lz + dz, 1.25, 1.15, 0.9, col, MAT_SOLID);
+        fillSphere(lx, ly, lz + dz, 1.25, 1.15, 0.9, col, 'fur');
       }
     }
     // Brass strap buckles on both flanks
@@ -503,7 +503,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       if (jointWave > 0.52) return boneShade(x, y, z, 0.45);
       // Dorsal ridge highlight vs shadowed underside
       return scaleShade(x, y, z, dy > 0.25 ? 0.55 : -0.1);
-    }, MAT_SOLID);
+    }, jointWave > 0.52 ? 'plaster' : MAT_SOLID);
 
     // Underside glowing bioluminescent nerve groove feeding the esca lure
     if (i > 8 && i < STEPS - 2 && i % 2 === 0) {
@@ -524,7 +524,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           Math.max(0.55, (1 - sf) * 1.35),
           Math.max(0.55, (1 - sf) * 1.35),
           sf > 0.55 ? PAL.boneIvory : PAL.scaleHighlight,
-          MAT_SOLID
+          sf > 0.55 ? 'plaster' : MAT_SOLID
         );
       }
     }
@@ -638,7 +638,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

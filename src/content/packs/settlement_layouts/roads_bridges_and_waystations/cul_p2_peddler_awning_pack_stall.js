@@ -70,7 +70,7 @@ function buildFoldingTrestle(g, pal) {
 
     // Grounded flat oak foot pads at gy = 0..1
     for (const sideZ of [-1, 1]) {
-      g.box(tx - 1, 0, CZ + sideZ * 14 - 1, tx + 1, 1, CZ + sideZ * 14 + 1, pal.oakDark, 1);
+      g.box(tx - 1, 0, CZ + sideZ * 14 - 1, tx + 1, 1, CZ + sideZ * 14 + 1, pal.oakDark, 'timber');
     }
 
     // Crossing X-trestle legs rising from gy = 1 to gy = 45
@@ -83,7 +83,7 @@ function buildFoldingTrestle(g, pal) {
       ],
       pal.oakMid,
       1.15,
-      1
+      'timber'
     );
     strand(
       g,
@@ -94,7 +94,7 @@ function buildFoldingTrestle(g, pal) {
       ],
       pal.oakDark,
       1.15,
-      1
+      'timber'
     );
 
     // Forged-iron folding hinge pivot bolt at the X intersection (gy = 23)
@@ -102,18 +102,18 @@ function buildFoldingTrestle(g, pal) {
     g.set(tx + sideX * 2, 23, CZ, pal.brassBright(tx + sideX * 2, 23, CZ), 'metal');
 
     // Upper oak counter bolster beam at gy = 45..46
-    g.box(tx - 1, 45, CZ - 14, tx + 1, 46, CZ + 14, pal.oakDark, 1);
+    g.box(tx - 1, 45, CZ - 14, tx + 1, 46, CZ + 14, pal.oakDark, 'timber');
   }
 
   // Lower horizontal oak cross-stretchers joining left & right trestles
-  g.box(CX - 30, 12, CZ - 10, CX + 30, 13, CZ - 9, pal.oakDark, 1);
-  g.box(CX - 30, 12, CZ + 9, CX + 30, 13, CZ + 10, pal.oakDark, 1);
+  g.box(CX - 30, 12, CZ - 10, CX + 30, 13, CZ - 9, pal.oakDark, 'timber');
+  g.box(CX - 30, 12, CZ + 9, CX + 30, 13, CZ + 10, pal.oakDark, 'timber');
 
   // Peddler's tapered bamboo/oak carrying yoke pole lashed across the rear trestle (gy = 25..26)
-  g.box(CX - 37, 25, CZ - 15, CX + 37, 26, CZ - 14, pal.bambooMid, 1);
+  g.box(CX - 37, 25, CZ - 15, CX + 37, 26, CZ - 14, pal.bambooMid, 'timber');
   for (const sideX of [-1, 1]) {
     const lx = CX + sideX * 26;
-    g.box(lx - 1, 24, CZ - 16, lx + 1, 27, CZ - 13, pal.ropeMid, 1);
+    g.box(lx - 1, 24, CZ - 16, lx + 1, 27, CZ - 13, pal.ropeMid, 'fabric');
   }
 }
 
@@ -144,20 +144,20 @@ function buildWickerPackBaskets(g, pal, isLod1) {
 
           // Solid interior prevents hidden internal faces during greedy meshing
           if (y >= 1 && y <= 29 && d < -1.5) {
-            g.set(x, y, z, 0x8f6632, 1);
+            g.set(x, y, z, 0x8f6632, 'thatch');
             continue;
           }
 
           // Canvas dust-cover cloth lashed over the top of each pack-basket (gy = 30..31)
           if (y >= 30 && d < -1.1) {
             const clothFn = y === 31 && (dx + dz) % 4 === 0 ? pal.canvasLight : pal.canvasCream;
-            g.set(x, y, z, clothFn(x, y, z), 1);
+            g.set(x, y, z, clothFn(x, y, z), 'fabric');
             continue;
           }
 
           // Rolled wicker rim at gy = 30..31
           if (y >= 30) {
-            g.set(x, y, z, pal.wickerDark(x, y, z), 1);
+            g.set(x, y, z, pal.wickerDark(x, y, z), 'thatch');
             continue;
           }
 
@@ -175,7 +175,7 @@ function buildWickerPackBaskets(g, pal, isLod1) {
             cFn = pal.wickerDark;
           }
 
-          g.set(x, y, z, cFn(x, y, z), 1);
+          g.set(x, y, z, cFn(x, y, z), 'thatch');
         }
       }
     }
@@ -183,8 +183,8 @@ function buildWickerPackBaskets(g, pal, isLod1) {
     // Hemp lashing rope bands cinching each pack-basket to the stall frame (LOD0 ridges)
     const ropeYs = isLod1 ? [16] : [10, 22];
     for (const ry of ropeYs) {
-      g.box(bx - 11, ry, CZ - 11, bx + 11, ry, CZ - 11, pal.ropeMid, 1);
-      g.box(bx - 11, ry, CZ + 11, bx + 11, ry, CZ + 11, pal.ropeMid, 1);
+      g.box(bx - 11, ry, CZ - 11, bx + 11, ry, CZ - 11, pal.ropeMid, 'fabric');
+      g.box(bx - 11, ry, CZ + 11, bx + 11, ry, CZ + 11, pal.ropeMid, 'fabric');
     }
   }
 }
@@ -219,13 +219,13 @@ function buildCounterTop(g, pal) {
         } else if (Math.abs(dx) === 34 || Math.abs(dz) === 15) {
           plankFn = pal.oakMid;
         }
-        g.set(x, y, z, plankFn(x, y, z), 1);
+        g.set(x, y, z, plankFn(x, y, z), 'timber');
       }
     }
   }
 
   // Low rear stop lip along dz = -15 at gy = 49 (leaves counter deck completely open)
-  g.box(CX - 32, 49, CZ - 15, CX + 32, 49, CZ - 15, pal.oakDark, 1);
+  g.box(CX - 32, 49, CZ - 15, CX + 32, 49, CZ - 15, pal.oakDark, 'timber');
 }
 
 /**
@@ -251,9 +251,9 @@ function buildCanopyAndPoleHardware(g, pal, isLod1) {
         continue;
       }
       const bFn = isNode ? pal.bambooNode : pal.bambooMid;
-      g.box(px - 1, y, pz - 1, px, y, pz, bFn, 1);
+      g.box(px - 1, y, pz - 1, px, y, pz, bFn, 'timber');
       if (isNode && !isLod1) {
-        g.set(px + 1, y, pz, pal.bambooLight(px + 1, y, pz), 1);
+        g.set(px + 1, y, pz, pal.bambooLight(px + 1, y, pz), 'timber');
       }
     }
 
@@ -267,14 +267,14 @@ function buildCanopyAndPoleHardware(g, pal, isLod1) {
       ],
       pal.bambooMid,
       0.85,
-      1
+      'timber'
     );
   }
 
   // Horizontal bamboo ridge pole & front/rear eave purlins
-  g.box(CX - 36, 102, CZ - 4, CX + 36, 103, CZ - 3, pal.bambooNode, 1);
-  g.box(CX - 36, 88, CZ + 19, CX + 36, 89, CZ + 20, pal.bambooMid, 1);
-  g.box(CX - 36, 94, CZ - 20, CX + 36, 95, CZ - 19, pal.bambooMid, 1);
+  g.box(CX - 36, 102, CZ - 4, CX + 36, 103, CZ - 3, pal.bambooNode, 'timber');
+  g.box(CX - 36, 88, CZ + 19, CX + 36, 89, CZ + 20, pal.bambooMid, 'timber');
+  g.box(CX - 36, 94, CZ - 20, CX + 36, 95, CZ - 19, pal.bambooMid, 'timber');
 
   // 2. Pitched striped crimson-and-ochre canvas canopy roof (gy = 88..105)
   const canopyHalfX = 35;
@@ -304,8 +304,8 @@ function buildCanopyAndPoleHardware(g, pal, isLod1) {
       const yTop = Math.round(ySurf);
       const x = CX + dx;
       const z = CZ + dz;
-      g.set(x, yTop, z, roofFn(x & ~3, yTop, z & ~3), 1);
-      g.set(x, yTop - 1, z, isCrimson ? 0x5c1c18 : 0x7a571f, 1);
+      g.set(x, yTop, z, roofFn(x & ~3, yTop, z & ~3), 'fabric');
+      g.set(x, yTop - 1, z, isCrimson ? 0x5c1c18 : 0x7a571f, 'fabric');
     }
 
     // Scalloped drooping front & back canvas valance skirts with hanging golden tassels
@@ -317,11 +317,11 @@ function buildCanopyAndPoleHardware(g, pal, isLod1) {
       const vy = 89 - dy;
       const isTrim = dy === dropLen;
       const vFn = isTrim ? pal.canvasCream : roofFn;
-      g.set(CX + dx, vy, CZ + zFront, vFn(CX + dx, vy, CZ + zFront), 1);
+      g.set(CX + dx, vy, CZ + zFront, vFn(CX + dx, vy, CZ + zFront), 'fabric');
     }
     if (isTasselCol) {
-      g.set(CX + dx, 89 - dropLen - 1, CZ + zFront, pal.tasselGold(CX + dx, 89 - dropLen - 1, CZ + zFront), 1);
-      g.set(CX + dx, 89 - dropLen - 2, CZ + zFront, pal.tasselGold(CX + dx, 89 - dropLen - 2, CZ + zFront), 1);
+      g.set(CX + dx, 89 - dropLen - 1, CZ + zFront, pal.tasselGold(CX + dx, 89 - dropLen - 1, CZ + zFront), 'fabric');
+      g.set(CX + dx, 89 - dropLen - 2, CZ + zFront, pal.tasselGold(CX + dx, 89 - dropLen - 2, CZ + zFront), 'fabric');
     }
 
     // Back valance (dz = zBack) so the stall is complete front & back
@@ -329,10 +329,10 @@ function buildCanopyAndPoleHardware(g, pal, isLod1) {
       const vy = 94 - dy;
       const isTrim = dy === dropLen;
       const vFn = isTrim ? pal.canvasCream : roofFn;
-      g.set(CX + dx, vy, CZ + zBack, vFn(CX + dx, vy, CZ + zBack), 1);
+      g.set(CX + dx, vy, CZ + zBack, vFn(CX + dx, vy, CZ + zBack), 'fabric');
     }
     if (isTasselCol) {
-      g.set(CX + dx, 94 - dropLen - 1, CZ + zBack, pal.tasselGold(CX + dx, 94 - dropLen - 1, CZ + zBack), 1);
+      g.set(CX + dx, 94 - dropLen - 1, CZ + zBack, pal.tasselGold(CX + dx, 94 - dropLen - 1, CZ + zBack), 'fabric');
     }
   }
 
@@ -348,7 +348,7 @@ function buildCanopyAndPoleHardware(g, pal, isLod1) {
       const drop = 2 + Math.round(lobe * 2.0);
       for (let dy = 1; dy <= drop; dy += 1) {
         const cFn = dy === drop ? pal.canvasCream : pal.canopyCrimsonDark;
-        g.set(ex, ySurf - dy, CZ + dz, cFn(ex, ySurf - dy, CZ + dz), 1);
+        g.set(ex, ySurf - dy, CZ + dz, cFn(ex, ySurf - dy, CZ + dz), 'fabric');
       }
     }
   }

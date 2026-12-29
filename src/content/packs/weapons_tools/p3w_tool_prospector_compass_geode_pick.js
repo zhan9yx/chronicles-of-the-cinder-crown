@@ -49,7 +49,7 @@ export const atomicSpec = Object.freeze({
   }),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'timber') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -71,6 +71,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const P = {
     steelDark: coarsePaint('metal', 0x303b3e, 4),
@@ -98,32 +100,32 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 1. GROUNDED BRASS POMMEL & LEATHER-WRAPPED HARDWOOD HANDLE (y = 0..53)
   // =========================================================================
   // Flat forged-brass butt ferrule resting cleanly at y = 0..2 (minY === 0)
-  clampBox(g, CX - 3, 0, CZ - 2, CX + 3, 2, CZ + 2, P.brassDark, 'metallic_forged');
-  clampBox(g, CX - 2, 3, CZ - 2, CX + 2, 4, CZ + 2, P.brassMid, 'metallic_forged');
+  clampBox(g, CX - 3, 0, CZ - 2, CX + 3, 2, CZ + 2, P.brassDark, 'brass');
+  clampBox(g, CX - 2, 3, CZ - 2, CX + 2, 4, CZ + 2, P.brassMid, 'brass');
 
   // Octagonal hardwood handle shaft (y = 5..52)
-  clampBox(g, CX - 2, 5, CZ - 2, CX + 2, 52, CZ + 2, P.woodMid);
-  clampBox(g, CX, 30, CZ - 2, CX, 34, CZ - 2, P.woodLight);
-  clampBox(g, CX, 30, CZ + 2, CX, 34, CZ + 2, P.woodDark);
+  clampBox(g, CX - 2, 5, CZ - 2, CX + 2, 52, CZ + 2, P.woodMid, 'timber');
+  clampBox(g, CX, 30, CZ - 2, CX, 34, CZ - 2, P.woodLight, 'timber');
+  clampBox(g, CX, 30, CZ + 2, CX, 34, CZ + 2, P.woodDark, 'timber');
 
   // Ribbed expedition leather palm grip wrap (y = 6..28) with brass bolsters
-  clampBox(g, CX - 2, 5, CZ - 2, CX + 2, 5, CZ + 2, P.brassBright, 'metallic_forged');
-  clampBox(g, CX - 2, 29, CZ - 2, CX + 2, 29, CZ + 2, P.brassBright, 'metallic_forged');
+  clampBox(g, CX - 2, 5, CZ - 2, CX + 2, 5, CZ + 2, P.brassBright, 'brass');
+  clampBox(g, CX - 2, 29, CZ - 2, CX + 2, 29, CZ + 2, P.brassBright, 'brass');
   for (let y = 6; y <= 28; y += 2) {
     const band = Math.floor((y - 6) / 2) % 3;
     const col = band === 0 ? P.leatherGreen : band === 1 ? P.leatherDark : P.leatherTan;
-    clampBox(g, CX - 2, y, CZ - 2, CX + 2, Math.min(28, y + 1), CZ + 2, col);
+    clampBox(g, CX - 2, y, CZ - 2, CX + 2, Math.min(28, y + 1), CZ + 2, col, 'fur');
   }
 
   // =========================================================================
   // 2. INLAID LUMINOUS BRASS MINI COMPASS HOUSING ON UPPER SHAFT (y = 35..44)
   // =========================================================================
   // Brass bezel collar wrapping upper shaft
-  clampBox(g, CX - 4, 36, CZ - 3, CX + 4, 43, CZ + 3, P.brassMid, 'metallic_forged');
-  clampBox(g, CX - 3, 35, CZ - 3, CX + 3, 44, CZ + 3, P.brassBright, 'metallic_forged');
+  clampBox(g, CX - 4, 36, CZ - 3, CX + 4, 43, CZ + 3, P.brassMid, 'brass');
+  clampBox(g, CX - 3, 35, CZ - 3, CX + 3, 44, CZ + 3, P.brassBright, 'brass');
   // Recessed dark compass dial wells on BOTH front (+Z) and back (-Z) faces
-  clampBox(g, CX - 2, 37, CZ + 3, CX + 2, 42, CZ + 3, P.dialDark);
-  clampBox(g, CX - 2, 37, CZ - 3, CX + 2, 42, CZ - 3, P.dialDark);
+  clampBox(g, CX - 2, 37, CZ + 3, CX + 2, 42, CZ + 3, P.dialDark, 'glass');
+  clampBox(g, CX - 2, 37, CZ - 3, CX + 2, 42, CZ - 3, P.dialDark, 'glass');
   // Luminous north needle & cardinal ticks (emissive_rune, 2v thick for LOD0/LOD1)
   clampBox(g, CX - 1, 39, CZ + 2, CX + 1, 41, CZ + 3, P.compassCyan, 'emissive_rune');
   clampBox(g, CX, 40, CZ + 3, CX, 42, CZ + 3, P.compassGold, 'emissive_rune');
@@ -131,19 +133,19 @@ export function build(idOrCtx = {}, maybeCtx) {
   clampBox(g, CX, 40, CZ - 3, CX, 42, CZ - 3, P.compassGold, 'emissive_rune');
 
   // Forged-steel neck guard straps climbing from compass collar into hammer socket (y=45..53)
-  clampBox(g, CX - 3, 45, CZ - 2, CX + 3, 52, CZ + 2, P.steelDark, 'metallic_forged');
-  clampBox(g, CX, 47, CZ - 2, CX, 50, CZ - 2, P.copperMid, 'metallic_forged');
-  clampBox(g, CX, 47, CZ + 2, CX, 50, CZ + 2, P.copperMid, 'metallic_forged');
+  clampBox(g, CX - 3, 45, CZ - 2, CX + 3, 52, CZ + 2, P.steelDark, 'forged_metal');
+  clampBox(g, CX, 47, CZ - 2, CX, 50, CZ - 2, P.copperMid, 'brass');
+  clampBox(g, CX, 47, CZ + 2, CX, 50, CZ + 2, P.copperMid, 'brass');
 
   // =========================================================================
   // 3. FORGED-STEEL GEODE BREAKER HEAD: PICK POINT + FLAT CHISEL (y = 53..63)
   // =========================================================================
   // Central socket boss (x = 17..27, y = 53..63, z = 6..14)
-  clampBox(g, CX - 5, 53, CZ - 4, CX + 5, 63, CZ + 4, P.steelDark, 'metallic_forged');
-  clampBox(g, CX - 4, 54, CZ - 4, CX + 4, 62, CZ + 4, P.steelMid, 'metallic_forged');
+  clampBox(g, CX - 5, 53, CZ - 4, CX + 5, 63, CZ + 4, P.steelDark, 'forged_metal');
+  clampBox(g, CX - 4, 54, CZ - 4, CX + 4, 62, CZ + 4, P.steelMid, 'forged_metal');
   // Brass cheek trim & side rivets
-  clampBox(g, CX - 4, 55, CZ - 4, CX + 4, 56, CZ - 4, P.brassMid, 'metallic_forged');
-  clampBox(g, CX - 4, 55, CZ + 4, CX + 4, 56, CZ + 4, P.brassMid, 'metallic_forged');
+  clampBox(g, CX - 4, 55, CZ - 4, CX + 4, 56, CZ - 4, P.brassMid, 'brass');
+  clampBox(g, CX - 4, 55, CZ + 4, CX + 4, 56, CZ + 4, P.brassMid, 'brass');
 
   // Left Side (-X, x = 4..16): Curved Hardened Steel Geode-Splitting Pick Point
   for (let i = 1; i <= 13; i += 1) {
@@ -153,14 +155,14 @@ export function build(idOrCtx = {}, maybeCtx) {
     const ry = Math.max(1, Math.round(3.6 * (1 - t * 0.80)));
     const rz = Math.max(1, Math.round(2.8 * (1 - t * 0.78)));
     const col = i >= 10 ? P.steelEdge : i >= 6 ? P.steelLight : P.steelMid;
-    clampBox(g, x, cy - ry, CZ - rz, x, cy + ry, CZ + rz, col, 'metallic_forged');
+    clampBox(g, x, cy - ry, CZ - rz, x, cy + ry, CZ + rz, col, 'forged_metal');
     if (i <= 9) {
-      clampBox(g, x, cy + ry, CZ - 1, x, cy + ry, CZ + 1, P.steelLight, 'metallic_forged');
+      clampBox(g, x, cy + ry, CZ - 1, x, cy + ry, CZ + 1, P.steelLight, 'forged_metal');
     }
   }
 
   // Right Side (+X, x = 28..40): Flared Flat Rock-Cleaving Chisel Blade
-  clampBox(g, CX + 6, 55, CZ - 3, CX + 7, 61, CZ + 3, P.brassMid, 'metallic_forged');
+  clampBox(g, CX + 6, 55, CZ - 3, CX + 7, 61, CZ + 3, P.brassMid, 'brass');
   for (let i = 3; i <= 13; i += 1) {
     const t = (i - 2) / 11;
     const x = CX + 5 + i; // 30 up to 40
@@ -168,18 +170,18 @@ export function build(idOrCtx = {}, maybeCtx) {
     const ry = Math.max(1, Math.round(3.4 * (1 - t * 0.82))); // thins to sharp flat chisel edge
     const rz = Math.min(4, Math.round(2.5 + t * 1.8)); // flares wider in Z (9 voxels = 0.054m)
     const col = i >= 11 ? P.steelEdge : i >= 7 ? P.steelLight : P.steelMid;
-    clampBox(g, x, cy - ry, CZ - rz, x, cy + ry, CZ + rz, col, 'metallic_forged');
+    clampBox(g, x, cy - ry, CZ - rz, x, cy + ry, CZ + rz, col, 'forged_metal');
   }
 
   // =========================================================================
   // 4. TOP BRASS PRONG SETTING & GLOWING AMETHYST ORE-DETECTOR CRYSTAL (y=63..68)
   // =========================================================================
   // Stepped brass bezel pedestal crowning the hammer socket
-  clampBox(g, CX - 4, 63, CZ - 3, CX + 4, 64, CZ + 3, P.brassMid, 'metallic_forged');
+  clampBox(g, CX - 4, 63, CZ - 3, CX + 4, 64, CZ + 3, P.brassMid, 'brass');
   // Four corner brass prongs gripping the amethyst crystal
   for (const px of [CX - 3, CX + 3]) {
     for (const pz of [CZ - 2, CZ + 2]) {
-      clampBox(g, px, 64, pz, px, 66, pz, P.brassBright, 'metallic_forged');
+      clampBox(g, px, 64, pz, px, 66, pz, P.brassBright, 'brass');
     }
   }
   // Faceted glowing amethyst vein-detector crystal (thick 5x4x3 core -> vivid at LOD0 & LOD1)

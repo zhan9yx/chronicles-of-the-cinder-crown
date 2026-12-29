@@ -255,7 +255,7 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, color, mat = null) {
   }
 }
 
-function fillOctagon(g, cx, cz, y0, y1, radius, color) {
+function fillOctagon(g, cx, cz, y0, y1, radius, color, mat = null) {
   const cut = Math.round(radius * 1.42);
   for (let y = y0; y <= y1; y++) {
     for (let z = cz - radius; z <= cz + radius; z++) {
@@ -263,7 +263,7 @@ function fillOctagon(g, cx, cz, y0, y1, radius, color) {
       for (let x = cx - radius; x <= cx + radius; x++) {
         const dx = Math.abs(x - cx);
         if (dx + dz <= cut) {
-          setCell(g, x, y, z, color);
+          setCell(g, x, y, z, color, mat);
         }
       }
     }
@@ -272,88 +272,88 @@ function fillOctagon(g, cx, cz, y0, y1, radius, color) {
 
 function buildStormLampGeometry(g) {
   // 1. Grounded Chamfered Granite Curb Plinth (y = 0..5)
-  fillOctagon(g, MID_X, MID_Z, 0, 2, 10, P.stoneDark);
-  fillOctagon(g, MID_X, MID_Z, 3, 4, 8, P.stoneMid);
-  fillOctagon(g, MID_X, MID_Z, 5, 5, 7, P.stoneLight);
+  fillOctagon(g, MID_X, MID_Z, 0, 2, 10, P.stoneDark, 'ashlar');
+  fillOctagon(g, MID_X, MID_Z, 3, 4, 8, P.stoneMid, 'ashlar');
+  fillOctagon(g, MID_X, MID_Z, 5, 5, 7, P.stoneLight, 'ashlar');
   // Four wrought-iron post-shoe anchor brackets bolted to stone plinth (y = 4..8)
   for (const [dx, dz] of [[-5, 0], [5, 0], [0, -5], [0, 5]]) {
-    fillBox(g, MID_X + dx - 1, 4, MID_Z + dz - 1, MID_X + dx + 1, 8, MID_Z + dz + 1, P.ironDark);
-    setCell(g, MID_X + dx, 6, MID_Z + dz, P.brassBright);
+    fillBox(g, MID_X + dx - 1, 4, MID_Z + dz - 1, MID_X + dx + 1, 8, MID_Z + dz + 1, P.ironDark, 'forged_metal');
+    setCell(g, MID_X + dx, 6, MID_Z + dz, P.brassBright, 'brass');
   }
 
   // 2. Stout Iron-Banded Oak Corner Post (y = 6..25)
-  fillOctagon(g, MID_X, MID_Z, 6, 25, 5, P.oakMid);
+  fillOctagon(g, MID_X, MID_Z, 6, 25, 5, P.oakMid, 'timber');
   for (let y = 7; y <= 24; y++) {
     for (const [dx, dz] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) {
-      setCell(g, MID_X + dx, y, MID_Z + dz, y % 3 === 0 ? P.oakDark : P.oakWarm);
+      setCell(g, MID_X + dx, y, MID_Z + dz, y % 3 === 0 ? P.oakDark : P.oakWarm, 'timber');
     }
   }
   // Two riveted wrought-iron reinforcement bands around oak post
   for (const bandY of [11, 20]) {
-    fillOctagon(g, MID_X, MID_Z, bandY, bandY + 1, 6, P.ironDark);
-    setCell(g, MID_X + 6, bandY, MID_Z, P.brassBright);
-    setCell(g, MID_X - 6, bandY, MID_Z, P.brassBright);
-    setCell(g, MID_X, bandY, MID_Z + 6, P.brassBright);
-    setCell(g, MID_X, bandY, MID_Z - 6, P.brassBright);
+    fillOctagon(g, MID_X, MID_Z, bandY, bandY + 1, 6, P.ironDark, 'forged_metal');
+    setCell(g, MID_X + 6, bandY, MID_Z, P.brassBright, 'brass');
+    setCell(g, MID_X - 6, bandY, MID_Z, P.brassBright, 'brass');
+    setCell(g, MID_X, bandY, MID_Z + 6, P.brassBright, 'brass');
+    setCell(g, MID_X, bandY, MID_Z - 6, P.brassBright, 'brass');
   }
 
   // 3. Flared Iron Lamp Cradle & Brass Oil Reservoir Tank (y = 26..33)
-  fillOctagon(g, MID_X, MID_Z, 26, 27, 8, P.ironMid);
-  fillOctagon(g, MID_X, MID_Z, 28, 28, 8, P.brassDeep);
-  fillOctagon(g, MID_X, MID_Z, 29, 31, 7, P.brassMid);
-  fillOctagon(g, MID_X, MID_Z, 32, 33, 6, P.brassBright);
+  fillOctagon(g, MID_X, MID_Z, 26, 27, 8, P.ironMid, 'forged_metal');
+  fillOctagon(g, MID_X, MID_Z, 28, 28, 8, P.brassDeep, 'brass');
+  fillOctagon(g, MID_X, MID_Z, 29, 31, 7, P.brassMid, 'brass');
+  fillOctagon(g, MID_X, MID_Z, 32, 33, 6, P.brassBright, 'brass');
   // Side oil-filler neck with cap on -X face (x = 10..11, y = 30..32)
-  fillBox(g, MID_X - 8, 30, MID_Z - 1, MID_X - 6, 32, MID_Z + 1, P.brassDeep);
-  fillBox(g, MID_X - 9, 32, MID_Z - 1, MID_X - 8, 33, MID_Z + 1, P.copperAccent);
+  fillBox(g, MID_X - 8, 30, MID_Z - 1, MID_X - 6, 32, MID_Z + 1, P.brassDeep, 'brass');
+  fillBox(g, MID_X - 9, 32, MID_Z - 1, MID_X - 8, 33, MID_Z + 1, P.copperAccent, 'brass');
   // Wick-adjuster shaft on +X face supporting kinetic lamp_wick_knob
-  fillBox(g, MID_X + 6, 30, MID_Z - 1, MID_X + 8, 32, MID_Z + 1, P.ironDark);
+  fillBox(g, MID_X + 6, 30, MID_Z - 1, MID_X + 8, 32, MID_Z + 1, P.ironDark, 'forged_metal');
 
   // 4. Wrought-Iron Cross-Guard Cage & Luminous Storm Flame Chamber (y = 34..48)
   // Lower & upper forged-iron cage rings
-  fillOctagon(g, MID_X, MID_Z, 34, 34, 7, P.ironDark);
-  fillOctagon(g, MID_X, MID_Z, 48, 48, 7, P.ironDark);
+  fillOctagon(g, MID_X, MID_Z, 34, 34, 7, P.ironDark, 'forged_metal');
+  fillOctagon(g, MID_X, MID_Z, 48, 48, 7, P.ironDark, 'forged_metal');
   g.clearBox(MID_X - 4, 35, MID_Z - 4, MID_X + 4, 47, MID_Z + 4);
 
   // Four corner wrought-iron vertical cage struts (leaving wide unobstructed +Z/-Z/+X/-X sightlines)
   for (const [dx, dz] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) {
-    fillBox(g, MID_X + dx, 34, MID_Z + dz, MID_X + dx, 48, MID_Z + dz, P.ironDark);
-    setCell(g, MID_X + dx, 41, MID_Z + dz, P.brassBright);
+    fillBox(g, MID_X + dx, 34, MID_Z + dz, MID_X + dx, 48, MID_Z + dz, P.ironDark, 'forged_metal');
+    setCell(g, MID_X + dx, 41, MID_Z + dz, P.brassBright, 'brass');
   }
   // Mid-height wrought-iron cross-guard ring on rear/west/east (front +Z left clear for kinetic door!)
-  fillBox(g, MID_X - 6, 41, MID_Z - 6, MID_X + 6, 41, MID_Z - 6, P.ironMid);
-  fillBox(g, MID_X - 6, 41, MID_Z - 6, MID_X - 6, 41, MID_Z + 6, P.ironMid);
-  fillBox(g, MID_X + 6, 41, MID_Z - 6, MID_X + 6, 41, MID_Z + 6, P.ironMid);
+  fillBox(g, MID_X - 6, 41, MID_Z - 6, MID_X + 6, 41, MID_Z - 6, P.ironMid, 'iron');
+  fillBox(g, MID_X - 6, 41, MID_Z - 6, MID_X - 6, 41, MID_Z + 6, P.ironMid, 'iron');
+  fillBox(g, MID_X + 6, 41, MID_Z - 6, MID_X + 6, 41, MID_Z + 6, P.ironMid, 'iron');
   // Vertical iron wind-guard ribs on rear, west, east
-  fillBox(g, MID_X, 34, MID_Z - 6, MID_X, 48, MID_Z - 6, P.ironMid);
-  fillBox(g, MID_X - 6, 34, MID_Z, MID_X - 6, 48, MID_Z, P.ironMid);
-  fillBox(g, MID_X + 6, 34, MID_Z, MID_X + 6, 48, MID_Z, P.ironMid);
+  fillBox(g, MID_X, 34, MID_Z - 6, MID_X, 48, MID_Z - 6, P.ironMid, 'iron');
+  fillBox(g, MID_X - 6, 34, MID_Z, MID_X - 6, 48, MID_Z, P.ironMid, 'iron');
+  fillBox(g, MID_X + 6, 34, MID_Z, MID_X + 6, 48, MID_Z, P.ironMid, 'iron');
 
-  // Brass wick burner cone + blazing 4x6x4 emissive_glow storm flame (flush-connected, zero detached voxels)
-  fillBox(g, MID_X - 3, 34, MID_Z - 3, MID_X + 3, 35, MID_Z + 3, P.brassDeep);
-  fillBox(g, MID_X - 2, 36, MID_Z - 2, MID_X + 2, 36, MID_Z + 2, P.copperAccent);
-  fillBox(g, MID_X - 2, 37, MID_Z - 2, MID_X + 1, 42, MID_Z + 1, P.flameOuter, 'emissive_glow');
-  fillBox(g, MID_X - 1, 38, MID_Z - 1, MID_X + 1, 41, MID_Z + 1, P.flameCore, 'emissive_glow');
+  // Brass wick burner cone + blazing 4x6x4 emissive_rune storm flame (flush-connected, zero detached voxels)
+  fillBox(g, MID_X - 3, 34, MID_Z - 3, MID_X + 3, 35, MID_Z + 3, P.brassDeep, 'brass');
+  fillBox(g, MID_X - 2, 36, MID_Z - 2, MID_X + 2, 36, MID_Z + 2, P.copperAccent, 'brass');
+  fillBox(g, MID_X - 2, 37, MID_Z - 2, MID_X + 1, 42, MID_Z + 1, P.flameOuter, 'emissive_rune');
+  fillBox(g, MID_X - 1, 38, MID_Z - 1, MID_X + 1, 41, MID_Z + 1, P.flameCore, 'emissive_rune');
 
   // 5. Double-Tier Brass Windproof Chimney Hood (y = 49..61)
   // Wide flared lower rain-deflector brim (y = 49..50)
-  fillOctagon(g, MID_X, MID_Z, 49, 50, 10, P.brassMid);
-  fillOctagon(g, MID_X, MID_Z, 50, 50, 9, P.brassBright);
+  fillOctagon(g, MID_X, MID_Z, 49, 50, 10, P.brassMid, 'brass');
+  fillOctagon(g, MID_X, MID_Z, 50, 50, 9, P.brassBright, 'brass');
   // Perforated hot-air draft collar with dark-iron wind baffles (y = 51..54)
-  fillOctagon(g, MID_X, MID_Z, 51, 54, 5, P.brassDeep);
+  fillOctagon(g, MID_X, MID_Z, 51, 54, 5, P.brassDeep, 'brass');
   for (let y = 52; y <= 53; y++) {
     for (const [dx, dz] of [[-5, 0], [5, 0], [0, -5], [0, 5]]) {
-      setCell(g, MID_X + dx, y, MID_Z + dz, P.ironDark);
+      setCell(g, MID_X + dx, y, MID_Z + dz, P.ironDark, 'forged_metal');
     }
   }
   // Bail-handle mounting lugs at x = MID_X +- 6, y = 52
-  fillBox(g, MID_X - 7, 51, MID_Z - 1, MID_X - 5, 53, MID_Z + 1, P.brassBright);
-  fillBox(g, MID_X + 5, 51, MID_Z - 1, MID_X + 7, 53, MID_Z + 1, P.brassBright);
+  fillBox(g, MID_X - 7, 51, MID_Z - 1, MID_X - 5, 53, MID_Z + 1, P.brassBright, 'brass');
+  fillBox(g, MID_X + 5, 51, MID_Z - 1, MID_X + 7, 53, MID_Z + 1, P.brassBright, 'brass');
 
   // Upper storm rain-cap dome & brass hanging eye (y = 55..61)
-  fillOctagon(g, MID_X, MID_Z, 55, 56, 8, P.brassMid);
-  fillOctagon(g, MID_X, MID_Z, 57, 58, 6, P.brassBright);
-  fillOctagon(g, MID_X, MID_Z, 59, 59, 4, P.copperAccent);
-  fillBox(g, MID_X - 1, 60, MID_Z - 1, MID_X + 1, 61, MID_Z + 1, P.brassBright);
+  fillOctagon(g, MID_X, MID_Z, 55, 56, 8, P.brassMid, 'brass');
+  fillOctagon(g, MID_X, MID_Z, 57, 58, 6, P.brassBright, 'brass');
+  fillOctagon(g, MID_X, MID_Z, 59, 59, 4, P.copperAccent, 'brass');
+  fillBox(g, MID_X - 1, 60, MID_Z - 1, MID_X + 1, 61, MID_Z + 1, P.brassBright, 'brass');
 }
 
 function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
@@ -415,41 +415,41 @@ function buildBailHandleGrid() {
   // Arched brass carrying bail handle spanning above the chimney hood
   const sg = new VoxelCraftGrid(18, 14, 2, { voxelSizeMeters: VS });
   // Left & right arms rising from ear pivots
-  fillBox(sg, 0, 0, 0, 1, 10, 1, P.brassMid);
-  fillBox(sg, 16, 0, 0, 17, 10, 1, P.brassMid);
+  fillBox(sg, 0, 0, 0, 1, 10, 1, P.brassMid, 'brass');
+  fillBox(sg, 16, 0, 0, 17, 10, 1, P.brassMid, 'brass');
   // Curved top handle bar
-  fillBox(sg, 1, 10, 0, 3, 12, 1, P.brassBright);
-  fillBox(sg, 14, 10, 0, 16, 12, 1, P.brassBright);
-  fillBox(sg, 3, 12, 0, 14, 13, 1, P.brassBright);
+  fillBox(sg, 1, 10, 0, 3, 12, 1, P.brassBright, 'brass');
+  fillBox(sg, 14, 10, 0, 16, 12, 1, P.brassBright, 'brass');
+  fillBox(sg, 3, 12, 0, 14, 13, 1, P.brassBright, 'brass');
   // Central oak grip sleeve
-  fillBox(sg, 6, 12, 0, 11, 13, 1, P.oakDark);
+  fillBox(sg, 6, 12, 0, 11, 13, 1, P.oakDark, 'timber');
   return sg;
 }
 
 function buildWickKnobGrid() {
   // Knurled brass oil-wick regulator thumbwheel
   const sg = new VoxelCraftGrid(3, 6, 6, { voxelSizeMeters: VS });
-  fillBox(sg, 0, 2, 2, 1, 3, 3, P.ironDark);
-  fillBox(sg, 1, 1, 1, 2, 4, 4, P.brassBright);
-  setCell(sg, 2, 0, 2, P.brassDeep);
-  setCell(sg, 2, 5, 3, P.brassDeep);
-  setCell(sg, 2, 2, 0, P.brassDeep);
-  setCell(sg, 2, 3, 5, P.brassDeep);
+  fillBox(sg, 0, 2, 2, 1, 3, 3, P.ironDark, 'forged_metal');
+  fillBox(sg, 1, 1, 1, 2, 4, 4, P.brassBright, 'brass');
+  setCell(sg, 2, 0, 2, P.brassDeep, 'brass');
+  setCell(sg, 2, 5, 3, P.brassDeep, 'brass');
+  setCell(sg, 2, 2, 0, P.brassDeep, 'brass');
+  setCell(sg, 2, 3, 5, P.brassDeep, 'brass');
   return sg;
 }
 
 function buildGlassDoorGrid() {
   // Hinged wrought-iron & brass open-frame front access door (leaves flame visible!)
   const sg = new VoxelCraftGrid(11, 13, 2, { voxelSizeMeters: VS });
-  fillBox(sg, 0, 0, 0, 10, 1, 1, P.ironDark);
-  fillBox(sg, 0, 11, 0, 10, 12, 1, P.ironDark);
-  fillBox(sg, 0, 0, 0, 1, 12, 1, P.ironMid);
-  fillBox(sg, 9, 0, 0, 10, 12, 1, P.ironMid);
+  fillBox(sg, 0, 0, 0, 10, 1, 1, P.ironDark, 'forged_metal');
+  fillBox(sg, 0, 11, 0, 10, 12, 1, P.ironDark, 'forged_metal');
+  fillBox(sg, 0, 0, 0, 1, 12, 1, P.ironMid, 'iron');
+  fillBox(sg, 9, 0, 0, 10, 12, 1, P.ironMid, 'iron');
   // Thin cross-guard wire
-  fillBox(sg, 5, 2, 0, 5, 10, 1, P.brassMid);
-  fillBox(sg, 2, 6, 0, 8, 6, 1, P.brassMid);
+  fillBox(sg, 5, 2, 0, 5, 10, 1, P.brassMid, 'brass');
+  fillBox(sg, 2, 6, 0, 8, 6, 1, P.brassMid, 'brass');
   // Brass thumb latch
-  setCell(sg, 10, 6, 1, P.brassBright);
+  setCell(sg, 10, 6, 1, P.brassBright, 'brass');
   return sg;
 }
 

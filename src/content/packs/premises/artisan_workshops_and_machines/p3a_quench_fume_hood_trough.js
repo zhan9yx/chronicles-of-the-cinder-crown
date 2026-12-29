@@ -298,14 +298,14 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   for (const [fx0, fx1] of [[12, 26], [85, 99]]) {
     for (const [fz0, fz1] of [[12, 24], [51, 63]]) {
-      clampBox(g, fx0, 0, fz0, fx1, 7, fz1, P.basaltFoot);
-      clampBox(g, fx0 + 1, 8, fz0 + 1, fx1 - 1, 10, fz1 - 1, P.basaltTrim);
+      clampBox(g, fx0, 0, fz0, fx1, 7, fz1, P.basaltFoot, 'stone');
+      clampBox(g, fx0 + 1, 8, fz0 + 1, fx1 - 1, 10, fz1 - 1, P.basaltTrim, 'stone');
     }
   }
-  clampBox(g, 26, 4, 15, 85, 10, 21, P.basaltFoot);
-  clampBox(g, 26, 4, 54, 85, 10, 60, P.basaltFoot);
+  clampBox(g, 26, 4, 15, 85, 10, 21, P.basaltFoot, 'stone');
+  clampBox(g, 26, 4, 54, 85, 10, 60, P.basaltFoot, 'stone');
 
-  clampBox(g, 14, 11, 14, 97, RIM_VY - 2, 61, P.brickWarm);
+  clampBox(g, 14, 11, 14, 97, RIM_VY - 2, 61, P.brickWarm, 'ashlar');
 
   for (const [bx0, bx1] of [[13, 18], [93, 98]]) {
     for (const [bz0, bz1] of [[13, 18], [57, 62]]) {
@@ -318,8 +318,8 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
     clampBox(g, 13, bandY, 13, 15, bandY + 2, 62, P.ironMid, 'forged_metal');
     clampBox(g, 96, bandY, 13, 98, bandY + 2, 62, P.ironMid, 'forged_metal');
     for (let rx = 20; rx <= 91; rx += 10) {
-      clampBox(g, rx, bandY + 1, 12, rx + 1, bandY + 1, 12, P.brassMid, 'forged_metal');
-      clampBox(g, rx, bandY + 1, 63, rx + 1, bandY + 1, 63, P.brassMid, 'forged_metal');
+      clampBox(g, rx, bandY + 1, 12, rx + 1, bandY + 1, 12, P.brassMid, 'brass');
+      clampBox(g, rx, bandY + 1, 63, rx + 1, bandY + 1, 63, P.brassMid, 'brass');
     }
   }
   clampBox(g, 13, RIM_VY - 2, 13, 98, RIM_VY, 62, P.ironDark, 'forged_metal');
@@ -335,19 +335,19 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 2. REAR RECIRCULATION INLET SPOUT & BRONZE COOLING WEIR CHUTE
   // =========================================================================
-  clampBox(g, 36, 12, 10, 39, 57, 13, P.brassDark, 'forged_metal');
+  clampBox(g, 36, 12, 10, 39, 57, 13, P.brassDark, 'brass');
   clampBox(g, 35, 27, 9, 40, 29, 14, P.ironDark, 'forged_metal');
   clampBox(g, 35, 44, 9, 40, 46, 14, P.ironDark, 'forged_metal');
-  clampBox(g, 36, 55, 11, 39, 58, 23, P.brassMid, 'forged_metal');
-  clampBox(g, 35, 54, 15, 40, 59, 17, P.brassBright, 'forged_metal');
-  clampBox(g, 36, 53, 21, 39, 56, 24, P.brassBright, 'forged_metal');
+  clampBox(g, 36, 55, 11, 39, 58, 23, P.brassMid, 'brass');
+  clampBox(g, 35, 54, 15, 40, 59, 17, P.brassBright, 'brass');
+  clampBox(g, 36, 53, 21, 39, 56, 24, P.brassBright, 'brass');
   g.clearBox(37, 53, 22, 38, 54, 23);
 
   clampBox(g, 68, 48, 11, 80, 52, 22, P.ironDark, 'forged_metal');
-  clampBox(g, 67, 49, 11, 68, 55, 23, P.brassMid, 'forged_metal');
-  clampBox(g, 80, 49, 11, 81, 55, 23, P.brassMid, 'forged_metal');
+  clampBox(g, 67, 49, 11, 68, 55, 23, P.brassMid, 'brass');
+  clampBox(g, 80, 49, 11, 81, 55, 23, P.brassMid, 'brass');
   clampBox(g, 68, 49, 11, 80, 56, 13, P.ironMid, 'forged_metal');
-  clampBox(g, 69, 51, 14, 79, 52, 22, P.copperBright, 'forged_metal');
+  clampBox(g, 69, 51, 14, 79, 52, 22, P.copperBright, 'metal');
   g.clearBox(69, 53, 14, 79, 56, 23);
 
   // =========================================================================
@@ -358,19 +358,19 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   clampBox(g, 6, 40, 19, 8, 42, 56, P.ironHighlight, 'forged_metal');
   for (const tz of [27, 38, 49]) {
     clampBox(g, 5, 41, tz - 2, 9, 46, tz + 2, P.ironMid, 'forged_metal');
-    clampBox(g, 6, 42, tz - 1, 8, 43, tz + 1, P.brassMid, 'forged_metal');
+    clampBox(g, 6, 42, tz - 1, 8, 43, tz + 1, P.brassMid, 'brass');
     clampBox(g, 5, 18, tz - 1, 6, 40, tz - 1, P.ironDark, 'forged_metal');
     clampBox(g, 5, 18, tz + 1, 6, 40, tz + 1, P.ironDark, 'forged_metal');
   }
 
   clampBox(g, 23, 44, 58, 25, 55, 60, P.ironHighlight, 'forged_metal');
-  clampBox(g, 22, 55, 57, 26, 58, 61, P.brassBright, 'forged_metal');
-  clampBox(g, 23, 59, 58, 25, 60, 60, P.oakHandle);
+  clampBox(g, 22, 55, 57, 26, 58, 61, P.brassBright, 'brass');
+  clampBox(g, 23, 59, 58, 25, 60, 60, P.oakHandle, 'timber');
 
-  clampBox(g, 97, 18, 36, 105, 22, 40, P.brassDark, 'forged_metal');
-  clampBox(g, 98, 17, 35, 100, 23, 41, P.brassBright, 'forged_metal');
-  clampBox(g, 104, 14, 36, 107, 21, 40, P.brassMid, 'forged_metal');
-  clampBox(g, 101, 22, 37, 102, 28, 39, P.brassBright, 'forged_metal');
+  clampBox(g, 97, 18, 36, 105, 22, 40, P.brassDark, 'brass');
+  clampBox(g, 98, 17, 35, 100, 23, 41, P.brassBright, 'brass');
+  clampBox(g, 104, 14, 36, 107, 21, 40, P.brassMid, 'brass');
+  clampBox(g, 101, 22, 37, 102, 28, 39, P.brassBright, 'brass');
   clampBox(g, 98, 28, 34, 105, 29, 42, P.ironDark, 'forged_metal');
   g.clearBox(100, 28, 36, 103, 29, 40);
   clampBox(g, 101, 28, 34, 102, 29, 42, P.brassMid, 'forged_metal');
