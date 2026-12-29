@@ -38,6 +38,8 @@ var _fallback_terrain_next_token: int = 1
 # WP-MATTER Single Authoritative Composable Vessel & Matter Fill Spine
 var _vessel_fill_spine: SeedVesselFillSpineScript = null
 var _owns_vessel_fill_spine: bool = false
+var _station_vessel_records: Dictionary = {} # vessel_id -> canonical recipe/matter/fill/temp snapshot
+var _station_vessel_hosts: Dictionary = {} # vessel_id -> Node3D shell host owned under _vessel_fill_spine
 
 # Single-owner world interaction, hydro-mill, doors/chests & dungeon delve state
 var _dungeon_delve: Node = null
@@ -204,13 +206,283 @@ func step_vessel_fills(delta: float, ambient_override_c: float = NAN) -> void:
 
 func get_vessel_fill_diagnostics() -> Dictionary:
 	if _vessel_fill_spine == null or not is_instance_valid(_vessel_fill_spine):
-		return {"mounted": false, "vessel_count": 0}
+		return {"mounted": false, "vessel_count": 0, "station_vessel_count": 0}
 	var diag: Dictionary = _vessel_fill_spine.get_diagnostics()
 	diag["mounted"] = true
+	diag["station_vessel_count"] = _station_vessel_records.size()
 	return diag
 
 
+func get_station_vessel_records() -> Dictionary:
+	return _station_vessel_records.duplicate(true)
+
+
+func find_filled_station_vessel_for_recipe(recipe_or_vessel_id: String) -> String:
+	var key: String = recipe_or_vessel_id.strip_edges()
+	if key.is_empty():
+		return ""
+	if _station_vessel_records.has(key):
+		var rec_exact: Dictionary = _station_vessel_records[key] as Dictionary
+		if float(rec_exact.get("fill_ratio", 0.0)) > 0.02:
+			return key
+	for vid_v: Variant in _station_vessel_records.keys():
+		var vid: String = str(vid_v)
+		var rec: Dictionary = _station_vessel_records[vid] as Dictionary
+		if str(rec.get("recipe_id", "")) == key and float(rec.get("fill_ratio", 0.0)) > 0.02:
+			return vid
+	return ""
+
+
+func _resolve_live_ambient_temp_c() -> float:
+	var w: Variant = _world()
+	if w is Object and is_instance_valid(w):
+		var atmo_v: Variant = (w as Object).get("atmo_ctrl")
+		if atmo_v is Object and is_instance_valid(atmo_v) and (atmo_v as Object).has_method("get_ambient_temp_c"):
+			return float((atmo_v as Object).call("get_ambient_temp_c"))
+	var combat_svc: Variant = _peer(&"world_combat")
+	if combat_svc != null and combat_svc.has_method("get_last_ambient_temp_c"):
+		return float(combat_svc.call("get_last_ambient_temp_c"))
+	if _vessel_fill_spine != null and is_instance_valid(_vessel_fill_spine):
+		return _vessel_fill_spine.get_ambient_temperature_c()
+	return 18.0
+
+
+func _ensure_station_vessel_host(vessel_id: String, world_pos: Vector3) -> Node3D:
+	var spine: SeedVesselFillSpineScript = ensure_vessel_fill_spine()
+	var existing_v: Variant = _station_vessel_hosts.get(vessel_id, null)
+	if existing_v is Node3D and is_instance_valid(existing_v):
+		var existing_node: Node3D = existing_v as Node3D
+		if existing_node.is_inside_tree():
+			existing_node.global_position = world_pos
+		else:
+			existing_node.position = world_pos
+		return existing_node
+	var host := Node3D.new()
+	host.name = "StationVesselHost_" + vessel_id.replace(":", "_").replace("/", "_")
+	host.set_meta("station_vessel_id", vessel_id)
+	if spine != null and is_instance_valid(spine):
+		spine.add_child(host)
+		if host.is_inside_tree():
+			host.global_position = world_pos
+		else:
+			host.position = world_pos
+	else:
+		host.position = world_pos
+	_station_vessel_hosts[vessel_id] = host
+	return host
+
+
+func fill_station_vessel(
+	recipe_id: String,
+	vessel_id: String = "",
+	fill_ratio: float = 0.88,
+	world_pos: Variant = null,
+	temp_override_c: float = NAN
+) -> Dictionary:
+	var clean_recipe: String = recipe_id.strip_edges()
+	if clean_recipe.is_empty():
+		return {"ok": false, "reason": "empty_recipe_id"}
+	var spine: SeedVesselFillSpineScript = ensure_vessel_fill_spine()
+	if spine == null:
+		return {"ok": false, "reason": "vessel_fill_spine_unavailable"}
+	var rdef: Dictionary = SeedVesselFillSpineScript.get_recipe_def(clean_recipe)
+	var matter_id: String = str(rdef.get("matter_id", clean_recipe))
+	var mdef: Dictionary = SeedVesselFillSpineScript.get_matter_def(matter_id)
+	matter_id = str(mdef.get("id", matter_id))
+	var target_temp_c: float = temp_override_c if not is_nan(temp_override_c) else float(rdef.get("temp_override_c", mdef.get("default_temp_c", 18.0)))
+	var clamped_fill: float = clampf(fill_ratio, 0.0, 1.0)
+	var vid: String = vessel_id.strip_edges()
+	if vid.is_empty():
+		vid = "station_vessel_%s" % clean_recipe
+
+	var pos := Vector3.ZERO
+	var w: Variant = _world()
+	if world_pos is Vector3:
+		pos = world_pos as Vector3
+	elif w is Object and is_instance_valid(w):
+		var pl_v: Variant = (w as Object).get("player")
+		if pl_v is Node3D and is_instance_valid(pl_v):
+			pos = (pl_v as Node3D).global_position + Vector3(0.0, 0.9, 0.0)
+
+	var host: Node3D = _ensure_station_vessel_host(vid, pos)
+	var mount_spec: Dictionary = {
+		"id": vid,
+		"closedShell": true,
+		"defaultRecipe": clean_recipe if not rdef.is_empty() else "",
+		"matter_id": matter_id,
+		"temp_c": target_temp_c,
+		"initial_fill_ratio": clamped_fill,
+		"start_dry": clamped_fill <= 0.001,
+		"cavityShape": "cylinder",
+		"radius": 0.08,
+		"min_y": 0.02,
+		"max_y": 0.16,
+		"rim_y": 0.18,
+		"capacityL": 0.45,
+		"bind_ledger": false,
+	}
+	var mres: Dictionary = spine.mount_vessel(host, mount_spec)
+	if not bool(mres.get("ok", false)):
+		return mres
+	var amb_c: float = _resolve_live_ambient_temp_c()
+	var cam_pos: Vector3 = pos
+	if w is Object and is_instance_valid(w):
+		var pl_cam: Variant = (w as Object).get("player")
+		if pl_cam is Node3D and is_instance_valid(pl_cam):
+			cam_pos = (pl_cam as Node3D).global_position
+	spine.step_vessels(cam_pos, 0.016, amb_c)
+	var thermal_sig: Dictionary = spine.get_thermal_vfx_signal(vid, amb_c)
+	var combat_svc: Variant = _peer(&"world_combat")
+	if bool(thermal_sig.get("active", false)) and combat_svc != null and combat_svc.has_method("present_vessel_thermal_signal"):
+		combat_svc.call("present_vessel_thermal_signal", thermal_sig, 0.05)
+
+	_station_vessel_records[vid] = {
+		"vessel_id": vid,
+		"recipe_id": clean_recipe,
+		"matter_id": matter_id,
+		"fill_ratio": snappedf(clamped_fill, 0.001),
+		"temperature_c": snappedf(target_temp_c, 0.1),
+		"world_pos": [snappedf(pos.x, 0.01), snappedf(pos.y, 0.01), snappedf(pos.z, 0.01)],
+	}
+	if _context != null:
+		_context.emit_domain_event(&"interaction.vessel_filled", {
+			"vessel_id": vid,
+			"recipe_id": clean_recipe,
+			"matter_id": matter_id,
+			"fill_ratio": clamped_fill,
+			"temperature_c": target_temp_c,
+			"thermal_active": bool(thermal_sig.get("active", false)),
+		}, _last_tick)
+	return {
+		"ok": true,
+		"vessel_id": vid,
+		"recipe_id": clean_recipe,
+		"matter_id": matter_id,
+		"fill_ratio": clamped_fill,
+		"temperature_c": target_temp_c,
+		"ambient_temp_c": amb_c,
+		"mount_result": mres,
+		"thermal_signal": thermal_sig,
+	}
+
+
+func consume_filled_vessel(vessel_id: String) -> Dictionary:
+	if _vessel_fill_spine == null or not is_instance_valid(_vessel_fill_spine):
+		return {"ok": false, "reason": "vessel_fill_spine_unavailable"}
+	var vid: String = vessel_id.strip_edges()
+	if not _vessel_fill_spine.has_vessel(vid):
+		var resolved_vid: String = find_filled_station_vessel_for_recipe(vid)
+		if not resolved_vid.is_empty():
+			vid = resolved_vid
+	if not _vessel_fill_spine.has_vessel(vid):
+		return {"ok": false, "reason": "vessel_not_found", "vessel_id": vessel_id}
+
+	var snap: Dictionary = _vessel_fill_spine.get_vessel_snapshot(vid)
+	var fill_before: float = float(snap.get("fill_ratio", 0.0))
+	if fill_before <= 0.02:
+		return {"ok": false, "reason": "vessel_empty", "vessel_id": vid, "fill_ratio": fill_before}
+
+	var rec_meta: Dictionary = _station_vessel_records.get(vid, {}) as Dictionary
+	var matter_temp_c: float = float(snap.get("matter_temp_c", rec_meta.get("temperature_c", 20.0)))
+	var matter_id: String = str(snap.get("matter_id", rec_meta.get("matter_id", "clear_water")))
+	var recipe_id: String = str(snap.get("recipe_id", rec_meta.get("recipe_id", "")))
+
+	var interaction: Dictionary = {}
+	var applied_statuses: Array = []
+	var healing_res: Dictionary = {}
+	var combat_svc: Variant = _peer(&"world_combat")
+	if combat_svc != null and combat_svc.has_method("resolve_channel_interaction"):
+		interaction = combat_svc.call(
+			"resolve_channel_interaction",
+			{
+				"archetype": "food_item",
+				"temperature_c": matter_temp_c,
+				"wetness_01": 0.65,
+				"matter_id": matter_id,
+				"recipe_id": recipe_id,
+			},
+			"living_actor",
+			"on_consume",
+			matter_id,
+			true
+		) as Dictionary
+		if interaction.get("applied_statuses", null) is Array:
+			applied_statuses = (interaction["applied_statuses"] as Array).duplicate()
+	var w: Variant = _world()
+	if (matter_id == "healing_elixir" or recipe_id.contains("healing")) and combat_svc != null and combat_svc.has_method("apply_player_healing"):
+		healing_res = combat_svc.call("apply_player_healing", 45.0, 20.0) as Dictionary
+	elif matter_temp_c <= 85.0 and w != null and w.player != null and w.player.has_method("restore_vitals"):
+		w.player.restore_vitals(12.0, 28.0)
+
+	_vessel_fill_spine.set_vessel_fill_ratio(vid, 0.0, true)
+	if _station_vessel_records.has(vid):
+		(_station_vessel_records[vid] as Dictionary)["fill_ratio"] = 0.0
+	var amb_c: float = _resolve_live_ambient_temp_c()
+	var thermal_after: Dictionary = _vessel_fill_spine.get_thermal_vfx_signal(vid, amb_c)
+
+	var soc_svc: Variant = _peer(&"world_society")
+	if soc_svc != null and soc_svc.has_method("notify_gameplay_event"):
+		soc_svc.call("notify_gameplay_event", "vessel_consumed", {
+			"vessel_id": vid,
+			"recipe_id": recipe_id,
+			"matter_id": matter_id,
+			"temperature_c": matter_temp_c,
+			"applied_statuses": applied_statuses,
+		})
+	if w != null:
+		w.call("_update_environment_and_buffs", 0.0)
+		w.call("_refresh_hud_panels")
+	if _context != null:
+		_context.emit_domain_event(&"interaction.vessel_consumed", {
+			"vessel_id": vid,
+			"recipe_id": recipe_id,
+			"matter_id": matter_id,
+			"consumed_temp_c": matter_temp_c,
+			"applied_statuses": applied_statuses,
+		}, _last_tick)
+	return {
+		"ok": true,
+		"vessel_id": vid,
+		"recipe_id": recipe_id,
+		"matter_id": matter_id,
+		"consumed_temp_c": matter_temp_c,
+		"fill_ratio_before": fill_before,
+		"fill_ratio_after": 0.0,
+		"interaction": interaction,
+		"applied_statuses": applied_statuses,
+		"healing": healing_res,
+		"thermal_signal_after": thermal_after,
+	}
+
+
+func empty_world_vessel(vessel_id: String) -> Dictionary:
+	if _vessel_fill_spine == null or not is_instance_valid(_vessel_fill_spine):
+		return {"ok": false, "reason": "vessel_fill_spine_unavailable"}
+	var vid: String = vessel_id.strip_edges()
+	if not _vessel_fill_spine.set_vessel_fill_ratio(vid, 0.0, true):
+		return {"ok": false, "reason": "vessel_not_found", "vessel_id": vid}
+	if _station_vessel_records.has(vid):
+		(_station_vessel_records[vid] as Dictionary)["fill_ratio"] = 0.0
+	return {"ok": true, "vessel_id": vid, "fill_ratio": 0.0}
+
+
+func _clear_station_vessel_hosts() -> void:
+	for vid_v: Variant in _station_vessel_hosts.keys():
+		var vid: String = str(vid_v)
+		if _vessel_fill_spine != null and is_instance_valid(_vessel_fill_spine):
+			_vessel_fill_spine.unmount_vessel(vid)
+		var host_v: Variant = _station_vessel_hosts[vid_v]
+		if host_v is Node and is_instance_valid(host_v):
+			var hnode: Node = host_v as Node
+			if hnode.get_parent() != null:
+				hnode.get_parent().remove_child(hnode)
+			hnode.free()
+	_station_vessel_hosts.clear()
+	_station_vessel_records.clear()
+
+
 func _teardown_vessel_fill_spine() -> void:
+	_clear_station_vessel_hosts()
 	if _vessel_fill_spine != null and is_instance_valid(_vessel_fill_spine):
 		_vessel_fill_spine.teardown()
 		if _owns_vessel_fill_spine:
@@ -1612,6 +1884,12 @@ func enter_deepwell_dungeon(floor_index: int = 1) -> Dictionary:
 		w.atmo_ctrl.notify_teleport(w.player.global_position)
 
 	w.call("_play_sfx", "door_open", w.player.global_position if w.player != null else Vector3.ZERO)
+	var soc_dung: Variant = _peer(&"world_society")
+	if soc_dung != null and soc_dung.has_method("notify_gameplay_event"):
+		soc_dung.call("notify_gameplay_event", "dungeon_entered", {
+			"floor_index": floor_index,
+			"monster_count": int(res.get("monster_count", 0)),
+		})
 	refresh_interaction_magnet_pool()
 	w.call("_refresh_hud_panels")
 	if w.hud != null:
@@ -1769,8 +2047,18 @@ func on_interacted(meta: Dictionary) -> void:
 				w.call("_play_sfx", "chest_open", wpos)
 				if bool(cres.get("ok", false)):
 					w._inventory["copper"] = int(w._inventory.get("copper", 0)) + 35
+					var d_reward_id: String = str(cres.get("reward_id", "")).strip_edges()
+					if not d_reward_id.is_empty():
+						w._inventory[d_reward_id] = int(w._inventory.get(d_reward_id, 0)) + 1
 					w.call("_play_sfx", "coin_clink", wpos)
-					var rname: String = str(cres.get("reward_name_zh", cres.get("reward_id", "深井秘宝")))
+					var rname: String = str(cres.get("reward_name_zh", d_reward_id if not d_reward_id.is_empty() else "深井秘宝"))
+					var soc_dchest: Variant = _peer(&"world_society")
+					if soc_dchest != null and soc_dchest.has_method("notify_gameplay_event"):
+						soc_dchest.call("notify_gameplay_event", "chest_opened", {
+							"chest_id": d_cid,
+							"item_id": d_reward_id,
+							"in_dungeon": true,
+						})
 					if w.hud != null:
 						w.hud.spawn_world_popup(wpos + Vector3(0.0, 1.2, 0.0), "+35g | %s" % rname, Color(1.0, 0.88, 0.36, 1.0), 1.2, cam)
 						w.hud.show_toast("开启深井宝箱: 获得 %s 与 +35 铜币!" % rname, 2.4)
@@ -1782,8 +2070,23 @@ func on_interacted(meta: Dictionary) -> void:
 			if bool(w._using_v04_vessel_helm) and w._vessel_helm_ctrl != null and is_instance_valid(w._vessel_helm_ctrl):
 				w._vessel_helm_ctrl.call("handle_interact", true)
 				return
+		"notice_board":
+			var soc_nb: Variant = _peer(&"world_society")
+			if soc_nb != null and soc_nb.has_method("discover_notice_board_quests"):
+				var nb_res: Dictionary = soc_nb.call("discover_notice_board_quests", str(meta.get("district_id", w._active_district_id))) as Dictionary
+				var offer_cnt: int = int(nb_res.get("total_available", 0))
+				if w.hud != null:
+					w.hud.show_toast("告示板委托已同步: 当前可接取 %d 项委托" % offer_cnt, 2.2)
+					w.hud.push_log("告示板: 发现 %d 项可承接的城区与商行委托。" % offer_cnt, "action")
 		"sluice_lever", "mechanism":
 			set_world_sluice_open(not _sluice_open)
+			var soc_sl: Variant = _peer(&"world_society")
+			if soc_sl != null and soc_sl.has_method("notify_gameplay_event"):
+				soc_sl.call("notify_gameplay_event", "sluice_toggled", {
+					"sluice_open": _sluice_open,
+					"target": "west_canyon_sluice",
+					"interactable_id": iid,
+				})
 		"bucket_pickup", "pickup":
 			w.call("select_hotbar_slot", 2)
 			w.call("trigger_primary_action")
@@ -1804,6 +2107,12 @@ func on_interacted(meta: Dictionary) -> void:
 					w.hud.push_log("%s 当前储水 %.1f L (目标 >= 10.0 L，由 Rust 守恒水体账本驱动)。" % [label, vol], "action")
 		"quench_trough":
 			w._inventory["water_vials"] = int(w._inventory.get("water_vials", 0)) + 1
+			var soc_qt: Variant = _peer(&"world_society")
+			if soc_qt != null and soc_qt.has_method("notify_gameplay_event"):
+				soc_qt.call("notify_gameplay_event", "quench_water_drawn", {
+					"target": "hydro_mill_trough",
+					"item_id": "water_vials",
+				})
 			if w.hud != null:
 				w.hud.spawn_world_popup(wpos + Vector3(0.0, 1.2, 0.0), "+1 Water Vial", Color(0.42, 0.84, 1.0, 1.0), 1.05, cam)
 				w.hud.push_log("从 %s 取回净水瓶 +1 (总计 %d)。" % [label, int(w._inventory["water_vials"])], "action")
@@ -1840,14 +2149,27 @@ func on_interacted(meta: Dictionary) -> void:
 			if w.hud != null:
 				w.hud.push_log("侦察目标 %s: 切 [1] 长剑、[3/4] 水火法术或 [5] 精铁矿镐，按中键/R 软锁定。" % label, "action")
 		"brazier":
+			var soc_br: Variant = _peer(&"world_society")
+			if soc_br != null and soc_br.has_method("notify_gameplay_event"):
+				soc_br.call("notify_gameplay_event", "brazier_inspected", {
+					"target": iid,
+					"district_id": str(w._active_district_id),
+				})
 			if w.hud != null:
 				w.hud.push_log("%s: 用 [3] 涌泉水术可扑灭并激起蒸汽, 用 [4] 烬焰火术可重燃热羽流。" % label, "action")
 		"micro_landscape_anchor":
 			if w._micro_landscape != null and is_instance_valid(w._micro_landscape) and w._micro_landscape.has_method("interact_anchor"):
 				var ml_res: Dictionary = w._micro_landscape.call("interact_anchor", str(meta.get("diorama_id", "")), str(meta.get("anchor_id", ""))) as Dictionary
-				if bool(ml_res.get("ok", false)) and w.hud != null:
-					w.hud.show_toast("微景观奇观交互完成: %s" % label, 2.0)
-					w.hud.push_log("微景观奇观: %s 状态更新为 %s。" % [label, str(ml_res.get("state", "active"))], "action")
+				if bool(ml_res.get("ok", false)):
+					var soc_ml: Variant = _peer(&"world_society")
+					if soc_ml != null and soc_ml.has_method("notify_gameplay_event"):
+						soc_ml.call("notify_gameplay_event", "object_inspected", {
+							"target": iid,
+							"district_id": str(w._active_district_id),
+						})
+					if w.hud != null:
+						w.hud.show_toast("微景观奇观交互完成: %s" % label, 2.0)
+						w.hud.push_log("微景观奇观: %s 状态更新为 %s。" % [label, str(ml_res.get("state", "active"))], "action")
 		_:
 			if w.hud != null:
 				w.hud.push_log("已交互: " + label, "action")
@@ -1897,7 +2219,7 @@ func open_interactive_chest(chest_id: String, label: String, wpos: Vector3, meta
 		"opened": false,
 		"open_progress": 0.0,
 	}) as Dictionary
-	var already_open: bool = bool(crec.get("opened", false))
+	var already_open: bool = bool(crec.get("opened", false)) or _opened_chests.has(chest_id)
 	crec["opened"] = true
 	_interactive_chests[chest_id] = crec
 	open_chest(chest_id)
@@ -1910,6 +2232,13 @@ func open_interactive_chest(chest_id: String, label: String, wpos: Vector3, meta
 		w._inventory["copper"] = int(w._inventory.get("copper", 0)) + 25
 		w._inventory["ember_shards"] = int(w._inventory.get("ember_shards", 0)) + 1
 		w.call("_play_sfx", "coin_clink", wpos)
+		var soc_ch: Variant = _peer(&"world_society")
+		if soc_ch != null and soc_ch.has_method("notify_gameplay_event"):
+			soc_ch.call("notify_gameplay_event", "chest_opened", {
+				"chest_id": chest_id,
+				"item_id": "ember_shards",
+				"district_id": str(w._active_district_id),
+			})
 		if w.hud != null:
 			w.hud.spawn_world_popup(wpos + Vector3(0.0, 1.1, 0.0), "+25g  +1 Ember Shard", Color(1.0, 0.88, 0.36, 1.0), 1.2, cam)
 			w.hud.show_toast("开启 %s: 获得 +25 铜币与余烬结晶 x1!" % label, 2.2)
@@ -2005,6 +2334,7 @@ func _instantiate_native_nodes(context: WorldContext) -> void:
 # ------------------------------------------------------------------------------
 
 func _on_configure(context: WorldContext) -> Error:
+	_clear_station_vessel_hosts()
 	_door_states.clear()
 	_opened_chests = PackedStringArray()
 	_sluice_open = false
@@ -2023,23 +2353,56 @@ func _on_present(delta: float) -> void:
 
 
 func _on_capture_state() -> Dictionary:
-	return {
+	var out: Dictionary = {
 		"door_states": _door_states.duplicate(true),
 		"opened_chests": Array(_opened_chests),
 		"sluice_open": _sluice_open,
 		"focused_target_id": _focused_target_id,
 		"interaction_count": _interaction_count,
 	}
+	if not _station_vessel_records.is_empty():
+		out["station_vessels"] = _station_vessel_records.duplicate(true)
+	return out
 
 
 func _on_restore_state(data: Dictionary) -> Error:
 	_door_states = (data.get("door_states", {}) as Dictionary).duplicate(true)
 	_opened_chests = PackedStringArray()
 	for cid_v: Variant in (data.get("opened_chests", []) as Array):
-		_opened_chests.append(str(cid_v))
+		var cid_s: String = str(cid_v)
+		_opened_chests.append(cid_s)
+		if _interactive_chests.has(cid_s):
+			(_interactive_chests[cid_s] as Dictionary)["opened"] = true
 	_sluice_open = bool(data.get("sluice_open", false))
 	_focused_target_id = str(data.get("focused_target_id", ""))
 	_interaction_count = maxi(0, int(data.get("interaction_count", 0)))
+	_clear_station_vessel_hosts()
+	var sv_v: Variant = data.get("station_vessels", null)
+	if sv_v is Dictionary:
+		var sv_dict: Dictionary = sv_v as Dictionary
+		var sv_keys: Array = sv_dict.keys()
+		sv_keys.sort()
+		for vid_v: Variant in sv_keys:
+			var rec_v: Variant = sv_dict[vid_v]
+			if not (rec_v is Dictionary):
+				continue
+			var rec: Dictionary = rec_v as Dictionary
+			var r_id: String = str(rec.get("recipe_id", rec.get("matter_id", ""))).strip_edges()
+			if r_id.is_empty():
+				continue
+			var wpos_arr: Array = rec.get("world_pos", [0.0, 0.0, 0.0]) as Array
+			var wpos := Vector3(
+				float(wpos_arr[0]) if wpos_arr.size() >= 1 else 0.0,
+				float(wpos_arr[1]) if wpos_arr.size() >= 2 else 0.0,
+				float(wpos_arr[2]) if wpos_arr.size() >= 3 else 0.0
+			)
+			fill_station_vessel(
+				r_id,
+				str(rec.get("vessel_id", vid_v)),
+				float(rec.get("fill_ratio", 0.0)),
+				wpos,
+				float(rec.get("temperature_c", 18.0))
+			)
 	return OK
 
 

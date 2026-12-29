@@ -1,6 +1,9 @@
 class_name SeedDungeonDelveRuntime
 extends Node3D
 
+signal monster_defeated(report: Dictionary)
+signal floor_cleared(floor_index: int, settlement: Dictionary)
+
 ## Deepwell Dungeons, Quest-Graph, Campaign, Companion & Warfront Runtime (Track B7).
 ##
 ## Features:
@@ -966,14 +969,17 @@ func defeat_dungeon_monster(monster_id: String) -> Dictionary:
 			var settlement: Dictionary = {}
 			if remaining == 0:
 				settlement = _settle_active_floor_clear()
-			return {
+			var rep: Dictionary = {
 				"ok": true,
 				"monster_id": monster_id,
+				"floor_index": _current_floor,
 				"was_boss": bool(m.get("is_boss", false)),
 				"remaining_monsters": remaining,
 				"floor_cleared": remaining == 0,
 				"settlement": settlement,
 			}
+			monster_defeated.emit(rep)
+			return rep
 	return {"ok": false, "error": "monster_not_found"}
 
 
@@ -2950,14 +2956,20 @@ func _sync_monster_eyes(monster: Dictionary, eye_state: Dictionary, ambient_ligh
 
 
 func _settle_active_floor_clear() -> Dictionary:
+	var result: Dictionary = {}
 	if _director_node != null and is_instance_valid(_director_node) and _director_node.has_method("settle_floor_encounter"):
 		var raw: String = str(_director_node.call("settle_floor_encounter", _current_floor, true))
 		var parsed: Variant = JSON.parse_string(raw)
 		if parsed is Dictionary:
-			return parsed as Dictionary
-	if not _fb_cleared_floors.has(_current_floor):
-		_fb_cleared_floors.append(_current_floor)
-	return {"ok": true, "floor_index": _current_floor, "cleared": true}
+			result = parsed as Dictionary
+	if result.is_empty():
+		if not _fb_cleared_floors.has(_current_floor):
+			_fb_cleared_floors.append(_current_floor)
+		if _fb_quest_stage == "enter_deepwell_f1" or _fb_quest_stage == "scout_deepwell_f1":
+			_fb_quest_stage = "deepwell_f1_cleared"
+		result = {"ok": true, "floor_index": _current_floor, "cleared": true, "quest_stage": _fb_quest_stage}
+	floor_cleared.emit(_current_floor, result.duplicate(true))
+	return result
 
 
 func _add_box_collider(body: StaticBody3D, col_name: String, center: Vector3, size: Vector3) -> void:

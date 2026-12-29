@@ -20,6 +20,7 @@ extends Node
 
 signal hit_stop_started(duration_s: float, source: String)
 signal elemental_feedback(family: String, target_id: String, profile: Dictionary)
+signal status_proc_feedback(status_id: String, target_id: String, profile: Dictionary)
 signal telegraph_posted(actor_id: String, archetype: String, intent_kind: String)
 
 const HIT_STOP_MAX_S: float = 0.12
@@ -54,6 +55,78 @@ const ELEMENTAL_FAMILY_PROFILES: Dictionary = {
 	"shock": {"tint": Color(0.82, 0.86, 1.0, 1.0), "pulse_hz": 9.0, "shake": 0.18, "cue_id": "zap_crackle", "priority": 3},
 	"burn": {"tint": Color(1.0, 0.48, 0.16, 1.0), "pulse_hz": 3.2, "shake": 0.08, "cue_id": "fire_whoomp", "priority": 4},
 	"freeze": {"tint": Color(0.70, 0.92, 1.0, 1.0), "pulse_hz": 0.4, "shake": 0.12, "cue_id": "ice_crack", "priority": 2},
+}
+
+## Incoming enemy hit feedback profiles (kept strictly separate from locked 11-key WEAPON_INTENT_CUES).
+const INCOMING_HIT_PROFILES: Dictionary = {
+	"hit": {
+		"cue_id": "hit_impact",
+		"shake": 0.34,
+		"hitstop_s": 0.048,
+		"recoil": 0.48,
+		"fov_kick_deg": -2.4,
+		"actor_kind": "hitspark_star",
+		"route_kind": "hit_impact",
+		"color": Color(0.96, 0.24, 0.20, 1.0),
+	},
+	"block": {
+		"cue_id": "shield_block",
+		"shake": 0.26,
+		"hitstop_s": 0.050,
+		"recoil": 0.55,
+		"fov_kick_deg": 1.6,
+		"actor_kind": "parry_dome",
+		"route_kind": "sparks",
+		"color": Color(0.86, 0.90, 1.0, 1.0),
+	},
+	"parry": {
+		"cue_id": "parry_ring",
+		"shake": 0.38,
+		"hitstop_s": 0.085,
+		"recoil": 0.26,
+		"fov_kick_deg": 3.4,
+		"actor_kind": "parry_dome",
+		"route_kind": "sparks",
+		"color": Color(1.0, 0.92, 0.42, 1.0),
+	},
+	"guard_break": {
+		"cue_id": "hit_crush",
+		"shake": 0.52,
+		"hitstop_s": 0.082,
+		"recoil": 0.72,
+		"fov_kick_deg": -3.8,
+		"actor_kind": "parry_dome",
+		"route_kind": "sparks",
+		"color": Color(1.0, 0.36, 0.22, 1.0),
+	},
+	"evaded": {
+		"cue_id": "dodge_whoosh",
+		"shake": 0.06,
+		"hitstop_s": 0.0,
+		"recoil": 0.0,
+		"fov_kick_deg": 1.2,
+		"actor_kind": "",
+		"route_kind": "",
+		"color": Color(0.68, 0.92, 1.0, 1.0),
+	},
+}
+
+## Status-proc tactile feedback profiles across physical, venom, control & thermal ailments.
+const STATUS_PROC_PROFILES: Dictionary = {
+	"bleeding": {"tint": Color(0.86, 0.14, 0.16, 1.0), "shake": 0.12, "cue_id": "hit_pierce", "priority": 3},
+	"grievous_wound": {"tint": Color(0.72, 0.08, 0.12, 1.0), "shake": 0.20, "cue_id": "hit_crit", "priority": 4},
+	"poisoned": {"tint": Color(0.36, 0.84, 0.28, 1.0), "shake": 0.08, "cue_id": "splash", "priority": 3},
+	"envenomed": {"tint": Color(0.24, 0.78, 0.22, 1.0), "shake": 0.14, "cue_id": "splash", "priority": 4},
+	"shocked": {"tint": Color(0.82, 0.88, 1.0, 1.0), "shake": 0.18, "cue_id": "zap_crackle", "priority": 3},
+	"burning": {"tint": Color(1.0, 0.48, 0.16, 1.0), "shake": 0.10, "cue_id": "fire_whoomp", "priority": 4},
+	"webbed": {"tint": Color(0.86, 0.88, 0.82, 1.0), "shake": 0.06, "cue_id": "splash", "priority": 2},
+	"stunned": {"tint": Color(1.0, 0.86, 0.34, 1.0), "shake": 0.26, "cue_id": "hit_crush", "priority": 4},
+	"silenced": {"tint": Color(0.66, 0.44, 0.94, 1.0), "shake": 0.10, "cue_id": "spell_burst", "priority": 3},
+	"scalded": {"tint": Color(1.0, 0.42, 0.26, 1.0), "shake": 0.16, "cue_id": "steam_hiss", "priority": 3},
+	"overheated": {"tint": Color(1.0, 0.56, 0.22, 1.0), "shake": 0.06, "cue_id": "fire_whoomp", "priority": 2},
+	"chilled": {"tint": Color(0.62, 0.88, 1.0, 1.0), "shake": 0.08, "cue_id": "ice_crack", "priority": 2},
+	"frozen": {"tint": Color(0.70, 0.94, 1.0, 1.0), "shake": 0.18, "cue_id": "ice_crack", "priority": 4},
+	"wet": {"tint": Color(0.36, 0.62, 0.95, 1.0), "shake": 0.0, "cue_id": "splash", "priority": 1},
 }
 
 const ARCHETYPE_TELEGRAPH_STYLES: Dictionary = {
@@ -1204,6 +1277,77 @@ func notify_elemental_reaction(reaction_or_status: String, target_id: String, wo
 			hook.call(profile)
 	elemental_feedback.emit(family, target_id, profile)
 	return {"ok": true, "family": family, "profile": profile, "hooks_invoked": hooks.size()}
+
+
+## Dispatch incoming enemy hit / defense feedback (hit, block, parry, guard_break, evaded)
+## strictly gated on a published action_seq. Schedules hit-stop, directional recoil and SFX/VFX.
+func play_incoming_hit(
+	action_seq: int,
+	outcome: String,
+	meta: Dictionary = {},
+	input_timestamp_ms: int = 0,
+	feedback_timestamp_ms: int = 0
+) -> Dictionary:
+	var norm_outcome: String = outcome.strip_edges().to_lower()
+	var channel: String = "incoming_" + norm_outcome
+	if not is_action_published(action_seq):
+		return _dispatch(action_seq, channel, {}, input_timestamp_ms, feedback_timestamp_ms)
+	if not INCOMING_HIT_PROFILES.has(norm_outcome):
+		return {"ok": false, "reason": "UnknownIncomingOutcome", "outcome": outcome}
+
+	var prof: Dictionary = INCOMING_HIT_PROFILES[norm_outcome] as Dictionary
+	var hitstop_s: float = float(meta.get("hitstop_s", prof["hitstop_s"]))
+	var shake: float = float(meta.get("shake", prof["shake"]))
+	var recoil: float = float(meta.get("recoil", prof["recoil"]))
+	var fov_kick: float = float(meta.get("fov_kick_deg", prof["fov_kick_deg"]))
+	var fwd: Vector3 = meta.get("forward", Vector3.FORWARD) as Vector3
+	var payload: Dictionary = {
+		"outcome": norm_outcome,
+		"attacker_id": str(meta.get("attacker_id", "")),
+		"damage": float(meta.get("damage", 0.0)),
+		"cue_id": str(meta.get("cue_id", prof["cue_id"])),
+		"actor_kind": str(meta.get("actor_kind", prof["actor_kind"])),
+		"route_kind": str(meta.get("route_kind", prof["route_kind"])),
+		"color": meta.get("color", prof["color"]),
+		"shake": shake,
+		"hitstop_s": hitstop_s,
+		"fov_kick_deg": fov_kick,
+		"recoil": recoil,
+		"origin": meta.get("origin", Vector3.ZERO),
+		"forward": fwd,
+		"world_pos": meta.get("world_pos", meta.get("origin", Vector3.ZERO)),
+		"element": str(meta.get("element", "parry" if norm_outcome == "parry" else "physical")),
+	}
+	var res: Dictionary = _dispatch(action_seq, channel, payload, input_timestamp_ms, feedback_timestamp_ms)
+	if not bool(res.get("ok", false)):
+		return res
+	if hitstop_s > 0.0:
+		schedule_hit_stop(hitstop_s, "incoming:" + norm_outcome)
+	if recoil > 0.0:
+		var rdir: Vector3 = meta.get("recoil_dir", -fwd) as Vector3
+		push_recoil(rdir, recoil)
+	return res
+
+
+## Emit tactile audio/shake feedback for any canonical status proc (including physical/venom/control).
+func notify_status_proc(status_id: String, target_id: String, world_pos: Vector3 = Vector3.ZERO) -> Dictionary:
+	var norm: String = status_id.strip_edges().to_lower()
+	var fam: String = elemental_family(norm)
+	if not fam.is_empty():
+		var eres: Dictionary = notify_elemental_reaction(norm, target_id, world_pos)
+		if bool(eres.get("ok", false)):
+			var eprof: Dictionary = (eres.get("profile", {}) as Dictionary).duplicate()
+			eprof["status_id"] = norm
+			status_proc_feedback.emit(norm, target_id, eprof)
+			return eres
+	if not STATUS_PROC_PROFILES.has(norm):
+		return {"ok": false, "reason": "UnknownStatusProc", "status_id": status_id}
+	var prof: Dictionary = (STATUS_PROC_PROFILES[norm] as Dictionary).duplicate()
+	prof["status_id"] = norm
+	prof["target_id"] = target_id
+	prof["position"] = world_pos
+	status_proc_feedback.emit(norm, target_id, prof)
+	return {"ok": true, "status_id": norm, "profile": prof}
 
 
 ## Track a status on a target so HUD / rigs can read the dominant feedback tint.

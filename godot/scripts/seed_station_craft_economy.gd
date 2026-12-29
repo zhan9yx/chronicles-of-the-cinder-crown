@@ -170,7 +170,21 @@ const RECIPES: Dictionary = {
 		"inputs": {"iron_ore": 1, "timber": 1}, "output_item": "bolt", "output_qty": 12,
 		"coin_fee": 2, "tool_wear": 2, "xp_reward": 8, "effect": {},
 	},
-	# --- Alchemy Bench (Alchemy) ---
+	"repair_kit": {
+		"recipe_id": "repair_kit",
+		"station_type": STATION_FORGE,
+		"profession": "blacksmithing",
+		"name_en": "Field Repair Kit",
+		"name_zh": "随身修缮工具包",
+		"inputs": {"iron_ore": 1},
+		"output_item": "repair_kit",
+		"output_qty": 1,
+		"coin_fee": 4,
+		"tool_wear": 2,
+		"xp_reward": 18,
+		"effect": {"repair_delta": 0.65},
+	},
+	# --- Alchemy Bench (Alchemy + Composable Vessel Matter Fill) ---
 	"healing_draught": {
 		"recipe_id": "healing_draught",
 		"station_type": STATION_ALCHEMY,
@@ -183,6 +197,27 @@ const RECIPES: Dictionary = {
 		"coin_fee": 4,
 		"tool_wear": 2,
 		"xp_reward": 22,
+		"vessel_recipe_id": "healing_draught_vial",
+		"matter_id": "healing_elixir",
+		"serving_temp_c": 28.0,
+		"effect": {"hp_restore": 45.0},
+	},
+	"healing_draught_vial": {
+		"recipe_id": "healing_draught_vial",
+		"station_type": STATION_ALCHEMY,
+		"profession": "alchemy",
+		"name_en": "Healing Draught Vial",
+		"name_zh": "治愈灵药玻璃瓶",
+		"inputs": {"herbs": 1, "water_vials": 1},
+		"output_item": "healing_draught_vial",
+		"output_qty": 1,
+		"coin_fee": 4,
+		"tool_wear": 2,
+		"xp_reward": 24,
+		"vessel_recipe_id": "healing_draught_vial",
+		"matter_id": "healing_elixir",
+		"serving_temp_c": 28.0,
+		"consume_via_vessel": true,
 		"effect": {"hp_restore": 45.0},
 	},
 	"frost_resist_elixir": {
@@ -290,6 +325,64 @@ const RECIPES: Dictionary = {
 			"duration_ticks": 660,
 			"potency": 1.20,
 		},
+		"vessel_recipe_id": "hot_cocoa_foam_marshmallow",
+		"matter_id": "hot_cocoa",
+		"serving_temp_c": 78.0,
+	},
+	# --- Composable Vessel Culinary / Infusion Recipes (WP-MATTER + WP-STATUS-CHEMISTRY) ---
+	"hot_cocoa_foam_marshmallow": {
+		"recipe_id": "hot_cocoa_foam_marshmallow",
+		"station_type": STATION_COOKING,
+		"profession": "cooking",
+		"name_en": "Hot Cocoa with Marshmallow Foam",
+		"name_zh": "热可可奶泡杯",
+		"inputs": {"water_vials": 1, "herbs": 1},
+		"output_item": "hot_cocoa_foam_marshmallow",
+		"output_qty": 1,
+		"coin_fee": 2,
+		"tool_wear": 1,
+		"xp_reward": 24,
+		"vessel_recipe_id": "hot_cocoa_foam_marshmallow",
+		"matter_id": "hot_cocoa",
+		"serving_temp_c": 76.0,
+		"consume_via_vessel": true,
+		"effect": {"stamina_restore": 25.0},
+	},
+	"citrus_mint_infusion": {
+		"recipe_id": "citrus_mint_infusion",
+		"station_type": STATION_COOKING,
+		"profession": "cooking",
+		"name_en": "Chilled Citrus Mint Infusion",
+		"name_zh": "冰镇柑橘薄荷饮",
+		"inputs": {"water_vials": 1, "herbs": 1},
+		"output_item": "citrus_mint_infusion",
+		"output_qty": 1,
+		"coin_fee": 2,
+		"tool_wear": 1,
+		"xp_reward": 22,
+		"vessel_recipe_id": "citrus_mint_infusion",
+		"matter_id": "clear_water",
+		"serving_temp_c": 6.0,
+		"consume_via_vessel": true,
+		"effect": {"stamina_restore": 30.0},
+	},
+	"hearth_herb_stew": {
+		"recipe_id": "hearth_herb_stew",
+		"station_type": STATION_COOKING,
+		"profession": "cooking",
+		"name_en": "Hearth Herb Stew",
+		"name_zh": "炉火香草浓汤",
+		"inputs": {"venison": 1, "herbs": 1},
+		"output_item": "hearth_herb_stew",
+		"output_qty": 1,
+		"coin_fee": 3,
+		"tool_wear": 2,
+		"xp_reward": 28,
+		"vessel_recipe_id": "hearth_herb_stew",
+		"matter_id": "thick_stew",
+		"serving_temp_c": 84.0,
+		"consume_via_vessel": true,
+		"effect": {"hp_restore": 30.0, "stamina_restore": 20.0},
 	},
 }
 
@@ -425,6 +518,83 @@ const COMMODITY_CATALOG: Dictionary = {
 		"freight": 1,
 		"target_stock": 12,
 		"district_mul": {"harbor_quay": 0.94, "market_plaza": 1.02, "guild_terrace": 1.10, "hydro_mill": 1.04},
+	},
+	"monster_fang": {
+		"name_en": "Monster Fang",
+		"name_zh": "魔物利牙",
+		"category": "loot",
+		"base_price": 18,
+		"min_price": 9,
+		"max_price": 44,
+		"freight": 1,
+		"target_stock": 18,
+		"district_mul": {"harbor_quay": 1.05, "market_plaza": 1.00, "guild_terrace": 1.18, "hydro_mill": 0.92},
+	},
+	"slime_core": {
+		"name_en": "Slime Core",
+		"name_zh": "史莱姆核心",
+		"category": "loot",
+		"base_price": 24,
+		"min_price": 12,
+		"max_price": 56,
+		"freight": 1,
+		"target_stock": 14,
+		"district_mul": {"harbor_quay": 1.08, "market_plaza": 1.00, "guild_terrace": 1.16, "hydro_mill": 0.94},
+	},
+	"iron_scrap": {
+		"name_en": "Iron Scrap",
+		"name_zh": "废铁片",
+		"category": "material",
+		"base_price": 12,
+		"min_price": 6,
+		"max_price": 28,
+		"freight": 1,
+		"target_stock": 26,
+		"district_mul": {"harbor_quay": 1.04, "market_plaza": 1.00, "guild_terrace": 1.15, "hydro_mill": 0.95},
+	},
+	"wild_herb": {
+		"name_en": "Wild Herb",
+		"name_zh": "荒野药草",
+		"category": "reagent",
+		"base_price": 14,
+		"min_price": 7,
+		"max_price": 32,
+		"freight": 1,
+		"target_stock": 24,
+		"district_mul": {"harbor_quay": 0.96, "market_plaza": 1.00, "guild_terrace": 1.12, "hydro_mill": 0.94},
+	},
+	"iron_ingots": {
+		"name_en": "Iron Ingots",
+		"name_zh": "精炼铁锭",
+		"category": "material",
+		"base_price": 32,
+		"min_price": 16,
+		"max_price": 76,
+		"freight": 2,
+		"target_stock": 18,
+		"district_mul": {"harbor_quay": 1.08, "market_plaza": 1.00, "guild_terrace": 0.92, "hydro_mill": 1.06},
+	},
+	"hearth_bread": {
+		"name_en": "Hearth Bread",
+		"name_zh": "炉火麦包",
+		"category": "provision",
+		"base_price": 12,
+		"min_price": 6,
+		"max_price": 28,
+		"freight": 1,
+		"target_stock": 24,
+		"district_mul": {"harbor_quay": 1.10, "market_plaza": 1.00, "guild_terrace": 1.06, "hydro_mill": 0.88},
+	},
+	"repair_kit": {
+		"name_en": "Field Repair Kit",
+		"name_zh": "随身修缮工具包",
+		"category": "tool",
+		"base_price": 24,
+		"min_price": 12,
+		"max_price": 56,
+		"freight": 1,
+		"target_stock": 16,
+		"district_mul": {"harbor_quay": 1.08, "market_plaza": 1.00, "guild_terrace": 0.90, "hydro_mill": 1.04},
 	},
 }
 
@@ -1026,12 +1196,114 @@ func execute_recipe(
 		"tool_durability": int(tool["durability"]),
 		"receipt": receipt,
 		"effect": (rec.get("effect", {}) as Dictionary).duplicate(true),
+		"vessel_recipe_id": str(rec.get("vessel_recipe_id", "")),
+		"matter_id": str(rec.get("matter_id", "")),
+		"serving_temp_c": float(rec.get("serving_temp_c", 60.0 if stype == STATION_COOKING else 22.0)),
+		"consume_via_vessel": bool(rec.get("consume_via_vessel", false)),
 		"applied_buff": applied_buff,
 		"dining_receipt": dining_receipt,
 		"dining_synced": dining_synced,
 		"status_synced": status_synced,
 		"runtime_synced": bool(craft_sync.get("ok", false)) or dining_synced or status_synced,
 		"runtime_commands": runtime_commands,
+		"updated_inventory": inventory,
+	}
+
+
+func repair_equipment_at_station(
+	slot_id: String,
+	current_durability: float,
+	inventory: Dictionary,
+	coins: int,
+	use_repair_kit: bool = false,
+	runtime_node: Object = null
+) -> Dictionary:
+	var slot: String = slot_id.strip_edges().to_lower()
+	if slot.is_empty():
+		slot = "weapon"
+	var cur_d: float = clampf(current_durability, 0.0, 1.0)
+	if cur_d >= 0.999:
+		return {
+			"ok": true,
+			"already_full": true,
+			"slot": slot,
+			"restore_delta": 0.0,
+			"coins": coins,
+			"coins_spent": 0,
+			"material_used": "",
+			"profession_xp": 0,
+		}
+	var new_coins: int = coins
+	var coins_spent: int = 0
+	var material_used: String = ""
+	var restore_delta: float = 1.0 - cur_d
+	var xp_gain: int = 18
+
+	if use_repair_kit:
+		var kit_qty: int = int(inventory.get("repair_kit", 0))
+		if kit_qty < 1:
+			return {"ok": false, "reason": "missing_repair_kit", "slot": slot, "coins": coins}
+		var rem_k: int = kit_qty - 1
+		if rem_k <= 0:
+			inventory.erase("repair_kit")
+		else:
+			inventory["repair_kit"] = rem_k
+		material_used = "repair_kit"
+		restore_delta = minf(1.0 - cur_d, 0.65)
+		xp_gain = 14
+	else:
+		var tool: Dictionary = _tool_states.get(STATION_FORGE, {"durability": 120}) as Dictionary
+		if int(tool.get("durability", 120)) < 1:
+			return {"ok": false, "reason": "forge_tool_broken", "slot": slot, "coins": coins}
+		var wear_amount: float = clampf(1.0 - cur_d, 0.0, 1.0)
+		var repair_fee: int = maxi(4, int(round(wear_amount * 20.0)))
+		if int(inventory.get("iron_scrap", 0)) >= 1:
+			var rem_s: int = int(inventory["iron_scrap"]) - 1
+			if rem_s <= 0:
+				inventory.erase("iron_scrap")
+			else:
+				inventory["iron_scrap"] = rem_s
+			material_used = "iron_scrap"
+		elif coins >= repair_fee:
+			new_coins = coins - repair_fee
+			coins_spent = repair_fee
+			_tax_vault_coins += repair_fee
+		elif int(inventory.get("iron_ingots", 0)) >= 1:
+			var rem_i: int = int(inventory["iron_ingots"]) - 1
+			if rem_i <= 0:
+				inventory.erase("iron_ingots")
+			else:
+				inventory["iron_ingots"] = rem_i
+			material_used = "iron_ingots"
+		else:
+			return {
+				"ok": false,
+				"reason": "insufficient_funds_or_materials",
+				"slot": slot,
+				"required_coins": repair_fee,
+				"coins": coins,
+			}
+		tool["durability"] = maxi(0, int(tool.get("durability", 120)) - 1)
+		_tool_states[STATION_FORGE] = tool
+		restore_delta = 1.0 - cur_d
+		xp_gain = 20
+
+	_profession_xp["blacksmithing"] = int(_profession_xp.get("blacksmithing", 0)) + xp_gain
+	_profession_xp["smithing"] = int(_profession_xp.get("smithing", 0)) + xp_gain
+	_job_seq += 1
+	var tick_now: int = _query_runtime_tick(runtime_node)
+	return {
+		"ok": true,
+		"already_full": false,
+		"slot": slot,
+		"restore_delta": snappedf(restore_delta, 0.0001),
+		"target_durability_01": snappedf(clampf(cur_d + restore_delta, 0.0, 1.0), 0.0001),
+		"coins": new_coins,
+		"coins_spent": coins_spent,
+		"material_used": material_used,
+		"profession": "blacksmithing",
+		"profession_xp": xp_gain,
+		"tick": tick_now,
 		"updated_inventory": inventory,
 	}
 
@@ -2136,7 +2408,9 @@ func _apply_food_buff_and_sync(
 	active_entry["recipe_id"] = recipe_id
 	active_entry["serving_id"] = serving_id
 	active_entry["applied_tick"] = tick_now
-	active_entry["expires_tick"] = tick_now + int(buff_spec.get("duration_ticks", 600))
+	var dur_ticks: int = int(buff_spec.get("duration_ticks", 600))
+	active_entry["duration_s"] = snappedf(float(dur_ticks) / 20.0, 0.1)
+	active_entry["expires_tick"] = tick_now + dur_ticks
 	_active_food_buffs[buff_id] = active_entry
 
 	var dining_reply: Dictionary = _submit_runtime_command_explicit(

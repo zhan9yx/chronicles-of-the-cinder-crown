@@ -8,6 +8,7 @@ extends "res://scripts/world_services/world_service_base.gd"
 
 const CombatCameraScript = preload("res://scripts/combat_camera.gd")
 const CombatFeedbackScript = preload("res://scripts/combat_feedback.gd")
+const WeaponCombatScript = preload("res://scripts/seed_weapon_combat.gd")
 const EffectRoutesScript = preload("res://scripts/effect_routes.gd")
 const StatusVfxPresenterScript = preload("res://scripts/seed_status_vfx_presenter.gd")
 const LocalGeometry = preload("res://scripts/seed_local_geometry.gd")
@@ -87,6 +88,11 @@ var _last_chemistry_reactions: Array[Dictionary] = []
 var _last_ambient_temp_c: float = 18.0
 var _last_vessel_vfx_frame: int = -1
 var _last_vessel_vfx_stats: Dictionary = {}
+var _last_incoming_hit_report: Dictionary = {}
+var _hero_combat_xp: int = 0
+var _hero_combat_level: int = 1
+var _total_creatures_defeated: int = 0
+var _bow_draw_feel_active: bool = false
 
 # M3-07 / M3-08 Tactical camera, feedback & combat ecology loop
 var _combat_camera: CombatCamera = null
@@ -206,6 +212,9 @@ func bind_combat_loop(loop: Node, player_node: Node = null) -> Dictionary:
 		if _combat_ecology_loop != null and _combat_ecology_loop.has_signal("player_defense_resolved"):
 			if not _combat_ecology_loop.is_connected("player_defense_resolved", _on_player_defense_resolved):
 				_combat_ecology_loop.connect("player_defense_resolved", _on_player_defense_resolved)
+		if _combat_ecology_loop != null and _combat_ecology_loop.has_signal("loot_dropped"):
+			if not _combat_ecology_loop.is_connected("loot_dropped", _on_creature_loot_dropped):
+				_combat_ecology_loop.connect("loot_dropped", _on_creature_loot_dropped)
 	var target_player: Node = player_node
 	if target_player == null:
 		var w: Variant = _world()
@@ -401,6 +410,8 @@ func _wire_combat_feedback_signals() -> void:
 		_combat_feedback.feedback_dispatched.connect(_on_combat_feedback_dispatched)
 	if not _combat_feedback.elemental_feedback.is_connected(_on_combat_elemental_feedback):
 		_combat_feedback.elemental_feedback.connect(_on_combat_elemental_feedback)
+	if _combat_feedback.has_signal("status_proc_feedback") and not _combat_feedback.is_connected("status_proc_feedback", _on_combat_status_proc_feedback):
+		_combat_feedback.connect("status_proc_feedback", _on_combat_status_proc_feedback)
 
 
 func _bind_effect_routes_to_world_pool() -> void:
@@ -550,31 +561,237 @@ func _on_combat_elemental_feedback(family: String, _target_id: String, profile: 
 		routes.emit_event(_effect_route_event_seq, route_mat, 1.35, Vector3.UP, Vector3.UP * 2.4, 0.0, pos)
 
 
+func _on_combat_status_proc_feedback(_status_id: String, _target_id: String, profile: Dictionary) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var pos: Vector3 = profile.get("position", Vector3.ZERO) as Vector3
+	var cue_id: String = str(profile.get("cue_id", ""))
+	if not cue_id.is_empty():
+		w.call("_play_sfx", cue_id, pos)
+	var shake: float = float(profile.get("shake", 0.0))
+	if shake > 0.0 and w.player != null and is_instance_valid(w.player) and w.player.has_method("add_camera_shake"):
+		w.player.add_camera_shake(shake, Vector3.UP)
+
+
+func resolve_enemy_attack_on_player(
+	attacker_id: String,
+	damage: float,
+	attacker_pos: Vector3,
+	strike_meta: Dictionary = {}
+) -> Dictionary:
+	var w: Variant = _world()
+	var p_pos: Vector3 = w.player.global_position if (w != null and w.player != null and is_instance_valid(w.player)) else Vector3.ZERO
+	var fwd: Vector3 = get_player_forward()
+	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("resolve_incoming_weapon_hit"):
+		var raw_res: Variant = _combat_ecology_loop.call(
+			"resolve_incoming_weapon_hit",
+			attacker_id,
+			damage,
+			attacker_pos,
+			p_pos,
+			fwd,
+			w.player if w != null else null,
+			strike_meta
+		)
+		if raw_res is Dictionary:
+			var merged: Dictionary = (raw_res as Dictionary).duplicate(true)
+			if not _last_incoming_hit_report.is_empty():
+				merged["wear"] = _last_incoming_hit_report.get("wear", [])
+				merged["status_results"] = _last_incoming_hit_report.get("status_results", [])
+				merged["feedback"] = _last_incoming_hit_report.get("feedback", {})
+			return merged
+	# Direct single-spine fallback when SeedCombatEcologyLoop is not attached
+	var actor: Node = w.player if (w != null and w.player != null and is_instance_valid(w.player)) else null
+	if actor == null or not actor.has_method("apply_damage") or damage <= 0.0:
+		return {"ok": false, "reason": "invalid_incoming_attack"}
+	var outcome: String = "evaded" if (actor.has_method("is_invulnerable") and bool(actor.call("is_invulnerable"))) else "hit"
+	var applied_dmg: float = 0.0 if outcome == "evaded" else damage
+	if applied_dmg > 0.0:
+		actor.call("apply_damage", applied_dmg)
+	var fallback_rep: Dictionary = {
+		"ok": true,
+		"attacker_id": attacker_id,
+		"outcome": outcome,
+		"damage": applied_dmg,
+		"raw_damage": damage,
+		"stamina_cost": 0.0,
+		"status_tag": str(strike_meta.get("status_tag", "")) if outcome == "hit" else "",
+		"secondary_status_tag": str(strike_meta.get("secondary_status_tag", "")) if outcome == "hit" else "",
+		"attack_element": str(strike_meta.get("element", "physical")),
+		"attacker_species": str(strike_meta.get("species_id", "")),
+		"attacker_pos": attacker_pos,
+		"player_pos": p_pos,
+		"player_forward": fwd,
+	}
+	_on_player_defense_resolved(fallback_rep)
+	return _last_incoming_hit_report.duplicate(true)
+
+
+func get_last_incoming_hit_report() -> Dictionary:
+	return _last_incoming_hit_report.duplicate(true)
+
+
+func award_combat_xp(xp_delta: int, source: String = "combat") -> Dictionary:
+	if xp_delta <= 0:
+		return get_combat_progression()
+	_hero_combat_xp += xp_delta
+	var next_level: int = 1 + int(_hero_combat_xp / 100)
+	var leveled_up: bool = next_level > _hero_combat_level
+	_hero_combat_level = next_level
+	var w: Variant = _world()
+	if w != null and w._subsystem_hub != null and is_instance_valid(w._subsystem_hub) and w._subsystem_hub.has_method("get_rpg_progression"):
+		var rpg: Variant = w._subsystem_hub.call("get_rpg_progression")
+		if rpg != null and is_instance_valid(rpg) and rpg.has_method("award_sub_profession_xp"):
+			rpg.call("award_sub_profession_xp", maxi(5, xp_delta / 2))
+	if leveled_up and w != null and w.hud != null:
+		w.call("_play_sfx", "quest_chime")
+		w.hud.show_toast("冒险者战斗等级提升至 Lv.%d!" % _hero_combat_level, 2.4)
+	if _context != null:
+		_context.emit_domain_event(&"combat.xp_awarded", {
+			"xp_delta": xp_delta,
+			"total_xp": _hero_combat_xp,
+			"level": _hero_combat_level,
+			"leveled_up": leveled_up,
+			"source": source,
+		}, _last_tick)
+	return {
+		"ok": true,
+		"xp_delta": xp_delta,
+		"hero_combat_xp": _hero_combat_xp,
+		"hero_combat_level": _hero_combat_level,
+		"leveled_up": leveled_up,
+		"total_creatures_defeated": _total_creatures_defeated,
+	}
+
+
+func get_combat_progression() -> Dictionary:
+	return {
+		"hero_combat_xp": _hero_combat_xp,
+		"hero_combat_level": _hero_combat_level,
+		"total_creatures_defeated": _total_creatures_defeated,
+	}
+
+
+func _on_creature_loot_dropped(creature_id: String, items: Dictionary, gold: int, xp: int) -> void:
+	_total_creatures_defeated += 1
+	var species_id: String = ""
+	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop):
+		var units_v: Variant = _combat_ecology_loop.get("_unit_state")
+		if units_v is Dictionary and (units_v as Dictionary).has(creature_id):
+			var urec: Dictionary = (units_v as Dictionary)[creature_id] as Dictionary
+			species_id = str(urec.get("species_id", ""))
+	if xp > 0:
+		award_combat_xp(xp, "creature_defeat:" + creature_id)
+	var soc: Variant = _peer(&"world_society")
+	if soc != null and soc.has_method("notify_gameplay_event"):
+		soc.call("notify_gameplay_event", "creature_killed", {
+			"creature_id": creature_id,
+			"species_id": species_id,
+			"items": items.duplicate(true),
+			"gold": gold,
+			"xp": xp,
+		})
+	var w: Variant = _world()
+	if w != null:
+		w.call("_refresh_hud_panels")
+	if _context != null:
+		_context.emit_domain_event(&"combat.creature_defeated", {
+			"creature_id": creature_id,
+			"species_id": species_id,
+			"items": items.duplicate(true),
+			"gold": gold,
+			"xp": xp,
+			"total_defeated": _total_creatures_defeated,
+		}, _last_tick)
+
+
 func _on_player_defense_resolved(result: Dictionary) -> void:
 	var w: Variant = _world()
 	var outcome: String = str(result.get("outcome", "")).strip_edges().to_lower()
-	if not (outcome in ["parry", "block", "guard_break"]):
+	if not (outcome in ["parry", "block", "guard_break", "hit", "evaded"]):
 		return
-	var pos: Vector3 = w.player.global_position + Vector3(0.0, 1.1, 0.0) if (w != null and w.player != null and is_instance_valid(w.player)) else Vector3.ZERO
-	var fwd: Vector3 = get_player_forward()
-	var seq: int = _publish_combat_action_seq({"action_kind": "defense_" + outcome, "outcome": outcome})
-	var phase: String = "parry" if outcome == "parry" else "block"
-	get_combat_feedback().play_weapon_style(seq, "sword_shield", phase, {
-		"origin": pos,
-		"world_pos": pos + fwd * 0.9,
-		"forward": fwd,
-		"element": "holy" if outcome == "parry" else "physical",
+	var pos: Vector3 = result.get(
+		"player_pos",
+		w.player.global_position if (w != null and w.player != null and is_instance_valid(w.player)) else Vector3.ZERO
+	) as Vector3
+	var chest_pos: Vector3 = pos + Vector3(0.0, 1.1, 0.0)
+	var attacker_pos: Vector3 = result.get("attacker_pos", pos + get_player_forward() * 2.0) as Vector3
+	var fwd: Vector3 = result.get("player_forward", get_player_forward()) as Vector3
+	var incoming_dir: Vector3 = (pos - attacker_pos)
+	incoming_dir.y = 0.0
+	incoming_dir = incoming_dir.normalized() if incoming_dir.length_squared() > 1e-6 else -fwd
+	var applied_dmg: float = float(result.get("damage", 0.0))
+
+	var seq: int = _publish_combat_action_seq({
+		"action_kind": "incoming_" + outcome,
+		"outcome": outcome,
+		"attacker_id": str(result.get("attacker_id", "")),
 	})
-	if outcome == "parry":
-		degrade_equipment("shield", 0.005, "shield_parry")
-		if w != null and w.hud != null and w.player != null:
-			w.hud.spawn_world_popup(pos + Vector3(0.0, 0.7, 0.0), "PERFECT PARRY!", Color(1.0, 0.92, 0.42, 1.0), 1.45, w.player.camera)
-	elif outcome == "block":
-		degrade_equipment("shield", 0.025, "shield_block")
-	elif outcome == "guard_break":
-		degrade_equipment("shield", 0.060, "shield_guard_break")
-		if w != null and w.hud != null and w.player != null:
-			w.hud.spawn_world_popup(pos + Vector3(0.0, 0.7, 0.0), "GUARD BREAK!", Color(1.0, 0.36, 0.24, 1.0), 1.35, w.player.camera)
+	var fb: CombatFeedback = get_combat_feedback()
+	var fb_res: Dictionary = fb.play_incoming_hit(seq, outcome, {
+		"attacker_id": str(result.get("attacker_id", "")),
+		"damage": applied_dmg,
+		"origin": chest_pos,
+		"world_pos": chest_pos + fwd * 0.65,
+		"forward": fwd,
+		"recoil_dir": incoming_dir,
+		"element": str(result.get("attack_element", "parry" if outcome == "parry" else "physical")),
+	})
+	if outcome in ["parry", "block", "guard_break"]:
+		var phase: String = "parry" if outcome == "parry" else "block"
+		fb.play_weapon_style(seq, "sword_shield", phase, {
+			"origin": chest_pos,
+			"world_pos": chest_pos + fwd * 0.9,
+			"forward": fwd,
+			"element": "holy" if outcome == "parry" else "physical",
+		})
+	if w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("trigger_impact_hitstop"):
+		var hs_dur: float = 0.075 if outcome == "parry" else (0.065 if outcome == "guard_break" else (0.045 if outcome == "hit" else 0.035))
+		if outcome != "evaded":
+			w.player.call("trigger_impact_hitstop", hs_dur, 0.28 if outcome in ["hit", "guard_break"] else 0.18, 2.8, incoming_dir)
+
+	var wear_events: Array[Dictionary] = []
+	match outcome:
+		"parry":
+			wear_events.append(degrade_equipment("shield", 0.005, "shield_parry"))
+			if w != null and w.hud != null and w.player != null:
+				w.hud.spawn_world_popup(chest_pos + Vector3(0.0, 0.7, 0.0), "PERFECT PARRY!", Color(1.0, 0.92, 0.42, 1.0), 1.45, w.player.camera)
+		"block":
+			wear_events.append(degrade_equipment("shield", 0.025, "shield_block"))
+		"guard_break":
+			wear_events.append(degrade_equipment("shield", 0.060, "shield_guard_break"))
+			wear_events.append(degrade_equipment("armor", 0.020, "guard_break_impact"))
+			if w != null and w.hud != null and w.player != null:
+				w.hud.spawn_world_popup(chest_pos + Vector3(0.0, 0.7, 0.0), "GUARD BREAK!", Color(1.0, 0.36, 0.24, 1.0), 1.35, w.player.camera)
+		"hit":
+			wear_events.append(degrade_equipment("armor", 0.022, "incoming_enemy_hit"))
+			wear_events.append(degrade_equipment("garment", 0.008, "incoming_enemy_hit"))
+			if w != null and w.hud != null and w.player != null and applied_dmg > 0.0:
+				w.hud.spawn_world_popup(chest_pos + Vector3(0.0, 0.65, 0.0), "-%d" % roundi(applied_dmg), Color(1.0, 0.28, 0.22, 1.0), 1.20, w.player.camera)
+
+	var status_results: Array[Dictionary] = []
+	for tag_key: String in ["status_tag", "secondary_status_tag"]:
+		var st_tag: String = str(result.get(tag_key, "")).strip_edges().to_lower()
+		if st_tag.is_empty():
+			continue
+		var ch_res: Dictionary = resolve_channel_interaction(_player_physical_state, "living_actor", "on_hit", st_tag, true)
+		status_results.append(ch_res)
+		fb.notify_status_proc(st_tag, "player", chest_pos)
+
+	_last_incoming_hit_report = result.duplicate(true)
+	_last_incoming_hit_report["action_seq"] = seq
+	_last_incoming_hit_report["feedback"] = fb_res
+	_last_incoming_hit_report["wear"] = wear_events
+	_last_incoming_hit_report["status_results"] = status_results
+	if _context != null:
+		_context.emit_domain_event(&"combat.player_incoming_hit", {
+			"attacker_id": str(result.get("attacker_id", "")),
+			"outcome": outcome,
+			"damage": applied_dmg,
+			"status_count": status_results.size(),
+			"wear_count": wear_events.size(),
+		}, _last_tick)
 
 
 func dispatch_weapon_action_feedback(
@@ -730,14 +947,13 @@ func present_vessel_thermal_signal(sig: Dictionary, delta: float = 0.0) -> Dicti
 		var vp: Variant = (w as Object).get("vfx_pool")
 		if vp is Node and is_instance_valid(vp):
 			vfx_host = vp as Node
-	if bool(sig.get("active", false)):
-		_last_vessel_vfx_frame = Engine.get_process_frames()
+	_last_vessel_vfx_frame = Engine.get_process_frames()
 	return get_status_vfx_presenter().present_vessel_thermal_signal(sig, vfx_host, delta)
 
 
 func sync_vessel_thermal_vfx(delta: float, ambient_temp_c: float = NAN) -> Dictionary:
 	var frame_id: int = Engine.get_process_frames()
-	if frame_id > 0 and frame_id == _last_vessel_vfx_frame and delta <= 0.25:
+	if is_nan(ambient_temp_c) and frame_id > 0 and frame_id == _last_vessel_vfx_frame and delta <= 0.25:
 		return _last_vessel_vfx_stats.duplicate(true)
 	var interaction_svc: Variant = _peer(&"world_interaction")
 	if interaction_svc == null or not interaction_svc.has_method("get_vessel_fill_spine"):
@@ -2217,18 +2433,28 @@ func step_combat_and_focus_fx(delta: float) -> void:
 		var draw_frac: float = clampf(_slot9_bow_draw_s / 0.85, 0.0, 1.0)
 		if w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("set_bow_draw_feel"):
 			w.player.call("set_bow_draw_feel", draw_frac, _slot9_bow_full_hold_s)
+			_bow_draw_feel_active = true
 	elif _slot9_bow_aiming:
 		if w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("set_bow_draw_feel"):
 			w.player.call("set_bow_draw_feel", 0.55, 0.0)
-	elif _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("get_weapon_action_state"):
-		var was_v: Variant = _combat_ecology_loop.call("get_weapon_action_state")
-		if was_v is Dictionary and w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("set_bow_draw_feel"):
-			var was: Dictionary = was_v as Dictionary
-			if bool(was.get("drawing", false)):
-				w.player.call("set_bow_draw_feel", float(was.get("charge", 0.0)), 0.0)
-			elif bool(was.get("aim_held", false)):
-				w.player.call("set_bow_draw_feel", 0.50, 0.0)
-			else:
+			_bow_draw_feel_active = true
+	elif _active_hotbar_slot == 9 or _bow_draw_feel_active:
+		var loop_drawing: bool = false
+		if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("get_weapon_action_state"):
+			var was_v: Variant = _combat_ecology_loop.call("get_weapon_action_state")
+			if was_v is Dictionary and w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("set_bow_draw_feel"):
+				var was: Dictionary = was_v as Dictionary
+				if bool(was.get("drawing", false)):
+					w.player.call("set_bow_draw_feel", float(was.get("charge", 0.0)), 0.0)
+					loop_drawing = true
+					_bow_draw_feel_active = true
+				elif bool(was.get("aim_held", false)):
+					w.player.call("set_bow_draw_feel", 0.50, 0.0)
+					loop_drawing = true
+					_bow_draw_feel_active = true
+		if not loop_drawing and _bow_draw_feel_active:
+			_bow_draw_feel_active = false
+			if w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("set_bow_draw_feel"):
 				w.player.call("set_bow_draw_feel", 0.0, 0.0)
 
 	var use_legacy_fallback: bool = (w == null or w.vfx_pool == null or not is_instance_valid(w.vfx_pool))
@@ -2262,29 +2488,33 @@ func step_combat_and_focus_fx(delta: float) -> void:
 		_focus_highlight_ring.rotate_y(delta * 1.4)
 
 	if w != null:
-		for door_id: Variant in w._interactive_doors.keys():
-			var drec: Dictionary = w._interactive_doors[door_id] as Dictionary
-			var pnode: Variant = drec.get("pivot", null)
-			if typeof(pnode) == TYPE_OBJECT and is_instance_valid(pnode) and pnode is Node3D:
-				var cur_a: float = float(drec["current_angle_rad"])
-				var tgt_a: float = float(drec["target_angle_rad"])
-				if absf(cur_a - tgt_a) > 0.002:
-					cur_a = lerpf(cur_a, tgt_a, clampf(delta * 8.5, 0.0, 1.0))
-					drec["current_angle_rad"] = cur_a
-					(pnode as Node3D).rotation.y = cur_a
-					w._interactive_doors[door_id] = drec
+		if not w._interactive_doors.is_empty():
+			for door_id: Variant in w._interactive_doors:
+				var drec: Dictionary = w._interactive_doors[door_id] as Dictionary
+				var pnode: Variant = drec.get("pivot", null)
+				if typeof(pnode) == TYPE_OBJECT and is_instance_valid(pnode) and pnode is Node3D:
+					var cur_a: float = float(drec["current_angle_rad"])
+					var tgt_a: float = float(drec["target_angle_rad"])
+					if absf(cur_a - tgt_a) > 0.002:
+						cur_a = lerpf(cur_a, tgt_a, clampf(delta * 8.5, 0.0, 1.0))
+						drec["current_angle_rad"] = cur_a
+						(pnode as Node3D).rotation.y = cur_a
+						w._interactive_doors[door_id] = drec
 
-		for chest_id: Variant in w._interactive_chests.keys():
-			var crec: Dictionary = w._interactive_chests[chest_id] as Dictionary
-			var cnode: Variant = crec.get("node", null)
-			if cnode is Node3D and is_instance_valid(cnode):
+		if not w._interactive_chests.is_empty():
+			for chest_id: Variant in w._interactive_chests:
+				var crec: Dictionary = w._interactive_chests[chest_id] as Dictionary
+				if not bool(crec.get("opened", false)):
+					continue
 				var open_p: float = float(crec.get("open_progress", 0.0))
-				if bool(crec.get("opened", false)) and open_p < 1.0:
-					open_p = minf(1.0, open_p + delta * 5.0)
-					crec["open_progress"] = open_p
-					var pop_y: float = 1.0 + sin(open_p * PI) * 0.16
-					(cnode as Node3D).scale = Vector3(1.0 + open_p * 0.04, pop_y, 1.0 + open_p * 0.04)
-					w._interactive_chests[chest_id] = crec
+				if open_p < 1.0:
+					var cnode: Variant = crec.get("node", null)
+					if cnode is Node3D and is_instance_valid(cnode):
+						open_p = minf(1.0, open_p + delta * 5.0)
+						crec["open_progress"] = open_p
+						var pop_y: float = 1.0 + sin(open_p * PI) * 0.16
+						(cnode as Node3D).scale = Vector3(1.0 + open_p * 0.04, pop_y, 1.0 + open_p * 0.04)
+						w._interactive_chests[chest_id] = crec
 
 
 func apply_player_buff(buff_id: String, label: String, duration_s: float, color: Color) -> void:
@@ -2292,11 +2522,11 @@ func apply_player_buff(buff_id: String, label: String, duration_s: float, color:
 
 
 func _step_status_dots(delta: float) -> void:
-	if delta <= 0.0:
+	if delta <= 0.0 or _unified_statuses.is_empty():
 		return
 	var w: Variant = _world()
 	var has_player: bool = w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("apply_damage")
-	for sid_v: Variant in _unified_statuses.keys():
+	for sid_v: Variant in _unified_statuses:
 		var sid: String = str(sid_v)
 		var def: Dictionary = _status_defs_by_id.get(sid, {}) as Dictionary
 		var tick_effects: Array = def.get("tick_effects", []) as Array
@@ -2327,10 +2557,10 @@ func update_environment_and_buffs(delta: float) -> void:
 	if w == null:
 		return
 	_ensure_status_schemas_indexed()
-	if delta > 0.0:
+	if delta > 0.0 and not _unified_statuses.is_empty():
 		_step_status_dots(delta)
 		var expired: Array[String] = []
-		for bid_raw: Variant in _unified_statuses.keys():
+		for bid_raw: Variant in _unified_statuses:
 			var bid: String = str(bid_raw)
 			var b: Dictionary = _unified_statuses[bid] as Dictionary
 			var rem: float = float(b.get("remaining_s", -1.0))
@@ -2659,6 +2889,7 @@ func _cancel_slot9_bow_draw() -> void:
 	_slot9_bow_draw_s = 0.0
 	_slot9_bow_full_hold_s = 0.0
 	_slot9_bow_aiming = false
+	_bow_draw_feel_active = false
 	var w: Variant = _world()
 	if w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("set_bow_draw_feel"):
 		w.player.call("set_bow_draw_feel", 0.0, 0.0)
@@ -2758,7 +2989,8 @@ func trigger_primary_action() -> Dictionary:
 				w.player.trigger_viewmodel_action(vm_verb)
 			if w.player != null:
 				w.player.start_attack_recovery(0.24 if is_finisher else 0.19)
-			var base_dmg: float = 28.0 * (1.0 + float(_weapon_bonus_pct) * 0.01) * (1.28 if is_finisher else 1.0)
+			var w_dur_scale: float = WeaponCombatScript.weapon_durability_damage_scale(get_equipment_durability("weapon"))
+			var base_dmg: float = 28.0 * (1.0 + float(_weapon_bonus_pct) * 0.01) * (1.28 if is_finisher else 1.0) * w_dur_scale
 			if w.player != null and w.player.is_turn_based_mode():
 				base_dmg *= 1.15
 			var active_combat_set: String = "1h_sword"
@@ -2782,17 +3014,37 @@ func trigger_primary_action() -> Dictionary:
 				"combo_step": _slot1_combo_step,
 				"is_finisher": is_finisher,
 			})
-			var dealt: Dictionary = apply_elemental_hit(origin, forward, base_dmg, "physical")
-			if _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop):
+			var in_dungeon_now: bool = (
+				w._dungeon_delve != null
+				and is_instance_valid(w._dungeon_delve)
+				and w._dungeon_delve.has_method("is_in_dungeon")
+				and bool(w._dungeon_delve.call("is_in_dungeon"))
+			)
+			var dealt: Dictionary = {"hit": false, "hit_count": 0, "hits": [], "defeated_ids": [], "reactions": []}
+			if not in_dungeon_now and _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop):
 				var ce_sw: Variant = null
 				if _combat_ecology_loop.has_method("perform_weapon_attack"):
 					ce_sw = _combat_ecology_loop.call("perform_weapon_attack", origin, forward, w.player, w._hero_avatar_rig_v2)
 				elif _combat_ecology_loop.has_method("perform_sword_combo"):
 					ce_sw = _combat_ecology_loop.call("perform_sword_combo", origin, forward, w.player)
 				if ce_sw is Dictionary:
-					dealt["combat_ecology_combo"] = ce_sw
-					active_combat_set = str((ce_sw as Dictionary).get("combat_set_id", active_combat_set))
-					active_weapon_cls = str((ce_sw as Dictionary).get("weapon_class", active_weapon_cls))
+					var ce_d: Dictionary = ce_sw as Dictionary
+					dealt["combat_ecology_combo"] = ce_d
+					dealt["hit_count"] = int(ce_d.get("hit_count", 0))
+					dealt["hit"] = int(dealt["hit_count"]) > 0
+					dealt["hits"] = ce_d.get("hits", [])
+					dealt["defeated_ids"] = ce_d.get("defeated_ids", [])
+					dealt["reactions"] = ce_d.get("reactions", [])
+					dealt["loot_events"] = ce_d.get("loot_events", [])
+					active_combat_set = str(ce_d.get("combat_set_id", active_combat_set))
+					active_weapon_cls = str(ce_d.get("weapon_class", active_weapon_cls))
+				if not bool(dealt.get("hit", false)) and not _fallback_creatures.is_empty():
+					var fb_hit: Dictionary = apply_elemental_hit(origin, forward, base_dmg, "physical")
+					if bool(fb_hit.get("hit", false)):
+						fb_hit["combat_ecology_combo"] = dealt.get("combat_ecology_combo", {})
+						dealt = fb_hit
+			else:
+				dealt = apply_elemental_hit(origin, forward, base_dmg, "physical")
 			var impact_pos_s1: Vector3 = _resolve_weapon_contact_pos(origin, forward, dealt, 2.1)
 			var dest_res: Dictionary = apply_destruction_impact(impact_pos_s1, 1.9, base_dmg, "physical")
 			var did_hit: bool = bool(dealt.get("hit", false)) or int(dest_res.get("hit_count", 0)) > 0
@@ -2932,8 +3184,11 @@ func trigger_primary_release() -> Dictionary:
 func trigger_alternate_release() -> Dictionary:
 	if is_instance_valid(_hunt) and _hunt.active():
 		return _hunt.action("alternate_release")
+	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("set_guard_stance"):
+		_combat_ecology_loop.call("set_guard_stance", false)
 	if _slot9_bow_aiming:
 		_slot9_bow_aiming = false
+		_bow_draw_feel_active = false
 		var w: Variant = _world()
 		if not _slot9_bow_drawing and w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("set_bow_draw_feel"):
 			w.player.call("set_bow_draw_feel", 0.0, 0.0)
@@ -3020,6 +3275,8 @@ func trigger_alternate_action() -> Dictionary:
 	match _active_hotbar_slot:
 		1:
 			var guard_seq: int = _publish_combat_action_seq({"action_kind": "guard", "style_id": "sword_shield"})
+			if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("set_guard_stance"):
+				_combat_ecology_loop.call("set_guard_stance", true)
 			get_combat_feedback().play_weapon_style(guard_seq, "sword_shield", "parry", {
 				"origin": origin, "forward": forward, "world_pos": origin + forward * 1.1,
 			})
@@ -3060,11 +3317,11 @@ func trigger_alternate_action() -> Dictionary:
 			return trigger_primary_action()
 
 
-func _invoke_ecology_cast_staff(school_id: String, origin: Vector3, forward: Vector3, player_node: Node, cast_meta: Dictionary) -> void:
+func _invoke_ecology_cast_staff(school_id: String, origin: Vector3, forward: Vector3, player_node: Node, cast_meta: Dictionary) -> Dictionary:
 	if not _using_v04_combat_ecology or _combat_ecology_loop == null or not is_instance_valid(_combat_ecology_loop):
-		return
+		return {}
 	if not _combat_ecology_loop.has_method("cast_elemental_staff"):
-		return
+		return {}
 	if not _ecology_cast_sig_checked:
 		_ecology_cast_sig_checked = true
 		_ecology_cast_origin_first = false
@@ -3076,13 +3333,60 @@ func _invoke_ecology_cast_staff(school_id: String, origin: Vector3, forward: Vec
 					if arg0_type == TYPE_VECTOR3 or arg0_type == TYPE_NIL:
 						_ecology_cast_origin_first = true
 				break
+	var res_v: Variant = null
 	if _ecology_cast_origin_first:
 		var meta_copy: Dictionary = cast_meta.duplicate()
 		if player_node != null and is_instance_valid(player_node):
 			meta_copy["player_node"] = player_node
-		_combat_ecology_loop.call("cast_elemental_staff", origin, forward, school_id, meta_copy)
+		res_v = _combat_ecology_loop.call("cast_elemental_staff", origin, forward, school_id, meta_copy)
 	else:
-		_combat_ecology_loop.call("cast_elemental_staff", school_id, origin, forward, player_node)
+		res_v = _combat_ecology_loop.call("cast_elemental_staff", school_id, origin, forward, player_node)
+	return res_v as Dictionary if (res_v is Dictionary) else {}
+
+
+func _is_in_dungeon_now(w: Variant) -> bool:
+	return (
+		w != null
+		and w._dungeon_delve != null
+		and is_instance_valid(w._dungeon_delve)
+		and w._dungeon_delve.has_method("is_in_dungeon")
+		and bool(w._dungeon_delve.call("is_in_dungeon"))
+	)
+
+
+func _resolve_single_spine_spell_hit(
+	w: Variant,
+	school_id: String,
+	dmg: float,
+	origin: Vector3,
+	forward: Vector3,
+	target_pt: Vector3,
+	delivery_actor: String
+) -> Dictionary:
+	var seq: int = _dispatch_spell_3stage(school_id, origin, forward, target_pt, false, [])
+	var hit_res: Dictionary = {}
+	if not _is_in_dungeon_now(w) and _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop):
+		var ce_res: Dictionary = _invoke_ecology_cast_staff(school_id, origin, forward, w.player, {
+			"action_seq": seq,
+			"school_id": school_id,
+			"delivery_actor": delivery_actor,
+			"cast_point": target_pt,
+			"hit_point": target_pt,
+			"presentation_handled": true,
+		})
+		var h_cnt: int = int(ce_res.get("hit_count", 0))
+		hit_res = ce_res.duplicate(true)
+		hit_res["hit"] = h_cnt > 0
+		hit_res["reactions"] = ce_res.get("synergies", []) as Array
+		if not bool(hit_res["hit"]) and not _fallback_creatures.is_empty():
+			var fb_res: Dictionary = apply_elemental_hit(origin, forward, dmg, "ice" if school_id == "frost" else school_id)
+			if bool(fb_res.get("hit", false)):
+				hit_res = fb_res
+	else:
+		hit_res = apply_elemental_hit(origin, forward, dmg, "ice" if school_id == "frost" else school_id)
+	hit_res["action_seq"] = seq
+	degrade_equipment("weapon", 0.006, "spell_cast:" + school_id)
+	return hit_res
 
 
 func _dispatch_spell_3stage(
@@ -3173,18 +3477,9 @@ func cast_spell_school(
 	elif norm == "holy" and w.player != null:
 		apply_player_healing(6.0, 4.0)
 
-	var hit_res: Dictionary = apply_elemental_hit(origin, forward, dmg, norm)
+	var hit_res: Dictionary = _resolve_single_spine_spell_hit(w, norm, dmg, origin, forward, target_pt, str(prof.get("delivery_actor", "spell_orb")))
 	var did_hit: bool = bool(hit_res.get("hit", false))
-	var reactions: Array = hit_res.get("reactions", []) as Array
-	var seq: int = _dispatch_spell_3stage(norm, origin, forward, target_pt, did_hit, reactions)
-	_invoke_ecology_cast_staff(norm, origin, forward, w.player, {
-		"action_seq": seq,
-		"school_id": norm,
-		"delivery_actor": str(prof.get("delivery_actor", "spell_orb")),
-		"cast_point": target_pt,
-		"hit_point": target_pt,
-		"presentation_handled": true,
-	})
+	var seq: int = int(hit_res.get("action_seq", _command_seq))
 	w.call("submit_runtime_command", "cast_spell", {
 		"element": norm,
 		"school": norm,
@@ -3204,6 +3499,9 @@ func cast_spell_school(
 		"action_seq": seq,
 		"delivery_actor": str(prof.get("delivery_actor", "spell_orb")),
 		"hit": did_hit,
+		"hits": hit_res.get("hits", []),
+		"synergies": hit_res.get("synergies", hit_res.get("reactions", [])),
+		"defeated_ids": hit_res.get("defeated_ids", []),
 	}
 
 
@@ -3247,11 +3545,8 @@ func cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> 
 	extinguished += int(dest_w.get("quenched_cells", 0))
 	if extinguished > 0:
 		w.call("_play_sfx", "steam_hiss", hit_point)
-	var hit_res: Dictionary = apply_elemental_hit(origin, forward, 20.0, "water")
-	var seq: int = _dispatch_spell_3stage("water", origin, forward, hit_point, bool(hit_res.get("hit", false)), hit_res.get("reactions", []) as Array)
-	_invoke_ecology_cast_staff("water", origin, forward, w.player, {
-		"action_seq": seq, "school_id": "water", "delivery_actor": "spell_orb", "cast_point": hit_point, "hit_point": hit_point, "presentation_handled": true,
-	})
+	var hit_res: Dictionary = _resolve_single_spine_spell_hit(w, "water", 20.0, origin, forward, hit_point, "spell_orb")
+	var seq: int = int(hit_res.get("action_seq", _command_seq))
 	w.call("submit_runtime_command", "cast_spell", {
 		"element": "water",
 		"school": "water",
@@ -3265,7 +3560,18 @@ func cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> 
 	})
 	if w.hud != null:
 		w.hud.push_log("施放 [涌泉水术]: 水压冲击生效%s。" % (" (扑灭明火并升起蒸汽!)" if extinguished > 0 else ""), "action")
-	return {"ok": true, "element": "water", "school_id": "water", "action_seq": seq, "spell_ledger_ok": spell_ok, "extinguished": extinguished}
+	return {
+		"ok": true,
+		"element": "water",
+		"school_id": "water",
+		"action_seq": seq,
+		"spell_ledger_ok": spell_ok,
+		"extinguished": extinguished,
+		"hit": bool(hit_res.get("hit", false)),
+		"hits": hit_res.get("hits", []),
+		"synergies": hit_res.get("synergies", hit_res.get("reactions", [])),
+		"defeated_ids": hit_res.get("defeated_ids", []),
+	}
 
 
 func cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Dictionary:
@@ -3297,11 +3603,8 @@ func cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> D
 		var s_f: Dictionary = w._terrain_streamer.call("sample_biome_and_height", hit_point) as Dictionary
 		if not bool(s_f.get("in_capital_bounds", true)):
 			w.call("apply_terrain_crater_edit", hit_point, 2.5, -0.40)
-	var hit_res: Dictionary = apply_elemental_hit(origin, forward, 30.0, "fire")
-	var seq: int = _dispatch_spell_3stage("fire", origin, forward, hit_point, bool(hit_res.get("hit", false)), hit_res.get("reactions", []) as Array)
-	_invoke_ecology_cast_staff("fire", origin, forward, w.player, {
-		"action_seq": seq, "school_id": "fire", "delivery_actor": "spell_orb", "cast_point": hit_point, "hit_point": hit_point, "presentation_handled": true,
-	})
+	var hit_res: Dictionary = _resolve_single_spine_spell_hit(w, "fire", 30.0, origin, forward, hit_point, "spell_orb")
+	var seq: int = int(hit_res.get("action_seq", _command_seq))
 	w.call("submit_runtime_command", "cast_spell", {
 		"element": "fire",
 		"school": "fire",
@@ -3315,7 +3618,17 @@ func cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> D
 	})
 	if w.hud != null:
 		w.hud.push_log("施放 [烬焰火术]: 高温灼烧%s。" % (" (点燃火盆与3D火势并升起热羽流!)" if ignited > 0 else ""), "action")
-	return {"ok": true, "element": "fire", "school_id": "fire", "action_seq": seq, "ignited": ignited}
+	return {
+		"ok": true,
+		"element": "fire",
+		"school_id": "fire",
+		"action_seq": seq,
+		"ignited": ignited,
+		"hit": bool(hit_res.get("hit", false)),
+		"hits": hit_res.get("hits", []),
+		"synergies": hit_res.get("synergies", hit_res.get("reactions", [])),
+		"defeated_ids": hit_res.get("defeated_ids", []),
+	}
 
 
 func cast_ice_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Dictionary:
@@ -3347,13 +3660,10 @@ func cast_ice_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Di
 		var q_ice: Dictionary = _destruction_fire.call("quench_at", hit_point, 4.2, 6.0, "ice_spell") as Dictionary
 		cooled += int(q_ice.get("quenched_count", 0))
 	apply_destruction_impact(hit_point, 2.6, 24.0, "ice")
-	var hit_res: Dictionary = apply_elemental_hit(origin, forward, 24.0, "ice")
+	var hit_res: Dictionary = _resolve_single_spine_spell_hit(w, "frost", 24.0, origin, forward, hit_point, "spell_orb_faceted")
 	if cooled > 0 or bool(hit_res.get("hit", false)):
 		w.call("_play_sfx", "ice_shatter", hit_point)
-	var seq: int = _dispatch_spell_3stage("frost", origin, forward, hit_point, bool(hit_res.get("hit", false)), hit_res.get("reactions", []) as Array)
-	_invoke_ecology_cast_staff("frost", origin, forward, w.player, {
-		"action_seq": seq, "school_id": "frost", "delivery_actor": "spell_orb_faceted", "cast_point": hit_point, "hit_point": hit_point, "presentation_handled": true,
-	})
+	var seq: int = int(hit_res.get("action_seq", _command_seq))
 	w.call("submit_runtime_command", "cast_spell", {
 		"element": "ice",
 		"school": "frost",
@@ -3367,7 +3677,17 @@ func cast_ice_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Di
 	})
 	if w.hud != null:
 		w.hud.push_log("施放 [霜晶冰术]: 霜冻相变与减速生效。", "action")
-	return {"ok": true, "element": "ice", "school_id": "frost", "action_seq": seq, "cooled": cooled}
+	return {
+		"ok": true,
+		"element": "ice",
+		"school_id": "frost",
+		"action_seq": seq,
+		"cooled": cooled,
+		"hit": bool(hit_res.get("hit", false)),
+		"hits": hit_res.get("hits", []),
+		"synergies": hit_res.get("synergies", hit_res.get("reactions", [])),
+		"defeated_ids": hit_res.get("defeated_ids", []),
+	}
 
 
 func check_water_on_braziers(center: Vector3, radius: float) -> int:
@@ -3448,13 +3768,36 @@ func apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, eleme
 				if w.hud != null:
 					w.hud.spawn_world_popup(mpos + Vector3(0.0, 1.4, 0.0), "-%d" % int(round(damage)), color_for_element(element), 1.15, cam)
 				var defeated: bool = false
+				var delve_res: Dictionary = {}
 				if next_hp_m <= 0.0 and w._dungeon_delve.has_method("defeat_dungeon_monster"):
-					w._dungeon_delve.call("defeat_dungeon_monster", str(m.get("id", "")))
+					var raw_delve: Variant = w._dungeon_delve.call("defeat_dungeon_monster", str(m.get("id", "")))
+					if raw_delve is Dictionary:
+						delve_res = raw_delve as Dictionary
 					defeated = true
-					w._inventory["copper"] = int(w._inventory.get("copper", 0)) + 25
+					var is_boss_m: bool = bool(delve_res.get("was_boss", m.get("is_boss", false)))
+					var gold_d: int = 80 if is_boss_m else 25
+					var xp_d: int = 120 if is_boss_m else 35
+					w._inventory["copper"] = int(w._inventory.get("copper", 0)) + gold_d
+					w._inventory["monster_fang"] = int(w._inventory.get("monster_fang", 0)) + (2 if is_boss_m else 1)
+					w._inventory["ember_shards"] = int(w._inventory.get("ember_shards", 0)) + (2 if is_boss_m else 1)
+					_total_creatures_defeated += 1
+					award_combat_xp(xp_d, "dungeon_monster:" + str(m.get("id", "")))
+					var soc_d: Variant = _peer(&"world_society")
+					if soc_d != null and soc_d.has_method("notify_gameplay_event"):
+						soc_d.call("notify_gameplay_event", "dungeon_monster_defeated", {
+							"monster_id": str(m.get("id", "")),
+							"was_boss": is_boss_m,
+							"floor_cleared": bool(delve_res.get("floor_cleared", false)),
+							"settlement": delve_res.get("settlement", {}),
+						})
+						if bool(delve_res.get("floor_cleared", false)):
+							soc_d.call("notify_gameplay_event", "dungeon_floor_cleared", {
+								"floor_index": int(w._dungeon_delve.call("get_current_floor")) if w._dungeon_delve.has_method("get_current_floor") else 1,
+								"settlement": delve_res.get("settlement", {}),
+							})
 					w.call("_play_sfx", "coin_clink", mpos)
 					w.call("_refresh_hud_panels")
-				return {"hit": true, "target_id": str(m.get("id", "")), "contact_pos": mpos + Vector3(0.0, 1.1, 0.0), "damage": damage, "element": element, "defeated": defeated}
+				return {"hit": true, "target_id": str(m.get("id", "")), "contact_pos": mpos + Vector3(0.0, 1.1, 0.0), "damage": damage, "element": element, "defeated": defeated, "delve_result": delve_res}
 
 	if w._npc_ecology != null and is_instance_valid(w._npc_ecology) and w._npc_ecology.has_method("apply_player_attack"):
 		var res: Variant = w._npc_ecology.call("apply_player_attack", origin, forward, damage, element)
@@ -3463,7 +3806,6 @@ func apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, eleme
 			var did_hit: bool = bool(rdict.get("hit", false)) or int(rdict.get("hit_count", 0)) > 0
 			rdict["hit"] = did_hit
 			if did_hit:
-				w.call("_complete_quest", "q_wilds_hunt")
 				var reactions: Array = rdict.get("reactions", []) as Array
 				var has_reaction: bool = not reactions.is_empty()
 				w.call("_play_sfx", "hit_crit" if has_reaction else "hit_impact", origin + forward * 2.5)
@@ -3485,6 +3827,23 @@ func apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, eleme
 									if ecn is Node3D and is_instance_valid(ecn):
 										w.vfx_pool.call("flash_target_hit", ecn as Node3D, color_for_element(element), 0.09)
 									break
+				var drops: Array = rdict.get("loot_drops", []) as Array
+				for drop_raw: Variant in drops:
+					if drop_raw is Dictionary:
+						var drop_d: Dictionary = drop_raw as Dictionary
+						var d_gold: int = int(drop_d.get("gold_drop", 15))
+						var d_xp: int = int(drop_d.get("xp_reward", 25))
+						var d_items: Dictionary = {}
+						for li_v: Variant in (drop_d.get("loot_items", []) as Array):
+							var li_s: String = str(li_v).strip_edges()
+							if not li_s.is_empty():
+								d_items[li_s] = int(d_items.get(li_s, 0)) + 1
+								w._inventory[li_s] = int(w._inventory.get(li_s, 0)) + 1
+						if d_items.is_empty():
+							d_items["monster_fang"] = 1
+							w._inventory["monster_fang"] = int(w._inventory.get("monster_fang", 0)) + 1
+						w._inventory["copper"] = int(w._inventory.get("copper", 0)) + d_gold
+						_on_creature_loot_dropped(str(drop_d.get("creature_id", "")), d_items, d_gold, d_xp)
 				spawn_combat_hit_popups_from_ecology(rdict, origin + forward * 2.8, cam)
 			return rdict
 
@@ -3538,7 +3897,8 @@ func apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, eleme
 	if next_hp <= 0.0:
 		target["hp"] = float(target["max_hp"])
 		w._inventory["copper"] = int(w._inventory.get("copper", 0)) + 15
-		w.call("_complete_quest", "q_wilds_hunt")
+		w._inventory["monster_fang"] = int(w._inventory.get("monster_fang", 0)) + 1
+		_on_creature_loot_dropped(str(target["id"]), {"monster_fang": 1}, 15, 25)
 		if w.hud != null:
 			w.hud.spawn_world_popup(hit_pos + Vector3(0.0, 0.8, 0.0), "+15g", Color(1.0, 0.88, 0.34, 1.0), 1.1, cam)
 			w.hud.push_log("击败 %s%s! 缴获 15 铜币, 目标已在荒野重生。" % [str(target["name"]), combo_note], "action")
@@ -3797,6 +4157,8 @@ func cleanup_combat_runtime() -> void:
 	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop):
 		if _combat_ecology_loop.has_signal("player_defense_resolved") and _combat_ecology_loop.is_connected("player_defense_resolved", _on_player_defense_resolved):
 			_combat_ecology_loop.disconnect("player_defense_resolved", _on_player_defense_resolved)
+		if _combat_ecology_loop.has_signal("loot_dropped") and _combat_ecology_loop.is_connected("loot_dropped", _on_creature_loot_dropped):
+			_combat_ecology_loop.disconnect("loot_dropped", _on_creature_loot_dropped)
 		if _combat_ecology_loop.has_method("detach_and_cleanup"):
 			_combat_ecology_loop.call("detach_and_cleanup")
 	_combat_ecology_loop = null
@@ -3818,6 +4180,8 @@ func cleanup_combat_runtime() -> void:
 			_combat_feedback.feedback_dispatched.disconnect(_on_combat_feedback_dispatched)
 		if _combat_feedback.elemental_feedback.is_connected(_on_combat_elemental_feedback):
 			_combat_feedback.elemental_feedback.disconnect(_on_combat_elemental_feedback)
+		if _combat_feedback.has_signal("status_proc_feedback") and _combat_feedback.is_connected("status_proc_feedback", _on_combat_status_proc_feedback):
+			_combat_feedback.disconnect("status_proc_feedback", _on_combat_status_proc_feedback)
 		_combat_feedback.clear_state()
 	_slot1_combo_step = 0
 	_slot1_combo_timer = 0.0
@@ -3825,6 +4189,11 @@ func cleanup_combat_runtime() -> void:
 	_slot9_bow_draw_s = 0.0
 	_slot9_bow_full_hold_s = 0.0
 	_slot9_bow_aiming = false
+	_bow_draw_feel_active = false
+	_last_incoming_hit_report.clear()
+	_hero_combat_xp = 0
+	_hero_combat_level = 1
+	_total_creatures_defeated = 0
 	_last_rust_attack_tick = -999999
 	_last_rust_attack_total_ticks = 0
 	_last_dispatched_feedback.clear()
@@ -3884,6 +4253,11 @@ func _on_configure(context: WorldContext) -> Error:
 	_slot9_bow_draw_s = 0.0
 	_slot9_bow_full_hold_s = 0.0
 	_slot9_bow_aiming = false
+	_bow_draw_feel_active = false
+	_last_incoming_hit_report.clear()
+	_hero_combat_xp = 0
+	_hero_combat_level = 1
+	_total_creatures_defeated = 0
 	_last_rust_attack_tick = -999999
 	_last_rust_attack_total_ticks = 0
 	_deepwell_boss_session.clear()
@@ -3931,11 +4305,20 @@ func _on_tick_simulation(_tick: int) -> void:
 
 func _on_capture_state() -> Dictionary:
 	var serial_buffs: Dictionary = {}
+	var status_detail: Dictionary = {}
 	for sid_v: Variant in _unified_statuses.keys():
 		var sid: String = str(sid_v)
 		var rec: Dictionary = _unified_statuses[sid] as Dictionary
 		var rem_s: float = float(rec.get("remaining_s", -1.0))
 		serial_buffs[sid] = -1 if rem_s < 0.0 else maxi(1, int(round(rem_s * 20.0)))
+		status_detail[sid] = {
+			"remaining_s": -1.0 if rem_s < 0.0 else snappedf(rem_s, 0.05),
+			"duration_s": snappedf(float(rec.get("duration_s", rem_s if rem_s > 0.0 else 8.0)), 0.05),
+			"stacks": maxi(1, int(rec.get("stacks", 1))),
+			"potency": snappedf(float(rec.get("potency", 1.0)), 0.01),
+			"source": str(rec.get("source", "combat")),
+			"label": str(rec.get("label", sid)),
+		}
 	var out: Dictionary = {
 		"mode_turn_based": _mode_turn_based,
 		"lock_target_id": _lock_target_id,
@@ -3944,6 +4327,14 @@ func _on_capture_state() -> Dictionary:
 		"player_physical_state": _player_physical_state.duplicate(true),
 		"equipment_durability": _equipment_durability.duplicate(true),
 	}
+	if not status_detail.is_empty():
+		out["unified_statuses_detail"] = status_detail
+	if _hero_combat_xp > 0 or _hero_combat_level > 1 or _total_creatures_defeated > 0:
+		out["combat_progression"] = {
+			"hero_combat_xp": _hero_combat_xp,
+			"hero_combat_level": _hero_combat_level,
+			"total_creatures_defeated": _total_creatures_defeated,
+		}
 	if not _companion_stances.is_empty():
 		out["companion_stances"] = _companion_stances.duplicate(true)
 	return out
@@ -3954,16 +4345,43 @@ func _on_restore_state(data: Dictionary) -> Error:
 	_lock_target_id = str(data.get("lock_target_id", ""))
 	_unified_statuses.clear()
 	_status_dot_accum.clear()
-	var saved_buffs: Dictionary = data.get("active_buffs", {}) as Dictionary
-	for sid_v: Variant in saved_buffs.keys():
-		var sid: String = str(sid_v)
-		var ticks: int = int(saved_buffs[sid_v])
-		var dur_s: float = -1.0 if ticks < 0 else float(ticks) / 20.0
-		_upsert_unified_status(sid, dur_s, 1.0, "restore", "", Color(0, 0, 0, 0))
+	var saved_detail_v: Variant = data.get("unified_statuses_detail", null)
+	if saved_detail_v is Dictionary and not (saved_detail_v as Dictionary).is_empty():
+		var saved_detail: Dictionary = saved_detail_v as Dictionary
+		for sid_v: Variant in saved_detail.keys():
+			var sid: String = str(sid_v)
+			var sd: Dictionary = saved_detail[sid_v] as Dictionary
+			var rem_s: float = float(sd.get("remaining_s", -1.0))
+			var pot: float = float(sd.get("potency", 1.0))
+			var src: String = str(sd.get("source", "restore"))
+			var lbl: String = str(sd.get("label", ""))
+			var stacks: int = maxi(1, int(sd.get("stacks", 1)))
+			var ent: Dictionary = _upsert_unified_status(sid, rem_s, pot, src, lbl, Color(0, 0, 0, 0))
+			ent["stacks"] = stacks
+			ent["duration_s"] = float(sd.get("duration_s", ent.get("duration_s", 8.0)))
+			_unified_statuses[sid] = ent
+	else:
+		var saved_buffs: Dictionary = data.get("active_buffs", {}) as Dictionary
+		for sid_v: Variant in saved_buffs.keys():
+			var sid: String = str(sid_v)
+			var ticks: int = int(saved_buffs[sid_v])
+			var dur_s: float = -1.0 if ticks < 0 else float(ticks) / 20.0
+			var lbl_fb: String = ("Blade Quenched +%d%%" % _weapon_bonus_pct) if (sid == "blade_quenched" and ticks < 0) else ""
+			_upsert_unified_status(sid, dur_s, 1.0, "restore", lbl_fb, Color(0, 0, 0, 0))
 	if data.has("player_physical_state") and data["player_physical_state"] is Dictionary:
 		_player_physical_state = (data["player_physical_state"] as Dictionary).duplicate(true)
 	if data.has("equipment_durability") and data["equipment_durability"] is Dictionary:
 		_equipment_durability = (data["equipment_durability"] as Dictionary).duplicate(true)
+	var prog_v: Variant = data.get("combat_progression", null)
+	if prog_v is Dictionary:
+		var pd: Dictionary = prog_v as Dictionary
+		_hero_combat_xp = maxi(0, int(pd.get("hero_combat_xp", 0)))
+		_hero_combat_level = maxi(1, int(pd.get("hero_combat_level", 1)))
+		_total_creatures_defeated = maxi(0, int(pd.get("total_creatures_defeated", 0)))
+	else:
+		_hero_combat_xp = 0
+		_hero_combat_level = 1
+		_total_creatures_defeated = 0
 	_command_seq = maxi(0, int(data.get("command_seq", 0)))
 	_companion_stances = (data.get("companion_stances", {}) as Dictionary).duplicate(true)
 	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("set_companion_stance"):
