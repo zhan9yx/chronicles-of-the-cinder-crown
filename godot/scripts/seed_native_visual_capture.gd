@@ -713,9 +713,11 @@ func _step_stage_camera(world: Node) -> void:
 	var far_m: float = clampf(float(shot.get("far_m", 4500.0)), 250.0, 12000.0)
 	var time_h: float = float(shot.get("time_of_day_hours", _default_time_hours))
 	var weather_id: String = str(shot.get("weather_id", _default_weather_id))
+	var lighting_preset: String = str(shot.get("lighting_preset", _default_lighting_preset))
+	var condition_id: String = str(shot.get("condition_id", ""))
 
-	_apply_shot_environment(world, time_h, weather_id, cam_pos)
-	var pose: Dictionary = _stage_camera_and_player(world, cam_pos, focus_pos, look_at_pos, fov_deg, far_m)
+	var pose: Dictionary = _stage_camera_and_player(world, cam_pos, focus_pos, look_at_pos, fov_deg, far_m, true)
+	_apply_shot_environment(world, time_h, weather_id, cam_pos, lighting_preset, condition_id)
 	_request_streaming_focus(world, pose["transform"] as Transform3D, focus_pos, cam_pos, fov_deg)
 
 	_transition_state(CaptureState.WAIT_STREAMING)
@@ -752,7 +754,6 @@ func _step_wait_history(world: Node) -> void:
 	var shot: Dictionary = _active_shot()
 	var time_h: float = float(shot.get("time_of_day_hours", _default_time_hours))
 	_pin_world_clock(world, time_h)
-	_sync_water_reflection_camera(world)
 
 	var now_usec: int = Time.get_ticks_usec()
 	var sample_ms: float = 0.0
@@ -779,7 +780,6 @@ func _step_capture(world: Node) -> void:
 	var shot: Dictionary = _active_shot()
 	var time_h: float = float(shot.get("time_of_day_hours", _default_time_hours))
 	_pin_world_clock(world, time_h)
-	_sync_water_reflection_camera(world)
 
 	if not _post_draw_ready:
 		_post_draw_wait_frames += 1
@@ -1508,10 +1508,69 @@ func _apply_tour_environment_lock(world: Node) -> void:
 			world.call("set_quality_tier", _quality_tier)
 
 	_enable_gpu_render_time_measurement(world)
-	_apply_shot_environment(world, _default_time_hours, _default_weather_id)
+	_apply_shot_environment(world, _default_time_hours, _default_weather_id, Vector3.ZERO, _default_lighting_preset, "")
 
 
-func _apply_shot_environment(world: Node, time_hours: float, weather_id: String, cam_pos: Vector3 = Vector3.ZERO) -> void:
+static func _normalize_shot_lighting_preset(raw_preset: String, raw_cond: String, weather_id: String, time_hours: float) -> String:
+	var p: String = raw_preset.strip_edges().to_lower()
+	match p:
+		"night_clear":
+			p = "night"
+		"overcast_soft":
+			p = "overcast"
+		"hero_sundown":
+			p = "sundown_golden"
+	if not p.is_empty() and SeedLightingFrame.PRESET_CONFIGS.has(p):
+		return p
+	var c: String = raw_cond.strip_edges().to_lower()
+	if not c.is_empty() and SeedLightingFrame.PRESET_CONFIGS.has(c):
+		return c
+	var w: String = weather_id.strip_edges().to_lower()
+	if w in ["rain", "storm"]:
+		return "rain"
+	if w == "overcast":
+		return "overcast"
+	var h: float = fposmod(time_hours, 24.0)
+	if h < 5.5 or h >= 20.5:
+		return "night"
+	if h >= 17.0:
+		return "dusk"
+	if h < 9.0:
+		return "dawn_clear"
+	return "noon_clear"
+
+
+static func _normalize_shot_condition_id(raw_cond: String, resolved_preset: String, weather_id: String, time_hours: float) -> String:
+	var c: String = raw_cond.strip_edges().to_lower()
+	if c in ["dawn_clear", "noon_clear", "overcast", "rain", "dusk", "night"]:
+		return c
+	if SeedLightingFrame.PRESET_CONFIGS.has(resolved_preset):
+		var mapped: String = str((SeedLightingFrame.PRESET_CONFIGS[resolved_preset] as Dictionary).get("condition_id", "")).strip_edges().to_lower()
+		if mapped in ["dawn_clear", "noon_clear", "overcast", "rain", "dusk", "night"]:
+			return mapped
+	var w: String = weather_id.strip_edges().to_lower()
+	if w in ["rain", "storm"]:
+		return "rain"
+	if w == "overcast":
+		return "overcast"
+	var h: float = fposmod(time_hours, 24.0)
+	if h < 5.5 or h >= 20.5:
+		return "night"
+	if h >= 17.0:
+		return "dusk"
+	if h < 9.0:
+		return "dawn_clear"
+	return "noon_clear"
+
+
+func _apply_shot_environment(
+	world: Node,
+	time_hours: float,
+	weather_id: String,
+	cam_pos: Vector3 = Vector3.ZERO,
+	lighting_preset: String = "",
+	condition_id: String = ""
+) -> void:
 	_pin_world_clock(world, time_hours)
 	if not _tour_condition_ids.is_empty() and world.get("_v7_style_override_active") is bool:
 		# Ensure independent all-conditions shots (especially noon_clear & overcast) are never hijacked by dusk style overrides.
@@ -1521,27 +1580,81 @@ func _apply_shot_environment(world: Node, time_hours: float, weather_id: String,
 		world.set("_weather_index", w_idx)
 
 	var day_phase: float = fposmod(time_hours / 24.0, 1.0)
-	var atmo: Variant = world.get("atmo_ctrl")
-	if atmo is Node and is_instance_valid(atmo):
-		if (atmo as Node).has_method("set_weather"):
-			(atmo as Node).call("set_weather", weather_id)
-		if (atmo as Node).has_method("set_time_of_day"):
-			(atmo as Node).call("set_time_of_day", day_phase)
+	var resolved_preset: String = _normalize_shot_lighting_preset(lighting_preset, condition_id, weather_id, time_hours)
+	var resolved_cond: String = _normalize_shot_condition_id(condition_id, resolved_preset, weather_id, time_hours)
 
 	var atmo_v2: Variant = world.get("_atmosphere_v2")
-	if atmo_v2 is Node and is_instance_valid(atmo_v2):
-		if (atmo_v2 as Node).has_method("set_day_phase"):
-			(atmo_v2 as Node).call("set_day_phase", day_phase)
-		if (atmo_v2 as Node).has_method("set_everyday_weather"):
-			var mapped: String = str(world.call("_map_weather_id_to_v2", weather_id)) if world.has_method("_map_weather_id_to_v2") else weather_id
-			(atmo_v2 as Node).call("set_everyday_weather", mapped)
+	var has_atmo_v2: bool = atmo_v2 is Node and is_instance_valid(atmo_v2)
 
+	if not has_atmo_v2:
+		var atmo: Variant = world.get("atmo_ctrl")
+		if atmo is Node and is_instance_valid(atmo):
+			if (atmo as Node).has_method("set_weather"):
+				(atmo as Node).call("set_weather", weather_id)
+			if (atmo as Node).has_method("set_time_of_day"):
+				(atmo as Node).call("set_time_of_day", day_phase)
+
+	if has_atmo_v2:
+		var av2: Node = atmo_v2 as Node
+		var prev_defer: bool = bool(av2.get("defer_lighting_apply")) if av2.get("defer_lighting_apply") is bool else false
+		var has_explicit: bool = (not condition_id.strip_edges().is_empty()) or (not lighting_preset.strip_edges().is_empty())
+		if has_explicit and av2.has_method("apply_condition"):
+			# Preserve _explicit_condition_id instead of clearing it via set_day_phase,
+			# and defer its apply so SeedLightingFrame receives one clean authoritative write.
+			av2.set("defer_lighting_apply", true)
+			av2.call("apply_condition", resolved_cond, true)
+			av2.set("defer_lighting_apply", prev_defer)
+		else:
+			if av2.has_method("set_day_phase"):
+				av2.call("set_day_phase", day_phase)
+			if av2.has_method("set_everyday_weather"):
+				var mapped: String = str(world.call("_map_weather_id_to_v2", weather_id)) if world.has_method("_map_weather_id_to_v2") else weather_id
+				av2.call("set_everyday_weather", mapped)
+
+		var sun_node: DirectionalLight3D = world.get("sun_light") as DirectionalLight3D
+		var env_node: WorldEnvironment = world.get("world_env") as WorldEnvironment
+		if sun_node != null and is_instance_valid(sun_node) and env_node != null and is_instance_valid(env_node):
+			var intent: Dictionary = av2.call("produce_lighting_intent") as Dictionary if av2.has_method("produce_lighting_intent") else {}
+			intent["producer"] = "SeedNativeVisualCapture"
+			intent["time_of_day_h"] = fposmod(time_hours, 24.0)
+			intent["day_phase01"] = day_phase
+			intent["weather_id"] = weather_id
+			intent["temporal_reprojection_reset"] = true
+			if not resolved_preset.is_empty() and SeedLightingFrame.PRESET_CONFIGS.has(resolved_preset):
+				var pcfg: Dictionary = SeedLightingFrame.PRESET_CONFIGS[resolved_preset] as Dictionary
+				intent["preset"] = resolved_preset
+				intent["has_explicit_solar_elevation"] = true
+				intent["solar_elevation_rad"] = deg_to_rad(float(pcfg.get("default_elevation_deg", 35.0)))
+				if pcfg.has("default_azimuth_deg"):
+					intent["sun_azimuth_degrees"] = float(pcfg["default_azimuth_deg"])
+			SeedLightingFrame.submit_producer_intent(
+				"SeedNativeVisualCapture",
+				intent,
+				sun_node,
+				env_node,
+				null,
+				{
+					"update_time": true,
+					"update_weather": true,
+					"update_anomalous": true,
+					"update_tier": false,
+					"defer_apply": false,
+				}
+			)
+
+		if av2.has_method("step_atmosphere"):
+			av2.call("step_atmosphere", 0.0, cam_pos, false, false)
+		if av2.has_method("get_sunshine_clouds_bridge"):
+			var bridge_v: Variant = av2.call("get_sunshine_clouds_bridge")
+			if bridge_v is Object and is_instance_valid(bridge_v) and (bridge_v as Object).has_method("reset_temporal_accumulation"):
+				(bridge_v as Object).call("reset_temporal_accumulation")
+
+	if world.has_method("_sync_v5_aerial_atmosphere"):
+		world.call("_sync_v5_aerial_atmosphere")
 	if world.has_method("_update_night_glow"):
 		world.call("_update_night_glow", day_phase)
 	if cam_pos != Vector3.ZERO and world.has_method("update_fixture_viewer"):
 		world.call("update_fixture_viewer", cam_pos)
-	if world.has_method("_sync_v5_aerial_atmosphere"):
-		world.call("_sync_v5_aerial_atmosphere")
 
 
 func _reapply_world_atmosphere_from_current(world: Node) -> void:
@@ -1555,8 +1668,23 @@ func _reapply_world_atmosphere_from_current(world: Node) -> void:
 func _pin_world_clock(world: Node, time_hours: float) -> void:
 	if not _freeze_world_clock:
 		return
-	if world.get("_world_minutes") is float or world.get("_world_minutes") is int:
-		world.set("_world_minutes", fposmod(time_hours, 24.0) * 60.0)
+	var cur_v: Variant = world.get("_world_minutes")
+	if cur_v is float or cur_v is int:
+		var target_m: float = fposmod(time_hours, 24.0) * 60.0
+		if absf(float(cur_v) - target_m) > 1e-4:
+			world.set("_world_minutes", target_m)
+
+
+func _trim_hydrator_lru_for_station_switch(world: Node) -> void:
+	if world == null or not is_instance_valid(world):
+		return
+	var hyd: Variant = world.get("_hydrator")
+	if hyd == null:
+		var svc_s: Variant = world.get("_svc_streaming")
+		if svc_s is Object and is_instance_valid(svc_s):
+			hyd = (svc_s as Object).get("_hydrator")
+	if hyd is Object and is_instance_valid(hyd) and (hyd as Object).has_method("trim_lru_to"):
+		(hyd as Object).call("trim_lru_to", 64)
 
 
 func _stage_camera_and_player(
@@ -1565,8 +1693,11 @@ func _stage_camera_and_player(
 	focus_pos: Vector3,
 	look_at_pos: Vector3,
 	fov_deg: float,
-	far_m: float
+	far_m: float,
+	is_station_switch: bool = false
 ) -> Dictionary:
+	if is_station_switch:
+		_trim_hydrator_lru_for_station_switch(world)
 	var fwd: Vector3 = look_at_pos - cam_pos
 	if fwd.length_squared() < 1e-6:
 		fwd = Vector3(0.0, 0.0, -1.0)
@@ -2592,8 +2723,8 @@ func _capture_active_lights_telemetry(world: Node) -> Dictionary:
 		var fs_v: Variant = world.call("get_fixture_lighting_status")
 		if fs_v is Dictionary:
 			var fs_d: Dictionary = fs_v as Dictionary
-			fixture_active = int(fs_d.get("active_lights", fs_d.get("active", 0)))
-			fixture_total = int(fs_d.get("registered_lights", fs_d.get("total", fixture_active)))
+			fixture_active = int(fs_d.get("active_omni_lights", fs_d.get("active_lights", fs_d.get("active", 0))))
+			fixture_total = int(fs_d.get("registered_sockets", fs_d.get("registered_lights", fs_d.get("total", fixture_active))))
 	return {
 		"directional": dir_count,
 		"fixture_active": fixture_active,
@@ -3001,8 +3132,8 @@ func _step_moving_camera(world: Node) -> void:
 		var pos0: Vector3 = pose0["pos"] as Vector3
 		var look0: Vector3 = pose0["look_at"] as Vector3
 		if _moving_settle_frames == 0:
-			_apply_shot_environment(world, time_h, weather_id, pos0)
-			var st0: Dictionary = _stage_camera_and_player(world, pos0, pos0, look0, float(pose0["fov_deg"]), float(pose0["far_m"]))
+			var st0: Dictionary = _stage_camera_and_player(world, pos0, pos0, look0, float(pose0["fov_deg"]), float(pose0["far_m"]), true)
+			_apply_shot_environment(world, time_h, weather_id, pos0, str(seq.get("lighting_preset", "")), str(seq.get("condition_id", "")))
 			_request_streaming_focus(world, st0["transform"] as Transform3D, pos0, pos0, float(pose0["fov_deg"]))
 		_moving_settle_frames += 1
 		_pump_streaming(world, pos0)
@@ -3020,10 +3151,9 @@ func _step_moving_camera(world: Node) -> void:
 		var fov_deg: float = clampf(float(pose["fov_deg"]), 30.0, 110.0)
 		var far_m: float = clampf(float(pose["far_m"]), 250.0, 12000.0)
 		_pin_world_clock(world, time_h)
-		var staged: Dictionary = _stage_camera_and_player(world, cam_pos, cam_pos, look_at, fov_deg, far_m)
+		var staged: Dictionary = _stage_camera_and_player(world, cam_pos, cam_pos, look_at, fov_deg, far_m, false)
 		_request_streaming_focus(world, staged["transform"] as Transform3D, cam_pos, cam_pos, fov_deg)
 		_pump_streaming(world, cam_pos)
-		_sync_water_reflection_camera(world)
 
 		_moving_waiting_post_draw = true
 		_moving_post_draw_wait_frames = 0

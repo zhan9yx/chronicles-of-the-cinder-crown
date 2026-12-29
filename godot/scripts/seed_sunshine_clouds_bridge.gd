@@ -20,18 +20,20 @@ const VOLUMETRIC_ELIGIBLE_TIERS: Array[String] = ["High", "Ultra"]
 const TIER_PRESETS: Dictionary = {
 	"High": {
 		"resolution_scale": 2, # Quarter-res compute with smooth temporal reprojection (RTX 4060 1080p60)
-		"max_step_count": 96.0,
-		"max_lighting_steps": 12.0,
+		"max_step_count": 52.0,
+		"max_lighting_steps": 7.0,
+		"cloud_steps": 12,
 		"accumulation_decay": 0.78,
 		"blur_power": 2.0,
 		"blur_quality": 1.0,
-		"min_step_distance": 320.0,
-		"max_step_distance": 520.0,
+		"min_step_distance": 360.0,
+		"max_step_distance": 620.0,
 	},
 	"Ultra": {
 		"resolution_scale": 2, # Quarter-res temporal upscaled for RTX 4060 128-bit memory bandwidth
 		"max_step_count": 140.0,
 		"max_lighting_steps": 16.0,
+		"cloud_steps": 24,
 		"accumulation_decay": 0.80,
 		"blur_power": 1.6,
 		"blur_quality": 2.0,
@@ -54,6 +56,13 @@ var _wind_pos_l: Vector3 = Vector3.ZERO
 var _wind_pos_m: Vector3 = Vector3.ZERO
 var _wind_pos_s: Vector3 = Vector3.ZERO
 var _dither_time: float = 0.0
+var _temporal_reset_count: int = 0
+var _has_prev_sync_optics: bool = false
+var _prev_weather_id: String = ""
+var _prev_cloud_cover: float = -1.0
+var _prev_rain_darkening: float = -1.0
+var _prev_sun_dir: Vector3 = Vector3.UP
+var _prev_sun_energy: float = -1.0
 
 
 static func is_headless_runtime() -> bool:
@@ -84,6 +93,30 @@ static func _apply_lights_on_render_thread_static(
 		return
 	effect_ref.directional_lights_data = dir_lights
 	effect_ref.lights_updated = true
+
+
+static func _reset_temporal_on_render_thread_static(effect_ref: SunshineCloudsGD) -> void:
+	if effect_ref == null or effect_ref.is_cleaned_up():
+		return
+	effect_ref.ignore_accumilation = true
+	effect_ref.last_render_target = RID()
+	effect_ref._has_prev_camera = false
+	effect_ref.lights_updated = true
+
+
+## Flushes temporal cloud reprojection history for 1 frame so weather,
+## time-of-day, or camera-teleport switches never bleed stale colors.
+func reset_temporal_accumulation() -> bool:
+	_temporal_reset_count += 1
+	if _cleaned_up or _headless_disabled or _effect == null or _effect.is_cleaned_up():
+		return false
+	_effect.ignore_accumilation = true
+	_effect.last_render_target = RID()
+	_effect._has_prev_camera = false
+	RenderingServer.call_on_render_thread(
+		_reset_temporal_on_render_thread_static.bind(_effect)
+	)
+	return true
 
 
 func _notification(what: int) -> void:
@@ -156,6 +189,8 @@ func get_status() -> Dictionary:
 		"atmospheric_density": _effect.atmospheric_density if _effect != null else 0.0,
 		"fog_effect_ground": _effect.fog_effect_ground if _effect != null else 0.0,
 		"use_environment_fog": _effect.use_environment_fog if _effect != null else 0.0,
+		"temporal_reset_count": _temporal_reset_count,
+		"cloud_steps": int((TIER_PRESETS.get(_quality_tier, TIER_PRESETS["High"]) as Dictionary).get("cloud_steps", 12)),
 	}
 
 
@@ -260,25 +295,67 @@ func sync_from_lighting_frame(frame: Dictionary, sky_state: Dictionary = {}, dt_
 		wind_dir = Vector3(1.0, 0.0, 0.0)
 		wind_speed = 3.5
 
+	var weather_id: String = str(sky_state.get("weather_id", intent.get("weather_id", "clear"))).strip_edges().to_lower()
+	var is_overcast: bool = (weather_id == "overcast") or (cloud_cover >= 0.65 and rain_darkening <= 0.35 and weather_id not in ["rain", "storm", "ash_storm", "ashfall"])
+
 	# Map SeedLightingFrame cloud_cover [0..1] into lively SunshineClouds2 volumetric coverage
 	var mapped_coverage: float = clampf(lerpf(0.30, 0.94, cloud_cover), 0.0, 0.96)
 	if cloud_cover <= 0.01:
 		mapped_coverage = 0.0
 	var mapped_density: float = clampf(lerpf(0.11, 0.22, clampf(cloud_cover * 0.72 + rain_darkening * 0.45, 0.0, 1.0)), 0.08, 0.26)
-	var ambient_mix: Color = sky_horizon.lerp(sky_top, 0.42).lerp(amb_color, 0.30) * cloud_tint
-	var storm_dim: float = lerpf(1.0, 0.42, rain_darkening)
-	var mapped_ambient_color: Color = Color(
-		clampf(ambient_mix.r * storm_dim, 0.02, 1.0),
-		clampf(ambient_mix.g * storm_dim, 0.02, 1.0),
-		clampf(ambient_mix.b * storm_dim, 0.03, 1.0),
-		1.0
-	)
-	var mapped_ambient_tint: Color = Color(
-		clampf(lerpf(0.42, 0.22, rain_darkening), 0.05, 1.0),
-		clampf(lerpf(0.48, 0.26, rain_darkening), 0.05, 1.0),
-		clampf(lerpf(0.56, 0.34, rain_darkening), 0.05, 1.0),
-		1.0
-	)
+
+	var mapped_ambient_color: Color
+	var mapped_ambient_tint: Color
+	var mapped_ao_color: Color
+	var effective_sun_tint: Color = cloud_tint
+	if is_overcast:
+		# Clean cool bright overcast sky ambient without double-darkening or warm tint bleed.
+		var sky_cool: Color = sky_horizon.lerp(sky_top, 0.30).lerp(amb_color, 0.25)
+		var overcast_lifted: Color = sky_cool.lerp(Color(0.72, 0.77, 0.84, 1.0), 0.48)
+		mapped_ambient_color = Color(
+			clampf(overcast_lifted.r, 0.42, 0.92),
+			clampf(overcast_lifted.g, 0.46, 0.94),
+			clampf(overcast_lifted.b, 0.52, 0.98),
+			1.0
+		)
+		mapped_ambient_tint = Color(0.92, 0.95, 1.0, 1.0)
+		mapped_ao_color = mapped_ambient_color.lerp(Color(0.52, 0.57, 0.65, 1.0), 0.35)
+		effective_sun_tint = Color(1.0, 1.0, 1.0, 1.0)
+	else:
+		var ambient_mix: Color = sky_horizon.lerp(sky_top, 0.42).lerp(amb_color, 0.30) * cloud_tint
+		var storm_t: float = clampf((rain_darkening - 0.25) / 0.75, 0.0, 1.0)
+		var storm_dim: float = lerpf(1.0, 0.58, storm_t)
+		mapped_ambient_color = Color(
+			clampf(ambient_mix.r * storm_dim, 0.02, 1.0),
+			clampf(ambient_mix.g * storm_dim, 0.02, 1.0),
+			clampf(ambient_mix.b * storm_dim, 0.03, 1.0),
+			1.0
+		)
+		mapped_ambient_tint = Color(
+			clampf(lerpf(0.76, 0.54, storm_t), 0.25, 1.0),
+			clampf(lerpf(0.82, 0.60, storm_t), 0.28, 1.0),
+			clampf(lerpf(0.90, 0.70, storm_t), 0.34, 1.0),
+			1.0
+		)
+		mapped_ao_color = mapped_ambient_color.darkened(0.22)
+
+	var optics_jumped: bool = false
+	if _has_prev_sync_optics:
+		optics_jumped = (
+			weather_id != _prev_weather_id
+			or absf(cloud_cover - _prev_cloud_cover) > 0.18
+			or absf(rain_darkening - _prev_rain_darkening) > 0.18
+			or _prev_sun_dir.dot(sun_dir) < 0.985
+			or absf(sun_energy - _prev_sun_energy) > 0.45
+		)
+	_has_prev_sync_optics = true
+	_prev_weather_id = weather_id
+	_prev_cloud_cover = cloud_cover
+	_prev_rain_darkening = rain_darkening
+	_prev_sun_dir = sun_dir
+	_prev_sun_energy = sun_energy
+	if optics_jumped or bool(intent.get("temporal_reprojection_reset", false)):
+		reset_temporal_accumulation()
 
 	var dt: float = clampf(dt_s, 0.0, 0.5)
 	if dt > 0.0 and not is_indoors:
@@ -310,7 +387,7 @@ func sync_from_lighting_frame(frame: Dictionary, sky_state: Dictionary = {}, dt_
 			_effect.cloud_ceiling = 9500.0
 			_effect.cloud_ambient_color = mapped_ambient_color
 			_effect.cloud_ambient_tint = mapped_ambient_tint
-			_effect.ambient_occlusion_color = mapped_ambient_color.darkened(0.45)
+			_effect.ambient_occlusion_color = mapped_ao_color
 			_effect.wind_direction = wind_dir
 			_effect.current_time = _dither_time
 			_effect.extra_large_scale_clouds_position = _wind_pos_xl
@@ -321,7 +398,7 @@ func sync_from_lighting_frame(frame: Dictionary, sky_state: Dictionary = {}, dt_
 			var shadow_steps: float = float(TIER_PRESETS.get(_quality_tier, TIER_PRESETS["High"])["max_lighting_steps"])
 			var dir_lights: Array[Vector4] = [
 				Vector4(sun_dir.x, sun_dir.y, sun_dir.z, shadow_steps),
-				Vector4(sun_color.r * cloud_tint.r, sun_color.g * cloud_tint.g, sun_color.b * cloud_tint.b, sun_energy),
+				Vector4(sun_color.r * effective_sun_tint.r, sun_color.g * effective_sun_tint.g, sun_color.b * effective_sun_tint.b, sun_energy),
 			]
 			RenderingServer.call_on_render_thread(
 				_apply_lights_on_render_thread_static.bind(_effect, dir_lights)

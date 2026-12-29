@@ -388,15 +388,36 @@ func publish_environment_frame(frame: Dictionary, report: Dictionary = {}) -> Di
 	_v5_aerial_sync_report = report
 	_v5_aerial_last_synced_signature = str(frame.get("effective_signature", frame.get("frame_signature", "")))
 	_v5_aerial_cache_dirty = false
-	if is_instance_valid(w.player):
-		update_fixture_viewer(w.player.global_position)
+	var viewer_pos: Vector3 = _resolve_active_viewer_pos(w)
+	if viewer_pos != Vector3.ZERO or is_instance_valid(w.player):
+		update_fixture_viewer(viewer_pos)
 	return report
+
+
+func _resolve_active_viewer_pos(w: Node) -> Vector3:
+	if w != null and is_instance_valid(w):
+		var vp: Viewport = w.get_viewport() if w.is_inside_tree() else null
+		if vp != null and is_instance_valid(vp):
+			var cam: Camera3D = vp.get_camera_3d()
+			if cam != null and is_instance_valid(cam) and cam.global_position.is_finite():
+				return cam.global_position
+		if w.player != null and is_instance_valid(w.player):
+			return w.player.global_position
+	return Vector3.ZERO
 
 
 func update_fixture_viewer(viewer: Vector3) -> void:
 	var w: Variant = _world()
 	if is_instance_valid(_fixture_lighting) and w != null:
-		_fixture_lighting.update_viewer(viewer, str(w._quality_tier), _fixture_solar_deg)
+		var w_ctx: Dictionary = {}
+		if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2) and _atmosphere_v2.has_method("get_weather_telemetry"):
+			var wt_v: Variant = _atmosphere_v2.call("get_weather_telemetry")
+			if wt_v is Dictionary and not (wt_v as Dictionary).is_empty():
+				w_ctx = (wt_v as Dictionary).duplicate(false)
+				var exp_cond: Variant = _atmosphere_v2.get("_explicit_condition_id")
+				if not (exp_cond is String and not (exp_cond as String).is_empty()):
+					w_ctx.erase("condition_id")
+		_fixture_lighting.update_viewer(viewer, str(w._quality_tier), _fixture_solar_deg, w_ctx)
 
 
 func get_fixture_lighting_status() -> Dictionary:
@@ -1198,8 +1219,14 @@ func step_v02_subsystems(delta: float, day_phase: float) -> void:
 			_atmosphere_v2.call("step_atmosphere", delta, p_pos, indoors, alpine)
 
 	if w._city_composition_runtime != null and is_instance_valid(w._city_composition_runtime):
-		if w.player != null and w.player.camera != null:
-			w._city_composition_runtime.sync_water_reflection_camera(w.player.camera, 0.0)
+		var refl_cam: Camera3D = null
+		var vp_refl: Viewport = w.get_viewport() if w.is_inside_tree() else null
+		if vp_refl != null and is_instance_valid(vp_refl):
+			refl_cam = vp_refl.get_camera_3d()
+		if (refl_cam == null or not is_instance_valid(refl_cam)) and w.player != null:
+			refl_cam = w.player.camera
+		if refl_cam != null and is_instance_valid(refl_cam):
+			w._city_composition_runtime.sync_water_reflection_camera(refl_cam, 0.0)
 
 	if bool(w._v5_relief_active):
 		sync_v5_aerial_atmosphere_runtime_fast()
@@ -1233,8 +1260,9 @@ func update_night_glow(day_phase: float) -> void:
 	elif day_phase > 0.68:
 		night_factor = (day_phase - 0.68) / 0.07
 
-	if is_instance_valid(w.player):
-		update_fixture_viewer(w.player.global_position)
+	var viewer_pos: Vector3 = _resolve_active_viewer_pos(w)
+	if viewer_pos != Vector3.ZERO or is_instance_valid(w.player):
+		update_fixture_viewer(viewer_pos)
 	for emat: StandardMaterial3D in w._night_eye_materials:
 		if emat != null:
 			emat.emission_energy_multiplier = lerpf(0.20, 2.2, night_factor)
@@ -1423,6 +1451,7 @@ func step_track_a3_and_fallback_creatures(delta: float) -> void:
 			_ecology_terrain_streamer_bound_id = ts_id
 			_ecology_world_stream_bound_id = ws_id
 		var p_pos_eco: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+		var viewer_pos_eco: Vector3 = _resolve_active_viewer_pos(w)
 		var p_vel_eco: Vector3 = w.player.velocity if (w.player != null and "velocity" in w.player) else Vector3.ZERO
 		populate_guild_stimuli(w._last_sim_state, delta, p_pos_eco, p_vel_eco, w._npc_ecology)
 		if bool(w._using_v04_combat_ecology) and w._combat_ecology_loop != null and is_instance_valid(w._combat_ecology_loop) and w._combat_ecology_loop.has_method("step_ecology_and_combat"):
@@ -1434,9 +1463,9 @@ func step_track_a3_and_fallback_creatures(delta: float) -> void:
 				"skip_npc_visuals": true,
 			})
 		if w._npc_ecology is SeedNpcEcologyRuntime:
-			(w._npc_ecology as SeedNpcEcologyRuntime).step_visuals(delta, w._last_sim_state, p_pos_eco)
+			(w._npc_ecology as SeedNpcEcologyRuntime).step_visuals(delta, w._last_sim_state, viewer_pos_eco)
 		else:
-			w._npc_ecology.call("step_visuals", delta, w._last_sim_state, p_pos_eco)
+			w._npc_ecology.call("step_visuals", delta, w._last_sim_state, viewer_pos_eco)
 		return
 
 	var t_sec: float = float(Time.get_ticks_msec()) * 0.001
@@ -2011,8 +2040,9 @@ func apply_v5_environment_baseline(
 
 	var eff_viewer: Vector3 = viewer_pos
 	if not eff_viewer.is_finite():
-		if w.player != null and is_instance_valid(w.player):
-			eff_viewer = w.player.global_position
+		var active_vp: Vector3 = _resolve_active_viewer_pos(w)
+		if active_vp != Vector3.ZERO or (w.player != null and is_instance_valid(w.player)):
+			eff_viewer = active_vp
 		else:
 			eff_viewer = Vector3(48.5, 13.7, -452.2)
 
