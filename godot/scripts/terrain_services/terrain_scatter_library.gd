@@ -36,62 +36,74 @@ const SUB_BIOME_SCATTER_MAP: Dictionary = {
 	"birch_sunlit_grove": {
 		"tree": "tree_forest", "shrub": "shrub_evergreen", "grass": "grass_tuft",
 		"wildflower": "wildflower", "boulder": "boulder", "outcrop": "outcrop",
-		"roadside": "roadside_bramble", "timber": "fallen_timber", "clump_m": 10.5, "cluster_boost": 1.24,
+		"roadside": "roadside_bramble", "timber": "fallen_timber", "micro_prop": "micro_prop_forest",
+		"clump_m": 10.5, "cluster_boost": 1.32,
 	},
 	"ancient_dense_pinewood": {
 		"tree": "tree_forest", "shrub": "shrub_evergreen", "grass": "grass_tuft",
 		"wildflower": "wildflower", "boulder": "boulder", "outcrop": "outcrop",
-		"roadside": "roadside_bramble", "timber": "fallen_timber", "clump_m": 11.5, "cluster_boost": 1.28,
+		"roadside": "roadside_bramble", "timber": "fallen_timber", "micro_prop": "micro_prop_forest",
+		"clump_m": 11.5, "cluster_boost": 1.34,
 	},
 	"mistfen_willow_mire": {
 		"tree": "tree_marsh", "shrub": "shrub_evergreen", "grass": "grass_mistfen",
 		"wildflower": "grass_mistfen", "boulder": "boulder", "outcrop": "outcrop",
-		"roadside": "roadside_bramble", "timber": "fallen_timber", "clump_m": 9.5, "cluster_boost": 1.32,
+		"roadside": "roadside_bramble", "timber": "fallen_timber", "micro_prop": "micro_prop_forest",
+		"clump_m": 9.5, "cluster_boost": 1.38,
 	},
 	"highland_windswept_larch": {
 		"tree": "tree_alpine", "shrub": "shrub_alpine", "grass": "grass_alpine",
 		"wildflower": "wildflower", "boulder": "boulder_alpine", "outcrop": "outcrop",
-		"roadside": "roadside_bramble", "timber": "fallen_timber", "clump_m": 12.0, "cluster_boost": 1.18,
+		"roadside": "shrub_alpine", "timber": "fallen_timber", "micro_prop": "micro_prop_alpine",
+		"clump_m": 11.5, "cluster_boost": 1.26,
 	},
 	"alpine_frost_ridge": {
 		"tree": "tree_alpine", "shrub": "shrub_alpine", "grass": "grass_alpine",
 		"wildflower": "grass_alpine", "boulder": "boulder_alpine", "outcrop": "outcrop",
-		"roadside": "shrub_alpine", "timber": "boulder_alpine", "clump_m": 13.0, "cluster_boost": 1.12,
+		"roadside": "shrub_alpine", "timber": "boulder_alpine", "micro_prop": "micro_prop_alpine",
+		"clump_m": 12.0, "cluster_boost": 1.22,
 	},
 	"cinder_charred_thicket": {
 		"tree": "tree_basalt", "shrub": "shrub_arid", "grass": "grass_volcanic",
-		"wildflower": "pebble_cluster", "boulder": "boulder_volcanic", "outcrop": "outcrop_volcanic",
-		"roadside": "shrub_arid", "timber": "boulder_volcanic", "clump_m": 12.5, "cluster_boost": 1.15,
+		"wildflower": "micro_prop_volcanic", "boulder": "boulder_volcanic", "outcrop": "outcrop_volcanic",
+		"roadside": "shrub_arid", "timber": "boulder_volcanic", "micro_prop": "micro_prop_volcanic",
+		"clump_m": 11.5, "cluster_boost": 1.24,
 	},
 	"coastal_saltmarsh_harbor": {
 		"tree": "tree_coastal", "shrub": "shrub_coastal", "grass": "grass_coastal",
 		"wildflower": "grass_coastal", "boulder": "boulder_coastal", "outcrop": "outcrop",
-		"roadside": "shrub_coastal", "timber": "boulder_coastal", "clump_m": 10.0, "cluster_boost": 1.22,
+		"roadside": "shrub_coastal", "timber": "boulder_coastal", "micro_prop": "micro_prop_coastal",
+		"clump_m": 10.0, "cluster_boost": 1.28,
 	},
 	"steppe_windgrass_plateau": {
-		"tree": "tree_steppe", "shrub": "shrub_arid", "grass": "grass_tuft",
+		"tree": "tree_steppe", "shrub": "shrub_arid", "grass": "grass_steppe",
 		"wildflower": "wildflower", "boulder": "boulder", "outcrop": "outcrop_desert",
-		"roadside": "roadside_bramble", "timber": "boulder", "clump_m": 11.0, "cluster_boost": 1.20,
+		"roadside": "roadside_bramble", "timber": "boulder", "micro_prop": "micro_prop_arid",
+		"clump_m": 10.5, "cluster_boost": 1.28,
 	},
 	"amber_canyon_badlands": {
-		"tree": "tree_canyon", "shrub": "shrub_arid", "grass": "grass_tuft",
-		"wildflower": "pebble_cluster", "boulder": "boulder_volcanic", "outcrop": "outcrop_desert",
-		"roadside": "shrub_arid", "timber": "outcrop_desert", "clump_m": 13.5, "cluster_boost": 1.14,
+		"tree": "tree_canyon", "shrub": "shrub_arid", "grass": "grass_arid",
+		"wildflower": "micro_prop_arid", "boulder": "boulder_volcanic", "outcrop": "outcrop_desert",
+		"roadside": "shrub_arid", "timber": "outcrop_desert", "micro_prop": "micro_prop_arid",
+		"clump_m": 12.0, "cluster_boost": 1.22,
 	},
 	"dawncrest_alluvial_farmland": {
 		"tree": "tree_meadow", "shrub": "shrub_evergreen", "grass": "grass_tuft",
 		"wildflower": "wildflower", "boulder": "boulder", "outcrop": "outcrop",
-		"roadside": "roadside_bramble", "timber": "fallen_timber", "clump_m": 9.0, "cluster_boost": 1.30,
+		"roadside": "roadside_bramble", "timber": "fallen_timber", "micro_prop": "micro_prop_forest",
+		"clump_m": 9.0, "cluster_boost": 1.36,
 	},
 	"underdark_mycelium_cavern": {
 		"tree": "tree_forest", "shrub": "shrub_subterranean", "grass": "grass_subterranean",
 		"wildflower": "grass_subterranean", "boulder": "boulder_subterranean", "outcrop": "outcrop_subterranean",
-		"roadside": "shrub_subterranean", "timber": "boulder_subterranean", "clump_m": 10.0, "cluster_boost": 1.26,
+		"roadside": "shrub_subterranean", "timber": "boulder_subterranean", "micro_prop": "micro_prop_subterranean",
+		"clump_m": 10.0, "cluster_boost": 1.30,
 	},
 	"deepwell_salt_karst_darkriver": {
 		"tree": "tree_alpine", "shrub": "shrub_subterranean", "grass": "grass_subterranean",
 		"wildflower": "pebble_cluster", "boulder": "boulder_subterranean", "outcrop": "outcrop_subterranean",
-		"roadside": "shrub_subterranean", "timber": "outcrop_subterranean", "clump_m": 11.5, "cluster_boost": 1.20,
+		"roadside": "shrub_subterranean", "timber": "outcrop_subterranean", "micro_prop": "micro_prop_subterranean",
+		"clump_m": 11.0, "cluster_boost": 1.24,
 	},
 }
 
@@ -126,6 +138,7 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 	],
 	"tree_autumn_grove": [
 		"c5_flr_autumn_crimson_maple_tree",
+		"c1_flora_autumn_crimson_maple_tree",
 		"c10_bir_golden_autumn_sugar_maple",
 		"c10_bir_crimson_five_lobe_maple",
 		"c5_flr_golden_ginkgo_fan_canopy",
@@ -148,6 +161,9 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_alp_rime_silver_spruce",
 		"c10_alp_twin_trunk_black_pine",
 		"c10_alp_windbent_slant_larch",
+		"c10_alp_ridge_lightning_pine",
+		"c10_alp_hoarfrost_jade_white_pine",
+		"c10_alp_icicle_snag_old_fir",
 		"eco_can_snow_laden_fir_boughs",
 	],
 	"tree_canyon": [
@@ -177,6 +193,7 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 	],
 	"shrub": [
 		"c1_flora_dawn_briar_rose_bush",
+		"c10_bir_wild_briar_rose_hedge",
 		"c10_bir_hydrangea_bloom_shrub",
 		"c10_bir_broadleaf_wood_fern_clump",
 		"c5_flr_streamside_cattail_reed_bed",
@@ -185,6 +202,8 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_bir_hazelnut_broadleaf_shrub",
 		"c10_bir_purple_elderberry_thicket",
 		"c10_bir_red_twig_dogwood_shrub",
+		"c10_bir_viburnum_white_bloom_shrub",
+		"c5_flr_wild_blackberry_bramble_hedge",
 		"eco_can_hawthorn_hedgerow_dense",
 	],
 	"shrub_evergreen": [
@@ -192,24 +211,32 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c5_flr_streamside_cattail_reed_bed",
 		"c10_bir_blueberry_fruiting_bush",
 		"c10_bir_hazelnut_broadleaf_shrub",
+		"c10_bir_viburnum_white_bloom_shrub",
+		"mc_node_luminous_herb_cluster",
 		"eco_can_hawthorn_hedgerow_dense",
 		"eco_can_bramble_blackberry_thicket",
 		"c10_bir_woodshade_honeysuckle_bush",
 	],
 	"shrub_alpine": [
+		"c10_alp_creeping_alpine_juniper",
 		"c10_alp_hardy_thorn_scrub",
 		"c10_alp_highland_rhododendron",
 		"c10_alp_snow_redberry_shrub",
 		"c10_alp_tundra_purple_heather",
+		"c10_alp_frostleaf_lingonberry",
+		"eco_can_highland_heather_gorse_patch",
+		"eco_can_juniper_low_rock_shrub",
 		"eco_can_alpine_krummholz_dwarf_pine",
 	],
 	"shrub_arid": [
-		"c10_dsv_cliff_draped_bramble_bush",
 		"c10_dsv_camelthorn_scrub_patch",
 		"c10_dsv_desert_tamarisk_thicket",
+		"c10_dsv_cliff_draped_bramble_bush",
+		"c10_dsv_red_earth_white_thorn",
 		"c10_dsv_dune_columnar_cactus",
 		"eco_can_juniper_low_rock_shrub",
 		"eco_can_steppe_sagebrush_tussock_group",
+		"eco_can_highland_heather_gorse_patch",
 	],
 	"shrub_coastal": [
 		"c10_cst_saltbush_scrub_ledge",
@@ -224,16 +251,18 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_alp_snowclad_granite_megalith",
 	],
 	"boulder_volcanic": [
-		"lf_det_volcanic_scoria_boulder_field",
 		"c10_dsv_fire_moss_basalt_boulder",
+		"lf_det_volcanic_scoria_boulder_field",
 		"c10_dsv_porous_pumice_scree_heap",
 		"c10_dsv_obsidian_blade_cluster",
-		"lf_det_impact_terraced_ejecta_boulder",
+		"lf_det_volcanic_basalt_column_cluster",
+		"lf_det_hydrothermal_mineral_crust_stepped_lip",
 	],
 	"boulder_coastal": [
 		"lf_det_coastal_driftwood_tide_line_boulders",
 		"lf_det_coastal_intertidal_barnacle_bench",
 		"lf_det_coastal_salt_pitted_honeycomb_rock",
+		"lf_det_coastal_shingle_storm_berm_ridge",
 		"c10_cst_whitesand_conch_bank",
 	],
 	"outcrop": [
@@ -241,18 +270,18 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c8_lnd_basalt_pillar_cluster",
 		"mc_wild_limestone_outcrop_cliff_spur",
 		"c10_dsv_basalt_hex_column_cluster",
-		"c10_dsv_wind_honeycomb_tafoni",
+		"lf_det_erosion_dry_gully_check_ledge",
 		"lf_det_volcanic_obsidian_dyke_outcrop",
 		"lf_det_coastal_sea_stack_pillar_base",
 		"lf_det_karst_dry_sinkhole_rim_rock",
-		"lf_det_impact_shatter_cone_outcrop",
+		"lf_det_karst_fluted_rillenkarren_slab",
 	],
 	"ore_vein": [
 		"mc_node_copper_ore_vein",
 		"mc_node_iron_ore_vein",
 		"mc_node_coal_vein",
 		"mc_node_silver_ore_vein",
-		"c10_dsv_hematite_vein_outcrop",
+		"c1_flora_cinnabar_ember_crystal_node",
 		"c8_lnd_basalt_pillar_cluster",
 		"c10_alp_wind_eroded_shale_outcrop",
 	],
@@ -262,6 +291,8 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c5_flr_streamside_cattail_reed_bed",
 		"c10_bir_broadleaf_wood_fern_clump",
 		"c10_bir_fiddlehead_plume_fern",
+		"c10_bir_leaf_litter_seedpod_mat",
+		"c10_bir_mottled_saxifrage_rosette",
 		"c10_bir_glade_white_daisy_patch",
 		"c10_bir_marigold_dandelion_tuft",
 		"c10_bir_creekbank_sweetflag_clump",
@@ -269,11 +300,27 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"eco_can_cattail_sedge_reed_clump",
 	],
 	"grass_alpine": [
+		"c10_alp_coldwind_tussock_grass",
 		"c10_alp_highland_red_moss_meadow",
 		"c10_alp_snowmelt_green_moss_pad",
+		"c10_alp_crevice_snow_lotus",
+		"c10_alp_edelweiss_tuft",
 		"c10_alp_iceedge_globeflower",
 		"c1_flora_frostspine_edelweiss_tuft",
 		"c5_flr_alpine_edelweiss_moss_outcrop",
+	],
+	"grass_steppe": [
+		"c10_alp_coldwind_tussock_grass",
+		"eco_can_dune_marram_grass_tuft_cluster",
+		"c10_bir_clover_wildflower_sward",
+		"c10_bir_marigold_dandelion_tuft",
+		"c10_bir_glade_white_daisy_patch",
+	],
+	"grass_arid": [
+		"eco_can_dune_marram_grass_tuft_cluster",
+		"c10_dsv_camelthorn_scrub_patch",
+		"c10_dsv_red_earth_white_thorn",
+		"c10_alp_coldwind_tussock_grass",
 	],
 	"grass_coastal": [
 		"eco_can_dune_marram_grass_tuft_cluster",
@@ -286,19 +333,24 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c5_flr_streamside_cattail_reed_bed",
 		"eco_can_cattail_sedge_reed_clump",
 		"c3_mf_flora_ghost_orchid_indigo_cluster",
+		"c1_flora_moonlight_orchid_clump",
+		"c5_flr_pond_lotus_leaf_bloom_patch",
 		"c10_bir_broadleaf_wood_fern_clump",
+		"c10_bir_fiddlehead_plume_fern",
 		"c10_bir_creekbank_sweetflag_clump",
 	],
 	"grass_volcanic": [
 		"eco_can_volcanic_pioneer_fern_cinder",
+		"c10_dsv_fire_moss_basalt_boulder",
+		"c10_dsv_obsidian_blade_cluster",
 		"c10_dsv_porous_pumice_scree_heap",
 		"lf_det_volcanic_pumice_scree_apron",
 	],
 	"grass_subterranean": [
 		"c10_udk_fungi_azure_moss_carpet",
 		"c10_udk_fungi_coral_jade_tuft",
+		"c1_flora_azure_spore_parasol_fungus",
 		"c9_har_azure_nightglow_mushroom",
-		"c7_life_crevice_glow_mushroom",
 		"mc_node_luminous_herb_cluster",
 	],
 	"wildflower": [
@@ -306,6 +358,10 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_bir_bluebell_meadow_tuft",
 		"c10_bir_glade_white_daisy_patch",
 		"c10_bir_marigold_dandelion_tuft",
+		"c10_bir_mottled_saxifrage_rosette",
+		"c1_flora_moonlight_orchid_clump",
+		"c10_alp_crevice_snow_lotus",
+		"c10_alp_edelweiss_tuft",
 		"c10_alp_iceedge_globeflower",
 		"c1_flora_frostspine_edelweiss_tuft",
 	],
@@ -313,20 +369,29 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_bir_blueberry_fruiting_bush",
 		"c10_bir_hazelnut_broadleaf_shrub",
 		"c10_bir_woodshade_honeysuckle_bush",
+		"c10_bir_wild_briar_rose_hedge",
+		"c1_flora_dawn_briar_rose_bush",
+		"c5_flr_wild_blackberry_bramble_hedge",
 		"c10_alp_hardy_thorn_scrub",
 		"eco_can_bramble_blackberry_thicket",
 	],
 	"fallen_timber": [
 		"c10_bir_mossy_fallen_birch_log",
+		"c5_flr_hollow_fallen_log_bracket_fungi",
+		"eco_can_fallen_oak_log_bracket_fungi",
+		"c10_bir_fungi_rotting_wood_stump",
+		"c10_bir_ivy_wrapped_tree_stump",
+		"eco_can_hollow_stump_sprout_cluster",
 		"c10_bir_forest_floor_moss_boulder",
 		"eco_can_woodland_fern_moss_mound",
-		"lf_det_coastal_driftwood_tide_line_boulders",
 	],
 	"boulder_alpine": [
 		"c10_alp_red_moss_boulder_pile",
+		"c10_alp_frozen_cascade_brook_rock",
 		"c10_alp_snowclad_granite_megalith",
 		"mc_wild_granite_boulder_cluster_mossy",
 		"lf_det_glacial_alpine_lichen_scree_berm",
+		"lf_det_glacial_crescent_moraine_boulder_pile",
 	],
 	"boulder_subterranean": [
 		"c10_udk_fungi_mycelium_root_rock",
@@ -334,16 +399,21 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"lf_det_karst_dry_sinkhole_rim_rock",
 	],
 	"outcrop_desert": [
-		"c10_dsv_wind_honeycomb_tafoni",
 		"lf_det_erosion_alluvial_boulder_fan",
+		"lf_det_erosion_dry_gully_check_ledge",
+		"lf_det_erosion_layered_sandstone_hoodoo",
+		"lf_det_erosion_undercut_shale_overhang",
 		"mc_wild_limestone_outcrop_cliff_spur",
 		"c10_dsv_basalt_hex_column_cluster",
 	],
 	"outcrop_volcanic": [
 		"c10_dsv_basalt_hex_column_cluster",
 		"c10_dsv_obsidian_blade_cluster",
+		"lf_det_volcanic_basalt_column_cluster",
 		"lf_det_volcanic_obsidian_dyke_outcrop",
 		"lf_det_volcanic_scoria_boulder_field",
+		"lf_det_volcanic_sulfur_vent_chimney_dry",
+		"lf_det_hydrothermal_fumarole_cone_crusted_dry",
 	],
 	"outcrop_subterranean": [
 		"c10_udk_karst_stalagmite_pillar",
@@ -357,9 +427,49 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_udk_fungi_speckled_jelly_cap",
 	],
 	"pebble_cluster": [
+		"lf_det_erosion_river_cobble_point_bar",
+		"c10_alp_frozen_cascade_brook_rock",
 		"lf_det_volcanic_pumice_scree_apron",
 		"lf_det_glacial_alpine_lichen_scree_berm",
 		"lf_det_erosion_alluvial_boulder_fan",
+	],
+	"micro_prop_forest": [
+		"c1_flora_amber_chanterelle_cluster",
+		"c9_har_amber_resin_fungus",
+		"c10_bir_forest_floor_moss_boulder",
+		"lf_det_erosion_river_cobble_point_bar",
+		"lf_det_karst_mossy_fissure_pavement_block",
+	],
+	"micro_prop_alpine": [
+		"c10_alp_frozen_cascade_brook_rock",
+		"c10_alp_red_moss_boulder_pile",
+		"lf_det_glacial_alpine_lichen_scree_berm",
+		"lf_det_glacial_frost_shattered_slate_talus",
+	],
+	"micro_prop_arid": [
+		"lf_det_erosion_alluvial_boulder_fan",
+		"lf_det_erosion_dry_gully_check_ledge",
+		"lf_det_impact_radial_fissure_marker_rock",
+		"c10_dsv_porous_pumice_scree_heap",
+	],
+	"micro_prop_volcanic": [
+		"c10_dsv_obsidian_blade_cluster",
+		"c10_dsv_fire_moss_basalt_boulder",
+		"c10_dsv_porous_pumice_scree_heap",
+		"lf_det_volcanic_pumice_scree_apron",
+		"lf_det_hydrothermal_banded_geyserite_apron",
+	],
+	"micro_prop_coastal": [
+		"lf_det_coastal_shingle_storm_berm_ridge",
+		"c11_mhb_trk_reef_crab_shellmiddens",
+		"lf_det_coastal_intertidal_barnacle_bench",
+		"lf_det_coastal_driftwood_tide_line_boulders",
+	],
+	"micro_prop_subterranean": [
+		"c1_flora_azure_spore_parasol_fungus",
+		"c9_har_azure_nightglow_mushroom",
+		"c10_udk_fungi_mycelium_root_rock",
+		"c10_udk_cryst_amber_resin_outcrop",
 	],
 }
 
@@ -738,6 +848,14 @@ static func _policy_context_for_pool(pool_key: String) -> Dictionary:
 			return {"biome": &"alpine_snowpeak", "zone": &"alpine_conifer", "layer": &"groundcover"}
 		"grass_coastal":
 			return {"biome": &"coastal_bay", "zone": &"evergreen_temperate", "layer": &"groundcover"}
+		"grass_arid":
+			return {"biome": &"terracotta_canyon", "zone": &"evergreen_temperate", "layer": &"groundcover"}
+		"grass_steppe":
+			return {"biome": &"highland_steppe", "zone": &"evergreen_temperate", "layer": &"groundcover"}
+		"grass_volcanic":
+			return {"biome": &"basalt_gorge", "zone": &"evergreen_temperate", "layer": &"groundcover"}
+		"grass_mistfen":
+			return {"biome": &"marsh_fen", "zone": &"evergreen_temperate", "layer": &"groundcover"}
 		"grass_tuft":
 			return {"biome": &"wildflower_meadow", "zone": &"evergreen_temperate", "layer": &"groundcover"}
 		_:
@@ -801,11 +919,17 @@ static func _compute_microvoxel_pool_scale_norm(mesh: Mesh, pool_key: String) ->
 			norm = minf(norm, 1.35 / height)
 		return clampf(norm, 0.42, 0.94)
 	if key_low.begins_with("grass") or key_low.contains("wildflower"):
-		if horiz > 1.35:
-			norm = minf(norm, 1.12 / horiz)
-		if height > 1.00:
-			norm = minf(norm, 0.84 / height)
-		return clampf(norm, 0.45, 0.95)
+		if horiz > 1.25:
+			norm = minf(norm, 1.05 / horiz)
+		if height > 0.65:
+			norm = minf(norm, 0.54 / height)
+		return clampf(norm, 0.36, 0.90)
+	if key_low.begins_with("micro_prop") or key_low.contains("pebble"):
+		if horiz > 1.15:
+			norm = minf(norm, 0.95 / horiz)
+		if height > 0.58:
+			norm = minf(norm, 0.48 / height)
+		return clampf(norm, 0.24, 0.78)
 	return 1.0
 
 
@@ -960,10 +1084,11 @@ func ensure_scatter_resources(foliage_sim_time_s: float) -> void:
 		_scatter_materials["outcrop"] = rock_pbr_mat
 		_catalog_uses_direct_mesh["outcrop"] = false
 
-	for osub: String in ["outcrop_desert", "outcrop_volcanic", "outcrop_subterranean", "fallen_timber", "pebble_cluster"]:
+	for osub: String in ["outcrop_desert", "outcrop_volcanic", "outcrop_subterranean", "fallen_timber", "pebble_cluster",
+			"micro_prop_forest", "micro_prop_alpine", "micro_prop_arid", "micro_prop_volcanic", "micro_prop_coastal", "micro_prop_subterranean"]:
 		if not _register_catalog_variants(osub, _try_load_catalog_pool_variants(osub), rock_pbr_mat):
-			_scatter_meshes[osub] = _scatter_meshes["outcrop"] if osub != "pebble_cluster" else _scatter_meshes["boulder"]
-			_scatter_materials[osub] = _scatter_materials["outcrop"]
+			_scatter_meshes[osub] = _scatter_meshes["boulder"] if (osub == "pebble_cluster" or osub.begins_with("micro_prop")) else _scatter_meshes["outcrop"]
+			_scatter_materials[osub] = _scatter_materials["boulder"] if (osub == "pebble_cluster" or osub.begins_with("micro_prop")) else _scatter_materials["outcrop"]
 			_catalog_uses_direct_mesh[osub] = false
 
 	if not _register_catalog_variants("ore_vein", _try_load_catalog_pool_variants("ore_vein"), ore_mat):
@@ -977,7 +1102,7 @@ func ensure_scatter_resources(foliage_sim_time_s: float) -> void:
 		_scatter_materials["grass_tuft"] = grass_wind_mat
 		_catalog_uses_direct_mesh["grass_tuft"] = false
 
-	for gsub: String in ["grass_alpine", "grass_coastal", "grass_mistfen", "grass_volcanic", "grass_subterranean", "wildflower"]:
+	for gsub: String in ["grass_alpine", "grass_steppe", "grass_arid", "grass_coastal", "grass_mistfen", "grass_volcanic", "grass_subterranean", "wildflower"]:
 		if not _register_catalog_variants(gsub, _try_load_catalog_pool_variants(gsub), grass_wind_mat):
 			_scatter_meshes[gsub] = _scatter_meshes["grass_tuft"]
 			_scatter_materials[gsub] = _scatter_materials["grass_tuft"]
@@ -1119,6 +1244,10 @@ static func _resolve_grass_pool_key(biome: int) -> String:
 	match biome:
 		FALLBACK.BIOME_ALPINE_SNOWPEAK:
 			return "grass_alpine"
+		FALLBACK.BIOME_HIGHLAND_STEPPE:
+			return "grass_steppe"
+		FALLBACK.BIOME_TERRACOTTA_CANYON:
+			return "grass_arid"
 		FALLBACK.BIOME_COASTAL_BAY:
 			return "grass_coastal"
 		FALLBACK.BIOME_MARSH_FEN:
@@ -1247,6 +1376,7 @@ func build_chunk_scatter(
 	var wildflower_buckets: Dictionary = {}
 	var shrub_buckets: Dictionary = {}
 	var timber_buckets: Dictionary = {}
+	var pebble_buckets: Dictionary = {}
 	var ores: Array[Dictionary] = []
 	var tree_buckets: Dictionary = {}
 	var placed_sub_biomes: Dictionary = {}
@@ -1341,29 +1471,34 @@ func build_chunk_scatter(
 					elif biome == FALLBACK.BIOME_BASALT_GORGE:
 						tree_chance = 0.018 * tree_clump_mod
 
-			# Clump-modulated spans: rich ecological clusters + clean road/settlement/lair aprons (zero crowding!)
-			var clump_density_mod: float = lerpf(0.32, 1.58, smoothstep(0.26, 0.78, cluster_field))
+			# Clump-modulated spans: lush organic meadow/understory sweeps + walkable clearings
+			# and clean road/settlement/lair aprons (ZERO uniform robotic grid dots!).
+			var clump_density_mod: float = lerpf(0.32, 1.62, smoothstep(0.24, 0.78, cluster_field))
 			var shoulder_mod: float = 0.0 if in_hard_mask_apron else (0.52 if near_mask_shoulder else 1.0)
-			var shrub_span: float = 0.088 * clump_density_mod * shoulder_mod
-			var grass_span: float = 0.50 * lerpf(0.45, 1.45, smoothstep(0.22, 0.76, floral_clump))
+			var shrub_span: float = 0.100 * clump_density_mod * shoulder_mod
+			var grass_span: float = 0.60 * lerpf(0.38, 1.48, smoothstep(0.20, 0.75, floral_clump))
 			if biome == FALLBACK.BIOME_WHISPERING_FOREST or biome == FALLBACK.BIOME_WILDFLOWER_MEADOW or biome == FALLBACK.BIOME_MARSH_FEN:
-				shrub_span = 0.106 * clump_density_mod * shoulder_mod
-				grass_span = 0.58 * lerpf(0.48, 1.42, smoothstep(0.20, 0.76, floral_clump))
+				shrub_span = 0.122 * clump_density_mod * shoulder_mod
+				grass_span = 0.68 * lerpf(0.40, 1.46, smoothstep(0.18, 0.74, floral_clump))
 			elif biome == FALLBACK.BIOME_HIGHLAND_STEPPE:
-				shrub_span = 0.068 * clump_density_mod * shoulder_mod
-				grass_span = 0.54 * lerpf(0.44, 1.42, smoothstep(0.24, 0.78, floral_clump))
+				shrub_span = 0.082 * clump_density_mod * shoulder_mod
+				grass_span = 0.64 * lerpf(0.38, 1.46, smoothstep(0.20, 0.76, floral_clump))
+			elif biome == FALLBACK.BIOME_COASTAL_BAY:
+				shrub_span = 0.088 * clump_density_mod * shoulder_mod
+				grass_span = 0.56 * lerpf(0.38, 1.44, smoothstep(0.22, 0.76, floral_clump))
 			elif biome == FALLBACK.BIOME_TERRACOTTA_CANYON or biome == FALLBACK.BIOME_BASALT_GORGE:
-				shrub_span = 0.056 * clump_density_mod * shoulder_mod
-				grass_span = 0.28 * lerpf(0.42, 1.48, smoothstep(0.30, 0.80, floral_clump))
+				shrub_span = 0.072 * clump_density_mod * shoulder_mod
+				grass_span = 0.42 * lerpf(0.36, 1.50, smoothstep(0.26, 0.78, floral_clump))
 			elif biome == FALLBACK.BIOME_ALPINE_SNOWPEAK:
-				shrub_span = 0.060 * clump_density_mod * shoulder_mod
-				grass_span = 0.34 * lerpf(0.42, 1.45, smoothstep(0.28, 0.80, floral_clump))
+				shrub_span = 0.078 * clump_density_mod * shoulder_mod
+				grass_span = 0.48 * lerpf(0.36, 1.48, smoothstep(0.24, 0.78, floral_clump))
 
 			var tree_end: float = 0.016 + tree_chance
 			var boulder_end: float = tree_end + (0.036 * shoulder_mod * lerpf(0.55, 1.50, smoothstep(0.35, 0.82, cluster_field)) * (1.28 if rocky_biome else 1.0))
 			var outcrop_end: float = boulder_end + (0.024 * shoulder_mod * (1.35 if rocky_biome else 0.90))
 			var shrub_end: float = outcrop_end + shrub_span
-			var grass_end: float = minf(0.97, shrub_end + grass_span)
+			var grass_end: float = minf(0.95, shrub_end + grass_span)
+			var pebble_end: float = minf(0.99, grass_end + (0.075 if (rocky_biome or max_step >= 0.35) else 0.048) * lerpf(0.45, 1.55, smoothstep(0.30, 0.82, cluster_field)))
 			placed_sub_biomes[sb_id] = int(placed_sub_biomes.get(sb_id, 0)) + 1
 
 			if roll < 0.016 and not in_hard_mask_apron and (rocky_biome or max_step >= 0.85):
@@ -1408,9 +1543,17 @@ func build_chunk_scatter(
 					if ci == 0:
 						var gk_c: String = str(sb_map.get("grass", _resolve_grass_pool_key(biome)))
 						_append_bucket(tuft_buckets, gk_c, {"xform": c_xf, "color": FALLBACK.tuft_color(biome)})
-					elif FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 569) < 0.34:
+					elif FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 569) < 0.36:
 						var tk_c: String = str(sb_map.get("timber", "fallen_timber"))
 						_append_bucket(timber_buckets, tk_c, {"xform": c_xf, "color": FALLBACK.rock_color(biome)})
+					elif FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 577) < 0.42:
+						var mp_c: String = str(sb_map.get("micro_prop", "pebble_cluster"))
+						var mp_sc: float = c_sc * 0.76
+						var mp_xf: Transform3D = Transform3D(
+							Basis(Vector3.UP, c_ang).scaled(Vector3(mp_sc, mp_sc * 0.82, mp_sc)),
+							Vector3(cx_l, cy - 0.04, cz_l)
+						)
+						_append_bucket(pebble_buckets, mp_c, {"xform": mp_xf, "color": FALLBACK.rock_color(biome)})
 					else:
 						var sk_c: String = _resolve_shrub_pool_key_at(biome, Vector2(cw_x, cw_z), cy)
 						_append_bucket(shrub_buckets, sk_c, {"xform": c_xf, "color": FALLBACK.tuft_color(biome).darkened(0.08)})
@@ -1446,14 +1589,33 @@ func build_chunk_scatter(
 				_append_bucket(shrub_buckets, skey, {"xform": xform, "color": FALLBACK.tuft_color(biome).darkened(0.06)})
 			elif roll < grass_end and y_pos > 2.0 and y_pos < 164.0 and max_step <= 1.2:
 				var align_q := Quaternion(Vector3.UP, ground_nrm)
+				var g_h_sc: float = clampf(sc * 0.88, 0.56, 0.96)
 				var g_xf: Transform3D = Transform3D(
-					Basis(align_q) * Basis(Vector3.UP, yaw).scaled(Vector3(sc * 1.04, sc * 0.96, sc * 1.04)),
+					Basis(align_q) * Basis(Vector3.UP, yaw).scaled(Vector3(sc * 1.06, g_h_sc, sc * 1.06)),
 					Vector3(px_l, y_pos - 0.03, pz_l)
 				)
 				var gkey: String = str(sb_map.get("grass", _resolve_grass_pool_key(biome)))
 				_append_bucket(tuft_buckets, gkey, {"xform": g_xf, "color": FALLBACK.tuft_color(biome)})
-				# Clustered wildflower & twin-tuft pockets inside high floral clump cores (zero uniform dots!)
-				if floral_clump > 0.56 and FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 607) < 0.52:
+				# Organic twin-tuft cluster inside lush fBM meadow/forest/marsh/steppe sweeps
+				if floral_clump > 0.44 and FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 593) < 0.62:
+					var t2_ang: float = yaw + 1.38 + FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 599) * 1.2
+					var t2_rad: float = 0.55 + FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 601) * 0.42
+					var t2x_l: float = px_l + cos(t2_ang) * t2_rad
+					var t2z_l: float = pz_l + sin(t2_ang) * t2_rad
+					if t2x_l >= 0.4 and t2z_l >= 0.4 and t2x_l <= chunk_span_m - 0.4 and t2z_l <= chunk_span_m - 0.4:
+						var t2_wx: float = origin_x + t2x_l
+						var t2_wz: float = origin_z + t2z_l
+						if local_masks.is_empty() or not _point_in_mask_list(t2_wx, t2_wz, local_masks, 2.0):
+							var t2y: float = _sample_padded_height_bilinear(padded_heights, stride, cells, cs, t2x_l, t2z_l)
+							if coverage == null or not coverage.is_excluded(Vector3(t2_wx, t2y, t2_wz), 0.5):
+								var t2_sc: float = sc * (0.82 + FALLBACK.hash_2d(seed_lo, seed_hi, gx + 5, gz, 613) * 0.28)
+								var t2_xf: Transform3D = Transform3D(
+									Basis(align_q) * Basis(Vector3.UP, t2_ang).scaled(Vector3(t2_sc * 1.02, clampf(t2_sc * 0.84, 0.52, 0.92), t2_sc * 1.02)),
+									Vector3(t2x_l, t2y - 0.03, t2z_l)
+								)
+								_append_bucket(tuft_buckets, gkey, {"xform": t2_xf, "color": FALLBACK.tuft_color(biome).lightened(0.04)})
+				# Clustered wildflower & bloom pockets inside high floral clump cores (zero uniform dots!)
+				if floral_clump > 0.50 and FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 607) < 0.58:
 					var wf_ang: float = yaw + 2.15
 					var wx_l: float = px_l + cos(wf_ang) * 0.72
 					var wz_l: float = pz_l + sin(wf_ang) * 0.72
@@ -1465,70 +1627,114 @@ func build_chunk_scatter(
 							if coverage == null or not coverage.is_excluded(Vector3(wf_wx, wy, wf_wz), 0.5):
 								var wf_key: String = str(sb_map.get("wildflower", "wildflower"))
 								var wf_xf: Transform3D = Transform3D(
-									Basis(align_q) * Basis(Vector3.UP, wf_ang).scaled(Vector3(sc * 0.96, sc * 0.94, sc * 0.96)),
+									Basis(align_q) * Basis(Vector3.UP, wf_ang).scaled(Vector3(sc * 0.96, clampf(sc * 0.86, 0.54, 0.92), sc * 0.96)),
 									Vector3(wx_l, wy - 0.03, wz_l)
 								)
 								_append_bucket(wildflower_buckets, wf_key, {"xform": wf_xf, "color": FALLBACK.tuft_color(biome).lightened(0.08)})
+			elif roll < pebble_end and y_pos > 1.8 and y_pos < 172.0 and not in_hard_mask_apron:
+				if coverage == null or not coverage.is_excluded(Vector3(w_px, y_pos, w_pz), 0.65):
+					var p_align := Quaternion(Vector3.UP, ground_nrm)
+					var p_sc: float = 0.52 + FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 641) * 0.34
+					var p_xf: Transform3D = Transform3D(
+						Basis(p_align) * Basis(Vector3.UP, yaw).scaled(Vector3(p_sc, p_sc * 0.82, p_sc)),
+						Vector3(px_l, y_pos - 0.04, pz_l)
+					)
+					var pkey: String = str(sb_map.get("micro_prop", "pebble_cluster"))
+					_append_bucket(pebble_buckets, pkey, {"xform": p_xf, "color": FALLBACK.rock_color(biome)})
 
 	var chunk_hash: int = (int(floor(origin_x)) * 73856093) ^ (int(floor(origin_z)) * 19349663) ^ seed_lo
 	var total_count: int = 0
-	for bkey_v: Variant in boulder_buckets.keys():
-		var bkey: String = str(bkey_v)
-		var b_items: Array[Dictionary] = []
-		for it_v: Variant in (boulder_buckets[bkey] as Array):
-			b_items.append(it_v as Dictionary)
-		var b_name: String = "ScatterBoulders" if bkey == "boulder" else "ScatterBoulders_%s" % bkey
-		total_count += _attach_pool_or_fallback_scatter(chunk_node, b_name, bkey, b_items, chunk_hash, MAX_VARIANTS_PER_CHUNK_POOL)
-	for okey_v: Variant in outcrop_buckets.keys():
-		var okey: String = str(okey_v)
-		var o_items: Array[Dictionary] = []
-		for it_v: Variant in (outcrop_buckets[okey] as Array):
-			o_items.append(it_v as Dictionary)
-		var o_name: String = "ScatterOutcrops" if okey == "outcrop" else "ScatterOutcrops_%s" % okey
-		total_count += _attach_pool_or_fallback_scatter(chunk_node, o_name, okey, o_items, chunk_hash, MAX_VARIANTS_PER_CHUNK_POOL)
-	for tmb_v: Variant in timber_buckets.keys():
-		var tmb_k: String = str(tmb_v)
-		var tmb_items: Array[Dictionary] = []
-		for it_v: Variant in (timber_buckets[tmb_k] as Array):
-			tmb_items.append(it_v as Dictionary)
-		total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterOutcrops_%s" % tmb_k, tmb_k, tmb_items, chunk_hash, 1)
+	var pre_children: int = chunk_node.get_child_count()
+	# Priority order with hard MAX_SCATTER_BATCHES_PER_CHUNK (<= 16) budget discipline:
+	# Grass carpet -> Wildflowers -> Shrubs -> Trees -> Micro-props/Pebbles -> Boulders -> Timber -> Outcrops -> Ores.
 	for gkey_v: Variant in tuft_buckets.keys():
+		var rem: int = MAX_SCATTER_BATCHES_PER_CHUNK - (chunk_node.get_child_count() - pre_children)
+		if rem <= 0:
+			break
 		var gkey: String = str(gkey_v)
 		var g_items: Array[Dictionary] = []
 		for it_v: Variant in (tuft_buckets[gkey] as Array):
 			g_items.append(it_v as Dictionary)
 		var g_name: String = "ScatterGrassTufts" if gkey == "grass_tuft" else "ScatterGrassTufts_%s" % gkey
-		total_count += _attach_pool_or_fallback_scatter(chunk_node, g_name, gkey, g_items, chunk_hash, MAX_VARIANTS_PER_CHUNK_DENSE_POOL)
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, g_name, gkey, g_items, chunk_hash, mini(MAX_VARIANTS_PER_CHUNK_DENSE_POOL, rem))
 	for wkey_v: Variant in wildflower_buckets.keys():
+		var rem: int = MAX_SCATTER_BATCHES_PER_CHUNK - (chunk_node.get_child_count() - pre_children)
+		if rem <= 0:
+			break
 		var wkey: String = str(wkey_v)
 		var w_items: Array[Dictionary] = []
 		for it_v: Variant in (wildflower_buckets[wkey] as Array):
 			w_items.append(it_v as Dictionary)
 		var w_name: String = "ScatterWildflowers" if wkey == "wildflower" else "ScatterWildflowers_%s" % wkey
-		total_count += _attach_pool_or_fallback_scatter(chunk_node, w_name, wkey, w_items, chunk_hash, MAX_VARIANTS_PER_CHUNK_POOL)
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, w_name, wkey, w_items, chunk_hash, mini(MAX_VARIANTS_PER_CHUNK_POOL, rem))
 	for skey_v: Variant in shrub_buckets.keys():
+		var rem: int = MAX_SCATTER_BATCHES_PER_CHUNK - (chunk_node.get_child_count() - pre_children)
+		if rem <= 0:
+			break
 		var skey: String = str(skey_v)
 		var s_items: Array[Dictionary] = []
 		for it_v: Variant in (shrub_buckets[skey] as Array):
 			s_items.append(it_v as Dictionary)
 		var s_name: String = "ScatterShrubs" if skey == "shrub" else "ScatterShrubs_%s" % skey
-		total_count += _attach_pool_or_fallback_scatter(chunk_node, s_name, skey, s_items, chunk_hash, MAX_VARIANTS_PER_CHUNK_POOL)
-	total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterOreVeins", "ore_vein", ores, chunk_hash, 1)
-
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, s_name, skey, s_items, chunk_hash, mini(MAX_VARIANTS_PER_CHUNK_POOL, rem))
 	for tkey_v: Variant in tree_buckets.keys():
+		var rem: int = MAX_SCATTER_BATCHES_PER_CHUNK - (chunk_node.get_child_count() - pre_children)
+		if rem <= 0:
+			break
 		var tkey: String = str(tkey_v)
 		var items_raw: Array = tree_buckets[tkey] as Array
 		var items: Array[Dictionary] = []
 		for it_v: Variant in items_raw:
 			items.append(it_v as Dictionary)
 		if bool(_catalog_uses_direct_mesh.get(tkey, false)):
-			total_count += _attach_pool_or_fallback_scatter(chunk_node, "Scatter_%s" % tkey, tkey, items, chunk_hash, MAX_VARIANTS_PER_CHUNK_DENSE_POOL)
-		else:
+			total_count += _attach_pool_or_fallback_scatter(chunk_node, "Scatter_%s" % tkey, tkey, items, chunk_hash, mini(MAX_VARIANTS_PER_CHUNK_POOL, rem))
+		elif rem >= 2:
 			var trunk_items: Array[Dictionary] = []
 			for it: Dictionary in items:
 				trunk_items.append({"xform": it["xform"], "color": Color.WHITE})
 			_attach_scatter_multimesh(chunk_node, "Scatter_%s_Trunks" % tkey, tkey + "_trunk", trunk_items)
 			total_count += _attach_scatter_multimesh(chunk_node, "Scatter_%s_Canopies" % tkey, tkey + "_canopy", items)
+	for pkey_v: Variant in pebble_buckets.keys():
+		var rem: int = MAX_SCATTER_BATCHES_PER_CHUNK - (chunk_node.get_child_count() - pre_children)
+		if rem <= 0:
+			break
+		var pkey: String = str(pkey_v)
+		var p_items: Array[Dictionary] = []
+		for it_v: Variant in (pebble_buckets[pkey] as Array):
+			p_items.append(it_v as Dictionary)
+		var p_name: String = "ScatterPebbles" if pkey == "pebble_cluster" else "ScatterPebbles_%s" % pkey
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, p_name, pkey, p_items, chunk_hash, 1)
+	for bkey_v: Variant in boulder_buckets.keys():
+		var rem: int = MAX_SCATTER_BATCHES_PER_CHUNK - (chunk_node.get_child_count() - pre_children)
+		if rem <= 0:
+			break
+		var bkey: String = str(bkey_v)
+		var b_items: Array[Dictionary] = []
+		for it_v: Variant in (boulder_buckets[bkey] as Array):
+			b_items.append(it_v as Dictionary)
+		var b_name: String = "ScatterBoulders" if bkey == "boulder" else "ScatterBoulders_%s" % bkey
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, b_name, bkey, b_items, chunk_hash, mini(MAX_VARIANTS_PER_CHUNK_POOL, rem))
+	for tmb_v: Variant in timber_buckets.keys():
+		var rem: int = MAX_SCATTER_BATCHES_PER_CHUNK - (chunk_node.get_child_count() - pre_children)
+		if rem <= 0:
+			break
+		var tmb_k: String = str(tmb_v)
+		var tmb_items: Array[Dictionary] = []
+		for it_v: Variant in (timber_buckets[tmb_k] as Array):
+			tmb_items.append(it_v as Dictionary)
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterOutcrops_%s" % tmb_k, tmb_k, tmb_items, chunk_hash, 1)
+	for okey_v: Variant in outcrop_buckets.keys():
+		var rem: int = MAX_SCATTER_BATCHES_PER_CHUNK - (chunk_node.get_child_count() - pre_children)
+		if rem <= 0:
+			break
+		var okey: String = str(okey_v)
+		var o_items: Array[Dictionary] = []
+		for it_v: Variant in (outcrop_buckets[okey] as Array):
+			o_items.append(it_v as Dictionary)
+		var o_name: String = "ScatterOutcrops" if okey == "outcrop" else "ScatterOutcrops_%s" % okey
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, o_name, okey, o_items, chunk_hash, 1)
+	if (chunk_node.get_child_count() - pre_children) < MAX_SCATTER_BATCHES_PER_CHUNK:
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterOreVeins", "ore_vein", ores, chunk_hash, 1)
 
 	return {"total": total_count, "ore_count": ores.size(), "sub_biomes": placed_sub_biomes}
 
@@ -1550,7 +1756,8 @@ func _attach_pool_or_fallback_scatter(
 			return _attach_scatter_multimesh(parent_node, base_name, str(vkeys[0]), items, false)
 		# Cap active MultiMesh draw batches per chunk pool while deterministically rotating
 		# through the full catalog species pool across neighboring chunks (prevents 1-instance draw explosion).
-		var eff_cap: int = 1 if items.size() <= 3 else (2 if items.size() < 16 else maxi(1, max_variants))
+		var max_v: int = maxi(1, max_variants)
+		var eff_cap: int = mini(max_v, 1 if items.size() <= 3 else (2 if items.size() < 16 else max_v))
 		var active_count: int = mini(total_v, eff_cap)
 		var start_idx: int = posmod(chunk_hash ^ pool_key.hash(), total_v)
 		if active_count == 1:
@@ -1613,9 +1820,11 @@ func _attach_scatter_multimesh(
 		key_low.contains("wildflower")
 		or key_low.contains("flower")
 		or key_low.contains("pebble")
+		or key_low.begins_with("micro_prop")
 		or name_low.contains("wildflower")
 		or name_low.contains("flower")
 		or name_low.contains("pebble")
+		or name_low.contains("micro_prop")
 	)
 	var is_shrub: bool = (
 		key_low.begins_with("shrub")

@@ -81,8 +81,11 @@ const SUBBIOME_ECOLOGY_PROFILES: Dictionary = {
 		"canopy_alt_color": Color(0.46, 0.56, 0.20, 1.0),
 		"grass_color": Color(0.32, 0.52, 0.22, 1.0),
 		"grass_tip_color": Color(0.56, 0.68, 0.30, 1.0),
+		"bloom_color": Color(0.86, 0.84, 0.58, 1.0),
 		"canopy_density": 0.64,
-		"grass_density": 0.88,
+		"grass_density": 0.94,
+		"bloom_ratio": 0.24,
+		"fern_ratio": 0.28,
 		"canopy_height_m": 10.6,
 		"card_form": 0,
 	},
@@ -91,8 +94,11 @@ const SUBBIOME_ECOLOGY_PROFILES: Dictionary = {
 		"canopy_alt_color": Color(0.19, 0.40, 0.20, 1.0),
 		"grass_color": Color(0.20, 0.38, 0.21, 1.0),
 		"grass_tip_color": Color(0.38, 0.54, 0.28, 1.0),
+		"bloom_color": Color(0.68, 0.78, 0.52, 1.0),
 		"canopy_density": 0.80,
-		"grass_density": 0.84,
+		"grass_density": 0.90,
+		"bloom_ratio": 0.08,
+		"fern_ratio": 0.42,
 		"canopy_height_m": 12.2,
 		"card_form": 1,
 	},
@@ -101,8 +107,11 @@ const SUBBIOME_ECOLOGY_PROFILES: Dictionary = {
 		"canopy_alt_color": Color(0.24, 0.48, 0.30, 1.0),
 		"grass_color": Color(0.22, 0.44, 0.28, 1.0),
 		"grass_tip_color": Color(0.42, 0.58, 0.34, 1.0),
+		"bloom_color": Color(0.64, 0.70, 0.82, 1.0),
 		"canopy_density": 0.56,
-		"grass_density": 0.90,
+		"grass_density": 0.95,
+		"bloom_ratio": 0.16,
+		"fern_ratio": 0.24,
 		"canopy_height_m": 9.8,
 		"card_form": 2,
 	},
@@ -111,8 +120,11 @@ const SUBBIOME_ECOLOGY_PROFILES: Dictionary = {
 		"canopy_alt_color": Color(0.34, 0.44, 0.22, 1.0),
 		"grass_color": Color(0.32, 0.42, 0.22, 1.0),
 		"grass_tip_color": Color(0.54, 0.54, 0.30, 1.0),
+		"bloom_color": Color(0.84, 0.76, 0.52, 1.0),
 		"canopy_density": 0.44,
-		"grass_density": 0.72,
+		"grass_density": 0.82,
+		"bloom_ratio": 0.16,
+		"fern_ratio": 0.18,
 		"canopy_height_m": 9.2,
 		"card_form": 0,
 	},
@@ -121,8 +133,11 @@ const SUBBIOME_ECOLOGY_PROFILES: Dictionary = {
 		"canopy_alt_color": Color(0.26, 0.40, 0.36, 1.0),
 		"grass_color": Color(0.24, 0.38, 0.32, 1.0),
 		"grass_tip_color": Color(0.44, 0.52, 0.44, 1.0),
+		"bloom_color": Color(0.86, 0.88, 0.80, 1.0),
 		"canopy_density": 0.30,
-		"grass_density": 0.42,
+		"grass_density": 0.62,
+		"bloom_ratio": 0.18,
+		"fern_ratio": 0.12,
 		"canopy_height_m": 8.6,
 		"card_form": 1,
 	},
@@ -131,8 +146,11 @@ const SUBBIOME_ECOLOGY_PROFILES: Dictionary = {
 		"canopy_alt_color": Color(0.28, 0.26, 0.20, 1.0),
 		"grass_color": Color(0.28, 0.26, 0.20, 1.0),
 		"grass_tip_color": Color(0.46, 0.36, 0.22, 1.0),
+		"bloom_color": Color(0.62, 0.38, 0.22, 1.0),
 		"canopy_density": 0.24,
-		"grass_density": 0.28,
+		"grass_density": 0.48,
+		"bloom_ratio": 0.04,
+		"fern_ratio": 0.35,
 		"canopy_height_m": 7.6,
 		"card_form": 0,
 	},
@@ -141,8 +159,11 @@ const SUBBIOME_ECOLOGY_PROFILES: Dictionary = {
 		"canopy_alt_color": Color(0.24, 0.44, 0.26, 1.0),
 		"grass_color": Color(0.30, 0.44, 0.24, 1.0),
 		"grass_tip_color": Color(0.54, 0.56, 0.32, 1.0),
+		"bloom_color": Color(0.80, 0.72, 0.58, 1.0),
 		"canopy_density": 0.38,
-		"grass_density": 0.76,
+		"grass_density": 0.84,
+		"bloom_ratio": 0.10,
+		"fern_ratio": 0.12,
 		"canopy_height_m": 9.4,
 		"card_form": 2,
 	},
@@ -151,8 +172,11 @@ const SUBBIOME_ECOLOGY_PROFILES: Dictionary = {
 		"canopy_alt_color": Color(0.40, 0.44, 0.20, 1.0),
 		"grass_color": Color(0.42, 0.46, 0.20, 1.0),
 		"grass_tip_color": Color(0.68, 0.62, 0.30, 1.0),
+		"bloom_color": Color(0.88, 0.78, 0.40, 1.0),
 		"canopy_density": 0.26,
-		"grass_density": 0.94,
+		"grass_density": 0.96,
+		"bloom_ratio": 0.20,
+		"fern_ratio": 0.06,
 		"canopy_height_m": 8.0,
 		"card_form": 0,
 	},
@@ -161,8 +185,11 @@ const SUBBIOME_ECOLOGY_PROFILES: Dictionary = {
 		"canopy_alt_color": Color(0.32, 0.38, 0.18, 1.0),
 		"grass_color": Color(0.46, 0.38, 0.20, 1.0),
 		"grass_tip_color": Color(0.66, 0.54, 0.28, 1.0),
+		"bloom_color": Color(0.84, 0.64, 0.34, 1.0),
 		"canopy_density": 0.22,
-		"grass_density": 0.36,
+		"grass_density": 0.54,
+		"bloom_ratio": 0.08,
+		"fern_ratio": 0.10,
 		"canopy_height_m": 7.8,
 		"card_form": 0,
 	},
@@ -171,8 +198,11 @@ const SUBBIOME_ECOLOGY_PROFILES: Dictionary = {
 		"canopy_alt_color": Color(0.34, 0.52, 0.24, 1.0),
 		"grass_color": Color(0.34, 0.48, 0.20, 1.0),
 		"grass_tip_color": Color(0.58, 0.64, 0.30, 1.0),
+		"bloom_color": Color(0.92, 0.86, 0.50, 1.0),
 		"canopy_density": 0.36,
-		"grass_density": 0.92,
+		"grass_density": 0.96,
+		"bloom_ratio": 0.28,
+		"fern_ratio": 0.12,
 		"canopy_height_m": 9.6,
 		"card_form": 0,
 	},
@@ -181,8 +211,11 @@ const SUBBIOME_ECOLOGY_PROFILES: Dictionary = {
 		"canopy_alt_color": Color(0.34, 0.52, 0.62, 1.0),
 		"grass_color": Color(0.20, 0.46, 0.48, 1.0),
 		"grass_tip_color": Color(0.36, 0.68, 0.64, 1.0),
+		"bloom_color": Color(0.46, 0.78, 0.86, 1.0),
 		"canopy_density": 0.0,
 		"grass_density": 0.0,
+		"bloom_ratio": 0.0,
+		"fern_ratio": 0.0,
 		"canopy_height_m": 8.0,
 		"card_form": 1,
 	},
@@ -191,8 +224,11 @@ const SUBBIOME_ECOLOGY_PROFILES: Dictionary = {
 		"canopy_alt_color": Color(0.30, 0.44, 0.46, 1.0),
 		"grass_color": Color(0.24, 0.38, 0.36, 1.0),
 		"grass_tip_color": Color(0.40, 0.54, 0.48, 1.0),
+		"bloom_color": Color(0.54, 0.70, 0.74, 1.0),
 		"canopy_density": 0.0,
 		"grass_density": 0.0,
+		"bloom_ratio": 0.0,
+		"fern_ratio": 0.0,
 		"canopy_height_m": 7.0,
 		"card_form": 2,
 	},
@@ -1337,19 +1373,19 @@ func _install_habitat_tile(
 		# clumped micro-voxel understory pockets with clear meadow/forest breathing room.
 		if live_tile_polish and lyr == LAYER_SHRUB:
 			var pocket_n: float = _ground_cover_noise.get_noise_2d(pos.x * 0.85 + 17.3, pos.z * 0.85 - 23.1)
-			if pocket_n < -0.10:
+			if pocket_n < -0.22:
 				continue
-			var scell := Vector2i(floori(pos.x / 3.6), floori(pos.z / 3.6))
+			var scell := Vector2i(floori(pos.x / 3.0), floori(pos.z / 3.0))
 			if shrub_cells.has(scell):
 				continue
 			shrub_cells[scell] = true
 		elif live_tile_polish and lyr == LAYER_BOULDER:
-			var bcell := Vector2i(floori(pos.x / 4.4), floori(pos.z / 4.4))
+			var bcell := Vector2i(floori(pos.x / 3.8), floori(pos.z / 3.8))
 			if boulder_cells.has(bcell):
 				continue
 			boulder_cells[bcell] = true
 		elif live_tile_polish and lyr == LAYER_SAPLING:
-			var pcell := Vector2i(floori(pos.x / 4.6), floori(pos.z / 4.6))
+			var pcell := Vector2i(floori(pos.x / 4.2), floori(pos.z / 4.2))
 			if sapling_cells.has(pcell):
 				continue
 			sapling_cells[pcell] = true
@@ -5250,8 +5286,10 @@ func sync_grass_carpet(focus_pos: Vector3, quality_tier: String = "") -> Diction
 
 	var tri_per_tuft: int = maxi(1, _grass_carpet_mesh_tris)
 	var excluded_delta: int = 0
-	# 8x8 tuft clusters per 16 m chunk (2.0 m grid -> lush carpet within <= 24k tris)
-	var grid_n: int = 8
+	# 9x9 organic fBM-modulated tuft clusters per 16 m chunk (~1.78 m base spacing with
+	# lush meadow sweeps, breathable walkable clearings, and distance-tapered 0..65 m reach
+	# strictly bounded inside <= 24k tris & single MultiMesh per chunk).
+	var grid_n: int = 9
 	var cell_step: float = GRASS_CARPET_CHUNK_M / float(grid_n)
 
 	for cc_v: Vector3i in desired_chunks:
@@ -5277,9 +5315,10 @@ func sync_grass_carpet(focus_pos: Vector3, quality_tier: String = "") -> Diction
 				var h0: float = _w2_hash2(gx, gz, _grass_carpet_world_seed + 131)
 				var h1: float = _w2_hash2(gx, gz, _grass_carpet_world_seed + 257)
 				var h2: float = _w2_hash2(gx, gz, _grass_carpet_world_seed + 401)
-				var wx: float = ox + (float(gx_i) + 0.12 + 0.76 * h0) * cell_step
-				var wz: float = oz + (float(gz_i) + 0.12 + 0.76 * h1) * cell_step
-				if Vector2(wx - focus_pos.x, wz - focus_pos.z).length() > draw_dist_m:
+				var wx: float = ox + (float(gx_i) + 0.08 + 0.84 * h0) * cell_step
+				var wz: float = oz + (float(gz_i) + 0.08 + 0.84 * h1) * cell_step
+				var dist_to_focus: float = Vector2(wx - focus_pos.x, wz - focus_pos.z).length()
+				if dist_to_focus > draw_dist_m:
 					continue
 
 				var samp: Dictionary = _eval_world_sample(_grass_carpet_sampler_fn, wx, wz)
@@ -5301,15 +5340,40 @@ func sync_grass_carpet(focus_pos: Vector3, quality_tier: String = "") -> Diction
 
 				var sb_id: String = _resolve_sub_biome_for_point(wx, wz, wy, samp)
 				var prof: Dictionary = SUBBIOME_ECOLOGY_PROFILES.get(sb_id, SUBBIOME_ECOLOGY_PROFILES["dawncrest_alluvial_farmland"]) as Dictionary
-				var g_dens: float = float(prof.get("grass_density", 0.80)) * density_ratio
-				if g_dens <= 0.01 or h2 > g_dens:
+				var base_dens: float = float(prof.get("grass_density", 0.80)) * density_ratio
+				if base_dens <= 0.01:
 					continue
 
-				var patch: float = clampf(0.5 + _ground_cover_noise.get_noise_2d(wx, wz) * 0.68, 0.0, 1.0)
+				# 2-octave organic fBM meadow sweep field: lush patches + breathable clearings (never uniform grid!)
+				var macro_sweep: float = 0.5 + 0.5 * _ground_cover_noise.get_noise_2d(wx * 0.36 + 41.0, wz * 0.36 - 29.0)
+				var micro_clump: float = 0.5 + 0.5 * _ground_cover_noise.get_noise_2d(wx * 1.12 - 13.0, wz * 1.12 + 37.0)
+				var patch: float = clampf(macro_sweep * 0.62 + micro_clump * 0.38, 0.0, 1.0)
+				var organic_mod: float = lerpf(0.42, 1.18, smoothstep(0.18, 0.72, patch))
+				var dist_taper: float = lerpf(1.0, 0.72, smoothstep(40.0, maxf(draw_dist_m, 42.0), dist_to_focus))
+				var g_dens: float = clampf(base_dens * organic_mod * dist_taper, 0.0, 0.98)
+				if h2 > g_dens:
+					continue
+
 				var seed_u: float = clampf(_w2_hash2(gx, gz, _grass_carpet_world_seed + 613), 0.001, 0.999)
 				var yaw: float = _w2_hash2(gx, gz, _grass_carpet_world_seed + 733) * TAU
-				var w_sc: float = lerpf(1.15, 1.65, patch * 0.7 + h0 * 0.3)
-				var h_sc: float = lerpf(0.88, 1.42, patch * 0.65 + seed_u * 0.35)
+				var form_roll: float = _w2_hash2(gx, gz, _grass_carpet_world_seed + 859)
+				var form_idx: int = int(prof.get("card_form", CARD_SWARD))
+				var bloom_ratio: float = float(prof.get("bloom_ratio", 0.12))
+				var fern_ratio: float = float(prof.get("fern_ratio", 0.10))
+				var bloom_noise: float = 0.5 + 0.5 * _ground_cover_noise.get_noise_2d(wx * 0.74 - 71.0, wz * 0.74 + 53.0)
+				var is_bloom_tuft: bool = bloom_noise > 0.52 and form_roll < bloom_ratio
+				if is_bloom_tuft:
+					form_idx = CARD_BLOOM
+				elif form_idx != CARD_FERN and form_roll >= bloom_ratio and form_roll < bloom_ratio + fern_ratio:
+					form_idx = CARD_FERN
+
+				# Micro-voxel tuft proportions (0.24..0.55 m tall, generous width for interlocking carpet)
+				var w_sc: float = lerpf(1.18, 1.72, patch * 0.7 + h0 * 0.3)
+				var h_sc: float = lerpf(0.56, 1.06, patch * 0.65 + seed_u * 0.35)
+				if form_idx == CARD_REED:
+					h_sc = clampf(h_sc * 1.10, 0.62, 1.12)
+				elif is_bloom_tuft:
+					h_sc = clampf(h_sc * 0.94, 0.52, 0.98)
 				var align_q := Quaternion(Vector3.UP, nrm)
 				var basis := Basis(align_q) * Basis(Vector3.UP, yaw).scaled(Vector3(w_sc, h_sc, w_sc))
 				xforms.append(Transform3D(basis, Vector3(wx, wy - 0.04, wz)))
@@ -5317,8 +5381,10 @@ func sync_grass_carpet(focus_pos: Vector3, quality_tier: String = "") -> Diction
 				var gc0: Color = prof.get("grass_color", Color(0.32, 0.48, 0.22, 1.0)) as Color
 				var gc1: Color = prof.get("grass_tip_color", Color(0.56, 0.64, 0.30, 1.0)) as Color
 				var shade_c: Color = gc0.lerp(gc1, patch * 0.80 + seed_u * 0.20)
+				if is_bloom_tuft:
+					var bc: Color = prof.get("bloom_color", Color(0.90, 0.84, 0.52, 1.0)) as Color
+					shade_c = shade_c.lerp(bc, 0.48 + 0.24 * seed_u)
 				cols.append(shade_c.srgb_to_linear())
-				var form_idx: int = int(prof.get("card_form", CARD_SWARD))
 				custom_arr.append(Color(float(form_idx) / float(CARD_ATLAS_COLUMNS), 0.0, 0.0, seed_u))
 				ids.append(((gx & 0xFFFFFFFF) << 20) ^ (gz & 0xFFFFF))
 
@@ -5500,6 +5566,8 @@ func _is_point_strictly_excluded(world_pos: Vector3, clearance_r: float, sample:
 	var mask_res: Dictionary = is_point_excluded(world_pos, clearance_r)
 	if bool(mask_res.get("excluded", false)):
 		return mask_res
+	if _is_inside_built_clearing(world_pos):
+		return {"excluded": true, "reason": "built_clearing"}
 	return _is_point_excluded_by_atlas(Vector2(world_pos.x, world_pos.z), clearance_r)
 
 
