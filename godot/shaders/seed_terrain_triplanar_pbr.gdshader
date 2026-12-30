@@ -553,10 +553,12 @@ void alpha1_suppress_gentle_slope_contour_dashes(
 	float sec_blend,
 	float macro_slope,
 	float wetness_in,
+	bool has_v2_attribs,
 	vec3 vert_tint,
 	vec3 geo_macro,
 	float cam_dist,
 	float micro_lod,
+	float shared_fold_3d,
 	out float out_gentle_w,
 	inout vec3 io_albedo,
 	inout vec3 io_wn,
@@ -566,71 +568,293 @@ void alpha1_suppress_gentle_slope_contour_dashes(
 ) {
 	out_gentle_w = 0.0;
 	float riser_thresh = clamp(ground_riser_normal_y_threshold, 0.35, 0.80);
-	// Guard cave ceilings & downward overhangs (wn.y < -0.001) while still smoothing 0.25m vertical step risers (wn.y == 0.0)
+	// Guard cave ceilings & downward overhangs (wn.y < -0.001) while still smoothing vertical step risers (wn.y >= 0.0)
 	if (wn.y < -0.001 || wn.y >= riser_thresh) {
 		return;
 	}
-	// Preserve crisp vertical rock/scree cliffs (wn.y < 0.72) and retaining walls completely!
-	bool is_veg_kit = (pri_kit == SEED_SA_KIT_NATURAL_MEADOW || pri_kit == SEED_SA_KIT_NATURAL_FOREST_DUFF);
-	bool rock_sec_dom = ((sec_kit == SEED_SA_KIT_NATURAL_ROCK || sec_kit == SEED_SA_KIT_NATURAL_SCREE) && sec_blend > 0.32);
-	if (!is_veg_kit || rock_sec_dom) {
+	// Preserve crisp vertical rock/scree cliffs (wn.y < 0.72) and retaining walls; drape soft meadow, duff, soil & sand slopes seamlessly!
+	bool is_soft_natural_kit = (
+		pri_kit == SEED_SA_KIT_NATURAL_MEADOW
+		|| pri_kit == SEED_SA_KIT_NATURAL_FOREST_DUFF
+		|| pri_kit == SEED_SA_KIT_NATURAL_SOIL
+		|| pri_kit == SEED_SA_KIT_NATURAL_SAND
+	);
+	if (!is_soft_natural_kit) {
 		return;
 	}
-	float slope_gate = 1.0 - smoothstep(0.28, 0.46, macro_slope);
-	float dry_hill_gate = 1.0 - smoothstep(0.45, 0.78, wetness_in);
-	float gentle_w = clamp(slope_gate * dry_hill_gate, 0.0, 1.0);
+	// V2 build_ground_arrays hardcodes c0.z = 1.0 on risers; ignore sentinel >= 0.985 on V2 soft kits so gentle terraces drape cleanly.
+	float eff_slope = (has_v2_attribs && macro_slope >= 0.985) ? 0.0 : clamp(macro_slope, 0.0, 1.0);
+	float riser_rock_frac = (sec_kit == SEED_SA_KIT_NATURAL_ROCK || sec_kit == SEED_SA_KIT_NATURAL_SCREE) ? clamp(sec_blend, 0.0, 1.0) : 0.0;
+	// Early-out BEFORE any fine noise taps when steep, rocky, or submerged shoreline bank makes gentle_w == 0
+	if (eff_slope >= 0.72 || riser_rock_frac >= 0.79 || (wpos.y <= 5.5 && wetness_in >= 0.85)) {
+		return;
+	}
+	// Reuse shared macro fold beyond 65m (0 extra noise taps); refine strictly inside cam_dist < 65m
+	float slope_n3 = shared_fold_3d;
+	if (cam_dist < 65.0 && micro_lod > 0.001) {
+		float fine_3d = value_noise(wpos.xz * 0.115 + vec2(-wpos.y * 0.042, wpos.y * 0.037) + vec2(-7.3, 18.9));
+		slope_n3 = mix(shared_fold_3d, shared_fold_3d * 0.65 + fine_3d * 0.35, micro_lod);
+	}
+	float riser_rock_clear = 1.0 - smoothstep(0.28, 0.68, riser_rock_frac + (slope_n3 - 0.5) * 0.20);
+	float slope_gate = 1.0 - smoothstep(0.38, 0.60, eff_slope + (slope_n3 - 0.5) * 0.22);
+	float wet_bank_cut = (wpos.y <= 5.5) ? smoothstep(0.55, 0.85, wetness_in) : 0.0;
+	float dry_hill_gate = 1.0 - wet_bank_cut;
+	float gentle_w = clamp(slope_gate * dry_hill_gate * riser_rock_clear, 0.0, 1.0);
 	if (gentle_w <= 0.01) {
 		return;
 	}
 	out_gentle_w = gentle_w;
 
-	// Re-synthesize continuous hillside turf across the 0.25m micro-step riser instead of dark brown dashes.
-	// Keep distant (> 65m) path to 1 cheap macro tap; gate multi-octave rotated noise & meadow craft strictly < 65m.
+	// Re-synthesize continuous hillside turf/soil/sand across micro-step risers so ZERO dark horizontal contour
+	// stripes or dark square grass step seams appear. Beyond 65m reuses shared_fold_3d (0 extra noise taps).
 	vec3 reg_fol = seed_regional_foliage_tint_linear(regional_style_preset);
-	float macro_p = value_noise(wpos.xz * 0.043 + vec2(11.3, -17.9));
-	float meso_p = macro_p;
-	vec3 draped_turf = mix(reg_fol * vec3(0.84, 0.98, 0.78), reg_fol * vec3(1.12, 1.06, 0.82), macro_p);
+	float macro_p = shared_fold_3d;
+	float meso_p = shared_fold_3d;
+	vec3 draped_col = mix(reg_fol * vec3(0.84, 0.98, 0.78), reg_fol * vec3(1.12, 1.06, 0.82), macro_p);
+	if (pri_kit == SEED_SA_KIT_NATURAL_SOIL) {
+		draped_col = mix(srgb_to_linear(vec3(0.46, 0.39, 0.30)), srgb_to_linear(vec3(0.58, 0.49, 0.37)), macro_p);
+	} else if (pri_kit == SEED_SA_KIT_NATURAL_SAND) {
+		draped_col = mix(srgb_to_linear(vec3(0.68, 0.61, 0.46)), srgb_to_linear(vec3(0.79, 0.71, 0.54)), macro_p);
+	}
 	if (cam_dist < 65.0 && micro_lod > 0.001) {
-		vec3 up_n = normalize(vec3(wn.x * 0.25, 0.96, wn.z * 0.25));
-		vec3 near_turf = seed_gnd_eval_natural_meadow_craft(
-			wpos, up_n, wetness_in, cam_dist, reg_fol, regional_harmony_strength
-		);
 		float rot_macro = alpha1_rot_grad_noise(wpos.xz * 0.043, vec2(11.3, -17.9));
 		float rot_meso = alpha1_rot_grad_noise(wpos.xz * 0.145 + vec2(rot_macro * 1.35, -rot_macro * 1.15), vec2(-29.1, 7.4));
 		macro_p = mix(macro_p, rot_macro, micro_lod);
 		meso_p = mix(meso_p, rot_meso, micro_lod);
-		near_turf *= mix(vec3(0.84, 1.02, 0.80), vec3(1.10, 1.05, 0.84), clamp(macro_p * 0.58 + meso_p * 0.42, 0.0, 1.0));
-		draped_turf = mix(draped_turf, near_turf, micro_lod);
+		if (pri_kit == SEED_SA_KIT_NATURAL_MEADOW || pri_kit == SEED_SA_KIT_NATURAL_FOREST_DUFF) {
+			vec3 up_n = normalize(vec3(wn.x * 0.06, 0.998, wn.z * 0.06));
+			vec3 near_turf = seed_gnd_eval_natural_meadow_craft(
+				wpos, up_n, wetness_in, cam_dist, reg_fol, regional_harmony_strength
+			);
+			near_turf *= mix(vec3(0.84, 1.02, 0.80), vec3(1.10, 1.05, 0.84), clamp(macro_p * 0.58 + meso_p * 0.42, 0.0, 1.0));
+			draped_col = mix(draped_col, near_turf, micro_lod);
+		} else {
+			draped_col *= mix(0.92, 1.08, clamp(macro_p * 0.55 + meso_p * 0.45, 0.0, 1.0));
+		}
 	}
 	if (pri_kit == SEED_SA_KIT_NATURAL_FOREST_DUFF) {
 		vec3 duff_col = srgb_to_linear(vec3(0.26, 0.22, 0.14));
-		draped_turf = mix(draped_turf, duff_col, 0.56);
+		draped_col = mix(draped_col, duff_col, 0.56);
 	}
+	// Do not stamp dark/beige riser vertex tint onto draped turf risers
 	float tint_sum = vert_tint.r + vert_tint.g + vert_tint.b;
-	if (tint_sum > 0.005) {
-		draped_turf *= clamp(vert_tint, vec3(0.35), vec3(1.55));
+	if (tint_sum > 0.005 && !has_v2_attribs) {
+		draped_col *= mix(vec3(1.0), clamp(vert_tint, vec3(0.35), vec3(1.55)), 1.0 - gentle_w);
 	}
-	draped_turf *= geo_macro;
+	draped_col *= geo_macro;
 
-	// Subtle warm root-tuft grounding only in the lowest 20% of the step, zero dark horizontal line
-	float step_phase = fract(wpos.y * 4.0);
-	float subtle_root = (1.0 - smoothstep(0.0, 0.24, step_phase)) * 0.14;
-	draped_turf = mix(draped_turf, srgb_to_linear(vec3(0.30, 0.27, 0.18)), subtle_root);
-
-	io_albedo = mix(io_albedo, draped_turf, gentle_w * 0.94);
-	// Tilt gentle 0.25m step normal skyward into a soft grass-draped terrace bevel so directional sun
-	// never turns gentle vegetated micro-steps into dark parallel shadow stripes
-	vec3 sky_bevel_n = normalize(mix(wn, normalize(wn * 0.34 + vec3(0.0, 0.94, 0.0)), 0.84));
+	io_albedo = mix(io_albedo, draped_col, gentle_w * 0.98);
+	// Tilt gentle/moderate step normal skyward into a continuous draped hillside bevel so directional sun
+	// never turns stepped turf or sandy slopes into dark parallel shadow stripes or dark square seams.
+	vec3 sky_bevel_n = normalize(mix(wn, normalize(vec3(wn.x * 0.06, 0.998, wn.z * 0.06)), 0.98));
 	if (cam_dist < 65.0 && micro_lod > 0.001) {
 		vec2 c12 = floor(wpos.xz * 8.0);
-		float jx = (hash21(c12 + vec2(13.7, 51.3)) - 0.5) * 0.18 * micro_lod;
-		float jz = (hash21(c12 + vec2(71.9, 19.4)) - 0.5) * 0.18 * micro_lod;
+		float jx = (hash21(c12 + vec2(13.7, 51.3)) - 0.5) * 0.14 * micro_lod;
+		float jz = (hash21(c12 + vec2(71.9, 19.4)) - 0.5) * 0.14 * micro_lod;
 		sky_bevel_n = normalize(sky_bevel_n + vec3(jx, 0.0, jz));
 	}
-	io_wn = normalize(mix(io_wn, sky_bevel_n, gentle_w * 0.90));
-	io_rough = mix(io_rough, mix(0.82, 0.94, meso_p), gentle_w * 0.78);
-	io_spec = mix(io_spec, min(io_spec, 0.26), gentle_w);
-	io_ao = max(io_ao, mix(0.86, 0.95, gentle_w));
+	io_wn = normalize(mix(io_wn, sky_bevel_n, gentle_w * 0.98));
+	io_rough = mix(io_rough, mix(0.84, 0.95, meso_p), gentle_w * 0.82);
+	io_spec = mix(io_spec, min(io_spec, 0.24), gentle_w);
+	io_ao = max(io_ao, mix(0.94, 0.99, gentle_w));
+}
+
+void alpha1_unify_steep_hillside_strata(
+	vec3 wpos,
+	vec3 wn,
+	int pri_kit,
+	int sec_kit,
+	float sec_blend,
+	int lith_id,
+	float macro_slope,
+	float wetness_in,
+	bool has_v2_attribs,
+	vec3 geo_macro,
+	float cam_dist,
+	float micro_lod,
+	float shared_fold_3d,
+	out float out_steep_w,
+	inout vec3 io_albedo,
+	inout vec3 io_wn,
+	inout float io_rough,
+	inout float io_spec,
+	inout float io_clearcoat,
+	inout float io_ao
+) {
+	out_steep_w = 0.0;
+	// Guard cave ceilings & downward overhangs (wn.y < -0.001)
+	if (wn.y < -0.001) {
+		return;
+	}
+	bool is_nat_kit = (pri_kit <= 5 || pri_kit == ground_riser_root_loam_kit);
+	if (!is_nat_kit) {
+		return;
+	}
+	float eff_slope = (has_v2_attribs && macro_slope >= 0.985) ? 0.0 : clamp(macro_slope, 0.0, 1.0);
+	// Continuous rock fraction across V1/V2 pri/sec triangle boundaries (eliminates 03 UL square green/grey seams)
+	float rock_frac = 0.0;
+	if (pri_kit == SEED_SA_KIT_NATURAL_SCREE || pri_kit == SEED_SA_KIT_NATURAL_ROCK) {
+		rock_frac = (sec_kit == SEED_SA_KIT_NATURAL_SCREE || sec_kit == SEED_SA_KIT_NATURAL_ROCK) ? 1.0 : clamp(1.0 - sec_blend, 0.0, 1.0);
+	} else if (sec_kit == SEED_SA_KIT_NATURAL_SCREE || sec_kit == SEED_SA_KIT_NATURAL_ROCK) {
+		rock_frac = clamp(sec_blend, 0.0, 1.0);
+	}
+	// Early-out BEFORE any fine/detail noise taps on flat vegetated plains
+	if (rock_frac <= 0.06 && eff_slope <= 0.24) {
+		return;
+	}
+	// Strict < 65m shader ALU LOD gate: beyond 65m reuse single shared_fold_3d (0 extra value_noise taps);
+	// fine strata, ridge & bedding detail evaluate strictly inside cam_dist < 65m and blend smoothly via micro_lod.
+	float fold_3d = shared_fold_3d;
+	float fine_3d = fold_3d;
+	float ridge_3d = fold_3d;
+	if (cam_dist < 65.0 && micro_lod > 0.001) {
+		fine_3d = mix(fold_3d, value_noise(wpos.xz * 0.115 + vec2(-wpos.y * 0.042, wpos.y * 0.037) + vec2(-7.3, 18.9)), micro_lod);
+		ridge_3d = mix(fold_3d, value_noise(wpos.xz * 0.055 + vec2(-wpos.y * 0.032, wpos.y * 0.029) + vec2(31.2, -14.8)), micro_lod);
+	}
+	float n3 = fold_3d * 0.65 + fine_3d * 0.35;
+
+	float rock_kit_w = smoothstep(0.18, 0.58, rock_frac + (n3 - 0.5) * 0.22);
+	float slope_rock_w = smoothstep(0.36, 0.56, eff_slope + (n3 - 0.5) * 0.22);
+	float steep_w = clamp(max(rock_kit_w, slope_rock_w), 0.0, 1.0);
+	if (steep_w <= 0.01) {
+		return;
+	}
+	out_steep_w = steep_w;
+
+	// Continuous 3D weathered mountain rock/scree/earth strata evaluated identically on BOTH horizontal treads
+	// and vertical risers so steep hillsides read as cohesive geological mountain faces (ZERO checkerboard!).
+	float strata_dip = 0.024 * wpos.x + 0.016 * wpos.z + (fold_3d - 0.5) * 4.8 + (fine_3d - 0.5) * 1.35;
+	float strata_coord = (wpos.y - strata_dip) * 0.36;
+	float bed_idx = floor(strata_coord);
+	float bed_phase = fract(strata_coord);
+	float band_mix = clamp(0.28 + 0.44 * fold_3d + 0.24 * sin(strata_coord * 1.15 + fold_3d * 2.4), 0.0, 1.0);
+	if (cam_dist < 65.0 && micro_lod > 0.001) {
+		float bed_tone = hash21(vec2(bed_idx * 1.37, floor(fold_3d * 6.0) + float(lith_id) * 5.3));
+		float macro_bed = value_noise(vec2(strata_coord * 0.35, fold_3d * 4.2) + vec2(3.1, -9.4));
+		band_mix = mix(band_mix, clamp(bed_tone * 0.42 + macro_bed * 0.58, 0.0, 1.0), micro_lod);
+	}
+
+	// Lithology-matched mountain rock palettes harmonized with distant horizon mountains
+	vec3 rock_dark = srgb_to_linear(vec3(0.34, 0.36, 0.39));
+	vec3 rock_mid  = srgb_to_linear(vec3(0.47, 0.48, 0.48));
+	vec3 rock_warm = srgb_to_linear(vec3(0.51, 0.48, 0.42));
+	if (lith_id == 1) {
+		// Volcanic basalt/ash
+		rock_dark = srgb_to_linear(vec3(0.18, 0.19, 0.22));
+		rock_mid  = srgb_to_linear(vec3(0.29, 0.30, 0.33));
+		rock_warm = srgb_to_linear(vec3(0.38, 0.32, 0.26));
+	} else if (lith_id == 4) {
+		// Terracotta / sandstone strata
+		rock_dark = srgb_to_linear(vec3(0.48, 0.32, 0.22));
+		rock_mid  = srgb_to_linear(vec3(0.62, 0.46, 0.32));
+		rock_warm = srgb_to_linear(vec3(0.68, 0.56, 0.40));
+	} else if (lith_id == 2 || lith_id == 3) {
+		// Alpine granite & dark slate
+		rock_dark = srgb_to_linear(vec3(0.30, 0.33, 0.38));
+		rock_mid  = srgb_to_linear(vec3(0.44, 0.47, 0.51));
+		rock_warm = srgb_to_linear(vec3(0.49, 0.50, 0.48));
+	} else if (lith_id == 6) {
+		// Pale limestone karst & scree
+		rock_dark = srgb_to_linear(vec3(0.42, 0.42, 0.39));
+		rock_mid  = srgb_to_linear(vec3(0.56, 0.55, 0.50));
+		rock_warm = srgb_to_linear(vec3(0.60, 0.56, 0.46));
+	}
+
+	vec3 strata_col = mix(rock_dark, rock_mid, smoothstep(0.18, 0.72, band_mix));
+	strata_col = mix(strata_col, rock_warm, smoothstep(0.52, 0.88, fine_3d * 0.65 + (1.0 - band_mix) * 0.35) * 0.48);
+	// Subtle geological bedding seam modulation (continuous in 3D, never tied to step mesh faces)
+	float bed_crease = smoothstep(0.84, 0.96, bed_phase) * (1.0 - smoothstep(0.96, 1.0, bed_phase));
+	strata_col *= mix(1.0, 0.86, bed_crease * 0.65);
+
+	// Organic high-elevation moss/lichen pockets driven purely by 3D noise (never binary tread-vs-riser!)
+	float snow_band = smoothstep(alpine_snowline_m - 18.0, alpine_snowline_m + 22.0, wpos.y + (fold_3d - 0.5) * 18.0);
+	float lichen_mask = smoothstep(0.62, 0.86, fold_3d * 0.58 + fine_3d * 0.42) * (1.0 - snow_band) * (1.0 - smoothstep(0.62, 0.86, eff_slope));
+	if (lichen_mask > 0.01 && lith_id != 1 && lith_id != 4) {
+		vec3 rock_moss = srgb_to_linear(vec3(0.32, 0.39, 0.25));
+		strata_col = mix(strata_col, rock_moss, lichen_mask * 0.34);
+	}
+	if (snow_band > 0.01) {
+		vec3 snow_dust = srgb_to_linear(vec3(0.84, 0.87, 0.92));
+		strata_col = mix(strata_col, snow_dust, snow_band * smoothstep(0.35, 0.78, fold_3d) * 0.58);
+	}
+
+	vec3 crag_n = vec3(
+		(fine_3d - 0.5) * 0.52 + (ridge_3d - 0.5) * 0.30,
+		0.0,
+		(fold_3d - 0.5) * 0.52 - (ridge_3d - 0.5) * 0.26
+	);
+	if (cam_dist < 65.0 && micro_lod > 0.001) {
+		vec3 c25 = floor(wpos * 4.0);
+		float h_crag = hash21(c25.xz + vec2(c25.y * 7.3, -c25.y * 4.1));
+		strata_col *= mix(0.91, 1.09, h_crag * micro_lod);
+		float h_cx = hash21(c25.xz + vec2(1.0 + c25.y * 7.3, -c25.y * 4.1)) - h_crag;
+		float h_cz = hash21(c25.xz + vec2(c25.y * 7.3, 1.0 - c25.y * 4.1)) - h_crag;
+		crag_n += vec3(-h_cx * 0.26 * micro_lod, 0.0, -h_cz * 0.26 * micro_lod);
+	}
+	strata_col *= geo_macro;
+
+	// Replace binary +/-X/Z staircase face normals with continuous 3D mountain crag normals across BOTH treads & risers
+	float riser_thresh = clamp(ground_riser_normal_y_threshold, 0.35, 0.80);
+	bool is_riser_face = (wn.y < riser_thresh);
+	float blend_str = steep_w * 0.98;
+	io_albedo = mix(io_albedo, strata_col, blend_str);
+
+	if (is_riser_face) {
+		vec3 slope_facet_n = normalize(vec3(wn.x * 0.08, 0.996, wn.z * 0.08) + crag_n);
+		io_wn = normalize(mix(io_wn, slope_facet_n, steep_w * 0.96));
+		io_ao = max(io_ao, mix(0.92, 0.98, steep_w));
+	} else {
+		vec3 ledge_n = normalize(vec3(0.0, 0.996, 0.0) + crag_n);
+		io_wn = normalize(mix(io_wn, ledge_n, steep_w * 0.92));
+		io_ao = max(io_ao, mix(0.92, 0.98, steep_w));
+	}
+	float dry_gate = 1.0 - smoothstep(0.28, 0.75, max(wetness_in, wetness_global));
+	io_rough = mix(io_rough, mix(0.74, 0.93, 1.0 - band_mix), steep_w * dry_gate * 0.82);
+	io_spec = mix(io_spec, min(io_spec, 0.34), steep_w * dry_gate);
+	io_clearcoat *= (1.0 - steep_w * dry_gate * 0.92);
+}
+
+void alpha1_apply_v1_lush_turf_parity(
+	vec3 wpos,
+	vec3 wn,
+	int pri_kit,
+	int sec_kit,
+	float sec_blend,
+	float steep_rock_w,
+	float gentle_riser_w,
+	float shared_fold_3d,
+	float cam_dist,
+	float micro_lod,
+	inout vec3 io_albedo
+) {
+	float soft_tint_gate = 1.0 - steep_rock_w;
+	float is_veg_kit = (pri_kit == SEED_SA_KIT_NATURAL_MEADOW || pri_kit == SEED_SA_KIT_NATURAL_FOREST_DUFF)
+		? 1.0
+		: ((sec_kit == SEED_SA_KIT_NATURAL_MEADOW || sec_kit == SEED_SA_KIT_NATURAL_FOREST_DUFF) ? sec_blend * 0.65 : 0.0);
+	float riser_thresh = clamp(ground_riser_normal_y_threshold, 0.35, 0.80);
+	bool gentle_turf_surface = (is_veg_kit > 0.05) && (soft_tint_gate > 0.02)
+		&& (wn.y >= riser_thresh || gentle_riser_w > 0.05);
+	if (!gentle_turf_surface) {
+		return;
+	}
+	// Shared macro tap beyond 65m (0 extra taps); fine turf patch variation strictly inside < 65m
+	float patch_b = shared_fold_3d;
+	if (cam_dist < 65.0 && micro_lod > 0.001) {
+		patch_b = mix(shared_fold_3d, value_noise(wpos.xz * 0.087 + vec2(-13.7, 4.9)), micro_lod);
+	}
+	float patch_m = 0.62 * shared_fold_3d + 0.38 * patch_b;
+	vec3 lush_em = vec3(0.78, 1.18, 0.72);
+	vec3 warm_sun = vec3(1.16, 1.14, 0.78);
+	vec3 moss_pine_duff = vec3(0.095, 0.148, 0.048);
+	vec3 humus_warm = vec3(0.138, 0.114, 0.064);
+	vec3 veg_mul = mix(lush_em, warm_sun, smoothstep(0.28, 0.78, patch_m));
+	vec3 base_veg = io_albedo * veg_mul;
+	if (pri_kit == SEED_SA_KIT_NATURAL_FOREST_DUFF) {
+		vec3 duff_col = mix(humus_warm, moss_pine_duff, smoothstep(0.20, 0.72, patch_m));
+		base_veg = mix(base_veg, duff_col * (0.86 + 0.28 * patch_b), 0.58);
+	}
+	float surf_w = (wn.y >= riser_thresh) ? 1.0 : gentle_riser_w;
+	io_albedo = clamp(mix(io_albedo, base_veg, is_veg_kit * 0.80 * soft_tint_gate * surf_w), vec3(0.0), vec3(1.0));
 }
 
 void alpha1_eval_rural_track_microvoxel(
@@ -837,6 +1061,7 @@ void fragment() {
 	// =========================================================================
 	bool surface_array_done = false;
 	float alpha1_gentle_veg_riser_w = 0.0;
+	float alpha1_steep_rock_w = 0.0;
 	int sa_resolved_zone_id = v_surface_zone_id;
 	bool has_v2_attribs = (dot(v_kit_layers, v_kit_layers) > 0.001)
 		|| (dot(v_road_sd, v_road_sd) > 1e-6)
@@ -949,6 +1174,8 @@ void fragment() {
 				final_clearcoat, final_ao
 			);
 		} else if (sa_resolved_zone_id == SEED_SA_ZONE_NATURAL && sa_pri_k <= 5) {
+			// Hoist 1 shared macro fold noise tap across gentle-riser, steep-strata & V1 turf parity (0 duplicate taps!)
+			float sa_shared_fold = value_noise(v_world_pos.xz * 0.028 + vec2(v_world_pos.y * 0.019, -v_world_pos.y * 0.015) + vec2(13.7, -21.4));
 			alpha1_eval_stochastic_biome_breakup(
 				v_world_pos, wn, sa_pri_k, sa_sec_k, sa_vcol_in.a, sa_lith_id, sa_eff_wetness,
 				cam_dist, micro_detail_lod, final_albedo, final_world_n, final_rough, final_spec,
@@ -956,9 +1183,21 @@ void fragment() {
 			);
 			alpha1_suppress_gentle_slope_contour_dashes(
 				v_world_pos, wn, sa_pri_k, sa_sec_k, sa_vcol_in.a, sa_macro_slope, sa_eff_wetness,
-				sa_vcol_in.rgb, geo_macro_breakup, cam_dist, micro_detail_lod,
+				has_v2_attribs, sa_vcol_in.rgb, geo_macro_breakup, cam_dist, micro_detail_lod, sa_shared_fold,
 				alpha1_gentle_veg_riser_w, final_albedo, final_world_n, final_rough, final_spec, final_ao
 			);
+			alpha1_unify_steep_hillside_strata(
+				v_world_pos, wn, sa_pri_k, sa_sec_k, sa_vcol_in.a, sa_lith_id, sa_macro_slope, sa_eff_wetness,
+				has_v2_attribs, geo_macro_breakup, cam_dist, micro_detail_lod, sa_shared_fold,
+				alpha1_steep_rock_w, final_albedo, final_world_n, final_rough, final_spec, final_clearcoat, final_ao
+			);
+			if (!has_v2_attribs && semantic_active) {
+				alpha1_apply_v1_lush_turf_parity(
+					v_world_pos, wn, sa_pri_k, sa_sec_k, sa_vcol_in.a,
+					alpha1_steep_rock_w, alpha1_gentle_veg_riser_w, sa_shared_fold,
+					cam_dist, micro_detail_lod, final_albedo
+				);
+			}
 		}
 		surface_array_done = true;
 	} else if (seed_sa_is_v1_array_active()) {
@@ -1019,6 +1258,7 @@ void fragment() {
 		int v1_pri_k = int(floor(v1_kits.x + 0.5));
 		int v1_sec_k = int(floor(v1_kits.y + 0.5));
 		if (v1_pri_k <= 5) {
+			float v1_shared_fold = value_noise(v_world_pos.xz * 0.028 + vec2(v_world_pos.y * 0.019, -v_world_pos.y * 0.015) + vec2(13.7, -21.4));
 			alpha1_eval_stochastic_biome_breakup(
 				v_world_pos, wn, v1_pri_k, v1_sec_k, v1_kits.z, v1_lith_id, v1_wetness,
 				cam_dist, micro_detail_lod, final_albedo, final_world_n, final_rough, final_spec,
@@ -1026,8 +1266,18 @@ void fragment() {
 			);
 			alpha1_suppress_gentle_slope_contour_dashes(
 				v_world_pos, wn, v1_pri_k, v1_sec_k, v1_kits.z, v1_macro_slope, v1_wetness,
-				vec3(1.0), geo_macro_breakup, cam_dist, micro_detail_lod,
+				false, vec3(1.0), geo_macro_breakup, cam_dist, micro_detail_lod, v1_shared_fold,
 				alpha1_gentle_veg_riser_w, final_albedo, final_world_n, final_rough, final_spec, final_ao
+			);
+			alpha1_unify_steep_hillside_strata(
+				v_world_pos, wn, v1_pri_k, v1_sec_k, v1_kits.z, v1_lith_id, v1_macro_slope, v1_wetness,
+				false, geo_macro_breakup, cam_dist, micro_detail_lod, v1_shared_fold,
+				alpha1_steep_rock_w, final_albedo, final_world_n, final_rough, final_spec, final_clearcoat, final_ao
+			);
+			alpha1_apply_v1_lush_turf_parity(
+				v_world_pos, wn, v1_pri_k, v1_sec_k, v1_kits.z,
+				alpha1_steep_rock_w, alpha1_gentle_veg_riser_w, v1_shared_fold,
+				cam_dist, micro_detail_lod, final_albedo
 			);
 		}
 		surface_array_done = true;
@@ -2147,7 +2397,7 @@ void fragment() {
 	if (use_facade_array && (facade_apply_to_all_faces || (wn.y < 0.72 && (!use_surface_array || sa_resolved_zone_id == SEED_SA_ZONE_NATURAL)))) {
 		float cliff_fa_w = facade_apply_to_all_faces
 			? clamp(facade_cliff_blend, 0.0, 1.0)
-			: ((1.0 - smoothstep(0.42, 0.72, wn.y)) * clamp(facade_cliff_blend, 0.0, 1.0) * (1.0 - alpha1_gentle_veg_riser_w));
+			: ((1.0 - smoothstep(0.42, 0.72, wn.y)) * clamp(facade_cliff_blend, 0.0, 1.0) * (1.0 - alpha1_gentle_veg_riser_w) * (1.0 - alpha1_steep_rock_w * 0.82));
 		if (cliff_fa_w > 0.01) {
 			int fa_lith_id = v07_ground_use_substrate_override
 				? clamp(v07_ground_substrate_id, 0, 7)

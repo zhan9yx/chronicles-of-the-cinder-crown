@@ -202,29 +202,25 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_alp_snow_redberry_shrub",
 		"c10_alp_tundra_purple_heather",
 		"eco_can_alpine_krummholz_dwarf_pine",
-		"eco_can_highland_heather_gorse_patch",
 	],
 	"shrub_arid": [
-		"c10_dsv_camelthorn_scrub_patch",
 		"c10_dsv_cliff_draped_bramble_bush",
+		"c10_dsv_camelthorn_scrub_patch",
 		"c10_dsv_desert_tamarisk_thicket",
 		"c10_dsv_dune_columnar_cactus",
-		"eco_can_steppe_sagebrush_tussock_group",
 		"eco_can_juniper_low_rock_shrub",
+		"eco_can_steppe_sagebrush_tussock_group",
 	],
 	"shrub_coastal": [
-		"eco_can_coastal_sea_buckthorn_windbent",
 		"c10_cst_saltbush_scrub_ledge",
 		"c10_cst_swaying_seareed_clump",
+		"eco_can_coastal_sea_buckthorn_windbent",
 		"eco_can_bramble_blackberry_thicket",
 	],
 	"boulder": [
 		"c10_alp_red_moss_boulder_pile",
-		"c8_lnd_boulder_windbreak_hollow",
-		"mc_wild_granite_boulder_cluster_mossy",
 		"c10_bir_forest_floor_moss_boulder",
-		"lf_det_erosion_alluvial_boulder_fan",
-		"lf_det_glacial_crescent_moraine_boulder_pile",
+		"mc_wild_granite_boulder_cluster_mossy",
 		"c10_alp_snowclad_granite_megalith",
 	],
 	"boulder_volcanic": [
@@ -314,11 +310,11 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c1_flora_frostspine_edelweiss_tuft",
 	],
 	"roadside_bramble": [
-		"eco_can_bramble_blackberry_thicket",
-		"eco_can_highland_heather_gorse_patch",
-		"eco_can_hawthorn_hedgerow_dense",
+		"c10_bir_blueberry_fruiting_bush",
 		"c10_bir_hazelnut_broadleaf_shrub",
-		"c10_alp_tundra_purple_heather",
+		"c10_bir_woodshade_honeysuckle_bush",
+		"c10_alp_hardy_thorn_scrub",
+		"eco_can_bramble_blackberry_thicket",
 	],
 	"fallen_timber": [
 		"c10_bir_mossy_fallen_birch_log",
@@ -327,11 +323,10 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"lf_det_coastal_driftwood_tide_line_boulders",
 	],
 	"boulder_alpine": [
-		"lf_det_glacial_alpine_lichen_scree_berm",
-		"lf_det_glacial_frost_shattered_slate_talus",
 		"c10_alp_red_moss_boulder_pile",
 		"c10_alp_snowclad_granite_megalith",
 		"mc_wild_granite_boulder_cluster_mossy",
+		"lf_det_glacial_alpine_lichen_scree_berm",
 	],
 	"boulder_subterranean": [
 		"c10_udk_fungi_mycelium_root_rock",
@@ -380,6 +375,7 @@ static func clear_static_cache() -> void:
 
 var _scatter_meshes: Dictionary = {}
 var _scatter_materials: Dictionary = {}
+var _scatter_mesh_scale_norm: Dictionary = {}
 var _foliage_wind_materials: Array[ShaderMaterial] = []
 var _grass_blade_tex: ImageTexture = null
 var _catalog_dir: String = DEFAULT_CATALOG_DIR
@@ -413,6 +409,7 @@ func set_player_trample_position(player_pos: Vector3) -> void:
 func clear() -> void:
 	_scatter_meshes.clear()
 	_scatter_materials.clear()
+	_scatter_mesh_scale_norm.clear()
 	_foliage_wind_materials.clear()
 	_catalog_loaded_ids.clear()
 	_catalog_uses_direct_mesh.clear()
@@ -777,6 +774,41 @@ func _try_load_catalog_pool_variants(pool_key: String) -> Array[Dictionary]:
 	return loaded
 
 
+static func _compute_microvoxel_pool_scale_norm(mesh: Mesh, pool_key: String) -> float:
+	if mesh == null:
+		return 1.0
+	var sz: Vector3 = mesh.get_aabb().size
+	var horiz: float = maxf(sz.x, sz.z)
+	var height: float = maxf(sz.y, 0.1)
+	var key_low: String = pool_key.to_lower()
+	var norm: float = 1.0
+	if key_low.begins_with("shrub") or key_low.contains("bramble") or key_low.contains("heather"):
+		if horiz > 1.75:
+			norm = minf(norm, 1.55 / horiz)
+		if height > 1.35:
+			norm = minf(norm, 1.15 / height)
+		return clampf(norm, 0.36, 0.92)
+	if key_low.begins_with("boulder"):
+		if horiz > 1.85:
+			norm = minf(norm, 1.65 / horiz)
+		if height > 1.15:
+			norm = minf(norm, 1.02 / height)
+		return clampf(norm, 0.38, 0.92)
+	if key_low.begins_with("outcrop") or key_low.contains("timber"):
+		if horiz > 2.25:
+			norm = minf(norm, 1.95 / horiz)
+		if height > 1.55:
+			norm = minf(norm, 1.35 / height)
+		return clampf(norm, 0.42, 0.94)
+	if key_low.begins_with("grass") or key_low.contains("wildflower"):
+		if horiz > 1.35:
+			norm = minf(norm, 1.12 / horiz)
+		if height > 1.00:
+			norm = minf(norm, 0.84 / height)
+		return clampf(norm, 0.45, 0.95)
+	return 1.0
+
+
 func _register_catalog_variants(pool_key: String, variants: Array[Dictionary], fallback_mat: Material) -> bool:
 	if variants.is_empty():
 		return false
@@ -785,12 +817,15 @@ func _register_catalog_variants(pool_key: String, variants: Array[Dictionary], f
 	for i: int in range(variants.size()):
 		var v: Dictionary = variants[i]
 		var mkey: String = "%s__cat_%d" % [pool_key, i]
-		_scatter_meshes[mkey] = v["mesh"] as Mesh
+		var vmesh: Mesh = v["mesh"] as Mesh
+		_scatter_meshes[mkey] = vmesh
+		_scatter_mesh_scale_norm[mkey] = _compute_microvoxel_pool_scale_norm(vmesh, pool_key)
 		var vmat: Material = v.get("material", null) as Material
 		_scatter_materials[mkey] = vmat if vmat != null else fallback_mat
 		keys.append(mkey)
 		ids.append(str(v.get("entry_id", "")))
 	_scatter_meshes[pool_key] = variants[0]["mesh"] as Mesh
+	_scatter_mesh_scale_norm[pool_key] = _scatter_mesh_scale_norm[keys[0]]
 	_scatter_materials[pool_key] = _scatter_materials[keys[0]]
 	_catalog_pool_variants[pool_key] = keys
 	_catalog_loaded_ids[pool_key] = ids
@@ -1255,7 +1290,7 @@ func build_chunk_scatter(
 
 			var roll: float = FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 131)
 			var yaw: float = FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 149) * TAU
-			var sc: float = 0.78 + FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 163) * 0.56
+			var sc: float = 0.64 + FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 163) * 0.34
 			# Wide organic Poisson-like jitter inside each cell eliminates uniform grid polka-dots
 			var off_x: float = (FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 173) - 0.5) * 1.65
 			var off_z: float = (FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 181) - 0.5) * 1.65
@@ -1263,14 +1298,19 @@ func build_chunk_scatter(
 			var pz_l: float = clampf(local_z + off_z, 0.35, chunk_span_m - 0.35)
 			var w_px: float = origin_x + px_l
 			var w_pz: float = origin_z + pz_l
-			if not local_masks.is_empty() and _point_in_mask_list(w_px, w_pz, local_masks, 2.0):
+			if not local_masks.is_empty() and _point_in_mask_list(w_px, w_pz, local_masks, 2.2):
 				continue
-			if coverage != null and coverage.is_excluded(Vector3(w_px, y_top, w_pz), 0.5):
+			if coverage != null and coverage.is_excluded(Vector3(w_px, y_top, w_pz), 0.75):
 				continue
 
+			var in_hard_mask_apron: bool = (
+				not local_masks.is_empty()
+				and _point_in_mask_list(w_px, w_pz, local_masks, 4.0)
+			)
 			var near_mask_shoulder: bool = (
 				not local_masks.is_empty()
-				and _point_in_mask_list(w_px, w_pz, local_masks, 6.4)
+				and not in_hard_mask_apron
+				and _point_in_mask_list(w_px, w_pz, local_masks, 7.6)
 			)
 			var y_pos: float = _sample_padded_height_bilinear(padded_heights, stride, cells, cs, px_l, pz_l)
 			var ground_nrm: Vector3 = Vector3(h_l - h_r, 2.0 * cs, h_d - h_u).normalized()
@@ -1287,7 +1327,8 @@ func build_chunk_scatter(
 			)
 			var tree_chance: float = 0.0
 			if y_pos > 3.2 and y_pos < 156.0 and max_step <= 1.15:
-				if local_masks.is_empty() or not _point_in_mask_list(w_px, w_pz, local_masks, 6.5):
+				if (local_masks.is_empty() or not _point_in_mask_list(w_px, w_pz, local_masks, 7.5)) \
+						and (coverage == null or not coverage.is_excluded(Vector3(w_px, y_pos, w_pz), 2.2)):
 					var tree_clump_mod: float = lerpf(0.62, 1.48, smoothstep(0.24, 0.80, cluster_field))
 					if biome == FALLBACK.BIOME_WHISPERING_FOREST:
 						tree_chance = 0.122 * tree_clump_mod
@@ -1300,32 +1341,32 @@ func build_chunk_scatter(
 					elif biome == FALLBACK.BIOME_BASALT_GORGE:
 						tree_chance = 0.018 * tree_clump_mod
 
-			# Clump-modulated spans: rich ecological clusters + natural open clearings (zero uniform dots!)
-			var clump_density_mod: float = lerpf(0.32, 1.62, smoothstep(0.26, 0.78, cluster_field))
-			var shoulder_mod: float = 1.42 if near_mask_shoulder else 1.0
-			var shrub_span: float = 0.092 * clump_density_mod * shoulder_mod
+			# Clump-modulated spans: rich ecological clusters + clean road/settlement/lair aprons (zero crowding!)
+			var clump_density_mod: float = lerpf(0.32, 1.58, smoothstep(0.26, 0.78, cluster_field))
+			var shoulder_mod: float = 0.0 if in_hard_mask_apron else (0.52 if near_mask_shoulder else 1.0)
+			var shrub_span: float = 0.088 * clump_density_mod * shoulder_mod
 			var grass_span: float = 0.50 * lerpf(0.45, 1.45, smoothstep(0.22, 0.76, floral_clump))
 			if biome == FALLBACK.BIOME_WHISPERING_FOREST or biome == FALLBACK.BIOME_WILDFLOWER_MEADOW or biome == FALLBACK.BIOME_MARSH_FEN:
-				shrub_span = 0.112 * clump_density_mod * shoulder_mod
+				shrub_span = 0.106 * clump_density_mod * shoulder_mod
 				grass_span = 0.58 * lerpf(0.48, 1.42, smoothstep(0.20, 0.76, floral_clump))
 			elif biome == FALLBACK.BIOME_HIGHLAND_STEPPE:
-				shrub_span = 0.074 * clump_density_mod * shoulder_mod
+				shrub_span = 0.068 * clump_density_mod * shoulder_mod
 				grass_span = 0.54 * lerpf(0.44, 1.42, smoothstep(0.24, 0.78, floral_clump))
 			elif biome == FALLBACK.BIOME_TERRACOTTA_CANYON or biome == FALLBACK.BIOME_BASALT_GORGE:
-				shrub_span = 0.058 * clump_density_mod * shoulder_mod
+				shrub_span = 0.056 * clump_density_mod * shoulder_mod
 				grass_span = 0.28 * lerpf(0.42, 1.48, smoothstep(0.30, 0.80, floral_clump))
 			elif biome == FALLBACK.BIOME_ALPINE_SNOWPEAK:
-				shrub_span = 0.064 * clump_density_mod * shoulder_mod
+				shrub_span = 0.060 * clump_density_mod * shoulder_mod
 				grass_span = 0.34 * lerpf(0.42, 1.45, smoothstep(0.28, 0.80, floral_clump))
 
 			var tree_end: float = 0.016 + tree_chance
-			var boulder_end: float = tree_end + (0.040 * lerpf(0.55, 1.55, smoothstep(0.35, 0.82, cluster_field)) * (1.28 if rocky_biome else 1.0))
-			var outcrop_end: float = boulder_end + (0.026 * (1.35 if rocky_biome else 0.90))
+			var boulder_end: float = tree_end + (0.036 * shoulder_mod * lerpf(0.55, 1.50, smoothstep(0.35, 0.82, cluster_field)) * (1.28 if rocky_biome else 1.0))
+			var outcrop_end: float = boulder_end + (0.024 * shoulder_mod * (1.35 if rocky_biome else 0.90))
 			var shrub_end: float = outcrop_end + shrub_span
 			var grass_end: float = minf(0.97, shrub_end + grass_span)
 			placed_sub_biomes[sb_id] = int(placed_sub_biomes.get(sb_id, 0)) + 1
 
-			if roll < 0.016 and (rocky_biome or max_step >= 0.85):
+			if roll < 0.016 and not in_hard_mask_apron and (rocky_biome or max_step >= 0.85):
 				var ore_col: Color = Color(0.55, 0.64, 0.74, 1.0)
 				if biome == FALLBACK.BIOME_TERRACOTTA_CANYON:
 					ore_col = Color(0.84, 0.50, 0.24, 1.0)
@@ -1334,9 +1375,9 @@ func build_chunk_scatter(
 				ores.append({"xform": xform, "color": ore_col})
 			elif roll < tree_end:
 				var tkey: String = _resolve_tree_pool_key_at(biome, Vector2(w_px, w_pz), y_pos)
-				var t_sc: float = 0.88 + FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 197) * 0.58
+				var t_sc: float = 0.82 + FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 197) * 0.42
 				var t_xf: Transform3D = Transform3D(
-					Basis(Vector3.UP, yaw).scaled(Vector3(t_sc, t_sc * (0.94 + FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 211) * 0.22), t_sc)),
+					Basis(Vector3.UP, yaw).scaled(Vector3(t_sc, t_sc * (0.94 + FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 211) * 0.18), t_sc)),
 					Vector3(px_l, y_pos - 0.06, pz_l)
 				)
 				var shade_v: float = FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 223)
@@ -1354,12 +1395,12 @@ func build_chunk_scatter(
 						continue
 					var cw_x: float = origin_x + cx_l
 					var cw_z: float = origin_z + cz_l
-					if not local_masks.is_empty() and _point_in_mask_list(cw_x, cw_z, local_masks, 2.0):
+					if not local_masks.is_empty() and _point_in_mask_list(cw_x, cw_z, local_masks, 3.8):
 						continue
 					var cy: float = _sample_padded_height_bilinear(padded_heights, stride, cells, cs, cx_l, cz_l)
-					if coverage != null and coverage.is_excluded(Vector3(cw_x, cy, cw_z), 0.5):
+					if coverage != null and coverage.is_excluded(Vector3(cw_x, cy, cw_z), 1.4):
 						continue
-					var c_sc: float = 0.76 + FALLBACK.hash_2d(seed_lo, seed_hi, gx + ci * 7, gz, 557) * 0.42
+					var c_sc: float = 0.64 + FALLBACK.hash_2d(seed_lo, seed_hi, gx + ci * 7, gz, 557) * 0.30
 					var c_xf: Transform3D = Transform3D(
 						Basis(Vector3.UP, c_ang).scaled(Vector3(c_sc, c_sc, c_sc)),
 						Vector3(cx_l, cy - 0.03, cz_l)
@@ -1374,6 +1415,8 @@ func build_chunk_scatter(
 						var sk_c: String = _resolve_shrub_pool_key_at(biome, Vector2(cw_x, cw_z), cy)
 						_append_bucket(shrub_buckets, sk_c, {"xform": c_xf, "color": FALLBACK.tuft_color(biome).darkened(0.08)})
 			elif roll < boulder_end:
+				if coverage != null and coverage.is_excluded(Vector3(w_px, y_pos, w_pz), 1.65):
+					continue
 				var bkey: String = str(sb_map.get("boulder", _resolve_boulder_pool_key(biome)))
 				_append_bucket(boulder_buckets, bkey, {"xform": xform, "color": FALLBACK.rock_color(biome)})
 				# Clustered mossy tuft / scree companion tucked tightly against boulder base
@@ -1383,24 +1426,28 @@ func build_chunk_scatter(
 				if bx_l >= 0.4 and bz_l >= 0.4 and bx_l <= chunk_span_m - 0.4 and bz_l <= chunk_span_m - 0.4:
 					var bw_x: float = origin_x + bx_l
 					var bw_z: float = origin_z + bz_l
-					if local_masks.is_empty() or not _point_in_mask_list(bw_x, bw_z, local_masks, 2.0):
+					if local_masks.is_empty() or not _point_in_mask_list(bw_x, bw_z, local_masks, 2.4):
 						var by: float = _sample_padded_height_bilinear(padded_heights, stride, cells, cs, bx_l, bz_l)
-						if coverage == null or not coverage.is_excluded(Vector3(bw_x, by, bw_z), 0.5):
+						if coverage == null or not coverage.is_excluded(Vector3(bw_x, by, bw_z), 0.85):
 							var bg_xf: Transform3D = Transform3D(
-								Basis(Vector3.UP, b_ang).scaled(Vector3(sc * 0.95, sc * 0.90, sc * 0.95)),
+								Basis(Vector3.UP, b_ang).scaled(Vector3(sc * 0.92, sc * 0.88, sc * 0.92)),
 								Vector3(bx_l, by - 0.03, bz_l)
 							)
 							_append_bucket(tuft_buckets, _resolve_grass_pool_key(biome), {"xform": bg_xf, "color": FALLBACK.tuft_color(biome)})
 			elif roll < outcrop_end:
+				if coverage != null and coverage.is_excluded(Vector3(w_px, y_pos, w_pz), 1.65):
+					continue
 				var okey: String = str(sb_map.get("outcrop", "outcrop"))
 				_append_bucket(outcrop_buckets, okey, {"xform": xform, "color": FALLBACK.rock_color(biome).lightened(0.08)})
 			elif roll < shrub_end and y_pos > 2.4 and y_pos < 152.0:
+				if coverage != null and coverage.is_excluded(Vector3(w_px, y_pos, w_pz), 1.55):
+					continue
 				var skey: String = str(sb_map.get("roadside", "roadside_bramble")) if near_mask_shoulder else _resolve_shrub_pool_key_at(biome, Vector2(w_px, w_pz), y_pos)
 				_append_bucket(shrub_buckets, skey, {"xform": xform, "color": FALLBACK.tuft_color(biome).darkened(0.06)})
 			elif roll < grass_end and y_pos > 2.0 and y_pos < 164.0 and max_step <= 1.2:
 				var align_q := Quaternion(Vector3.UP, ground_nrm)
 				var g_xf: Transform3D = Transform3D(
-					Basis(align_q) * Basis(Vector3.UP, yaw).scaled(Vector3(sc * 1.18, sc * 1.05, sc * 1.18)),
+					Basis(align_q) * Basis(Vector3.UP, yaw).scaled(Vector3(sc * 1.04, sc * 0.96, sc * 1.04)),
 					Vector3(px_l, y_pos - 0.03, pz_l)
 				)
 				var gkey: String = str(sb_map.get("grass", _resolve_grass_pool_key(biome)))
@@ -1544,9 +1591,13 @@ func _attach_scatter_multimesh(
 	mm.use_colors = use_instance_colors
 	mm.mesh = _scatter_meshes[mesh_key] as Mesh
 	mm.instance_count = items.size()
+	var mesh_norm: float = float(_scatter_mesh_scale_norm.get(mesh_key, 1.0))
 	for i: int in range(items.size()):
 		var item: Dictionary = items[i]
-		mm.set_instance_transform(i, item["xform"] as Transform3D)
+		var xf: Transform3D = item["xform"] as Transform3D
+		if absf(mesh_norm - 1.0) > 0.005:
+			xf = Transform3D(xf.basis.scaled(Vector3(mesh_norm, mesh_norm, mesh_norm)), xf.origin)
+		mm.set_instance_transform(i, xf)
 		if use_instance_colors:
 			mm.set_instance_color(i, item["color"] as Color)
 

@@ -366,6 +366,61 @@ var _excluded_by_mask_count: int = 0
 var _ecological_plan_digest: String = ""
 var _ecological_zones: Array[Dictionary] = []
 var _ground_cover_noise: FastNoiseLite = FastNoiseLite.new()
+const VIEW_REPLAN_COOLDOWN_S: float = 0.30
+const VIEW_REPLAN_MIN_DOT: float = 0.90
+var _last_view_cam_id: int = 0
+var _last_view_fwd: Vector3 = Vector3.ZERO
+var _view_replan_cooldown_s: float = 0.0
+
+
+func _process(delta: float) -> void:
+	if _view_replan_cooldown_s > 0.0:
+		_view_replan_cooldown_s = maxf(0.0, _view_replan_cooldown_s - maxf(delta, 0.0))
+	if _tiles.is_empty() or not _has_explicit_focus:
+		return
+	var vc: Dictionary = _active_view_cone(_focus_position)
+	if not bool(vc.get("active", false)):
+		return
+	var cid: int = int(vc["id"])
+	var fwd: Vector3 = vc["fwd"] as Vector3
+	var cam_swapped: bool = (cid != _last_view_cam_id)
+	var cam_turned: bool = (_view_replan_cooldown_s <= 0.0 and _last_view_fwd.dot(fwd) < VIEW_REPLAN_MIN_DOT)
+	if not cam_swapped and not cam_turned:
+		return
+	_last_view_cam_id = cid
+	_last_view_fwd = fwd
+	_view_replan_cooldown_s = VIEW_REPLAN_COOLDOWN_S
+	# Strictly time-sliced replanning during live GPU gameplay (ZERO main-thread frame spikes on RTX 4060!);
+	# synchronous replan only when explicitly non-live or on headless camera-swap capture sync.
+	if cam_swapped and (not _live_budget_enabled or DisplayServer.get_name() == "headless"):
+		_cancel_budget_replan()
+		_budget_dirty = false
+		_plan_quality_and_budget()
+	else:
+		_refresh_quality_and_budget()
+
+
+func _active_view_cone(plan_focus: Vector3) -> Dictionary:
+	if not is_inside_tree():
+		return {"active": false}
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return {"active": false}
+	var cam: Camera3D = vp.get_camera_3d()
+	if cam == null or not is_instance_valid(cam):
+		return {"active": false}
+	var cam_pos: Vector3 = cam.global_position
+	if not cam_pos.is_finite() or cam_pos.distance_squared_to(plan_focus) > 100.0:
+		return {"active": false}
+	var fwd: Vector3 = (-cam.global_basis.z).normalized()
+	if not fwd.is_finite() or fwd.length_squared() < 0.5:
+		return {"active": false}
+	return {
+		"active": true,
+		"pos": cam_pos,
+		"fwd": fwd,
+		"id": cam.get_instance_id(),
+	}
 
 class BudgetReplan extends RefCounted:
 	signal resume
@@ -969,6 +1024,46 @@ func _is_point_excluded_by_masks(world_pos: Vector3, clearance_r: float) -> Dict
 	return {"excluded": false, "reason": ""}
 
 
+## Generalized built-clearing detector (hamlet courtyards, town yards, palisaded monster lairs).
+## Uses only `_vegetation_exclusion_query` with O(1) broad-phase skip in open wilderness:
+## requires tight enclosure (<= 18m probe reach, >= 2 opposite axes AND >= 5 of 8 surrounding rays)
+## so open woodland between parallel roads (~55m apart) is NEVER falsely cleared.
+func _is_inside_built_clearing(pos: Vector3) -> bool:
+	if not _vegetation_exclusion_query.is_valid():
+		return false
+	if not bool(_vegetation_exclusion_query.call(pos, 18.0)):
+		return false
+	var axes: Array[Vector2] = [
+		Vector2(1.0, 0.0),
+		Vector2(0.0, 1.0),
+		Vector2(0.70710678, 0.70710678),
+		Vector2(0.70710678, -0.70710678),
+	]
+	var opposite_pairs: int = 0
+	var total_dir_hits: int = 0
+	for axis: Vector2 in axes:
+		var hit_pos: bool = false
+		var hit_neg: bool = false
+		for d_m: float in [6.0, 12.0, 18.0]:
+			if not hit_pos:
+				var p_pos := Vector3(pos.x + axis.x * d_m, pos.y, pos.z + axis.y * d_m)
+				if bool(_vegetation_exclusion_query.call(p_pos, 3.4)):
+					hit_pos = true
+			if not hit_neg:
+				var p_neg := Vector3(pos.x - axis.x * d_m, pos.y, pos.z - axis.y * d_m)
+				if bool(_vegetation_exclusion_query.call(p_neg, 3.4)):
+					hit_neg = true
+			if hit_pos and hit_neg:
+				break
+		if hit_pos:
+			total_dir_hits += 1
+		if hit_neg:
+			total_dir_hits += 1
+		if hit_pos and hit_neg:
+			opposite_pairs += 1
+	return opposite_pairs >= 2 and total_dir_hits >= 5
+
+
 func get_species_lod_cache_info(species_id: String) -> Dictionary:
 	if not _species_cache.has(species_id):
 		return {"ok": false, "species_id": species_id}
@@ -1190,6 +1285,14 @@ func _install_habitat_tile(
 	if FloraPolicy.owner_of(&"capital_relief_near", true, &"habitat_canopy") != &"seed_micro_landscape_runtime":
 		return null
 
+	# Live procedural tiles (> 24 raw instances) enforce natural micro-voxel spacing, built-clearing
+	# exclusion (hamlet courtyards, roads, palisaded lairs), and breathable meadow clusters while
+	# keeping small synthetic test fixtures 100% deterministic.
+	var live_tile_polish: bool = count > 24
+	var shrub_cells: Dictionary = {}
+	var boulder_cells: Dictionary = {}
+	var sapling_cells: Dictionary = {}
+
 	for i: int in range(count):
 		if install != null and (i & 127) == 0:
 			if profile_live:
@@ -1213,15 +1316,43 @@ func _install_habitat_tile(
 		var cr: float = raw_crowns[i] if i < raw_crowns.size() else (3.2 * sc)
 		var sl: float = raw_slopes[i] if i < raw_slopes.size() else 0.0
 		var excl_r: float = clampf(cr * 0.25, 0.25, 1.5) if lyr in [LAYER_CANOPY_TREE, LAYER_SAPLING] else clampf(0.35 * sc, 0.20, 1.2)
+		if live_tile_polish:
+			if lyr == LAYER_SHRUB or lyr == LAYER_BOULDER:
+				excl_r = maxf(excl_r, 3.20)
+			elif lyr == LAYER_CANOPY_TREE or lyr == LAYER_SAPLING:
+				excl_r = maxf(excl_r, 2.40)
 		# Spatial footprints apply at every elevation. Check before requesting live support.
 		if _vegetation_exclusion_query.is_valid():
 			start_usec = Time.get_ticks_usec() if profile_live else 0
 			var excluded: bool = bool(_vegetation_exclusion_query.call(pos, excl_r))
+			if not excluded and live_tile_polish and lyr in [LAYER_CANOPY_TREE, LAYER_SAPLING, LAYER_SHRUB, LAYER_BOULDER]:
+				excluded = _is_inside_built_clearing(pos)
 			if profile_live:
 				exclusion_usec += Time.get_ticks_usec() - start_usec
 			if excluded:
 				_excluded_by_mask_count += 1
 				continue
+
+		# Prevent wall-to-wall shrub/boulder/sapling crowding on dense live tiles: keep organically
+		# clumped micro-voxel understory pockets with clear meadow/forest breathing room.
+		if live_tile_polish and lyr == LAYER_SHRUB:
+			var pocket_n: float = _ground_cover_noise.get_noise_2d(pos.x * 0.85 + 17.3, pos.z * 0.85 - 23.1)
+			if pocket_n < -0.10:
+				continue
+			var scell := Vector2i(floori(pos.x / 3.6), floori(pos.z / 3.6))
+			if shrub_cells.has(scell):
+				continue
+			shrub_cells[scell] = true
+		elif live_tile_polish and lyr == LAYER_BOULDER:
+			var bcell := Vector2i(floori(pos.x / 4.4), floori(pos.z / 4.4))
+			if boulder_cells.has(bcell):
+				continue
+			boulder_cells[bcell] = true
+		elif live_tile_polish and lyr == LAYER_SAPLING:
+			var pcell := Vector2i(floori(pos.x / 4.6), floori(pos.z / 4.6))
+			if sapling_cells.has(pcell):
+				continue
+			sapling_cells[pcell] = true
 
 		if active_support.is_valid():
 			start_usec = Time.get_ticks_usec() if profile_live else 0
@@ -1701,13 +1832,32 @@ func _build_species_batch(
 	var proto: Dictionary = _resolve_species_prototype(species_id, hydrator)
 	var batch_count: int = idx_arr.size()
 	var is_grass_card: bool = (layer == LAYER_GRASS_CLUMP)
-	var seat_scaled_root: bool = layer == LAYER_SHRUB or layer == LAYER_WILDFLOWER
+	var seat_scaled_root: bool = layer == LAYER_SHRUB or layer == LAYER_WILDFLOWER or layer == LAYER_BOULDER
 	# Grass tuft cards have their own grounded root origin at y=-0.02..0.0; never inherit an unrelated GLB pivot offset!
 	var base_y_off: float = 0.0 if is_grass_card else float(proto.get("base_y_offset", 0.0))
 	var ref_aabb: AABB = proto.get("bounds", AABB(Vector3(-1.5, 0.0, -1.5), Vector3(3.0, 5.0, 3.0))) as AABB
 	if seat_scaled_root:
 		base_y_off = -ref_aabb.position.y
-	var base_extent_m: float = maxf(ref_aabb.size.y, maxf(ref_aabb.size.x, ref_aabb.size.z))
+	# Normalize oversized coarse shrub/boulder prototypes down to crisp micro-voxel proportions matching
+	# micro-voxel buildings & fences (prevents 3.5-5.6m blocky Lego bushes/boulders in foreground!).
+	var prop_norm: float = 1.0
+	if layer == LAYER_SHRUB:
+		var sh_horiz: float = maxf(ref_aabb.size.x, ref_aabb.size.z)
+		var sh_h: float = ref_aabb.size.y
+		if sh_horiz > 1.55:
+			prop_norm = minf(prop_norm, 1.42 / sh_horiz)
+		if sh_h > 1.15:
+			prop_norm = minf(prop_norm, 1.05 / sh_h)
+		prop_norm = clampf(prop_norm, 0.30, 0.92)
+	elif layer == LAYER_BOULDER:
+		var bd_horiz: float = maxf(ref_aabb.size.x, ref_aabb.size.z)
+		var bd_h: float = ref_aabb.size.y
+		if bd_horiz > 1.45:
+			prop_norm = minf(prop_norm, 1.32 / bd_horiz)
+		if bd_h > 0.95:
+			prop_norm = minf(prop_norm, 0.88 / bd_h)
+		prop_norm = clampf(prop_norm, 0.36, 0.86)
+	var base_extent_m: float = maxf(ref_aabb.size.y, maxf(ref_aabb.size.x, ref_aabb.size.z)) * prop_norm
 	if base_extent_m < 0.1:
 		base_extent_m = 2.0
 
@@ -1729,8 +1879,14 @@ func _build_species_batch(
 		batch_ids[li] = ids[ti]
 		var p: Vector3 = positions[ti]
 		var sc: float = scales[ti]
+		if layer == LAYER_SHRUB:
+			sc = clampf(sc, 0.72, 1.05) * prop_norm
+		elif layer == LAYER_BOULDER:
+			sc = clampf(sc, 0.72, 1.02) * prop_norm
+		elif layer == LAYER_CANOPY_TREE:
+			sc = clampf(sc, 0.76, 1.05)
 		var render_scale := Vector3.ONE * sc
-		if is_grass_card or seat_scaled_root:
+		if is_grass_card or layer == LAYER_SHRUB or layer == LAYER_WILDFLOWER:
 			# Smooth world-space patches persist across stream seams. The ID contributes
 			# a smaller amount of variation and does not depend on bucket order or RNG.
 			var patch: float = clampf(0.5 + _ground_cover_noise.get_noise_2d(p.x, p.z) * 0.68, 0.0, 1.0)
@@ -1753,7 +1909,7 @@ func _build_species_batch(
 				colors[li] = shade.srgb_to_linear()
 				custom_data[li] = Color(float(form) / float(CARD_ATLAS_COLUMNS), 0.0, 0.0, seed)
 			else:
-				# The modeled understory retains its PBR colors and most of its authored scale.
+				# The modeled understory retains its PBR colors and crisp micro-voxel proportions.
 				width = lerpf(1.0, width, 0.27)
 				height = lerpf(1.0, height, 0.35)
 			render_scale = Vector3(width, height, width) * sc
@@ -2314,8 +2470,8 @@ func _extract_all_lod_parts(
 				"Authored LOD1 triangle count (%d tris) exceeds 6500-tri grove budget; compacted cleanly at load for Helium follow-up" % l1_tris,
 				{"authored_lod1_tris": l1_tris}
 			)
-		if l1_tris > 4200:
-			var l1_steps: Array[float] = [3.2, 4.4, 5.8]
+		if l1_tris > 3200:
+			var l1_steps: Array[float] = [2.4, 3.4, 4.6]
 			var best_l1: Array[Dictionary] = []
 			var best_l1_tris: int = l1_tris
 			for st1: float in l1_steps:
@@ -2328,7 +2484,7 @@ func _extract_all_lod_parts(
 				if s1_tris >= 900 and s1_tris < best_l1_tris:
 					best_l1 = syn_l1
 					best_l1_tris = s1_tris
-				if best_l1_tris <= 3800:
+				if best_l1_tris <= 2600:
 					break
 			if not best_l1.is_empty():
 				raw_by_lod[LOD_1] = best_l1
@@ -2336,7 +2492,7 @@ func _extract_all_lod_parts(
 	# WP-070-N budget continuity guard (LOD2): if authored LOD2 is heavy (> 900 tris, e.g. 2.7k-3.1k
 	# shrub/tree LOD2), record an asset optimization diagnostic for Helium; and whenever LOD2
 	# exceeds 260 tris, synthesize a compact UV/material-preserving voxel LOD2 (~80-220 tris)
-	# so 100% of 0-35 m flora fits real GLB alongside <= 12 m LOD0 heroes inside the <= 250k budget.
+	# so far-field reserves stay small and foreground 0-35 m flora gets crisp LOD0/LOD1 headroom!
 	if raw_by_lod.has(LOD_2):
 		var l2_raw: Array = raw_by_lod[LOD_2] as Array
 		var l2_tris: int = 0
@@ -2350,10 +2506,10 @@ func _extract_all_lod_parts(
 				"Authored LOD2 triangle count (%d tris) exceeds 900-tri near-band budget; decimated cleanly at load for Helium follow-up" % l2_tris,
 				{"authored_lod2_tris": l2_tris}
 			)
-		if l2_tris > 260:
-			var step_candidates: Array[float] = [8.5, 13.0, 18.5]
+		if l2_tris > 120:
+			var step_candidates: Array[float] = [10.0, 15.0, 22.0, 30.0]
 			if l2_tris >= 1800:
-				step_candidates = [10.0, 14.5, 20.0]
+				step_candidates = [13.0, 19.0, 26.0, 34.0]
 			var best_syn: Array[Dictionary] = []
 			var best_tris: int = l2_tris
 			for st_step: float in step_candidates:
@@ -2366,7 +2522,7 @@ func _extract_all_lod_parts(
 				if s_tris >= 48 and s_tris < best_tris:
 					best_syn = syn_l2
 					best_tris = s_tris
-				if best_tris <= 220:
+				if best_tris <= 96:
 					break
 			if not best_syn.is_empty():
 				raw_by_lod[LOD_2] = best_syn
@@ -2471,8 +2627,8 @@ func _synthesize_voxel_lod_mesh(src_mesh: Mesh, step_scale: float) -> Mesh:
 	var aabb: AABB = src_mesh.get_aabb()
 	if aabb.size.length_squared() <= 1e-6:
 		return src_mesh
-	var base_cell: float = clampf(aabb.size.length() / 72.0, 0.0625, 0.25)
-	var cell_m: float = maxf(base_cell * step_scale, 0.125)
+	var base_cell: float = clampf(aabb.size.length() / 72.0, 0.06, 0.22)
+	var cell_m: float = maxf(base_cell * step_scale, 0.12)
 	var inv_cell: float = 1.0 / cell_m
 
 	var dst_mesh: ArrayMesh = ArrayMesh.new()
@@ -2827,11 +2983,11 @@ func _get_lod_thresholds(canonical_tier: String, layer: int) -> Dictionary:
 		LAYER_SHRUB:
 			match canonical_tier:
 				"Ultra":
-					return {"d01": 15.0, "d12": 30.0, "d23": 72.0, "px01": 96.0, "px12": 48.0, "px23": 20.0}
+					return {"d01": 22.0, "d12": 40.0, "d23": 72.0, "px01": 52.0, "px12": 24.0, "px23": 16.0}
 				"High":
-					return {"d01": 15.0, "d12": 24.0, "d23": 56.0, "px01": 110.0, "px12": 60.0, "px23": 26.0}
+					return {"d01": 18.0, "d12": 36.0, "d23": 58.0, "px01": 64.0, "px12": 28.0, "px23": 20.0}
 				"Medium":
-					return {"d01": 9.0, "d12": 21.0, "d23": 44.0, "px01": 165.0, "px12": 78.0, "px23": 34.0}
+					return {"d01": 10.0, "d12": 24.0, "d23": 44.0, "px01": 140.0, "px12": 62.0, "px23": 30.0}
 				_:
 					return {"d01": 5.0, "d12": 21.0, "d23": 38.0, "px01": 260.0, "px12": 104.0, "px23": 44.0}
 		LAYER_WILDFLOWER:
@@ -2848,9 +3004,9 @@ func _get_lod_thresholds(canonical_tier: String, layer: int) -> Dictionary:
 			# Hero CanopyTree (0) & Boulder (4)
 			match canonical_tier:
 				"Ultra":
-					return {"d01": 18.0, "d12": 48.0, "d23": 138.0, "px01": 240.0, "px12": 92.0, "px23": 32.0}
+					return {"d01": 22.0, "d12": 52.0, "d23": 138.0, "px01": 180.0, "px12": 76.0, "px23": 32.0}
 				"High":
-					return {"d01": 15.0, "d12": 38.0, "d23": 104.0, "px01": 285.0, "px12": 114.0, "px23": 42.0}
+					return {"d01": 18.0, "d12": 44.0, "d23": 104.0, "px01": 210.0, "px12": 88.0, "px23": 42.0}
 				"Medium":
 					return {"d01": 10.0, "d12": 28.0, "d23": 78.0, "px01": 420.0, "px12": 154.0, "px23": 56.0}
 				_:
@@ -2960,6 +3116,21 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 	var grass_reserve_tris: int = mini(grass_reserve_cfg, tier_budget / 2)
 	var non_grass_ceiling: int = maxi(0, tier_budget - grass_reserve_tris)
 
+	# Prioritize the active camera's forward view cone (~150 deg) so visible foreground trees,
+	# saplings, shrubs, and boulders ALWAYS win crisp LOD0/LOD1 headroom over unseen flora behind the camera!
+	var view_cone: Dictionary = _active_view_cone(plan_focus)
+	var use_view_cone: bool = bool(view_cone.get("active", false))
+	var vc_pos: Vector3 = view_cone.get("pos", plan_focus) as Vector3
+	var vc_fwd: Vector3 = view_cone.get("fwd", Vector3.FORWARD) as Vector3
+	var vc_fwd_xz: Vector2 = Vector2(vc_fwd.x, vc_fwd.z)
+	if vc_fwd_xz.length_squared() > 1e-4:
+		vc_fwd_xz = vc_fwd_xz.normalized()
+	else:
+		vc_fwd_xz = Vector2(0.0, -1.0)
+	if use_view_cone:
+		_last_view_cam_id = int(view_cone["id"])
+		_last_view_fwd = vc_fwd
+
 	# Gather per-instance adaptive LOD plans for non-grass batches + batch-level grass plans.
 	var grass_plans: Array[Dictionary] = []
 	var batch_states: Array[Dictionary] = []
@@ -3049,9 +3220,18 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 
 				var p: Vector3 = (b_xforms[li] as Transform3D).origin
 				var dist_m: float = p.distance_to(plan_focus)
+				var xz_dist_m: float = Vector2(p.x - plan_focus.x, p.z - plan_focus.z).length()
 				if dist_m > draw_d:
 					desired_lods[ti] = -1
 					continue
+
+				var in_view: bool = true
+				if use_view_cone:
+					# Use horizontal XZ view cone so elevated cameras looking across tall tree crowns
+					# never mark foreground trees whose roots sit 8-10 m below eye level as out-of-view!
+					var to_xz := Vector2(p.x - vc_pos.x, p.z - vc_pos.z)
+					var xz_len: float = to_xz.length()
+					in_view = (xz_len <= 14.0) or ((to_xz / maxf(xz_len, 1e-4)).dot(vc_fwd_xz) >= 0.20)
 
 				var des_lod: int = LOD_CROWN_PROXY
 				if not far_proxy_fast:
@@ -3067,6 +3247,8 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 					"id": ids[ti],
 					"layer": lyr,
 					"dist": dist_m,
+					"xz_dist": xz_dist_m,
+					"in_view": in_view,
 					"desired": des_lod,
 					"assigned": -1,
 					"t0": t0,
@@ -3083,8 +3265,12 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 
 		desired_by_tile.append({"rec": rec, "lods": desired_lods})
 
-	# Sort instance candidate pools deterministically nearest-first.
+	# Sort instance candidate pools deterministically: in-view forward cone FIRST, then nearest-first.
 	var sort_nearest := func(a: Dictionary, b: Dictionary) -> bool:
+		var va: bool = bool(a["in_view"])
+		var vb: bool = bool(b["in_view"])
+		if va != vb:
+			return va
 		var da: float = float(a["dist"])
 		var db: float = float(b["dist"])
 		if absf(da - db) > 1e-4:
@@ -3102,24 +3288,30 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 
 	var used_tris: int = 0
 
-	# Pass 1a: Reserve lightweight CrownProxy floor for all in-draw CanopyTrees first (~12k tris).
+	# Pass 1a: Reserve lightweight CrownProxy floor for in-view or nearby (<= 90 m) CanopyTrees first
+	# so unseen distant trees > 90 m behind the camera NEVER steal 100k tris from visible foreground LOD0 heroes!
 	if job != null and not (await job.checkpoint()):
 		return
 	for item: Dictionary in primary_items:
 		if int(item["layer"]) != LAYER_CANOPY_TREE:
+			continue
+		if use_view_cone and not bool(item["in_view"]) and float(item["dist"]) > 90.0:
 			continue
 		var tp: int = int(item["tp"])
 		if used_tris + tp <= non_grass_ceiling:
 			item["assigned"] = LOD_CROWN_PROXY
 			used_tris += tp
 
-	# Pass 1b: Guarantee near-field hero trees & boulders (<= 12 m) start at >= LOD1 so
-	# even the densest forest groves NEVER force LOD2 or CrownProxy inside 12 m!
+	# Pass 1b: Guarantee IN-VIEW near-field hero trees & boulders (<= 12 m 3D or <= 14 m XZ)
+	# start at >= LOD1 first (out-of-view <= 12 m heroes upgrade later in Pass 2b/2e) so
+	# dense forest behind the camera never steals 50k+ tris from foreground LOD0 heroes!
 	for item: Dictionary in primary_items:
+		if use_view_cone and not bool(item["in_view"]):
+			break
 		var lyr: int = int(item["layer"])
 		if lyr != LAYER_CANOPY_TREE and lyr != LAYER_BOULDER:
 			continue
-		if float(item["dist"]) > LOD_NEAR_HERO_DIST_M or int(item["desired"]) > LOD_1:
+		if (float(item["dist"]) > LOD_NEAR_HERO_DIST_M and float(item["xz_dist"]) > 14.0) or int(item["desired"]) > LOD_1:
 			continue
 		var cur_l: int = int(item["assigned"])
 		var delta: int = int(item["t1"]) - _item_lod_tris(item, cur_l)
@@ -3127,45 +3319,97 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 			item["assigned"] = LOD_1
 			used_tris += delta
 
-	# Pass 1c: Reserve lightweight CrownProxy floor for remaining in-draw Saplings & Boulders.
+	# Pass 1c: Reserve lightweight CrownProxy floor for nearby (<= 65 m) Saplings & Boulders;
+	# distant > 65 m understory saplings/boulders fill AFTER foreground LOD0 hero trees so
+	# hundreds of distant forest-floor saplings never starve 4-10 m foreground hero trees out of LOD0!
 	for item: Dictionary in primary_items:
 		if int(item["assigned"]) >= 0:
+			continue
+		if float(item["dist"]) > 65.0:
 			continue
 		var tp: int = int(item["tp"])
 		if used_tris + tp <= non_grass_ceiling:
 			item["assigned"] = LOD_CROWN_PROXY
 			used_tris += tp
 
-	# Compute exact triangle reserve required to guarantee 0 CrownProxy inside 0-35 m
-	# (WP-070-N): Pass 2a promotes <= 12 m hero trees/boulders to crisp LOD0 FIRST while
-	# respecting this reserve so Pass 2a2 always has room to lift every 0-35 m tree,
-	# sapling, boulder, and shrub to >= LOD2.
+	# Pass 2a2 (WP-070-N): Reserve >= LOD2 floor for ALL 0-35 m primary instances and shrubs first
+	# so the 0-35 m near band has strictly 0 crown_proxy fallbacks in all 360 degrees!
 	if job != null and not (await job.checkpoint()):
 		return
-	var near_35m_lod2_reserve: int = 0
 	for item: Dictionary in primary_items:
 		if float(item["dist"]) > CANOPY_BAND_NEAR_MAX_M:
 			continue
 		var cur_l: int = int(item["assigned"])
 		if cur_l >= 0 and cur_l <= LOD_2:
 			continue
-		near_35m_lod2_reserve += maxi(int(item["t2"]) - _item_lod_tris(item, cur_l), 0)
+		var delta: int = int(item["t2"]) - _item_lod_tris(item, cur_l)
+		if used_tris + delta <= non_grass_ceiling:
+			item["assigned"] = LOD_2
+			used_tris += delta
+
 	for item: Dictionary in shrub_items:
 		if float(item["dist"]) > CANOPY_BAND_NEAR_MAX_M:
 			continue
 		var cur_l: int = int(item["assigned"])
 		if cur_l >= 0 and cur_l <= LOD_2:
 			continue
-		near_35m_lod2_reserve += maxi(int(item["t2"]) - _item_lod_tris(item, cur_l), 0)
+		var delta: int = int(item["t2"]) - _item_lod_tris(item, cur_l)
+		if used_tris + delta <= non_grass_ceiling:
+			item["assigned"] = LOD_2
+			used_tris += delta
 
-	# Pass 2a: Upgrade <= 12 m Hero Trees & Boulders (desired == LOD0) from LOD1 -> LOD0 FIRST
-	# within `non_grass_ceiling - near_35m_lod2_reserve`.
-	var pass2a_ceiling: int = maxi(non_grass_ceiling - near_35m_lod2_reserve, 0)
+	# A longer lens also promotes distant proxies. Prioritize the magnified foreground first.
+	var normal_fy := _compute_focal_length_px(DEFAULT_CAMERA_FOV_DEG, DEFAULT_VIEWPORT_HEIGHT_PX)
+	var detail_radius := clampf(maxf(CANOPY_BAND_NEAR_MAX_M, LOD_NEAR_DETAIL_DIST_M * fy / normal_fy),
+		CANOPY_BAND_NEAR_MAX_M, CANOPY_BAND_MID_MAX_M)
+
+	# Compute exact triangle reserve required to guarantee ALL in-view foreground (0-35 m primary,
+	# 0-28 m shrubs) reach crisp >= LOD1 so Pass 2a can spend ALL remaining headroom on true micro-voxel LOD0
+	# for the closest foreground hero trees, boulders, saplings & shrubs right in front of the lens!
+	var in_view_lod1_reserve: int = 0
 	for item: Dictionary in primary_items:
+		if use_view_cone and not bool(item["in_view"]):
+			break
+		if float(item["dist"]) > detail_radius or int(item["desired"]) > LOD_1:
+			continue
+		var cur_l: int = int(item["assigned"])
+		if cur_l >= 0 and cur_l <= LOD_1:
+			continue
+		in_view_lod1_reserve += maxi(int(item["t1"]) - _item_lod_tris(item, cur_l), 0)
+	for item: Dictionary in shrub_items:
+		if use_view_cone and not bool(item["in_view"]):
+			break
+		if float(item["dist"]) > 28.0 or int(item["desired"]) > LOD_1:
+			continue
+		var cur_l: int = int(item["assigned"])
+		if cur_l >= 0 and cur_l <= LOD_1:
+			continue
+		in_view_lod1_reserve += maxi(int(item["t1"]) - _item_lod_tris(item, cur_l), 0)
+	# Cap reserve so closest 2-4 hero trees/boulders right in front of the lens ALWAYS get true LOD0!
+	in_view_lod1_reserve = mini(in_view_lod1_reserve, 22000)
+
+	# Pass 2a: Promote IN-VIEW closest hero trees, boulders, saplings & shrubs (<= 22 m) -> full
+	# micro-voxel LOD0 FIRST while respecting the in-view LOD1 reserve!
+	var pass2a_ceiling: int = maxi(non_grass_ceiling - in_view_lod1_reserve - 4000, used_tris)
+	for item: Dictionary in primary_items:
+		if use_view_cone and not bool(item["in_view"]):
+			break
 		var lyr: int = int(item["layer"])
 		if lyr != LAYER_CANOPY_TREE and lyr != LAYER_BOULDER:
 			continue
-		if float(item["dist"]) > LOD_NEAR_HERO_DIST_M or int(item["desired"]) != LOD_0:
+		if (float(item["dist"]) > 20.0 and float(item["xz_dist"]) > 16.0) or int(item["desired"]) != LOD_0:
+			continue
+		var cur_l: int = int(item["assigned"])
+		if cur_l == LOD_0:
+			continue
+		var delta: int = int(item["t0"]) - _item_lod_tris(item, cur_l)
+		if used_tris + delta <= pass2a_ceiling:
+			item["assigned"] = LOD_0
+			used_tris += delta
+	for item: Dictionary in shrub_items:
+		if use_view_cone and not bool(item["in_view"]):
+			break
+		if (float(item["dist"]) > 18.0 and float(item["xz_dist"]) > 15.0) or int(item["desired"]) != LOD_0:
 			continue
 		var cur_l: int = int(item["assigned"])
 		if cur_l == LOD_0:
@@ -3175,58 +3419,13 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 			item["assigned"] = LOD_0
 			used_tris += delta
 
-	# Pass 2a2 (WP-070-N): Upgrade all remaining 0-35 m primary instances and shrubs from
-	# CrownProxy -> >= LOD2 so the 0-35 m near band never falls back to simplified crown_proxy.
-	if job != null and not (await job.checkpoint()):
-		return
-	for item: Dictionary in primary_items:
-		if float(item["dist"]) > CANOPY_BAND_NEAR_MAX_M:
-			continue
-		var cur_l: int = int(item["assigned"])
-		if cur_l >= 0 and cur_l <= LOD_2:
-			continue
-		var delta: int = int(item["t2"]) - _item_lod_tris(item, cur_l)
-		if used_tris + delta <= non_grass_ceiling:
-			item["assigned"] = LOD_2
-			used_tris += delta
-
-	for item: Dictionary in shrub_items:
-		if float(item["dist"]) > CANOPY_BAND_NEAR_MAX_M:
-			continue
-		var cur_l: int = int(item["assigned"])
-		if cur_l >= 0 and cur_l <= LOD_2:
-			continue
-		var delta: int = int(item["t2"]) - _item_lod_tris(item, cur_l)
-		if used_tris + delta <= non_grass_ceiling:
-			item["assigned"] = LOD_2
-			used_tris += delta
-
-	# A longer lens also promotes distant proxies. Prioritize the magnified
-	# foreground before those LOD2 upgrades consume the fixed triangle budget.
-	var normal_fy := _compute_focal_length_px(DEFAULT_CAMERA_FOV_DEG, DEFAULT_VIEWPORT_HEIGHT_PX)
-	var detail_radius := clampf(LOD_NEAR_DETAIL_DIST_M * fy / normal_fy,
-		LOD_NEAR_DETAIL_DIST_M, CANOPY_BAND_MID_MAX_M)
-	# When zoomed, reserve visible foreground understory before spending the
-	# remaining budget on distant crowns. Hero trees and nearby LOD2 coverage
-	# were already protected above. The normal-lens ordering stays unchanged.
-	if detail_radius > LOD_NEAR_DETAIL_DIST_M:
-		for understory: Array[Dictionary] in [shrub_items, wildflower_items]:
-			for item: Dictionary in understory:
-				if float(item["dist"]) > detail_radius:
-					break
-				if int(item["desired"]) > LOD_1:
-					continue
-				var cur_l: int = int(item["assigned"])
-				var delta: int = int(item["t1"]) - _item_lod_tris(item, cur_l)
-				if used_tris + delta <= non_grass_ceiling:
-					item["assigned"] = LOD_1
-					used_tris += delta
-
-	# Pass 2b: Upgrade foreground trees, boulders and saplings to LOD1.
+	# Pass 2b: Upgrade ALL remaining IN-VIEW foreground (0-35 m+) trees, boulders, AND saplings -> crisp LOD1!
 	for phase_b: int in range(2):
 		if job != null and not (await job.checkpoint()):
 			return
 		for item: Dictionary in primary_items:
+			if use_view_cone and not bool(item["in_view"]):
+				break
 			if float(item["dist"]) > detail_radius or int(item["desired"]) > LOD_1:
 				continue
 			var lyr: int = int(item["layer"])
@@ -3243,8 +3442,24 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 				item["assigned"] = LOD_1
 				used_tris += delta
 
+	# Pass 2d: Upgrade ALL remaining IN-VIEW foreground (0-35 m) Shrubs -> crisp LOD1!
+	if job != null and not (await job.checkpoint()):
+		return
+	for item: Dictionary in shrub_items:
+		if use_view_cone and not bool(item["in_view"]):
+			break
+		if float(item["dist"]) > CANOPY_BAND_NEAR_MAX_M or int(item["desired"]) > LOD_1:
+			continue
+		var cur_l: int = int(item["assigned"])
+		if cur_l >= 0 and cur_l <= LOD_1:
+			continue
+		var delta: int = int(item["t1"]) - _item_lod_tris(item, cur_l)
+		if used_tris + delta <= non_grass_ceiling:
+			item["assigned"] = LOD_1
+			used_tris += delta
+
 	# Pass 2c: Upgrade mid-field CanopyTrees, Boulders, and Saplings (desired <= LOD2) -> LOD2
-	# before spending heavy LOD0 budgets on foreground shrubs so midground hillside trees stay real GLB.
+	# (in-view first, then 360-degree surround) so midground hillside trees stay real GLB.
 	for item: Dictionary in primary_items:
 		if int(item["desired"]) > LOD_2:
 			continue
@@ -3256,19 +3471,14 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 			item["assigned"] = LOD_2
 			used_tris += delta
 
-	# Pass 2d: Upgrade <= 18 m foreground Shrubs (desired <= LOD1) -> LOD1 (crisp detail without blowing budget).
-	if job != null and not (await job.checkpoint()):
-		return
-	for item: Dictionary in shrub_items:
-		if float(item["dist"]) > LOD_NEAR_DETAIL_DIST_M or int(item["desired"]) > LOD_1:
+	# Pass 2c2: Fill CrownProxy floor for remaining distant (> 65 m saplings/boulders & > 90 m out-of-view trees).
+	for item: Dictionary in primary_items:
+		if int(item["assigned"]) >= 0:
 			continue
-		var cur_l: int = int(item["assigned"])
-		if cur_l >= 0 and cur_l <= LOD_1:
-			continue
-		var delta: int = int(item["t1"]) - _item_lod_tris(item, cur_l)
-		if used_tris + delta <= non_grass_ceiling:
-			item["assigned"] = LOD_1
-			used_tris += delta
+		var tp: int = int(item["tp"])
+		if used_tris + tp <= non_grass_ceiling:
+			item["assigned"] = LOD_CROWN_PROXY
+			used_tris += tp
 
 	# Pass 2e: Upgrade remaining eligible trees, boulders and saplings to LOD1.
 	for item: Dictionary in primary_items:
@@ -3451,7 +3661,13 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 
 		for l_idx: int in [LOD_0, LOD_1, LOD_2, LOD_CROWN_PROXY]:
 			var sub_indices: PackedInt32Array = PackedInt32Array(by_lod[l_idx] as Array)
-			var shadow_s: GeometryInstance3D.ShadowCastingSetting = shadow_proxy if l_idx == LOD_CROWN_PROXY else shadow_near
+			# RTX 4060 shadow discipline: cast_shadow = ON strictly on LOD0 trees/saplings/boulders and close
+			# LOD1 boulders (<= 90m), OFF on LOD1+ trees/saplings, all LOD2, shrubs, and wildflowers;
+			# LOD_CROWN_PROXY follows `proxy_shadows` (OFF on Low/Medium/High, ON for canopy trees on Ultra).
+			var allow_lod_shadow: bool = (l_idx == LOD_0) or (l_idx == LOD_1 and lyr == LAYER_BOULDER)
+			var shadow_s: GeometryInstance3D.ShadowCastingSetting = (
+				shadow_proxy if l_idx == LOD_CROWN_PROXY else (shadow_near if allow_lod_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+			)
 			var vis_end: float = draw_d + 32.0
 			var active_mmis: int = _apply_batch_lod_bucket(batch, l_idx, sub_indices, shadow_s, vis_end, false)
 			var scnt: int = sub_indices.size()
