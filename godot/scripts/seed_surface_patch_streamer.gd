@@ -7,6 +7,8 @@ const SurfaceArrayLoaderScript = preload("res://scripts/seed_surface_array_loade
 const PATCH_M: float = 8.0
 const OWNER_GRID_SIDE: int = 160
 const OWNER_PITCH_M: float = 0.05
+const CLIP_GRID_SIDE: int = 32
+const CLIP_PITCH_M: float = 0.25
 const BASE_SLAB_CLIP_BAND_M: float = 0.40
 const DEFAULT_TERRAIN_CHUNK_M: float = 32.0
 const MATERIAL_LAYOUT_VERSION: int = 2
@@ -75,14 +77,17 @@ const QUALITY: Dictionary = {
 }
 
 static var _surface_array_loader: RefCounted = null
+static var _owns_private_array_loader: bool = false
 
 
 static func clear_static_cache() -> void:
-	if _surface_array_loader != null:
+	if _surface_array_loader != null and _owns_private_array_loader:
 		_surface_array_loader.set("surface_albedo", null)
 		_surface_array_loader.set("surface_normal", null)
 		_surface_array_loader.set("surface_ormh", null)
-		_surface_array_loader = null
+	_surface_array_loader = null
+	_owns_private_array_loader = false
+	SurfaceArrayLoaderScript.release_shared()
 
 var _native: Node
 var _terrain: Node
@@ -96,6 +101,8 @@ var _clipped_terrain_chunks: Dictionary = {}
 var _desired: Dictionary = {}
 var _failed: Dictionary = {}
 var _focus_tile: Vector2i
+var _focus_tile_valid: bool = false
+var _window_converged: bool = false
 var _quality: String = ""
 var _source_epoch: int = -1
 var _terrain_revision: int = -1
@@ -103,9 +110,28 @@ var _job: Dictionary = {}
 var _jobs_requested: int = 0
 var _jobs_completed: int = 0
 var _jobs_discarded: int = 0
+var _fast_path_skips: int = 0
+var _evicted_patches: int = 0
+var _clip_rebuilds: int = 0
+var _clip_skips: int = 0
 var _last_worker_usec: int = 0
 var _last_upload_usec: int = 0
 var _last_error: String = ""
+
+
+func _exit_tree() -> void:
+	_clear_resident()
+	_desired.clear()
+	_failed.clear()
+	_job.clear()
+	_bound_material_ids.clear()
+	_grass_mesh = null
+	_gravel_mesh = null
+	_decal_texture = null
+	_focus_tile_valid = false
+	_window_converged = false
+	_source_epoch = -1
+	_terrain_revision = -1
 
 
 func get_material_layout_version() -> int:
@@ -116,8 +142,12 @@ func set_terrain_streamer(terrain_streamer: Node) -> void:
 	if _terrain != terrain_streamer:
 		_restore_all_clipped_terrain_chunks()
 		_terrain = terrain_streamer
+		_window_converged = false
+		var dirty_chunks: Dictionary = {}
 		for tile: Vector2i in _resident.keys():
-			_refresh_terrain_clip_for_tile(tile)
+			dirty_chunks[_terrain_chunk_of_tile(tile)] = true
+		for chunk_coord: Vector2i in dirty_chunks.keys():
+			_refresh_terrain_clip_for_chunk(chunk_coord)
 
 
 func configure(world_gen: Node, terrain_streamer: Node) -> bool:
@@ -147,38 +177,71 @@ func set_stamps(placements: Array) -> bool:
 	return is_instance_valid(_native) and bool(_native.call("set_stamps", records))
 
 
-func update_focus(focus: Vector3, quality_tier: String) -> void:
+func update_focus(focus: Vector3, quality_tier: String, camera_forward: Vector3 = Vector3.ZERO) -> void:
 	if not is_instance_valid(_native) or not is_instance_valid(_terrain):
 		_clear_resident()
 		_source_epoch = -1
+		_window_converged = false
 		return
 	if not focus.is_finite():
 		return
 	var epoch: int = int(_native.call("source_epoch"))
 	var tile: Vector2i = _tile_of(focus)
 	var quality: String = "High" if quality_tier == "Ultra" or not QUALITY.has(quality_tier) else quality_tier
+	if (
+		_window_converged
+		and epoch == _source_epoch
+		and _quality == quality
+		and _focus_tile_valid
+		and _focus_tile == tile
+		and _job.is_empty()
+	):
+		_fast_path_skips += 1
+		return
 	if epoch != _source_epoch:
 		_clear_resident()
 		_failed.clear()
 		_source_epoch = epoch
 		_terrain_revision = int(_native.call("source_terrain_revision"))
-	if _quality != quality or _focus_tile != tile:
+		_window_converged = false
+	if _quality != quality or not _focus_tile_valid or _focus_tile != tile:
 		_quality = quality
 		_focus_tile = tile
-		_rebuild_window(focus)
+		_focus_tile_valid = true
+		_window_converged = false
+		_rebuild_window(focus, camera_forward)
+
+	var stale_tiles: Array[Vector2i] = []
 	for old: Vector2i in _resident.keys():
 		if not _desired.has(old) or _resident[old]["budget"] != _desired[old] or _receiver(old) == null:
-			_remove_patch(old)
+			stale_tiles.append(old)
+	if not stale_tiles.is_empty():
+		var dirty_chunks: Dictionary = {}
+		for old: Vector2i in stale_tiles:
+			dirty_chunks[_terrain_chunk_of_tile(old)] = true
+			_remove_patch(old, true)
+			_evicted_patches += 1
+		for chunk_coord: Vector2i in dirty_chunks.keys():
+			_refresh_terrain_clip_for_chunk(chunk_coord)
+		_prune_stale_clipped_chunks()
+
 	_poll()
 	if epoch < 0 or not _job.is_empty():
+		_window_converged = false
 		return
+	var missing_with_cold_receiver: bool = false
 	for wanted: Vector2i in _desired:
-		if not _resident.has(wanted) and not _failed.has(wanted) and _receiver(wanted) != null:
-			var budget: Array = _desired[wanted]
-			if bool(_native.call("request_tile", wanted, budget[0], budget[1], budget[2], budget[3], budget[4] and _decals_supported)):
-				_job = {"tile": wanted, "epoch": epoch, "budget": budget}
-				_jobs_requested += 1
-			break
+		if not _resident.has(wanted) and not _failed.has(wanted):
+			if _receiver(wanted) != null:
+				var budget: Array = _desired[wanted]
+				if bool(_native.call("request_tile", wanted, budget[0], budget[1], budget[2], budget[3], budget[4] and _decals_supported)):
+					_job = {"tile": wanted, "epoch": epoch, "budget": budget}
+					_jobs_requested += 1
+				_window_converged = false
+				return
+			else:
+				missing_with_cold_receiver = true
+	_window_converged = (not missing_with_cold_receiver) and _job.is_empty()
 
 
 func get_patch_at(world_pos: Vector3) -> Dictionary:
@@ -272,6 +335,11 @@ func get_stats() -> Dictionary:
 		"jobs_requested": _jobs_requested,
 		"jobs_completed": _jobs_completed,
 		"jobs_discarded": _jobs_discarded,
+		"window_converged": _window_converged,
+		"fast_path_skips": _fast_path_skips,
+		"evicted_patches": _evicted_patches,
+		"clip_rebuilds": _clip_rebuilds,
+		"clip_skips": _clip_skips,
 		"last_worker_usec": _last_worker_usec,
 		"last_upload_usec": _last_upload_usec,
 		"last_error": _last_error,
@@ -295,6 +363,7 @@ func get_ownership_stats() -> Dictionary:
 		var om: Dictionary = rec.get("owner_mask", {}) as Dictionary
 		if om.is_empty():
 			continue
+		_ensure_owner_mask_histogram(om)
 		total_cells += int(om.get("total_cells", 0))
 		owned_cells += int(om.get("owned_cells", 0))
 		unowned_cells += int(om.get("unowned_cells", 0))
@@ -356,18 +425,45 @@ static func _forbids_natural_base_exposure(owner_kind: int) -> bool:
 	)
 
 
-static func build_owner_mask_from_packet(packet: Dictionary, tile: Vector2i) -> Dictionary:
+static func _ensure_owner_mask_histogram(om: Dictionary) -> void:
+	if bool(om.get("histogram_ready", true)):
+		return
+	var clip_mask: PackedByteArray = om.get("clip_mask", PackedByteArray()) as PackedByteArray
+	var owner_kinds: PackedByteArray = om.get("owner_kinds", PackedByteArray()) as PackedByteArray
+	var total: int = mini(clip_mask.size(), owner_kinds.size())
+	var cell_scale: int = maxi(1, int(om.get("cell_scale", 1)))
+	var clipped_cells: int = 0
+	var kind_len: int = SURFACE_OWNER_KIND_NAMES.size()
+	var max_kind: int = kind_len - 1
+	var counts_arr := PackedInt32Array()
+	counts_arr.resize(kind_len)
+	counts_arr.fill(0)
+	for idx: int in range(total):
+		if clip_mask[idx] != 0:
+			clipped_cells += cell_scale
+		var okind: int = owner_kinds[idx]
+		if okind < 0:
+			okind = 0
+		elif okind > max_kind:
+			okind = max_kind
+		counts_arr[okind] += cell_scale
+	var kind_counts: Dictionary = {}
+	for ki: int in range(kind_len):
+		kind_counts[SURFACE_OWNER_KIND_NAMES[ki]] = counts_arr[ki]
+	om["clipped_cells"] = clipped_cells
+	om["has_clip"] = clipped_cells > 0
+	om["owner_kind_counts"] = kind_counts
+	om["histogram_ready"] = true
+
+
+static func build_owner_mask_from_packet(packet: Dictionary, tile: Vector2i, compute_histogram: bool = true) -> Dictionary:
+	var full_total: int = OWNER_GRID_SIDE * OWNER_GRID_SIDE
 	var side: int = OWNER_GRID_SIDE
-	var total: int = side * side
+	var pitch_m: float = OWNER_PITCH_M
+	var cell_scale: int = 1
 	var clip_mask := PackedByteArray()
-	clip_mask.resize(total)
-	clip_mask.fill(0)
 	var owner_kinds := PackedByteArray()
-	owner_kinds.resize(total)
-	owner_kinds.fill(OWNER_KIND_PROTECTED_STRUCTURE)
 	var heights_m := PackedFloat32Array()
-	heights_m.resize(total)
-	heights_m.fill(NAN)
 
 	var origin_xz := Vector2(float(tile.x) * PATCH_M, float(tile.y) * PATCH_M)
 	var unintended_exposure: int = 0
@@ -377,98 +473,167 @@ static func build_owner_mask_from_packet(packet: Dictionary, tile: Vector2i) -> 
 		var raw_mask: PackedByteArray = packet["base_slab_clip_mask"] as PackedByteArray
 		var raw_kinds: PackedByteArray = packet["owner_kinds"] as PackedByteArray
 		var raw_heights: PackedFloat32Array = packet.get("resolved_render_heights_m", PackedFloat32Array()) as PackedFloat32Array
-		if raw_mask.size() == total and raw_kinds.size() == total:
-			clip_mask = raw_mask.duplicate()
-			owner_kinds = raw_kinds.duplicate()
-			if raw_heights.size() == total:
-				heights_m = raw_heights.duplicate()
+		if raw_mask.size() == full_total and raw_kinds.size() == full_total:
+			clip_mask = raw_mask
+			owner_kinds = raw_kinds
+			if raw_heights.size() == full_total:
+				heights_m = raw_heights
+			else:
+				heights_m.resize(full_total)
+				heights_m.fill(NAN)
 			used_explicit = true
+
+	if not used_explicit:
+		# 0.25m clip grid (32x32 = 1024 cells) is 2x-4x finer than LOD0/LOD1 base terrain
+		# triangles and avoids rasterizing 12k triangles across 25,600 cells on the main thread.
+		side = CLIP_GRID_SIDE
+		pitch_m = CLIP_PITCH_M
+		cell_scale = (OWNER_GRID_SIDE / CLIP_GRID_SIDE) * (OWNER_GRID_SIDE / CLIP_GRID_SIDE)
+		var grid_total: int = side * side
+		clip_mask.resize(grid_total)
+		clip_mask.fill(0)
+		owner_kinds.resize(grid_total)
+		owner_kinds.fill(OWNER_KIND_PROTECTED_STRUCTURE)
+		heights_m.resize(grid_total)
+		heights_m.fill(NAN)
 
 	var positions: PackedVector3Array = packet.get("positions", PackedVector3Array()) as PackedVector3Array
 	var normals: PackedVector3Array = packet.get("normals", PackedVector3Array()) as PackedVector3Array
 	var indices: PackedInt32Array = packet.get("indices", PackedInt32Array()) as PackedInt32Array
 	var custom2: PackedFloat32Array = packet.get("custom2", PackedFloat32Array()) as PackedFloat32Array
 	var uv2: PackedVector2Array = packet.get("uv2", PackedVector2Array()) as PackedVector2Array
-	var has_c2: bool = custom2.size() == positions.size() * 4
-	var has_u2: bool = uv2.size() == positions.size()
+	var pos_count: int = positions.size()
+	var has_normals: bool = normals.size() == pos_count
+	var has_c2: bool = custom2.size() == pos_count * 4
+	var has_u2: bool = uv2.size() == pos_count
+	var inv_pitch: float = 1.0 / pitch_m
+	var side_minus_1: int = side - 1
 
-	if not used_explicit and indices.size() >= 3 and not positions.is_empty():
+	if not used_explicit and indices.size() >= 3 and pos_count > 0:
 		var tri_count: int = indices.size() / 3
-		for ti: int in range(tri_count):
-			var i0: int = indices[ti * 3]
-			var i1: int = indices[ti * 3 + 1]
-			var i2: int = indices[ti * 3 + 2]
-			if i0 < 0 or i1 < 0 or i2 < 0 or i0 >= positions.size() or i1 >= positions.size() or i2 >= positions.size():
+		# Dense Rust micro-meshes emit 2 triangles per 50-100mm quad (~12k tris/tile);
+		# sampling one triangle per quad on the 0.25m clip grid still hits every cell 12-25x
+		# while cutting main-thread rasterization work in half.
+		var tri_step: int = 2 if (not compute_histogram and tri_count > 512) else 1
+		var grid_total_cells: int = side * side
+		var filled_cells: int = 0
+		var ti: int = 0
+		while ti < tri_count:
+			var tbase: int = ti * 3
+			ti += tri_step
+			var i0: int = indices[tbase]
+			var i1: int = indices[tbase + 1]
+			var i2: int = indices[tbase + 2]
+			if i0 < 0 or i1 < 0 or i2 < 0 or i0 >= pos_count or i1 >= pos_count or i2 >= pos_count:
 				continue
-			var n_avg_y: float = 1.0
-			if normals.size() == positions.size():
-				n_avg_y = (normals[i0].y + normals[i1].y + normals[i2].y) / 3.0
-			if n_avg_y < 0.35:
-				continue
+			if has_normals:
+				if (normals[i0].y + normals[i1].y + normals[i2].y) < 1.05:
+					continue
 			var p0: Vector3 = positions[i0]
 			var p1: Vector3 = positions[i1]
 			var p2: Vector3 = positions[i2]
-			var min_x: float = minf(p0.x, minf(p1.x, p2.x))
-			var max_x: float = maxf(p0.x, maxf(p1.x, p2.x))
-			var min_z: float = minf(p0.z, minf(p1.z, p2.z))
-			var max_z: float = maxf(p0.z, maxf(p1.z, p2.z))
-			var avg_y: float = (p0.y + p1.y + p2.y) / 3.0
-			var ix0: int = clampi(int(floor(min_x / OWNER_PITCH_M + 1e-4)), 0, side - 1)
-			var ix1: int = clampi(int(ceil(max_x / OWNER_PITCH_M - 1e-4)), ix0 + 1, side)
-			var iz0: int = clampi(int(floor(min_z / OWNER_PITCH_M + 1e-4)), 0, side - 1)
-			var iz1: int = clampi(int(ceil(max_z / OWNER_PITCH_M - 1e-4)), iz0 + 1, side)
+			var min_x: float = p0.x
+			var max_x: float = p0.x
+			if p1.x < min_x:
+				min_x = p1.x
+			elif p1.x > max_x:
+				max_x = p1.x
+			if p2.x < min_x:
+				min_x = p2.x
+			elif p2.x > max_x:
+				max_x = p2.x
+			var min_z: float = p0.z
+			var max_z: float = p0.z
+			if p1.z < min_z:
+				min_z = p1.z
+			elif p1.z > max_z:
+				max_z = p1.z
+			if p2.z < min_z:
+				min_z = p2.z
+			elif p2.z > max_z:
+				max_z = p2.z
 
-			var zone_id: int = int(round(custom2[i0 * 4 + 2])) if has_c2 else 0
-			var grade_id: int = int(round(custom2[i0 * 4 + 3])) if has_c2 else 255
-			var o_kind: int = _owner_kind_from_zone_grade(zone_id, grade_id)
-			var kit_p: int = int(round(uv2[i0].x)) if has_u2 else -1
-			var bad_green: bool = _forbids_natural_base_exposure(o_kind) and kit_p == KIT_NATURAL_MEADOW
+			var ix0: int = int(floor(min_x * inv_pitch + 1e-4))
+			if ix0 < 0:
+				ix0 = 0
+			elif ix0 > side_minus_1:
+				ix0 = side_minus_1
+			var ix1: int = int(ceil(max_x * inv_pitch - 1e-4))
+			if ix1 <= ix0:
+				ix1 = ix0 + 1
+			elif ix1 > side:
+				ix1 = side
+			var iz0: int = int(floor(min_z * inv_pitch + 1e-4))
+			if iz0 < 0:
+				iz0 = 0
+			elif iz0 > side_minus_1:
+				iz0 = side_minus_1
+			var iz1: int = int(ceil(max_z * inv_pitch - 1e-4))
+			if iz1 <= iz0:
+				iz1 = iz0 + 1
+			elif iz1 > side:
+				iz1 = side
+
+			if ix0 + 1 == ix1 and iz0 + 1 == iz1:
+				var s_idx: int = iz0 * side + ix0
+				if clip_mask[s_idx] != 0:
+					continue
+				var avg_ys: float = (p0.y + p1.y + p2.y) * 0.33333334
+				var o_kinds: int = OWNER_KIND_NATURAL_TERRAIN
+				if has_c2:
+					o_kinds = _owner_kind_from_zone_grade(int(round(custom2[i0 * 4 + 2])), int(round(custom2[i0 * 4 + 3])))
+				clip_mask[s_idx] = 1
+				filled_cells += 1
+				owner_kinds[s_idx] = o_kinds
+				heights_m[s_idx] = avg_ys
+				if has_u2 and int(round(uv2[i0].x)) == KIT_NATURAL_MEADOW and _forbids_natural_base_exposure(o_kinds):
+					unintended_exposure += cell_scale
+				if not compute_histogram and filled_cells >= grid_total_cells:
+					break
+				continue
+
+			var avg_y: float = (p0.y + p1.y + p2.y) * 0.33333334
+			var o_kind: int = OWNER_KIND_NATURAL_TERRAIN
+			if has_c2:
+				o_kind = _owner_kind_from_zone_grade(int(round(custom2[i0 * 4 + 2])), int(round(custom2[i0 * 4 + 3])))
+			var bad_green: bool = has_u2 and int(round(uv2[i0].x)) == KIT_NATURAL_MEADOW and _forbids_natural_base_exposure(o_kind)
 
 			for iz: int in range(iz0, iz1):
 				var row_off: int = iz * side
 				for ix: int in range(ix0, ix1):
 					var idx: int = row_off + ix
-					clip_mask[idx] = 1
+					if clip_mask[idx] == 0:
+						clip_mask[idx] = 1
+						filled_cells += 1
 					owner_kinds[idx] = o_kind
 					heights_m[idx] = avg_y
 					if bad_green:
-						unintended_exposure += 1
+						unintended_exposure += cell_scale
+			if not compute_histogram and filled_cells >= grid_total_cells:
+				break
 
-	var clipped_cells: int = 0
-	var kind_len: int = SURFACE_OWNER_KIND_NAMES.size()
-	var max_kind: int = kind_len - 1
-	var counts_arr := PackedInt32Array()
-	counts_arr.resize(kind_len)
-	counts_arr.fill(0)
-	for idx: int in range(total):
-		if clip_mask[idx] != 0:
-			clipped_cells += 1
-		var okind: int = owner_kinds[idx]
-		if okind < 0:
-			okind = 0
-		elif okind > max_kind:
-			okind = max_kind
-		counts_arr[okind] += 1
-	var kind_counts: Dictionary = {}
-	for ki: int in range(kind_len):
-		kind_counts[SURFACE_OWNER_KIND_NAMES[ki]] = counts_arr[ki]
-
-	return {
+	var om_out: Dictionary = {
 		"tile": tile,
 		"origin_xz": origin_xz,
 		"size_m": PATCH_M,
 		"side": side,
-		"pitch_m": OWNER_PITCH_M,
+		"pitch_m": pitch_m,
+		"cell_scale": cell_scale,
 		"clip_mask": clip_mask,
 		"owner_kinds": owner_kinds,
 		"heights_m": heights_m,
-		"total_cells": total,
-		"owned_cells": total,
+		"total_cells": full_total,
+		"owned_cells": full_total,
 		"unowned_cells": 0,
-		"clipped_cells": clipped_cells,
+		"clipped_cells": 0,
+		"has_clip": clip_mask.find(1) >= 0,
 		"unintended_base_exposure_cells": unintended_exposure,
-		"owner_kind_counts": kind_counts,
+		"owner_kind_counts": {},
+		"histogram_ready": false,
 	}
+	if compute_histogram:
+		_ensure_owner_mask_histogram(om_out)
+	return om_out
 
 
 static func _point_covered_by_owner_masks(world_pos: Vector3, owner_masks: Array) -> bool:
@@ -506,7 +671,8 @@ static func _point_covered_by_owner_masks(world_pos: Vector3, owner_masks: Array
 static func clip_base_slab_mesh(
 	base_mesh: ArrayMesh,
 	chunk_origin: Vector3,
-	owner_masks: Array
+	owner_masks: Array,
+	cached_src_arrays: Array = []
 ) -> Dictionary:
 	if base_mesh == null or base_mesh.get_surface_count() <= 0 or owner_masks.is_empty():
 		return {
@@ -517,7 +683,7 @@ static func clip_base_slab_mesh(
 			"exposed_covered_triangles": 0,
 		}
 
-	var src_arrays: Array = base_mesh.surface_get_arrays(0)
+	var src_arrays: Array = cached_src_arrays if not cached_src_arrays.is_empty() else base_mesh.surface_get_arrays(0)
 	if src_arrays.size() <= Mesh.ARRAY_VERTEX:
 		return {
 			"mesh": base_mesh,
@@ -543,6 +709,10 @@ static func clip_base_slab_mesh(
 	var is_indexed: bool = not src_indices.is_empty()
 	var tri_count: int = (src_indices.size() / 3) if is_indexed else (src_verts.size() / 3)
 
+	var cx_off: float = chunk_origin.x
+	var cy_off: float = chunk_origin.y
+	var cz_off: float = chunk_origin.z
+
 	var m_ox := PackedFloat32Array()
 	var m_oz := PackedFloat32Array()
 	var m_ox_max := PackedFloat32Array()
@@ -551,10 +721,10 @@ static func clip_base_slab_mesh(
 	var m_inv_pitch := PackedFloat32Array()
 	var m_masks: Array[PackedByteArray] = []
 	var m_heights: Array[PackedFloat32Array] = []
-	var all_min_x: float = INF
-	var all_max_x: float = -INF
-	var all_min_z: float = INF
-	var all_max_z: float = -INF
+	var local_min_x: float = INF
+	var local_max_x: float = -INF
+	var local_min_z: float = INF
+	var local_max_z: float = -INF
 	for om_v: Variant in owner_masks:
 		if not (om_v is Dictionary):
 			continue
@@ -566,18 +736,24 @@ static func clip_base_slab_mesh(
 		var sz: float = float(om.get("size_m", PATCH_M))
 		var sd: int = int(om.get("side", OWNER_GRID_SIDE))
 		var pt: float = maxf(1e-5, float(om.get("pitch_m", OWNER_PITCH_M)))
-		m_ox.append(orig.x)
-		m_oz.append(orig.y)
-		m_ox_max.append(orig.x + sz)
-		m_oz_max.append(orig.y + sz)
+		var lox: float = orig.x - cx_off
+		var loz: float = orig.y - cz_off
+		m_ox.append(lox)
+		m_oz.append(loz)
+		m_ox_max.append(lox + sz)
+		m_oz_max.append(loz + sz)
 		m_side.append(sd)
 		m_inv_pitch.append(1.0 / pt)
 		m_masks.append(cmask)
 		m_heights.append(om.get("heights_m", PackedFloat32Array()) as PackedFloat32Array)
-		all_min_x = minf(all_min_x, orig.x)
-		all_max_x = maxf(all_max_x, orig.x + sz)
-		all_min_z = minf(all_min_z, orig.y)
-		all_max_z = maxf(all_max_z, orig.y + sz)
+		if lox < local_min_x:
+			local_min_x = lox
+		if lox + sz > local_max_x:
+			local_max_x = lox + sz
+		if loz < local_min_z:
+			local_min_z = loz
+		if loz + sz > local_max_z:
+			local_max_z = loz + sz
 
 	var mask_count: int = m_masks.size()
 	if mask_count == 0:
@@ -589,12 +765,11 @@ static func clip_base_slab_mesh(
 			"exposed_covered_triangles": 0,
 		}
 
-	var kept_tri_indices: PackedInt32Array = PackedInt32Array()
+	var kept_tri_indices := PackedInt32Array()
+	kept_tri_indices.resize(tri_count * 3)
+	var out_cursor: int = 0
 	var clipped_tris: int = 0
 	var kept_tris: int = 0
-	var cx_off: float = chunk_origin.x
-	var cy_off: float = chunk_origin.y
-	var cz_off: float = chunk_origin.z
 
 	for ti: int in range(tri_count):
 		var tbase: int = ti * 3
@@ -604,43 +779,40 @@ static func clip_base_slab_mesh(
 		var v0: Vector3 = src_verts[i0]
 		var v1: Vector3 = src_verts[i1]
 		var v2: Vector3 = src_verts[i2]
-		var p0x: float = v0.x + cx_off
-		var p1x: float = v1.x + cx_off
-		var p2x: float = v2.x + cx_off
-		var p0z: float = v0.z + cz_off
-		var p1z: float = v1.z + cz_off
-		var p2z: float = v2.z + cz_off
+
+		# Fast chunk-local AABB rejection skips ~94% of triangles in 1-2 float comparisons!
+		var inside_aabb: bool = not (
+			(v0.x < local_min_x and v1.x < local_min_x and v2.x < local_min_x)
+			or (v0.x >= local_max_x and v1.x >= local_max_x and v2.x >= local_max_x)
+			or (v0.z < local_min_z and v1.z < local_min_z and v2.z < local_min_z)
+			or (v0.z >= local_max_z and v1.z >= local_max_z and v2.z >= local_max_z)
+		)
 
 		var clip_it: bool = false
-		if (
-			maxf(p0x, maxf(p1x, p2x)) >= all_min_x
-			and minf(p0x, minf(p1x, p2x)) < all_max_x
-			and maxf(p0z, maxf(p1z, p2z)) >= all_min_z
-			and minf(p0z, minf(p1z, p2z)) < all_max_z
-		):
-			var p0y: float = v0.y + cy_off
-			var p1y: float = v1.y + cy_off
-			var p2y: float = v2.y + cy_off
-			var up_y: float = 0.0
+		if inside_aabb:
+			var up_ok: bool = false
 			if has_normals:
-				up_y = (src_normals[i0].y + src_normals[i1].y + src_normals[i2].y) * 0.33333334
+				up_ok = (src_normals[i0].y + src_normals[i1].y + src_normals[i2].y) >= 1.05
 			else:
 				var fn: Vector3 = (v1 - v0).cross(v2 - v0)
 				if fn.length_squared() > 1e-10:
-					up_y = absf(fn.normalized().y)
+					up_ok = absf(fn.normalized().y) >= 0.35
 
-			if up_y >= 0.35:
-				var cx: float = (p0x + p1x + p2x) * 0.33333334
-				var cy: float = (p0y + p1y + p2y) * 0.33333334
-				var cz: float = (p0z + p1z + p2z) * 0.33333334
+			if up_ok:
+				var cx: float = (v0.x + v1.x + v2.x) * 0.33333334
+				var cy: float = (v0.y + v1.y + v2.y) * 0.33333334 + cy_off
+				var cz: float = (v0.z + v1.z + v2.z) * 0.33333334
 				if _point_covered_fast(cx, cy, cz, mask_count, m_ox, m_oz, m_ox_max, m_oz_max, m_side, m_inv_pitch, m_masks, m_heights):
 					clip_it = true
 				else:
-					var cov_v: int = (
-						int(_point_covered_fast(p0x, p0y, p0z, mask_count, m_ox, m_oz, m_ox_max, m_oz_max, m_side, m_inv_pitch, m_masks, m_heights))
-						+ int(_point_covered_fast(p1x, p1y, p1z, mask_count, m_ox, m_oz, m_ox_max, m_oz_max, m_side, m_inv_pitch, m_masks, m_heights))
-						+ int(_point_covered_fast(p2x, p2y, p2z, mask_count, m_ox, m_oz, m_ox_max, m_oz_max, m_side, m_inv_pitch, m_masks, m_heights))
-					)
+					var cov_v: int = 0
+					if _point_covered_fast(v0.x, v0.y + cy_off, v0.z, mask_count, m_ox, m_oz, m_ox_max, m_oz_max, m_side, m_inv_pitch, m_masks, m_heights):
+						cov_v += 1
+					if _point_covered_fast(v1.x, v1.y + cy_off, v1.z, mask_count, m_ox, m_oz, m_ox_max, m_oz_max, m_side, m_inv_pitch, m_masks, m_heights):
+						cov_v += 1
+					if cov_v == 1:
+						if _point_covered_fast(v2.x, v2.y + cy_off, v2.z, mask_count, m_ox, m_oz, m_ox_max, m_oz_max, m_side, m_inv_pitch, m_masks, m_heights):
+							cov_v += 1
 					if cov_v >= 2:
 						clip_it = true
 
@@ -648,9 +820,10 @@ static func clip_base_slab_mesh(
 			clipped_tris += 1
 		else:
 			kept_tris += 1
-			kept_tri_indices.append(i0)
-			kept_tri_indices.append(i1)
-			kept_tri_indices.append(i2)
+			kept_tri_indices[out_cursor] = i0
+			kept_tri_indices[out_cursor + 1] = i1
+			kept_tri_indices[out_cursor + 2] = i2
+			out_cursor += 3
 
 	if clipped_tris == 0:
 		return {
@@ -661,6 +834,7 @@ static func clip_base_slab_mesh(
 			"exposed_covered_triangles": 0,
 		}
 
+	kept_tri_indices.resize(out_cursor)
 	var out_mesh := ArrayMesh.new()
 	if kept_tris > 0:
 		# Reuse all source vertex attribute buffers zero-copy and replace only the index buffer
@@ -847,18 +1021,32 @@ static func build_collision_body(collision_boxes: PackedFloat32Array, box_count:
 	return {"body": body, "mode": "concave_slabs", "slab_count": count}
 
 
-func _rebuild_window(focus: Vector3) -> void:
+func _rebuild_window(focus: Vector3, camera_forward: Vector3 = Vector3.ZERO) -> void:
 	_desired.clear()
 	_failed.clear()
 	var candidates: Array[Vector2i] = []
 	for dz: int in range(-1, 2):
 		for dx: int in range(-1, 2):
 			candidates.append(_focus_tile + Vector2i(dx, dz))
+	var fwd_xz := Vector2(camera_forward.x, camera_forward.z)
+	var has_fwd: bool = fwd_xz.length_squared() > 1e-6
+	if has_fwd:
+		fwd_xz = fwd_xz.normalized()
+	var focus_xz := Vector2(focus.x, focus.z)
 	candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		if a == _focus_tile or b == _focus_tile:
 			return a == _focus_tile and b != _focus_tile
-		var a_dist: float = _center(a).distance_squared_to(Vector2(focus.x, focus.z))
-		var b_dist: float = _center(b).distance_squared_to(Vector2(focus.x, focus.z))
+		var a_vec: Vector2 = _center(a) - focus_xz
+		var b_vec: Vector2 = _center(b) - focus_xz
+		var a_dist: float = a_vec.length_squared()
+		var b_dist: float = b_vec.length_squared()
+		if has_fwd:
+			var a_dot: float = a_vec.normalized().dot(fwd_xz) if a_dist > 1e-4 else 1.0
+			var b_dot: float = b_vec.normalized().dot(fwd_xz) if b_dist > 1e-4 else 1.0
+			var a_score: float = a_dist * (0.65 if a_dot >= 0.15 else 1.35)
+			var b_score: float = b_dist * (0.65 if b_dot >= 0.15 else 1.35)
+			if not is_equal_approx(a_score, b_score):
+				return a_score < b_score
 		if is_equal_approx(a_dist, b_dist):
 			return a.x < b.x if a.x != b.x else a.y < b.y
 		return a_dist < b_dist
@@ -967,7 +1155,7 @@ func _install(tile: Vector2i, packet: Dictionary, receiver: Material, budget: Ar
 			_add_decal(tile_node, packet["decal_position"] as Vector3)
 		record["root"] = tile_node
 		add_child(tile_node)
-	var owner_mask: Dictionary = build_owner_mask_from_packet(packet, tile)
+	var owner_mask: Dictionary = build_owner_mask_from_packet(packet, tile, false)
 	record["owner_mask"] = owner_mask
 	record["owned_cells"] = int(owner_mask.get("owned_cells", 0))
 	record["unowned_cells"] = int(owner_mask.get("unowned_cells", 0))
@@ -1164,19 +1352,23 @@ func _add_decal(tile: Node3D, local_position: Vector3) -> void:
 	tile.add_child(decal)
 
 
-func _remove_patch(tile: Vector2i) -> void:
+func _remove_patch(tile: Vector2i, defer_clip_refresh: bool = false) -> void:
+	if not _resident.has(tile):
+		return
 	var node: Node3D = _resident[tile].get("root") as Node3D
 	_resident.erase(tile)
 	if is_instance_valid(node):
 		remove_child(node)
 		node.queue_free()
-	_refresh_terrain_clip_for_tile(tile)
+	if not defer_clip_refresh:
+		_refresh_terrain_clip_for_tile(tile)
 
 
 func _clear_resident() -> void:
 	for tile: Vector2i in _resident.keys():
-		_remove_patch(tile)
+		_remove_patch(tile, true)
 	_restore_all_clipped_terrain_chunks()
+	_window_converged = false
 
 
 func _terrain_chunk_size_m() -> float:
@@ -1219,16 +1411,25 @@ func _find_terrain_chunk_mesh(chunk_coord: Vector2i) -> Dictionary:
 func _refresh_terrain_clip_for_tile(tile: Vector2i) -> void:
 	if not is_instance_valid(_terrain):
 		return
-	var chunk_coord: Vector2i = _terrain_chunk_of_tile(tile)
+	_refresh_terrain_clip_for_chunk(_terrain_chunk_of_tile(tile))
+
+
+func _refresh_terrain_clip_for_chunk(chunk_coord: Vector2i) -> void:
+	if not is_instance_valid(_terrain):
+		return
 	var chunk_m: float = _terrain_chunk_size_m()
 	var chunk_min := Vector2(float(chunk_coord.x) * chunk_m, float(chunk_coord.y) * chunk_m)
 	var chunk_max := chunk_min + Vector2(chunk_m, chunk_m)
 
 	var overlapping_masks: Array = []
+	var overlapping_keys: PackedStringArray = PackedStringArray()
 	for rtile: Vector2i in _resident.keys():
 		var rec: Dictionary = _resident[rtile] as Dictionary
 		var om: Dictionary = rec.get("owner_mask", {}) as Dictionary
-		if om.is_empty() or int(om.get("clipped_cells", 0)) <= 0:
+		if om.is_empty():
+			continue
+		var has_clip: bool = bool(om.get("has_clip", int(om.get("clipped_cells", 0)) > 0))
+		if not has_clip:
 			continue
 		var origin: Vector2 = om.get("origin_xz", Vector2.ZERO) as Vector2
 		if origin.x + PATCH_M <= chunk_min.x or origin.x >= chunk_max.x:
@@ -1236,6 +1437,7 @@ func _refresh_terrain_clip_for_tile(tile: Vector2i) -> void:
 		if origin.y + PATCH_M <= chunk_min.y or origin.y >= chunk_max.y:
 			continue
 		overlapping_masks.append(om)
+		overlapping_keys.append("%d,%d" % [rtile.x, rtile.y])
 
 	if overlapping_masks.is_empty():
 		_restore_clipped_terrain_chunk(chunk_coord)
@@ -1250,24 +1452,39 @@ func _refresh_terrain_clip_for_tile(tile: Vector2i) -> void:
 	var existing: Dictionary = _clipped_terrain_chunks.get(chunk_coord, {}) as Dictionary
 	var orig_mesh: ArrayMesh = null
 	var orig_visible: bool = mesh_node.visible
+	var mesh_streamed_fresh: bool = false
 	if not existing.is_empty() and existing.get("mesh_node") == mesh_node:
 		# If terrain streamed a fresh base mesh onto this chunk, adopt it as the new original!
 		var prev_clipped: ArrayMesh = existing.get("clipped_mesh") as ArrayMesh
 		if mesh_node.mesh is ArrayMesh and mesh_node.mesh != prev_clipped and mesh_node.mesh != existing.get("original_mesh"):
 			orig_mesh = mesh_node.mesh as ArrayMesh
 			orig_visible = mesh_node.visible
+			mesh_streamed_fresh = true
 		else:
 			orig_mesh = existing.get("original_mesh") as ArrayMesh
 			orig_visible = bool(existing.get("original_visible", true))
 	elif mesh_node.mesh is ArrayMesh:
 		orig_mesh = mesh_node.mesh as ArrayMesh
 		orig_visible = mesh_node.visible
+		mesh_streamed_fresh = true
 
 	if orig_mesh == null:
 		return
 
+	overlapping_keys.sort()
+	var mask_sig: String = "%d|%d|%s" % [_source_epoch, orig_mesh.get_instance_id(), ";".join(overlapping_keys)]
+	if not mesh_streamed_fresh and not existing.is_empty() and str(existing.get("mask_sig", "")) == mask_sig:
+		_clip_skips += 1
+		return
+
 	var chunk_origin: Vector3 = chunk_node.global_position if chunk_node.is_inside_tree() else chunk_node.position
-	var clip_res: Dictionary = clip_base_slab_mesh(orig_mesh, chunk_origin, overlapping_masks)
+	var cached_src: Array = []
+	if not mesh_streamed_fresh and not existing.is_empty() and existing.get("original_mesh") == orig_mesh:
+		cached_src = existing.get("cached_src_arrays", []) as Array
+	if cached_src.is_empty() and orig_mesh.get_surface_count() > 0:
+		cached_src = orig_mesh.surface_get_arrays(0)
+	var clip_res: Dictionary = clip_base_slab_mesh(orig_mesh, chunk_origin, overlapping_masks, cached_src)
+	_clip_rebuilds += 1
 	var clipped_mesh: ArrayMesh = clip_res.get("mesh") as ArrayMesh
 	var kept_tris: int = int(clip_res.get("kept_triangles", 0))
 	var clipped_tris: int = int(clip_res.get("clipped_triangles", 0))
@@ -1290,10 +1507,24 @@ func _refresh_terrain_clip_for_tile(tile: Vector2i) -> void:
 		"original_mesh": orig_mesh,
 		"original_visible": orig_visible,
 		"clipped_mesh": clipped_mesh,
+		"cached_src_arrays": cached_src,
 		"clipped_triangles": clipped_tris,
 		"kept_triangles": kept_tris,
 		"exposed_covered_triangles": int(clip_res.get("exposed_covered_triangles", 0)),
+		"mask_sig": mask_sig,
 	}
+
+
+func _prune_stale_clipped_chunks() -> void:
+	if _clipped_terrain_chunks.is_empty():
+		return
+	var active_chunks: Dictionary = {}
+	for rtile: Vector2i in _resident.keys():
+		active_chunks[_terrain_chunk_of_tile(rtile)] = true
+	for chunk_coord: Vector2i in _clipped_terrain_chunks.keys():
+		var saved: Dictionary = _clipped_terrain_chunks[chunk_coord] as Dictionary
+		if not active_chunks.has(chunk_coord) or not is_instance_valid(saved.get("mesh_node")):
+			_restore_clipped_terrain_chunk(chunk_coord)
 
 
 func _restore_clipped_terrain_chunk(chunk_coord: Vector2i) -> void:
@@ -1324,6 +1555,10 @@ func _ensure_surface_array_bound(receiver: Material) -> void:
 	var mat_id: int = mat.get_instance_id()
 	if _bound_material_ids.has(mat_id):
 		return
+	# Fast path: SeedGroundMaterial already bound the shared 24-layer Texture2DArray.
+	if bool(mat.get_shader_parameter("use_surface_array")) and mat.get_shader_parameter("surface_albedo_arr") is Texture2DArray:
+		_bound_material_ids[mat_id] = true
+		return
 	var has_surface_array: bool = false
 	for entry: Variant in mat.shader.get_shader_uniform_list():
 		if entry is Dictionary and str(entry.get("name", "")) == "use_surface_array":
@@ -1333,8 +1568,14 @@ func _ensure_surface_array_bound(receiver: Material) -> void:
 		_bound_material_ids[mat_id] = false
 		return
 	if _surface_array_loader == null:
-		_surface_array_loader = SurfaceArrayLoaderScript.new()
-		_surface_array_loader.call("load_or_generate")
+		var shared_strict: RefCounted = SurfaceArrayLoaderScript.get_shared_strict()
+		if shared_strict != null and bool(shared_strict.call("is_ready")):
+			_surface_array_loader = shared_strict
+			_owns_private_array_loader = false
+		else:
+			_surface_array_loader = SurfaceArrayLoaderScript.new()
+			_surface_array_loader.call("load_or_generate")
+			_owns_private_array_loader = true
 	if bool(_surface_array_loader.call("is_ready")):
 		_surface_array_loader.call("bind_to_material", mat, true, MATERIAL_LAYOUT_VERSION)
 		_bound_material_ids[mat_id] = true

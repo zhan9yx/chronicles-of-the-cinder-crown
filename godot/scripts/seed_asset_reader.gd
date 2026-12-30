@@ -28,12 +28,54 @@ const ATLAS_SHADER_TEXTURE_PARAMS: Array[String] = [
 	"mat_id_tex",
 ]
 
+# Process-wide immutable res:// NTFS/APFS syscall caches (main-thread only; NEVER caches user://).
+static var _res_file_exists_cache: Dictionary = {}
+static var _res_import_status_cache: Dictionary = {}
+static var _stat_cache_hits: int = 0
+static var _stat_cache_misses: int = 0
+static var _import_cache_hits: int = 0
+static var _import_cache_misses: int = 0
+
+
+static func clear_static_cache() -> void:
+	_res_file_exists_cache.clear()
+	_res_import_status_cache.clear()
+	_stat_cache_hits = 0
+	_stat_cache_misses = 0
+	_import_cache_hits = 0
+	_import_cache_misses = 0
+
+
+static func get_io_cache_stats() -> Dictionary:
+	return {
+		"file_exists_entries": _res_file_exists_cache.size(),
+		"import_status_entries": _res_import_status_cache.size(),
+		"stat_cache_hits": _stat_cache_hits,
+		"stat_cache_misses": _stat_cache_misses,
+		"import_cache_hits": _import_cache_hits,
+		"import_cache_misses": _import_cache_misses,
+	}
+
+
+static func cached_file_exists(path: String) -> bool:
+	if path.is_empty():
+		return false
+	if path.begins_with("res://") and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		if _res_file_exists_cache.has(path):
+			_stat_cache_hits += 1
+			return bool(_res_file_exists_cache[path])
+		_stat_cache_misses += 1
+		var ex: bool = FileAccess.file_exists(path)
+		_res_file_exists_cache[path] = ex
+		return ex
+	return FileAccess.file_exists(path)
+
 
 func read_pck_bytes(res_path: String) -> PackedByteArray:
 	var clean_path: String = res_path.strip_edges()
 	if clean_path.is_empty():
 		return PackedByteArray()
-	if not FileAccess.file_exists(clean_path):
+	if not cached_file_exists(clean_path):
 		return PackedByteArray()
 	var raw_bytes: PackedByteArray = FileAccess.get_file_as_bytes(clean_path)
 	if FileAccess.get_open_error() != OK:
@@ -446,9 +488,16 @@ func inspect_png_import_vram_status(png_path: String) -> Dictionary:
 	if blocked or not eligible:
 		return out
 
+	var can_cache_res: bool = clean.begins_with("res://") and OS.get_thread_caller_id() == OS.get_main_thread_id()
+	if can_cache_res:
+		if _res_import_status_cache.has(clean):
+			_import_cache_hits += 1
+			return (_res_import_status_cache[clean] as Dictionary).duplicate(false)
+		_import_cache_misses += 1
+
 	var import_path: String = clean + ".import"
 	var imp_text: String = ""
-	if FileAccess.file_exists(import_path):
+	if cached_file_exists(import_path):
 		imp_text = FileAccess.get_file_as_string(import_path)
 	elif not clean.begins_with("res://") and not clean.begins_with("user://"):
 		var abs_imp: String = ProjectSettings.globalize_path(import_path)
@@ -526,7 +575,10 @@ func inspect_png_import_vram_status(png_path: String) -> Dictionary:
 		var ctex_path: String = candidates[0] if not candidates.is_empty() else ""
 		var ctex_exists: bool = false
 		for cand: String in candidates:
-			if FileAccess.file_exists(cand) or FileAccess.file_exists(ProjectSettings.globalize_path(cand)):
+			var found_cand: bool = cached_file_exists(cand)
+			if not found_cand and not cand.begins_with("res://"):
+				found_cand = FileAccess.file_exists(ProjectSettings.globalize_path(cand))
+			if found_cand:
 				ctex_path = cand
 				ctex_exists = true
 				break
@@ -539,12 +591,16 @@ func inspect_png_import_vram_status(png_path: String) -> Dictionary:
 		out["ctex_exists"] = ctex_exists
 		out["is_vram_compressed"] = is_vram_comp
 		out["use_vram_loader"] = is_vram_comp and clean.begins_with("res://")
+		if can_cache_res:
+			_res_import_status_cache[clean] = out.duplicate(false)
 		return out
 
 	# Exported PCK path: .png.import is stripped and remapped to CompressedTexture2D inside .godot/imported.
-	if clean.begins_with("res://") and not FileAccess.file_exists(clean) and ResourceLoader.exists(clean, "CompressedTexture2D"):
+	if clean.begins_with("res://") and not cached_file_exists(clean) and ResourceLoader.exists(clean, "CompressedTexture2D"):
 		out["ctex_exists"] = true
 		out["use_vram_loader"] = true
+	if can_cache_res:
+		_res_import_status_cache[clean] = out.duplicate(false)
 	return out
 
 

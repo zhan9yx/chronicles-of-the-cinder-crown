@@ -30,6 +30,15 @@ const QUALITY_TIER_VRAM_BYTE_BUDGETS: Dictionary = {
 	"Ultra": 768 * 1048576,
 }
 
+const QUALITY_TIER_HYDRATION_BUDGET_MS: Dictionary = {
+	"Low": 1.5,
+	"Medium": 2.0,
+	"High": 2.5,
+	"Ultra": 3.5,
+}
+
+const LRU_VRAM_HYSTERESIS_TARGET_RATIO: float = 0.85
+
 const SIZE_CLASS_RANK: Dictionary = {
 	"tiny": 0,
 	"small": 1,
@@ -95,6 +104,8 @@ var _baked_index: Dictionary = {}
 var _baked_index_built: bool = false
 var _lru_capacity: int = 256
 var _lru_vram_budget_bytes: int = 512 * 1048576
+var _lru_vram_hysteresis_ratio: float = LRU_VRAM_HYSTERESIS_TARGET_RATIO
+var _lru_hysteresis_sweeps: int = 0
 var _lru_estimated_vram_bytes: int = 0
 var _lru_vram_bytes_by_key: Dictionary = {} # cache_key: String -> int estimated VRAM bytes
 var _lru_pinned_keys: Dictionary = {} # cache_key: String -> int pin refcount
@@ -132,6 +143,7 @@ var _voxel_translucent_shader: Shader = null
 var _eye_mat_id_tex: ImageTexture = null
 var _luminous_eye_mat_id_tex: ImageTexture = null
 var _white_albedo_ao_tex: ImageTexture = null
+var _shared_vcolor_fallback_mat: StandardMaterial3D = null
 static var _actor_foot_contact_tex: Texture2D = null
 var _hydration_counts: Dictionary = {
 	"catalog": 0,
@@ -148,14 +160,18 @@ var _released_material_count: int = 0
 
 # M2-10 async hydration queue (see "Async Streaming Hydration" below).
 const DEFAULT_MAX_LOADS_PER_FRAME: int = 2
-const DEFAULT_FRAME_BUDGET_MS: float = 4.0
+const DEFAULT_FRAME_BUDGET_MS: float = 2.5
 const DEFAULT_MAX_INSTANCES_PER_FRAME: int = 64
 const MAX_HYDRATION_WARNINGS: int = 64
 var _hydration_queue: Array[Dictionary] = []
+var _hydration_queued_glb_counts: Dictionary = {}
 var _hydration_queue_dirty: bool = false
 var _hydration_results: Dictionary = {}
 var _hydration_next_ticket: int = 1
 var _hydration_pump_index: int = 0
+var _hydration_budget_overridden: bool = false
+var _hydration_warmup_frames: int = 0
+var _hydration_warmup_multiplier: float = 2.0
 var _hydration_cfg: Dictionary = {
 	"max_loads_per_frame": DEFAULT_MAX_LOADS_PER_FRAME,
 	"frame_budget_ms": DEFAULT_FRAME_BUDGET_MS,
@@ -259,6 +275,7 @@ static func clear_static_cache() -> void:
 	_shared_dir_scan_cache.clear()
 	_shared_vram_albedo_miss_cache.clear()
 	_cached_res_root_abs = ""
+	SeedAssetReader.clear_static_cache()
 
 
 static func _ensure_tiny_atlas_placeholders() -> void:
@@ -428,25 +445,34 @@ static func _shared_static_put(glb_path: String, rec: Dictionary) -> void:
 	var new_bytes: int = maxi(0, int(rec.get("vram_bytes", 0)))
 	if _shared_static_scene_cache.has(glb_path):
 		_shared_static_evict(glb_path)
-	while _shared_static_scene_cache.size() >= _shared_static_lru_cap or (
-		_shared_static_vram_bytes + new_bytes > _shared_static_vram_cap_bytes
-		and not _shared_static_scene_cache.is_empty()
-	):
-		var oldest_k: String = ""
-		var oldest_g: int = 0x7FFFFFFFFFFFFFFF
-		for k_v: Variant in _shared_static_scene_cache.keys():
-			var ks: String = str(k_v)
-			var g: int = int(_shared_static_lru_ts.get(ks, 0))
-			if g < oldest_g:
-				oldest_g = g
-				oldest_k = ks
+	while _shared_static_scene_cache.size() >= _shared_static_lru_cap and not _shared_static_scene_cache.is_empty():
+		var oldest_k: String = _shared_static_find_oldest()
 		if oldest_k.is_empty():
 			break
 		_shared_static_evict(oldest_k)
+	if _shared_static_vram_bytes + new_bytes > _shared_static_vram_cap_bytes and not _shared_static_scene_cache.is_empty():
+		var shared_low_water: int = int(floor(float(_shared_static_vram_cap_bytes) * LRU_VRAM_HYSTERESIS_TARGET_RATIO))
+		while _shared_static_vram_bytes + new_bytes > shared_low_water and not _shared_static_scene_cache.is_empty():
+			var oldest_k2: String = _shared_static_find_oldest()
+			if oldest_k2.is_empty():
+				break
+			_shared_static_evict(oldest_k2)
 	_shared_static_scene_cache[glb_path] = rec
 	_shared_static_vram_bytes += new_bytes
 	_shared_static_lru_gen += 1
 	_shared_static_lru_ts[glb_path] = _shared_static_lru_gen
+
+
+static func _shared_static_find_oldest() -> String:
+	var oldest_k: String = ""
+	var oldest_g: int = 0x7FFFFFFFFFFFFFFF
+	for k_v: Variant in _shared_static_scene_cache.keys():
+		var ks: String = str(k_v)
+		var g: int = int(_shared_static_lru_ts.get(ks, 0))
+		if g < oldest_g:
+			oldest_g = g
+			oldest_k = ks
+	return oldest_k
 
 
 static func _shared_static_get(glb_path: String) -> Dictionary:
@@ -780,6 +806,19 @@ func get_lru_vram_budget_bytes() -> int:
 	return _lru_vram_budget_bytes
 
 
+func set_lru_vram_hysteresis_ratio(ratio: float) -> float:
+	_lru_vram_hysteresis_ratio = clampf(ratio, 0.50, 1.0)
+	return _lru_vram_hysteresis_ratio
+
+
+func get_lru_vram_hysteresis_ratio() -> float:
+	return _lru_vram_hysteresis_ratio
+
+
+func get_lru_vram_low_water_bytes() -> int:
+	return maxi(1, int(floor(float(_lru_vram_budget_bytes) * _lru_vram_hysteresis_ratio)))
+
+
 func get_lru_estimated_vram_bytes() -> int:
 	return _lru_estimated_vram_bytes
 
@@ -836,6 +875,18 @@ func set_quality_tier(tier: String) -> int:
 			vram_cap = int(QUALITY_TIER_VRAM_BYTE_BUDGETS["High"])
 	_lru_capacity = maxi(1, cap)
 	_lru_vram_budget_bytes = maxi(1, vram_cap)
+	if not _hydration_budget_overridden:
+		var tier_title: String = "High"
+		match clean:
+			"low":
+				tier_title = "Low"
+			"medium":
+				tier_title = "Medium"
+			"ultra":
+				tier_title = "Ultra"
+			_:
+				tier_title = "High"
+		_hydration_cfg["frame_budget_ms"] = float(QUALITY_TIER_HYDRATION_BUDGET_MS.get(tier_title, DEFAULT_FRAME_BUDGET_MS))
 	_enforce_lru_budget()
 	return _lru_capacity
 
@@ -854,6 +905,9 @@ func get_hydrator_telemetry() -> Dictionary:
 		"lru_capacity": _lru_capacity,
 		"lru_vram_budget_bytes": _lru_vram_budget_bytes,
 		"lru_vram_budget_mb": snappedf(float(_lru_vram_budget_bytes) / float(BYTES_PER_MIB), 0.01),
+		"lru_vram_low_water_bytes": get_lru_vram_low_water_bytes(),
+		"lru_vram_hysteresis_ratio": _lru_vram_hysteresis_ratio,
+		"lru_hysteresis_sweeps": _lru_hysteresis_sweeps,
 		"lru_estimated_vram_bytes": _lru_estimated_vram_bytes,
 		"lru_estimated_vram_mb": snappedf(float(_lru_estimated_vram_bytes) / float(BYTES_PER_MIB), 0.01),
 		"lru_pinned_count": _lru_pinned_keys.size(),
@@ -956,6 +1010,7 @@ func clear_cache() -> void:
 	_cache_misses = 0
 	_evictions = 0
 	_lru_byte_evictions = 0
+	_lru_hysteresis_sweeps = 0
 	_fallback_resolves = 0
 	_meta_cache.clear()
 	_glb_bytes_cache.clear()
@@ -981,6 +1036,7 @@ func clear_cache() -> void:
 	_eye_mat_id_tex = null
 	_luminous_eye_mat_id_tex = null
 	_white_albedo_ao_tex = null
+	_shared_vcolor_fallback_mat = null
 	_actor_foot_contact_tex = null
 	_hydration_counts = {
 		"catalog": 0,
@@ -1710,6 +1766,8 @@ func _path_exists(res_path: String) -> bool:
 		return false
 	if _cached_file_exists(res_path):
 		return true
+	if res_path.begins_with("res://") or res_path.begins_with("user://"):
+		return false
 	var abs_path: String = ProjectSettings.globalize_path(res_path)
 	return _cached_file_exists(abs_path)
 
@@ -2125,12 +2183,19 @@ func _evict_oldest_lru_entry(skip_pinned: bool = true) -> bool:
 
 
 func _enforce_lru_budget() -> void:
-	while _lru_scene_cache.size() > _lru_capacity or _lru_estimated_vram_bytes > _lru_vram_budget_bytes:
-		var over_count: bool = _lru_scene_cache.size() > _lru_capacity
+	while _lru_scene_cache.size() > _lru_capacity:
 		if not _evict_oldest_lru_entry(true):
 			break
 		_evictions += 1
-		if not over_count:
+	if _lru_estimated_vram_bytes > _lru_vram_budget_bytes:
+		var low_water: int = get_lru_vram_low_water_bytes()
+		_lru_hysteresis_sweeps += 1
+		while _lru_estimated_vram_bytes > low_water and not _lru_scene_cache.is_empty():
+			if _lru_estimated_vram_bytes <= _lru_vram_budget_bytes and _lru_scene_cache.size() <= 1:
+				break
+			if not _evict_oldest_lru_entry(true):
+				break
+			_evictions += 1
 			_lru_byte_evictions += 1
 
 
@@ -2149,15 +2214,17 @@ func _lru_put(
 		var prev_bytes: int = maxi(0, int(_lru_vram_bytes_by_key.get(cache_key, 0)))
 		_lru_estimated_vram_bytes = maxi(0, _lru_estimated_vram_bytes - prev_bytes)
 	else:
-		while _lru_scene_cache.size() >= _lru_capacity or (
-			_lru_estimated_vram_bytes + eff_vram_bytes > _lru_vram_budget_bytes
-			and not _lru_scene_cache.is_empty()
-		):
-			var by_bytes: bool = (_lru_scene_cache.size() < _lru_capacity)
+		while _lru_scene_cache.size() >= _lru_capacity and not _lru_scene_cache.is_empty():
 			if not _evict_oldest_lru_entry(true):
 				break
 			_evictions += 1
-			if by_bytes:
+		if _lru_estimated_vram_bytes + eff_vram_bytes > _lru_vram_budget_bytes and not _lru_scene_cache.is_empty():
+			var low_water: int = get_lru_vram_low_water_bytes()
+			_lru_hysteresis_sweeps += 1
+			while _lru_estimated_vram_bytes + eff_vram_bytes > low_water and not _lru_scene_cache.is_empty():
+				if not _evict_oldest_lru_entry(true):
+					break
+				_evictions += 1
 				_lru_byte_evictions += 1
 	var rec: Dictionary = {
 		"packed_scene": packed_scene,
@@ -2857,19 +2924,24 @@ static func _load_lossless_png_texture_static(
 
 	# Prefer .import-backed VRAM-compressed BC7 .ctex ONLY for albedo_ao (NEVER for data maps!).
 	var is_data_map: bool = SeedAssetReader.is_lossless_data_map_path(path)
+	var is_main_thread: bool = OS.get_thread_caller_id() == OS.get_main_thread_id()
 	if not is_data_map and generate_mips and SeedAssetReader.is_albedo_vram_eligible_path(path) and asset_reader != null:
-		var vram_res: Dictionary = asset_reader.load_albedo_texture_prefer_vram(path)
-		if bool(vram_res.get("ok", false)) and vram_res.get("texture", null) is Texture2D:
-			var vtex: Texture2D = vram_res["texture"] as Texture2D
-			sibling_cache[path] = vtex
-			if not out_sibling_keys.has(path):
-				out_sibling_keys.append(path)
-			return vtex
+		var skip_vram_probe: bool = is_main_thread and path.begins_with("res://") and _shared_vram_albedo_miss_cache.has(path)
+		if not skip_vram_probe:
+			var vram_res: Dictionary = asset_reader.load_albedo_texture_prefer_vram(path)
+			if bool(vram_res.get("ok", false)) and vram_res.get("texture", null) is Texture2D:
+				var vtex: Texture2D = vram_res["texture"] as Texture2D
+				sibling_cache[path] = vtex
+				if not out_sibling_keys.has(path):
+					out_sibling_keys.append(path)
+				return vtex
+			elif is_main_thread and path.begins_with("res://"):
+				_shared_vram_albedo_miss_cache[path] = true
 
 	# Read raw PNG bytes directly (bypasses Godot .png.import fix_alpha_border/mipmaps so
 	# non-metallic pixels with alpha=0 in mat_rg8_ba stay 100% bit-exact!).
 	var raw_bytes: PackedByteArray = asset_reader.read_pck_bytes(path)
-	if raw_bytes.is_empty():
+	if raw_bytes.is_empty() and not path.begins_with("res://"):
 		var abs_path: String = ProjectSettings.globalize_path(path)
 		if _cached_file_exists(abs_path):
 			raw_bytes = FileAccess.get_file_as_bytes(abs_path)
@@ -3367,6 +3439,7 @@ func _normalize_single_material(
 				_apply_semantic_pbr_to_base_material(bm, mat_key, mat_extras)
 			if not as_creature and not glb_path.is_empty():
 				_static_material_cache[cache_key] = bm
+				_register_lru_material_key(glb_path, cache_key)
 
 		if has_gltf_pbr_tex:
 			summary["pbr_textured_surfaces"] = int(summary["pbr_textured_surfaces"]) + 1
@@ -3387,14 +3460,20 @@ func _normalize_single_material(
 		return bm
 
 	if mat == null and has_vcolor:
-		var vmat: StandardMaterial3D = StandardMaterial3D.new()
-		vmat.vertex_color_use_as_albedo = true
-		vmat.roughness = 0.84
+		var vmat: StandardMaterial3D = _get_shared_vcolor_fallback_material()
 		summary["flat_fallback_surfaces"] = int(summary["flat_fallback_surfaces"]) + 1
 		summary["opaque_surfaces"] = int(summary["opaque_surfaces"]) + 1
 		return vmat
 
 	return mat
+
+
+func _get_shared_vcolor_fallback_material() -> StandardMaterial3D:
+	if _shared_vcolor_fallback_mat == null:
+		_shared_vcolor_fallback_mat = StandardMaterial3D.new()
+		_shared_vcolor_fallback_mat.vertex_color_use_as_albedo = true
+		_shared_vcolor_fallback_mat.roughness = 0.84
+	return _shared_vcolor_fallback_mat
 
 
 func _build_or_get_atlas_shader_material(
@@ -5903,21 +5982,86 @@ func configure_hydration_budget(cfg: Dictionary) -> Dictionary:
 		_hydration_cfg["max_loads_per_frame"] = maxi(1, int(cfg.max_loads_per_frame))
 	if cfg.has("frame_budget_ms"):
 		_hydration_cfg["frame_budget_ms"] = maxf(0.0, float(cfg.frame_budget_ms))
+		_hydration_budget_overridden = true
 	if cfg.has("max_instances_per_frame"):
 		_hydration_cfg["max_instances_per_frame"] = maxi(1, int(cfg.max_instances_per_frame))
 	return _hydration_cfg.duplicate()
 
 
+## Temporarily boosts the per-frame hydration budget during initial boot or
+## teleport convergence without raising steady-state frame budgets.
+func begin_hydration_warmup(frames: int = 4, multiplier: float = 2.0) -> void:
+	_hydration_warmup_frames = maxi(_hydration_warmup_frames, maxi(0, frames))
+	_hydration_warmup_multiplier = clampf(multiplier, 1.0, 4.0)
+
+
 static func _hydration_priority(priority: Variant) -> Dictionary:
 	if priority is Dictionary:
+		var d: float = maxf(0.0, float(priority.get("distance_m", 0.0)))
+		var vis: bool = bool(priority.get("visible", true))
+		var facing_dot: float = clampf(float(priority.get("facing_dot", 1.0)), -1.0, 1.0)
 		return {
 			"critical": bool(priority.get("critical", false)),
 			"hero": bool(priority.get("hero", false)),
-			"distance_m": maxf(0.0, float(priority.get("distance_m", 0.0))),
+			"distance_m": d,
+			"visible": vis,
+			"facing_dot": facing_dot,
+			"effective_distance_m": _compute_effective_hydration_distance(d, vis, facing_dot),
 		}
 	if priority is float or priority is int:
-		return {"critical": false, "hero": false, "distance_m": maxf(0.0, float(priority))}
-	return {"critical": false, "hero": false, "distance_m": 0.0}
+		var df: float = maxf(0.0, float(priority))
+		return {
+			"critical": false,
+			"hero": false,
+			"distance_m": df,
+			"visible": true,
+			"facing_dot": 1.0,
+			"effective_distance_m": df,
+		}
+	return {
+		"critical": false,
+		"hero": false,
+		"distance_m": 0.0,
+		"visible": true,
+		"facing_dot": 1.0,
+		"effective_distance_m": 0.0,
+	}
+
+
+static func _compute_effective_hydration_distance(distance_m: float, visible: bool, facing_dot: float) -> float:
+	if visible and facing_dot >= 0.15:
+		return distance_m
+	var penalty_mul: float = 1.0 if visible else 2.5
+	var behind_mul: float = 1.0 if facing_dot >= 0.15 else (1.75 + maxf(0.0, -facing_dot) * 0.75)
+	var behind_bias: float = 0.0 if (visible and facing_dot >= 0.15) else (200.0 if not visible else 45.0)
+	return distance_m * penalty_mul * behind_mul + behind_bias
+
+
+## Re-scores queued async hydration requests against the live camera position
+## and view direction so closest camera-facing visible assets hydrate first.
+func reprioritize_hydration_queue(camera_pos: Vector3, camera_forward: Vector3 = Vector3.ZERO) -> int:
+	if _hydration_queue.is_empty():
+		return 0
+	var fwd := Vector3(camera_forward.x, 0.0, camera_forward.z)
+	var has_fwd: bool = fwd.length_squared() > 1e-6
+	if has_fwd:
+		fwd = fwd.normalized()
+	for req: Dictionary in _hydration_queue:
+		var xf: Transform3D = req["xform"] as Transform3D
+		var delta_v: Vector3 = xf.origin - camera_pos
+		var d: float = delta_v.length()
+		var fdot: float = 1.0
+		if has_fwd:
+			var flat_len_sq: float = delta_v.x * delta_v.x + delta_v.z * delta_v.z
+			if flat_len_sq > 1.0:
+				fdot = (delta_v.x * fwd.x + delta_v.z * fwd.z) / sqrt(flat_len_sq)
+		var prio: Dictionary = req["priority"] as Dictionary
+		var vis: bool = bool(prio.get("visible", true))
+		prio["distance_m"] = d
+		prio["facing_dot"] = fdot
+		prio["effective_distance_m"] = _compute_effective_hydration_distance(d, vis, fdot)
+	_hydration_queue_dirty = true
+	return _hydration_queue.size()
 
 
 ## Queue one hydration. Returns a positive ticket, or 0 when the ID is empty
@@ -5943,11 +6087,8 @@ func enqueue_hydration(
 	var glb_path: String = plan.glb_path
 	var shared := false
 	if not glb_path.is_empty():
-		shared = _lru_scene_cache.has(glb_path)
-		for queued: Dictionary in _hydration_queue:
-			if queued.glb_path == glb_path:
-				shared = true
-				break
+		shared = _lru_scene_cache.has(glb_path) or int(_hydration_queued_glb_counts.get(glb_path, 0)) > 0
+		_hydration_queued_glb_counts[glb_path] = int(_hydration_queued_glb_counts.get(glb_path, 0)) + 1
 	if shared:
 		_hydration_stats.deduplicated_requests += 1
 	_hydration_queue.append({
@@ -6003,10 +6144,24 @@ func _sort_hydration_queue() -> void:
 			return pa.critical
 		if pa.hero != pb.hero:
 			return pa.hero
+		var ea: float = float(pa.get("effective_distance_m", pa.distance_m))
+		var eb: float = float(pb.get("effective_distance_m", pb.distance_m))
+		if ea != eb:
+			return ea < eb
 		if pa.distance_m != pb.distance_m:
 			return pa.distance_m < pb.distance_m
 		return a.ticket < b.ticket)
 	_hydration_queue_dirty = false
+
+
+func _decrement_queued_glb_count(glb_path: String) -> void:
+	if glb_path.is_empty() or not _hydration_queued_glb_counts.has(glb_path):
+		return
+	var next_c: int = int(_hydration_queued_glb_counts[glb_path]) - 1
+	if next_c <= 0:
+		_hydration_queued_glb_counts.erase(glb_path)
+	else:
+		_hydration_queued_glb_counts[glb_path] = next_c
 
 
 ## Mount queued requests within the frame budget. `budget_ms < 0` uses the
@@ -6014,9 +6169,14 @@ func _sort_hydration_queue() -> void:
 ## so a tiny budget can never stall the queue.
 func pump_hydration_budget(budget_ms: float = -1.0) -> Dictionary:
 	var started_us := Time.get_ticks_usec()
-	var budget_us := int((budget_ms if budget_ms >= 0.0 else float(_hydration_cfg.frame_budget_ms)) * 1000.0)
-	var max_loads: int = _hydration_cfg.max_loads_per_frame
+	var base_budget_ms: float = budget_ms if budget_ms >= 0.0 else float(_hydration_cfg.frame_budget_ms)
+	var warmup_active: bool = _hydration_warmup_frames > 0 and budget_ms < 0.0 and base_budget_ms > 0.0
+	var eff_budget_ms: float = base_budget_ms * (_hydration_warmup_multiplier if warmup_active else 1.0)
+	var budget_us := int(eff_budget_ms * 1000.0)
+	var max_loads: int = int(_hydration_cfg.max_loads_per_frame) * (2 if warmup_active else 1)
 	var max_instances: int = _hydration_cfg.max_instances_per_frame
+	if _hydration_warmup_frames > 0:
+		_hydration_warmup_frames -= 1
 	_hydration_pump_index += 1
 	_hydration_stats.pumps += 1
 	_sort_hydration_queue()
@@ -6043,6 +6203,7 @@ func pump_hydration_budget(budget_ms: float = -1.0) -> Dictionary:
 		if request.has_parent:
 			var raw_parent: Variant = request.parent
 			if not is_instance_valid(raw_parent):
+				_decrement_queued_glb_count(glb_path)
 				_hydration_stats.parent_freed += 1
 				_hydration_stats.failed += 1
 				_hydration_results[request.ticket] = {"ok": false, "error": "parent_freed", "ticket": request.ticket,
@@ -6053,6 +6214,7 @@ func pump_hydration_budget(budget_ms: float = -1.0) -> Dictionary:
 		if needs_load:
 			loads += 1
 			_hydration_stats.unique_loads += 1
+		_decrement_queued_glb_count(glb_path)
 		var result := _hydrate_request(request, parent)
 		processed += 1
 		if not glb_path.is_empty():
@@ -6071,6 +6233,8 @@ func pump_hydration_budget(budget_ms: float = -1.0) -> Dictionary:
 		"completed": completed,
 		"remaining": _hydration_queue.size(),
 		"elapsed_ms": elapsed_ms,
+		"effective_budget_ms": eff_budget_ms,
+		"warmup_active": warmup_active,
 	}
 
 
@@ -6145,6 +6309,7 @@ func take_completed_hydrations() -> Array[Dictionary]:
 func cancel_hydration(ticket: int) -> bool:
 	for i: int in _hydration_queue.size():
 		if _hydration_queue[i].ticket == ticket:
+			_decrement_queued_glb_count(str(_hydration_queue[i].glb_path))
 			_hydration_queue.remove_at(i)
 			_hydration_stats.cancelled += 1
 			return true
@@ -6189,6 +6354,9 @@ func get_hydration_telemetry() -> Dictionary:
 	stats["cache_size"] = _lru_scene_cache.size()
 	stats["lru_capacity"] = _lru_capacity
 	stats["lru_vram_budget_bytes"] = _lru_vram_budget_bytes
+	stats["lru_vram_low_water_bytes"] = get_lru_vram_low_water_bytes()
+	stats["lru_vram_hysteresis_ratio"] = _lru_vram_hysteresis_ratio
+	stats["lru_hysteresis_sweeps"] = _lru_hysteresis_sweeps
 	stats["lru_estimated_vram_bytes"] = _lru_estimated_vram_bytes
 	stats["lru_generation"] = _lru_generation
 	stats["cache_hits"] = _cache_hits
