@@ -5,7 +5,7 @@
  *
  * High-detail Skill 06 & 13 craft (0.008m voxel scale, <= 0.008m elven longbow standard):
  * - Dual-tone laminated recurve limbs pairing reddish-brown yew heartwood belly with
- *   creamy-white yew sapwood back (`matte`) and sculpted dark-horn nock tips.
+ *   creamy-white yew sapwood back (`timber`) and sculpted dark-horn nock tips (`scale`).
  * - Forged-silver leaf-vine riser guard (`forged_metal`) cradling a faceted emerald
  *   gemstone arrow-rest shelf (`translucent_crystal`).
  * - Pale-green luminous starlight rune veins inlaid along both recurve limbs (`emissive_rune`).
@@ -86,7 +86,7 @@ const PAL = Object.freeze({
   starGlowBright: 0xc2ffda,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -94,7 +94,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'timber') {
   const ax = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
   const bx = Math.min(DIM_X - 1, Math.max(Math.round(x0), Math.round(x1)));
   const ay = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
@@ -150,7 +150,7 @@ function buildDualToneYewRecurveLimbs(g) {
         if (isHornTip) {
           // Glossy black-and-amber curved horn nock tips
           const col = (dx > 0 && Math.abs(dz) <= 1) ? PAL.hornAmber : PAL.hornBlack;
-          setSafe(g, cx + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, cx + dx, y, CZ + dz, col, 'scale');
         } else if (isSilverCollar) {
           const col = (dx > 0 || Math.abs(dz) === halfZ) ? PAL.silverBright : PAL.silverMid;
           setSafe(g, cx + dx, y, CZ + dz, col, 'forged_metal');
@@ -158,13 +158,13 @@ function buildDualToneYewRecurveLimbs(g) {
           // Authentic dual-tone laminated yew: creamy sapwood back (+X) & reddish-brown yew heartwood belly (-X)
           if (dx >= 1) {
             const col = dx === halfX ? PAL.sapwoodLight : PAL.sapwoodCream;
-            setSafe(g, cx + dx, y, CZ + dz, col, 'matte');
+            setSafe(g, cx + dx, y, CZ + dz, col, 'timber');
           } else {
             const grain = (y * 3 + dx * 5 + dz * 7) % 5;
             let col = PAL.yewRedMid;
             if (dx === -halfX || grain === 0) col = PAL.yewRedDeep;
             else if (grain === 2) col = PAL.yewRedWarm;
-            setSafe(g, cx + dx, y, CZ + dz, col, 'matte');
+            setSafe(g, cx + dx, y, CZ + dz, col, 'timber');
           }
         }
       }
@@ -184,7 +184,7 @@ function buildSilverLeafGuardAndEmeraldShelf(g) {
           setSafe(g, cx + dx, y, CZ + dz, PAL.silverBright, 'forged_metal');
         } else {
           const col = wrap === 2 ? PAL.suedeMid : PAL.suedeDeep;
-          setSafe(g, cx + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, cx + dx, y, CZ + dz, col, 'fur');
         }
       }
     }
@@ -251,7 +251,7 @@ function buildSilverWireBowstring(g) {
       col = PAL.silverMid;
     } else if (isServing) {
       col = PAL.servingDark;
-      mat = 'matte';
+      mat = 'fabric';
     }
     boxSafe(g, STRING_X, y, CZ - 1, STRING_X + 1, y, CZ, col, mat);
   }

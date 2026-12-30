@@ -173,12 +173,12 @@ function hash2(x, z) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-function setSafe(g, x, y, z, col, mat = 'clay_brick') {
+function setSafe(g, x, y, z, col, mat = 'tile') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'clay_brick') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'tile') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -201,7 +201,7 @@ function buildWorkshopPlinth(g) {
       boxSafe(g, bx, 4, bz, Math.min(111, bx + 10), 5, Math.min(91, bz + 10), col, 'stone_ashlar');
     }
   }
-  boxSafe(g, FCX - 18, 4, FCZ + 16, FCX + 18, 5, FCZ + 36, PAL.firebrickMid, 'refractory_clay');
+  boxSafe(g, FCX - 18, 4, FCZ + 16, FCX + 18, 5, FCZ + 36, PAL.firebrickMid, 'tile');
 }
 
 /**
@@ -243,7 +243,7 @@ function buildDomedFurnaceAndStack(g) {
           col = bh < 0.28 ? PAL.brickDeep : bh < 0.72 ? PAL.brickMid : PAL.brickWarm;
         }
 
-        setSafe(g, x, y, z, col, 'clay_brick');
+        setSafe(g, x, y, z, col, 'tile');
       }
     }
   }
@@ -295,7 +295,7 @@ function buildDomedFurnaceAndStack(g) {
       } else if (dist <= 11.4) {
         const isVoussoir = dist <= 9.6;
         const col = isVoussoir ? PAL.firebrickPale : PAL.brickMid;
-        boxSafe(g, x, y, FCZ + 18, x, y, FCZ + 28, col, 'refractory_clay');
+        boxSafe(g, x, y, FCZ + 18, x, y, FCZ + 28, col, 'tile');
       }
     }
   }
@@ -309,9 +309,9 @@ function buildDomedFurnaceAndStack(g) {
     for (let z = FCZ - 9; z <= FCZ + 9; z++) {
       const d = Math.hypot(x - FCX, z - FCZ);
       if (d <= 8.5 && d >= 6.0) {
-        boxSafe(g, x, 22, z, x, 31, z, PAL.crucibleClay, 'refractory_clay');
+        boxSafe(g, x, 22, z, x, 31, z, PAL.crucibleClay, 'tile');
       } else if (d < 6.0) {
-        boxSafe(g, x, 22, z, x, 26, z, PAL.crucibleClay, 'refractory_clay');
+        boxSafe(g, x, 22, z, x, 26, z, PAL.crucibleClay, 'tile');
         const col = d < 3.0 ? PAL.moltenWhiteGold : d < 4.6 ? PAL.moltenGold : PAL.emberBright;
         boxSafe(g, x, 27, z, x, 31, z, col, 'emissive_lamp');
       }
@@ -360,7 +360,7 @@ function buildDomedFurnaceAndStack(g) {
           const bh = hash2((x >> 2) + course, z >> 2);
           col = y > 116 ? PAL.brickSoot : bh < 0.35 ? PAL.brickDeep : bh < 0.75 ? PAL.brickMid : PAL.brickWarm;
         }
-        setSafe(g, x, y, z, col, y >= 130 ? 'forged_metal' : 'clay_brick');
+        setSafe(g, x, y, z, col, y >= 130 ? 'forged_metal' : 'tile');
       }
     }
 
@@ -378,17 +378,17 @@ function buildDomedFurnaceAndStack(g) {
  * 3. East vaulted red-brick annealing lehr side chamber with ajar cast-iron door & warm hearth glow.
  */
 function buildAnnealingLehr(g) {
-  boxSafe(g, 64, 24, 32, 74, 38, 46, PAL.brickMid, 'clay_brick');
-  boxSafe(g, 65, 25, 31, 73, 39, 47, PAL.firebrickMid, 'refractory_clay');
+  boxSafe(g, 64, 24, 32, 74, 38, 46, PAL.brickMid, 'tile');
+  boxSafe(g, 65, 25, 31, 73, 39, 47, PAL.firebrickMid, 'tile');
 
-  boxSafe(g, 72, 6, 18, 107, 22, 50, PAL.brickDeep, 'clay_brick');
-  boxSafe(g, 71, 22, 17, 108, 24, 51, PAL.firebrickPale, 'refractory_clay');
+  boxSafe(g, 72, 6, 18, 107, 22, 50, PAL.brickDeep, 'tile');
+  boxSafe(g, 71, 22, 17, 108, 24, 51, PAL.firebrickPale, 'tile');
 
   for (let y = 25; y <= 44; y++) {
     const t = Math.max(0, (y - 34) / 10);
     const zInset = Math.round(t * t * 7);
     const col = y % 4 === 0 ? PAL.mortarPale : y > 38 ? PAL.brickDeep : PAL.brickMid;
-    boxSafe(g, 72, y, 18 + zInset, 107, y, 50 - zInset, col, 'clay_brick');
+    boxSafe(g, 72, y, 18 + zInset, 107, y, 50 - zInset, col, 'tile');
   }
 
   g.clearBox(80, 25, 40, 100, 38, 51);
@@ -477,19 +477,19 @@ function buildCrucibleShelf(g) {
   }
 
   boxSafe(g, 10, 14, 13, 21, 22, 24, PAL.oakDark, 'timber_oak');
-  boxSafe(g, 11, 21, 14, 20, 23, 23, PAL.sandSilica, 'desert_sand');
+  boxSafe(g, 11, 21, 14, 20, 23, 23, PAL.sandSilica, 'sand');
   boxSafe(g, 10, 14, 28, 21, 22, 39, PAL.oakDark, 'timber_oak');
-  boxSafe(g, 11, 21, 29, 20, 23, 38, PAL.sodaAsh, 'desert_sand');
+  boxSafe(g, 11, 21, 29, 20, 23, 38, PAL.sodaAsh, 'sand');
 
   for (const cz of [15, 25]) {
-    boxSafe(g, 11, 28, cz, 19, 36, cz + 7, PAL.crucibleClay, 'refractory_clay');
-    boxSafe(g, 13, 35, cz + 2, 17, 36, cz + 5, PAL.brickSoot, 'clay_brick');
+    boxSafe(g, 11, 28, cz, 19, 36, cz + 7, PAL.crucibleClay, 'tile');
+    boxSafe(g, 13, 35, cz + 2, 17, 36, cz + 5, PAL.brickSoot, 'tile');
   }
-  boxSafe(g, 12, 28, 35, 18, 35, 40, PAL.cobaltJar, 'refractory_clay');
+  boxSafe(g, 12, 28, 35, 18, 35, 40, PAL.cobaltJar, 'tile');
   boxSafe(g, 14, 36, 36, 16, 37, 39, PAL.oakLight, 'timber_oak');
 
-  boxSafe(g, 11, 42, 14, 19, 49, 22, PAL.sodaAsh, 'desert_sand');
-  boxSafe(g, 12, 42, 26, 18, 48, 32, PAL.sandSilica, 'desert_sand');
+  boxSafe(g, 11, 42, 14, 19, 49, 22, PAL.sodaAsh, 'sand');
+  boxSafe(g, 12, 42, 26, 18, 48, 32, PAL.sandSilica, 'sand');
   boxSafe(g, 13, 42, 35, 17, 48, 39, PAL.glassAqua, 'ice_crystal');
 }
 

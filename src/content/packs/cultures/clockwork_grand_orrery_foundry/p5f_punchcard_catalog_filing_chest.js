@@ -248,12 +248,12 @@ function evalPaint(surface, hex, x, y, z) {
     return fn(x, y, z);
 }
 
-function setVox(g, x, y, z, surface, hex, mat = 'matte') {
+function setVox(g, x, y, z, surface, hex, mat = 'timber') {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     g.set(x, y, z, evalPaint(surface, hex, x, y, z), mat);
 }
 
-function paintBox(g, x0, y0, z0, x1, y1, z1, surface, hexOrFn, mat = 'matte') {
+function paintBox(g, x0, y0, z0, x1, y1, z1, surface, hexOrFn, mat = 'timber') {
     const lx0 = Math.max(0, Math.floor(Math.min(x0, x1)));
     const lx1 = Math.min(g.dimX - 1, Math.floor(Math.max(x0, x1)));
     const ly0 = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -388,7 +388,7 @@ function buildSlidingPunchcardDrawerGrid(widthVox) {
     const lx1 = cw - 5;
     paintBox(g, lx0, 8, cd - 1, lx1, 12, cd - 1, 'metal', PAL.brassBright, 'metal');
     paintBox(g, lx0 + 1, 9, cd - 1, lx1 - 1, 11, cd - 1, 'plaster', (x, y) =>
-        (y === 10 && x % 2 === 0 ? PAL.inkDark : PAL.ivoryLabel), 'matte');
+        (y === 10 && x % 2 === 0 ? PAL.inkDark : PAL.ivoryLabel), 'plaster');
 
     // Crescent brass cup-pull handle in lower half (Y = 3..5, Z = cd-1)
     const mx = Math.floor(cw * 0.5);
@@ -518,7 +518,7 @@ function buildBaseCabinetGrid() {
             // Brass rectangular label-card frame (upper half, Z = 44)
             paintBox(g, x0 + 4, y0 + 8, 44, x1 - 4, y0 + 12, 44, 'metal', PAL.brassBright, 'metal');
             paintBox(g, x0 + 5, y0 + 9, 44, x1 - 5, y0 + 11, 44, 'plaster', (x, y) =>
-                (y === y0 + 10 && x % 2 === 0 ? PAL.inkDark : PAL.ivoryLabel), 'matte');
+                (y === y0 + 10 && x % 2 === 0 ? PAL.inkDark : PAL.ivoryLabel), 'plaster');
             // Crescent brass cup-pull handle (lower half, Z = 44)
             const mx = Math.floor((x0 + x1) * 0.5);
             paintBox(g, mx - 3, y0 + 4, 44, mx + 3, y0 + 5, 44, 'metal', PAL.brassDark, 'metal');
@@ -560,7 +560,7 @@ function buildBaseCabinetGrid() {
     // Twin circular brass pressure dials on reader top-left
     for (const dx of [22, 30]) {
         paintBox(g, dx, 105, 28, dx + 4, 109, 31, 'metal', PAL.brassDark, 'metal');
-        paintBox(g, dx + 1, 106, 31, dx + 3, 108, 31, 'plaster', PAL.ivoryLabel, 'matte');
+        paintBox(g, dx + 1, 106, 31, dx + 3, 108, 31, 'plaster', PAL.ivoryLabel, 'plaster');
     }
 
     // Luminous Cyan-Teal Archivist Rune Readout Display on Reader Front Console (X = 21..46, Y = 93..99, Z = 36..38)

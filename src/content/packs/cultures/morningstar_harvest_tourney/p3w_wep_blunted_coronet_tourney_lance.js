@@ -5,7 +5,7 @@
  *
  * High-detail Skill 06 & 13 craft (0.009m voxel scale, <= 0.009m tourney lance standard):
  * - Long conical wooden jousting shaft painted in crisp red, white, and gilded-gold spiral
- *   tournament stripes (`matte` + `forged_metal`).
+ *   tournament stripes (`timber` + `forged_metal`).
  * - Authentic blunted three-pronged royal coronet safety tip (coronel) with hollow center
  *   between the 3 flaring blunt crown prongs (`forged_metal`, LOD1 safe).
  * - Flared gilded filigree trumpet-shaped vamplate handguard with hollow lower bell skirt (`g.clear`).
@@ -82,7 +82,7 @@ const PAL = Object.freeze({
   steelEdge: 0xedf4fc,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -116,7 +116,7 @@ function buildCounterweightAndGripNeck(g) {
           const col = stripe === 0
             ? (y % 3 === 0 ? PAL.tourneyScarlet : PAL.tourneyCrimson)
             : (y % 3 === 0 ? PAL.tourneyCream : PAL.tourneyWhite);
-          setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, col, 'timber');
         }
       }
     }
@@ -143,7 +143,7 @@ function buildCounterweightAndGripNeck(g) {
             setSafe(g, CX + dx, y, CZ + dz, PAL.goldBright, 'forged_metal');
           } else {
             const col = wrapA === 2 ? PAL.leatherCrimson : PAL.leatherDeep;
-            setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+            setSafe(g, CX + dx, y, CZ + dz, col, 'fur');
           }
         }
       }
@@ -177,7 +177,7 @@ function buildGildedTrumpetVamplate(g) {
 
         if (isEnamelMedallion) {
           const col = y === 65 || y === 66 ? PAL.tourneyScarlet : PAL.tourneyDeepRed;
-          setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, col, 'glaze');
         } else if (isLowerRim || isUpperCollar) {
           const isBead = Math.abs(Math.sin(ang * 8)) < 0.25 && y === 53;
           const col = isBead || y === 52 || y === 82 ? PAL.goldHighlight : PAL.goldBright;
@@ -212,7 +212,7 @@ function buildSpiralPaintedConicalShaft(g) {
         if (dist > r) continue;
 
         if (dist < r - 1.35) {
-          setSafe(g, CX + dx, y, CZ + dz, PAL.woodDark, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, PAL.woodDark, 'timber');
           continue;
         }
 
@@ -228,11 +228,11 @@ function buildSpiralPaintedConicalShaft(g) {
         } else if (phase < 0.46) {
           // Royal tournament crimson spiral stripe
           const col = (phase > 0.22 && phase < 0.34) ? PAL.tourneyScarlet : (phase < 0.16 ? PAL.tourneyDeepRed : PAL.tourneyCrimson);
-          setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, col, 'timber');
         } else {
           // Heraldic ivory-white spiral stripe
           const col = (phase > 0.68 && phase < 0.82) ? PAL.tourneyWhite : PAL.tourneyCream;
-          setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, col, 'timber');
         }
       }
     }

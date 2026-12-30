@@ -219,27 +219,27 @@ function buildHomesteadPlinth(g) {
       boxSafe(g, bx, 3, bz, Math.min(111, bx + 10), 4, Math.min(87, bz + 10), col, 'stone_ashlar');
     }
   }
-  boxSafe(g, 30, 3, 62, 60, 4, 78, PAL.brickDeep, 'clay_terracotta');
+  boxSafe(g, 30, 3, 62, 60, 4, 78, PAL.brickDeep, 'tile');
 }
 
 /**
  * 2. Dual-chamber red-brick stove body with lime-plastered sides, arched glowing firebox & wood bay.
  */
 function buildDualChamberStove(g) {
-  boxSafe(g, 22, 5, 22, 94, 11, 64, PAL.brickMid, 'clay_terracotta');
-  boxSafe(g, 22, 11, 22, 94, 11, 64, PAL.mortarPale, 'plaster_lime');
+  boxSafe(g, 22, 5, 22, 94, 11, 64, PAL.brickMid, 'tile');
+  boxSafe(g, 22, 11, 22, 94, 11, 64, PAL.mortarPale, 'plaster');
 
-  boxSafe(g, 22, 12, 22, 94, 34, 64, PAL.plasterCream, 'plaster_lime');
-  boxSafe(g, 22, 12, 22, 26, 34, 26, PAL.brickMid, 'clay_terracotta');
-  boxSafe(g, 90, 12, 22, 94, 34, 26, PAL.brickMid, 'clay_terracotta');
-  boxSafe(g, 22, 12, 60, 26, 34, 64, PAL.brickWarm, 'clay_terracotta');
-  boxSafe(g, 90, 12, 60, 94, 34, 64, PAL.brickWarm, 'clay_terracotta');
-  boxSafe(g, 27, 12, 64, 89, 15, 64, PAL.plasterShade, 'plaster_lime');
+  boxSafe(g, 22, 12, 22, 94, 34, 64, PAL.plasterCream, 'plaster');
+  boxSafe(g, 22, 12, 22, 26, 34, 26, PAL.brickMid, 'tile');
+  boxSafe(g, 90, 12, 22, 94, 34, 26, PAL.brickMid, 'tile');
+  boxSafe(g, 22, 12, 60, 26, 34, 64, PAL.brickWarm, 'tile');
+  boxSafe(g, 90, 12, 60, 94, 34, 64, PAL.brickWarm, 'tile');
+  boxSafe(g, 27, 12, 64, 89, 15, 64, PAL.plasterShade, 'plaster');
 
-  boxSafe(g, 21, 35, 21, 95, 36, 65, PAL.brickDeep, 'clay_terracotta');
-  boxSafe(g, 22, 37, 22, 94, 38, 64, PAL.brickWarm, 'clay_terracotta');
-  boxSafe(g, 22, 39, 22, 94, 43, 25, PAL.plasterCream, 'plaster_lime');
-  boxSafe(g, 22, 44, 21, 94, 45, 26, PAL.brickMid, 'clay_terracotta');
+  boxSafe(g, 21, 35, 21, 95, 36, 65, PAL.brickDeep, 'tile');
+  boxSafe(g, 22, 37, 22, 94, 38, 64, PAL.brickWarm, 'tile');
+  boxSafe(g, 22, 39, 22, 94, 43, 25, PAL.plasterCream, 'plaster');
+  boxSafe(g, 22, 44, 21, 94, 45, 26, PAL.brickMid, 'tile');
 
   // Arched front stoking firebox opening (centered at x = 44, z = 30..65, y = 5..25)
   for (let x = 34; x <= 54; x++) {
@@ -250,11 +250,11 @@ function buildDualChamberStove(g) {
       if (dist <= 7.8) {
         g.clearBox(x, y, 30, x, y, 65);
       } else if (dist <= 10.5) {
-        boxSafe(g, x, y, 62, x, y, 65, PAL.brickDeep, 'clay_terracotta');
+        boxSafe(g, x, y, 62, x, y, 65, PAL.brickDeep, 'tile');
       }
     }
   }
-  boxSafe(g, 37, 5, 32, 51, 6, 62, PAL.ashDark, 'ash_ember');
+  boxSafe(g, 37, 5, 32, 51, 6, 62, PAL.ashDark, 'soil');
   for (let gx = 38; gx <= 50; gx += 3) {
     boxSafe(g, gx, 7, 34, gx, 7, 58, PAL.ironDark, 'metal');
   }
@@ -281,7 +281,7 @@ function buildDualChamberStove(g) {
 
   // Secondary arched firewood storage bay on front-right (x = 66..86, z = 44..65, y = 5..23)
   g.clearBox(68, 5, 44, 84, 21, 65);
-  boxSafe(g, 66, 21, 62, 86, 23, 65, PAL.brickDeep, 'clay_terracotta');
+  boxSafe(g, 66, 21, 62, 86, 23, 65, PAL.brickDeep, 'tile');
   for (let row = 0; row < 3; row++) {
     for (let lx = 70; lx <= 82; lx += 4) {
       const col = (lx + row) % 2 === 0 ? PAL.woodMid : PAL.woodBark;
@@ -312,9 +312,9 @@ function buildSugarCauldronAndPan(g) {
           continue;
         }
         if (y >= 39 && dist >= outerR - 2.2 && ((x + z) & 2) === 0) {
-          setSafe(g, x, y, z, y === 41 ? PAL.caramelGold : PAL.caramelAmber, 'amber_resin');
+          setSafe(g, x, y, z, y === 41 ? PAL.caramelGold : PAL.caramelAmber, 'glaze');
         } else if (y === 29 && dist < 8) {
-          setSafe(g, x, y, z, PAL.caramelDeep, 'amber_resin');
+          setSafe(g, x, y, z, PAL.caramelDeep, 'glaze');
         } else {
           setSafe(g, x, y, z, y >= 40 ? PAL.ironLight : PAL.ironDark, 'metal');
         }
@@ -329,9 +329,9 @@ function buildSugarCauldronAndPan(g) {
     const py = 30 + s;
     const pz = Math.round(PCZ + 2 - s * 0.25);
     const col = s < 10 ? PAL.caramelAmber : PAL.woodLight;
-    boxSafe(g, px, py, pz, px + 1, py, pz + 1, col, s < 10 ? 'amber_resin' : 'timber_oak');
+    boxSafe(g, px, py, pz, px + 1, py, pz + 1, col, s < 10 ? 'glaze' : 'timber_oak');
     if (s <= 9) {
-      boxSafe(g, px - 2, py, pz - 1, px + 2, py, pz + 1, s < 5 ? PAL.caramelGold : PAL.woodMid, s < 5 ? 'amber_resin' : 'timber_oak');
+      boxSafe(g, px - 2, py, pz - 1, px + 2, py, pz + 1, s < 5 ? PAL.caramelGold : PAL.woodMid, s < 5 ? 'glaze' : 'timber_oak');
     }
   }
 
@@ -351,7 +351,7 @@ function buildSugarCauldronAndPan(g) {
           continue;
         }
         const col = y === 40 && ((x + z) & 2) === 0 ? PAL.caramelAmber : PAL.ironMid;
-        setSafe(g, x, y, z, col, y === 40 && ((x + z) & 2) === 0 ? 'amber_resin' : 'metal');
+        setSafe(g, x, y, z, col, y === 40 && ((x + z) & 2) === 0 ? 'glaze' : 'metal');
       }
     }
   }
@@ -370,7 +370,7 @@ function buildRearBrickChimney(g) {
       for (let z = HZ - hw; z <= HZ + hw; z++) {
         if (x >= FLUE_X0 && x <= FLUE_X1 && z >= FLUE_Z0 && z <= FLUE_Z1) continue;
         const col = y % 4 === 0 ? PAL.mortarPale : (x + y + z) % 3 === 0 ? PAL.brickWarm : PAL.brickMid;
-        setSafe(g, x, y, z, col, y % 4 === 0 ? 'plaster_lime' : 'clay_terracotta');
+        setSafe(g, x, y, z, col, y % 4 === 0 ? 'plaster' : 'tile');
       }
     }
   }
@@ -389,7 +389,7 @@ function buildRearBrickChimney(g) {
         else if (isCap) col = y === 124 ? PAL.mortarPale : PAL.brickDeep;
         else if (y % 4 === 0) col = PAL.mortarPale;
         else col = y > 112 ? PAL.brickSoot : (x + y + z) % 3 === 0 ? PAL.brickWarm : PAL.brickMid;
-        setSafe(g, x, y, z, col, (isCap && y === 124) || y % 4 === 0 ? 'plaster_lime' : 'clay_terracotta');
+        setSafe(g, x, y, z, col, (isCap && y === 124) || y % 4 === 0 ? 'plaster' : 'tile');
       }
     }
   }
@@ -411,7 +411,7 @@ function buildSugarcaneAndFirewood(g) {
     for (let y = 5; y <= h; y++) {
       const leanX = sx + Math.round(((y - 5) / h) * 5);
       const col = y % 7 === 0 ? PAL.caneNode : (sx + y) % 2 === 0 ? PAL.caneGreen : PAL.caneBright;
-      boxSafe(g, leanX, y, sz, leanX + 1, y, sz + 1, col, 'foliage_moss');
+      boxSafe(g, leanX, y, sz, leanX + 1, y, sz + 1, col, 'foliage');
     }
   }
   boxSafe(g, 10, 24, 29, 20, 26, 45, PAL.bambooDark, 'timber_oak');
@@ -459,7 +459,7 @@ function buildSyrupJarsAndBambooBasket(g) {
                   : y % 3 === 0
                     ? PAL.jarGlazeDark
                     : PAL.jarGlazeMid;
-            setSafe(g, x, y, z, col, y >= 5 + jh - 2 ? 'cloth_linen' : (y > 5 + jh * 0.55 ? 'amber_resin' : 'glazed_ceramic'));
+            setSafe(g, x, y, z, col, y >= 5 + jh - 2 ? 'fabric' : 'glaze');
           }
         }
       }
@@ -550,7 +550,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

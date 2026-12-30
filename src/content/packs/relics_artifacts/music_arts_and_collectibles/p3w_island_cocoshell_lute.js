@@ -7,7 +7,7 @@
  * - Polished dark-brown fibrous coconut-shell domed resonator bowl grounded flush at Y = 0
  * - Honey-blonde acacia wood soundboard with iridescent mother-of-pearl purfling, rosewood bridge,
  *   and a genuine g.clear() wave-carved openwork sound-hole revealing the hollow resonator chamber
- * - Rosewood fingerboard inlaid with mother-of-pearl frets (iridescent_scale), 4 taut bronze-gold
+ * - Rosewood fingerboard inlaid with mother-of-pearl frets (scale), 4 taut bronze-gold
  *   strings (metallic_forged), and a carved sea-shell peghead with 4 pearl tuning pegs
  * - Top-level static AtomicSpec v1 item validated by readAtomicSpec without calling build()
  */
@@ -173,7 +173,7 @@ function buildCocoshellLuteVoxels(lod) {
       if (isOuterBinding) {
         setSafe(g, x, y, FRONT_Z, PALETTE.cocoDark, 'wood');
       } else if (isPearlPurfling) {
-        setSafe(g, x, y, FRONT_Z, pickPearl(x, y), 'iridescent_scale');
+        setSafe(g, x, y, FRONT_Z, pickPearl(x, y), 'scale');
       } else {
         // Warm golden acacia grain running vertically
         const grain = ((x * 2 + (y >> 2)) % 5 + 5) % 5;
@@ -198,7 +198,7 @@ function buildCocoshellLuteVoxels(lod) {
       const r = Math.hypot(dx, dy);
       if (r >= 5.0 && r <= 6.8) {
         // Shimmering mother-of-pearl circular rosette border
-        setSafe(g, x, y, FRONT_Z, pickPearl(x, y), 'iridescent_scale');
+        setSafe(g, x, y, FRONT_Z, pickPearl(x, y), 'scale');
       } else if (r < 5.0) {
         // Carved ocean-wave fretwork curl sweeping across the lower-right of the sound-hole;
         // everywhere else inside r < 5.0 is genuinely hollowed via g.clear()!
@@ -220,9 +220,9 @@ function buildCocoshellLuteVoxels(lod) {
   setBox(g, CX - 6, 10, FRONT_Z + 1, CX + 6, 13, FRONT_Z + 1, PALETTE.rosewoodDark, 'wood');
   setBox(g, CX - 5, 11, FRONT_Z + 1, CX + 5, 12, FRONT_Z + 1, PALETTE.rosewoodMid, 'wood');
   // Mother-of-pearl saddle strip & wing inlays
-  setBox(g, CX - 4, 12, FRONT_Z + 2, CX + 4, 12, FRONT_Z + 2, PALETTE.pearlCream, 'iridescent_scale');
-  setSafe(g, CX - 5, 11, FRONT_Z + 1, PALETTE.pearlCyan, 'iridescent_scale');
-  setSafe(g, CX + 5, 11, FRONT_Z + 1, PALETTE.pearlCyan, 'iridescent_scale');
+  setBox(g, CX - 4, 12, FRONT_Z + 2, CX + 4, 12, FRONT_Z + 2, PALETTE.pearlCream, 'scale');
+  setSafe(g, CX - 5, 11, FRONT_Z + 1, PALETTE.pearlCyan, 'scale');
+  setSafe(g, CX + 5, 11, FRONT_Z + 1, PALETTE.pearlCyan, 'scale');
 
   // 4. Tropical Hardwood Neck & Mother-of-Pearl Inlaid Rosewood Fingerboard (Y: 38..76)
   for (let y = 38; y <= 76; y++) {
@@ -241,7 +241,7 @@ function buildCocoshellLuteVoxels(lod) {
       if (isFretWire) {
         setSafe(g, CX + dx, y, FRONT_Z + 1, PALETTE.bronzeGold, 'metallic_forged');
       } else if (isPearlInlay) {
-        setSafe(g, CX + dx, y, FRONT_Z + 1, pickPearl(CX + dx, y), 'iridescent_scale');
+        setSafe(g, CX + dx, y, FRONT_Z + 1, pickPearl(CX + dx, y), 'scale');
       } else {
         setSafe(g, CX + dx, y, FRONT_Z, PALETTE.rosewoodDark, 'wood');
         setSafe(g, CX + dx, y, FRONT_Z + 1, Math.abs(dx) === halfW ? PALETTE.rosewoodDark : PALETTE.rosewoodMid, 'wood');
@@ -249,7 +249,7 @@ function buildCocoshellLuteVoxels(lod) {
     }
   }
   // Mother-of-pearl nut bar at top of fingerboard (Y: 75..76)
-  setBox(g, CX - 2, 75, FRONT_Z + 1, CX + 2, 76, FRONT_Z + 2, PALETTE.pearlCream, 'iridescent_scale');
+  setBox(g, CX - 2, 75, FRONT_Z + 1, CX + 2, 76, FRONT_Z + 2, PALETTE.pearlCream, 'scale');
 
   // 5. Carved Sea-Shell Peghead & 4 Mother-of-Pearl Tuning Pegs (Y: 76..89)
   for (let y = 76; y <= 89; y++) {
@@ -266,7 +266,7 @@ function buildCocoshellLuteVoxels(lod) {
       const isShellCrest = y >= 84 || Math.abs(dx) >= halfW - 0.9;
       if (isShellCrest) {
         // Carved iridescent sea-shell headstock crest & scalloped inlay
-        setSafe(g, CX + dx, y, hz + 1, pickPearl(CX + dx, y), 'iridescent_scale');
+        setSafe(g, CX + dx, y, hz + 1, pickPearl(CX + dx, y), 'scale');
         setSafe(g, CX + dx, y, hz, PALETTE.rosewoodDark, 'wood');
       } else {
         setSafe(g, CX + dx, y, hz + 1, PALETTE.acaciaMid, 'wood');
@@ -284,7 +284,7 @@ function buildCocoshellLuteVoxels(lod) {
       setSafe(g, baseX, py, hz, PALETTE.bronzeGold, 'metallic_forged');
       setSafe(g, baseX + sgn, py, hz, PALETTE.bronzeBright, 'metallic_forged');
       // Scalloped mother-of-pearl tuning button (2x2 for LOD1 visibility)
-      setBox(g, baseX + sgn * 2, py - 1, hz - 1, baseX + sgn * 3, py + 1, hz + 1, pickPearl(baseX, py), 'iridescent_scale');
+      setBox(g, baseX + sgn * 2, py - 1, hz - 1, baseX + sgn * 3, py + 1, hz + 1, pickPearl(baseX, py), 'scale');
     }
   }
 
@@ -374,7 +374,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

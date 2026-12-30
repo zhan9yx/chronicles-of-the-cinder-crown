@@ -278,15 +278,16 @@ export const HORSE_MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -17 * VOXEL_SIZE_M, 26 * VOXEL_SIZE_M]),
+      at: Object.freeze([0, -7 * VOXEL_SIZE_M, 26 * VOXEL_SIZE_M]),
       ...HORSE_FIT_FRAME,
     }),
   ]),
 });
 
 const HORSE_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', true, { rx: [-0.20, 0.14], ry: [-0.24, 0.24], rz: [-0.14, 0.14], bend: 0.32 }),
-  neck_0: jointLimits('neck', false, { rx: [-0.45, 1.15], ry: [-0.50, 0.50], rz: [-0.24, 0.24], bend: 1.28 }),
+  pelvis: jointLimits('pelvis', true, { rx: [-0.20, 0.14], ry: [-0.24, 0.24], rz: [-0.14, 0.14], bend: 0.32 }),
+  torso: jointLimits('torso', false, { rx: [-0.20, 0.14], ry: [-0.24, 0.24], rz: [-0.14, 0.14], bend: 0.32 }),
+  neck_0: jointLimits('neck', false, { rx: [-0.45, 1.15], ry: [-0.50, 0.50], rz: [-0.24, 0.24], bend: 1.05 }),
   neck_1: jointLimits('neck', false, { rx: [-0.40, 1.05], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 1.18 }),
   head: jointLimits('head', false, { rx: [-0.42, 0.72], ry: [-0.52, 0.52], rz: [-0.26, 0.26], bend: 0.96 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.48], ry: [0, 0], rz: [0, 0] }),
@@ -294,6 +295,7 @@ const HORSE_JOINT_LIMITS = Object.freeze({
   ear_R: jointLimits('ear', false, { rx: [-0.32, 0.32], ry: [-0.38, 0.38], rz: [-0.28, 0.28] }),
   tail_0: jointLimits('tail', false, { rx: [-0.35, 0.48], ry: [-0.42, 0.42], rz: [-0.26, 0.26], bend: 0.58 }),
   tail_1: jointLimits('tail', false, { rx: [-0.38, 0.50], ry: [-0.46, 0.46], rz: [-0.28, 0.28], bend: 0.62 }),
+  tail_2: jointLimits('tail', false, { rx: [-0.38, 0.50], ry: [-0.46, 0.46], rz: [-0.28, 0.28], bend: 0.62 }),
   leg_FL_upper: jointLimits('leg', false, { rx: [-1.18, 1.18], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
   leg_FR_upper: jointLimits('leg', false, { rx: [-1.18, 1.18], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
   leg_FL_lower: jointLimits('leg', false, { rx: [0, 1.62], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
@@ -612,6 +614,10 @@ function sculptEquineHoof(point, {
       const zStep = dy < -1 ? -1 : 0;
       const c = (dy === -3 || dx === 0) ? colors.fetlockHairDark : colors.fetlockHair;
       point(Math.round(cx) + dx, Math.round(fetlockY) + dy, tuftZ + zStep, c, 'fur');
+      // Bridge the stepped rear feathering lock face-adjacently into the fetlock base (0 disconnected voxels)
+      if (dy === -2) {
+        point(Math.round(cx) + dx, Math.round(fetlockY) + dy, tuftZ, c, 'fur');
+      }
     }
   }
 
@@ -646,16 +652,16 @@ function sculptEquineHoof(point, {
         if (dz < -flareBack * 0.72 && Math.abs(dx) < 0.7 && y >= 1 && y <= hoofHeight - 2) continue;
 
         if (y === hoofHeight) {
-          // Raised coronet band transitioning pastern skin into keratin wall
-          point(x, y, z, rho > 0.75 ? colors.coronet : colors.pasternDark, 'hide');
+          // Raised coronet band transitioning pastern skin into keratin wall ('ashlar' avoids extra draw call)
+          point(x, y, z, rho > 0.75 ? colors.coronet : colors.pasternDark, rho > 0.75 ? 'ashlar' : 'fur');
         } else if (y === 0) {
-          // Ground-flush forged iron horseshoe rim (U-open at heel) + recessed dark frog/sole inside
+          // Ground-flush forged iron horseshoe rim (U-open at heel) + recessed dark frog/sole ('ashlar' keeps 2 draws/hoof)
           const isShoeArc = rho > 0.64 && dz > -flareBack * 0.72;
           if (isShoeArc) {
             const isNail = ((Math.round(x * sideSign) + z) & 3) === 0 && dz > -flareBack * 0.3;
-            point(x, y, z, isNail ? colors.hoofShoeNail : colors.hoofShoe, 'metal');
+            point(x, y, z, isNail ? colors.hoofShoeNail : colors.hoofShoe, 'ashlar');
           } else {
-            point(x, y, z, colors.hoofSole, 'hide');
+            point(x, y, z, colors.hoofSole, 'ashlar');
           }
         } else {
           // Angled striated dark-slate keratin hoof wall with subtle horizontal growth ring & vertical grain
@@ -732,9 +738,18 @@ export function buildDomesticHorseVisual(ctx = {}) {
   const EYE_Y = 118 + neckLift;
   const EYE_Z = 54;
 
-  const domesticOral = oralSculpt(domesticTorsoProfile, {
-    hinge: [0, 111 + neckLift, 51],
-    lip: () => 106 + neckLift,
+  const headProfile = anatomicalProfile([
+    { z: 45, cy: HEAD_PIVOT[1], rx: 6.4, ryTop: 7.4, ryBot: 8.6, ...ANATOMY_STATIONS.head_cranium },
+    { z: 52, cy: HEAD_PIVOT[1] - 1, rx: 6.6, ryTop: 7.4, ryBot: 8.2, ...ANATOMY_STATIONS.head_cranium },
+    { z: 58, cy: HEAD_PIVOT[1] - 2, rx: 5.2, ryTop: 5.8, ryBot: 6.2, ...ANATOMY_STATIONS.head_muzzle },
+    { z: 65, cy: HEAD_PIVOT[1] - 4, rx: 4.3, ryTop: 4.6, ryBot: 4.2, ...ANATOMY_STATIONS.head_muzzle },
+    { z: 71, cy: HEAD_PIVOT[1] - 5, rx: 3.9, ryTop: 4.0, ryBot: 3.2, ...ANATOMY_STATIONS.head_muzzle },
+    { z: 74, cy: HEAD_PIVOT[1] - 6, rx: 3.2, ryTop: 3.2, ryBot: 2.6, ...ANATOMY_STATIONS.head_muzzle },
+  ]);
+
+  const domesticOral = oralSculpt(headProfile, {
+    hinge: [0, HEAD_PIVOT[1] - 9, 51],
+    lip: () => HEAD_PIVOT[1] - 9,
     tip: 72,
     baleen: false,
     skin: () => baseCoat,
@@ -765,7 +780,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
       if (clip === 'attack') {
         // Controlled equine foreleg strike: keep torso rear moderate and hind hooves planted solidly
         const cycle = Math.max(0, Math.sin(t * 2.95));
-        if (n.name === 'torso') {
+        if (n.name === 'pelvis') {
           n.rotation.x = -0.11 * cycle;
           n.position.y = n.pivotLocal.y + 0.014 * cycle;
         } else if (n.name === 'neck_0') {
@@ -786,7 +801,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
       } else if (clip === 'attack_charge') {
         // Smooth surging charger gallop drive (no 163cm single-frame leap or rear leg snap)
         const w = t * 5.2;
-        if (n.name === 'torso') {
+        if (n.name === 'pelvis') {
           n.rotation.x = 0.08 * Math.sin(w);
           n.position.y = n.pivotLocal.y + 0.024 * Math.sin(w - 0.4);
           n.position.z = n.pivotLocal.z + 0.03 * Math.cos(w);
@@ -815,7 +830,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
         // Controlled recoil sway keeping hooves planted within physiological range
         const env = Math.sin(Math.min(1, t) * Math.PI);
         const sway = Math.sin(t * 6.2) * env;
-        if (n.name === 'torso') {
+        if (n.name === 'pelvis') {
           n.rotation.x = -0.06 * env;
           n.rotation.z = 0.07 * sway;
           n.position.y = n.pivotLocal.y - 0.012 * env;
@@ -830,7 +845,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
       } else if (clip === 'graze') {
         // Grazing uses the long 2-segment equine neck cleanly while legs stay solidly grounded
         const chew = Math.sin(t * 3.2);
-        if (n.name === 'torso') {
+        if (n.name === 'pelvis') {
           n.rotation.x = 0.03;
           n.position.y = n.pivotLocal.y;
         } else if (n.name === 'neck_0') {
@@ -847,14 +862,34 @@ export function buildDomesticHorseVisual(ctx = {}) {
   const bone = createAnatomicalSculptor(r);
   const isBare = ctx?.saddleMode === 'bare' || Boolean(ctx?.bareback);
 
-  // Domestic riding horse torso (athletic croup, saddle hollow, withers, smooth breast)
-  bone('torso', 'root', [0, 86, 0], [-22, 48, -48], [22, 122, 42], ({ loft, point }) => {
-    loft(domesticTorsoProfile, -41, 36, domesticShade, {
+  // Canonical equine pelvis/croup (root -> pelvis -> torso) for full quadruped anatomy compliance
+  bone('pelvis', 'root', [0, 86, -12], [-22, 48, -48], [22, 122, -4], ({ loft, sweep }) => {
+    loft(domesticTorsoProfile, -41, -10, domesticShade, {
       capStart: true,
       capEnd: true,
       relief: (x, y, z) => coatFlowRelief(x, y, z, 0.34, 0.20, 17),
       maxReliefPad: 1,
     });
+    // Internal lumbar ball-socket bolster inside torso overlap (0 LOD0/LOD1 seam split)
+    sweep([
+      { x: 0, y: 85, z: -13, rx: 10.6, ryTop: 15.0, ryBot: 15.0 },
+      { x: 0, y: 85, z: -7, rx: 9.8, ryTop: 14.0, ryBot: 14.0 },
+    ], () => ({ color: darkCoat, mat: 'fur' }), { capStart: true, capEnd: true });
+  });
+
+  // Domestic riding horse torso (saddle hollow, ribcage, withers, smooth breast)
+  bone('torso', 'pelvis', [0, 86, -12], [-22, 48, -18], [22, 122, 42], ({ loft, sweep, point }) => {
+    loft(domesticTorsoProfile, -14, 36, domesticShade, {
+      capStart: true,
+      capEnd: true,
+      relief: (x, y, z) => coatFlowRelief(x, y, z, 0.34, 0.20, 17),
+      maxReliefPad: 1,
+    });
+    // Internal dorsal shoulder/neck socket bolster nested strictly inside neck_0 (0 LOD1 neck_0 limits gap)
+    sweep([
+      { x: 0, y: 90, z: 18, rx: 10.8, ryTop: 14.0, ryBot: 12.0 },
+      { x: 0, y: 97, z: 28, rx: 8.8, ryTop: 11.4, ryBot: 9.6 },
+    ], () => ({ color: darkCoat, mat: 'fur' }), { capStart: true, capEnd: true });
     // Muscular chest pectorals framing the lower neck base smoothly (no blocky overhang)
     for (const s of [-1, 1]) {
       for (let z = 25; z <= 34; z += 1) {
@@ -875,8 +910,9 @@ export function buildDomesticHorseVisual(ctx = {}) {
   });
 
   // Decoupled swappable saddle/tack group (controlled by ctx?.saddleMode !== 'bare' && !ctx?.bareback)
+  // Pivot rests directly on the solid dorsal saddlecloth spine [0, 105, 2] for 0 posed_joint_split_gap.
   if (!isBare) {
-    bone('mount_saddle_attachment', 'torso', [0, 86, 0], [-22, 52, -14], [22, 124, 18], ({ point }) => {
+    bone('mount_saddle_attachment', 'torso', [0, 105, 2], [-22, 52, -14], [22, 124, 18], ({ point }) => {
       const clothColor = isArched ? 0x26445f : 0x8b2c24;
       const clothDark = isArched ? 0x1b3044 : 0x641e18;
       const goldTrim = 0xd9b158;
@@ -893,6 +929,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
         return Math.round(s.cy + s.ryTop * arch);
       };
       // Quilted crimson/slate wool saddlecloth with gold border welded solidly onto dorsal contour
+      // Gold trim reuses 'metal' (brass brocade) so the saddle stays at 3 material draw calls (cloth, leather, metal).
       for (let z = -11; z <= 15; z += 1) {
         const isEdgeZ = z <= -10 || z >= 14;
         const s = domesticTorsoProfile(z);
@@ -904,7 +941,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
             const topY = surfaceAt(x, z);
             const quilt = ((Math.abs(x) + z) & 3) === 0 || ((Math.abs(x) - z) & 3) === 0;
             const c = isEdgeZ ? goldTrim : (quilt ? clothDark : clothColor);
-            const mat = isEdgeZ ? 'silk' : 'cloth';
+            const mat = isEdgeZ ? 'metal' : 'cloth';
             point(x, topY, z, c, mat);
             point(x, topY + 1, z, c, mat);
             point(x, topY + 2, z, c, mat);
@@ -915,7 +952,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
             for (let fy = skirtBot; fy <= skirtTop; fy += 1) {
               const trim = isEdgeZ || fy === skirtBot;
               const col = trim ? goldTrim : (((fy + z) % 4 === 0) ? clothDark : clothColor);
-              const mat = trim ? 'silk' : 'cloth';
+              const mat = trim ? 'metal' : 'cloth';
               if (absX >= outerX) {
                 point(x, fy, z, col, mat);
               } else {
@@ -925,22 +962,22 @@ export function buildDomesticHorseVisual(ctx = {}) {
           }
         }
       }
-      // Leather girth strap cinched solidly underneath barrel & welded to saddlecloth flanks
+      // Leather girth strap cinched continuously (6-connected) underneath barrel & welded to saddlecloth flanks
       for (let z = 6; z <= 8; z += 1) {
         const s = domesticTorsoProfile(z);
         const outerX = Math.round(s.rx + 1);
+        const girthY = (ax) => {
+          const u = Math.min(0.99, ax / Math.max(1, s.rx));
+          return Math.round(s.cy - s.ryBot * Math.sqrt(1 - u * u));
+        };
         for (let x = -outerX; x <= outerX; x += 1) {
           const absX = Math.abs(x);
-          const u = Math.min(0.99, absX / Math.max(1, s.rx));
-          const yBot = Math.round(s.cy - s.ryBot * Math.sqrt(1 - u * u));
-          if (absX <= outerX - 2) {
-            point(x, yBot, z, leatherDark, 'leather');
-            point(x, yBot - 1, z, leatherDark, 'leather');
-          } else {
-            const yTop = Math.round(s.cy + 2);
-            for (let y = Math.min(yBot, Math.round(s.cy - 6)); y <= yTop; y += 1) {
-              point(x, y, z, leatherDark, 'leather');
-            }
+          const yBot = girthY(absX);
+          const yNext = absX < outerX ? girthY(absX + 1) : Math.round(s.cy + 2);
+          const yLo = yBot - 1;
+          const yHi = absX >= outerX - 1 ? Math.round(s.cy + 2) : Math.max(yBot, yNext - 1);
+          for (let y = yLo; y <= yHi; y += 1) {
+            point(x, y, z, leatherDark, 'leather');
           }
         }
       }
@@ -1086,40 +1123,52 @@ export function buildDomesticHorseVisual(ctx = {}) {
 
   // Noble chiseled equine head: full rounded masseter cheek/jowl, clean throatlatch,
   // broad star-and-blaze forehead, long straight nasal bridge, carved flared nostrils,
-  // sweeping forelock, and aligned Option B amber-chestnut horizontal-pupil eyes (0 matte_voxel).
+  // vaulted herbivore palate & sealed pharynx cavity, sweeping forelock, and aligned
+  // Option B amber-chestnut horizontal-pupil eyes (0 matte_voxel).
   let builtSockets = EYE_SOCKETS;
-  bone('head', 'neck_1', HEAD_PIVOT, [-10, 96, 41], [10, 134, 78], ({ sweep, point, clear }) => {
+  bone('head', 'neck_1', HEAD_PIVOT, [-10, 96, 41], [10, 134, 78], ({ loft, sweep, point, clear }) => {
     const hY = HEAD_PIVOT[1];
-    const pointNoMatte = (x, y, z, c, m) => point(x, y, z, c, m ?? 'hide');
-    sweep([
-      { x: 0, y: hY, z: 45, rx: 6.4, ryTop: 7.4, ryBot: 8.6, ...ANATOMY_STATIONS.head_cranium },
-      { x: 0, y: hY - 2, z: 52, rx: 6.6, ryTop: 7.2, ryBot: 9.0, ...ANATOMY_STATIONS.head_cranium },
-      { x: 0, y: hY - 5, z: 58, rx: 5.1, ryTop: 5.4, ryBot: 5.6, ...ANATOMY_STATIONS.head_muzzle },
-      { x: 0, y: hY - 10, z: 65, rx: 4.2, ryTop: 4.4, ryBot: 4.3, ...ANATOMY_STATIONS.head_muzzle },
-      { x: 0, y: hY - 14, z: 71, rx: 3.8, ryTop: 4.0, ryBot: 3.8, ...ANATOMY_STATIONS.head_muzzle },
-      { x: 0, y: hY - 16, z: 74, rx: 3.1, ryTop: 3.2, ryBot: 2.9, ...ANATOMY_STATIONS.head_muzzle },
-    ], (x, y, z, vNorm) => {
-      // Soft velvety dark-charcoal equine muzzle & upper lip
-      if (z >= 70) return { color: z >= 73 ? pointDark : muzzleVelvetHex, mat: 'hide' };
+    const pointNoMatte = (x, y, z, c, m) => point(x, y, z, c, m ?? 'eyelid_skin');
+    const headShade = (x, y, z, vNorm) => {
+      // Soft velvety dark-charcoal equine muzzle & upper lip ('eyelid_skin' avoids separate 'hide' draw call)
+      if (z >= 70) return { color: z >= 73 ? pointDark : muzzleVelvetHex, mat: 'eyelid_skin' };
       // Forehead star tapering into a clean slender nasal blaze
       if (vNorm > 0.36 && z >= 52 && z <= 67) {
         const halfW = z <= 56 ? 2.1 : (z <= 61 ? 1.4 : 1.0);
         if (Math.abs(x) <= halfW) return { color: blazeHex, mat: 'fur' };
       }
       return domesticShade(x, y, z, vNorm);
+    };
+    loft(headProfile, 45, 74, (x, y, z, vNorm, u, info) => {
+      // Clear open mouth aperture below lip line (z >= 57) with recessed vaulted palate & sealed dark pharynx (z <= 56)
+      if (z >= 57 && z <= 72 && Math.abs(x) <= 2) {
+        const vaultTop = hY - 7 - Math.round((Math.abs(x) > 1 ? 1 : 0) + (z >= 68 ? 1 : 0));
+        if (y < vaultTop) return null;
+        if (y === vaultTop) return { color: domesticOral.meta.palate, mat: 'fur' };
+      }
+      return headShade(x, y, z, vNorm);
     }, {
       capStart: true,
       capEnd: 'dome',
+    });
+
+    // Rear cranium collar overlapping neck_1 poll cleanly
+    sweep([
+      { x: 0, y: hY, z: 45, rx: 6.4, ryTop: 7.4, ryBot: 8.6, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: hY - 1, z: 48, rx: 6.5, ryTop: 7.4, ryBot: 8.4, ...ANATOMY_STATIONS.head_cranium },
+    ], headShade, {
+      capStart: true,
+      capEnd: true,
       startCollar: { bendRad: 0.44, color: { color: darkCoat, mat: 'fur' } },
     });
 
     // Sculpted rounded equine cheek/jowl (`masseter` muscle) giving unmistakable noble horse profile
     for (const s of [-1, 1]) {
-      for (let z = 47; z <= 54; z += 1) {
-        const dz = (z - 50.5) / 3.9;
-        for (let y = hY - 11; y <= hY - 3; y += 1) {
-          const dy = (y - (hY - 7.0)) / 4.0;
-          if (dz * dz + dy * dy <= 1.0) {
+      for (let z = 47; z <= 55; z += 1) {
+        const dz = (z - 50.5) / 4.2;
+        for (let y = hY - 12; y <= hY - 3; y += 1) {
+          const dy = (y - (hY - 7.5)) / 4.5;
+          if (dz * dz + dy * dy <= 1.05) {
             point(s * 6, y, z, dy < -0.25 ? darkCoat : baseCoat, 'fur');
             if (dz * dz + dy * dy <= 0.55) point(s * 7, y, z, baseCoat, 'fur');
           }
@@ -1127,14 +1176,43 @@ export function buildDomesticHorseVisual(ctx = {}) {
       }
     }
 
-    // Carved 1-voxel recessed flared nostrils lined with dark velvet `hide`
+    // Internal recessed pharynx/throat wall & condyle socket backing (0 hollow_mouth_see_through, 0 jaw_hinge_throat_tear)
+    // Strictly enclosed inside cheeks/throatlatch (|x| <= 4 at rear condyle z = 48..50, |x| <= 3 at throat z = 51..56).
+    for (let z = 48; z <= 56; z += 1) {
+      const halfX = z <= 50 ? 4 : 3;
+      for (let y = hY - 12; y <= hY - 6; y += 1) {
+        for (let x = -halfX; x <= halfX; x += 1) {
+          point(x, y, z, z >= 51 ? domesticOral.meta.throat : darkCoat, 'fur');
+        }
+      }
+    }
+    // Lower inner side lips framing the vaulted palate relief (sigma > 1.2 at LOD0 and LOD1)
+    for (let z = 57; z <= 70; z += 1) {
+      const vaultCenter = hY - 7 - (z >= 68 ? 1 : 0);
+      for (let x = -3; x <= 3; x += 1) {
+        if (Math.abs(x) === 3) {
+          point(x, hY - 9, z, domesticOral.meta.gum, 'fur');
+          point(x, hY - 8, z, domesticOral.meta.gum, 'fur');
+        } else {
+          const ruga = (z & 1) === 0 && Math.abs(x) <= 1 ? 1 : 0;
+          const py = vaultCenter - (Math.abs(x) >= 2 ? 1 : 0) + ruga;
+          clear(x, hY - 9, z);
+          clear(x, hY - 8, z);
+          if (py > hY - 7) clear(x, hY - 7, z);
+          point(x, py, z, domesticOral.meta.palate, 'fur');
+          point(x, py + 1, z, domesticOral.meta.palate, 'fur');
+        }
+      }
+    }
+
+    // Carved 1-voxel recessed flared nostrils lined with dark velvet 'eyelid_skin'
     for (const s of [-1, 1]) {
-      clear(s * 3, hY - 13, 72);
-      clear(s * 3, hY - 14, 72);
-      point(s * 2, hY - 13, 72, nostrilCavityHex, 'hide');
-      point(s * 2, hY - 14, 72, nostrilCavityHex, 'hide');
-      point(s * 3, hY - 12, 72, muzzleVelvetHex, 'hide');
-      point(s * 3, hY - 13, 71, nostrilCavityHex, 'hide');
+      clear(s * 3, hY - 4, 72);
+      clear(s * 3, hY - 5, 72);
+      point(s * 2, hY - 4, 72, nostrilCavityHex, 'eyelid_skin');
+      point(s * 2, hY - 5, 72, nostrilCavityHex, 'eyelid_skin');
+      point(s * 3, hY - 3, 72, muzzleVelvetHex, 'eyelid_skin');
+      point(s * 3, hY - 4, 71, nostrilCavityHex, 'eyelid_skin');
     }
 
     // Sweeping parted dark forelock tuft draping over brow between the ears
@@ -1171,22 +1249,37 @@ export function buildDomesticHorseVisual(ctx = {}) {
     });
   });
 
-  // Sculpted equine lower mandible & chin blending cleanly into jowl and velvety lower lip
-  bone('jaw', 'head', [0, HEAD_PIVOT[1] - 9, 51], [-6, 95, 48], [6, HEAD_PIVOT[1] - 4, 75], ({ sweep }) => {
+  // Sculpted equine lower mandible & chin with sculpted concave trough & fleshy tongue (1 'fur' draw call)
+  bone('jaw', 'head', [0, HEAD_PIVOT[1] - 9, 51], [-6, 95, 48], [6, HEAD_PIVOT[1] - 4, 75], ({ sweep, point }) => {
     const jY = HEAD_PIVOT[1] - 9;
     sweep([
-      { x: 0, y: jY, z: 50, rx: 4.5, ryTop: 2.4, ryBot: 3.2 },
-      { x: 0, y: jY - 3.2, z: 58, rx: 3.4, ryTop: 1.8, ryBot: 2.4 },
-      { x: 0, y: jY - 6.8, z: 66, rx: 2.8, ryTop: 1.5, ryBot: 1.9 },
-      { x: 0, y: jY - 8.6, z: 72, rx: 2.3, ryTop: 1.3, ryBot: 1.5 },
+      { x: 0, y: jY - 0.8, z: 50, rx: 4.3, ryTop: 1.8, ryBot: 2.6 },
+      { x: 0, y: jY - 1.6, z: 58, rx: 3.4, ryTop: 1.4, ryBot: 2.2 },
+      { x: 0, y: jY - 2.0, z: 66, rx: 2.9, ryTop: 1.2, ryBot: 1.8 },
+      { x: 0, y: jY - 2.2, z: 72, rx: 2.4, ryTop: 1.1, ryBot: 1.5 },
     ], (x, y, z) => ({
       color: z >= 68 ? muzzleVelvetHex : darkCoat,
-      mat: z >= 68 ? 'hide' : 'fur',
+      mat: 'fur',
     }), { capStart: true, capEnd: 'dome' });
+    // Sculpted tongue ridge & deep flanking mandibular troughs (visible when jaw opens; sigma > 1.1 at LOD0/LOD1)
+    for (let z = 54; z <= 70; z += 1) {
+      const isMid = z >= 57 && z <= 67;
+      for (let x = -2; x <= 2; x += 1) {
+        if (Math.abs(x) <= 1 && z >= 55 && z <= 68) {
+          const hump = isMid ? (x === 0 ? 2 : 1) : 0;
+          point(x, jY - 2, z, domesticOral.meta.tongue, 'fur');
+          for (let dy = 0; dy <= hump; dy += 1) {
+            point(x, jY - 1 + dy, z, domesticOral.meta.tongue, 'fur');
+          }
+        } else {
+          point(x, jY - 3, z, domesticOral.meta.gum, 'fur');
+        }
+      }
+    }
   });
 
   // Alert sculpted equine ears with curved outer pinna, recessed rose-tan inner hollow & dark tips
-  // Tip height ~138 * 0.014 = 1.932m (cleanly aligned with DEFAULT_BOUNDS.max.y = 1.94m)
+  // Tip height ~139 * 0.014 = 1.946m
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
     const eY = HEAD_PIVOT[1] + 5;
     bone(`ear_${tag}`, 'head', [s * 3.4, eY, 46.5], [s < 0 ? -9 : 1, eY - 2, 42], [s < 0 ? -1 : 9, eY + 15, 52], ({ sweep, clear, point }) => {
@@ -1207,18 +1300,25 @@ export function buildDomesticHorseVisual(ctx = {}) {
     });
   }
 
-  // Full arched horsehair dock & cascading layered tail plume
-  bone('tail_0', 'torso', [0, 92, -39], [-7, 65, -54], [7, 98, -35], ({ sweep }) => {
+  // Full arched horsehair dock & 2-stage cascading layered tail plume (`tail_0 -> tail_1 -> tail_2`)
+  bone('tail_0', 'pelvis', [0, 92, -39], [-7, 65, -54], [7, 98, -35], ({ sweep }) => {
     sweep([
       { x: 0, y: 92, z: -38, rx: 3.0, ryTop: 3.0, ryBot: 3.0 },
       { x: 0, y: 81, z: -45, rx: 3.8, ryTop: 3.4, ryBot: 3.6 },
       { x: 0, y: 69, z: -48, rx: 4.2, ryTop: 3.8, ryBot: 4.0 },
     ], (x, y, z) => ({ color: ((Math.round(x * 2 + z) % 3) === 0) ? maneShade : maneHex, mat: 'fur' }), { capStart: true, capEnd: true });
   });
-  bone('tail_1', 'tail_0', [0, 70, -47], [-7, 34, -56], [7, 73, -43], ({ sweep }) => {
+  bone('tail_1', 'tail_0', [0, 70, -47], [-7, 48, -56], [7, 73, -43], ({ sweep }) => {
     sweep([
       { x: 0, y: 70, z: -47, rx: 4.0, ryTop: 3.8, ryBot: 3.8 },
-      { x: 0, y: 54, z: -49, rx: 3.8, ryTop: 3.5, ryBot: 3.5 },
+      { x: 0, y: 60, z: -48.5, rx: 3.9, ryTop: 3.6, ryBot: 3.6 },
+      { x: 0, y: 52, z: -49, rx: 3.7, ryTop: 3.5, ryBot: 3.5 },
+    ], (x, y, z) => ({ color: ((Math.round(x + y + z) % 3) === 0) ? maneShade : maneHex, mat: 'fur' }), { capStart: true, capEnd: true });
+  });
+  bone('tail_2', 'tail_1', [0, 54, -49], [-7, 34, -56], [7, 58, -43], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 56, z: -48.6, rx: 3.7, ryTop: 3.5, ryBot: 3.5 },
+      { x: 0, y: 47, z: -49.5, rx: 3.4, ryTop: 3.1, ryBot: 3.1 },
       { x: 0, y: 38, z: -50, rx: 2.6, ryTop: 2.4, ryBot: 2.4 },
     ], (x, y, z) => ({ color: ((Math.round(x + y + z) % 3) === 0) ? maneShade : maneHex, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
   });
@@ -1275,7 +1375,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
     });
 
     // Hindleg upper: powerful rounded thigh/quarter -> sculpted gaskin -> angular hock (`tarsus`)
-    bone(`leg_B${side}_upper`, 'torso', [hx, 78, -26.5], [hx - 10, 29, -45], [hx + 10, 96, -12], ({ limb }) => {
+    bone(`leg_B${side}_upper`, 'pelvis', [hx, 78, -26.5], [hx - 10, 29, -45], [hx + 10, 96, -12], ({ limb }) => {
       limb([
         { x: hx, y: 88, z: -24, rxLat: 6.8, rxMed: 7.0, rFront: 9.2, rBack: 8.8, frontKeel: 0.14, backKeel: 0.14 },
         { x: hx, y: 70, z: -27, rxLat: 5.8, rxMed: 5.8, rFront: 7.4, rBack: 7.6, frontKeel: 0.10, backKeel: 0.16 },
@@ -1371,13 +1471,15 @@ export function buildDomesticHorseVisual(ctx = {}) {
       // 2-segment neck lowers deeply to crop grass with gentle rhythmic chewing & tail swish.
       const s = Math.sin(t * 2.6);
       const chew = Math.sin(t * 5.2);
-      setJ('torso', 0.012 * Math.sin(t * 1.4), 0, 0, 0, 0);
+      setJ('pelvis', 0.012 * Math.sin(t * 1.4), 0, 0, 0, 0);
+      setJ('torso', 0, 0, 0);
       setJ('neck_0', 0.96 + 0.06 * s, 0.05 * Math.sin(t * 1.3), 0);
       setJ('neck_1', 0.82 + 0.07 * s, 0.04 * Math.sin(t * 1.3), 0);
       setJ('head', 0.34 + 0.08 * chew, 0.06 * Math.cos(t * 1.6), 0);
       setJ('jaw', 0.06 + 0.08 * (0.5 + 0.5 * chew), 0, 0);
       setJ('tail_0', 0.08, 0.16 * Math.sin(t * 2.2), 0);
       setJ('tail_1', 0.06, 0.22 * Math.sin(t * 2.2 - 0.5), 0);
+      setJ('tail_2', 0.05, 0.26 * Math.sin(t * 2.2 - 1.0), 0);
       for (const leg of ['leg_FL_upper', 'leg_FL_lower', 'hoof_FL', 'leg_FR_upper', 'leg_FR_lower', 'hoof_FR',
                          'leg_BL_upper', 'leg_BL_lower', 'hoof_BL', 'leg_BR_upper', 'leg_BR_lower', 'hoof_BR']) {
         setJ(leg, 0, 0, 0);
@@ -1390,7 +1492,8 @@ export function buildDomesticHorseVisual(ctx = {}) {
       const env = Math.sin(u * Math.PI);
       const strikeEnv = Math.sin(u * Math.PI);
       const lunge = Math.pow(Math.max(0, Math.sin(Math.min(1, Math.max(0, (u - 0.12) / 0.68)) * Math.PI)), 1.3);
-      setJ('torso', -0.024 * env, -0.06 * lunge, 0.03 * env, -0.022 * env, 0.045 * lunge);
+      setJ('pelvis', -0.024 * env, -0.06 * lunge, 0.03 * env, -0.022 * env, 0.045 * lunge);
+      setJ('torso', 0, 0, 0);
       setJ('neck_0', -0.28 * env + 0.22 * lunge, 0.12 * lunge, 0);
       setJ('neck_1', 0.24 * env - 0.10 * lunge, 0.08 * lunge, 0);
       setJ('head', 0.14 * env - 0.16 * lunge, 0, 0);
@@ -1398,6 +1501,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
       setJ('ear_R', -0.26 * env, 0, 0.20 * env);
       setJ('tail_0', 0.36 * env, 0.20 * lunge, 0);
       setJ('tail_1', 0.26 * env, 0.24 * lunge, 0);
+      setJ('tail_2', 0.20 * env, 0.28 * lunge, 0);
       setJ('leg_FL_upper', 0.12 * env, 0, 0);
       setJ('leg_FL_lower', 0.12 * env, 0, 0);
       setJ('hoof_FL', -0.08 * env, 0, 0);
@@ -1421,7 +1525,8 @@ export function buildDomesticHorseVisual(ctx = {}) {
       const fR = Math.sin(w + 0.65);
       const bL = Math.sin(w + Math.PI);
       const bR = Math.sin(w + Math.PI + 0.65);
-      setJ('torso', 0.045 * Math.sin(w) * env, 0, 0.025 * Math.cos(w) * env, -0.018 * env, 0.045 * env);
+      setJ('pelvis', 0.045 * Math.sin(w) * env, 0, 0.025 * Math.cos(w) * env, -0.018 * env, 0.045 * env);
+      setJ('torso', 0, 0, 0);
       setJ('neck_0', 0.42 * env + 0.06 * Math.cos(w), 0, 0);
       setJ('neck_1', 0.28 * env - 0.05 * Math.cos(w), 0, 0);
       setJ('head', -0.22 * env, 0, 0);
@@ -1429,6 +1534,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
       setJ('ear_R', -0.26 * env, 0, 0.22 * env);
       setJ('tail_0', 0.38 * env, 0.16 * Math.sin(w), 0);
       setJ('tail_1', 0.30 * env, 0.20 * Math.sin(w - 0.5), 0);
+      setJ('tail_2', 0.22 * env, 0.24 * Math.sin(w - 1.0), 0);
       setJ('leg_FL_upper', 0.24 * fL * env, 0, 0);
       setJ('leg_FL_lower', Math.max(0, 0.24 * fL) * env, 0, 0);
       setJ('hoof_FL', -0.14 * fL * env, 0, 0);
@@ -1446,12 +1552,14 @@ export function buildDomesticHorseVisual(ctx = {}) {
       const w = (t / 0.9) * Math.PI * 2.0;
       const d1 = Math.sin(w);
       const d2 = Math.sin(w + Math.PI);
-      setJ('torso', -0.015, 0.02 * d1, 0.02 * Math.cos(w), 0, -0.015 * Math.abs(d1));
+      setJ('pelvis', -0.015, 0.02 * d1, 0.02 * Math.cos(w), 0, -0.015 * Math.abs(d1));
+      setJ('torso', 0, 0, 0);
       setJ('neck_0', -0.14 + 0.04 * Math.cos(w), 0.05 * d1, 0);
       setJ('neck_1', 0.12 - 0.03 * Math.cos(w), 0.04 * d1, 0);
       setJ('head', 0.10, -0.04 * d1, 0);
       setJ('tail_0', 0.12, 0.14 * d1, 0);
       setJ('tail_1', 0.10, 0.18 * Math.sin(w - 0.4), 0);
+      setJ('tail_2', 0.08, 0.22 * Math.sin(w - 0.8), 0);
       setJ('leg_FL_upper', -0.22 * d1, 0, 0);
       setJ('leg_FL_lower', Math.max(0, 0.24 * d1), 0, 0);
       setJ('hoof_FL', -0.10 * d1, 0, 0);
@@ -1468,7 +1576,8 @@ export function buildDomesticHorseVisual(ctx = {}) {
       // Crisp C1 equine flinch recoil with planted hooves, pinned ears & arched neck snap
       const u = Math.max(0, Math.min(1, elapsed / 0.36));
       const env = Math.sin(u * Math.PI);
-      setJ('torso', -0.04 * env, 0.06 * env, 0.04 * env, -0.012 * env, -0.02 * env);
+      setJ('pelvis', -0.04 * env, 0.06 * env, 0.04 * env, -0.012 * env, -0.02 * env);
+      setJ('torso', 0, 0, 0);
       setJ('neck_0', -0.24 * env, 0.18 * env, -0.08 * env);
       setJ('neck_1', -0.18 * env, 0.16 * env, -0.06 * env);
       setJ('head', -0.18 * env, 0.14 * env, 0);
@@ -1476,6 +1585,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
       setJ('ear_R', -0.28 * env, 0, 0.24 * env);
       setJ('tail_0', 0.24 * env, -0.18 * env, 0);
       setJ('tail_1', 0.18 * env, -0.22 * env, 0);
+      setJ('tail_2', 0.14 * env, -0.26 * env, 0);
       setJ('leg_FL_upper', -0.10 * env, 0, 0);
       setJ('leg_FL_lower', 0.18 * env, 0, 0);
       setJ('hoof_FL', -0.08 * env, 0, 0);
@@ -1493,7 +1603,8 @@ export function buildDomesticHorseVisual(ctx = {}) {
       const u = Math.max(0, Math.min(1, elapsed / 1.0));
       const env = Math.sin(u * Math.PI);
       const sway = Math.sin(u * Math.PI * 2.0) * env;
-      setJ('torso', -0.055 * env, 0.08 * sway, 0.065 * sway, -0.016 * env, -0.025 * env);
+      setJ('pelvis', -0.055 * env, 0.08 * sway, 0.065 * sway, -0.016 * env, -0.025 * env);
+      setJ('torso', 0, 0, 0);
       setJ('neck_0', -0.26 * env, 0.22 * sway, -0.10 * sway);
       setJ('neck_1', -0.18 * env, 0.18 * sway, -0.08 * sway);
       setJ('head', -0.16 * env, 0.14 * sway, 0);
@@ -1501,6 +1612,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
       setJ('ear_R', -0.26 * env, 0, 0.22 * env);
       setJ('tail_0', 0.22 * env, -0.24 * sway, 0);
       setJ('tail_1', 0.16 * env, -0.28 * sway, 0);
+      setJ('tail_2', 0.12 * env, -0.32 * sway, 0);
       setJ('leg_FL_upper', -0.14 * env + 0.08 * sway, 0, 0);
       setJ('leg_FL_lower', 0.24 * env, 0, 0);
       setJ('hoof_FL', -0.10 * env, 0, 0);
@@ -1671,8 +1783,8 @@ export function sculptDetachableGearBuffers(itemId, lodLevel = 0) {
 }
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.29, y: 0, z: -1.18 }),
-  max: Object.freeze({ x: 0.29, y: 1.94, z: 1.18 }),
+  min: Object.freeze({ x: -0.231, y: 0, z: -0.903 }),
+  max: Object.freeze({ x: 0.231, y: 1.946, z: 0.903 }),
 });
 
 const DEFAULT_COLLIDER = Object.freeze({

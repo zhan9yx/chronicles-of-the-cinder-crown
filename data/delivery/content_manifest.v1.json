@@ -13492,11 +13492,11 @@
       "capePoseCount": 10,
       "capeVerdicts": {
         "motion_clip_fail": 20,
-        "motion_partial_pass": 32,
-        "motion_verified_pass": 12
+        "motion_partial_pass": 34,
+        "motion_verified_pass": 10
       },
-      "verifiedMotionPairs": 279,
-      "failedMotionPairs": 549,
+      "verifiedMotionPairs": 275,
+      "failedMotionPairs": 553,
       "unmeasuredMotionPairs": 260,
       "capeClearancePending": [
         "c11_mhg_glowsilk_spiderweb_mantilla",

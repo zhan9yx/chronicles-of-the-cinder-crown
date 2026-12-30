@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "m3_schema_version": 2,
-  "phase1_sha256": "33df4d7d1150131749e0134f4d17023327cb12a84246e65678f9fef904893618",
+  "phase1_sha256": "916002c4d99fae7cf50ce34571c641c9c4a8cfe83f695745e3e4b52c86e5e3dd",
   "admission_scope": "M3-02 multi-bone, multi-layer 7-slot runtime wardrobe (native_fit + adapted_fit + verified_layered_fit; cloth capes gated for M3-03)",
   "layer_clearances_m": {
     "1": 0.008,

@@ -5,7 +5,7 @@
  *
  * High-detail Skill 06 & 13 craft (0.008m voxel scale, <= 0.008m clockwork polearm standard):
  * - Multi-stage telescopic graduated brass & blued-steel surveyor shaft with vernier scale
- *   markings, stitched leather mid-grip, and knurled ratchet locking collars (`forged_metal` + `matte`).
+ *   markings, stitched leather mid-grip, and knurled ratchet locking collars (`forged_metal`, `glaze`, `fur`).
  * - Deployable crescent protractor halberd axe-blade with hollow sighting window (`g.clear`)
  *   and graduated brass degree arc, paired with a rear alidade sight-hook fluke and top spike.
  * - Meridian compass theodolite hub with exposed brass ratchet latch and faceted amber optical
@@ -82,7 +82,7 @@ const PAL = Object.freeze({
   amberBright: 0xffc94d,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'forged_metal') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -90,7 +90,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'forged_metal') {
   const ax = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
   const bx = Math.min(DIM_X - 1, Math.max(Math.round(x0), Math.round(x1)));
   const ay = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
@@ -132,7 +132,7 @@ function buildTelescopicGraduatedShaft(g) {
           const knurl = (dx + dz + y) % 2 === 0;
           setSafe(g, CX + dx, y, CZ + dz, knurl ? PAL.goldHighlight : PAL.brassDeep, 'forged_metal');
         } else if (isScaleTick && dz >= 2) {
-          setSafe(g, CX + dx, y, CZ + dz, PAL.enamelCream, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, PAL.enamelCream, 'glaze');
         } else if (isScaleTick && dz <= -2) {
           setSafe(g, CX + dx, y, CZ + dz, PAL.bluedDark, 'forged_metal');
         } else {
@@ -160,7 +160,7 @@ function buildTelescopicGraduatedShaft(g) {
           let col = PAL.leatherMid;
           if (wrapA === 0 || wrapB === 0) col = PAL.leatherDeep;
           else if (wrapA === 2) col = PAL.leatherTan;
-          setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, col, 'fur');
         }
       }
     }
@@ -286,7 +286,7 @@ function buildCrescentProtractorBladeFlukeAndSpike(g) {
           const ang = Math.atan2(dy - 1, dx - 1);
           const isTick = Math.abs(Math.sin(ang * 18)) < 0.16 && Math.abs(dz) === halfZ;
           if (isTick) {
-            setSafe(g, CX + dx, hubY + dy, CZ + dz, PAL.enamelCream, 'matte');
+            setSafe(g, CX + dx, hubY + dy, CZ + dz, PAL.enamelCream, 'glaze');
           } else {
             const col = distToInnerArc < 1.0 ? PAL.goldHighlight : PAL.brassMid;
             setSafe(g, CX + dx, hubY + dy, CZ + dz, col, 'forged_metal');

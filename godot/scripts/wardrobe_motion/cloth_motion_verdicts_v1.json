@@ -112,12 +112,14 @@
       ],
       "fail": {
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|rigid_part_clip:head|4.212",
+          "crouch_stealth|rigid_part_clip:head|4.407",
           "wind_gust_back|body_penetration:forearm.R|7.527"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|16.077",
-          "bow_draw_twist|body_penetration:organ:long_ears|8.325"
+          "sprint_lean|body_penetration:organ:long_ears|5.294",
+          "crouch_stealth|body_penetration:organ:long_ears|12.817",
+          "bow_draw_twist|body_penetration:organ:long_ears|4.619",
+          "sit_bench|body_penetration:organ:long_ears|9.215"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "sprint_lean|body_penetration:foot.R|18.072",
@@ -185,8 +187,8 @@
           "crouch_stealth|rigid_part_clip:head|7.505"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|14.195",
-          "bow_draw_twist|body_penetration:organ:long_ears|4.697"
+          "crouch_stealth|body_penetration:organ:long_ears|17.282",
+          "bow_draw_twist|body_penetration:organ:long_ears|4.824"
         ],
         "c2_rc_race_dawn_aasimar": [
           "crouch_stealth|rigid_part_clip:head|9.977"
@@ -263,16 +265,20 @@
       }
     },
     "c11_wda_dwf_highland_wool_cloak": {
-      "verdict": "motion_verified_pass",
+      "verdict": "motion_partial_pass",
       "verified_races": [
-        "c2_rc_race_clockwork_rock_gnome",
         "c2_rc_race_rivervale_lightfoot_halfling"
       ],
-      "fail": {}
+      "fail": {
+        "c2_rc_race_clockwork_rock_gnome": [
+          "bow_draw_twist|body_penetration:organ:long_ears|7.463"
+        ]
+      }
     },
     "c11_wda_elf_herb_gauze_mantle": {
       "verdict": "motion_partial_pass",
       "verified_races": [
+        "c2_rc_race_clockwork_rock_gnome",
         "c2_rc_race_rivervale_lightfoot_halfling"
       ],
       "fail": {
@@ -282,13 +288,9 @@
           "bow_draw_twist|rigid_part_clip:hand.R|25.549"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|rigid_part_clip:head|10.934",
+          "crouch_stealth|rigid_part_clip:head|11.152",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|16.921",
           "bow_draw_twist|rigid_part_clip:hand.R|28.009"
-        ],
-        "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|15.705",
-          "bow_draw_twist|body_penetration:organ:long_ears|5.51"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "sprint_lean|rigid_part_clip:organ:braided_beard|8.524",
@@ -318,7 +320,7 @@
           "bow_draw_twist|rigid_part_clip:forearm.R|33.066"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|rigid_part_clip:head|6.803",
+          "crouch_stealth|rigid_part_clip:head|6.573",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|22.679",
           "bow_draw_twist|rigid_part_clip:forearm.R|40.523",
           "shield_block_brace|body_penetration:thigh.R|9.538",
@@ -379,7 +381,7 @@
           "bow_draw_twist|rigid_part_clip:forearm.R|9.643"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
-          "sprint_lean|body_penetration:neck|5.189",
+          "sprint_lean|body_penetration:neck|5.178",
           "two_hand_overhead_swing|rigid_part_clip:hand.L|22.313"
         ],
         "c2_rc_race_deepforge_gold_dwarf": [
@@ -400,13 +402,13 @@
           "bow_draw_twist|rigid_part_clip:hand.R|29.094"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|rigid_part_clip:head|33.841",
+          "crouch_stealth|rigid_part_clip:head|34.184",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|57.36",
           "bow_draw_twist|rigid_part_clip:hand.R|31.668"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|16.641",
-          "bow_draw_twist|body_penetration:organ:long_ears|5.092"
+          "crouch_stealth|body_penetration:organ:long_ears|16.812",
+          "bow_draw_twist|body_penetration:organ:long_ears|8.958"
         ],
         "c2_rc_race_dawn_aasimar": [
           "crouch_stealth|rigid_part_clip:head|40.588",
@@ -422,7 +424,7 @@
           "wind_gust_back|body_penetration:thigh.R|9.039"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|rigid_part_clip:head|28.903",
+          "crouch_stealth|rigid_part_clip:head|28.617",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|78.613",
           "bow_draw_twist|rigid_part_clip:forearm.R|43.532",
           "wind_gust_back|body_penetration:thigh.L|15.701"
@@ -473,13 +475,12 @@
           "bow_draw_twist|rigid_part_clip:hand.R|24.57"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|rigid_part_clip:head|36.348",
+          "crouch_stealth|rigid_part_clip:head|36.701",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|28.831",
           "bow_draw_twist|rigid_part_clip:hand.R|27.997"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|8.437",
-          "bow_draw_twist|body_penetration:organ:long_ears|6.97"
+          "bow_draw_twist|body_penetration:organ:long_ears|7.325"
         ],
         "c2_rc_race_dawn_aasimar": [
           "sprint_lean|rigid_part_clip:head|5.963",
@@ -493,7 +494,7 @@
           "bow_draw_twist|rigid_part_clip:hand.R|31.726"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|rigid_part_clip:head|40.873",
+          "crouch_stealth|rigid_part_clip:head|40.668",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|35.45",
           "bow_draw_twist|rigid_part_clip:hand.R|33.922"
         ],
@@ -532,7 +533,7 @@
       ],
       "fail": {
         "c2_rc_race_ancient_dragonborn": [
-          "crouch_stealth|rigid_part_clip:head|10.939",
+          "crouch_stealth|rigid_part_clip:head|13.243",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|64.279",
           "bow_draw_twist|rigid_part_clip:forearm.R|38.087"
         ],
@@ -542,21 +543,22 @@
           "bow_draw_twist|rigid_part_clip:hand.R|25.549"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|rigid_part_clip:head|16.546",
+          "crouch_stealth|rigid_part_clip:head|16.781",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|36.23",
           "bow_draw_twist|rigid_part_clip:forearm.R|29.369"
         ],
         "c2_rc_race_cinder_tiefling": [
-          "crouch_stealth|rigid_part_clip:head|21.259",
+          "crouch_stealth|rigid_part_clip:head|21.253",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|45.893",
           "bow_draw_twist|rigid_part_clip:forearm.R|35.393"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
+          "crouch_stealth|rigid_part_clip:head|4.17",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|45.459",
           "bow_draw_twist|rigid_part_clip:forearm.R|35.007"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
-          "wind_gust_back|body_penetration:neck|4.438"
+          "wind_gust_back|body_penetration:neck|4.445"
         ],
         "c2_rc_race_dawn_aasimar": [
           "crouch_stealth|rigid_part_clip:head|17.719",
@@ -569,7 +571,7 @@
           "bow_draw_twist|rigid_part_clip:forearm.R|35.52"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|body_penetration:spine|16.313",
+          "crouch_stealth|body_penetration:spine|16.119",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|59.284",
           "bow_draw_twist|rigid_part_clip:forearm.R|37.804"
         ],
@@ -633,7 +635,7 @@
       ],
       "fail": {
         "c2_rc_race_clockwork_rock_gnome": [
-          "bow_draw_twist|body_penetration:organ:long_ears|12.42"
+          "bow_draw_twist|body_penetration:organ:long_ears|12.058"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "sprint_lean|rigid_part_clip:organ:braided_beard|8.524",
@@ -655,7 +657,7 @@
           "bow_draw_twist|rigid_part_clip:forearm.R|23.383"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|rigid_part_clip:head|34.8",
+          "crouch_stealth|rigid_part_clip:head|34.532",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|78.639",
           "bow_draw_twist|rigid_part_clip:forearm.R|43.745"
         ],
@@ -678,12 +680,12 @@
           "bow_draw_twist|body_penetration:organ:long_ears|13.37"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|body_penetration:head|11.168",
+          "crouch_stealth|body_penetration:head|11.507",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|64.051",
           "bow_draw_twist|body_penetration:organ:long_ears|15.263"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "bow_draw_twist|body_penetration:organ:long_ears|7.714"
+          "bow_draw_twist|body_penetration:organ:long_ears|9.464"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "sprint_lean|rigid_part_clip:organ:braided_beard|5.743",
@@ -851,14 +853,14 @@
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|62.985"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|rigid_part_clip:head|10.878",
+          "crouch_stealth|rigid_part_clip:head|11.097",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|64.118"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "sprint_lean|body_penetration:organ:long_ears|11.236",
-          "shield_block_brace|body_penetration:organ:long_ears|16.627",
-          "sit_bench|body_penetration:organ:long_ears|10.885",
-          "wind_gust_back|body_penetration:organ:long_ears|15.587"
+          "sprint_lean|body_penetration:organ:long_ears|9.055",
+          "shield_block_brace|body_penetration:organ:long_ears|13.189",
+          "sit_bench|body_penetration:organ:long_ears|8.647",
+          "wind_gust_back|body_penetration:organ:long_ears|15.517"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "sprint_lean|body_penetration:upperArm.L|10.42",
@@ -931,10 +933,10 @@
       ],
       "fail": {
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|8.893",
-          "bow_draw_twist|body_penetration:organ:long_ears|15.865",
-          "shield_block_brace|body_penetration:organ:long_ears|17.743",
-          "wind_gust_back|body_penetration:organ:long_ears|11.618"
+          "crouch_stealth|body_penetration:organ:long_ears|14.604",
+          "bow_draw_twist|body_penetration:organ:long_ears|16.204",
+          "shield_block_brace|body_penetration:organ:long_ears|16.526",
+          "wind_gust_back|body_penetration:organ:long_ears|15.349"
         ],
         "c2_rc_race_diplomat_half_elf": [
           "sprint_lean|body_penetration:upperArm.L|4.098",
@@ -943,7 +945,7 @@
           "bow_draw_twist|rigid_part_clip:forearm.R|21.218"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|rigid_part_clip:head|11.382",
+          "crouch_stealth|rigid_part_clip:head|11.189",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|76.817",
           "bow_draw_twist|rigid_part_clip:forearm.R|40.694"
         ],
@@ -979,8 +981,9 @@
           "bow_draw_twist|rigid_part_clip:forearm.R|21.802"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|17.801",
-          "wind_gust_back|body_penetration:neck|4.419"
+          "crouch_stealth|body_penetration:organ:long_ears|14.245",
+          "shield_block_brace|body_penetration:organ:long_ears|7.561",
+          "wind_gust_back|body_penetration:organ:long_ears|11.945"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "sprint_lean|body_penetration:foot.R|15.764",
@@ -1124,15 +1127,15 @@
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|33.028"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|rigid_part_clip:head|38.148",
+          "crouch_stealth|rigid_part_clip:head|42.999",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|34.269"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|15.628",
-          "bow_draw_twist|body_penetration:organ:long_ears|16.099",
-          "shield_block_brace|body_penetration:organ:long_ears|15.133",
-          "sit_bench|body_penetration:organ:long_ears|9.207",
-          "wind_gust_back|body_penetration:organ:long_ears|16.295"
+          "crouch_stealth|body_penetration:organ:long_ears|15.995",
+          "bow_draw_twist|body_penetration:organ:long_ears|17.591",
+          "shield_block_brace|body_penetration:organ:long_ears|15.935",
+          "sit_bench|body_penetration:organ:long_ears|5.456",
+          "wind_gust_back|body_penetration:organ:long_ears|16.18"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "sprint_lean|rigid_part_clip:organ:braided_beard|12.248",
@@ -1160,7 +1163,7 @@
           "bow_draw_twist|rigid_part_clip:forearm.R|7.647"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|body_penetration:spine|44.822",
+          "crouch_stealth|body_penetration:spine|44.517",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|45.171",
           "bow_draw_twist|rigid_part_clip:forearm.R|40.351",
           "wind_gust_back|body_penetration:thigh.L|4.504"
@@ -1206,11 +1209,11 @@
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|63.375"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|17.468",
-          "jump_apex|body_penetration:organ:long_ears|12.138",
-          "shield_block_brace|body_penetration:organ:long_ears|16.362",
-          "sit_bench|body_penetration:organ:long_ears|15.377",
-          "wind_gust_back|body_penetration:organ:long_ears|16.779"
+          "crouch_stealth|body_penetration:organ:long_ears|15.499",
+          "jump_apex|body_penetration:organ:long_ears|8.528",
+          "shield_block_brace|body_penetration:organ:long_ears|17.357",
+          "sit_bench|body_penetration:organ:long_ears|14.443",
+          "wind_gust_back|body_penetration:organ:long_ears|17.939"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "sprint_lean|body_penetration:foot.R|18.22",
@@ -1284,12 +1287,11 @@
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|64.173"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|rigid_part_clip:head|37.784",
+          "crouch_stealth|rigid_part_clip:head|38.157",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|61.356"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|4.891",
-          "bow_draw_twist|body_penetration:organ:long_ears|13.466"
+          "bow_draw_twist|body_penetration:organ:long_ears|13.533"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "crouch_stealth|rigid_part_clip:organ:braided_beard|37.658",
@@ -1312,7 +1314,7 @@
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|63.956"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|rigid_part_clip:head|37.203",
+          "crouch_stealth|rigid_part_clip:head|36.942",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|74.992",
           "bow_draw_twist|rigid_part_clip:forearm.R|29.507",
           "wind_gust_back|body_penetration:thigh.R|4.052"
@@ -1352,14 +1354,14 @@
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|46.551"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|body_penetration:head|35.235",
+          "crouch_stealth|body_penetration:head|35.824",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|49.845"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|13.157",
-          "bow_draw_twist|body_penetration:organ:long_ears|14.635",
-          "shield_block_brace|body_penetration:organ:long_ears|7.403",
-          "wind_gust_back|body_penetration:organ:long_ears|12.669"
+          "crouch_stealth|body_penetration:organ:long_ears|13.406",
+          "bow_draw_twist|body_penetration:organ:long_ears|14.085",
+          "shield_block_brace|body_penetration:organ:long_ears|11.814",
+          "wind_gust_back|body_penetration:organ:long_ears|15.055"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "sprint_lean|rigid_part_clip:organ:braided_beard|9.464",
@@ -1386,7 +1388,7 @@
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|49.729"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|rigid_part_clip:head|40.873",
+          "crouch_stealth|rigid_part_clip:head|40.668",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|57.944",
           "bow_draw_twist|rigid_part_clip:forearm.R|40.351",
           "shield_block_brace|body_penetration:thigh.R|4.66",
@@ -1473,12 +1475,12 @@
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|64.523"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|rigid_part_clip:head|12.507",
+          "crouch_stealth|rigid_part_clip:head|12.731",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|63.963"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|14.831",
-          "wind_gust_back|body_penetration:organ:long_ears|9.702"
+          "crouch_stealth|body_penetration:organ:long_ears|9.077",
+          "bow_draw_twist|body_penetration:organ:long_ears|6.597"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "crouch_stealth|rigid_part_clip:organ:braided_beard|30.737",
@@ -1503,7 +1505,7 @@
           "bow_draw_twist|rigid_part_clip:forearm.R|4.47"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|rigid_part_clip:head|7.978",
+          "crouch_stealth|rigid_part_clip:head|7.731",
           "jump_apex|rigid_part_clip:upperArm.R|16.774",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|79.391",
           "bow_draw_twist|body_penetration:thigh.L|27.526",
@@ -1643,8 +1645,7 @@
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|25.003"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "sprint_lean|body_penetration:organ:long_ears|4.686",
-          "bow_draw_twist|body_penetration:organ:long_ears|5.635"
+          "bow_draw_twist|body_penetration:organ:long_ears|5.408"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "sprint_lean|body_penetration:foot.R|4.929",
@@ -1710,11 +1711,11 @@
         ],
         "c2_rc_race_astral_high_elf": [
           "sprint_lean|body_penetration:upperArm.L|18.55",
-          "crouch_stealth|rigid_part_clip:head|31.391",
+          "crouch_stealth|rigid_part_clip:head|31.441",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|45.646"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|rigid_part_clip:head|16.615",
+          "crouch_stealth|rigid_part_clip:head|19.685",
           "jump_apex|rigid_part_clip:upperArm.L|8.628",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|39.632",
           "bow_draw_twist|rigid_part_clip:forearm.R|39.127",
@@ -1744,7 +1745,7 @@
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|28.205"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|rigid_part_clip:head|7.437",
+          "crouch_stealth|rigid_part_clip:head|7.137",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|38.1",
           "bow_draw_twist|rigid_part_clip:forearm.R|35.17"
         ],
@@ -1884,16 +1885,15 @@
           "wind_gust_back|body_penetration:thigh.L|4.911"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|rigid_part_clip:head|35.951",
+          "crouch_stealth|rigid_part_clip:head|36.31",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|37.891",
           "bow_draw_twist|rigid_part_clip:hand.R|15.47",
           "shield_block_brace|body_penetration:thigh.R|6.661",
           "wind_gust_back|body_penetration:thigh.R|5.8"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|14.554",
-          "bow_draw_twist|body_penetration:organ:long_ears|5.014",
-          "wind_gust_back|body_penetration:upperArm.L|4.51"
+          "crouch_stealth|body_penetration:organ:long_ears|15.452",
+          "wind_gust_back|body_penetration:organ:long_ears|17.246"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "sprint_lean|body_penetration:foot.R|6.437",
@@ -1923,7 +1923,7 @@
           "bow_draw_twist|rigid_part_clip:hand.R|10.073"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|body_penetration:pelvis|34.8",
+          "crouch_stealth|body_penetration:pelvis|34.532",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|55.753",
           "bow_draw_twist|rigid_part_clip:forearm.R|40.694",
           "shield_block_brace|body_penetration:thigh.R|9.52",
@@ -1976,8 +1976,8 @@
       ],
       "fail": {
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|16.071",
-          "bow_draw_twist|body_penetration:organ:long_ears|15.869"
+          "crouch_stealth|body_penetration:organ:long_ears|16.642",
+          "bow_draw_twist|body_penetration:organ:long_ears|14.147"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "crouch_stealth|rigid_part_clip:organ:braided_beard|20.467",
@@ -2006,7 +2006,7 @@
           "two_hand_overhead_swing|rigid_part_clip:hand.L|19.632"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|rigid_part_clip:head|45.765",
+          "crouch_stealth|rigid_part_clip:head|45.498",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|35.085",
           "bow_draw_twist|rigid_part_clip:forearm.R|40.694",
           "shield_block_brace|body_penetration:thigh.R|4.64",
@@ -2083,6 +2083,7 @@
     "c6_rc_cloak_snowguard_great": {
       "verdict": "motion_partial_pass",
       "verified_races": [
+        "c2_rc_race_clockwork_rock_gnome",
         "c2_rc_race_copperanvil_shield_dwarf",
         "c2_rc_race_deepforge_gold_dwarf"
       ],
@@ -2096,9 +2097,6 @@
           "bow_draw_twist|body_penetration:shin.L|6.485",
           "shield_block_brace|body_penetration:shin.R|6.496",
           "wind_gust_back|body_penetration:shin.R|6.18"
-        ],
-        "c2_rc_race_clockwork_rock_gnome": [
-          "sit_bench|body_penetration:organ:long_ears|4.338"
         ],
         "c2_rc_race_dawn_aasimar": [
           "shield_block_brace|body_penetration:shin.R|6.026",
@@ -2217,9 +2215,7 @@
       "verified_races": [
         "c2_rc_race_astral_bladekin",
         "c2_rc_race_astral_high_elf",
-        "c2_rc_race_copperanvil_shield_dwarf",
         "c2_rc_race_dawn_aasimar",
-        "c2_rc_race_deepforge_gold_dwarf",
         "c2_rc_race_diplomat_half_elf",
         "c2_rc_race_ironthorn_half_orc",
         "c2_rc_race_morningstar_human",
@@ -2232,6 +2228,12 @@
       "fail": {
         "c2_rc_race_clockwork_rock_gnome": [
           "bow_draw_twist|rigid_part_clip:forearm.R|9.643"
+        ],
+        "c2_rc_race_copperanvil_shield_dwarf": [
+          "bow_draw_twist|rigid_part_clip:organ:braided_beard|33.447"
+        ],
+        "c2_rc_race_deepforge_gold_dwarf": [
+          "bow_draw_twist|rigid_part_clip:organ:braided_beard|35.883"
         ]
       }
     },
@@ -2240,9 +2242,7 @@
       "verified_races": [
         "c2_rc_race_astral_bladekin",
         "c2_rc_race_astral_high_elf",
-        "c2_rc_race_copperanvil_shield_dwarf",
         "c2_rc_race_dawn_aasimar",
-        "c2_rc_race_deepforge_gold_dwarf",
         "c2_rc_race_diplomat_half_elf",
         "c2_rc_race_ironthorn_half_orc",
         "c2_rc_race_morningstar_human",
@@ -2255,6 +2255,12 @@
       "fail": {
         "c2_rc_race_clockwork_rock_gnome": [
           "bow_draw_twist|rigid_part_clip:forearm.R|9.643"
+        ],
+        "c2_rc_race_copperanvil_shield_dwarf": [
+          "bow_draw_twist|rigid_part_clip:organ:braided_beard|33.447"
+        ],
+        "c2_rc_race_deepforge_gold_dwarf": [
+          "bow_draw_twist|rigid_part_clip:organ:braided_beard|35.883"
         ]
       }
     },
@@ -2275,12 +2281,12 @@
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|46.96"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|rigid_part_clip:head|14.682",
+          "crouch_stealth|rigid_part_clip:head|15.134",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|44.917",
           "bow_draw_twist|rigid_part_clip:forearm.R|5.168"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|rigid_part_clip:head|10.501",
+          "crouch_stealth|rigid_part_clip:head|14.015",
           "jump_apex|rigid_part_clip:upperArm.R|6.538",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|47.23",
           "bow_draw_twist|rigid_part_clip:forearm.R|39.127"
@@ -2678,7 +2684,7 @@
       ],
       "fail": {
         "c2_rc_race_clockwork_rock_gnome": [
-          "bow_draw_twist|body_penetration:organ:long_ears|8.886"
+          "bow_draw_twist|body_penetration:organ:long_ears|7.259"
         ]
       }
     },
@@ -2689,14 +2695,13 @@
       ],
       "fail": {
         "c2_rc_race_astral_high_elf": [
-          "sprint_lean|rigid_part_clip:head|7.357",
-          "crouch_stealth|body_penetration:head|46.303",
+          "sprint_lean|rigid_part_clip:head|7.564",
+          "crouch_stealth|body_penetration:head|46.525",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|57.502",
           "bow_draw_twist|rigid_part_clip:hand.R|33.387"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|14.135",
-          "bow_draw_twist|body_penetration:organ:long_ears|10.861"
+          "bow_draw_twist|body_penetration:organ:long_ears|12.757"
         ],
         "c2_rc_race_diplomat_half_elf": [
           "sprint_lean|rigid_part_clip:head|7.123",
@@ -2705,7 +2710,7 @@
           "bow_draw_twist|rigid_part_clip:forearm.R|23.383"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|body_penetration:head|45.759",
+          "crouch_stealth|body_penetration:head|45.552",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|72.565",
           "bow_draw_twist|rigid_part_clip:forearm.R|40.694"
         ],
@@ -2738,14 +2743,15 @@
           "bow_draw_twist|rigid_part_clip:hand.R|20.518"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|body_penetration:head|46.303",
+          "crouch_stealth|body_penetration:head|46.525",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|37.306",
           "bow_draw_twist|rigid_part_clip:hand.R|23.54"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "bow_draw_twist|body_penetration:organ:long_ears|4.101",
-          "shield_block_brace|body_penetration:organ:long_ears|10.246",
-          "wind_gust_back|body_penetration:organ:long_ears|11.778"
+          "crouch_stealth|body_penetration:organ:long_ears|15.632",
+          "bow_draw_twist|body_penetration:organ:long_ears|6.082",
+          "shield_block_brace|body_penetration:organ:long_ears|10.794",
+          "wind_gust_back|body_penetration:organ:long_ears|7.154"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "crouch_stealth|rigid_part_clip:organ:braided_beard|20.182",
@@ -2771,7 +2777,7 @@
           "bow_draw_twist|rigid_part_clip:hand.R|7.804"
         ],
         "c2_rc_race_ironthorn_half_orc": [
-          "crouch_stealth|body_penetration:head|22.225",
+          "crouch_stealth|body_penetration:head|21.95",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.L|62.546",
           "bow_draw_twist|rigid_part_clip:forearm.R|39.667",
           "shield_block_brace|body_penetration:shin.R|8.958",
@@ -2824,10 +2830,8 @@
           "bow_draw_twist|rigid_part_clip:hand.R|29.368"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "crouch_stealth|body_penetration:organ:long_ears|6.589",
-          "bow_draw_twist|body_penetration:organ:long_ears|8.147",
-          "shield_block_brace|body_penetration:organ:long_ears|14.345",
-          "wind_gust_back|body_penetration:organ:long_ears|17.142"
+          "bow_draw_twist|body_penetration:organ:long_ears|4.991",
+          "wind_gust_back|body_penetration:organ:long_ears|15.101"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "sprint_lean|rigid_part_clip:organ:braided_beard|17.628",
@@ -2905,7 +2909,7 @@
       ],
       "fail": {
         "c2_rc_race_clockwork_rock_gnome": [
-          "bow_draw_twist|body_penetration:organ:long_ears|9.271"
+          "bow_draw_twist|body_penetration:organ:long_ears|8.977"
         ],
         "c2_rc_race_deepforge_gold_dwarf": [
           "bow_draw_twist|rigid_part_clip:hand.R|18.122"
@@ -2924,12 +2928,13 @@
           "bow_draw_twist|rigid_part_clip:hand.R|25.203"
         ],
         "c2_rc_race_astral_high_elf": [
-          "crouch_stealth|rigid_part_clip:head|21.745",
+          "crouch_stealth|rigid_part_clip:head|22.166",
           "two_hand_overhead_swing|rigid_part_clip:upperArm.R|32.56",
           "bow_draw_twist|rigid_part_clip:hand.R|33.387"
         ],
         "c2_rc_race_clockwork_rock_gnome": [
-          "bow_draw_twist|body_penetration:organ:long_ears|6.322"
+          "crouch_stealth|body_penetration:organ:long_ears|11.121",
+          "bow_draw_twist|body_penetration:organ:long_ears|5.99"
         ],
         "c2_rc_race_copperanvil_shield_dwarf": [
           "sprint_lean|body_penetration:foot.R|6.123",
@@ -3308,11 +3313,10 @@
       }
     },
     "c9_sig_cloak_copperanvil_scales": {
-      "verdict": "motion_verified_pass",
+      "verdict": "motion_partial_pass",
       "verified_races": [
         "c2_rc_race_astral_bladekin",
         "c2_rc_race_astral_high_elf",
-        "c2_rc_race_clockwork_rock_gnome",
         "c2_rc_race_copperanvil_shield_dwarf",
         "c2_rc_race_dawn_aasimar",
         "c2_rc_race_deepforge_gold_dwarf",
@@ -3325,7 +3329,11 @@
         "c2_rc_race_underdark_drow",
         "c2_rc_race_wood_elf"
       ],
-      "fail": {}
+      "fail": {
+        "c2_rc_race_clockwork_rock_gnome": [
+          "bow_draw_twist|body_penetration:organ:long_ears|5.62"
+        ]
+      }
     },
     "c9_sig_cloak_deepcrystal_explorer": {
       "verdict": "motion_clip_fail",

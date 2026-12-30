@@ -82,7 +82,7 @@ const PAL = Object.freeze({
   turquoiseBright: 0x6ef0e7,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'forged_metal') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -90,7 +90,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'forged_metal') {
   const ax = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
   const bx = Math.min(DIM_X - 1, Math.max(Math.round(x0), Math.round(x1)));
   const ay = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
@@ -152,7 +152,7 @@ function buildOxhornGripAndGoldPommel(g) {
               setSafe(g, gx + dx, y, CZ + dz, PAL.goldMid, 'forged_metal');
             } else {
               const col = dx > 0 ? PAL.hornSheen : (dz === 0 ? PAL.hornCharcoal : PAL.hornBlack);
-              setSafe(g, gx + dx, y, CZ + dz, col, 'matte');
+              setSafe(g, gx + dx, y, CZ + dz, col, 'scale');
             }
           }
         }

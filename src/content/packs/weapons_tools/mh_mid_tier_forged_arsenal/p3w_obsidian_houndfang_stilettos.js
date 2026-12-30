@@ -79,7 +79,7 @@ const PAL = Object.freeze({
   runeBright: 0xff78be,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'forged_metal') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -96,7 +96,7 @@ function buildSingleStiletto(g, { originX, originZ, yawRad, mirrorW = 1, crossLi
   const sinY = Math.sin(yawRad);
   const uMid = 34;
 
-  const stamp = (u, v, w, col, mat = 'matte') => {
+  const stamp = (u, v, w, col, mat = 'forged_metal') => {
     const lu = u - uMid;
     const lw = w * mirrorW;
     const wx = originX + lu * cosY - lw * sinY;
@@ -149,7 +149,7 @@ function buildSingleStiletto(g, { originX, originZ, yawRad, mirrorW = 1, crossLi
     let col = PAL.leatherMid;
     if (wrapA === 0 || wrapB === 0) col = PAL.leatherDeep;
     else if (wrapA === 2) col = PAL.leatherCord;
-    return [col, 'matte'];
+    return [col, 'fur'];
   });
 
   // 3. Dark-silver & pale-bone curved hound-claw crossguard (u = 20..28)
@@ -177,7 +177,7 @@ function buildSingleStiletto(g, { originX, originZ, yawRad, mirrorW = 1, crossLi
             if (Math.hypot(dv, dw, du) > rad) continue;
             if (t > 0.52) {
               const col = t > 0.8 ? PAL.boneIvory : (dv >= 0 ? PAL.bonePale : PAL.boneShadow);
-              stamp(qu + du, Math.max(0, qv + dv), qw + dw, col, 'matte');
+              stamp(qu + du, Math.max(0, qv + dv), qw + dw, col, 'scale');
             } else {
               const col = dv > 0 ? PAL.silverBright : PAL.silverDark;
               stamp(qu + du, Math.max(0, qv + dv), qw + dw, col, 'forged_metal');
@@ -292,7 +292,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

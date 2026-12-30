@@ -22,7 +22,7 @@
     "garments": 271,
     "hair": 16,
     "wearableBuilds": 287,
-    "authoredCells": 2168697,
+    "authoredCells": 2170449,
     "wearablesWithDeclaredSocketFit": 0,
     "schemaFailedWearables": 0,
     "matrixPairs": 4879,
@@ -11055,9 +11055,9 @@
         "method": "buildVisual(options)",
         "mode": "wearable",
         "cageId": "body_cage_8head_v1",
-        "voxelCount": 5325,
+        "voxelCount": 5703,
         "declaredSocketFit": false,
-        "descriptorSha256": "d54c46d3af7058c9d5c88b9a20384c9f38e5de1ce33cd232081681df0bbce326"
+        "descriptorSha256": "7351c6033be299f8bf84a12e342929ad5d340bfd53696f7c271d609f935b6a15"
       },
       "schema": {
         "status": "passed",
@@ -11069,7 +11069,7 @@
           "raceId": "c2_rc_race_morningstar_human",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -11188,7 +11188,7 @@
           "raceId": "c2_rc_race_steppe_nomad_human",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -11307,7 +11307,7 @@
           "raceId": "c2_rc_race_wood_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -11426,7 +11426,7 @@
           "raceId": "c2_rc_race_astral_high_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -11545,7 +11545,7 @@
           "raceId": "c2_rc_race_underdark_drow",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -11664,7 +11664,7 @@
           "raceId": "c2_rc_race_copperanvil_shield_dwarf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 38,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -11791,7 +11791,7 @@
           "raceId": "c2_rc_race_deepforge_gold_dwarf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 33,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -11918,7 +11918,7 @@
           "raceId": "c2_rc_race_rivervale_lightfoot_halfling",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -12042,7 +12042,7 @@
           "raceId": "c2_rc_race_clockwork_rock_gnome",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -12166,7 +12166,7 @@
           "raceId": "c2_rc_race_diplomat_half_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -12285,8 +12285,8 @@
           "raceId": "c2_rc_race_ironthorn_half_orc",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
-            "overlapCells": 637,
+            "sampleCount": 5703,
+            "overlapCells": 665,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -12412,7 +12412,7 @@
           "raceId": "c2_rc_race_dawn_aasimar",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -12532,7 +12532,7 @@
           "raceId": "c2_rc_race_cinder_tiefling",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 53,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -12583,8 +12583,8 @@
           "raceId": "c2_rc_race_ancient_dragonborn",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
-            "overlapCells": 961,
+            "sampleCount": 5703,
+            "overlapCells": 1030,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -12607,7 +12607,7 @@
             "reason": "organ_collision:tail_hem_vent",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 961,
+              "overlapCells": 1030,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -12634,8 +12634,8 @@
           "raceId": "c2_rc_race_frostspine_goliath",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
-            "overlapCells": 466,
+            "sampleCount": 5703,
+            "overlapCells": 474,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -12658,7 +12658,7 @@
             "reason": "excessive_distortion:chest:radial_x",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 466,
+              "overlapCells": 474,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -12684,7 +12684,7 @@
           "raceId": "c2_rc_race_astral_bladekin",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -12804,7 +12804,7 @@
           "raceId": "c2_rc_race_sporelight_myconid_kin",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5325,
+            "sampleCount": 5703,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -14159,9 +14159,9 @@
         "method": "buildVisual(options)",
         "mode": "wearable",
         "cageId": "body_cage_8head_v1",
-        "voxelCount": 5585,
+        "voxelCount": 6907,
         "declaredSocketFit": false,
-        "descriptorSha256": "ece3ad15901e2550cfdc2de9c86f94529dfd910674c6cd7683575bfdc4504d70"
+        "descriptorSha256": "f61b3523daefb573abf574d77275d47fbdc461f617eaf7241354e12a7e590483"
       },
       "schema": {
         "status": "passed",
@@ -14173,7 +14173,7 @@
           "raceId": "c2_rc_race_morningstar_human",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
+            "sampleCount": 6907,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -14236,7 +14236,7 @@
           "raceId": "c2_rc_race_steppe_nomad_human",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
+            "sampleCount": 6907,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -14299,7 +14299,7 @@
           "raceId": "c2_rc_race_wood_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
+            "sampleCount": 6907,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -14362,7 +14362,7 @@
           "raceId": "c2_rc_race_astral_high_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
+            "sampleCount": 6907,
             "overlapCells": 11,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -14433,7 +14433,7 @@
           "raceId": "c2_rc_race_underdark_drow",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
+            "sampleCount": 6907,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -14496,8 +14496,8 @@
           "raceId": "c2_rc_race_copperanvil_shield_dwarf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
-            "overlapCells": 104,
+            "sampleCount": 6907,
+            "overlapCells": 112,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -14567,8 +14567,8 @@
           "raceId": "c2_rc_race_deepforge_gold_dwarf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
-            "overlapCells": 91,
+            "sampleCount": 6907,
+            "overlapCells": 101,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -14638,7 +14638,7 @@
           "raceId": "c2_rc_race_rivervale_lightfoot_halfling",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
+            "sampleCount": 6907,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -14701,7 +14701,7 @@
           "raceId": "c2_rc_race_clockwork_rock_gnome",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
+            "sampleCount": 6907,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -14764,7 +14764,7 @@
           "raceId": "c2_rc_race_diplomat_half_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
+            "sampleCount": 6907,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -14827,8 +14827,8 @@
           "raceId": "c2_rc_race_ironthorn_half_orc",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
-            "overlapCells": 1709,
+            "sampleCount": 6907,
+            "overlapCells": 1876,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -14898,8 +14898,8 @@
           "raceId": "c2_rc_race_dawn_aasimar",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
-            "overlapCells": 150,
+            "sampleCount": 6907,
+            "overlapCells": 132,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -14969,20 +14969,20 @@
           "raceId": "c2_rc_race_cinder_tiefling",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
-            "overlapCells": 31,
+            "sampleCount": 6907,
+            "overlapCells": 58,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                0,
-                85,
-                -20
+                -1,
+                84,
+                -21
               ],
               "body": [
-                0,
-                85,
-                -20
+                -1,
+                84,
+                -21
               ]
             }
           },
@@ -14993,7 +14993,7 @@
             "reason": "organ_collision:tail_hem_vent",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 31,
+              "overlapCells": 58,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -15010,7 +15010,7 @@
               "organId": "c2_rc_race_cinder_tiefling_tail",
               "organKind": "tail",
               "bone": "pelvis",
-              "penetrationM": 0.00199,
+              "penetrationM": 0.00111,
               "requiredAccommodation": "tail_hem_vent",
               "intentionalExclusion": false
             }
@@ -15020,20 +15020,20 @@
           "raceId": "c2_rc_race_ancient_dragonborn",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
-            "overlapCells": 1830,
+            "sampleCount": 6907,
+            "overlapCells": 2062,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -3,
-                94,
-                -19
+                -1,
+                91,
+                -21
               ],
               "body": [
-                -3,
-                94,
-                -19
+                -1,
+                91,
+                -21
               ]
             }
           },
@@ -15044,7 +15044,7 @@
             "reason": "organ_collision:tail_hem_vent",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1830,
+              "overlapCells": 2062,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -15061,7 +15061,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_tail",
               "organKind": "tail",
               "bone": "pelvis",
-              "penetrationM": 0.00152,
+              "penetrationM": 0.00536,
               "requiredAccommodation": "tail_hem_vent",
               "intentionalExclusion": false
             }
@@ -15071,8 +15071,8 @@
           "raceId": "c2_rc_race_frostspine_goliath",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
-            "overlapCells": 1528,
+            "sampleCount": 6907,
+            "overlapCells": 1517,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -15095,7 +15095,7 @@
             "reason": "excessive_distortion:chest:radial_x",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1528,
+              "overlapCells": 1517,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -15121,8 +15121,8 @@
           "raceId": "c2_rc_race_astral_bladekin",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
-            "overlapCells": 196,
+            "sampleCount": 6907,
+            "overlapCells": 180,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -15192,7 +15192,7 @@
           "raceId": "c2_rc_race_sporelight_myconid_kin",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 5585,
+            "sampleCount": 6907,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -349986,9 +349986,9 @@
         "method": "buildVisual(options)",
         "mode": "wearable",
         "cageId": "body_cage_8head_v1",
-        "voxelCount": 14350,
+        "voxelCount": 14388,
         "declaredSocketFit": false,
-        "descriptorSha256": "818f0f239ece690121bfbd54d7ce1973831461573c487ccee31d56703b46cd69"
+        "descriptorSha256": "736b5f41df9f734a7fc2ca639af6e3725de5739582ed3061f12c51cc2cd35802"
       },
       "schema": {
         "status": "passed",
@@ -350000,7 +350000,7 @@
           "raceId": "c2_rc_race_morningstar_human",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
+            "sampleCount": 14388,
             "overlapCells": 229,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -350071,7 +350071,7 @@
           "raceId": "c2_rc_race_steppe_nomad_human",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
+            "sampleCount": 14388,
             "overlapCells": 180,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -350142,7 +350142,7 @@
           "raceId": "c2_rc_race_wood_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
+            "sampleCount": 14388,
             "overlapCells": 96,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -350213,7 +350213,7 @@
           "raceId": "c2_rc_race_astral_high_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
+            "sampleCount": 14388,
             "overlapCells": 255,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -350284,7 +350284,7 @@
           "raceId": "c2_rc_race_underdark_drow",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
+            "sampleCount": 14388,
             "overlapCells": 74,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -350355,7 +350355,7 @@
           "raceId": "c2_rc_race_copperanvil_shield_dwarf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
+            "sampleCount": 14388,
             "overlapCells": 85,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -350426,7 +350426,7 @@
           "raceId": "c2_rc_race_deepforge_gold_dwarf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
+            "sampleCount": 14388,
             "overlapCells": 13,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -350497,7 +350497,7 @@
           "raceId": "c2_rc_race_rivervale_lightfoot_halfling",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
+            "sampleCount": 14388,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -350564,7 +350564,7 @@
           "raceId": "c2_rc_race_clockwork_rock_gnome",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
+            "sampleCount": 14388,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -350631,7 +350631,7 @@
           "raceId": "c2_rc_race_diplomat_half_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
+            "sampleCount": 14388,
             "overlapCells": 173,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -350702,8 +350702,8 @@
           "raceId": "c2_rc_race_ironthorn_half_orc",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
-            "overlapCells": 2313,
+            "sampleCount": 14388,
+            "overlapCells": 2327,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -350773,8 +350773,8 @@
           "raceId": "c2_rc_race_dawn_aasimar",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
-            "overlapCells": 364,
+            "sampleCount": 14388,
+            "overlapCells": 377,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -350844,7 +350844,7 @@
           "raceId": "c2_rc_race_cinder_tiefling",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
+            "sampleCount": 14388,
             "overlapCells": 249,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -350895,8 +350895,8 @@
           "raceId": "c2_rc_race_ancient_dragonborn",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
-            "overlapCells": 2817,
+            "sampleCount": 14388,
+            "overlapCells": 2831,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -350919,7 +350919,7 @@
             "reason": "organ_collision:tail_hem_vent",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 2817,
+              "overlapCells": 2831,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -350946,8 +350946,8 @@
           "raceId": "c2_rc_race_frostspine_goliath",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
-            "overlapCells": 2460,
+            "sampleCount": 14388,
+            "overlapCells": 2474,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -350970,7 +350970,7 @@
             "reason": "excessive_distortion:chest:radial_x",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 2460,
+              "overlapCells": 2474,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -350996,8 +350996,8 @@
           "raceId": "c2_rc_race_astral_bladekin",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
-            "overlapCells": 332,
+            "sampleCount": 14388,
+            "overlapCells": 346,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -351067,7 +351067,7 @@
           "raceId": "c2_rc_race_sporelight_myconid_kin",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14350,
+            "sampleCount": 14388,
             "overlapCells": 278,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -351148,9 +351148,9 @@
         "method": "buildVisual(options)",
         "mode": "wearable",
         "cageId": "body_cage_8head_v1",
-        "voxelCount": 14656,
+        "voxelCount": 14670,
         "declaredSocketFit": false,
-        "descriptorSha256": "1834a17d626fdcab819f3c1efb86fe65a733cad036489e51fcbf1d759c5ee833"
+        "descriptorSha256": "3a960688886cd0e2ca3706eecd7e7716e9190fedd43ccf52d298a20371e84c77"
       },
       "schema": {
         "status": "passed",
@@ -351162,7 +351162,7 @@
           "raceId": "c2_rc_race_morningstar_human",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
+            "sampleCount": 14670,
             "overlapCells": 226,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -351233,7 +351233,7 @@
           "raceId": "c2_rc_race_steppe_nomad_human",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
+            "sampleCount": 14670,
             "overlapCells": 177,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -351304,7 +351304,7 @@
           "raceId": "c2_rc_race_wood_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
+            "sampleCount": 14670,
             "overlapCells": 96,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -351375,7 +351375,7 @@
           "raceId": "c2_rc_race_astral_high_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
+            "sampleCount": 14670,
             "overlapCells": 254,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -351446,7 +351446,7 @@
           "raceId": "c2_rc_race_underdark_drow",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
+            "sampleCount": 14670,
             "overlapCells": 74,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -351517,7 +351517,7 @@
           "raceId": "c2_rc_race_copperanvil_shield_dwarf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
+            "sampleCount": 14670,
             "overlapCells": 57,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -351588,7 +351588,7 @@
           "raceId": "c2_rc_race_deepforge_gold_dwarf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
+            "sampleCount": 14670,
             "overlapCells": 20,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -351659,7 +351659,7 @@
           "raceId": "c2_rc_race_rivervale_lightfoot_halfling",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
+            "sampleCount": 14670,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -351726,7 +351726,7 @@
           "raceId": "c2_rc_race_clockwork_rock_gnome",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
+            "sampleCount": 14670,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
@@ -351793,7 +351793,7 @@
           "raceId": "c2_rc_race_diplomat_half_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
+            "sampleCount": 14670,
             "overlapCells": 173,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -351864,8 +351864,8 @@
           "raceId": "c2_rc_race_ironthorn_half_orc",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
-            "overlapCells": 1913,
+            "sampleCount": 14670,
+            "overlapCells": 1927,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -351935,8 +351935,8 @@
           "raceId": "c2_rc_race_dawn_aasimar",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
-            "overlapCells": 324,
+            "sampleCount": 14670,
+            "overlapCells": 337,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -352006,7 +352006,7 @@
           "raceId": "c2_rc_race_cinder_tiefling",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
+            "sampleCount": 14670,
             "overlapCells": 260,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -352057,8 +352057,8 @@
           "raceId": "c2_rc_race_ancient_dragonborn",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
-            "overlapCells": 2563,
+            "sampleCount": 14670,
+            "overlapCells": 2577,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -352081,7 +352081,7 @@
             "reason": "organ_collision:tail_hem_vent",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 2563,
+              "overlapCells": 2577,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -352108,8 +352108,8 @@
           "raceId": "c2_rc_race_frostspine_goliath",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
-            "overlapCells": 2104,
+            "sampleCount": 14670,
+            "overlapCells": 2118,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -352132,7 +352132,7 @@
             "reason": "excessive_distortion:chest:radial_x",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 2104,
+              "overlapCells": 2118,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -352158,8 +352158,8 @@
           "raceId": "c2_rc_race_astral_bladekin",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
-            "overlapCells": 290,
+            "sampleCount": 14670,
+            "overlapCells": 304,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -352229,7 +352229,7 @@
           "raceId": "c2_rc_race_sporelight_myconid_kin",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 14656,
+            "sampleCount": 14670,
             "overlapCells": 254,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,

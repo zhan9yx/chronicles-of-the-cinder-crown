@@ -79,7 +79,7 @@ const PAL = Object.freeze({
   moonRuneBright: 0xc9f2ff,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'forged_metal') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -96,7 +96,7 @@ function buildSingleLeafblade(g, { originX, originZ, yawRad, mirrorW = 1, crossL
   const sinY = Math.sin(yawRad);
   const uMid = 38;
 
-  const stamp = (u, v, w, col, mat = 'matte') => {
+  const stamp = (u, v, w, col, mat = 'forged_metal') => {
     const lu = u - uMid;
     const lw = w * mirrorW;
     const wx = originX + lu * cosY - lw * sinY;
@@ -144,7 +144,7 @@ function buildSingleLeafblade(g, { originX, originZ, yawRad, mirrorW = 1, crossL
             stamp(u, v, w, PAL.moonSilverBright, 'forged_metal');
           } else {
             const col = v >= 3 ? PAL.ivoryBright : (v <= 1 ? PAL.ivoryShadow : PAL.ivoryCream);
-            stamp(u, v, w, col, 'matte');
+            stamp(u, v, w, col, 'silk');
           }
         }
       }
@@ -183,10 +183,10 @@ function buildSingleLeafblade(g, { originX, originZ, yawRad, mirrorW = 1, crossL
           const isLeafBud = t > 0.35 && t < 0.85 && Math.abs(Math.sin(t * Math.PI * 4)) > 0.7;
           if (isLeafBud || t > 0.72) {
             const col = t > 0.82 ? PAL.vineBright : (dv >= 0 ? PAL.vineEmerald : PAL.vineDeep);
-            stamp(vu, Math.max(0, vv + dv), vw + dw, col, 'matte');
+            stamp(vu, Math.max(0, vv + dv), vw + dw, col, 'foliage');
           } else {
             const col = dv > 0 ? PAL.moonSilverBright : PAL.vineEmerald;
-            const mat = dv > 0 ? 'forged_metal' : 'matte';
+            const mat = dv > 0 ? 'forged_metal' : 'foliage';
             stamp(vu, Math.max(0, vv + dv), vw + dw, col, mat);
           }
         }

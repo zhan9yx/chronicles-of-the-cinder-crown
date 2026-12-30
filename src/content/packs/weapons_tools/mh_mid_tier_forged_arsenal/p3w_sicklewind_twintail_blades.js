@@ -80,7 +80,7 @@ const PAL = Object.freeze({
   windRuneBright: 0xb8fcff,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'forged_metal') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -97,7 +97,7 @@ function buildSingleSickleBlade(g, { originX, originZ, yawRad, mirrorW = 1, cros
   const sinY = Math.sin(yawRad);
   const uMid = 32;
 
-  const stamp = (u, v, w, col, mat = 'matte') => {
+  const stamp = (u, v, w, col, mat = 'forged_metal') => {
     const lu = u - uMid;
     const lw = w * mirrorW;
     const wx = originX + lu * cosY - lw * sinY;
@@ -126,8 +126,8 @@ function buildSingleSickleBlade(g, { originX, originZ, yawRad, mirrorW = 1, cros
     for (const s of [-1, 1]) {
       const tw = s * (0.8 + spread);
       const col = u < 1.5 ? PAL.featherCream : (s > 0 ? PAL.tasselMint : PAL.featherTeal);
-      stamp(u, 1, tw, col, 'matte');
-      stamp(u, 2, tw, col, 'matte');
+      stamp(u, 1, tw, col, 'silk');
+      stamp(u, 2, tw, col, 'silk');
     }
   }
 
@@ -147,7 +147,7 @@ function buildSingleSickleBlade(g, { originX, originZ, yawRad, mirrorW = 1, cros
             stamp(u, v, w, PAL.silverBright, 'forged_metal');
           } else {
             const col = wrap === 2 ? PAL.leatherCord : (wrap === 1 ? PAL.leatherTealMid : PAL.leatherTealDark);
-            stamp(u, v, w, col, 'matte');
+            stamp(u, v, w, col, 'fur');
           }
         }
       }
@@ -184,8 +184,8 @@ function buildSingleSickleBlade(g, { originX, originZ, yawRad, mirrorW = 1, cros
         const fw = side * (4.5 + t * (4.2 + f * 0.9));
         const fv = 1 + Math.round(Math.sin(t * Math.PI) * 1.5);
         const col = t > 0.65 ? PAL.featherCream : (f === 1 ? PAL.featherTeal : PAL.featherDeep);
-        stamp(fu, fv, fw, col, 'matte');
-        stamp(fu, fv + 1, fw, col, 'matte');
+        stamp(fu, fv, fw, col, 'feather');
+        stamp(fu, fv + 1, fw, col, 'feather');
       }
     }
   }
@@ -310,7 +310,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -3476,15 +3476,29 @@ func _supplement_dense_interior_clutter(
 		for step_i: int in range(1, 9):
 			var frac: float = float(step_i) / 9.0
 			var north_pt := Vector3(lerpf(x0, x1, frac), y_low, z0)
+			var south_pt := Vector3(lerpf(x0, x1, frac), y_low, z1)
 			var west_pt := Vector3(x0, y_low, lerpf(z0, z1, frac))
 			var east_pt := Vector3(x1, y_low, lerpf(z0, z1, frac))
-			wall_slots.append({"pos": north_pt, "yaw": 0.0})
+			if poly_verts.is_empty() or _point_in_poly_xz(north_pt.x, north_pt.z, poly_verts):
+				wall_slots.append({"pos": north_pt, "yaw": 0.0})
 			if poly_verts.is_empty() or _point_in_poly_xz(west_pt.x, west_pt.z, poly_verts):
 				wall_slots.append({"pos": west_pt, "yaw": PI * 0.5})
 			if poly_verts.is_empty() or _point_in_poly_xz(east_pt.x, east_pt.z, poly_verts):
 				wall_slots.append({"pos": east_pt, "yaw": -PI * 0.5})
-			if eave_h >= 3.4:
-				wall_slots.append({"pos": Vector3(lerpf(x0, x1, frac), y_high, z0), "yaw": 0.0})
+			if absf(south_pt.x) >= 2.25 and (poly_verts.is_empty() or _point_in_poly_xz(south_pt.x, south_pt.z, poly_verts)):
+				wall_slots.append({"pos": south_pt, "yaw": PI})
+		if eave_h >= 3.4:
+			for step_hi: int in range(1, 9):
+				var frac_hi: float = (float(step_hi) - 0.5) / 8.0
+				var north_hi := Vector3(lerpf(x0, x1, frac_hi), y_high, z0)
+				var west_hi := Vector3(x0, y_high, lerpf(z0, z1, frac_hi))
+				var east_hi := Vector3(x1, y_high, lerpf(z0, z1, frac_hi))
+				if poly_verts.is_empty() or _point_in_poly_xz(north_hi.x, north_hi.z, poly_verts):
+					wall_slots.append({"pos": north_hi, "yaw": 0.0})
+				if poly_verts.is_empty() or _point_in_poly_xz(west_hi.x, west_hi.z, poly_verts):
+					wall_slots.append({"pos": west_hi, "yaw": PI * 0.5})
+				if poly_verts.is_empty() or _point_in_poly_xz(east_hi.x, east_hi.z, poly_verts):
+					wall_slots.append({"pos": east_hi, "yaw": -PI * 0.5})
 		for wi: int in range(wall_slots.size()):
 			if placements.size() >= min_target:
 				break
@@ -3497,7 +3511,7 @@ func _supplement_dense_interior_clutter(
 			for ep: Dictionary in placements:
 				if bool(ep.get("is_wall_decor", false)):
 					var epos: Vector3 = ep.get("position", Vector3.ZERO) as Vector3
-					if epos.distance_to(wpos2) < 0.85:
+					if epos.distance_to(wpos2) < 0.72:
 						near_wall_decor = true
 						break
 			if near_wall_decor:
