@@ -2089,14 +2089,15 @@ fn compute_semantic_weights(
         + (regional_macro_rad / FRAC_PI_2) * 42.0;
     let snow_slope_hold =
         1.0 - smoothstep_f32(36.0_f32.to_radians(), 54.0_f32.to_radians(), regional_macro_rad);
-    let basalt_snow_resist = if outer_biome_active
-        && (lithology == LithologyId::Basalt || atlas_basalt_w >= 0.35)
+    let basalt_snow_resist = if lithology == LithologyId::Basalt
+        || (outer_biome_active && atlas_basalt_w >= 0.35)
     {
         0.0
     } else {
         1.0
     };
-    let natural_alpine_snow = smoothstep_f32(eff_snowline - 18.0, eff_snowline + 26.0, y_m)
+    let snow_top_offset = if outer_biome_active { 26.0 } else { 32.0 };
+    let natural_alpine_snow = smoothstep_f32(eff_snowline - 18.0, eff_snowline + snow_top_offset, y_m)
         * snow_slope_hold
         * smoothstep_f32(0.35, 0.72, face_up)
         * basalt_snow_resist;
@@ -2185,7 +2186,7 @@ fn compute_semantic_weights(
         let treeline_fade = if outer_biome_active {
             1.0 - smoothstep_f32(138.0, cfg.alpine_snowline_m, y_m)
         } else {
-            1.0 - smoothstep_f32(150.0, 235.0, y_m)
+            1.0 - smoothstep_f32(138.0, 195.0, y_m)
         };
         let steep_gate = (1.0 - cliff_zone_strip).powf(1.35);
         let soil_gate = smoothstep_f32(0.04, 0.26, soil_depth_m);

@@ -721,7 +721,7 @@ static func evaluate_multibiome_ground_signature(
 	var meso_n: float = lerpf(shared_fold, _gnd_noise2(Vector2(world_pos.x * 0.145 - 23.7, world_pos.z * 0.145 + 11.4)), micro_lod)
 	var is_volcanic: bool = (lith_id == 1)
 	var is_terracotta: bool = (lith_id == 4)
-	var is_marsh: bool = (not is_volcanic and not is_terracotta and world_pos.y < 65.0 and lith_id == 5 and eff_wet >= 0.56)
+	var is_marsh: bool = (lith_id == 5 and eff_wet >= 0.64 and world_pos.y < 65.0)
 	var north_aspect: float = clampf(-up_n.z, 0.0, 1.0)
 	var eff_snowline: float = alpine_snowline_m - north_aspect * 24.0 + clampf(macro_slope, 0.0, 1.0) * 34.0 + (shared_fold - 0.5) * 14.0
 	var alt_snow: float = _smoothstep_f(eff_snowline - 18.0, eff_snowline + 24.0, world_pos.y)

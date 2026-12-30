@@ -390,6 +390,13 @@ float alpha1_rot_grad_noise(vec2 p, vec2 seed_ofs) {
 	return clamp(mix(mix(d0, d1, u.x), mix(d2, d3, u.x), u.y) * 0.72 + 0.5, 0.0, 1.0);
 }
 
+bool epsilon1_is_marsh_ground(int lith_id, float wetness_in, float world_y) {
+	// Unified Mistfen marsh predicate matching Rust `surface.rs` & `round4-cpu.cpp` 1:1:
+	// LithologyId::Alluvium (5), wetness >= 0.64, lowland elevation < 65m.
+	// Preserves temperate wet riverbanks & BirchSunlitGrove (wet=0.58) without marshifying them.
+	return (lith_id == 5) && (wetness_in >= 0.64) && (world_y < 65.0);
+}
+
 void alpha1_eval_stochastic_biome_breakup(
 	vec3 wpos,
 	vec3 wn,
@@ -435,8 +442,7 @@ void alpha1_eval_stochastic_biome_breakup(
 	// Canonical LithologyId codes (rust/seed_core/src/relief/types.rs): 1=Basalt, 4=Sandstone, 5=Alluvium
 	bool is_volcanic = (lith_id == 1);
 	bool is_terracotta = (lith_id == 4);
-	bool is_marsh = (!is_volcanic && !is_terracotta) && (wpos.y < 65.0)
-		&& ((lith_id == 5 && wetness_in >= 0.56) || ((is_soil || is_duff) && wetness_in >= 0.62));
+	bool is_marsh = epsilon1_is_marsh_ground(lith_id, wetness_in, wpos.y);
 	bool is_alpine_snow_zone = (!is_volcanic) && (wpos.y >= alpine_snowline_m - 14.0);
 	bool suppress_temperate_grass = (is_volcanic || is_terracotta || is_marsh || is_alpine_snow_zone);
 	float up_w = smoothstep(0.50, 0.86, wn.y);
@@ -616,7 +622,7 @@ void alpha1_suppress_gentle_slope_contour_dashes(
 	// stripes or dark square grass step seams appear. Beyond 65m reuses shared_fold_3d (0 extra noise taps).
 	bool is_volc_r = (lith_id == 1);
 	bool is_terra_r = (lith_id == 4);
-	bool is_marsh_r = (!is_volc_r && !is_terra_r && wpos.y < 65.0 && lith_id == 5 && wetness_in >= 0.56);
+	bool is_marsh_r = epsilon1_is_marsh_ground(lith_id, wetness_in, wpos.y);
 	bool is_alpine_r = (!is_volc_r && wpos.y >= alpine_snowline_m - 12.0);
 	vec3 reg_fol = seed_regional_foliage_tint_linear(regional_style_preset);
 	float macro_p = shared_fold_3d;
@@ -854,7 +860,7 @@ void alpha1_apply_v1_lush_turf_parity(
 	// and alpine snowfields (y >= alpine_snowline_m - 18m) MUST NEVER receive emerald summer tint!
 	bool is_volc = (lith_id == 1);
 	bool is_terra = (lith_id == 4);
-	bool is_marsh = (!is_volc && !is_terra && wpos.y < 65.0 && lith_id == 5 && wetness_in >= 0.56);
+	bool is_marsh = epsilon1_is_marsh_ground(lith_id, wetness_in, wpos.y);
 	bool is_alpine = (!is_volc && wpos.y >= alpine_snowline_m - 18.0);
 	if (is_volc || is_terra || is_marsh || is_alpine) {
 		return;
@@ -920,9 +926,7 @@ void epsilon1_eval_multibiome_ground_and_snow(
 ) {
 	bool is_volcanic = (lith_id == 1);
 	bool is_terracotta = (lith_id == 4);
-	bool is_marsh = (!is_volcanic && !is_terracotta) && (wpos.y < 65.0)
-		&& ((lith_id == 5 && wetness_in >= 0.56)
-			|| ((pri_kit == SEED_SA_KIT_NATURAL_SOIL || pri_kit == SEED_SA_KIT_NATURAL_FOREST_DUFF) && wetness_in >= 0.62));
+	bool is_marsh = epsilon1_is_marsh_ground(lith_id, wetness_in, wpos.y);
 	float eff_slope = clamp(macro_slope, 0.0, 1.0);
 	float north_aspect = clamp(-wn.z, 0.0, 1.0);
 	float eff_snowline = alpine_snowline_m - north_aspect * 24.0 + eff_slope * 34.0 + (shared_fold_3d - 0.5) * 14.0;
@@ -1204,7 +1208,7 @@ void alpha1_eval_rural_track_microvoxel(
 	// arid terracotta canyons, volcanic basalt gorges, or soggy mistfen marshes!
 	bool is_volc_track = (lith_id == 1);
 	bool is_terra_track = (lith_id == 4);
-	bool is_marsh_track = (!is_volc_track && !is_terra_track && wpos.y < 65.0 && lith_id == 5 && wetness_in >= 0.56);
+	bool is_marsh_track = epsilon1_is_marsh_ground(lith_id, wetness_in, wpos.y);
 	float alpine_frost_w = smoothstep(alpine_snowline_m - 18.0, alpine_snowline_m + 10.0, wpos.y)
 		* (is_volc_track ? 0.0 : 1.0);
 
@@ -1614,7 +1618,7 @@ void fragment() {
 		final_clearcoat_rough = v1_res.clearcoat_roughness;
 		int v1_pri_k = int(floor(v1_kits.x + 0.5));
 		int v1_sec_k = int(floor(v1_kits.y + 0.5));
-		bool is_v1_alpine_snow = (v1_lith_id != 1) && (v_world_pos.y >= alpine_snowline_m - 18.0) && (v1_sem_w.w > 0.15) && (v1_soil_depth > 0.12);
+		bool is_v1_alpine_snow = (v1_lith_id != 1) && (v_world_pos.y >= alpine_snowline_m - 26.0) && (v1_sem_w.w > 0.18) && (v1_soil_depth > 0.08);
 		float v1_shared_fold = value_noise(v_world_pos.xz * 0.028 + vec2(v_world_pos.y * 0.019, -v_world_pos.y * 0.015) + vec2(13.7, -21.4));
 		if (v1_pri_k <= 5 || is_v1_alpine_snow) {
 			int v1_eff_pri = is_v1_alpine_snow ? SEED_SA_KIT_NATURAL_MEADOW : v1_pri_k;

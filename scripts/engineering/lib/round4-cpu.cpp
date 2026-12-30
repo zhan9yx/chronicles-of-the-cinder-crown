@@ -2045,6 +2045,11 @@ inline float alpha1RotGradNoiseCpu(float x, float z, float ox, float oz) {
     return sat(mixF(mixF(d0, d1, ux), mixF(d2, d3, ux), uz) * 0.72f + 0.5f);
 }
 
+inline bool epsilon1IsMarshGroundCpu(int lith_id, float wetness_in, float world_y) {
+    // Unified Mistfen marsh predicate matching Rust `surface.rs` & GLSL `epsilon1_is_marsh_ground` 1:1
+    return (lith_id == 5) && (wetness_in >= 0.64f) && (world_y < 65.0f);
+}
+
 inline void alpha1ApplyStochasticGroundCraftCpu(
     V world_pos,
     V wn,
@@ -2081,8 +2086,7 @@ inline void alpha1ApplyStochasticGroundCraftCpu(
     // Canonical LithologyId codes (rust/seed_core/src/relief/types.rs): 1=Basalt, 4=Sandstone, 5=Alluvium
     bool is_volcanic = (lith_id == 1);
     bool is_terracotta = (lith_id == 4);
-    bool is_marsh = (!is_volcanic && !is_terracotta) && (world_pos.y < 65.0f)
-        && ((lith_id == 5 && terrain_wetness >= 0.56f) || ((is_soil || is_duff) && terrain_wetness >= 0.62f));
+    bool is_marsh = epsilon1IsMarshGroundCpu(lith_id, terrain_wetness, world_pos.y);
     bool is_alpine_snow_zone = (!is_volcanic) && (world_pos.y >= 164.0f);
     bool suppress_temperate_grass = (is_volcanic || is_terracotta || is_marsh || is_alpine_snow_zone);
     float up_w = smoothstepF(0.50f, 0.86f, wn.y);
@@ -2222,9 +2226,7 @@ inline void epsilon1ApplyMultibiomeGroundAndSnowCpu(
     float micro_lod = 1.0f - smoothstepF(42.0f, 65.0f, cam_dist);
     bool is_volcanic = (lith_id == 1);
     bool is_terracotta = (lith_id == 4);
-    bool is_marsh = (!is_volcanic && !is_terracotta) && (world_pos.y < 65.0f)
-        && ((lith_id == 5 && terrain_wetness >= 0.56f)
-            || ((pri_layer == 1 || pri_layer == 4) && terrain_wetness >= 0.62f));
+    bool is_marsh = epsilon1IsMarshGroundCpu(lith_id, terrain_wetness, world_pos.y);
     float eff_slope = sat(macro_slope);
     float north_aspect = sat(-wn.z);
     float eff_snowline = kAlpineSnowlineM - north_aspect * 24.0f + eff_slope * 34.0f + (shared_fold_3d - 0.5f) * 14.0f;
@@ -2465,7 +2467,7 @@ inline void alpha1ApplyRuralTrackMicrovoxelCpu(
 
     bool is_volc_track = (lith_id == 1);
     bool is_terra_track = (lith_id == 4);
-    bool is_marsh_track = (!is_volc_track && !is_terra_track && world_pos.y < 65.0f && lith_id == 5 && terrain_wetness >= 0.56f);
+    bool is_marsh_track = epsilon1IsMarshGroundCpu(lith_id, terrain_wetness, world_pos.y);
     float alpine_frost_w = smoothstepF(160.0f, 188.0f, world_pos.y) * (is_volc_track ? 0.0f : 1.0f);
 
     V dusty_gravel = srgbToLinearV({0.52f, 0.45f, 0.35f}) * mixF(0.86f, 1.14f, macro_soil);
@@ -4758,7 +4760,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
             int lith_id = clamp(int(floorf(c0.x * 7.0f + 0.5f)), 0, 7);
             // Carbon Patch 10: Global RETAINING_MASONRY (`wn.y < 0.56 && pri_k == 7`) -> Kit 6 / Kit 12
             // everywhere, with zero hardcoded Greyharbor bounding box and zero synthesized arch painting.
-            bool is_v1_alpine_snow = (world_pos.y >= 152.0f && sat(c0.w) > 0.08f && sat(c1.w) > 0.18f && lith_id != 1);
+            bool is_v1_alpine_snow = (lith_id != 1) && (world_pos.y >= 152.0f) && (sat(c1.w) > 0.18f) && (sat(c0.w) > 0.08f);
             bool steep_retaining_wall = (wn.y < 0.56f) && !is_v1_alpine_snow
                 && (pri_k == seed_worldgen_tuning::kGroundRetainingMasonryPriorityKit);
             // Only rewrite risers to root loam on genuine wet shoreline/riverbank cuts;
@@ -4798,7 +4800,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                 surf.ao = max(surf.ao, 0.84f);
             } else {
                 bool v1_non_temperate = (lith_id == 1) || (lith_id == 4)
-                    || (lith_id == 5 && sat(c0.y) >= 0.56f && world_pos.y < 65.0f)
+                    || epsilon1IsMarshGroundCpu(lith_id, sat(c0.y), world_pos.y)
                     || (world_pos.y >= 160.0f && lith_id != 1);
                 float soft_tint_gate = 1.0f - surf.steep_rock_w;
                 // Do not mix baked beige/brown riser vertex colors onto draped green turf risers or alpine snow!

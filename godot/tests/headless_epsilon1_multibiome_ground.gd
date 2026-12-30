@@ -131,7 +131,9 @@ func _verify_terrain_shader_spirv_and_multibiome_spine() -> void:
 	_check(eps_idx > 0 and eps_gate > eps_idx and eps_rot > eps_gate, "epsilon1_eval_multibiome_ground_and_snow gates fine noise strictly inside cam_dist < 65m")
 	_check(clean.contains("dune_sculpt") and clean.contains("sast_slope_v"), "shader computes asymmetric wind-sculpted snow sastrugi relief")
 	_check(clean.contains("float alpine_frost_w = smoothstep(alpine_snowline_m - 18.0, alpine_snowline_m + 10.0, wpos.y)"), "rural track shader suppresses summer grass above alpine snowline")
-	_check(clean.contains("bool is_v1_alpine_snow"), "V1 terrain path routes alpine snow tiles to natural snow sastrugi instead of cobble")
+	_check(clean.contains("bool epsilon1_is_marsh_ground(int lith_id, float wetness_in, float world_y)"), "shader centralizes unified Mistfen marsh predicate (lith=5, wet>=0.64, y<65m)")
+	_check(clean.contains("(lith_id == 5) && (wetness_in >= 0.64) && (world_y < 65.0)"), "shader marsh predicate matches Rust surface.rs 0.64 wetness threshold")
+	_check(clean.contains("bool is_v1_alpine_snow = (v1_lith_id != 1) && (v_world_pos.y >= alpine_snowline_m - 26.0) && (v1_sem_w.w > 0.18) && (v1_soil_depth > 0.08);"), "V1 terrain path routes alpine snow tiles with 1:1 V2 thresholds (152m/0.18/0.08)")
 
 
 func _verify_round4_cpu_parity() -> void:
@@ -144,7 +146,8 @@ func _verify_round4_cpu_parity() -> void:
 	_check(src.contains("bool is_volcanic = (lith_id == 1);"), "round4-cpu.cpp maps volcanic basalt to canonical LithologyId 1")
 	_check(src.contains("bool is_terracotta = (lith_id == 4);"), "round4-cpu.cpp maps terracotta sandstone to canonical LithologyId 4")
 	_check(src.contains("float alpine_frost_w = smoothstepF(160.0f, 188.0f, world_pos.y)"), "round4-cpu.cpp suppresses rural track summer grass above alpine snowline")
-	_check(src.contains("bool is_v1_alpine_snow"), "round4-cpu.cpp routes V1 alpine snow tiles to natural snow sastrugi")
+	_check(src.contains("inline bool epsilon1IsMarshGroundCpu(int lith_id, float wetness_in, float world_y)"), "round4-cpu.cpp centralizes unified Mistfen marsh predicate 1:1 with GLSL")
+	_check(src.contains("bool is_v1_alpine_snow = (lith_id != 1) && (world_pos.y >= 152.0f) && (sat(c1.w) > 0.18f) && (sat(c0.w) > 0.08f);"), "round4-cpu.cpp routes V1 alpine snow tiles with 1:1 thresholds matching GLSL")
 	_check(not src.contains("smoothstepF(0.34f, 0.10f,"), "round4-cpu.cpp has zero inverted smoothstepF(0.34, 0.10)")
 	var eps_cpp_idx: int = src.find("inline void epsilon1ApplyMultibiomeGroundAndSnowCpu(")
 	var eps_cpp_gate: int = src.find("if (cam_dist < 65.0f && micro_lod > 0.001f)", eps_cpp_idx)
@@ -237,6 +240,11 @@ func _verify_distinct_non_emerald_signatures_and_snow_sastrugi() -> void:
 	_check(not marsh_any_emerald, "Mistfen marsh sweep produces ZERO bright emerald lawn samples")
 	_check(marsh_max_r >= 0.78 and marsh_min_r <= 0.42 and (marsh_max_r - marsh_min_r) >= 0.40,
 		"Mistfen marsh exhibits strong dry peat vs wet glistening mire roughness contrast (min=%.2f max=%.2f)" % [marsh_min_r, marsh_max_r])
+	# Temperate wet riverbank / BirchSunlitGrove (y=56m, wet=0.58, Alluvium) must NOT marshify!
+	var birch_wet: Dictionary = GROUND_BINDING_SCRIPT.evaluate_multibiome_ground_signature(
+		"marsh_fen", Vector3(240.0, 56.0, -320.0), Vector3.UP, 0.58, 0.12, 20.0
+	)
+	_check(float(birch_wet.get("mire_mask", 1.0)) == 0.0, "Temperate wet riverbank (wet=0.58, Alluvium) does NOT trigger marshification")
 
 	# 4. Alpine Snow at town_white_horn (-3150, 264, -10500): high-albedo winter snow, cool-blue trough shadow,
 	#    sculpted sastrugi relief (< 65m) that gates off > 65m, dark slate on steep ridges, ZERO summer grass!
