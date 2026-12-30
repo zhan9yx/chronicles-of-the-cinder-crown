@@ -2336,6 +2336,8 @@ func notify_world_disturbance(
 		var st: Dictionary = _npc_states[id]
 		if bool(st.get("population", false)):
 			continue
+		if not bool(st.get("is_guard", false)) and str(st.get("activity", "")) == "sleep":
+			continue
 		var pos: Vector3 = st.pos
 		if pos.distance_squared_to(world_pos) > r_sq:
 			continue

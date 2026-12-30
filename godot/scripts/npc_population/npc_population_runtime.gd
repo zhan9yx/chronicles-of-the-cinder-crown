@@ -34,6 +34,7 @@ const DISTURB_CIVILIAN_FLEE := 1
 const DISTURB_CIVILIAN_COWER := 2
 const DISTURB_GUARD_CONVERGE := 3
 const DISTURB_GUARD_ENGAGE := 4
+const DISTURB_FLEE_HYSTERESIS_M := 16.0
 const DISTURB_NAMES: Array[String] = ["", "civilian_flee", "civilian_cower", "guard_converge", "guard_engage"]
 
 signal tier_changed(npc_id: String, sim_tier: int, vis_tier: int)
@@ -256,11 +257,13 @@ func notify_world_disturbance(
 		clean_kind = "combat"
 	var safe_r: float = clampf(radius_m, 4.0, 250.0)
 	var safe_dur: float = clampf(duration_s, 1.0, 180.0)
+	var exit_r: float = safe_r + DISTURB_FLEE_HYSTERESIS_M
 	var rec := {
 		"pos": world_pos,
 		"kind": clean_kind,
 		"radius_m": safe_r,
 		"radius_sq": safe_r * safe_r,
+		"exit_radius_sq": exit_r * exit_r,
 		"expires_at_s": _sim_clock_s + safe_dur,
 	}
 	_disturbances.append(rec)
@@ -342,18 +345,22 @@ func _evaluate_disturbances() -> Dictionary:
 	var hours := world_hours
 	var offsets := registry.schedule_offset_h
 	for i: int in n:
+		var prev_st := _disturb_state[i]
 		var state := DISTURB_NONE
 		var is_guard := rk[i] == Schedule.RoleKind.GUARD
-		var base_pos := _pos[i] if _sim[i] != Tier.Sim.ABSTRACT else _fast_schedule_position(i, fposmod(hours + offsets[i], 24.0))
-		var indoors := (not is_guard) and _fast_is_indoors(rk[i], i, fposmod(hours + offsets[i], 24.0))
+		var local_h := fposmod(hours + offsets[i], 24.0)
+		var base_pos := _pos[i] if _sim[i] != Tier.Sim.ABSTRACT else _fast_schedule_position(i, local_h)
+		var indoors := (not is_guard) and _fast_is_indoors(rk[i], i, local_h)
 		if not indoors:
 			var best_d_sq := INF
 			var hit_r_sq := 0.0
+			var was_fleeing := (not is_guard) and (prev_st == DISTURB_CIVILIAN_FLEE or prev_st == DISTURB_CIVILIAN_COWER)
 			for d: Dictionary in _disturbances:
 				var d_sq := base_pos.distance_squared_to(d.pos)
-				if d_sq <= float(d.radius_sq) and d_sq < best_d_sq:
+				var limit_sq := float(d.exit_radius_sq) if was_fleeing else float(d.radius_sq)
+				if d_sq <= limit_sq and d_sq < best_d_sq:
 					best_d_sq = d_sq
-					hit_r_sq = float(d.radius_sq)
+					hit_r_sq = limit_sq
 			if hit_r_sq > 0.0:
 				if is_guard:
 					state = DISTURB_GUARD_ENGAGE if best_d_sq <= 36.0 else DISTURB_GUARD_CONVERGE
@@ -382,9 +389,11 @@ func _disturbance_target_for(i: int, base_pos: Vector3) -> Vector3:
 		return base_pos
 	var best_d: Dictionary = {}
 	var best_d_sq := INF
+	var use_exit := (st == DISTURB_CIVILIAN_FLEE or st == DISTURB_CIVILIAN_COWER)
 	for d: Dictionary in _disturbances:
 		var d_sq := base_pos.distance_squared_to(d.pos)
-		if d_sq <= float(d.radius_sq) and d_sq < best_d_sq:
+		var limit_sq := float(d.exit_radius_sq) if use_exit else float(d.radius_sq)
+		if d_sq <= limit_sq and d_sq < best_d_sq:
 			best_d_sq = d_sq
 			best_d = d
 	if best_d.is_empty():
@@ -479,15 +488,30 @@ func _fast_is_indoors(rk: int, i: int, h: float) -> bool:
 
 ## Zero-allocation fast position evaluator matching Schedule.living_position_at().
 func _fast_schedule_position(i: int, h: float) -> Vector3:
-	var rk := registry.role_kind[i]
-	var home_p := registry.home[i]
+	return _fast_schedule_position_arrays(
+		i, registry.role_kind[i], h, _is_wet,
+		registry.home, registry.work, registry.shelter, registry.tavern
+	)
+
+
+func _fast_schedule_position_arrays(
+	i: int,
+	rk: int,
+	h: float,
+	wet_flag: bool,
+	homes: PackedVector3Array,
+	works: PackedVector3Array,
+	shelters: PackedVector3Array,
+	taverns: PackedVector3Array
+) -> Vector3:
+	var home_p := homes[i]
 	if _fast_is_indoors(rk, i, h):
 		return home_p
 	var swirl := float(i % 97) * 0.37
-	if _is_wet and rk != Schedule.RoleKind.GUARD:
+	if wet_flag and rk != Schedule.RoleKind.GUARD:
 		var sa := swirl * 1.3
-		return registry.shelter[i] + Vector3(cos(sa), 0.0, sin(sa)) * 1.35
-	var work_p := registry.work[i]
+		return shelters[i] + Vector3(cos(sa), 0.0, sin(sa)) * 1.35
+	var work_p := works[i]
 	if h >= Schedule.DAWN_START_H and h < Schedule.DAYTIME_START_H:
 		var t := (h - Schedule.DAWN_START_H) / (Schedule.DAYTIME_START_H - Schedule.DAWN_START_H)
 		t = t * t * (3.0 - 2.0 * t)
@@ -510,7 +534,7 @@ func _fast_schedule_position(i: int, h: float) -> Vector3:
 			return pe + Vector3(cos(ea), 0.0, sin(ea)) * Schedule.ELDER_STROLL_RADIUS_M
 		if rk == Schedule.RoleKind.TRAVELER:
 			var ping := 0.5 - 0.5 * cos((h - Schedule.DAYTIME_START_H) * 1.15 + swirl)
-			return home_p.lerp(registry.tavern[i], ping)
+			return home_p.lerp(taverns[i], ping)
 		if rk == Schedule.RoleKind.MERCHANT:
 			var ma := h * 1.2 + swirl
 			return work_p + Vector3(cos(ma), 0.0, sin(ma)) * 0.9
@@ -520,7 +544,7 @@ func _fast_schedule_position(i: int, h: float) -> Vector3:
 		if rk == Schedule.RoleKind.GUARD:
 			var ea_g := h * 2.1 + swirl
 			return work_p + Vector3(cos(ea_g) * Schedule.GUARD_PATROL_RADIUS_M, 0.0, sin(ea_g) * (Schedule.GUARD_PATROL_RADIUS_M * 0.72))
-		var tav_p := registry.tavern[i]
+		var tav_p := taverns[i]
 		if h >= Schedule.NIGHT_START_H - 0.5 and not ((rk == Schedule.RoleKind.TAVERN_PATRON) or ((rk == Schedule.RoleKind.CIVILIAN or rk == Schedule.RoleKind.TRAVELER or rk == Schedule.RoleKind.MERCHANT) and (i % 11 == 0))):
 			var rt := clampf((h - (Schedule.NIGHT_START_H - 0.5)) / 0.5, 0.0, 1.0)
 			rt = rt * rt * (3.0 - 2.0 * rt)
@@ -537,7 +561,7 @@ func _fast_schedule_position(i: int, h: float) -> Vector3:
 		return work_p + Vector3(cos(na) * Schedule.GUARD_PATROL_RADIUS_M, 0.0, sin(na) * (Schedule.GUARD_PATROL_RADIUS_M * 0.72))
 	if rk == Schedule.RoleKind.TAVERN_PATRON or ((rk == Schedule.RoleKind.CIVILIAN or rk == Schedule.RoleKind.TRAVELER or rk == Schedule.RoleKind.MERCHANT) and (i % 11 == 0)):
 		var ta := h * 0.65 + swirl
-		return registry.tavern[i] + Vector3(cos(ta), 0.0, sin(ta)) * 2.8
+		return taverns[i] + Vector3(cos(ta), 0.0, sin(ta)) * 2.8
 	return home_p
 
 
@@ -620,21 +644,31 @@ func classify(player_pos: Vector3) -> void:
 	var impostor_m_sq := impostor_m * impostor_m
 	var impostor_out_sq := impostor_out * impostor_out
 	var max_active_sq := maxf(medium_out_sq, impostor_out_sq)
-	var hours := world_hours
+	var hours := fposmod(world_hours, 24.0)
 	var offsets := registry.schedule_offset_h
 	var rk_arr := registry.role_kind
 	var ids_arr := registry.ids
+	var homes := registry.home
+	var works := registry.work
+	var shelters := registry.shelter
+	var taverns := registry.tavern
+	var wet_flag := _is_wet
 	for i: int in n:
 		var sim := _sim[i]
-		var local_h := fposmod(hours + offsets[i], 24.0)
-		var indoors := false if custom_sched else _fast_is_indoors(rk_arr[i], i, local_h)
+		var local_h := hours + offsets[i]
+		if local_h < 0.0:
+			local_h += 24.0
+		elif local_h >= 24.0:
+			local_h -= 24.0
+		var rk := rk_arr[i]
+		var indoors := false if custom_sched else _fast_is_indoors(rk, i, local_h)
 		var d_st := _disturb_state[i] if has_disturb else DISTURB_NONE
 		if d_st != DISTURB_NONE:
 			indoors = false
 		_indoors[i] = 1 if indoors else 0
 		var focused := has_focus and _focus.has(ids_arr[i])
 		if indoors and not focused:
-			_at[i] = registry.home[i]
+			_at[i] = homes[i]
 			_dist[i] = 1.0e6
 			_next_sim[i] = Tier.Sim.ABSTRACT
 			continue
@@ -644,7 +678,7 @@ func classify(player_pos: Vector3) -> void:
 		elif custom_sched:
 			at = authoritative_position(i)
 		else:
-			at = _fast_schedule_position(i, local_h)
+			at = _fast_schedule_position_arrays(i, rk, local_h, wet_flag, homes, works, shelters, taverns)
 			if d_st != DISTURB_NONE:
 				at = _disturbance_target_for(i, at)
 		_at[i] = at
@@ -983,6 +1017,9 @@ func _apply_demographic_presentation(i: int, handle: Dictionary) -> void:
 			var h_var: String = str(FitterV7.V7_HAIR_VARIANT_BY_TIER.get(hair_tier, "hair.default"))
 			var hidden_regs: Array = ["scalp_crown", "scalp_sides"] if hair_tier in ["HOOD_COWL", "FULL_HELM"] else (["scalp_crown"] if hair_tier == "BRIMMED_HAT" else [])
 			rig.apply_hair_coexistence(h_var, hw_id, hidden_regs)
+		else:
+			rig.apply_hair_coexistence("hair.default", "", [])
+		_v7_hood_state_by_id[registry.ids[i]] = false
 	var root: Node3D = handle.get("root", null) as Node3D
 	if root != null and is_instance_valid(root):
 		root.set_meta("v7_style_id", V7_STYLE_ID)
@@ -1022,6 +1059,7 @@ func _detach_v7_crowd_head(handle: Dictionary) -> void:
 	if rig != null and is_instance_valid(rig):
 		for slot_s: String in ["face", "hair", "beard", "brow", "ears", "eye_patch", "nose_patch", "mouth_patch", "mark_patch", "face_accessory", "species_crest"]:
 			rig.detach_modular_part(slot_s, true)
+		rig.apply_hair_coexistence("hair.default", "", [])
 	var body_node: Node3D = handle.get("body", null) as Node3D
 	if body_node != null and is_instance_valid(body_node):
 		for child in body_node.get_children():
