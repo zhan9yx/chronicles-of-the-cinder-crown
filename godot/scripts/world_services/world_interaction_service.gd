@@ -8,20 +8,8 @@ extends "res://scripts/world_services/world_service_base.gd"
 
 const LocalGeometry = preload("res://scripts/seed_local_geometry.gd")
 const SeedVesselFillSpineScript = preload("res://scripts/seed_vessel_fill_spine.gd")
-const StatusVfxPresenterScript = preload("res://scripts/seed_status_vfx_presenter.gd")
 const TRACK_B7_DUNGEON_DELVE_PATH: String = "res://scripts/seed_dungeon_delve_runtime.gd"
 const SEED_SURFACE_SHADER_PATH: String = "res://shaders/seed_surface.gdshader"
-
-# BotW Environmental Chemistry Ecology (Bounded Deterministic Simulation Constants)
-const CHEM_MAX_ACTIVE_CELLS: int = 64
-const CHEM_MAX_REGISTERED_CELLS: int = 512
-const CHEM_RAIN_DOUSE_THRESHOLD_01: float = 0.2
-const CHEM_MAX_SHOCK_HOPS: int = 12
-const CHEM_FIRE_VESSEL_HEAT_RADIUS_M: float = 3.2
-const CHEM_FIRE_ENTITY_IGNITE_RADIUS_M: float = 2.4
-const CHEM_VESSEL_DOUSE_RADIUS_M: float = 3.2
-const CHEM_DEFAULT_LINK_RADIUS_M: float = 2.6
-const CHEM_FROST_FULL_THICKNESS_M: float = 0.05
 
 const SLUICE_LOCAL_X: float = -1.33
 const SLUICE_LOCAL_Z: float = 0.0
@@ -30,6 +18,8 @@ const BUCKET_BENCH_HEIGHT_M: float = 0.56
 const BUCKET_BENCH_SIZE: Vector3 = Vector3(1.24, 0.56, 0.84)
 const BUCKET_WATERFALL_LOCAL_POS: Vector3 = Vector3(-0.42, 0.92, 0.0)
 const BUCKET_CARRY_LOCAL_POS: Vector3 = Vector3(2.35, 1.72, 0.98)
+const VESSEL_FIRE_HEAT_RADIUS_M: float = 3.2
+const VESSEL_FIRE_DOUSE_RADIUS_M: float = 3.2
 
 # M1-11 canonical state keys
 var _door_states: Dictionary = {} # door_id -> bool(is_open)
@@ -52,6 +42,7 @@ var _vessel_fill_spine: SeedVesselFillSpineScript = null
 var _owns_vessel_fill_spine: bool = false
 var _station_vessel_records: Dictionary = {} # vessel_id -> canonical recipe/matter/fill/temp snapshot
 var _station_vessel_hosts: Dictionary = {} # vessel_id -> Node3D shell host owned under _vessel_fill_spine
+var _destruction_fire_override: Node = null # optional test binding to live SeedDestructionFireRuntime
 
 # Single-owner world interaction, hydro-mill, doors/chests & dungeon delve state
 var _dungeon_delve: Node = null
@@ -77,18 +68,6 @@ var _mpm_spawn_accum: float = 0.0
 var _mpm_particle_cursor: int = 0
 var _spray_vfx_timer: float = 0.0
 var _weather_vfx_timer: float = 0.0
-
-# BotW Environmental Chemistry Field (bounded active frontier + vessel/VFX bridge)
-var _chem_cells: Dictionary = {} # cell_id -> surface cell dict
-var _chem_neighbors: Dictionary = {} # cell_id -> sorted Array[String]
-var _chem_active_frontier: Array[String] = [] # bounded <= CHEM_MAX_ACTIVE_CELLS
-var _chem_rain_intensity_01: float = 0.0
-var _chem_step_count: int = 0
-var _chem_total_reactions: int = 0
-var _chem_last_events: Array[Dictionary] = []
-var _chem_vfx_host_override: Node = null
-var _chem_presenter_fallback: StatusVfxPresenterScript = null
-var _owns_chem_presenter_fallback: bool = false
 
 
 func get_service_id() -> StringName:
@@ -221,6 +200,7 @@ func step_vessel_fills(delta: float, ambient_override_c: float = NAN) -> void:
 		if pl_v is Node3D and is_instance_valid(pl_v):
 			cam_pos = (pl_v as Node3D).global_position
 	_vessel_fill_spine.step_vessels(cam_pos, delta, ambient_c)
+	step_vessel_fire_chemistry_bridge(delta, ambient_c)
 	if combat_svc != null and combat_svc.has_method("present_vessel_thermal_signal"):
 		for vid: String in _vessel_fill_spine.list_vessel_ids():
 			var sig: Dictionary = _vessel_fill_spine.get_thermal_vfx_signal(vid, ambient_c)
@@ -515,456 +495,130 @@ func _teardown_vessel_fill_spine() -> void:
 			_vessel_fill_spine.free()
 	_vessel_fill_spine = null
 	_owns_vessel_fill_spine = false
+	_destruction_fire_override = null
 
 
 # ------------------------------------------------------------------------------
-# BotW Environmental Chemistry Ecology Spine (4 Chains + Vessel Thermal Bridge)
+# Thin Cross-Spine Bridge: SeedVesselFillSpine <-> Live SeedDestructionFireRuntime
 # ------------------------------------------------------------------------------
 
-func _chem_material_spec(material_key: String) -> Dictionary:
-	var key: String = material_key.strip_edges().to_lower()
-	match key:
-		"dry_grass", "grass", "foliage", "thatch", "brush":
-			return {
-				"key": key,
-				"flammable": true,
-				"ignition_c": 210.0,
-				"burn_rate_mg_s": 195.0,
-				"default_fuel_mg": 1200.0,
-				"conductivity": 0.04,
-				"absorbency": 0.55,
-				"is_water_like": false,
-				"is_metal": false,
-				"is_oil": false,
-				"freezing_c": 0.0,
-			}
-		"wood", "timber", "plank", "crate", "wood_prop":
-			return {
-				"key": key,
-				"flammable": true,
-				"ignition_c": 240.0,
-				"burn_rate_mg_s": 85.0,
-				"default_fuel_mg": 3200.0,
-				"conductivity": 0.02,
-				"absorbency": 0.45,
-				"is_water_like": false,
-				"is_metal": false,
-				"is_oil": false,
-				"freezing_c": 0.0,
-			}
-		"oil", "oil_slick", "lamp_oil":
-			return {
-				"key": key,
-				"flammable": true,
-				"ignition_c": 180.0,
-				"burn_rate_mg_s": 180.0,
-				"default_fuel_mg": 900.0,
-				"conductivity": 0.02,
-				"absorbency": 0.0,
-				"is_water_like": false,
-				"is_metal": false,
-				"is_oil": true,
-				"freezing_c": -25.0,
-			}
-		"water", "shallow_water", "puddle", "stream":
-			return {
-				"key": key,
-				"flammable": false,
-				"ignition_c": 9999.0,
-				"burn_rate_mg_s": 0.0,
-				"default_fuel_mg": 0.0,
-				"conductivity": 0.82,
-				"absorbency": 0.0,
-				"is_water_like": true,
-				"is_metal": false,
-				"is_oil": false,
-				"freezing_c": 0.0,
-			}
-		"metal", "iron", "steel", "brass", "metal_prop":
-			return {
-				"key": key,
-				"flammable": false,
-				"ignition_c": 1538.0,
-				"burn_rate_mg_s": 0.0,
-				"default_fuel_mg": 0.0,
-				"conductivity": 0.92,
-				"absorbency": 0.0,
-				"is_water_like": false,
-				"is_metal": true,
-				"is_oil": false,
-				"freezing_c": 0.0,
-			}
-		_:
-			return {
-				"key": key if not key.is_empty() else "stone",
-				"flammable": false,
-				"ignition_c": 1800.0,
-				"burn_rate_mg_s": 0.0,
-				"default_fuel_mg": 0.0,
-				"conductivity": 0.05,
-				"absorbency": 0.45,
-				"is_water_like": false,
-				"is_metal": false,
-				"is_oil": false,
-				"freezing_c": 0.0,
-			}
+func bind_destruction_fire_runtime(runtime_node: Node) -> void:
+	_destruction_fire_override = runtime_node if (runtime_node != null and is_instance_valid(runtime_node)) else null
 
 
-func _chem_effective_conductivity(cell: Dictionary) -> float:
-	var base_c: float = clampf(float(cell.get("conductivity", 0.05)), 0.0, 1.0)
-	var ice_m: float = float(cell.get("ice_thickness_m", 0.0))
-	var wet_01: float = float(cell.get("wetness_01", 0.0))
-	if ice_m > 0.01 and wet_01 < 0.25 and base_c < 0.5:
-		return 0.05
-	var wet_c: float = 0.82 if (wet_01 >= 0.25 or bool(cell.get("is_water_like", false))) else 0.0
-	return maxf(base_c, wet_c)
-
-
-func _resolve_chemistry_presenter() -> StatusVfxPresenterScript:
+func _resolve_destruction_fire_runtime() -> Node:
+	if _destruction_fire_override != null and is_instance_valid(_destruction_fire_override):
+		return _destruction_fire_override
 	var combat_svc: Variant = _peer(&"world_combat")
-	if combat_svc != null and combat_svc.has_method("get_status_vfx_presenter"):
-		var p_v: Variant = combat_svc.call("get_status_vfx_presenter")
-		if p_v is StatusVfxPresenterScript and is_instance_valid(p_v):
-			return p_v as StatusVfxPresenterScript
-	if _chem_presenter_fallback != null and is_instance_valid(_chem_presenter_fallback):
-		return _chem_presenter_fallback
-	_chem_presenter_fallback = StatusVfxPresenterScript.new()
-	_chem_presenter_fallback.name = "ChemistryStatusVfxPresenter"
-	_chem_presenter_fallback.ensure_schemas_loaded()
-	_owns_chem_presenter_fallback = true
-	if _context != null and _context.world_root != null and is_instance_valid(_context.world_root):
-		attach_owned_node(_chem_presenter_fallback, _context.world_root)
-	return _chem_presenter_fallback
-
-
-func _resolve_chemistry_vfx_host() -> Node:
-	if _chem_vfx_host_override != null and is_instance_valid(_chem_vfx_host_override):
-		return _chem_vfx_host_override
+	if combat_svc is Object and is_instance_valid(combat_svc):
+		var df_c: Variant = (combat_svc as Object).get("_destruction_fire")
+		if df_c is Node and is_instance_valid(df_c):
+			return df_c as Node
 	var w: Variant = _world()
 	if w is Object and is_instance_valid(w):
-		var vp: Variant = (w as Object).get("vfx_pool")
-		if vp is Node and is_instance_valid(vp):
-			return vp as Node
+		var df_w: Variant = (w as Object).get("_destruction_fire")
+		if df_w is Node and is_instance_valid(df_w):
+			return df_w as Node
+		if w is Node:
+			var found: Node = (w as Node).get_node_or_null("SeedDestructionFireRuntime")
+			if found != null and is_instance_valid(found):
+				return found
 	return null
 
 
-func set_chemistry_vfx_host(vfx_host: Node) -> void:
-	_chem_vfx_host_override = vfx_host if (vfx_host != null and is_instance_valid(vfx_host)) else null
+func _get_vessel_world_pos(vessel_id: String) -> Vector3:
+	if _station_vessel_hosts.has(vessel_id):
+		var h_v: Variant = _station_vessel_hosts[vessel_id]
+		if h_v is Node3D and is_instance_valid(h_v):
+			var hn: Node3D = h_v as Node3D
+			return hn.global_position if hn.is_inside_tree() else hn.position
+	if _vessel_fill_spine != null and is_instance_valid(_vessel_fill_spine):
+		var vessels_v: Variant = _vessel_fill_spine.get("_vessels")
+		if vessels_v is Dictionary and (vessels_v as Dictionary).has(vessel_id):
+			var shell_v: Variant = ((vessels_v as Dictionary)[vessel_id] as Dictionary).get("shell", null)
+			if shell_v is Node3D and is_instance_valid(shell_v):
+				var sn: Node3D = shell_v as Node3D
+				return sn.global_position if sn.is_inside_tree() else sn.position
+	return Vector3.ZERO
 
 
-func set_environmental_rain_intensity(rain_intensity_01: float) -> void:
-	_chem_rain_intensity_01 = clampf(rain_intensity_01, 0.0, 1.0) if not is_nan(rain_intensity_01) else 0.0
+## Warm filled vessels placed beside live SeedDestructionFireRuntime fire cells (zero-alloc when idle).
+func step_vessel_fire_chemistry_bridge(delta: float, ambient_override_c: float = NAN) -> Array[Dictionary]:
+	var warmed: Array[Dictionary] = []
+	if delta <= 0.0 or _vessel_fill_spine == null or not is_instance_valid(_vessel_fill_spine) or _vessel_fill_spine.get_vessel_count() <= 0:
+		return warmed
+	var fire_rt: Node = _resolve_destruction_fire_runtime()
+	if fire_rt == null or not fire_rt.has_method("get_active_fire_cells"):
+		return warmed
+	var raw_fires: Variant = fire_rt.get("_fire_cells")
+	if raw_fires is Dictionary and (raw_fires as Dictionary).is_empty():
+		return warmed
+	var fire_cells: Array = fire_rt.call("get_active_fire_cells") as Array
+	if fire_cells.is_empty():
+		return warmed
 
-
-func get_environmental_rain_intensity() -> float:
-	if _chem_rain_intensity_01 > 0.0:
-		return _chem_rain_intensity_01
-	var w: Variant = _world()
-	if w is Object and is_instance_valid(w):
-		var modes_v: Variant = (w as Object).get("WEATHER_MODES")
-		var idx_v: Variant = (w as Object).get("_weather_index")
-		if modes_v is Array and idx_v is int:
-			var idx: int = int(idx_v)
-			var modes: Array = modes_v as Array
-			if idx >= 0 and idx < modes.size() and modes[idx] is Dictionary:
-				var rate: float = float((modes[idx] as Dictionary).get("rain_rate", 0.0))
-				return clampf(rate / 0.025, 0.0, 1.0)
-	return 0.0
-
-
-func register_chemistry_cell(
-	cell_id: String,
-	world_pos: Vector3,
-	material_key: String,
-	options: Dictionary = {}
-) -> Dictionary:
-	var cid: String = cell_id.strip_edges()
-	if cid.is_empty():
-		return {"ok": false, "reason": "empty_cell_id"}
-	if not _chem_cells.has(cid) and _chem_cells.size() >= CHEM_MAX_REGISTERED_CELLS:
-		return {"ok": false, "reason": "chemistry_cell_cap_reached", "max_cells": CHEM_MAX_REGISTERED_CELLS}
-
-	var spec: Dictionary = _chem_material_spec(material_key)
-	var amb_c: float = _resolve_live_ambient_temp_c()
-	var init_wet: float = float(options.get("wetness_01", 1.0 if bool(spec["is_water_like"]) else 0.0))
-	var init_temp: float = float(options.get("temp_c", amb_c))
-	var init_fuel: float = float(options.get("fuel_mg", float(spec["default_fuel_mg"])))
-	var init_oil: float = float(options.get("oil_film_mg", 0.0))
-	var host_node: Node3D = options.get("host_node", null) as Node3D if (options.get("host_node", null) is Node3D and is_instance_valid(options.get("host_node", null))) else null
-	var cell: Dictionary = {
-		"id": cid,
-		"pos": world_pos,
-		"material": str(spec["key"]),
-		"flammable": bool(spec["flammable"]),
-		"ignition_c": float(spec["ignition_c"]),
-		"burn_rate_mg_s": float(spec["burn_rate_mg_s"]),
-		"conductivity": float(spec["conductivity"]),
-		"absorbency": float(spec["absorbency"]),
-		"is_water_like": bool(spec["is_water_like"]),
-		"is_metal": bool(spec["is_metal"]),
-		"is_oil": bool(spec["is_oil"]),
-		"freezing_c": float(spec["freezing_c"]),
-		"temp_c": clampf(init_temp, -273.15, 2500.0),
-		"wetness_01": clampf(init_wet, 0.0, 1.0),
-		"frost_01": 0.0,
-		"ice_thickness_m": 0.0,
-		"fuel_mg": maxf(0.0, init_fuel),
-		"oil_film_mg": maxf(0.0, init_oil),
-		"char_01": 0.0,
-		"charge_v": 0.0,
-		"burning": false,
-		"oil_burning": false,
-		"frozen": false,
-		"electrified": false,
-		"quenched": false,
-		"steaming": false,
-		"steam_intensity_01": 0.0,
-		"host_node": host_node,
-		"entity_id": str(options.get("entity_id", "")).strip_edges(),
-	}
-	_chem_cells[cid] = cell
-	if not _chem_neighbors.has(cid):
-		_chem_neighbors[cid] = []
-
-	var auto_link_r: float = float(options.get("auto_link_radius_m", CHEM_DEFAULT_LINK_RADIUS_M))
-	if auto_link_r > 0.0:
-		var r_sq: float = auto_link_r * auto_link_r
-		var keys: Array = _chem_cells.keys()
-		keys.sort()
-		for other_v: Variant in keys:
-			var oid: String = str(other_v)
-			if oid == cid:
-				continue
-			var ocell: Dictionary = _chem_cells[oid] as Dictionary
-			if world_pos.distance_squared_to(ocell["pos"] as Vector3) <= r_sq:
-				connect_chemistry_cells(cid, oid)
-
-	return {"ok": true, "cell_id": cid, "material": str(cell["material"]), "cell_count": _chem_cells.size()}
-
-
-func connect_chemistry_cells(cell_a: String, cell_b: String) -> bool:
-	var a: String = cell_a.strip_edges()
-	var b: String = cell_b.strip_edges()
-	if a.is_empty() or b.is_empty() or a == b:
-		return false
-	if not _chem_cells.has(a) or not _chem_cells.has(b):
-		return false
-	var list_a: Array = _chem_neighbors.get(a, []) as Array
-	if not list_a.has(b):
-		list_a.append(b)
-		list_a.sort()
-	_chem_neighbors[a] = list_a
-	var list_b: Array = _chem_neighbors.get(b, []) as Array
-	if not list_b.has(a):
-		list_b.append(a)
-		list_b.sort()
-	_chem_neighbors[b] = list_b
-	return true
-
-
-func get_chemistry_cell(cell_id: String) -> Dictionary:
-	var cid: String = cell_id.strip_edges()
-	if not _chem_cells.has(cid):
-		return {}
-	var rec: Dictionary = (_chem_cells[cid] as Dictionary).duplicate(true)
-	rec.erase("host_node")
-	return rec
-
-
-func _chem_seed_frontier(cell_ids: Array) -> void:
-	var merged: Dictionary = {}
-	for existing_id: String in _chem_active_frontier:
-		if _chem_cells.has(existing_id):
-			merged[existing_id] = true
-	for cid_v: Variant in cell_ids:
-		var cid: String = str(cid_v)
-		if _chem_cells.has(cid):
-			merged[cid] = true
-	var sorted_ids: Array[String] = []
-	for k_v: Variant in merged.keys():
-		sorted_ids.append(str(k_v))
-	sorted_ids.sort()
-	if sorted_ids.size() > CHEM_MAX_ACTIVE_CELLS:
-		sorted_ids.resize(CHEM_MAX_ACTIVE_CELLS)
-	_chem_active_frontier = sorted_ids
-
-
-func _chem_resolve_target_cells(target_or_pos: Variant, radius_m: float) -> Array[String]:
-	var matched: Array[String] = []
-	if target_or_pos is String:
-		var cid: String = (target_or_pos as String).strip_edges()
-		if _chem_cells.has(cid):
-			matched.append(cid)
-			if radius_m > 0.0:
-				var center: Vector3 = (_chem_cells[cid] as Dictionary)["pos"] as Vector3
-				var r_sq: float = radius_m * radius_m
-				var keys: Array = _chem_cells.keys()
-				keys.sort()
-				for kv: Variant in keys:
-					var ok: String = str(kv)
-					if ok != cid and center.distance_squared_to((_chem_cells[ok] as Dictionary)["pos"] as Vector3) <= r_sq:
-						matched.append(ok)
-		return matched
-	if target_or_pos is Vector3:
-		var pos: Vector3 = target_or_pos as Vector3
-		var r_sq2: float = maxf(radius_m, 0.25) * maxf(radius_m, 0.25)
-		var keys2: Array = _chem_cells.keys()
-		keys2.sort()
-		for kv2: Variant in keys2:
-			var k2: String = str(kv2)
-			if pos.distance_squared_to((_chem_cells[k2] as Dictionary)["pos"] as Vector3) <= r_sq2:
-				matched.append(k2)
-	return matched
-
-
-## BotW Chain 1: Ignite dry grass/wood/oil surfaces, seed bounded deterministic fire front,
-## heat nearby vessels, and ignite nearby flammable props/entities.
-func ignite_chemistry_surface(
-	target_or_pos: Variant,
-	heat_temp_c: float = 420.0,
-	radius_m: float = 2.0
-) -> Dictionary:
-	var targets: Array[String] = _chem_resolve_target_cells(target_or_pos, radius_m)
-	var ignited_ids: Array[String] = []
-	var ignited_entities: Array[String] = []
-	var touched: Array[String] = []
-	var vfx_cells: Array[Dictionary] = []
-
-	for cid: String in targets:
-		var cell: Dictionary = _chem_cells[cid] as Dictionary
-		cell["temp_c"] = maxf(float(cell["temp_c"]), heat_temp_c)
-		if bool(cell["frozen"]) and float(cell["temp_c"]) > 5.0:
-			cell["frozen"] = false
-			cell["ice_thickness_m"] = 0.0
-			cell["frost_01"] = 0.0
-			cell["wetness_01"] = minf(1.0, float(cell["wetness_01"]) + 0.55)
-		var has_oil: bool = float(cell["oil_film_mg"]) > 0.0 or (bool(cell["is_oil"]) and float(cell["fuel_mg"]) > 0.0)
-		if has_oil and float(cell["temp_c"]) >= 180.0:
-			cell["oil_burning"] = true
-			cell["burning"] = true
-			cell["quenched"] = false
-			cell["steaming"] = false
-			ignited_ids.append(cid)
-			vfx_cells.append(cell)
-		elif bool(cell["flammable"]) and float(cell["fuel_mg"]) > 0.0 and float(cell["wetness_01"]) < 0.35 and not bool(cell["frozen"]) and float(cell["temp_c"]) >= float(cell["ignition_c"]):
-			cell["burning"] = true
-			cell["quenched"] = false
-			cell["steaming"] = false
-			ignited_ids.append(cid)
-			vfx_cells.append(cell)
-			var eid: String = str(cell.get("entity_id", ""))
-			if not eid.is_empty():
-				ignited_entities.append(eid)
-		_chem_cells[cid] = cell
-		touched.append(cid)
-
-	_chem_seed_frontier(touched)
-	if not ignited_ids.is_empty():
-		_chem_total_reactions += ignited_ids.size()
-		_chem_record_event("fire_ignited", {"cells": ignited_ids.duplicate(), "entities": ignited_entities.duplicate()})
-		var presenter: StatusVfxPresenterScript = _resolve_chemistry_presenter()
-		var vfx_host: Node = _resolve_chemistry_vfx_host()
-		presenter.present_surface_chemistry_batch(vfx_cells, _resolve_live_ambient_temp_c(), vfx_host, 0.35)
-		_notify_combat_of_fire_ignition(targets)
-
-	return {
-		"ok": not targets.is_empty(),
-		"ignited_cells": ignited_ids,
-		"ignited_entities": ignited_entities,
-		"active_frontier_count": _chem_active_frontier.size(),
-	}
-
-
-## BotW Chain 2: Water splash / dousing extinguishes active non-oil fire cells, raises wetness_01,
-## and emits ΔT-aware bounded steam/mist VFX via SeedStatusVfxPresenter (0 ParticleProcessMaterial).
-func apply_water_douse(
-	target_or_pos: Variant,
-	wetness_delta_01: float = 0.75,
-	radius_m: float = 2.6,
-	water_temp_c: float = 16.0,
-	ambient_override_c: float = NAN
-) -> Dictionary:
-	var targets: Array[String] = _chem_resolve_target_cells(target_or_pos, radius_m)
+	var vessels_v: Variant = _vessel_fill_spine.get("_vessels")
+	if not (vessels_v is Dictionary):
+		return warmed
+	var vessels_dict: Dictionary = vessels_v as Dictionary
 	var amb_c: float = _resolve_live_ambient_temp_c() if is_nan(ambient_override_c) else ambient_override_c
-	var wet_add: float = clampf(wetness_delta_01, 0.0, 1.0)
-	var extinguished_ids: Array[String] = []
-	var wetted_ids: Array[String] = []
-	var max_steam_intensity: float = 0.0
-	var total_steam_particles: int = 0
-	var presenter: StatusVfxPresenterScript = _resolve_chemistry_presenter()
-	var vfx_host: Node = _resolve_chemistry_vfx_host()
-	var steam_emitted_cells: int = 0
+	var heat_r_sq: float = VESSEL_FIRE_HEAT_RADIUS_M * VESSEL_FIRE_HEAT_RADIUS_M
+	var combat_svc: Variant = _peer(&"world_combat")
+	var dt: float = clampf(delta, 0.0, 2.0)
 
-	for cid: String in targets:
-		var cell: Dictionary = _chem_cells[cid] as Dictionary
-		var prev_temp: float = float(cell["temp_c"])
-		var was_burning: bool = bool(cell["burning"])
-		var has_oil: bool = float(cell["oil_film_mg"]) > 0.0 or (bool(cell["is_oil"]) and float(cell["fuel_mg"]) > 0.0)
-		cell["wetness_01"] = clampf(float(cell["wetness_01"]) + wet_add, 0.0, 1.0)
-		wetted_ids.append(cid)
-
-		if was_burning and not has_oil and float(cell["wetness_01"]) >= 0.35:
-			cell["burning"] = false
-			cell["quenched"] = true
-			cell["steaming"] = true
-			cell["temp_c"] = minf(prev_temp, maxf(water_temp_c, 85.0))
-			var dt_c: float = maxf(prev_temp - amb_c, 0.0)
-			var steam_int: float = clampf((dt_c / 340.0) * maxf(float(cell["wetness_01"]), 0.4), 0.25, 1.0)
-			# Stronger ΔT (colder ambient) amplifies visible steam density
-			var cold_boost: float = clampf((25.0 - amb_c) / 60.0, -0.18, 0.28)
-			steam_int = clampf(steam_int + cold_boost, 0.20, 1.0)
-			cell["steam_intensity_01"] = steam_int
-			max_steam_intensity = maxf(max_steam_intensity, steam_int)
-			extinguished_ids.append(cid)
-			if steam_emitted_cells < StatusVfxPresenterScript.MAX_SURFACE_VFX_CUES_PER_STEP:
-				var burst: Dictionary = presenter.emit_environmental_steam_burst(
-					cell["pos"] as Vector3,
-					prev_temp,
-					amb_c,
-					float(cell["wetness_01"]),
-					vfx_host
-				)
-				total_steam_particles += int(burst.get("particles_emitted", 0))
-				steam_emitted_cells += 1
-			var host_nd: Variant = cell.get("host_node", null)
-			if host_nd is Node3D and is_instance_valid(host_nd):
-				presenter.present_surface_chemistry_cell(cid, cell["pos"] as Vector3, cell, amb_c, vfx_host, 0.0, host_nd as Node3D)
-		elif not has_oil:
-			cell["temp_c"] = lerpf(prev_temp, water_temp_c, 0.45)
-
-		_chem_cells[cid] = cell
-
-	_chem_seed_frontier(targets)
-	if not extinguished_ids.is_empty():
-		_chem_total_reactions += extinguished_ids.size()
-		_chem_record_event("fire_doused_steam", {
-			"extinguished_cells": extinguished_ids.duplicate(),
-			"steam_intensity_01": snappedf(max_steam_intensity, 0.001),
-		})
-		var combat_svc: Variant = _peer(&"world_combat")
-		if combat_svc != null and combat_svc.has_method("has_status") and bool(combat_svc.call("has_status", "burning")):
-			combat_svc.call("apply_status", "wet", 6.0, 1.0, "env:water_douse")
-
-	return {
-		"ok": not targets.is_empty(),
-		"wetted_cells": wetted_ids,
-		"extinguished_cells": extinguished_ids,
-		"steam_intensity_01": snappedf(max_steam_intensity, 0.001),
-		"steam_particles_emitted": total_steam_particles,
-		"ambient_temp_c": amb_c,
-	}
+	for vid: String in _vessel_fill_spine.list_vessel_ids():
+		if not vessels_dict.has(vid):
+			continue
+		var vrec: Dictionary = vessels_dict[vid] as Dictionary
+		if float(vrec.get("fill_ratio", 0.0)) <= 0.002:
+			continue
+		var vpos: Vector3 = _get_vessel_world_pos(vid)
+		var max_fire_t: float = -1000.0
+		var nearest_d_sq: float = heat_r_sq + 1.0
+		for fc_v: Variant in fire_cells:
+			if not (fc_v is Dictionary):
+				continue
+			var fc: Dictionary = fc_v as Dictionary
+			var d_sq: float = vpos.distance_squared_to(fc.get("pos", Vector3.ZERO) as Vector3)
+			if d_sq <= heat_r_sq:
+				nearest_d_sq = minf(nearest_d_sq, d_sq)
+				max_fire_t = maxf(max_fire_t, float(fc.get("temp_c", 420.0)))
+		if max_fire_t <= -500.0:
+			continue
+		var dist_fac: float = clampf(1.0 - sqrt(nearest_d_sq) / VESSEL_FIRE_HEAT_RADIUS_M, 0.2, 1.0)
+		var cur_t: float = float(vrec.get("matter_temp_c", 18.0))
+		var mcls: String = str((vrec.get("matter_def", {}) as Dictionary).get("matter_class", "liquid")).to_lower()
+		var max_cap_t: float = 98.0 if mcls in ["liquid", "viscous"] else 420.0
+		var next_t: float = minf(max_cap_t, cur_t + clampf((max_fire_t - cur_t) * 0.14 * dist_fac * dt, 0.0, 48.0))
+		if next_t > cur_t + 0.01:
+			vrec["matter_temp_c"] = next_t
+			if _station_vessel_records.has(vid):
+				(_station_vessel_records[vid] as Dictionary)["temperature_c"] = snappedf(next_t, 0.1)
+			var sig: Dictionary = _vessel_fill_spine.get_thermal_vfx_signal(vid, amb_c)
+			if bool(sig.get("active", false)) and combat_svc != null and combat_svc.has_method("present_vessel_thermal_signal"):
+				combat_svc.call("present_vessel_thermal_signal", sig, maxf(dt, 0.4))
+			warmed.append({
+				"vessel_id": vid,
+				"temp_before_c": snappedf(cur_t, 0.1),
+				"temp_after_c": snappedf(next_t, 0.1),
+				"thermal_active": bool(sig.get("active", false)),
+				"vfx_kind": str(sig.get("vfx_kind", "none")),
+			})
+	return warmed
 
 
-## Cross-Spine Bridge (SeedVesselFillSpine <-> BotW Chemistry):
-## Pour a filled aqueous vessel onto an active fire front to extinguish flames with ΔT steam.
+## Pour a filled aqueous vessel onto live SeedDestructionFireRuntime fire cells to quench flames.
 func douse_fire_with_vessel(
 	vessel_id: String,
 	target_world_pos: Variant = null,
-	radius_m: float = CHEM_VESSEL_DOUSE_RADIUS_M,
+	radius_m: float = VESSEL_FIRE_DOUSE_RADIUS_M,
 	ambient_override_c: float = NAN
 ) -> Dictionary:
 	if _vessel_fill_spine == null or not is_instance_valid(_vessel_fill_spine):
 		return {"ok": false, "reason": "vessel_fill_spine_unavailable"}
+	var fire_rt: Node = _resolve_destruction_fire_runtime()
+	if fire_rt == null or not fire_rt.has_method("quench_at"):
+		return {"ok": false, "reason": "destruction_fire_runtime_unavailable"}
 	var vid: String = vessel_id.strip_edges()
 	if not _vessel_fill_spine.has_vessel(vid):
 		var resolved: String = find_filled_station_vessel_for_recipe(vid)
@@ -977,652 +631,24 @@ func douse_fire_with_vessel(
 	var fill_before: float = float(snap.get("fill_ratio", 0.0))
 	if fill_before <= 0.05:
 		return {"ok": false, "reason": "vessel_empty", "vessel_id": vid, "fill_ratio": fill_before}
-
 	var matter_id: String = str(snap.get("matter_id", "clear_water")).strip_edges().to_lower()
 	var matter_class: String = str(snap.get("matter_class", "liquid")).strip_edges().to_lower()
 	if matter_class in ["molten", "ember"] or matter_id.contains("oil"):
 		return {"ok": false, "reason": "non_extinguishing_matter", "vessel_id": vid, "matter_id": matter_id}
 
-	var vessel_temp_c: float = _get_vessel_matter_temp_c(vid, 16.0)
-	var douse_pos: Vector3 = _get_vessel_world_pos(vid)
-	if target_world_pos is Vector3 or target_world_pos is String:
-		pass
-	else:
-		target_world_pos = douse_pos
-
+	var douse_pos: Vector3 = (target_world_pos as Vector3) if target_world_pos is Vector3 else _get_vessel_world_pos(vid)
+	var liters: float = clampf(4.0 + fill_before * 6.0, 4.0, 10.0)
 	_vessel_fill_spine.set_vessel_fill_ratio(vid, 0.0, true)
 	if _station_vessel_records.has(vid):
 		(_station_vessel_records[vid] as Dictionary)["fill_ratio"] = 0.0
 
-	var douse_res: Dictionary = apply_water_douse(
-		target_world_pos,
-		clampf(0.55 + fill_before * 0.45, 0.55, 1.0),
-		radius_m,
-		vessel_temp_c,
-		ambient_override_c
-	)
-	douse_res["vessel_id"] = vid
-	douse_res["matter_id"] = matter_id
-	douse_res["vessel_temp_c"] = vessel_temp_c
-	douse_res["fill_ratio_before"] = fill_before
-	douse_res["fill_ratio_after"] = 0.0
-	return douse_res
-
-
-## BotW Chain 3: Bounded deterministic conductive shock chain across connected
-## wet ground, shallow water, rain-soaked props/entities, and metallic surfaces.
-func apply_shock_stimulus(
-	source_or_pos: Variant,
-	voltage_v: float = 240.0,
-	max_hops: int = CHEM_MAX_SHOCK_HOPS
-) -> Dictionary:
-	var starts: Array[String] = _chem_resolve_target_cells(source_or_pos, 2.0)
-	if starts.is_empty():
-		return {"ok": false, "reason": "no_target_cells", "shocked_cells": []}
-
-	var safe_hops: int = clampi(max_hops, 0, CHEM_MAX_SHOCK_HOPS)
-	if not is_finite(voltage_v):
-		voltage_v = 0.0
-	var safe_v: float = clampf(voltage_v, 0.0, 100000.0)
-	if safe_v <= 1.0:
-		return {"ok": false, "reason": "voltage_below_threshold", "shocked_cells": []}
-	var visited: Dictionary = {}
-	var queue: Array[Dictionary] = []
-	for sid: String in starts:
-		var scell: Dictionary = _chem_cells[sid] as Dictionary
-		if _chem_effective_conductivity(scell) >= 0.35:
-			visited[sid] = true
-			queue.append({"id": sid, "v": safe_v, "hop": 0})
-
-	var shocked_ids: Array[String] = []
-	var shocked_entities: Array[String] = []
-	var chain_positions: Array[Vector3] = []
-	var vfx_cells: Array[Dictionary] = []
-	var q_idx: int = 0
-	while q_idx < queue.size() and shocked_ids.size() < CHEM_MAX_ACTIVE_CELLS:
-		var item: Dictionary = queue[q_idx] as Dictionary
-		q_idx += 1
-		var cid: String = str(item["id"])
-		var cur_v: float = float(item["v"])
-		var hop: int = int(item["hop"])
-		var cell: Dictionary = _chem_cells[cid] as Dictionary
-		var cur_cond: float = _chem_effective_conductivity(cell)
-		cell["charge_v"] = maxf(float(cell["charge_v"]), cur_v)
-		cell["electrified"] = float(cell["charge_v"]) > 1.0
-		_chem_cells[cid] = cell
-		shocked_ids.append(cid)
-		chain_positions.append(cell["pos"] as Vector3)
-		vfx_cells.append(cell)
-		var eid: String = str(cell.get("entity_id", ""))
-		if not eid.is_empty() and not shocked_entities.has(eid):
-			shocked_entities.append(eid)
-
-		if hop >= safe_hops:
-			continue
-		var neighbors: Array = (_chem_neighbors.get(cid, []) as Array).duplicate()
-		neighbors.sort()
-		for nid_v: Variant in neighbors:
-			var nid: String = str(nid_v)
-			if visited.has(nid) or not _chem_cells.has(nid):
-				continue
-			var ncell: Dictionary = _chem_cells[nid] as Dictionary
-			var n_cond: float = _chem_effective_conductivity(ncell)
-			if n_cond < 0.35:
-				continue
-			var eff: float = clampf(minf(cur_cond, n_cond) * 0.92, 0.1, 0.95)
-			var next_v: float = cur_v * eff
-			if next_v > 1.0:
-				visited[nid] = true
-				queue.append({"id": nid, "v": next_v, "hop": hop + 1})
-
-	_chem_seed_frontier(shocked_ids)
-	var vfx_receipt: Dictionary = {}
-	if not shocked_ids.is_empty():
-		_chem_total_reactions += shocked_ids.size()
-		_chem_record_event("shock_chain_conducted", {
-			"cells": shocked_ids.duplicate(),
-			"entities": shocked_entities.duplicate(),
-		})
-		var presenter: StatusVfxPresenterScript = _resolve_chemistry_presenter()
-		var vfx_host: Node = _resolve_chemistry_vfx_host()
-		vfx_receipt = presenter.emit_conductive_shock_chain_vfx(chain_positions, vfx_host, safe_v)
-		for vc: Dictionary in vfx_cells:
-			var hnd: Variant = vc.get("host_node", null)
-			if hnd is Node3D and is_instance_valid(hnd):
-				presenter.present_surface_chemistry_cell(str(vc["id"]), vc["pos"] as Vector3, vc, _resolve_live_ambient_temp_c(), vfx_host, 0.0, hnd as Node3D)
-		var combat_svc: Variant = _peer(&"world_combat")
-		if combat_svc != null and combat_svc.has_method("apply_status"):
-			var is_wet_actor: bool = (combat_svc.has_method("has_status") and (bool(combat_svc.call("has_status", "wet")) or bool(combat_svc.call("has_status", "soaked"))))
-			if is_wet_actor or _chem_rain_intensity_01 > CHEM_RAIN_DOUSE_THRESHOLD_01:
-				combat_svc.call("apply_status", "shocked", 5.0, 1.0, "env:shock_chain")
-
-	return {
-		"ok": not shocked_ids.is_empty(),
-		"shocked_cells": shocked_ids,
-		"shocked_entities": shocked_entities,
-		"chain_length": shocked_ids.size(),
-		"vfx": vfx_receipt,
-	}
-
-
-## BotW Chain 4: Frost/cryo freezes wet ground, shallow water, and wet targets into
-## deterministic ice patches (`frost_01`), applying `frozen` to wet targets and `chilled` to dry targets.
-func apply_frost_stimulus(
-	target_or_pos: Variant,
-	target_temp_c: float = -18.0,
-	radius_m: float = 2.6,
-	ambient_override_c: float = NAN
-) -> Dictionary:
-	var targets: Array[String] = _chem_resolve_target_cells(target_or_pos, radius_m)
 	var amb_c: float = _resolve_live_ambient_temp_c() if is_nan(ambient_override_c) else ambient_override_c
-	var frozen_ids: Array[String] = []
-	var chilled_ids: Array[String] = []
-	var target_statuses: Dictionary = {}
-	var total_particles: int = 0
-	var presenter: StatusVfxPresenterScript = _resolve_chemistry_presenter()
-	var vfx_host: Node = _resolve_chemistry_vfx_host()
-	var vfx_budget: int = StatusVfxPresenterScript.MAX_SURFACE_VFX_CUES_PER_STEP
-
-	for cid: String in targets:
-		var cell: Dictionary = _chem_cells[cid] as Dictionary
-		cell["temp_c"] = minf(float(cell["temp_c"]), target_temp_c)
-		var is_wet_or_water: bool = float(cell["wetness_01"]) > 0.05 or bool(cell["is_water_like"])
-		var eid: String = str(cell.get("entity_id", ""))
-		if float(cell["temp_c"]) <= float(cell["freezing_c"]) and is_wet_or_water:
-			cell["burning"] = false
-			cell["oil_burning"] = false
-			cell["frozen"] = true
-			var freeze_drive: float = maxf(float(cell["freezing_c"]) - float(cell["temp_c"]), 1.0)
-			var add_ice: float = clampf(0.03 + freeze_drive * 0.0018, 0.03, 0.12)
-			cell["ice_thickness_m"] = minf(10.0, float(cell["ice_thickness_m"]) + add_ice)
-			cell["frost_01"] = clampf(float(cell["ice_thickness_m"]) / CHEM_FROST_FULL_THICKNESS_M, 0.55, 1.0)
-			cell["wetness_01"] = maxf(0.0, float(cell["wetness_01"]) - add_ice * 1.5)
-			frozen_ids.append(cid)
-			if not eid.is_empty():
-				target_statuses[eid] = "frozen"
-			if vfx_budget > 0:
-				var hnd: Node3D = cell.get("host_node", null) as Node3D if (cell.get("host_node", null) is Node3D and is_instance_valid(cell.get("host_node", null))) else null
-				var fres: Dictionary = presenter.emit_frost_surface_vfx(
-					cell["pos"] as Vector3,
-					float(cell["temp_c"]),
-					amb_c,
-					float(cell["frost_01"]),
-					vfx_host,
-					hnd
-				)
-				total_particles += int(fres.get("particles_emitted", 0))
-				vfx_budget -= 1
-		else:
-			chilled_ids.append(cid)
-			if not eid.is_empty():
-				target_statuses[eid] = "chilled"
-		_chem_cells[cid] = cell
-
-	_chem_seed_frontier(targets)
-	var applied_actor_status: String = ""
-	var combat_svc: Variant = _peer(&"world_combat")
-	if combat_svc != null and combat_svc.has_method("apply_status"):
-		var actor_wet: bool = combat_svc.has_method("has_status") and (bool(combat_svc.call("has_status", "wet")) or bool(combat_svc.call("has_status", "soaked")))
-		if actor_wet:
-			combat_svc.call("apply_status", "frozen", 5.0, 1.0, "env:frost_freeze")
-			applied_actor_status = "frozen"
-		elif not targets.is_empty():
-			combat_svc.call("apply_status", "chilled", 6.0, 1.0, "env:frost_chill")
-			applied_actor_status = "chilled"
-
-	if not frozen_ids.is_empty() or not chilled_ids.is_empty():
-		_chem_total_reactions += frozen_ids.size() + chilled_ids.size()
-		_chem_record_event("frost_applied", {
-			"frozen_cells": frozen_ids.duplicate(),
-			"chilled_cells": chilled_ids.duplicate(),
-			"actor_status": applied_actor_status,
-		})
-
-	return {
-		"ok": not targets.is_empty(),
-		"frozen_cells": frozen_ids,
-		"chilled_cells": chilled_ids,
-		"target_statuses": target_statuses,
-		"applied_actor_status": applied_actor_status,
-		"particles_emitted": total_particles,
-	}
-
-
-## Direct bridge from `RpgProgressionContract` skill `chemistry_stimulus` descriptors
-## into the 4 live BotW environmental chemistry chains.
-func apply_skill_chemistry_stimulus(skill_stimulus: Dictionary, target_or_pos: Variant) -> Dictionary:
-	var elem: String = str(skill_stimulus.get("element", "")).strip_edges().to_lower()
-	var radius_m: float = float(skill_stimulus.get("radius_m", 2.6))
-	match elem:
-		"fire":
-			return ignite_chemistry_surface(target_or_pos, float(skill_stimulus.get("heat_temp_c", 440.0)), radius_m)
-		"water":
-			return apply_water_douse(target_or_pos, float(skill_stimulus.get("wetness_delta_01", 0.75)), radius_m, float(skill_stimulus.get("water_temp_c", 16.0)))
-		"ice":
-			return apply_frost_stimulus(target_or_pos, float(skill_stimulus.get("target_temp_c", -18.0)), radius_m)
-		"lightning":
-			return apply_shock_stimulus(target_or_pos, float(skill_stimulus.get("voltage_v", 240.0)), int(skill_stimulus.get("max_hops", CHEM_MAX_SHOCK_HOPS)))
-		_:
-			return {"ok": true, "element": elem, "environmental_reaction": false}
-
-
-## Deterministic bounded step across active chemistry frontier (double-buffered snapshot),
-## rain dousing (> 0.2), fire propagation, vessel warming bridge, and bounded VFX presentation.
-func step_environmental_chemistry(
-	delta: float,
-	ambient_override_c: float = NAN,
-	rain_override_01: float = NAN
-) -> Dictionary:
-	if _chem_cells.is_empty():
-		return {
-			"ok": true,
-			"stepped": false,
-			"active_frontier_count": 0,
-			"burning_count": 0,
-		}
-	var dt: float = clampf(delta, 0.0, 2.0)
-	if dt <= 0.0:
-		return {"ok": true, "stepped": false, "active_frontier_count": _chem_active_frontier.size()}
-
-	var rain_01: float = get_environmental_rain_intensity() if is_nan(rain_override_01) else clampf(rain_override_01, 0.0, 1.0)
-	var is_dousing_rain: bool = rain_01 > CHEM_RAIN_DOUSE_THRESHOLD_01
-	if _chem_active_frontier.is_empty() and not is_dousing_rain:
-		return {
-			"ok": true,
-			"stepped": false,
-			"active_frontier_count": 0,
-			"burning_count": 0,
-		}
-	var amb_c: float = _resolve_live_ambient_temp_c() if is_nan(ambient_override_c) else ambient_override_c
-
-	# Collect bounded evaluation set from frontier + immediate neighbors (plus burning cells under rain)
-	var eval_map: Dictionary = {}
-	for fid: String in _chem_active_frontier:
-		if _chem_cells.has(fid):
-			eval_map[fid] = true
-			for nid_v: Variant in (_chem_neighbors.get(fid, []) as Array):
-				var nid: String = str(nid_v)
-				if _chem_cells.has(nid):
-					eval_map[nid] = true
-	if is_dousing_rain:
-		var all_keys: Array = _chem_cells.keys()
-		all_keys.sort()
-		for kv: Variant in all_keys:
-			var k: String = str(kv)
-			var c_chk: Dictionary = _chem_cells[k] as Dictionary
-			if bool(c_chk["burning"]) or float(c_chk["wetness_01"]) < 0.85:
-				eval_map[k] = true
-				if eval_map.size() >= CHEM_MAX_ACTIVE_CELLS * 2:
-					break
-
-	var eval_ids: Array[String] = []
-	for ek: Variant in eval_map.keys():
-		eval_ids.append(str(ek))
-	eval_ids.sort()
-
-	# Frozen snapshot read for strictly deterministic double-buffered updates
-	var snapshot: Dictionary = {}
-	for cid: String in eval_ids:
-		snapshot[cid] = (_chem_cells[cid] as Dictionary).duplicate(false)
-		for nid_v2: Variant in (_chem_neighbors.get(cid, []) as Array):
-			var nid2: String = str(nid_v2)
-			if not snapshot.has(nid2) and _chem_cells.has(nid2):
-				snapshot[nid2] = (_chem_cells[nid2] as Dictionary).duplicate(false)
-
-	var next_states: Dictionary = {}
-	var next_candidates: Array[Dictionary] = []
-	var newly_ignited: Array[String] = []
-	var rain_quenched: Array[String] = []
-	var vfx_cells: Array[Dictionary] = []
-
-	for cid: String in eval_ids:
-		var base: Dictionary = snapshot[cid] as Dictionary
-		var nxt: Dictionary = base.duplicate(false)
-		nxt["quenched"] = false
-		nxt["steaming"] = false
-		nxt["steam_intensity_01"] = 0.0
-
-		var n_ids: Array = (_chem_neighbors.get(cid, []) as Array).duplicate()
-		n_ids.sort()
-		var hot_drive: float = 0.0
-		var max_n_temp: float = float(base["temp_c"])
-		var max_cond_v: float = 0.0
-		var self_cond: float = _chem_effective_conductivity(base)
-		for nid_v3: Variant in n_ids:
-			var nid3: String = str(nid_v3)
-			if not snapshot.has(nid3):
-				continue
-			var ncell: Dictionary = snapshot[nid3] as Dictionary
-			var nt: float = float(ncell["temp_c"])
-			max_n_temp = maxf(max_n_temp, nt)
-			if (bool(ncell["burning"]) or bool(ncell["oil_burning"])) and nt > float(base["temp_c"]):
-				hot_drive += (nt - float(base["temp_c"]))
-			var n_cond: float = _chem_effective_conductivity(ncell)
-			if self_cond >= 0.35 and n_cond >= 0.35 and float(ncell["charge_v"]) > 1.0:
-				var prop_v: float = float(ncell["charge_v"]) * clampf(minf(self_cond, n_cond) * 0.92, 0.1, 0.95)
-				max_cond_v = maxf(max_cond_v, prop_v)
-
-		if hot_drive > 0.0:
-			nxt["temp_c"] = minf(900.0, float(nxt["temp_c"]) + minf(hot_drive * 0.42 * dt, 260.0))
-
-		# Ambient thermal relaxation when not actively burning
-		if not bool(base["burning"]) and not bool(base["oil_burning"]):
-			nxt["temp_c"] = lerpf(float(nxt["temp_c"]), amb_c, minf(0.10 * dt, 0.5))
-
-		# Boiling moisture off hot surfaces before ignition
-		var has_oil: bool = float(nxt["oil_film_mg"]) > 0.0 or (bool(nxt["is_oil"]) and float(nxt["fuel_mg"]) > 0.0)
-		if float(nxt["wetness_01"]) > 0.0 and float(nxt["temp_c"]) >= 100.0 and not has_oil:
-			var evap_wet: float = minf(float(nxt["wetness_01"]), (float(nxt["temp_c"]) - 95.0) * 0.0022 * dt)
-			nxt["wetness_01"] = maxf(0.0, float(nxt["wetness_01"]) - evap_wet)
-			if float(nxt["wetness_01"]) > 0.05:
-				nxt["temp_c"] = minf(float(nxt["temp_c"]), 105.0)
-				nxt["steaming"] = true
-				nxt["steam_intensity_01"] = clampf(maxf(float(nxt["temp_c"]) - amb_c, 0.0) / 150.0, 0.25, 0.85)
-
-		# Rain dousing (`rain_intensity_01 > 0.2`)
-		if is_dousing_rain and not bool(nxt["frozen"]):
-			var rain_gain: float = rain_01 * (0.45 + 0.45 * float(nxt["absorbency"])) * dt
-			nxt["wetness_01"] = clampf(float(nxt["wetness_01"]) + rain_gain, 0.0, 1.0)
-			if bool(base["burning"]) and not has_oil and float(nxt["wetness_01"]) >= 0.35:
-				var pre_t: float = float(base["temp_c"])
-				nxt["burning"] = false
-				nxt["quenched"] = true
-				nxt["steaming"] = true
-				nxt["temp_c"] = minf(pre_t, 92.0)
-				var dt_steam: float = maxf(pre_t - amb_c, 0.0)
-				var cold_boost: float = clampf((25.0 - amb_c) / 60.0, -0.15, 0.25)
-				nxt["steam_intensity_01"] = clampf((dt_steam / 340.0) + cold_boost, 0.28, 1.0)
-				rain_quenched.append(cid)
-
-		# Thaw frozen surfaces if warmed above freezing
-		if bool(nxt["frozen"]) and float(nxt["temp_c"]) > float(nxt["freezing_c"]) + 2.0:
-			var melt: float = minf(float(nxt["ice_thickness_m"]), (float(nxt["temp_c"]) - float(nxt["freezing_c"])) * 0.004 * dt)
-			nxt["ice_thickness_m"] = maxf(0.0, float(nxt["ice_thickness_m"]) - melt)
-			nxt["frost_01"] = clampf(float(nxt["ice_thickness_m"]) / CHEM_FROST_FULL_THICKNESS_M, 0.0, 1.0)
-			nxt["wetness_01"] = minf(1.0, float(nxt["wetness_01"]) + melt * 2.5)
-			if float(nxt["ice_thickness_m"]) <= 1e-4:
-				nxt["frozen"] = false
-				nxt["frost_01"] = 0.0
-
-		# Solid combustion / ignition propagation
-		if not bool(nxt["is_oil"]) and bool(nxt["flammable"]) and float(nxt["fuel_mg"]) > 0.0 and float(nxt["wetness_01"]) < 0.35 and not bool(nxt["frozen"]) and float(nxt["temp_c"]) >= float(nxt["ignition_c"]):
-			var burn_mg: float = minf(float(nxt["fuel_mg"]), float(nxt["burn_rate_mg_s"]) * dt)
-			nxt["fuel_mg"] = maxf(0.0, float(nxt["fuel_mg"]) - burn_mg)
-			nxt["char_01"] = minf(1.0, float(nxt["char_01"]) + (burn_mg / maxf(float(base["fuel_mg"]), 200.0)) * 0.5)
-			nxt["temp_c"] = minf(820.0, maxf(float(nxt["temp_c"]), 380.0) + 35.0 * dt)
-			nxt["burning"] = float(nxt["fuel_mg"]) > 0.0
-			if not bool(base["burning"]) and bool(nxt["burning"]):
-				newly_ignited.append(cid)
-		elif not has_oil:
-			nxt["burning"] = false
-
-		# Floating oil burn (unquenched by water/rain until fuel depletes)
-		if has_oil and maxf(float(nxt["temp_c"]), max_n_temp) >= 180.0:
-			var oil_pool: float = float(nxt["oil_film_mg"]) if float(nxt["oil_film_mg"]) > 0.0 else float(nxt["fuel_mg"])
-			var burn_oil: float = minf(oil_pool, 180.0 * dt)
-			if float(nxt["oil_film_mg"]) > 0.0:
-				nxt["oil_film_mg"] = maxf(0.0, float(nxt["oil_film_mg"]) - burn_oil)
-			else:
-				nxt["fuel_mg"] = maxf(0.0, float(nxt["fuel_mg"]) - burn_oil)
-			var still_oil: bool = (float(nxt["oil_film_mg"]) > 0.0) or (bool(nxt["is_oil"]) and float(nxt["fuel_mg"]) > 0.0)
-			nxt["oil_burning"] = still_oil
-			nxt["burning"] = still_oil
-			if still_oil:
-				nxt["temp_c"] = minf(860.0, maxf(float(nxt["temp_c"]), 280.0) + 40.0 * dt)
-		else:
-			nxt["oil_burning"] = false
-
-		# Electrical conduction & decay
-		if self_cond >= 0.35 and max_cond_v > float(nxt["charge_v"]):
-			nxt["charge_v"] = minf(100000.0, max_cond_v)
-		elif float(nxt["charge_v"]) > 0.0:
-			nxt["charge_v"] = maxf(0.0, float(nxt["charge_v"]) * (1.0 - minf(0.45 * dt, 0.92)))
-			if float(nxt["charge_v"]) <= 1.0:
-				nxt["charge_v"] = 0.0
-		nxt["electrified"] = float(nxt["charge_v"]) > 1.0
-
-		next_states[cid] = nxt
-		var prio: int = -1
-		if bool(nxt["burning"]) or bool(nxt["oil_burning"]):
-			prio = 0
-		elif bool(nxt["electrified"]):
-			prio = 1
-		elif bool(nxt["quenched"]) or bool(nxt["steaming"]):
-			prio = 2
-		elif bool(nxt["frozen"]):
-			prio = 3
-		elif absf(float(nxt["temp_c"]) - amb_c) > 15.0:
-			prio = 4
-		if prio >= 0:
-			next_candidates.append({"id": cid, "prio": prio})
-			if prio <= 3:
-				vfx_cells.append(nxt)
-
-	# Commit double-buffered updates atomically
-	for cid_commit: String in next_states.keys():
-		_chem_cells[cid_commit] = next_states[cid_commit]
-
-	# Enforce bounded deterministic active frontier cap (`<= CHEM_MAX_ACTIVE_CELLS`)
-	next_candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var pa: int = int(a["prio"])
-		var pb: int = int(b["prio"])
-		if pa != pb:
-			return pa < pb
-		return str(a["id"]) < str(b["id"])
-	)
-	var next_frontier: Array[String] = []
-	var take_n: int = mini(next_candidates.size(), CHEM_MAX_ACTIVE_CELLS)
-	for i: int in range(take_n):
-		next_frontier.append(str((next_candidates[i] as Dictionary)["id"]))
-	next_frontier.sort()
-	_chem_active_frontier = next_frontier
-	_chem_step_count += 1
-
-	# Cross-spine bridge: warm nearby SeedVesselFillSpine vessels from active fire cells
-	var warmed_vessels: Array[Dictionary] = _warm_nearby_vessels_from_fire(dt, amb_c)
-
-	# Present bounded surface VFX cues strictly via SeedStatusVfxPresenter (0 ParticleProcessMaterial)
-	var presenter: StatusVfxPresenterScript = _resolve_chemistry_presenter()
-	var vfx_host: Node = _resolve_chemistry_vfx_host()
-	var vfx_batch: Dictionary = presenter.present_surface_chemistry_batch(vfx_cells, amb_c, vfx_host, dt)
-
-	if not newly_ignited.is_empty():
-		_chem_total_reactions += newly_ignited.size()
-		_chem_record_event("fire_spread", {"cells": newly_ignited.duplicate()})
-	if not rain_quenched.is_empty():
-		_chem_total_reactions += rain_quenched.size()
-		_chem_record_event("rain_doused", {"cells": rain_quenched.duplicate(), "rain_intensity_01": rain_01})
-
-	return {
-		"ok": true,
-		"stepped": true,
-		"step_count": _chem_step_count,
-		"active_frontier_count": _chem_active_frontier.size(),
-		"max_active_cells": CHEM_MAX_ACTIVE_CELLS,
-		"newly_ignited": newly_ignited,
-		"rain_quenched": rain_quenched,
-		"warmed_vessels": warmed_vessels,
-		"vfx": vfx_batch,
-	}
-
-
-func _get_vessel_world_pos(vessel_id: String) -> Vector3:
-	if _station_vessel_hosts.has(vessel_id):
-		var h_v: Variant = _station_vessel_hosts[vessel_id]
-		if h_v is Node3D and is_instance_valid(h_v):
-			var hn: Node3D = h_v as Node3D
-			return hn.global_position if hn.is_inside_tree() else hn.position
-	if _vessel_fill_spine != null and is_instance_valid(_vessel_fill_spine):
-		var vessels_v: Variant = _vessel_fill_spine.get("_vessels")
-		if vessels_v is Dictionary and (vessels_v as Dictionary).has(vessel_id):
-			var vrec: Dictionary = (vessels_v as Dictionary)[vessel_id] as Dictionary
-			var shell_v: Variant = vrec.get("shell", null)
-			if shell_v is Node3D and is_instance_valid(shell_v):
-				var sn: Node3D = shell_v as Node3D
-				return sn.global_position if sn.is_inside_tree() else sn.position
-	return Vector3.ZERO
-
-
-func _get_vessel_matter_temp_c(vessel_id: String, fallback_c: float = 18.0) -> float:
-	if _vessel_fill_spine != null and is_instance_valid(_vessel_fill_spine):
-		var vessels_v: Variant = _vessel_fill_spine.get("_vessels")
-		if vessels_v is Dictionary and (vessels_v as Dictionary).has(vessel_id):
-			var vrec: Dictionary = (vessels_v as Dictionary)[vessel_id] as Dictionary
-			return float(vrec.get("matter_temp_c", fallback_c))
-	if _station_vessel_records.has(vessel_id):
-		return float((_station_vessel_records[vessel_id] as Dictionary).get("temperature_c", fallback_c))
-	return fallback_c
-
-
-func _warm_nearby_vessels_from_fire(dt: float, ambient_c: float) -> Array[Dictionary]:
-	var warmed: Array[Dictionary] = []
-	if _vessel_fill_spine == null or not is_instance_valid(_vessel_fill_spine) or _vessel_fill_spine.get_vessel_count() <= 0:
-		return warmed
-	var burning_cells: Array[Dictionary] = []
-	for cid: String in _chem_active_frontier:
-		if _chem_cells.has(cid):
-			var c: Dictionary = _chem_cells[cid] as Dictionary
-			if bool(c["burning"]) or bool(c["oil_burning"]):
-				burning_cells.append(c)
-	if burning_cells.is_empty():
-		return warmed
-
-	var vessels_v: Variant = _vessel_fill_spine.get("_vessels")
-	if not (vessels_v is Dictionary):
-		return warmed
-	var vessels_dict: Dictionary = vessels_v as Dictionary
-	var heat_r_sq: float = CHEM_FIRE_VESSEL_HEAT_RADIUS_M * CHEM_FIRE_VESSEL_HEAT_RADIUS_M
-	var presenter: StatusVfxPresenterScript = _resolve_chemistry_presenter()
-	var vfx_host: Node = _resolve_chemistry_vfx_host()
-
-	for vid: String in _vessel_fill_spine.list_vessel_ids():
-		if not vessels_dict.has(vid):
-			continue
-		var vrec: Dictionary = vessels_dict[vid] as Dictionary
-		if float(vrec.get("fill_ratio", 0.0)) <= 0.002:
-			continue
-		var vpos: Vector3 = _get_vessel_world_pos(vid)
-		var max_fire_temp: float = -1000.0
-		var nearest_dist_sq: float = heat_r_sq + 1.0
-		for bc: Dictionary in burning_cells:
-			var d_sq: float = vpos.distance_squared_to(bc["pos"] as Vector3)
-			if d_sq <= heat_r_sq:
-				nearest_dist_sq = minf(nearest_dist_sq, d_sq)
-				max_fire_temp = maxf(max_fire_temp, float(bc["temp_c"]))
-		if max_fire_temp <= -500.0:
-			continue
-		var dist_factor: float = clampf(1.0 - sqrt(nearest_dist_sq) / CHEM_FIRE_VESSEL_HEAT_RADIUS_M, 0.2, 1.0)
-		var cur_t: float = float(vrec.get("matter_temp_c", 18.0))
-		var mdef: Dictionary = vrec.get("matter_def", {}) as Dictionary
-		var mcls: String = str(mdef.get("matter_class", "liquid")).to_lower()
-		var max_cap_t: float = 98.0 if mcls in ["liquid", "viscous"] else 420.0
-		var heat_gain: float = clampf((max_fire_temp - cur_t) * 0.14 * dist_factor * dt, 0.0, 48.0)
-		var next_t: float = minf(max_cap_t, cur_t + heat_gain)
-		if next_t > cur_t + 0.01:
-			vrec["matter_temp_c"] = next_t
-			if _station_vessel_records.has(vid):
-				(_station_vessel_records[vid] as Dictionary)["temperature_c"] = snappedf(next_t, 0.1)
-			var sig: Dictionary = _vessel_fill_spine.get_thermal_vfx_signal(vid, ambient_c)
-			var vfx_emitted: int = 0
-			if bool(sig.get("active", false)):
-				var p_res: Dictionary = presenter.present_vessel_thermal_signal(sig, vfx_host, maxf(dt, StatusVfxPresenterScript.PULSE_INTERVAL_S))
-				vfx_emitted = int(p_res.get("particles_emitted", 0))
-			warmed.append({
-				"vessel_id": vid,
-				"temp_before_c": snappedf(cur_t, 0.1),
-				"temp_after_c": snappedf(next_t, 0.1),
-				"thermal_active": bool(sig.get("active", false)),
-				"vfx_kind": str(sig.get("vfx_kind", "none")),
-				"particles_emitted": vfx_emitted,
-			})
-	return warmed
-
-
-func _notify_combat_of_fire_ignition(cell_ids: Array[String]) -> void:
-	var combat_svc: Variant = _peer(&"world_combat")
-	if combat_svc == null or not combat_svc.has_method("apply_status"):
-		return
-	var w: Variant = _world()
-	if not (w is Object and is_instance_valid(w)):
-		return
-	var pl_v: Variant = (w as Object).get("player")
-	if not (pl_v is Node3D and is_instance_valid(pl_v)):
-		return
-	var p_pos: Vector3 = (pl_v as Node3D).global_position
-	var r_sq: float = CHEM_FIRE_ENTITY_IGNITE_RADIUS_M * CHEM_FIRE_ENTITY_IGNITE_RADIUS_M
-	for cid: String in cell_ids:
-		var c: Dictionary = _chem_cells[cid] as Dictionary
-		if bool(c["burning"]) and p_pos.distance_squared_to(c["pos"] as Vector3) <= r_sq:
-			combat_svc.call("apply_status", "burning", 6.0, 1.0, "env:fire_front")
-			break
-
-
-func _chem_record_event(kind: String, payload: Dictionary) -> void:
-	var rec: Dictionary = payload.duplicate(true)
-	rec["kind"] = kind
-	rec["step"] = _chem_step_count
-	_chem_last_events.append(rec)
-	if _chem_last_events.size() > 32:
-		_chem_last_events.remove_at(0)
-
-
-func get_chemistry_diagnostics() -> Dictionary:
-	var burning_n: int = 0
-	var frozen_n: int = 0
-	var electrified_n: int = 0
-	var wet_n: int = 0
-	var steaming_n: int = 0
-	for c_v: Variant in _chem_cells.values():
-		if not (c_v is Dictionary):
-			continue
-		var c: Dictionary = c_v as Dictionary
-		if bool(c.get("burning", false)) or bool(c.get("oil_burning", false)):
-			burning_n += 1
-		if bool(c.get("frozen", false)):
-			frozen_n += 1
-		if bool(c.get("electrified", false)):
-			electrified_n += 1
-		if float(c.get("wetness_01", 0.0)) >= 0.25:
-			wet_n += 1
-		if bool(c.get("steaming", false)):
-			steaming_n += 1
-	return {
-		"cell_count": _chem_cells.size(),
-		"active_frontier_count": _chem_active_frontier.size(),
-		"max_active_cells": CHEM_MAX_ACTIVE_CELLS,
-		"burning_count": burning_n,
-		"frozen_count": frozen_n,
-		"electrified_count": electrified_n,
-		"wet_count": wet_n,
-		"steaming_count": steaming_n,
-		"rain_intensity_01": _chem_rain_intensity_01,
-		"step_count": _chem_step_count,
-		"total_reactions": _chem_total_reactions,
-		"last_events": _chem_last_events.duplicate(true),
-	}
-
-
-func clear_chemistry_field() -> void:
-	_chem_cells.clear()
-	_chem_neighbors.clear()
-	_chem_active_frontier.clear()
-	_chem_last_events.clear()
-	_chem_rain_intensity_01 = 0.0
-	_chem_step_count = 0
-	_chem_total_reactions = 0
-
-
-func _teardown_chemistry_field() -> void:
-	clear_chemistry_field()
-	_chem_vfx_host_override = null
-	if _chem_presenter_fallback != null and is_instance_valid(_chem_presenter_fallback):
-		_chem_presenter_fallback.shutdown()
-		if _owns_chem_presenter_fallback:
-			if _chem_presenter_fallback.get_parent() != null:
-				_chem_presenter_fallback.get_parent().remove_child(_chem_presenter_fallback)
-			_chem_presenter_fallback.free()
-	_chem_presenter_fallback = null
-	_owns_chem_presenter_fallback = false
+	var qres: Dictionary = fire_rt.call("quench_at", douse_pos, radius_m, liters, "vessel_pour", amb_c) as Dictionary
+	qres["vessel_id"] = vid
+	qres["matter_id"] = matter_id
+	qres["fill_ratio_before"] = fill_before
+	qres["fill_ratio_after"] = 0.0
+	return qres
 
 
 func transact_fluid(request_dict: Dictionary) -> Dictionary:
@@ -3380,7 +2406,6 @@ func open_interactive_chest(chest_id: String, label: String, wpos: Vector3, meta
 
 
 func cleanup_interaction_runtime() -> void:
-	_teardown_chemistry_field()
 	_teardown_vessel_fill_spine()
 	if _interaction_ray != null and is_instance_valid(_interaction_ray):
 		_interaction_ray.clear_proximity_candidates()
@@ -3467,7 +2492,6 @@ func _instantiate_native_nodes(context: WorldContext) -> void:
 # ------------------------------------------------------------------------------
 
 func _on_configure(context: WorldContext) -> Error:
-	_teardown_chemistry_field()
 	_clear_station_vessel_hosts()
 	_door_states.clear()
 	_opened_chests = PackedStringArray()
@@ -3484,8 +2508,6 @@ func _on_configure(context: WorldContext) -> Error:
 
 func _on_present(delta: float) -> void:
 	step_vessel_fills(delta)
-	if not _chem_cells.is_empty() and (not _chem_active_frontier.is_empty() or get_environmental_rain_intensity() > CHEM_RAIN_DOUSE_THRESHOLD_01):
-		step_environmental_chemistry(delta)
 
 
 func _on_capture_state() -> Dictionary:
