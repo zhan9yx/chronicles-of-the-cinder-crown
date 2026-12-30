@@ -13,9 +13,33 @@ const CAMP_ARCHETYPE_TO_LAIR_FACTION: Dictionary = {
 	"troll_slag_roost": "ancient_ruin_outpost",
 	"boarfolk_mud_stockade": "goblin_warren_camp",
 	"lizardfolk_fen_shrine_camp": "lizardfolk_marsh_camp",
+	"skeleton_sunken_crypt_camp": "undead_crypt_barrow",
+	"drow_underdark_watch_camp": "ancient_ruin_outpost",
 	"gnoll_scavenger_camp": "bandit_hideout",
 	"undead_barrow_camp": "undead_crypt_barrow",
 }
+
+const LAIR_BIOME_FACTION_PREFS: Dictionary = {
+	"wildflower_meadow": ["bandit_hideout", "goblin_warren_camp", "wild_beast_den", "ancient_ruin_outpost", "undead_crypt_barrow"],
+	"whispering_forest": ["goblin_warren_camp", "spider_webbed_hollow", "bandit_hideout", "wild_beast_den", "undead_crypt_barrow", "ancient_ruin_outpost"],
+	"marsh_fen": ["lizardfolk_marsh_camp", "spider_webbed_hollow", "undead_crypt_barrow", "bandit_hideout", "wild_beast_den"],
+	"coastal_bay": ["lizardfolk_marsh_camp", "bandit_hideout", "goblin_warren_camp", "ancient_ruin_outpost"],
+	"highland_steppe": ["orc_warband_fort", "goblin_warren_camp", "bandit_hideout", "ancient_ruin_outpost", "wild_beast_den", "undead_crypt_barrow"],
+	"terracotta_canyon": ["kobold_mine_burrow", "orc_warband_fort", "ancient_ruin_outpost", "bandit_hideout", "goblin_warren_camp"],
+	"basalt_gorge": ["orc_warband_fort", "kobold_mine_burrow", "undead_crypt_barrow", "goblin_warren_camp", "ancient_ruin_outpost"],
+	"alpine_snowpeak": ["wild_beast_den", "orc_warband_fort", "undead_crypt_barrow", "bandit_hideout", "kobold_mine_burrow", "goblin_warren_camp"],
+	"deepwell": ["kobold_mine_burrow", "spider_webbed_hollow", "undead_crypt_barrow", "ancient_ruin_outpost", "goblin_warren_camp"],
+	"deepwell_subterranean": ["kobold_mine_burrow", "spider_webbed_hollow", "undead_crypt_barrow", "ancient_ruin_outpost", "goblin_warren_camp"],
+}
+
+const ROADSIDE_EXPLORATION_LANDMARK_ARCHETYPES: Array[String] = [
+	"wayshrine_alcove",
+	"mossy_milestone_crossroads",
+	"overturned_supply_cart",
+	"hunter_campfire_pulloff",
+	"ruined_roadside_arch",
+	"outlook_cairn_belvedere",
+]
 
 ## Pure presentation planning for the exterior solver. Neither the active streaming
 ## window nor the graphics tier participates in these decisions.
@@ -823,6 +847,355 @@ static func resolve_scale_matched_building(
 	return candidates[0] if not candidates.is_empty() else entry_id
 
 
+## Maps a `SeedLayoutTemplateLibrary` settlement slot role into a regional stream lot role.
+static func _layout_slot_role_to_stream_role(slot_role: String, asset_id: String, wing_idx: int) -> String:
+	match slot_role.strip_edges().to_lower():
+		"anchor":
+			return "civic"
+		"wing":
+			return "housing" if (wing_idx % 2 == 0) else "trade"
+		"market_stall":
+			return "market"
+		"gatehouse":
+			return "layout_gatehouse"
+		"perimeter_wall":
+			return "layout_wall"
+		"lantern":
+			return "lamp"
+		"signpost":
+			return "sign"
+		"courtyard_focal":
+			var aid_l: String = asset_id.to_lower()
+			if aid_l.contains("well") or aid_l.contains("fountain") or aid_l.contains("basin") or aid_l.contains("trough"):
+				return "market_well_shell"
+			return "garden"
+		_:
+			return "garden"
+
+
+static func _layout_lair_slot_role_to_stream_role(slot_role: String, asset_id: String, has_hearth_ref: Dictionary) -> String:
+	var aid_l: String = asset_id.to_lower()
+	match slot_role.strip_edges().to_lower():
+		"central_den":
+			if not bool(has_hearth_ref.get("assigned", false)) and (aid_l.contains("campfire") or aid_l.contains("hearth") or aid_l.contains("brazier") or aid_l.contains("pot") or aid_l.contains("altar") or aid_l.contains("den")):
+				has_hearth_ref["assigned"] = true
+				return "lair_hearth"
+			return "lair_structure"
+		"perimeter_fortification":
+			return "lair_palisade"
+		"totem_marker":
+			return "lair_totem"
+		"patrol_post":
+			return "lair_patrol_post"
+		"loot_chest":
+			return "lair_loot"
+		"clue_socket":
+			return "lair_clue"
+		_:
+			return "lair_prop"
+
+
+static func _settlement_tier_from_str(scale_tier: String) -> StringName:
+	match LayoutTemplateLibrary.normalize_scale_tier(scale_tier):
+		"solo_outpost_shrine", "hamlet":
+			return &"hamlet"
+		"village":
+			return &"village"
+		"market_town":
+			return &"market_town"
+		"fortified_town":
+			return &"fortified_town"
+		"capital_district":
+			return &"capital_district"
+		_:
+			return &"village"
+
+
+## Live multi-dimensional procedural settlement planner driven directly by
+## `SeedLayoutTemplateLibrary` (`144` variants across `6 scale_tiers x 7 biomes x 6 cultures`).
+## Selects an anti-clone variant, rotates `gate_opening_world_xz` toward `approach_dir_xz`,
+## enforces strict Spec-First height/story caps (hamlets & solo outposts <= 8.5m,
+## villages <= 10.5m, market towns <= 12.5m, fortified towns <= 15.0m; zero watchtowers
+## in tiny hamlets/outposts), and emits grounded stream-ready lots + enclosure geometry.
+static func build_layout_settlement_plan(
+	scale_tier: String,
+	biome: String,
+	culture: String,
+	center: Vector2,
+	seed_value: int,
+	approach_dir_xz: Vector2 = Vector2(0.0, 1.0),
+	exclude_variant_ids: Array = [],
+	ground_sampler: Callable = Callable()
+) -> Dictionary:
+	var norm_tier: String = LayoutTemplateLibrary.normalize_scale_tier(scale_tier)
+	if norm_tier.is_empty():
+		norm_tier = "village"
+	var norm_biome: String = LayoutTemplateLibrary.normalize_region_biome(biome)
+	var eff_culture: String = culture.strip_edges()
+	if eff_culture.is_empty():
+		eff_culture = LayoutTemplateLibrary.infer_culture_for_biome(norm_biome)
+	var variant: Dictionary = LayoutTemplateLibrary.select_settlement_variant(
+		norm_tier,
+		norm_biome,
+		eff_culture,
+		seed_value,
+		exclude_variant_ids
+	)
+	if variant.is_empty():
+		return {"ok": false, "error": "no_settlement_variant", "lots": []}
+
+	var template_id: String = str(variant.get("template_id", ""))
+	var target_dir: Vector2 = approach_dir_xz if (approach_dir_xz.is_finite() and approach_dir_xz.length_squared() >= 1e-4) else Vector2(0.0, 1.0)
+	var aligned_yaw: float = LayoutTemplateLibrary.compute_gate_aligned_yaw(variant, target_dir)
+	var inst: Dictionary = LayoutTemplateLibrary.instantiate_layout_spec(
+		template_id,
+		Vector3(center.x, 0.0, center.y),
+		aligned_yaw,
+		ground_sampler,
+		true
+	)
+
+	var tier_cap_h: float = LayoutTemplateLibrary.get_scale_tier_max_height(norm_tier)
+	var max_h: float = minf(float(inst.get("max_height_m", tier_cap_h)), tier_cap_h)
+	var tier_sn: StringName = _settlement_tier_from_str(norm_tier)
+	var scale_spec: Dictionary = settlement_scale_spec(tier_sn, biome)
+	var lots: Array[Dictionary] = []
+	var building_count: int = 0
+	var wing_idx: int = 0
+	var max_observed_h: float = 0.0
+
+	for pl_v: Variant in (inst.get("placements", []) as Array):
+		if not (pl_v is Dictionary):
+			continue
+		var pl: Dictionary = pl_v as Dictionary
+		var aid: String = str(pl.get("asset_id", "")).strip_edges()
+		if aid.is_empty():
+			continue
+		var slot_role: String = str(pl.get("slot_role", "")).strip_edges().to_lower()
+		var stream_role: String = _layout_slot_role_to_stream_role(slot_role, aid, wing_idx)
+		if slot_role == "wing":
+			wing_idx += 1
+		var is_bld_slot: bool = slot_role in ["anchor", "wing", "market_stall"]
+		# Enforce strict no-watchtower & scale-cap guarantee on tiny hamlets / outposts
+		if norm_tier in ["solo_outpost_shrine", "hamlet"] and (aid.contains("watchtower") or aid.contains("citadel") or aid.contains("spire")):
+			aid = resolve_scale_matched_building(aid, stream_role, &"hamlet", biome)
+		var bounds_v: Vector3 = pl.get("bounds_m", Vector3.ZERO) as Vector3
+		var scale_f: float = maxf(0.1, float(pl.get("scale", 1.0)))
+		var eff_h: float = (bounds_v.y if bounds_v.y > 0.0 else asset_height_m(aid)) * scale_f
+		if eff_h > max_h + 0.001 and is_bld_slot:
+			aid = resolve_scale_matched_building(aid, stream_role, tier_sn, biome)
+			eff_h = asset_height_m(aid) * scale_f
+		max_observed_h = maxf(max_observed_h, eff_h)
+
+		var wp: Vector3 = pl.get("world_pos", Vector3(center.x, 0.0, center.y)) as Vector3
+		var wyaw: float = float(pl.get("yaw_rad", aligned_yaw))
+		var lot := _lot(aid, wp.x, wp.z, wyaw, stream_role)
+		lot["scale"] = scale_f
+		lot["slot_id"] = str(pl.get("slot_id", ""))
+		lot["slot_role"] = slot_role
+		lot["template_id"] = template_id
+		lot["layout_variant_id"] = template_id
+		lot["scale_tier"] = norm_tier
+		lot["max_height_m"] = max_h
+		lot["story_band"] = str(pl.get("story_band", ""))
+		lot["expected_y"] = wp.y
+		lot["local_y_offset_m"] = float(pl.get("local_y_offset_m", 0.0))
+		if is_bld_slot or slot_role == "gatehouse":
+			lot["needs_adaptive_plinth"] = true
+			lot["needs_ground_fusion"] = true
+		if stream_role == "market_well_shell":
+			lot["dry_shell_only"] = true
+		if is_bld_slot:
+			building_count += 1
+		lots.append(lot)
+
+	return {
+		"ok": bool(inst.get("ok", false)) and not lots.is_empty(),
+		"template_id": template_id,
+		"layout_variant_id": template_id,
+		"scale_tier": norm_tier,
+		"primary_biome": str(inst.get("primary_biome", norm_biome)),
+		"faction_culture": str(inst.get("faction_culture", eff_culture)),
+		"layout_archetype": str(inst.get("layout_archetype", "")),
+		"scale_spec": scale_spec,
+		"max_height_m": max_h,
+		"max_observed_height_m": max_observed_h,
+		"max_stories": int(inst.get("max_stories", 2)),
+		"center": center,
+		"yaw_rad": aligned_yaw,
+		"enclosure_kind": str(inst.get("enclosure_kind", "")),
+		"enclosure_world_xz": inst.get("enclosure_world_xz", []),
+		"gate_opening_world_xz": inst.get("gate_opening_world_xz", null),
+		"gate_outward_dir_world_xz": inst.get("gate_outward_dir_world_xz", target_dir.normalized()),
+		"gate_width_m": float(inst.get("gate_width_m", 4.8)),
+		"building_count": building_count,
+		"slot_count": lots.size(),
+		"lots": lots,
+		"placements": inst.get("placements", []),
+		"missing_asset_ids": inst.get("missing_asset_ids", []),
+		"height_violations": int(inst.get("height_violations", 0)),
+		"story_violations": int(inst.get("story_violations", 0)),
+	}
+
+
+## Deterministically selects one of the 9 hostile monster lair factions suited to `biome`.
+static func select_lair_faction_for_biome(biome: String, seed_val: int) -> String:
+	var key: String = biome.strip_edges().to_lower()
+	var prefs: Array = LAIR_BIOME_FACTION_PREFS.get(key, []) as Array
+	if prefs.is_empty():
+		var norm_b: String = LayoutTemplateLibrary.normalize_region_biome(key)
+		for cand_b: String in LAIR_BIOME_FACTION_PREFS.keys():
+			if LayoutTemplateLibrary.normalize_region_biome(cand_b) == norm_b:
+				prefs = LAIR_BIOME_FACTION_PREFS[cand_b] as Array
+				break
+	if prefs.is_empty():
+		prefs = LayoutTemplateLibrary.list_all_lair_factions()
+	if prefs.is_empty():
+		return "goblin_warren_camp"
+	return str(prefs[posmod(abs(seed_val), prefs.size())])
+
+
+## Live 9-Faction Monster Lair layout planner driven directly by
+## `SeedLayoutTemplateLibrary` (`27` variants across all `9` hostile factions).
+## Emits grounded 3D structures, totems, barricades, perimeter arcs,
+## `patrol_anchors_world`, `loot_and_clue_sockets_world`, and `terrain_slope_limits`.
+static func build_lair_layout_plan(
+	faction_id: String,
+	biome: String,
+	center: Vector2,
+	seed_value: int,
+	yaw_rad: float = 0.0,
+	exclude_variant_ids: Array = [],
+	ground_sampler: Callable = Callable()
+) -> Dictionary:
+	var norm_fac: String = faction_id.strip_edges().to_lower()
+	if norm_fac.is_empty():
+		norm_fac = select_lair_faction_for_biome(biome, seed_value)
+	var lair_variant: Dictionary = LayoutTemplateLibrary.select_lair_variant(
+		norm_fac,
+		biome,
+		seed_value,
+		exclude_variant_ids
+	)
+	if lair_variant.is_empty():
+		return {"ok": false, "error": "no_lair_variant", "lots": []}
+
+	var lair_variant_id: String = str(lair_variant.get("template_id", ""))
+	var variant_inst: Dictionary = LayoutTemplateLibrary.instantiate_layout_spec(
+		lair_variant_id,
+		Vector3(center.x, 0.0, center.y),
+		yaw_rad,
+		ground_sampler,
+		true
+	)
+	var slope_lim: Dictionary = variant_inst.get("terrain_slope_limits", {}) as Dictionary
+	var max_slope_deg: float = maxf(float(slope_lim.get("max_deg", 18.0)), 8.0)
+	var max_h: float = float(variant_inst.get("max_height_m", 9.5))
+
+	var lots: Array[Dictionary] = []
+	var has_hearth_ref: Dictionary = {"assigned": false}
+	var placed_socket_keys: Dictionary = {}
+	for pl_v: Variant in (variant_inst.get("placements", []) as Array):
+		if not (pl_v is Dictionary):
+			continue
+		var pl: Dictionary = pl_v as Dictionary
+		var aid: String = str(pl.get("asset_id", "")).strip_edges()
+		if aid.is_empty():
+			continue
+		var srole: String = str(pl.get("slot_role", "")).strip_edges().to_lower()
+		var stream_role: String = _layout_lair_slot_role_to_stream_role(srole, aid, has_hearth_ref)
+		var wp: Vector3 = pl.get("world_pos", Vector3(center.x, 0.0, center.y)) as Vector3
+		var wyaw: float = float(pl.get("yaw_rad", yaw_rad))
+		var scale_f: float = maxf(0.1, float(pl.get("scale", 1.0)))
+		var lot := _lot(aid, wp.x, wp.z, wyaw, stream_role)
+		lot["asset_id"] = aid
+		lot["scale"] = scale_f
+		lot["slot_id"] = str(pl.get("slot_id", ""))
+		lot["slot_role"] = srole
+		lot["template_id"] = lair_variant_id
+		lot["lair_variant_id"] = lair_variant_id
+		lot["lair_faction_id"] = str(variant_inst.get("faction_id", norm_fac))
+		lot["max_slope"] = maxf(max_slope_deg, 22.0)
+		lot["max_height_m"] = max_h
+		lot["expected_y"] = wp.y
+		lot["local_y_offset_m"] = float(pl.get("local_y_offset_m", 0.0))
+		if srole == "central_den":
+			var b_v: Vector3 = pl.get("bounds_m", Vector3.ZERO) as Vector3
+			if maxf(b_v.x, b_v.z) >= 4.0:
+				lot["needs_adaptive_plinth"] = true
+				lot["needs_ground_fusion"] = true
+		if srole in ["loot_chest", "clue_socket"]:
+			placed_socket_keys["%s|%.1f|%.1f" % [aid, wp.x, wp.z]] = true
+		lots.append(lot)
+
+	# Ensure every loot_and_clue_socket is physically represented in lots (without duplicating slots already at the same spot)
+	var sockets_world: Array = variant_inst.get("loot_and_clue_sockets_world", []) as Array
+	for sock_v: Variant in sockets_world:
+		if not (sock_v is Dictionary):
+			continue
+		var sd: Dictionary = sock_v as Dictionary
+		var said: String = str(sd.get("asset_id", "")).strip_edges()
+		if said.is_empty():
+			continue
+		var swp: Vector3 = sd.get("world_pos", Vector3(center.x, 0.0, center.y)) as Vector3
+		var dup_found: bool = false
+		for prev: Dictionary in lots:
+			if str(prev.get("entry", "")) == said and (prev.get("point", Vector2.ZERO) as Vector2).distance_to(Vector2(swp.x, swp.z)) < 1.2:
+				dup_found = true
+				break
+		if dup_found:
+			continue
+		var skind: String = str(sd.get("kind", "loot")).strip_edges().to_lower()
+		var slot_d := _lot(said, swp.x, swp.z, yaw_rad, "lair_loot" if skind == "loot" else "lair_clue")
+		slot_d["asset_id"] = said
+		slot_d["scale"] = 1.0
+		slot_d["slot_id"] = str(sd.get("socket_id", ""))
+		slot_d["slot_role"] = "loot_chest" if skind == "loot" else "clue_socket"
+		slot_d["template_id"] = lair_variant_id
+		slot_d["lair_variant_id"] = lair_variant_id
+		slot_d["lair_faction_id"] = str(variant_inst.get("faction_id", norm_fac))
+		slot_d["max_slope"] = maxf(max_slope_deg, 22.0)
+		slot_d["expected_y"] = swp.y
+		lots.append(slot_d)
+
+	# Build perimeter ring polygon from zones.perimeter_arcs or radius envelope
+	var enc_bounds: Array = []
+	var ring_r: float = 16.0
+	var zones_d: Dictionary = variant_inst.get("zones", {}) as Dictionary
+	var arcs_v: Variant = zones_d.get("perimeter_arcs", [])
+	if arcs_v is Array:
+		for arc_v: Variant in (arcs_v as Array):
+			if arc_v is Dictionary:
+				ring_r = maxf(ring_r, float((arc_v as Dictionary).get("radius_m", 16.0)))
+	for ri: int in range(8):
+		var ang: float = yaw_rad + deg_to_rad(22.5 + float(ri) * 45.0)
+		enc_bounds.append([snappedf(center.x + cos(ang) * ring_r, 0.01), snappedf(center.y + sin(ang) * ring_r, 0.01)])
+
+	return {
+		"ok": bool(variant_inst.get("ok", false)) and not lots.is_empty(),
+		"template_id": lair_variant_id,
+		"lair_variant_id": lair_variant_id,
+		"lair_faction_id": str(variant_inst.get("faction_id", norm_fac)),
+		"lair_layout_archetype": str(variant_inst.get("layout_archetype", "")),
+		"scale_spec": settlement_scale_spec(&"camp_lair", biome),
+		"center": center,
+		"yaw_rad": yaw_rad,
+		"radius_m": ring_r + 6.0,
+		"enclosure_radius_m": ring_r,
+		"enclosure_bounds": enc_bounds,
+		"zones": zones_d,
+		"terrain_slope_limits": slope_lim,
+		"max_height_m": max_h,
+		"lots": lots,
+		"placements": variant_inst.get("placements", []),
+		"patrol_anchors_world": variant_inst.get("patrol_anchors_world", []),
+		"loot_and_clue_sockets_world": sockets_world,
+		"missing_asset_ids": variant_inst.get("missing_asset_ids", []),
+		"height_violations": int(variant_inst.get("height_violations", 0)),
+		"variant_instance": variant_inst,
+	}
+
+
 ## Spec-First procedural Monster / Bandit `CampLair` ring generator driven by
 ## `monster_lair_camp_template` from `urban_block_templates.v1.json` and enriched
 ## with multi-faction variant placements, patrol anchors, and loot/clue sockets
@@ -848,37 +1221,126 @@ static func camp_lair_plan(
 	var eff_r: float = clampf(radius_m, 22.0, 48.0)
 	var ring_r: float = clampf(eff_r * 0.52, 14.0, 20.0)
 	var gate_pos: Vector2 = center + Vector2(sin(approach_yaw), cos(approach_yaw)) * ring_r
-	var lair_variant: Dictionary = LayoutTemplateLibrary.select_lair_variant(
+	var lair_plan: Dictionary = build_lair_layout_plan(
 		faction_id,
 		biome,
+		center,
 		seed_value,
-		exclude_ids
+		approach_yaw,
+		exclude_ids,
+		ground_sampler
 	)
-	var lair_variant_id: String = str(lair_variant.get("template_id", ""))
-	var variant_inst: Dictionary = {}
-	if not lair_variant_id.is_empty():
-		variant_inst = LayoutTemplateLibrary.instantiate_layout_spec(
-			lair_variant_id,
-			Vector3(center.x, 0.0, center.y),
-			approach_yaw,
-			ground_sampler
-		)
+	var variant_lots: Array = lair_plan.get("lots", []) as Array
+	var active_lots: Array = variant_lots if not faction_id.strip_edges().is_empty() and not variant_lots.is_empty() else (stamped.get("lots", []) as Array)
 	return {
-		"template_id": "monster_lair_camp_template",
-		"lair_variant_id": lair_variant_id,
-		"lair_faction_id": str(lair_variant.get("faction_id", faction_id)),
-		"lair_layout_archetype": str(lair_variant.get("variant_archetype", lair_variant.get("layout_archetype", ""))),
+		"template_id": str(lair_plan.get("lair_variant_id", "monster_lair_camp_template")) if not faction_id.strip_edges().is_empty() else "monster_lair_camp_template",
+		"lair_variant_id": str(lair_plan.get("lair_variant_id", "")),
+		"lair_faction_id": str(lair_plan.get("lair_faction_id", faction_id)),
+		"lair_layout_archetype": str(lair_plan.get("lair_layout_archetype", "")),
 		"scale_spec": stamped.get("scale_spec", settlement_scale_spec(&"camp_lair", biome)),
 		"center": center,
 		"radius_m": eff_r,
 		"enclosure_radius_m": ring_r,
-		"enclosure_bounds": stamped.get("enclosure_bounds", []),
+		"enclosure_bounds": stamped.get("enclosure_bounds", lair_plan.get("enclosure_bounds", [])),
 		"gate_position": gate_pos,
-		"lots": stamped.get("lots", []),
-		"placements": variant_inst.get("placements", []),
-		"patrol_anchors_world": variant_inst.get("patrol_anchors_world", []),
-		"loot_and_clue_sockets_world": variant_inst.get("loot_and_clue_sockets_world", []),
-		"variant_instance": variant_inst,
+		"lots": active_lots,
+		"variant_lots": variant_lots,
+		"zones": lair_plan.get("zones", {}),
+		"terrain_slope_limits": lair_plan.get("terrain_slope_limits", {}),
+		"placements": lair_plan.get("placements", []),
+		"patrol_anchors_world": lair_plan.get("patrol_anchors_world", []),
+		"loot_and_clue_sockets_world": lair_plan.get("loot_and_clue_sockets_world", []),
+		"variant_instance": lair_plan.get("variant_instance", {}),
+	}
+
+
+## BotW-grade roadside exploration landmark composer for open countryside postroads
+## and wilderness footpaths. Returns 2-3 cohesive storytelling props with verified
+## catalog asset IDs, natural biome flavor, and guaranteed non-overlapping offsets.
+static func plan_roadside_exploration_landmark(
+	anchor: Vector2,
+	tangent: Vector2,
+	side_n: Vector2,
+	side_sgn: float,
+	half_road_w: float,
+	biome: String,
+	seed_mix: int
+) -> Dictionary:
+	var arch_idx: int = posmod(abs(seed_mix), ROADSIDE_EXPLORATION_LANDMARK_ARCHETYPES.size())
+	var archetype: String = ROADSIDE_EXPLORATION_LANDMARK_ARCHETYPES[arch_idx]
+	var bio: String = biome.strip_edges().to_lower()
+	var tan_n: Vector2 = tangent.normalized() if tangent.length_squared() >= 1e-4 else Vector2.RIGHT
+	var out_n: Vector2 = side_n.normalized() * side_sgn if side_n.length_squared() >= 1e-4 else Vector2(0.0, side_sgn)
+	var base_yaw: float = -tan_n.angle()
+	var base_lat: float = maxf(half_road_w, 3.2) + 4.2
+
+	var items: Array[Dictionary] = []
+	match archetype:
+		"wayshrine_alcove":
+			var shrine_id: String = "c10_rdw_roadside_blessing_shrine"
+			match bio:
+				"whispering_forest":
+					shrine_id = "c10_run_forester_antler_shrine"
+				"terracotta_canyon", "basalt_gorge":
+					shrine_id = "c10_run_roadside_earth_shrine"
+				"coastal_bay":
+					shrine_id = "c10_run_pearl_diver_shell_shrine"
+				"marsh_fen":
+					shrine_id = "c10_run_red_ribbon_wishing_stone"
+				"highland_steppe", "alpine_snowpeak":
+					shrine_id = "c5_bio_roadside_moss_cairn_wayshrine"
+			items.append({"entry": shrine_id, "role": "verge_shrine", "along": 0.0, "lat": base_lat + 1.2, "yaw": base_yaw + PI * 0.5})
+			items.append({"entry": "c10_rdw_night_guide_stone_lantern", "role": "road_lantern", "along": 2.4, "lat": base_lat + 0.4, "yaw": base_yaw})
+			items.append({"entry": "c10_rdw_shaded_traveler_bench", "role": "verge_shrine", "along": -2.8, "lat": base_lat + 1.4, "yaw": base_yaw + PI * 0.5})
+		"mossy_milestone_crossroads":
+			var mile_id: String = "c8_chr_salt_road_milestone" if bio in ["coastal_bay", "terracotta_canyon"] else "c10_rdw_carved_granite_milestone"
+			var sign_id: String = "c9_clu_arrow_riddled_signpost" if bio in ["highland_steppe", "basalt_gorge"] else "c10_rdw_fourway_wood_signpost"
+			items.append({"entry": mile_id, "role": "verge_milepost", "along": 0.0, "lat": base_lat + 0.4, "yaw": base_yaw})
+			items.append({"entry": sign_id, "role": "marker", "along": 2.6, "lat": base_lat + 0.8, "yaw": base_yaw + 0.35})
+			items.append({"entry": "c10_run_stone_hand_brazier", "role": "road_lantern", "along": -2.3, "lat": base_lat + 0.6, "yaw": base_yaw})
+		"overturned_supply_cart":
+			var cart_id: String = "c9_clu_overturned_gilded_coach" if ((seed_mix >> 3) & 3) == 0 else (
+				"c11_trp_expedition_two_wheel_cart" if bio in ["terracotta_canyon", "basalt_gorge", "alpine_snowpeak"] else "mc_wild_hay_wain_roadside_cart"
+			)
+			items.append({"entry": cart_id, "role": "verge_camp", "along": 0.0, "lat": base_lat + 2.4, "yaw": base_yaw + 0.55})
+			items.append({"entry": "c10_urb_roped_cargo_crate_pile", "role": "verge_camp", "along": 3.4, "lat": base_lat + 1.8, "yaw": base_yaw - 0.3})
+			items.append({"entry": "c10_urb_burlap_grain_pallet", "role": "verge_camp", "along": -3.1, "lat": base_lat + 2.2, "yaw": base_yaw + 0.25})
+		"hunter_campfire_pulloff":
+			var hearth_id: String = "c10_rdw_mountain_windbreak_hearth" if bio in ["alpine_snowpeak", "terracotta_canyon", "highland_steppe"] else "mc_wild_campfire_log_ring_kit"
+			var shelter_id: String = "c8_lnd_woodland_hunter_lean_to" if bio in ["whispering_forest", "wildflower_meadow"] else "mc_wild_explorer_canvas_tent"
+			items.append({"entry": hearth_id, "role": "verge_camp", "along": 0.0, "lat": base_lat + 2.6, "yaw": base_yaw})
+			items.append({"entry": shelter_id, "role": "verge_camp", "along": -4.6, "lat": base_lat + 4.4, "yaw": base_yaw + PI * 0.4})
+			items.append({"entry": "c10_frm_split_firewood_stack", "role": "verge_camp", "along": 3.4, "lat": base_lat + 2.2, "yaw": base_yaw + 0.2})
+		"ruined_roadside_arch":
+			var arch_id: String = "mc_wild_ruined_archway_frame" if bio in ["wildflower_meadow", "whispering_forest", "highland_steppe"] else (
+				"c10_run_half_sunken_stone_gate" if bio == "marsh_fen" else "c10_rdw_broken_ancient_parapet"
+			)
+			items.append({"entry": arch_id, "role": "verge_shrine", "along": 0.0, "lat": base_lat + 2.8, "yaw": base_yaw + 0.15})
+			items.append({"entry": "mc_wild_granite_boulder_cluster_mossy", "role": "verge_shrine", "along": 4.2, "lat": base_lat + 2.6, "yaw": base_yaw + 0.7})
+			items.append({"entry": "c10_rdw_night_guide_stone_lantern", "role": "road_lantern", "along": -3.6, "lat": base_lat + 1.2, "yaw": base_yaw})
+		_:
+			var cairn_id: String = "c8_lnd_snowridge_wayfinder_cairn" if bio == "alpine_snowpeak" else "c10_run_traveler_prayer_cairn"
+			var stele_id: String = "c6_homeland_elf_moss_waystone" if bio == "whispering_forest" else (
+				"c8_chr_solar_almanac_stele" if bio in ["terracotta_canyon", "basalt_gorge"] else "c10_run_crossroad_windward_stele"
+			)
+			items.append({"entry": cairn_id, "role": "verge_milepost", "along": 0.0, "lat": base_lat + 1.6, "yaw": base_yaw})
+			items.append({"entry": stele_id, "role": "verge_shrine", "along": 2.9, "lat": base_lat + 2.0, "yaw": base_yaw + PI * 0.5})
+			items.append({"entry": "c10_rdw_shaded_traveler_bench", "role": "verge_shrine", "along": -3.0, "lat": base_lat + 1.6, "yaw": base_yaw + PI * 0.5})
+
+	var resolved: Array[Dictionary] = []
+	for it: Dictionary in items:
+		var pt: Vector2 = anchor + tan_n * float(it["along"]) + out_n * float(it["lat"])
+		resolved.append({
+			"entry": str(it["entry"]),
+			"role": str(it["role"]),
+			"point": pt,
+			"yaw": float(it["yaw"]),
+			"landmark_archetype": archetype,
+		})
+	return {
+		"archetype": archetype,
+		"biome": bio,
+		"items": resolved,
 	}
 
 
@@ -953,7 +1415,7 @@ static func settlement_market_square(site: Dictionary, roads: Array) -> Dictiona
 ## Keep the surveyed main street, lot boundaries and civic identity fixed.
 ## The world seed is confined to cultivation, ecology and wilderness encounters.
 static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, baked_ecology: bool = false,
-		companions: Dictionary = {}) -> Dictionary:
+		companions: Dictionary = {}, exclude_variant_ids: Array = []) -> Dictionary:
 	var center := Vector2(site.x, site.z)
 	var axis := settlement_axis(center, roads)
 	var town := str(site.kind) == "town"
@@ -965,34 +1427,69 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 	var agri_props: Array = town_cfg.get("agriculturalProps", []) as Array
 
 	# Upgrade all 8 secondary regional towns from secondary_towns_v1.json into
-	# tight 5-Ring organic hamlets while preserving town_caravan_crossing's exact
-	# 9-building legacy contract in the pilot branch below.
+	# biome+culture-diverse towns driven by SeedLayoutTemplateLibrary anti-clone
+	# variants + 5-Ring organic craft while preserving town_caravan_crossing's
+	# exact 9-building legacy contract in the pilot branch below.
 	if town and not town_cfg.is_empty() and not bool(town_cfg.get("pilotPreserveLegacyLots", false)):
 		var roster: Array = town_cfg.get("buildingRoster", []) as Array
+		var town_culture_raw: String = str(town_cfg.get("cultureId", ""))
+		var town_tier_str: String = str(town_cfg.get("scaleTier",
+			"fortified_town" if site_id in ["town_observatory", "town_white_horn", "town_silver_claim", "town_copper_springs"] else "market_town"
+		))
+		var town_tier_sn: StringName = &"fortified_town" if town_tier_str == "fortified_town" else &"market_town"
+		var selected_variant: Dictionary = LayoutTemplateLibrary.select_settlement_variant(
+			town_tier_str,
+			biome,
+			town_culture_raw,
+			seed_value ^ abs(site_id.hash()),
+			exclude_variant_ids
+		)
+		var variant_id: String = str(selected_variant.get("template_id", ""))
+		var variant_arch: String = str(selected_variant.get("layout_archetype", ""))
+		var variant_buildings: Array[String] = []
+		var variant_courtyard_props: Array[String] = []
+		for vslot_v: Variant in (selected_variant.get("slots", []) as Array):
+			if not (vslot_v is Dictionary):
+				continue
+			var vslot: Dictionary = vslot_v as Dictionary
+			var vaid: String = str(vslot.get("asset_id", "")).strip_edges()
+			if vaid.is_empty():
+				continue
+			var vsrole: String = str(vslot.get("slot_role", "")).strip_edges().to_lower()
+			if vsrole in ["anchor", "wing", "market_stall"]:
+				variant_buildings.append(vaid)
+			elif vsrole == "courtyard_focal":
+				variant_courtyard_props.append(vaid)
+
 		var ms_spec: Dictionary = settlement_market_square(site, roads)
 		var sq_local: Vector2 = ms_spec.get("local_center", Vector2(0.0, -19.3)) as Vector2
 		var cobble_r: float = float(ms_spec.get("radius_m", 14.5))
 		var sq_world: Vector2 = ms_spec.get("center", center + sq_local.rotated(axis.angle())) as Vector2
 
 		var lots: Array[Dictionary] = []
-		# Ring 1: Tight architectural block-template composition (`hamlet_green_block` +
-		# `commercial_frontage_row`): 3-sided Market Square enclosure on the north & east/west
-		# plus continuous postroad-aligned frontage row on the south (tight 1.5-3.2m eaves rhythm,
-		# strict 0/+-90/180 deg street alignment, ZERO random scatter!).
+		# Ring 1: Architectural block-template composition diversified per selected
+		# SeedLayoutTemplateLibrary archetype (strict 0/+-90/180 deg street alignment,
+		# zero random scatter, strict scale-tier height caps!).
+		var wing_shift_x: float = 0.0
+		var south_shift_x: float = 0.0
+		if variant_arch.contains("bazaar") or variant_arch.contains("dual_street"):
+			wing_shift_x = 1.4
+		elif variant_arch.contains("cloister") or variant_arch.contains("guild_court") or variant_arch.contains("bailey"):
+			south_shift_x = 1.2
 		var building_slots: Array[Dictionary] = [
 			# North Market Square Civic Row (flush to north rim of cobblestone green)
-			{"pos": Vector2(0.0, -38.4), "yaw": 0.0, "role": "civic", "template_id": "hamlet_green_block"},
-			{"pos": Vector2(-13.8, -38.0), "yaw": 0.0, "role": "housing", "template_id": "hamlet_green_block"},
-			{"pos": Vector2(13.8, -38.0), "yaw": 0.0, "role": "housing", "template_id": "hamlet_green_block"},
+			{"pos": Vector2(0.0, -38.4), "yaw": 0.0, "role": "civic", "template_id": variant_id if not variant_id.is_empty() else "hamlet_green_block"},
+			{"pos": Vector2(-13.8 - wing_shift_x, -38.0), "yaw": 0.0, "role": "housing", "template_id": variant_id if not variant_id.is_empty() else "hamlet_green_block"},
+			{"pos": Vector2(13.8 + wing_shift_x, -38.0), "yaw": 0.0, "role": "housing", "template_id": variant_id if not variant_id.is_empty() else "hamlet_green_block"},
 			# West & East Market Square Flanking Arcade Wings (flush to west/east cobble edges)
-			{"pos": Vector2(-20.4, -20.2), "yaw": -PI * 0.5, "role": "market", "template_id": "hamlet_green_block"},
-			{"pos": Vector2(20.4, -20.2), "yaw": PI * 0.5, "role": "trade", "template_id": "hamlet_green_block"},
+			{"pos": Vector2(-20.4 - wing_shift_x, -20.2), "yaw": -PI * 0.5, "role": "market", "template_id": variant_id if not variant_id.is_empty() else "hamlet_green_block"},
+			{"pos": Vector2(20.4 + wing_shift_x, -20.2), "yaw": PI * 0.5, "role": "trade", "template_id": variant_id if not variant_id.is_empty() else "hamlet_green_block"},
 			# South Postroad Continuous Commercial Frontage Row (exact PI alignment facing postroad)
-			{"pos": Vector2(-23.6, 14.2), "yaw": PI, "role": "watch", "template_id": "commercial_frontage_row"},
-			{"pos": Vector2(-11.8, 14.2), "yaw": PI, "role": "trade", "template_id": "commercial_frontage_row"},
-			{"pos": Vector2(0.0, 14.2), "yaw": PI, "role": "housing", "template_id": "commercial_frontage_row"},
-			{"pos": Vector2(11.8, 14.2), "yaw": PI, "role": "stable", "template_id": "commercial_frontage_row"},
-			{"pos": Vector2(23.6, 14.2), "yaw": PI, "role": "housing", "template_id": "commercial_frontage_row"},
+			{"pos": Vector2(-23.6 - south_shift_x, 14.2), "yaw": PI, "role": "watch", "template_id": variant_id if not variant_id.is_empty() else "commercial_frontage_row"},
+			{"pos": Vector2(-11.8, 14.2), "yaw": PI, "role": "trade", "template_id": variant_id if not variant_id.is_empty() else "commercial_frontage_row"},
+			{"pos": Vector2(0.0, 14.2), "yaw": PI, "role": "housing", "template_id": variant_id if not variant_id.is_empty() else "commercial_frontage_row"},
+			{"pos": Vector2(11.8, 14.2), "yaw": PI, "role": "stable", "template_id": variant_id if not variant_id.is_empty() else "commercial_frontage_row"},
+			{"pos": Vector2(23.6 + south_shift_x, 14.2), "yaw": PI, "role": "housing", "template_id": variant_id if not variant_id.is_empty() else "commercial_frontage_row"},
 		]
 		var fallback_blds: Array[String] = [
 			"c7_town_civic_well_pavilion",
@@ -1006,19 +1503,28 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 			"c6_homeland_human_postroad_stable",
 			"c7_town_housing_rowhouse_t2",
 		]
-		var town_scale_spec: Dictionary = settlement_scale_spec(&"market_town", biome)
+		var town_scale_spec: Dictionary = settlement_scale_spec(town_tier_sn, biome)
+		var town_max_h: float = float(town_scale_spec.get("max_building_height_m", 12.5))
 		for bi: int in range(building_slots.size()):
 			var slot: Dictionary = building_slots[bi]
 			var slot_role: String = str(slot["role"])
-			var raw_entry: String = str(roster[bi % roster.size()]) if not roster.is_empty() else fallback_blds[bi]
-			if bi < roster.size():
+			var raw_entry: String = fallback_blds[bi]
+			if bi < variant_buildings.size() and bi in [0, 1, 2, 3, 4]:
+				var vcand: String = variant_buildings[bi]
+				var vh: float = asset_height_m(vcand)
+				if vh > 0.0 and vh <= town_max_h:
+					raw_entry = vcand
+				elif bi < roster.size():
+					raw_entry = str(roster[bi])
+			elif bi < roster.size():
 				raw_entry = str(roster[bi])
-			else:
-				raw_entry = fallback_blds[bi]
-			var b_entry: String = resolve_scale_matched_building(raw_entry, slot_role, &"market_town", biome)
+			elif not roster.is_empty():
+				raw_entry = str(roster[bi % roster.size()])
+			var b_entry: String = resolve_scale_matched_building(raw_entry, slot_role, town_tier_sn, biome)
 			var lp: Vector2 = slot["pos"] as Vector2
 			var blot := _lot(b_entry, lp.x, lp.y, float(slot["yaw"]), slot_role)
 			blot["template_id"] = str(slot["template_id"])
+			blot["layout_variant_id"] = variant_id
 			lots.append(blot)
 		# Rustic timber fence returns linking the north civic row corners to the side arcades
 		var rpal: Dictionary = get_rural_biome_palette(biome)
@@ -1148,6 +1654,10 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 			"lots": lots,
 			"town_config": town_cfg,
 			"scale_spec": town_scale_spec,
+			"layout_variant_id": variant_id,
+			"layout_archetype": variant_arch,
+			"layout_tier": town_tier_str,
+			"layout_culture": str(selected_variant.get("faction_culture", town_culture_raw)),
 			"market_square_enabled": true,
 			"market_square_center": sq_world,
 			"market_square_radius_m": cobble_r,
@@ -1320,10 +1830,22 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 	for lot: Dictionary in lots:
 		lot.point = center + lot.point.rotated(axis.angle())
 		lot.yaw -= axis.angle()
+	var pilot_variant_id: String = ""
+	if town:
+		var pv: Dictionary = LayoutTemplateLibrary.select_settlement_variant(
+			String(pilot_scale_tier),
+			biome,
+			str(town_cfg.get("cultureId", "frontier_rural")),
+			seed_value ^ abs(site_id.hash()),
+			exclude_variant_ids
+		)
+		pilot_variant_id = str(pv.get("template_id", ""))
 	return {
 		"lots": lots,
 		"town_config": town_cfg,
 		"scale_spec": pilot_scale_spec,
+		"layout_variant_id": pilot_variant_id,
+		"layout_tier": String(pilot_scale_tier),
 		"market_square_enabled": bool(pilot_ms_spec.get("enabled", false)),
 		"market_square_center": pilot_ms_spec.get("center", Vector2.INF),
 		"market_square_radius_m": float(pilot_ms_spec.get("radius_m", 0.0)),
@@ -2580,7 +3102,9 @@ static func monster_camp(
 	ground_y: float = 0.0,
 	forced_archetype: String = "",
 	forced_tier: String = "",
-	atlas: Dictionary = {}
+	atlas: Dictionary = {},
+	exclude_lair_ids: Array = [],
+	ground_sampler: Callable = Callable()
 ) -> Dictionary:
 	var mix: int = ((cell.x * 73856093) ^ (cell.y * 19349663) ^ (seed_value * 83492791)) & 0x7fffffff
 	mix = ((mix ^ (mix >> 16)) * 2246822519) & 0x7fffffff
@@ -2606,37 +3130,62 @@ static func monster_camp(
 		var wp2: Vector2 = center_xz + off.rotated(angle)
 		world_anchors[str(ak)] = Vector3(wp2.x, ground_y, wp2.y)
 
+	# Drive live 3D camp props from the authoritative 27-variant SeedLayoutTemplateLibrary
+	# lair spec for this hostile faction (structures, totems, barricades, perimeter arcs,
+	# patrol anchors, and loot/clue sockets), with legacy template fallback only if unloaded.
+	var lair_faction_id: String = str(CAMP_ARCHETYPE_TO_LAIR_FACTION.get(archetype, select_lair_faction_for_biome(biome, mix)))
+	var lair_plan: Dictionary = build_lair_layout_plan(
+		lair_faction_id,
+		biome,
+		center_xz,
+		mix,
+		angle,
+		exclude_lair_ids,
+		ground_sampler
+	)
+	var lair_variant_id: String = str(lair_plan.get("lair_variant_id", ""))
 	var props_out: Array[Dictionary] = []
-	var base_props: Array = tmpl.get("props", []) as Array
-	var max_base_props: int = mini(base_props.size(), 5) if lair_tier == "T1_outpost" else base_props.size()
-	for pi: int in range(max_base_props):
-		var p: Dictionary = base_props[pi] as Dictionary
-		var p_off: Vector2 = (p.get("offset", Vector2.ZERO) as Vector2) * radius_scale
-		var p_w2: Vector2 = center_xz + p_off.rotated(angle)
-		var eid: String = str(p.get("entry", ""))
-		var lot := _lot(eid, p_w2.x, p_w2.y, float(p.get("yaw", 0.0)) - angle, str(p.get("role", "camp_prop")))
-		lot["asset_id"] = eid
-		lot["offset"] = p_off
-		lot["scale"] = prop_scale
-		lot["camp_id"] = camp_id
-		lot["archetype"] = archetype
-		lot["lair_tier"] = lair_tier
-		props_out.append(lot)
-	for ep_raw: Variant in (tier_spec.get("extra_props", []) as Array):
-		if not (ep_raw is Dictionary):
-			continue
-		var ep: Dictionary = ep_raw as Dictionary
-		var ep_off: Vector2 = ep.get("offset", Vector2.ZERO) as Vector2
-		var ep_w2: Vector2 = center_xz + ep_off.rotated(angle)
-		var ep_id: String = str(ep.get("entry", ""))
-		var ep_lot := _lot(ep_id, ep_w2.x, ep_w2.y, float(ep.get("yaw", 0.0)) - angle, str(ep.get("role", "camp_prop")))
-		ep_lot["asset_id"] = ep_id
-		ep_lot["offset"] = ep_off
-		ep_lot["scale"] = prop_scale
-		ep_lot["camp_id"] = camp_id
-		ep_lot["archetype"] = archetype
-		ep_lot["lair_tier"] = lair_tier
-		props_out.append(ep_lot)
+	var variant_lots: Array = lair_plan.get("lots", []) as Array
+	if not variant_lots.is_empty():
+		for vl_v: Variant in variant_lots:
+			if not (vl_v is Dictionary):
+				continue
+			var vl: Dictionary = (vl_v as Dictionary).duplicate(true)
+			vl["camp_id"] = camp_id
+			vl["archetype"] = archetype
+			vl["lair_tier"] = lair_tier
+			props_out.append(vl)
+	else:
+		var base_props: Array = tmpl.get("props", []) as Array
+		var max_base_props: int = mini(base_props.size(), 5) if lair_tier == "T1_outpost" else base_props.size()
+		for pi: int in range(max_base_props):
+			var p: Dictionary = base_props[pi] as Dictionary
+			var p_off: Vector2 = (p.get("offset", Vector2.ZERO) as Vector2) * radius_scale
+			var p_w2: Vector2 = center_xz + p_off.rotated(angle)
+			var eid: String = str(p.get("entry", ""))
+			var lot := _lot(eid, p_w2.x, p_w2.y, float(p.get("yaw", 0.0)) - angle, str(p.get("role", "camp_prop")))
+			lot["asset_id"] = eid
+			lot["offset"] = p_off
+			lot["scale"] = prop_scale
+			lot["camp_id"] = camp_id
+			lot["archetype"] = archetype
+			lot["lair_tier"] = lair_tier
+			props_out.append(lot)
+		for ep_raw: Variant in (tier_spec.get("extra_props", []) as Array):
+			if not (ep_raw is Dictionary):
+				continue
+			var ep: Dictionary = ep_raw as Dictionary
+			var ep_off: Vector2 = ep.get("offset", Vector2.ZERO) as Vector2
+			var ep_w2: Vector2 = center_xz + ep_off.rotated(angle)
+			var ep_id: String = str(ep.get("entry", ""))
+			var ep_lot := _lot(ep_id, ep_w2.x, ep_w2.y, float(ep.get("yaw", 0.0)) - angle, str(ep.get("role", "camp_prop")))
+			ep_lot["asset_id"] = ep_id
+			ep_lot["offset"] = ep_off
+			ep_lot["scale"] = prop_scale
+			ep_lot["camp_id"] = camp_id
+			ep_lot["archetype"] = archetype
+			ep_lot["lair_tier"] = lair_tier
+			props_out.append(ep_lot)
 
 	var min_roster: int = int(tier_spec.get("min_roster", 2))
 	var max_roster: int = int(tier_spec.get("max_roster", 6))
@@ -2684,37 +3233,33 @@ static func monster_camp(
 			"anchor_pos": a_pos + Vector3(cos(jitter_ang) * 1.8, 0.0, sin(jitter_ang) * 1.8),
 		})
 
+	var patrol_anchors_world: Array = lair_plan.get("patrol_anchors_world", []) as Array
 	var patrol_loop: Array[Vector3] = []
-	var patrol_r: float = maxf(radius_m * 0.9, float(tmpl.get("alarm_radius_m", 44.0)) * 0.45)
-	for pi: int in range(4):
-		var pa: float = angle + float(pi) * (PI * 0.5)
-		patrol_loop.append(Vector3(center_xz.x + cos(pa) * patrol_r, ground_y, center_xz.y + sin(pa) * patrol_r))
-
-	var lair_faction_id: String = str(CAMP_ARCHETYPE_TO_LAIR_FACTION.get(archetype, ""))
-	var lair_variant: Dictionary = LayoutTemplateLibrary.select_lair_variant(lair_faction_id, biome, mix)
-	var lair_variant_id: String = str(lair_variant.get("template_id", ""))
-	var lair_variant_inst: Dictionary = {}
-	if not lair_variant_id.is_empty():
-		lair_variant_inst = LayoutTemplateLibrary.instantiate_layout_spec(
-			lair_variant_id,
-			Vector3(center_xz.x, ground_y, center_xz.y),
-			angle,
-			Callable(),
-			false
-		)
+	if not patrol_anchors_world.is_empty():
+		for pa_v: Variant in patrol_anchors_world:
+			if pa_v is Dictionary and (pa_v as Dictionary).get("world_pos", null) is Vector3:
+				var p3: Vector3 = (pa_v as Dictionary)["world_pos"] as Vector3
+				patrol_loop.append(Vector3(p3.x, p3.y if ground_sampler.is_valid() else ground_y, p3.z))
+	else:
+		var patrol_r: float = maxf(radius_m * 0.9, float(tmpl.get("alarm_radius_m", 44.0)) * 0.45)
+		for pi: int in range(4):
+			var pa: float = angle + float(pi) * (PI * 0.5)
+			patrol_loop.append(Vector3(center_xz.x + cos(pa) * patrol_r, ground_y, center_xz.y + sin(pa) * patrol_r))
 
 	return {
 		"camp_id": camp_id,
 		"archetype": archetype,
 		"faction": str(tmpl.get("faction", "goblin_raiders")),
 		"lair_variant_id": lair_variant_id,
-		"lair_faction_id": str(lair_variant.get("faction_id", lair_faction_id)),
+		"lair_faction_id": str(lair_plan.get("lair_faction_id", lair_faction_id)),
+		"lair_layout_archetype": str(lair_plan.get("lair_layout_archetype", "")),
 		"biome_id": biome,
 		"lair_tier": lair_tier,
 		"danger_tier": danger_tier,
-		"footprint_radius_m": radius_m,
+		"footprint_radius_m": maxf(radius_m, float(lair_plan.get("radius_m", radius_m))),
 		"diurnal_type": str(tmpl.get("diurnal_type", "diurnal")),
 		"center": Vector3(center_xz.x, ground_y, center_xz.y),
+		"yaw_rad": angle,
 		"alarm_radius_m": float(tmpl.get("alarm_radius_m", 46.0)) * (0.85 if lair_tier == "T1_outpost" else (1.2 if lair_tier == "T3_stronghold" else 1.0)),
 		"leash_radius_m": float(tmpl.get("leash_radius_m", 72.0)) * (0.9 if lair_tier == "T1_outpost" else (1.18 if lair_tier == "T3_stronghold" else 1.0)),
 		"campfire_pos": world_anchors.get("campfire", Vector3(center_xz.x, ground_y, center_xz.y)),
@@ -2727,15 +3272,18 @@ static func monster_camp(
 		"roster": roster_out,
 		"day_night_schedule": (tmpl.get("day_night_schedule", {}) as Dictionary).duplicate(true),
 		"patrol_loop": patrol_loop,
-		"placements": lair_variant_inst.get("placements", []),
-		"patrol_anchors_world": lair_variant_inst.get("patrol_anchors_world", []),
-		"loot_and_clue_sockets_world": lair_variant_inst.get("loot_and_clue_sockets_world", []),
+		"zones": lair_plan.get("zones", {}),
+		"terrain_slope_limits": lair_plan.get("terrain_slope_limits", {}),
+		"placements": lair_plan.get("placements", []),
+		"patrol_anchors_world": patrol_anchors_world,
+		"loot_and_clue_sockets_world": lair_plan.get("loot_and_clue_sockets_world", []),
 	}
 
 
 static func monster_camps_for_atlas(atlas: Dictionary, seed_value: int) -> Array[Dictionary]:
-	# Guaranteed deterministic continental set spanning all 11 archetypes positioned
-	# inside the R2 frontier belt beside continental trade corridors (off sanctuaries).
+	# Guaranteed deterministic continental set spanning all 11 archetypes & ALL 9 hostile
+	# factions positioned inside the R2 frontier belt beside continental trade corridors
+	# (strictly off sanctuaries) with anti-clone variant selection across lairs.
 	var anchors: Array[Dictionary] = [
 		{"arch": "goblin_watchtower_camp", "cell": Vector2i(28, -14), "biome": "whispering_forest", "y": 24.0},
 		{"arch": "kobold_sunken_warren", "cell": Vector2i(-46, -18), "biome": "terracotta_canyon", "y": 78.0},
@@ -2751,6 +3299,7 @@ static func monster_camps_for_atlas(atlas: Dictionary, seed_value: int) -> Array
 	]
 	var sites: Array = atlas.get("sites", []) as Array
 	var out: Array[Dictionary] = []
+	var used_lair_variants: Array[String] = []
 	for spec: Dictionary in anchors:
 		var cell: Vector2i = spec["cell"] as Vector2i
 		var cxz: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * 64.0
@@ -2765,7 +3314,21 @@ static func monster_camps_for_atlas(atlas: Dictionary, seed_value: int) -> Array
 					break
 		if too_close:
 			cell += Vector2i(4, -3)
-		out.append(monster_camp(cell, seed_value, str(spec["biome"]), "", float(spec["y"]), str(spec["arch"]), "", atlas))
+		var cdict: Dictionary = monster_camp(
+			cell,
+			seed_value,
+			str(spec["biome"]),
+			"",
+			float(spec["y"]),
+			str(spec["arch"]),
+			"",
+			atlas,
+			used_lair_variants
+		)
+		var lvid: String = str(cdict.get("lair_variant_id", ""))
+		if not lvid.is_empty() and not used_lair_variants.has(lvid):
+			used_lair_variants.append(lvid)
+		out.append(cdict)
 	return out
 
 

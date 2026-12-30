@@ -78,6 +78,39 @@ const DEFAULT_BIOME_ALIASES: Dictionary = {
 	"subterranean_delve": "subterranean_delve",
 }
 
+const DEFAULT_CULTURE_ALIASES: Dictionary = {
+	"greyharbor": "maritime_guild",
+	"kingdom_greyharbor_south": "maritime_guild",
+	"maritime_guild": "maritime_guild",
+	"coastal_maritime": "maritime_guild",
+	"dawncrest": "sunstone_order",
+	"morningstar": "sunstone_order",
+	"kingdom_morningstar": "sunstone_order",
+	"sunstone_order": "sunstone_order",
+	"sunstone_arcade": "sunstone_order",
+	"whitebirch": "sylvan_conclave",
+	"emerald_bough": "sylvan_conclave",
+	"emeraldbough": "sylvan_conclave",
+	"concord_emerald_bough": "sylvan_conclave",
+	"sylvan_conclave": "sylvan_conclave",
+	"sylvan_organic": "sylvan_conclave",
+	"ironvein": "volcanic_foundry",
+	"copperanvil": "volcanic_foundry",
+	"commonwealth_copperanvil": "volcanic_foundry",
+	"volcanic_foundry": "volcanic_foundry",
+	"volcanic_forge": "volcanic_foundry",
+	"frostgate": "alpine_warden",
+	"ironthorn": "alpine_warden",
+	"marches_ironthorn": "alpine_warden",
+	"alpine_warden": "alpine_warden",
+	"alpine_slate": "alpine_warden",
+	"rural": "frontier_rural",
+	"frontier_rural": "frontier_rural",
+	"rural_timber_thatch": "frontier_rural",
+	"half_timber_town": "frontier_rural",
+	"universal": "frontier_rural",
+}
+
 static var _loaded: bool = false
 static var _asset_pool_loaded: bool = false
 static var _settlements_loaded: bool = false
@@ -286,7 +319,42 @@ static func normalize_faction_culture(faction_culture: String) -> String:
 	var key: String = faction_culture.strip_edges().to_lower()
 	if _culture_aliases.has(key):
 		return str(_culture_aliases[key])
+	if DEFAULT_CULTURE_ALIASES.has(key):
+		return str(DEFAULT_CULTURE_ALIASES[key])
 	return key
+
+
+static func infer_culture_for_biome(region_biome: String) -> String:
+	match normalize_region_biome(region_biome):
+		"maritime_coast":
+			return "maritime_guild"
+		"sunstone_steppe":
+			return "sunstone_order"
+		"temperate_woodland":
+			return "sylvan_conclave"
+		"volcanic_forge", "subterranean_delve":
+			return "volcanic_foundry"
+		"alpine_highland":
+			return "alpine_warden"
+		_:
+			return "frontier_rural"
+
+
+## Computes the world Y rotation (radians) so a template's `gate_opening_local_xz`
+## opens cleanly toward `target_outward_dir_xz` (e.g. from settlement center toward
+## the approaching postroad or footpath).
+static func compute_gate_aligned_yaw(template: Dictionary, target_outward_dir_xz: Vector2) -> float:
+	if not target_outward_dir_xz.is_finite() or target_outward_dir_xz.length_squared() < 1e-6:
+		return 0.0
+	var local_dir := Vector2(0.0, 1.0)
+	var enc_v: Variant = template.get("enclosure", null)
+	if enc_v is Dictionary:
+		var gate_pt_v: Variant = (enc_v as Dictionary).get("gate_opening_local_xz", null)
+		if gate_pt_v is Array and (gate_pt_v as Array).size() >= 2:
+			var g_vec := Vector2(float((gate_pt_v as Array)[0]), float((gate_pt_v as Array)[1]))
+			if g_vec.length_squared() >= 1e-4:
+				local_dir = g_vec.normalized()
+	return local_dir.angle() - target_outward_dir_xz.normalized().angle()
 
 
 static func _hash_str_i64(text: String) -> int:
@@ -389,20 +457,27 @@ static func select_settlement_variant(
 		if compat_cult_hit:
 			tier_culture.append(tpl)
 
-	var pool: Array[Dictionary] = exact_primary
-	if pool.is_empty():
-		pool = exact_compat
-	if pool.is_empty():
-		pool = tier_biome
-	if pool.is_empty():
-		pool = tier_culture
-	if pool.is_empty():
-		pool = tier_only
-	if pool.is_empty():
-		pool = _settlement_list
-
 	var excluded: Dictionary = _exclude_set(exclude_ids)
-	var candidates: Array[Dictionary] = _sort_by_template_id(_filter_excludes(pool, excluded))
+	var pools: Array[Array] = [exact_primary, exact_compat, tier_biome, tier_culture, tier_only, _settlement_list]
+	var chosen_pool: Array[Dictionary] = []
+	if not excluded.is_empty():
+		for p_arr: Array in pools:
+			if p_arr.is_empty():
+				continue
+			var unexcluded: Array[Dictionary] = []
+			for c: Dictionary in p_arr:
+				if not excluded.has(str(c.get("template_id", ""))):
+					unexcluded.append(c)
+			if not unexcluded.is_empty():
+				chosen_pool = unexcluded
+				break
+	if chosen_pool.is_empty():
+		for p_arr: Array in pools:
+			if not p_arr.is_empty():
+				chosen_pool = p_arr
+				break
+
+	var candidates: Array[Dictionary] = _sort_by_template_id(chosen_pool)
 	var mix_key: String = "%s|%s|%s|%d" % [norm_tier, norm_biome, norm_culture, excluded.size()]
 	var pick_idx: int = posmod(_mix_deterministic(seed, mix_key), candidates.size())
 	return (candidates[pick_idx] as Dictionary).duplicate(true)
@@ -439,16 +514,32 @@ static func select_lair_variant(
 		if bio_hit:
 			biome_only.append(tpl)
 
-	var pool: Array[Dictionary] = exact
-	if pool.is_empty() and not norm_faction.is_empty():
-		pool = faction_only
-	if pool.is_empty() and not norm_biome.is_empty():
-		pool = biome_only
-	if pool.is_empty():
-		pool = _lair_list
-
 	var excluded: Dictionary = _exclude_set(exclude_ids)
-	var candidates: Array[Dictionary] = _sort_by_template_id(_filter_excludes(pool, excluded))
+	var lair_pools: Array[Array] = [exact]
+	if not norm_faction.is_empty():
+		lair_pools.append(faction_only)
+	if not norm_biome.is_empty():
+		lair_pools.append(biome_only)
+	lair_pools.append(_lair_list)
+	var chosen_lair_pool: Array[Dictionary] = []
+	if not excluded.is_empty():
+		for p_arr: Array in lair_pools:
+			if p_arr.is_empty():
+				continue
+			var unexcluded: Array[Dictionary] = []
+			for c: Dictionary in p_arr:
+				if not excluded.has(str(c.get("template_id", ""))):
+					unexcluded.append(c)
+			if not unexcluded.is_empty():
+				chosen_lair_pool = unexcluded
+				break
+	if chosen_lair_pool.is_empty():
+		for p_arr: Array in lair_pools:
+			if not p_arr.is_empty():
+				chosen_lair_pool = p_arr
+				break
+
+	var candidates: Array[Dictionary] = _sort_by_template_id(chosen_lair_pool)
 	var mix_key: String = "lair|%s|%s|%d" % [norm_faction, norm_biome, excluded.size()]
 	var pick_idx: int = posmod(_mix_deterministic(seed, mix_key), candidates.size())
 	return (candidates[pick_idx] as Dictionary).duplicate(true)
@@ -611,6 +702,8 @@ static func instantiate_layout_spec(
 				"asset_verified": bool(resolved.get("verified", false)),
 				"substituted": bool(resolved.get("substituted", false)),
 				"world_pos": Vector3(wx, wy, wz),
+				"ground_y": wy - ly_off,
+				"local_y_offset_m": ly_off,
 				"yaw_rad": world_yaw_rad,
 				"scale": scale_f,
 				"transform": world_xform,
@@ -622,11 +715,14 @@ static func instantiate_layout_spec(
 
 	# Transform settlement enclosure polygon and gate opening into world XZ
 	var enclosure_world_xz: Array[Vector2] = []
+	var enclosure_kind: String = ""
 	var gate_opening_world_xz: Variant = null
+	var gate_outward_dir_world_xz: Vector2 = Vector2.ZERO
 	var gate_width_m: float = 0.0
 	var enc_v: Variant = tpl.get("enclosure", null)
 	if enc_v is Dictionary:
 		var enc_d: Dictionary = enc_v as Dictionary
+		enclosure_kind = str(enc_d.get("kind", "")).strip_edges()
 		var poly_v: Variant = enc_d.get("perimeter_polygon_local_xz", [])
 		if poly_v is Array:
 			for pt_v: Variant in (poly_v as Array):
@@ -639,6 +735,9 @@ static func instantiate_layout_spec(
 			var ga: Array = gate_pt_v as Array
 			var rg: Vector3 = rot_basis * Vector3(float(ga[0]), 0.0, float(ga[1]))
 			gate_opening_world_xz = Vector2(origin.x + rg.x, origin.z + rg.z)
+			var g_out := Vector2(rg.x, rg.z)
+			if g_out.length_squared() >= 1e-4:
+				gate_outward_dir_world_xz = g_out.normalized()
 		gate_width_m = float(enc_d.get("gate_width_m", 0.0))
 
 	# Transform monster lair patrol anchors into world space
@@ -684,11 +783,21 @@ static func instantiate_layout_spec(
 				"world_pos": Vector3(sx, sy, sz),
 			})
 
+	var slope_limits: Dictionary = {}
+	var sl_v: Variant = tpl.get("terrain_slope_limits", null)
+	if sl_v is Dictionary:
+		slope_limits = (sl_v as Dictionary).duplicate(true)
+	var zones_out: Dictionary = {}
+	var z_v: Variant = tpl.get("zones", null)
+	if z_v is Dictionary:
+		zones_out = (z_v as Dictionary).duplicate(true)
+
 	return {
 		"ok": missing_assets.is_empty() and height_violations == 0 and story_violations == 0,
 		"template_id": tid,
 		"domain": domain,
 		"scale_tier": str(tpl.get("scale_tier", "")),
+		"primary_biome": str(tpl.get("primary_biome", "")),
 		"faction_id": str(tpl.get("faction_id", "")),
 		"faction_culture": str(tpl.get("faction_culture", "")),
 		"layout_archetype": str(tpl.get("layout_archetype", tpl.get("variant_archetype", ""))),
@@ -697,11 +806,15 @@ static func instantiate_layout_spec(
 		"origin": origin,
 		"yaw_rad": yaw_rad,
 		"placements": placements,
+		"enclosure_kind": enclosure_kind,
 		"enclosure_world_xz": enclosure_world_xz,
 		"gate_opening_world_xz": gate_opening_world_xz,
+		"gate_outward_dir_world_xz": gate_outward_dir_world_xz,
 		"gate_width_m": gate_width_m,
 		"patrol_anchors_world": patrol_world,
 		"loot_and_clue_sockets_world": sockets_world,
+		"terrain_slope_limits": slope_limits,
+		"zones": zones_out,
 		"missing_asset_ids": missing_assets,
 		"height_violations": height_violations,
 		"story_violations": story_violations,
@@ -771,6 +884,35 @@ static func get_lair_factions() -> Array[Dictionary]:
 	for f_d: Dictionary in _lair_factions:
 		out.append(f_d.duplicate(true))
 	return out
+
+
+static func list_all_lair_factions() -> Array[String]:
+	_ensure_lairs_loaded()
+	var out: Array[String] = []
+	for f_d: Dictionary in _lair_factions:
+		var fid: String = str(f_d.get("faction_id", "")).strip_edges()
+		if not fid.is_empty() and not out.has(fid):
+			out.append(fid)
+	return out
+
+
+static func get_scale_tier_max_height(scale_tier: String) -> float:
+	_ensure_settlements_loaded()
+	var norm_tier: String = normalize_scale_tier(scale_tier)
+	if _scale_tier_specs.has(norm_tier):
+		var spec: Dictionary = _scale_tier_specs[norm_tier] as Dictionary
+		return float(spec.get("max_height_m", 48.0))
+	match norm_tier:
+		"solo_outpost_shrine", "hamlet":
+			return 8.5
+		"village":
+			return 10.5
+		"market_town":
+			return 12.5
+		"fortified_town":
+			return 15.0
+		_:
+			return 48.0
 
 
 static func has_catalog_asset(asset_id: String) -> bool:
