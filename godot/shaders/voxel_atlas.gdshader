@@ -148,6 +148,7 @@ void fragment() {
 	vec4 albedo_ao = textureGrad(albedo_ao_tex, UV, albedo_ddx, albedo_ddy);
 	float texel_ao = clamp(albedo_ao.a, 0.0, 1.0);
 	float surface_ao = texel_ao;
+	float ao4_span = 0.0;
 	if (use_ao4_tex) {
 		vec4 ao4 = texture(ao4_tex, UV);
 		float ao4_sum = ao4.r + ao4.g + ao4.b + ao4.a;
@@ -156,6 +157,9 @@ void fragment() {
 			float ao_bot = mix(ao4.r, ao4.g, ao_sub_uv.x);
 			float ao_top = mix(ao4.a, ao4.b, ao_sub_uv.x);
 			surface_ao = clamp(mix(ao_bot, ao_top, ao_sub_uv.y), 0.0, 1.0);
+			float ao4_min = min(min(ao4.r, ao4.g), min(ao4.b, ao4.a));
+			float ao4_max = max(max(ao4.r, ao4.g), max(ao4.b, ao4.a));
+			ao4_span = clamp(ao4_max - ao4_min, 0.0, 1.0);
 		}
 	}
 	if (use_vertex_ao4) {
@@ -168,6 +172,8 @@ void fragment() {
 	vec3 base_albedo = albedo_ao.rgb * albedo_tint.rgb;
 
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
+	// Close/mid-range micro-voxel detail budget gate (<= 65m, fades cleanly for RTX 4060 1080p60).
+	float micro_detail_fade = (quality_tier >= 1) ? (1.0 - smoothstep(42.0, 65.0, cam_dist)) : 0.0;
 
 	int semantic_mat_id = 0;
 	float roughness_val = default_roughness;
@@ -294,12 +300,102 @@ void fragment() {
 
 		float emit_atten = 1.0 - smoothstep(0.05, 0.35, emission_mask);
 		base_albedo *= mix(vec3(1.0), vr.albedo_mul * vr.wet_darken, emit_atten);
-		float target_rough = mix(vr.roughness, vr.wet_roughness, clamp(max(wet, 1.0 - vr.wet_darken) * 1.15, 0.0, 1.0));
+
+		// Physically grounded dry PBR class separation (zero soapy/plastic uniformity):
+		//   stone/mortar/thatch/brick >= 0.78, aged wood/plaster 0.48..0.68,
+		//   glazed ceramic/slate roof tiles 0.26..0.44, brushed/forged metals 0.18..0.38.
+		bool keep_authored_gloss = (
+			authored_roughness < wood_gloss_preserve_below
+			&& (
+				semantic_mat_id == 5 || semantic_mat_id == 28 ||
+				semantic_mat_id == 13 || semantic_mat_id == 16 ||
+				semantic_mat_id == 27 || semantic_mat_id == 29 ||
+				semantic_mat_id == 1
+			)
+		);
+		float class_r_min = 0.68;
+		float class_r_max = 0.84;
+		float class_spec = vr.specular;
+		if (semantic_mat_id == 2 || semantic_mat_id == 3) {
+			// Matte rough stone / ashlar / brick / mortar (>= 0.78)
+			class_r_min = 0.78;
+			class_r_max = 0.90;
+			class_spec = 0.40;
+		} else if (semantic_mat_id == 7 || semantic_mat_id == 12 || semantic_mat_id == 14 || semantic_mat_id == 15 || semantic_mat_id == 23 || semantic_mat_id == 24) {
+			// Matte thatch / fabric / soil / sand (>= 0.80)
+			class_r_min = 0.80;
+			class_r_max = 0.92;
+			class_spec = 0.34;
+		} else if (semantic_mat_id == 22) {
+			// Matte foliage
+			class_r_min = 0.74;
+			class_r_max = 0.86;
+			class_spec = 0.36;
+		} else if (semantic_mat_id == 4) {
+			// Satin lime plaster / stucco (0.56..0.68)
+			class_r_min = 0.56;
+			class_r_max = 0.68;
+			class_spec = 0.44;
+		} else if (semantic_mat_id == 5 || semantic_mat_id == 28) {
+			// Satin aged timber / endgrain (0.48..0.66)
+			class_r_min = 0.48;
+			class_r_max = 0.66;
+			class_spec = 0.48;
+		} else if (semantic_mat_id == 6) {
+			// Terracotta / slate roof tiles (0.28..0.44)
+			class_r_min = 0.28;
+			class_r_max = 0.44;
+			class_spec = 0.62;
+			clearcoat_val = max(clearcoat_val, 0.14 * emit_atten);
+			clearcoat_rough = min(clearcoat_rough, 0.26);
+		} else if (semantic_mat_id == 27) {
+			// Glazed ceramic / porcelain (0.26..0.38)
+			class_r_min = 0.26;
+			class_r_max = 0.38;
+			class_spec = 0.74;
+		} else if (semantic_mat_id == 8 || semantic_mat_id == 9 || semantic_mat_id == 11) {
+			// Brushed / forged iron & steel (0.22..0.38)
+			class_r_min = 0.22;
+			class_r_max = 0.38;
+			class_spec = 0.72;
+		} else if (semantic_mat_id == 10) {
+			// Brushed / polished brass & bronze (0.18..0.34)
+			class_r_min = 0.18;
+			class_r_max = 0.34;
+			class_spec = 0.78;
+		} else if (semantic_mat_id == 13 || semantic_mat_id == 16) {
+			// Silk / chitin satin
+			class_r_min = 0.36;
+			class_r_max = 0.56;
+		} else if (semantic_mat_id == 17 || semantic_mat_id == 25) {
+			// Glass / ice
+			class_r_min = 0.08;
+			class_r_max = 0.22;
+		} else if (semantic_mat_id == 26) {
+			// Crisp snowpack
+			class_r_min = 0.52;
+			class_r_max = 0.68;
+		} else if (semantic_mat_id == 29 && urban_finish_enabled) {
+			float roof_t = smoothstep(0.58, 0.80, v_building_height);
+			class_r_min = mix(0.72, 0.32, roof_t);
+			class_r_max = mix(0.86, 0.44, roof_t);
+			class_spec = mix(0.42, 0.60, roof_t);
+		}
+
+		// Remap per-voxel roughness jitter cleanly into the physical class band before wet blend
+		float vr_jitter_t = clamp((vr.roughness - 0.50) * 1.8 + 0.5, 0.0, 1.0);
+		float dry_class_rough = mix(class_r_min, class_r_max, vr_jitter_t);
+		if (semantic_mat_id == 2 || semantic_mat_id == 3) {
+			// Recessed mortar joints stay extra-matte against dressed stone faces
+			dry_class_rough = clamp(dry_class_rough + (1.0 - surface_ao) * 0.06, class_r_min, class_r_max);
+		}
+		float wet_blend = clamp(max(wet, 1.0 - vr.wet_darken) * 1.15, 0.0, 1.0);
+		float target_rough = mix(dry_class_rough, vr.wet_roughness, wet_blend);
 		vec3 gloss_res = seed_vr_preserve_authored_gloss(
 			semantic_mat_id,
 			min(authored_roughness, roughness_val),
 			target_rough,
-			0.72 * emit_atten,
+			0.82 * emit_atten,
 			wood_gloss_preserve_below
 		);
 		roughness_val = mix(roughness_val, gloss_res.x, emit_atten);
@@ -307,19 +403,61 @@ void fragment() {
 			clearcoat_val = max(clearcoat_val, gloss_res.y * emit_atten);
 			clearcoat_rough = min(clearcoat_rough, gloss_res.z);
 		}
-		specular_val = mix(specular_val, vr.specular, 0.75 * emit_atten);
+		specular_val = mix(specular_val, mix(class_spec, vr.specular, wet_blend), 0.78 * emit_atten);
 		if (vr.metallic > 0.5) {
 			metallic_val = max(metallic_val, vr.metallic);
 		}
-		vr_ao_mul = mix(1.0, vr.ao_mul, emit_atten);
 
-		// Distance-filtered micro-bevel normal perturbation (fades cleanly 18-28 m; disabled on Low tier)
-		if (quality_tier >= 1) {
+		// World-space micro-scale weathering & patina (+/-5% tint & roughness breakup; mid tap gated <=65m, 0 extra textures)
+		float patina_broad = seed_reg_noise2(v_world_pos.xz * 0.13 + vec2(-v_world_pos.y * 0.11 + 17.3, v_world_pos.y * 0.16 - 9.4));
+		float patina_val = patina_broad;
+		if (micro_detail_fade > 0.001) {
+			float patina_mid = seed_reg_noise2(v_world_pos.xz * 0.38 + vec2(v_world_pos.y * 0.27, -v_world_pos.y * 0.19));
+			patina_val = mix(patina_broad, patina_mid * 0.62 + patina_broad * 0.38, micro_detail_fade);
+		}
+		float patina_signed = patina_val * 2.0 - 1.0;
+		float patina_tint_w = patina_signed * 0.05 * emit_atten;
+		vec3 patina_mul = vec3(
+			1.0 + patina_tint_w * 1.04,
+			1.0 + patina_tint_w * 0.94,
+			1.0 + patina_tint_w * 0.76
+		);
+		base_albedo *= clamp(patina_mul, vec3(0.94), vec3(1.06));
+		if (!keep_authored_gloss) {
+			float r_lo = mix(class_r_min, 0.18, wet_blend);
+			float r_hi = mix(class_r_max, 0.85, wet_blend);
+			roughness_val = clamp(roughness_val - patina_signed * 0.05 * (1.0 - wet_blend * 0.55) * emit_atten, min(r_lo, r_hi), max(r_lo, r_hi));
+		}
+
+		// Sharpen subtle micro-voxel cavity AO darkening in recessed mortar joints/crevices (single-pass AO only!)
+		float cavity_t = clamp(1.0 - surface_ao, 0.0, 1.0);
+		float cavity_ao_cut = (smoothstep(0.08, 0.62, cavity_t) * 0.16 + ao4_span * 0.12) * micro_detail_fade * emit_atten;
+		vr_ao_mul = mix(1.0, clamp(vr.ao_mul * (1.0 - cavity_ao_cut), 0.48, 1.0), emit_atten);
+
+		// Distance-filtered micro-bevel normal perturbation + crisp grazing corner catchlight (<= 65m; disabled on Low)
+		if (quality_tier >= 1 && micro_detail_fade > 0.001) {
 			float cam_bevel_fade = seed_vr_distance_bevel_fade(cam_dist) * emit_atten;
 			vec3 bevel_delta = vr.normal_bevel * cam_bevel_fade;
 			if (dot(bevel_delta, bevel_delta) > 1e-6) {
 				vec3 perturbed_world_n = normalize(world_n + bevel_delta);
 				NORMAL = normalize((VIEW_MATRIX * vec4(perturbed_world_n, 0.0)).xyz);
+				bool is_hard_edge_mat = (
+					semantic_mat_id == 2 || semantic_mat_id == 3 ||
+					semantic_mat_id == 5 || semantic_mat_id == 6 ||
+					semantic_mat_id == 8 || semantic_mat_id == 9 ||
+					semantic_mat_id == 10 || semantic_mat_id == 11 ||
+					semantic_mat_id == 27 || semantic_mat_id == 28 ||
+					semantic_mat_id == 29
+				);
+				if (is_hard_edge_mat) {
+					float bevel_mag = clamp(length(vr.normal_bevel) * 2.2, 0.0, 1.0);
+					float corner_ndotv = clamp(dot(NORMAL, normalize(VIEW)), 0.0, 1.0);
+					float corner_grazing = pow(max(1.0 - corner_ndotv, 1e-4), 2.2) * bevel_mag * cam_bevel_fade * micro_detail_fade;
+					specular_val = clamp(specular_val + corner_grazing * 0.11, 0.24, 0.92);
+					if (!keep_authored_gloss && wet_blend < 0.25) {
+						roughness_val = max(roughness_val - corner_grazing * 0.04, class_r_min);
+					}
+				}
 			}
 		}
 
@@ -594,15 +732,26 @@ void fragment() {
 		float fg_ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 		if (actor_rim_strength > 0.001) {
 			float ar_s = clamp(actor_rim_strength, 0.0, 1.0);
-			float fresnel_rim = pow(1.0 - fg_ndotv, 3.2) * ar_s;
+			float fresnel_rim = pow(max(1.0 - fg_ndotv, 1e-4), 3.2) * ar_s;
 			extra_emission += actor_rim_color * fresnel_rim * 0.42;
 			rim_out = clamp(0.28 * (ar_s / 0.24), 0.0, 0.45);
 			rim_tint_out = clamp(actor_rim_tint, 0.0, 1.0);
 		}
 		if (interact_highlight_01 > 0.001) {
 			float ih_s = clamp(interact_highlight_01, 0.0, 1.0);
-			float ih_fresnel = pow(1.0 - fg_ndotv, 2.5) * ih_s;
+			float ih_fresnel = pow(max(1.0 - fg_ndotv, 1e-4), 2.5) * ih_s;
 			extra_emission += srgb_to_linear(vec3(1.0, 0.84, 0.42)) * ih_fresnel * 0.25;
+		}
+	}
+
+	// Warm emissive window & lantern bounce readability lift at dusk/night (bounded against neon bloom blowout).
+	if (!is_living_eye_or_skin && !is_liquid_or_magma && emission_mask > 0.05) {
+		float dusk_night_t = 1.0 - smoothstep(0.18, 0.72, clamp(daylight_factor, 0.0, 1.0));
+		if (dusk_night_t > 0.001) {
+			vec3 warm_hearth_tint = srgb_to_linear(vec3(1.0, 0.79, 0.48));
+			vec3 warm_src = mix(base_albedo, max(base_albedo, vec3(0.18)) * warm_hearth_tint, 0.55);
+			vec3 dusk_night_lift = warm_src * emission_mask * min(emissive_strength, 2.2) * (0.28 * dusk_night_t);
+			extra_emission += min(dusk_night_lift, vec3(1.35));
 		}
 	}
 

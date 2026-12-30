@@ -80,16 +80,16 @@ const CONDITION_IDS: Array[String] = [
 
 const CONDITION_PRESETS: Dictionary = {
 	"dawn_clear": {
-		"day_phase01": 7.25 / 24.0,
+		"day_phase01": 7.0 / 24.0,
 		"everyday_weather": EverydayWeather.CLEAR,
 		"wetness_01": 0.0,
 		"puddle_fill_01": 0.0,
 		"rain_intensity_01": 0.0,
 		"snow_cover_01": 0.0,
-		"sky_overcast_01": 0.34,
+		"sky_overcast_01": 0.32,
 	},
 	"noon_clear": {
-		"day_phase01": 12.25 / 24.0,
+		"day_phase01": 12.5 / 24.0,
 		"everyday_weather": EverydayWeather.CLEAR,
 		"wetness_01": 0.0,
 		"puddle_fill_01": 0.0,
@@ -100,14 +100,14 @@ const CONDITION_PRESETS: Dictionary = {
 	"overcast": {
 		"day_phase01": 13.5 / 24.0,
 		"everyday_weather": EverydayWeather.OVERCAST,
-		"wetness_01": 0.08,
+		"wetness_01": 0.14,
 		"puddle_fill_01": 0.0,
 		"rain_intensity_01": 0.0,
 		"snow_cover_01": 0.0,
 		"sky_overcast_01": 0.78,
 	},
 	"rain": {
-		"day_phase01": 15.0 / 24.0,
+		"day_phase01": 14.5 / 24.0,
 		"everyday_weather": EverydayWeather.RAIN,
 		"wetness_01": 0.88,
 		"puddle_fill_01": 0.76,
@@ -125,7 +125,7 @@ const CONDITION_PRESETS: Dictionary = {
 		"sky_overcast_01": 0.36,
 	},
 	"night": {
-		"day_phase01": 23.0 / 24.0,
+		"day_phase01": 22.5 / 24.0,
 		"everyday_weather": EverydayWeather.CLEAR,
 		"wetness_01": 0.0,
 		"puddle_fill_01": 0.0,
@@ -996,6 +996,7 @@ func produce_lighting_intent() -> Dictionary:
 		"day_phase01": fposmod(day_phase01, 1.0),
 		"weather_id": active_weather_id,
 		"wetness": clampf(maxf(_wet_gloss_01, float(ev["wetness_target"])), 0.0, 1.0),
+		"rain_intensity": clampf(_rain_intensity_01, 0.0, 1.0),
 		"wind_vec": _wind_vector,
 		"cloud_cover": float(ev["cloud_cover"]),
 		"fog_bias": float(ev["fog_bias"]),
@@ -1412,6 +1413,11 @@ func _apply_atmosphere_state(
 	var eff_weather: EverydayWeather = _get_effective_everyday_weather()
 	var ev: Dictionary = _get_everyday_profile(eff_weather)
 	var local_mist_density: float = float(ev["valley_mist_density"])
+	var tod_now_h: float = fposmod(day_phase01 * 24.0, 24.0)
+	if eff_weather == EverydayWeather.CLEAR and tod_now_h >= 5.5 and tod_now_h <= 8.4:
+		# Subtle morning valley mist during golden dawn (06:30..07:30 peak, smooth taper to 0 at 5.6 / 8.4)
+		var dawn_mist_w: float = 1.0 - clampf(absf(tod_now_h - 7.0) / 1.4, 0.0, 1.0)
+		local_mist_density = maxf(local_mist_density, lerpf(0.03, 0.075, dawn_mist_w))
 	if _anomalous_mode != AnomalousEventMode.NONE:
 		var an: Dictionary = _get_anomalous_fx_profile(_anomalous_mode)
 		local_mist_density = maxf(local_mist_density, float(an["valley_mist_density"]))
@@ -1847,6 +1853,8 @@ func _push_surface_uniforms(mat: ShaderMaterial) -> void:
 		mat.set_shader_parameter("rain_intensity_01", _rain_intensity_01)
 	if names.has("snow_cover_01"):
 		mat.set_shader_parameter("snow_cover_01", _snow_dusting_01)
+	if names.has("daylight_factor"):
+		mat.set_shader_parameter("daylight_factor", _daylight_factor)
 	if names.has("cloud_shadow_factor"):
 		mat.set_shader_parameter("cloud_shadow_factor", _ground_cloud_shadow_mult)
 	if names.has("cloud_shadow_strength"):
