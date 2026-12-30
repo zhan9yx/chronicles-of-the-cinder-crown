@@ -1200,7 +1200,7 @@ func _new_group(key: String, kind: String, center: Vector2, radius: float, lots:
 		"faction_culture": "", "enclosure_anchored": false, "gate_road_connected": false,
 		"gate_opening_world_xz": null, "enclosure_world_xz": [],
 		"lair_variant_id": "", "lair_faction_id": "", "lair_clearing_radius_m": 22.0,
-		"lair_earthworks_built": false, "patrol_anchors_world": [],
+		"lair_earthworks_built": false, "lair_floor_grid": {}, "patrol_anchors_world": [],
 		"loot_and_clue_sockets_world": [], "roadside_landmarks": 0,
 		"fence_nodes": [], "town_infra_summary": {}, "footpaths": 0,
 		"crossings_without_bearing": 0, "jobs": [], "surface": null, "turnout_surface": null, "bridge_nodes": [],
@@ -1384,6 +1384,16 @@ func _build_procedural_settlement_lots(detail: Dictionary) -> Array[Dictionary]:
 				"faction_id": lfac,
 				"biome": biome,
 			}
+		# Build the graded packed-earth clearing pad FIRST so every lair structure & prop grounds cleanly onto it
+		lots.append({
+			"entry": "",
+			"lair_camp_earthworks": true,
+			"lair_plan": lair_plan,
+			"point": center,
+			"biome": biome,
+			"yaw": yaw_lair,
+			"role": "lair_earthworks",
+		})
 		var l_lots: Array = lair_plan.get("lots", []) as Array
 		for li: int in range(l_lots.size()):
 			var raw_l: Variant = l_lots[li]
@@ -1404,15 +1414,6 @@ func _build_procedural_settlement_lots(detail: Dictionary) -> Array[Dictionary]:
 			var rid: String = str(lot.get("reservation_id", ""))
 			if not rid.is_empty() and not _lot_reservations.has(rid):
 				_reserve_lot(rid, "town_lot", lot)
-		lots.append({
-			"entry": "",
-			"lair_camp_earthworks": true,
-			"lair_plan": lair_plan,
-			"point": center,
-			"biome": biome,
-			"yaw": yaw_lair,
-			"role": "lair_earthworks",
-		})
 		lots.append({
 			"entry": "",
 			"lair_runtime_meta": true,
@@ -1833,6 +1834,7 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 				rec["enclosure_anchored"] = false
 				rec["gate_road_connected"] = false
 				rec["lair_earthworks_built"] = false
+				rec["lair_floor_grid"] = {}
 			elif rec.kind == "footpath":
 				for fjob: Dictionary in rec.jobs:
 					var fn_v: Variant = fjob.get("node", null)
@@ -3114,6 +3116,7 @@ func _bearing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Ca
 	var p: Vector2 = job.point
 	var sc_f: float = maxf(0.1, float(job.get("scale", 1.0)))
 	var scaled_rect := Rect2(rect.position * sc_f, rect.size * sc_f)
+	var is_lair_job: bool = job.has("lair_variant_id") or (str(group.get("kind", "")) in ["monster_lair", "camp"])
 	var is_template_slot: bool = job.has("layout_variant_id") or job.has("lair_variant_id")
 	var radius := scaled_rect.position.abs().max(scaled_rect.end.abs()).length()
 	var fp_rect: Rect2 = scaled_rect.grow(-0.08) if (is_template_slot and scaled_rect.size.x > 0.35 and scaled_rect.size.y > 0.35) else scaled_rect
@@ -3130,7 +3133,10 @@ func _bearing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Ca
 	var road_clear: float = (ROAD_CORRIDOR_BUFFER_M - 0.05) if verge_item else 0.22
 	var sampled_biome: String = ""
 	var front_y: float = NAN
+	var raw_center_y: float = NAN
 	var max_slope_deg: float = float(job.get("max_slope", REGIONAL_BUILDING_MAX_SLOPE_DEG if grounded_struct else 36.0))
+	if is_lair_job:
+		max_slope_deg = maxf(max_slope_deg, 32.0)
 	for x: float in [0.0, 0.5, 1.0]:
 		for z: float in [0.0, 0.5, 1.0]:
 			var probe: Vector2 = p + (scaled_rect.position + Vector2(x, z) * scaled_rect.size).rotated(-job.yaw)
@@ -3145,7 +3151,14 @@ func _bearing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Ca
 			elif not Plan.dry_site(g, max_slope_deg, 0.35 if grounded_struct else 0.06):
 				return NAN
 			else:
-				var hy: float = float(g.height_m)
+				var raw_hy: float = float(g.height_m)
+				if is_equal_approx(x, 0.5) and is_equal_approx(z, 0.5):
+					raw_center_y = raw_hy
+				var hy: float = raw_hy
+				if is_lair_job:
+					var lair_fy: float = _sample_lair_floor_y(group, probe.x, probe.y)
+					if is_finite(lair_fy):
+						hy = lair_fy
 				heights.append(hy)
 				if sampled_biome.is_empty():
 					sampled_biome = str(g.get("biome_id", ""))
@@ -3160,9 +3173,24 @@ func _bearing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Ca
 		heights.sort()
 		var delta_m: float = heights[8] - heights[0]
 		var max_delta_m: float = REGIONAL_BUILDING_MAX_SLOPE_DELTA_M if grounded_struct else clampf(radius * 0.45, 0.25, 1.65)
+		if is_lair_job:
+			max_delta_m = clampf(maxf(radius * 0.88, 1.45), 1.45, 2.85)
 		if delta_m > max_delta_m:
 			return NAN
-		if grounded_struct:
+		if is_lair_job and not building:
+			var max_fp_span: float = maxf(scaled_rect.size.x, scaled_rect.size.y)
+			if max_fp_span >= 2.2:
+				footing = lerpf(heights[2], heights[4], 0.48) if delta_m > 0.20 else heights[4]
+			else:
+				footing = heights[3] if delta_m > 0.14 else heights[4]
+			if is_finite(raw_center_y):
+				footing = clampf(footing, raw_center_y - 0.56, raw_center_y + 0.56)
+			job["_plinth_terrain_min_y"] = heights[0]
+			job["_plinth_terrain_max_y"] = heights[8]
+			job["_plinth_front_y"] = front_y if is_finite(front_y) else heights[4]
+			job["_plinth_slope_delta_m"] = delta_m
+			job["_plinth_biome_id"] = sampled_biome if not sampled_biome.is_empty() else str(Plan.resolve_biome_belt(p, _atlas).get("biome_id", "wildflower_meadow"))
+		elif grounded_struct:
 			if not is_finite(front_y):
 				front_y = heights[4]
 			# WP-BLD-2: Zero buried doorways (floor_y >= front_y) & zero floating corners (plinth drops to heights[0] - 0.55m)
@@ -3312,6 +3340,8 @@ func _settle_prop_footing(job: Dictionary, rect: Rect2, group: Dictionary, sampl
 			for z in range(first.y, last.y + 1):
 				for x in range(first.x, last.x + 1):
 					for record: Dictionary in _exclusion_cells.get(Vector2i(x, z), []):
+						if str(record.get("kind", "")) == "lair_clearing":
+							continue
 						if record.id != id and not Geometry2D.intersect_polygons(record.polygon, polygon).is_empty():
 							occupied = true
 			if occupied:
@@ -4044,9 +4074,11 @@ func _attach_building_grounding(node: Node3D, job: Dictionary, rect: Rect2, floo
 	if gf_count > 0:
 		group["ground_fusion_buildings"] = int(group.get("ground_fusion_buildings", 0)) + 1
 
-	# 2. Adaptive stepped ashlar retaining plinth + doorway porch stairs (ALWAYS mounted on every building!)
+	# 2. Adaptive stepped ashlar retaining plinth + doorway porch stairs (civilized buildings only;
+	# monster lair structures use rustic earthen/timber bedding baked into LairClearingAndPerimeter)
 	var is_building: bool = job.role in BUILDINGS
-	if is_building or delta_m > 0.14 or min_y_off >= -0.01:
+	var is_lair_item: bool = job.has("lair_variant_id")
+	if not is_lair_item and (is_building or delta_m > 0.14 or min_y_off >= -0.01):
 		var plinth_res: Dictionary = build_regional_plinth(
 			rect,
 			0.0,
@@ -4092,6 +4124,15 @@ func _mount(job: Dictionary, group: Dictionary, sample_ground: Callable, allow_b
 	if not rect.has_area() or _hydrator == null:
 		_missing[job.entry] = true
 		return true
+	# Guarantee graded monster lair camp floor is built BEFORE any lair prop grounds onto it,
+	# regardless of queue ordering (direct spawn vs viewer-sorted streaming).
+	if (job.has("lair_variant_id") or str(group.get("kind", "")) in ["monster_lair", "camp"]) \
+			and not bool(group.get("lair_earthworks_built", false)):
+		for ew_v: Variant in (group.get("jobs", []) as Array):
+			if ew_v is Dictionary and bool((ew_v as Dictionary).get("lair_camp_earthworks", false)):
+				if not _build_lair_camp_earthworks_job(ew_v as Dictionary, group, sample_ground):
+					return false
+				break
 	var building: bool = job.role in BUILDINGS
 	var grounded_struct: bool = building or bool(job.get("needs_adaptive_plinth", false))
 	var needs_fusion: bool = grounded_struct or bool(job.get("needs_ground_fusion", false))
@@ -6185,12 +6226,71 @@ func _build_layout_enclosure_job(job: Dictionary, group: Dictionary, sample_grou
 	return true
 
 
-## Snaps a live monster lair's `patrol_anchors_world` and `loot_and_clue_sockets_world`
-## onto live terrain height and publishes full tactical metadata on the mounted lair group.
-## Builds a single-draw-call cohesive monster lair packed-earth camp clearing footprint
-## plus a continuous curved/polygonal hostile perimeter (sharpened-stake palisade,
-## bonespike stockade, ruined stone parapet, or crag-bramble barrier) with a clear
-## front entrance gap framed by twin heavy war-gate cheek posts.
+static func _sample_lair_floor_y(group: Dictionary, wx: float, wz: float) -> float:
+	var fg_v: Variant = group.get("lair_floor_grid", null)
+	if not (fg_v is Dictionary):
+		return NAN
+	var fg: Dictionary = fg_v as Dictionary
+	if fg.is_empty():
+		return NAN
+	var center: Vector2 = fg.get("center", Vector2.ZERO) as Vector2
+	var clearing_r: float = float(fg.get("clearing_r", 0.0))
+	if Vector2(wx, wz).distance_to(center) > clearing_r * 1.03:
+		return NAN
+	var ox: float = float(fg.get("origin_x", 0.0))
+	var oz: float = float(fg.get("origin_z", 0.0))
+	var step: float = float(fg.get("step", 1.25))
+	var nx: int = int(fg.get("nx", 0))
+	var nz: int = int(fg.get("nz", 0))
+	var heights: PackedFloat32Array = fg.get("heights", PackedFloat32Array()) as PackedFloat32Array
+	if nx < 2 or nz < 2 or heights.size() != nx * nz or step <= 1e-4:
+		return NAN
+	var fx: float = (wx - ox) / step
+	var fz: float = (wz - oz) / step
+	var ix0: int = clampi(int(floor(fx)), 0, nx - 2)
+	var iz0: int = clampi(int(floor(fz)), 0, nz - 2)
+	var tx: float = clampf(fx - float(ix0), 0.0, 1.0)
+	var tz: float = clampf(fz - float(iz0), 0.0, 1.0)
+	var h00: float = heights[iz0 * nx + ix0]
+	var h10: float = heights[iz0 * nx + ix0 + 1]
+	var h01: float = heights[(iz0 + 1) * nx + ix0]
+	var h11: float = heights[(iz0 + 1) * nx + ix0 + 1]
+	if not (is_finite(h00) and is_finite(h10) and is_finite(h01) and is_finite(h11)):
+		return NAN
+	var hx0: float = lerpf(h00, h10, tx)
+	var hx1: float = lerpf(h01, h11, tx)
+	return lerpf(hx0, hx1, tz)
+
+
+static func _sample_lair_grid_raw_y(fg: Dictionary, wx: float, wz: float) -> float:
+	var ox: float = float(fg.get("origin_x", 0.0))
+	var oz: float = float(fg.get("origin_z", 0.0))
+	var step: float = float(fg.get("step", 1.25))
+	var nx: int = int(fg.get("nx", 0))
+	var nz: int = int(fg.get("nz", 0))
+	var raw_h: PackedFloat32Array = fg.get("raw_heights", PackedFloat32Array()) as PackedFloat32Array
+	if nx < 2 or nz < 2 or raw_h.size() != nx * nz or step <= 1e-4:
+		return NAN
+	var fx: float = (wx - ox) / step
+	var fz: float = (wz - oz) / step
+	var ix0: int = clampi(int(floor(fx)), 0, nx - 2)
+	var iz0: int = clampi(int(floor(fz)), 0, nz - 2)
+	var tx: float = clampf(fx - float(ix0), 0.0, 1.0)
+	var tz: float = clampf(fz - float(iz0), 0.0, 1.0)
+	var h00: float = raw_h[iz0 * nx + ix0]
+	var h10: float = raw_h[iz0 * nx + ix0 + 1]
+	var h01: float = raw_h[(iz0 + 1) * nx + ix0]
+	var h11: float = raw_h[(iz0 + 1) * nx + ix0 + 1]
+	if not (is_finite(h00) and is_finite(h10) and is_finite(h01) and is_finite(h11)):
+		return NAN
+	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+
+
+## Builds a single-draw-call cohesive monster lair graded packed-earth camp clearing
+## terrace (upward-enveloped strictly above all 0.5m-1.0m terrain voxel stair corners
+## with a feathered outer embankment berm skirt plunging -0.72m into the hillside,
+## rustic earthen bedding collars under sloped interior structures, charred hearth apron,
+## and a continuous curved/polygonal hostile perimeter framing the entrance gap).
 func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
 	if is_instance_valid(job.get("node", null)):
 		return true
@@ -6209,11 +6309,6 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 	if not lair_gid.is_empty():
 		_active_lair_groups[lair_gid] = {"center": center, "clearing_radius_m": clearing_r}
 
-	# Pre-sample radial grid for packed-earth clearing disc + perimeter curtain ring
-	const DISC_SEGS: int = 20
-	var radii: Array[float] = [0.0, minf(3.4, clearing_r * 0.22), clearing_r * 0.62, clearing_r * 0.90, clearing_r * 1.08]
-	var y_offs: Array[float] = [0.11, 0.115, 0.105, 0.075, -0.26]
-	var disc_heights: Array = []
 	var center_g: Dictionary = sample_ground.call(center.x, center.y)
 	if bool(center_g.get("pending", false)):
 		return false
@@ -6221,38 +6316,189 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 	if not is_finite(center_y):
 		return true
 
-	for ri: int in range(1, radii.size()):
-		var ring_h := PackedFloat32Array()
-		var rr: float = radii[ri]
-		for si: int in range(DISC_SEGS):
-			var ang: float = float(si) * TAU / float(DISC_SEGS)
-			var px: float = center.x + cos(ang) * rr
-			var pz: float = center.y + sin(ang) * rr
-			var g: Dictionary = sample_ground.call(px, pz)
+	# 1. Sample a dense 1.25m Cartesian terrain heightfield across the entire clearing + berm skirt
+	const GRID_STEP_M: float = 1.25
+	var outer_r: float = clearing_r * 1.14
+	var half_cells: int = ceili(outer_r / GRID_STEP_M) + 2
+	var nx: int = half_cells * 2 + 1
+	var nz: int = nx
+	var origin_x: float = center.x - float(half_cells) * GRID_STEP_M
+	var origin_z: float = center.y - float(half_cells) * GRID_STEP_M
+	var sample_limit_r: float = outer_r + GRID_STEP_M * 1.8
+
+	var raw_h := PackedFloat32Array()
+	raw_h.resize(nx * nz)
+	var valid_cell := PackedByteArray()
+	valid_cell.resize(nx * nz)
+
+	for iz: int in range(nz):
+		var wz: float = origin_z + float(iz) * GRID_STEP_M
+		for ix: int in range(nx):
+			var wx: float = origin_x + float(ix) * GRID_STEP_M
+			var idx: int = iz * nx + ix
+			if Vector2(wx - center.x, wz - center.y).length() > sample_limit_r:
+				raw_h[idx] = center_y
+				valid_cell[idx] = 0
+				continue
+			var g: Dictionary = sample_ground.call(wx, wz)
 			if bool(g.get("pending", false)):
 				return false
 			var hy: float = float(g.get("height_m", NAN))
-			ring_h.append(hy if (is_finite(hy) and Plan.dry_site(g, 34.0, 0.03)) else NAN)
-		disc_heights.append(ring_h)
+			if is_finite(hy) and Plan.dry_site(g, 38.0, 0.02):
+				raw_h[idx] = hy
+				valid_cell[idx] = 1
+			elif is_finite(hy):
+				raw_h[idx] = hy
+				valid_cell[idx] = 1
+			else:
+				raw_h[idx] = center_y
+				valid_cell[idx] = 0
 
-	# Collect template perimeter fortification slot centers so curtain segments bridge cleanly without z-fighting
+	# Extrapolate any invalid border cells from nearest valid neighbor so stencils never see holes
+	for _fill_pass: int in range(3):
+		var next_valid: PackedByteArray = valid_cell.duplicate()
+		for iz: int in range(nz):
+			for ix: int in range(nx):
+				var idx: int = iz * nx + ix
+				if valid_cell[idx] == 1:
+					continue
+				var sum_v: float = 0.0
+				var cnt_v: int = 0
+				for dz: int in [-1, 0, 1]:
+					var nz_i: int = iz + dz
+					if nz_i < 0 or nz_i >= nz:
+						continue
+					for dx: int in [-1, 0, 1]:
+						var nx_i: int = ix + dx
+						if nx_i < 0 or nx_i >= nx:
+							continue
+						var nidx: int = nz_i * nx + nx_i
+						if valid_cell[nidx] == 1:
+							sum_v += raw_h[nidx]
+							cnt_v += 1
+				if cnt_v > 0:
+					raw_h[idx] = sum_v / float(cnt_v)
+					next_valid[idx] = 1
+		valid_cell = next_valid
+
+	# 2. Recover continuous unquantized slope via 2-pass Gaussian smoothing, then compute strict
+	#    upward voxel-stair envelope so ZERO 0.5m-1.0m terrain voxel corners can ever poke through!
+	var smooth_h: PackedFloat32Array = raw_h.duplicate()
+	for _spass: int in range(2):
+		var tmp_s := PackedFloat32Array()
+		tmp_s.resize(nx * nz)
+		for iz: int in range(nz):
+			for ix: int in range(nx):
+				var idx: int = iz * nx + ix
+				var ix_l: int = maxi(ix - 1, 0)
+				var ix_r: int = mini(ix + 1, nx - 1)
+				var iz_d: int = maxi(iz - 1, 0)
+				var iz_u: int = mini(iz + 1, nz - 1)
+				var acc_s: float = smooth_h[idx] * 4.0 \
+					+ (smooth_h[iz * nx + ix_l] + smooth_h[iz * nx + ix_r] + smooth_h[iz_d * nx + ix] + smooth_h[iz_u * nx + ix]) * 2.0 \
+					+ (smooth_h[iz_d * nx + ix_l] + smooth_h[iz_d * nx + ix_r] + smooth_h[iz_u * nx + ix_l] + smooth_h[iz_u * nx + ix_r])
+				tmp_s[idx] = acc_s / 16.0
+		smooth_h = tmp_s
+
+	var floor_min := PackedFloat32Array()
+	floor_min.resize(nx * nz)
+	var floor_h := PackedFloat32Array()
+	floor_h.resize(nx * nz)
+	for iz: int in range(nz):
+		for ix: int in range(nx):
+			var idx: int = iz * nx + ix
+			var ix_l: int = maxi(ix - 1, 0)
+			var ix_r: int = mini(ix + 1, nx - 1)
+			var iz_d: int = maxi(iz - 1, 0)
+			var iz_u: int = mini(iz + 1, nz - 1)
+			var gx: float = (smooth_h[iz * nx + ix_r] - smooth_h[iz * nx + ix_l]) / (2.0 * GRID_STEP_M)
+			var gz: float = (smooth_h[iz_u * nx + ix] - smooth_h[iz_d * nx + ix]) / (2.0 * GRID_STEP_M)
+			var grad_mag: float = sqrt(gx * gx + gz * gz)
+			var nb_max: float = raw_h[idx]
+			for dz: int in [-1, 0, 1]:
+				var nz_i: int = clampi(iz + dz, 0, nz - 1)
+				for dx: int in [-1, 0, 1]:
+					var nx_i: int = clampi(ix + dx, 0, nx - 1)
+					nb_max = maxf(nb_max, raw_h[nz_i * nx + nx_i])
+			# Clear 1.0m flat-topped voxel corner overhang (0.707*grad) + 0.25m-0.50m step quantization + anti-Z-fight margin
+			var overhang_clear: float = clampf(0.82 * grad_mag + 0.28, 0.30, 0.56)
+			var min_env: float = maxf(raw_h[idx] + 0.26, smooth_h[idx] + overhang_clear)
+			min_env = maxf(min_env, lerpf(raw_h[idx], nb_max, 0.62) + 0.20)
+			floor_min[idx] = min_env
+			floor_h[idx] = min_env
+
+	# 3-pass upward-clamped Laplacian smoothing: eliminates step washboard into a silky-smooth
+	# graded packed-earth terrace while NEVER dipping below floor_min (0.00% voxel poke-through!)
+	for _fpass: int in range(3):
+		var tmp_f := PackedFloat32Array()
+		tmp_f.resize(nx * nz)
+		for iz: int in range(nz):
+			for ix: int in range(nx):
+				var idx: int = iz * nx + ix
+				var ix_l: int = maxi(ix - 1, 0)
+				var ix_r: int = mini(ix + 1, nx - 1)
+				var iz_d: int = maxi(iz - 1, 0)
+				var iz_u: int = mini(iz + 1, nz - 1)
+				var avg_f: float = (
+					floor_h[idx] * 4.0
+					+ (floor_h[iz * nx + ix_l] + floor_h[iz * nx + ix_r] + floor_h[iz_d * nx + ix] + floor_h[iz_u * nx + ix]) * 2.0
+					+ (floor_h[iz_d * nx + ix_l] + floor_h[iz_d * nx + ix_r] + floor_h[iz_u * nx + ix_l] + floor_h[iz_u * nx + ix_r])
+				) / 16.0
+				var max_cap: float = maxf(floor_min[idx], raw_h[idx] + 0.58)
+				tmp_f[idx] = clampf(maxf(floor_min[idx], avg_f), floor_min[idx], max_cap)
+		floor_h = tmp_f
+
+	var floor_grid: Dictionary = {
+		"center": center,
+		"clearing_r": clearing_r,
+		"origin_x": origin_x,
+		"origin_z": origin_z,
+		"step": GRID_STEP_M,
+		"nx": nx,
+		"nz": nz,
+		"heights": floor_h,
+		"raw_heights": raw_h,
+	}
+	group["lair_floor_grid"] = floor_grid
+
+	# Locate central hearth/bonfire world XZ + collect perimeter fortification slots & interior structure footprints
+	var hearth_xz: Vector2 = center
+	var hearth_found: bool = false
 	var perim_slot_pts: Array[Vector2] = []
+	var bedding_lots: Array[Dictionary] = []
 	for slot_v: Variant in (lplan.get("lots", []) as Array):
 		if not (slot_v is Dictionary):
 			continue
 		var sd: Dictionary = slot_v as Dictionary
 		var srole: String = str(sd.get("slot_role", sd.get("role", "")))
+		var stream_role: String = str(sd.get("role", ""))
+		var sp_v: Variant = sd.get("point", null)
+		if not (sp_v is Vector2):
+			continue
+		var sp: Vector2 = sp_v as Vector2
+		if stream_role == "lair_hearth" and not hearth_found:
+			hearth_xz = sp
+			hearth_found = true
 		if srole in ["perimeter_fortification", "lair_palisade"]:
-			var sp: Variant = sd.get("point", null)
-			if sp is Vector2:
-				perim_slot_pts.append(sp as Vector2)
+			perim_slot_pts.append(sp)
+		elif srole in ["central_den", "patrol_post", "clue_socket"]:
+			var aid_s: String = str(sd.get("entry", sd.get("asset_id", "")))
+			var arect: Rect2 = _asset_rect(aid_s)
+			if arect.has_area() and maxf(arect.size.x, arect.size.y) >= 2.2:
+				bedding_lots.append({
+					"point": sp,
+					"yaw": float(sd.get("yaw", yaw_rad)),
+					"scale": maxf(0.1, float(sd.get("scale", 1.0))),
+					"rect": arect,
+				})
 
-	# Pre-sample 24 polygonal perimeter ring vertices
-	const PERIM_SEGS: int = 24
+	# Pre-sample 28 polygonal perimeter ring vertices grounded cleanly onto the graded camp floor rim
+	const PERIM_SEGS: int = 28
 	var perim_pts: Array[Vector3] = []
+	var perim_raw_y := PackedFloat32Array()
 	var perim_ok := PackedByteArray()
 	var ent_ang: float = ent_dir.angle()
-	var gap_half_ang: float = atan2(3.1, maxf(ring_r, 8.0))
+	var gap_half_ang: float = atan2(3.2, maxf(ring_r, 8.0))
 	for pi: int in range(PERIM_SEGS):
 		var ang: float = ent_ang + float(pi) * TAU / float(PERIM_SEGS)
 		var px: float = center.x + cos(ang) * ring_r
@@ -6262,37 +6508,49 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 		if bool(g.get("pending", false)):
 			return false
 		var hy: float = float(g.get("height_m", NAN))
-		var valid: bool = is_finite(hy) and _outside.call(pt) and Plan.dry_site(g, 33.0, 0.04) and not _near_road(pt, 2.4)
-		perim_pts.append(Vector3(px, hy if is_finite(hy) else center_y, pz))
+		var fy: float = _sample_lair_floor_y(group, px, pz)
+		var base_y: float = fy if is_finite(fy) else (hy if is_finite(hy) else center_y)
+		var valid: bool = is_finite(hy) and _outside.call(pt) and Plan.dry_site(g, 35.0, 0.04) and not _near_road(pt, 2.4)
+		perim_pts.append(Vector3(px, base_y, pz))
+		perim_raw_y.append(hy if is_finite(hy) else center_y)
 		perim_ok.append(1 if valid else 0)
 
-	# Register 4 compact clearing quadrants in _exclusion_cells (emit_to_terrain=false, reserve_for_props=false)
-	var ex_r: float = clearing_r * 0.78
-	var q_step: float = minf(ex_r * 0.45, 5.2)
-	for qi: int in range(4):
-		var qang: float = float(qi) * PI * 0.5 + PI * 0.25
-		var qctr: Vector2 = center + Vector2(cos(qang), sin(qang)) * (ex_r * 0.46)
-		var qpoly := PackedVector2Array([
-			qctr + Vector2(-q_step, -q_step),
-			qctr + Vector2(q_step, -q_step),
-			qctr + Vector2(q_step, q_step),
-			qctr + Vector2(-q_step, q_step),
-		])
-		_add_exclusion(Plan.footprint("%s/lair_clear_%d" % [group.root.name, qi], "lair_clearing", qpoly), false, false)
+	# Register clearing exclusion dodecagon in BOTH _exclusion_cells AND _terrain_exclusions
+	# so SeedHabitatRenderer & Ecotone keep wild trees/shrubs cleanly outside the camp palisade & berm!
+	var clear_poly := PackedVector2Array()
+	var clear_ex_r: float = clearing_r * 1.12
+	for ci_ex: int in range(12):
+		var cang: float = float(ci_ex) * TAU / 12.0
+		clear_poly.append(center + Vector2(cos(cang) * clear_ex_r, sin(cang) * clear_ex_r))
+	var clear_ex_id: String = "%s/lair_clearing_pad" % group.root.name
+	var already_emitted: bool = false
+	for existing_ex: Dictionary in _terrain_exclusions:
+		if str(existing_ex.get("id", "")) == clear_ex_id:
+			already_emitted = true
+			break
+	var clear_rec: Dictionary = Plan.footprint(clear_ex_id, "lair_clearing", clear_poly)
+	_add_exclusion(clear_rec, false, not already_emitted)
+	if not already_emitted:
+		_publish_exclusions()
 
 	var acc := V2SurfaceAcc.new()
 	var nat_kit: float = float(_biome_natural_kit_id(biome_id))
-	var kit_char := Vector2(V2_KIT_SOIL, V2_KIT_ROCK)
-	var kit_dirt := Vector2(V2_KIT_BEATEN_DIRT, V2_KIT_SOIL)
-	var kit_rim := Vector2(V2_KIT_GRAVEL, nat_kit)
-	var kit_timber := Vector2(V2_KIT_TIMBER_DECK, V2_KIT_SOIL)
+	# Strictly avoid kits 20/21/22 (rutted_earth_track / gravel_shoulder / trail_compacted_duff)
+	# which trigger road-aligned green-verge rural-track stripes in GPU & CPU shaders!
+	# V2_KIT_SOIL (1) + V2_KIT_SCREE (2) + V2_KIT_MULCH_SOIL (23) use world-space organic earth craft.
+	var kit_char := Vector2(V2_KIT_MULCH_SOIL, V2_KIT_ROCK)
+	var kit_dirt := Vector2(V2_KIT_SOIL, V2_KIT_SCREE)
+	var kit_rim := Vector2(V2_KIT_SOIL, nat_kit)
+	var kit_skirt := Vector2(nat_kit, V2_KIT_SOIL)
+	var kit_timber := Vector2(V2_KIT_MULCH_SOIL, V2_KIT_SOIL)
 	var kit_rock := Vector2(V2_KIT_ROCK, V2_KIT_ASHLAR)
 	var kit_bone := Vector2(V2_KIT_CURB_STONE, V2_KIT_ASHLAR)
-	var col_soot := Color(0.20, 0.17, 0.15, 1.0)
-	var col_dirt := Color(0.46, 0.38, 0.28, 1.0)
-	var col_rim := Color(0.40, 0.38, 0.26, 1.0)
-	var col_skirt := Color(0.30, 0.36, 0.22, 1.0)
-	var col_wood := Color(0.30, 0.22, 0.16, 1.0)
+	var col_soot := Color(0.18, 0.15, 0.13, 1.0)
+	var col_dirt := Color(0.50, 0.40, 0.29, 1.0)
+	var col_dirt_dark := Color(0.36, 0.28, 0.19, 1.0)
+	var col_rim := Color(0.43, 0.37, 0.25, 1.0)
+	var col_skirt := Color(0.30, 0.37, 0.21, 1.0)
+	var col_wood := Color(0.32, 0.23, 0.16, 1.0)
 	var col_tip := Color(0.56, 0.46, 0.34, 1.0)
 	var col_bone := Color(0.76, 0.72, 0.62, 1.0)
 	var stone_pal: Dictionary = _plinth_stone_palette(biome_id)
@@ -6300,47 +6558,191 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 	var col_plinth: Color = stone_pal["foot"] as Color
 	var col_trim: Color = stone_pal["cap"] as Color
 
-	# 1. Packed-earth camp clearing disc with charred hearth core & feathered grass-verge skirt
-	var ring_cols: Array[Color] = [col_soot, col_dirt, col_dirt.lerp(col_rim, 0.45), col_rim, col_skirt]
-	var c_vtx := Vector3(center.x, center_y + y_offs[0], center.y)
+	# 3. High-resolution graded packed-earth terrace (16 interior rings + 2 feathered outer embankment berm rings x 56 spokes)
+	const DISC_SEGS: int = 56
+	const INNER_RINGS: int = 16
+	var ring_radii: Array[float] = [0.0]
+	var inner_edge_r: float = clearing_r * 0.96
+	for ri: int in range(1, INNER_RINGS + 1):
+		ring_radii.append(inner_edge_r * float(ri) / float(INNER_RINGS))
+	ring_radii.append(clearing_r * 1.04) # Ring INNER_RINGS+1: outer compacted embankment shoulder
+	ring_radii.append(clearing_r * 1.13) # Ring INNER_RINGS+2: buried outer berm skirt hem (-0.72m into hillside)
+
+	var total_rings: int = ring_radii.size()
+	var eval_clearing_y := func(wx: float, wz: float, r_idx: int) -> float:
+		var fy: float = _sample_lair_floor_y(group, wx, wz)
+		var ry: float = _sample_lair_grid_raw_y(floor_grid, wx, wz)
+		if not is_finite(ry):
+			ry = center_y
+		if not is_finite(fy):
+			fy = ry + 0.34
+		if r_idx <= INNER_RINGS:
+			return fy
+		elif r_idx == INNER_RINGS + 1:
+			return lerpf(fy, ry + 0.08, 0.62)
+		else:
+			return minf(ry - 0.72, fy - 0.85)
+
+	var eval_clearing_normal := func(wx: float, wz: float, r_idx: int) -> Vector3:
+		var eps: float = 0.85
+		var y_l: float = eval_clearing_y.call(wx - eps, wz, r_idx)
+		var y_r: float = eval_clearing_y.call(wx + eps, wz, r_idx)
+		var y_d: float = eval_clearing_y.call(wx, wz - eps, r_idx)
+		var y_u: float = eval_clearing_y.call(wx, wz + eps, r_idx)
+		return Vector3(-(y_r - y_l) / (2.0 * eps), 1.0, -(y_u - y_d) / (2.0 * eps)).normalized()
+
+	var eval_clearing_color := func(wx: float, wz: float, r_idx: int) -> Color:
+		var d_hearth: float = Vector2(wx, wz).distance_to(hearth_xz)
+		var mottle: float = 0.5 + 0.5 * sin(wx * 0.27 + wz * 0.19) * cos(wx * 0.13 - wz * 0.31)
+		var base_c: Color = col_dirt.lerp(col_dirt_dark, mottle * 0.52)
+		if d_hearth < 4.2:
+			var ht: float = smoothstep(1.2, 4.2, d_hearth)
+			base_c = col_soot.lerp(base_c, ht)
+		if r_idx == INNER_RINGS:
+			return base_c.lerp(col_rim, 0.55)
+		elif r_idx == INNER_RINGS + 1:
+			return col_rim.lerp(col_skirt, 0.55)
+		elif r_idx >= INNER_RINGS + 2:
+			return col_skirt
+		elif r_idx >= INNER_RINGS - 2:
+			return base_c.lerp(col_rim, 0.30)
+		return base_c
+
+	# Precompute polar ring positions, normals & colors
+	var ring_pos: Array = []
+	var ring_nrm: Array = []
+	var ring_col: Array = []
+	for r_i: int in range(1, total_rings):
+		var rr: float = ring_radii[r_i]
+		var pts_r: Array[Vector3] = []
+		var nrm_r: Array[Vector3] = []
+		var col_r: Array[Color] = []
+		for si: int in range(DISC_SEGS):
+			var ang: float = float(si) * TAU / float(DISC_SEGS)
+			var wx: float = center.x + cos(ang) * rr
+			var wz: float = center.y + sin(ang) * rr
+			var wy: float = eval_clearing_y.call(wx, wz, r_i)
+			pts_r.append(Vector3(wx, wy, wz))
+			nrm_r.append(eval_clearing_normal.call(wx, wz, r_i))
+			col_r.append(eval_clearing_color.call(wx, wz, r_i))
+		ring_pos.append(pts_r)
+		ring_nrm.append(nrm_r)
+		ring_col.append(col_r)
+
+	var c_y: float = eval_clearing_y.call(center.x, center.y, 0)
+	var c_vtx := Vector3(center.x, c_y, center.y)
+	var c_nrm: Vector3 = eval_clearing_normal.call(center.x, center.y, 0)
+	var c_col: Color = eval_clearing_color.call(center.x, center.y, 0)
 	for si: int in range(DISC_SEGS):
 		var s_next: int = (si + 1) % DISC_SEGS
-		var a0: float = float(si) * TAU / float(DISC_SEGS)
-		var a1: float = float(s_next) * TAU / float(DISC_SEGS)
-		var h_r1_0: float = (disc_heights[0] as PackedFloat32Array)[si]
-		var h_r1_1: float = (disc_heights[0] as PackedFloat32Array)[s_next]
-		if is_finite(h_r1_0) and is_finite(h_r1_1):
-			var p10 := Vector3(center.x + cos(a0) * radii[1], h_r1_0 + y_offs[1], center.y + sin(a0) * radii[1])
-			var p11 := Vector3(center.x + cos(a1) * radii[1], h_r1_1 + y_offs[1], center.y + sin(a1) * radii[1])
-			_v2_push_tri_verts(
-				acc, c_vtx, p10, p11,
-				Vector3.UP, Vector3.UP, Vector3.UP,
-				col_soot, col_dirt, col_dirt,
-				Vector2(0.5, 0.5), Vector2(0.3, 0.7), Vector2(0.7, 0.7),
-				kit_char, Vector4(0.0, 0.15, 0.85, 0.0), Vector4(0.0, 0.0, 0.0, 0.75), 0.25
+		var p10: Vector3 = (ring_pos[0] as Array)[si] as Vector3
+		var p11: Vector3 = (ring_pos[0] as Array)[s_next] as Vector3
+		var n10: Vector3 = (ring_nrm[0] as Array)[si] as Vector3
+		var n11: Vector3 = (ring_nrm[0] as Array)[s_next] as Vector3
+		var cl10: Color = (ring_col[0] as Array)[si] as Color
+		var cl11: Color = (ring_col[0] as Array)[s_next] as Color
+		var c_kit: Vector2 = kit_char if center.distance_to(hearth_xz) < 4.5 else kit_dirt
+		_v2_push_tri_verts(
+			acc, c_vtx, p10, p11,
+			c_nrm, n10, n11,
+			c_col, cl10, cl11,
+			Vector2.ZERO,
+			Vector2((p10.x - center.x) * 0.25, (p10.z - center.y) * 0.25),
+			Vector2((p11.x - center.x) * 0.25, (p11.z - center.y) * 0.25),
+			c_kit, Vector4(0.0, 0.15, 0.85, 0.0), Vector4(0.0, 0.0, 0.0, 0.75), 0.24
+		)
+		for ri: int in range(0, ring_pos.size() - 1):
+			var va0: Vector3 = (ring_pos[ri] as Array)[si] as Vector3
+			var va1: Vector3 = (ring_pos[ri] as Array)[s_next] as Vector3
+			var vb0: Vector3 = (ring_pos[ri + 1] as Array)[si] as Vector3
+			var vb1: Vector3 = (ring_pos[ri + 1] as Array)[s_next] as Vector3
+			var na0: Vector3 = (ring_nrm[ri] as Array)[si] as Vector3
+			var na1: Vector3 = (ring_nrm[ri] as Array)[s_next] as Vector3
+			var nb0: Vector3 = (ring_nrm[ri + 1] as Array)[si] as Vector3
+			var nb1: Vector3 = (ring_nrm[ri + 1] as Array)[s_next] as Vector3
+			var ca0: Color = (ring_col[ri] as Array)[si] as Color
+			var ca1: Color = (ring_col[ri] as Array)[s_next] as Color
+			var cb0: Color = (ring_col[ri + 1] as Array)[si] as Color
+			var cb1: Color = (ring_col[ri + 1] as Array)[s_next] as Color
+			var mid_xz := Vector2((va0.x + vb1.x) * 0.5, (va0.z + vb1.z) * 0.5)
+			var is_outer_skirt: bool = (ri >= INNER_RINGS)
+			var is_outer_rim: bool = (ri >= INNER_RINGS - 2 and not is_outer_skirt)
+			var q_kit: Vector2 = kit_skirt if is_outer_skirt else (
+				kit_rim if is_outer_rim else (kit_char if mid_xz.distance_to(hearth_xz) < 3.4 else kit_dirt)
 			)
-		for ri: int in range(1, radii.size() - 1):
-			var ha0: float = (disc_heights[ri - 1] as PackedFloat32Array)[si]
-			var ha1: float = (disc_heights[ri - 1] as PackedFloat32Array)[s_next]
-			var hb0: float = (disc_heights[ri] as PackedFloat32Array)[si]
-			var hb1: float = (disc_heights[ri] as PackedFloat32Array)[s_next]
-			if not (is_finite(ha0) and is_finite(ha1) and is_finite(hb0) and is_finite(hb1)):
-				continue
-			var va0 := Vector3(center.x + cos(a0) * radii[ri], ha0 + y_offs[ri], center.y + sin(a0) * radii[ri])
-			var va1 := Vector3(center.x + cos(a1) * radii[ri], ha1 + y_offs[ri], center.y + sin(a1) * radii[ri])
-			var vb0 := Vector3(center.x + cos(a0) * radii[ri + 1], hb0 + y_offs[ri + 1], center.y + sin(a0) * radii[ri + 1])
-			var vb1 := Vector3(center.x + cos(a1) * radii[ri + 1], hb1 + y_offs[ri + 1], center.y + sin(a1) * radii[ri + 1])
-			var q_kit: Vector2 = kit_rim if ri >= 2 else kit_dirt
-			var q_blend: float = 0.42 if ri >= 3 else 0.24
+			var q_blend: float = 0.44 if is_outer_skirt else (0.34 if is_outer_rim else 0.24)
 			_v2_push_quad_verts(
 				acc, va0, va1, vb1, vb0,
-				Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP,
-				ring_cols[ri], ring_cols[ri], ring_cols[ri + 1], ring_cols[ri + 1],
-				Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0),
+				na0, na1, nb1, nb0,
+				ca0, ca1, cb1, cb0,
+				Vector2((va0.x - center.x) * 0.25, (va0.z - center.y) * 0.25),
+				Vector2((va1.x - center.x) * 0.25, (va1.z - center.y) * 0.25),
+				Vector2((vb1.x - center.x) * 0.25, (vb1.z - center.y) * 0.25),
+				Vector2((vb0.x - center.x) * 0.25, (vb0.z - center.y) * 0.25),
 				q_kit, Vector4(0.0, 0.15, 0.85, 0.0), Vector4(0.0, 0.0, 0.0, 0.72), q_blend
 			)
 
-	# 2. Continuous curved/polygonal hostile perimeter curtain with clear entrance gap
+	# 4. Rustic compacted-earth / dark-timber bedding pads under sloped interior structures (0 extra draw calls!)
+	for bl: Dictionary in bedding_lots:
+		var bp: Vector2 = bl["point"] as Vector2
+		var byaw: float = float(bl["yaw"])
+		var bsc: float = float(bl["scale"])
+		var brect: Rect2 = bl["rect"] as Rect2
+		var srect := Rect2(brect.position * bsc, brect.size * bsc)
+		var b_heights := PackedFloat32Array()
+		for lx: float in [0.0, 0.5, 1.0]:
+			for lz: float in [0.0, 0.5, 1.0]:
+				var probe: Vector2 = bp + (srect.position + Vector2(lx, lz) * srect.size).rotated(-byaw)
+				var pfy: float = _sample_lair_floor_y(group, probe.x, probe.y)
+				if is_finite(pfy):
+					b_heights.append(pfy)
+		if b_heights.size() < 9:
+			continue
+		b_heights.sort()
+		var b_delta: float = b_heights[8] - b_heights[0]
+		if b_delta <= 0.20:
+			continue
+		var b_raw_c: float = _sample_lair_grid_raw_y(floor_grid, bp.x, bp.y)
+		var b_top: float = lerpf(b_heights[2], b_heights[4], 0.48)
+		if is_finite(b_raw_c):
+			b_top = clampf(b_top, b_raw_c - 0.56, b_raw_c + 0.56)
+		var b_bot: float = b_heights[0] - 0.50
+		if b_top <= b_bot + 0.06:
+			continue
+		var pad_rect: Rect2 = srect.grow(0.22)
+		var fwd2 := Vector2(0.0, 1.0).rotated(-byaw)
+		var right2 := Vector2(-fwd2.y, fwd2.x)
+		var cx_off: float = pad_rect.position.x + pad_rect.size.x * 0.5
+		var cz_off: float = pad_rect.position.y + pad_rect.size.y * 0.5
+		var p_ctr2: Vector2 = bp + Vector2(cx_off, cz_off).rotated(-byaw)
+		var half_l: float = pad_rect.size.y * 0.5
+		var half_w: float = pad_rect.size.x * 0.5
+		var p_a := Vector3(p_ctr2.x - fwd2.x * half_l, b_bot, p_ctr2.y - fwd2.y * half_l)
+		var p_b := Vector3(p_ctr2.x + fwd2.x * half_l, b_bot, p_ctr2.y + fwd2.y * half_l)
+		var r3 := Vector3(right2.x, 0.0, right2.y)
+		var pad_side_col: Color = col_wood.darkened(0.18) if perim_style != "ruin_stone" else col_plinth
+		var pad_top_col: Color = col_dirt_dark
+		var pad_side_kit: Vector2 = kit_timber if perim_style != "ruin_stone" else kit_rock
+		_v2_push_box(acc, p_a, p_b, r3, half_w, b_bot, b_top + 0.02, pad_side_col, pad_top_col, pad_side_kit, kit_dirt)
+
+	# 5. Subtle rustic fieldstone/charred-log ring framing the central hearth pit (0 extra draw calls!)
+	var hearth_fy: float = _sample_lair_floor_y(group, hearth_xz.x, hearth_xz.y)
+	if is_finite(hearth_fy):
+		const HEARTH_STONES: int = 12
+		var hr: float = 2.40
+		for hi: int in range(HEARTH_STONES):
+			var hang: float = float(hi) * TAU / float(HEARTH_STONES) + 0.17
+			var spx: float = hearth_xz.x + cos(hang) * hr
+			var spz: float = hearth_xz.y + sin(hang) * hr
+			var spy: float = _sample_lair_floor_y(group, spx, spz)
+			if not is_finite(spy):
+				continue
+			var tan3 := Vector3(-sin(hang), 0.0, cos(hang))
+			var rad3 := Vector3(cos(hang), 0.0, sin(hang))
+			var sh_h: float = 0.17 + 0.06 * float(hi % 3)
+			_v2_push_pebble(acc, Vector3(spx, spy - 0.04, spz), tan3, rad3, 0.26, sh_h, 0.20, col_stone.darkened(0.20), col_plinth.darkened(0.16), kit_rock)
+
+	# 6. Continuous curved/polygonal hostile perimeter curtain with clear entrance gap
 	var perim_segs_built: int = 0
 	var cheek_pts: Array[Dictionary] = []
 	for pi: int in range(PERIM_SEGS):
@@ -6365,8 +6767,9 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 		var fwd: Vector3 = d.normalized()
 		var right := Vector3(-fwd.z, 0.0, fwd.x)
 		var y_min: float = minf(p0.y, p1.y)
+		var raw_y_min: float = minf(perim_raw_y[pi], perim_raw_y[pj])
 		var y_mid: float = (p0.y + p1.y) * 0.5
-		var embed_y: float = y_min - 0.50
+		var embed_y: float = minf(y_min, raw_y_min) - 0.68
 
 		# Detect the two segments flanking the front entrance gap for heavy twin war-gate cheek posts
 		var prev_ang_mid: float = ent_ang + (float(pi) - 0.5) * TAU / float(PERIM_SEGS)
@@ -6395,9 +6798,9 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 				var sh: int = _hash_i32(int(round(sp3.x * 2.0)), int(round(sp3.z * 2.0)), _seed_value ^ (si * 71 + pi))
 				var rk_h: float = lerpf(0.85, 1.55, float(sh & 255) / 255.0)
 				if (si % 2) == 0:
-					_v2_push_pebble(acc, Vector3(sp3.x, sp3.y - 0.05, sp3.z), right, fwd, 0.42, rk_h, 0.38, col_stone, col_plinth, kit_rock)
+					_v2_push_pebble(acc, Vector3(sp3.x, sp3.y - 0.08, sp3.z), right, fwd, 0.42, rk_h, 0.38, col_stone, col_plinth, kit_rock)
 				else:
-					_v2_push_box(acc, sp3 - fwd * 0.10, sp3 + fwd * 0.10, right, 0.10, sp3.y - 0.35, sp3.y + rk_h + 0.30, col_wood.darkened(0.12), col_tip, kit_timber, kit_timber)
+					_v2_push_box(acc, sp3 - fwd * 0.10, sp3 + fwd * 0.10, right, 0.10, minf(sp3.y - 0.65, embed_y), sp3.y + rk_h + 0.30, col_wood.darkened(0.12), col_tip, kit_timber, kit_timber)
 		else:
 			# Spiked timber war-palisade (with bone cross-spikes for orc_warband_fort / lizardfolk_marsh_camp)
 			_v2_push_box(acc, p0, p1, right, 0.44, embed_y, y_mid + 0.32, col_dirt.darkened(0.22), col_dirt.darkened(0.08), kit_dirt, kit_dirt)
@@ -6411,7 +6814,7 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 				var st_h: float = lerpf(1.78, 2.42, float(sh & 255) / 255.0)
 				var st_r: float = lerpf(0.11, 0.16, float((sh >> 8) & 255) / 255.0)
 				var w_col: Color = col_wood.darkened(0.10 * float((sh >> 16) & 3) / 3.0)
-				_v2_push_box(acc, sp3 - fwd * st_r, sp3 + fwd * st_r, right, st_r, sp3.y - 0.40, sp3.y + st_h - 0.24, w_col, w_col.lightened(0.05), kit_timber, kit_timber)
+				_v2_push_box(acc, sp3 - fwd * st_r, sp3 + fwd * st_r, right, st_r, minf(sp3.y - 0.65, embed_y), sp3.y + st_h - 0.24, w_col, w_col.lightened(0.05), kit_timber, kit_timber)
 				_v2_push_box(acc, sp3 - fwd * (st_r * 0.56), sp3 + fwd * (st_r * 0.56), right, st_r * 0.56, sp3.y + st_h - 0.26, sp3.y + st_h, col_tip.darkened(0.08), col_tip, kit_timber, kit_timber)
 				if perim_style == "bonespike_palisade" and (si % 4) == 1:
 					var out_n3 := Vector3(sp3.x - center.x, 0.0, sp3.z - center.y).normalized()
@@ -6420,16 +6823,17 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 					_v2_push_box(acc, b_p0, b_p1, fwd, 0.065, b_p0.y - 0.06, b_p0.y + 0.14, col_bone.darkened(0.12), col_bone, kit_bone, kit_bone)
 		perim_segs_built += 1
 
-	# 3. Heavy twin entrance cheek posts framing the front opening
+	# 7. Heavy twin entrance cheek posts framing the front opening
 	for cp: Dictionary in cheek_pts:
 		var gp3: Vector3 = cp["pos"] as Vector3
 		var gf3: Vector3 = cp["fwd"] as Vector3
 		var gr3: Vector3 = cp["right"] as Vector3
+		var cheek_bot: float = gp3.y - 0.95
 		if perim_style == "ruin_stone":
-			_v2_push_box(acc, gp3 - gf3 * 0.48, gp3 + gf3 * 0.48, gr3, 0.48, gp3.y - 0.55, gp3.y + 2.45, col_stone, col_trim, kit_rock, kit_rock)
+			_v2_push_box(acc, gp3 - gf3 * 0.48, gp3 + gf3 * 0.48, gr3, 0.48, cheek_bot, gp3.y + 2.45, col_stone, col_trim, kit_rock, kit_rock)
 			_v2_push_box(acc, gp3 - gf3 * 0.56, gp3 + gf3 * 0.56, gr3, 0.56, gp3.y + 2.45, gp3.y + 2.66, col_trim.darkened(0.06), col_trim, kit_rock, kit_rock)
 		else:
-			_v2_push_box(acc, gp3 - gf3 * 0.36, gp3 + gf3 * 0.36, gr3, 0.36, gp3.y - 0.55, gp3.y + 0.42, col_plinth, col_stone, kit_rock, kit_rock)
+			_v2_push_box(acc, gp3 - gf3 * 0.36, gp3 + gf3 * 0.36, gr3, 0.36, cheek_bot, gp3.y + 0.42, col_plinth, col_stone, kit_rock, kit_rock)
 			_v2_push_box(acc, gp3 - gf3 * 0.24, gp3 + gf3 * 0.24, gr3, 0.24, gp3.y + 0.38, gp3.y + 2.85, col_wood.darkened(0.08), col_tip, kit_timber, kit_timber)
 			_v2_push_box(acc, gp3 - gf3 * 0.32, gp3 + gf3 * 0.32, gr3, 0.32, gp3.y + 2.20, gp3.y + 2.42, col_bone.darkened(0.10), col_bone, kit_bone, kit_bone)
 
