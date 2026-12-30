@@ -16,12 +16,20 @@ const SIM_MEDIUM_M := 90.0
 const SIM_LIMITS := [SIM_FULL_M, SIM_MEDIUM_M]
 const QUALITY_LEVELS: Array[String] = ["Low", "Medium", "High", "Ultra"]
 const DEFAULT_QUALITY := "High"
+## Minimum distance ahead of the camera before a distant crowd impostor is allowed.
+## Foreground residents inside this radius strictly win pooled V7 rigs (or gentle
+## overflow cull behind/past cap) so crude impostors never appear on crosswalks.
+const MIN_IMPOSTOR_FRONT_DISTANCE_M := 14.0
+## Off-screen / behind-camera ranking penalty so closest in-frustum residents
+## ALWAYS win pooled V7 rigs before residents behind the camera.
+const FRUSTUM_BEHIND_PENALTY_M := 120.0
+const FRUSTUM_COS_HALF_FOV_DEFAULT := 0.258819 # cos(75 deg) generous horizontal cone
 ## High matches the per-actor outfit LOD bands of the legacy crowd.
 const QUALITY := {
-	"Low": {"hero_m": 8.0, "reduced_m": 22.0, "impostor_m": 70.0, "hero_cap": 4, "reduced_cap": 12, "impostor_cap": 256},
-	"Medium": {"hero_m": 10.0, "reduced_m": 28.0, "impostor_m": 110.0, "hero_cap": 6, "reduced_cap": 24, "impostor_cap": 512},
-	"High": {"hero_m": OutfitLOD.NEAR_M, "reduced_m": OutfitLOD.MID_M, "impostor_m": 150.0, "hero_cap": 8, "reduced_cap": 32, "impostor_cap": 768},
-	"Ultra": {"hero_m": 16.0, "reduced_m": 45.0, "impostor_m": 220.0, "hero_cap": 12, "reduced_cap": 48, "impostor_cap": 1024},
+	"Low": {"hero_m": 8.0, "reduced_m": 22.0, "impostor_m": 70.0, "impostor_min_front_m": 14.0, "hero_cap": 4, "reduced_cap": 12, "impostor_cap": 256},
+	"Medium": {"hero_m": 10.0, "reduced_m": 28.0, "impostor_m": 110.0, "impostor_min_front_m": 14.0, "hero_cap": 6, "reduced_cap": 24, "impostor_cap": 512},
+	"High": {"hero_m": OutfitLOD.NEAR_M, "reduced_m": OutfitLOD.MID_M, "impostor_m": 150.0, "impostor_min_front_m": 14.0, "hero_cap": 8, "reduced_cap": 32, "impostor_cap": 768},
+	"Ultra": {"hero_m": 16.0, "reduced_m": 45.0, "impostor_m": 220.0, "impostor_min_front_m": 16.0, "hero_cap": 12, "reduced_cap": 48, "impostor_cap": 1024},
 }
 
 
@@ -54,9 +62,17 @@ static func vis_band(distance: float, previous: int, quality_profile: Dictionary
 	return banded(distance, previous, [quality_profile.hero_m, quality_profile.reduced_m, quality_profile.impostor_m])
 
 
-## Ranking key for a capped tier. Focus wins, then incumbents get the band's
-## margin as a head start so two residents near the cap do not trade places.
-static func rank_key(distance: float, focused: bool, incumbent: bool, limit: float) -> float:
+static func impostor_allowed(distance: float, in_frustum: bool, quality_profile: Dictionary) -> bool:
+	var min_front_m := float(quality_profile.get("impostor_min_front_m", MIN_IMPOSTOR_FRONT_DISTANCE_M))
+	if in_frustum and distance <= min_front_m:
+		return false
+	return true
+
+
+## Ranking key for a capped tier. Focus wins, then closest camera-facing frustum
+## residents beat off-screen / behind-camera residents, with incumbent hysteresis.
+static func rank_key(distance: float, focused: bool, incumbent: bool, limit: float, in_frustum: bool = true) -> float:
 	if focused:
 		return -1.0e6 + distance
-	return distance - (margin(limit) if incumbent else 0.0)
+	var frustum_penalty := 0.0 if in_frustum else FRUSTUM_BEHIND_PENALTY_M
+	return distance + frustum_penalty - (margin(limit) if incumbent else 0.0)

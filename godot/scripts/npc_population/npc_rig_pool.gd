@@ -118,6 +118,9 @@ func release(npc_id: String) -> void:
 	_live.erase(npc_id)
 	var assembler: CharacterAssembler = handle.assembler
 	assembler.teardown()
+	var rig: AvatarRig = handle.rig
+	if is_instance_valid(rig) and is_instance_valid(rig.skeleton):
+		Wardrobe.sync_body_occlusion(rig.skeleton, {}, str(handle.get("body_race", "")))
 	handle.mounted = {}
 	handle.slots = []
 	handle.npc_id = ""
@@ -128,7 +131,6 @@ func release(npc_id: String) -> void:
 	handle.active_action = "idle"
 	handle.active_upper_action = ""
 	handle.active_expression = "neutral"
-	var rig: AvatarRig = handle.rig
 	if is_instance_valid(rig) and rig.has_method("reset_blend_state"):
 		rig.reset_blend_state()
 	if _spare.size() < spare_budget:

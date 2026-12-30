@@ -3485,6 +3485,9 @@ func teardown_all() -> void:
 	_actors.clear()
 	if _cosmetics_v7 != null:
 		_cosmetics_v7._meshes.clear()
+	if _armory_hydrator != null:
+		_armory_hydrator.clear_cache()
+		_armory_hydrator = null
 
 
 # ============================================================================
@@ -4315,7 +4318,8 @@ func _build_garment_mount_plan(
 		"footwear_shoes":
 			offset_m = 0.008 if layer == 1 else (0.018 if layer == 2 else offset_m)
 			required_bones = ["shin.L", "shin.R", "foot.L", "foot.R"]
-			coverage_mask = ["SHIN_L", "SHIN_R", "FOOT_L", "FOOT_R"]
+			# Low/mid footwear only covers feet; never hide full shins (prevents ankle-boot air gaps).
+			coverage_mask = ["FOOT_L", "FOOT_R"]
 			bone_parts.append(_make_bone_part("foot.L", _build_sculpted_shell_mesh(0.062 + offset_m * 0.4, 0.13, 0.115 + offset_m * 0.4, 10), Vector3(0.0, 0.04, 0.02), leather_col, "cloth_secondary"))
 			bone_parts.append(_make_bone_part("foot.R", _build_sculpted_shell_mesh(0.062 + offset_m * 0.4, 0.13, 0.115 + offset_m * 0.4, 10), Vector3(0.0, 0.04, 0.02), leather_col, "cloth_secondary"))
 		"gloves":
@@ -4951,24 +4955,20 @@ func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = ""
 	var tip_raw: Variant = profile.get("tip_m", [])
 	var tip_v: Vector3 = FpGrip.vec3(tip_raw, Vector3.ZERO) if (tip_raw is Array and (tip_raw as Array).size() >= 3) else Vector3.ZERO
 	var combat_set: String = str(profile.get("combat_set", ""))
-	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
-		var res: Resource = ResourceLoader.load(glb_path)
-		if res is PackedScene:
-			var inst: Node = (res as PackedScene).instantiate()
-			if inst is Node3D:
-				var glb_node: Node3D = inst as Node3D
-				var basis: Basis = FpGrip.axes_basis(axis_v, face_v).inverse()
-				glb_node.transform = FpGrip.at_contact(basis, grip_v, Vector3.ZERO)
-				return {
-					"ok": true,
-					"source": "armory_glb",
-					"node": glb_node,
-					"weapon_id": clean_id,
-					"glb_path": glb_path,
-					"grip_m": grip_v,
-					"tip_m": tip_v,
-					"combat_set": combat_set,
-				}
+	var glb_node: Node3D = _load_armory_glb_node_safe(clean_id, glb_path)
+	if glb_node != null:
+		var basis: Basis = FpGrip.axes_basis(axis_v, face_v).inverse()
+		glb_node.transform = FpGrip.at_contact(basis, grip_v, Vector3.ZERO)
+		return {
+			"ok": true,
+			"source": "armory_glb",
+			"node": glb_node,
+			"weapon_id": clean_id,
+			"glb_path": glb_path,
+			"grip_m": grip_v,
+			"tip_m": tip_v,
+			"combat_set": combat_set,
+		}
 	return {
 		"ok": false,
 		"source": "headless_fallback",
@@ -4978,6 +4978,52 @@ func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = ""
 		"tip_m": tip_v,
 		"combat_set": combat_set,
 	}
+
+
+var _armory_hydrator: SeedAssetHydrator = null
+
+
+func _load_armory_glb_node_safe(weapon_id: String, glb_path: String) -> Node3D:
+	# Route directly through GLTFDocument / SeedAssetHydrator rather than
+	# ResourceLoader.load("res://assets/catalog/*.glb"), which logs errors
+	# whenever .godot/imported/*.scn is absent in headless or clean checkouts.
+	var candidates: Array[String] = []
+	if not glb_path.is_empty():
+		candidates.append(glb_path)
+	if not weapon_id.is_empty():
+		candidates.append("res://assets/m1_samples/%s.glb" % weapon_id)
+		candidates.append("res://assets/baked_catalog/%s.glb" % weapon_id)
+	for cand: String in candidates:
+		if not FileAccess.file_exists(cand):
+			continue
+		var raw_bytes: PackedByteArray = FileAccess.get_file_as_bytes(cand)
+		if raw_bytes.size() < 20:
+			continue
+		var doc := GLTFDocument.new()
+		var state := GLTFState.new()
+		var base_dir: String = ProjectSettings.globalize_path(cand.get_base_dir())
+		if doc.append_from_buffer(raw_bytes, base_dir, state) == OK:
+			var generated: Node = doc.generate_scene(state)
+			if generated is Node3D:
+				return generated as Node3D
+			if generated != null:
+				generated.free()
+	if not weapon_id.is_empty():
+		if _armory_hydrator == null:
+			_armory_hydrator = SeedAssetHydrator.new()
+		var hyd_res: Dictionary = _armory_hydrator.hydrate_asset(
+			weapon_id,
+			null,
+			Transform3D.IDENTITY,
+			{
+				"forbid_temp_fallback": true,
+				"allow_registry_fallback": false,
+				"enable_collision": false,
+			}
+		)
+		if bool(hyd_res.get("ok", false)) and hyd_res.get("node") is Node3D:
+			return hyd_res["node"] as Node3D
+	return null
 
 
 func _build_sculpted_weapon_mesh(is_hammer: bool) -> ArrayMesh:
@@ -5168,6 +5214,10 @@ func _refresh_actor_metadata(actor: Dictionary) -> void:
 	# Always show canonical V7 fitted body (with pre-composited head hidden and live
 	# Option-3 voxel head mounted) and keep any legacy welded npc_exported_visual hidden.
 	_show_fitted_body(actor, true)
+	var rig_sync: AvatarRig = actor.get("avatar_rig", null) as AvatarRig
+	var asm_sync: CharacterAssembler = actor.get("assembler", null) as CharacterAssembler
+	if is_instance_valid(rig_sync) and is_instance_valid(rig_sync.skeleton) and is_instance_valid(asm_sync):
+		Wardrobe.sync_body_occlusion(rig_sync.skeleton, asm_sync.get_body_mask_refcounts(), str(identity.get("race_id", "")))
 
 	var weapon_ids: Array[String] = []
 	for w_raw: Variant in (actor.get("mounted_weapons", {}) as Dictionary).values():

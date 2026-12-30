@@ -29,6 +29,15 @@ const V7_WARDROBE_SLOTS_8: Array[String] = [
 	"gloves",
 ]
 const PROTECTED_BODY_MASK_REGIONS: Array = ["HEAD", "NECK", "HAND_L", "HAND_R"]
+const LEG_CONTINUITY_REGIONS: Array[String] = ["SHIN_L", "SHIN_R", "THIGH_L", "THIGH_R"]
+const SHIN_CONTINUITY_REGIONS: Array[String] = ["SHIN_L", "SHIN_R"]
+const LEG_OPEN_HEM_TOKENS: Array[String] = [
+	"skirt", "dress", "robe", "tunic", "kilt", "sarong", "kirtle",
+	"tasset", "apron", "train", "split_hem", "sash", "girdle",
+]
+const LEG_COVERAGE_SEAM_TOL_M: float = 0.015
+const LEG_COVERAGE_END_TOL_M: float = 0.020
+const LEG_COVERAGE_XZ_TOL_M: float = 0.025
 
 const HOST_SLOT_ALLOWED_MOUNTS: Dictionary = {
 	"headwear_hat": ["hair", "hat", "helmet", "crown"],
@@ -553,6 +562,10 @@ func _apply_committed_transaction_state(sim_state: Dictionary, next_revision: in
 	masked_zone_refcount = (sim_state["projected_refcounts"] as Dictionary).duplicate(true)
 	_revision = next_revision
 
+	# Never hide lower-leg/thigh body segments unless mounted closed garments
+	# continuously span that bone's full Y & XZ extent (zero floating-footwear air gap!).
+	_enforce_leg_continuity_occlusion()
+
 	# Update AvatarRig body patch visibility strictly by refcount == 0 vs > 0!
 	if avatar_rig != null and is_instance_valid(avatar_rig):
 		var touched_regions: Dictionary = {}
@@ -560,6 +573,8 @@ func _apply_committed_transaction_state(sim_state: Dictionary, next_revision: in
 			touched_regions[str(k_old)] = true
 		for k_new: Variant in masked_zone_refcount.keys():
 			touched_regions[str(k_new)] = true
+		for reg_leg: String in LEG_CONTINUITY_REGIONS:
+			touched_regions[reg_leg] = true
 		for reg_v: Variant in touched_regions.keys():
 			var reg: String = str(reg_v)
 			if PROTECTED_BODY_MASK_REGIONS.has(reg):
@@ -577,6 +592,9 @@ func _apply_committed_transaction_state(sim_state: Dictionary, next_revision: in
 		for record: Dictionary in _mounted_records.values():
 			if record.has("r6_wardrobe") or record.has("v7_wardrobe"):
 				_apply_authored_materials(record)
+		if avatar_rig.skeleton != null and is_instance_valid(avatar_rig.skeleton):
+			if avatar_rig.skeleton.get_node_or_null("R6FittedBody") != null:
+				Wardrobe.sync_body_occlusion(avatar_rig.skeleton, masked_zone_refcount)
 		if wearable_fitter != null and is_instance_valid(wearable_fitter) and wearable_fitter.has_method("sync_l1_footwear_boot_visibility"):
 			wearable_fitter.sync_l1_footwear_boot_visibility(avatar_rig)
 		_v7_seam_guard_report = avatar_rig.get_v7_seam_status()
@@ -594,6 +612,233 @@ func _apply_authored_materials(record: Dictionary) -> void:
 	for node: Node in fitted.get("mounted_nodes", []):
 		if is_instance_valid(node):
 			Wardrobe.apply_dyes_to_mount(node, str(record["item_id"]), record["palette_overrides"])
+
+
+static func _is_open_hem_leg_garment(rec: Dictionary) -> bool:
+	var mount_slots: Array = rec.get("mount_slots", []) as Array
+	if mount_slots.has("skirt") or mount_slots.has("apron"):
+		return true
+	var item_id_l: String = str(rec.get("item_id", rec.get("garment_id", ""))).strip_edges().to_lower()
+	for tok: String in LEG_OPEN_HEM_TOKENS:
+		if item_id_l.contains(tok):
+			return true
+	return false
+
+
+static func _is_footwear_garment(rec: Dictionary) -> bool:
+	var host_slot: String = str(rec.get("host_slot", "")).strip_edges().to_lower()
+	if host_slot == "footwear_shoes":
+		return true
+	var mount_slots: Array = rec.get("mount_slots", []) as Array
+	return mount_slots.has("foot.L") or mount_slots.has("foot.R") or mount_slots.has("footwear")
+
+
+static func _mesh_skeleton_rest_aabb(mesh_inst: MeshInstance3D, skeleton: Skeleton3D) -> Dictionary:
+	if mesh_inst == null or not is_instance_valid(mesh_inst) or mesh_inst.mesh == null or skeleton == null:
+		return {"ok": false}
+	var cur: Node = mesh_inst
+	var local_xf: Transform3D = Transform3D.IDENTITY
+	var bone_name: String = ""
+	while cur != null and cur != skeleton:
+		if cur is BoneAttachment3D:
+			bone_name = (cur as BoneAttachment3D).bone_name
+			break
+		if cur is Node3D:
+			local_xf = (cur as Node3D).transform * local_xf
+		cur = cur.get_parent()
+	if bone_name.is_empty():
+		return {"ok": false}
+	var bidx: int = skeleton.find_bone(bone_name)
+	if bidx < 0:
+		return {"ok": false}
+	var rest_xf: Transform3D = skeleton.get_bone_global_rest(bidx) * local_xf
+	var raw_aabb: AABB = mesh_inst.mesh.get_aabb()
+	if raw_aabb.size.length_squared() <= 1e-10:
+		return {"ok": false}
+	var mn := Vector3(INF, INF, INF)
+	var mx := Vector3(-INF, -INF, -INF)
+	for ci: int in range(8):
+		var pt: Vector3 = rest_xf * raw_aabb.get_endpoint(ci)
+		mn = Vector3(minf(mn.x, pt.x), minf(mn.y, pt.y), minf(mn.z, pt.z))
+		mx = Vector3(maxf(mx.x, pt.x), maxf(mx.y, pt.y), maxf(mx.z, pt.z))
+	return {"ok": true, "bone": bone_name, "min": mn, "max": mx}
+
+
+static func _interval_fully_covers(intervals: Array, target_min_y: float, target_max_y: float) -> bool:
+	if intervals.is_empty():
+		return false
+	var sorted_iv: Array = intervals.duplicate()
+	sorted_iv.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var cur_min: float = (sorted_iv[0] as Vector2).x
+	var cur_max: float = (sorted_iv[0] as Vector2).y
+	var req_min: float = target_min_y + LEG_COVERAGE_END_TOL_M
+	var req_max: float = target_max_y - LEG_COVERAGE_END_TOL_M
+	for k: int in range(1, sorted_iv.size()):
+		var iv: Vector2 = sorted_iv[k] as Vector2
+		if iv.x <= cur_max + LEG_COVERAGE_SEAM_TOL_M:
+			cur_max = maxf(cur_max, iv.y)
+		else:
+			if cur_min <= req_min and cur_max >= req_max:
+				return true
+			cur_min = iv.x
+			cur_max = iv.y
+	return cur_min <= req_min and cur_max >= req_max
+
+
+func _has_open_hem_lower_outfit() -> bool:
+	for rec_v: Variant in _mounted_records.values():
+		var rec: Dictionary = rec_v as Dictionary
+		if str(rec.get("host_slot", "")) == "lower_outfit" and _is_open_hem_leg_garment(rec):
+			return true
+	return false
+
+
+## Audits live leg continuity (SHIN_L/SHIN_R/THIGH_L/THIGH_R) in skeleton rest space.
+## Returns which leg regions are genuinely enclosed end-to-end by closed mounted garments.
+func audit_leg_continuity_coverage() -> Dictionary:
+	var report: Dictionary = {
+		"has_fitted_body": false,
+		"open_hem_lower": _has_open_hem_lower_outfit(),
+		"regions": {},
+		"stripped_regions": [],
+	}
+	if avatar_rig == null or not is_instance_valid(avatar_rig) or avatar_rig.skeleton == null or not is_instance_valid(avatar_rig.skeleton):
+		return report
+	var skeleton: Skeleton3D = avatar_rig.skeleton
+	var body: Node3D = skeleton.get_node_or_null("R6FittedBody") as Node3D
+	if body == null or not is_instance_valid(body):
+		return report
+	report["has_fitted_body"] = true
+
+	var body_bounds: Dictionary = {} # reg -> {"min": Vector3, "max": Vector3}
+	for mesh_v: Node in body.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = mesh_v as MeshInstance3D
+		if mi == null:
+			continue
+		var reg: String = str(mi.get_meta("body_region", "")).strip_edges().to_upper()
+		if not LEG_CONTINUITY_REGIONS.has(reg):
+			continue
+		var info: Dictionary = _mesh_skeleton_rest_aabb(mi, skeleton)
+		if not bool(info.get("ok", false)):
+			continue
+		var mn: Vector3 = info["min"] as Vector3
+		var mx: Vector3 = info["max"] as Vector3
+		if body_bounds.has(reg):
+			var prev: Dictionary = body_bounds[reg] as Dictionary
+			var pmn: Vector3 = prev["min"] as Vector3
+			var pmx: Vector3 = prev["max"] as Vector3
+			body_bounds[reg] = {
+				"min": Vector3(minf(pmn.x, mn.x), minf(pmn.y, mn.y), minf(pmn.z, mn.z)),
+				"max": Vector3(maxf(pmx.x, mx.x), maxf(pmx.y, mx.y), maxf(pmx.z, mx.z)),
+			}
+		else:
+			body_bounds[reg] = {"min": mn, "max": mx}
+
+	# Collect mounted closed-garment leg mesh bounds (by side L/R and open-hem flag).
+	var garment_parts: Array[Dictionary] = []
+	if wearable_fitter != null and is_instance_valid(wearable_fitter):
+		for inst_id_v: Variant in _mounted_records.keys():
+			var inst_id: String = str(inst_id_v)
+			var rec: Dictionary = _mounted_records[inst_id_v] as Dictionary
+			var open_hem: bool = _is_open_hem_leg_garment(rec)
+			var mrec: Dictionary = wearable_fitter.get_v2_mount_record(inst_id)
+			for mn_v: Variant in mrec.get("mounted_nodes", []) as Array:
+				if not (mn_v is Node) or not is_instance_valid(mn_v):
+					continue
+				var root_nd: Node = mn_v as Node
+				var meshes: Array = []
+				if root_nd is MeshInstance3D:
+					meshes.append(root_nd)
+				for child_m: Node in root_nd.find_children("*", "MeshInstance3D", true, false):
+					meshes.append(child_m)
+				for m_item: Variant in meshes:
+					var gmi: MeshInstance3D = m_item as MeshInstance3D
+					if gmi == null or not gmi.visible:
+						continue
+					var ginfo: Dictionary = _mesh_skeleton_rest_aabb(gmi, skeleton)
+					if not bool(ginfo.get("ok", false)):
+						continue
+					var bn: String = str(ginfo.get("bone", ""))
+					if bn in ["foot.L", "shin.L", "thigh.L", "foot.R", "shin.R", "thigh.R"]:
+						garment_parts.append({
+							"side": "L" if bn.ends_with(".L") else "R",
+							"bone": bn,
+							"open_hem": open_hem,
+							"min": ginfo["min"],
+							"max": ginfo["max"],
+						})
+
+	var open_hem_lower: bool = bool(report["open_hem_lower"])
+	var regions_out: Dictionary = {}
+	for reg: String in LEG_CONTINUITY_REGIONS:
+		if not body_bounds.has(reg):
+			continue
+		var is_shin: bool = SHIN_CONTINUITY_REGIONS.has(reg)
+		var side: String = "L" if reg.ends_with("_L") else "R"
+		var b_entry: Dictionary = body_bounds[reg] as Dictionary
+		var b_min: Vector3 = b_entry["min"] as Vector3
+		var b_max: Vector3 = b_entry["max"] as Vector3
+		var covered := false
+		if not (is_shin and open_hem_lower):
+			var intervals: Array = []
+			for gp: Dictionary in garment_parts:
+				if str(gp["side"]) != side:
+					continue
+				# Open-hem garments (dresses/skirts/robes/tunics/kilts/sarongs) NEVER
+				# wrap closed around shins; only closed tubes (trousers/greaves/boots) qualify.
+				if is_shin and bool(gp["open_hem"]):
+					continue
+				var g_min: Vector3 = gp["min"] as Vector3
+				var g_max: Vector3 = gp["max"] as Vector3
+				# Require genuine X and Z enclosure so front-only aprons or back-only trains
+				# never falsely claim to occlude the leg bone.
+				if g_min.x <= b_min.x + LEG_COVERAGE_XZ_TOL_M and g_max.x >= b_max.x - LEG_COVERAGE_XZ_TOL_M \
+						and g_min.z <= b_min.z + LEG_COVERAGE_XZ_TOL_M and g_max.z >= b_max.z - LEG_COVERAGE_XZ_TOL_M:
+					intervals.append(Vector2(g_min.y, g_max.y))
+			covered = _interval_fully_covers(intervals, b_min.y, b_max.y)
+		regions_out[reg] = {
+			"body_y": [b_min.y, b_max.y],
+			"fully_covered": covered,
+		}
+	report["regions"] = regions_out
+	return report
+
+
+func _enforce_leg_continuity_occlusion() -> void:
+	var any_leg_masked := false
+	for reg: String in LEG_CONTINUITY_REGIONS:
+		if int(masked_zone_refcount.get(reg, 0)) > 0:
+			any_leg_masked = true
+			break
+	if not any_leg_masked:
+		return
+
+	var audit: Dictionary = audit_leg_continuity_coverage()
+	if bool(audit.get("has_fitted_body", false)):
+		var regions: Dictionary = audit.get("regions", {}) as Dictionary
+		for reg: String in LEG_CONTINUITY_REGIONS:
+			if int(masked_zone_refcount.get(reg, 0)) <= 0:
+				continue
+			var rinfo: Dictionary = regions.get(reg, {}) as Dictionary
+			if not bool(rinfo.get("fully_covered", false)):
+				masked_zone_refcount.erase(reg)
+		return
+
+	# Synthetic rig without R6FittedBody: never let open-hem garments or footwear alone
+	# hide SHIN_L/SHIN_R (only explicit closed shin armor/greaves or full trousers may).
+	var has_closed_shin_cover := false
+	for rec_v: Variant in _mounted_records.values():
+		var rec: Dictionary = rec_v as Dictionary
+		var bm: Array = rec.get("body_mask", []) as Array
+		if not (bm.has("SHIN_L") or bm.has("SHIN_R")):
+			continue
+		if _is_open_hem_leg_garment(rec) or _is_footwear_garment(rec):
+			continue
+		has_closed_shin_cover = true
+		break
+	if not has_closed_shin_cover:
+		masked_zone_refcount.erase("SHIN_L")
+		masked_zone_refcount.erase("SHIN_R")
 
 
 func step(delta: float, velocity: Vector3 = Vector3.ZERO, wind: Vector3 = Vector3.ZERO) -> Dictionary:
@@ -637,6 +882,9 @@ func teardown(rd: RenderingDevice = null, lifetime: RdLifetime = null) -> Dictio
 	if avatar_rig != null and is_instance_valid(avatar_rig):
 		avatar_rig.restore_all_patches()
 		avatar_rig.apply_hair_coexistence("hair.default", "", [])
+		if avatar_rig.skeleton != null and is_instance_valid(avatar_rig.skeleton):
+			if avatar_rig.skeleton.get_node_or_null("R6FittedBody") != null:
+				Wardrobe.sync_body_occlusion(avatar_rig.skeleton, {})
 
 	return {
 		"ok": true,
