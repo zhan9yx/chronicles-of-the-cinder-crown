@@ -1657,8 +1657,16 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 			})
 			ecology_state_changed.emit(cid, clade, prev_state, next_state)
 
+		var attack_fire_edge: bool = (
+			attack_cooldown_before == 0
+			and int(u["attack_cooldown_ms"]) > 0
+			and (next_state in ["combat_lunge", "draw_bow", "signal"])
+		)
+
 		_scratch_override_patch.clear()
 		_scratch_override_patch["emergent_state"] = next_state
+		if attack_fire_edge:
+			_scratch_override_patch["force_cue_restart"] = true
 		_scratch_override_patch["position"] = next_pos
 		_scratch_override_patch["facing_yaw"] = facing_yaw
 		_scratch_override_patch["ground_speed_mps"] = ground_spd_u
@@ -1683,7 +1691,7 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 		var ov_res: Dictionary = _npc_ecology.call("apply_creature_state_override", cid, _scratch_override_patch) as Dictionary
 		u["active_primitive"] = str(ov_res.get("active_primitive", next_state))
 		_unit_state[cid] = u
-		if attack_cooldown_before == 0 and int(u["attack_cooldown_ms"]) > 0 and (next_state in ["combat_lunge", "draw_bow", "signal"]):
+		if attack_fire_edge:
 			_route_creature_strike(u, cur_pos, player_pos, fwd_xz)
 
 	# Step recruited non-creature party companions (e.g., guild/capital NPC companions)
@@ -2515,7 +2523,7 @@ func _apply_weapon_wound(
 	_unit_state[id] = u
 	var pushed: Vector3 = pos + push
 	pushed.y = (u["home_pos"] as Vector3).y
-	_push_combat_state_to_ecology(u, pushed, knockback, "death" if defeated else "stagger")
+	_push_combat_state_to_ecology(u, pushed, knockback, "death" if defeated else "stagger", not defeated)
 	var loot: Dictionary = _grant_creature_loot(u, pos) if defeated else {}
 	return {"hp_remaining": hp, "defeated": defeated, "yielded": yielded, "loot": loot}
 
@@ -2694,7 +2702,7 @@ func resolve_incoming_weapon_hit(
 			u["stun_timer_ms"] = maxi(int(u["stun_timer_ms"]), 1150)
 			u["telegraph_remaining_ms"] = 0
 			_unit_state[attacker_id] = u
-			_push_combat_state_to_ecology(u, _get_creature_pos(attacker_id), Vector3.ZERO, "stagger")
+			_push_combat_state_to_ecology(u, _get_creature_pos(attacker_id), Vector3.ZERO, "stagger", true)
 	var applied_damage: float = float(report["damage"])
 	if applied_damage > 0.0 and armor_mitigator.is_valid():
 		applied_damage = clampf(float(armor_mitigator.call(applied_damage)), 0.0, applied_damage)
@@ -3549,7 +3557,7 @@ func _resolve_spell_detonation(
 		var kb_dir: Vector3 = Vector3(c_node.position.x - origin.x, 0.0, c_node.position.z - origin.z)
 		kb_dir = kb_dir.normalized() if kb_dir.length() > 0.05 else fwd_xz
 		var kb_mag: float = 5.2 if (vfx_school in ["wind", "gale"] or norm_elem == "earth") else 3.2
-		_push_combat_state_to_ecology(u, c_node.position, kb_dir * kb_mag, "death" if defeated else ("stagger" if stun_ms > 0 else "hit_flinch"))
+		_push_combat_state_to_ecology(u, c_node.position, kb_dir * kb_mag, "death" if defeated else ("stagger" if stun_ms > 0 else "hit_flinch"), not defeated)
 		if defeated:
 			loot_events.append(_grant_creature_loot(u, c_node.position))
 
@@ -3814,7 +3822,7 @@ func _apply_steam_aoe_around(
 			u["alive"] = false
 			defeated_ids.append(cid)
 		_unit_state[cid] = u
-		_push_combat_state_to_ecology(u, c_node.position, Vector3.ZERO, "death" if defeated else "stagger")
+		_push_combat_state_to_ecology(u, c_node.position, Vector3.ZERO, "death" if defeated else "stagger", not defeated)
 		if defeated:
 			loot_events.append(_grant_creature_loot(u, c_node.position))
 		_emit_directional_popup(c_node.position + Vector3(0.0, 1.5, 0.0), "BLIND -%d" % int(round(aoe_dmg)), Vector3.UP, Color(0.96, 0.90, 0.56, 1.0), 1.15, true, player_node)
@@ -3852,7 +3860,7 @@ func _apply_electro_chain_around(
 			u["alive"] = false
 			defeated_ids.append(cid)
 		_unit_state[cid] = u
-		_push_combat_state_to_ecology(u, c_node.position, Vector3.ZERO, "death" if defeated else "stagger")
+		_push_combat_state_to_ecology(u, c_node.position, Vector3.ZERO, "death" if defeated else "stagger", not defeated)
 		if defeated:
 			loot_events.append(_grant_creature_loot(u, c_node.position))
 		affected.append(cid)
@@ -4966,7 +4974,13 @@ func _tick_unit_timers(u: Dictionary, dt_ms: int) -> void:
 			sd.erase(ek)
 
 
-func _push_combat_state_to_ecology(u: Dictionary, pos: Vector3, kb_vel: Vector3, anim_state: String) -> void:
+func _push_combat_state_to_ecology(
+	u: Dictionary,
+	pos: Vector3,
+	kb_vel: Vector3,
+	anim_state: String,
+	force_cue_restart: bool = false
+) -> void:
 	if _npc_ecology == null or not is_instance_valid(_npc_ecology) or not _npc_ecology.has_method("apply_creature_state_override"):
 		return
 	var cid: String = str(u["id"])
@@ -4983,6 +4997,7 @@ func _push_combat_state_to_ecology(u: Dictionary, pos: Vector3, kb_vel: Vector3,
 		"knockback_vel": kb_vel,
 		"position": pos,
 		"emergent_state": anim_state,
+		"force_cue_restart": force_cue_restart,
 		"override_ai_ttl_s": 0.25,
 	})
 	# Ensure defeated creatures cleanly enter SeedNpcEcologyRuntime corpse decay -> ecological respawn!

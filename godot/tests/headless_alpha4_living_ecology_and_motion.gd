@@ -331,7 +331,7 @@ func _test_1_anti_jitter_flee_and_stride_coupling() -> void:
 	_assert(hz_slow > 0.4 and hz_med > hz_slow and hz_fast >= hz_med, "Stride frequency must scale smoothly with ground speed (%.2f -> %.2f -> %.2f Hz)" % [hz_slow, hz_med, hz_fast])
 	_assert(hz_fast <= 3.6, "Stride frequency must stay strictly bounded against hyper-fast leg spinning (got %.2f Hz)" % hz_fast)
 
-	# 1E. Verify apply_creature_state_override does NOT reset CreatureAnimator phase at 60 Hz!
+	# 1E. Verify sustained 60 Hz flee/walk NEVER resets CreatureAnimator phase, while back-to-back hit_flinch event edges cleanly restart _action_elapsed!
 	eco.apply_creature_state_override("flee_deer", {
 		"emergent_state": "stotting_flee",
 		"ground_speed_mps": 4.2,
@@ -356,11 +356,51 @@ func _test_1_anti_jitter_flee_and_stride_coupling() -> void:
 		"Repeated same-state apply_creature_state_override must NOT reset CreatureAnimator phase (before=%.3f after=%.3f)" % [phase_before_ov, phase_after_ov]
 	)
 
-	# 1F. Verify SeedCombatEcologyLoop herbivore flee also obeys bounded yaw & smooth speed ramp
+	# Also verify sustained 60 Hz walk never resets _phase
+	eco.apply_creature_state_override("flee_deer", {
+		"emergent_state": "walk",
+		"ground_speed_mps": 2.2,
+		"nominal_speed_mps": 3.5,
+		"override_ai_ttl_s": 0.25,
+	})
+	deer_anim.step_animation(dt)
+	var walk_phase_before: float = float(deer_anim.get("_phase"))
+	var walk_elapsed_before: float = float(deer_anim.get("_action_elapsed"))
+	for _wk_i: int in range(15):
+		eco.apply_creature_state_override("flee_deer", {
+			"emergent_state": "walk",
+			"ground_speed_mps": 2.2,
+			"nominal_speed_mps": 3.5,
+			"override_ai_ttl_s": 0.25,
+		})
+		deer_anim.step_animation(dt)
+	var walk_phase_after: float = float(deer_anim.get("_phase"))
+	var walk_elapsed_after: float = float(deer_anim.get("_action_elapsed"))
+	_assert(
+		walk_phase_after > walk_phase_before + 0.35 and walk_elapsed_after > walk_elapsed_before + 0.20,
+		"Sustained 60 Hz walk override must NOT reset CreatureAnimator phase (before=%.3f after=%.3f elapsed=%.3f->%.3f)" % [walk_phase_before, walk_phase_after, walk_elapsed_before, walk_elapsed_after]
+	)
+
+	# 1F. Verify SeedCombatEcologyLoop herbivore flee obeys bounded yaw AND back-to-back hit_flinch event edges cleanly restart _action_elapsed!
 	var loop := CombatEcologyLoopScript.new()
 	loop.name = "Alpha4CombatLoop"
 	root.add_child(loop)
 	loop.attach_to_world(root, eco, null, null, null)
+
+	var deer_unit_for_hit: Dictionary = loop.get_unit_state("flee_deer")
+	var deer_pos_hit: Vector3 = (deer_rec["node"] as Node3D).position
+	loop._push_combat_state_to_ecology(deer_unit_for_hit, deer_pos_hit, Vector3.ZERO, "hit_flinch", true)
+	for _hf_i: int in range(8):
+		deer_anim.step_animation(dt)
+	var elapsed_before_rehit: float = float(deer_anim.get("_action_elapsed"))
+	_assert(elapsed_before_rehit >= 0.10, "First hit_flinch must advance _action_elapsed (got %.3f)" % elapsed_before_rehit)
+	loop._push_combat_state_to_ecology(deer_unit_for_hit, deer_pos_hit, Vector3.ZERO, "hit_flinch", true)
+	var elapsed_after_rehit: float = float(deer_anim.get("_action_elapsed"))
+	_assert(
+		elapsed_after_rehit < 0.005,
+		"Back-to-back hit_flinch event edge must cleanly restart _action_elapsed (before=%.3f after=%.4f)" % [elapsed_before_rehit, elapsed_after_rehit]
+	)
+
 	# Sync node rotation & animator base rot cleanly before starting loop flee measurement
 	(deer_rec["node"] as Node3D).rotation.y = float(deer_rec["facing_yaw"])
 	deer_anim.set("_base_root_rot", Vector3(0.0, float(deer_rec["facing_yaw"]), 0.0))
