@@ -481,8 +481,18 @@ var _lighting_sync: Dictionary = {
 	"is_night": false,
 	"wind_dir_xz": Vector2(0.85, 0.52).normalized(),
 	"wind_speed_mps": 4.0,
+	"weather_overcast_01": 0.0,
+	"rain_ripple_intensity": 0.0,
+	"caustic_max_distance_m": WaterLighting.CAUSTIC_DETAIL_MAX_M,
 	"aerial_fog_enabled": false,
 }
+
+# WeakRef-backed live mounted water/river material registry (zero strong references -> 0 leaks).
+# Keeps every capital/ocean/lake/canal/river material created by `water_material()` / `mount_body()`
+# synchronized with `SeedLightingFrame` time/weather states and wave time.
+static var _mounted_water_material_refs: Array[WeakRef] = []
+static var _mounted_river_material_refs: Array[WeakRef] = []
+static var _last_global_lighting_sync: Dictionary = {}
 
 # Read-only simulation guarantee & deterministic digest tracking
 # Live gameplay water uses the same shader as the existing river. Each patch
@@ -1446,6 +1456,23 @@ func sync_lighting_frame(frame: Dictionary) -> Dictionary:
 	var wind_spd: float = clampf(wind_xz.length(), 0.2, 30.0)
 	var wind_dir: Vector2 = wind_xz.normalized() if wind_xz.length_squared() > 1e-6 else Vector2(1.0, 0.0)
 
+	# Derive unified weather overcast & rain ripple modulation across all 6 time/weather states
+	var weather_id: String = str(intent_d.get("weather_id", frame.get("weather_id", ""))).strip_edges().to_lower()
+	var preset_id_norm: String = str(frame.get("preset_id", "sundown_golden")).strip_edges().to_lower()
+	var cloud_cover: float = clampf(float(intent_d.get("cloud_cover", (frame.get("clouds", {}) as Dictionary).get("cloud_cover", 0.25))), 0.0, 1.0)
+	var rain_01: float = clampf(float(intent_d.get("rain_intensity", 0.0)), 0.0, 1.0)
+	if weather_id == "rain" or preset_id_norm == "rain" or preset_id_norm == "overcast_rain":
+		rain_01 = maxf(rain_01, 0.72)
+	elif weather_id == "storm":
+		rain_01 = maxf(rain_01, 0.92)
+	var overcast_01: float = clampf((cloud_cover - 0.38) / 0.52, 0.0, 1.0)
+	if weather_id == "overcast" or preset_id_norm == "overcast":
+		overcast_01 = maxf(overcast_01, 0.76)
+	elif weather_id == "rain" or weather_id == "storm" or preset_id_norm == "rain" or preset_id_norm == "overcast_rain":
+		overcast_01 = maxf(overcast_01, 0.86)
+	if is_night:
+		overcast_01 = clampf(overcast_01 * 0.65, 0.0, 1.0)
+
 	# Derive city silhouette reflection tone from warm limestone + golden-hour sun & cool sky ambient
 	var warm_stone := Color(0.27, 0.22, 0.19, 1.0)
 	var sil_col: Color = warm_stone.lerp(sun_col * 0.34 + amb_col * 0.18, 0.45)
@@ -1469,6 +1496,9 @@ func sync_lighting_frame(frame: Dictionary) -> Dictionary:
 		"is_night": is_night,
 		"wind_dir_xz": wind_dir,
 		"wind_speed_mps": wind_spd,
+		"weather_overcast_01": overcast_01,
+		"rain_ripple_intensity": rain_01,
+		"caustic_max_distance_m": WaterLighting.CAUSTIC_DETAIL_MAX_M,
 		"native_atmosphere": native_atmosphere,
 		"aerial_fog_enabled": not native_atmosphere and bool(frame.get("unified_aerial_active", false)),
 		"aerial_near_start_m": clampf(float(fog_d.get("volumetric_fog_length_m", 192.0)), 96.0, 320.0),
@@ -1489,6 +1519,8 @@ func sync_lighting_frame(frame: Dictionary) -> Dictionary:
 		_push_reflection_uniforms()
 		if shaders_changed:
 			_push_wake_uniforms()
+	_last_global_lighting_sync = _lighting_sync.duplicate(true)
+	sync_mounted_water_materials_lighting(_lighting_sync)
 	_last_binding_digest = _compute_binding_digest()
 
 	return {
@@ -1497,6 +1529,8 @@ func sync_lighting_frame(frame: Dictionary) -> Dictionary:
 		"sun_direction": sun_dir,
 		"daylight_factor": day_fac,
 		"is_night": is_night,
+		"weather_overcast_01": overcast_01,
+		"rain_ripple_intensity": rain_01,
 		"tonemap_exposure": exposure,
 		"quality_tier": _quality_tier,
 	}
@@ -2401,21 +2435,162 @@ func _push_reflection_uniforms() -> void:
 			wfmat.set_shader_parameter("optics_tier", optics_id)
 
 
+static func _apply_lighting_sync_to_material(
+	mat: ShaderMaterial,
+	sync: Dictionary,
+	is_river: bool
+) -> void:
+	if mat == null or sync.is_empty():
+		return
+	var sun_col: Color = sync.get("sun_color", Color(1.0, 0.96, 0.88, 1.0)) as Color
+	var sun_en: float = float(sync.get("sun_energy", 2.6))
+	var amb_col: Color = sync.get("ambient_color", Color(0.36, 0.56, 0.84, 1.0)) as Color
+	var amb_en: float = float(sync.get("ambient_energy", 0.42))
+	var sky_top: Color = sync.get("sky_top_color", Color(0.13, 0.30, 0.62, 1.0)) as Color
+	var sky_hor: Color = sync.get("sky_horizon_color", Color(0.95, 0.69, 0.45, 1.0)) as Color
+	var sky_night: Color = sync.get("sky_night_color", Color(0.035, 0.055, 0.105, 1.0)) as Color
+	var sil_col: Color = sync.get("city_silhouette_color", Color(0.20, 0.17, 0.16, 1.0)) as Color
+	var exposure: float = float(sync.get("tonemap_exposure", 1.05))
+	var day_fac: float = float(sync.get("daylight_factor", 1.0))
+	var is_night: bool = bool(sync.get("is_night", false))
+	var wind_dir: Vector2 = sync.get("wind_dir_xz", Vector2(0.85, 0.52).normalized()) as Vector2
+	var wind_spd: float = float(sync.get("wind_speed_mps", 4.0))
+	var overcast_01: float = clampf(float(sync.get("weather_overcast_01", 0.0)), 0.0, 1.0)
+	var rain_01: float = clampf(float(sync.get("rain_ripple_intensity", 0.0)), 0.0, 1.0)
+	var caustic_max_d: float = clampf(float(sync.get("caustic_max_distance_m", WaterLighting.CAUSTIC_DETAIL_MAX_M)), 16.0, WaterLighting.CAUSTIC_DETAIL_MAX_M)
+	var glint_cap: float = 0.0 if is_night else lerpf(1.15, 0.24, overcast_01)
+	var legacy_sun_readback: bool = not bool(sync.get("native_atmosphere", false))
+	var sun_dir: Vector3 = sync.get("sun_direction", Vector3(0.35, 0.80, 0.48).normalized()) as Vector3
+	var aerial_on: bool = bool(sync.get("aerial_fog_enabled", false))
+	var aerial_start: float = float(sync.get("aerial_near_start_m", 192.0))
+	# Keep sky reflection crisp & luminous even under overcast/rain (avoid flat grey washout)
+	var base_sky_refl: Color = sky_top.lerp(sky_hor, lerpf(0.45, 0.34, overcast_01))
+	var sky_refl_day: Color = base_sky_refl.lerp(amb_col, overcast_01 * 0.22)
+
+	if legacy_sun_readback:
+		mat.set_shader_parameter("sun_direction", sun_dir)
+		mat.set_shader_parameter("aerial_sun_dir", sun_dir)
+	mat.set_shader_parameter("daylight_factor", day_fac)
+	mat.set_shader_parameter("sun_color", sun_col)
+	mat.set_shader_parameter("sun_energy", sun_en)
+	mat.set_shader_parameter("lighting_exposure", exposure)
+	mat.set_shader_parameter("sun_glint_cap", glint_cap)
+	mat.set_shader_parameter("sky_zenith_reflect", sky_top)
+	mat.set_shader_parameter("sky_horizon_reflect", sky_hor)
+	if is_river:
+		mat.set_shader_parameter("sky_reflect_tint", sky_refl_day)
+	else:
+		mat.set_shader_parameter("ambient_energy", amb_en)
+		mat.set_shader_parameter("sky_day_reflect", sky_refl_day)
+	mat.set_shader_parameter("sky_night_reflect", sky_night)
+	mat.set_shader_parameter("city_silhouette_color", sil_col)
+	mat.set_shader_parameter("wind_dir_xz", wind_dir)
+	mat.set_shader_parameter("wind_speed_mps", wind_spd)
+	mat.set_shader_parameter("weather_overcast_01", overcast_01)
+	mat.set_shader_parameter("rain_ripple_intensity", rain_01)
+	mat.set_shader_parameter("caustic_max_distance_m", caustic_max_d)
+	mat.set_shader_parameter("aerial_fog_enabled", aerial_on)
+	mat.set_shader_parameter("aerial_near_start_m", aerial_start)
+
+
+static func _track_mounted_material(mat: ShaderMaterial, is_river: bool) -> void:
+	if mat == null:
+		return
+	var target_arr: Array[WeakRef] = _mounted_river_material_refs if is_river else _mounted_water_material_refs
+	var live: Array[WeakRef] = []
+	var found: bool = false
+	for wr: WeakRef in target_arr:
+		var obj: Variant = wr.get_ref()
+		if obj != null and obj is ShaderMaterial:
+			live.append(wr)
+			if obj == mat:
+				found = true
+	if not found:
+		live.append(weakref(mat))
+	if is_river:
+		_mounted_river_material_refs = live
+	else:
+		_mounted_water_material_refs = live
+	if not _last_global_lighting_sync.is_empty():
+		_apply_lighting_sync_to_material(mat, _last_global_lighting_sync, is_river)
+
+
+static func sync_mounted_water_materials_lighting(sync: Dictionary) -> int:
+	if sync.is_empty():
+		return 0
+	var updated: int = 0
+	var live_w: Array[WeakRef] = []
+	for wr: WeakRef in _mounted_water_material_refs:
+		var obj: Variant = wr.get_ref()
+		if obj != null and obj is ShaderMaterial:
+			live_w.append(wr)
+			_apply_lighting_sync_to_material(obj as ShaderMaterial, sync, false)
+			updated += 1
+	_mounted_water_material_refs = live_w
+
+	var live_r: Array[WeakRef] = []
+	for wr: WeakRef in _mounted_river_material_refs:
+		var obj: Variant = wr.get_ref()
+		if obj != null and obj is ShaderMaterial:
+			live_r.append(wr)
+			_apply_lighting_sync_to_material(obj as ShaderMaterial, sync, true)
+			updated += 1
+	_mounted_river_material_refs = live_r
+	return updated
+
+
+static func sync_mounted_water_materials_time(sim_time_s: float) -> int:
+	var updated: int = 0
+	var live_w: Array[WeakRef] = []
+	for wr: WeakRef in _mounted_water_material_refs:
+		var obj: Variant = wr.get_ref()
+		if obj != null and obj is ShaderMaterial:
+			live_w.append(wr)
+			(obj as ShaderMaterial).set_shader_parameter("sim_time", sim_time_s)
+			updated += 1
+	_mounted_water_material_refs = live_w
+
+	var live_r: Array[WeakRef] = []
+	for wr: WeakRef in _mounted_river_material_refs:
+		var obj: Variant = wr.get_ref()
+		if obj != null and obj is ShaderMaterial:
+			live_r.append(wr)
+			(obj as ShaderMaterial).set_shader_parameter("wave_time", sim_time_s)
+			updated += 1
+	_mounted_river_material_refs = live_r
+	return updated
+
+
+static func clear_mounted_material_registry() -> void:
+	_mounted_water_material_refs.clear()
+	_mounted_river_material_refs.clear()
+	_last_global_lighting_sync.clear()
+
+
+static func get_mounted_material_registry_counts() -> Dictionary:
+	var w_live: int = 0
+	for wr: WeakRef in _mounted_water_material_refs:
+		if wr.get_ref() is ShaderMaterial:
+			w_live += 1
+	var r_live: int = 0
+	for wr: WeakRef in _mounted_river_material_refs:
+		if wr.get_ref() is ShaderMaterial:
+			r_live += 1
+	return {
+		"water_materials": w_live,
+		"river_materials": r_live,
+		"has_global_lighting_sync": not _last_global_lighting_sync.is_empty(),
+	}
+
+
 func _push_lighting_uniforms() -> void:
 	var sun_col: Color = _lighting_sync["sun_color"] as Color
 	var sun_en: float = float(_lighting_sync["sun_energy"])
 	var amb_col: Color = _lighting_sync["ambient_color"] as Color
 	var amb_en: float = float(_lighting_sync["ambient_energy"])
-	var sky_top: Color = _lighting_sync["sky_top_color"] as Color
-	var sky_hor: Color = _lighting_sync["sky_horizon_color"] as Color
 	var sky_night: Color = _lighting_sync["sky_night_color"] as Color
-	var sil_col: Color = _lighting_sync["city_silhouette_color"] as Color
 	var exposure: float = float(_lighting_sync["tonemap_exposure"])
 	var day_fac: float = float(_lighting_sync["daylight_factor"])
-	var is_night: bool = bool(_lighting_sync["is_night"])
-	var wind_dir: Vector2 = _lighting_sync["wind_dir_xz"] as Vector2
-	var wind_spd: float = float(_lighting_sync["wind_speed_mps"])
-	var glint_cap: float = 0.0 if is_night else 1.15
 	var legacy_sun_readback: bool = not bool(_lighting_sync.get("native_atmosphere", false))
 	var sun_dir: Vector3 = _lighting_sync["sun_direction"] as Vector3
 	var aerial_on: bool = bool(_lighting_sync.get("aerial_fog_enabled", false))
@@ -2424,45 +2599,12 @@ func _push_lighting_uniforms() -> void:
 	for mat: ShaderMaterial in _water_materials:
 		if mat == null:
 			continue
-		if legacy_sun_readback:
-			mat.set_shader_parameter("sun_direction", sun_dir)
-			mat.set_shader_parameter("aerial_sun_dir", sun_dir)
-		mat.set_shader_parameter("daylight_factor", day_fac)
-		mat.set_shader_parameter("sun_color", sun_col)
-		mat.set_shader_parameter("sun_energy", sun_en)
-		mat.set_shader_parameter("ambient_energy", amb_en)
-		mat.set_shader_parameter("lighting_exposure", exposure)
-		mat.set_shader_parameter("sun_glint_cap", glint_cap)
-		mat.set_shader_parameter("sky_zenith_reflect", sky_top)
-		mat.set_shader_parameter("sky_horizon_reflect", sky_hor)
-		mat.set_shader_parameter("sky_day_reflect", sky_top.lerp(sky_hor, 0.45))
-		mat.set_shader_parameter("sky_night_reflect", sky_night)
-		mat.set_shader_parameter("city_silhouette_color", sil_col)
-		mat.set_shader_parameter("wind_dir_xz", wind_dir)
-		mat.set_shader_parameter("wind_speed_mps", wind_spd)
-		mat.set_shader_parameter("aerial_fog_enabled", aerial_on)
-		mat.set_shader_parameter("aerial_near_start_m", aerial_start)
+		_apply_lighting_sync_to_material(mat, _lighting_sync, false)
 
 	for rmat: ShaderMaterial in _river_materials:
 		if rmat == null:
 			continue
-		if legacy_sun_readback:
-			rmat.set_shader_parameter("sun_direction", sun_dir)
-			rmat.set_shader_parameter("aerial_sun_dir", sun_dir)
-		rmat.set_shader_parameter("daylight_factor", day_fac)
-		rmat.set_shader_parameter("sun_color", sun_col)
-		rmat.set_shader_parameter("sun_energy", sun_en)
-		rmat.set_shader_parameter("lighting_exposure", exposure)
-		rmat.set_shader_parameter("sun_glint_cap", glint_cap)
-		rmat.set_shader_parameter("sky_zenith_reflect", sky_top)
-		rmat.set_shader_parameter("sky_horizon_reflect", sky_hor)
-		rmat.set_shader_parameter("sky_reflect_tint", sky_top.lerp(sky_hor, 0.45))
-		rmat.set_shader_parameter("sky_night_reflect", sky_night)
-		rmat.set_shader_parameter("city_silhouette_color", sil_col)
-		rmat.set_shader_parameter("wind_dir_xz", wind_dir)
-		rmat.set_shader_parameter("wind_speed_mps", wind_spd)
-		rmat.set_shader_parameter("aerial_fog_enabled", aerial_on)
-		rmat.set_shader_parameter("aerial_near_start_m", aerial_start)
+		_apply_lighting_sync_to_material(rmat, _lighting_sync, true)
 
 	for wfmat: ShaderMaterial in _waterfall_materials:
 		if wfmat == null:
@@ -2501,6 +2643,8 @@ func _push_wake_uniforms() -> void:
 		rmat.set_shader_parameter("boat_pos_speed", _vessel_wake)
 		rmat.set_shader_parameter("splash_source", _splash_impulse)
 		rmat.set_shader_parameter("pier_ripple_source", _pier_ripple_source)
+
+	sync_mounted_water_materials_time(_sim_time_s)
 
 	# The atmosphere also advances this clock. Changing the gate alone must
 	# never rewind the falling streaks to the last domain bind time.
@@ -4230,6 +4374,11 @@ static func create_river_surface_material(
 	mat.set_shader_parameter("weir_aeration_strength", float(prof.get("weir_aeration_strength", 1.05)))
 	mat.set_shader_parameter("night_fresnel_cap", night_cap)
 	mat.set_shader_parameter("base_roughness_alpha0", alpha0)
+	mat.set_shader_parameter("subsurface_scatter_strength", float(prof.get("subsurface_scatter_strength", 0.52)))
+	mat.set_shader_parameter("caustic_max_distance_m", WaterLighting.CAUSTIC_DETAIL_MAX_M)
+	mat.set_shader_parameter("weather_overcast_01", 0.0)
+	mat.set_shader_parameter("rain_ripple_intensity", 0.0)
+	_track_mounted_material(mat, true)
 	return mat
 
 
@@ -4285,6 +4434,12 @@ static func create_water_surface_material(
 	mat.set_shader_parameter("shore_edge_alpha_min", float(prof.get("shore_edge_alpha_min", 0.24)))
 	mat.set_shader_parameter("night_fresnel_cap", night_cap)
 	mat.set_shader_parameter("base_roughness_alpha0", alpha0)
+	mat.set_shader_parameter("shore_meniscus_strength", float(prof.get("shore_meniscus_strength", 0.78)))
+	mat.set_shader_parameter("subsurface_scatter_strength", float(prof.get("subsurface_scatter_strength", 0.58)))
+	mat.set_shader_parameter("caustic_max_distance_m", WaterLighting.CAUSTIC_DETAIL_MAX_M)
+	mat.set_shader_parameter("weather_overcast_01", 0.0)
+	mat.set_shader_parameter("rain_ripple_intensity", 0.0)
+	_track_mounted_material(mat, false)
 	return mat
 
 
@@ -4496,7 +4651,18 @@ static func mount_body(parent: Node3D, body: Dictionary) -> Node3D:
 	var shore_foam_w: float = maxf(float(cfg_prof.get("shore_foam_distance_m", 1.6)), 0.35)
 	var default_max_depth: float = maxf(float(cfg_prof.get("max_absorption_depth_m", 4.5)) * 0.72, 0.65)
 	var min_depth_m: float = 0.02
-	var masonry_shore: bool = shore_style in ["quay", "masonry", "seawall", "pier", "stone", "canal"]
+	var masonry_shore: bool = (
+		shore_style.contains("quay")
+		or shore_style.contains("masonry")
+		or shore_style.contains("seawall")
+		or shore_style.contains("pier")
+		or shore_style.contains("stone")
+		or shore_style.contains("canal")
+		or shore_style.contains("rim")
+		or shore_style.contains("dock")
+	)
+	if bound_shader_path != RIVER_SURFACE_SHADER_PATH:
+		mat.set_shader_parameter("shore_meniscus_strength", 0.84 if masonry_shore else 0.72)
 
 	# Determine adaptive fine band cell & coarse open-sheet cell aligned by integer subdivision
 	var eff_band_cell: float = minf(band_cell_m, maxf(min_span / 6.0, 0.25))

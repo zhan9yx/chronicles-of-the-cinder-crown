@@ -99,6 +99,12 @@ uniform float shore_foam_depth_m : hint_range(0.05, 1.5) = 0.42;
 uniform float shore_foam_distance_m : hint_range(0.2, 8.0) = 2.4;
 uniform float pier_foam_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float wake_foam_gain : hint_range(0.0, 2.0) = 1.0;
+uniform float shore_meniscus_strength : hint_range(0.0, 2.0) = 0.78;
+uniform vec3 meniscus_color : source_color = vec3(0.86, 0.96, 1.0);
+uniform float subsurface_scatter_strength : hint_range(0.0, 1.5) = 0.56;
+uniform float weather_overcast_01 : hint_range(0.0, 1.0) = 0.0;
+uniform float rain_ripple_intensity : hint_range(0.0, 1.0) = 0.0;
+uniform float caustic_max_distance_m : hint_range(16.0, 96.0) = 64.0;
 
 // Unified SeedLightingFrame sun, sky gradient, city silhouette reflection & night safety
 uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
@@ -187,13 +193,14 @@ float fast_kelvin_wake_foam(vec2 xz, vec4 wake_src) {
 
 vec3 fast_eval_sky_and_city_reflection(vec3 refl_dir, vec3 sun_n, float day) {
 	float up_t = clamp(refl_dir.y, 0.0, 1.0);
-	vec3 day_horizon = mix(sky_day_reflect, sky_horizon_reflect, 0.60);
-	vec3 day_zenith = mix(sky_day_reflect * 0.72, sky_zenith_reflect, 0.68);
-	vec3 sky_grad_day = mix(day_horizon, day_zenith, pow(up_t, 0.52));
+	float overcast_w = clamp(weather_overcast_01, 0.0, 1.0);
+	vec3 day_horizon = mix(sky_day_reflect, sky_horizon_reflect, mix(0.56, 0.34, overcast_w));
+	vec3 day_zenith = mix(sky_day_reflect * 0.78, sky_zenith_reflect, 0.68);
+	vec3 sky_grad_day = mix(day_horizon, day_zenith, pow(max(up_t, 1e-5), 0.52));
 
 	float sun_align = max(dot(refl_dir, sun_n), 0.0);
 	float sun_elev = clamp(sun_n.y, 0.0, 1.0);
-	float sun_halo = pow(sun_align, 16.0) * 0.40 * day * smoothstep(0.02, 0.22, sun_elev);
+	float sun_halo = pow(max(sun_align, 1e-5), 16.0) * 0.40 * day * smoothstep(0.02, 0.22, sun_elev) * (1.0 - overcast_w * 0.80);
 	sky_grad_day += sun_color * sun_halo;
 
 	vec3 sky_grad = mix(sky_night_reflect * (0.72 + 0.38 * up_t), sky_grad_day, day);
@@ -207,9 +214,9 @@ vec3 fast_eval_sky_and_city_reflection(vec3 refl_dir, vec3 sun_n, float day) {
 		float sil_h = city_silhouette_height * clamp(ridge_macro + spire_accent, 0.08, 1.12) * landward;
 		float sil_mask = (1.0 - smoothstep(sil_h - 0.035, sil_h + 0.025, refl_dir.y)) * landward * city_silhouette_strength;
 		float sun_rim = clamp(dot(vec3(refl_dir.x, 0.25, -abs(refl_dir.z)), sun_n) * 0.5 + 0.5, 0.0, 1.0);
-		vec3 sil_day = city_silhouette_color * mix(0.68, 1.22, sun_rim) * mix(vec3(0.84, 0.90, 1.0), sun_color, 0.35 * sun_rim);
+		vec3 sil_day = city_silhouette_color * mix(0.74, 1.22, sun_rim) * mix(vec3(0.84, 0.90, 1.0), sun_color, 0.35 * sun_rim);
 		vec3 sil_col = mix(sky_night_reflect * 0.55, sil_day, day);
-		sky_grad = mix(sky_grad, sil_col, clamp(sil_mask, 0.0, 0.86));
+		sky_grad = mix(sky_grad, sil_col, clamp(sil_mask, 0.0, 0.46));
 	}
 	return sky_grad;
 }
@@ -329,15 +336,19 @@ void fragment() {
 	float speed = length(v_vel_xz);
 	float open_sea = smoothstep(1.2, 5.5, bed_depth);
 
-	// Lightweight single-octave Nyquist-filtered chop + canonical 8-octave Nyquist swells
+	// Lightweight dual-harmonic Nyquist-filtered chop + canonical 8-octave Nyquist swells (2 cheap taps max)
 	vec2 dir_len_v = wind_dir_xz;
 	float dl = length(dir_len_v);
 	vec2 w_dir = dl > 1e-4 ? (dir_len_v / dl) : vec2(0.85, 0.52);
+	vec2 w_perp = vec2(-w_dir.y, w_dir.x);
 	vec2 chop_slope = vec2(0.0);
 	float ripple_n = 0.5;
 	if (aa_chop > 0.01) {
-		vec2 chop_uv = v_world_pos.xz * 0.78 - (v_vel_xz + w_dir * 0.55) * (eff_time * 0.45);
-		chop_slope = fast_vnoise_grad(chop_uv) * (0.14 * aa_chop);
+		vec2 drift_f = v_vel_xz + w_dir * 0.55;
+		vec2 chop_uv = v_world_pos.xz * 0.84 - drift_f * (eff_time * 0.48);
+		vec2 cross_uv = vec2(dot(v_world_pos.xz, w_perp) * 1.45, dot(v_world_pos.xz, w_dir) * 1.15) - vec2(eff_time * 0.52, -eff_time * 0.34);
+		float rain_boost = 1.0 + rain_ripple_intensity * 0.38;
+		chop_slope = (fast_vnoise_grad(chop_uv) * 0.16 + fast_vnoise_grad(cross_uv) * 0.09) * (aa_chop * rain_boost);
 		ripple_n = fast_vnoise(chop_uv * 1.45);
 	}
 
@@ -345,7 +356,7 @@ void fragment() {
 	if (!FRONT_FACING) {
 		base_n = -base_n;
 	}
-	float nyquist_gain = (render_style == 1 ? 0.55 : 1.0) * mix(0.72, 1.15, open_sea) * clamp(0.65 + wind_speed_mps * 0.08, 0.55, 1.50) * nyquist_wave_strength;
+	float nyquist_gain = (render_style == 1 ? 0.58 : 1.0) * mix(0.76, 1.15, open_sea) * clamp(0.68 + wind_speed_mps * 0.08, 0.58, 1.50) * nyquist_wave_strength;
 	vec2 combined_slope = chop_slope + nyquist_slope * nyquist_gain;
 	vec3 world_n = normalize(base_n + vec3(-combined_slope.x, 0.0, -combined_slope.y));
 	if (render_style == 1) {
@@ -362,6 +373,7 @@ void fragment() {
 	float optical_depth = max(bed_depth, 0.02) / ray_cos;
 
 	float day = clamp(daylight_factor, 0.0, 1.0);
+	float overcast_w = clamp(weather_overcast_01, 0.0, 1.0);
 	vec3 sun_n = length(seed_sun_dir) > 1e-4 ? normalize(seed_sun_dir) : vec3(0.0, 1.0, 0.0);
 	float sun_elev = clamp(sun_n.y, 0.0, 1.0);
 	float exposure_norm = clamp(lighting_exposure, 0.5, 2.0);
@@ -376,64 +388,79 @@ void fragment() {
 		effective_depth_blend = floor(effective_depth_blend * bands + 0.5) / bands;
 	}
 
-	vec3 shallow_to_mid = mix(shallow_tint, mid_teal_tint, smoothstep(0.0, 0.44, effective_depth_blend));
-	vec3 volume_tint = mix(shallow_to_mid, deep_tint, smoothstep(0.36, 1.0, effective_depth_blend));
-	volume_tint *= mix(1.0, 0.62, shore_ao) * mix(0.22, 1.0, day);
+	vec3 shallow_to_mid = mix(shallow_tint, mid_teal_tint, smoothstep(0.0, 0.48, effective_depth_blend));
+	vec3 volume_tint = mix(shallow_to_mid, deep_tint, smoothstep(0.38, 1.0, effective_depth_blend));
+	volume_tint *= mix(1.0, 0.64, shore_ao) * mix(0.22, 1.0, day);
 
-	// Analytical warm submerged sand bed hint in ultra-shallow edges (< 1.2m, zero screen-copy or Voronoi)
-	float shallow_bed_w = (1.0 - smoothstep(0.12, 1.25, optical_depth)) * 0.48;
+	// Lightweight wave-crest subsurface jade/turquoise scatter (parity with full harbor shader)
+	float wave_slope_tilt = clamp(1.0 - world_n.y, 0.0, 0.55) * 2.1;
+	float sss_depth = (1.0 - smoothstep(0.5, 4.8, optical_depth)) * 0.65 + 0.35;
+	float sss_gate = subsurface_scatter_strength * day * smoothstep(0.04, 0.32, sun_elev) * (1.0 - overcast_w * 0.68) * (1.0 - shore_ao * 0.65);
+	vec3 sss_contrib = mix(mid_teal_tint, shallow_tint, 0.65) * mix(vec3(1.0), sun_color, 0.35) * (wave_slope_tilt * 0.52 + 0.16) * sss_depth * sss_gate;
+	volume_tint += sss_contrib * 0.50;
+
+	// Analytical warm submerged sand bed hint + ultra-cheap shallow caustic shimmer (< 48m, zero Voronoi/screen-copy)
+	float shallow_bed_w = (1.0 - smoothstep(0.12, 1.40, optical_depth)) * 0.52;
 	vec3 bed_sand = vec3(0.42, 0.37, 0.27) * mix(0.20, 1.0, day) * mix(1.0, 0.60, shore_ao) * beer_tr;
 	vec3 absorbed_water = mix(volume_tint, bed_sand, shallow_bed_w);
+	float fast_caustic_dist = 1.0 - smoothstep(24.0, min(caustic_max_distance_m * 0.75, 48.0), view_distance);
+	if (fast_caustic_dist > 0.01 && optical_depth < 2.4 && day > 0.01 && caustic_strength > 0.01) {
+		float c_wave = abs(sin(v_world_pos.x * 1.4 + eff_time * 0.7) * cos(v_world_pos.z * 1.3 - eff_time * 0.6));
+		float c_fade = smoothstep(0.02, 0.16, optical_depth) * (1.0 - smoothstep(0.75, 2.4, optical_depth)) * fast_caustic_dist * day * smoothstep(0.04, 0.25, sun_elev) * (1.0 - overcast_w * 0.72) * (1.0 - shore_ao * 0.72);
+		absorbed_water += caustic_tint * sun_color * (c_wave * c_wave) * caustic_strength * c_fade * 0.38;
+	}
 	if (use_vertex_shoreline_data) {
 		float wet_band_t = (1.0 - smoothstep(0.0, max(shore_foam_distance_m * 1.4, 1.0), shore_dist)) * clamp(v_vert_shore_attr.b, 0.0, 1.0);
-		absorbed_water *= mix(1.0, 1.0 - wetness_band_darken * 0.45, wet_band_t);
+		absorbed_water *= mix(1.0, 1.0 - wetness_band_darken * 0.52, wet_band_t);
 	}
 
-	// Schlick Fresnel grazing reflection (sky gradient + city silhouette, strictly night-capped)
+	// Schlick Fresnel grazing reflection (sky gradient + city silhouette, strictly night & overcast balanced)
 	float inv_ior = (1.0 - water_ior) / (1.0 + water_ior);
 	float f0 = clamp(inv_ior * inv_ior, 0.02, 0.08);
 	float om = 1.0 - ndotv;
 	float om2 = om * om;
 	float fresnel_raw = f0 + (1.0 - f0) * (om2 * om2 * om);
-	float max_fresnel = mix(night_fresnel_cap, 0.90, day);
-	float fresnel = clamp(fresnel_raw * reflection_strength, 0.0, max_fresnel);
+	float max_fresnel = mix(night_fresnel_cap, mix(0.78, 0.64, overcast_w), day);
+	float fresnel = clamp(fresnel_raw * 0.94 * reflection_strength, 0.0, max_fresnel);
 
 	vec3 refl_dir = reflect(-world_v, world_n);
 	vec3 sky_reflect = fast_eval_sky_and_city_reflection(refl_dir, sun_n, day);
 	vec3 soft_sky_hemi = mix(
 		sky_night_reflect * 0.90,
-		mix(mix(sky_day_reflect, sky_horizon_reflect, 0.38), sky_zenith_reflect, 0.34),
+		mix(mix(sky_day_reflect, sky_horizon_reflect, 0.34), sky_zenith_reflect, 0.38),
 		day
 	);
-	sky_reflect = mix(sky_reflect, soft_sky_hemi, alpha_norm * 0.52);
+	sky_reflect = mix(sky_reflect, soft_sky_hemi, alpha_norm * 0.44);
 
-	// Physically bounded daytime sun specular glint (strictly zero at night)
+	// Physically bounded daytime sun specular glint (strictly zero at night; damped in overcast)
 	vec3 half_vec = normalize(sun_n + world_v);
 	float ndoth = clamp(dot(world_n, half_vec), 0.0, 1.0);
 	float glint_exp = mix(140.0, 32.0, alpha_norm);
-	float glint_gate = day * smoothstep(0.04, 0.24, sun_elev) * clamp(sun_energy / 2.6, 0.0, 1.45) * exposure_norm;
-	float sun_glint_scalar = min(pow(ndoth, glint_exp) * glint_gate * mix(1.05, 0.70, alpha_norm), sun_glint_cap);
+	float glint_gate = day * smoothstep(0.04, 0.24, sun_elev) * (1.0 - overcast_w * 0.82) * clamp(sun_energy / 2.6, 0.0, 1.45) * exposure_norm;
+	float sun_glint_scalar = min(pow(max(ndoth, 1e-5), glint_exp) * glint_gate * mix(1.05, 0.70, alpha_norm), sun_glint_cap);
 	vec3 sun_glint = sun_color * sun_glint_scalar;
 
-	// Lightweight shoreline lap, pier contact, and wake foam
+	// Lightweight shoreline lap, quay meniscus contact rim, pier contact, and wake foam
 	float foam_width = max(min(shore_foam_distance_m, max(bank_foam_width_m, 0.4)), 0.25);
 	float dist_prox = 1.0 - smoothstep(0.0, foam_width, shore_dist);
 	float toe = 1.0 - smoothstep(0.0, max(shore_foam_depth_m, 0.05), bed_depth);
-	float contact = max(max(dist_prox, toe * max(shore_tex_foam, 0.55)), pier_tex_foam * pier_foam_strength);
-	float breeze = smoothstep(0.12, 0.50, wind_speed_mps) * 0.44 + smoothstep(0.50, 5.5, wind_speed_mps) * 0.56;
+	float pier_contact = clamp(pier_tex_foam * pier_foam_strength, 0.0, 1.0);
+	float contact = max(max(dist_prox, toe * max(shore_tex_foam, 0.62)), pier_contact);
+	float breeze = max(smoothstep(0.08, 0.45, wind_speed_mps) * 0.48 + smoothstep(0.45, 5.5, wind_speed_mps) * 0.52, 0.34);
 	float shear = smoothstep(0.06, 1.05, speed);
-	float lap = 0.5 + 0.5 * sin(shore_dist * 4.4 + eff_time * 2.4 + ripple_n * 3.2);
-	float shore_foam = contact * max(breeze, shear) * smoothstep(0.34, 0.78, ripple_n * 0.58 + lap * 0.46);
-	float flow_foam = (inflow_foam * shear + smoothstep(1.35, 3.2, speed)) * smoothstep(0.38, 0.78, ripple_n);
-	float raw_foam = clamp((shore_foam + flow_foam * 0.75 + v_wake_foam * (0.65 + 0.55 * ripple_n)) * wet_mask, 0.0, 1.0);
-	float final_foam = render_style == 1 ? step(0.42, raw_foam) * 0.92 : smoothstep(0.18, 0.80, raw_foam);
+	float lap = 0.5 + 0.5 * sin(shore_dist * 4.6 + eff_time * 2.4 + ripple_n * 3.4);
+	float shore_foam = contact * max(breeze, shear) * smoothstep(0.28, 0.76, ripple_n * 0.60 + lap * 0.46);
+	float quay_meniscus = max(1.0 - smoothstep(0.0, 0.55, shore_dist), 1.0 - smoothstep(0.0, 0.26, bed_depth)) * shore_meniscus_strength * 0.46 * max(breeze, shear) * smoothstep(0.24, 0.74, ripple_n * 0.68 + lap * 0.36);
+	float flow_foam = (inflow_foam * shear + smoothstep(1.35, 3.2, speed)) * smoothstep(0.36, 0.78, ripple_n);
+	float raw_foam = clamp((shore_foam * 0.86 + quay_meniscus + pier_contact * 0.34 * smoothstep(0.28, 0.78, ripple_n) + flow_foam * 0.75 + v_wake_foam * (0.65 + 0.55 * ripple_n)) * wet_mask, 0.0, 1.0);
+	float final_foam = render_style == 1 ? step(0.40, raw_foam) * 0.92 : raw_foam;
 
-	vec3 foam_light = mix(sky_day_reflect, sun_color, sun_elev * (1.0 - shore_ao));
-	vec3 shaded_foam = foam_color * mix(vec3(0.16), mix(vec3(1.0), foam_light, 0.46), day) * mix(1.0, 0.62, shore_ao);
+	vec3 foam_light = mix(sky_day_reflect, sun_color, sun_elev * (1.0 - shore_ao) * (1.0 - overcast_w * 0.65));
+	vec3 shaded_foam = mix(meniscus_color, foam_color, 0.72) * mix(vec3(0.16), mix(vec3(1.0), foam_light, 0.42), day) * mix(1.0, 0.64, shore_ao);
 
 	vec3 water_surface_col = mix(absorbed_water, sky_reflect, fresnel);
 	ALBEDO = mix(water_surface_col, shaded_foam, final_foam);
-	EMISSION = (sun_glint * 0.26) * (1.0 - final_foam) * day;
+	EMISSION = (sss_contrib * 0.08 + sun_glint * 0.26) * (1.0 - final_foam) * day;
 
 	float rough_water = clamp(nyquist_alpha + 0.045 * open_sea * smoothstep(0.0, 12.0, wind_speed_mps), base_roughness_alpha0, 0.45);
 	ROUGHNESS = mix(render_style == 1 ? max(0.14, rough_water) : rough_water, 0.44, final_foam);
