@@ -7,8 +7,6 @@ const SurfaceArrayLoaderScript = preload("res://scripts/seed_surface_array_loade
 const PATCH_M: float = 8.0
 const OWNER_GRID_SIDE: int = 160
 const OWNER_PITCH_M: float = 0.05
-const CLIP_GRID_SIDE: int = 32
-const CLIP_PITCH_M: float = 0.25
 const BASE_SLAB_CLIP_BAND_M: float = 0.40
 const DEFAULT_TERRAIN_CHUNK_M: float = 32.0
 const MATERIAL_LAYOUT_VERSION: int = 2
@@ -87,7 +85,6 @@ static func clear_static_cache() -> void:
 		_surface_array_loader.set("surface_ormh", null)
 	_surface_array_loader = null
 	_owns_private_array_loader = false
-	SurfaceArrayLoaderScript.release_shared()
 
 var _native: Node
 var _terrain: Node
@@ -431,7 +428,6 @@ static func _ensure_owner_mask_histogram(om: Dictionary) -> void:
 	var clip_mask: PackedByteArray = om.get("clip_mask", PackedByteArray()) as PackedByteArray
 	var owner_kinds: PackedByteArray = om.get("owner_kinds", PackedByteArray()) as PackedByteArray
 	var total: int = mini(clip_mask.size(), owner_kinds.size())
-	var cell_scale: int = maxi(1, int(om.get("cell_scale", 1)))
 	var clipped_cells: int = 0
 	var kind_len: int = SURFACE_OWNER_KIND_NAMES.size()
 	var max_kind: int = kind_len - 1
@@ -440,13 +436,13 @@ static func _ensure_owner_mask_histogram(om: Dictionary) -> void:
 	counts_arr.fill(0)
 	for idx: int in range(total):
 		if clip_mask[idx] != 0:
-			clipped_cells += cell_scale
+			clipped_cells += 1
 		var okind: int = owner_kinds[idx]
 		if okind < 0:
 			okind = 0
 		elif okind > max_kind:
 			okind = max_kind
-		counts_arr[okind] += cell_scale
+		counts_arr[okind] += 1
 	var kind_counts: Dictionary = {}
 	for ki: int in range(kind_len):
 		kind_counts[SURFACE_OWNER_KIND_NAMES[ki]] = counts_arr[ki]
@@ -456,11 +452,17 @@ static func _ensure_owner_mask_histogram(om: Dictionary) -> void:
 	om["histogram_ready"] = true
 
 
+static func _mask_has_any_nonzero_byte(mask: PackedByteArray) -> bool:
+	for b: int in mask:
+		if b != 0:
+			return true
+	return false
+
+
 static func build_owner_mask_from_packet(packet: Dictionary, tile: Vector2i, compute_histogram: bool = true) -> Dictionary:
-	var full_total: int = OWNER_GRID_SIDE * OWNER_GRID_SIDE
 	var side: int = OWNER_GRID_SIDE
+	var total: int = side * side
 	var pitch_m: float = OWNER_PITCH_M
-	var cell_scale: int = 1
 	var clip_mask := PackedByteArray()
 	var owner_kinds := PackedByteArray()
 	var heights_m := PackedFloat32Array()
@@ -468,33 +470,29 @@ static func build_owner_mask_from_packet(packet: Dictionary, tile: Vector2i, com
 	var origin_xz := Vector2(float(tile.x) * PATCH_M, float(tile.y) * PATCH_M)
 	var unintended_exposure: int = 0
 	var used_explicit: bool = false
+	var has_clip: bool = false
 
 	if packet.has("base_slab_clip_mask") and packet.has("owner_kinds"):
 		var raw_mask: PackedByteArray = packet["base_slab_clip_mask"] as PackedByteArray
 		var raw_kinds: PackedByteArray = packet["owner_kinds"] as PackedByteArray
 		var raw_heights: PackedFloat32Array = packet.get("resolved_render_heights_m", PackedFloat32Array()) as PackedFloat32Array
-		if raw_mask.size() == full_total and raw_kinds.size() == full_total:
+		if raw_mask.size() == total and raw_kinds.size() == total:
 			clip_mask = raw_mask
 			owner_kinds = raw_kinds
-			if raw_heights.size() == full_total:
+			if raw_heights.size() == total:
 				heights_m = raw_heights
 			else:
-				heights_m.resize(full_total)
+				heights_m.resize(total)
 				heights_m.fill(NAN)
 			used_explicit = true
+			has_clip = _mask_has_any_nonzero_byte(clip_mask)
 
 	if not used_explicit:
-		# 0.25m clip grid (32x32 = 1024 cells) is 2x-4x finer than LOD0/LOD1 base terrain
-		# triangles and avoids rasterizing 12k triangles across 25,600 cells on the main thread.
-		side = CLIP_GRID_SIDE
-		pitch_m = CLIP_PITCH_M
-		cell_scale = (OWNER_GRID_SIDE / CLIP_GRID_SIDE) * (OWNER_GRID_SIDE / CLIP_GRID_SIDE)
-		var grid_total: int = side * side
-		clip_mask.resize(grid_total)
+		clip_mask.resize(total)
 		clip_mask.fill(0)
-		owner_kinds.resize(grid_total)
+		owner_kinds.resize(total)
 		owner_kinds.fill(OWNER_KIND_PROTECTED_STRUCTURE)
-		heights_m.resize(grid_total)
+		heights_m.resize(total)
 		heights_m.fill(NAN)
 
 	var positions: PackedVector3Array = packet.get("positions", PackedVector3Array()) as PackedVector3Array
@@ -511,16 +509,8 @@ static func build_owner_mask_from_packet(packet: Dictionary, tile: Vector2i, com
 
 	if not used_explicit and indices.size() >= 3 and pos_count > 0:
 		var tri_count: int = indices.size() / 3
-		# Dense Rust micro-meshes emit 2 triangles per 50-100mm quad (~12k tris/tile);
-		# sampling one triangle per quad on the 0.25m clip grid still hits every cell 12-25x
-		# while cutting main-thread rasterization work in half.
-		var tri_step: int = 2 if (not compute_histogram and tri_count > 512) else 1
-		var grid_total_cells: int = side * side
-		var filled_cells: int = 0
-		var ti: int = 0
-		while ti < tri_count:
+		for ti: int in range(tri_count):
 			var tbase: int = ti * 3
-			ti += tri_step
 			var i0: int = indices[tbase]
 			var i1: int = indices[tbase + 1]
 			var i2: int = indices[tbase + 2]
@@ -574,43 +564,31 @@ static func build_owner_mask_from_packet(packet: Dictionary, tile: Vector2i, com
 			elif iz1 > side:
 				iz1 = side
 
-			if ix0 + 1 == ix1 and iz0 + 1 == iz1:
-				var s_idx: int = iz0 * side + ix0
-				if clip_mask[s_idx] != 0:
-					continue
-				var avg_ys: float = (p0.y + p1.y + p2.y) * 0.33333334
-				var o_kinds: int = OWNER_KIND_NATURAL_TERRAIN
-				if has_c2:
-					o_kinds = _owner_kind_from_zone_grade(int(round(custom2[i0 * 4 + 2])), int(round(custom2[i0 * 4 + 3])))
-				clip_mask[s_idx] = 1
-				filled_cells += 1
-				owner_kinds[s_idx] = o_kinds
-				heights_m[s_idx] = avg_ys
-				if has_u2 and int(round(uv2[i0].x)) == KIT_NATURAL_MEADOW and _forbids_natural_base_exposure(o_kinds):
-					unintended_exposure += cell_scale
-				if not compute_histogram and filled_cells >= grid_total_cells:
-					break
-				continue
-
 			var avg_y: float = (p0.y + p1.y + p2.y) * 0.33333334
 			var o_kind: int = OWNER_KIND_NATURAL_TERRAIN
 			if has_c2:
 				o_kind = _owner_kind_from_zone_grade(int(round(custom2[i0 * 4 + 2])), int(round(custom2[i0 * 4 + 3])))
 			var bad_green: bool = has_u2 and int(round(uv2[i0].x)) == KIT_NATURAL_MEADOW and _forbids_natural_base_exposure(o_kind)
+			has_clip = true
+
+			if ix0 + 1 == ix1 and iz0 + 1 == iz1:
+				var s_idx: int = iz0 * side + ix0
+				clip_mask[s_idx] = 1
+				owner_kinds[s_idx] = o_kind
+				heights_m[s_idx] = avg_y
+				if bad_green:
+					unintended_exposure += 1
+				continue
 
 			for iz: int in range(iz0, iz1):
 				var row_off: int = iz * side
 				for ix: int in range(ix0, ix1):
 					var idx: int = row_off + ix
-					if clip_mask[idx] == 0:
-						clip_mask[idx] = 1
-						filled_cells += 1
+					clip_mask[idx] = 1
 					owner_kinds[idx] = o_kind
 					heights_m[idx] = avg_y
 					if bad_green:
-						unintended_exposure += cell_scale
-			if not compute_histogram and filled_cells >= grid_total_cells:
-				break
+						unintended_exposure += 1
 
 	var om_out: Dictionary = {
 		"tile": tile,
@@ -618,15 +596,14 @@ static func build_owner_mask_from_packet(packet: Dictionary, tile: Vector2i, com
 		"size_m": PATCH_M,
 		"side": side,
 		"pitch_m": pitch_m,
-		"cell_scale": cell_scale,
 		"clip_mask": clip_mask,
 		"owner_kinds": owner_kinds,
 		"heights_m": heights_m,
-		"total_cells": full_total,
-		"owned_cells": full_total,
+		"total_cells": total,
+		"owned_cells": total,
 		"unowned_cells": 0,
 		"clipped_cells": 0,
-		"has_clip": clip_mask.find(1) >= 0,
+		"has_clip": has_clip,
 		"unintended_base_exposure_cells": unintended_exposure,
 		"owner_kind_counts": {},
 		"histogram_ready": false,

@@ -751,6 +751,10 @@ func _test_3_surface_patch_fast_path_batched_eviction_and_overland_travel() -> v
 			break
 	_check(int((patches.call("get_stats") as Dictionary).get("resident", 0)) == 9, "Far 2,000m destination converged cleanly to 9 resident tiles")
 
+	# 3c. Exact 160x160 (0.05m) owner-mask equivalence: odd-indexed edge triangle,
+	#     single-cell overwrite alignment, zero boundary over-clip, and non-1 explicit byte (255).
+	_test_3c_owner_mask_exact_160_equivalence()
+
 	root.remove_child(stage)
 	stage.free()
 	await process_frame
@@ -758,3 +762,81 @@ func _test_3_surface_patch_fast_path_batched_eviction_and_overland_travel() -> v
 
 	var post_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(post_orphans - baseline_orphans == 0, "SeedSurfacePatchStreamer _exit_tree() teardown leaked 0 orphan nodes (delta=%d)" % (post_orphans - baseline_orphans))
+
+
+func _test_3c_owner_mask_exact_160_equivalence() -> void:
+	# Build a packet with 3 triangles:
+	#   tri 0 (even): single 50mm cell (0, 0) at y=10.0, natural (zone=0, grade=255)
+	#   tri 1 (ODD!): single 50mm edge-boundary corner cell (159, 0) at [7.95..8.00, 0..0.05], y=14.25, plaza (zone=8, grade=0)
+	#   tri 2 (even): overwrites single 50mm cell (0, 0) with y=11.5, carriageway (zone=1, grade=0) + forbidden meadow kit=0!
+	var positions := PackedVector3Array([
+		Vector3(0.0, 10.0, 0.0), Vector3(0.05, 10.0, 0.0), Vector3(0.025, 10.0, 0.05),
+		Vector3(7.95, 14.25, 0.0), Vector3(8.00, 14.25, 0.0), Vector3(7.975, 14.25, 0.05),
+		Vector3(0.0, 11.5, 0.0), Vector3(0.05, 11.5, 0.0), Vector3(0.025, 11.5, 0.05),
+	])
+	var normals := PackedVector3Array([
+		Vector3.UP, Vector3.UP, Vector3.UP,
+		Vector3.UP, Vector3.UP, Vector3.UP,
+		Vector3.UP, Vector3.UP, Vector3.UP,
+	])
+	var custom2 := PackedFloat32Array([
+		0.0, 0.0, 0.0, 255.0,  0.05, 0.0, 0.0, 255.0,  0.025, 0.05, 0.0, 255.0,
+		7.95, 0.0, 8.0, 0.0,   8.00, 0.0, 8.0, 0.0,    7.975, 0.05, 8.0, 0.0,
+		0.0, 0.0, 1.0, 0.0,    0.05, 0.0, 1.0, 0.0,    0.025, 0.05, 1.0, 0.0,
+	])
+	var uv2 := PackedVector2Array([
+		Vector2(0.0, 0.0), Vector2(0.0, 0.0), Vector2(0.0, 0.0),
+		Vector2(15.0, 15.0), Vector2(15.0, 15.0), Vector2(15.0, 15.0),
+		Vector2(0.0, 0.0), Vector2(0.0, 0.0), Vector2(0.0, 0.0),
+	])
+	var indices := PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7, 8])
+	var pkt := {
+		"positions": positions,
+		"normals": normals,
+		"indices": indices,
+		"custom2": custom2,
+		"uv2": uv2,
+	}
+
+	var om_lazy: Dictionary = SurfacePatchScript.build_owner_mask_from_packet(pkt, Vector2i(0, 0), false)
+	var om_eager: Dictionary = SurfacePatchScript.build_owner_mask_from_packet(pkt, Vector2i(0, 0), true)
+
+	_check(int(om_lazy["side"]) == 160 and is_equal_approx(float(om_lazy["pitch_m"]), 0.05),
+		"Lazy owner mask preserves exact 160x160 (0.05m) grid resolution (side=%d pitch=%.3f)" % [int(om_lazy["side"]), float(om_lazy["pitch_m"])])
+	_check(bool(om_lazy["has_clip"]), "Lazy owner mask sets has_clip=true on rasterized triangles")
+
+	SurfacePatchScript._ensure_owner_mask_histogram(om_lazy)
+	var cm_lazy: PackedByteArray = om_lazy["clip_mask"] as PackedByteArray
+	var cm_eager: PackedByteArray = om_eager["clip_mask"] as PackedByteArray
+	var ok_lazy: PackedByteArray = om_lazy["owner_kinds"] as PackedByteArray
+	var ht_lazy: PackedFloat32Array = om_lazy["heights_m"] as PackedFloat32Array
+
+	_check(cm_lazy == cm_eager and int(om_lazy["clipped_cells"]) == 2 and int(om_eager["clipped_cells"]) == 2,
+		"Exact 0.05m clip mask hits ONLY the 2 covered 50mm cells (zero 0.20m boundary over-clip; got %d)" % int(om_lazy["clipped_cells"]))
+	_check(cm_lazy[0] == 1 and cm_lazy[1] == 0 and cm_lazy[160] == 0,
+		"Cell (0,0) clipped while adjacent 50mm neighbors (1,0) and (0,1) remain unclipped")
+	_check(cm_lazy[159] == 1 and cm_lazy[158] == 0 and is_equal_approx(ht_lazy[159], 14.25) and ok_lazy[159] == SurfacePatchScript.OWNER_KIND_CIVIC_PLAZA,
+		"Odd-indexed edge triangle (tri 1) at (159,0) is NEVER skipped and writes exact height & owner_kind")
+	_check(is_equal_approx(ht_lazy[0], 11.5) and ok_lazy[0] == SurfacePatchScript.OWNER_KIND_URBAN_ROAD_CORRIDOR,
+		"Single-cell fast path overwrites heights_m and owner_kinds identically to multi-cell loop")
+	_check(int(om_lazy["unintended_base_exposure_cells"]) == 1 and int(om_eager["unintended_base_exposure_cells"]) == 1,
+		"Single-cell overwrite records exact unintended_base_exposure_cells == 1")
+	_check(om_lazy["owner_kind_counts"] == om_eager["owner_kind_counts"],
+		"Lazy histogram owner_kind_counts matches eager computation bit-for-bit")
+
+	# Explicit base_slab_clip_mask with non-1 truthy bytes (255 and 2, zero 1 bytes!)
+	var exp_mask := PackedByteArray()
+	exp_mask.resize(160 * 160)
+	exp_mask.fill(0)
+	exp_mask[42] = 255
+	exp_mask[1024] = 2
+	var exp_kinds := PackedByteArray()
+	exp_kinds.resize(160 * 160)
+	exp_kinds.fill(SurfacePatchScript.OWNER_KIND_URBAN_ROAD_CORRIDOR)
+	var exp_om: Dictionary = SurfacePatchScript.build_owner_mask_from_packet({
+		"base_slab_clip_mask": exp_mask,
+		"owner_kinds": exp_kinds,
+	}, Vector2i(0, 0), false)
+	_check(bool(exp_om["has_clip"]), "Explicit base_slab_clip_mask with bytes 255/2 (no byte 1) sets has_clip=true")
+	SurfacePatchScript._ensure_owner_mask_histogram(exp_om)
+	_check(int(exp_om["clipped_cells"]) == 2, "Explicit non-1 truthy bytes counted accurately in clipped_cells == 2")
