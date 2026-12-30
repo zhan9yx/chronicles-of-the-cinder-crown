@@ -26,33 +26,33 @@ const FESTOON_MIN_CLEARANCE_M: float = 4.2
 
 const CAPITAL_HERALDIC_PALETTES: Dictionary = {
 	"pilot_port_hydro_megacity": {
-		"primary": Color(0.11, 0.34, 0.56, 1.0),
-		"secondary": Color(0.86, 0.68, 0.22, 1.0),
-		"accent": Color(0.94, 0.91, 0.84, 1.0),
+		"primary": Color(0.09, 0.25, 0.48, 1.0),    # Deep maritime navy
+		"secondary": Color(0.84, 0.65, 0.19, 1.0),  # Brass-gold
+		"accent": Color(0.68, 0.15, 0.18, 1.0),     # Maritime crimson
 		"lantern": Color(1.0, 0.74, 0.36, 1.0),
 	},
 	"capital_morningstar_dawncrest": {
-		"primary": Color(0.88, 0.66, 0.16, 1.0),
-		"secondary": Color(0.68, 0.16, 0.18, 1.0),
-		"accent": Color(0.96, 0.92, 0.82, 1.0),
+		"primary": Color(0.88, 0.66, 0.16, 1.0),    # Warm sunstone gold
+		"secondary": Color(0.90, 0.84, 0.68, 1.0),  # Warm gilded ivory
+		"accent": Color(0.68, 0.14, 0.17, 1.0),     # Royal crimson
 		"lantern": Color(1.0, 0.80, 0.42, 1.0),
 	},
 	"capital_emeraldbough_whitebirch": {
-		"primary": Color(0.16, 0.48, 0.28, 1.0),
-		"secondary": Color(0.89, 0.91, 0.84, 1.0),
-		"accent": Color(0.72, 0.68, 0.34, 1.0),
+		"primary": Color(0.12, 0.46, 0.25, 1.0),    # Sylvan emerald
+		"secondary": Color(0.36, 0.58, 0.38, 1.0),  # Botanical sage
+		"accent": Color(0.88, 0.84, 0.69, 1.0),     # Warm botanical cream
 		"lantern": Color(0.96, 0.88, 0.56, 1.0),
 	},
 	"capital_copperanvil_ironvein": {
-		"primary": Color(0.72, 0.34, 0.15, 1.0),
-		"secondary": Color(0.24, 0.22, 0.25, 1.0),
-		"accent": Color(0.86, 0.64, 0.24, 1.0),
+		"primary": Color(0.74, 0.33, 0.14, 1.0),    # Forged copper
+		"secondary": Color(0.19, 0.18, 0.22, 1.0),  # Obsidian slate
+		"accent": Color(0.90, 0.58, 0.16, 1.0),     # Forge amber
 		"lantern": Color(1.0, 0.62, 0.24, 1.0),
 	},
 	"capital_ironthorn_frostgate": {
-		"primary": Color(0.18, 0.32, 0.54, 1.0),
-		"secondary": Color(0.82, 0.88, 0.94, 1.0),
-		"accent": Color(0.32, 0.38, 0.46, 1.0),
+		"primary": Color(0.26, 0.35, 0.46, 1.0),    # Frost-slate
+		"secondary": Color(0.15, 0.36, 0.64, 1.0),  # Icy cobalt
+		"accent": Color(0.66, 0.16, 0.19, 1.0),     # Bastion crimson
 		"lantern": Color(1.0, 0.76, 0.44, 1.0),
 	},
 }
@@ -1438,12 +1438,46 @@ static func _build_voxel_lantern_mesh() -> ArrayMesh:
 static func _build_heraldic_banner_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Crossbar rod + stepped swallowtail heraldic pennant (0.54m wide x 0.92m tall)
-	_append_colored_box(st, Vector3(0.0, -0.02, 0.0), Vector3(0.62, 0.05, 0.05), Color(0.28, 0.22, 0.16, 1.0))
-	_append_colored_box(st, Vector3(0.0, -0.34, 0.0), Vector3(0.50, 0.58, 0.04), Color(0.96, 0.96, 0.96, 1.0))
-	_append_colored_box(st, Vector3(-0.14, -0.74, 0.0), Vector3(0.18, 0.24, 0.04), Color(0.92, 0.92, 0.92, 1.0))
-	_append_colored_box(st, Vector3(0.14, -0.74, 0.0), Vector3(0.18, 0.24, 0.04), Color(0.92, 0.92, 0.92, 1.0))
+	# Crisp tapered swallowtail / triangular voxel heraldic pennant (0.52m top -> pointed twin tips at y=-1.04m).
+	# Vertex colors modulate per-instance cultural MultiMesh colors with warm woven-cloth shading,
+	# gilded header/trim relief, central heraldic diamond emblem, and forged crossbar finials.
+	var rod_col := Color(0.38, 0.32, 0.26, 1.0)
+	var finial_col := Color(0.82, 0.74, 0.54, 1.0)
+	var trim_col := Color(1.0, 0.96, 0.88, 1.0)
+	var cloth_top := Color(0.90, 0.89, 0.90, 1.0)
+	var cloth_mid := Color(0.83, 0.83, 0.85, 1.0)
+	var cloth_low := Color(0.75, 0.76, 0.79, 1.0)
+	var cloth_tip := Color(0.68, 0.69, 0.73, 1.0)
+
+	# Forged hanging crossbar + end-cap finials + twin cable suspension rings
+	_append_colored_box(st, Vector3(0.0, -0.025, 0.0), Vector3(0.58, 0.042, 0.042), rod_col)
+	_append_colored_box(st, Vector3(-0.31, -0.025, 0.0), Vector3(0.055, 0.068, 0.068), finial_col)
+	_append_colored_box(st, Vector3(0.31, -0.025, 0.0), Vector3(0.055, 0.068, 0.068), finial_col)
+	_append_colored_box(st, Vector3(-0.18, 0.015, 0.0), Vector3(0.04, 0.05, 0.04), rod_col)
+	_append_colored_box(st, Vector3(0.18, 0.015, 0.0), Vector3(0.04, 0.05, 0.04), rod_col)
+
+	# Embroidered upper header border strip along crossbar
+	_append_colored_box(st, Vector3(0.0, -0.085, 0.0), Vector3(0.50, 0.075, 0.036), trim_col)
+
+	# Tapered triangular/swallowtail cloth tiers (progressive narrowing + subtle woven wind ripple in Z)
+	_append_colored_box(st, Vector3(0.0, -0.195, 0.008), Vector3(0.46, 0.15, 0.030), cloth_top)
+	_append_colored_box(st, Vector3(0.0, -0.340, 0.014), Vector3(0.41, 0.15, 0.030), cloth_mid)
+	_append_colored_box(st, Vector3(0.0, -0.485, 0.008), Vector3(0.35, 0.15, 0.030), cloth_mid)
+	_append_colored_box(st, Vector3(0.0, -0.620, -0.004), Vector3(0.28, 0.13, 0.028), cloth_low)
+
+	# Raised central heraldic chevron / diamond crest inlay (proud on both faces for 360-degree readability)
+	_append_colored_box(st, Vector3(0.0, -0.340, 0.014), Vector3(0.15, 0.15, 0.046), trim_col)
+	_append_colored_box(st, Vector3(0.0, -0.340, 0.014), Vector3(0.085, 0.25, 0.046), trim_col)
+	_append_colored_box(st, Vector3(0.0, -0.340, 0.014), Vector3(0.23, 0.075, 0.044), trim_col)
+
+	# Stepped swallowtail twin tapered pennant forks (V-notched medieval swallowtail silhouette!)
+	for side: float in [-1.0, 1.0]:
+		_append_colored_box(st, Vector3(side * 0.095, -0.745, -0.010), Vector3(0.12, 0.13, 0.028), cloth_low)
+		_append_colored_box(st, Vector3(side * 0.105, -0.865, -0.014), Vector3(0.085, 0.12, 0.026), cloth_tip)
+		_append_colored_box(st, Vector3(side * 0.112, -0.975, -0.016), Vector3(0.052, 0.11, 0.024), trim_col)
+
 	st.generate_normals()
+	st.index()
 	return st.commit()
 
 
@@ -1559,6 +1593,9 @@ static func _build_instanced_festoon_batch(
 	mmi.set_meta("instanced_count", xforms.size())
 	mmi.set_meta("instance_transforms", xforms.duplicate())
 	mmi.set_meta("instance_transforms_12", packed_12)
+	if use_col:
+		var packed_cols := PackedColorArray(colors)
+		mmi.set_meta("instance_colors", packed_cols)
 	return mmi
 
 
@@ -1735,14 +1772,16 @@ static func build_overhead_festoon_spans(
 			var pt_l := ca.lerp(cb, t) - Vector3(0.0, 4.0 * sag_m * t * (1.0 - t), 0.0)
 			lantern_xforms.append(Transform3D(Basis(Vector3.UP, yaw_span), pt_l))
 
-		# Heraldic banners offset by half-phase from lanterns so both read crisply
+		# Heraldic tapered swallowtail pennants offset by half-phase from lanterns so both read crisply
 		for bi: int in range(banner_n):
 			var t: float = (float(bi) + 0.5) / float(maxi(banner_n, 1))
 			t = clampf(lerpf(0.14, 0.86, t), 0.12, 0.88)
 			var pt_b := ca.lerp(cb, t) - Vector3(0.0, 4.0 * sag_m * t * (1.0 - t), 0.0)
-			# Slight alternating wind flutter pitch for organic medieval street rhythm
-			var flutter_rad: float = 0.08 if ((bi + span_counter) % 2 == 0) else -0.06
-			var b_basis: Basis = Basis(Vector3.UP, yaw_span + PI * 0.5) * Basis(Vector3.RIGHT, flutter_rad)
+			# Alternating wind flutter pitch & subtle roll for organic woven-fabric street rhythm
+			var phase_idx: int = (bi + span_counter) % 4
+			var flutter_rad: float = [0.11, -0.08, 0.07, -0.10][phase_idx]
+			var sway_roll: float = [0.035, -0.03, -0.025, 0.04][phase_idx]
+			var b_basis: Basis = Basis(Vector3.UP, yaw_span + PI * 0.5) * Basis(Vector3.RIGHT, flutter_rad) * Basis(Vector3.FORWARD, sway_roll)
 			banner_xforms.append(Transform3D(b_basis, pt_b))
 			banner_colors.append(banner_cycle[(bi + span_counter) % banner_cycle.size()])
 
@@ -1792,8 +1831,8 @@ static func build_overhead_festoon_spans(
 	var banner_mesh: ArrayMesh = _build_heraldic_banner_mesh()
 	var banner_mat := StandardMaterial3D.new()
 	banner_mat.vertex_color_use_as_albedo = true
-	banner_mat.roughness = 0.84
-	banner_mat.metallic = 0.04
+	banner_mat.roughness = 0.78
+	banner_mat.metallic = 0.02
 	banner_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	var batches: int = 0
