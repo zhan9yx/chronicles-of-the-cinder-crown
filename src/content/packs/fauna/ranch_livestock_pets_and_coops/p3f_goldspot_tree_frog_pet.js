@@ -221,7 +221,6 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
-  speciesId: 'bear',
   anatomicalPreset: 'plantigrade',
   bendSign: 1,
   attackStyle: 'tongue_snap',
@@ -802,7 +801,6 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   const handle = rigHandle.complete();
   handle.motionFit = MOTION_FIT;
-  handle.speciesId = 'bear';
   if (handle.joints?.tongue) {
     handle.joints.tongue.scale = { x: 0.001, y: 0.001, z: 0.001 };
     if (handle.joints.tongue.object3D?.scale?.set) {
