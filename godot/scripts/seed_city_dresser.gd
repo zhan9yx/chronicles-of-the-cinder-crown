@@ -1223,6 +1223,8 @@ func _mount_capital_overhead_festoons(plan: Dictionary) -> Dictionary:
 				"id": "dresser_festoon_%s_%d" % [dname, step_i],
 				"a": Vector3(p.x - half_w, ay, p.z + z_off),
 				"b": Vector3(p.x + half_w, ay, p.z + z_off),
+				"a_ground_y": p.y,
+				"b_ground_y": p.y,
 				"sag_m": 0.72,
 				"lantern_count": 4,
 				"banner_count": 4,

@@ -55,6 +55,7 @@ const CAPITAL_FILES = [
 ];
 
 // Exact 10 Grand Flagship Hall envelopes & portal walkthrough axes (locked to seed_grand_flagship_halls.gd)
+const FLAGSHIP_WALKWAY_CLEARANCE_M = 7.5;
 const FLAGSHIP_HALLS_BY_CITY = {
   pilot_port_hydro_megacity: [
     { id: 'gh_grand_maritime_exchange', district: 'customs_quay', pos: [170, 2, -226], dims: [20, 24, 13.5], yawDeg: 0, portalW: 4.4 },
@@ -517,9 +518,9 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
     return centerSlab;
   }
 
-  function hitsFlagshipCorridor(box, y, margin = 5.8) {
+  function hitsFlagshipCorridor(box, y, margin = FLAGSHIP_WALKWAY_CLEARANCE_M) {
     for (const fh of flagshipHalls) {
-      if (Math.abs(y - fh.pos[1]) > 4.5) continue;
+      if (Math.abs(y - fh.pos[1]) > 6.5) continue;
       if (aabbOverlapsXZ(box, fh.box, 0) || aabbDistanceXZ(box, fh.box) < margin) return true;
       // Check portal walkthrough corridor
       const cx = 0.5 * (box.x0 + box.x1);
@@ -632,7 +633,7 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
     if (hitsElevationStep(box, posM[1], opts.stepMargin ?? 3.8)) return null;
     if (hitsWater(box, posM[1])) return null;
     if (hitsProtectedOrInfra(box, posM[1])) return null;
-    if (hitsFlagshipCorridor(box, posM[1], opts.flagshipMargin ?? 5.8)) return null;
+    if (hitsFlagshipCorridor(box, posM[1], opts.flagshipMargin ?? FLAGSHIP_WALKWAY_CLEARANCE_M)) return null;
     if (hitsCameras(box, true)) return null;
 
     // Against roads (must stay clear of carriageway + gutter + curb + 0.35m)
@@ -693,13 +694,13 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
     if (hitsFlagshipCorridor(box, posM[1], 2.2)) return null;
     if (hitsCameras(box, false)) return null;
 
-    // Against roads (>= halfCarriage + 0.38m)
+    // Against roads (>= halfRoadCurb + 0.35m so benches/props NEVER clip stone curbs!)
     for (const seg of roadSegs) {
       const rMinY = seg.minY - 0.5;
       const rMaxY = seg.maxY + 2.8;
       if (box.y1 <= rMinY || box.y0 >= rMaxY) continue;
       const d = segmentDistanceToAabbXZ(seg.a[0], seg.a[2], seg.b[0], seg.b[2], box);
-      if (d < seg.halfCarriage + 0.40) return null;
+      if (d < seg.halfRoadCurb + 0.35) return null;
     }
 
     // Against plazas reservedEventRing
@@ -956,6 +957,96 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
         }
       }
     }
+    // Replace any bright spring-green broadleaf/birch plaza trees with frost-dusted winter conifers
+    const winterConifer = catalogById.get('eco_can_snow_laden_fir_boughs');
+    if (winterConifer && winterConifer.worldBakeRoute === 'world_glb') {
+      const wFp = [round3(winterConifer.boundsM[0]), round3(winterConifer.boundsM[2]), round3(winterConifer.boundsM[1])];
+      for (const p of mp.props) {
+        if (p.propRole === 'tree_canopy' && /birch|oak|broadleaf|sapling|apple|poplar|beech|willow/i.test(String(p.assetId || ''))) {
+          p.assetId = winterConifer.id;
+          p.footprintM = wFp.slice();
+        }
+      }
+    }
+  }
+
+  // Curated base-building shifts guaranteeing >= 7.5m architectural walkway clearance around ALL
+  // SeedGrandFlagshipHalls cathedrals while preserving 100% of required landmarks and interior IDs!
+  const curatedBaseBuildingPosByCity = {
+    capital_morningstar_dawncrest: {
+      bld_ms_twin_belfry_sanctuary: [4031.5, 34, 682],
+      bld_ms_sanctuary_cloister_n: [4027.5, 34, 652],
+      bld_ms_cathedral_rotunda: [3979, 34, 685],
+      bld_ms_chancery_flank_sw: [3981.5, 20, 896],
+      bld_ms_chancery_memorial_arch: [4020, 20, 896],
+      bld_ms_sun_crown_chancery: [3994, 22, 848.8],
+    },
+    capital_ironthorn_frostgate: {
+      bld_it_citadel_keep_crown: [-941, 228, -5662],
+      bld_it_bastion_magistrate_ward: [-941, 228, -5636],
+      bld_it_citadel_council_w: [-978, 228, -5630.4],
+      bld_it_heated_stone_stables: [-1096, 216, -5562],
+      bld_it_smoked_larch_storehouse: [-1126, 216, -5530],
+    },
+  };
+  const bldShifts = curatedBaseBuildingPosByCity[cityId] || {};
+  for (const b of mp.buildings) {
+    const newPos = bldShifts[b.id];
+    if (!newPos) continue;
+    const dx = newPos[0] - b.posM[0];
+    const dy = newPos[1] - b.posM[1];
+    const dz = newPos[2] - b.posM[2];
+    b.posM = [round2(newPos[0]), round2(newPos[1]), round2(newPos[2])];
+    if (Array.isArray(b.entranceWorldPos) && b.entranceWorldPos.length >= 3) {
+      b.entranceWorldPos = [
+        round2(b.entranceWorldPos[0] + dx),
+        round2(b.entranceWorldPos[1] + dy),
+        round2(b.entranceWorldPos[2] + dz),
+      ];
+    }
+  }
+
+  // Curated base-prop polish:
+  // - Greyharbor Grand Maritime Exchange: shift foreground crate stacks to left/right flanking edges
+  // - Emeraldbough Sylvan Conservatory & plazas: pull outer plaza-rim benches cleanly inside curb
+  const curatedBasePropPosByCity = {
+    pilot_port_hydro_megacity: {
+      prop_quay_cargo_01: [161.5, 2, -205.5],
+      prop_quay_cargo_02: [178.5, 2, -205.5],
+      prop_quay_cargo_03: [179.5, 2, -208.5],
+      prop_quay_cargo_04: [161.5, 2, -208.5],
+    },
+    capital_emeraldbough_whitebirch: {
+      w2_emeraldbough_pl0_isl_9: [4288.4, 52, -2035.6],
+      w2_emeraldbough_pl1_isl_9: [4255.0, 60, -2139.6],
+    },
+  };
+  const propShifts = curatedBasePropPosByCity[cityId] || {};
+  for (const p of mp.props) {
+    const newPos = propShifts[p.id];
+    if (newPos) {
+      p.posM = [round2(newPos[0]), round2(newPos[1]), round2(newPos[2])];
+    }
+  }
+
+  // Systematic guard: prune any non-essential non-audited building still intruding inside ANY
+  // flagship hall's >= 7.5m architectural walkway clearance halo (safety net for future edits).
+  const cityFlagships = (FLAGSHIP_HALLS_BY_CITY[cityId] || []).map((fh) => ({
+    ...fh,
+    box: rotatedAabbXZ(fh.pos, fh.dims, fh.yawDeg),
+  }));
+  if (cityFlagships.length > 0) {
+    mp.buildings = mp.buildings.filter((b) => {
+      if (AUDITED_PLAZA_EDGES.has(b.streetFrontageEdge)) return true;
+      const bbox = rotatedAabbXZ(b.posM, b.footprintM, b.yawDeg);
+      for (const fh of cityFlagships) {
+        if (Math.abs(b.posM[1] - fh.pos[1]) > 6.5) continue;
+        if (aabbOverlapsXZ(bbox, fh.box, 0) || aabbDistanceXZ(bbox, fh.box) < FLAGSHIP_WALKWAY_CLEARANCE_M) {
+          return false;
+        }
+      }
+      return true;
+    });
   }
 
   const baseBldCount = mp.buildings.length;
@@ -1074,13 +1165,13 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
     const fl = facLayer('citadel');
     let placedParts = 0;
 
-    // 1a. Symmetrical flanking cloister wings cleanly separated >= 5.4m from flagship walls!
+    // 1a. Symmetrical flanking cloister wings cleanly separated >= 7.5m from flagship walls!
     let prevWing = '';
     for (const side of [-1, 1]) {
       for (const lz of [hd * 0.25, -hd * 0.52]) {
         const wingAid = pickVariedAsset(varietyPool, fhi * 3 + (side < 0 ? 0 : 2) + (lz < 0 ? 1 : 0), fh.pos[0], fh.pos[2], y, prevWing);
         const wingFp = idx.footprintFor(wingAid);
-        const wingLat = hw + wingFp[1] * 0.5 + 5.8;
+        const wingLat = hw + wingFp[1] * 0.5 + 8.0;
         const [wx, wz] = localToWorldXZ(fh.pos[0], fh.pos[2], yaw, side * wingLat, lz);
         if (idx.tryAddBuilding({
           prefix: 'sanc_wing',
@@ -1091,7 +1182,7 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
           yawDeg: yaw + (side < 0 ? 90 : -90),
           role: 'guild_hall',
           facadeBindingLayer: fl,
-          opts: { flagshipMargin: 5.0 },
+          opts: { flagshipMargin: FLAGSHIP_WALKWAY_CLEARANCE_M },
         })) {
           prevWing = wingAid;
           placedParts++;
@@ -1177,7 +1268,7 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
         yawDeg: fyaw,
         role: fi % 2 === 0 ? 'noble_manor' : 'residential_rowhouse',
         facadeBindingLayer: flCit,
-        opts: { flagshipMargin: 5.8 },
+        opts: { flagshipMargin: FLAGSHIP_WALKWAY_CLEARANCE_M },
       })) {
         prevFg = aid;
       }
@@ -1275,7 +1366,7 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
         yawDeg: eyaw,
         role: ei % 2 === 0 ? 'noble_manor' : 'residential_rowhouse',
         facadeBindingLayer: flCit,
-        opts: { flagshipMargin: 6.0 },
+        opts: { flagshipMargin: FLAGSHIP_WALKWAY_CLEARANCE_M },
       })) {
         prevEast = aid;
       }
@@ -1583,7 +1674,7 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
             yawDeg: rimYaw,
           });
         }
-        const bR = Math.max(pl.reservedEventRing.outerRadiusM + 2.4, pr - 3.0);
+        const bR = Math.min(pr - 2.6, Math.max(pl.reservedEventRing.outerRadiusM + 2.4, pr - 3.4));
         idx.tryAddProp({
           prefix: 'plaza_bench',
           assetId: resolvePaletteSlot(palette, 'prop', 'bench'),
@@ -1693,8 +1784,8 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
           lastRowAid = aid;
           rowPlaced++;
           pickIdx++;
-          // Add sidewalk frontage props (awnings, stalls, cafe tables, barrels, lamps) offset cleanly from entrance!
-          const propLat = seg.halfRoadCurb + 0.55;
+          // Add sidewalk frontage props (awnings, stalls, cafe tables, barrels, lamps) offset cleanly from entrance & curb!
+          const propLat = seg.halfRoadCurb + 0.90;
           const pOffAlong = halfSpan * 0.62 * (propTick % 2 === 0 ? 1 : -1);
           const px = seg.a[0] + seg.ux * (sCenter + pOffAlong) + nx * side * propLat;
           const pz = seg.a[2] + seg.uz * (sCenter + pOffAlong) + nz * side * propLat;
@@ -2505,6 +2596,10 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
 
 function main() {
   const dryRun = process.argv.includes('--dry-run');
+  const capArgIdx = process.argv.indexOf('--capitals');
+  const capFilter = capArgIdx >= 0 && process.argv[capArgIdx + 1]
+    ? new Set(process.argv[capArgIdx + 1].split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
+    : null;
   const templatesDoc = loadJson(TEMPLATES_PATH);
   const catalog = loadJson(CATALOG_PATH);
   const registry = loadJson(REGISTRY_PATH);
@@ -2520,6 +2615,10 @@ function main() {
   let allOk = true;
 
   for (const relPath of CAPITAL_FILES) {
+    if (capFilter) {
+      const baseKey = path.basename(relPath).replace('_masterplan.v1.json', '').toLowerCase();
+      if (!capFilter.has(baseKey)) continue;
+    }
     const absPath = path.join(REPO_ROOT, relPath);
     const mp = loadJson(absPath);
     const comp = compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz);
