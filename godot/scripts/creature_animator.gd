@@ -431,6 +431,15 @@ var _last_vfx_clip: String = ""
 var _last_vfx_phase01: float = 0.0
 var _bound_shader_materials: Array[ShaderMaterial] = []
 
+# Smooth horizontal ground-speed coupling for gait & flee stride frequency (zero treadmill spin).
+var _locomotion_speed_coupled: bool = false
+var _target_ground_speed_mps: float = 0.0
+var _smoothed_ground_speed_mps: float = 0.0
+var _nominal_locomotion_speed_mps: float = 2.6
+var _target_turn_rate_rad_s: float = 0.0
+var _smoothed_turn_rate_rad_s: float = 0.0
+var _last_effective_stride_hz: float = 0.0
+
 const _SkeletonPoseScript = preload("res://scripts/skeleton_pose.gd")
 const _ContactIkScript = preload("res://scripts/contact_ik.gd")
 const _FacialChannelsScript = preload("res://scripts/facial_channels.gd")
@@ -580,7 +589,10 @@ const _MOTION_LIBRARY_LEGACY_TO_CANONICAL: Dictionary = {
 	"roost_fold": "roost_fold_dragon",
 	"tail_lash": "tail_whip_sweep",
 	"sleep": "curl_sleep_breath",
+	"sleep_rest": "curl_sleep_breath",
+	"night_bed_down": "curl_sleep_breath",
 	"curl_sleep": "curl_sleep_breath",
+	"feed_at_kill": "corpse_feast",
 	"head_tuck_sleep": "head_tuck_perch_sleep",
 	"dormant_slump": "power_down_dormant",
 	"core_hum_idle": "core_hum_pulse",
@@ -1867,10 +1879,87 @@ func apply_action_cue(cue: Dictionary) -> bool:
 	return true
 
 
+func set_locomotion_kinematics(
+	ground_speed_mps: float,
+	nominal_speed_mps: float = -1.0,
+	yaw_rate_rad_s: float = 0.0
+) -> void:
+	var spd: float = maxf(0.0, ground_speed_mps) if is_finite(ground_speed_mps) else 0.0
+	if not _locomotion_speed_coupled:
+		_smoothed_ground_speed_mps = spd
+		_smoothed_turn_rate_rad_s = clampf(yaw_rate_rad_s, -6.0, 6.0) if is_finite(yaw_rate_rad_s) else 0.0
+	_locomotion_speed_coupled = true
+	_target_ground_speed_mps = spd
+	if nominal_speed_mps > 0.05 and is_finite(nominal_speed_mps):
+		_nominal_locomotion_speed_mps = nominal_speed_mps
+	_target_turn_rate_rad_s = clampf(yaw_rate_rad_s, -6.0, 6.0) if is_finite(yaw_rate_rad_s) else 0.0
+
+
+func set_locomotion_speed(ground_speed_mps: float, nominal_speed_mps: float = -1.0) -> void:
+	set_locomotion_kinematics(ground_speed_mps, nominal_speed_mps, _target_turn_rate_rad_s)
+
+
+func clear_locomotion_speed_coupling() -> void:
+	_locomotion_speed_coupled = false
+	_target_ground_speed_mps = 0.0
+	_smoothed_ground_speed_mps = 0.0
+	_target_turn_rate_rad_s = 0.0
+	_smoothed_turn_rate_rad_s = 0.0
+
+
+func get_effective_stride_frequency_hz() -> float:
+	return _last_effective_stride_hz
+
+
+func get_coupled_ground_speed_mps() -> float:
+	return _smoothed_ground_speed_mps
+
+
+func _is_locomotion_stride_primitive(prim: String) -> bool:
+	if _is_flee_primitive(prim):
+		return true
+	return prim in [
+		"walk", "trot", "run", "gallop", "prowl", "hop", "backstep",
+		"circle_play", "stalk_chase", "flock_dart", "swim",
+		"wolf_snarl_stalk", "vampire_cape_stalk", "rat_burrow_scurry",
+	]
+
+
+func _apply_speed_coupled_stride_modulation(pose: Dictionary, prim: String) -> void:
+	if not _locomotion_speed_coupled or not _is_locomotion_stride_primitive(prim):
+		pose["stride_freq_hz"] = _last_effective_stride_hz
+		pose["coupled_ground_speed_mps"] = _smoothed_ground_speed_mps
+		return
+	var nom: float = maxf(_nominal_locomotion_speed_mps, 0.35)
+	var spd: float = maxf(0.0, _smoothed_ground_speed_mps)
+	var speed_ratio: float = clampf(spd / nom, 0.0, 1.40)
+	var amp_scale: float = _c2_smootherstep(clampf(spd / maxf(nom * 0.42, 0.25), 0.0, 1.0))
+	var stride_scale: float = clampf(amp_scale * lerpf(0.35, 1.08, clampf(speed_ratio, 0.0, 1.25)), 0.0, 1.15)
+	pose["limb_stride"] = float(pose.get("limb_stride", 0.0)) * stride_scale
+	pose["arm_swing"] = float(pose.get("arm_swing", 0.0)) * stride_scale
+	pose["leg_knee_flex"] = float(pose.get("leg_knee_flex", 0.0)) * lerpf(0.18, 1.0, amp_scale)
+	var ro: Vector3 = pose.get("root_offset", Vector3.ZERO) as Vector3
+	pose["root_offset"] = Vector3(ro.x * stride_scale, ro.y * stride_scale, ro.z * stride_scale)
+	var bank_roll: float = clampf(-_smoothed_turn_rate_rad_s * 0.055 * amp_scale, -0.12, 0.12)
+	var te: Vector3 = pose.get("torso_euler", Vector3.ZERO) as Vector3
+	pose["torso_euler"] = Vector3(te.x, te.y, clampf(te.z + bank_roll, -0.24, 0.24))
+	if spd < 0.06 and not _is_floating_or_aquatic() and _archetype != "avian_winged":
+		pose["grounded_legs_locked"] = true
+	pose["stride_freq_hz"] = _last_effective_stride_hz
+	pose["coupled_ground_speed_mps"] = spd
+
+
 func step_animation(delta: float) -> Dictionary:
 	var dt: float = clampf(delta, 0.0, 0.1)
 	_eye_clock += dt
 	_action_elapsed += dt
+	if _locomotion_speed_coupled:
+		if _target_ground_speed_mps < 0.05:
+			_smoothed_ground_speed_mps = 0.0
+		else:
+			var rate_v: float = 24.0 if _target_ground_speed_mps < _smoothed_ground_speed_mps else 16.0
+			_smoothed_ground_speed_mps = lerpf(_smoothed_ground_speed_mps, _target_ground_speed_mps, clampf(dt * rate_v, 0.0, 1.0))
+		_smoothed_turn_rate_rad_s = lerpf(_smoothed_turn_rate_rad_s, _target_turn_rate_rad_s, clampf(dt * 12.0, 0.0, 1.0))
 
 	if _should_use_motion_v2(_active_primitive, _v2_active_context):
 		var step_ctx: Dictionary = _v2_active_context.duplicate(true)
@@ -1890,6 +1979,7 @@ func step_animation(delta: float) -> Dictionary:
 		return v2_out.duplicate(true)
 
 	var freq: float = _resolve_frequency(_active_primitive, _active_channel)
+	_last_effective_stride_hz = freq / TAU
 	if _active_loop_mode == "once":
 		_phase = minf(_phase + dt * freq, TAU)
 	elif _active_loop_mode == "hold":
@@ -1898,6 +1988,7 @@ func step_animation(delta: float) -> Dictionary:
 		_phase = fmod(_phase + dt * freq, TAU * 64.0)
 
 	var target_pose: Dictionary = _evaluate_pose(_active_primitive, _active_channel, _active_intensity, _phase)
+	_apply_speed_coupled_stride_modulation(target_pose, _active_primitive)
 	var pose: Dictionary = target_pose
 	if _blend_duration > 0.001 and not _prev_pose.is_empty():
 		_blend_elapsed = minf(_blend_elapsed + dt, _blend_duration)
@@ -4163,6 +4254,10 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 	var allow_gel_root: bool = _is_slime_context() or str(pose.get("primitive", "")) in ["slime_split_pulse", "slime_absorb", "ghost_phase_wail", "elemental_core_surge"]
 	if not allow_gel_root:
 		_target_root.scale = Vector3.ONE
+		if _part_nodes.has("torso"):
+			var torso_n: Node3D = _part_nodes["torso"] as Node3D
+			if torso_n != null and is_instance_valid(torso_n):
+				torso_n.scale = Vector3.ONE
 
 	if _skeleton != null and is_instance_valid(_skeleton):
 		var tpl_rad_var: Variant = pose.get("template_channels_rad", null)
@@ -4811,45 +4906,54 @@ func _evaluate_humanoid_mirror_pose(
 
 func _resolve_frequency(prim: String, chan: String) -> float:
 	var tempo_scale: float = 1.0 / clampf(pow(_mass_scale, 0.45), 0.72, 1.55)
+	var base_omega: float = 0.0
 	match prim:
 		"idle":
-			return _breath_hz * TAU
+			base_omega = _breath_hz * TAU
 		"shake_water", "groom_shake_water", "shed", "dust_bathe":
-			return 5.8 * tempo_scale
+			base_omega = 5.8 * tempo_scale
 		"charge", "gallop", "startle":
-			return 8.2 * tempo_scale
+			base_omega = 8.2 * tempo_scale
 		"flee", "flee_panic", "cower_scurry_flee", "stotting_flee", "stotting_flee_leap", "rout", "retreat":
-			return _resolve_smooth_flee_freq_hz() * TAU
+			base_omega = _resolve_smooth_flee_freq_hz() * TAU
 		"venom_sting", "venom_spit", "poison_spray", "silk_shoot", "web_weave", "sniff_treasure", "circle_play", "stalk_chase", "groom_stretch", "flock_dart", "perch_peck", "breath_channel", "pack_howl", "spore_burst":
 			var sk_meta: Dictionary = SPECIES_SKILL_CLIP_METADATA.get(prim, {}) as Dictionary
 			var sk_dur: float = maxf(0.5, float(sk_meta.get("duration", 1.5)))
-			return TAU / sk_dur
+			base_omega = TAU / sk_dur
 		"tantrum", "frustrated_stomp", "chest_beat_roar":
-			return 6.4 * tempo_scale
+			base_omega = 6.4 * tempo_scale
 		"dance", "celebrate_dance", "play_bow":
-			return 4.6 * tempo_scale
+			base_omega = 4.6 * tempo_scale
 		"doze":
-			return 1.1
+			base_omega = 1.1
 		"nod_off":
-			return 3.4
-		"sleep", "deep_sleep":
-			return 0.75
+			base_omega = 3.4
+		"sleep", "deep_sleep", "sleep_rest", "night_bed_down":
+			base_omega = 0.75
 		"howl", "horn", "sound_alarm_howl", "pack_howl", "rooster_crow", "bipedal_stand_roar":
-			return 2.2 * tempo_scale
+			base_omega = 2.2 * tempo_scale
 		"ruminate", "ruminate_cud":
-			return 1.5
+			base_omega = 1.5
 		"drink", "sip", "bask", "sun_bask", "relax", "hang":
-			return 1.8
+			base_omega = 1.8
 		"preen", "paw_lick_groom":
-			return 3.4 * tempo_scale
-		"forage", "root", "snout_root_soil", "peck", "dig", "weave", "web_weave":
-			return 4.0 * tempo_scale
+			base_omega = 3.4 * tempo_scale
+		"forage", "root", "snout_root_soil", "peck", "dig", "weave", "web_weave", "corpse_feast", "feed_at_kill":
+			base_omega = 4.0 * tempo_scale
 		"quarrel", "bicker_quarrel", "cackle_taunt", "refuse", "claim":
-			return 5.0 * tempo_scale
+			base_omega = 5.0 * tempo_scale
 		"haul", "pull", "haul_cargo", "unload":
-			return 3.2 * tempo_scale
+			base_omega = 3.2 * tempo_scale
 		_:
-			return (3.0 if chan != "locomotion" else 5.2) * tempo_scale
+			base_omega = (3.0 if chan != "locomotion" else 5.2) * tempo_scale
+
+	if _locomotion_speed_coupled and _is_locomotion_stride_primitive(prim):
+		if _smoothed_ground_speed_mps < 0.06:
+			return 0.0
+		var nom: float = maxf(_nominal_locomotion_speed_mps, 0.35)
+		var spd_ratio: float = clampf(_smoothed_ground_speed_mps / nom, 0.0, 1.35)
+		return base_omega * clampf(0.18 + 0.82 * spd_ratio, 0.0, 1.35)
+	return base_omega
 
 
 func _normalize_channel(raw_channel: String) -> String:

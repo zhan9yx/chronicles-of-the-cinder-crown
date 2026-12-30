@@ -3,6 +3,7 @@ extends Node3D
 
 signal ecology_vfx_event(event: Dictionary)
 signal spider_web_anchored(web_info: Dictionary)
+signal web_snare_triggered(snare_info: Dictionary)
 
 ## Living Voxel NPC & Option B Creature Ecology Runtime for the True-Scale Capital
 ## and Outer Wilderness.
@@ -59,19 +60,25 @@ const DISTANT_ANIM_STEP_INTERVAL_S: float = 0.10
 const VERY_FAR_ANIM_DIST_M: float = 85.0
 const VERY_FAR_ANIM_STEP_INTERVAL_S: float = 0.25
 
-# Distance-banded creature AI cadence (WP-PERF-5):
-# Near (<30m or actively in combat/targeted): 60 Hz; Mid (30..80m): 15 Hz staggered; Far (>80m): 2 Hz.
-const CREATURE_AI_NEAR_DIST_M: float = 30.0
-const CREATURE_AI_FAR_DIST_M: float = 80.0
+# Distance-banded creature AI cadence (WP-PERF-5 / RTX 4060 CPU Budget):
+# Near (<=35m or actively in combat/targeted): 60 Hz; Mid (35..90m): 15 Hz staggered; Far (>90m): 2 Hz.
+const CREATURE_AI_NEAR_DIST_M: float = 35.0
+const CREATURE_AI_FAR_DIST_M: float = 90.0
 const CREATURE_AI_MID_INTERVAL_S: float = 1.0 / 15.0
 const CREATURE_AI_FAR_INTERVAL_S: float = 0.5
 const CREATURE_AI_MID_STAGGER_SLOTS: int = 4
 const CREATURE_AI_FAR_STAGGER_SLOTS: int = 30
 
+# Anti-jitter steering & hysteresis flee constants
+const FLEE_HYSTERESIS_EXIT_PAD_M: float = 3.5
+const FLEE_MIN_COMMIT_S: float = 1.8
+const LEASH_SOFT_ARC_RATIO: float = 0.80
+
 const EMERGENT_ANIM_STATES: Dictionary = {
 	"graze": {"primitive": "graze", "channel": "forage", "loop_mode": "loop", "intensity": 0.62, "habit": "forage"},
 	"forage": {"primitive": "graze", "channel": "forage", "loop_mode": "loop", "intensity": 0.64, "habit": "forage"},
-	"drink": {"primitive": "graze", "channel": "forage", "loop_mode": "loop", "intensity": 0.56, "habit": "forage"},
+	"drink": {"primitive": "drink", "channel": "forage", "loop_mode": "loop", "intensity": 0.56, "habit": "forage"},
+	"herd_drink": {"primitive": "drink", "channel": "forage", "loop_mode": "loop", "intensity": 0.56, "habit": "forage"},
 	"ear_flick_alert": {"primitive": "grazing_alert", "channel": "head_look", "loop_mode": "loop", "intensity": 0.72, "habit": "alert"},
 	"sniff": {"primitive": "sniff", "channel": "head_look", "loop_mode": "loop", "intensity": 0.72, "habit": "forage"},
 	"sniff_loot": {"primitive": "sniff", "channel": "head_look", "loop_mode": "loop", "intensity": 0.76, "habit": "forage"},
@@ -79,7 +86,8 @@ const EMERGENT_ANIM_STATES: Dictionary = {
 	"gather_by_fire": {"primitive": "huddle", "channel": "environment", "loop_mode": "loop", "intensity": 0.70, "habit": "rest"},
 	"warm_self": {"primitive": "huddle", "channel": "environment", "loop_mode": "loop", "intensity": 0.65, "habit": "rest"},
 	"seek_shelter_rain": {"primitive": "huddle", "channel": "environment", "loop_mode": "loop", "intensity": 0.74, "habit": "rest"},
-	"sleep_rest": {"primitive": "idle", "channel": "posture", "loop_mode": "loop", "intensity": 0.42, "habit": "rest"},
+	"sleep_rest": {"primitive": "sleep", "channel": "posture", "loop_mode": "loop", "intensity": 0.42, "habit": "rest"},
+	"night_bed_down": {"primitive": "sleep", "channel": "posture", "loop_mode": "loop", "intensity": 0.36, "habit": "rest"},
 	"sunbathe": {"primitive": "idle", "channel": "posture", "loop_mode": "loop", "intensity": 0.48, "habit": "rest"},
 	"groom_shake_water": {"primitive": "preen", "channel": "posture", "loop_mode": "loop", "intensity": 0.66, "habit": "rest"},
 	"greet_ally": {"primitive": "listen", "channel": "social", "loop_mode": "loop", "intensity": 0.64, "habit": "rest"},
@@ -90,6 +98,11 @@ const EMERGENT_ANIM_STATES: Dictionary = {
 	"wing_mantle": {"primitive": "wing_mantle", "channel": "posture", "loop_mode": "loop", "intensity": 0.92, "habit": "alert"},
 	"territorial_roar": {"primitive": "roar", "channel": "jaw", "loop_mode": "once", "intensity": 0.96, "habit": "pack_call"},
 	"combat_lunge": {"primitive": "attack", "channel": "combat", "loop_mode": "once", "intensity": 0.96, "habit": "alert"},
+	"bear_rear_telegraph": {"primitive": "bear_rear_roar", "channel": "combat", "loop_mode": "once", "intensity": 0.96, "habit": "alert"},
+	"bear_swipe_strike": {"primitive": "bear_maul", "channel": "combat", "loop_mode": "once", "intensity": 0.98, "habit": "alert"},
+	"predator_stalk": {"primitive": "wolf_snarl_stalk", "channel": "locomotion", "loop_mode": "loop", "intensity": 0.82, "habit": "alert"},
+	"feed_at_kill": {"primitive": "corpse_feast", "channel": "forage", "loop_mode": "loop", "intensity": 0.70, "habit": "forage"},
+	"treasure_dig": {"primitive": "dig", "channel": "forage", "loop_mode": "loop", "intensity": 0.76, "habit": "forage"},
 	"horn_howl_alert": {"primitive": "pack_howl", "channel": "social", "loop_mode": "once", "intensity": 0.94, "habit": "pack_call"},
 	"telegraph_windup": {"primitive": "charge", "channel": "combat", "loop_mode": "once", "intensity": 0.92, "habit": "alert"},
 	"core_hum_idle": {"primitive": "core_hum_idle", "channel": "posture", "loop_mode": "loop", "intensity": 0.55, "habit": "rest"},
@@ -1112,6 +1125,25 @@ var _scratch_camp_groups: Dictionary = {}
 var _scratch_camp_payload: Dictionary = {}
 var _scratch_camp_members: Array = []
 var _scratch_decayed_ids: Array[String] = []
+var _scratch_prey_indices: PackedInt32Array = PackedInt32Array()
+var _scratch_predator_indices: PackedInt32Array = PackedInt32Array()
+var _scratch_insect_indices: PackedInt32Array = PackedInt32Array()
+var _scratch_critter_indices: PackedInt32Array = PackedInt32Array()
+var _scratch_carcass_positions: Array[Vector3] = []
+var _scratch_herd_centers: Dictionary = {}
+var _scratch_herd_counts: Dictionary = {}
+var _scratch_herd_threat_pos: Dictionary = {}
+var _scratch_herd_leader_pos: Dictionary = {}
+var _scratch_herd_leader_vel: Dictionary = {}
+var _scratch_guild_eligible: Array[Dictionary] = []
+var _scratch_guild_actors_payload: Array = []
+var _scratch_guild_actor_map: Dictionary = {}
+var _scratch_guild_counts: Dictionary = {}
+var _scratch_guild_role_cursor: Dictionary = {}
+var _scratch_guild_stim_payload: Dictionary = {}
+var _scratch_guild_driven_ids: Dictionary = {}
+var _guild_planner_accum_s: float = 0.066
+var _web_snare_events: Array[Dictionary] = []
 var _camp_coord_stats: Dictionary = {
 	"evaluations": 0,
 	"rust_calls": 0,
@@ -1532,6 +1564,24 @@ func clear_actors() -> void:
 	_scratch_camp_payload.clear()
 	_scratch_camp_members.clear()
 	_scratch_guild_stimuli.clear()
+	_scratch_prey_indices.clear()
+	_scratch_predator_indices.clear()
+	_scratch_insect_indices.clear()
+	_scratch_critter_indices.clear()
+	_scratch_carcass_positions.clear()
+	_scratch_herd_centers.clear()
+	_scratch_herd_counts.clear()
+	_scratch_herd_threat_pos.clear()
+	_scratch_herd_leader_pos.clear()
+	_scratch_herd_leader_vel.clear()
+	_scratch_guild_eligible.clear()
+	_scratch_guild_actors_payload.clear()
+	_scratch_guild_actor_map.clear()
+	_scratch_guild_counts.clear()
+	_scratch_guild_role_cursor.clear()
+	_scratch_guild_stim_payload.clear()
+	_scratch_guild_driven_ids.clear()
+	_web_snare_events.clear()
 	_cached_hydrator = null
 	if _rust_npc_agent != null and is_instance_valid(_rust_npc_agent):
 		if _rust_npc_agent.get_parent() == self:
@@ -1699,13 +1749,20 @@ func resolve_emergent_animator_cue(c: Dictionary, state_name: String) -> Diction
 
 	# Species-appropriate emergent primitive refinement
 	match norm:
-		"graze", "forage", "drink":
+		"graze", "forage":
 			if combined.contains("goose") or clade == "avian":
 				prim = "peck"
 			elif clade == "ethereal":
 				prim = "idle"
 			else:
 				prim = "graze"
+		"drink", "herd_drink":
+			if clade == "avian":
+				prim = "peck"
+			elif clade == "ethereal":
+				prim = "idle"
+			else:
+				prim = "drink"
 		"ear_flick_alert":
 			if combined.contains("goose") or clade == "avian" or clade == "ethereal":
 				prim = "listen"
@@ -1715,6 +1772,22 @@ func resolve_emergent_animator_cue(c: Dictionary, state_name: String) -> Diction
 			prim = "stotting_flee"
 		"fire_huddle", "gather_by_fire", "warm_self", "seek_shelter_rain":
 			prim = "huddle"
+		"sleep_rest", "night_bed_down":
+			prim = "sleep"
+			habit = "rest"
+		"feed_at_kill":
+			prim = "corpse_feast"
+			habit = "forage"
+		"treasure_dig":
+			prim = "dig"
+			habit = "forage"
+		"predator_stalk":
+			if combined.contains("leopard") or combined.contains("panther") or combined.contains("lion") or combined.contains("tiger") or combined.contains("cat"):
+				prim = "stalk_chase"
+			elif combined.contains("wolf") or combined.contains("direwolf") or combined.contains("fox"):
+				prim = "wolf_snarl_stalk"
+			else:
+				prim = "prowl"
 		"groom_shake_water":
 			prim = "preen" if clade == "avian" else "idle"
 		"hover_drift":
@@ -1743,17 +1816,31 @@ func resolve_emergent_animator_cue(c: Dictionary, state_name: String) -> Diction
 				prim = "cackle_taunt"
 			else:
 				prim = "horn"
-		"telegraph_windup":
-			if combined.contains("drake") or combined.contains("dragon"):
+		"telegraph_windup", "bear_rear_telegraph":
+			if combined.contains("bear") or combined.contains("mossback"):
+				prim = "bear_rear_roar"
+			elif combined.contains("drake") or combined.contains("dragon"):
 				prim = "neck_coil_intimidate"
 			elif clade == "construct" or combined.contains("golem"):
 				prim = "gear_vent_steam"
 			else:
 				prim = "charge"
-		"combat_lunge":
-			prim = "attack"
+		"combat_lunge", "bear_swipe_strike":
+			prim = "bear_maul" if (combined.contains("bear") or combined.contains("mossback")) else "attack"
 			channel = "combat"
 			loop_mode = "once"
+		"throat_sac_croak", "croak":
+			prim = "throat_sac_croak"
+			channel = "social"
+			loop_mode = "loop"
+			intensity = 1.0
+			habit = "pack_call"
+		"tongue_lash":
+			prim = "tongue_lash"
+			channel = "combat"
+			loop_mode = "loop"
+			intensity = 1.0
+			habit = "alert"
 
 	return {
 		"ok": true,
@@ -3255,9 +3342,18 @@ func apply_creature_state_override(creature_id: String, state_patch: Dictionary)
 			c_node.rotation.y = new_y
 		if anim != null and is_instance_valid(anim):
 			anim.set("_base_root_rot", Vector3(0.0, new_y, 0.0))
+	if state_patch.has("ground_speed_mps"):
+		var g_spd: float = maxf(0.0, float(state_patch["ground_speed_mps"]))
+		var nom_spd: float = float(state_patch.get("nominal_speed_mps", float(c.get("move_speed", 2.4))))
+		var y_rate: float = float(state_patch.get("yaw_rate_rad_s", 0.0))
+		c["actual_ground_speed_mps"] = g_spd
+		c["last_yaw_rate_rad_s"] = y_rate
+		if anim != null and is_instance_valid(anim):
+			anim.set_locomotion_kinematics(g_spd, nom_spd, y_rate)
 
 	# 2. Emergent animation state hook into CreatureAnimator (strict clade/dignity gated!)
-	var applied_prim: String = str(c.get("active_primitive", "idle"))
+	var prev_prim_before: String = str(c.get("active_primitive", "idle"))
+	var applied_prim: String = prev_prim_before
 	var applied_state: String = str(c.get("emergent_state", applied_prim))
 	var requested_anim: String = ""
 	if state_patch.has("emergent_state"):
@@ -3289,13 +3385,15 @@ func apply_creature_state_override(creature_id: String, state_patch: Dictionary)
 		if not state_patch.has("ecology_habit"):
 			c["ecology_habit"] = str(cue_res["habit"])
 		if anim != null and is_instance_valid(anim):
-			anim.transition_to_cue({
-				"primitive": applied_prim,
-				"channel": str(cue_res["channel"]),
-				"intensity": float(cue_res["intensity"]),
-				"loop_mode": str(cue_res["loop_mode"]),
-				"variant_seed": int(c.get("seed", 1)),
-			}, float(state_patch.get("blend_sec", 0.14)))
+			var needs_cue_switch: bool = (applied_prim != prev_prim_before) or bool(state_patch.get("force_cue_restart", false)) or str(anim.get_active_cue().get("primitive", "")) != applied_prim
+			if needs_cue_switch:
+				anim.transition_to_cue({
+					"primitive": applied_prim,
+					"channel": str(cue_res["channel"]),
+					"intensity": float(cue_res["intensity"]),
+					"loop_mode": str(cue_res["loop_mode"]),
+					"variant_seed": int(c.get("seed", 1)),
+				}, float(state_patch.get("blend_sec", 0.16)))
 
 	if state_patch.has("ecology_habit"):
 		c["ecology_habit"] = str(state_patch["ecology_habit"])
@@ -3587,9 +3685,9 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		elif fitter != null and is_instance_valid(fitter):
 			fitter.step_secondary_motion(step_dt, Vector3.ZERO, wind_vec)
 
-	# 2. Step Option B Creatures & Monsters (distance-banded cadence, zero-GC scratch AI ctx,
-	#    emergent ecology habits, pack-call, collective camp coordination, sloped terrain grounding,
-	#    corpse decay/respawn, Option B eyes)
+	# 2. Step Option B Creatures & Monsters (distance-banded 60/15/2Hz cadence, zero-GC scratch AI ctx,
+	#    anti-jitter bounded steering, emergent food-web & 9-guild ecology, pack-call, collective camp
+	#    coordination, sloped terrain grounding, corpse decay/respawn, Option B eyes)
 	var fresh_pack_alerts: Dictionary = {}
 	var sim_hour: float = fposmod(float(sim_state.get("hour", _last_sim_hour)), 24.0)
 	var sim_weather: String = str(sim_state.get("weather", _last_sim_weather)).to_lower()
@@ -3600,11 +3698,23 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		_active_quality_tier = str(sim_state["quality_tier"])
 	var sim_is_raining_hostile: bool = sim_weather in ["rain", "storm", "heavy_rain"]
 	var sim_is_raining_planner: bool = sim_weather in ["rain", "storm", "ash_storm", "snow"]
+	var sim_is_night_deep: bool = sim_hour < 5.5 or sim_hour >= 21.0
+	var sim_is_nocturnal_window: bool = sim_hour < 6.0 or sim_hour >= 19.0
+	var enable_guild_ai: bool = bool(sim_state.get("enable_guild_ai", true))
+	var guild_replan_due: bool = false
+	if enable_guild_ai:
+		_guild_planner_accum_s += dt
+		if _guild_planner_accum_s >= 0.066:
+			_guild_planner_accum_s = fmod(_guild_planner_accum_s, 0.066)
+			guild_replan_due = true
 
 	# Throttled collective monster camp coordination (~1.0s cadence, zero work when no camps exist)
 	if not _camp_runtime_meta.is_empty():
 		step_collective_camp_coordination(dt, sim_state, player_pos, false)
 
+	if guild_replan_due and not _creatures.is_empty():
+		_rebuild_ecology_spatial_scratch(sim_hour, sim_is_raining_hostile)
+	_scratch_guild_driven_ids.clear()
 	_scratch_decayed_ids.clear()
 	for c_idx: int in range(_creatures.size()):
 		var c: Dictionary = _creatures[c_idx]
@@ -3638,7 +3748,12 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			continue
 
 		var disp: String = str(c.get("disposition", "passive"))
-		var aggro_r: float = float(c.get("aggro_radius", 18.0))
+		var nocturnal_boost: bool = sim_is_nocturnal_window and is_nocturnal_species(c)
+		c["nocturnal_boost_active"] = nocturnal_boost
+		var base_roam_r: float = float(c.get("roam_radius", 10.0))
+		var eff_roam_r: float = base_roam_r * (1.45 if nocturnal_boost else 1.0)
+		c["effective_patrol_radius_m"] = eff_roam_r
+		var aggro_r: float = float(c.get("aggro_radius", 18.0)) * (1.25 if nocturnal_boost else 1.0)
 		var alert_r: float = aggro_r * 1.35
 		var in_active_combat: bool = (
 			bool(c.get("in_combat", false))
@@ -3715,6 +3830,9 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		c["_ai_stepped_once"] = true
 		c["_ai_stepped_this_frame"] = true
 		c["_ai_step_count"] = int(c.get("_ai_step_count", 0)) + 1
+		c["_last_step_dt"] = step_dt
+		c["_last_ai_band"] = ai_band
+		c["_last_dist_3d"] = dist_3d_c
 
 		# Decay elemental status & process burn DoT
 		var status_timer: float = float(c.get("status_timer", 0.0))
@@ -3734,7 +3852,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				status_name = ""
 				_update_creature_hp_label(c)
 
-		# Stun / freeze / blind lock & pack-call timers
+		# Stun / freeze / blind lock, flee commitment & pack-call timers
 		var stun_timer: float = maxf(0.0, float(c.get("stun_timer", 0.0)) - step_dt)
 		c["stun_timer"] = stun_timer
 		var blind_timer: float = maxf(0.0, float(c.get("blind_timer", 0.0)) - step_dt)
@@ -3749,17 +3867,55 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		c["pack_alert_timer"] = pack_alert_timer
 		var camp_order_ttl: float = maxf(0.0, float(c.get("camp_order_ttl_s", 0.0)) - step_dt)
 		c["camp_order_ttl_s"] = camp_order_ttl
+		var flee_commit_t: float = maxf(0.0, float(c.get("flee_commit_timer_s", 0.0)) - step_dt)
+		c["flee_commit_timer_s"] = flee_commit_t
+		if float(c.get("feed_timer_s", 0.0)) > 0.0:
+			c["feed_timer_s"] = maxf(0.0, float(c.get("feed_timer_s", 0.0)) - step_dt)
+		if float(c.get("herd_alert_timer", 0.0)) > 0.0:
+			c["herd_alert_timer"] = maxf(0.0, float(c.get("herd_alert_timer", 0.0)) - step_dt)
+
+		_update_actor_distance_shadows(c, dist_3d_c)
+
+		# Unified single-owner steering: when enable_guild_ai is active and creature is NOT in
+		# player-combat / camp-order / external-override / stunned lock, defer to step_living_ecosystem_guilds()
+		# so zero creatures suffer dual-steering tug-of-war or double animation stepping!
+		var cid_s: String = str(c.get("id", ""))
+		var player_hostile_engaged: bool = (
+			disp == "hostile"
+			and (
+				bool(c.get("in_combat", false))
+				or dist_player <= aggro_r
+				or pack_alert_timer > 0.0
+				or pack_call_active > 0.0
+			)
+		)
+		var defer_to_guild: bool = (
+			enable_guild_ai
+			and cid_s != "hunt_contract_target"
+			and override_ttl <= 0.0
+			and stun_timer <= 0.0
+			and camp_order_ttl <= 0.0
+			and not bool(c.get("in_combat", false))
+			and not player_hostile_engaged
+			and not is_undead_or_bat_species(c)
+		)
+		if defer_to_guild:
+			c["_deferred_to_guild_ai"] = true
+			_scratch_guild_driven_ids[cid_s] = true
+			continue
+		c["_deferred_to_guild_ai"] = false
 
 		var home_pos: Vector3 = c.get("home_pos", c_node.position) as Vector3
-		var roam_r: float = float(c.get("roam_radius", 10.0))
-		var speed: float = float(c.get("move_speed", 2.2))
+		var roam_r: float = eff_roam_r
+		var speed: float = float(c.get("move_speed", 2.2)) * (1.18 if nocturnal_boost else 1.0)
 		var alertness: float = float(c.get("alertness", 0.20))
 		var hostile_glow: bool = bool(c.get("hostile_glow", false))
 		var desired_prim: String = str(c.get("active_primitive", "idle"))
 		var desired_vel: Vector3 = Vector3.ZERO
 		var next_habit: String = str(c.get("ecology_habit", "patrol"))
+		var look_target: Variant = null
+		var is_flee_motion: bool = false
 
-		_update_actor_distance_shadows(c, dist_3d_c)
 		var hp_ratio: float = float(c.get("hp", 50.0)) / maxf(float(c.get("max_hp", 50.0)), 1.0)
 		var rank_id: String = str(c.get("rank_id", "normal"))
 		var pack_group: String = str(c.get("pack_group", ""))
@@ -3811,13 +3967,12 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				sp_ai = evaluate_species_monster_ai(c, _scratch_species_ai_ctx)
 
 			if bool(sp_ai.get("aversion_retreat", false)) or (not sp_fearless and rank_id == "normal" and clade != "apex" and clade != "construct" and hp_ratio <= 0.25 and dist_player <= aggro_r):
-				# Species aversion flee or wounded non-fearless raider tactical retreat
+				# Smooth hysteresis flee (zero 180-deg flip-flop or instant yaw snap)
 				alertness = 0.90
 				next_habit = "flee"
+				is_flee_motion = true
 				desired_prim = str(sp_ai.get("clip", "run")) if bool(sp_ai.get("aversion_retreat", false)) else "run"
-				var flee_dir: Vector3 = (-horiz_player).normalized() if dist_player > 0.05 else Vector3.FORWARD
-				desired_vel = flee_dir * speed * 1.25
-				c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(flee_dir.x, flee_dir.z), clampf(step_dt * 7.0, 0.0, 1.0))
+				desired_vel = _compute_hysteresis_flee_velocity(c, c_node.position, player_pos, home_pos, roam_r, speed * 1.25, step_dt)
 			elif bool(sp_ai.get("triggers_regen", false)) or bool(sp_ai.get("triggers_split", false)):
 				alertness = 0.94
 				hostile_glow = true
@@ -3831,7 +3986,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				desired_prim = str(c.get("pack_call_primitive", "pack_howl"))
 				desired_vel = Vector3.ZERO
 				if dist_player > 0.15:
-					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(step_dt * 6.0, 0.0, 1.0))
+					look_target = player_pos
 			elif (dist_player <= aggro_r or pack_called_in) and c_node.position.distance_to(home_pos) < roam_r * 2.2:
 				alertness = 0.92
 				hostile_glow = true
@@ -3841,11 +3996,28 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 					next_habit = "pack_call"
 					desired_prim = str(sp_ai.get("clip", str(c.get("pack_call_primitive", "pack_howl")))) if bool(sp_ai.get("rally_allies", false)) else str(c.get("pack_call_primitive", "pack_howl"))
 					desired_vel = Vector3.ZERO
+					look_target = player_pos
 					if not pack_group.is_empty():
 						fresh_pack_alerts[pack_group] = c_node.position
 				elif dist_player <= atk_r:
 					next_habit = "alert"
-					if atk_cd <= 0.0:
+					var bear_tele_rem: float = maxf(0.0, float(c.get("bear_telegraph_s", 0.0)) - step_dt)
+					c["bear_telegraph_s"] = bear_tele_rem
+					if is_bear_species(c):
+						if bear_tele_rem > 0.0:
+							desired_prim = "bear_rear_roar"
+						elif bool(c.get("bear_telegraph_pending", false)):
+							c["bear_telegraph_pending"] = false
+							desired_prim = "bear_maul"
+							c["attack_cooldown"] = float(c.get("attack_interval", 1.8))
+							c["last_attack_tick"] = int(_sim_clock * 60.0)
+						elif atk_cd <= 0.0:
+							c["bear_telegraph_s"] = 0.50
+							c["bear_telegraph_pending"] = true
+							desired_prim = "bear_rear_roar"
+						else:
+							desired_prim = "prowl"
+					elif atk_cd <= 0.0:
 						desired_prim = str(sp_ai.get("clip", "attack")) if not sp_ai.is_empty() else "attack"
 						c["attack_cooldown"] = float(c.get("attack_interval", 1.8))
 						c["last_attack_tick"] = int(_sim_clock * 60.0)
@@ -3853,7 +4025,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 						desired_prim = "prowl"
 					desired_vel = Vector3.ZERO
 					if dist_player > 0.15:
-						c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(step_dt * 8.0, 0.0, 1.0))
+						look_target = player_pos
 				else:
 					next_habit = "alert"
 					var sp_beh: String = str(sp_ai.get("behavior", ""))
@@ -3862,7 +4034,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 						c["has_warned"] = true
 					var chase_dir: Vector3 = horiz_player.normalized() if dist_player > 0.05 else Vector3.FORWARD
 					desired_vel = chase_dir * speed * (1.25 if desired_prim == "run" else 0.72)
-					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(chase_dir.x, chase_dir.z), clampf(step_dt * 6.5, 0.0, 1.0))
+					look_target = player_pos
 			elif camp_order_ttl > 0.0 and c.has("camp_order_target_pos") and dist_player > atk_r:
 				var camp_tgt: Vector3 = c["camp_order_target_pos"] as Vector3
 				var to_slot := Vector3(camp_tgt.x - c_node.position.x, 0.0, camp_tgt.z - c_node.position.z)
@@ -3872,76 +4044,93 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				alertness = 0.86 if ord_kind in ["flank_pincer_slot", "wedge_slot", "kite_slot", "horn_alarm_rally", "grab_weapon_rack"] else 0.52
 				hostile_glow = ord_kind in ["flank_pincer_slot", "wedge_slot", "kite_slot", "horn_alarm_rally"]
 				next_habit = "flee" if ord_kind == "retreat_burrow" else ("pack_call" if ord_kind == "horn_alarm_rally" else ("alert" if hostile_glow else "patrol"))
+				is_flee_motion = (ord_kind == "retreat_burrow")
 				if slot_dist > 0.85:
 					var slot_dir: Vector3 = to_slot / slot_dist
 					var spd_mult: float = 1.15 if (ord_kind == "retreat_burrow" or hostile_glow) else 0.65
 					desired_vel = slot_dir * speed * spd_mult
 					desired_prim = "run" if spd_mult >= 1.0 else "walk"
-					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(slot_dir.x, slot_dir.z), clampf(step_dt * 6.5, 0.0, 1.0))
 				else:
 					desired_vel = Vector3.ZERO
 					desired_prim = ord_clip if not ord_clip.is_empty() else "scan"
 					if dist_player > 0.15 and dist_player <= alert_r * 1.4:
-						c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(step_dt * 5.5, 0.0, 1.0))
+						look_target = player_pos
 			elif dist_player <= alert_r:
 				alertness = 0.74
 				next_habit = "alert"
 				desired_prim = str(sp_ai.get("clip", str(c.get("alert_primitive", "scan")))) if not sp_ai.is_empty() else str(c.get("alert_primitive", "scan"))
 				desired_vel = Vector3.ZERO
 				if dist_player > 0.15:
-					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(step_dt * 5.0, 0.0, 1.0))
+					look_target = player_pos
 			else:
-				var patrol_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.55, step_dt)
+				var patrol_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * (0.72 if nocturnal_boost else 0.55), step_dt)
 				desired_prim = str(patrol_out["primitive"])
 				desired_vel = patrol_out["velocity"] as Vector3
 				next_habit = str(patrol_out["habit"])
-		elif disp == "skittish" and dist_player < 6.5:
+		elif disp == "skittish" and (dist_player < 6.5 or (flee_commit_t > 0.0 and dist_player < 6.5 + FLEE_HYSTERESIS_EXIT_PAD_M)):
 			alertness = 0.85
 			next_habit = "flee"
+			is_flee_motion = true
 			desired_prim = "stotting_flee" if clade == "herbivore" else "run"
-			var away_dir: Vector3 = (-horiz_player).normalized() if dist_player > 0.05 else Vector3.FORWARD
-			desired_vel = away_dir * speed * 1.35
-			c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(away_dir.x, away_dir.z), clampf(step_dt * 7.0, 0.0, 1.0))
+			desired_vel = _compute_hysteresis_flee_velocity(c, c_node.position, player_pos, home_pos, roam_r, speed * 1.35, step_dt)
 		elif disp == "skittish" and dist_player < 11.0:
+			c["flee_commit_dir"] = Vector3.ZERO
 			alertness = 0.64
 			next_habit = "alert"
 			desired_prim = "grazing_alert" if clade == "herbivore" else "listen"
 			desired_vel = Vector3.ZERO
 			if dist_player > 0.15:
-				c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(step_dt * 4.0, 0.0, 1.0))
+				look_target = player_pos
 		else:
-			var planner_cd: float = maxf(0.0, float(c.get("_planner_timer", 0.0)) - step_dt)
-			if planner_cd <= 0.0:
-				c["_planner_timer"] = 1.25
-				_scratch_planner_ctx.clear()
-				_scratch_planner_ctx["hour"] = sim_hour
-				_scratch_planner_ctx["weather"] = sim_weather
-				_scratch_planner_ctx["is_raining"] = sim_is_raining_planner
-				_scratch_planner_ctx["nearby_fire"] = bool(c.get("nearby_fire", false))
-				_scratch_planner_ctx["threat01"] = 0.0
-				var plan: Dictionary = evaluate_ecology_planner(c, _scratch_planner_ctx)
-				var p_intent: String = str(plan.get("intent", "patrol"))
-				if p_intent in ["seek_shelter_rain", "sleep_rest", "groom_shake_water", "gather_by_fire", "warm_self", "sunbathe"]:
-					desired_prim = str(plan.get("primitive", "idle"))
-					desired_vel = Vector3.ZERO
-					next_habit = str(plan.get("habit", "rest"))
-					c["_planner_hold_prim"] = desired_prim
-					c["_planner_hold_habit"] = next_habit
+			c["flee_commit_dir"] = Vector3.ZERO
+			if sim_is_raining_hostile and is_diurnal_shelter_species(c):
+				var sh_pos: Vector3 = _resolve_shelter_position(c, null)
+				var to_sh := Vector3(sh_pos.x - c_node.position.x, 0.0, sh_pos.z - c_node.position.z)
+				if to_sh.length() > 1.2:
+					desired_prim = "walk"
+					desired_vel = to_sh.normalized() * speed * 0.68
+					next_habit = "patrol"
 				else:
-					c["_planner_hold_prim"] = ""
-			else:
-				c["_planner_timer"] = planner_cd
-
-			var hold_prim: String = str(c.get("_planner_hold_prim", ""))
-			if not hold_prim.is_empty():
-				desired_prim = hold_prim
+					desired_prim = "huddle"
+					desired_vel = Vector3.ZERO
+					next_habit = "rest"
+			elif sim_is_night_deep and is_diurnal_shelter_species(c):
+				desired_prim = "sleep"
 				desired_vel = Vector3.ZERO
-				next_habit = str(c.get("_planner_hold_habit", "rest"))
+				next_habit = "rest"
 			else:
-				var eco_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.45, step_dt)
-				desired_prim = str(eco_out["primitive"])
-				desired_vel = eco_out["velocity"] as Vector3
-				next_habit = str(eco_out["habit"])
+				var planner_cd: float = maxf(0.0, float(c.get("_planner_timer", 0.0)) - step_dt)
+				if planner_cd <= 0.0:
+					c["_planner_timer"] = 1.25
+					_scratch_planner_ctx.clear()
+					_scratch_planner_ctx["hour"] = sim_hour
+					_scratch_planner_ctx["weather"] = sim_weather
+					_scratch_planner_ctx["is_raining"] = sim_is_raining_planner
+					_scratch_planner_ctx["nearby_fire"] = bool(c.get("nearby_fire", false))
+					_scratch_planner_ctx["threat01"] = 0.0
+					var plan: Dictionary = evaluate_ecology_planner(c, _scratch_planner_ctx)
+					var p_intent: String = str(plan.get("intent", "patrol"))
+					if p_intent in ["seek_shelter_rain", "sleep_rest", "groom_shake_water", "gather_by_fire", "warm_self", "sunbathe"]:
+						desired_prim = str(plan.get("primitive", "idle"))
+						desired_vel = Vector3.ZERO
+						next_habit = str(plan.get("habit", "rest"))
+						c["_planner_hold_prim"] = desired_prim
+						c["_planner_hold_habit"] = next_habit
+					else:
+						c["_planner_hold_prim"] = ""
+				else:
+					c["_planner_timer"] = planner_cd
+
+				var hold_prim: String = str(c.get("_planner_hold_prim", ""))
+				if not hold_prim.is_empty():
+					desired_prim = hold_prim
+					desired_vel = Vector3.ZERO
+					next_habit = str(c.get("_planner_hold_habit", "rest"))
+				else:
+					var eco_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * (0.72 if nocturnal_boost else 0.45), step_dt)
+					desired_prim = str(eco_out["primitive"])
+					desired_vel = eco_out["velocity"] as Vector3
+					next_habit = str(eco_out["habit"])
 
 		# Final clade dignity safeguard before driving CreatureAnimator
 		if not is_action_allowed_for_clade(clade, desired_prim):
@@ -3951,44 +4140,38 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		c["ecology_habit"] = next_habit
 		c_node.set_meta("ecology_habit", next_habit)
 
-		# Apply knockback decay + horizontal steering with real terrain-height grounding
-		var base_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
-		var kb_vel: Vector3 = c.get("knockback_vel", Vector3.ZERO) as Vector3
-		var total_vel: Vector3 = desired_vel + kb_vel
-		if total_vel.length_squared() > 1e-6:
-			var next_pos: Vector3 = base_pos + Vector3(total_vel.x, 0.0, total_vel.z) * step_dt
-			if c["id"] == "hunt_contract_target":
-				next_pos = _supported_hunt_position(c, next_pos)
-			else:
-				var offset_home: Vector3 = next_pos - home_pos
-				var max_leash: float = roam_r * 2.4
-				if Vector2(offset_home.x, offset_home.z).length() > max_leash:
-					var clamped_xz: Vector2 = Vector2(offset_home.x, offset_home.z).normalized() * max_leash
-					next_pos.x = home_pos.x + clamped_xz.x
-					next_pos.z = home_pos.z + clamped_xz.y
-				var dom: String = resolve_creature_habitat_domain(c)
-				if dom == "water" or (dom == "air" and (str(c.get("habitat_domain", "")) == "air" or has_ground_sampler())):
-					next_pos = resolve_habitat_position(next_pos, c, false)
+		# Apply smooth acceleration/deceleration + bounded turn-rate + terrain grounding
+		if override_ttl > 0.0:
+			var base_pos_ov: Vector3 = c.get("world_pos", c_node.position) as Vector3
+			var kb_vel_ov: Vector3 = c.get("knockback_vel", Vector3.ZERO) as Vector3
+			var tot_ov: Vector3 = desired_vel + kb_vel_ov
+			if tot_ov.length_squared() > 1e-6:
+				var next_pos_ov: Vector3 = base_pos_ov + Vector3(tot_ov.x, 0.0, tot_ov.z) * step_dt
+				if cid_s == "hunt_contract_target":
+					next_pos_ov = _supported_hunt_position(c, next_pos_ov)
 				else:
-					next_pos.y = sample_ground_y(next_pos.x, next_pos.z, home_pos.y, has_ground_sampler())
-			base_pos = next_pos
-		c["world_pos"] = base_pos
-		c_node.position = base_pos
-		var base_yaw: float = float(c.get("facing_yaw", c_node.rotation.y)) if override_ttl > 0.0 else c_node.rotation.y
-		c["facing_yaw"] = base_yaw
-		c["knockback_vel"] = kb_vel.lerp(Vector3.ZERO, clampf(step_dt * 7.5, 0.0, 1.0))
+					next_pos_ov.y = sample_ground_y(next_pos_ov.x, next_pos_ov.z, home_pos.y, has_ground_sampler())
+				base_pos_ov = next_pos_ov
+			c["world_pos"] = base_pos_ov
+			c_node.position = base_pos_ov
+			c["knockback_vel"] = kb_vel_ov.lerp(Vector3.ZERO, clampf(step_dt * 7.5, 0.0, 1.0))
+		else:
+			_apply_smooth_kinematics_step(c, c_node, desired_vel, look_target, step_dt, is_flee_motion, cid_s != "hunt_contract_target")
+
+		var base_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
+		var base_yaw: float = float(c.get("facing_yaw", c_node.rotation.y))
 
 		if anim != null and is_instance_valid(anim):
 			var prev_prim: String = str(c.get("active_primitive", "idle"))
 			var prim_changed: bool = (desired_prim != prev_prim)
 			if prim_changed:
 				c["active_primitive"] = desired_prim
-				var cue_chan: String = "combat" if desired_prim == "attack" else (
+				var cue_chan: String = "combat" if desired_prim in ["attack", "bear_maul", "bear_rear_roar"] else (
 					"social" if next_habit == "pack_call" else (
-						"forage" if desired_prim in ["graze", "peck", "forage", "ruminate"] else (
+						"forage" if desired_prim in ["graze", "peck", "forage", "ruminate", "drink", "dig", "corpse_feast"] else (
 							"head_look" if desired_prim in ["sniff", "grazing_alert", "listen"] else (
 								"environment" if desired_prim == "huddle" else (
-									"locomotion" if desired_prim in ["walk", "run", "prowl", "trot", "stotting_flee"] else "posture"
+									"locomotion" if desired_prim in ["walk", "run", "prowl", "trot", "stotting_flee", "wolf_snarl_stalk", "stalk_chase"] else "posture"
 								)
 							)
 						)
@@ -3997,8 +4180,8 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				var cue_payload: Dictionary = {
 					"primitive": desired_prim,
 					"channel": cue_chan,
-					"intensity": 0.92 if desired_prim in ["attack", "run", "stotting_flee", "wing_mantle"] or next_habit == "pack_call" else 0.65,
-					"loop_mode": "once" if desired_prim == "attack" else "loop",
+					"intensity": 0.92 if desired_prim in ["attack", "bear_maul", "bear_rear_roar", "run", "stotting_flee", "wing_mantle"] or next_habit == "pack_call" else 0.65,
+					"loop_mode": "once" if desired_prim in ["attack", "bear_maul", "bear_rear_roar"] else "loop",
 					"variant_seed": int(c.get("seed", 1)),
 				}
 				var active_cs: String = str(c.get("combat_set", ""))
@@ -4010,7 +4193,6 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			var should_step_c_anim: bool = true
 			var c_anim_dt: float = minf(step_dt, 0.1)
 			if ai_band == 2 and not prim_changed and bool(c.get("_anim_stepped_once", false)):
-				# Far (>80m, out of combat): freeze animation step until closer.
 				should_step_c_anim = false
 			elif ai_band == 0 and not prim_changed and dist_3d_c > DISTANT_ANIM_THROTTLE_DIST_M and bool(c.get("_anim_stepped_once", false)):
 				var c_accum: float = float(c.get("_anim_accum", 0.0)) + step_dt
@@ -4034,7 +4216,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				if ai_band == 0:
 					var eye_st: Dictionary = anim.get_eye_state()
 					c["last_eye_state"] = eye_st
-					_sync_eye_materials(c, eye_st, ambient_light, hostile_glow)
+					_sync_eye_materials(c, eye_st, ambient_light, hostile_glow or nocturnal_boost)
 
 	# Propagate pack_call rally alerts to nearby packmates within 28m
 	if not fresh_pack_alerts.is_empty():
@@ -4055,20 +4237,15 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 	if not _scratch_decayed_ids.is_empty() or not _pending_respawn_queue.is_empty():
 		_step_corpse_decay_and_respawns(dt, sim_state, player_pos)
 
-	# 3. Step Living Ecosystem 9-Guild AI (ALL 9/9 guilds active automatically in live play!)
+	# 3. Step Living Ecosystem 9-Guild AI (ALL 9/9 guilds active cleanly in one unified pass!)
 	var player_speed_est: float = 0.0
 	if _has_last_player_pos and dt > 1e-4:
 		player_speed_est = (player_pos - _last_player_pos).length() / dt
 	_last_player_pos = player_pos
 	_has_last_player_pos = true
 
-	if bool(sim_state.get("enable_guild_ai", true)) and not _creatures.is_empty():
-		var has_living_guild_actor: bool = false
-		for c_g: Dictionary in _creatures:
-			if bool(c_g.get("alive", true)) and str(c_g.get("id", "")) != "hunt_contract_target":
-				has_living_guild_actor = true
-				break
-		if has_living_guild_actor:
+	if enable_guild_ai and not _scratch_guild_driven_ids.is_empty():
+		if guild_replan_due:
 			_scratch_guild_stimuli.clear()
 			var custom_stim_raw: Variant = sim_state.get("guild_stimuli", null)
 			if custom_stim_raw is Dictionary:
@@ -4077,8 +4254,12 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 					_scratch_guild_stimuli[k_v] = cs[k_v]
 			if not _scratch_guild_stimuli.has("day_phase01"):
 				_scratch_guild_stimuli["day_phase01"] = clampf(sim_hour / 24.0, 0.0, 1.0)
+			if not _scratch_guild_stimuli.has("hour"):
+				_scratch_guild_stimuli["hour"] = sim_hour
 			if not _scratch_guild_stimuli.has("is_raining"):
 				_scratch_guild_stimuli["is_raining"] = sim_weather in ["rain", "storm", "heavy_rain"]
+			if not _scratch_guild_stimuli.has("ambient_light"):
+				_scratch_guild_stimuli["ambient_light"] = ambient_light
 			if not _scratch_guild_stimuli.has("player_pos"):
 				_scratch_guild_stimuli["player_pos"] = player_pos
 			if not _scratch_guild_stimuli.has("player_speed"):
@@ -4086,8 +4267,10 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			if not _scratch_guild_stimuli.has("player_splashing"):
 				_scratch_guild_stimuli["player_splashing"] = bool(sim_state.get("player_splashing", false))
 			_scratch_guild_stimuli["_called_from_step_visuals"] = true
-			_scratch_guild_stimuli["_visual_pass_filter"] = false
+			_scratch_guild_stimuli["_visual_pass_filter"] = true
 			step_living_ecosystem_guilds(dt, _scratch_guild_stimuli)
+		else:
+			_step_cached_guild_kinematics_pass(dt, ambient_light)
 
 
 func _count_living_creatures() -> int:
@@ -5179,11 +5362,990 @@ func _step_ecology_patrol(
 		var horiz: Vector3 = Vector3(delta_t.x, 0.0, delta_t.z)
 		if horiz.length() > 0.6:
 			var dir: Vector3 = horiz.normalized()
-			c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(dir.x, dir.z), clampf(dt * 4.0, 0.0, 1.0))
 			return {"primitive": cur_prim, "velocity": dir * walk_speed, "habit": "patrol"}
 		return {"primitive": "idle", "velocity": Vector3.ZERO, "habit": "rest"}
 
 	return {"primitive": cur_prim, "velocity": Vector3.ZERO, "habit": habit}
+
+
+# ==============================================================================
+# Anti-Jitter Smooth Steering, Mass-Scaled Turn Bounds & Living Food-Web Helpers
+# ==============================================================================
+
+static func _species_haystack(c_or_spec: Dictionary) -> String:
+	var s1: String = str(c_or_spec.get("species_id", "")).strip_edges()
+	var s2: String = str(c_or_spec.get("family_id", "")).strip_edges()
+	var s3: String = str(c_or_spec.get("entry_id", "")).strip_edges()
+	var s4: String = str(c_or_spec.get("asset_id", "")).strip_edges()
+	if not s1.is_empty() or not s2.is_empty() or not s3.is_empty() or not s4.is_empty():
+		return ("%s %s %s %s" % [s1, s2, s3, s4]).to_lower()
+	return str(c_or_spec.get("id", "")).to_lower()
+
+
+static func resolve_max_turn_rate_rad_s(c_or_spec: Dictionary) -> float:
+	if c_or_spec.has("max_turn_rad_per_s"):
+		return clampf(float(c_or_spec["max_turn_rad_per_s"]), 0.8, 7.0)
+	var hay: String = _species_haystack(c_or_spec)
+	var base_rate: float = 3.0
+	if hay.contains("rabbit") or hay.contains("hare") or hay.contains("squirrel") or hay.contains("marmot"):
+		base_rate = 5.5
+	elif hay.contains("frog") or hay.contains("toad") or hay.contains("sparrow") or hay.contains("dove") or hay.contains("swallow") or hay.contains("crow") or hay.contains("bird") or hay.contains("fish") or hay.contains("trout") or hay.contains("salmon") or hay.contains("carp") or hay.contains("bee") or hay.contains("wasp") or hay.contains("butterfly") or hay.contains("insect") or hay.contains("spider") or hay.contains("bat"):
+		base_rate = 5.2
+	elif hay.contains("golem") or hay.contains("treant") or hay.contains("colossus") or hay.contains("dragon") or hay.contains("drake") or hay.contains("wyvern") or hay.contains("behemoth") or hay.contains("mammoth") or hay.contains("ogre") or hay.contains("troll"):
+		base_rate = 1.45
+	elif hay.contains("bear") or hay.contains("mossback") or hay.contains("elephant") or hay.contains("ox") or hay.contains("cattle") or hay.contains("cow") or hay.contains("bull") or hay.contains("yak") or hay.contains("bison") or hay.contains("buffalo") or hay.contains("rhino"):
+		base_rate = 1.6
+	elif hay.contains("cat") or hay.contains("kitten") or hay.contains("fox") or hay.contains("dog") or hay.contains("puppy") or hay.contains("shepherd") or hay.contains("goblin") or hay.contains("kobold"):
+		base_rate = 4.4
+	elif hay.contains("wolf") or hay.contains("direwolf") or hay.contains("lion") or hay.contains("panther") or hay.contains("leopard") or hay.contains("tiger") or hay.contains("hyena") or hay.contains("hawk") or hay.contains("eagle") or hay.contains("falcon"):
+		base_rate = 3.6
+	elif hay.contains("deer") or hay.contains("fawn") or hay.contains("elk") or hay.contains("horse") or hay.contains("mustang") or hay.contains("pony"):
+		base_rate = 3.0
+	elif hay.contains("sheep") or hay.contains("goat") or hay.contains("alpaca") or hay.contains("boar") or hay.contains("orc") or hay.contains("bandit") or hay.contains("lizard"):
+		base_rate = 2.8
+	else:
+		var arch: String = str(c_or_spec.get("archetype", "quadruped")).to_lower()
+		if arch in ["avian_winged", "aquatic"]:
+			base_rate = 4.8
+		elif arch == "crustacean_arachnid":
+			base_rate = 4.6
+	var vis_sc: float = clampf(float(c_or_spec.get("visual_scale", 1.0)), 0.75, 2.2)
+	return clampf(base_rate / sqrt(vis_sc), 1.1, 6.2)
+
+
+static func resolve_accel_decel_mps2(c_or_spec: Dictionary) -> Vector2:
+	var turn_rate: float = resolve_max_turn_rate_rad_s(c_or_spec)
+	if turn_rate >= 4.8:
+		return Vector2(14.0, 22.0)
+	if turn_rate >= 3.3:
+		return Vector2(11.5, 18.5)
+	if turn_rate >= 2.4:
+		return Vector2(9.2, 16.0)
+	return Vector2(5.2, 9.5)
+
+
+static func step_bounded_yaw(current_yaw: float, target_yaw: float, max_turn_rad_s: float, dt: float) -> float:
+	if dt <= 0.0:
+		return current_yaw
+	var diff: float = angle_difference(current_yaw, target_yaw)
+	if absf(diff) < 0.012:
+		return current_yaw
+	var max_step: float = maxf(0.05, max_turn_rad_s) * dt
+	var damped_step: float = diff * clampf(dt * 8.0, 0.08, 1.0)
+	var clamped: float = clampf(damped_step, -max_step, max_step)
+	return wrapf(current_yaw + clamped, -PI, PI)
+
+
+static func is_nocturnal_species(c_or_spec: Dictionary) -> bool:
+	if bool(c_or_spec.get("nocturnal", false)):
+		return true
+	if str(c_or_spec.get("time_window", "")).to_lower() == "nocturnal":
+		return true
+	var hay: String = _species_haystack(c_or_spec)
+	for tok: String in ["wolf", "direwolf", "panther", "leopard", "fox", "spider", "owl", "bat", "skeleton", "undead", "vampire", "ghost", "zombie", "wraith", "firefly", "moth", "frog", "toad"]:
+		if hay.contains(tok):
+			return true
+	return false
+
+
+static func is_undead_or_bat_species(c_or_spec: Dictionary) -> bool:
+	var hay: String = _species_haystack(c_or_spec)
+	for tok: String in ["skeleton", "undead", "vampire", "ghost", "zombie", "wraith", "bat", "giantbat"]:
+		if hay.contains(tok):
+			return true
+	return false
+
+
+static func is_bear_species(c_or_spec: Dictionary) -> bool:
+	var hay: String = _species_haystack(c_or_spec)
+	return hay.contains("bear") or hay.contains("mossback") or hay.contains("owlbear")
+
+
+static func is_predator_species(c_or_spec: Dictionary) -> bool:
+	var guild_s: String = str(c_or_spec.get("ecology_guild", "")).to_lower()
+	if guild_s == "pack_flank_hunt":
+		return true
+	var hay: String = _species_haystack(c_or_spec)
+	if hay.contains("dog") or hay.contains("puppy") or hay.contains("shepherd") or hay.contains("calico") or hay.contains("tabby") or hay.contains("mouser"):
+		return false
+	for tok: String in ["wolf", "direwolf", "lion", "panther", "leopard", "tiger", "bear", "mossback", "hyena", "warg", "hawk", "eagle", "falcon", "griffin", "raptor"]:
+		if hay.contains(tok):
+			return true
+	return false
+
+
+static func is_diurnal_shelter_species(c_or_spec: Dictionary) -> bool:
+	if is_undead_or_bat_species(c_or_spec):
+		return false
+	var clade_s: String = str(c_or_spec.get("clade", "")).to_lower()
+	if clade_s in ["construct", "ethereal"]:
+		return false
+	var g_s: String = str(c_or_spec.get("ecology_guild", "")).to_lower()
+	if g_s in ["fish_school_flock", "amphibian_chorus_ambush", "spider_web_ambush", "insect_forage_swarm"]:
+		return false
+	if is_nocturnal_species(c_or_spec) and g_s != "dog_companion_life" and g_s != "cat_playful_stalk":
+		return false
+	if g_s in ["herd_graze_sentinel", "dog_companion_life", "cat_playful_stalk", "avian_flock_perch"]:
+		return true
+	var hay: String = _species_haystack(c_or_spec)
+	for tok: String in ["deer", "fawn", "elk", "cattle", "cow", "ox", "sheep", "horse", "pony", "goat", "alpaca", "rabbit", "hare", "dog", "cat", "sparrow", "dove", "swallow", "crow", "goose"]:
+		if hay.contains(tok):
+			return true
+	return false
+
+
+func _resolve_shelter_position(c: Dictionary, shelter_nodes_raw: Variant) -> Vector3:
+	var home_p: Vector3 = c.get("home_pos", c.get("world_pos", Vector3.ZERO)) as Vector3
+	var cur_p: Vector3 = c.get("world_pos", home_p) as Vector3
+	var best_p: Vector3 = Vector3.ZERO
+	var best_d2: float = 1e12
+	if shelter_nodes_raw is Array and not (shelter_nodes_raw as Array).is_empty():
+		for s_v: Variant in (shelter_nodes_raw as Array):
+			var sp: Vector3 = _vec3_from_variant(s_v)
+			var d2: float = Vector2(sp.x - cur_p.x, sp.z - cur_p.z).length_squared()
+			if d2 < best_d2:
+				best_d2 = d2
+				best_p = sp
+		if best_d2 < 1e11:
+			return best_p
+	if c.has("shelter_pos"):
+		return _vec3_from_variant(c["shelter_pos"])
+	var seed_v: int = int(c.get("seed", 1))
+	var ang: float = float(posmod(seed_v * 47, 360)) * (PI / 180.0)
+	var canopy_pos := home_p + Vector3(cos(ang) * 3.2, 0.0, sin(ang) * 3.2)
+	c["shelter_pos"] = canopy_pos
+	return canopy_pos
+
+
+func _compute_hysteresis_flee_velocity(
+	c: Dictionary,
+	cur_pos: Vector3,
+	threat_pos: Vector3,
+	home_pos: Vector3,
+	roam_r: float,
+	flee_speed: float,
+	dt: float
+) -> Vector3:
+	var raw_away := Vector3(cur_pos.x - threat_pos.x, 0.0, cur_pos.z - threat_pos.z)
+	var away_dir: Vector3 = raw_away.normalized() if raw_away.length_squared() > 1e-4 else Vector3(1.0, 0.0, 0.0)
+	var commit_dir: Vector3 = c.get("flee_commit_dir", Vector3.ZERO) as Vector3
+	var arc_sign: float = float(c.get("flee_arc_sign", 0.0))
+	if absf(arc_sign) < 0.5:
+		arc_sign = 1.0 if posmod(int(c.get("seed", 1)), 2) == 0 else -1.0
+		c["flee_arc_sign"] = arc_sign
+
+	if commit_dir.length_squared() < 0.01:
+		var fan_rad: float = (float(posmod(int(c.get("seed", 1)), 9)) - 4.0) * 0.055
+		var ca: float = cos(fan_rad)
+		var sa: float = sin(fan_rad)
+		commit_dir = Vector3(away_dir.x * ca - away_dir.z * sa, 0.0, away_dir.x * sa + away_dir.z * ca).normalized()
+		c["flee_commit_timer_s"] = maxf(float(c.get("flee_commit_timer_s", 0.0)), FLEE_MIN_COMMIT_S)
+	else:
+		commit_dir = Vector3(commit_dir.x, 0.0, commit_dir.z).normalized()
+		var target_dir: Vector3 = away_dir
+		if commit_dir.dot(away_dir) < -0.20:
+			# Threat got directly ahead: bank smoothly sideways along persistent arc_sign (ZERO 180-deg flip!)
+			var lateral := Vector3(-commit_dir.z * arc_sign, 0.0, commit_dir.x * arc_sign)
+			target_dir = (commit_dir * 0.35 + lateral * 0.85).normalized()
+		var max_turn_curve: float = minf(1.25, resolve_max_turn_rate_rad_s(c) * 0.42) * maxf(dt, 0.0)
+		var cur_a: float = atan2(commit_dir.x, commit_dir.z)
+		var tgt_a: float = atan2(target_dir.x, target_dir.z)
+		var next_a: float = step_bounded_yaw(cur_a, tgt_a, max_turn_curve / maxf(dt, 1e-4), dt)
+		commit_dir = Vector3(sin(next_a), 0.0, cos(next_a))
+		c["flee_commit_timer_s"] = maxf(float(c.get("flee_commit_timer_s", 0.0)), 0.45)
+
+	# Smooth lateral boundary-deflection arc before hitting max_leash (zero wall slamming or 180-deg ping-pong!)
+	var max_leash: float = maxf(roam_r * 2.4, 24.0)
+	var from_home := Vector3(cur_pos.x - home_pos.x, 0.0, cur_pos.z - home_pos.z)
+	var dist_home: float = from_home.length()
+	var soft_r: float = max_leash * LEASH_SOFT_ARC_RATIO
+	if dist_home > soft_r:
+		var radial_out: Vector3 = from_home / maxf(dist_home, 0.001)
+		if commit_dir.dot(radial_out) > -0.05:
+			var tangent := Vector3(-radial_out.z * arc_sign, 0.0, radial_out.x * arc_sign)
+			var arc_goal: Vector3 = (tangent * 0.92 - radial_out * 0.34).normalized()
+			var edge_w: float = clampf((dist_home - soft_r) / maxf(max_leash - soft_r, 1.0), 0.0, 1.0)
+			var cur_a2: float = atan2(commit_dir.x, commit_dir.z)
+			var arc_a: float = atan2(arc_goal.x, arc_goal.z)
+			var curve_rate: float = resolve_max_turn_rate_rad_s(c) * lerpf(0.45, 0.95, edge_w)
+			var steered_a: float = step_bounded_yaw(cur_a2, arc_a, curve_rate, dt)
+			commit_dir = Vector3(sin(steered_a), 0.0, cos(steered_a))
+
+	c["flee_commit_dir"] = commit_dir
+	return commit_dir * flee_speed
+
+
+func _apply_smooth_kinematics_step(
+	c: Dictionary,
+	c_node: Node3D,
+	desired_vel: Vector3,
+	look_target: Variant,
+	dt: float,
+	is_fleeing: bool,
+	enforce_leash: bool = true
+) -> void:
+	var eff_dt: float = maxf(dt, 1e-4)
+	var cur_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
+	var home_pos: Vector3 = c.get("home_pos", cur_pos) as Vector3
+	var roam_r: float = float(c.get("effective_patrol_radius_m", c.get("roam_radius", 16.0)))
+	var guild_id: String = str(c.get("ecology_guild", ""))
+
+	# Web-snare movement slow (real ecological status effect)
+	var speed_scale: float = 1.0
+	if str(c.get("element_status", "")) == "web_snared" and float(c.get("status_timer", 0.0)) > 0.0:
+		speed_scale = 0.35
+	var scaled_desired: Vector3 = desired_vel * speed_scale
+
+	# Smooth horizontal acceleration / deceleration velocity ramp
+	var cur_vel: Vector3 = c.get("actual_velocity", c.get("guild_velocity", Vector3.ZERO)) as Vector3
+	var cur_xz := Vector2(cur_vel.x, cur_vel.z)
+	var des_xz := Vector2(scaled_desired.x, scaled_desired.z)
+	var ad: Vector2 = resolve_accel_decel_mps2(c)
+	var ramp_rate: float = ad.x if des_xz.length_squared() > cur_xz.length_squared() else ad.y
+	var next_xz: Vector2 = cur_xz.move_toward(des_xz, ramp_rate * eff_dt)
+	var next_vy: float = lerpf(cur_vel.y, scaled_desired.y, clampf(eff_dt * 6.5, 0.0, 1.0))
+	var smooth_vel := Vector3(next_xz.x, next_vy, next_xz.y)
+
+	# Bounded angular turn rate (mass/size scaled, zero instant 180-deg flip!)
+	var prev_yaw: float = float(c.get("facing_yaw", c_node.rotation.y))
+	var max_turn: float = resolve_max_turn_rate_rad_s(c)
+	var has_target_yaw: bool = false
+	var target_yaw: float = prev_yaw
+	if next_xz.length_squared() > 0.02:
+		target_yaw = atan2(next_xz.x, next_xz.y)
+		has_target_yaw = true
+	elif look_target != null:
+		var lt: Vector3 = _vec3_from_variant(look_target)
+		var to_lt := Vector2(lt.x - cur_pos.x, lt.z - cur_pos.z)
+		if to_lt.length_squared() > 0.01:
+			target_yaw = atan2(to_lt.x, to_lt.y)
+			has_target_yaw = true
+	var next_yaw: float = step_bounded_yaw(prev_yaw, target_yaw, max_turn, eff_dt) if has_target_yaw else prev_yaw
+	var yaw_rate: float = angle_difference(prev_yaw, next_yaw) / eff_dt
+
+	var kb_vel: Vector3 = c.get("knockback_vel", Vector3.ZERO) as Vector3
+	var total_vel: Vector3 = smooth_vel + kb_vel
+	var next_pos: Vector3 = cur_pos
+	if total_vel.length_squared() > 1e-6:
+		next_pos = cur_pos + total_vel * eff_dt
+		if str(c.get("id", "")) == "hunt_contract_target":
+			next_pos = _supported_hunt_position(c, next_pos)
+		else:
+			if enforce_leash and guild_id != "dog_companion_life":
+				var max_leash: float = maxf(roam_r * 2.4, 24.0)
+				var off_xz := Vector2(next_pos.x - home_pos.x, next_pos.z - home_pos.z)
+				if off_xz.length() > max_leash:
+					off_xz = off_xz.normalized() * max_leash
+					next_pos.x = home_pos.x + off_xz.x
+					next_pos.z = home_pos.z + off_xz.y
+			var dom_g: String = resolve_creature_habitat_domain(c)
+			var st_id: String = str(c.get("guild_state_id", ""))
+			if dom_g == "air" or guild_id == "avian_flock_perch":
+				if has_ground_sampler():
+					var gy_a: float = sample_ground_y(next_pos.x, next_pos.z, home_pos.y, true)
+					if st_id in ["perch_peck", "seek_shelter_rain", "night_bed_down"]:
+						next_pos.y = gy_a + 0.15
+					else:
+						var alt_a: float = float(c.get("flight_altitude_m", get_ecology_tuning().get("default_flight_altitude_m", 4.2)))
+						next_pos.y = maxf(next_pos.y, gy_a + 0.5) if absf(smooth_vel.y) >= 0.05 else (gy_a + alt_a)
+			elif dom_g == "water" or guild_id == "fish_school_flock":
+				if has_ground_sampler() or water_surface_sampler.is_valid():
+					var bed_y: float = sample_ground_y(next_pos.x, next_pos.z, home_pos.y - 2.0, true)
+					var surf_y: float = sample_water_surface_y(next_pos.x, next_pos.z, float(get_ecology_tuning().get("default_water_surface_y_m", 0.0)))
+					var min_y: float = bed_y + 0.25
+					var max_y: float = surf_y - 0.25
+					next_pos.y = clampf(next_pos.y, min_y, max_y) if min_y <= max_y else max_y
+			else:
+				next_pos.y = sample_ground_y(next_pos.x, next_pos.z, home_pos.y, has_ground_sampler())
+
+	var achieved_ground_speed: float = Vector2(next_pos.x - cur_pos.x, next_pos.z - cur_pos.z).length() / eff_dt
+	c["actual_velocity"] = smooth_vel
+	c["guild_velocity"] = smooth_vel
+	c["actual_ground_speed_mps"] = achieved_ground_speed
+	c["last_yaw_rate_rad_s"] = yaw_rate
+	c["world_pos"] = next_pos
+	c["facing_yaw"] = next_yaw
+	c["knockback_vel"] = kb_vel.lerp(Vector3.ZERO, clampf(eff_dt * 7.5, 0.0, 1.0))
+	c_node.position = next_pos
+	c_node.rotation.y = next_yaw
+
+	var anim: CreatureAnimator = c.get("animator", null) as CreatureAnimator
+	if anim != null and is_instance_valid(anim):
+		var nom_spd: float = maxf(0.5, float(c.get("move_speed", 2.4)) * (1.30 if is_fleeing else 1.0))
+		anim.set_locomotion_kinematics(achieved_ground_speed, nom_spd, yaw_rate)
+
+
+func get_web_snare_events() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for ev: Dictionary in _web_snare_events:
+		out.append(ev.duplicate(true))
+	return out
+
+
+func drain_web_snare_events() -> Array[Dictionary]:
+	var out: Array[Dictionary] = get_web_snare_events()
+	_web_snare_events.clear()
+	return out
+
+
+func _trigger_spider_web_snare(spider_rec: Dictionary, spider_pos: Vector3, target_pos: Vector3, target_rec: Dictionary = {}) -> void:
+	var sid: String = str(spider_rec.get("id", ""))
+	var tid: String = str(target_rec.get("id", "player")) if not target_rec.is_empty() else "player"
+	if not target_rec.is_empty():
+		target_rec["element_status"] = "web_snared"
+		target_rec["status_timer"] = maxf(float(target_rec.get("status_timer", 0.0)), 3.0)
+	spider_rec["last_web_snare_target_id"] = tid
+	spider_rec["last_web_snare_clock"] = _sim_clock
+	var payload: Dictionary = {
+		"spider_id": sid,
+		"target_id": tid,
+		"status_tag": "web_snared",
+		"duration_s": 3.0,
+		"slow_mult": 0.35,
+		"origin": spider_pos,
+		"target_pos": target_pos,
+		"timestamp": _sim_clock,
+	}
+	_web_snare_events.append(payload)
+	while _web_snare_events.size() > 64:
+		_web_snare_events.pop_front()
+	web_snare_triggered.emit(payload.duplicate(true))
+
+
+func _rebuild_ecology_spatial_scratch(_sim_hour: float, _is_raining: bool) -> void:
+	_scratch_prey_indices.clear()
+	_scratch_predator_indices.clear()
+	_scratch_insect_indices.clear()
+	_scratch_critter_indices.clear()
+	_scratch_carcass_positions.clear()
+	_scratch_herd_centers.clear()
+	_scratch_herd_counts.clear()
+	_scratch_herd_threat_pos.clear()
+	_scratch_herd_leader_pos.clear()
+	_scratch_herd_leader_vel.clear()
+
+	for i: int in range(_creatures.size()):
+		var c: Dictionary = _creatures[i]
+		var c_node: Node3D = c.get("node", null) as Node3D
+		if c_node == null or not is_instance_valid(c_node):
+			continue
+		var pos_c: Vector3 = c.get("world_pos", c_node.position) as Vector3
+		if not bool(c.get("alive", true)):
+			if not bool(c.get("corpse_decayed", false)):
+				_scratch_carcass_positions.append(pos_c)
+			continue
+		var g_id: String = classify_creature_ecology_guild(c)
+		if g_id == "herd_graze_sentinel":
+			_scratch_prey_indices.append(i)
+			var h_key: String = str(c.get("pack_group", ""))
+			if h_key.is_empty():
+				h_key = "herd_default"
+			_scratch_herd_centers[h_key] = (_scratch_herd_centers.get(h_key, Vector3.ZERO) as Vector3) + pos_c
+			var cur_cnt: int = int(_scratch_herd_counts.get(h_key, 0))
+			_scratch_herd_counts[h_key] = cur_cnt + 1
+			if cur_cnt == 0:
+				_scratch_herd_leader_pos[h_key] = pos_c
+				_scratch_herd_leader_vel[h_key] = c.get("actual_velocity", Vector3.ZERO) as Vector3
+			if float(c.get("herd_alert_timer", 0.0)) > 0.0 or float(c.get("scatter_timer_s", 0.0)) > 0.0:
+				var tp_v: Variant = c.get("_last_threat_pos", null)
+				if tp_v is Vector3:
+					_scratch_herd_threat_pos[h_key] = tp_v
+			var hay_p: String = _species_haystack(c)
+			if hay_p.contains("rabbit") or hay_p.contains("hare") or hay_p.contains("squirrel") or hay_p.contains("mouse") or hay_p.contains("rat"):
+				_scratch_critter_indices.append(i)
+		elif g_id == "insect_forage_swarm":
+			_scratch_insect_indices.append(i)
+			_scratch_critter_indices.append(i)
+		elif g_id == "avian_flock_perch":
+			if is_predator_species(c):
+				_scratch_predator_indices.append(i)
+			else:
+				_scratch_critter_indices.append(i)
+		elif g_id == "pack_flank_hunt" or is_predator_species(c):
+			_scratch_predator_indices.append(i)
+
+	for h_k_v: Variant in _scratch_herd_centers.keys():
+		var cnt: int = maxi(1, int(_scratch_herd_counts.get(h_k_v, 1)))
+		_scratch_herd_centers[h_k_v] = (_scratch_herd_centers[h_k_v] as Vector3) / float(cnt)
+
+
+func _enrich_guild_directive_for_living_world(
+	c: Dictionary,
+	d: Dictionary,
+	stim_payload: Dictionary,
+	eff_dt: float,
+	sim_hour: float,
+	is_raining: bool,
+	is_night_deep: bool,
+	is_nocturnal_window: bool
+) -> void:
+	var guild_id: String = str(d.get("guild", c.get("ecology_guild", "herd_graze_sentinel")))
+	var state_id: String = str(d.get("state_id", "idle"))
+	var c_node: Node3D = c.get("node", null) as Node3D
+	if c_node == null or not is_instance_valid(c_node):
+		return
+	var cur_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
+	var home_pos: Vector3 = c.get("home_pos", cur_pos) as Vector3
+	var base_roam: float = float(c.get("roam_radius", 16.0))
+	var nocturnal_boost: bool = is_nocturnal_window and is_nocturnal_species(c)
+	c["nocturnal_boost_active"] = nocturnal_boost
+	var roam_r: float = base_roam * (1.45 if nocturnal_boost else 1.0)
+	c["effective_patrol_radius_m"] = roam_r
+	var speed: float = float(c.get("move_speed", 2.4)) * (1.18 if nocturnal_boost else 1.0)
+	var player_pos: Vector3 = _vec3_from_variant(stim_payload.get("player_pos", Vector3(100.0, 0.0, 100.0)))
+	var player_speed: float = float(stim_payload.get("player_speed", 0.0))
+	var shelter_nodes_raw: Variant = stim_payload.get("shelter_nodes", null)
+	var has_water: bool = stim_payload.has("nearby_water_pos") and stim_payload["nearby_water_pos"] != null
+	var water_pos: Vector3 = _vec3_from_variant(stim_payload["nearby_water_pos"]) if has_water else Vector3.ZERO
+	var tick_val: int = int(stim_payload.get("tick", _guild_tick_seq))
+	var seed_v: int = int(c.get("seed", 1))
+
+	match guild_id:
+		"herd_graze_sentinel":
+			var h_key: String = str(c.get("pack_group", ""))
+			if h_key.is_empty():
+				h_key = "herd_default"
+			var herd_center: Vector3 = _scratch_herd_centers.get(h_key, home_pos) as Vector3
+			var threat_src: Variant = null
+			# Check live predator proximity first (real food-web detection!)
+			var near_pred_d2: float = 17.0 * 17.0
+			for p_idx: int in _scratch_predator_indices:
+				var pr: Dictionary = _creatures[p_idx]
+				var pn: Node3D = pr.get("node", null) as Node3D
+				if pn == null or not is_instance_valid(pn):
+					continue
+				var pp: Vector3 = pr.get("world_pos", pn.position) as Vector3
+				var d2: float = Vector2(pp.x - cur_pos.x, pp.z - cur_pos.z).length_squared()
+				if d2 < near_pred_d2:
+					near_pred_d2 = d2
+					threat_src = pp
+			if threat_src == null and _scratch_herd_threat_pos.has(h_key):
+				threat_src = _scratch_herd_threat_pos[h_key]
+			if threat_src == null and state_id == "herd_escape":
+				var cand_tp: Vector3 = _vec3_from_variant(stim_payload["threat_pos"]) if (stim_payload.has("threat_pos") and stim_payload["threat_pos"] != null) else player_pos
+				var cand_d: float = Vector2(cand_tp.x - cur_pos.x, cand_tp.z - cur_pos.z).length()
+				if cand_d <= 18.0 or float(stim_payload.get("threat_level01", 0.0)) >= 0.45:
+					threat_src = cand_tp
+				else:
+					# Prevent Rust's cross-continent global herd alert from panicking distant calm herds
+					state_id = "herd_graze"
+					d["state_id"] = "herd_graze"
+					d["animation_clip"] = "graze"
+					d["desired_velocity"] = [0.0, 0.0, 0.0]
+					d["next_scatter_timer_s"] = 0.0
+			var flee_commit_rem: float = float(c.get("flee_commit_timer_s", 0.0))
+			if threat_src == null and flee_commit_rem > 0.0:
+				var prev_tp: Variant = c.get("_last_threat_pos", null)
+				if prev_tp is Vector3 and cur_pos.distance_to(prev_tp as Vector3) < 17.5:
+					threat_src = prev_tp
+
+			if threat_src != null:
+				var t_vec: Vector3 = threat_src as Vector3
+				c["_last_threat_pos"] = t_vec
+				c["herd_alert_timer"] = maxf(float(c.get("herd_alert_timer", 0.0)), 2.6)
+				_scratch_herd_threat_pos[h_key] = t_vec
+				var flee_v: Vector3 = _compute_hysteresis_flee_velocity(c, cur_pos, t_vec, home_pos, roam_r, maxf(speed * 1.38, 3.8), eff_dt)
+				d["state_id"] = "herd_escape"
+				d["animation_clip"] = "stotting_flee"
+				d["desired_velocity"] = _vec3_to_arr(flee_v)
+				d["move_target"] = _vec3_to_arr(cur_pos + flee_v * 1.5)
+				d["look_target"] = _vec3_to_arr(cur_pos + flee_v * 2.0)
+				d["signal_tag"] = "herd_flee_propagated"
+				d["next_scatter_timer_s"] = maxf(float(d.get("next_scatter_timer_s", 0.0)), 2.6)
+			elif is_raining and is_diurnal_shelter_species(c):
+				c["flee_commit_dir"] = Vector3.ZERO
+				var sh_p: Vector3 = _resolve_shelter_position(c, shelter_nodes_raw)
+				var to_sh := Vector3(sh_p.x - cur_pos.x, 0.0, sh_p.z - cur_pos.z)
+				if to_sh.length() > 1.35:
+					d["state_id"] = "seek_shelter_rain_move"
+					d["animation_clip"] = "walk"
+					d["desired_velocity"] = _vec3_to_arr(to_sh.normalized() * speed * 0.72)
+					d["move_target"] = _vec3_to_arr(sh_p)
+					d["look_target"] = _vec3_to_arr(sh_p)
+					d["signal_tag"] = "rain_shelter_seek"
+				else:
+					d["state_id"] = "seek_shelter_rain"
+					d["animation_clip"] = "huddle"
+					d["desired_velocity"] = [0.0, 0.0, 0.0]
+					d["move_target"] = _vec3_to_arr(sh_p)
+					d["signal_tag"] = "rain_sheltered"
+			elif is_night_deep and is_diurnal_shelter_species(c):
+				c["flee_commit_dir"] = Vector3.ZERO
+				var to_bed := Vector3(herd_center.x - cur_pos.x, 0.0, herd_center.z - cur_pos.z)
+				if to_bed.length() > 4.2:
+					d["state_id"] = "night_bed_approach"
+					d["animation_clip"] = "walk"
+					d["desired_velocity"] = _vec3_to_arr(to_bed.normalized() * speed * 0.55)
+					d["move_target"] = _vec3_to_arr(herd_center)
+				else:
+					d["state_id"] = "night_bed_down"
+					d["animation_clip"] = "sleep"
+					d["desired_velocity"] = [0.0, 0.0, 0.0]
+					d["move_target"] = _vec3_to_arr(cur_pos)
+					d["signal_tag"] = "diurnal_night_rest"
+			else:
+				c["flee_commit_dir"] = Vector3.ZERO
+				var water_d: float = Vector2(water_pos.x - cur_pos.x, water_pos.z - cur_pos.z).length() if has_water else 999.0
+				var drink_phase: bool = has_water and water_d <= 18.0 and (bool(stim_payload.get("force_herd_drink", false)) or ((int(_sim_clock / 7.0) + seed_v) % 5 == 0))
+				if drink_phase:
+					if water_d > 2.2:
+						var to_w := Vector3(water_pos.x - cur_pos.x, 0.0, water_pos.z - cur_pos.z).normalized()
+						d["state_id"] = "herd_drink_approach"
+						d["animation_clip"] = "walk"
+						d["desired_velocity"] = _vec3_to_arr(to_w * speed * 0.60)
+						d["move_target"] = _vec3_to_arr(water_pos)
+						d["look_target"] = _vec3_to_arr(water_pos)
+					else:
+						d["state_id"] = "herd_drink"
+						d["animation_clip"] = "drink"
+						d["desired_velocity"] = [0.0, 0.0, 0.0]
+						d["look_target"] = _vec3_to_arr(water_pos)
+						d["signal_tag"] = "water_edge_drink"
+				elif state_id == "herd_graze":
+					# Shared leader pasture drift + herd cohesion + peer spacing + periodic grazing head-dip
+					var drift_cycle: int = (tick_val / 10) % 3
+					var leader_ang: float = float(tick_val) * 0.015 + float(abs(h_key.hash()) % 628) * 0.01
+					var drift_pt := home_pos + Vector3(cos(leader_ang) * minf(roam_r * 0.55, 7.5), 0.0, sin(leader_ang) * minf(roam_r * 0.55, 7.5))
+					var role_idx_h: int = int(c.get("guild_role_index", 0))
+					var target_pt: Vector3 = drift_pt if role_idx_h == 0 else (herd_center * 0.62 + drift_pt * 0.38)
+					var to_t := Vector3(target_pt.x - cur_pos.x, 0.0, target_pt.z - cur_pos.z)
+					var sep_push := Vector3.ZERO
+					var cid_self: String = str(c.get("id", ""))
+					for pi: int in _scratch_prey_indices:
+						var peer: Dictionary = _creatures[pi]
+						if str(peer.get("id", "")) == cid_self:
+							continue
+						var p_hk: String = str(peer.get("pack_group", ""))
+						if p_hk.is_empty():
+							p_hk = "herd_default"
+						if p_hk != h_key:
+							continue
+						var pn_h: Node3D = peer.get("node", null) as Node3D
+						if pn_h == null or not is_instance_valid(pn_h):
+							continue
+						var pp_h: Vector3 = peer.get("world_pos", pn_h.position) as Vector3
+						var away_p := Vector3(cur_pos.x - pp_h.x, 0.0, cur_pos.z - pp_h.z)
+						var dp_len: float = away_p.length()
+						if dp_len > 0.01 and dp_len < 2.0:
+							sep_push += (away_p / dp_len) * (2.0 - dp_len) * 0.65
+					if drift_cycle == 0 and (to_t.length() > 1.6 or sep_push.length_squared() > 0.09):
+						var steer_h := (to_t.normalized() if to_t.length() > 0.25 else Vector3.ZERO) + sep_push
+						var steer_dir: Vector3 = steer_h.normalized() if steer_h.length_squared() > 0.01 else Vector3.ZERO
+						d["state_id"] = "herd_leader_drift"
+						d["animation_clip"] = "walk"
+						d["desired_velocity"] = _vec3_to_arr(steer_dir * speed * 0.48)
+						d["move_target"] = _vec3_to_arr(target_pt)
+						d["signal_tag"] = "shared_leader_drift"
+
+		"avian_flock_perch":
+			var prev_sc_a: float = float(c.get("scatter_timer_s", 0.0))
+			var next_sc_a: float = float(d.get("next_scatter_timer_s", 0.0))
+			if is_undead_or_bat_species(c) or _species_haystack(c).contains("owl"):
+				if is_nocturnal_window:
+					var dv_n: Vector3 = _vec3_from_variant(d.get("desired_velocity", Vector3.ZERO))
+					d["desired_velocity"] = _vec3_to_arr(dv_n * 1.22)
+					d["signal_tag"] = "nocturnal_flight_surge"
+			elif is_predator_species(c):
+				# Raptors (hawk/eagle/falcon/griffin) circle overhead and swoop on small ground critters
+				var best_r_d2: float = 22.0 * 22.0
+				var best_r_p: Vector3 = Vector3.ZERO
+				var best_r_rec: Dictionary = {}
+				for cr_i: int in _scratch_critter_indices:
+					var cr_rec: Dictionary = _creatures[cr_i]
+					if str(cr_rec.get("id", "")) == str(c.get("id", "")):
+						continue
+					var cr_n: Node3D = cr_rec.get("node", null) as Node3D
+					if cr_n == null or not is_instance_valid(cr_n):
+						continue
+					var cp_r: Vector3 = cr_rec.get("world_pos", cr_n.position) as Vector3
+					var d2_r: float = Vector2(cp_r.x - cur_pos.x, cp_r.z - cur_pos.z).length_squared()
+					if d2_r < best_r_d2:
+						best_r_d2 = d2_r
+						best_r_p = cp_r
+						best_r_rec = cr_rec
+				if not best_r_rec.is_empty():
+					var d_r: float = sqrt(best_r_d2)
+					var to_r := best_r_p - cur_pos
+					var dir_r: Vector3 = to_r.normalized() if to_r.length_squared() > 0.04 else Vector3.FORWARD
+					d["move_target"] = _vec3_to_arr(best_r_p)
+					d["look_target"] = _vec3_to_arr(best_r_p)
+					if d_r <= 3.0:
+						d["state_id"] = "raptor_swoop_strike"
+						d["animation_clip"] = "attack"
+						d["desired_velocity"] = _vec3_to_arr(Vector3(dir_r.x * 4.4, 0.8, dir_r.z * 4.4))
+						d["signal_tag"] = "raptor_strike"
+						best_r_rec["herd_alert_timer"] = maxf(float(best_r_rec.get("herd_alert_timer", 0.0)), 2.2)
+						best_r_rec["_last_threat_pos"] = cur_pos
+					else:
+						d["state_id"] = "raptor_swoop_hunt"
+						d["animation_clip"] = "fly_flap"
+						d["desired_velocity"] = _vec3_to_arr(Vector3(dir_r.x * 5.2, clampf((best_r_p.y + 1.2) - cur_pos.y, -2.2, 1.5), dir_r.z * 5.2))
+						d["signal_tag"] = "raptor_dive"
+			elif state_id == "startle_flush":
+				var fl_src: Vector3 = _vec3_from_variant(stim_payload["threat_pos"]) if (stim_payload.has("threat_pos") and stim_payload["threat_pos"] != null) else player_pos
+				var dist_fl: float = Vector2(cur_pos.x - fl_src.x, cur_pos.z - fl_src.z).length()
+				if next_sc_a <= 1.35 and dist_fl > 5.8:
+					var to_h_a := Vector3(home_pos.x - cur_pos.x, (home_pos.y + 4.5) - cur_pos.y, home_pos.z - cur_pos.z)
+					var reg_v: Vector3 = to_h_a.normalized() * 3.4 if to_h_a.length_squared() > 0.04 else Vector3.ZERO
+					d["state_id"] = "flock_regroup"
+					d["animation_clip"] = "fly_flap"
+					d["desired_velocity"] = _vec3_to_arr(reg_v)
+					d["move_target"] = _vec3_to_arr(home_pos + Vector3(0.0, 4.5, 0.0))
+					d["signal_tag"] = "flock_regrouping"
+				else:
+					var away_xz: Vector3 = _compute_hysteresis_flee_velocity(c, cur_pos, fl_src, home_pos, roam_r, 4.6, eff_dt)
+					d["desired_velocity"] = _vec3_to_arr(Vector3(away_xz.x, 2.2, away_xz.z))
+			elif is_raining and is_diurnal_shelter_species(c):
+				var sh_b: Vector3 = _resolve_shelter_position(c, shelter_nodes_raw)
+				var to_sh_b := Vector3(sh_b.x - cur_pos.x, 0.0, sh_b.z - cur_pos.z)
+				if to_sh_b.length() > 1.3:
+					d["state_id"] = "seek_shelter_rain_move"
+					d["animation_clip"] = "fly_flap"
+					d["desired_velocity"] = _vec3_to_arr(to_sh_b.normalized() * 3.2)
+					d["move_target"] = _vec3_to_arr(sh_b)
+				else:
+					d["state_id"] = "seek_shelter_rain"
+					d["animation_clip"] = "huddle"
+					d["desired_velocity"] = [0.0, 0.0, 0.0]
+					d["signal_tag"] = "eaves_rain_shelter"
+			elif is_night_deep and is_diurnal_shelter_species(c):
+				d["state_id"] = "night_bed_down"
+				d["animation_clip"] = "sleep"
+				d["desired_velocity"] = [0.0, 0.0, 0.0]
+				d["signal_tag"] = "diurnal_roost_sleep"
+			elif prev_sc_a > 0.0 and next_sc_a <= 0.01:
+				c["flee_commit_dir"] = Vector3.ZERO
+
+		"insect_forage_swarm":
+			var is_ven_ins: bool = bool(c.get("is_venomous", false))
+			if not is_ven_ins or state_id != "nest_venom_defense":
+				var dp_i: float = Vector2(cur_pos.x - player_pos.x, cur_pos.z - player_pos.z).length()
+				var prev_sc_i: float = float(c.get("scatter_timer_s", 0.0))
+				if dp_i <= 5.0 and player_speed >= 2.2:
+					var away_i: Vector3 = _compute_hysteresis_flee_velocity(c, cur_pos, player_pos, home_pos, roam_r, 3.8, eff_dt)
+					d["state_id"] = "swarm_scatter"
+					d["animation_clip"] = "flock_dart"
+					d["desired_velocity"] = _vec3_to_arr(Vector3(away_i.x, 0.6, away_i.z))
+					d["next_scatter_timer_s"] = maxf(prev_sc_i, 2.4)
+					d["signal_tag"] = "swarm_scatter"
+				elif prev_sc_i > 0.0:
+					var next_sc_i: float = maxf(0.0, prev_sc_i - eff_dt)
+					d["next_scatter_timer_s"] = next_sc_i
+					if next_sc_i <= 1.2:
+						var to_h_i := home_pos - cur_pos
+						d["state_id"] = "swarm_regroup"
+						d["animation_clip"] = "flock_dart"
+						d["desired_velocity"] = _vec3_to_arr(to_h_i.normalized() * 2.4 if to_h_i.length_squared() > 0.04 else Vector3.ZERO)
+						d["signal_tag"] = "swarm_regrouping"
+					else:
+						var away_i2: Vector3 = _compute_hysteresis_flee_velocity(c, cur_pos, player_pos, home_pos, roam_r, 3.0, eff_dt)
+						d["state_id"] = "swarm_scatter"
+						d["animation_clip"] = "flock_dart"
+						d["desired_velocity"] = _vec3_to_arr(away_i2)
+
+		"pack_flank_hunt":
+			var hp_r_p: float = float(c.get("hp", 60.0)) / maxf(1.0, float(c.get("max_hp", 60.0)))
+			var feed_rem: float = float(c.get("feed_timer_s", 0.0))
+			if hp_r_p < 0.30:
+				var th_p: Vector3 = _vec3_from_variant(stim_payload["threat_pos"]) if (stim_payload.has("threat_pos") and stim_payload["threat_pos"] != null) else player_pos
+				var ret_v: Vector3 = _compute_hysteresis_flee_velocity(c, cur_pos, th_p, home_pos, roam_r, speed * 1.25, eff_dt)
+				d["state_id"] = "wounded_retreat"
+				d["animation_clip"] = "flee"
+				d["desired_velocity"] = _vec3_to_arr(ret_v)
+			else:
+				# 1) Feeding-at-kill recovery state (after downing prey or finding fresh carcass)
+				if feed_rem <= 0.0 and not _scratch_carcass_positions.is_empty():
+					for cp: Vector3 in _scratch_carcass_positions:
+						if Vector2(cp.x - cur_pos.x, cp.z - cur_pos.z).length_squared() <= 10.0 * 10.0:
+							c["feed_timer_s"] = 4.5
+							c["feed_target_pos"] = cp
+							feed_rem = 4.5
+							break
+				if feed_rem > 0.0:
+					var fp: Vector3 = c.get("feed_target_pos", cur_pos) as Vector3
+					var to_fp := Vector3(fp.x - cur_pos.x, 0.0, fp.z - cur_pos.z)
+					if to_fp.length() > 1.35:
+						d["state_id"] = "approach_kill"
+						d["animation_clip"] = "walk"
+						d["desired_velocity"] = _vec3_to_arr(to_fp.normalized() * speed * 0.65)
+						d["move_target"] = _vec3_to_arr(fp)
+						d["look_target"] = _vec3_to_arr(fp)
+					else:
+						c["hp"] = minf(float(c.get("max_hp", 60.0)), float(c.get("hp", 60.0)) + 4.0 * eff_dt)
+						c["energy01"] = minf(1.0, float(c.get("energy01", 0.7)) + 0.12 * eff_dt)
+						d["state_id"] = "feed_at_kill"
+						d["animation_clip"] = "corpse_feast"
+						d["desired_velocity"] = [0.0, 0.0, 0.0]
+						d["look_target"] = _vec3_to_arr(fp)
+						d["signal_tag"] = "feeding_recovery"
+				else:
+					# 2) Live Predator-Prey Food Web (stalk -> pack flank chase -> bear upright rear-and-swipe / kill -> feed!)
+					var hunt_detect_r: float = 34.0 if nocturnal_boost else 26.0
+					var best_prey_idx: int = -1
+					var best_prey_d2: float = hunt_detect_r * hunt_detect_r
+					for prey_i: int in _scratch_prey_indices:
+						var pr_rec: Dictionary = _creatures[prey_i]
+						var pr_node: Node3D = pr_rec.get("node", null) as Node3D
+						if pr_node == null or not is_instance_valid(pr_node):
+							continue
+						var pp_v: Vector3 = pr_rec.get("world_pos", pr_node.position) as Vector3
+						var d2: float = Vector2(pp_v.x - cur_pos.x, pp_v.z - cur_pos.z).length_squared()
+						if d2 < best_prey_d2:
+							best_prey_d2 = d2
+							best_prey_idx = prey_i
+
+					if best_prey_idx >= 0:
+						var prey_rec: Dictionary = _creatures[best_prey_idx]
+						var prey_p: Vector3 = prey_rec.get("world_pos", (prey_rec["node"] as Node3D).position) as Vector3
+						var d_prey: float = sqrt(best_prey_d2)
+						var to_prey := Vector3(prey_p.x - cur_pos.x, 0.0, prey_p.z - cur_pos.z)
+						var dir_prey: Vector3 = to_prey / maxf(d_prey, 0.001)
+						c["hunt_target_id"] = str(prey_rec.get("id", ""))
+						if d_prey > 11.0:
+							# Crouching stalk approach
+							var stalk_clip: String = "stalk_chase" if (_species_haystack(c).contains("panther") or _species_haystack(c).contains("leopard") or _species_haystack(c).contains("lion")) else "wolf_snarl_stalk"
+							d["state_id"] = "predator_stalk"
+							d["animation_clip"] = stalk_clip
+							d["desired_velocity"] = _vec3_to_arr(dir_prey * speed * 0.62)
+							d["move_target"] = _vec3_to_arr(prey_p)
+							d["look_target"] = _vec3_to_arr(prey_p)
+							d["signal_tag"] = "crouch_stalk_prey"
+						elif d_prey > 2.8:
+							# Coordinated pack-flank chase burst
+							var role_p: int = int(c.get("guild_role_index", 0))
+							var flank_ang: float = (float(role_p % 3) - 1.0) * 0.55
+							var ca_f: float = cos(flank_ang)
+							var sa_f: float = sin(flank_ang)
+							var flank_dir := Vector3(dir_prey.x * ca_f - dir_prey.z * sa_f, 0.0, dir_prey.x * sa_f + dir_prey.z * ca_f)
+							var chase_pt: Vector3 = prey_p - flank_dir * 1.4
+							var to_ch := Vector3(chase_pt.x - cur_pos.x, 0.0, chase_pt.z - cur_pos.z)
+							var ch_dir: Vector3 = to_ch.normalized() if to_ch.length_squared() > 0.04 else dir_prey
+							d["state_id"] = "pack_flank_chase"
+							d["animation_clip"] = "run"
+							d["desired_velocity"] = _vec3_to_arr(ch_dir * speed * 1.28)
+							d["move_target"] = _vec3_to_arr(chase_pt)
+							d["look_target"] = _vec3_to_arr(prey_p)
+							d["signal_tag"] = "pack_flank_burst"
+							# Alert prey herd when predator breaks cover
+							prey_rec["herd_alert_timer"] = maxf(float(prey_rec.get("herd_alert_timer", 0.0)), 2.5)
+							prey_rec["_last_threat_pos"] = cur_pos
+						else:
+							# Close strike: bears use upright rear-and-swipe telegraph; pack predators lunge-bite!
+							var atk_cd_p: float = maxf(0.0, float(c.get("attack_cooldown", 0.0)) - eff_dt)
+							c["attack_cooldown"] = atk_cd_p
+							if is_bear_species(c):
+								var tele_rem: float = maxf(0.0, float(c.get("bear_telegraph_s", 0.0)) - eff_dt)
+								c["bear_telegraph_s"] = tele_rem
+								if tele_rem > 0.0:
+									d["state_id"] = "bear_rear_telegraph"
+									d["animation_clip"] = "bear_rear_roar"
+									d["desired_velocity"] = [0.0, 0.0, 0.0]
+									d["look_target"] = _vec3_to_arr(prey_p)
+									d["signal_tag"] = "bear_upright_rear"
+								elif bool(c.get("bear_telegraph_pending", false)):
+									c["bear_telegraph_pending"] = false
+									c["attack_cooldown"] = 1.8
+									d["state_id"] = "bear_swipe_strike"
+									d["animation_clip"] = "bear_maul"
+									d["desired_velocity"] = _vec3_to_arr(dir_prey * speed * 0.45)
+									d["look_target"] = _vec3_to_arr(prey_p)
+									d["signal_tag"] = "bear_swipe"
+									_apply_predator_hunt_strike(c, prey_rec, prey_p)
+								elif atk_cd_p <= 0.0:
+									c["bear_telegraph_s"] = 0.45
+									c["bear_telegraph_pending"] = true
+									d["state_id"] = "bear_rear_telegraph"
+									d["animation_clip"] = "bear_rear_roar"
+									d["desired_velocity"] = [0.0, 0.0, 0.0]
+									d["look_target"] = _vec3_to_arr(prey_p)
+									d["signal_tag"] = "bear_upright_rear"
+								else:
+									d["state_id"] = "predator_stalk"
+									d["animation_clip"] = "prowl"
+									d["desired_velocity"] = [0.0, 0.0, 0.0]
+									d["look_target"] = _vec3_to_arr(prey_p)
+							else:
+								d["state_id"] = "predator_strike"
+								d["animation_clip"] = "attack"
+								d["desired_velocity"] = _vec3_to_arr(dir_prey * speed * 0.50)
+								d["look_target"] = _vec3_to_arr(prey_p)
+								d["signal_tag"] = "predator_catch"
+								if atk_cd_p <= 0.0:
+									c["attack_cooldown"] = 1.4
+									_apply_predator_hunt_strike(c, prey_rec, prey_p)
+					elif state_id == "pack_patrol" and nocturnal_boost:
+						# Widen nocturnal territorial patrol range & velocity
+						var pat_a: float = float(tick_val) * 0.03 + float(seed_v) * 0.2
+						var pat_r: float = minf(roam_r * 0.65, 11.0)
+						var pat_pt := home_pos + Vector3(cos(pat_a) * pat_r, 0.0, sin(pat_a) * pat_r)
+						var to_pat := Vector3(pat_pt.x - cur_pos.x, 0.0, pat_pt.z - cur_pos.z)
+						d["move_target"] = _vec3_to_arr(pat_pt)
+						d["desired_velocity"] = _vec3_to_arr(to_pat.normalized() * speed * 0.82 if to_pat.length_squared() > 0.25 else Vector3.ZERO)
+						d["signal_tag"] = "nocturnal_patrol_surge"
+
+		"dog_companion_life":
+			if state_id == "treasure_point":
+				var pt_t: float = float(c.get("_treasure_point_time_s", 0.0)) + eff_dt
+				c["_treasure_point_time_s"] = pt_t
+				# Keep sniff_treasure for the initial 1.8s (preserving Phase A sniff checks), then dig treasure marker!
+				if pt_t >= 1.80:
+					d["state_id"] = "treasure_dig"
+					d["animation_clip"] = "dig"
+					d["desired_velocity"] = [0.0, 0.0, 0.0]
+					d["signal_tag"] = "treasure_digging"
+					d["vfx_event"] = "treasure_dig"
+			else:
+				c["_treasure_point_time_s"] = 0.0
+				var dog_owner_d: float = Vector2(player_pos.x - cur_pos.x, player_pos.z - cur_pos.z).length()
+				if is_raining and player_speed < 0.4 and (state_id in ["companion_idle", "happy_circle"] or (state_id == "follow_owner" and dog_owner_d <= 14.0)):
+					var sh_d: Vector3 = _resolve_shelter_position(c, shelter_nodes_raw)
+					var to_sh_d := Vector3(sh_d.x - cur_pos.x, 0.0, sh_d.z - cur_pos.z)
+					if to_sh_d.length() > 1.3:
+						d["state_id"] = "seek_shelter_rain_move"
+						d["animation_clip"] = "trot"
+						d["desired_velocity"] = _vec3_to_arr(to_sh_d.normalized() * speed * 0.85)
+						d["move_target"] = _vec3_to_arr(sh_d)
+					else:
+						d["state_id"] = "seek_shelter_rain"
+						d["animation_clip"] = "huddle"
+						d["desired_velocity"] = [0.0, 0.0, 0.0]
+				elif is_night_deep and player_speed < 0.4 and (state_id in ["companion_idle", "happy_circle"] or (state_id == "follow_owner" and dog_owner_d <= 14.0)):
+					d["state_id"] = "night_bed_down"
+					d["animation_clip"] = "sleep"
+					d["desired_velocity"] = [0.0, 0.0, 0.0]
+					d["signal_tag"] = "domestic_night_bed"
+
+		"cat_playful_stalk":
+			if state_id != "avoid_water" and state_id != "playful_stalk" and state_id != "playful_pounce":
+				# Auto-detect nearby live small critters (insects, small birds, rabbits) in open world!
+				if not is_raining and not is_night_deep:
+					var best_cr_d2: float = 10.0 * 10.0
+					var best_cr_p: Vector3 = Vector3.ZERO
+					var found_cr: bool = false
+					for cr_i: int in _scratch_critter_indices:
+						var cr_rec: Dictionary = _creatures[cr_i]
+						var cr_node: Node3D = cr_rec.get("node", null) as Node3D
+						if cr_node == null or not is_instance_valid(cr_node):
+							continue
+						var cp_v: Vector3 = cr_rec.get("world_pos", cr_node.position) as Vector3
+						var d2: float = Vector2(cp_v.x - cur_pos.x, cp_v.z - cur_pos.z).length_squared()
+						if d2 < best_cr_d2:
+							best_cr_d2 = d2
+							best_cr_p = cp_v
+							found_cr = true
+					if found_cr:
+						var dc_cr: float = sqrt(best_cr_d2)
+						var dir_cr := Vector3(best_cr_p.x - cur_pos.x, 0.0, best_cr_p.z - cur_pos.z).normalized() if dc_cr > 0.05 else Vector3.FORWARD
+						if dc_cr <= 2.4:
+							d["state_id"] = "playful_pounce"
+							d["animation_clip"] = "attack_pounce"
+							d["desired_velocity"] = _vec3_to_arr(dir_cr * 4.2)
+							d["move_target"] = _vec3_to_arr(best_cr_p)
+							d["look_target"] = _vec3_to_arr(best_cr_p)
+							d["signal_tag"] = "pounce_critter"
+						else:
+							d["state_id"] = "playful_stalk"
+							d["animation_clip"] = "stalk_chase"
+							d["desired_velocity"] = _vec3_to_arr(dir_cr * 1.45)
+							d["move_target"] = _vec3_to_arr(best_cr_p)
+							d["look_target"] = _vec3_to_arr(best_cr_p)
+							d["signal_tag"] = "stalk_critter"
+				elif is_raining and state_id in ["cat_prowl", "seek_sun_ledge", "groom_stretch", "sunbathe"]:
+					var sh_c: Vector3 = _resolve_shelter_position(c, shelter_nodes_raw)
+					var to_sh_c := Vector3(sh_c.x - cur_pos.x, 0.0, sh_c.z - cur_pos.z)
+					if to_sh_c.length() > 1.3:
+						d["state_id"] = "seek_dry_shelter"
+						d["animation_clip"] = "trot"
+						d["desired_velocity"] = _vec3_to_arr(to_sh_c.normalized() * 2.8)
+						d["move_target"] = _vec3_to_arr(sh_c)
+					else:
+						d["state_id"] = "seek_shelter_rain"
+						d["animation_clip"] = "groom_stretch"
+						d["desired_velocity"] = [0.0, 0.0, 0.0]
+				elif is_night_deep and not is_predator_species(c) and state_id in ["cat_prowl", "groom_stretch", "sunbathe"]:
+					d["state_id"] = "night_bed_down"
+					d["animation_clip"] = "sleep"
+					d["desired_velocity"] = [0.0, 0.0, 0.0]
+					d["signal_tag"] = "domestic_night_bed"
+
+		"amphibian_chorus_ambush":
+			if state_id in ["shoreline_rest", "shoreline_chorus"]:
+				# Auto-detect live nearby insect actors for open-world tongue-lash ambush!
+				var best_in_d2: float = 4.0 * 4.0
+				var best_in_p: Vector3 = Vector3.ZERO
+				var found_in: bool = false
+				for in_i: int in _scratch_insect_indices:
+					var in_rec: Dictionary = _creatures[in_i]
+					var in_node: Node3D = in_rec.get("node", null) as Node3D
+					if in_node == null or not is_instance_valid(in_node):
+						continue
+					var ip_v: Vector3 = in_rec.get("world_pos", in_node.position) as Vector3
+					var d2: float = Vector2(ip_v.x - cur_pos.x, ip_v.z - cur_pos.z).length_squared()
+					if d2 < best_in_d2:
+						best_in_d2 = d2
+						best_in_p = ip_v
+						found_in = true
+				if found_in:
+					var d_in: float = sqrt(best_in_d2)
+					d["look_target"] = _vec3_to_arr(best_in_p)
+					if d_in <= 2.4:
+						d["state_id"] = "amphibian_strike"
+						d["animation_clip"] = "tongue_lash"
+						d["desired_velocity"] = [0.0, 0.0, 0.0]
+						d["signal_tag"] = "tongue_strike_insect"
+					else:
+						d["state_id"] = "motionless_stalk"
+						d["animation_clip"] = "idle"
+						d["desired_velocity"] = [0.0, 0.0, 0.0]
+
+		"spider_web_ambush":
+			if state_id == "web_ambush_wait" and bool(c.get("has_web_anchor", false)):
+				# Also detect live nearby prey/critters entering the spider's silk ambush radius!
+				var best_sp_d2: float = 7.5 * 7.5
+				var best_sp_rec: Dictionary = {}
+				var best_sp_p: Vector3 = Vector3.ZERO
+				for prey_i: int in _scratch_prey_indices:
+					var pr_r: Dictionary = _creatures[prey_i]
+					var pr_n: Node3D = pr_r.get("node", null) as Node3D
+					if pr_n == null or not is_instance_valid(pr_n):
+						continue
+					var pp_s: Vector3 = pr_r.get("world_pos", pr_n.position) as Vector3
+					var d2: float = Vector2(pp_s.x - cur_pos.x, pp_s.z - cur_pos.z).length_squared()
+					if d2 < best_sp_d2:
+						best_sp_d2 = d2
+						best_sp_rec = pr_r
+						best_sp_p = pp_s
+				if not best_sp_rec.is_empty():
+					var d_sp: float = sqrt(best_sp_d2)
+					var dir_sp := Vector3(best_sp_p.x - cur_pos.x, 0.0, best_sp_p.z - cur_pos.z).normalized() if d_sp > 0.05 else Vector3.FORWARD
+					d["move_target"] = _vec3_to_arr(best_sp_p)
+					d["look_target"] = _vec3_to_arr(best_sp_p)
+					if d_sp > 2.6:
+						d["state_id"] = "silk_snare"
+						d["animation_clip"] = "silk_shoot"
+						d["vfx_event"] = "silk_shoot"
+						d["desired_velocity"] = _vec3_to_arr(dir_sp * 1.6)
+						d["signal_tag"] = "silk_snared"
+						c["_snare_target_ref"] = best_sp_rec
+					else:
+						d["state_id"] = "venom_strike"
+						d["animation_clip"] = "venom_sting"
+						d["vfx_event"] = "venom_sting"
+						d["desired_velocity"] = _vec3_to_arr(dir_sp * 2.6)
+						d["signal_tag"] = "venom_strike"
+
+
+func _apply_predator_hunt_strike(predator_rec: Dictionary, prey_rec: Dictionary, prey_pos: Vector3) -> void:
+	if not bool(prey_rec.get("alive", true)):
+		return
+	var dmg: float = maxf(18.0, float(predator_rec.get("atk", 26.0)))
+	var rem_hp: float = maxf(0.0, float(prey_rec.get("hp", 40.0)) - dmg)
+	prey_rec["hp"] = rem_hp
+	if rem_hp <= 0.0:
+		_kill_creature(prey_rec)
+		predator_rec["feed_timer_s"] = 5.0
+		predator_rec["feed_target_pos"] = prey_pos
+		predator_rec["kills_count"] = int(predator_rec.get("kills_count", 0)) + 1
 
 
 func _classify_habit_from_primitive(prim: String) -> String:
@@ -5226,6 +6388,16 @@ func classify_creature_ecology_guild(c: Dictionary) -> String:
 		return explicit
 
 	var species_key: String = str(c.get("species_id", c.get("family_id", c.get("entry_id", "")))).strip_edges()
+	var hay_g: String = _species_haystack(c)
+	if hay_g.contains("bear") or hay_g.contains("mossback") or hay_g.contains("owlbear"):
+		c["ecology_guild"] = "pack_flank_hunt"
+		return "pack_flank_hunt"
+	if (hay_g.contains("panther") or hay_g.contains("tiger") or hay_g.contains("cougar")) and str(c.get("disposition", "")).to_lower() == "hostile":
+		c["ecology_guild"] = "pack_flank_hunt"
+		return "pack_flank_hunt"
+	if hay_g.contains("bat") or hay_g.contains("giantbat"):
+		c["ecology_guild"] = "avian_flock_perch"
+		return "avian_flock_perch"
 	var tags: Array[String] = []
 	var raw_tags: Variant = c.get("tags", null)
 	if raw_tags is Array:
@@ -5526,11 +6698,21 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 	var dt: float = clampf(delta, 0.001, 0.25)
 	_guild_tick_seq += 1
 	var called_from_step_visuals: bool = bool(stimuli.get("_called_from_step_visuals", false))
+	var visual_pass_filter: bool = bool(stimuli.get("_visual_pass_filter", false))
 	var filter_ids: Array = stimuli.get("actor_ids", []) as Array if stimuli.get("actor_ids", null) is Array else []
 	var stim_player_pos: Vector3 = _vec3_from_variant(stimuli.get("player_pos", Vector3(100.0, 0.0, 100.0)))
+	var day_phase01: float = clampf(float(stimuli.get("day_phase01", _last_sim_hour / 24.0)), 0.0, 1.0)
+	var sim_hour: float = fposmod(float(stimuli.get("hour", day_phase01 * 24.0)), 24.0)
+	var is_raining: bool = bool(stimuli.get("is_raining", false))
+	var is_night_deep: bool = sim_hour < 5.5 or sim_hour >= 21.0
+	var is_nocturnal_window: bool = sim_hour < 6.0 or sim_hour >= 19.0
+	var ambient_light: float = clampf(float(stimuli.get("ambient_light", _resolve_ambient_light({"hour": sim_hour}))), 0.0, 1.0)
 
-	var guild_counts: Dictionary = {}
-	var eligible: Array[Dictionary] = []
+	if not called_from_step_visuals and not _creatures.is_empty():
+		_rebuild_ecology_spatial_scratch(sim_hour, is_raining)
+
+	_scratch_guild_counts.clear()
+	_scratch_guild_eligible.clear()
 	for c: Dictionary in _creatures:
 		if not bool(c.get("alive", true)):
 			continue
@@ -5545,6 +6727,8 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 		if c_node == null or not is_instance_valid(c_node):
 			continue
 		if called_from_step_visuals:
+			if visual_pass_filter and not _scratch_guild_driven_ids.has(cid):
+				continue
 			if not bool(c.get("_ai_stepped_this_frame", true)):
 				continue
 			if bool(c.get("in_combat", false)) or float(c.get("camp_order_ttl_s", 0.0)) > 0.0:
@@ -5555,10 +6739,10 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 				if dp_xz <= atk_r:
 					continue
 		var guild_id: String = classify_creature_ecology_guild(c)
-		guild_counts[guild_id] = int(guild_counts.get(guild_id, 0)) + 1
-		eligible.append(c)
+		_scratch_guild_counts[guild_id] = int(_scratch_guild_counts.get(guild_id, 0)) + 1
+		_scratch_guild_eligible.append(c)
 
-	if eligible.is_empty():
+	if _scratch_guild_eligible.is_empty():
 		return {
 			"ok": true,
 			"tick": int(stimuli.get("tick", _guild_tick_seq)),
@@ -5569,25 +6753,26 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 			"web_anchors_requested": 0,
 		}
 
-	var guild_role_cursor: Dictionary = {}
-	var actors_payload: Array = []
-	var actor_map: Dictionary = {}
-	for c: Dictionary in eligible:
+	_scratch_guild_role_cursor.clear()
+	_scratch_guild_actors_payload.clear()
+	_scratch_guild_actor_map.clear()
+	for c: Dictionary in _scratch_guild_eligible:
 		var cid: String = str(c.get("id", ""))
 		var g_id: String = str(c.get("ecology_guild", classify_creature_ecology_guild(c)))
-		var role_idx: int = int(c.get("guild_role_index", guild_role_cursor.get(g_id, 0)))
-		guild_role_cursor[g_id] = int(guild_role_cursor.get(g_id, 0)) + 1
+		var role_idx: int = int(c.get("guild_role_index", _scratch_guild_role_cursor.get(g_id, 0)))
+		c["guild_role_index"] = role_idx
+		_scratch_guild_role_cursor[g_id] = int(_scratch_guild_role_cursor.get(g_id, 0)) + 1
 		var c_node: Node3D = c["node"] as Node3D
 		var pos_v: Vector3 = c.get("world_pos", c_node.position) as Vector3
 		var home_v: Vector3 = c.get("home_pos", c.get("home", pos_v)) as Vector3
 		if not c.has("home_pos"):
 			c["home_pos"] = home_v
-		var vel_v: Vector3 = c.get("guild_velocity", Vector3.ZERO) as Vector3
+		var vel_v: Vector3 = c.get("actual_velocity", c.get("guild_velocity", Vector3.ZERO)) as Vector3
 		var max_hp: float = maxf(1.0, float(c.get("max_hp", 60.0)))
 		var hp_r: float = clampf(float(c.get("hp", max_hp)) / max_hp, 0.0, 1.0)
-		var fam_l: String = ("%s %s %s" % [str(c.get("family_id", "")), str(c.get("species_id", "")), str(c.get("entry_id", ""))]).to_lower()
+		var fam_l: String = _species_haystack(c)
 		var is_ven: bool = bool(c.get("is_venomous", fam_l.contains("venom") or fam_l.contains("poison") or fam_l.contains("wasp") or fam_l.contains("scorpion") or fam_l.contains("hornet") or fam_l.contains("spider")))
-		actors_payload.append({
+		_scratch_guild_actors_payload.append({
 			"id": cid,
 			"guild": g_id,
 			"pos": _vec3_to_arr(pos_v),
@@ -5598,33 +6783,36 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 			"has_web_anchor": bool(c.get("has_web_anchor", false)),
 			"scatter_timer_s": maxf(0.0, float(c.get("scatter_timer_s", 0.0))),
 			"role_index": role_idx,
-			"pack_size": maxi(1, int(guild_counts.get(g_id, 1))),
+			"pack_size": maxi(1, int(_scratch_guild_counts.get(g_id, 1))),
 			"is_venomous": is_ven,
 		})
-		actor_map[cid] = c
+		_scratch_guild_actor_map[cid] = c
 
 	var tick_val: int = int(stimuli.get("tick", _guild_tick_seq))
-	var stim_payload: Dictionary = {
-		"tick": tick_val,
-		"dt_sec": dt,
-		"day_phase01": clampf(float(stimuli.get("day_phase01", 0.5)), 0.0, 1.0),
-		"is_raining": bool(stimuli.get("is_raining", false)),
-		"player_pos": _vec3_to_arr(_vec3_from_variant(stimuli.get("player_pos", Vector3(100.0, 0.0, 100.0)))),
-		"player_speed": maxf(0.0, float(stimuli.get("player_speed", 0.0))),
-		"player_splashing": bool(stimuli.get("player_splashing", false)),
-		"treasure_nodes": _vec3_list_to_arr(stimuli.get("treasure_nodes", [])),
-		"moving_chase_targets": _vec3_list_to_arr(stimuli.get("moving_chase_targets", [])),
-		"flower_or_perch_nodes": _vec3_list_to_arr(stimuli.get("flower_or_perch_nodes", [])),
-		"threat_level01": clampf(float(stimuli.get("threat_level01", 0.0)), 0.0, 1.0),
-	}
+	_scratch_guild_stim_payload.clear()
+	_scratch_guild_stim_payload["tick"] = tick_val
+	_scratch_guild_stim_payload["dt_sec"] = dt
+	_scratch_guild_stim_payload["day_phase01"] = day_phase01
+	_scratch_guild_stim_payload["is_raining"] = is_raining
+	_scratch_guild_stim_payload["player_pos"] = _vec3_to_arr(stim_player_pos)
+	_scratch_guild_stim_payload["player_speed"] = maxf(0.0, float(stimuli.get("player_speed", 0.0)))
+	_scratch_guild_stim_payload["player_splashing"] = bool(stimuli.get("player_splashing", false))
+	_scratch_guild_stim_payload["treasure_nodes"] = _vec3_list_to_arr(stimuli.get("treasure_nodes", []))
+	_scratch_guild_stim_payload["moving_chase_targets"] = _vec3_list_to_arr(stimuli.get("moving_chase_targets", []))
+	_scratch_guild_stim_payload["flower_or_perch_nodes"] = _vec3_list_to_arr(stimuli.get("flower_or_perch_nodes", []))
+	_scratch_guild_stim_payload["threat_level01"] = clampf(float(stimuli.get("threat_level01", 0.0)), 0.0, 1.0)
+	if stimuli.has("shelter_nodes") and stimuli["shelter_nodes"] != null:
+		_scratch_guild_stim_payload["shelter_nodes"] = stimuli["shelter_nodes"]
+	if stimuli.has("force_herd_drink"):
+		_scratch_guild_stim_payload["force_herd_drink"] = bool(stimuli["force_herd_drink"])
 	if stimuli.has("nearby_fire_pos") and stimuli["nearby_fire_pos"] != null:
-		stim_payload["nearby_fire_pos"] = _vec3_to_arr(_vec3_from_variant(stimuli["nearby_fire_pos"]))
+		_scratch_guild_stim_payload["nearby_fire_pos"] = _vec3_to_arr(_vec3_from_variant(stimuli["nearby_fire_pos"]))
 	if stimuli.has("nearby_water_pos") and stimuli["nearby_water_pos"] != null:
-		stim_payload["nearby_water_pos"] = _vec3_to_arr(_vec3_from_variant(stimuli["nearby_water_pos"]))
+		_scratch_guild_stim_payload["nearby_water_pos"] = _vec3_to_arr(_vec3_from_variant(stimuli["nearby_water_pos"]))
 	if stimuli.has("threat_pos") and stimuli["threat_pos"] != null:
-		stim_payload["threat_pos"] = _vec3_to_arr(_vec3_from_variant(stimuli["threat_pos"]))
+		_scratch_guild_stim_payload["threat_pos"] = _vec3_to_arr(_vec3_from_variant(stimuli["threat_pos"]))
 	if stimuli.has("insect_prey_pos") and stimuli["insect_prey_pos"] != null:
-		stim_payload["insect_prey_pos"] = _vec3_to_arr(_vec3_from_variant(stimuli["insect_prey_pos"]))
+		_scratch_guild_stim_payload["insect_prey_pos"] = _vec3_to_arr(_vec3_from_variant(stimuli["insect_prey_pos"]))
 
 	var report: Dictionary = {}
 	var backend: String = "gdscript_fallback"
@@ -5632,8 +6820,8 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 	if agent != null and agent.has_method("step_living_ecosystem_guilds_json"):
 		var raw_reply: String = str(agent.call(
 			"step_living_ecosystem_guilds_json",
-			JSON.stringify(actors_payload),
-			JSON.stringify(stim_payload)
+			JSON.stringify(_scratch_guild_actors_payload),
+			JSON.stringify(_scratch_guild_stim_payload)
 		))
 		var parsed: Variant = JSON.parse_string(raw_reply)
 		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
@@ -5641,21 +6829,28 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 			backend = "SeedNpcAgentNode"
 
 	if report.is_empty():
-		report = _step_living_ecosystem_guilds_gdscript_fallback(actors_payload, stim_payload)
+		report = _step_living_ecosystem_guilds_gdscript_fallback(_scratch_guild_actors_payload, _scratch_guild_stim_payload)
 
 	var directives_raw: Variant = report.get("directives", [])
 	var directives: Array = directives_raw as Array if directives_raw is Array else []
+	var active_scatter_total: int = int(report.get("active_scatter_count", 0))
 	for d_v: Variant in directives:
 		if not (d_v is Dictionary):
 			continue
 		var d: Dictionary = d_v as Dictionary
 		var aid: String = str(d.get("actor_id", ""))
-		if not actor_map.has(aid):
+		if not _scratch_guild_actor_map.has(aid):
 			continue
-		var c: Dictionary = actor_map[aid] as Dictionary
+		var c: Dictionary = _scratch_guild_actor_map[aid] as Dictionary
 		var c_node: Node3D = c.get("node", null) as Node3D
 		if c_node == null or not is_instance_valid(c_node):
 			continue
+		var eff_dt: float = float(c.get("_last_step_dt", dt)) if called_from_step_visuals else dt
+
+		# Enrich directive with live open-world predator-prey food-web, herd drift/drink/alert,
+		# scatter-regroup, nocturnal activity shift, rain sheltering, and spider/frog/pet interactions!
+		_enrich_guild_directive_for_living_world(c, d, _scratch_guild_stim_payload, eff_dt, sim_hour, is_raining, is_night_deep, is_nocturnal_window)
+
 		var guild_id: String = str(d.get("guild", c.get("ecology_guild", "herd_graze_sentinel")))
 		var state_id: String = str(d.get("state_id", "idle"))
 		var desired_clip: String = str(d.get("animation_clip", "idle"))
@@ -5663,61 +6858,39 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 		var move_tgt: Vector3 = _vec3_from_variant(d.get("move_target", c_node.position))
 		var look_raw: Variant = d.get("look_target", null)
 		var look_tgt: Vector3 = _vec3_from_variant(look_raw) if look_raw != null else move_tgt
+		var is_flee_dir: bool = (
+			state_id in ["herd_escape", "splash_scatter", "startle_flush", "swarm_scatter", "wounded_retreat", "splash_dive_escape", "avoid_water"]
+			or desired_clip in ["stotting_flee", "flee", "flee_panic"]
+		)
+		if is_flee_dir and float(d.get("next_scatter_timer_s", 0.0)) > 0.0:
+			active_scatter_total = maxi(active_scatter_total, 1)
 
-		# Smooth steering velocity & facing orientation
-		var prev_vel: Vector3 = c.get("guild_velocity", Vector3.ZERO) as Vector3
-		var smooth_vel: Vector3 = prev_vel.lerp(desired_vel, clampf(dt * 8.0, 0.0, 1.0))
-		c["guild_velocity"] = smooth_vel
-		var cur_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
-		var home_pos: Vector3 = c.get("home_pos", cur_pos) as Vector3
-		var roam_r: float = float(c.get("roam_radius", 16.0))
-		var next_pos: Vector3 = cur_pos + smooth_vel * dt
-		var off_xz := Vector2(next_pos.x - home_pos.x, next_pos.z - home_pos.z)
-		var max_leash: float = maxf(roam_r * 2.4, 24.0)
-		if guild_id != "dog_companion_life" and off_xz.length() > max_leash:
-			off_xz = off_xz.normalized() * max_leash
-			next_pos.x = home_pos.x + off_xz.x
-			next_pos.z = home_pos.z + off_xz.y
-		var dom_g: String = resolve_creature_habitat_domain(c)
-		if dom_g == "air" or guild_id == "avian_flock_perch":
-			if has_ground_sampler():
-				var gy_a: float = sample_ground_y(next_pos.x, next_pos.z, home_pos.y, true)
-				if state_id == "perch_peck":
-					next_pos.y = gy_a + 0.15
-				else:
-					var alt_a: float = float(c.get("flight_altitude_m", get_ecology_tuning().get("default_flight_altitude_m", 4.2)))
-					next_pos.y = maxf(next_pos.y, gy_a + 0.5) if absf(smooth_vel.y) >= 0.05 else (gy_a + alt_a)
-		elif dom_g == "water" or guild_id == "fish_school_flock":
-			if has_ground_sampler() or water_surface_sampler.is_valid():
-				var bed_y: float = sample_ground_y(next_pos.x, next_pos.z, home_pos.y - 2.0, true)
-				var surf_y: float = sample_water_surface_y(next_pos.x, next_pos.z, float(get_ecology_tuning().get("default_water_surface_y_m", 0.0)))
-				var min_y: float = bed_y + 0.25
-				var max_y: float = surf_y - 0.25
-				next_pos.y = clampf(next_pos.y, min_y, max_y) if min_y <= max_y else max_y
-		else:
-			next_pos.y = sample_ground_y(next_pos.x, next_pos.z, home_pos.y, has_ground_sampler())
-		c["world_pos"] = next_pos
-		c_node.position = next_pos
-
-		_guild_step_counts[guild_id] = int(_guild_step_counts.get(guild_id, 0)) + 1
-
-		var face_vec: Vector3 = Vector3(smooth_vel.x, 0.0, smooth_vel.z)
-		if face_vec.length_squared() < 0.04:
-			face_vec = Vector3(look_tgt.x - next_pos.x, 0.0, look_tgt.z - next_pos.z)
-		if face_vec.length_squared() > 1e-4:
-			var target_yaw: float = atan2(face_vec.x, face_vec.z)
-			c_node.rotation.y = lerp_angle(c_node.rotation.y, target_yaw, clampf(dt * 7.5, 0.0, 1.0))
-		c["facing_yaw"] = c_node.rotation.y
-
-		c["scatter_timer_s"] = maxf(0.0, float(d.get("next_scatter_timer_s", 0.0)))
 		c["guild_state_id"] = state_id
 		c["guild_signal_tag"] = str(d.get("signal_tag", "")) if d.get("signal_tag", null) != null else ""
 		c["guild_cohesion01"] = float(d.get("cohesion_metric01", 1.0))
+		c["scatter_timer_s"] = maxf(0.0, float(d.get("next_scatter_timer_s", 0.0)))
+		c["_cached_guild_vel"] = desired_vel
+		c["_cached_guild_look"] = look_tgt
+		c["_cached_guild_flee"] = is_flee_dir
+		c["_cached_guild_id"] = guild_id
 		c_node.set_meta("ecology_guild", guild_id)
 		c_node.set_meta("guild_state_id", state_id)
 
-		# Clade-dignity gated live CreatureAnimator playback (zero spastic jitter)
-		var cue: Dictionary = resolve_emergent_animator_cue(c, desired_clip)
+		# Smooth anti-jitter velocity ramp, bounded turn rate, leash arc & speed-coupled animator!
+		_apply_smooth_kinematics_step(c, c_node, desired_vel, look_tgt, eff_dt, is_flee_dir, guild_id != "dog_companion_life")
+		var next_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
+		var next_yaw: float = float(c.get("facing_yaw", c_node.rotation.y))
+
+		_guild_step_counts[guild_id] = int(_guild_step_counts.get(guild_id, 0)) + 1
+
+		# Clade-dignity gated live CreatureAnimator playback (strictly ONCE per frame, zero phase resets!)
+		var cue: Dictionary
+		if str(c.get("_cached_cue_clip", "")) == desired_clip and c.get("_cached_cue_dict", null) is Dictionary:
+			cue = c["_cached_cue_dict"] as Dictionary
+		else:
+			cue = resolve_emergent_animator_cue(c, desired_clip)
+			c["_cached_cue_clip"] = desired_clip
+			c["_cached_cue_dict"] = cue
 		var safe_prim: String = str(cue.get("primitive", desired_clip))
 		var safe_habit: String = str(cue.get("habit", _classify_habit_from_primitive(safe_prim)))
 		c["ecology_habit"] = safe_habit
@@ -5726,7 +6899,8 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 		var anim: CreatureAnimator = c.get("animator", null) as CreatureAnimator
 		if anim != null and is_instance_valid(anim):
 			var prev_prim: String = str(c.get("active_primitive", "idle"))
-			if safe_prim != prev_prim:
+			var prim_changed: bool = (safe_prim != prev_prim)
+			if prim_changed:
 				c["active_primitive"] = safe_prim
 				anim.transition_to_cue({
 					"primitive": safe_prim,
@@ -5736,10 +6910,36 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 					"variant_seed": int(c.get("seed", 1)),
 				}, 0.16)
 			anim.set("_base_root_pos", next_pos)
-			anim.set("_base_root_rot", Vector3(0.0, c_node.rotation.y, 0.0))
-			if not called_from_step_visuals:
-				anim.step_animation(dt)
-				_harvest_animator_vfx_events(c, anim, next_pos, c_node.rotation.y)
+			anim.set("_base_root_rot", Vector3(0.0, next_yaw, 0.0))
+
+			var should_step_anim: bool = true
+			var c_anim_dt: float = minf(eff_dt, 0.1)
+			if called_from_step_visuals:
+				var ai_band_g: int = int(c.get("_last_ai_band", 0))
+				var dist_3d_g: float = float(c.get("_last_dist_3d", 0.0))
+				if ai_band_g == 2 and not prim_changed and bool(c.get("_anim_stepped_once", false)):
+					should_step_anim = false
+				elif ai_band_g == 0 and not prim_changed and dist_3d_g > DISTANT_ANIM_THROTTLE_DIST_M and bool(c.get("_anim_stepped_once", false)):
+					var g_accum: float = float(c.get("_anim_accum", 0.0)) + eff_dt
+					var g_int: float = VERY_FAR_ANIM_STEP_INTERVAL_S if dist_3d_g > VERY_FAR_ANIM_DIST_M else DISTANT_ANIM_STEP_INTERVAL_S
+					if g_accum < g_int:
+						c["_anim_accum"] = g_accum
+						should_step_anim = false
+					else:
+						c["_anim_accum"] = 0.0
+						c_anim_dt = minf(g_accum, 0.1)
+				else:
+					c["_anim_accum"] = 0.0
+			if should_step_anim:
+				c["_anim_stepped_once"] = true
+				var g_alert: float = 0.88 if is_flee_dir or state_id in ["predator_stalk", "pack_flank_chase", "bear_rear_telegraph", "bear_swipe_strike", "silk_snare", "venom_strike", "alert_bark"] else (0.14 if state_id == "night_bed_down" else 0.32)
+				anim.set_creature_context(str(c.get("family_id", "wolf")), ambient_light, g_alert)
+				anim.step_animation(c_anim_dt)
+				_harvest_animator_vfx_events(c, anim, next_pos, next_yaw)
+				if called_from_step_visuals and int(c.get("_last_ai_band", 0)) == 0:
+					var eye_st_g: Dictionary = anim.get_eye_state()
+					c["last_eye_state"] = eye_st_g
+					_sync_eye_materials(c, eye_st_g, ambient_light, bool(c.get("nocturnal_boost_active", false)))
 
 		# Spider Web-Trap Placement
 		var web_raw: Variant = d.get("spawn_web_anchor", null)
@@ -5748,6 +6948,13 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 			_spawn_spider_web_anchor(aid, anchor_v)
 			c["has_web_anchor"] = true
 
+		# Spider Silk-Lunge & Web-Snare Status Trigger
+		if guild_id == "spider_web_ambush" and (state_id == "silk_snare" or desired_clip == "silk_shoot"):
+			var snare_tgt_v: Variant = c.get("_snare_target_ref", null)
+			var snare_tgt: Dictionary = snare_tgt_v as Dictionary if snare_tgt_v is Dictionary else {}
+			c.erase("_snare_target_ref")
+			_trigger_spider_web_snare(c, next_pos, look_tgt, snare_tgt)
+
 		# VFX Hook Emission
 		var vfx_raw: Variant = d.get("vfx_event", null)
 		if vfx_raw != null:
@@ -5755,12 +6962,64 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 			if not vfx_name.is_empty():
 				var dir_v: Vector3 = look_tgt - next_pos
 				if dir_v.length_squared() < 1e-4:
-					dir_v = Vector3(sin(c_node.rotation.y), 0.0, cos(c_node.rotation.y))
+					dir_v = Vector3(sin(next_yaw), 0.0, cos(next_yaw))
 				_emit_guild_vfx_event(aid, guild_id, vfx_name, next_pos, dir_v, look_tgt, 1.0)
 
 	report["ok"] = true
 	report["backend"] = backend
+	report["active_scatter_count"] = active_scatter_total
 	return report
+
+
+func _step_cached_guild_kinematics_pass(dt: float, ambient_light: float) -> void:
+	# Zero-GC, zero-FFI 60 Hz smooth kinematic + CreatureAnimator interpolation pass
+	# between 15 Hz Rust/GDScript guild planner evaluations (keeps RTX 4060 budget well under 2.0 ms).
+	for c: Dictionary in _creatures:
+		if not bool(c.get("alive", true)):
+			continue
+		var cid: String = str(c.get("id", ""))
+		if not _scratch_guild_driven_ids.has(cid):
+			continue
+		var c_node: Node3D = c.get("node", null) as Node3D
+		if c_node == null or not is_instance_valid(c_node):
+			continue
+		var eff_dt: float = float(c.get("_last_step_dt", dt))
+		var desired_vel: Vector3 = c.get("_cached_guild_vel", Vector3.ZERO) as Vector3
+		var look_tgt: Vector3 = c.get("_cached_guild_look", c_node.position) as Vector3
+		var is_flee_dir: bool = bool(c.get("_cached_guild_flee", false))
+		var guild_id: String = str(c.get("_cached_guild_id", c.get("ecology_guild", "")))
+		_apply_smooth_kinematics_step(c, c_node, desired_vel, look_tgt, eff_dt, is_flee_dir, guild_id != "dog_companion_life")
+		var next_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
+		var next_yaw: float = float(c.get("facing_yaw", c_node.rotation.y))
+
+		var anim: CreatureAnimator = c.get("animator", null) as CreatureAnimator
+		if anim != null and is_instance_valid(anim):
+			var ai_band_g: int = int(c.get("_last_ai_band", 0))
+			var dist_3d_g: float = float(c.get("_last_dist_3d", 0.0))
+			var should_step_anim: bool = true
+			var c_anim_dt: float = minf(eff_dt, 0.1)
+			if ai_band_g == 2 and bool(c.get("_anim_stepped_once", false)):
+				should_step_anim = false
+			elif ai_band_g == 0 and dist_3d_g > DISTANT_ANIM_THROTTLE_DIST_M and bool(c.get("_anim_stepped_once", false)):
+				var g_accum: float = float(c.get("_anim_accum", 0.0)) + eff_dt
+				var g_int: float = VERY_FAR_ANIM_STEP_INTERVAL_S if dist_3d_g > VERY_FAR_ANIM_DIST_M else DISTANT_ANIM_STEP_INTERVAL_S
+				if g_accum < g_int:
+					c["_anim_accum"] = g_accum
+					should_step_anim = false
+				else:
+					c["_anim_accum"] = 0.0
+					c_anim_dt = minf(g_accum, 0.1)
+			else:
+				c["_anim_accum"] = 0.0
+			if should_step_anim:
+				c["_anim_stepped_once"] = true
+				anim.set("_base_root_pos", next_pos)
+				anim.set("_base_root_rot", Vector3(0.0, next_yaw, 0.0))
+				anim.step_animation(c_anim_dt)
+				if ai_band_g == 0:
+					var eye_st_g: Dictionary = anim.get_eye_state()
+					c["last_eye_state"] = eye_st_g
+					_sync_eye_materials(c, eye_st_g, ambient_light, bool(c.get("nocturnal_boost_active", false)))
 
 
 func _step_living_ecosystem_guilds_gdscript_fallback(
@@ -5836,10 +7095,31 @@ func _step_living_ecosystem_guilds_gdscript_fallback(
 				else:
 					state_id = "boids_schooling"
 					clip = "flock_dart"
-					var ang: float = float(tick_val) * 0.04 + float(role_idx) * 0.4
-					move_tgt = home + Vector3(cos(ang) * 3.0, 0.0, sin(ang) * 3.0)
-					var d_m := move_tgt - pos
-					vel = d_m.normalized() * 1.8 if d_m.length_squared() > 1e-4 else Vector3.RIGHT
+					var ang: float = float(tick_val) * 0.04 + float(role_idx) * 0.35
+					var orbit_pt: Vector3 = home + Vector3(cos(ang) * 3.0, 0.0, sin(ang) * 3.0)
+					var coh := Vector3.ZERO
+					var sep := Vector3.ZERO
+					var align_v := Vector3.ZERO
+					var n_peers: int = 0
+					for peer_v: Variant in actors_payload:
+						var p_d: Dictionary = peer_v as Dictionary
+						if str(p_d.get("guild", "")) != "fish_school_flock" or str(p_d.get("id", "")) == aid:
+							continue
+						var pp_f: Vector3 = _vec3_from_variant(p_d.get("pos", Vector3.ZERO))
+						var pv_f: Vector3 = _vec3_from_variant(p_d.get("vel", Vector3.ZERO))
+						var diff_f := pos - pp_f
+						var dist_f: float = diff_f.length()
+						if dist_f < 8.0:
+							coh += pp_f
+							align_v += pv_f
+							n_peers += 1
+							if dist_f > 0.01 and dist_f < 1.35:
+								sep += (diff_f / dist_f) * (1.35 - dist_f) * 2.2
+					var steer_f: Vector3 = (orbit_pt - pos) * 0.55
+					if n_peers > 0:
+						steer_f += ((coh / float(n_peers)) - pos) * 0.45 + (align_v / float(n_peers)) * 0.35 + sep
+					move_tgt = pos + steer_f
+					vel = steer_f.normalized() * 2.0 if steer_f.length_squared() > 1e-4 else Vector3.RIGHT * 1.8
 			"dog_companion_life":
 				var dp: float = pos.distance_to(player_pos)
 				if has_threat and pos.distance_to(threat_pos) <= 12.0:
@@ -6175,6 +7455,15 @@ func _build_ecology_roster(world_layout: Dictionary) -> Array:
 		{"id": "eco_crow_mill_01", "entry_id": "cfam_crow_base", "name_zh": "磨坊屋檐乌鸦", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_flock", "initial_habit": "rest", "pos": p_birds_mill + Vector3(2.0, 0.0, -2.0), "roam_radius": 7.0, "move_speed": 1.6, "fallback_size": Vector3(0.32, 0.34, 0.42), "eco_primitives": ["idle", "preen", "peck", "hop"], "initial_primitive": "preen"},
 		{"id": "eco_doves_market_01", "entry_id": "c10_amb_plaza_white_doves", "name_zh": "广场白鸽", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_flock", "initial_habit": "forage", "pos": p_birds_market, "roam_radius": 9.0, "move_speed": 1.5, "fallback_size": Vector3(0.30, 0.28, 0.36), "eco_primitives": ["peck", "hop", "preen", "idle"], "initial_primitive": "peck"},
 		{"id": "eco_swallows_harbor_01", "entry_id": "c10_amb_eave_house_swallows", "name_zh": "港檐家燕", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_flock", "initial_habit": "rest", "pos": p_birds_harbor, "roam_radius": 10.0, "move_speed": 1.8, "fallback_size": Vector3(0.24, 0.22, 0.30), "eco_primitives": ["preen", "fan", "idle", "hop"], "initial_primitive": "idle"},
+
+		# Domestic companions, harbor fish school, shoreline amphibians, meadow pollinators & wooded web-weaver (ALL 9/9 guilds live!)
+		{"id": "eco_dog_mill_01", "entry_id": "c2_pet_border_shepherd_dog", "name_zh": "磨坊牧羊犬", "zone": "town_companion", "family_id": "dog", "species_id": "dog", "ecology_guild": "dog_companion_life", "archetype": "quadruped", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_companions", "initial_habit": "patrol", "pos": p_birds_mill + Vector3(-5.0, 0.0, 4.0), "roam_radius": 14.0, "move_speed": 2.9, "fallback_size": Vector3(0.42, 0.64, 0.96), "eco_primitives": ["sniff_treasure", "circle_play", "trot", "idle"], "initial_primitive": "idle"},
+		{"id": "eco_cat_market_01", "entry_id": "c2_pet_calico_mouser_cat", "name_zh": "市集三花捕鼠猫", "zone": "town_companion", "family_id": "cat", "species_id": "cat", "ecology_guild": "cat_playful_stalk", "archetype": "quadruped", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_companions", "initial_habit": "rest", "pos": p_birds_market + Vector3(-4.0, 0.0, 3.0), "roam_radius": 12.0, "move_speed": 2.6, "fallback_size": Vector3(0.28, 0.34, 0.62), "eco_primitives": ["groom_stretch", "stalk_chase", "prowl", "idle"], "initial_primitive": "groom_stretch"},
+		{"id": "eco_trout_harbor_01", "entry_id": "c7_life_redspot_brook_trout", "name_zh": "港湾赤斑溪鳟", "zone": "harbor_water", "family_id": "fish", "species_id": "trout", "ecology_guild": "fish_school_flock", "habitat_domain": "water", "archetype": "aquatic", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "harbor_school", "initial_habit": "patrol", "pos": p_birds_harbor + Vector3(6.0, -0.6, 5.0), "roam_radius": 12.0, "move_speed": 2.2, "fallback_size": Vector3(0.18, 0.20, 0.48), "eco_primitives": ["flock_dart", "swim"], "initial_primitive": "flock_dart"},
+		{"id": "eco_trout_harbor_02", "entry_id": "c7_life_redspot_brook_trout", "name_zh": "港湾游群溪鳟", "zone": "harbor_water", "family_id": "fish", "species_id": "trout", "ecology_guild": "fish_school_flock", "habitat_domain": "water", "archetype": "aquatic", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "harbor_school", "initial_habit": "patrol", "pos": p_birds_harbor + Vector3(7.4, -0.6, 5.8), "roam_radius": 12.0, "move_speed": 2.2, "fallback_size": Vector3(0.18, 0.20, 0.48), "eco_primitives": ["flock_dart", "swim"], "initial_primitive": "flock_dart"},
+		{"id": "eco_frog_shore_01", "entry_id": "c2_fauna_pond_green_frog", "name_zh": "水岸青蛙", "zone": "harbor_shore", "family_id": "frog", "species_id": "frog", "ecology_guild": "amphibian_chorus_ambush", "archetype": "quadruped", "attack_style": "tongue_snap", "disposition": "passive", "nocturnal": true, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "shore_chorus", "initial_habit": "rest", "pos": p_birds_harbor + Vector3(-5.0, 0.0, 4.0), "roam_radius": 8.0, "move_speed": 1.8, "fallback_size": Vector3(0.24, 0.22, 0.28), "eco_primitives": ["throat_sac_croak", "idle"], "initial_primitive": "idle"},
+		{"id": "eco_bees_meadow_01", "entry_id": "c8_rnch_nectar_honeybee_cluster", "name_zh": "花甸采蜜蜂群", "zone": "meadow", "family_id": "insect", "species_id": "bee", "ecology_guild": "insect_forage_swarm", "archetype": "crustacean_arachnid", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "meadow_swarm", "is_venomous": true, "initial_habit": "forage", "pos": p_meadow + Vector3(3.0, 0.6, 5.0), "roam_radius": 10.0, "move_speed": 2.4, "fallback_size": Vector3(0.32, 0.24, 0.32), "eco_primitives": ["forage", "flock_dart"], "initial_primitive": "forage"},
+		{"id": "eco_spider_hollow_01", "entry_id": "c6_mhe_silversilk_spider", "name_zh": "林穴银丝织蛛", "zone": "outer_wilds", "family_id": "spider", "species_id": "spider", "ecology_guild": "spider_web_ambush", "archetype": "crustacean_arachnid", "attack_style": "spider_fang_stab", "disposition": "passive", "nocturnal": true, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "raider", "combat_role_zh": "掠夺者", "pack_group": "wooded_hollow_web", "is_venomous": true, "initial_habit": "forage", "pos": p_wolf + Vector3(14.0, 0.0, 10.0), "roam_radius": 12.0, "move_speed": 2.6, "fallback_size": Vector3(0.74, 0.48, 0.88), "eco_primitives": ["web_weave", "prowl", "idle"], "initial_primitive": "prowl"},
 
 		# Outer meadow passive wildlife (highland sheep, sika deer, glade fawn, red fox)
 		{"id": "eco_sheep_meadow_01", "entry_id": "c2_fauna_highland_wool_sheep", "name_zh": "高地绵羊", "zone": "meadow", "family_id": "sheep", "archetype": "quadruped", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "meadow_herd", "initial_habit": "forage", "pos": p_meadow + Vector3(-6.0, 0.0, 4.0), "roam_radius": 16.0, "move_speed": 1.7, "fallback_size": Vector3(0.65, 0.92, 1.25), "eco_primitives": ["graze", "ruminate", "walk", "idle"], "initial_primitive": "graze"},
