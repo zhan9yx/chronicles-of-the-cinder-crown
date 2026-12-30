@@ -119,13 +119,21 @@ Do **not** attempt to fake these in a headless/no-GPU cloud sandbox:
 5. **Wave C1 (`ORCH-EPSILON-3` + `ORCH-ETA-5`) Headless Re-Verification**:
    - Run `godot --headless --path godot --script res://tests/headless_epsilon3_v7_garment_fit_and_crowd.gd` (verifies CW impostor triangle winding fix, `THIGH_L/R` occlusion, and synthetic per-side closed-shin occlusion; inspect runtime `eps3_closed_puttees_tall_boots` shin coverage).
    - Run `godot --headless --path godot --script res://tests/headless_eta5_live_micro_dioramas.gd` + `headless_v02_micro_landscape.gd` (verifies `world_streaming_service.gd` `diorama_clearings` hook, quality-tier shadow/vis budget forwarding, and real `corner_gap_m <= 0.25` grounding checks).
+6. **Wave C2 (9 Fixed Nature Sidecars & Restored Scatter Pools) Desktop GLB Re-Bake & Headless Verification**:
+   - Re-bake the 9 fixed nature GLBs into local `godot/assets/catalog/` via `node scripts/export/export-assets.mjs --batch --ids c10_dsv_wind_honeycomb_tafoni,c10_dsv_hematite_vein_outcrop,lf_det_impact_impact_melt_crust_ledge,lf_det_impact_shatter_cone_outcrop,lf_det_impact_shocked_breccia_slab,lf_det_impact_terraced_ejecta_boulder,lf_det_impact_vitreous_tektite_ridge,c7_life_crevice_glow_mushroom,c10_udk_cryst_gypsum_blossom_wall --out godot/assets/catalog --strict-materials` and re-run `scripts/export/extract-prop-surface-index.mjs` on Mac.
+   - Run `godot --headless --path godot --script res://tests/headless_eta4_lush_groundcover_density.gd` to confirm all 5 restored `CATALOG_SCATTER_POOLS` entries pass live `bake_rejection()`.
 
 ---
 
 ## 5. Cloud Repo Rolling Execution Log (Autonomous Waves)
 
-- **Wave C1 (P0-1) — DONE & PUSHED TO `origin/main`**:
+- **Wave C1 (P0-1) — DONE & PUSHED TO `origin/main` (`d37ec840`)**:
   - Independently reviewed & merged `origin/wip/orch-epsilon-3` (`9578f073`, merge `0e110f31`) and `origin/wip/orch-eta-5` (`b97594f1`, merge `309c6e2a`), then deleted both remote `wip/*` branches.
   - Fixed all review findings prior to push: inverted CCW triangle winding blocker in `npc_impostor_batch.gd:328-330` (252/252 CW triangles verified), dead `_dist` cleanup in `npc_population_runtime.gd`, populated `stripped_regions` & per-side synthetic shin check in `character_assembler.gd`, wired `diorama_clearings` vegetation-exclusion sync & `set_quality_budget` forwarding in `world_streaming_service.gd` / `seed_micro_landscape_runtime.gd`, honest `corner_gap_m` reporting & `valid_here` fallback tracking in `seed_micro_landscape_runtime.gd`, and `.is_finite()` guards + yaw-rotation/NaN unit tests in `rust/seed_core/src/micro_landscape.rs`.
   - Verified: `npm run eng:ssot-governance -- --strict` (10/10 PASS, `ORPHAN=0`), `eng:contracts` (26/26), `check-copy-and-ip --strict` (6,692 files, 0 errors), `cargo check -p seed_core -p seed_gdext`, `cargo test -p seed_core micro_landscape` (12/12 PASS).
+- **Wave C2 (P0-2) — DONE & PUSHED TO `origin/main`**:
+  - Fixed all 9 broken natural assets from the `ORCH-ETA-4` audit: purged `sandstone`/`rock_varnish`/`default`/`ash` across the 7 landform assets (`c10_dsv_wind_honeycomb_tafoni`, `c10_dsv_hematite_vein_outcrop`, `lf_det_impact_*` x5); fixed `fungus_stem` + wired `_PHASE2_OVERRIDES` + synced exact bounds for `c7_life_crevice_glow_mushroom` (`[1.575, 1.935, 1.485]`, `0.045m`) and `c10_udk_cryst_gypsum_blossom_wall` (`[5.5, 5.15, 4.25]`, `0.05m`); restamped both `descriptorMetrics.json`, recompiled `data/worldgen/landforms/catalog.v1.json`, and synced `full_catalog_registry.json`, `world_asset_pool_v1.json`, `world_tag_reviews.v1.json`, and `prop_surface_index.json`.
+  - Restored all 5 previously purged scatter IDs into `CATALOG_SCATTER_POOLS` in `godot/scripts/terrain_services/terrain_scatter_library.gd` (44 pools, 0 duplicates).
+  - Verified: `export-assets.mjs --batch --strict-materials` **9/9 PASS** (`0` unknown materials, `0` `matte_voxel`, `0` bounds drift), `eng:world-tags --strict` **3575/3575 PASS (`errors=0`)**, `check-world-semantics --strict` **3575/3575 PASS (`0` violations)**, `eng:ssot-governance --strict` **10/10 PASS (`ORPHAN=0`)**, `eng:contracts` **26/26**, `check-copy-and-ip --strict` **0 errors**, Rust `m2_10_world_assets` **14/14 PASS**.
+
 

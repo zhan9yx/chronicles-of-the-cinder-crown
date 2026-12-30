@@ -22,7 +22,7 @@ const DIM_X = 76; // 4.75m
 const DIM_Y = 52; // 3.25m
 const DIM_Z = 46; // 2.875m
 
-const MATERIAL_KEYS = ['slate', 'stone', 'glaze', 'glass', 'sandstone', 'ash'];
+const MATERIAL_KEYS = ['slate', 'stone', 'glaze', 'glass', 'soil'];
 
 function hash2(x, z, seed = 157) {
   let h = (Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(seed | 0, 1442695041)) | 0;
@@ -94,7 +94,7 @@ export function build(opts = {}) {
         const col = y === h
           ? mixHex(0x524c47, 0x6e6258, s)
           : mixHex(0x363433, 0x4b4846, s);
-        setCell(g, x, y, z, col, dist > 0.82 ? 'ash' : 'stone');
+        setCell(g, x, y, z, col, dist > 0.82 ? 'soil' : 'stone');
       }
     }
   }
@@ -153,8 +153,8 @@ export function build(opts = {}) {
       return sheen > 0.35 ? 0x3e6656 : (sheen > -0.25 ? 0x26443a : 0x1a2b26);
     }, 1, 'glass');
     // Flanking amber-bronze devitrified melt rim directly bonded to host rock
-    strand(g, [[x0, y0 - 2, z0 + 1], [x1, y1 - 2, z1 + 1]], 0x7b5d36, 0, 'sandstone');
-    strand(g, [[x0, y0 - 2, z0 - 1], [x1, y1 - 2, z1 - 1]], 0x6f5432, 0, 'sandstone');
+    strand(g, [[x0, y0 - 2, z0 + 1], [x1, y1 - 2, z1 + 1]], 0x7b5d36, 0, 'stone');
+    strand(g, [[x0, y0 - 2, z0 - 1], [x1, y1 - 2, z1 - 1]], 0x6f5432, 0, 'stone');
   }
 
   // 4. Cascading quenched tektite glass ribs dripping down front & back flanks (100% solid)

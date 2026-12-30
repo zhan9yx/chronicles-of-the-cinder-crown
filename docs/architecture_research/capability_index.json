@@ -7671,7 +7671,7 @@
       "path": "godot/scripts/terrain_services/terrain_scatter_library.gd",
       "domain": "godot_script",
       "symbol": "terrain_scatter_library",
-      "lines": 2255,
+      "lines": 2261,
       "summary": "terrain_scatter_library (terrain_scatter_library.gd)",
       "keywords": [
         "active",

@@ -22,7 +22,7 @@ const DIM_X = 74; // 4.625m
 const DIM_Y = 48; // 3.00m
 const DIM_Z = 60; // 3.75m
 
-const MATERIAL_KEYS = ['stone', 'slate', 'sandstone', 'soil', 'ash', 'glaze'];
+const MATERIAL_KEYS = ['stone', 'slate', 'soil', 'sand', 'glaze'];
 
 function hash2(x, z, seed = 191) {
   let h = (Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(seed | 0, 1442695041)) | 0;
@@ -82,7 +82,7 @@ function boulderColor(x, y, z, topY) {
   // Shock-bleached dusty cap on terrace tops
   if (y >= topY - 1.5) {
     col = mixHex(col, 0x9b8870, 0.38);
-    return { col, mat: 'sandstone' };
+    return { col, mat: 'stone' };
   }
   return { col, mat: (band & 1) ? 'slate' : 'stone' };
 }
@@ -114,7 +114,7 @@ export function build(opts = {}) {
         let mat = 'soil';
         if (y === h && bermMask > 0.35) {
           col = mixHex(col, 0x9b8b72, 0.35);
-          mat = 'ash';
+          mat = 'sand';
         } else if (y <= 1) {
           col = mixHex(0x4a433c, 0x5c5349, s);
           mat = 'stone';

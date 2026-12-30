@@ -29,13 +29,13 @@ export const atomicSpec = Object.freeze({
         kind: 'surface',
         at: Object.freeze([0, 0, 0]),
         rotation: Object.freeze([0, 0, 0, 1]),
-        sizeM: Object.freeze([1.57, 1.84, 1.49]),
+        sizeM: Object.freeze([1.575, 1.935, 1.485]),
       }),
       Object.freeze({
         kind: 'display',
         at: Object.freeze([0, 0, 0]),
         rotation: Object.freeze([0, 0, 0, 1]),
-        sizeM: Object.freeze([1.57, 1.84, 1.49]),
+        sizeM: Object.freeze([1.575, 1.935, 1.485]),
       }),
     ]),
   }),
@@ -93,7 +93,7 @@ export function build(id = entryId, ctx = {}) {
           const h = vHash(x, y, z);
           const mN = rockNoise(x * 1.4, y, z * 1.4, seed + 4.1);
           if (ny > 0.35 && mN > 0.06) {
-            g.set(x, y, z, mN > 0.45 ? mossColors[3] : mN > 0.22 ? mossColors[2] : mossColors[1], 'moss_tuft');
+            g.set(x, y, z, mN > 0.45 ? mossColors[3] : mN > 0.22 ? mossColors[2] : mossColors[1], 'foliage');
           } else {
             const shade = ny * 0.45 + Math.sin(y * 0.28 + x * 0.1 + seed) * 0.2 + h * 0.2;
             const sc =
@@ -144,7 +144,7 @@ export function build(id = entryId, ctx = {}) {
             const iz = Math.round(pz + dz);
             if (ix < 0 || ix >= 52 || iy < 0 || iy >= 48 || iz < 0 || iz >= 52) continue;
             const col = t > 0.72 ? stemLight : t > 0.28 ? stemMid : stemBase;
-            g.set(ix, iy, iz, col, t > 0.8 ? 'glaze' : 'fungus_stem');
+            g.set(ix, iy, iz, col, t > 0.8 ? 'glaze' : 'foliage');
           }
         }
       }

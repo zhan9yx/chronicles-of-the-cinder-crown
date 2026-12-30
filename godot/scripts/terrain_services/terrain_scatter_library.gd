@@ -257,6 +257,7 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_dsv_obsidian_blade_cluster",
 		"lf_det_volcanic_basalt_column_cluster",
 		"lf_det_hydrothermal_mineral_crust_stepped_lip",
+		"lf_det_impact_terraced_ejecta_boulder",
 	],
 	"boulder_coastal": [
 		"lf_det_coastal_driftwood_tide_line_boulders",
@@ -275,6 +276,8 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"lf_det_coastal_sea_stack_pillar_base",
 		"lf_det_karst_dry_sinkhole_rim_rock",
 		"lf_det_karst_fluted_rillenkarren_slab",
+		"c10_dsv_wind_honeycomb_tafoni",
+		"lf_det_impact_shatter_cone_outcrop",
 	],
 	"ore_vein": [
 		"mc_node_copper_ore_vein",
@@ -282,6 +285,7 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"mc_node_coal_vein",
 		"mc_node_silver_ore_vein",
 		"c1_flora_cinnabar_ember_crystal_node",
+		"c10_dsv_hematite_vein_outcrop",
 		"c8_lnd_basalt_pillar_cluster",
 		"c10_alp_wind_eroded_shale_outcrop",
 	],
@@ -351,6 +355,7 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_udk_fungi_coral_jade_tuft",
 		"c1_flora_azure_spore_parasol_fungus",
 		"c9_har_azure_nightglow_mushroom",
+		"c7_life_crevice_glow_mushroom",
 		"mc_node_luminous_herb_cluster",
 	],
 	"wildflower": [
@@ -399,6 +404,7 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"lf_det_karst_dry_sinkhole_rim_rock",
 	],
 	"outcrop_desert": [
+		"c10_dsv_wind_honeycomb_tafoni",
 		"lf_det_erosion_alluvial_boulder_fan",
 		"lf_det_erosion_dry_gully_check_ledge",
 		"lf_det_erosion_layered_sandstone_hoodoo",

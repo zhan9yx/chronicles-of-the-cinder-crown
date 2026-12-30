@@ -23,7 +23,7 @@ const DIM_X = 72; // 4.50m
 const DIM_Y = 52; // 3.25m
 const DIM_Z = 58; // 3.625m
 
-const MATERIAL_KEYS = ['stone', 'slate', 'sandstone', 'ash', 'soil'];
+const MATERIAL_KEYS = ['stone', 'slate', 'soil', 'sand'];
 
 function hash2(x, z, seed = 101) {
   let h = (Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(seed | 0, 1442695041)) | 0;
@@ -115,7 +115,7 @@ export function build(opts = {}) {
         let mat = 'stone';
         if (y === plinthH && dist > 0.72) {
           col = mixHex(0x887964, 0xa89b84, hash2(Math.floor(x / 2), Math.floor(z / 2), 89));
-          mat = dist > 0.86 ? 'ash' : 'soil';
+          mat = dist > 0.86 ? 'sand' : 'soil';
         } else if (y === 0) {
           col = mixHex(col, 0x45413b, 0.35);
           mat = 'slate';
@@ -155,16 +155,16 @@ export function build(opts = {}) {
         const overhang = (z > 28 && y > 16 && (y % 9 < 3)) ? 1 : 0;
         if (overhang && z > frontClip + 4) continue;
         let col = strataColor(x, y, z);
-        let mat = (y % 9 >= 6) ? 'sandstone' : 'stone';
+        let mat = 'stone';
         if (y === h) {
           col = mixHex(col, 0xb8aa92, 0.28);
-          mat = 'sandstone';
+          mat = 'stone';
         }
         // Subtle oxidized joint vein running diagonally across the mass
         const veinDist = Math.abs((y - 20) - (x - 36) * 0.45 + Math.sin(z * 0.25) * 1.2);
         if (veinDist < 1.15 && hash3(x, y, z, 511) > 0.25) {
           col = mixHex(col, 0x8b5638, 0.55);
-          mat = 'sandstone';
+          mat = 'stone';
         }
         setCell(g, x, y, z, col, mat);
       }
@@ -240,7 +240,7 @@ export function build(opts = {}) {
               // Pale calcite dust tucked into deep grooves near base
               if (t > 0.72 && horsetail < -0.45) {
                 col = mixHex(col, 0xd0c6b2, 0.40);
-                mat = 'ash';
+                mat = 'sand';
               }
             } else {
               col = strataColor(x, iy, z);
@@ -257,7 +257,7 @@ export function build(opts = {}) {
   const ledges = [
     { x: 16, y: 6, z: 42, rx: 7, ry: 4.5, rz: 5.5, col: 0x7b7162, mat: 'stone' },
     { x: 54, y: 5, z: 41, rx: 6.5, ry: 4.0, rz: 5.0, col: 0x625f5c, mat: 'slate' },
-    { x: 42, y: 4, z: 47, rx: 5.5, ry: 3.2, rz: 4.2, col: 0x94866e, mat: 'sandstone' },
+    { x: 42, y: 4, z: 47, rx: 5.5, ry: 3.2, rz: 4.2, col: 0x94866e, mat: 'stone' },
     { x: 25, y: 4, z: 47, rx: 4.8, ry: 2.8, rz: 3.8, col: 0x5c5c60, mat: 'slate' },
   ];
   for (const l of ledges) {

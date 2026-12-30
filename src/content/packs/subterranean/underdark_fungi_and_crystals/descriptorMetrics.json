@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c10_udk_cryst_amber_resin_outcrop",
-      "inputDigest": "e527e6050a4e00fa98fd7deea7e16aa4729faaccc0dad56e4349b85bc8bb175b",
+      "inputDigest": "9bb5107d43c1941585c2ac5425e18fe96d8a9bdce9e63718de96c0fc1649686d",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 74,
@@ -79,7 +79,7 @@
     },
     {
       "id": "c10_udk_cryst_amethyst_slant_cluster",
-      "inputDigest": "f521a3c2ec12197998f7d04fed745764726c0b78ab467193b1ced93ba5bea104",
+      "inputDigest": "b1a81175225cc286bfc241232330a3dc7a1529d3567bf80a06fe9064038c1405",
       "metrics": {
         "declaredVertices": 5600,
         "declaredPrimitives": 84,
@@ -154,7 +154,7 @@
     },
     {
       "id": "c10_udk_cryst_fluorite_hex_prism",
-      "inputDigest": "93f7cecfa84254dd69508223b7821dc8611c2fc79822fb0bbddf99a6e8b46401",
+      "inputDigest": "0ffc1989c68c3592a4c4eb0f95a58eb960fddc86737c29d2179c4b3e413eb69a",
       "metrics": {
         "declaredVertices": 5400,
         "declaredPrimitives": 78,
@@ -210,7 +210,7 @@
     },
     {
       "id": "c10_udk_cryst_gypsum_blossom_wall",
-      "inputDigest": "e0ec88176a6cc77af22e8663c91875cb4c8633950b3acb6c02f478aac11b3847",
+      "inputDigest": "88325a27e8a445c3816349113a8d9294683cca30ef2e4b0de1d745a9ca060f7d",
       "metrics": {
         "declaredVertices": 5400,
         "declaredPrimitives": 76,
@@ -266,7 +266,7 @@
     },
     {
       "id": "c10_udk_cryst_magnetite_dark_spire",
-      "inputDigest": "ab163e5ae62495c3267f793af73f5af5b207b5b1532741699883735ea6193b8d",
+      "inputDigest": "22fe982510253fbde16bd046f98f29f9028eb373d904eced4489877c465664de",
       "metrics": {
         "declaredVertices": 5400,
         "declaredPrimitives": 76,
@@ -341,7 +341,7 @@
     },
     {
       "id": "c10_udk_cryst_moonwhite_radial_spray",
-      "inputDigest": "e662abf176b54d6f772986a4038e58fc242147724e0d2389433ed2ae9ef0b6c4",
+      "inputDigest": "573469a9b2b856452f8ed19cacdce90643c6885c15e0ae2f2d3dcfcc46a37b07",
       "metrics": {
         "declaredVertices": 5600,
         "declaredPrimitives": 84,
@@ -397,7 +397,7 @@
     },
     {
       "id": "c10_udk_fungi_azure_moss_carpet",
-      "inputDigest": "d2d2cb123c7f70e12544f86366bd570cce7d822560d63fb6213288ab1fe1be6b",
+      "inputDigest": "0e56a94945e7bf3a0501a5972bcb51ae1e98b44dafadb90e38edab38b249135e",
       "metrics": {
         "declaredVertices": 4500,
         "declaredPrimitives": 68,
@@ -472,7 +472,7 @@
     },
     {
       "id": "c10_udk_fungi_coral_jade_tuft",
-      "inputDigest": "d0c6eaeeedb778afbf54171b6935e98ded1ed22b21a00ae6173dd77c1dffeba2",
+      "inputDigest": "f2a0c5e96f439531384cbee1af2e1faaca39197dc7c7e3149273d775ddfa226e",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 80,
@@ -528,7 +528,7 @@
     },
     {
       "id": "c10_udk_fungi_cyan_canopy_shroom",
-      "inputDigest": "95f235b4e3443d5ae7fd6ecddee8c0198cd26a06f6be9a286745b294b7838e61",
+      "inputDigest": "f1b4a00d9d982ff94341a2c3430a6c7f4e03fd5e9d10e9a62f1ba4be393670ed",
       "metrics": {
         "declaredVertices": 5400,
         "declaredPrimitives": 84,
@@ -584,7 +584,7 @@
     },
     {
       "id": "c10_udk_fungi_darkriver_glow_algae",
-      "inputDigest": "ee696b0afb10eb121818c0b60db128d01cfbd3caf5eef3ce9337262e93284111",
+      "inputDigest": "226a3e14fa56919bb66794c515a930179910f6d5e4a11891d7b7493e6fba83f8",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 70,
@@ -640,7 +640,7 @@
     },
     {
       "id": "c10_udk_fungi_fan_woodear_reef",
-      "inputDigest": "a82650c080d1d7e72fdf46403970a295d9d908ee8cf033062f2db06d56098b39",
+      "inputDigest": "ecf4f960adc0d9a12b4ab655e621e5d5d41368da97286b964a47ec9b71a3e520",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 76,
@@ -696,7 +696,7 @@
     },
     {
       "id": "c10_udk_fungi_hanging_spore_vine",
-      "inputDigest": "f21e3b03796c259a243eb3655069fc0e15a92a18236ae9c368be818b165b6264",
+      "inputDigest": "88a66d227500a40e5c7f44a69181824a40934b4d65d4cafa2d83b328faafa8f0",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 76,
@@ -752,7 +752,7 @@
     },
     {
       "id": "c10_udk_fungi_lantern_glow_cluster",
-      "inputDigest": "2ae6507da5e00e26e87c45ad95905c3ab8199beb97f52229c1b44f106fddc1c4",
+      "inputDigest": "65a75d00fe2dedd7ed2e10559c92dac1080a0d7e9c0baf5f1b8caa1a6c7b27d0",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 78,
@@ -808,7 +808,7 @@
     },
     {
       "id": "c10_udk_fungi_mist_puffball_mound",
-      "inputDigest": "fb2a0c839372afc2ecf5906ec9d19c2ee3279e8712a83bd44f01c82239d212d0",
+      "inputDigest": "33f9266f9c61b6d4d777e0ed2b00cc77952812e446b070bb20183e1532107e01",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 74,
@@ -864,7 +864,7 @@
     },
     {
       "id": "c10_udk_fungi_mycelium_root_rock",
-      "inputDigest": "afce4a101f890299e03b798a359a57d31f8dc59390816914848bbdd5a18a87ee",
+      "inputDigest": "7dc46c59722626f595a45a9fcfa5c4c4bc85c3f2cfba70447cb96ecc6e1bf69d",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 74,
@@ -939,7 +939,7 @@
     },
     {
       "id": "c10_udk_fungi_speckled_jelly_cap",
-      "inputDigest": "7795329396872c7022da8b11fe7a69c5e4ccdc8d852cba6b0134ec771dbb551d",
+      "inputDigest": "485cd3458f70c7d3dfbccbbe2152d8269cf2c78f6d824f2a561cb6e1b0291b70",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 76,
@@ -995,7 +995,7 @@
     },
     {
       "id": "c10_udk_fungi_spiral_goldvein_shroom",
-      "inputDigest": "af7f7fa1f604ac845e3681439f9c4fe7f51e40246430ca8e96aeb12451acfc05",
+      "inputDigest": "945728c4bdb3915b12cdd2d9866dbaaa7dae15596f35c4329adf2c678fd3bfbc",
       "metrics": {
         "declaredVertices": 5400,
         "declaredPrimitives": 86,
@@ -1070,7 +1070,7 @@
     },
     {
       "id": "c10_udk_fungi_twin_violet_cap_tree",
-      "inputDigest": "1586e25a2804c613a18bd53d32dcdd9d0ddde7b5a51ccad4d072a85ebc2c6ea7",
+      "inputDigest": "f95134e38c47a4c1e4bd162f562b5b8853a298196155844075bcc030c455df5c",
       "metrics": {
         "declaredVertices": 5600,
         "declaredPrimitives": 92,
@@ -1145,7 +1145,7 @@
     },
     {
       "id": "c10_udk_karst_calcite_drapery",
-      "inputDigest": "160443ceeb4c987c0057ca88ae66de3032922b14bb4cec250051b875aff9740f",
+      "inputDigest": "0e7e497f2d5604f882d810d96676866c08c185040ae29808a6a21cf65733cec8",
       "metrics": {
         "declaredVertices": 5400,
         "declaredPrimitives": 78,
@@ -1201,7 +1201,7 @@
     },
     {
       "id": "c10_udk_karst_echo_lotus_basin",
-      "inputDigest": "1643e220bd79f24434309261036b49905a9d592a4a97d25ab73d0bcc21bfdfff",
+      "inputDigest": "55c6c6d56d0bf84473147d85351b8a1c01e1fe3722e56208f0ebb725ff0f1964",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 78,
@@ -1257,7 +1257,7 @@
     },
     {
       "id": "c10_udk_karst_stalagmite_pillar",
-      "inputDigest": "61714277b8cc1eff2ed57d0511f01edb54e6b32bea6644c92261e33426c7eb72",
+      "inputDigest": "af25509bca98a950a1fa6ab11726823ce03b9246b5f39eb48acb61c8d9d263fd",
       "metrics": {
         "declaredVertices": 5400,
         "declaredPrimitives": 76,
@@ -1313,7 +1313,7 @@
     },
     {
       "id": "c10_udk_karst_travertine_terrace_pool",
-      "inputDigest": "be674ac324ab5c32a7bfef1209f9a38029c7d123ea85f94f1e17138c26f42f41",
+      "inputDigest": "a04032c169fd4581ae3928df514e78dd977adab8960c7fff72e6364509de9223",
       "metrics": {
         "declaredVertices": 5400,
         "declaredPrimitives": 82,
@@ -1369,7 +1369,7 @@
     },
     {
       "id": "c10_udk_ruin_bluestone_ferry_steps",
-      "inputDigest": "65424a1de2ea968dcf9c6e6e5d628a98974e393d9ab7bbcb57de36edcad92381",
+      "inputDigest": "1d63d5f21a7543f1320f3069f8b4f51456804db358e2fe7d04213b6e4bd35d25",
       "metrics": {
         "declaredVertices": 5400,
         "declaredPrimitives": 82,
@@ -1425,7 +1425,7 @@
     },
     {
       "id": "c10_udk_ruin_cliff_plank_catwalk",
-      "inputDigest": "625ff8f530ff097a4025de6cadd065a18cbb2ed71e06d8b7c36a0e1504db6a59",
+      "inputDigest": "b672b6982cfd728a33467c664a8439cf4f1d42923782a2b5e4ca15b72cf81842",
       "metrics": {
         "declaredVertices": 5600,
         "declaredPrimitives": 86,
@@ -1500,7 +1500,7 @@
     },
     {
       "id": "c10_udk_ruin_drow_wrought_waylamp",
-      "inputDigest": "ac2a94cb4da967ec92b3720af1c021c6dbdcc833cecdfb314a4a38eb39565dca",
+      "inputDigest": "47e6881e14828154348fb7ea640cbda992037e99f3650d481d4c81f92f068c1a",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 74,
@@ -1556,7 +1556,7 @@
     },
     {
       "id": "c10_udk_ruin_duergar_riveted_marker",
-      "inputDigest": "e8fc6deda112d00b9b401a226a87fb9e1e4eb1e3602fd207b94afd66e6d36d46",
+      "inputDigest": "2bd57e8512fea079a155fae7c7c0f23619d14a6ff6dd051f65ab4910d11b4a1e",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 72,
@@ -1612,7 +1612,7 @@
     },
     {
       "id": "c10_udk_ruin_dugout_mooring_post",
-      "inputDigest": "b1c8bf9264ef2e3becdc6051c768a4311d3d1171c7e55ff3cf2fa3d76f548863",
+      "inputDigest": "14ea1e8001d8eadc30034bf9c0a5678079d2bf3762128b61063552e5b8880f4f",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 76,
@@ -1668,7 +1668,7 @@
     },
     {
       "id": "c10_udk_ruin_eddy_cobble_shoal",
-      "inputDigest": "90eac7441d9e5ca8b0c0d60eb392fa7b46b8652d3e380b427570994f897a1916",
+      "inputDigest": "885e388b982b9ddaed5fdc79fae3da42ef23262ace36ded3abecb3e420bc0024",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 72,
@@ -1724,7 +1724,7 @@
     },
     {
       "id": "c10_udk_ruin_glowstone_waystele",
-      "inputDigest": "916695983b8a889606fe8aa45541d91cad30220a79e9a103ea6d58252847d7aa",
+      "inputDigest": "1dc5f5a51a8dfd75172f8ed65fe99482a6d589e6a2578ebcb38c33ea79ea2a31",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 70,
@@ -1780,7 +1780,7 @@
     },
     {
       "id": "c10_udk_ruin_mirror_still_pool",
-      "inputDigest": "aef96521b6f226bfe5c400f8187dcf3cea243a580c0e5bf7b37aadf170bb7781",
+      "inputDigest": "d013127b6747177db1904f34bbfa3bad3715e987f38b21748c637de73d2bd215",
       "metrics": {
         "declaredVertices": 5400,
         "declaredPrimitives": 80,
@@ -1836,7 +1836,7 @@
     },
     {
       "id": "c10_udk_ruin_natural_chasm_arch",
-      "inputDigest": "9566aeb4f8fcdecf51536eab71fc21df93e06bee459bd575aac15b8f7f053a51",
+      "inputDigest": "5b829ba22b45d25076b24c402d04c322f099ad63c1d68d37c22d690f08ebe5f0",
       "metrics": {
         "declaredVertices": 5600,
         "declaredPrimitives": 88,
@@ -1892,7 +1892,7 @@
     },
     {
       "id": "c10_udk_ruin_vent_cold_fount",
-      "inputDigest": "bdf78d9eeec320e4e98f37c9558f35da612fa84e7098aa8772bb5d69a2299377",
+      "inputDigest": "961a7f133ae23c17e3fd4834740c2a8a34394e26d97e3bf410e3a6e81c36e6fe",
       "metrics": {
         "declaredVertices": 5200,
         "declaredPrimitives": 74,

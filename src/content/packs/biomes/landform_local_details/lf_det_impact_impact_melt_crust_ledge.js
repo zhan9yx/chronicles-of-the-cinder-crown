@@ -23,7 +23,7 @@ const DIM_X = 80; // 5.00m
 const DIM_Y = 40; // 2.50m
 const DIM_Z = 56; // 3.50m
 
-const MATERIAL_KEYS = ['stone', 'slate', 'sandstone', 'glaze', 'iron', 'ash'];
+const MATERIAL_KEYS = ['stone', 'slate', 'glaze', 'iron', 'soil'];
 
 function hash2(x, z, seed = 173) {
   let h = (Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(seed | 0, 1442695041)) | 0;
@@ -110,7 +110,7 @@ export function build(opts = {}) {
       if (dist > 1.01) continue;
       const h = Math.max(1, Math.round(2 + (1 - dist) * 4.2 + (hash2(x, z, 83) - 0.5) * 1.0));
       for (let y = 0; y <= h; y++) {
-        setCell(g, x, y, z, basementColor(x, y, z), y === h && dist > 0.85 ? 'ash' : 'stone');
+        setCell(g, x, y, z, basementColor(x, y, z), y === h && dist > 0.85 ? 'soil' : 'stone');
       }
     }
   }
@@ -133,7 +133,7 @@ export function build(opts = {}) {
         if (y === benchH - 1 || y === benchH) {
           col = mixHex(col, 0x7e4a32, 0.32); // baked oxidized substrate under melt
         }
-        setCell(g, x, y, z, col, y === benchH ? 'sandstone' : 'stone');
+        setCell(g, x, y, z, col, 'stone');
       }
       // Solid interior support column directly behind the lip so bench is deeply grounded
       if (z < lip - 1 && z > lip - 6) {
@@ -169,7 +169,7 @@ export function build(opts = {}) {
         let mat = 'slate';
         if (isCrack) {
           col = mixHex(0x7e4a32, 0x98623d, hash2(x, z, 223));
-          mat = 'sandstone';
+          mat = 'stone';
         } else if (rope > 0.45 && y === yTop) {
           // Lustrous glazed ridge crest along ropy flow folds
           col = mixHex(0x4e545e, 0x626e7c, hash2(Math.floor(x / 2), Math.floor(z / 2), 311));
@@ -207,7 +207,7 @@ export function build(opts = {}) {
         let col = isCrack
           ? mixHex(0x7e4a32, 0x98623d, hash2(x, z, 557))
           : (rope > 0.45 && y === baseY + thick ? 0x56606e : 0x333740);
-        const mat = isCrack ? 'sandstone' : (rope > 0.45 && y === baseY + thick ? 'glaze' : 'slate');
+        const mat = isCrack ? 'stone' : (rope > 0.45 && y === baseY + thick ? 'glaze' : 'slate');
         setCell(g, x, y, z, col, mat);
       }
     }

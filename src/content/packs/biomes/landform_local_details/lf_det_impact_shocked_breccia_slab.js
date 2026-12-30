@@ -25,7 +25,7 @@ const DIM_X = 70; // 4.375m
 const DIM_Y = 46; // 2.875m
 const DIM_Z = 50; // 3.125m
 
-const MATERIAL_KEYS = ['stone', 'slate', 'sandstone', 'glaze', 'ash', 'soil'];
+const MATERIAL_KEYS = ['stone', 'slate', 'glaze', 'soil', 'sand'];
 
 function hash2(x, z, seed = 131) {
   let h = (Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(seed | 0, 1442695041)) | 0;
@@ -72,9 +72,9 @@ function setCell(g, x, y, z, color, matKey = 'stone') {
 function generateClasts() {
   const clasts = [];
   const types = [
-    { col: 0xd5cebe, mat: 'ash', weight: 0.24 },       // pale shocked granite/quartz
-    { col: 0xb48853, mat: 'sandstone', weight: 0.22 }, // ochre sandstone
-    { col: 0x98543d, mat: 'sandstone', weight: 0.16 }, // terracotta ironstone
+    { col: 0xd5cebe, mat: 'stone', weight: 0.24 },     // pale shocked granite/quartz
+    { col: 0xb48853, mat: 'stone', weight: 0.22 },     // ochre sandstone
+    { col: 0x98543d, mat: 'stone', weight: 0.16 },     // terracotta ironstone
     { col: 0x3b3e44, mat: 'slate', weight: 0.18 },     // charcoal basalt clast
     { col: 0x596672, mat: 'slate', weight: 0.11 },     // blue-grey meta-slate
     { col: 0x262b33, mat: 'glaze', weight: 0.09 },     // quenched impact-melt bleb
@@ -183,7 +183,7 @@ export function build(opts = {}) {
       for (let y = 0; y <= h; y++) {
         const s = hash2(Math.floor(x / 2), Math.floor(z / 2), 97);
         const col = y === h ? mixHex(0x746b5e, 0x928776, s) : mixHex(0x524c44, 0x6b6358, s);
-        const mat = dist > 0.78 ? 'ash' : (y === 0 ? 'slate' : 'soil');
+        const mat = dist > 0.78 ? 'sand' : (y === 0 ? 'slate' : 'soil');
         setCell(g, x, y, z, col, mat);
       }
     }

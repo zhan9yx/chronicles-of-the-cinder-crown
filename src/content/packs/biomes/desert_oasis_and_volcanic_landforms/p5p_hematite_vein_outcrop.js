@@ -201,7 +201,7 @@ export const atomicSpec = Object.freeze({
 // DETERMINISTIC VOXEL SCULPTING HELPERS
 // =============================================================================
 
-function setVox(g, x, y, z, surface, hex, mat = 'default') {
+function setVox(g, x, y, z, surface, hex, mat = 'stone') {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -209,7 +209,7 @@ function setVox(g, x, y, z, surface, hex, mat = 'default') {
     g.set(ix, iy, iz, paint(surface, hex)(ix, iy, iz), mat);
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, surface, hex, mat = 'default') {
+function fillBox(g, x0, y0, z0, x1, y1, z1, surface, hex, mat = 'stone') {
     const painter = paint(surface, hex);
     const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
     const bx = Math.min(g.dimX - 1, Math.floor(Math.max(x0, x1)));
@@ -249,15 +249,15 @@ function buildDesertSandBaseAndOutcrop(g, isLod1) {
                 } else {
                     hex = PALETTE.rustSand;
                 }
-                setVox(g, x, y, z, 'plaster', hex);
+                setVox(g, x, y, z, 'plaster', hex, 'sand');
             }
         }
     }
     // Pin exact envelope extremes at y = 0..1 so OCC_MID_X/Z is mathematically exact
-    fillBox(g, ENV_X0, 0, CZ - 2, ENV_X0 + 2, 1, CZ + 2, 'plaster', PALETTE.sandOchre);
-    fillBox(g, ENV_X1 - 2, 0, CZ - 2, ENV_X1, 1, CZ + 2, 'plaster', PALETTE.sandOchre);
-    fillBox(g, CX - 2, 0, ENV_Z0, CX + 2, 1, ENV_Z0 + 2, 'plaster', PALETTE.sandOchre);
-    fillBox(g, CX - 2, 0, ENV_Z1 - 2, CX + 2, 1, ENV_Z1, 'plaster', PALETTE.sandOchre);
+    fillBox(g, ENV_X0, 0, CZ - 2, ENV_X0 + 2, 1, CZ + 2, 'plaster', PALETTE.sandOchre, 'sand');
+    fillBox(g, ENV_X1 - 2, 0, CZ - 2, ENV_X1, 1, CZ + 2, 'plaster', PALETTE.sandOchre, 'sand');
+    fillBox(g, CX - 2, 0, ENV_Z0, CX + 2, 1, ENV_Z0 + 2, 'plaster', PALETTE.sandOchre, 'sand');
+    fillBox(g, CX - 2, 0, ENV_Z1 - 2, CX + 2, 1, ENV_Z1, 'plaster', PALETTE.sandOchre, 'sand');
 
     // 2. Angular Jagged Volcanic Basalt & Hematite-Veined Main Rock Crags
     const crags = [
@@ -309,7 +309,7 @@ function buildDesertSandBaseAndOutcrop(g, isLod1) {
                     if (strata <= 2) hex = PALETTE.basaltDark;
                     else if (strata >= 8) hex = PALETTE.rustRock;
                     else if (strata === 7 && !isLod1) hex = PALETTE.crimsonRock;
-                    setVox(g, x, y, z, 'ashlar', hex);
+                    setVox(g, x, y, z, 'ashlar', hex, 'stone');
                 }
             }
         }
@@ -332,7 +332,7 @@ function buildDesertSandBaseAndOutcrop(g, isLod1) {
         [76, 3, 44, 3], [22, 4, 24, 3], [42, 4, 16, 3],
     ];
     for (const [rx, ry, rz, rr] of screeRocks) {
-        fillBox(g, rx - rr, 1, rz - rr, rx + rr, ry + 1, rz + rr, 'ashlar', PALETTE.rustRock);
+        fillBox(g, rx - rr, 1, rz - rr, rx + rr, ry + 1, rz + rr, 'ashlar', PALETTE.rustRock, 'stone');
         fillBox(g, rx - 1, ry + 1, rz - 1, rx + 1, ry + 2, rz + 1, 'metal', PALETTE.hematiteBright, 'forged_metal');
     }
 }
@@ -353,7 +353,7 @@ function buildMinerPickaxeOreBasketAndLamp(g, isLod1) {
         const hy = 33 + Math.round(s * 0.88);
         const hz = 49 + Math.round(s * 0.32);
         const hex = (s <= 2) ? PALETTE.ironDark : (s % 4 === 0 ? PALETTE.woodDark : PALETTE.woodHandle);
-        const mat = (s <= 2) ? 'forged_metal' : 'default';
+        const mat = (s <= 2) ? 'forged_metal' : 'timber';
         fillBox(g, hx, hy, hz, hx + 1, hy + 1, hz + 1, s <= 2 ? 'metal' : 'timber', hex, mat);
     }
 
@@ -374,14 +374,14 @@ function buildMinerPickaxeOreBasketAndLamp(g, isLod1) {
                         setVox(g, bx + dx, y, bz + dz, 'metal', PALETTE.ironDark, 'forged_metal');
                     } else {
                         const stave = ((Math.atan2(dz, dx) * 12) | 0) % 2 === 0;
-                        setVox(g, bx + dx, y, bz + dz, 'timber', stave ? PALETTE.woodStave : PALETTE.woodDark);
+                        setVox(g, bx + dx, y, bz + dz, 'timber', stave ? PALETTE.woodStave : PALETTE.woodDark, 'timber');
                     }
                 } else if (y >= 11) {
                     // Rich heaped hematite ore inside basket
                     const oreHex = ((dx + dz + y) % 3 === 0) ? PALETTE.hematiteBright : PALETTE.hematiteSteel;
                     setVox(g, bx + dx, y, bz + dz, 'metal', oreHex, 'forged_metal');
                 } else {
-                    setVox(g, bx + dx, y, bz + dz, 'timber', PALETTE.woodDark);
+                    setVox(g, bx + dx, y, bz + dz, 'timber', PALETTE.woodDark, 'timber');
                 }
             }
         }
@@ -404,7 +404,7 @@ function buildMinerPickaxeOreBasketAndLamp(g, isLod1) {
     const lx = 26;
     const lz = 62;
     // Flat basalt rock pad supporting lamp solidly down to y = 0
-    fillBox(g, lx - 4, 0, lz - 4, lx + 4, 4, lz + 4, 'ashlar', PALETTE.basaltDark);
+    fillBox(g, lx - 4, 0, lz - 4, lx + 4, 4, lz + 4, 'ashlar', PALETTE.basaltDark, 'stone');
     // Brass oil base (y = 5..8)
     fillBox(g, lx - 3, 5, lz - 3, lx + 3, 7, lz + 3, 'metal', PALETTE.brassDeep, 'forged_metal');
     fillBox(g, lx - 4, 8, lz - 4, lx + 4, 8, lz + 4, 'metal', PALETTE.brassGold, 'forged_metal');
@@ -425,7 +425,7 @@ function buildMinerPickaxeOreBasketAndLamp(g, isLod1) {
     fillBox(g, lx - 1, 19, lz, lx + 1, 20, lz, 'metal', PALETTE.brassBright, 'forged_metal');
 
     // 4. Prospector's Claim Stake & Crossbar on Rear-Right Shoulder (VANE_X = 64, VANE_Z = 28, y = 20..76)
-    fillBox(g, VANE_X - 1, 18, VANE_Z - 1, VANE_X + 1, 74, VANE_Z + 1, 'timber', PALETTE.woodDark);
+    fillBox(g, VANE_X - 1, 18, VANE_Z - 1, VANE_X + 1, 74, VANE_Z + 1, 'timber', PALETTE.woodDark, 'timber');
     // Brass finial cap on claim stake
     fillBox(g, VANE_X - 1, 75, VANE_Z - 1, VANE_X + 1, 76, VANE_Z + 1, 'metal', PALETTE.brassGold, 'forged_metal');
     // Horizontal wrought-iron crossbar at y = 72..73 for kinetic survey wind-vane
@@ -454,7 +454,7 @@ function buildSurveyVaneGrid() {
                 fillBox(sg, x, y, C_Z - 1, x, y, C_Z + 1, 'metal', PALETTE.brassGold, 'forged_metal');
             } else {
                 const hex = (y >= 11) ? PALETTE.bannerOchre : PALETTE.bannerRed;
-                fillBox(sg, x, y, C_Z - 1, x, y, C_Z + 1, 'plaster', hex);
+                fillBox(sg, x, y, C_Z - 1, x, y, C_Z + 1, 'plaster', hex, 'fabric');
             }
         }
     }
