@@ -1551,8 +1551,8 @@ export function sculptDetachableGearBuffers(itemId, lodLevel = 0) {
 }
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.162, y: 0, z: -0.624 }),
-  max: Object.freeze({ x: 0.162, y: 0.768, z: 0.624 }),
+  min: Object.freeze({ x: -0.15, y: 0, z: -0.642 }),
+  max: Object.freeze({ x: 0.15, y: 0.768, z: 0.642 }),
 });
 
 const DEFAULT_COLLIDER = Object.freeze({

@@ -702,6 +702,7 @@ function sculptClovenLimb(part, s, side, front, morph, profile) {
       // Paired prominent posterior wild-boar dewclaws ('ashlar', strictly y = 1..3 above ground y = 0!)
       for (const dewDx of [-3, 3]) {
         point(xFoot + dewDx, 3, footZ - 1, pal.hoofSolePad, 'hide');
+        point(xFoot + dewDx, 2, footZ - 1, pal.hoofSolePad, 'hide');
         point(xFoot + dewDx, 2, footZ - 2, pal.dewclawHorn, 'ashlar');
         point(xFoot + dewDx, 1, footZ - 2, pal.dewclawHorn, 'ashlar');
         point(xFoot + dewDx, 1, footZ - 3, pal.hoofBevel, 'ashlar');
@@ -1567,8 +1568,8 @@ export function buildBrambleWildBoarVisual(ctx = {}) {
 }
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.2475, y: 0, z: -0.75 }),
-  max: Object.freeze({ x: 0.2475, y: 0.87, z: 0.75 }),
+  min: Object.freeze({ x: -0.2625, y: 0, z: -0.7725 }),
+  max: Object.freeze({ x: 0.2625, y: 0.87, z: 0.7725 }),
 });
 
 const COLLIDERS = Object.freeze([

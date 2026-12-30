@@ -81,7 +81,7 @@ const PAL = Object.freeze({
   turquoiseInlay: 0x2cb5ad,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -89,7 +89,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'timber') {
   const ax = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
   const bx = Math.min(DIM_X - 1, Math.max(Math.round(x0), Math.round(x1)));
   const ay = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
@@ -129,16 +129,16 @@ function buildTrapezoidalResonatorBox(g) {
           const isInnerBorder = y === 3 || y === 45 || Math.abs(dx) === halfW - 3;
           if (isInnerBorder && z === 18) {
             const isBrassKnot = (dx + y) % 3 === 0;
-            setSafe(g, x, y, z, isBrassKnot ? PAL.brassBright : PAL.walnutDark, isBrassKnot ? 'forged_metal' : 'matte');
+            setSafe(g, x, y, z, isBrassKnot ? PAL.brassBright : PAL.walnutDark, isBrassKnot ? 'forged_metal' : 'timber');
           } else {
             // Taut parchment / aged spruce soundboard with subtle grain
             const col = (x + y * 2) % 4 === 0 ? PAL.parchmentWarm : PAL.parchmentLight;
-            setSafe(g, x, y, z, col, 'matte');
+            setSafe(g, x, y, z, col, 'plaster');
           }
         } else if (isBackBoard && !isBottomOrTop && !isSideWall) {
           // Dark interior lining on z = 9 so soundholes reveal deep hollow shadow
           const col = z === 9 ? PAL.chamberDark : ((x + y) % 3 === 0 ? PAL.pineDeep : PAL.pineMid);
-          setSafe(g, x, y, z, col, 'matte');
+          setSafe(g, x, y, z, col, 'timber');
         } else {
           // Red-pine trapezoidal outer frame & corner bindings
           const isCornerPlate = (y <= 3 || y >= 45) && Math.abs(dx) >= halfW - 2 && (z === 18 || z === 8);
@@ -147,7 +147,7 @@ function buildTrapezoidalResonatorBox(g) {
           } else {
             const grain = (y * 3 + Math.abs(dx) + z) % 4;
             const col = grain === 0 ? PAL.pineWarm : (grain === 3 ? PAL.pineDeep : PAL.pineMid);
-            setSafe(g, x, y, z, col, 'matte');
+            setSafe(g, x, y, z, col, 'timber');
           }
         }
       }
@@ -178,14 +178,14 @@ function buildTrapezoidalResonatorBox(g) {
   boxSafe(g, CX - 1, 0, 12, CX + 1, 2, 15, PAL.brassBright, 'forged_metal');
   for (let y = 3; y <= 10; y++) {
     const hw = Math.round(1.5 + ((y - 3) / 7) * 2.2);
-    boxSafe(g, CX - hw, y, 19, CX + hw, y, 20, PAL.ebonyDeep, 'matte');
+    boxSafe(g, CX - hw, y, 19, CX + hw, y, 20, PAL.ebonyDeep, 'timber');
     if (y === 9) {
       setSafe(g, CX, y, 20, PAL.brassBright, 'forged_metal');
     }
   }
 
   // Carved light-maple bridge supporting the twin strings (y = 15..17, z = 19..21)
-  boxSafe(g, CX - 4, 15, 19, CX + 4, 17, 21, PAL.parchmentWarm, 'matte');
+  boxSafe(g, CX - 4, 15, 19, CX + 4, 17, 21, PAL.parchmentWarm, 'timber');
   boxSafe(g, CX - 4, 17, 21, CX + 4, 17, 21, PAL.brassBright, 'forged_metal');
   g.clear(CX, 15, 20);
   g.clear(CX, 15, 21);
@@ -199,27 +199,27 @@ function buildEbonyNeckPegboxAndStrings(g) {
       for (let dx = -2; dx <= 2; dx++) {
         if (Math.abs(dx) === 2 && z === 12) continue;
         if (isNut && z === 16) {
-          setSafe(g, CX + dx, y, z, PAL.hairWhite, 'matte');
+          setSafe(g, CX + dx, y, z, PAL.hairWhite, 'plaster');
         } else if (z >= 15) {
           // Polished ebony fingerboard front with turquoise & brass fret markers
           const isMarker = (y === 64 || y === 80 || y === 96) && dx === 0 && z === 16;
           if (isMarker) {
-            setSafe(g, CX + dx, y, z, PAL.turquoiseInlay, 'matte');
+            setSafe(g, CX + dx, y, z, PAL.turquoiseInlay, 'glaze');
           } else {
             const col = dx === 0 ? PAL.ebonySheen : PAL.ebonyDeep;
-            setSafe(g, CX + dx, y, z, col, 'matte');
+            setSafe(g, CX + dx, y, z, col, 'timber');
           }
         } else {
           const col = z === 12 ? PAL.pineDeep : PAL.pineMid;
-          setSafe(g, CX + dx, y, z, col, 'matte');
+          setSafe(g, CX + dx, y, z, col, 'timber');
         }
       }
     }
   }
 
   // Carved open pegbox cheeks (y = 115..125)
-  boxSafe(g, CX - 3, 115, 12, CX - 2, 125, 17, PAL.pineDeep, 'matte');
-  boxSafe(g, CX + 2, 115, 12, CX + 3, 125, 17, PAL.pineDeep, 'matte');
+  boxSafe(g, CX - 3, 115, 12, CX - 2, 125, 17, PAL.pineDeep, 'timber');
+  boxSafe(g, CX + 2, 115, 12, CX + 3, 125, 17, PAL.pineDeep, 'timber');
   // Open central pegbox slot
   for (let y = 116; y <= 124; y++) {
     g.clear(CX, y, 16);
@@ -228,12 +228,12 @@ function buildEbonyNeckPegboxAndStrings(g) {
 
   // Two large sculpted lateral steppe tuning pegs (left at y = 118, right at y = 122)
   // Left tuning peg
-  boxSafe(g, CX - 9, 117, 14, CX + 2, 118, 15, PAL.ebonyDeep, 'matte');
-  boxSafe(g, CX - 10, 115, 13, CX - 8, 120, 16, PAL.pineWarm, 'matte');
+  boxSafe(g, CX - 9, 117, 14, CX + 2, 118, 15, PAL.ebonyDeep, 'timber');
+  boxSafe(g, CX - 10, 115, 13, CX - 8, 120, 16, PAL.pineWarm, 'timber');
   boxSafe(g, CX - 10, 117, 14, CX - 10, 118, 15, PAL.brassBright, 'forged_metal');
   // Right tuning peg
-  boxSafe(g, CX - 2, 121, 14, CX + 9, 122, 15, PAL.ebonyDeep, 'matte');
-  boxSafe(g, CX + 8, 119, 13, CX + 10, 124, 16, PAL.pineWarm, 'matte');
+  boxSafe(g, CX - 2, 121, 14, CX + 9, 122, 15, PAL.ebonyDeep, 'timber');
+  boxSafe(g, CX + 8, 119, 13, CX + 10, 124, 16, PAL.pineWarm, 'timber');
   boxSafe(g, CX + 10, 121, 14, CX + 10, 122, 15, PAL.brassBright, 'forged_metal');
 
   // Twin taut horsehair strings running from tailpiece over bridge up to pegbox nut
@@ -251,8 +251,8 @@ function buildEbonyNeckPegboxAndStrings(g) {
       }
       const iz = Math.round(sz);
       const col = y % 3 === 0 ? PAL.hairCream : PAL.hairWhite;
-      setSafe(g, sx, y, iz, col, 'matte');
-      setSafe(g, sx, y, iz - 1, PAL.hairCream, 'matte');
+      setSafe(g, sx, y, iz, col, 'fur');
+      setSafe(g, sx, y, iz - 1, PAL.hairCream, 'fur');
     }
   }
 }
@@ -268,12 +268,12 @@ function buildSculptedHorseheadFinial(g) {
       for (let dz = -2; dz <= 2; dz++) {
         if (Math.abs(dx) === halfX && Math.abs(dz) === 2) continue;
         const col = dz > 0 ? PAL.horseHighlight : PAL.horseChestnut;
-        setSafe(g, CX + dx, y, 14 + zShift + dz, col, 'matte');
+        setSafe(g, CX + dx, y, 14 + zShift + dz, col, 'timber');
       }
     }
     // Flowing sculpted dark mane crest cascading down the back of the neck (-Z)
     const maneWave = Math.round(Math.sin(y * 0.7) * 0.8);
-    boxSafe(g, CX - 1, y, 9 + maneWave, CX + 1, y, 11, y % 2 === 0 ? PAL.maneDark : PAL.ebonySheen, 'matte');
+    boxSafe(g, CX - 1, y, 9 + maneWave, CX + 1, y, 11, y % 2 === 0 ? PAL.maneDark : PAL.ebonySheen, 'timber');
   }
 
   // 2. Sculpted horse cranium & cheek jowls (y = 135..142, z = 12..19)
@@ -282,7 +282,7 @@ function buildSculptedHorseheadFinial(g) {
       for (let dx = -3; dx <= 3; dx++) {
         if (Math.abs(dx) === 3 && (z === 12 || z === 19 || y === 142)) continue;
         const col = y >= 140 || z >= 18 ? PAL.horseHighlight : PAL.horseChestnut;
-        setSafe(g, CX + dx, y, z, col, 'matte');
+        setSafe(g, CX + dx, y, z, col, 'timber');
       }
     }
   }
@@ -301,28 +301,28 @@ function buildSculptedHorseheadFinial(g) {
         if (isBridle) {
           setSafe(g, CX + dx, y, mz, PAL.brassBright, 'forged_metal');
         } else if (isNostril) {
-          setSafe(g, CX + dx, y, mz, PAL.ebonyDeep, 'matte');
+          setSafe(g, CX + dx, y, mz, PAL.ebonyDeep, 'timber');
         } else {
           const col = y === myTop ? PAL.horseHighlight : PAL.horseChestnut;
-          setSafe(g, CX + dx, y, mz, col, 'matte');
+          setSafe(g, CX + dx, y, mz, col, 'timber');
         }
       }
     }
   }
 
   // 4. Perked pointed horse ears (y = 142..145, z = 13..15)
-  boxSafe(g, CX - 3, 142, 13, CX - 2, 144, 15, PAL.horseChestnut, 'matte');
-  setSafe(g, CX - 2, 145, 14, PAL.horseHighlight, 'matte');
-  boxSafe(g, CX + 2, 142, 13, CX + 3, 144, 15, PAL.horseChestnut, 'matte');
-  setSafe(g, CX + 2, 145, 14, PAL.horseHighlight, 'matte');
+  boxSafe(g, CX - 3, 142, 13, CX - 2, 144, 15, PAL.horseChestnut, 'timber');
+  setSafe(g, CX - 2, 145, 14, PAL.horseHighlight, 'timber');
+  boxSafe(g, CX + 2, 142, 13, CX + 3, 144, 15, PAL.horseChestnut, 'timber');
+  setSafe(g, CX + 2, 145, 14, PAL.horseHighlight, 'timber');
 
   // Forelock mane tuft between the ears
-  boxSafe(g, CX - 1, 141, 16, CX + 1, 143, 18, PAL.maneDark, 'matte');
+  boxSafe(g, CX - 1, 141, 16, CX + 1, 143, 18, PAL.maneDark, 'timber');
 
   // Gleaming golden-rimmed dark eyes on both flanks of the horsehead
-  setSafe(g, CX - 3, 138, 17, PAL.ebonyDeep, 'matte');
+  setSafe(g, CX - 3, 138, 17, PAL.ebonyDeep, 'glaze');
   setSafe(g, CX - 3, 139, 17, PAL.brassBright, 'forged_metal');
-  setSafe(g, CX + 3, 138, 17, PAL.ebonyDeep, 'matte');
+  setSafe(g, CX + 3, 138, 17, PAL.ebonyDeep, 'glaze');
   setSafe(g, CX + 3, 139, 17, PAL.brassBright, 'forged_metal');
 }
 
@@ -346,14 +346,14 @@ function buildLeaningHorsehairBow(g) {
     const col = isTip
       ? PAL.brassBright
       : (isFrog ? PAL.ebonyDeep : (y % 4 === 0 ? PAL.pineWarm : PAL.pineDeep));
-    const mat = isTip ? 'forged_metal' : 'matte';
+    const mat = isTip ? 'forged_metal' : 'timber';
 
     boxSafe(g, sx, y, bowZ - 1, sx + 1, y, bowZ, col, mat);
 
     // Sculpted bow frog & brass ferrule block near bottom handle (y = 3..13)
     if (y >= 3 && y <= 13) {
       const frogCol = (y === 3 || y === 13) ? PAL.brassBright : PAL.ebonySheen;
-      const frogMat = (y === 3 || y === 13) ? 'forged_metal' : 'matte';
+      const frogMat = (y === 3 || y === 13) ? 'forged_metal' : 'timber';
       boxSafe(g, sx - 2, y, bowZ - 1, sx - 1, y, bowZ, frogCol, frogMat);
     }
   }
@@ -366,7 +366,7 @@ function buildLeaningHorsehairBow(g) {
     const hx = Math.round(hairBotX + (hairTopX - hairBotX) * t);
     const col = y % 3 === 0 ? PAL.hairCream : PAL.hairWhite;
     // 2x2 ribbon cross-section ensures continuous bow hair at LOD1
-    boxSafe(g, hx, y, bowZ - 1, hx + 1, y, bowZ, col, 'matte');
+    boxSafe(g, hx, y, bowZ - 1, hx + 1, y, bowZ, col, 'fur');
   }
 }
 
@@ -412,7 +412,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

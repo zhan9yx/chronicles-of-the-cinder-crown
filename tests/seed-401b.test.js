@@ -2,7 +2,7 @@
  * @file tests/seed-401b.test.js
  * Acceptance `J` test suite for M4 Wave W401 Seat 401B:
  * - Zero `three` import in neutral-geometry.mjs / neutral-loader.mjs / check-neutral-packs.mjs
- * - Exact 3 `mastercraftPart1.js` geometry packs match allowlist & neutral surface
+ * - Live pack scan matches `pack_three_allowlist.json` (zero-three mode when empty, exact 3 `mastercraftPart1.js` in legacy mode)
  * - Geometry-to-Primitive parity: winding/indices, normals, groups, drawRange,
  *   componentType, normalized, stride, localOrigin, and dispose lifecycle
  * - Quaternion Euler order (all 6 orders) & Matrix4 TRS transform equivalence
@@ -62,10 +62,17 @@ test('401B double-record SHA-256 determinism matches committed fixture 401b.json
   assert.equal(run1.ticket, '401B');
   assert.equal(run1.base_sha, BASELINE_SHA);
   assert.equal(run1.schema_version, SCHEMA_VERSION_401B);
-  assert.equal(run1.zero_three_source_claimed, false);
-  assert.equal(run1.exact_three_mastercraft_match, true);
-  assert.equal(run1.allowlist_namespace_count, 3);
+  const isZeroThree = ALLOWLIST.totalCount === 0 && ALLOWLIST.files.length === 0;
+  assert.equal(run1.allowlist_total, ALLOWLIST.totalCount);
+  assert.equal(run1.allowlist_namespace_count, ALLOWLIST.namespaceCount);
   assert.equal(run1.allowlist_math_only_count, ALLOWLIST.mathOnlyCount);
+  assert.equal(run1.allowlist_consistent, true);
+  assert.equal(run1.live_three_import_count, 0);
+  assert.equal(run1.unallowlisted_three_count, 0);
+  assert.equal(run1.stale_allowlist_count, 0);
+  assert.equal(run1.zero_three_verified, isZeroThree);
+  assert.equal(run1.zero_three_source_claimed, isZeroThree);
+  assert.equal(run1.exact_three_mastercraft_match, !isZeroThree && ALLOWLIST.namespaceCount === 3);
 
   const disk = JSON.parse(fs.readFileSync(FIXTURE_PATH, 'utf8'));
   assert.equal(disk.fixture_sha256, run1.fixture_sha256);

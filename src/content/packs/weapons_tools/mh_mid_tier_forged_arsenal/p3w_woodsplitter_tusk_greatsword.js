@@ -84,7 +84,7 @@ const PAL = Object.freeze({
   hideAmber: 0x995232,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -92,7 +92,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'timber') {
   const ax = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
   const bx = Math.min(DIM_X - 1, Math.max(Math.round(x0), Math.round(x1)));
   const ay = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
@@ -123,7 +123,7 @@ function buildPommelAndRussetHideGrip(g) {
           setSafe(g, CX + dx, y, CZ + dz, col, 'forged_metal');
         } else {
           const col = y >= 5 ? PAL.ivoryCream : PAL.ivoryMid;
-          setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, col, 'plaster');
         }
       }
     }
@@ -151,7 +151,7 @@ function buildPommelAndRussetHideGrip(g) {
             let col = PAL.hideRusset;
             if (wrapA === 0 || wrapB === 0) col = PAL.hideDark;
             else if (wrapA === 2) col = PAL.hideAmber;
-            setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+            setSafe(g, CX + dx, y, CZ + dz, col, 'fur');
           }
         }
       }
@@ -180,7 +180,7 @@ function buildTimberGrowthRingCrossguard(g) {
           setSafe(g, CX + dx, y, CZ + dz, col, 'forged_metal');
         } else if (isBarkRim) {
           const col = (dx + y + dz) % 3 === 0 ? PAL.woodRingDark : PAL.barkDeep;
-          setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, col, 'timber');
         } else {
           // Concentric wood growth rings radiating from the heartwood core on Z faces
           const ringDist = Math.hypot(dx * 0.42, dy * 1.15);
@@ -188,7 +188,7 @@ function buildTimberGrowthRingCrossguard(g) {
           let col = PAL.woodRingLight;
           if (ringBand === 1) col = PAL.woodRingMid;
           else if (ringBand === 2) col = PAL.woodRingDark;
-          setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, col, 'endgrain');
         }
       }
     }
@@ -205,7 +205,7 @@ function buildTimberGrowthRingCrossguard(g) {
         for (let dz = -rCeil; dz <= rCeil; dz++) {
           if (Math.hypot(dy, dz) > rad) continue;
           const col = t > 0.65 ? PAL.ivoryBright : (dy >= 0 ? PAL.ivoryCream : PAL.ivoryMid);
-          setSafe(g, tx, ty + dy, CZ + dz, col, 'matte');
+          setSafe(g, tx, ty + dy, CZ + dz, col, 'plaster');
         }
       }
     }
@@ -264,7 +264,7 @@ function buildCompositeTuskAndSteelCleaverBlade(g) {
             if (isCrease) col = PAL.ivoryCrease;
             else if (x <= tuskBackX + 1 || Math.abs(dz) === halfZ) col = PAL.ivoryBright;
             else col = PAL.ivoryMid;
-            setSafe(g, x, y, CZ + dz, col, 'matte');
+            setSafe(g, x, y, CZ + dz, col, 'plaster');
           }
         }
       }
@@ -344,7 +344,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

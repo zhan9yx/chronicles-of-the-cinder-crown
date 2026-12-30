@@ -362,7 +362,10 @@ function makeCompliantV2HatModule(id = 'test_v2_harbor_felt_hat', options = {}) 
 // ============================================================================
 
 test('WP-AC18 Builder: supports all 4 entry contracts (build(options), build(entryId, options), buildVisual(options), LOD0/LOD1)', async () => {
-  // Contract A1: Real repo standalone module exposing `build(options)` (`hero_body_standard_100.js`)
+  // Contract A1: Real repo standalone module exposing `build(options)` (`hero_body_standard_100.js`).
+  // e4f06a96 upgraded hero templates to V7 Option-3 (`teardown_v7_option3`), which has no legacy10mm
+  // branch and rasterizes segments into a single 12.5mm semantic `root` grid while preserving the
+  // 27-bone articulated `rigSchema` (multi-part `boneParts` capture is verified in Contract B2).
   const heroMod = await loadStandaloneWearableModule(
     'src/content/packs/fauna/hero_avatar_exemplars/hero_body_standard_100.js',
   );
@@ -370,11 +373,14 @@ test('WP-AC18 Builder: supports all 4 entry contracts (build(options), build(ent
   assert.equal(heroContract.contract, 'build(options)');
   const builtHero = buildWearableEntry(heroMod, { preferContract: 'build(options)' });
   assert.equal(builtHero.buildContract, 'build(options)');
+  assert.equal(heroMod.entry.styleId, 'teardown_v7_option3');
   assert.ok(builtHero.lod0.voxelCount > 10000, 'hero exemplar must capture real voxels');
   assert.ok(builtHero.lod0Verts > 0, 'hero exemplar must report positive LOD0 vertex count');
-  assert.ok(builtHero.boneParts.length >= 20, `expected >= 20 bone parts, got ${builtHero.boneParts.length}`);
+  assert.equal(builtHero.boneParts.length, 1, 'V7 Option-3 emits a single rasterized root inspectGrid');
+  assert.equal(builtHero.boneParts[0].bone, 'root');
+  assert.equal(builtHero.boneParts[0].voxelSizeMeters, 0.0125);
   assert.equal(builtHero.hasPerBoneSplit, true);
-  assert.ok(builtHero.rigSchema && builtHero.rigSchema.boneCount >= 20, 'rigSchema bone hierarchy must be preserved');
+  assert.ok(builtHero.rigSchema && builtHero.rigSchema.boneCount === 27, 'V7 rigSchema 27-bone hierarchy must be preserved');
   assert.ok(builtHero.lod1 && builtHero.lod1Verts > 0 && builtHero.lod1Verts < builtHero.lod0Verts, 'LOD1 must reduce vertices');
 
   // Contract B1: Real repo standalone module exposing 2-arg `build(entryId, options)` (`p5r_amber_beetle_band.js`)
@@ -639,12 +645,12 @@ test('WP-AC18 Character Catalog: deterministic SHA-256 digest, schema validity &
     assert.equal(m.stats.raceCount, 17);
     assert.equal(m.stats.buildCount, 4);
     assert.equal(m.stats.heroScalePresetCount, 3);
-    assert.equal(m.stats.facePresetCount, 6);
-    assert.equal(m.stats.hairstyleCount, 7);
-    assert.equal(m.stats.eyebrowCount, 5);
-    assert.equal(m.stats.beardCount, 5);
-    assert.equal(m.stats.earHornAttachmentCount, 8);
-    assert.equal(m.stats.tattooScarCount, 6);
+    assert.equal(m.stats.facePresetCount, 12);
+    assert.equal(m.stats.hairstyleCount, 15);
+    assert.equal(m.stats.eyebrowCount, 8);
+    assert.equal(m.stats.beardCount, 12);
+    assert.equal(m.stats.earHornAttachmentCount, 12);
+    assert.equal(m.stats.tattooScarCount, 14);
     assert.equal(m.stats.outfitDefinitionCount, 43);
     assert.equal(m.stats.culturalPoolCount, 16);
     const discovered = await discoverWearableCatalog();

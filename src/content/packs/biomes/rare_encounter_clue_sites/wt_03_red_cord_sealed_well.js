@@ -146,12 +146,12 @@ function hash2(x, z) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'stone') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'stone') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -177,11 +177,11 @@ function drawCord(g, p0, p1, sag = 0, radius = 1) {
     const y = Math.round(p0[1] + dy * t - 4 * t * (1 - t) * sag);
     const col = i % 5 === 0 ? PAL.cordDeep : i % 2 === 0 ? PAL.cordCrimson : PAL.cordBright;
     if (radius <= 0) {
-      setSafe(g, x, y, z, col, 'matte');
+      setSafe(g, x, y, z, col, 'fabric');
     } else {
-      boxSafe(g, x - 1, y, z, x + 1, y + 1, z, col, 'matte');
-      setSafe(g, x, y, z - 1, PAL.cordDeep, 'matte');
-      setSafe(g, x, y, z + 1, col, 'matte');
+      boxSafe(g, x - 1, y, z, x + 1, y + 1, z, col, 'fabric');
+      setSafe(g, x, y, z - 1, PAL.cordDeep, 'fabric');
+      setSafe(g, x, y, z + 1, col, 'fabric');
     }
   }
 }
@@ -216,8 +216,8 @@ function buildApronAndWellCurb(g) {
       if (dist < INNER_R) {
         // Hollow shaft floor bed (y = 0..FLOOR_VY - 1)
         const bedCol = ((x >> 3) + (z >> 3)) % 2 === 0 ? PAL.siltBed : PAL.stoneWet;
-        boxSafe(g, x, 0, z, x, FLOOR_VY - 2, z, PAL.stoneWet, 'matte');
-        setSafe(g, x, FLOOR_VY - 1, z, bedCol, 'matte');
+        boxSafe(g, x, 0, z, x, FLOOR_VY - 2, z, PAL.stoneWet, 'stone');
+        setSafe(g, x, FLOOR_VY - 1, z, bedCol, bedCol === PAL.siltBed ? 'soil' : 'stone');
         continue;
       }
 
@@ -231,8 +231,8 @@ function buildApronAndWellCurb(g) {
       else if (bh > 0.82 && dist > DRUM_OUTER_R + 2) topCol = PAL.lichenMint;
 
       const padTop = inWestPad && x < 8 ? 3 : 5;
-      boxSafe(g, x, 0, z, x, padTop - 1, z, PAL.stoneDark, 'matte');
-      setSafe(g, x, padTop, z, topCol, 'matte');
+      boxSafe(g, x, 0, z, x, padTop - 1, z, PAL.stoneDark, 'stone');
+      setSafe(g, x, padTop, z, topCol, topCol === PAL.mossDeep || topCol === PAL.lichenMint ? 'foliage' : 'ashlar');
     }
   }
 
@@ -273,9 +273,9 @@ function buildApronAndWellCurb(g) {
             col = PAL.stoneWet;
           }
 
-          boxSafe(g, x, y0, z, x, y1 - 1, z, col, 'matte');
+          boxSafe(g, x, y0, z, x, y1 - 1, z, col, col === PAL.mossDeep ? 'foliage' : 'ashlar');
           // Subtle horizontal mortar recess seam
-          setSafe(g, x, y1, z, PAL.mortarDark, 'matte');
+          setSafe(g, x, y1, z, PAL.mortarDark, 'stone');
         }
       }
 
@@ -285,19 +285,19 @@ function buildApronAndWellCurb(g) {
         const capCol = capH < 0.3 ? PAL.stoneLight : capH < 0.72 ? PAL.stonePale : PAL.lichenPale;
         // Stepped underside bevel at y = 59
         if (dist <= COPING_OUTER_R - 1.5) {
-          setSafe(g, x, 59, z, PAL.stoneDark, 'matte');
+          setSafe(g, x, 59, z, PAL.stoneDark, 'ashlar');
         }
-        boxSafe(g, x, 60, z, x, 63, z, capCol, 'matte');
+        boxSafe(g, x, 60, z, x, 63, z, capCol, 'ashlar');
         // Top rim face with occasional moss/lichen patch
         const topCol = capH > 0.78 ? PAL.mossMid : capCol;
-        setSafe(g, x, 64, z, topCol, 'matte');
+        setSafe(g, x, 64, z, topCol, topCol === PAL.mossMid ? 'foliage' : 'ashlar');
       }
     }
   }
 
   // Carved south overflow notch in coping
   g.clearBox(CX - 3, RIM_VY - 4, CZ + 22, CX + 3, RIM_VY + 1, CZ + 38);
-  boxSafe(g, CX - 3, RIM_VY - 5, CZ + 23, CX + 3, RIM_VY - 5, CZ + 37, PAL.stoneWet, 'matte');
+  boxSafe(g, CX - 3, RIM_VY - 5, CZ + 23, CX + 3, RIM_VY - 5, CZ + 37, PAL.stoneWet, 'stone');
 }
 
 /**
@@ -309,13 +309,13 @@ function buildLooseTimberSlats(g) {
   for (let i = 0; i < slatZ.length; i++) {
     const z0 = slatZ[i];
     const col = i === 0 ? PAL.slatWeathered : PAL.slatAged;
-    boxSafe(g, CX - 33, RIM_VY + 1, z0, CX + 33, RIM_VY + 3, z0 + 6, col, 'matte');
+    boxSafe(g, CX - 33, RIM_VY + 1, z0, CX + 33, RIM_VY + 3, z0 + 6, col, 'timber');
     // End bevels & moss accent
-    boxSafe(g, CX - 31, RIM_VY + 4, z0 + 1, CX + 31, RIM_VY + 4, z0 + 5, PAL.cedarDark, 'matte');
+    boxSafe(g, CX - 31, RIM_VY + 4, z0 + 1, CX + 31, RIM_VY + 4, z0 + 5, PAL.cedarDark, 'timber');
   }
 
   // One slightly shifted cross-batten on the west rim
-  boxSafe(g, CX - 26, RIM_VY + 4, CZ - 24, CX - 19, RIM_VY + 6, CZ + 24, PAL.slatWeathered, 'matte');
+  boxSafe(g, CX - 26, RIM_VY + 4, CZ - 24, CX - 19, RIM_VY + 6, CZ + 24, PAL.slatWeathered, 'timber');
 }
 
 /**
@@ -339,25 +339,25 @@ function buildTalismanStakes(g) {
     const topY = i === 0 ? 113 : i === 1 ? 111 : i === 2 ? 109 : 112;
 
     // Stone socket collar at base
-    boxSafe(g, sx - 4, 6, sz - 4, sx + 4, 11, sz + 4, PAL.stoneMid, 'matte');
+    boxSafe(g, sx - 4, 6, sz - 4, sx + 4, 11, sz + 4, PAL.stoneMid, 'stone');
     // Main cedar stake shaft (5x5 cross section)
-    boxSafe(g, sx - 2, 12, sz - 2, sx + 2, topY - 8, sz + 2, PAL.cedarMid, 'matte');
-    boxSafe(g, sx - 1, 12, sz - 2, sx + 1, topY - 8, sz - 2, PAL.cedarDark, 'matte');
-    boxSafe(g, sx - 1, 12, sz + 2, sx + 1, topY - 8, sz + 2, PAL.cedarLight, 'matte');
+    boxSafe(g, sx - 2, 12, sz - 2, sx + 2, topY - 8, sz + 2, PAL.cedarMid, 'timber');
+    boxSafe(g, sx - 1, 12, sz - 2, sx + 1, topY - 8, sz - 2, PAL.cedarDark, 'timber');
+    boxSafe(g, sx - 1, 12, sz + 2, sx + 1, topY - 8, sz + 2, PAL.cedarLight, 'timber');
 
     // Carved ritual collar notches near top (crimson cord lashing bands)
-    boxSafe(g, sx - 3, 74, sz - 3, sx + 3, 77, sz + 3, PAL.cordCrimson, 'matte');
-    boxSafe(g, sx - 3, 94, sz - 3, sx + 3, 97, sz + 3, PAL.cordBright, 'matte');
+    boxSafe(g, sx - 3, 74, sz - 3, sx + 3, 77, sz + 3, PAL.cordCrimson, 'fabric');
+    boxSafe(g, sx - 3, 94, sz - 3, sx + 3, 97, sz + 3, PAL.cordBright, 'fabric');
 
     // Small paper talisman wrap pinned on the stake face
-    boxSafe(g, sx - 1, 80, sz + 3, sx + 1, 90, sz + 3, PAL.paperSeal, 'matte');
-    setSafe(g, sx, 83, sz + 3, PAL.inkBlack, 'matte');
-    setSafe(g, sx, 86, sz + 3, PAL.cordCrimson, 'matte');
+    boxSafe(g, sx - 1, 80, sz + 3, sx + 1, 90, sz + 3, PAL.paperSeal, 'fabric');
+    setSafe(g, sx, 83, sz + 3, PAL.inkBlack, 'fabric');
+    setSafe(g, sx, 86, sz + 3, PAL.cordCrimson, 'fabric');
 
     // Tapered vermilion-dipped stake point
-    boxSafe(g, sx - 2, topY - 7, sz - 2, sx + 2, topY - 5, sz + 2, PAL.cordDeep, 'matte');
-    boxSafe(g, sx - 1, topY - 4, sz - 1, sx + 1, topY - 2, sz + 1, PAL.cordCrimson, 'matte');
-    boxSafe(g, sx, topY - 1, sz, sx, topY, sz, PAL.cordBright, 'matte');
+    boxSafe(g, sx - 2, topY - 7, sz - 2, sx + 2, topY - 5, sz + 2, PAL.cordDeep, 'timber');
+    boxSafe(g, sx - 1, topY - 4, sz - 1, sx + 1, topY - 2, sz + 1, PAL.cordCrimson, 'timber');
+    boxSafe(g, sx, topY - 1, sz, sx, topY, sz, PAL.cordBright, 'timber');
 
     knotAnchors.push([sx, 95, sz]);
     lowerAnchors.push([sx, 75, sz]);
@@ -374,9 +374,9 @@ function buildTalismanStakes(g) {
   drawCord(g, lowerAnchors[2], lowerAnchors[0], 3.2, 0);
 
   // Central crimson ritual knot boss & hanging braided cord tassel above well center
-  boxSafe(g, CX - 3, 84, CZ - 3, CX + 3, 89, CZ + 3, PAL.cordCrimson, 'matte');
-  boxSafe(g, CX - 2, 85, CZ - 2, CX + 2, 88, CZ + 2, PAL.cordBright, 'matte');
-  boxSafe(g, CX - 1, 78, CZ - 1, CX + 1, 83, CZ + 1, PAL.cordDeep, 'matte');
+  boxSafe(g, CX - 3, 84, CZ - 3, CX + 3, 89, CZ + 3, PAL.cordCrimson, 'fabric');
+  boxSafe(g, CX - 2, 85, CZ - 2, CX + 2, 88, CZ + 2, PAL.cordBright, 'fabric');
+  boxSafe(g, CX - 1, 78, CZ - 1, CX + 1, 83, CZ + 1, PAL.cordDeep, 'fabric');
 }
 
 /**
@@ -387,36 +387,36 @@ function buildChippedStoneLantern(g) {
   const lz = 56;
 
   // Stepped hexagonal/square stone plinth
-  boxSafe(g, lx - 9, 6, lz - 9, lx + 9, 10, lz + 9, PAL.stoneMid, 'matte');
-  boxSafe(g, lx - 7, 11, lz - 7, lx + 7, 14, lz + 7, PAL.stoneLight, 'matte');
+  boxSafe(g, lx - 9, 6, lz - 9, lx + 9, 10, lz + 9, PAL.stoneMid, 'stone');
+  boxSafe(g, lx - 7, 11, lz - 7, lx + 7, 14, lz + 7, PAL.stoneLight, 'stone');
 
   // Slender tapered stone lantern pillar
-  boxSafe(g, lx - 4, 15, lz - 4, lx + 4, 34, lz + 4, PAL.stoneMid, 'matte');
-  boxSafe(g, lx - 4, 18, lz - 4, lx - 2, 26, lz - 2, PAL.lichenPale, 'matte');
+  boxSafe(g, lx - 4, 15, lz - 4, lx + 4, 34, lz + 4, PAL.stoneMid, 'stone');
+  boxSafe(g, lx - 4, 18, lz - 4, lx - 2, 26, lz - 2, PAL.lichenPale, 'stone');
 
   // Flared middle platform (chudai)
-  boxSafe(g, lx - 7, 35, lz - 7, lx + 7, 38, lz + 7, PAL.stoneLight, 'matte');
-  boxSafe(g, lx - 8, 39, lz - 8, lx + 8, 41, lz + 8, PAL.stonePale, 'matte');
+  boxSafe(g, lx - 7, 35, lz - 7, lx + 7, 38, lz + 7, PAL.stoneLight, 'stone');
+  boxSafe(g, lx - 8, 39, lz - 8, lx + 8, 41, lz + 8, PAL.stonePale, 'stone');
 
   // Open firebox chamber with 4 corner stone mullions & warm candle glow (`emissive_glass`)
   for (const [ox, oz] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) {
-    boxSafe(g, lx + ox - 1, 42, lz + oz - 1, lx + ox + 1, 51, lz + oz + 1, PAL.stoneMid, 'matte');
+    boxSafe(g, lx + ox - 1, 42, lz + oz - 1, lx + ox + 1, 51, lz + oz + 1, PAL.stoneMid, 'stone');
   }
   boxSafe(g, lx - 2, 43, lz - 2, lx + 2, 49, lz + 2, PAL.lanternWarm, 'emissive_glass');
   boxSafe(g, lx - 1, 45, lz - 1, lx + 1, 48, lz + 1, PAL.lanternCore, 'emissive_glass');
 
   // Chipped curved stone pagoda roof cap (with broken northeast corner for weathered age)
-  boxSafe(g, lx - 10, 52, lz - 10, lx + 10, 54, lz + 10, PAL.stoneMid, 'matte');
-  boxSafe(g, lx - 8, 55, lz - 8, lx + 8, 57, lz + 8, PAL.stoneLight, 'matte');
-  boxSafe(g, lx - 5, 58, lz - 5, lx + 5, 60, lz + 5, PAL.lichenPale, 'matte');
+  boxSafe(g, lx - 10, 52, lz - 10, lx + 10, 54, lz + 10, PAL.stoneMid, 'stone');
+  boxSafe(g, lx - 8, 55, lz - 8, lx + 8, 57, lz + 8, PAL.stoneLight, 'stone');
+  boxSafe(g, lx - 5, 58, lz - 5, lx + 5, 60, lz + 5, PAL.lichenPale, 'stone');
   // Chipped corner cutout on roof
   g.clearBox(lx + 4, 52, lz - 10, lx + 10, 56, lz - 4);
   // Broken lotus finial stub
-  boxSafe(g, lx - 2, 61, lz - 2, lx + 2, 64, lz + 2, PAL.stonePale, 'matte');
+  boxSafe(g, lx - 2, 61, lz - 2, lx + 2, 64, lz + 2, PAL.stonePale, 'stone');
 
   // Small mossy balance boulder on the west apron skirt
-  boxSafe(g, 5, 4, 52, 13, 10, 60, PAL.stoneMid, 'matte');
-  boxSafe(g, 6, 11, 53, 11, 13, 58, PAL.mossMid, 'matte');
+  boxSafe(g, 5, 4, 52, 13, 10, 60, PAL.stoneMid, 'stone');
+  boxSafe(g, 6, 11, 53, 11, 13, 58, PAL.mossMid, 'foliage');
 }
 
 export function build(ctx = {}) {

@@ -316,6 +316,62 @@ test('T(05-08)-2: Real Challenge-Response handshake transitions, WebRTC DataChan
     await clientRt.dispose();
     await hostRt.dispose();
     assert.equal(clientSceneRoot.children.length, 0, 'Disposing replicator3D must remove remote avatar meshes');
+
+    // 5. Unexpected relay TCP drop emits ROOM_LEAVE_NOTICE with matching roomId so Host accepts it
+    const dropRoomId = 'ROOM-LEAVE-CHECK';
+    const dropHostRt = createMultiplayerRuntime({
+      localPeerId: 'drop_host_rt',
+      localActorId: 'actor_drop_host',
+      roomSecret: 'secret_crown_42',
+    });
+    const dropGuestRt = createMultiplayerRuntime({
+      localPeerId: 'drop_guest_rt',
+      localActorId: 'actor_drop_guest',
+      roomSecret: 'secret_crown_42',
+      autoReconnect: false,
+    });
+    try {
+      const leaveNotices = [];
+      dropHostRt.transport.onMessage((pkt) => {
+        if (pkt?.wireType === 'ROOM_LEAVE_NOTICE' && pkt.peerId === 'drop_guest_rt') {
+          leaveNotices.push(pkt);
+        }
+      });
+
+      await dropHostRt.transport.connect(relay.endpointUrl);
+      await dropHostRt.session.joinRoom(dropRoomId, {
+        role: 'host',
+        initialPosition: { x: 0, y: 0, z: 0 },
+      });
+      await dropGuestRt.transport.connect(relay.endpointUrl);
+      await dropGuestRt.session.joinRoom(dropRoomId, {
+        role: 'client',
+        hostPeerId: 'drop_host_rt',
+        initialPosition: { x: 2, y: 0, z: 0 },
+      });
+
+      assert.equal(relay.forceDisconnectPeer('drop_guest_rt', true), true);
+
+      const deadline = Date.now() + 3000;
+      while (Date.now() < deadline) {
+        const guestPeer = dropHostRt.session.getPeers().find((p) => p.peerId === 'drop_guest_rt');
+        if (leaveNotices.length > 0 && guestPeer?.connected === false) {
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 20));
+      }
+
+      assert.equal(leaveNotices.length, 1, 'Expected relay to emit ROOM_LEAVE_NOTICE on unexpected drop');
+      assert.equal(leaveNotices[0].roomId, dropRoomId, 'ROOM_LEAVE_NOTICE must include matching roomId');
+      assert.equal(leaveNotices[0].fromPeerId, 'drop_guest_rt');
+      assert.equal(leaveNotices[0].preserveSession, true);
+      const guestAfterDrop = dropHostRt.session.getPeers().find((p) => p.peerId === 'drop_guest_rt');
+      assert.ok(guestAfterDrop, 'Host must preserve dropped peer entry for reconnect');
+      assert.equal(guestAfterDrop.connected, false, 'Host must mark dropped peer disconnected after ROOM_LEAVE_NOTICE');
+    } finally {
+      await dropGuestRt.dispose();
+      await dropHostRt.dispose();
+    }
   } finally {
     await relay.close();
   }

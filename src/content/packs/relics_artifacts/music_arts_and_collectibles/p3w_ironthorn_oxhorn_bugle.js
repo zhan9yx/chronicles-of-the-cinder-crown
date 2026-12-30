@@ -81,7 +81,7 @@ const PAL = Object.freeze({
   leatherTan: 0x875232,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'plaster') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -197,7 +197,7 @@ function buildCurvedOxhornAndIronBands(g) {
 
         const isInnerWall = isHollowZone && rad <= innerR + 0.8;
         if (isInnerWall) {
-          setSafe(g, vx, vy, vz, PAL.hornInnerDark, 'matte');
+          setSafe(g, vx, vy, vz, PAL.hornInnerDark, 'plaster');
         } else if (isIronBand && rad >= outerR - 0.6) {
           const isRimLip = t >= 0.96 || Math.abs(t - 0.87) < 0.015;
           const isRivet = (Math.abs(t - 0.92) < 0.014 || Math.abs(t - 0.315) < 0.014 || Math.abs(t - 0.645) < 0.014)
@@ -209,7 +209,7 @@ function buildCurvedOxhornAndIronBands(g) {
           setSafe(g, vx, vy, vz, col, 'forged_metal');
         } else {
           const col = hornGradientColor(t, ang, ridge);
-          setSafe(g, vx, vy, vz, col, 'matte');
+          setSafe(g, vx, vy, vz, col, 'plaster');
         }
       }
 
@@ -332,12 +332,12 @@ function buildCopperMouthpieceAndStrap(g, shiftY) {
     // >= 2x2 thick braided cord so LOD1 keeps the carrying strap completely continuous
     for (let dy = 0; dy <= 1; dy++) {
       for (let dz = 0; dz <= 1; dz++) {
-        setSafe(g, sx, sy + dy, sz + dz, col, 'matte');
+        setSafe(g, sx, sy + dy, sz + dz, col, 'fur');
       }
     }
     if (isKnot) {
-      setSafe(g, sx, sy - 1, sz, PAL.leatherDeep, 'matte');
-      setSafe(g, sx + 1, sy, sz + 1, PAL.leatherTan, 'matte');
+      setSafe(g, sx, sy - 1, sz, PAL.leatherDeep, 'fur');
+      setSafe(g, sx + 1, sy, sz + 1, PAL.leatherTan, 'fur');
     }
   }
 
@@ -347,8 +347,8 @@ function buildCopperMouthpieceAndStrap(g, shiftY) {
     const ty = a0[1] - k * 1.0;
     const tz = a0[2] + 1.5;
     const col = k >= 4 ? PAL.leatherTan : (k % 2 === 0 ? PAL.leatherDeep : PAL.leatherMid);
-    setSafe(g, tx, ty, tz, col, 'matte');
-    setSafe(g, tx + 1, ty, tz, col, 'matte');
+    setSafe(g, tx, ty, tz, col, 'fur');
+    setSafe(g, tx + 1, ty, tz, col, 'fur');
   }
 }
 
@@ -392,7 +392,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

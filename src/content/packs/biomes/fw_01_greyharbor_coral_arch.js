@@ -250,12 +250,12 @@ function hash2(x, z) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'stone') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'stone') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -338,7 +338,7 @@ function buildKarstSeaArchAndReef(g) {
             Math.sin((x + z) * 0.41) * 0.2;
           col = nPool > 0.05 ? PAL.sandBed : PAL.rockWetMid;
         }
-        g.set(x, y, z, col, 'matte');
+        g.set(x, y, z, col, col === PAL.sandBed ? 'sand' : 'stone');
       }
     }
   }
@@ -368,7 +368,7 @@ function buildKarstSeaArchAndReef(g) {
           const nz = (z - pcz) / Math.max(2, rz);
           const crag = Math.sin(y * 0.22 + z * 0.17) * 0.08 + Math.cos(x * 0.19 - y * 0.15) * 0.07;
           if (nx * nx + nz * nz <= 1.0 + crag) {
-            setSafe(g, x, y, z, pickKarstStratum(x, y, z), 'matte');
+            setSafe(g, x, y, z, pickKarstStratum(x, y, z), 'stone');
           }
         }
       }
@@ -393,7 +393,7 @@ function buildKarstSeaArchAndReef(g) {
       for (let z = CZ - zSpan; z <= CZ + zSpan; z++) {
         const edgeJitter = Math.sin(x * 0.21 + y * 0.18) * 1.3;
         if (Math.abs(z - CZ) > zSpan + edgeJitter) continue;
-        setSafe(g, x, y, z, pickKarstStratum(x, y, z), 'matte');
+        setSafe(g, x, y, z, pickKarstStratum(x, y, z), 'stone');
       }
     }
   }
@@ -424,7 +424,7 @@ function buildCoralColonies(g) {
 
   for (const [cx, cy, cz, baseCol, tipCol, h] of staghornSites) {
     // Central trunk
-    boxSafe(g, cx - 1, cy, cz - 1, cx + 1, cy + 3, cz + 1, baseCol, 'matte');
+    boxSafe(g, cx - 1, cy, cz - 1, cx + 1, cy + 3, cz + 1, baseCol, 'stone');
     // Four diverging staghorn antlers
     const dirs = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
     for (let d = 0; d < dirs.length; d++) {
@@ -434,11 +434,11 @@ function buildCoralColonies(g) {
         const px = cx + Math.round(dx * s * 0.55);
         const py = cy + 2 + s;
         const pz = cz + Math.round(dz * s * 0.55);
-        setSafe(g, px, py, pz, s >= bh - 2 ? tipCol : baseCol, 'matte');
+        setSafe(g, px, py, pz, s >= bh - 2 ? tipCol : baseCol, 'stone');
         if (s === Math.floor(bh * 0.6)) {
           // Forked side tine
-          setSafe(g, px + dx, py + 1, pz, tipCol, 'matte');
-          setSafe(g, px + dx, py + 2, pz, tipCol, 'matte');
+          setSafe(g, px + dx, py + 1, pz, tipCol, 'stone');
+          setSafe(g, px + dx, py + 2, pz, tipCol, 'stone');
         }
       }
     }
@@ -457,7 +457,7 @@ function buildCoralColonies(g) {
         for (let oz = -r; oz <= r; oz++) {
           if (ox * ox + oy * oy * 1.3 + oz * oz <= r * r + 0.5) {
             const ridge = ((ox + oz + oy) & 1) === 0;
-            setSafe(g, bx + ox, by + oy, bz + oz, ridge ? c2 : c1, 'matte');
+            setSafe(g, bx + ox, by + oy, bz + oz, ridge ? c2 : c1, 'stone');
           }
         }
       }
@@ -483,7 +483,7 @@ function buildKelpFronds(g) {
       const pz = kz + Math.round(dz * s * 0.6);
       const py = Math.max(4, ky - Math.floor(s * 0.65));
       const col = s < 3 ? PAL.kelpDark : s < 7 ? PAL.kelpMid : PAL.kelpBright;
-      boxSafe(g, px, py, pz, px + 1, py + 1, pz + 1, col, 'matte');
+      boxSafe(g, px, py, pz, px + 1, py + 1, pz + 1, col, 'foliage');
     }
   }
 }
@@ -508,12 +508,12 @@ function buildCrownSeaThrift(g) {
         const h = d < r * 0.55 ? 3 : 2;
         for (let oy = 0; oy < h; oy++) {
           const col = oy === 0 ? PAL.thriftGrass : PAL.thriftMoss;
-          setSafe(g, tx + ox, ty + oy, tz + oz, col, 'matte');
+          setSafe(g, tx + ox, ty + oy, tz + oz, col, 'foliage');
         }
         // Rosy pink sea-thrift blossom heads popping up on stems
         if (((ox * 3 + oz * 5) & 7) === 0 && d < r * 0.8) {
-          setSafe(g, tx + ox, ty + h, tz + oz, PAL.thriftGrass, 'matte');
-          setSafe(g, tx + ox, ty + h + 1, tz + oz, PAL.thriftBloom, 'matte');
+          setSafe(g, tx + ox, ty + h, tz + oz, PAL.thriftGrass, 'foliage');
+          setSafe(g, tx + ox, ty + h + 1, tz + oz, PAL.thriftBloom, 'foliage');
         }
       }
     }
@@ -529,12 +529,12 @@ function buildWedgedDriftwood(g) {
     const y = Math.round(24 + s * 0.62);
     const z = Math.round(62 - s * 0.35);
     const col = s % 4 === 0 ? PAL.driftwoodDark : s % 2 === 0 ? PAL.driftwoodMid : PAL.driftwoodBleached;
-    boxSafe(g, x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, col, 'matte');
+    boxSafe(g, x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, col, 'timber');
     // Broken coastal driftwood branch snag
     if (s === 14) {
       for (let b = 1; b <= 7; b++) {
-        setSafe(g, x - b, y + b, z + 1, PAL.driftwoodBleached, 'matte');
-        setSafe(g, x - b, y + b - 1, z + 1, PAL.driftwoodMid, 'matte');
+        setSafe(g, x - b, y + b, z + 1, PAL.driftwoodBleached, 'timber');
+        setSafe(g, x - b, y + b - 1, z + 1, PAL.driftwoodMid, 'timber');
       }
     }
   }

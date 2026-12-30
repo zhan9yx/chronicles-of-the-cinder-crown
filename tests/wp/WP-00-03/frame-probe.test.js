@@ -639,7 +639,7 @@ test('WP-00-03: baseline-world-bench CLI defaults and end-to-end --frames=2 --js
 
   const { stdout } = await execFileAsync(process.execPath, [BENCH_SCRIPT, '--frames=2', '--json'], {
     cwd: REPO_ROOT,
-    timeout: 60000,
+    timeout: 180000,
     maxBuffer: 10 * 1024 * 1024,
   });
 

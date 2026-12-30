@@ -2,40 +2,17 @@
   "ticket": "401B",
   "base_sha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
   "schema_version": "neutral_geometry_check_v1",
-  "allowlist_total": 3,
-  "allowlist_namespace_count": 3,
+  "allowlist_total": 0,
+  "allowlist_namespace_count": 0,
   "allowlist_math_only_count": 0,
-  "zero_three_source_claimed": false,
-  "exact_three_mastercraft_match": true,
-  "mastercraft_surfaces": [
-    {
-      "path": "src/content/packs/buildings_civic/grand_freeport_landmarks/mastercraftPart1.js",
-      "usedSymbols": [
-        "BufferAttribute",
-        "BufferGeometry"
-      ],
-      "unsupportedSymbols": [],
-      "ok": true
-    },
-    {
-      "path": "src/content/packs/buildings_civic/mastercraftPart1.js",
-      "usedSymbols": [
-        "BufferAttribute",
-        "BufferGeometry"
-      ],
-      "unsupportedSymbols": [],
-      "ok": true
-    },
-    {
-      "path": "src/content/packs/settlement_layouts/mastercraftPart1.js",
-      "usedSymbols": [
-        "BufferAttribute",
-        "BufferGeometry"
-      ],
-      "unsupportedSymbols": [],
-      "ok": true
-    }
-  ],
+  "zero_three_source_claimed": true,
+  "zero_three_verified": true,
+  "exact_three_mastercraft_match": false,
+  "allowlist_consistent": true,
+  "live_three_import_count": 0,
+  "unallowlisted_three_count": 0,
+  "stale_allowlist_count": 0,
+  "mastercraft_surfaces": [],
   "math_quaternion_check": {
     "ok": true,
     "ordersChecked": 6,
@@ -88,5 +65,5 @@
     }
   },
   "ok": true,
-  "fixture_sha256": "1c0710a11d504629c749d9f6752859f9731c9b875109b4aacbf70db282b602c6"
+  "fixture_sha256": "ae85cc3edb1139bf4919b57757a6250f02e32f43357a97cefd4ba8bcd54dfb2e"
 }

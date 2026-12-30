@@ -31,6 +31,7 @@ import {
   duplicateBindCells,
   evaluateFourLayerGarmentFit,
   findBodyProximity,
+  FOUR_LAYER_CONSTANTS,
   FROZEN_FIT_STATUSES,
   indexAnatomyGrid,
   measureNeutralOverlap,
@@ -187,7 +188,11 @@ async function buildRace(profile, { mode = 'legacy' } = {}) {
     let grid;
     const isSteppe = raceId === DEFAULT_REFERENCE_RACE_ID;
     const stance = { raceId, buildId: profile.defaultBuildId, heightScale: 1 };
+    const useLegacy10mm = mode !== 'v7';
     handle = mod.ASSET_ENTRY.buildVisual({
+      ...(useLegacy10mm
+        ? (isSteppe ? { legacy10mm: true } : { styleVariant: 'modular_v2_base_body' })
+        : {}),
       outfitId: 'base_body',
       lod: 0,
       appearanceRecipe: { ...stance, hairstyleId: isSteppe ? null : '' },
@@ -199,6 +204,15 @@ async function buildRace(profile, { mode = 'legacy' } = {}) {
       },
     });
     if (handle?.assetId !== raceId || !grid) throw new Error('Standalone did not produce its own anatomy grid');
+    if (
+      useLegacy10mm &&
+      (!Number.isFinite(grid.voxelSizeMeters) ||
+        Math.abs(grid.voxelSizeMeters - FOUR_LAYER_CONSTANTS.VOXEL_SIZE_M) > 1e-9)
+    ) {
+      throw new Error(
+        `Standalone ${raceId} expected 10 mm modular_v2 anatomy grid, got ${grid.voxelSizeMeters}`,
+      );
+    }
     const recipe = handle.contracts?.bodyProfile ?? handle.appearanceRecipe?.bodyProfile;
     const bones = handle.contracts?.bones ?? handle.bones;
     const isV7Standalone =

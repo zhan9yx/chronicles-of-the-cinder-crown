@@ -160,12 +160,12 @@ const PAL = Object.freeze({
   corkTan: 0xb58d5e,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'timber') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -181,19 +181,19 @@ function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
  */
 function buildButcherBlockBase(g) {
   // Grounded plinth skirt at y = 0..4
-  boxSafe(g, 4, 0, 4, 99, 3, 71, PAL.oakDeep, 'matte');
-  boxSafe(g, 6, 4, 6, 97, 5, 69, PAL.walnutDark, 'matte');
+  boxSafe(g, 4, 0, 4, 99, 3, 71, PAL.oakDeep, 'timber');
+  boxSafe(g, 6, 4, 6, 97, 5, 69, PAL.walnutDark, 'timber');
 
   // Recessed side apron body (y = 6..17)
-  boxSafe(g, 8, 6, 8, 95, 17, 67, PAL.oakMid, 'matte');
+  boxSafe(g, 8, 6, 8, 95, 17, 67, PAL.oakMid, 'timber');
 
   // Thick overhanging end-grain oak butcher-block tabletop (y = 18..24)
-  boxSafe(g, 4, 18, 4, 99, 22, 71, PAL.oakWarm, 'matte');
+  boxSafe(g, 4, 18, 4, 99, 22, 71, PAL.oakWarm, 'timber');
   for (let bx = 4; bx <= 92; bx += 8) {
     for (let bz = 4; bz <= 64; bz += 8) {
       const parity = ((bx >> 3) + (bz >> 3)) & 1;
       const col = parity === 0 ? PAL.oakLight : PAL.oakWarm;
-      boxSafe(g, bx, 23, bz, Math.min(99, bx + 7), 24, Math.min(71, bz + 7), col, 'matte');
+      boxSafe(g, bx, 23, bz, Math.min(99, bx + 7), 24, Math.min(71, bz + 7), col, 'endgrain');
     }
   }
 
@@ -214,15 +214,15 @@ function buildButcherBlockBase(g) {
  */
 function buildMiniatureBrazierHearth(g) {
   // Slate heat-shield hearth tile on right half of butcher block (y = 25..27)
-  boxSafe(g, 54, 25, 10, 95, 27, 52, PAL.stoneTileDark, 'matte');
-  boxSafe(g, 56, 27, 12, 93, 27, 50, PAL.stoneTileMid, 'matte');
+  boxSafe(g, 54, 25, 10, 95, 27, 52, PAL.stoneTileDark, 'ashlar');
+  boxSafe(g, 56, 27, 12, 93, 27, 50, PAL.stoneTileMid, 'ashlar');
 
   // Cast-iron brazier body walls (x = 60..88, z = 14..46, y = 28..42)
   boxSafe(g, 60, 28, 14, 88, 42, 46, PAL.ironDark, 'metal');
   // Hollow charcoal firebox interior (x = 64..84, z = 22..42, y = 30..43)
   g.clearBox(64, 30, 22, 84, 44, 42);
   // Cold dark charcoal grate bed at y = 28..29 (zero baked fire or smoke!)
-  boxSafe(g, 64, 28, 22, 84, 29, 42, PAL.charcoalDark, 'matte');
+  boxSafe(g, 64, 28, 22, 84, 29, 42, PAL.charcoalDark, 'soil');
   for (let gx = 66; gx <= 82; gx += 4) {
     boxSafe(g, gx, 29, 23, gx + 1, 29, 41, PAL.ironMid, 'metal');
   }
@@ -275,9 +275,9 @@ function buildMiniatureBrazierHearth(g) {
  */
 function buildContractScroll(g) {
   // Slanted oak scroll-rest lectern cradle on front-left (x = 18..48, z = 44..66, y = 25..31)
-  boxSafe(g, 20, 25, 45, 46, 27, 65, PAL.oakDeep, 'matte');
-  boxSafe(g, 21, 28, 45, 24, 31, 65, PAL.oakMid, 'matte');
-  boxSafe(g, 42, 28, 45, 45, 31, 65, PAL.oakMid, 'matte');
+  boxSafe(g, 20, 25, 45, 46, 27, 65, PAL.oakDeep, 'timber');
+  boxSafe(g, 21, 28, 45, 24, 31, 65, PAL.oakMid, 'timber');
+  boxSafe(g, 42, 28, 45, 45, 31, 65, PAL.oakMid, 'timber');
 
   // Rolled vellum guild employment contract scroll spanning x = 16..50, centered at (z = 55, y = 33)
   for (let z = 49; z <= 61; z++) {
@@ -285,11 +285,11 @@ function buildContractScroll(g) {
       const d = Math.hypot(z - 55, y - 33);
       if (d <= 5.2 && d >= 2.2) {
         const col = d > 4.2 ? PAL.vellumCream : PAL.vellumShadow;
-        boxSafe(g, 18, y, z, 48, y, z, col, 'matte');
+        boxSafe(g, 18, y, z, 48, y, z, col, 'plaster');
       } else if (d < 2.2) {
         // Wooden scroll dowel core projecting slightly at both ends
-        boxSafe(g, 15, y, z, 18, y, z, PAL.walnutDark, 'matte');
-        boxSafe(g, 48, y, z, 51, y, z, PAL.walnutDark, 'matte');
+        boxSafe(g, 15, y, z, 18, y, z, PAL.walnutDark, 'timber');
+        boxSafe(g, 48, y, z, 51, y, z, PAL.walnutDark, 'timber');
       }
     }
   }
@@ -299,13 +299,13 @@ function buildContractScroll(g) {
     for (let y = 28; y <= 39; y++) {
       const d = Math.hypot(z - 55, y - 33);
       if (d >= 4.4 && d <= 5.6) {
-        boxSafe(g, 31, y, z, 35, y, z, PAL.waxCrimson, 'matte');
+        boxSafe(g, 31, y, z, 35, y, z, PAL.waxCrimson, 'silk');
       }
     }
   }
   // Raised crimson wax guild seal medallion on top-front of the ribbon
-  boxSafe(g, 31, 37, 56, 35, 39, 60, PAL.waxCrimson, 'matte');
-  boxSafe(g, 32, 39, 57, 34, 40, 59, PAL.waxBright, 'matte');
+  boxSafe(g, 31, 37, 56, 35, 39, 60, PAL.waxCrimson, 'glaze');
+  boxSafe(g, 32, 39, 57, 34, 40, 59, PAL.waxBright, 'glaze');
 
   // Miniature gleaming brass tasting-ladle clasp tucked across the ribbon (`metal`)
   boxSafe(g, 24, 38, 53, 41, 39, 54, PAL.brassBright, 'metal');
@@ -321,7 +321,7 @@ function buildRecipeFolio(g) {
   for (let step = 0; step < 12; step++) {
     const z = 36 - step * 2;
     const y = 25 + step;
-    boxSafe(g, 20, 25, z - 1, 48, y, z, PAL.oakMid, 'matte');
+    boxSafe(g, 20, 25, z - 1, 48, y, z, PAL.oakMid, 'timber');
   }
 
   // Open burgundy leather folio cover & splayed cream vellum pages tilted toward viewer
@@ -329,18 +329,18 @@ function buildRecipeFolio(g) {
     const z = 35 - step * 2;
     const y = 27 + step;
     // Leather cover backing
-    boxSafe(g, 19, y, z - 1, 49, y + 1, z, PAL.leatherBurgundy, 'matte');
+    boxSafe(g, 19, y, z - 1, 49, y + 1, z, PAL.leatherBurgundy, 'fur');
     // Left & right open pages separated by central spine gutter at x = 34
-    boxSafe(g, 21, y + 2, z - 1, 33, y + 2, z, PAL.vellumPage, 'matte');
-    boxSafe(g, 35, y + 2, z - 1, 47, y + 2, z, PAL.vellumPage, 'matte');
+    boxSafe(g, 21, y + 2, z - 1, 33, y + 2, z, PAL.vellumPage, 'plaster');
+    boxSafe(g, 35, y + 2, z - 1, 47, y + 2, z, PAL.vellumPage, 'plaster');
     // Dark ink recipe lines & crimson illustration marks
     if (step % 2 === 1) {
-      boxSafe(g, 23, y + 3, z, 31, y + 3, z, PAL.inkDark, 'matte');
-      boxSafe(g, 37, y + 3, z, 45, y + 3, z, step === 5 ? PAL.waxCrimson : PAL.inkDark, 'matte');
+      boxSafe(g, 23, y + 3, z, 31, y + 3, z, PAL.inkDark, 'plaster');
+      boxSafe(g, 37, y + 3, z, 45, y + 3, z, step === 5 ? PAL.waxCrimson : PAL.inkDark, 'plaster');
     }
   }
   // Crimson ribbon bookmark hanging over the lower folio edge
-  boxSafe(g, 33, 25, 36, 35, 29, 39, PAL.waxCrimson, 'matte');
+  boxSafe(g, 33, 25, 36, 35, 29, 39, PAL.waxCrimson, 'silk');
 }
 
 /**
@@ -348,14 +348,14 @@ function buildRecipeFolio(g) {
  */
 function buildCleaverAndBoneSawRack(g) {
   // Upright slotted oak cutlery rack posts & iron bar
-  boxSafe(g, 6, 25, 10, 14, 42, 14, PAL.oakDeep, 'matte');
-  boxSafe(g, 6, 25, 58, 14, 42, 62, PAL.oakDeep, 'matte');
+  boxSafe(g, 6, 25, 10, 14, 42, 14, PAL.oakDeep, 'timber');
+  boxSafe(g, 6, 25, 58, 14, 42, 62, PAL.oakDeep, 'timber');
   boxSafe(g, 7, 36, 12, 13, 38, 60, PAL.ironDark, 'metal');
 
   // Heavy monster-butcher cleaver seated upright in north slot (z = 18..34)
   boxSafe(g, 9, 26, 20, 11, 44, 33, PAL.steelBlade, 'metal');
   boxSafe(g, 9, 26, 33, 11, 44, 34, PAL.ironLight, 'metal'); // Bevel cutting edge
-  boxSafe(g, 9, 45, 22, 11, 56, 26, PAL.walnutDark, 'matte'); // Riveted walnut grip
+  boxSafe(g, 9, 45, 22, 11, 56, 26, PAL.walnutDark, 'timber'); // Riveted walnut grip
   setSafe(g, 11, 48, 24, PAL.brassBright, 'metal');
   setSafe(g, 11, 53, 24, PAL.brassBright, 'metal');
 
@@ -364,7 +364,7 @@ function buildCleaverAndBoneSawRack(g) {
   boxSafe(g, 9, 30, 39, 11, 46, 41, PAL.ironMid, 'metal'); // Bowed steel frame
   boxSafe(g, 9, 45, 39, 11, 47, 55, PAL.ironMid, 'metal');
   boxSafe(g, 9, 30, 53, 11, 46, 55, PAL.ironMid, 'metal');
-  boxSafe(g, 9, 47, 49, 11, 56, 53, PAL.oakWarm, 'matte'); // Turned saw grip
+  boxSafe(g, 9, 47, 49, 11, 56, 53, PAL.oakWarm, 'timber'); // Turned saw grip
 }
 
 /**
@@ -380,12 +380,12 @@ function buildSpiceJars(g) {
 
   for (const jar of jars) {
     const jz = 62;
-    boxSafe(g, jar.x - 3, 25, jz - 3, jar.x + 3, 25 + jar.h - 3, jz + 3, jar.col, 'matte');
+    boxSafe(g, jar.x - 3, 25, jz - 3, jar.x + 3, 25 + jar.h - 3, jz + 3, jar.col, 'glaze');
     // Narrow jar neck & parchment label strip
-    boxSafe(g, jar.x - 2, 25 + jar.h - 2, jz - 2, jar.x + 2, 25 + jar.h, jz + 2, PAL.vellumShadow, 'matte');
-    boxSafe(g, jar.x - 2, 28, jz + 3, jar.x + 2, 31, jz + 3, PAL.vellumCream, 'matte');
+    boxSafe(g, jar.x - 2, 25 + jar.h - 2, jz - 2, jar.x + 2, 25 + jar.h, jz + 2, PAL.vellumShadow, 'glaze');
+    boxSafe(g, jar.x - 2, 28, jz + 3, jar.x + 2, 31, jz + 3, PAL.vellumCream, 'plaster');
     // Cork stopper
-    boxSafe(g, jar.x - 1, 25 + jar.h + 1, jz - 1, jar.x + 1, 25 + jar.h + 2, jz + 1, PAL.corkTan, 'matte');
+    boxSafe(g, jar.x - 1, 25 + jar.h + 1, jz - 1, jar.x + 1, 25 + jar.h + 2, jz + 1, PAL.corkTan, 'timber');
   }
 }
 
@@ -445,7 +445,7 @@ function _w7CraftPaint(g, defaultPreset = 'ashlar') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

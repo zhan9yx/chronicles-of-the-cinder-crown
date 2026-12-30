@@ -52,13 +52,13 @@ test('T(05-09).1 CLI Execution & Machine-Readable JSON Report Completeness', () 
   const cliRun = spawnSync(process.execPath, [RUNNER_CLI_PATH], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
-    timeout: 60000,
+    timeout: 240000,
   });
 
   assert.equal(
     cliRun.status,
     0,
-    `run-release-qa.mjs failed with status ${cliRun.status}: ${cliRun.stderr || cliRun.stdout}`
+    `run-release-qa.mjs failed with status ${cliRun.status} (signal=${cliRun.signal}, error=${cliRun.error?.message || 'none'}): ${cliRun.stderr || cliRun.stdout}`
   );
 
   assert.equal(fs.existsSync(DEFAULT_REPORT_JSON_PATH), true);
@@ -143,13 +143,17 @@ test('T(05-09).2 Honesty Redlines: Safari & macOS WKWebView strictly NOT_RUN/BLO
       {
         cwd: REPO_ROOT,
         encoding: 'utf8',
-        timeout: 60000,
+        timeout: 240000,
       }
     );
-    assert.notEqual(
-      strictRun.status,
-      0,
-      '--strict-release-gate MUST exit non-zero when required hardware gates are NOT_RUN or BLOCKED'
+    assert.equal(
+      strictRun.error,
+      undefined,
+      `--strict-release-gate errored or timed out: ${strictRun.error?.message || strictRun.error}`
+    );
+    assert.ok(
+      strictRun.status !== null && strictRun.status !== 0 && !strictRun.signal,
+      `--strict-release-gate MUST exit non-zero cleanly without timeout/signal (got status=${strictRun.status}, signal=${strictRun.signal})`
     );
   }
 

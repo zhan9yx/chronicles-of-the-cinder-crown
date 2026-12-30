@@ -184,12 +184,12 @@ function hash2(x, z) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'timber') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -205,32 +205,32 @@ function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
  */
 function buildStallFrameAndAwning(g) {
   // Grounded cobble pad at y = 0..3
-  boxSafe(g, 4, 0, 4, 119, 1, 87, PAL.cobbleDark, 'matte');
+  boxSafe(g, 4, 0, 4, 119, 1, 87, PAL.cobbleDark, 'stone');
   for (let bx = 4; bx <= 112; bx += 10) {
     for (let bz = 4; bz <= 80; bz += 10) {
       const h = hash2(bx, bz);
       const col = h < 0.35 ? PAL.cobbleDark : h < 0.78 ? PAL.cobbleMid : PAL.cobbleLight;
-      boxSafe(g, bx, 2, bz, Math.min(119, bx + 8), 3, Math.min(87, bz + 8), col, 'matte');
+      boxSafe(g, bx, 2, bz, Math.min(119, bx + 8), 3, Math.min(87, bz + 8), col, 'stone');
     }
   }
 
   // Four sturdy mortised oak corner stall posts (rear posts higher for sloped awning)
-  boxSafe(g, 8, 4, 10, 12, 101, 14, PAL.oakDeep, 'matte');
-  boxSafe(g, 110, 4, 10, 114, 101, 14, PAL.oakDeep, 'matte');
-  boxSafe(g, 8, 4, 72, 12, 89, 76, PAL.oakDeep, 'matte');
-  boxSafe(g, 110, 4, 72, 114, 89, 76, PAL.oakDeep, 'matte');
+  boxSafe(g, 8, 4, 10, 12, 101, 14, PAL.oakDeep, 'timber');
+  boxSafe(g, 110, 4, 10, 114, 101, 14, PAL.oakDeep, 'timber');
+  boxSafe(g, 8, 4, 72, 12, 89, 76, PAL.oakDeep, 'timber');
+  boxSafe(g, 110, 4, 72, 114, 89, 76, PAL.oakDeep, 'timber');
 
   // Horizontal eaves beams & hanging herb crossbar
-  boxSafe(g, 8, 99, 10, 114, 102, 14, PAL.oakMid, 'matte');
-  boxSafe(g, 8, 87, 72, 114, 90, 76, PAL.oakMid, 'matte');
-  boxSafe(g, 10, 82, 66, 112, 84, 68, PAL.oakWarm, 'matte');
+  boxSafe(g, 8, 99, 10, 114, 102, 14, PAL.oakMid, 'timber');
+  boxSafe(g, 8, 87, 72, 114, 90, 76, PAL.oakMid, 'timber');
+  boxSafe(g, 10, 82, 66, 112, 84, 68, PAL.oakWarm, 'timber');
   // Side rafters connecting rear posts to front posts
   for (let z = 10; z <= 82; z++) {
     const t = (z - 10) / 72;
     const ry = Math.round(102 - t * 14);
-    boxSafe(g, 9, ry - 2, z, 11, ry, z, PAL.oakMid, 'matte');
-    boxSafe(g, 111, ry - 2, z, 113, ry, z, PAL.oakMid, 'matte');
-    boxSafe(g, 60, ry - 2, z, 62, ry, z, PAL.oakMid, 'matte');
+    boxSafe(g, 9, ry - 2, z, 11, ry, z, PAL.oakMid, 'timber');
+    boxSafe(g, 111, ry - 2, z, 113, ry, z, PAL.oakMid, 'timber');
+    boxSafe(g, 60, ry - 2, z, 62, ry, z, PAL.oakMid, 'timber');
   }
 
   // Sloped terracotta-and-cream striped canvas awning roof (z = 6..84)
@@ -242,14 +242,14 @@ function buildStallFrameAndAwning(g) {
       if (Math.hypot(x - OCX, z - OCZ) <= 7.2) continue;
       const stripe = Math.floor((x - 6) / 10) % 2 === 0;
       const col = stripe ? PAL.awningRed : PAL.awningCream;
-      boxSafe(g, x, ay, z, x, ay + 1, z, col, 'matte');
+      boxSafe(g, x, ay, z, x, ay + 1, z, col, 'fabric');
     }
   }
   // Scalloped front valance trim along z = 84
   for (let x = 6; x <= 116; x++) {
     const stripe = Math.floor((x - 6) / 10) % 2 === 0;
     const drop = (x % 6 < 3) ? 4 : 2;
-    boxSafe(g, x, 88 - drop, 84, x, 88, 84, stripe ? PAL.awningRed : PAL.awningCream, 'matte');
+    boxSafe(g, x, 88 - drop, 84, x, 88, 84, stripe ? PAL.awningRed : PAL.awningCream, 'fabric');
   }
 }
 
@@ -258,12 +258,12 @@ function buildStallFrameAndAwning(g) {
  */
 function buildClayOvenAndFluePipe(g) {
   // Brick & clay oven plinth (x = 16..48, z = 18..50, y = 4..26)
-  boxSafe(g, 16, 4, 18, 48, 26, 50, PAL.brickMid, 'matte');
-  boxSafe(g, 15, 25, 17, 49, 26, 51, PAL.clayDark, 'matte');
+  boxSafe(g, 16, 4, 18, 48, 26, 50, PAL.brickMid, 'tile');
+  boxSafe(g, 15, 25, 17, 49, 26, 51, PAL.clayDark, 'plaster');
   // Lower arched wood-storage alcove in plinth
   g.clearBox(23, 4, 34, 41, 18, 51);
   for (let lx = 25; lx <= 39; lx += 4) {
-    boxSafe(g, lx, 4, 36, lx + 2, 10, 48, lx % 2 === 0 ? PAL.oakMid : PAL.oakDeep, 'matte');
+    boxSafe(g, lx, 4, 36, lx + 2, 10, 48, lx % 2 === 0 ? PAL.oakMid : PAL.oakDeep, 'timber');
   }
 
   // Beehive clay tandoor dome (y = 27..56, centered at OCX = 32, OCZ = 34)
@@ -279,7 +279,7 @@ function buildClayOvenAndFluePipe(g) {
         if (dist > outerR) continue;
         if (y >= 29 && dist < innerR) continue;
         const col = y === 27 || y === 28 ? PAL.ashDark : (y >> 2) % 2 === 0 ? PAL.clayWarm : PAL.clayMid;
-        setSafe(g, x, y, z, col, 'matte');
+        setSafe(g, x, y, z, col, col === PAL.ashDark ? 'soil' : 'plaster');
       }
     }
   }
@@ -295,11 +295,11 @@ function buildClayOvenAndFluePipe(g) {
     }
   }
   // Brick oven sill & baker's wooden peel resting beside the oven
-  boxSafe(g, OCX - 7, 27, OCZ + 14, OCX + 7, 28, OCZ + 19, PAL.brickDeep, 'matte');
+  boxSafe(g, OCX - 7, 27, OCZ + 14, OCX + 7, 28, OCZ + 19, PAL.brickDeep, 'tile');
   for (let s = 0; s <= 32; s++) {
-    setSafe(g, 15, 6 + s, 48 + Math.round(s * 0.12), PAL.oakLight, 'matte');
+    setSafe(g, 15, 6 + s, 48 + Math.round(s * 0.12), PAL.oakLight, 'timber');
   }
-  boxSafe(g, 14, 4, 46, 16, 12, 51, PAL.oakWarm, 'matte');
+  boxSafe(g, 14, 4, 46, 16, 12, 51, PAL.oakWarm, 'timber');
 
   // Conical riveted wrought-iron smoke hood (y = 54..72) & tall vertical flue pipe (y = 73..127)
   for (let y = 54; y <= FLUE_TOP_V; y++) {
@@ -323,11 +323,11 @@ function buildClayOvenAndFluePipe(g) {
  */
 function buildSoupKettleHearth(g) {
   // Brick soup hearth base (x = 52..84, z = 18..48, y = 4..34)
-  boxSafe(g, 52, 4, 18, 84, 34, 48, PAL.brickMid, 'matte');
-  boxSafe(g, 51, 33, 17, 85, 34, 49, PAL.brickDeep, 'matte');
+  boxSafe(g, 52, 4, 18, 84, 34, 48, PAL.brickMid, 'tile');
+  boxSafe(g, 51, 33, 17, 85, 34, 49, PAL.brickDeep, 'tile');
   // Arched front stoking door & cold ash pan (zero fire/smoke!)
   g.clearBox(62, 4, 34, 74, 18, 49);
-  boxSafe(g, 62, 4, 35, 74, 5, 47, PAL.ashDark, 'matte');
+  boxSafe(g, 62, 4, 35, 74, 5, 47, PAL.ashDark, 'soil');
   boxSafe(g, 60, 4, 47, 61, 19, 49, PAL.ironDark, 'metal');
   boxSafe(g, 75, 4, 47, 76, 19, 49, PAL.ironDark, 'metal');
 
@@ -351,7 +351,7 @@ function buildSoupKettleHearth(g) {
           if (y === 36 || y === 37) {
             // Hearty spiced soup surface with chopped green herb flecks
             const col = ((x + z) % 7 === 0) ? PAL.herbBright : PAL.soupBroth;
-            setSafe(g, x, y, z, col, 'matte');
+            setSafe(g, x, y, z, col, col === PAL.herbBright ? 'foliage' : 'glaze');
           }
           continue;
         }
@@ -372,21 +372,21 @@ function buildSoupKettleHearth(g) {
  */
 function buildServingCounterAndGoods(g) {
   // Front oak serving counter (x = 14..110, z = 58..76, y = 4..32)
-  boxSafe(g, 14, 4, 58, 110, 30, 74, PAL.oakMid, 'matte');
+  boxSafe(g, 14, 4, 58, 110, 30, 74, PAL.oakMid, 'timber');
   // Recessed decorative front wainscoting panels
   for (let px = 18; px <= 94; px += 20) {
-    boxSafe(g, px, 8, 74, px + 14, 26, 75, PAL.oakDeep, 'matte');
-    boxSafe(g, px + 2, 10, 75, px + 12, 24, 75, PAL.oakWarm, 'matte');
+    boxSafe(g, px, 8, 74, px + 14, 26, 75, PAL.oakDeep, 'timber');
+    boxSafe(g, px + 2, 10, 75, px + 12, 24, 75, PAL.oakWarm, 'timber');
   }
   // Overhanging planked oak counter slab (y = 31..33)
-  boxSafe(g, 12, 31, 56, 112, 33, 78, PAL.oakLight, 'matte');
+  boxSafe(g, 12, 31, 56, 112, 33, 78, PAL.oakLight, 'timber');
 
   // Right-side oak prep counter (x = 86..110, z = 18..58, y = 4..32)
-  boxSafe(g, 86, 4, 18, 110, 30, 56, PAL.oakMid, 'matte');
-  boxSafe(g, 85, 31, 17, 111, 33, 57, PAL.oakLight, 'matte');
+  boxSafe(g, 86, 4, 18, 110, 30, 56, PAL.oakMid, 'timber');
+  boxSafe(g, 85, 31, 17, 111, 33, 57, PAL.oakLight, 'timber');
 
   // Stacked golden blistered flatbreads on wooden serving board (x = 18..46, z = 60..74)
-  boxSafe(g, 18, 34, 60, 46, 35, 74, PAL.oakDeep, 'matte');
+  boxSafe(g, 18, 34, 60, 46, 35, 74, PAL.oakDeep, 'timber');
   const stacks = [
     [25, 67, 5],
     [38, 66, 6],
@@ -398,7 +398,7 @@ function buildServingCounterAndGoods(g) {
         for (let oz = -5; oz <= 5; oz++) {
           if (Math.hypot(ox, oz) <= 5.2) {
             const blister = (ox * oz + i) % 5 === 0;
-            setSafe(g, bx + ox, y, bz + oz, blister ? PAL.breadChar : i % 2 === 0 ? PAL.breadGold : PAL.breadLight, 'matte');
+            setSafe(g, bx + ox, y, bz + oz, blister ? PAL.breadChar : i % 2 === 0 ? PAL.breadGold : PAL.breadLight, 'thatch');
           }
         }
       }
@@ -408,9 +408,9 @@ function buildServingCounterAndGoods(g) {
   // Row of carved wooden soup bowls filled with hot broth (x = 54..80, z = 62..72)
   for (const bx of [56, 66, 76]) {
     const bz = 67;
-    boxSafe(g, bx - 3, 34, bz - 3, bx + 3, 37, bz + 3, PAL.oakDeep, 'matte');
-    boxSafe(g, bx - 2, 37, bz - 2, bx + 2, 37, bz + 2, PAL.soupBroth, 'matte');
-    setSafe(g, bx, 37, bz, PAL.herbBright, 'matte');
+    boxSafe(g, bx - 3, 34, bz - 3, bx + 3, 37, bz + 3, PAL.oakDeep, 'timber');
+    boxSafe(g, bx - 2, 37, bz - 2, bx + 2, 37, bz + 2, PAL.soupBroth, 'glaze');
+    setSafe(g, bx, 37, bz, PAL.herbBright, 'foliage');
   }
 
   // Glazed ceramic spice jars on counter right (x = 86..108, z = 60..72)
@@ -422,16 +422,16 @@ function buildServingCounterAndGoods(g) {
     [103, 32, PAL.copperMid, 12],
   ];
   for (const [jx, jz, col, jh] of jars) {
-    const mat = col === PAL.copperMid ? 'metal' : 'matte';
+    const mat = col === PAL.copperMid ? 'metal' : 'glaze';
     boxSafe(g, jx - 2, 34, jz - 2, jx + 2, 34 + jh - 2, jz + 2, col, mat);
-    boxSafe(g, jx - 1, 34 + jh - 1, jz - 1, jx + 1, 34 + jh, jz + 1, PAL.oakWarm, 'matte');
+    boxSafe(g, jx - 1, 34 + jh - 1, jz - 1, jx + 1, 34 + jh, jz + 1, PAL.oakWarm, 'timber');
   }
 
   // Hanging dried herb & red chili bunches suspended from the front overhead beam (y = 70..82)
   for (const [hx, col1, col2] of [[28, PAL.herbGreen, PAL.herbBright], [62, PAL.chiliRed, PAL.chiliRed], [94, PAL.herbGreen, PAL.herbBright]]) {
-    boxSafe(g, hx, 78, 67, hx, 82, 67, PAL.oakLight, 'matte');
-    boxSafe(g, hx - 2, 70, 65, hx + 2, 77, 69, col1, 'matte');
-    boxSafe(g, hx - 1, 68, 66, hx + 1, 74, 68, col2, 'matte');
+    boxSafe(g, hx, 78, 67, hx, 82, 67, PAL.oakLight, 'thatch');
+    boxSafe(g, hx - 2, 70, 65, hx + 2, 77, 69, col1, 'foliage');
+    boxSafe(g, hx - 1, 68, 66, hx + 1, 74, 68, col2, 'foliage');
   }
 }
 

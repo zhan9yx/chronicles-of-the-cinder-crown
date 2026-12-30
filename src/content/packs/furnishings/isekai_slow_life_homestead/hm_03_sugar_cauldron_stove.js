@@ -169,12 +169,12 @@ function hash2(x, z) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'stone') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'stone') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -189,16 +189,16 @@ function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
  * 1. Grounded flagstone & brick homestead apron plinth (y = 0..4).
  */
 function buildHomesteadPlinth(g) {
-  boxSafe(g, 4, 0, 4, 111, 2, 87, PAL.stoneDark, 'matte');
+  boxSafe(g, 4, 0, 4, 111, 2, 87, PAL.stoneDark, 'stone');
   for (let bx = 4; bx <= 104; bx += 12) {
     for (let bz = 4; bz <= 80; bz += 12) {
       const h = hash2(bx, bz);
       const col = h < 0.35 ? PAL.stoneDark : h < 0.78 ? PAL.stoneMid : PAL.stoneLight;
-      boxSafe(g, bx, 3, bz, Math.min(111, bx + 10), 4, Math.min(87, bz + 10), col, 'matte');
+      boxSafe(g, bx, 3, bz, Math.min(111, bx + 10), 4, Math.min(87, bz + 10), col, 'ashlar');
     }
   }
   // Swept brick hearth pad directly in front of the arched firebox
-  boxSafe(g, 30, 3, 62, 60, 4, 78, PAL.brickDeep, 'matte');
+  boxSafe(g, 30, 3, 62, 60, 4, 78, PAL.brickDeep, 'tile');
 }
 
 /**
@@ -206,24 +206,24 @@ function buildHomesteadPlinth(g) {
  */
 function buildDualChamberStove(g) {
   // Red-brick lower skirt course (y = 5..11)
-  boxSafe(g, 22, 5, 22, 94, 11, 64, PAL.brickMid, 'matte');
-  boxSafe(g, 22, 11, 22, 94, 11, 64, PAL.mortarPale, 'matte');
+  boxSafe(g, 22, 5, 22, 94, 11, 64, PAL.brickMid, 'tile');
+  boxSafe(g, 22, 11, 22, 94, 11, 64, PAL.mortarPale, 'plaster');
 
   // Lime-plastered masonry body (y = 12..34)
-  boxSafe(g, 22, 12, 22, 94, 34, 64, PAL.plasterCream, 'matte');
+  boxSafe(g, 22, 12, 22, 94, 34, 64, PAL.plasterCream, 'plaster');
   // Subtle plaster shading & exposed brick corner quoins
-  boxSafe(g, 22, 12, 22, 26, 34, 26, PAL.brickMid, 'matte');
-  boxSafe(g, 90, 12, 22, 94, 34, 26, PAL.brickMid, 'matte');
-  boxSafe(g, 22, 12, 60, 26, 34, 64, PAL.brickWarm, 'matte');
-  boxSafe(g, 90, 12, 60, 94, 34, 64, PAL.brickWarm, 'matte');
+  boxSafe(g, 22, 12, 22, 26, 34, 26, PAL.brickMid, 'tile');
+  boxSafe(g, 90, 12, 22, 94, 34, 26, PAL.brickMid, 'tile');
+  boxSafe(g, 22, 12, 60, 26, 34, 64, PAL.brickWarm, 'tile');
+  boxSafe(g, 90, 12, 60, 94, 34, 64, PAL.brickWarm, 'tile');
   // Aged plaster wear bands along lower front
-  boxSafe(g, 27, 12, 64, 89, 15, 64, PAL.plasterShade, 'matte');
+  boxSafe(g, 27, 12, 64, 89, 15, 64, PAL.plasterShade, 'plaster');
 
   // Stepped red-brick stove deck (y = 35..38) & rear splash curb (z = 22..25, y = 39..44)
-  boxSafe(g, 21, 35, 21, 95, 36, 65, PAL.brickDeep, 'matte');
-  boxSafe(g, 22, 37, 22, 94, 38, 64, PAL.brickWarm, 'matte');
-  boxSafe(g, 22, 39, 22, 94, 43, 25, PAL.plasterCream, 'matte');
-  boxSafe(g, 22, 44, 21, 94, 45, 26, PAL.brickMid, 'matte');
+  boxSafe(g, 21, 35, 21, 95, 36, 65, PAL.brickDeep, 'tile');
+  boxSafe(g, 22, 37, 22, 94, 38, 64, PAL.brickWarm, 'tile');
+  boxSafe(g, 22, 39, 22, 94, 43, 25, PAL.plasterCream, 'plaster');
+  boxSafe(g, 22, 44, 21, 94, 45, 26, PAL.brickMid, 'tile');
 
   // Arched front stoking firebox opening (centered at x = 44, z = 34..65, y = 5..25)
   for (let x = 34; x <= 54; x++) {
@@ -234,12 +234,12 @@ function buildDualChamberStove(g) {
       if (dist <= 7.5) {
         g.clearBox(x, y, 30, x, y, 65);
       } else if (dist <= 10.5) {
-        boxSafe(g, x, y, 62, x, y, 65, PAL.brickDeep, 'matte');
+        boxSafe(g, x, y, 62, x, y, 65, PAL.brickDeep, 'tile');
       }
     }
   }
   // Cold dark ash bed & forged-iron stoking grate inside firebox (zero fire/smoke!)
-  boxSafe(g, 37, 5, 32, 51, 6, 62, PAL.ashDark, 'matte');
+  boxSafe(g, 37, 5, 32, 51, 6, 62, PAL.ashDark, 'soil');
   for (let gx = 38; gx <= 50; gx += 3) {
     boxSafe(g, gx, 7, 34, gx, 7, 58, PAL.ironDark, 'metal');
   }
@@ -252,13 +252,13 @@ function buildDualChamberStove(g) {
 
   // Secondary arched firewood storage bay on front-right (x = 66..86, z = 44..65, y = 5..23)
   g.clearBox(68, 5, 44, 84, 21, 65);
-  boxSafe(g, 66, 21, 62, 86, 23, 65, PAL.brickDeep, 'matte');
+  boxSafe(g, 66, 21, 62, 86, 23, 65, PAL.brickDeep, 'tile');
   // Neatly stacked split firewood logs inside the storage bay
   for (let row = 0; row < 3; row++) {
     for (let lx = 70; lx <= 82; lx += 4) {
       const col = (lx + row) % 2 === 0 ? PAL.woodMid : PAL.woodBark;
-      boxSafe(g, lx, 5 + row * 4, 46, lx + 2, 7 + row * 4, 62, col, 'matte');
-      setSafe(g, lx + 1, 6 + row * 4, 62, PAL.woodLight, 'matte');
+      boxSafe(g, lx, 5 + row * 4, 46, lx + 2, 7 + row * 4, 62, col, 'timber');
+      setSafe(g, lx + 1, 6 + row * 4, 62, PAL.woodLight, 'endgrain');
     }
   }
 }
@@ -286,9 +286,9 @@ function buildSugarCauldronAndPan(g) {
         }
         // Caramelized amber-gold residue along the inner/upper boiling rim
         if (y >= 39 && dist >= outerR - 2.2 && ((x + z) & 2) === 0) {
-          setSafe(g, x, y, z, y === 41 ? PAL.caramelGold : PAL.caramelAmber, 'matte');
+          setSafe(g, x, y, z, y === 41 ? PAL.caramelGold : PAL.caramelAmber, 'glaze');
         } else if (y === 29 && dist < 8) {
-          setSafe(g, x, y, z, PAL.caramelDeep, 'matte');
+          setSafe(g, x, y, z, PAL.caramelDeep, 'glaze');
         } else {
           setSafe(g, x, y, z, y >= 40 ? PAL.ironLight : PAL.ironDark, 'metal');
         }
@@ -305,10 +305,10 @@ function buildSugarCauldronAndPan(g) {
     const py = 30 + s;
     const pz = Math.round(PCZ + 2 - s * 0.25);
     const col = s < 10 ? PAL.caramelAmber : PAL.woodLight;
-    boxSafe(g, px, py, pz, px + 1, py, pz + 1, col, 'matte');
+    boxSafe(g, px, py, pz, px + 1, py, pz + 1, col, s < 10 ? 'glaze' : 'timber');
     if (s <= 9) {
       // Broad stirring paddle blade
-      boxSafe(g, px - 2, py, pz - 1, px + 2, py, pz + 1, s < 5 ? PAL.caramelGold : PAL.woodMid, 'matte');
+      boxSafe(g, px - 2, py, pz - 1, px + 2, py, pz + 1, s < 5 ? PAL.caramelGold : PAL.woodMid, s < 5 ? 'glaze' : 'timber');
     }
   }
 
@@ -329,7 +329,7 @@ function buildSugarCauldronAndPan(g) {
           continue;
         }
         const col = y === 40 && ((x + z) & 2) === 0 ? PAL.caramelAmber : PAL.ironMid;
-        setSafe(g, x, y, z, col, y === 40 && ((x + z) & 2) === 0 ? 'matte' : 'metal');
+        setSafe(g, x, y, z, col, y === 40 && ((x + z) & 2) === 0 ? 'glaze' : 'metal');
       }
     }
   }
@@ -349,7 +349,7 @@ function buildRearBrickChimney(g) {
       for (let z = HZ - hw; z <= HZ + hw; z++) {
         if (x >= FLUE_X0 && x <= FLUE_X1 && z >= FLUE_Z0 && z <= FLUE_Z1) continue;
         const col = y % 4 === 0 ? PAL.mortarPale : (x + y + z) % 3 === 0 ? PAL.brickWarm : PAL.brickMid;
-        setSafe(g, x, y, z, col, 'matte');
+        setSafe(g, x, y, z, col, col === PAL.mortarPale ? 'plaster' : 'tile');
       }
     }
   }
@@ -369,7 +369,7 @@ function buildRearBrickChimney(g) {
         else if (isCap) col = y === 124 ? PAL.mortarPale : PAL.brickDeep;
         else if (y % 4 === 0) col = PAL.mortarPale;
         else col = y > 112 ? PAL.brickSoot : (x + y + z) % 3 === 0 ? PAL.brickWarm : PAL.brickMid;
-        setSafe(g, x, y, z, col, 'matte');
+        setSafe(g, x, y, z, col, col === PAL.mortarPale ? 'plaster' : 'tile');
       }
     }
   }
@@ -392,17 +392,17 @@ function buildSugarcaneAndFirewood(g) {
     for (let y = 5; y <= h; y++) {
       const leanX = sx + Math.round(((y - 5) / h) * 5);
       const col = y % 7 === 0 ? PAL.caneNode : (sx + y) % 2 === 0 ? PAL.caneGreen : PAL.caneBright;
-      boxSafe(g, leanX, y, sz, leanX + 1, y, sz + 1, col, 'matte');
+      boxSafe(g, leanX, y, sz, leanX + 1, y, sz + 1, col, 'timber');
     }
   }
   // Hemp rope binding around the sugarcane bundle at y = 24..26
-  boxSafe(g, 10, 24, 29, 20, 26, 45, PAL.bambooDark, 'matte');
+  boxSafe(g, 10, 24, 29, 20, 26, 45, PAL.bambooDark, 'thatch');
 
   // Neat stack of kindling firewood beside the stalks (x = 7..19, z = 49..64)
   for (let row = 0; row < 4; row++) {
     for (let lz = 50; lz <= 62; lz += 4) {
-      boxSafe(g, 7, 5 + row * 3, lz, 19, 6 + row * 3, lz + 2, row % 2 === 0 ? PAL.woodBark : PAL.woodMid, 'matte');
-      setSafe(g, 7, 5 + row * 3, lz + 1, PAL.woodLight, 'matte');
+      boxSafe(g, 7, 5 + row * 3, lz, 19, 6 + row * 3, lz + 2, row % 2 === 0 ? PAL.woodBark : PAL.woodMid, 'timber');
+      setSafe(g, 7, 5 + row * 3, lz + 1, PAL.woodLight, 'endgrain');
     }
   }
 }
@@ -426,7 +426,7 @@ function buildSyrupJarsAndBambooBasket(g) {
         for (let z = jz - rb; z <= jz + rb; z++) {
           if (Math.hypot(x - jx, z - jz) <= r) {
             const col = y >= 5 + jh - 2 ? PAL.clothRed : y > 5 + jh * 0.55 ? PAL.caramelAmber : y % 3 === 0 ? PAL.jarGlazeDark : PAL.jarGlazeMid;
-            setSafe(g, x, y, z, col, 'matte');
+            setSafe(g, x, y, z, col, col === PAL.clothRed ? 'fabric' : 'glaze');
           }
         }
       }
@@ -434,9 +434,9 @@ function buildSyrupJarsAndBambooBasket(g) {
   }
 
   // Low timber bench on front-right apron (x = 76..108, z = 70..84, y = 5..14)
-  boxSafe(g, 78, 5, 72, 81, 12, 82, PAL.woodBark, 'matte');
-  boxSafe(g, 103, 5, 72, 106, 12, 82, PAL.woodBark, 'matte');
-  boxSafe(g, 76, 13, 70, 108, 14, 84, PAL.woodMid, 'matte');
+  boxSafe(g, 78, 5, 72, 81, 12, 82, PAL.woodBark, 'timber');
+  boxSafe(g, 103, 5, 72, 106, 12, 82, PAL.woodBark, 'timber');
+  boxSafe(g, 76, 13, 70, 108, 14, 84, PAL.woodMid, 'timber');
 
   // Woven golden-bamboo strainer basket resting on the bench (centered at 92, 77, y = 15..25)
   const bx = 92;
@@ -451,7 +451,7 @@ function buildSyrupJarsAndBambooBasket(g) {
         if (dist > outerR) continue;
         if (innerR > 0 && dist < innerR) continue;
         const weave = ((x + y + z) & 2) === 0 ? PAL.bambooLight : PAL.bambooDark;
-        setSafe(g, x, y, z, weave, 'matte');
+        setSafe(g, x, y, z, weave, 'thatch');
       }
     }
   }
@@ -513,7 +513,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

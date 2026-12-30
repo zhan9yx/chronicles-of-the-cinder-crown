@@ -400,7 +400,7 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 	var stair_links: Array[Dictionary] = []
 	var mezzanine_info: Dictionary = {}
 	if not mezzanine.is_empty():
-		mezzanine_info = _build_loft_mezzanine(mesh_builder, colliders, stair_links, W, D, H_eave, mezzanine, layers, hearth_pos, hearth_kind != "none")
+		mezzanine_info = _build_loft_mezzanine(mesh_builder, colliders, stair_links, W, D, H_eave, mezzanine, layers, hearth_pos, hearth_kind != "none", footprint_kind, topo_spec)
 	if has_sunken_pit and pit_info.has("stair_links"):
 		for sl: Dictionary in (pit_info["stair_links"] as Array):
 			stair_links.append(sl)
@@ -934,45 +934,95 @@ func _build_perimeter_walls_5layer(
 		signed_area2 += pa.x * pb.y - pb.x * pa.y
 	var winding_sign: float = 1.0 if signed_area2 >= 0.0 else -1.0
 
-	# Map declarative wallSide names to perimeter edge indices
-	var used_openings: Dictionary = {}
+	# Pre-compute perimeter edge geometry once and pre-select the outermost/primary edge
+	# per opening wallSide so concave topologies (t_shape, l_shape) never mount portals on recessed wings.
+	var edge_meta: Array[Dictionary] = []
+	for ei_m: int in range(n_edges):
+		var ma: Vector2 = perimeter[ei_m]
+		var mb_pt: Vector2 = perimeter[(ei_m + 1) % n_edges]
+		var m_vec: Vector2 = mb_pt - ma
+		var m_len: float = m_vec.length()
+		var m_tang2: Vector2 = m_vec / m_len if m_len >= 0.25 else Vector2.RIGHT
+		# Inward normal from exact polygon winding in XZ (CW from +Y => (-ty, tx))
+		var m_in_n2 := Vector2(-m_tang2.y, m_tang2.x) * winding_sign
+		var m_out_n2: Vector2 = -m_in_n2
+		var m_mid2: Vector2 = (ma + mb_pt) * 0.5
+		var m_side: String = _classify_wall_side(m_out_n2) if m_len >= 0.25 else ""
+		edge_meta.append({
+			"a": ma,
+			"b": mb_pt,
+			"edge_len": m_len,
+			"tang2": m_tang2,
+			"in_n2": m_in_n2,
+			"out_n2": m_out_n2,
+			"mid2": m_mid2,
+			"side_tag": m_side,
+		})
+
+	var opening_target_edge: Dictionary = {}
+	for oi_sel: int in range(openings_list.size()):
+		var op_sel: Dictionary = openings_list[oi_sel] as Dictionary
+		var want_side: String = str(op_sel.get("wallSide", "")).to_lower()
+		var min_edge_len: float = float(op_sel.get("widthM", 1.25)) + 0.75
+		var best_ei: int = -1
+		var best_primary: float = 0.0
+		var best_len: float = -1.0
+		for ei_chk: int in range(n_edges):
+			var em_chk: Dictionary = edge_meta[ei_chk]
+			var elen_chk: float = float(em_chk["edge_len"])
+			if elen_chk < 0.25 or str(em_chk["side_tag"]) != want_side or elen_chk < min_edge_len:
+				continue
+			var mid_chk: Vector2 = em_chk["mid2"] as Vector2
+			var primary_score: float = 0.0
+			if want_side == "south":
+				primary_score = mid_chk.y
+			elif want_side == "north":
+				primary_score = -mid_chk.y
+			elif want_side == "east":
+				primary_score = mid_chk.x
+			elif want_side == "west":
+				primary_score = -mid_chk.x
+			else:
+				primary_score = mid_chk.length()
+			if best_ei < 0 or primary_score > best_primary + 0.001 or (absf(primary_score - best_primary) <= 0.001 and elen_chk > best_len + 0.001):
+				best_ei = ei_chk
+				best_primary = primary_score
+				best_len = elen_chk
+		if best_ei >= 0:
+			opening_target_edge[oi_sel] = best_ei
+
 	for ei: int in range(n_edges):
-		var a: Vector2 = perimeter[ei]
-		var b: Vector2 = perimeter[(ei + 1) % n_edges]
-		var edge_vec: Vector2 = b - a
-		var edge_len: float = edge_vec.length()
+		var em: Dictionary = edge_meta[ei]
+		var edge_len: float = float(em["edge_len"])
 		if edge_len < 0.25:
 			continue
-		var tang2: Vector2 = edge_vec / edge_len
-		# Inward normal from exact polygon winding in XZ (CW from +Y => (-ty, tx))
-		var in_n2 := Vector2(-tang2.y, tang2.x) * winding_sign
-		var mid2: Vector2 = (a + b) * 0.5
-		var out_n2: Vector2 = -in_n2
-		var side_tag: String = _classify_wall_side(out_n2)
+		var a: Vector2 = em["a"] as Vector2
+		var tang2: Vector2 = em["tang2"] as Vector2
+		var in_n2: Vector2 = em["in_n2"] as Vector2
+		var mid2: Vector2 = em["mid2"] as Vector2
+		var side_tag: String = str(em["side_tag"])
 
-		# Collect openings belonging to this wall edge
+		# Collect openings assigned to this primary wall edge
 		var edge_openings: Array[Dictionary] = []
 		for oi: int in range(openings_list.size()):
-			if used_openings.has(oi):
+			if int(opening_target_edge.get(oi, -1)) != ei:
 				continue
 			var op: Dictionary = openings_list[oi] as Dictionary
-			if str(op.get("wallSide", "")).to_lower() == side_tag and edge_len >= float(op.get("widthM", 1.25)) + 0.75:
-				var off_ratio: float = float(op.get("offsetAlongWall", 0.0))
-				var s_center: float = clampf(edge_len * (0.5 + off_ratio), float(op.get("widthM", 1.25)) * 0.5 + 0.375, edge_len - float(op.get("widthM", 1.25)) * 0.5 - 0.375)
-				var ow: float = _snap(float(op.get("widthM", 1.375)))
-				var oh: float = _snap(float(op.get("heightM", 1.5)))
-				var sy: float = _snap(float(op.get("sillY", 1.0)))
-				if sy + oh > H_eave - CROWN_H_M - 0.125:
-					oh = maxf(0.75, _snap(H_eave - CROWN_H_M - 0.125 - sy))
-				var op_copy: Dictionary = op.duplicate(true)
-				op_copy["s0"] = s_center - ow * 0.5
-				op_copy["s1"] = s_center + ow * 0.5
-				op_copy["s_center"] = s_center
-				op_copy["widthM"] = ow
-				op_copy["heightM"] = oh
-				op_copy["sillY"] = sy
-				edge_openings.append(op_copy)
-				used_openings[oi] = true
+			var off_ratio: float = float(op.get("offsetAlongWall", 0.0))
+			var s_center: float = clampf(edge_len * (0.5 + off_ratio), float(op.get("widthM", 1.25)) * 0.5 + 0.375, edge_len - float(op.get("widthM", 1.25)) * 0.5 - 0.375)
+			var ow: float = _snap(float(op.get("widthM", 1.375)))
+			var oh: float = _snap(float(op.get("heightM", 1.5)))
+			var sy: float = _snap(float(op.get("sillY", 1.0)))
+			if sy + oh > H_eave - CROWN_H_M - 0.125:
+				oh = maxf(0.75, _snap(H_eave - CROWN_H_M - 0.125 - sy))
+			var op_copy: Dictionary = op.duplicate(true)
+			op_copy["s0"] = s_center - ow * 0.5
+			op_copy["s1"] = s_center + ow * 0.5
+			op_copy["s_center"] = s_center
+			op_copy["widthM"] = ow
+			op_copy["heightM"] = oh
+			op_copy["sillY"] = sy
+			edge_openings.append(op_copy)
 
 		edge_openings.sort_custom(func(u: Dictionary, v: Dictionary) -> bool:
 			return float(u["s0"]) < float(v["s0"])
@@ -1421,7 +1471,9 @@ func _build_loft_mezzanine(
 	mez_spec: Dictionary,
 	layers: Dictionary,
 	hearth_anchor: Vector3 = Vector3.ZERO,
-	has_hearth: bool = false
+	has_hearth: bool = false,
+	footprint_kind: String = "rect",
+	topo_spec: Dictionary = {}
 ) -> Dictionary:
 	var hw: float = W * 0.5
 	var hd: float = D * 0.5
@@ -1434,6 +1486,15 @@ func _build_loft_mezzanine(
 	var floor_l: int = int(layers["floor"])
 	var beam_l: int = int(layers["beam"])
 	var trim_l: int = int(layers["trim"])
+
+	var is_t_shape: bool = (footprint_kind == "t_shape")
+	var bar_z: float = hd
+	if is_t_shape:
+		var tw: Dictionary = topo_spec.get("tWings", {}) as Dictionary
+		bar_z = _snap(-hd + D * float(tw.get("barDepthRatio", 0.46)))
+		var max_t_deck_z1: float = _snap(minf(hd - 0.75, bar_z - 0.50) - stair_w)
+		if max_t_deck_z1 > deck_z0 + 2.25:
+			deck_z1 = minf(deck_z1, max_t_deck_z1)
 
 	# Parametrically clear any tall north-west hearth chimney breast (half-width 1.50m + 0.25m air gap!)
 	var deck_x0: float = -hw
@@ -1500,58 +1561,131 @@ func _build_loft_mezzanine(
 			"tag": "loft_railing",
 		})
 
-	# Walkable solid-timber staircase climbing along the East wall up to (deck_x1 - stair_w .. deck_x1, deck_z1)!
+	# Walkable solid-timber staircase climbing up to (deck_x1 - stair_w .. deck_x1, deck_z1).
+	# On t_shape footprints, clamp strictly inside the north transept wing (z <= bar_z - 0.50)
+	# and run the flight West-to-East into an East corner landing to preserve comfortable rise/run!
 	var step_n: int = maxi(4, int(round(deck_y / STAIR_RISER_M)))
 	var eff_riser: float = deck_y / float(step_n)
-	var eff_tread: float = minf(STAIR_TREAD_M, (hd - deck_z1 - 0.75) / float(step_n))
-	eff_tread = maxf(0.25, eff_tread)
-	var st_x0: float = deck_x1 - stair_w
-	var st_x1: float = deck_x1 - 0.0625
-	var st_z_top: float = deck_z1
-	var st_z_bot: float = st_z_top + float(step_n) * eff_tread
+	if is_t_shape:
+		var st_z_bot_clamped: float = minf(hd - 0.75, bar_z - 0.50)
+		var st_z_top_t: float = deck_z1
+		var st_z_bot_t: float = minf(st_z_bot_clamped, st_z_top_t + stair_w)
+		var land_x0: float = deck_x1 - stair_w
+		var land_x1: float = deck_x1 - 0.0625
+		var west_bound_x: float = (hearth_anchor.x + 2.0) if has_hearth else (deck_x0 + 1.75)
+		west_bound_x = maxf(deck_x0 + 1.75, west_bound_x)
+		var max_x_run: float = maxf(2.0, land_x0 - west_bound_x)
+		var eff_tread_t: float = maxf(0.1875, floor(minf(STAIR_TREAD_M, max_x_run / float(step_n)) / VOXEL_SIZE_M) * VOXEL_SIZE_M)
+		var st_x_top_t: float = land_x0
+		var st_x_bot_t: float = maxf(-hw + 1.0, st_x_top_t - float(step_n) * eff_tread_t)
 
-	for si: int in range(step_n):
-		var ty1: float = float(si + 1) * eff_riser
-		var ty0: float = maxf(0.0, ty1 - eff_riser - 0.0625)
-		var tz1: float = st_z_bot - float(si) * eff_tread
-		var tz0: float = tz1 - eff_tread
-		mb.add_box(Vector3(st_x0, ty0, tz0), Vector3(st_x1, ty1, tz1), floor_l, ROLE_FLOOR, Color(1, 1, 1, 1), 0.60, 0.96)
+		# East corner top landing flush with 2F deck + twin support posts + south guardrail
+		mb.add_box(Vector3(land_x0, deck_y - deck_t, st_z_top_t), Vector3(land_x1, deck_y, st_z_bot_t), floor_l, ROLE_FLOOR, Color(1, 1, 1, 1), 0.60, 0.96)
+		mb.add_box(Vector3(land_x0, 0.0, st_z_bot_t - 0.1875), Vector3(land_x0 + 0.1875, deck_y - deck_t, st_z_bot_t), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.54, 0.90)
+		mb.add_box(Vector3(land_x1 - 0.1875, 0.0, st_z_bot_t - 0.1875), Vector3(land_x1, deck_y - deck_t, st_z_bot_t), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.54, 0.90)
 		colliders.append({
-			"name": "LoftStairTread_%d" % si,
-			"center": Vector3((st_x0 + st_x1) * 0.5, (ty0 + ty1) * 0.5, (tz0 + tz1) * 0.5),
-			"size": Vector3(st_x1 - st_x0, maxf(0.0625, ty1 - ty0), eff_tread),
+			"name": "LoftStairTread_Landing",
+			"center": Vector3((land_x0 + land_x1) * 0.5, deck_y * 0.5, (st_z_top_t + st_z_bot_t) * 0.5),
+			"size": Vector3(land_x1 - land_x0, deck_y, st_z_bot_t - st_z_top_t),
 			"tag": "loft_stair_tread",
 		})
+		mb.add_box(Vector3(land_x0, deck_y + rail_h - 0.09375, st_z_bot_t - 0.125), Vector3(land_x1, deck_y + rail_h, st_z_bot_t), trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.72, 0.96)
+		mb.add_box(Vector3(land_x0, deck_y, st_z_bot_t - 0.125), Vector3(land_x1, deck_y + 0.09375, st_z_bot_t), trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.65, 0.90)
+		var lbx: float = land_x0 + 0.1875
+		while lbx < land_x1 - 0.125:
+			mb.add_box(Vector3(lbx - 0.03125, deck_y + 0.09375, st_z_bot_t - 0.09375), Vector3(lbx + 0.03125, deck_y + rail_h - 0.09375, st_z_bot_t - 0.03125), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.68, 0.92)
+			lbx += 0.375
 
-	# Diagonal timber stair stringer, sloped handrail, intermediate balusters & carved top/bottom newel posts!
-	mb.add_strut(Vector3(st_x0, 0.0, st_z_bot), Vector3(st_x0, deck_y - 0.125, st_z_top), 0.1875, beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.68)
-	mb.add_strut(Vector3(st_x0, rail_h, st_z_bot), Vector3(st_x0, deck_y + rail_h, st_z_top), 0.09375, trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.78)
-	# Bottom newel post + carved finial cap
-	mb.add_box(Vector3(st_x0 - 0.09375, 0.0, st_z_bot - 0.09375), Vector3(st_x0 + 0.09375, rail_h + 0.125, st_z_bot + 0.09375), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.62, 0.94)
-	mb.add_box(Vector3(st_x0 - 0.109375, rail_h + 0.125, st_z_bot - 0.109375), Vector3(st_x0 + 0.109375, rail_h + 0.1875, st_z_bot + 0.109375), trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.72, 0.96)
-	# Top landing newel post + finial cap connecting cleanly into balcony rail
-	mb.add_box(Vector3(st_x0 - 0.09375, deck_y, st_z_top - 0.125), Vector3(st_x0 + 0.09375, deck_y + rail_h + 0.125, st_z_top + 0.0625), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.64, 0.94)
-	mb.add_box(Vector3(st_x0 - 0.109375, deck_y + rail_h + 0.125, st_z_top - 0.140625), Vector3(st_x0 + 0.109375, deck_y + rail_h + 0.1875, st_z_top + 0.078125), trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.74, 0.96)
-	# Intermediate vertical stair balusters rising from stringer to handrail (every other tread for crisp silhouette)
-	var bal_stride: int = maxi(1, int(ceil(float(step_n) / 7.0)))
-	for bsi: int in range(1, step_n, bal_stride):
-		var frac: float = float(bsi) / float(step_n)
-		var bz_b: float = lerpf(st_z_bot, st_z_top, frac)
-		var by_bot: float = lerpf(0.0625, deck_y - 0.0625, frac)
-		var by_top: float = lerpf(rail_h, deck_y + rail_h, frac) - 0.03125
-		mb.add_box(Vector3(st_x0 - 0.03125, by_bot, bz_b - 0.03125), Vector3(st_x0 + 0.03125, by_top, bz_b + 0.03125), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.66, 0.92)
+		for si_t: int in range(step_n):
+			var ty1_t: float = float(si_t + 1) * eff_riser
+			var ty0_t: float = maxf(0.0, ty1_t - eff_riser - 0.0625)
+			var tx0_t: float = st_x_bot_t + float(si_t) * eff_tread_t
+			var tx1_t: float = tx0_t + eff_tread_t
+			mb.add_box(Vector3(tx0_t, ty0_t, st_z_top_t), Vector3(tx1_t, ty1_t, st_z_bot_t), floor_l, ROLE_FLOOR, Color(1, 1, 1, 1), 0.60, 0.96)
+			colliders.append({
+				"name": "LoftStairTread_%d" % si_t,
+				"center": Vector3((tx0_t + tx1_t) * 0.5, (ty0_t + ty1_t) * 0.5, (st_z_top_t + st_z_bot_t) * 0.5),
+				"size": Vector3(eff_tread_t, maxf(0.0625, ty1_t - ty0_t), st_z_bot_t - st_z_top_t),
+				"tag": "loft_stair_tread",
+			})
 
-	stair_links.append({
-		"id": "stair_loft_mezzanine",
-		"from_floor_id": 0,
-		"to_floor_id": 1,
-		"from_room_id": "main_room",
-		"to_room_id": "upper_loft_gallery",
-		"landing_from": {"x": (st_x0 + st_x1) * 0.5, "z": st_z_bot + 0.4},
-		"landing_to": {"x": (st_x0 + st_x1) * 0.5, "z": st_z_top - 0.4},
-		"width_m": stair_w,
-		"rise_m": deck_y,
-	})
+		mb.add_strut(Vector3(st_x_bot_t, 0.0, st_z_bot_t), Vector3(st_x_top_t, deck_y - 0.125, st_z_bot_t), 0.1875, beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.68)
+		mb.add_strut(Vector3(st_x_bot_t, rail_h, st_z_bot_t), Vector3(st_x_top_t, deck_y + rail_h, st_z_bot_t), 0.09375, trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.78)
+		mb.add_box(Vector3(st_x_bot_t - 0.09375, 0.0, st_z_bot_t - 0.09375), Vector3(st_x_bot_t + 0.09375, rail_h + 0.125, st_z_bot_t + 0.09375), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.62, 0.94)
+		mb.add_box(Vector3(st_x_bot_t - 0.109375, rail_h + 0.125, st_z_bot_t - 0.109375), Vector3(st_x_bot_t + 0.109375, rail_h + 0.1875, st_z_bot_t + 0.109375), trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.72, 0.96)
+		mb.add_box(Vector3(st_x_top_t - 0.09375, deck_y, st_z_bot_t - 0.125), Vector3(st_x_top_t + 0.09375, deck_y + rail_h + 0.125, st_z_bot_t + 0.0625), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.64, 0.94)
+		mb.add_box(Vector3(st_x_top_t - 0.109375, deck_y + rail_h + 0.125, st_z_bot_t - 0.140625), Vector3(st_x_top_t + 0.109375, deck_y + rail_h + 0.1875, st_z_bot_t + 0.078125), trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.74, 0.96)
+		mb.add_box(Vector3(st_x_top_t - 0.09375, deck_y, st_z_top_t - 0.125), Vector3(st_x_top_t + 0.09375, deck_y + rail_h + 0.125, st_z_top_t + 0.0625), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.64, 0.94)
+		mb.add_box(Vector3(st_x_top_t - 0.109375, deck_y + rail_h + 0.125, st_z_top_t - 0.140625), Vector3(st_x_top_t + 0.109375, deck_y + rail_h + 0.1875, st_z_top_t + 0.078125), trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.74, 0.96)
+		var bal_stride_t: int = maxi(1, int(ceil(float(step_n) / 7.0)))
+		for bsi_t: int in range(1, step_n, bal_stride_t):
+			var frac_t: float = float(bsi_t) / float(step_n)
+			var bx_b: float = lerpf(st_x_bot_t, st_x_top_t, frac_t)
+			var by_bot_t: float = lerpf(0.0625, deck_y - 0.0625, frac_t)
+			var by_top_t: float = lerpf(rail_h, deck_y + rail_h, frac_t) - 0.03125
+			mb.add_box(Vector3(bx_b - 0.03125, by_bot_t, st_z_bot_t - 0.03125), Vector3(bx_b + 0.03125, by_top_t, st_z_bot_t + 0.03125), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.66, 0.92)
+
+		stair_links.append({
+			"id": "stair_loft_mezzanine",
+			"from_floor_id": 0,
+			"to_floor_id": 1,
+			"from_room_id": "main_room",
+			"to_room_id": "upper_loft_gallery",
+			"landing_from": {"x": st_x_bot_t - 0.50, "z": (st_z_top_t + st_z_bot_t) * 0.5},
+			"landing_to": {"x": (land_x0 + land_x1) * 0.5, "z": deck_z1 - 0.45},
+			"width_m": st_z_bot_t - st_z_top_t,
+			"rise_m": deck_y,
+		})
+	else:
+		var eff_tread: float = minf(STAIR_TREAD_M, (hd - deck_z1 - 0.75) / float(step_n))
+		eff_tread = maxf(0.25, eff_tread)
+		var st_x0: float = deck_x1 - stair_w
+		var st_x1: float = deck_x1 - 0.0625
+		var st_z_top: float = deck_z1
+		var st_z_bot: float = st_z_top + float(step_n) * eff_tread
+
+		for si: int in range(step_n):
+			var ty1: float = float(si + 1) * eff_riser
+			var ty0: float = maxf(0.0, ty1 - eff_riser - 0.0625)
+			var tz1: float = st_z_bot - float(si) * eff_tread
+			var tz0: float = tz1 - eff_tread
+			mb.add_box(Vector3(st_x0, ty0, tz0), Vector3(st_x1, ty1, tz1), floor_l, ROLE_FLOOR, Color(1, 1, 1, 1), 0.60, 0.96)
+			colliders.append({
+				"name": "LoftStairTread_%d" % si,
+				"center": Vector3((st_x0 + st_x1) * 0.5, (ty0 + ty1) * 0.5, (tz0 + tz1) * 0.5),
+				"size": Vector3(st_x1 - st_x0, maxf(0.0625, ty1 - ty0), eff_tread),
+				"tag": "loft_stair_tread",
+			})
+
+		# Diagonal timber stair stringer, sloped handrail, intermediate balusters & carved top/bottom newel posts!
+		mb.add_strut(Vector3(st_x0, 0.0, st_z_bot), Vector3(st_x0, deck_y - 0.125, st_z_top), 0.1875, beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.68)
+		mb.add_strut(Vector3(st_x0, rail_h, st_z_bot), Vector3(st_x0, deck_y + rail_h, st_z_top), 0.09375, trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.78)
+		# Bottom newel post + carved finial cap
+		mb.add_box(Vector3(st_x0 - 0.09375, 0.0, st_z_bot - 0.09375), Vector3(st_x0 + 0.09375, rail_h + 0.125, st_z_bot + 0.09375), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.62, 0.94)
+		mb.add_box(Vector3(st_x0 - 0.109375, rail_h + 0.125, st_z_bot - 0.109375), Vector3(st_x0 + 0.109375, rail_h + 0.1875, st_z_bot + 0.109375), trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.72, 0.96)
+		# Top landing newel post + finial cap connecting cleanly into balcony rail
+		mb.add_box(Vector3(st_x0 - 0.09375, deck_y, st_z_top - 0.125), Vector3(st_x0 + 0.09375, deck_y + rail_h + 0.125, st_z_top + 0.0625), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.64, 0.94)
+		mb.add_box(Vector3(st_x0 - 0.109375, deck_y + rail_h + 0.125, st_z_top - 0.140625), Vector3(st_x0 + 0.109375, deck_y + rail_h + 0.1875, st_z_top + 0.078125), trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.74, 0.96)
+		# Intermediate vertical stair balusters rising from stringer to handrail (every other tread for crisp silhouette)
+		var bal_stride: int = maxi(1, int(ceil(float(step_n) / 7.0)))
+		for bsi: int in range(1, step_n, bal_stride):
+			var frac: float = float(bsi) / float(step_n)
+			var bz_b: float = lerpf(st_z_bot, st_z_top, frac)
+			var by_bot: float = lerpf(0.0625, deck_y - 0.0625, frac)
+			var by_top: float = lerpf(rail_h, deck_y + rail_h, frac) - 0.03125
+			mb.add_box(Vector3(st_x0 - 0.03125, by_bot, bz_b - 0.03125), Vector3(st_x0 + 0.03125, by_top, bz_b + 0.03125), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.66, 0.92)
+
+		stair_links.append({
+			"id": "stair_loft_mezzanine",
+			"from_floor_id": 0,
+			"to_floor_id": 1,
+			"from_room_id": "main_room",
+			"to_room_id": "upper_loft_gallery",
+			"landing_from": {"x": (st_x0 + st_x1) * 0.5, "z": st_z_bot + 0.4},
+			"landing_to": {"x": (st_x0 + st_x1) * 0.5, "z": st_z_top - 0.4},
+			"width_m": stair_w,
+			"rise_m": deck_y,
+		})
 
 	return {
 		"deck_y": deck_y,

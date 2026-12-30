@@ -128,12 +128,12 @@ function hash2(x, z) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'stone') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'stone') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -149,14 +149,14 @@ function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
  */
 function buildCanalAndCatwalks(g) {
   // Solid grounded basalt canal bed (y = 0..FLOOR_VY - 1) across full footprint
-  boxSafe(g, 2, 0, 2, 121, FLOOR_VY - 2, 125, PAL.basaltWet, 'matte');
+  boxSafe(g, 2, 0, 2, 121, FLOOR_VY - 2, 125, PAL.basaltWet, 'stone');
 
   // Textured river-cobble bed slabs at y = FLOOR_VY - 1
   for (let bx = 2; bx <= 114; bx += 8) {
     for (let bz = 2; bz <= 118; bz += 8) {
       const h = hash2(bx, bz);
       const col = h < 0.45 ? PAL.basaltWet : h < 0.8 ? PAL.siltBed : PAL.basaltDeep;
-      boxSafe(g, bx, FLOOR_VY - 1, bz, Math.min(121, bx + 7), FLOOR_VY - 1, Math.min(125, bz + 7), col, 'matte');
+      boxSafe(g, bx, FLOOR_VY - 1, bz, Math.min(121, bx + 7), FLOOR_VY - 1, Math.min(125, bz + 7), col, col === PAL.siltBed ? 'soil' : 'stone');
     }
   }
 
@@ -166,35 +166,35 @@ function buildCanalAndCatwalks(g) {
   // West quay (x = 2..37) & East quay (x = 87..121), coursed masonry up to RIM_VY = 30
   for (const [qx0, qx1, innerX] of [[2, 37, 37], [87, 121, 87]]) {
     // Lower quay wall (y = FLOOR_VY..CHANNEL_MARK_VY + 1)
-    boxSafe(g, qx0, FLOOR_VY, 2, qx1, CHANNEL_MARK_VY + 1, 125, basaltWetBrush, 'matte');
+    boxSafe(g, qx0, FLOOR_VY, 2, qx1, CHANNEL_MARK_VY + 1, 125, basaltWetBrush, 'stone');
     // Mossy high-water mark band (y = CHANNEL_MARK_VY + 2..CHANNEL_MARK_VY + 4)
-    boxSafe(g, qx0, CHANNEL_MARK_VY + 2, 2, qx1, CHANNEL_MARK_VY + 4, 125, basaltDeepBrush, 'matte');
+    boxSafe(g, qx0, CHANNEL_MARK_VY + 2, 2, qx1, CHANNEL_MARK_VY + 4, 125, basaltDeepBrush, 'stone');
     for (let z = 6; z <= 120; z += 10) {
       const mh = hash2(innerX, z);
       const mCol = mh < 0.5 ? PAL.mossDeep : PAL.mossMid;
-      boxSafe(g, innerX - (innerX === 37 ? 1 : 0), CHANNEL_MARK_VY + 2, z, innerX + (innerX === 87 ? 1 : 0), CHANNEL_MARK_VY + 4, z + 5, mCol, 'matte');
+      boxSafe(g, innerX - (innerX === 37 ? 1 : 0), CHANNEL_MARK_VY + 2, z, innerX + (innerX === 87 ? 1 : 0), CHANNEL_MARK_VY + 4, z + 5, mCol, 'foliage');
     }
     // Upper ashlar quay & coping lip (y = CHANNEL_MARK_VY + 5..RIM_VY)
-    boxSafe(g, qx0, CHANNEL_MARK_VY + 5, 2, qx1, RIM_VY - 2, 125, basaltMidBrush, 'matte');
-    boxSafe(g, qx0, RIM_VY - 1, 2, qx1, RIM_VY, 125, PAL.ashlarMid, 'matte');
+    boxSafe(g, qx0, CHANNEL_MARK_VY + 5, 2, qx1, RIM_VY - 2, 125, basaltMidBrush, 'stone');
+    boxSafe(g, qx0, RIM_VY - 1, 2, qx1, RIM_VY, 125, PAL.ashlarMid, 'ashlar');
     // Dressed pale coping edge along inner canal lip
     const lipX0 = innerX === 37 ? 34 : 87;
     const lipX1 = innerX === 37 ? 37 : 90;
-    boxSafe(g, lipX0, RIM_VY - 1, 2, lipX1, RIM_VY, 125, PAL.ashlarLight, 'matte');
+    boxSafe(g, lipX0, RIM_VY - 1, 2, lipX1, RIM_VY, 125, PAL.ashlarLight, 'ashlar');
 
     // Outer stepped subterranean rock buttress shelves along x = 2..12 and x = 112..121
     const rockX0 = innerX === 37 ? 2 : 112;
     const rockX1 = innerX === 37 ? 13 : 121;
-    boxSafe(g, rockX0, RIM_VY + 1, 2, rockX1, RIM_VY + 8, 125, PAL.basaltDeep, 'matte');
-    boxSafe(g, rockX0, RIM_VY + 9, 14, rockX1, RIM_VY + 15, 114, PAL.basaltMid, 'matte');
+    boxSafe(g, rockX0, RIM_VY + 1, 2, rockX1, RIM_VY + 8, 125, PAL.basaltDeep, 'stone');
+    boxSafe(g, rockX0, RIM_VY + 9, 14, rockX1, RIM_VY + 15, 114, PAL.basaltMid, 'stone');
 
     // Mossy stepped catwalk risers climbing toward central sluice portal (z = 26..47 and z = 81..102)
     const walkX0 = innerX === 37 ? 14 : 91;
     const walkX1 = innerX === 37 ? 33 : 111;
-    boxSafe(g, walkX0, RIM_VY + 1, 30, walkX1, RIM_VY + 3, 47, PAL.ashlarDark, 'matte');
-    boxSafe(g, walkX0, RIM_VY + 4, 38, walkX1, RIM_VY + 6, 47, PAL.ashlarMid, 'matte');
-    boxSafe(g, walkX0, RIM_VY + 1, 81, walkX1, RIM_VY + 3, 98, PAL.ashlarDark, 'matte');
-    boxSafe(g, walkX0, RIM_VY + 4, 81, walkX1, RIM_VY + 6, 90, PAL.ashlarMid, 'matte');
+    boxSafe(g, walkX0, RIM_VY + 1, 30, walkX1, RIM_VY + 3, 47, PAL.ashlarDark, 'ashlar');
+    boxSafe(g, walkX0, RIM_VY + 4, 38, walkX1, RIM_VY + 6, 47, PAL.ashlarMid, 'ashlar');
+    boxSafe(g, walkX0, RIM_VY + 1, 81, walkX1, RIM_VY + 3, 98, PAL.ashlarDark, 'ashlar');
+    boxSafe(g, walkX0, RIM_VY + 4, 81, walkX1, RIM_VY + 6, 90, PAL.ashlarMid, 'ashlar');
 
     // Wrought-iron catwalk safety railings along inner quay lip (north & south of portal)
     const railX = innerX === 37 ? 35 : 89;
@@ -219,19 +219,19 @@ function buildArchedSluicePortal(g) {
 
   // Massive flanking masonry abutment piers (x = 8..37 and x = 87..116, y = 31..78)
   for (const [px0, px1] of [[8, 37], [87, 116]]) {
-    boxSafe(g, px0, RIM_VY + 1, Z0, px1, 74, Z1, PAL.basaltMid, 'matte');
+    boxSafe(g, px0, RIM_VY + 1, Z0, px1, 74, Z1, PAL.basaltMid, 'stone');
     // Coursed ashlar banding for strong architectural relief
     for (let y = 36; y <= 72; y += 8) {
-      boxSafe(g, px0 - 1, y, Z0 - 1, px1 + 1, y + 1, Z1 + 1, PAL.ashlarDark, 'matte');
+      boxSafe(g, px0 - 1, y, Z0 - 1, px1 + 1, y + 1, Z1 + 1, PAL.ashlarDark, 'ashlar');
     }
     // North & south pilaster buttresses framing the portal
     const pilX0 = px0 === 8 ? 28 : 87;
     const pilX1 = px0 === 8 ? 36 : 95;
-    boxSafe(g, pilX0, RIM_VY + 1, Z0 - 4, pilX1, 74, Z0 - 1, PAL.ashlarMid, 'matte');
-    boxSafe(g, pilX0, RIM_VY + 1, Z1 + 1, pilX1, 74, Z1 + 4, PAL.ashlarMid, 'matte');
+    boxSafe(g, pilX0, RIM_VY + 1, Z0 - 4, pilX1, 74, Z0 - 1, PAL.ashlarMid, 'ashlar');
+    boxSafe(g, pilX0, RIM_VY + 1, Z1 + 1, pilX1, 74, Z1 + 4, PAL.ashlarMid, 'ashlar');
     // Moss tufts on pilaster ledges
-    boxSafe(g, pilX0 + 1, 75, Z0 - 3, pilX1 - 1, 75, Z0 - 1, PAL.mossBright, 'matte');
-    boxSafe(g, pilX0 + 1, 75, Z1 + 1, pilX1 - 1, 75, Z1 + 3, PAL.mossMid, 'matte');
+    boxSafe(g, pilX0 + 1, 75, Z0 - 3, pilX1 - 1, 75, Z0 - 1, PAL.mossBright, 'foliage');
+    boxSafe(g, pilX0 + 1, 75, Z1 + 1, pilX1 - 1, 75, Z1 + 3, PAL.mossMid, 'foliage');
   }
 
   // Semicircular masonry arch barrel & spandrel wall over the canal (x = 38..86, y = 46..78)
@@ -245,13 +245,13 @@ function buildArchedSluicePortal(g) {
       // Projecting voussoir ring on north & south faces
       const vz0 = isVoussoir ? Z0 - 2 : Z0;
       const vz1 = isVoussoir ? Z1 + 2 : Z1;
-      boxSafe(g, x, y, vz0, x, y, vz1, col, 'matte');
+      boxSafe(g, x, y, vz0, x, y, vz1, col, isVoussoir ? 'ashlar' : 'stone');
     }
   }
 
   // Stepped entablature cornice & parapet cap across full portal (y = 75..79)
-  boxSafe(g, 8, 75, Z0 - 3, 116, 76, Z1 + 3, PAL.ashlarDark, 'matte');
-  boxSafe(g, 6, 77, Z0 - 4, 118, 79, Z1 + 4, PAL.ashlarLight, 'matte');
+  boxSafe(g, 8, 75, Z0 - 3, 116, 76, Z1 + 3, PAL.ashlarDark, 'ashlar');
+  boxSafe(g, 6, 77, Z0 - 4, 118, 79, Z1 + 4, PAL.ashlarLight, 'ashlar');
 
   // Vertical bronze portcullis guide tracks recessed on inner pier faces
   boxSafe(g, 37, RIM_VY, 62, 38, 66, 66, PAL.ironDark, 'metal');
@@ -405,7 +405,7 @@ function buildDepthGaugeLanterns(g) {
 
   for (const [lx, lz] of lanternPositions) {
     // Stone & iron pedestal base
-    boxSafe(g, lx - 2, 31, lz - 2, lx + 2, 34, lz + 2, PAL.ashlarMid, 'matte');
+    boxSafe(g, lx - 2, 31, lz - 2, lx + 2, 34, lz + 2, PAL.ashlarMid, 'ashlar');
     boxSafe(g, lx - 2, 35, lz - 2, lx + 2, 36, lz + 2, PAL.ironDark, 'metal');
     // Iron cage corners
     for (const [ox, oz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) {
@@ -516,7 +516,7 @@ function _buildDryRaw(ctx = {}) {
 
   // 8. Architectural masonry relief pilasters inside existing south portal bbox
   const rawFront = wallFrame(g, 'front', 80);
-  const stampFront = (u0, v0, d0, u1, v1, d1, color) => rawFront(u0, v0, d0, u1, v1, d1, color, 'matte');
+  const stampFront = (u0, v0, d0, u1, v1, d1, color) => rawFront(u0, v0, d0, u1, v1, d1, color, 'ashlar');
   steppedPier(stampFront, { center: 20, base: 31, spring: 73, half: 2, stone: PAL.basaltMid, trim: PAL.ashlarLight });
   steppedPier(stampFront, { center: 103, base: 31, spring: 73, half: 2, stone: PAL.basaltMid, trim: PAL.ashlarLight });
 

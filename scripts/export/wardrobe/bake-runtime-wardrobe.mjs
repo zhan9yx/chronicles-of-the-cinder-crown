@@ -304,7 +304,11 @@ function encodeVoxelQuadsPayload(namedParts, options = {}) {
 }
 
 function bareOrDressedOptions(id, profile, withOutfit) {
+  const isSteppe = id === steppe;
   return {
+    ...(isSteppe
+      ? { legacy10mm: true }
+      : { styleVariant: withOutfit ? 'modular_v2_hat_off' : 'modular_v2_base_body' }),
     outfitId: withOutfit ? 'hat_off' : 'base_body',
     showHat: false,
     lod: 0,
@@ -312,7 +316,7 @@ function bareOrDressedOptions(id, profile, withOutfit) {
       raceId: id,
       buildId: profile.defaultBuildId,
       heightScale: 1,
-      ...(withOutfit ? {} : { hairstyleId: id === steppe ? null : '' }),
+      ...(withOutfit ? {} : { hairstyleId: isSteppe ? null : '' }),
     },
   };
 }
@@ -326,7 +330,13 @@ function buildRace(entry, profile, withOutfit) {
     },
   });
   try {
-    assert.ok(grid && grid.voxelSizeMeters === vox && handle.assetId === entry.id, `Missing 1 cm race grid: ${entry.id}`);
+    assert.ok(
+      grid &&
+        Number.isFinite(grid.voxelSizeMeters) &&
+        Math.abs(grid.voxelSizeMeters - FOUR_LAYER_CONSTANTS.VOXEL_SIZE_M) <= 1e-9 &&
+        handle.assetId === entry.id,
+      `Missing 1 cm race grid: ${entry.id} (got ${grid?.voxelSizeMeters})`,
+    );
     const cage = handle.contracts?.bodyCage ?? buildBodyCage(handle.appearanceRecipe?.bodyProfile);
     assert.ok(cage?.landmarks && cage.bodyMask, `Missing race body cage: ${entry.id}`);
     return { grid, cage, cells: capturedCells(grid), accent: handle.floatingAccentParts?.[0] };

@@ -1653,7 +1653,7 @@ export function buildTimberlandGreyWolfVisual(ctx = {}) {
         return { color: mc, mat: 'fur' };
       }
       return { color: v < -0.25 ? pal.paleRuff(x, y, z) : pal.agoutiFlank(x, y, z), mat: 'fur' };
-    }, { capStart: true, capEnd: true });
+    }, { capStart: false, capEnd: true });
     mouth.dentition({ point: (x, y, z, col) => point(x, y, z, col, 'ashlar') }, false);
 
     // Interlocking lower canine fangs ('ashlar' / 'ice_crystal' on Frostfang)
@@ -1721,9 +1721,9 @@ export function buildTimberlandGreyWolfVisual(ctx = {}) {
   }
 
   const h = r.complete();
-  // Pure carnivore special slot -> 'prowl' (never herbivore 'graze'!)
+  // Pure carnivore special slot -> 'prowl'; 'graze' clip maps to carnivore scent-sniff fallback
   h.special = 'prowl';
-  h.clips = ['idle', 'walk', 'run', 'attack', 'prowl'];
+  h.clips = ['idle', 'walk', 'run', 'attack', 'prowl', 'graze'];
   h.eyeSockets = EYE_SOCKETS;
   h.expressionSpec = EXPRESSION_SPEC;
   installWolfMotionPolish(h, morph);
@@ -1731,8 +1731,8 @@ export function buildTimberlandGreyWolfVisual(ctx = {}) {
 }
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.216, y: 0, z: -0.864 }),
-  max: Object.freeze({ x: 0.216, y: 0.944, z: 0.864 }),
+  min: Object.freeze({ x: -0.216, y: 0, z: -0.896 }),
+  max: Object.freeze({ x: 0.216, y: 0.928, z: 0.896 }),
 });
 
 const COLLIDERS = Object.freeze([
@@ -1830,7 +1830,7 @@ const CREATURE_META = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE_METERS,
   shoulderHeightMeters: 0.76,
   bodyLengthMeters: 1.344,
-  totalLengthMeters: 1.728,
+  totalLengthMeters: 1.792,
   sockets: SOCKETS,
   colliders: COLLIDERS,
   plainNamingVerified: true,

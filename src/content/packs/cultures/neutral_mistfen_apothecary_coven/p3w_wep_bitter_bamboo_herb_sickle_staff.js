@@ -5,7 +5,7 @@
  *
  * High-detail Skill 06 & 13 craft (0.008m voxel scale, <= 0.008m staff craft standard):
  * - Segmented emerald-black bitter-bamboo long staff with raised bamboo nodes, bronze butt cap,
- *   and criss-cross hemp-cord mid-grip (`matte` + `forged_metal`).
+ *   and criss-cross hemp-cord mid-grip (`thatch` + `timber` + `forged_metal`).
  * - Top sweeping crescent forged-bronze herb-gathering sickle blade with engraved botanical motifs
  *   (`forged_metal`, >= 2x2 hooked tip for LOD1 stability).
  * - Side-hung pear-shaped translucent crystal potion vial (`translucent_crystal`) filled with
@@ -84,7 +84,7 @@ const PAL = Object.freeze({
   elixirBright: 0x9effc7,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -92,7 +92,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'timber') {
   const ax = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
   const bx = Math.min(DIM_X - 1, Math.max(Math.round(x0), Math.round(x1)));
   const ay = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
@@ -153,12 +153,12 @@ function buildBitterBambooShaftAndGrip(g) {
           let col = PAL.hempMid;
           if (wrapA === 0 || wrapB === 0) col = PAL.hempDark;
           else if (wrapA === 2) col = PAL.hempLight;
-          setSafe(g, sx + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, sx + dx, y, CZ + dz, col, 'thatch');
         } else if (isNodeCrease) {
-          setSafe(g, sx + dx, y, CZ + dz, PAL.bambooNode, 'matte');
+          setSafe(g, sx + dx, y, CZ + dz, PAL.bambooNode, 'timber');
         } else if (isNode) {
           const col = dx < 0 ? PAL.bambooHighlight : PAL.bambooJade;
-          setSafe(g, sx + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, sx + dx, y, CZ + dz, col, 'timber');
         } else {
           // Vertical emerald-black bitter-bamboo culm grain
           const stripe = Math.abs((dx * 5 + dz * 3) % 4);
@@ -166,7 +166,7 @@ function buildBitterBambooShaftAndGrip(g) {
           if (dx < 0 && stripe === 0) col = PAL.bambooHighlight;
           else if (stripe <= 1) col = PAL.bambooJade;
           else if (dx > 0) col = PAL.bambooBlack;
-          setSafe(g, sx + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, sx + dx, y, CZ + dz, col, 'timber');
         }
       }
     }
@@ -249,12 +249,12 @@ function buildHangingPotionVialAndHerbBundle(g) {
 
   // Taut 2x2 hemp suspension cord descending from hook to vial neck (y = 163..172)
   const vx = topX - 9;
-  boxSafe(g, vx, 163, CZ - 1, vx + 1, 172, CZ, PAL.hempLight, 'matte');
+  boxSafe(g, vx, 163, CZ - 1, vx + 1, 172, CZ, PAL.hempLight, 'thatch');
 
   // 2. Pear-Shaped Translucent Crystal Potion Vial filled with Luminous Emerald-Green Elixir (y = 143..165)
   // Cork stopper & hemp neck-tie (y = 162..165)
-  boxSafe(g, vx - 1, 163, CZ - 1, vx + 1, 165, CZ + 1, PAL.hempMid, 'matte');
-  boxSafe(g, vx - 1, 161, CZ - 2, vx + 2, 162, CZ + 1, PAL.hempDark, 'matte');
+  boxSafe(g, vx - 1, 163, CZ - 1, vx + 1, 165, CZ + 1, PAL.hempMid, 'timber');
+  boxSafe(g, vx - 1, 161, CZ - 2, vx + 2, 162, CZ + 1, PAL.hempDark, 'thatch');
 
   // Bottle neck (`translucent_crystal`, y = 158..161)
   for (let y = 158; y <= 161; y++) {
@@ -297,7 +297,7 @@ function buildHangingPotionVialAndHerbBundle(g) {
   // 3. Tied Dried-Herb Bundle hanging from the +X side of the bronze socket collar (y = 149..171)
   const hx = topX + 5;
   // Hemp tie cord linking bundle top to collar
-  boxSafe(g, topX + 2, 169, CZ - 1, hx + 1, 171, CZ, PAL.hempLight, 'matte');
+  boxSafe(g, topX + 2, 169, CZ - 1, hx + 1, 171, CZ, PAL.hempLight, 'thatch');
   // Upside-down flaring dried mistfen herb sprigs & muted lavender blossoms
   for (let y = 150; y <= 169; y++) {
     const t = (169 - y) / 19; // 0 at tied stem top -> 1 at splayed leaf tips
@@ -311,13 +311,13 @@ function buildHangingPotionVialAndHerbBundle(g) {
         // Organic ragged sprig silhouette near bottom tips
         if (t > 0.65 && (Math.abs(dx * 3 + dz * 5 + y) % 3 === 0) && dist > spread - 1.1) continue;
         if (isTwineTie) {
-          setSafe(g, hx + dx, y, CZ + dz, PAL.hempLight, 'matte');
+          setSafe(g, hx + dx, y, CZ + dz, PAL.hempLight, 'thatch');
         } else {
           const isBlossom = t > 0.55 && ((dx + y * 2 + dz) % 7 === 0);
           const col = isBlossom
             ? PAL.herbBlossom
             : ((dx + y) % 2 === 0 ? PAL.herbSage : PAL.herbDark);
-          setSafe(g, hx + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, hx + dx, y, CZ + dz, col, 'foliage');
         }
       }
     }

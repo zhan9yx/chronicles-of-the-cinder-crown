@@ -14,9 +14,9 @@
   },
   "counts": {
     "source_paths": 143,
-    "admitted_count": 140,
-    "rework_count": 3,
-    "remaining_source_three_count": 3,
+    "admitted_count": 143,
+    "rework_count": 0,
+    "remaining_source_three_count": 0,
     "original_source_paths": 143,
     "buildings_mapping": 393,
     "legacy_candidates": 303,
@@ -26,10 +26,10 @@
   },
   "live_scan_summary": {
     "ok": true,
-    "scannedFiles": 2987,
-    "allowlistTotal": 3,
+    "scannedFiles": 5867,
+    "allowlistTotal": 0,
     "allowlistMathOnly": 0,
-    "allowlistNamespace": 3,
+    "allowlistNamespace": 0,
     "violationCount": 0
   },
   "violations": [],
@@ -873,27 +873,26 @@
       "category": "pure_neutral",
       "evidence": "pre_baseline_removed_and_verified",
       "activated": true
-    }
-  ],
-  "rework": [
-    {
-      "path": "src/content/packs/buildings_civic/grand_freeport_landmarks/mastercraftPart1.js",
-      "category": "namespace_or_geometry",
-      "code": "SHIM_ONLY_PENDING_SOURCE_LOCK",
-      "reason": "Neutral shim verified; awaiting original pack write-lock removal of three import"
     },
     {
-      "path": "src/content/packs/buildings_civic/mastercraftPart1.js",
-      "category": "namespace_or_geometry",
-      "code": "SHIM_ONLY_PENDING_SOURCE_LOCK",
-      "reason": "Neutral shim verified; awaiting original pack write-lock removal of three import"
+      "path": "historical/precleared_pack_three_path_141",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
     },
     {
-      "path": "src/content/packs/settlement_layouts/mastercraftPart1.js",
-      "category": "namespace_or_geometry",
-      "code": "SHIM_ONLY_PENDING_SOURCE_LOCK",
-      "reason": "Neutral shim verified; awaiting original pack write-lock removal of three import"
+      "path": "historical/precleared_pack_three_path_142",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_143",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
     }
   ],
-  "fixture_sha256": "149181f6637cc2a39bb43d470f850001370cad50147d3f4680fe4ff0089b8509"
+  "rework": [],
+  "fixture_sha256": "7d8b7d10a2026698a441b411493424985bfedd1136e7acf74c45aee022349838"
 }

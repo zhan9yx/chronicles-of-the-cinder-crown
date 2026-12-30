@@ -81,7 +81,7 @@ const PAL = Object.freeze({
   rubyBright: 0xd92638,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -89,7 +89,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'timber') {
   const ax = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
   const bx = Math.min(DIM_X - 1, Math.max(Math.round(x0), Math.round(x1)));
   const ay = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
@@ -114,7 +114,7 @@ function buildGothicMahoganyCase(g) {
     [54, 30],
   ];
   for (const [fx, fz] of feet) {
-    boxSafe(g, fx, 0, fz, fx + 3, 1, fz + 3, PAL.walnutDark, 'matte');
+    boxSafe(g, fx, 0, fz, fx + 3, 1, fz + 3, PAL.walnutDark, 'timber');
     boxSafe(g, fx, 1, fz, fx + 3, 1, fz + 3, PAL.brassDeep, 'forged_metal');
   }
 
@@ -126,14 +126,14 @@ function buildGothicMahoganyCase(g) {
         const isCornerPost = (x <= 8 || x >= 55) && (z <= 15 || z >= 31);
         if (isMoldRail && (z === 33 || z === 13 || x === 6 || x === 57)) {
           const col = y === 3 || y === 19 ? PAL.brassMid : PAL.mahoganyDeep;
-          const mat = y === 3 || y === 19 ? 'forged_metal' : 'matte';
+          const mat = y === 3 || y === 19 ? 'forged_metal' : 'timber';
           setSafe(g, x, y, z, col, mat);
         } else if (isCornerPost) {
-          setSafe(g, x, y, z, PAL.mahoganyDeep, 'matte');
+          setSafe(g, x, y, z, PAL.mahoganyDeep, 'timber');
         } else {
           const grain = (x * 3 + y * 7 + z) % 5;
           const col = grain === 0 ? PAL.mahoganyWarm : (grain === 4 ? PAL.mahoganyDeep : PAL.mahoganyMid);
-          setSafe(g, x, y, z, col, 'matte');
+          setSafe(g, x, y, z, col, 'timber');
         }
       }
     }
@@ -148,7 +148,7 @@ function buildGothicMahoganyCase(g) {
       const archNarrow = y >= 8 ? Math.floor((y - 7) * 0.9) : 0;
       for (let x = ax0 + archNarrow; x <= ax1 - archNarrow; x++) {
         g.clear(x, y, 33);
-        setSafe(g, x, y, 32, PAL.walnutDark, 'matte');
+        setSafe(g, x, y, 32, PAL.walnutDark, 'timber');
       }
     }
     // Gilded Gothic lancet arch framing around each recessed niche
@@ -164,7 +164,7 @@ function buildGothicMahoganyCase(g) {
       for (let z = 17; z <= 29; z++) {
         if (y >= 13 && (z <= 19 || z >= 27)) continue;
         g.clear(sx, y, z);
-        setSafe(g, innerX, y, z, PAL.walnutDark, 'matte');
+        setSafe(g, innerX, y, z, PAL.walnutDark, 'timber');
       }
     }
     // Brass shoulder-strap ring lug on each side
@@ -176,12 +176,12 @@ function buildGothicMahoganyCase(g) {
 
   // Asymmetric Gothic side cheek-posts rising to frame the 13 stepped pipes
   // Left tall bass post (x = 6..8, y = 20..64, z = 16..24)
-  boxSafe(g, 6, 20, 16, 8, 63, 24, PAL.mahoganyMid, 'matte');
-  boxSafe(g, 6, 20, 16, 8, 63, 17, PAL.mahoganyDeep, 'matte');
+  boxSafe(g, 6, 20, 16, 8, 63, 24, PAL.mahoganyMid, 'timber');
+  boxSafe(g, 6, 20, 16, 8, 63, 17, PAL.mahoganyDeep, 'timber');
   boxSafe(g, 6, 63, 16, 8, 66, 24, PAL.brassBright, 'forged_metal'); // gilded finial cap
   // Right shorter treble post (x = 55..57, y = 20..41, z = 16..24)
-  boxSafe(g, 55, 20, 16, 57, 40, 24, PAL.mahoganyMid, 'matte');
-  boxSafe(g, 55, 20, 16, 57, 40, 17, PAL.mahoganyDeep, 'matte');
+  boxSafe(g, 55, 20, 16, 57, 40, 24, PAL.mahoganyMid, 'timber');
+  boxSafe(g, 55, 20, 16, 57, 40, 17, PAL.mahoganyDeep, 'timber');
   boxSafe(g, 55, 40, 16, 57, 43, 24, PAL.brassBright, 'forged_metal'); // gilded finial cap
 }
 
@@ -228,8 +228,8 @@ function buildSteppedPipesAndCrownBeam(g) {
     // Carve physical labium / windway mouth notch on front (+Z) of each pipe (y = 26..27)
     g.clear(px, 26, pipeZ + 1);
     g.clear(px, 27, pipeZ + 1);
-    setSafe(g, px, 26, pipeZ, PAL.walnutDark, 'matte');
-    setSafe(g, px, 27, pipeZ, PAL.walnutDark, 'matte');
+    setSafe(g, px, 26, pipeZ, PAL.walnutDark, 'timber');
+    setSafe(g, px, 27, pipeZ, PAL.walnutDark, 'timber');
     // Brass upper lip bevel above labium
     setSafe(g, px, 28, pipeZ + 1, PAL.goldHighlight, 'forged_metal');
 
@@ -243,8 +243,8 @@ function buildSteppedPipesAndCrownBeam(g) {
     const t = (x - 7) / 49;
     const beamY = Math.round(62 - t * 23); // slopes cleanly from 62 down to 39
     // Front & back mahogany beam rails clamping the pipes
-    boxSafe(g, x, beamY - 2, 17, x, beamY + 1, 18, PAL.mahoganyDeep, 'matte');
-    boxSafe(g, x, beamY - 2, 22, x, beamY + 1, 23, PAL.mahoganyMid, 'matte');
+    boxSafe(g, x, beamY - 2, 17, x, beamY + 1, 18, PAL.mahoganyDeep, 'timber');
+    boxSafe(g, x, beamY - 2, 22, x, beamY + 1, 23, PAL.mahoganyMid, 'timber');
     // Gilded brass upper & lower filigree moldings on front of beam
     setSafe(g, x, beamY + 1, 23, PAL.brassBright, 'forged_metal');
     setSafe(g, x, beamY - 2, 23, PAL.brassMid, 'forged_metal');
@@ -259,12 +259,12 @@ function buildSteppedPipesAndCrownBeam(g) {
   const crownBaseY = 51;
   const crownZ = 23;
   // Crimson velvet inner crown cap
-  boxSafe(g, crownCx - 4, crownBaseY + 1, crownZ - 1, crownCx + 4, crownBaseY + 5, crownZ, PAL.velvetCrimson, 'matte');
+  boxSafe(g, crownCx - 4, crownBaseY + 1, crownZ - 1, crownCx + 4, crownBaseY + 5, crownZ, PAL.velvetCrimson, 'silk');
   // Golden crown circlet band with ruby cabochons
   boxSafe(g, crownCx - 5, crownBaseY, crownZ, crownCx + 5, crownBaseY + 2, crownZ + 1, PAL.brassBright, 'forged_metal');
-  setSafe(g, crownCx - 3, crownBaseY + 1, crownZ + 1, PAL.rubyBright, 'matte');
-  setSafe(g, crownCx, crownBaseY + 1, crownZ + 1, PAL.rubyBright, 'matte');
-  setSafe(g, crownCx + 3, crownBaseY + 1, crownZ + 1, PAL.rubyBright, 'matte');
+  setSafe(g, crownCx - 3, crownBaseY + 1, crownZ + 1, PAL.rubyBright, 'glaze');
+  setSafe(g, crownCx, crownBaseY + 1, crownZ + 1, PAL.rubyBright, 'glaze');
+  setSafe(g, crownCx + 3, crownBaseY + 1, crownZ + 1, PAL.rubyBright, 'glaze');
   // Five gilded crown tines with pearl-gold finials
   const tineOffsets = [
     [-5, 4],
@@ -275,43 +275,43 @@ function buildSteppedPipesAndCrownBeam(g) {
   ];
   for (const [dx, h] of tineOffsets) {
     boxSafe(g, crownCx + dx, crownBaseY + 2, crownZ, crownCx + dx, crownBaseY + 2 + h, crownZ + 1, PAL.goldHighlight, 'forged_metal');
-    setSafe(g, crownCx + dx, crownBaseY + 3 + h, crownZ + 1, PAL.ivoryBright, 'matte');
+    setSafe(g, crownCx + dx, crownBaseY + 3 + h, crownZ + 1, PAL.ivoryBright, 'glaze');
   }
 }
 
 function buildDoubleRankKeyboard(g) {
   // Mahogany keybed ledge projecting cleanly forward from front case (x = 8..55, y = 12..14, z = 32..38)
-  boxSafe(g, 8, 12, 32, 55, 14, 38, PAL.mahoganyMid, 'matte');
+  boxSafe(g, 8, 12, 32, 55, 14, 38, PAL.mahoganyMid, 'timber');
   boxSafe(g, 8, 12, 38, 55, 13, 38, PAL.brassMid, 'forged_metal');
   // Carved mahogany keyboard end-cheeks
-  boxSafe(g, 8, 13, 32, 10, 20, 38, PAL.mahoganyDeep, 'matte');
-  boxSafe(g, 53, 13, 32, 55, 20, 38, PAL.mahoganyDeep, 'matte');
+  boxSafe(g, 8, 13, 32, 10, 20, 38, PAL.mahoganyDeep, 'timber');
+  boxSafe(g, 53, 13, 32, 55, 20, 38, PAL.mahoganyDeep, 'timber');
 
   // Lower Manual: 14 distinct ivory natural white keys (x = 11..52, y = 15..16, z = 30..37)
   for (let k = 0; k < 14; k++) {
     const kx = 11 + k * 3;
     // 2-voxel wide ivory key + 1-voxel dark key-gap groove
-    boxSafe(g, kx, 15, 30, kx + 1, 16, 37, PAL.ivoryBright, 'matte');
-    boxSafe(g, kx, 15, 37, kx + 1, 15, 37, PAL.ivoryMid, 'matte');
-    boxSafe(g, kx + 2, 15, 30, kx + 2, 15, 37, PAL.ebonyDeep, 'matte');
+    boxSafe(g, kx, 15, 30, kx + 1, 16, 37, PAL.ivoryBright, 'plaster');
+    boxSafe(g, kx, 15, 37, kx + 1, 15, 37, PAL.ivoryMid, 'plaster');
+    boxSafe(g, kx + 2, 15, 30, kx + 2, 15, 37, PAL.ebonyDeep, 'timber');
   }
 
   // Raised ebony sharp/flat black keys on lower manual (classic 2 + 3 + 2 + 3 pattern)
   const sharpSlots = [0, 1, 3, 4, 5, 7, 8, 10, 11, 12];
   for (const s of sharpSlots) {
     const sx = 12 + s * 3;
-    boxSafe(g, sx, 17, 29, sx + 1, 18, 33, PAL.ebonyDeep, 'matte');
-    setSafe(g, sx, 18, 32, PAL.ebonySheen, 'matte');
+    boxSafe(g, sx, 17, 29, sx + 1, 18, 33, PAL.ebonyDeep, 'timber');
+    setSafe(g, sx, 18, 32, PAL.ebonySheen, 'timber');
   }
 
   // Upper Second Manual / Stepped Ivory & Ebony Rank (x = 12..51, y = 19..21, z = 24..29)
-  boxSafe(g, 11, 18, 24, 52, 19, 29, PAL.walnutDark, 'matte');
+  boxSafe(g, 11, 18, 24, 52, 19, 29, PAL.walnutDark, 'timber');
   for (let k = 0; k < 13; k++) {
     const kx = 12 + k * 3;
     const isBlackAccent = k % 3 === 1;
-    boxSafe(g, kx, 20, 25, kx + 1, 20, 28, PAL.ivoryBright, 'matte');
+    boxSafe(g, kx, 20, 25, kx + 1, 20, 28, PAL.ivoryBright, 'plaster');
     if (isBlackAccent) {
-      boxSafe(g, kx + 1, 21, 25, kx + 1, 21, 27, PAL.ebonyDeep, 'matte');
+      boxSafe(g, kx + 1, 21, 25, kx + 1, 21, 27, PAL.ebonyDeep, 'timber');
     }
   }
 }
@@ -342,22 +342,22 @@ function buildRearFoldingLeatherBellows(g) {
 
       // Left & right accordion side walls (2-voxel thick for LOD1 stability)
       const sideInset = pleatInset > 0 ? 1 : 0;
-      boxSafe(g, bx0 + sideInset, y, z, bx0 + sideInset + 1, y, z, col, 'matte');
-      boxSafe(g, bx1 - sideInset - 1, y, z, bx1 - sideInset, y, z, col, 'matte');
+      boxSafe(g, bx0 + sideInset, y, z, bx0 + sideInset + 1, y, z, col, 'fur');
+      boxSafe(g, bx1 - sideInset - 1, y, z, bx1 - sideInset, y, z, col, 'fur');
     }
 
     // Slanted mahogany back bellows paddle board at boardZ
     for (let x = bx0; x <= bx1; x++) {
       const isTrim = x <= bx0 + 1 || x >= bx1 - 1 || y <= 6 || y >= 20;
       const col = isTrim ? PAL.mahoganyDeep : PAL.mahoganyMid;
-      boxSafe(g, x, y, boardZ, x, y, boardZ + 1, col, 'matte');
+      boxSafe(g, x, y, boardZ, x, y, boardZ + 1, col, 'timber');
     }
   }
 
   // Top pleated leather cap sealing the wedge top (y = 21..22, z = 5..12)
   for (let z = 5; z <= 12; z++) {
     const ridge = z % 2 === 0;
-    boxSafe(g, bx0 + 1, ridge ? 22 : 21, z, bx1 - 1, ridge ? 22 : 21, z, ridge ? PAL.leatherTan : PAL.leatherCrease, 'matte');
+    boxSafe(g, bx0 + 1, ridge ? 22 : 21, z, bx1 - 1, ridge ? 22 : 21, z, ridge ? PAL.leatherTan : PAL.leatherCrease, 'fur');
   }
 
   // Gilded brass & mahogany hand-pump grip loop mounted on back of the bellows board
@@ -408,7 +408,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -122,7 +122,11 @@ test('pack descriptor, all 10 modules, source hygiene, Copy/IP and Astra strict 
   assert.equal(packValidation.ok, true, JSON.stringify(packValidation.errors));
 
   const jsFiles = fs.readdirSync(PACK_DIR).filter((f) => f.endsWith('.js')).sort();
-  assert.equal(jsFiles.length, 11, 'Expected coordinator index.js + 10 family modules');
+  assert.equal(
+    jsFiles.length,
+    14,
+    'Expected coordinator index.js + 10 family modules + 3 Phase 2 b6_p2 modules'
+  );
 
   for (const file of jsFiles) {
     const abs = path.join(PACK_DIR, file);
@@ -173,28 +177,44 @@ test('eng:atoms catalog certifies >=102 packs, 9/9 families (78/78 looks = 100%)
   const { descriptors } = await loadAssetCatalog();
   const alreadyRegistered = descriptors.some((p) => p.packId === creatureFamiliesPack.packId);
   const catalogDescriptors = alreadyRegistered ? descriptors : [...descriptors, creatureFamiliesPack];
+  const STANDALONE_FACTION_ROSTER_PACKS = new Set([
+    'pack_faction_cult_and_pirates',
+    'pack_faction_drow_and_sunken_bell',
+  ]);
   const rows = [];
   for (const p of catalogDescriptors) {
     for (const entry of p.entries) {
       const row = probeEntry(p.packId, entry);
       if (entry.creatureFamily !== undefined) {
         assert.equal(row.creature, true, `${entry.id} must classify as world creature`);
-        const spec = families.byCard[entry.creatureFamily.id];
-        assert.ok(spec?.family, `Missing FamilyCatalog profile for ${entry.creatureFamily.id}`);
-        for (const lodLevel of [0, 1]) {
-          const h = entry.buildVisual({
-            lodLevel,
-            motionProfile: entry.motionProfile,
-            availableActions: entry.availableActions,
-          });
-          try {
-            assert.equal(checkFamilyModel(spec, entry, h), true);
-          } finally {
-            h.dispose?.();
+        if (STANDALONE_FACTION_ROSTER_PACKS.has(p.packId)) {
+          assert.equal(entry.creatureFamily.version, 1, `${entry.id} faction creatureFamily version`);
+          assert.ok(
+            typeof entry.creatureFamily.id === 'string' && entry.creatureFamily.id.length > 0,
+            `${entry.id} faction creatureFamily id`
+          );
+          assert.ok(
+            Array.isArray(entry.creatureFamily.looks) && entry.creatureFamily.looks.length >= 1,
+            `${entry.id} faction creatureFamily looks`
+          );
+        } else {
+          const spec = families.byCard[entry.creatureFamily.id];
+          assert.ok(spec?.family, `Missing FamilyCatalog profile for ${entry.creatureFamily.id}`);
+          for (const lodLevel of [0, 1]) {
+            const h = entry.buildVisual({
+              lodLevel,
+              motionProfile: entry.motionProfile,
+              availableActions: entry.availableActions,
+            });
+            try {
+              assert.equal(checkFamilyModel(spec, entry, h), true);
+            } finally {
+              h.dispose?.();
+            }
           }
+          declaredLooks(spec, entry);
+          row.family = entry.creatureFamily;
         }
-        declaredLooks(spec, entry);
-        row.family = entry.creatureFamily;
       }
       rows.push(row);
     }

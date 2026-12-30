@@ -84,7 +84,7 @@ const PAL = Object.freeze({
   padFelt: 0x3a3638,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -92,7 +92,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'timber') {
   const ax = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
   const bx = Math.min(DIM_X - 1, Math.max(Math.round(x0), Math.round(x1)));
   const ay = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
@@ -189,16 +189,16 @@ function buildArchedPaviseBodyAndRim(g) {
           const isHeraldic = isFrontFace && Math.abs(y - chevronY) <= 4.5 && Math.abs(dx) >= 5 && Math.abs(dx) <= hw - 4;
           if (isHeraldic) {
             const col = Math.abs(y - chevronY) > 3.2 ? PAL.heraldicDark : PAL.heraldicCrimson;
-            setSafe(g, CX + dx, y, z, col, 'matte');
+            setSafe(g, CX + dx, y, z, col, 'timber');
           } else if (isPlankSeam) {
-            setSafe(g, CX + dx, y, z, PAL.ironwoodDeep, 'matte');
+            setSafe(g, CX + dx, y, z, PAL.ironwoodDeep, 'timber');
           } else {
             const grain = (y * 3 + Math.abs(dx) * 7 + t) % 7;
             let col = PAL.ironwoodMid;
             if (isFrontFace && y > 116 && grain === 0) col = PAL.ironwoodFrost;
             else if (grain === 1 || grain === 2) col = PAL.ironwoodGrain;
             else if (grain >= 5) col = PAL.ironwoodDeep;
-            setSafe(g, CX + dx, y, z, col, 'matte');
+            setSafe(g, CX + dx, y, z, col, 'timber');
           }
         }
       }
@@ -273,9 +273,9 @@ function buildRearStrapsCushionAndGrip(g) {
     for (let dx = -7; dx <= 5; dx++) {
       const bz = archFrontZ(dx) - 4;
       const isStitch = y === 58 || y === 90 || dx === -7 || dx === 5;
-      setSafe(g, CX + dx, y, bz - 1, isStitch ? PAL.leatherDeep : PAL.padFelt, 'matte');
+      setSafe(g, CX + dx, y, bz - 1, isStitch ? PAL.leatherDeep : PAL.padFelt, isStitch ? 'fur' : 'fabric');
       if (!isStitch) {
-        setSafe(g, CX + dx, y, bz - 2, PAL.padFelt, 'matte');
+        setSafe(g, CX + dx, y, bz - 2, PAL.padFelt, 'fabric');
       }
     }
   }
@@ -297,8 +297,8 @@ function buildRearStrapsCushionAndGrip(g) {
           setSafe(g, CX + dx, sy + dy, sz - 1, col, 'forged_metal');
         } else {
           const col = (dy === 0 || dy === 3) ? PAL.leatherDeep : (dy === 1 ? PAL.leatherTan : PAL.leatherMid);
-          setSafe(g, CX + dx, sy + dy, sz, col, 'matte');
-          setSafe(g, CX + dx, sy + dy, sz - 1, PAL.leatherDeep, 'matte');
+          setSafe(g, CX + dx, sy + dy, sz, col, 'fur');
+          setSafe(g, CX + dx, sy + dy, sz - 1, PAL.leatherDeep, 'fur');
         }
       }
     }
@@ -314,7 +314,7 @@ function buildRearStrapsCushionAndGrip(g) {
   for (let y = 67; y <= 83; y++) {
     const isWrap = y >= 69 && y <= 81;
     const col = isWrap ? ((y % 3 === 0) ? PAL.leatherDeep : PAL.leatherMid) : PAL.steelBright;
-    const mat = isWrap ? 'matte' : 'forged_metal';
+    const mat = isWrap ? 'fur' : 'forged_metal';
     boxSafe(g, gx - 1, y, gBaseZ - 7, gx + 1, y, gBaseZ - 5, col, mat);
   }
 }

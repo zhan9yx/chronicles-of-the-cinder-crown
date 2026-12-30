@@ -1759,8 +1759,8 @@ export function buildMossbackBearVisual(ctx = {}) {
 }
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.432, y: 0, z: -1.062 }),
-  max: Object.freeze({ x: 0.432, y: 1.296, z: 1.062 }),
+  min: Object.freeze({ x: -0.423, y: 0, z: -1.062 }),
+  max: Object.freeze({ x: 0.423, y: 1.296, z: 1.062 }),
 });
 
 const COLLIDERS = Object.freeze([

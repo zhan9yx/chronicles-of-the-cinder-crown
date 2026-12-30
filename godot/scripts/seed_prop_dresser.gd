@@ -2842,7 +2842,8 @@ func prepare_shell_part_graph_for_solver(
 				var ref_max_z: float = stair_f0_max_z if has_stair_f0 else maxf(ref_min_z + 0.5, float(lf.get("z", ref_min_z + 1.0)) - 0.40)
 				var safe_z: float = minf(float(main_bounds["max_z"]) - 0.55, ref_max_z + 0.55)
 				var cand_x: float = float(lf.get("x", (ref_min_x + ref_max_x) * 0.5))
-				var cand_z: float = maxf(float(lf.get("z", safe_z)), safe_z)
+				var is_side_landing: bool = has_stair_f0 and (cand_x < ref_min_x - 0.42 or cand_x > ref_max_x + 0.42)
+				var cand_z: float = float(lf.get("z", safe_z)) if is_side_landing else maxf(float(lf.get("z", safe_z)), safe_z)
 				var needs_relocate: bool = (
 					(not main_room_poly_verts.is_empty() and (not _point_in_poly_xz(cand_x, cand_z, main_room_poly_verts) or _min_edge_distance_xz(cand_x, cand_z, main_room_poly_verts) < 0.25))
 					or not _is_clear_of_obstacles_xz(cand_x, cand_z, shell_obstacles_f0, 0.42)

@@ -23,8 +23,25 @@ export async function startLocalRelayServer(options = {}) {
   const host = String(options.host || '127.0.0.1');
   const requestedPort = Number.isInteger(options.port) ? options.port : 0;
   const roomSecret = String(options.roomSecret || 'cinder_public_room');
+  const MAX_ROOM_ID_LEN = 128;
+  const MAX_ROOMS_PER_SOCKET = 8;
+  const normalizeRoomId = (raw) => {
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > MAX_ROOM_ID_LEN) return '';
+    return trimmed;
+  };
+  const trackRoomId = (set, rawRoomId) => {
+    const normalized = normalizeRoomId(rawRoomId);
+    if (!normalized) return '';
+    if (!set.has(normalized) && set.size < MAX_ROOMS_PER_SOCKET) {
+      set.add(normalized);
+    }
+    return normalized;
+  };
+  const defaultRoomId = normalizeRoomId(options.roomId);
 
-  /** @type {Map<string, { peerId: string, socket: import('node:net').Socket, authenticated: boolean, sessionToken: string, sendPacket: (obj: object) => void }>} */
+  /** @type {Map<string, { peerId: string, socket: import('node:net').Socket, authenticated: boolean, sessionToken: string, roomIds: Set<string>, sendPacket: (obj: object) => void }>} */
   const clientsByPeerId = new Map();
   const allRawSockets = new Set();
   const blockedPeers = new Set();
@@ -47,6 +64,7 @@ export async function startLocalRelayServer(options = {}) {
   server.on('upgrade', (req, socket, head) => {
     const reqUrl = new URL(req.url || '/', `http://${host}`);
     const queryPeerId = String(reqUrl.searchParams.get('peerId') || '').trim();
+    const queryRoomId = normalizeRoomId(reqUrl.searchParams.get('roomId') || '');
 
     if (queryPeerId && blockedPeers.has(queryPeerId)) {
       socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
@@ -80,6 +98,10 @@ export async function startLocalRelayServer(options = {}) {
 
     const decoder = new Rfc6455FrameDecoder();
     const challengeNonce = createChallengeNonce('relay_chal');
+    const roomIds = new Set();
+    if (queryRoomId) {
+      trackRoomId(roomIds, queryRoomId);
+    }
     let boundPeerId = queryPeerId || '';
     let authenticated = false;
     let closed = false;
@@ -94,12 +116,37 @@ export async function startLocalRelayServer(options = {}) {
       if (closed) return;
       closed = true;
       allRawSockets.delete(socket);
+      const targetRoomIds =
+        roomIds.size > 0
+          ? Array.from(roomIds)
+          : defaultRoomId
+            ? [defaultRoomId]
+            : [];
+      roomIds.clear();
       if (boundPeerId && clientsByPeerId.get(boundPeerId)?.socket === socket) {
         clientsByPeerId.delete(boundPeerId);
         if (authenticated && !wasGracefulLeave) {
-          // Notify surviving peers that boundPeerId dropped unexpectedly so Host preserves reconnect vault
-          for (const other of clientsByPeerId.values()) {
-            if (other.authenticated) {
+          if (targetRoomIds.length > 0) {
+            // Notify surviving peers strictly inside the same admitted room(s) that boundPeerId dropped unexpectedly
+            // so HostAuthoritativeSession accepts ROOM_LEAVE_NOTICE (requires roomId) and preserves reconnect vault
+            for (const roomId of targetRoomIds) {
+              for (const other of clientsByPeerId.values()) {
+                if (!other.authenticated) continue;
+                if (!other.roomIds.has(roomId) && defaultRoomId !== roomId) continue;
+                other.sendPacket({
+                  wireType: WIRE_MESSAGE_TYPES.ROOM_LEAVE_NOTICE,
+                  roomId,
+                  fromPeerId: boundPeerId,
+                  peerId: boundPeerId,
+                  preserveSession: true,
+                  channel: 'unreliable_fast',
+                });
+              }
+            }
+          } else {
+            // Raw room-less TransportLayer peers notify only other raw room-less peers (never room-admitted peers)
+            for (const other of clientsByPeerId.values()) {
+              if (!other.authenticated || other.roomIds.size > 0) continue;
               other.sendPacket({
                 wireType: WIRE_MESSAGE_TYPES.ROOM_LEAVE_NOTICE,
                 fromPeerId: boundPeerId,
@@ -162,6 +209,7 @@ export async function startLocalRelayServer(options = {}) {
           socket,
           authenticated: true,
           sessionToken,
+          roomIds,
           sendPacket,
         });
 
@@ -174,6 +222,19 @@ export async function startLocalRelayServer(options = {}) {
           serverTimeMs: Date.now(),
         });
         return;
+      }
+
+      const pktRoomId = normalizeRoomId(pkt.roomId);
+      const isHostAdmissionFrame =
+        pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_JOIN_WELCOME ||
+        pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_RECONNECT_BUNDLE;
+      if (
+        pktRoomId &&
+        pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_LEAVE_NOTICE &&
+        pkt.preserveSession !== true &&
+        (!pkt.peerId || pkt.peerId === boundPeerId)
+      ) {
+        roomIds.delete(pktRoomId);
       }
 
       // Authenticated frame routing
@@ -193,6 +254,10 @@ export async function startLocalRelayServer(options = {}) {
       } else {
         const destClient = clientsByPeerId.get(target);
         if (destClient && destClient.authenticated) {
+          if (pktRoomId && isHostAdmissionFrame && destClient.peerId !== boundPeerId) {
+            trackRoomId(roomIds, pktRoomId);
+            trackRoomId(destClient.roomIds, pktRoomId);
+          }
           destClient.sendPacket(routedPkt);
           totalFramesRouted += 1;
         }

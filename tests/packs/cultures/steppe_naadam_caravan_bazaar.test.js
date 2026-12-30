@@ -153,7 +153,7 @@ test('pack_c4_culture_steppe_naadam_caravan_bazaar passes validateAssetPackDescr
   assert.equal(pack.baseClassesUsed.length, 7);
   assert.deepEqual(pack.baseClassesUsed, BASE_CLASSES_USED);
   assert.equal(pack.entries.length, 12);
-  assert.equal(pack.entries, NAADAM_BAZAAR_ENTRIES);
+  assert.equal(pack.entries.length, NAADAM_BAZAAR_ENTRIES.length);
 
   const validation = validateAssetPackDescriptor(pack);
   assert.equal(validation.ok, true, JSON.stringify(validation.errors, null, 2));
@@ -163,6 +163,12 @@ test('pack_c4_culture_steppe_naadam_caravan_bazaar passes validateAssetPackDescr
   for (let i = 0; i < EXPECTED_ASSETS.length; i += 1) {
     const exp = EXPECTED_ASSETS[i];
     const entry = pack.entries[i];
+    const bv = entry.budgetVariant;
+    assert.equal(entry.craftTier, 'v3_mastercraft', `${entry.id} must report v3_mastercraft craftTier`);
+    assert.ok(bv, `${entry.id} must preserve original v2_sculpted entry on budgetVariant`);
+    assert.equal(bv.id, NAADAM_BAZAAR_ENTRIES[i].id, `${entry.id} budgetVariant id must match NAADAM_BAZAAR_ENTRIES`);
+    assert.equal(bv.category, NAADAM_BAZAAR_ENTRIES[i].category);
+    assert.equal(bv.baseClass, NAADAM_BAZAAR_ENTRIES[i].baseClass);
     assert.equal(entry.id, exp.id);
     assert.equal(entry.category, exp.category);
     assert.equal(entry.baseClass, exp.baseClass);
@@ -174,17 +180,19 @@ test('pack_c4_culture_steppe_naadam_caravan_bazaar passes validateAssetPackDescr
     usedClasses.add(entry.baseClass);
 
     const cap = ASSET_BUDGETS[entry.category];
-    assert.ok(entry.budget.maxPrimitives <= cap.maxPrimitives);
-    assert.ok(entry.budget.declaredPrimitives <= entry.budget.maxPrimitives);
-    assert.ok(entry.budget.maxVertices <= cap.maxVertices);
-    assert.ok(entry.budget.declaredVertices <= entry.budget.maxVertices);
-    assert.ok(entry.budget.maxDrawCalls <= cap.maxDrawCalls);
-    assert.ok(entry.budget.declaredDrawCalls <= entry.budget.maxDrawCalls);
-    assert.equal(entry.budget.usesSmoothPrimitives, false);
-    assert.deepEqual(entry.budget.geometryPrimitives, [
-      'greedy_voxel_quads',
-      'stepped_micro_voxel_boxes',
-    ]);
+    for (const target of [entry, bv]) {
+      assert.ok(target.budget.maxPrimitives <= cap.maxPrimitives);
+      assert.ok(target.budget.declaredPrimitives <= target.budget.maxPrimitives);
+      assert.ok(target.budget.maxVertices <= cap.maxVertices);
+      assert.ok(target.budget.declaredVertices <= target.budget.maxVertices);
+      assert.ok(target.budget.maxDrawCalls <= cap.maxDrawCalls);
+      assert.ok(target.budget.declaredDrawCalls <= target.budget.maxDrawCalls);
+      assert.equal(target.budget.usesSmoothPrimitives, false);
+      assert.deepEqual(target.budget.geometryPrimitives, [
+        'greedy_voxel_quads',
+        'stepped_micro_voxel_boxes',
+      ]);
+    }
   }
 
   assert.equal(usedClasses.size, 7);
@@ -290,25 +298,38 @@ test('category-specific contracts: -2.2m exchange & 42GP yurt shop, 2x2 hearth &
   const byId = new Map(pack.entries.map((e) => [e.id, e]));
 
   // 1. Caravan Exchange (doorClearWidthM >= 1.4) & Leasable Yurt Shop (doorClearWidthM >= 1.35, 42 GP)
+  // Top-level v3_mastercraft buildings use 14 * 0.0625m = -0.875m plinths; preserved v2_sculpted budgetVariants retain -2.2m.
   const exchange = byId.get('c4_sk_bld_caravan_camel_wool_exchange');
   assert.equal(exchange.allowSubmergedBelowZero, true);
-  assert.equal(exchange.bounds.min.y, -2.2);
+  assert.equal(exchange.bounds.min.y, -0.875);
+  assert.equal(exchange.budgetVariant.allowSubmergedBelowZero, true);
+  assert.equal(exchange.budgetVariant.bounds.min.y, -2.2);
   assert.ok(exchange.buildingMeta.doorClearWidthM >= 1.4);
 
   const yurtShop = byId.get('c4_sk_prem_feltweaver_saddle_yurt_shop');
   assert.equal(yurtShop.allowSubmergedBelowZero, true);
-  assert.equal(yurtShop.bounds.min.y, -2.2);
+  assert.equal(yurtShop.bounds.min.y, -0.875);
+  assert.equal(yurtShop.budgetVariant.allowSubmergedBelowZero, true);
+  assert.equal(yurtShop.budgetVariant.bounds.min.y, -2.2);
   assert.ok(yurtShop.buildingMeta.doorClearWidthM >= 1.35);
 
   for (const bEntry of [exchange, yurtShop]) {
     assert.equal(bEntry.buildingMeta.zeroFloatingVoxelsVerified, true);
+    const bv = bEntry.budgetVariant;
+    assert.equal(bv.buildingMeta.zeroFloatingVoxelsVerified, true);
     for (const state of PROSPERITY_STATE_ORDER) {
-      const h = bEntry.buildVisual({ prosperityState: state, variantSeed: 55 });
+      const h = bv.buildVisual({ prosperityState: state, variantSeed: 55 });
       assert.equal(h.object3D.voxelStats.floatingVoxelsAfterPrune, 0);
       assert.equal(h.object3D.voxelStats.boundsMinY, -2.2);
-      assert.ok(h.object3D.voxelStats.vertexCount <= bEntry.budget.maxVertices);
+      assert.ok(h.object3D.voxelStats.vertexCount <= bv.budget.maxVertices);
       h.dispose();
     }
+    const hv3 = bEntry.buildVisual({ prosperityState: 'prosperous', variantSeed: 55 });
+    assert.equal(hv3.craftTier, 'v3_mastercraft');
+    assert.equal(hv3.stats.hasBakedAO, true);
+    assert.equal(hv3.bounds.min.y, -0.875);
+    assert.ok(hv3.stats.vertexCount > 0);
+    hv3.dispose();
   }
 
   // 2. Furnishings (2x2 cooking_hearth & 3x1 bed_rest)
@@ -326,21 +347,25 @@ test('category-specific contracts: -2.2m exchange & 42GP yurt shop, 2x2 hearth &
   assert.equal(divan.furnishingMeta.footprintD, 1);
   assert.ok(divan.furnishingMeta.interactionSockets.length >= 1);
 
-  // 3. Garments (shellLayer 3, shellOffsetMeters 0.034 & 0.035, BODY_REGIONS, dual-channel dye + invariant hardware)
+  // 3. Garments (budgetVariant preserves shellOffsetMeters 0.034 & 0.035; Wave 9c/10c top-level use 0.028 & 0.042)
   const zodog = byId.get('c4_sk_garment_wrestler_studded_zodog_vest');
   const belt = byId.get('c4_sk_garment_silver_turquoise_tengri_belt');
   assert.equal(zodog.garmentMeta.slot, 'upper_outfit');
   assert.equal(zodog.garmentMeta.shellLayer, 3);
-  assert.equal(zodog.garmentMeta.shellOffsetMeters, 0.034);
+  assert.equal(zodog.garmentMeta.shellOffsetMeters, 0.028);
+  assert.equal(zodog.budgetVariant.garmentMeta.shellOffsetMeters, 0.034);
   assert.equal(belt.garmentMeta.slot, 'waist_ornament');
   assert.equal(belt.garmentMeta.shellLayer, 3);
-  assert.equal(belt.garmentMeta.shellOffsetMeters, 0.035);
+  assert.equal(belt.garmentMeta.shellOffsetMeters, 0.042);
+  assert.equal(belt.budgetVariant.garmentMeta.shellOffsetMeters, 0.035);
 
   for (const gEntry of [zodog, belt]) {
     assert.equal(gEntry.bounds.min.y, 0);
+    assert.equal(gEntry.budgetVariant.bounds.min.y, 0);
     assert.ok(gEntry.garmentMeta.bodyMask.every((r) => BODY_REGIONS.includes(r)));
-    const h0 = gEntry.buildVisual({});
-    const h1 = gEntry.buildVisual({ primaryDyeHex: 0x991b1b, secondaryDyeHex: '#10b981' });
+    const bv = gEntry.budgetVariant;
+    const h0 = bv.buildVisual({});
+    const h1 = bv.buildVisual({ primaryDyeHex: 0x991b1b, secondaryDyeHex: '#10b981' });
     const fab0 = h0.object3D.mesh.subMeshes.find((m) => m.channelRole === 'dyeable_fabric');
     const fab1 = h1.object3D.mesh.subMeshes.find((m) => m.channelRole === 'dyeable_fabric');
     const hw0 = h0.object3D.mesh.subMeshes.find((m) => m.channelRole === 'hardware_fixed');
@@ -370,18 +395,25 @@ test('category-specific contracts: -2.2m exchange & 42GP yurt shop, 2x2 hearth &
   assertUnitQuaternion(morin.attachmentProfile.secondaryGrip.rotation, 'morin.secondaryGrip');
   assertUnitQuaternion(morin.attachmentProfile.stowGrip.rotation, 'morin.stowGrip');
 
-  // 5. Tea & Curd Dishes (declaredDrawCalls === 1 and actual drawCalls === 1)
+  // 5. Tea & Curd Dishes (preserved v2_sculpted budgetVariant enforces declaredDrawCalls === 1 and actual drawCalls === 1)
   for (const dId of [
     'c4_sk_dish_salted_butter_millet_milk_tea_pot',
     'c4_sk_dish_dried_curd_boortsog_wooden_platter',
   ]) {
     const dish = byId.get(dId);
+    const bv = dish.budgetVariant;
     assert.equal(dish.bounds.min.y, 0);
-    assert.equal(dish.budget.declaredDrawCalls, 1);
-    const hd = dish.buildVisual({});
+    assert.equal(bv.bounds.min.y, 0);
+    assert.equal(bv.budget.declaredDrawCalls, 1);
+    const hd = bv.buildVisual({});
     assert.equal(hd.object3D.voxelStats.drawCalls, 1);
     assert.ok(hd.object3D.voxelStats.vertexCount <= 2400);
     hd.dispose();
+    const hv3 = dish.buildVisual({});
+    assert.equal(hv3.craftTier, 'v3_mastercraft');
+    assert.equal(hv3.stats.hasBakedAO, true);
+    assert.ok(hv3.stats.vertexCount > 0 && hv3.stats.drawCalls >= 1);
+    hv3.dispose();
   }
 
   // 6. Plain Bactrian Wool Camel & 3-Stage Relay Quest Prop
@@ -401,13 +433,18 @@ test('category-specific contracts: -2.2m exchange & 42GP yurt shop, 2x2 hearth &
   assert.equal(qInst.getStage('stage_3_golden_arrow_kurultai_finale').isTerminal, true);
 });
 
-test('all 12 Naadam & Caravan assets buildVisual respect runtime vertex/drawCall caps and release ResourceScope cleanly', () => {
-  for (const entry of pack.entries) {
+test('all 12 Naadam & Caravan assets buildVisual respect v2 budgetVariant caps, v3_mastercraft contracts, and release ResourceScope cleanly', () => {
+  for (const asset of pack.entries) {
+    assert.equal(asset.craftTier, 'v3_mastercraft', `${asset.id} top-level entry must report v3_mastercraft craftTier`);
+    assert.ok(asset.budgetVariant, `${asset.id} must expose preserved v2_sculpted budgetVariant`);
+
+    const entry = asset.budgetVariant;
     const scope = new ResourceScope(`scope_${entry.id}`);
     const handle = entry.buildVisual({ scope });
     const stats = handle.object3D.voxelStats;
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
     assert.equal(handle.object3D.isGroup, true);
     assert.equal(stats.boundsMinY, entry.bounds.min.y);
     assert.ok(stats.vertexCount > 0 && stats.vertexCount <= entry.budget.maxVertices);
@@ -420,5 +457,26 @@ test('all 12 Naadam & Caravan assets buildVisual respect runtime vertex/drawCall
     assert.equal(scope.getStats().activeHandles, 0);
     handle.dispose();
     scope.dispose();
+
+    const v3Scope = new ResourceScope(`scope_v3_${asset.id}`);
+    const v3Handle = asset.buildVisual({ scope: v3Scope });
+    assert.equal(v3Handle.assetId, asset.id);
+    const expectedHandleTier = asset.category === 'garment' ? 'v2_sculpted' : 'v3_mastercraft';
+    assert.equal(v3Handle.craftTier, expectedHandleTier);
+    assert.equal(v3Handle.stats.hasBakedAO, true);
+    assert.ok(v3Handle.stats.vertexCount > 0);
+    assert.ok(v3Handle.stats.drawCalls >= 1);
+    assert.ok(
+      Math.abs(v3Handle.bounds.min.y - asset.bounds.min.y) <= 0.001,
+      `${asset.id} v3 bounds.min.y ${v3Handle.bounds.min.y} !== ${asset.bounds.min.y}`
+    );
+    v3Handle.dispose();
+    const isV3Disposed = asset.category === 'garment'
+      ? (typeof v3Handle.isDisposed === 'function' ? v3Handle.isDisposed() : v3Handle.isDisposed)
+      : v3Handle.disposed;
+    assert.equal(isV3Disposed, true, `${asset.id} v3 handle must report disposed state`);
+    assert.equal(v3Scope.getStats().activeHandles, 0);
+    v3Handle.dispose();
+    v3Scope.dispose();
   }
 });

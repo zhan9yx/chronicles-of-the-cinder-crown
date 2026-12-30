@@ -82,7 +82,7 @@ const PAL = Object.freeze({
   lensCyanBright: 0x6be8ff,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -90,7 +90,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'timber') {
   const ax = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
   const bx = Math.min(DIM_X - 1, Math.max(Math.round(x0), Math.round(x1)));
   const ay = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
@@ -135,14 +135,14 @@ function buildWalnutStockRailAndStirrup(g) {
         } else {
           const grain = (z * 3 + y * 5 + dx * 7) % 6;
           const col = grain === 0 ? PAL.walnutWarm : (grain >= 4 ? PAL.walnutDeep : PAL.walnutMid);
-          setSafe(g, CX + dx, y, z, col, 'matte');
+          setSafe(g, CX + dx, y, z, col, 'timber');
         }
       }
     }
   }
 
   // 2. Pistol-grip & hollow brass trigger guard (z = 26..40, y = 2..10)
-  boxSafe(g, CX - 2, 2, 26, CX + 2, 10, 30, PAL.walnutDeep, 'matte');
+  boxSafe(g, CX - 2, 2, 26, CX + 2, 10, 30, PAL.walnutDeep, 'timber');
   // Hollow brass trigger guard loop
   boxSafe(g, CX - 1, 2, 30, CX + 1, 3, 39, PAL.brassMid, 'forged_metal');
   boxSafe(g, CX - 1, 3, 38, CX + 1, 8, 39, PAL.brassMid, 'forged_metal');
@@ -163,7 +163,7 @@ function buildWalnutStockRailAndStirrup(g) {
         } else {
           const checker = (z >= 56 && z <= 72 && Math.abs(dx) === halfX) ? ((z + y) % 2 === 0) : false;
           const col = checker ? PAL.walnutDeep : ((z + y) % 4 === 0 ? PAL.walnutWarm : PAL.walnutMid);
-          setSafe(g, CX + dx, y, z, col, 'matte');
+          setSafe(g, CX + dx, y, z, col, 'timber');
         }
       }
     }
@@ -185,8 +185,8 @@ function buildWalnutStockRailAndStirrup(g) {
 
   // Loaded steel-tipped bolt resting inside the forward blued-steel guide groove (z = 66..92)
   for (let z = 66; z <= 88; z++) {
-    setSafe(g, CX, 16, z, PAL.boltShaft, 'matte');
-    setSafe(g, CX, 17, z, PAL.boltShaft, 'matte');
+    setSafe(g, CX, 16, z, PAL.boltShaft, 'timber');
+    setSafe(g, CX, 17, z, PAL.boltShaft, 'timber');
   }
   // Broadhead steel bolt tip projecting cleanly past the nose (z = 88..94)
   boxSafe(g, CX - 1, 16, 88, CX + 1, 17, 91, PAL.steelBright, 'forged_metal');
@@ -302,7 +302,7 @@ function buildClockworkRatchetAndMagazine(g) {
   // Articulated brass winding crank arm & turned walnut handle knob protruding along +X
   boxSafe(g, gearX + 1, gearY - 1, gearZ - 1, gearX + 4, gearY + 1, gearZ + 1, PAL.brassBright, 'forged_metal');
   boxSafe(g, gearX + 3, gearY, gearZ - 1, gearX + 5, gearY + 7, gearZ + 1, PAL.brassMid, 'forged_metal');
-  boxSafe(g, gearX + 5, gearY + 5, gearZ - 1, gearX + 9, gearY + 7, gearZ + 1, PAL.walnutWarm, 'matte');
+  boxSafe(g, gearX + 5, gearY + 5, gearZ - 1, gearX + 9, gearY + 7, gearZ + 1, PAL.walnutWarm, 'timber');
   boxSafe(g, gearX + 9, gearY + 5, gearZ - 1, gearX + 9, gearY + 7, gearZ + 1, PAL.goldHighlight, 'forged_metal');
 
   // 2. Top-mounted 6-Bolt Gravity Repeating Magazine Hopper (x = CX-4..CX+4, y = 17..31, z = 44..72)
@@ -327,7 +327,7 @@ function buildClockworkRatchetAndMagazine(g) {
             setSafe(g, CX + dx, y, z, col, 'forged_metal');
           } else {
             const col = (z + y) % 3 === 0 ? PAL.walnutDeep : PAL.walnutMid;
-            setSafe(g, CX + dx, y, z, col, 'matte');
+            setSafe(g, CX + dx, y, z, col, 'timber');
           }
         }
       }
@@ -339,9 +339,9 @@ function buildClockworkRatchetAndMagazine(g) {
     const by = 19 + b * 2;
     const fletchCol = b % 2 === 0 ? PAL.fletchCrimson : PAL.fletchIvory;
     // Wooden bolt shaft spanning inside the magazine
-    boxSafe(g, CX - 1, by, 48, CX + 1, by, 66, PAL.boltShaft, 'matte');
+    boxSafe(g, CX - 1, by, 48, CX + 1, by, 66, PAL.boltShaft, 'timber');
     // Fletched tail feathers at rear of hopper
-    boxSafe(g, CX - 2, by, 46, CX + 2, by, 50, fletchCol, 'matte');
+    boxSafe(g, CX - 2, by, 46, CX + 2, by, 50, fletchCol, 'feather');
     // Gleaming forged-steel bolt broadhead at front of hopper
     boxSafe(g, CX - 2, by, 66, CX + 2, by, 70, PAL.steelBright, 'forged_metal');
   }

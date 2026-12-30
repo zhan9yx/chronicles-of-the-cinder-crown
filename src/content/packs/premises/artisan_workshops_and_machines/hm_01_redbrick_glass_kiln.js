@@ -167,12 +167,12 @@ function hash2(x, z) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'stone') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'stone') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -187,16 +187,16 @@ function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
  * 1. Grounded stone & firebrick workshop plinth (y = 0..5).
  */
 function buildWorkshopPlinth(g) {
-  boxSafe(g, 4, 0, 4, 111, 3, 91, PAL.stoneDark, 'matte');
+  boxSafe(g, 4, 0, 4, 111, 3, 91, PAL.stoneDark, 'stone');
   for (let bx = 4; bx <= 104; bx += 12) {
     for (let bz = 4; bz <= 84; bz += 12) {
       const h = hash2(bx, bz);
       const col = h < 0.35 ? PAL.stoneDark : h < 0.78 ? PAL.stoneMid : PAL.stoneLight;
-      boxSafe(g, bx, 4, bz, Math.min(111, bx + 10), 5, Math.min(91, bz + 10), col, 'matte');
+      boxSafe(g, bx, 4, bz, Math.min(111, bx + 10), 5, Math.min(91, bz + 10), col, 'ashlar');
     }
   }
   // Refractory firebrick hearth apron immediately in front of the furnace glory-hole
-  boxSafe(g, FCX - 18, 4, FCZ + 16, FCX + 18, 5, FCZ + 36, PAL.firebrickMid, 'matte');
+  boxSafe(g, FCX - 18, 4, FCZ + 16, FCX + 18, 5, FCZ + 36, PAL.firebrickMid, 'tile');
 }
 
 /**
@@ -240,7 +240,7 @@ function buildDomedFurnaceAndStack(g) {
           col = bh < 0.28 ? PAL.brickDeep : bh < 0.72 ? PAL.brickMid : PAL.brickWarm;
         }
 
-        setSafe(g, x, y, z, col, 'matte');
+        setSafe(g, x, y, z, col, col === PAL.mortarPale ? 'plaster' : 'tile');
       }
     }
   }
@@ -290,7 +290,7 @@ function buildDomedFurnaceAndStack(g) {
       } else if (dist <= 11.2) {
         const isVoussoir = dist <= 9.6;
         const col = isVoussoir ? PAL.firebrickPale : PAL.brickMid;
-        boxSafe(g, x, y, FCZ + 18, x, y, FCZ + 28, col, 'matte');
+        boxSafe(g, x, y, FCZ + 18, x, y, FCZ + 28, col, 'tile');
       }
     }
   }
@@ -303,9 +303,9 @@ function buildDomedFurnaceAndStack(g) {
     for (let z = FCZ - 8; z <= FCZ + 8; z++) {
       const d = Math.hypot(x - FCX, z - FCZ);
       if (d <= 7.5 && d >= 5.0) {
-        boxSafe(g, x, 22, z, x, 29, z, PAL.crucibleClay, 'matte');
+        boxSafe(g, x, 22, z, x, 29, z, PAL.crucibleClay, 'tile');
       } else if (d < 5.0) {
-        boxSafe(g, x, 22, z, x, 25, z, PAL.crucibleClay, 'matte');
+        boxSafe(g, x, 22, z, x, 25, z, PAL.crucibleClay, 'tile');
         // Glowing molten glass pool inside the fireclay crucible (not fire or smoke!)
         boxSafe(g, x, 26, z, x, 27, z, d < 2.8 ? PAL.moltenGold : PAL.moltenOrange, 'emissive_glass');
       }
@@ -336,7 +336,7 @@ function buildDomedFurnaceAndStack(g) {
           const bh = hash2((x >> 2) + course, z >> 2);
           col = y > 116 ? PAL.brickSoot : bh < 0.35 ? PAL.brickDeep : bh < 0.75 ? PAL.brickMid : PAL.brickWarm;
         }
-        setSafe(g, x, y, z, col, y >= 130 ? 'metal' : 'matte');
+        setSafe(g, x, y, z, col, y >= 130 ? 'metal' : (col === PAL.mortarPale ? 'plaster' : 'tile'));
       }
     }
 
@@ -356,19 +356,19 @@ function buildDomedFurnaceAndStack(g) {
  */
 function buildAnnealingLehr(g) {
   // Brick heat-transfer duct connecting furnace to annealing lehr
-  boxSafe(g, 64, 24, 32, 74, 38, 46, PAL.brickMid, 'matte');
-  boxSafe(g, 65, 25, 31, 73, 39, 47, PAL.firebrickMid, 'matte');
+  boxSafe(g, 64, 24, 32, 74, 38, 46, PAL.brickMid, 'tile');
+  boxSafe(g, 65, 25, 31, 73, 39, 47, PAL.firebrickMid, 'tile');
 
   // Annealing lehr brick plinth & arched vault body
-  boxSafe(g, 72, 6, 18, 107, 22, 50, PAL.brickDeep, 'matte');
-  boxSafe(g, 71, 22, 17, 108, 24, 51, PAL.firebrickPale, 'matte');
+  boxSafe(g, 72, 6, 18, 107, 22, 50, PAL.brickDeep, 'tile');
+  boxSafe(g, 71, 22, 17, 108, 24, 51, PAL.firebrickPale, 'tile');
 
   // Vaulted brick chamber (y = 25..44)
   for (let y = 25; y <= 44; y++) {
     const t = Math.max(0, (y - 34) / 10);
     const zInset = Math.round(t * t * 7);
     const col = y % 4 === 0 ? PAL.mortarPale : y > 38 ? PAL.brickDeep : PAL.brickMid;
-    boxSafe(g, 72, y, 18 + zInset, 107, y, 50 - zInset, col, 'matte');
+    boxSafe(g, 72, y, 18 + zInset, 107, y, 50 - zInset, col, col === PAL.mortarPale ? 'plaster' : 'tile');
   }
 
   // Hollow interior annealing bay visible behind recessed cast-iron door on front (+z)
@@ -405,13 +405,13 @@ function buildMarveringBench(g) {
   boxSafe(g, 104, 14, 63, 105, 15, 84, PAL.ironMid, 'metal');
 
   // Lower oak tool shelf
-  boxSafe(g, 76, 16, 65, 104, 17, 82, PAL.oakMid, 'matte');
+  boxSafe(g, 76, 16, 65, 104, 17, 82, PAL.oakMid, 'timber');
   // Thick polished cast-iron marvering slab (`metal`, y = 33..35)
   boxSafe(g, 72, 33, 60, 107, 34, 86, PAL.ironMid, 'metal');
   boxSafe(g, 73, 35, 61, 106, 35, 85, PAL.steelBright, 'metal');
 
   // Wet cherry-wood shaping block & steel glassblowing jacks resting on the marver
-  boxSafe(g, 77, 36, 66, 84, 38, 73, PAL.oakDark, 'matte');
+  boxSafe(g, 77, 36, 66, 84, 38, 73, PAL.oakDark, 'timber');
   boxSafe(g, 90, 36, 65, 102, 36, 66, PAL.ironDark, 'metal');
   boxSafe(g, 90, 36, 69, 102, 36, 70, PAL.ironDark, 'metal');
   boxSafe(g, 101, 36, 66, 103, 37, 70, PAL.ironLight, 'metal');
@@ -455,30 +455,30 @@ function buildBlowpipeRack(g) {
 function buildCrucibleShelf(g) {
   // Four oak corner posts & 3 horizontal shelves
   for (const [px, pz] of [[8, 10], [22, 10], [8, 42], [22, 42]]) {
-    boxSafe(g, px, 6, pz, px + 1, 48, pz + 1, PAL.oakDark, 'matte');
+    boxSafe(g, px, 6, pz, px + 1, 48, pz + 1, PAL.oakDark, 'timber');
   }
   for (const sy of [12, 26, 40]) {
-    boxSafe(g, 8, sy, 10, 23, sy + 1, 43, PAL.oakMid, 'matte');
-    boxSafe(g, 9, sy + 1, 11, 22, sy + 1, 42, PAL.oakLight, 'matte');
+    boxSafe(g, 8, sy, 10, 23, sy + 1, 43, PAL.oakMid, 'timber');
+    boxSafe(g, 9, sy + 1, 11, 22, sy + 1, 42, PAL.oakLight, 'timber');
   }
 
   // Bottom shelf (y = 14): wooden tub of raw silica sand & barrel of white soda ash
-  boxSafe(g, 10, 14, 13, 21, 22, 24, PAL.oakDark, 'matte');
-  boxSafe(g, 11, 21, 14, 20, 23, 23, PAL.sandSilica, 'matte');
-  boxSafe(g, 10, 14, 28, 21, 22, 39, PAL.oakDark, 'matte');
-  boxSafe(g, 11, 21, 29, 20, 23, 38, PAL.sodaAsh, 'matte');
+  boxSafe(g, 10, 14, 13, 21, 22, 24, PAL.oakDark, 'timber');
+  boxSafe(g, 11, 21, 14, 20, 23, 23, PAL.sandSilica, 'sand');
+  boxSafe(g, 10, 14, 28, 21, 22, 39, PAL.oakDark, 'timber');
+  boxSafe(g, 11, 21, 29, 20, 23, 38, PAL.sodaAsh, 'sand');
 
   // Middle shelf (y = 28): spare fireclay crucibles & cobalt-oxide mineral jars
   for (const cz of [15, 25]) {
-    boxSafe(g, 11, 28, cz, 19, 36, cz + 7, PAL.crucibleClay, 'matte');
-    boxSafe(g, 13, 35, cz + 2, 17, 36, cz + 5, PAL.brickSoot, 'matte');
+    boxSafe(g, 11, 28, cz, 19, 36, cz + 7, PAL.crucibleClay, 'tile');
+    boxSafe(g, 13, 35, cz + 2, 17, 36, cz + 5, PAL.brickSoot, 'tile');
   }
-  boxSafe(g, 12, 28, 35, 18, 35, 40, PAL.cobaltJar, 'matte');
-  boxSafe(g, 14, 36, 36, 16, 37, 39, PAL.oakLight, 'matte');
+  boxSafe(g, 12, 28, 35, 18, 35, 40, PAL.cobaltJar, 'glaze');
+  boxSafe(g, 14, 36, 36, 16, 37, 39, PAL.oakLight, 'timber');
 
   // Top shelf (y = 42): soda-ash ceramic canisters & finished aqua glass flasks
-  boxSafe(g, 11, 42, 14, 19, 49, 22, PAL.sodaAsh, 'matte');
-  boxSafe(g, 12, 42, 26, 18, 48, 32, PAL.sandSilica, 'matte');
+  boxSafe(g, 11, 42, 14, 19, 49, 22, PAL.sodaAsh, 'glaze');
+  boxSafe(g, 12, 42, 26, 18, 48, 32, PAL.sandSilica, 'sand');
   boxSafe(g, 13, 42, 35, 17, 48, 39, PAL.glassAqua, 'emissive_glass');
 }
 
