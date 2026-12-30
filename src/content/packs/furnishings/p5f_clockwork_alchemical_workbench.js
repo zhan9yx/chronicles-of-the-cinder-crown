@@ -254,7 +254,7 @@ function measureOccupied(g) {
   };
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'standard') {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'timber') {
   const ix0 = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const iy0 = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
   const iz0 = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
@@ -286,10 +286,10 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
   }
 }
 
-function fillBottle(g, x, y, z, bodyH, bodyColor, mat = 'standard', neckH = 2) {
+function fillBottle(g, x, y, z, bodyH, bodyColor, mat = 'glass', neckH = 2) {
   fillBox(g, x, y, z, x + 2, y + bodyH - 1, z + 2, bodyColor, mat);
-  fillBox(g, x + 1, y + bodyH, z + 1, x + 1, y + bodyH + neckH - 1, z + 1, P.glassRim, 'standard');
-  fillBox(g, x + 1, y + bodyH + neckH, z + 1, x + 1, y + bodyH + neckH, z + 1, P.cork, 'standard');
+  fillBox(g, x + 1, y + bodyH, z + 1, x + 1, y + bodyH + neckH - 1, z + 1, P.glassRim, 'glass');
+  fillBox(g, x + 1, y + bodyH + neckH, z + 1, x + 1, y + bodyH + neckH, z + 1, P.cork, 'timber');
 }
 
 function buildStaticWorkbench(g, isLod1) {
@@ -307,18 +307,18 @@ function buildStaticWorkbench(g, isLod1) {
   for (const [lx0, lx1] of legXs) {
     for (const [lz0, lz1] of legZs) {
       fillBox(g, lx0, 0, lz0, lx1, 2, lz1, P.brassDark, 'metal');
-      fillBox(g, lx0, 3, lz0, lx1, 40, lz1, P.walnutDark, 'standard');
+      fillBox(g, lx0, 3, lz0, lx1, 40, lz1, P.walnutDark, 'timber');
     }
   }
 
   // Grounded plinth rails under left and right cabinets so bases feel anchored
-  fillBox(g, 5, 0, 5, 32, 2, 37, P.walnutRecess, 'standard');
-  fillBox(g, 59, 0, 5, 86, 2, 37, P.walnutRecess, 'standard');
+  fillBox(g, 5, 0, 5, 32, 2, 37, P.walnutRecess, 'timber');
+  fillBox(g, 59, 0, 5, 86, 2, 37, P.walnutRecess, 'timber');
   fillBox(g, 4, 2, 4, 33, 3, 38, P.brassDark, 'metal');
   fillBox(g, 58, 2, 4, 87, 3, 38, P.brassDark, 'metal');
 
   // Left multi-drawer cabinet carcass (x = 4..33, y = 4..40, z = 4..38)
-  fillBox(g, 4, 4, 4, 33, 40, 38, P.walnutMid, 'standard');
+  fillBox(g, 4, 4, 4, 33, 40, 38, P.walnutMid, 'timber');
   const leftDrawerYs = [
     [5, 12],
     [14, 21],
@@ -326,8 +326,8 @@ function buildStaticWorkbench(g, isLod1) {
     [32, 39],
   ];
   for (const [dy0, dy1] of leftDrawerYs) {
-    fillBox(g, 6, dy0, 38, 31, dy1, 38, P.walnutWarm, 'standard');
-    fillBox(g, 6, dy0 - 1, 38, 31, dy0 - 1, 38, P.walnutRecess, 'standard');
+    fillBox(g, 6, dy0, 38, 31, dy1, 38, P.walnutWarm, 'timber');
+    fillBox(g, 6, dy0 - 1, 38, 31, dy0 - 1, 38, P.walnutRecess, 'timber');
     const midY = Math.floor((dy0 + dy1) / 2);
     fillBox(g, 16, midY, 39, 21, midY + 1, 39, P.brassBright, 'metal');
     if (!isLod1) {
@@ -337,30 +337,30 @@ function buildStaticWorkbench(g, isLod1) {
   }
 
   // Right apothecary cabinet carcass (x = 58..87, y = 4..40, z = 4..38)
-  fillBox(g, 58, 4, 4, 87, 40, 38, P.walnutMid, 'standard');
+  fillBox(g, 58, 4, 4, 87, 40, 38, P.walnutMid, 'timber');
   const rightDrawerYs = [
     [32, 39],
     [23, 30],
   ];
   for (const [dy0, dy1] of rightDrawerYs) {
-    fillBox(g, 60, dy0, 38, 85, dy1, 38, P.walnutWarm, 'standard');
-    fillBox(g, 60, dy0 - 1, 38, 85, dy0 - 1, 38, P.walnutRecess, 'standard');
+    fillBox(g, 60, dy0, 38, 85, dy1, 38, P.walnutWarm, 'timber');
+    fillBox(g, 60, dy0 - 1, 38, 85, dy0 - 1, 38, P.walnutRecess, 'timber');
     const midY = Math.floor((dy0 + dy1) / 2);
     fillBox(g, 70, midY, 39, 75, midY + 1, 39, P.brassBright, 'metal');
   }
   // Lower cabinet door with recessed molding & brass hinges
-  fillBox(g, 60, 5, 38, 85, 21, 38, P.walnutWarm, 'standard');
-  fillBox(g, 63, 8, 38, 82, 18, 38, P.walnutDark, 'standard');
-  fillBox(g, 64, 9, 38, 81, 17, 38, P.walnutMid, 'standard');
+  fillBox(g, 60, 5, 38, 85, 21, 38, P.walnutWarm, 'timber');
+  fillBox(g, 63, 8, 38, 82, 18, 38, P.walnutDark, 'timber');
+  fillBox(g, 64, 9, 38, 81, 17, 38, P.walnutMid, 'timber');
   fillBox(g, 61, 12, 39, 62, 14, 39, P.brassBright, 'metal');
   fillBox(g, 84, 7, 39, 85, 9, 39, P.copperBright, 'metal');
   fillBox(g, 84, 17, 39, 85, 19, 39, P.copperBright, 'metal');
 
   // Center kneehole bridge: rear modesty panel, footrest brass bar, and shallow tool drawer
-  fillBox(g, 34, 4, 4, 57, 40, 6, P.walnutDark, 'standard');
+  fillBox(g, 34, 4, 4, 57, 40, 6, P.walnutDark, 'timber');
   fillBox(g, 34, 6, 16, 57, 7, 17, P.brassMid, 'metal');
-  fillBox(g, 34, 33, 6, 57, 40, 38, P.walnutMid, 'standard');
-  fillBox(g, 36, 34, 38, 55, 39, 38, P.walnutWarm, 'standard');
+  fillBox(g, 34, 33, 6, 57, 40, 38, P.walnutMid, 'timber');
+  fillBox(g, 36, 34, 38, 55, 39, 38, P.walnutWarm, 'timber');
   fillBox(g, 41, 36, 39, 43, 37, 39, P.brassBright, 'metal');
   fillBox(g, 48, 36, 39, 50, 37, 39, P.brassBright, 'metal');
 
@@ -378,8 +378,8 @@ function buildStaticWorkbench(g, isLod1) {
   fillBox(g, 72, 6, 3, 73, 40, 3, P.copperMid, 'metal');
 
   // 2. Honed Black Slate Worktop with Red-Copper Edging (y = 41..43, x = 2..89, z = 2..41)
-  fillBox(g, 3, 41, 3, 88, 43, 40, P.slateDark, 'standard');
-  fillBox(g, 5, 43, 5, 86, 43, 38, P.slateMid, 'standard');
+  fillBox(g, 3, 41, 3, 88, 43, 40, P.slateDark, 'ashlar');
+  fillBox(g, 5, 43, 5, 86, 43, 38, P.slateMid, 'ashlar');
   fillBox(g, 2, 42, 2, 89, 43, 3, P.copperMid, 'metal');
   fillBox(g, 2, 42, 40, 89, 43, 41, P.copperMid, 'metal');
   fillBox(g, 2, 42, 2, 3, 43, 41, P.copperMid, 'metal');
@@ -392,7 +392,7 @@ function buildStaticWorkbench(g, isLod1) {
   fillBox(g, 48, 43, 38, 84, 43, 38, P.brassMid, 'metal');
 
   // 3. Three-Tier Backboard Reagent Hutch & Pierced Display Bays (y = 44..88, z = 3..14)
-  fillBox(g, 4, 44, 3, 87, 83, 5, P.walnutDark, 'standard');
+  fillBox(g, 4, 44, 3, 87, 83, 5, P.walnutDark, 'timber');
   clearBox(g, 10, 61, 3, 29, 70, 5);
   clearBox(g, 62, 61, 3, 81, 70, 5);
   fillBox(g, 9, 60, 3, 30, 60, 5, P.brassDark, 'metal');
@@ -406,18 +406,18 @@ function buildStaticWorkbench(g, isLod1) {
     [55, 57],
     [85, 87],
   ]) {
-    fillBox(g, px0, 44, 4, px1, 84, 10, P.walnutMid, 'standard');
+    fillBox(g, px0, 44, 4, px1, 84, 10, P.walnutMid, 'timber');
     fillBox(g, px0, 44, 10, px1, 46, 11, P.brassMid, 'metal');
     fillBox(g, px0, 82, 10, px1, 84, 11, P.brassBright, 'metal');
   }
 
-  fillBox(g, 3, 84, 3, 88, 85, 12, P.walnutDark, 'standard');
+  fillBox(g, 3, 84, 3, 88, 85, 12, P.walnutDark, 'timber');
   fillBox(g, 2, 86, 2, 89, 87, 13, P.copperMid, 'metal');
   fillBox(g, 41, 87, 6, 50, 88, 10, P.brassMid, 'metal');
   fillBox(g, 44, 88, 7, 47, 90, 9, P.brassBright, 'metal');
 
   for (const sy of [58, 72]) {
-    fillBox(g, 7, sy, 6, 84, sy + 1, 13, P.walnutWarm, 'standard');
+    fillBox(g, 7, sy, 6, 84, sy + 1, 13, P.walnutWarm, 'timber');
     fillBox(g, 7, sy + 3, 13, 84, sy + 3, 13, P.brassBright, 'metal');
     for (const rx of [12, 26, 46, 65, 79]) {
       fillBox(g, rx, sy + 2, 13, rx, sy + 3, 13, P.brassMid, 'metal');
@@ -425,34 +425,34 @@ function buildStaticWorkbench(g, isLod1) {
   }
 
   // Mid shelf (y = 60): luminous bottles aligned with pierced rear windows for bright night back-view
-  fillBottle(g, 11, 60, 8, 5, P.elixirEmerald, 'standard', 2);
+  fillBottle(g, 11, 60, 8, 5, P.elixirEmerald, 'glass', 2);
   fillBox(g, 16, 60, 7, 19, 64, 10, P.flameCore, 'emissive_glow');
-  fillBox(g, 17, 65, 8, 18, 66, 9, P.glassRim, 'standard');
-  fillBox(g, 17, 67, 8, 18, 67, 9, P.cork, 'standard');
-  fillBottle(g, 23, 60, 8, 6, P.elixirCobalt, 'standard', 2);
+  fillBox(g, 17, 65, 8, 18, 66, 9, P.glassRim, 'glass');
+  fillBox(g, 17, 67, 8, 18, 67, 9, P.cork, 'timber');
+  fillBottle(g, 23, 60, 8, 6, P.elixirCobalt, 'glass', 2);
 
-  fillBox(g, 39, 60, 7, 46, 61, 11, P.parchment, 'standard');
-  fillBox(g, 40, 62, 8, 45, 63, 10, P.parchment, 'standard');
-  fillBottle(g, 49, 60, 8, 5, P.elixirRuby, 'standard', 2);
+  fillBox(g, 39, 60, 7, 46, 61, 11, P.parchment, 'fabric');
+  fillBox(g, 40, 62, 8, 45, 63, 10, P.parchment, 'fabric');
+  fillBottle(g, 49, 60, 8, 5, P.elixirRuby, 'glass', 2);
 
-  fillBottle(g, 63, 60, 8, 5, P.elixirAmethyst, 'standard', 2);
+  fillBottle(g, 63, 60, 8, 5, P.elixirAmethyst, 'glass', 2);
   fillBox(g, 69, 60, 7, 72, 64, 10, P.runeCyan, 'emissive_rune');
-  fillBox(g, 70, 65, 8, 71, 66, 9, P.glassRim, 'standard');
-  fillBox(g, 70, 67, 8, 71, 67, 9, P.cork, 'standard');
-  fillBottle(g, 76, 60, 8, 6, P.elixirAmber, 'standard', 2);
+  fillBox(g, 70, 65, 8, 71, 66, 9, P.glassRim, 'glass');
+  fillBox(g, 70, 67, 8, 71, 67, 9, P.cork, 'timber');
+  fillBottle(g, 76, 60, 8, 6, P.elixirAmber, 'glass', 2);
 
   // Upper shelf (y = 74): assorted tall apothecary jars & ceramic pots
   if (!isLod1) {
-    fillBottle(g, 10, 74, 8, 6, P.elixirAmber, 'standard', 2);
-    fillBottle(g, 17, 74, 8, 5, P.elixirRuby, 'standard', 2);
-    fillBottle(g, 24, 74, 8, 7, P.elixirEmerald, 'standard', 2);
-    fillBox(g, 39, 74, 7, 43, 78, 11, P.ceramic, 'standard');
+    fillBottle(g, 10, 74, 8, 6, P.elixirAmber, 'glass', 2);
+    fillBottle(g, 17, 74, 8, 5, P.elixirRuby, 'glass', 2);
+    fillBottle(g, 24, 74, 8, 7, P.elixirEmerald, 'glass', 2);
+    fillBox(g, 39, 74, 7, 43, 78, 11, P.ceramic, 'glaze');
     fillBox(g, 40, 79, 8, 42, 79, 10, P.brassMid, 'metal');
-    fillBox(g, 47, 74, 7, 51, 77, 11, P.ceramic, 'standard');
+    fillBox(g, 47, 74, 7, 51, 77, 11, P.ceramic, 'glaze');
     fillBox(g, 48, 78, 8, 50, 78, 10, P.copperMid, 'metal');
-    fillBottle(g, 62, 74, 8, 6, P.elixirCobalt, 'standard', 2);
-    fillBottle(g, 69, 74, 8, 5, P.elixirAmethyst, 'standard', 2);
-    fillBottle(g, 76, 74, 8, 6, P.elixirEmerald, 'standard', 2);
+    fillBottle(g, 62, 74, 8, 6, P.elixirCobalt, 'glass', 2);
+    fillBottle(g, 69, 74, 8, 5, P.elixirAmethyst, 'glass', 2);
+    fillBottle(g, 76, 74, 8, 6, P.elixirEmerald, 'glass', 2);
   }
 
   // 4. Left Bench: Alcohol Spirit Lamp, Iron Tripod, Boiling Alembic & Helical Copper Condenser
@@ -474,11 +474,11 @@ function buildStaticWorkbench(g, isLod1) {
   fillBox(g, 18, 49, 26, 18, 52, 26, P.flameBright, 'emissive_glow');
 
   // Faceted Boiling Alembic Retort Flask (x = 14..22, y = 54..68, z = 22..30)
-  fillBox(g, 15, 54, 23, 21, 55, 29, P.glassRim, 'standard');
-  fillBox(g, 14, 56, 22, 22, 62, 30, P.elixirAmber, 'standard');
+  fillBox(g, 15, 54, 23, 21, 55, 29, P.glassRim, 'glass');
+  fillBox(g, 14, 56, 22, 22, 62, 30, P.elixirAmber, 'glass');
   fillBox(g, 16, 57, 22, 20, 61, 30, P.flameCore, 'emissive_glow');
   fillBox(g, 14, 57, 24, 22, 61, 28, P.flameCore, 'emissive_glow');
-  fillBox(g, 15, 63, 23, 21, 65, 29, P.glassClear, 'standard');
+  fillBox(g, 15, 63, 23, 21, 65, 29, P.glassClear, 'glass');
   fillBox(g, 16, 66, 24, 20, 68, 28, P.copperMid, 'metal');
   // Swan-neck copper vapor dome arching over to the helical condenser coil
   fillBox(g, 17, 69, 25, 19, 74, 27, P.copperBright, 'metal');
@@ -519,7 +519,7 @@ function buildStaticWorkbench(g, isLod1) {
   fillBox(g, 30, 44, 22, 38, 45, 30, P.brassDark, 'metal');
   fillBox(g, 31, 46, 23, 37, 49, 29, P.runeCyan, 'emissive_rune');
   fillBox(g, 32, 47, 24, 36, 48, 28, P.runeAqua, 'emissive_rune');
-  fillBox(g, 32, 50, 24, 36, 50, 28, P.glassRim, 'standard');
+  fillBox(g, 32, 50, 24, 36, 50, 28, P.glassRim, 'glass');
 
   // Beveled Glass Hood Mullions around Alembic & Condenser (x = 10..42, z = 16..35, y = 44..78)
   for (const [mx, mz] of [
@@ -532,8 +532,8 @@ function buildStaticWorkbench(g, isLod1) {
   clearBox(g, 12, 77, 18, 40, 78, 33);
 
   // 5. Right Bench: Granite Mortar, Brass Balance Stand, Rainbow Vials & Hooded Bench Lamp
-  fillBox(g, 50, 44, 27, 55, 45, 32, P.graniteMid, 'standard');
-  fillBox(g, 49, 46, 26, 56, 49, 33, P.graniteLight, 'standard');
+  fillBox(g, 50, 44, 27, 55, 45, 32, P.graniteMid, 'stone');
+  fillBox(g, 49, 46, 26, 56, 49, 33, P.graniteLight, 'stone');
   clearBox(g, 51, 47, 28, 54, 49, 31);
   fillBox(g, 52, 47, 29, 53, 51, 30, P.brassBright, 'metal');
   fillBox(g, 54, 51, 29, 55, 53, 30, P.brassMid, 'metal');
@@ -546,11 +546,11 @@ function buildStaticWorkbench(g, isLod1) {
 
   // Trio of Faceted Rainbow Perfumery Essence Vials on Front-Right Tray
   fillBox(g, 71, 44, 24, 86, 45, 36, P.brassDark, 'metal');
-  fillBottle(g, 73, 46, 26, 5, P.elixirRuby, 'standard', 2);
-  fillBottle(g, 78, 46, 28, 6, P.elixirEmerald, 'standard', 2);
-  fillBottle(g, 82, 46, 25, 5, P.elixirCobalt, 'standard', 2);
+  fillBottle(g, 73, 46, 26, 5, P.elixirRuby, 'glass', 2);
+  fillBottle(g, 78, 46, 28, 6, P.elixirEmerald, 'glass', 2);
+  fillBottle(g, 82, 46, 25, 5, P.elixirCobalt, 'glass', 2);
   fillBox(g, 74, 46, 32, 76, 49, 34, P.runeCyan, 'emissive_rune');
-  fillBox(g, 75, 50, 33, 75, 51, 33, P.glassRim, 'standard');
+  fillBox(g, 75, 50, 33, 75, 51, 33, P.glassRim, 'glass');
 
   // Right-Side Hooded Brass Gooseneck Bench Lamp (x = 78..87, z = 15..22, y = 44..71)
   fillBox(g, 83, 44, 15, 87, 46, 19, P.copperDark, 'metal');
@@ -602,7 +602,7 @@ function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
       pos[i + 1] -= oy;
       pos[i + 2] -= oz;
     }
-    if (!buf.materialKey) buf.materialKey = 'standard';
+    if (!buf.materialKey) buf.materialKey = 'metal';
     buf.name = buf.materialKey;
   }
   return {
@@ -655,7 +655,7 @@ function buildBalanceBeamGrid() {
   fillBox(sg, 2, 3, 2, 4, 3, 5, P.copperBright, 'metal');
   fillBox(sg, 18, 2, 1, 22, 3, 6, P.copperMid, 'metal');
   fillBox(sg, 19, 3, 2, 21, 3, 5, P.copperBright, 'metal');
-  fillBox(sg, 2, 4, 3, 4, 5, 4, P.elixirAmber, 'standard');
+  fillBox(sg, 2, 4, 3, 4, 5, 4, P.elixirAmber, 'glass');
   fillBox(sg, 19, 4, 3, 21, 5, 4, P.brassDark, 'metal');
   return sg;
 }

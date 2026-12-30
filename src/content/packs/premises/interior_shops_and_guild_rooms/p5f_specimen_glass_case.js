@@ -249,7 +249,7 @@ function measureOccupied(g) {
   };
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'standard') {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'timber') {
   const ix0 = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const iy0 = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
   const iz0 = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
@@ -268,7 +268,7 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'standard') {
 function buildStaticSpecimenCase(g, isLod1) {
   // 1. Dark Walnut & Brass-Molded Museum Credenza Base (y = 0..32, x = 6..73, z = 6..41)
   // Grounded stepped walnut plinth & four corner brass foot-shoes (y = 0..4)
-  fillBox(g, 6, 0, 6, 73, 3, 41, P.walnutDark, 'standard');
+  fillBox(g, 6, 0, 6, 73, 3, 41, P.walnutDark, 'timber');
   for (const [fx, fz] of [
     [6, 6],
     [69, 6],
@@ -279,7 +279,7 @@ function buildStaticSpecimenCase(g, isLod1) {
     fillBox(g, fx + 1, 2, fz + 1, fx + 3, 4, fz + 3, P.brassMid, 'metal');
   }
   // Credenza body (y = 4..29, x = 8..71, z = 8..39)
-  fillBox(g, 8, 4, 8, 71, 29, 39, P.walnutMid, 'standard');
+  fillBox(g, 8, 4, 8, 71, 29, 39, P.walnutMid, 'timber');
   // Brass horizontal molding trims at y = 5 and y = 28
   fillBox(g, 7, 5, 7, 72, 6, 40, P.brassMid, 'metal');
   fillBox(g, 7, 28, 7, 72, 29, 40, P.brassMid, 'metal');
@@ -288,9 +288,9 @@ function buildStaticSpecimenCase(g, isLod1) {
     [12, 37],
     [42, 67],
   ]) {
-    fillBox(g, dx0, 10, 39, dx1, 24, 39, P.walnutWarm, 'standard');
-    fillBox(g, dx0 + 2, 12, 39, dx1 - 2, 22, 39, P.walnutDark, 'standard');
-    fillBox(g, dx0 + 3, 13, 39, dx1 - 3, 21, 39, P.walnutMid, 'standard');
+    fillBox(g, dx0, 10, 39, dx1, 24, 39, P.walnutWarm, 'timber');
+    fillBox(g, dx0 + 2, 12, 39, dx1 - 2, 22, 39, P.walnutDark, 'timber');
+    fillBox(g, dx0 + 3, 13, 39, dx1 - 3, 21, 39, P.walnutMid, 'timber');
     const mx = Math.floor((dx0 + dx1) / 2);
     fillBox(g, mx - 2, 16, 40, mx + 2, 18, 40, P.brassBright, 'metal');
   }
@@ -299,12 +299,12 @@ function buildStaticSpecimenCase(g, isLod1) {
     [12, 37],
     [42, 67],
   ]) {
-    fillBox(g, dx0, 10, 8, dx1, 24, 8, P.walnutWarm, 'standard');
-    fillBox(g, dx0 + 3, 13, 8, dx1 - 3, 21, 8, P.walnutDark, 'standard');
+    fillBox(g, dx0, 10, 8, dx1, 24, 8, P.walnutWarm, 'timber');
+    fillBox(g, dx0 + 3, 13, 8, dx1 - 3, 21, 8, P.walnutDark, 'timber');
   }
   // Credenza deck cornice (y = 30..31) & Tier 1 crimson velvet floor (y = 32)
-  fillBox(g, 6, 30, 6, 73, 31, 41, P.walnutDark, 'standard');
-  fillBox(g, 10, 32, 10, 69, 32, 37, P.velvetCrimson, 'standard');
+  fillBox(g, 6, 30, 6, 73, 31, 41, P.walnutDark, 'timber');
+  fillBox(g, 10, 32, 10, 69, 32, 37, P.velvetCrimson, 'silk');
 
   // 2. Four-Sided Brass-Mullioned Tall Vitrine Frame (y = 32..95, x = 8..71, z = 8..39)
   for (const [px0, px1] of [
@@ -315,7 +315,7 @@ function buildStaticSpecimenCase(g, isLod1) {
       [8, 10],
       [37, 39],
     ]) {
-      fillBox(g, px0, 32, pz0, px1, 95, pz1, P.walnutDark, 'standard');
+      fillBox(g, px0, 32, pz0, px1, 95, pz1, P.walnutDark, 'timber');
       // Brass corner inlay beading running full height
       fillBox(g, px0 + 1, 33, pz0 + 1, px0 + 1, 94, pz0 + 1, P.brassBright, 'metal');
     }
@@ -328,8 +328,8 @@ function buildStaticSpecimenCase(g, isLod1) {
     fillBox(g, 9, sy, 10, 10, sy + 1, 37, P.brassMid, 'metal');
     fillBox(g, 69, sy, 10, 70, sy + 1, 37, P.brassMid, 'metal');
     // Interior walnut-and-crimson-velvet exhibit shelf slab
-    fillBox(g, 11, sy, 11, 68, sy, 36, P.walnutDark, 'standard');
-    fillBox(g, 12, sy + 1, 12, 67, sy + 1, 35, P.velvetCrimson, 'standard');
+    fillBox(g, 11, sy, 11, 68, sy, 36, P.walnutDark, 'timber');
+    fillBox(g, 12, sy + 1, 12, 67, sy + 1, 35, P.velvetCrimson, 'silk');
   }
 
   // 3. Tier 1 Specimens (y = 33..52): Ancient Ammonite Fossil (Left) + Glowing Amethyst Cluster (Right)
@@ -345,21 +345,21 @@ function buildStaticSpecimenCase(g, isLod1) {
         const ang = Math.atan2(dy, dx);
         const spiral = Math.sin(d * 1.4 - ang * 2.0);
         const col = spiral > 0.25 ? P.fossilOchre : P.fossilRib;
-        fillBox(g, acx + dx, acy + dy, 22, acx + dx, acy + dy, 25, col, 'standard');
+        fillBox(g, acx + dx, acy + dy, 22, acx + dx, acy + dy, 25, col, 'stone');
       }
     }
   }
 
   // (b) Amethyst Crystal Geode Cluster sprouting from dark basalt matrix (x = 46..63, y = 33..50, z = 17..30)
-  fillBox(g, 48, 33, 19, 61, 36, 28, P.basaltMatrix, 'standard');
-  fillBox(g, 50, 37, 20, 59, 39, 27, P.basaltMatrix, 'standard');
+  fillBox(g, 48, 33, 19, 61, 36, 28, P.basaltMatrix, 'stone');
+  fillBox(g, 50, 37, 20, 59, 39, 27, P.basaltMatrix, 'stone');
   // Five faceted amethyst crystal spires
   const spires = [
     [54, 40, 23, 55, 49, 24, P.amethystGlow, 'emissive_rune'],
-    [51, 38, 21, 52, 46, 22, P.amethystBright, 'standard'],
-    [57, 38, 22, 58, 47, 23, P.amethystBright, 'standard'],
-    [52, 38, 25, 53, 45, 26, P.amethystDark, 'standard'],
-    [56, 38, 25, 57, 44, 26, P.amethystDark, 'standard'],
+    [51, 38, 21, 52, 46, 22, P.amethystBright, 'glass'],
+    [57, 38, 22, 58, 47, 23, P.amethystBright, 'glass'],
+    [52, 38, 25, 53, 45, 26, P.amethystDark, 'glass'],
+    [56, 38, 25, 57, 44, 26, P.amethystDark, 'glass'],
   ];
   for (const [x0, y0, z0, x1, y1, z1, col, mat] of spires) {
     fillBox(g, x0, y0, z0, x1, y1, z1, col, mat);
@@ -368,37 +368,37 @@ function buildStaticSpecimenCase(g, isLod1) {
   // 4. Tier 2 Specimens (y = 55..73): Giant Blue Morpho Butterfly Frame (Left) + Specimen Jars (Right)
   // (a) Gilded Mahogany Shadowbox Frame displaying Giant Blue Morpho Butterfly (x = 16..38, y = 55..71, z = 20..26)
   fillBox(g, 19, 55, 21, 35, 56, 25, P.brassDark, 'metal'); // Frame base stand
-  fillBox(g, 16, 56, 22, 38, 71, 25, P.mahogany, 'standard');
-  fillBox(g, 17, 57, 23, 37, 70, 24, P.velvetDeep, 'standard'); // Dark velvet mounting board
+  fillBox(g, 16, 56, 22, 38, 71, 25, P.mahogany, 'timber');
+  fillBox(g, 17, 57, 23, 37, 70, 24, P.velvetDeep, 'silk'); // Dark velvet mounting board
   // Symmetrical Giant Iridescent Blue Morpho Butterfly (visible both front z=25 & rear z=22!)
   for (const bz of [22, 25]) {
     // Dark butterfly body
-    fillBox(g, 27, 60, bz, 27, 67, bz, P.morphoEdge, 'standard');
+    fillBox(g, 27, 60, bz, 27, 67, bz, P.morphoEdge, 'silk');
     // Upper forewings (flared left & right)
     for (const dir of [-1, 1]) {
-      fillBox(g, 27 + dir * 2, 64, bz, 27 + dir * 8, 69, bz, P.morphoBlue, 'standard');
-      fillBox(g, 27 + dir * 3, 65, bz, 27 + dir * 7, 68, bz, P.morphoCyan, 'standard');
+      fillBox(g, 27 + dir * 2, 64, bz, 27 + dir * 8, 69, bz, P.morphoBlue, 'glaze');
+      fillBox(g, 27 + dir * 3, 65, bz, 27 + dir * 7, 68, bz, P.morphoCyan, 'glaze');
       // Lower hindwings
-      fillBox(g, 27 + dir * 2, 59, bz, 27 + dir * 6, 63, bz, P.morphoBlue, 'standard');
-      fillBox(g, 27 + dir * 3, 60, bz, 27 + dir * 5, 62, bz, P.morphoCyan, 'standard');
+      fillBox(g, 27 + dir * 2, 59, bz, 27 + dir * 6, 63, bz, P.morphoBlue, 'glaze');
+      fillBox(g, 27 + dir * 3, 60, bz, 27 + dir * 5, 62, bz, P.morphoCyan, 'glaze');
     }
   }
 
   // (b) Paired Specimen Preservation Jars with Coral & Emerald Curio (x = 46..64, y = 55..70, z = 18..29)
   // Jar 1: Amber-fluid jar preserving orange coral branch
   fillBox(g, 46, 55, 19, 53, 56, 26, P.brassDark, 'metal');
-  fillBox(g, 47, 57, 20, 52, 66, 25, P.jarAmber, 'standard');
-  fillBox(g, 49, 58, 22, 50, 64, 23, P.coralOrange, 'standard');
+  fillBox(g, 47, 57, 20, 52, 66, 25, P.jarAmber, 'glass');
+  fillBox(g, 49, 58, 22, 50, 64, 23, P.coralOrange, 'glaze');
   fillBox(g, 47, 67, 20, 52, 68, 25, P.brassBright, 'metal');
   // Jar 2: Glowing emerald-essence specimen cylinder (emissive_glow accent)
   fillBox(g, 56, 55, 20, 63, 56, 27, P.brassDark, 'metal');
-  fillBox(g, 57, 57, 21, 62, 66, 26, P.jarEmerald, 'standard');
+  fillBox(g, 57, 57, 21, 62, 66, 26, P.jarEmerald, 'glass');
   fillBox(g, 58, 59, 22, 61, 64, 25, P.lampWarm, 'emissive_glow');
   fillBox(g, 57, 67, 21, 62, 68, 26, P.brassBright, 'metal');
 
   // 5. Museum Canopy Cornice, Overhead Warm Spotlights & Brass Exhibit Nameplate (y = 94..102)
-  fillBox(g, 6, 94, 6, 73, 97, 41, P.walnutDark, 'standard');
-  fillBox(g, 5, 97, 5, 74, 99, 42, P.walnutMid, 'standard');
+  fillBox(g, 6, 94, 6, 73, 97, 41, P.walnutDark, 'timber');
+  fillBox(g, 5, 97, 5, 74, 99, 42, P.walnutMid, 'timber');
   fillBox(g, 7, 99, 7, 72, 100, 40, P.brassMid, 'metal');
 
   // Built-in Twin Overhead Warm Museum Spotlights recessed under canopy (y = 92..94, emissive_glow)
@@ -417,7 +417,7 @@ function buildStaticSpecimenCase(g, isLod1) {
 
   // Crown Engraved Brass Exhibit Nameplate Plaque on front (+Z) & rear (-Z) canopy
   for (const pz of [5, 42]) {
-    fillBox(g, 27, 96, pz, 52, 101, pz, P.walnutDark, 'standard');
+    fillBox(g, 27, 96, pz, 52, 101, pz, P.walnutDark, 'timber');
     fillBox(g, 29, 97, pz, 50, 100, pz, P.brassBright, 'metal');
   }
 }
@@ -462,7 +462,7 @@ function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
       pos[i + 1] -= oy;
       pos[i + 2] -= oz;
     }
-    if (!buf.materialKey) buf.materialKey = 'standard';
+    if (!buf.materialKey) buf.materialKey = 'metal';
     buf.name = buf.materialKey;
   }
   return {
@@ -488,20 +488,20 @@ function buildTopTurntableGrid() {
       const d = Math.hypot(x - cx, z - cz);
       if (d <= 6.2) {
         fillBox(sg, x, 0, z, x, 1, z, d > 5.0 ? P.brassBright : P.brassDark, 'metal');
-        fillBox(sg, x, 2, z, x, 2, z, P.velvetCrimson, 'standard');
+        fillBox(sg, x, 2, z, x, 2, z, P.velvetCrimson, 'silk');
       }
     }
   }
   // Brass mounting pin rising from center (y = 3..6)
   fillBox(sg, 10, 3, 7, 11, 6, 8, P.brassBright, 'metal');
   // Miniature Ivory Winged-Bone Specimen (spine + outspread skeletal wings, y = 6..13)
-  fillBox(sg, 9, 6, 7, 12, 9, 8, P.ivoryBone, 'standard'); // Ribcage/sternum
-  fillBox(sg, 10, 10, 7, 11, 12, 9, P.ivoryShadow, 'standard'); // Skull crest
+  fillBox(sg, 9, 6, 7, 12, 9, 8, P.ivoryBone, 'ashlar'); // Ribcage/sternum
+  fillBox(sg, 10, 10, 7, 11, 12, 9, P.ivoryShadow, 'ashlar'); // Skull crest
   // Swept left & right skeletal bone wings
   for (const dir of [-1, 1]) {
-    fillBox(sg, 10 + dir * 2, 8, 7, 10 + dir * 5, 10, 8, P.ivoryBone, 'standard');
-    fillBox(sg, 10 + dir * 5, 9, 7, 10 + dir * 9, 12, 8, P.ivoryBone, 'standard');
-    fillBox(sg, 10 + dir * 7, 12, 7, 10 + dir * 10, 13, 8, P.ivoryShadow, 'standard');
+    fillBox(sg, 10 + dir * 2, 8, 7, 10 + dir * 5, 10, 8, P.ivoryBone, 'ashlar');
+    fillBox(sg, 10 + dir * 5, 9, 7, 10 + dir * 9, 12, 8, P.ivoryBone, 'ashlar');
+    fillBox(sg, 10 + dir * 7, 12, 7, 10 + dir * 10, 13, 8, P.ivoryShadow, 'ashlar');
   }
   return sg;
 }

@@ -76,6 +76,7 @@ const STORY1_M = r4((PLATE - STAGE_Y) * VS);
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
+  floors: Object.freeze([r4((STAGE_Y - GRADE) * VS)]),
   storyHeightsMeters: Object.freeze([STORY1_M]),
   door: Object.freeze({
     face: 'front',
@@ -1120,7 +1121,7 @@ export const kineticParts = Object.freeze([
   Object.freeze({ node: VANE_NODE, mode: 'rotate', axis: Object.freeze([0, 1, 0]), pivot: Object.freeze([0, 9.4375, -0.0625]), speed: 0.55 }),
 ]);
 
-const _S2W6_FLOORS = Object.freeze([0]);
+const _S2W6_FLOORS = Object.freeze([r4((STAGE_Y - GRADE) * VS)]);
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12.1126,12.3625,8.925],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.4073,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_common_room","floorId":0,"kind":"hall","x":-2.0634,"z":0,"hx":2.2354,"hz":3.0875,"floorY":0,"ceiling":3.25},{"roomId":"f0_hearth_kitchen","floorId":0,"kind":"kitchen","x":2.2754,"z":0,"hx":2.0234,"hz":3.0875,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_common_room","to":"f0_hearth_kitchen","points":[[-0.9457,0,0],[1.2637,0,0]]}],"targets":[{"id":"target_f0_common_room","kind":"room","at":[-2.0634,0,0]},{"id":"target_f0_hearth_kitchen","kind":"room","at":[2.2754,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_common_room"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_common_room","floorId":0,"kind":"hall","x":-2.4073,"z":0,"hx":1.8915,"hz":3.0875,"floorY":0,"ceiling":3.25},{"roomId":"f0_hearth_kitchen","floorId":0,"kind":"kitchen","x":1.9315,"z":0,"hx":2.3674,"hz":3.0875,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_common_room","to":"f0_hearth_kitchen","points":[[-1.4616,0,0],[0.7478,0,0]]}],"targets":[{"id":"target_f0_common_room","kind":"room","at":[-2.4073,0,0]},{"id":"target_f0_hearth_kitchen","kind":"room","at":[1.9315,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_common_room"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export function build(...args) {

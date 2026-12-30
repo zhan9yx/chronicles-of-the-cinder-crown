@@ -20,7 +20,17 @@ function floatsFromRef(binBytes, ref) {
   return new Float32Array(binBytes.buffer, binBytes.byteOffset + ref.off, ref.count);
 }
 
+function shouldSkipMissingGodot() {
+  const probe = spawnSync(GODOT_BIN, ['--version'], { encoding: 'utf8' });
+  if (probe.status === 0) return false;
+  return !process.env.GODOT_BIN && probe.error?.code === 'ENOENT';
+}
+
 test('V5-03 Godot headless export + Node binary channel & integrity verification', async (t) => {
+  if (shouldSkipMissingGodot()) {
+    t.skip(`Skipping live Godot headless run because ${GODOT_BIN} binary is unavailable`);
+    return;
+  }
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'v5-03-channels-'));
   try {
     const res = spawnSync(

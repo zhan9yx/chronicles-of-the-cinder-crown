@@ -1801,12 +1801,18 @@ inline void sampleNaturalLayer(
         wn_y = (wn + ty * bx_tot + by * bz_tot).unit();
         float turf_h = sat(vox_val);
         ormh_y = {clamp(mixF(0.82f, 1.0f, turf_h) - crease_ao, 0.68f, 1.0f), mixF(0.75f, 0.90f, 1.0f - turf_h), 0.16f, turf_h};
-    } else {
+    } else if (layer <= 5) {
         // True 3-vertex stochastic hex-tiling for natural kits 1..5 (soil, scree, cobble, moss, sand)
         V2 uv_y{world_pos.x * inv_tile, world_pos.z * inv_tile};
         V tn_hex;
         sampleNaturalHexStochastic(pack, layer, uv_y, ddx_xz, ddy_xz, lod_fade, alb_y, tn_hex, ormh_y);
         wn_y = applyTangentNormal(wn, ty, by, tn_hex, cfg.normal_strength);
+    } else {
+        // Match GLSL seed_surface_array.gdshaderinc (is_natural_kit = layer_idx <= 5.5): direct planar sampling for kit 23
+        V2 uv_y{world_pos.x * inv_tile, world_pos.z * inv_tile};
+        V tn_y;
+        sampleNaturalPlanarBilinear(pack, layer, uv_y, ddx_xz, ddy_xz, lod_fade, alb_y, tn_y, ormh_y);
+        wn_y = applyTangentNormal(wn, ty, by, tn_y, cfg.normal_strength);
     }
 
     float ny_thresh = clamp(cfg.triplanar_ny_threshold, 0.35f, 0.90f);
@@ -1833,7 +1839,11 @@ inline void sampleNaturalLayer(
         V2 uv_x{world_pos.z * sx * inv_tile, world_pos.y * inv_tile};
         V alb_x, tn_x;
         V4 ormh_x;
-        sampleNaturalHexStochastic(pack, layer, uv_x, ddx_zy, ddy_zy, lod_fade, alb_x, tn_x, ormh_x);
+        if (layer <= 5) {
+            sampleNaturalHexStochastic(pack, layer, uv_x, ddx_zy, ddy_zy, lod_fade, alb_x, tn_x, ormh_x);
+        } else {
+            sampleNaturalPlanarBilinear(pack, layer, uv_x, ddx_zy, ddy_zy, lod_fade, alb_x, tn_x, ormh_x);
+        }
         V tx = (V{0.0f, 0.0f, sx} - wn * (wn.z * sx)).unit();
         V bx = (V{0.0f, 1.0f, 0.0f} - wn * wn.y).unit();
         V wn_x = applyTangentNormal(wn, tx, bx, tn_x, cfg.normal_strength);
@@ -1847,7 +1857,11 @@ inline void sampleNaturalLayer(
         V2 uv_z{world_pos.x * (-sz) * inv_tile, world_pos.y * inv_tile};
         V alb_z, tn_z;
         V4 ormh_z;
-        sampleNaturalHexStochastic(pack, layer, uv_z, ddx_xy, ddy_xy, lod_fade, alb_z, tn_z, ormh_z);
+        if (layer <= 5) {
+            sampleNaturalHexStochastic(pack, layer, uv_z, ddx_xy, ddy_xy, lod_fade, alb_z, tn_z, ormh_z);
+        } else {
+            sampleNaturalPlanarBilinear(pack, layer, uv_z, ddx_xy, ddy_xy, lod_fade, alb_z, tn_z, ormh_z);
+        }
         V tz = (V{-sz, 0.0f, 0.0f} - wn * (-wn.x * sz)).unit();
         V bz = (V{0.0f, 1.0f, 0.0f} - wn * wn.y).unit();
         V wn_z = applyTangentNormal(wn, tz, bz, tn_z, cfg.normal_strength);

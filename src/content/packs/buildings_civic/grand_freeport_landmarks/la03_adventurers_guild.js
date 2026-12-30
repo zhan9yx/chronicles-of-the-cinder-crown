@@ -106,7 +106,7 @@ const SHELL_SPEC = Object.freeze({
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   stories: 2,
-  floors: 2,
+  floors: Object.freeze([0, STORY1_M]),
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   door: Object.freeze({
     face: 'front',
@@ -1502,7 +1502,7 @@ function _buildDryRaw(idArg = entryId, ctx = {}) {
 }
 
 // [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
-const _ROOMKIT_FLOORS = Object.freeze([0, 1, 2]);
+const _ROOMKIT_FLOORS = Object.freeze([0, STORY1_M]);
 const _ROOMKIT_STATUS = 'enterable';
 export const roomKit = {
   slots: [

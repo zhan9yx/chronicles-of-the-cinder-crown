@@ -94,7 +94,9 @@ func _check_contacts(network: Node3D, plinth: Node3D) -> void:
 		"Live street mesh uses the production paving shader")
 	_expect(road_mesh != null and (road_mesh.layers & GroundContacts.RECEIVER_LAYER) != 0 and (road_mesh.layers & 1) != 0,
 		"Road mesh adds the contact decal receiver bit while retaining the default render layer")
-	var road_contacts: Array[Node] = road.find_children("*", "Decal", true, false) if road != null else []
+	var road_contacts: Array[Node] = []
+	if road != null:
+		road_contacts = road.find_children("*", "Decal", true, false)
 	_expect(road_contacts.size() == 1, "Frontage mounts a bounded native curb decal")
 	for decal: Decal in road_contacts:
 		_expect(decal.cull_mask == GroundContacts.RECEIVER_LAYER and decal.texture_albedo != null

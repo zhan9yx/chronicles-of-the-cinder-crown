@@ -444,7 +444,7 @@ function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
       pos[i + 1] -= oy;
       pos[i + 2] -= oz;
     }
-    if (!buf.materialKey) buf.materialKey = 'standard';
+    if (!buf.materialKey) buf.materialKey = 'brass';
     buf.name = buf.materialKey;
   }
   return {

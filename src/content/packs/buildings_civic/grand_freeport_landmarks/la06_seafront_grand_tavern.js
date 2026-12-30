@@ -110,7 +110,7 @@ export const facadePlan = Object.freeze({
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   stories: 3,
-  floors: Object.freeze([0, 1, 2]),
+  floors: Object.freeze([wy(FLOOR1_TOP), wy(FLOOR2), wy(FLOOR3)]),
   storyHeightsMeters: Object.freeze([STORY1_H, STORY2_H, STORY3_H]),
   door: Object.freeze({
     face: 'front',
@@ -1323,7 +1323,7 @@ function _buildRoomKitBase(buildId = entryId, ctx = {}) {
   return handle;
 }
 
-const _ROOMKIT_FLOORS = Object.freeze([0, 1, 2]);
+const _ROOMKIT_FLOORS = Object.freeze([wy(FLOOR1_TOP), wy(FLOOR2), wy(FLOOR3)]);
 const _ROOMKIT_STATUS = 'enterable';
 export const roomKit = {
   slots: [

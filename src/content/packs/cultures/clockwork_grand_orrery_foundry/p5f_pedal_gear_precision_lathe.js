@@ -263,7 +263,7 @@ function measureOccupied(g) {
   };
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'standard') {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'timber') {
   const ix0 = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const iy0 = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
   const iz0 = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
@@ -319,7 +319,7 @@ function buildStaticLathe(g, isLod1) {
   // Slatted oak foot treadle board anchored to rear pivot rod via twin iron arms
   fillBox(g, 35, 5, 12, 37, 6, 34, P.ironDark, 'metal');
   fillBox(g, 60, 5, 12, 62, 6, 34, P.ironDark, 'metal');
-  fillBox(g, 33, 7, 23, 64, 8, 35, P.oakPedal, 'standard');
+  fillBox(g, 33, 7, 23, 64, 8, 35, P.oakPedal, 'timber');
   if (!isLod1) {
     // Brass anti-slip tread ribs on foot pedal
     for (let pz = 25; pz <= 33; pz += 4) {
@@ -334,16 +334,16 @@ function buildStaticLathe(g, isLod1) {
   fillBox(g, 49, 8, 21, 50, 16, 23, P.brassBright, 'metal');
 
   // Under-bed walnut & red-copper machinist tool drawer chest (x = 58..75, y = 29..39, z = 10..34)
-  fillBox(g, 58, 29, 10, 75, 39, 34, P.walnutMid, 'standard');
+  fillBox(g, 58, 29, 10, 75, 39, 34, P.walnutMid, 'timber');
   fillBox(g, 58, 29, 34, 75, 39, 34, P.copperDark, 'metal');
-  fillBox(g, 60, 31, 34, 73, 37, 34, P.walnutWarm, 'standard');
+  fillBox(g, 60, 31, 34, 73, 37, 34, P.walnutWarm, 'timber');
   fillBox(g, 64, 34, 35, 69, 35, 35, P.brassBright, 'metal'); // Drawer pull
   // Rear drawer trim so rear view is finished
   fillBox(g, 58, 29, 10, 75, 39, 10, P.copperDark, 'metal');
 
   // 2. Red-Copper & Brass Banded Walnut Lathe Bench Deck (y = 40..43, x = 4..87, z = 6..38)
-  fillBox(g, 5, 40, 7, 86, 42, 37, P.walnutDark, 'standard');
-  fillBox(g, 6, 43, 8, 85, 43, 36, P.walnutMid, 'standard');
+  fillBox(g, 5, 40, 7, 86, 42, 37, P.walnutDark, 'timber');
+  fillBox(g, 6, 43, 8, 85, 43, 36, P.walnutMid, 'timber');
   // Beveled red-copper & brass perimeter frame
   fillBox(g, 4, 41, 6, 87, 43, 7, P.copperMid, 'metal');
   fillBox(g, 4, 41, 37, 87, 43, 38, P.copperMid, 'metal');
@@ -361,8 +361,8 @@ function buildStaticLathe(g, isLod1) {
   fillBox(g, 20, 43, 14, 58, 43, 30, P.ironDark, 'metal');
 
   // Taut solid leather drive belt straps rising from lower flywheel up into headstock (x = 24..25)
-  fillBox(g, 24, 18, 17, 25, 49, 18, P.leatherBelt, 'standard');
-  fillBox(g, 24, 18, 25, 25, 49, 26, P.leatherBelt, 'standard');
+  fillBox(g, 24, 18, 17, 25, 49, 18, P.leatherBelt, 'fur');
+  fillBox(g, 24, 18, 25, 25, 49, 26, P.leatherBelt, 'fur');
 
   // 3. Left Red-Copper & Brass Clockwork Headstock Housing (x = 7..21, y = 44..59, z = 15..29)
   fillBox(g, 7, 44, 15, 21, 58, 29, P.copperDark, 'metal');
@@ -424,7 +424,7 @@ function buildStaticLathe(g, isLod1) {
   fillBox(g, 70, 44, 27, 72, 45, 33, P.copperBright, 'metal'); // Sliding vernier jaw
 
   // Spare miniature brass star-ring blanks stacked on a turned peg (x = 65..70, y = 44..49, z = 15..20)
-  fillBox(g, 67, 44, 17, 68, 49, 18, P.walnutDark, 'standard');
+  fillBox(g, 67, 44, 17, 68, 49, 18, P.walnutDark, 'timber');
   fillBox(g, 65, 44, 15, 70, 45, 20, P.brassMid, 'metal');
   fillBox(g, 66, 46, 16, 69, 47, 19, P.brassBright, 'metal');
 
@@ -496,7 +496,7 @@ function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
       pos[i + 1] -= oy;
       pos[i + 2] -= oz;
     }
-    if (!buf.materialKey) buf.materialKey = 'standard';
+    if (!buf.materialKey) buf.materialKey = 'metal';
     buf.name = buf.materialKey;
   }
   return {

@@ -256,7 +256,7 @@ function measureOccupied(g) {
   };
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'standard') {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'timber') {
   const ix0 = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const iy0 = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
   const iz0 = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
@@ -274,17 +274,17 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'standard') {
 
 function buildStaticWoodyard(g, isLod1) {
   // 1. Grounded Compacted-Earth, River-Gravel & Scattered Wood-Chip Pad (y = 0..2)
-  fillBox(g, 5, 0, 6, 82, 1, 50, P.earthDark, 'standard');
+  fillBox(g, 5, 0, 6, 82, 1, 50, P.earthDark, 'soil');
   for (let z = 7; z <= 49; z++) {
     for (let x = 6; x <= 81; x++) {
       const h = (x * 17 + z * 31) % 23;
       if (h < 5) {
-        fillBox(g, x, 1, z, x, 1, z, h < 2 ? P.gravelLight : P.gravelMid, 'standard');
+        fillBox(g, x, 1, z, x, 1, z, h < 2 ? P.gravelLight : P.gravelMid, 'sand');
       }
       // Crisp scattered wood chips around chopping stump
       const dStump = Math.hypot(x - 28, z - 28);
       if (!isLod1 && dStump > 13 && dStump < 23 && (x * 13 + z * 7) % 19 === 0) {
-        fillBox(g, x, 2, z, x + 1, 2, z, P.woodPale, 'standard');
+        fillBox(g, x, 2, z, x + 1, 2, z, P.woodPale, 'timber');
       }
     }
   }
@@ -308,14 +308,14 @@ function buildStaticWoodyard(g, isLod1) {
             // Crisp concentric annual growth rings on flat end-grain top
             const ring = Math.floor(d * 1.15) % 3;
             const col = d > rad - 1.3 ? P.barkDark : ring === 0 ? P.heartwoodDark : ring === 1 ? P.sapwoodGold : P.woodPale;
-            fillBox(g, x, y, z, x, y, z, col, 'standard');
+            fillBox(g, x, y, z, x, y, z, col, d > rad - 1.3 ? 'timber' : 'endgrain');
           } else if (isHoop && d >= rad - 1.2) {
             const isRivet = !isLod1 && Math.abs(Math.sin(ang * 4)) > 0.96;
             fillBox(g, x, y, z, x, y, z, isRivet ? P.brassBright : P.ironDark, 'metal');
           } else if (d >= rad - 1.4) {
-            fillBox(g, x, y, z, x, y, z, (Math.floor(ang * 6) + y) % 2 === 0 ? P.barkDark : P.barkMid, 'standard');
+            fillBox(g, x, y, z, x, y, z, (Math.floor(ang * 6) + y) % 2 === 0 ? P.barkDark : P.barkMid, 'timber');
           } else {
-            fillBox(g, x, y, z, x, y, z, P.heartwoodDark, 'standard');
+            fillBox(g, x, y, z, x, y, z, P.heartwoodDark, 'timber');
           }
         }
       }
@@ -325,27 +325,27 @@ function buildStaticWoodyard(g, isLod1) {
   fillBox(g, 15, 20, 26, 17, 24, 30, P.ironMid, 'metal');
 
   // 3. Rear-Left Compact Wooden Grindstone Trestle Frame (x = 12..21, y = 2..23, z = 8..18)
-  fillBox(g, 11, 2, 8, 13, 23, 10, P.cedarRack, 'standard');
-  fillBox(g, 11, 2, 16, 13, 23, 18, P.cedarRack, 'standard');
-  fillBox(g, 19, 2, 8, 21, 23, 10, P.cedarRack, 'standard');
-  fillBox(g, 19, 2, 16, 21, 23, 18, P.cedarRack, 'standard');
-  fillBox(g, 11, 10, 8, 21, 12, 18, P.barkMid, 'standard'); // Cross trestle tray
+  fillBox(g, 11, 2, 8, 13, 23, 10, P.cedarRack, 'timber');
+  fillBox(g, 11, 2, 16, 13, 23, 18, P.cedarRack, 'timber');
+  fillBox(g, 19, 2, 8, 21, 23, 10, P.cedarRack, 'timber');
+  fillBox(g, 19, 2, 16, 21, 23, 18, P.cedarRack, 'timber');
+  fillBox(g, 11, 10, 8, 21, 12, 18, P.barkMid, 'timber'); // Cross trestle tray
   fillBox(g, 11, 21, 8, 13, 23, 18, P.ironDark, 'metal'); // Bearing cap left
   fillBox(g, 19, 21, 8, 21, 23, 18, P.ironDark, 'metal'); // Bearing cap right
 
   // 4. Right Side: Iron-Hooped Timber Firewood Crib & Stacked Split Firewood Billets (x = 46..78, z = 14..40)
   // Crib sill beams lifting firewood off damp ground (y = 2..4)
-  fillBox(g, 46, 2, 14, 78, 4, 17, P.cedarRack, 'standard');
-  fillBox(g, 46, 2, 37, 78, 4, 40, P.cedarRack, 'standard');
-  fillBox(g, 46, 2, 14, 49, 4, 40, P.cedarRack, 'standard');
-  fillBox(g, 75, 2, 14, 78, 4, 40, P.cedarRack, 'standard');
+  fillBox(g, 46, 2, 14, 78, 4, 17, P.cedarRack, 'timber');
+  fillBox(g, 46, 2, 37, 78, 4, 40, P.cedarRack, 'timber');
+  fillBox(g, 46, 2, 14, 49, 4, 40, P.cedarRack, 'timber');
+  fillBox(g, 75, 2, 14, 78, 4, 40, P.cedarRack, 'timber');
   // Four upright crib posts + horizontal iron-banded side braces (y = 5..46)
   for (const [px0, px1] of [
     [46, 48],
     [76, 78],
   ]) {
-    fillBox(g, px0, 5, 14, px1, 46, 16, P.cedarRack, 'standard');
-    fillBox(g, px0, 5, 38, px1, 46, 40, P.cedarRack, 'standard');
+    fillBox(g, px0, 5, 14, px1, 46, 16, P.cedarRack, 'timber');
+    fillBox(g, px0, 5, 38, px1, 46, 40, P.cedarRack, 'timber');
     // Iron hoop straps binding side uprights
     fillBox(g, px0, 15, 14, px1, 17, 40, P.ironDark, 'metal');
     fillBox(g, px0, 34, 14, px1, 36, 40, P.ironDark, 'metal');
@@ -354,7 +354,7 @@ function buildStaticWoodyard(g, isLod1) {
   for (let z = 12; z <= 42; z++) {
     const t = (z - 12) / 30;
     const ry = Math.round(48 - t * 4);
-    fillBox(g, 45, ry, z, 79, ry + 1, z, z % 4 === 0 ? P.barkDark : P.cedarRack, 'standard');
+    fillBox(g, 45, ry, z, 79, ry + 1, z, z % 4 === 0 ? P.barkDark : P.cedarRack, 'timber');
   }
 
   // Neatly Stacked Split Golden-White Firewood Billets inside Crib (x = 49..75, y = 5..38, z = 16..38)
@@ -363,10 +363,10 @@ function buildStaticWoodyard(g, isLod1) {
     const xStart = 50 + (row % 2);
     for (let bx = xStart; bx <= 72; bx += 5) {
       // Each billet: dark bark bottom/sides, bright pale-cream & golden-yellow split end faces!
-      fillBox(g, bx, by, 17, bx + 3, by + 3, 37, P.barkMid, 'standard');
-      fillBox(g, bx, by + 2, 17, bx + 3, by + 4, 37, P.sapwoodGold, 'standard');
-      fillBox(g, bx + 1, by + 1, 16, bx + 2, by + 3, 17, P.woodPale, 'standard'); // Rear cut end
-      fillBox(g, bx + 1, by + 1, 37, bx + 2, by + 3, 38, P.woodPale, 'standard'); // Front cut end
+      fillBox(g, bx, by, 17, bx + 3, by + 3, 37, P.barkMid, 'timber');
+      fillBox(g, bx, by + 2, 17, bx + 3, by + 4, 37, P.sapwoodGold, 'timber');
+      fillBox(g, bx + 1, by + 1, 16, bx + 2, by + 3, 17, P.woodPale, 'endgrain'); // Rear cut end
+      fillBox(g, bx + 1, by + 1, 37, bx + 2, by + 3, 38, P.woodPale, 'endgrain'); // Front cut end
     }
   }
 
@@ -376,13 +376,13 @@ function buildStaticWoodyard(g, isLod1) {
     [57, 2],
     [53, 8],
   ]) {
-    fillBox(g, lx, ly, 42, lx + 6, ly + 5, 49, P.barkDark, 'standard');
-    fillBox(g, lx + 1, ly + 1, 42, lx + 5, ly + 4, 49, P.sapwoodGold, 'standard');
-    fillBox(g, lx + 2, ly + 2, 42, lx + 4, ly + 3, 49, P.woodPale, 'standard');
+    fillBox(g, lx, ly, 42, lx + 6, ly + 5, 49, P.barkDark, 'timber');
+    fillBox(g, lx + 1, ly + 1, 42, lx + 5, ly + 4, 49, P.sapwoodGold, 'endgrain');
+    fillBox(g, lx + 2, ly + 2, 42, lx + 4, ly + 3, 49, P.woodPale, 'endgrain');
   }
 
   // 5. Tall Timber Lantern Post & Hanging Farmhouse Wrought-Iron Storm Lantern (x = 76..86, y = 46..68, z = 24..31)
-  fillBox(g, 76, 46, 26, 78, 67, 29, P.barkMid, 'standard');
+  fillBox(g, 76, 46, 26, 78, 67, 29, P.barkMid, 'timber');
   fillBox(g, 77, 64, 27, 85, 66, 28, P.ironDark, 'metal'); // Iron gallows arm
   fillBox(g, 79, 60, 27, 81, 63, 28, P.ironMid, 'metal'); // Diagonal brace
   fillBox(g, 83, 61, 27, 84, 64, 28, P.ironMid, 'metal'); // Hook link
@@ -403,7 +403,7 @@ function buildStaticWoodyard(g, isLod1) {
   fillBox(g, 80, 49, 24, 87, 52, 31, P.brassDark, 'metal');
 
   // Left-side Low Yard Lantern Post (x = 7..12, y = 2..38, z = 34..39) for balanced left/front/rear night glow
-  fillBox(g, 8, 2, 35, 11, 27, 38, P.barkDark, 'standard');
+  fillBox(g, 8, 2, 35, 11, 27, 38, P.barkDark, 'timber');
   fillBox(g, 7, 28, 34, 12, 29, 39, P.ironDark, 'metal');
   fillBox(g, 8, 30, 35, 11, 34, 38, P.lampWarm, 'emissive_glow');
   fillBox(g, 9, 31, 36, 10, 33, 37, P.lampCore, 'emissive_glow');
@@ -450,7 +450,7 @@ function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
       pos[i + 1] -= oy;
       pos[i + 2] -= oz;
     }
-    if (!buf.materialKey) buf.materialKey = 'standard';
+    if (!buf.materialKey) buf.materialKey = 'metal';
     buf.name = buf.materialKey;
   }
   return {
@@ -476,7 +476,7 @@ function buildSplittingAxeGrid() {
   for (let i = 0; i <= 16; i++) {
     const hy = 7 + i;
     const hz = Math.round(13 - i * 0.65);
-    fillBox(sg, 2, hy, hz, 3, hy + 1, hz + 2, i > 13 ? P.barkMid : P.haftAsh, 'standard');
+    fillBox(sg, 2, hy, hz, 3, hy + 1, hz + 2, i > 13 ? P.barkMid : P.haftAsh, 'timber');
   }
   return sg;
 }
@@ -492,7 +492,7 @@ function buildGrindstoneWheelGrid() {
     for (let z = 0; z < 12; z++) {
       const d = Math.hypot(y - c, z - c);
       if (d <= 5.0) {
-        fillBox(sg, 2, y, z, 5, y, z, d <= 1.8 ? P.ironMid : P.sandstone, d <= 1.8 ? 'metal' : 'standard');
+        fillBox(sg, 2, y, z, 5, y, z, d <= 1.8 ? P.ironMid : P.sandstone, d <= 1.8 ? 'metal' : 'stone');
       }
     }
   }

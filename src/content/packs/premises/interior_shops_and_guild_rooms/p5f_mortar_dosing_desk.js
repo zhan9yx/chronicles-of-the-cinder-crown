@@ -250,7 +250,7 @@ function measureOccupied(g) {
   };
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'standard') {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'timber') {
   const ix0 = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const iy0 = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
   const iz0 = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
@@ -276,16 +276,16 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
   for (let y = iy0; y <= iy1; y++) {
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, 0, 'standard');
+        g.clear(x, y, z);
       }
     }
   }
 }
 
 function fillBottle(g, x, y, z, bodyH, bodyColor, neckH = 2) {
-  fillBox(g, x, y, z, x + 2, y + bodyH - 1, z + 2, bodyColor, 'standard');
-  fillBox(g, x + 1, y + bodyH, z + 1, x + 1, y + bodyH + neckH - 1, z + 1, P.glassRim, 'standard');
-  fillBox(g, x + 1, y + bodyH + neckH, z + 1, x + 1, y + bodyH + neckH, z + 1, P.cork, 'standard');
+  fillBox(g, x, y, z, x + 2, y + bodyH - 1, z + 2, bodyColor, 'glass');
+  fillBox(g, x + 1, y + bodyH, z + 1, x + 1, y + bodyH + neckH - 1, z + 1, P.glassRim, 'glass');
+  fillBox(g, x + 1, y + bodyH + neckH, z + 1, x + 1, y + bodyH + neckH, z + 1, P.cork, 'timber');
 }
 
 function buildStaticDosingDesk(g, isLod1) {
@@ -300,47 +300,47 @@ function buildStaticDosingDesk(g, isLod1) {
       [39, 42],
     ]) {
       fillBox(g, lx0, 0, lz0, lx1, 2, lz1, P.brassDark, 'metal');
-      fillBox(g, lx0, 3, lz0, lx1, 40, lz1, P.walnutDark, 'standard');
+      fillBox(g, lx0, 3, lz0, lx1, 40, lz1, P.walnutDark, 'timber');
     }
   }
   // Full rear walnut back panel & side stretchers
-  fillBox(g, 5, 8, 5, 86, 40, 7, P.walnutDark, 'standard');
-  fillBox(g, 5, 8, 8, 7, 10, 40, P.walnutMid, 'standard');
-  fillBox(g, 84, 8, 8, 86, 10, 40, P.walnutMid, 'standard');
+  fillBox(g, 5, 8, 5, 86, 40, 7, P.walnutDark, 'timber');
+  fillBox(g, 5, 8, 8, 7, 10, 40, P.walnutMid, 'timber');
+  fillBox(g, 84, 8, 8, 86, 10, 40, P.walnutMid, 'timber');
   // Slatted lower storage shelf (y = 8..10, z = 8..39)
   for (let sz = 10; sz <= 38; sz += 4) {
-    fillBox(g, 8, 9, sz, 83, 10, sz + 2, P.walnutMid, 'standard');
+    fillBox(g, 8, 9, sz, 83, 10, sz + 2, P.walnutMid, 'timber');
   }
   // Ceramic herb crocks & dried herb bundles on lower shelf
   for (const cx of [14, 24, 64, 74]) {
-    fillBox(g, cx, 11, 20, cx + 6, 20, 26, P.ceramic, 'standard');
+    fillBox(g, cx, 11, 20, cx + 6, 20, 26, P.ceramic, 'glaze');
     fillBox(g, cx + 1, 21, 21, cx + 5, 22, 25, P.brassMid, 'metal');
   }
   // Under-counter 4-drawer apothecary apron (y = 32..40, z = 7..41)
-  fillBox(g, 5, 32, 7, 86, 40, 41, P.walnutMid, 'standard');
+  fillBox(g, 5, 32, 7, 86, 40, 41, P.walnutMid, 'timber');
   for (const [dx0, dx1] of [
     [9, 25],
     [28, 43],
     [48, 63],
     [66, 82],
   ]) {
-    fillBox(g, dx0, 33, 41, dx1, 39, 41, P.walnutWarm, 'standard');
+    fillBox(g, dx0, 33, 41, dx1, 39, 41, P.walnutWarm, 'timber');
     const mx = Math.floor((dx0 + dx1) / 2);
     fillBox(g, mx - 2, 36, 42, mx + 2, 37, 42, P.brassBright, 'metal');
     if (!isLod1) {
-      fillBox(g, mx - 3, 38, 42, mx + 3, 38, 42, P.parchment, 'standard'); // Drawer label slip
+      fillBox(g, mx - 3, 38, 42, mx + 3, 38, 42, P.parchment, 'fabric'); // Drawer label slip
     }
   }
 
   // 2. Walnut Countertop with Inlaid Veined White-Marble Grinding Slab (y = 41..43)
-  fillBox(g, 3, 41, 3, 88, 43, 44, P.walnutDark, 'standard');
-  fillBox(g, 5, 43, 5, 86, 43, 42, P.walnutWarm, 'standard');
+  fillBox(g, 3, 41, 3, 88, 43, 44, P.walnutDark, 'timber');
+  fillBox(g, 5, 43, 5, 86, 43, 42, P.walnutWarm, 'timber');
   // Inlaid white marble grinding slab at center (x = 28..64, z = 19..41, y = 43)
   for (let z = 19; z <= 41; z++) {
     for (let x = 28; x <= 64; x++) {
       const vein = (x + z * 2) % 11 === 0;
       const col = vein ? P.marbleVein : (x + z) % 3 === 0 ? P.marbleMid : P.marbleLight;
-      fillBox(g, x, 43, z, x, 43, z, col, 'standard');
+      fillBox(g, x, 43, z, x, 43, z, col, 'ashlar');
     }
   }
   // Brass perimeter spill-guard edging along sides & front corners
@@ -349,38 +349,38 @@ function buildStaticDosingDesk(g, isLod1) {
 
   // 3. Stepped Rear Multi-Grid Apothecary Herb Drawer Hutch (x = 4..87, y = 44..81, z = 4..17)
   // Lower cabinet tier: 3 rows x 8 columns = 24 herb drawers (y = 44..64, z = 4..16)
-  fillBox(g, 4, 44, 4, 87, 64, 16, P.walnutDark, 'standard');
-  fillBox(g, 3, 64, 3, 88, 65, 17, P.walnutMid, 'standard');
+  fillBox(g, 4, 44, 4, 87, 64, 16, P.walnutDark, 'timber');
+  fillBox(g, 3, 64, 3, 88, 65, 17, P.walnutMid, 'timber');
   for (let row = 0; row < 3; row++) {
     const dy0 = 46 + row * 6;
     for (let col = 0; col < 8; col++) {
       const dx0 = 7 + col * 10;
-      fillBox(g, dx0, dy0, 16, dx0 + 7, dy0 + 4, 16, P.walnutWarm, 'standard');
+      fillBox(g, dx0, dy0, 16, dx0 + 7, dy0 + 4, 16, P.walnutWarm, 'timber');
       // Brass knob pull + tiny ivory herb label tag
       fillBox(g, dx0 + 3, dy0 + 1, 17, dx0 + 4, dy0 + 2, 17, P.brassBright, 'metal');
       if (!isLod1) {
-        fillBox(g, dx0 + 2, dy0 + 3, 17, dx0 + 5, dy0 + 3, 17, P.parchment, 'standard');
+        fillBox(g, dx0 + 2, dy0 + 3, 17, dx0 + 5, dy0 + 3, 17, P.parchment, 'fabric');
       }
     }
   }
   // Upper stepped tier: central 2x6 = 12 spice drawers (x = 18..73, y = 66..78, z = 4..12)
-  fillBox(g, 18, 66, 4, 73, 78, 12, P.walnutDark, 'standard');
+  fillBox(g, 18, 66, 4, 73, 78, 12, P.walnutDark, 'timber');
   for (let row = 0; row < 2; row++) {
     const dy0 = 67 + row * 5;
     for (let col = 0; col < 6; col++) {
       const dx0 = 20 + col * 9;
-      fillBox(g, dx0, dy0, 12, dx0 + 6, dy0 + 3, 12, P.walnutWarm, 'standard');
+      fillBox(g, dx0, dy0, 12, dx0 + 6, dy0 + 3, 12, P.walnutWarm, 'timber');
       fillBox(g, dx0 + 3, dy0 + 1, 13, dx0 + 3, dy0 + 1, 13, P.brassBright, 'metal');
     }
   }
   // Stepped walnut crown cornice atop upper drawer chest (y = 79..81)
-  fillBox(g, 16, 79, 3, 75, 80, 13, P.walnutMid, 'standard');
+  fillBox(g, 16, 79, 3, 75, 80, 13, P.walnutMid, 'timber');
   fillBox(g, 17, 81, 4, 74, 81, 12, P.brassMid, 'metal');
   // Dried sage & lavender herb bundles resting atop crown shelf (y = 82..84)
-  fillBox(g, 24, 82, 6, 36, 84, 10, P.herbDried, 'standard');
-  fillBox(g, 29, 82, 6, 31, 84, 10, P.crimsonTie, 'standard');
-  fillBox(g, 54, 82, 6, 66, 84, 10, P.lavenderDried, 'standard');
-  fillBox(g, 59, 82, 6, 61, 84, 10, P.crimsonTie, 'standard');
+  fillBox(g, 24, 82, 6, 36, 84, 10, P.herbDried, 'thatch');
+  fillBox(g, 29, 82, 6, 31, 84, 10, P.crimsonTie, 'silk');
+  fillBox(g, 54, 82, 6, 66, 84, 10, P.lavenderDried, 'foliage');
+  fillBox(g, 59, 82, 6, 61, 84, 10, P.crimsonTie, 'silk');
 
   // 4. Center Tabletop: Heavy White-Marble Mortar & Pestle with Emerald Herb Powder (x = 40..52, z = 25..37)
   const mcx = 46;
@@ -392,7 +392,7 @@ function buildStaticDosingDesk(g, isLod1) {
         const d = Math.hypot(x - mcx, z - mcz);
         if (d <= rad && (y <= 46 || d >= 3.8)) {
           const col = (x + y) % 7 === 0 ? P.marbleVein : P.marbleLight;
-          fillBox(g, x, y, z, x, y, z, col, 'standard');
+          fillBox(g, x, y, z, x, y, z, col, 'ashlar');
         }
       }
     }
@@ -401,31 +401,31 @@ function buildStaticDosingDesk(g, isLod1) {
   for (let z = 27; z <= 35; z++) {
     for (let x = 42; x <= 50; x++) {
       if (Math.hypot(x - mcx, z - mcz) <= 3.7) {
-        fillBox(g, x, 47, z, x, 50, z, (x + z) % 2 === 0 ? P.herbGreen : P.herbBright, 'standard');
+        fillBox(g, x, 47, z, x, 50, z, (x + z) % 2 === 0 ? P.herbGreen : P.herbBright, 'foliage');
       }
     }
   }
   // Angled white-marble pestle resting diagonally inside mortar (y = 48..56)
   for (let i = 0; i <= 7; i++) {
-    fillBox(g, 46 + Math.floor(i * 0.5), 48 + i, 31 - Math.floor(i * 0.25), 47 + Math.floor(i * 0.5), 49 + i, 32 - Math.floor(i * 0.25), P.marbleMid, 'standard');
+    fillBox(g, 46 + Math.floor(i * 0.5), 48 + i, 31 - Math.floor(i * 0.25), 47 + Math.floor(i * 0.5), 49 + i, 32 - Math.floor(i * 0.25), P.marbleMid, 'ashlar');
   }
 
   // 5. Left Tabletop: Brass Balance Stand Pedestal & Mahogany Calibration Weight Box
   // Stationary Brass Balance Column & Pedestal (x = 19..27, y = 44..62, z = 23..31)
-  fillBox(g, 19, 44, 23, 27, 45, 31, P.walnutDark, 'standard');
+  fillBox(g, 19, 44, 23, 27, 45, 31, P.walnutDark, 'timber');
   fillBox(g, 21, 46, 25, 25, 47, 29, P.brassDark, 'metal');
   fillBox(g, 22, 48, 26, 24, 61, 28, P.brassBright, 'metal');
   fillBox(g, 22, 62, 26, 24, 63, 28, P.brassMid, 'metal'); // Fulcrum saddle
   // Open Mahogany Calibration Weight Box with graduated brass weights (x = 9..19, y = 44..48, z = 34..41)
-  fillBox(g, 9, 44, 34, 19, 46, 41, P.mahogany, 'standard');
-  fillBox(g, 10, 46, 35, 18, 46, 40, P.crimsonTie, 'standard'); // Velvet lining
+  fillBox(g, 9, 44, 34, 19, 46, 41, P.mahogany, 'timber');
+  fillBox(g, 10, 46, 35, 18, 46, 40, P.crimsonTie, 'silk'); // Velvet lining
   fillBox(g, 11, 47, 36, 12, 49, 38, P.brassBright, 'metal');
   fillBox(g, 14, 47, 36, 15, 48, 38, P.brassBright, 'metal');
   fillBox(g, 17, 47, 37, 17, 48, 38, P.brassBright, 'metal');
 
   // 6. Right Tabletop: Colored Glass Reagent Bottles & Folded Parchment Dose Packets
   // Walnut reagent bottle tray (x = 67..84, y = 44..45, z = 20..32)
-  fillBox(g, 67, 44, 20, 84, 45, 32, P.walnutDark, 'standard');
+  fillBox(g, 67, 44, 20, 84, 45, 32, P.walnutDark, 'timber');
   fillBottle(g, 69, 46, 22, 6, P.vialRuby, 2);
   fillBottle(g, 74, 46, 21, 7, P.vialCobalt, 2);
   fillBottle(g, 79, 46, 22, 6, P.vialAmber, 2);
@@ -433,8 +433,8 @@ function buildStaticDosingDesk(g, isLod1) {
   fillBottle(g, 77, 46, 28, 6, P.vialRuby, 2);
   // Folded crisp parchment powder dose packets tied with crimson cord (x = 60..76, y = 44..46, z = 34..41)
   for (const px of [60, 66, 72]) {
-    fillBox(g, px, 44, 35, px + 4, 45, 40, P.parchment, 'standard');
-    fillBox(g, px + 2, 45, 35, px + 2, 46, 40, P.crimsonTie, 'standard');
+    fillBox(g, px, 44, 35, px + 4, 45, 40, P.parchment, 'fabric');
+    fillBox(g, px + 2, 45, 35, px + 2, 46, 40, P.crimsonTie, 'silk');
   }
 
   // 7. Upper-Hutch Corner Brass Apothecary Warm-Glow Glass Desk Lamp (Right x = 76..86, y = 66..84, z = 7..17)
@@ -511,7 +511,7 @@ function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
       pos[i + 1] -= oy;
       pos[i + 2] -= oz;
     }
-    if (!buf.materialKey) buf.materialKey = 'standard';
+    if (!buf.materialKey) buf.materialKey = 'metal';
     buf.name = buf.materialKey;
   }
   return {
@@ -539,7 +539,7 @@ function buildBalanceBeamGrid() {
   fillBox(sg, 18, 2, 1, 22, 3, 6, P.brassMid, 'metal');
   fillBox(sg, 19, 3, 2, 21, 3, 5, P.brassBright, 'metal');
   // Emerald herb pinch on left pan, brass gram weight on right pan
-  fillBox(sg, 2, 4, 3, 4, 5, 4, P.herbBright, 'standard');
+  fillBox(sg, 2, 4, 3, 4, 5, 4, P.herbBright, 'foliage');
   fillBox(sg, 19, 4, 3, 21, 5, 4, P.brassDark, 'metal');
   return sg;
 }

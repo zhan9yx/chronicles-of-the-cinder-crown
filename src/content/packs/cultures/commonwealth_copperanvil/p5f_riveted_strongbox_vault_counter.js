@@ -272,7 +272,7 @@ function measureOccupied(g) {
   };
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'standard') {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'timber') {
   const ix0 = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const iy0 = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
   const iz0 = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
@@ -306,9 +306,9 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 
 function buildStaticVaultCounter(g, isLod1) {
   // 1. Heavy Stepped Black Basalt Foundation Plinth (y = 0..6, grounded flush at y = 0)
-  fillBox(g, 2, 0, 2, 95, 3, 43, P.basaltDark, 'standard');
-  fillBox(g, 4, 4, 4, 93, 6, 41, P.basaltMid, 'standard');
-  fillBox(g, 5, 6, 5, 92, 6, 40, P.basaltLight, 'standard');
+  fillBox(g, 2, 0, 2, 95, 3, 43, P.basaltDark, 'ashlar');
+  fillBox(g, 4, 4, 4, 93, 6, 41, P.basaltMid, 'ashlar');
+  fillBox(g, 5, 6, 5, 92, 6, 40, P.basaltLight, 'ashlar');
   // Four corner bronze anchor shoes clamped onto basalt plinth
   for (const [bx, bz] of [
     [2, 2],
@@ -322,13 +322,13 @@ function buildStaticVaultCounter(g, isLod1) {
   // Basalt relief ribs along front plinth apron
   if (!isLod1) {
     for (let rx = 14; rx <= 84; rx += 10) {
-      fillBox(g, rx, 1, 43, rx + 2, 3, 43, P.basaltLight, 'standard');
-      fillBox(g, rx, 1, 2, rx + 2, 3, 2, P.basaltLight, 'standard');
+      fillBox(g, rx, 1, 43, rx + 2, 3, 43, P.basaltLight, 'ashlar');
+      fillBox(g, rx, 1, 2, rx + 2, 3, 2, P.basaltLight, 'ashlar');
     }
   }
 
   // 2. Dark Ironwood & Riveted Red-Copper Armored Vault Cabinet Hull (y = 7..45, x = 5..92, z = 5..40)
-  fillBox(g, 5, 7, 5, 92, 45, 40, P.ironwoodMid, 'standard');
+  fillBox(g, 5, 7, 5, 92, 45, 40, P.ironwoodMid, 'timber');
 
   // Corner vertical wrought-iron & copper armor pilasters
   for (const [px0, px1] of [
@@ -372,9 +372,9 @@ function buildStaticVaultCounter(g, isLod1) {
   }
 
   // Front (+Z) Right Bay: Riveted Copper Coffer Panel & Commonwealth Anvil-and-Gear Emblem (x = 51..86)
-  fillBox(g, 51, 11, 39, 86, 41, 40, P.ironwoodDark, 'standard');
+  fillBox(g, 51, 11, 39, 86, 41, 40, P.ironwoodDark, 'timber');
   fillBox(g, 53, 13, 40, 84, 39, 40, P.copperDark, 'metal');
-  fillBox(g, 55, 15, 40, 82, 37, 40, P.ironwoodMid, 'standard');
+  fillBox(g, 55, 15, 40, 82, 37, 40, P.ironwoodMid, 'timber');
   // Embossed brass Commonwealth minting anvil-and-gear emblem (x = 61..76, y = 19..33)
   fillBox(g, 63, 20, 40, 74, 22, 41, P.brassMid, 'metal'); // Anvil base
   fillBox(g, 66, 23, 40, 71, 26, 41, P.brassDark, 'metal'); // Anvil waist
@@ -402,12 +402,12 @@ function buildStaticVaultCounter(g, isLod1) {
     [20, 27],
     [29, 37],
   ]) {
-    fillBox(g, 8, dy0, 5, 32, dy1, 5, P.ironwoodWarm, 'standard');
+    fillBox(g, 8, dy0, 5, 32, dy1, 5, P.ironwoodWarm, 'timber');
     const my = Math.floor((dy0 + dy1) / 2);
     fillBox(g, 18, my, 4, 22, my + 1, 4, P.brassBright, 'metal');
   }
   // Right rear teller cabinet + recessed pocket for kinetic secret bullion drawer (y = 26..34)
-  fillBox(g, 65, 11, 5, 89, 23, 5, P.ironwoodWarm, 'standard');
+  fillBox(g, 65, 11, 5, 89, 23, 5, P.ironwoodWarm, 'timber');
   fillBox(g, 75, 16, 4, 79, 18, 4, P.brassBright, 'metal');
   // Recess pocket for kinetic `secret_bullion_drawer` at x = 67..87, y = 26..34, z = 5..12
   clearBox(g, 67, 26, 5, 87, 34, 11);
@@ -416,10 +416,10 @@ function buildStaticVaultCounter(g, isLod1) {
   fillBox(g, 66, 35, 5, 88, 35, 6, P.copperMid, 'metal');
 
   // 3. Red-Copper Banded Ironwood & Basalt Countertop (y = 46..49, x = 3..94, z = 3..42)
-  fillBox(g, 3, 46, 3, 94, 48, 42, P.ironwoodDark, 'standard');
-  fillBox(g, 5, 49, 5, 92, 49, 40, P.ironwoodMid, 'standard');
+  fillBox(g, 3, 46, 3, 94, 48, 42, P.ironwoodDark, 'timber');
+  fillBox(g, 5, 49, 5, 92, 49, 40, P.ironwoodMid, 'timber');
   // Honed basalt counting inlay slab on center-front tabletop
-  fillBox(g, 12, 49, 10, 85, 49, 36, P.basaltMid, 'standard');
+  fillBox(g, 12, 49, 10, 85, 49, 36, P.basaltMid, 'ashlar');
   // Beveled red-copper perimeter band around countertop
   fillBox(g, 3, 47, 3, 94, 49, 4, P.copperMid, 'metal');
   fillBox(g, 3, 47, 41, 94, 49, 42, P.copperMid, 'metal');
@@ -442,7 +442,7 @@ function buildStaticVaultCounter(g, isLod1) {
     [61, 63],
     [89, 91],
   ]) {
-    fillBox(g, px0, 50, 37, px1, 70, 40, P.ironwoodDark, 'standard');
+    fillBox(g, px0, 50, 37, px1, 70, 40, P.ironwoodDark, 'timber');
     fillBox(g, px0, 50, 38, px1, 52, 40, P.brassMid, 'metal');
     fillBox(g, px0, 68, 38, px1, 70, 40, P.brassBright, 'metal');
   }
@@ -485,7 +485,7 @@ function buildStaticVaultCounter(g, isLod1) {
   fillBox(g, 18, 56, 22, 20, 57, 24, P.goldIngot, 'metal');
 
   // (b) Gold Bullion Ingot & Coin Tray (x = 41..56, y = 50..55, z = 17..28)
-  fillBox(g, 41, 50, 17, 56, 51, 28, P.ironwoodDark, 'standard');
+  fillBox(g, 41, 50, 17, 56, 51, 28, P.ironwoodDark, 'timber');
   fillBox(g, 41, 51, 17, 56, 51, 17, P.copperMid, 'metal');
   fillBox(g, 41, 51, 28, 56, 51, 28, P.copperMid, 'metal');
   // Pyramidal stack of gleaming gold bullion ingots
@@ -497,20 +497,20 @@ function buildStaticVaultCounter(g, isLod1) {
   fillBox(g, 52, 52, 23, 54, 54, 25, P.goldIngot, 'metal');
 
   // (c) Open Thick Leather-Bound Guild Ledger Book & Brass Inkwell (x = 61..74, y = 50..55, z = 14..26)
-  fillBox(g, 61, 50, 15, 73, 51, 25, P.ledgerLeather, 'standard');
-  fillBox(g, 62, 52, 16, 66, 53, 24, P.parchment, 'standard');
-  fillBox(g, 68, 52, 16, 72, 53, 24, P.parchment, 'standard');
-  fillBox(g, 67, 51, 16, 67, 52, 24, P.ledgerLeather, 'standard'); // Book spine crease
+  fillBox(g, 61, 50, 15, 73, 51, 25, P.ledgerLeather, 'fur');
+  fillBox(g, 62, 52, 16, 66, 53, 24, P.parchment, 'fabric');
+  fillBox(g, 68, 52, 16, 72, 53, 24, P.parchment, 'fabric');
+  fillBox(g, 67, 51, 16, 67, 52, 24, P.ledgerLeather, 'fur'); // Book spine crease
   // Brass inkpot & dark ink well beside ledger
   fillBox(g, 74, 50, 14, 76, 52, 16, P.brassMid, 'metal');
-  fillBox(g, 75, 53, 15, 75, 55, 15, P.parchment, 'standard'); // Quill shaft
+  fillBox(g, 75, 53, 15, 75, 55, 15, P.parchment, 'feather'); // Quill shaft
 
   // (d) Right-Corner Iconic Emerald-Shade Brass Banker's Lamp (x = 78..88, y = 50..66, z = 15..25)
   fillBox(g, 80, 50, 17, 86, 52, 23, P.brassDark, 'metal');
   fillBox(g, 82, 53, 19, 84, 62, 21, P.brassBright, 'metal');
   // Flared emerald-green glazed banker's shade (x = 78..88, y = 62..65, z = 16..24)
-  fillBox(g, 78, 63, 16, 88, 64, 24, P.emeraldShade, 'standard');
-  fillBox(g, 79, 65, 17, 87, 65, 23, P.emeraldBright, 'standard');
+  fillBox(g, 78, 63, 16, 88, 64, 24, P.emeraldShade, 'glaze');
+  fillBox(g, 79, 65, 17, 87, 65, 23, P.emeraldBright, 'glaze');
   fillBox(g, 82, 66, 19, 84, 66, 21, P.brassBright, 'metal'); // Brass finial cap
   // Bright warm-orange filament bulb (3x3x3 emissive_glow) hanging openly beneath emerald shade
   fillBox(g, 81, 59, 19, 85, 62, 21, P.lampWarm, 'emissive_glow');
@@ -576,7 +576,7 @@ function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
       pos[i + 1] -= oy;
       pos[i + 2] -= oz;
     }
-    if (!buf.materialKey) buf.materialKey = 'standard';
+    if (!buf.materialKey) buf.materialKey = 'metal';
     buf.name = buf.materialKey;
   }
   return {
@@ -625,11 +625,11 @@ function buildSecretDrawerGrid() {
   // Rear-right riveted ironwood-and-copper secret bullion drawer (20x8x8) sliding along -Z
   const sg = new VoxelCraftGrid(20, 8, 8, { voxelSizeMeters: VS });
   // Outer drawer box
-  fillBox(sg, 0, 0, 0, 19, 7, 7, P.ironwoodWarm, 'standard');
+  fillBox(sg, 0, 0, 0, 19, 7, 7, P.ironwoodWarm, 'timber');
   clearBox(sg, 1, 2, 1, 18, 7, 6);
   // Front (-Z) riveted copper face plate & brass pull handle
   fillBox(sg, 0, 0, 0, 19, 7, 0, P.copperMid, 'metal');
-  fillBox(sg, 1, 1, 0, 18, 6, 0, P.ironwoodDark, 'standard');
+  fillBox(sg, 1, 1, 0, 18, 6, 0, P.ironwoodDark, 'timber');
   fillBox(sg, 7, 3, 0, 12, 4, 0, P.brassBright, 'metal');
   // Stashed gold bullion bars resting inside the secret drawer
   fillBox(sg, 3, 2, 2, 8, 4, 5, P.goldIngot, 'metal');

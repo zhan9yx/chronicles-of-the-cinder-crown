@@ -252,7 +252,7 @@ function measureOccupied(g) {
   };
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'standard') {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'timber') {
   const ix0 = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const iy0 = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
   const iz0 = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
@@ -291,31 +291,31 @@ function drawRopeLine(g, x0, y0, z0, x1, y1, z1) {
     const rx = Math.round(x0 + (x1 - x0) * t);
     const ry = Math.round(y0 + (y1 - y0) * t);
     const rz = Math.round(z0 + (z1 - z0) * t);
-    fillBox(g, rx, ry, rz, rx, ry, rz + 1, P.hempRope, 'standard');
+    fillBox(g, rx, ry, rz, rx, ry, rz + 1, P.hempRope, 'thatch');
   }
 }
 
 function buildStaticHideFrame(g, isLod1) {
   // 1. Grounded Cobblestone Footing & Heavy Rough-Timber A-Frame Skids (y = 0..5)
-  fillBox(g, 10, 0, 6, 80, 1, 45, P.stoneDark, 'standard');
+  fillBox(g, 10, 0, 6, 80, 1, 45, P.stoneDark, 'stone');
   // Left & right grounded timber skids
   for (const [sx0, sx1] of [
     [12, 17],
     [74, 79],
   ]) {
-    fillBox(g, sx0, 1, 7, sx1, 4, 44, P.pineDark, 'standard');
-    fillBox(g, sx0 + 1, 4, 8, sx1 - 1, 4, 43, P.pineMid, 'standard');
+    fillBox(g, sx0, 1, 7, sx1, 4, 44, P.pineDark, 'timber');
+    fillBox(g, sx0 + 1, 4, 8, sx1 - 1, 4, 43, P.pineMid, 'timber');
   }
 
   // 2. Vertical Pine Frame Uprights, Cross-Beams & Triangular A-Frame Diagonal Braces
   // Twin vertical uprights (x = 13..16 and x = 75..78, y = 5..90, z = 24..27)
-  fillBox(g, 13, 5, 24, 16, 90, 27, P.pineMid, 'standard');
-  fillBox(g, 75, 5, 24, 78, 90, 27, P.pineMid, 'standard');
+  fillBox(g, 13, 5, 24, 16, 90, 27, P.pineMid, 'timber');
+  fillBox(g, 75, 5, 24, 78, 90, 27, P.pineMid, 'timber');
   // Lower horizontal frame beam (y = 14..18) & broad honey-oak tool shelf (y = 13..15, z = 19..33)
-  fillBox(g, 11, 14, 24, 80, 18, 27, P.pineDark, 'standard');
-  fillBox(g, 16, 13, 19, 75, 15, 33, P.oakHoney, 'standard');
+  fillBox(g, 11, 14, 24, 80, 18, 27, P.pineDark, 'timber');
+  fillBox(g, 16, 13, 19, 75, 15, 33, P.oakHoney, 'timber');
   // Upper horizontal frame beam with right-side lantern overhang (x = 10..87, y = 84..88, z = 24..27)
-  fillBox(g, 10, 84, 24, 87, 88, 27, P.pineWarm, 'standard');
+  fillBox(g, 10, 84, 24, 87, 88, 27, P.pineWarm, 'timber');
   // Forged-iron L-brackets bolting the 4 corners of the stretching frame
   for (const [bx, by] of [
     [13, 14],
@@ -338,16 +338,16 @@ function buildStaticHideFrame(g, isLod1) {
     for (let y = 5; y <= 68; y++) {
       const t = (y - 5) / 63;
       const bz = Math.round(9 + t * 15);
-      fillBox(g, bx0, y, bz, bx1, y, bz + 2, P.pineDark, 'standard');
+      fillBox(g, bx0, y, bz, bx1, y, bz + 2, P.pineDark, 'timber');
     }
     for (let y = 5; y <= 28; y++) {
       const t = (y - 5) / 23;
       const fz = Math.round(41 - t * 14);
-      fillBox(g, bx0, y, fz, bx1, y, fz + 2, P.pineDark, 'standard');
+      fillBox(g, bx0, y, fz, bx1, y, fz + 2, P.pineDark, 'timber');
     }
   }
   // Rear cross-brace tie beam connecting both rear A-frame legs (y = 22..25, z = 13..15)
-  fillBox(g, 16, 22, 13, 75, 25, 15, P.pineMid, 'standard');
+  fillBox(g, 16, 22, 13, 75, 25, 15, P.pineMid, 'timber');
 
   // 3. Taut Double-Sided Wild Deer Hide & 16 Continuous Radial Hemp Lacing Ropes (y = 24..78, x = 22..69)
   // Compute organic deer hide silhouette (broad shoulders, pinched waist, flared hindquarters, 4 limb tabs)
@@ -387,8 +387,8 @@ function buildStaticHideFrame(g, isLod1) {
           : (gx * 3 + y) % 4 === 0
             ? P.hideDark
             : P.hideMid;
-      fillBox(g, gx, y, 26, gx, y, 26, frontCol, 'standard');
-      fillBox(g, gx, y, 25, gx, y, 25, backCol, 'standard');
+      fillBox(g, gx, y, 26, gx, y, 26, frontCol, 'fur');
+      fillBox(g, gx, y, 25, gx, y, 25, backCol, 'fur');
     }
   }
 
@@ -423,15 +423,15 @@ function buildStaticHideFrame(g, isLod1) {
 
   // 4. Leathercraft Props: Stone Tanning Mortar, Two-Handled Crescent Fleshing Knife & Oak Salt-Ash Bucket
   // (a) Carved Granite Tanning Mortar & Wooden Pestle on left tool shelf (x = 20..29, y = 16..23, z = 21..30)
-  fillBox(g, 21, 16, 22, 28, 17, 29, P.stoneDark, 'standard');
-  fillBox(g, 20, 18, 21, 29, 22, 30, P.stoneMid, 'standard');
+  fillBox(g, 21, 16, 22, 28, 17, 29, P.stoneDark, 'stone');
+  fillBox(g, 20, 18, 21, 29, 22, 30, P.stoneMid, 'stone');
   clearBox(g, 22, 20, 23, 27, 22, 28);
-  fillBox(g, 22, 19, 23, 27, 20, 28, P.ashPale, 'standard'); // Lime-ash tanning paste inside mortar
-  fillBox(g, 24, 20, 25, 25, 25, 26, P.pineWarm, 'standard'); // Wooden pestle
+  fillBox(g, 22, 19, 23, 27, 20, 28, P.ashPale, 'plaster'); // Lime-ash tanning paste inside mortar
+  fillBox(g, 24, 20, 25, 25, 25, 26, P.pineWarm, 'timber'); // Wooden pestle
 
   // (b) Two-Handled Crescent Fleshing/Scraping Knife on center lower shelf (x = 36..55, y = 16..20, z = 27..32)
-  fillBox(g, 36, 16, 29, 39, 18, 31, P.pineDark, 'standard'); // Left oak handle
-  fillBox(g, 52, 16, 29, 55, 18, 31, P.pineDark, 'standard'); // Right oak handle
+  fillBox(g, 36, 16, 29, 39, 18, 31, P.pineDark, 'timber'); // Left oak handle
+  fillBox(g, 52, 16, 29, 55, 18, 31, P.pineDark, 'timber'); // Right oak handle
   fillBox(g, 40, 16, 29, 51, 17, 30, P.steelBright, 'metal'); // Curved steel crescent blade
   fillBox(g, 42, 16, 31, 49, 17, 31, P.steelBright, 'metal');
 
@@ -443,7 +443,7 @@ function buildStaticHideFrame(g, isLod1) {
         const d = Math.hypot(x - 63.5, z - 36.5);
         if (d <= 5.4 && (y <= 3 || d >= 3.8)) {
           const col = isHoop ? P.ironDark : (x + z) % 2 === 0 ? P.oakHoney : P.pineWarm;
-          fillBox(g, x, y, z, x, y, z, col, isHoop ? 'metal' : 'standard');
+          fillBox(g, x, y, z, x, y, z, col, isHoop ? 'metal' : 'timber');
         }
       }
     }
@@ -454,7 +454,7 @@ function buildStaticHideFrame(g, isLod1) {
       const d = Math.hypot(x - 63.5, z - 36.5);
       if (d <= 4.0) {
         const mh = Math.round(21 - d * 0.65);
-        fillBox(g, x, 14, z, x, mh, z, P.ashPale, 'standard');
+        fillBox(g, x, 14, z, x, mh, z, P.ashPale, 'plaster');
       }
     }
   }
@@ -523,7 +523,7 @@ function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
       pos[i + 1] -= oy;
       pos[i + 2] -= oz;
     }
-    if (!buf.materialKey) buf.materialKey = 'standard';
+    if (!buf.materialKey) buf.materialKey = 'metal';
     buf.name = buf.materialKey;
   }
   return {
@@ -548,7 +548,7 @@ function buildWinchCrankGrid() {
     for (let z = 4; z < 12; z++) {
       const d = Math.hypot(y - c, z - c);
       if (d <= 3.6) {
-        fillBox(sg, 1, y, z, 4, y, z, d > 2.6 ? P.hempRope : P.brassMid, d > 2.6 ? 'standard' : 'metal');
+        fillBox(sg, 1, y, z, 4, y, z, d > 2.6 ? P.hempRope : P.brassMid, d > 2.6 ? 'thatch' : 'metal');
       }
     }
   }
@@ -563,7 +563,7 @@ function buildWinchCrankGrid() {
   }
   // Crank arm & wooden grip handle projecting +X (x = 6..9)
   fillBox(sg, 6, 7, 7, 7, 14, 8, P.ironMid, 'metal');
-  fillBox(sg, 7, 13, 7, 9, 14, 8, P.oakHoney, 'standard');
+  fillBox(sg, 7, 13, 7, 9, 14, 8, P.oakHoney, 'timber');
   return sg;
 }
 

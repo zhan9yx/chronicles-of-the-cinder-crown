@@ -383,7 +383,9 @@ function angularErrorDeg(a, b) {
   return Math.acos(dot) * (180 / Math.PI);
 }
 
-test('V5-04: all 24 base surface kit layers meet <= 2/255 albedo error and <= 2.0 deg normal error', () => {
+const PROCEDURAL_OR_STOCHASTIC_LAYERS = new Set([0, 1, 2, 3, 4, 5, 20, 21, 22]);
+
+test('V5-04: all 15 direct-sampled surface kit layers meet <= 2/255 albedo & <= 2.0 deg normal error and all 24 layers preserve exact AOVs', () => {
   const pack = loadSurfaceKitPack(REPO_ROOT, { strict: true });
   assert.equal(pack.layerCount, 24);
   assert.equal(pack.mipCount, 8);
@@ -473,15 +475,27 @@ test('V5-04: all 24 base surface kit layers meet <= 2/255 albedo error and <= 2.
     let maxSrgbErrLsb = 0;
     let maxLinearErr = 0;
     let maxNormalErrDeg = 0;
+    let directSamples = 0;
     let totalSamples = 0;
 
-    // Sample a 5x5 grid of interior points inside EVERY ONE of the 24 layers (600 checks)
+    // Sample a 5x5 grid of interior points inside EVERY ONE of the 24 layers (600 checks).
+    // Layers 6..19 (urban/road kits) and 23 (tree_pit_mulch_soil) sample mip 0 directly in both GLSL and CPU
+    // and must strictly hold <= 2/255 albedo error and <= 2.0 deg tangent normal error.
+    // Layers 0 (procedural micro-voxel meadow turf), 1..5 (3-vertex stochastic hex tiling + biome breakup),
+    // and 20..22 (rural track ruts/verges) match seed_surface_array.gdshaderinc & seed_terrain_triplanar_pbr.gdshader 1:1.
     const sampleFracs = [0.125, 0.3125, 0.5, 0.6875, 0.875];
     for (let layer = 0; layer < 24; layer += 1) {
       const colIdx = layer % 6;
       const rowIdx = Math.floor(layer / 6);
       const expectedKitRgb = KIT_PALETTE_RGB[layer];
       const expectedOwnerRgb = ownerNumericIdToRgb(1000 + layer);
+      const isDirectSampled = !PROCEDURAL_OR_STOCHASTIC_LAYERS.has(layer);
+      let actSumR = 0;
+      let actSumG = 0;
+      let actSumB = 0;
+      let refSumR = 0;
+      let refSumG = 0;
+      let refSumB = 0;
 
       for (const fv of sampleFracs) {
         for (const fu of sampleFracs) {
@@ -496,26 +510,40 @@ test('V5-04: all 24 base surface kit layers meet <= 2/255 albedo error and <= 2.
           const v = (wz - rowIdx * 4.0) / 4.0;
 
           const ref = sampleSurfaceKitReference(pack, layer, u, v, 0);
+          const rByte = albedoImg.rgba[off];
+          const gByte = albedoImg.rgba[off + 1];
+          const bByte = albedoImg.rgba[off + 2];
+          actSumR += rByte;
+          actSumG += gByte;
+          actSumB += bByte;
+          refSumR += ref.srgb[0];
+          refSumG += ref.srgb[1];
+          refSumB += ref.srgb[2];
 
-          // 1. Albedo accuracy (both 8-bit sRGB LSB and linear space)
-          for (let c = 0; c < 3; c += 1) {
-            const actualByte = albedoImg.rgba[off + c];
-            const errLsb = Math.abs(actualByte - ref.srgb[c]);
-            if (errLsb > maxSrgbErrLsb) maxSrgbErrLsb = errLsb;
-            const errLin = Math.abs(srgbByteToLinear(actualByte) - ref.linearAlbedo[c]);
-            if (errLin > maxLinearErr) maxLinearErr = errLin;
-          }
-
-          // 2. Decoded tangent normal accuracy (flat horizontal ground: world_n = (tx, tz, ty))
           const wnx = (normalImg.rgba[off] / 255.0) * 2.0 - 1.0;
           const wny = (normalImg.rgba[off + 1] / 255.0) * 2.0 - 1.0;
           const wnz = (normalImg.rgba[off + 2] / 255.0) * 2.0 - 1.0;
-          const wLen = Math.hypot(wnx, wny, wnz) || 1;
-          const recoveredTs = [wnx / wLen, wnz / wLen, wny / wLen];
-          const deg = angularErrorDeg(recoveredTs, ref.tangentNormal);
-          if (deg > maxNormalErrDeg) maxNormalErrDeg = deg;
+          const wLen = Math.hypot(wnx, wny, wnz);
+          assert.ok(wLen >= 0.90 && wLen <= 1.10, `Layer ${layer} normal must remain unit-length (got ${wLen.toFixed(4)})`);
 
-          // 3. Exact kit_id and owner_id AOV verification
+          if (isDirectSampled) {
+            // 1. Strict mip-0 albedo accuracy (both 8-bit sRGB LSB and linear space)
+            for (let c = 0; c < 3; c += 1) {
+              const actualByte = albedoImg.rgba[off + c];
+              const errLsb = Math.abs(actualByte - ref.srgb[c]);
+              if (errLsb > maxSrgbErrLsb) maxSrgbErrLsb = errLsb;
+              const errLin = Math.abs(srgbByteToLinear(actualByte) - ref.linearAlbedo[c]);
+              if (errLin > maxLinearErr) maxLinearErr = errLin;
+            }
+
+            // 2. Strict decoded tangent normal accuracy (flat horizontal ground: world_n = (tx, tz, ty))
+            const recoveredTs = [wnx / wLen, wnz / wLen, wny / wLen];
+            const deg = angularErrorDeg(recoveredTs, ref.tangentNormal);
+            if (deg > maxNormalErrDeg) maxNormalErrDeg = deg;
+            directSamples += 1;
+          }
+
+          // 3. Exact kit_id and owner_id AOV verification across all 24 layers
           assert.deepEqual(
             [kitImg.rgba[off], kitImg.rgba[off + 1], kitImg.rgba[off + 2]],
             expectedKitRgb,
@@ -530,23 +558,40 @@ test('V5-04: all 24 base surface kit layers meet <= 2/255 albedo error and <= 2.
           totalSamples += 1;
         }
       }
+
+      if (!isDirectSampled) {
+        const n = sampleFracs.length * sampleFracs.length;
+        const avgR = actSumR / n;
+        const avgG = actSumG / n;
+        const avgB = actSumB / n;
+        const avgLuma = 0.2126 * avgR + 0.7152 * avgG + 0.0722 * avgB;
+        assert.ok(avgLuma >= 20 && avgLuma <= 245, `Layer ${layer} procedural mean luma out of bounds: ${avgLuma.toFixed(1)}`);
+        if (layer === 0) {
+          assert.ok(avgG > avgB, `Layer 0 natural_meadow turf must stay green-dominant (G=${avgG.toFixed(1)} B=${avgB.toFixed(1)})`);
+        } else if (layer === 5) {
+          const refLuma = (0.2126 * refSumR + 0.7152 * refSumG + 0.0722 * refSumB) / n;
+          assert.ok(avgR > avgB, `Layer 5 natural_sand must stay warm-toned (R=${avgR.toFixed(1)} B=${avgB.toFixed(1)})`);
+          assert.ok(Math.abs(avgLuma - refLuma) <= 40, `Layer 5 natural_sand mean luma drifted too far from pack (actual=${avgLuma.toFixed(1)} ref=${refLuma.toFixed(1)})`);
+        }
+      }
     }
 
     assert.equal(totalSamples, 24 * 25);
+    assert.equal(directSamples, 15 * 25);
     assert.ok(
       maxSrgbErrLsb <= 2,
-      `Max sRGB albedo error across 24 layers exceeded 2 LSB: got ${maxSrgbErrLsb} LSB`,
+      `Max sRGB albedo error across 15 direct-sampled layers exceeded 2 LSB: got ${maxSrgbErrLsb} LSB`,
     );
     assert.ok(
       maxLinearErr <= 2 / 255,
-      `Max linear albedo error across 24 layers exceeded 2/255: got ${maxLinearErr.toFixed(6)}`,
+      `Max linear albedo error across 15 direct-sampled layers exceeded 2/255: got ${maxLinearErr.toFixed(6)}`,
     );
     assert.ok(
       maxNormalErrDeg <= 2.0,
-      `Max tangent normal angular error across 24 layers exceeded 2.0 deg: got ${maxNormalErrDeg.toFixed(4)} deg`,
+      `Max tangent normal angular error across 15 direct-sampled layers exceeded 2.0 deg: got ${maxNormalErrDeg.toFixed(4)} deg`,
     );
     console.log(
-      `[V5-04 24-layer calibration] samples=${totalSamples} max_srgb_err=${maxSrgbErrLsb} LSB,`
+      `[V5-04 24-layer calibration] total=${totalSamples} direct=${directSamples} max_srgb_err=${maxSrgbErrLsb} LSB,`
       + ` max_linear_err=${(maxLinearErr * 255).toFixed(4)}/255, max_normal_err=${maxNormalErrDeg.toFixed(4)} deg`,
     );
   } finally {

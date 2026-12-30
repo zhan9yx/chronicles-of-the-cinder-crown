@@ -1053,7 +1053,7 @@ function _s2w6BaseBuild(buildId = entryId, ctx = {}) {
         hx: +(((pX1 - pX0 - 8) * 0.5) * VS).toFixed(4),
         hz: +(((pZ1 - pZ0 - 8) * 0.5) * VS).toFixed(4),
         doors: Object.freeze([
-          Object.freeze({ x: lx(pX0), z: lz(midZ), hx: +(3 * VS).toFixed(4), hz: +(21 * VS).toFixed(4) }),
+          Object.freeze({ x: lx(pX0 + 7), z: lz(midZ + 18), hx: +(3 * VS).toFixed(4), hz: +(12 * VS).toFixed(4) }),
         ]),
         windows: Object.freeze([]),
         stairs: Object.freeze([pavStairRect]),

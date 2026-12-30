@@ -84,6 +84,7 @@ const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(6); // 3.375m
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
+  floors: Object.freeze([r4(2 * VS), STORY1_M]),
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   doorClearanceMeters: Object.freeze({
     width: +(24 * VS).toFixed(5),
@@ -106,7 +107,7 @@ export const interiorMeta = Object.freeze({
       id: 'silk_showroom_hall',
       name: '一层丝绸展柜与染坊接待大厅',
       floor: 0,
-      floorY: 0,
+      floorY: r4(2 * VS),
       ceilingM: STORY1_M,
       kind: 'tailor_showroom',
     }),
@@ -1061,7 +1062,7 @@ function buildShellSpec(mapper, glassSpecs) {
       Object.freeze({
         roomId: 1,
         floorId: 0,
-        floorY: 0,
+        floorY: r4(2 * VS),
         ceiling: STORY1_M,
         kind: 'tailor_showroom',
         x: roomCx,
@@ -1311,7 +1312,7 @@ export const kineticParts = Object.freeze([
   Object.freeze({ node: VANE_NODE, mode: 'rotate', axis: Object.freeze([0, 1, 0]), pivot: Object.freeze([0, 9.4375, -0.375]), speed: 0.48 }),
 ]);
 
-const _S2W6_FLOORS = Object.freeze([0, 1]);
+const _S2W6_FLOORS = Object.freeze([r4(2 * VS), STORY1_M]);
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.05,11.55,8.8],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-1.9684,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-1.6872,0,0],"yaw":0,"sizeM":[0.93,3.7,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-1.9684,0,0],"yaw":0,"sizeM":[0.93,3.7,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.5,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_lab_hall","floorId":0,"kind":"hall","x":-1.6872,"z":0,"hx":1.8278,"hz":3.04,"floorY":0,"ceiling":3.35},{"roomId":"f0_reagent_vault","floorId":0,"kind":"storage","x":1.8678,"z":0,"hx":1.6472,"hz":3.04,"floorY":0,"ceiling":3.35},{"roomId":"f1_observatory_loft","floorId":1,"kind":"storage","x":-1.6872,"z":0,"hx":1.8278,"hz":3.04,"floorY":3.5,"ceiling":3.25},{"roomId":"f1_study_chamber","floorId":1,"kind":"bedroom","x":1.8678,"z":0,"hx":1.6472,"hz":3.04,"floorY":3.5,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_lab_hall","to":"f0_reagent_vault","points":[[-0.7733,0,0],[1.0442,0,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_observatory_loft","to":"f1_study_chamber","points":[[-0.7733,3.5,0],[1.0442,3.5,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_lab_hall","to":"f1_observatory_loft"}],"targets":[{"id":"target_f0_lab_hall","kind":"room","at":[-1.6872,0,0]},{"id":"target_f0_reagent_vault","kind":"room","at":[1.8678,0,0]},{"id":"target_f1_observatory_loft","kind":"room","at":[-1.6872,3.5,0]},{"id":"target_f1_study_chamber","kind":"room","at":[1.8678,3.5,0]}],"parts":[{"id":"finish_trim","roomId":"f0_lab_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.5,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_lab_hall","floorId":0,"kind":"hall","x":-1.9684,"z":0,"hx":1.5466,"hz":3.04,"floorY":0,"ceiling":3.35},{"roomId":"f0_reagent_vault","floorId":0,"kind":"storage","x":1.5866,"z":0,"hx":1.9284,"hz":3.04,"floorY":0,"ceiling":3.35},{"roomId":"f1_observatory_loft","floorId":1,"kind":"storage","x":-1.9684,"z":0,"hx":1.5466,"hz":3.04,"floorY":3.5,"ceiling":3.25},{"roomId":"f1_study_chamber","floorId":1,"kind":"bedroom","x":1.5866,"z":0,"hx":1.9284,"hz":3.04,"floorY":3.5,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_lab_hall","to":"f0_reagent_vault","points":[[-1.1951,0,0],[0.6224,0,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_observatory_loft","to":"f1_study_chamber","points":[[-1.1951,3.5,0],[0.6224,3.5,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_lab_hall","to":"f1_observatory_loft"}],"targets":[{"id":"target_f0_lab_hall","kind":"room","at":[-1.9684,0,0]},{"id":"target_f0_reagent_vault","kind":"room","at":[1.5866,0,0]},{"id":"target_f1_observatory_loft","kind":"room","at":[-1.9684,3.5,0]},{"id":"target_f1_study_chamber","kind":"room","at":[1.5866,3.5,0]}],"parts":[{"id":"finish_trim","roomId":"f0_lab_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export function build(...args) {

@@ -5,6 +5,7 @@
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_settle_polity_greyharbor_south';
 export const ASSET_ID = entryId;
@@ -228,38 +229,21 @@ function buildGrid() {
 }
 
 function buildHandle(idOrOpts = {}, maybeOpts) {
+  const resolvedId = typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : entryId;
   const opts = (typeof idOrOpts === 'string' ? maybeOpts : idOrOpts) || {};
-  const lod = opts.lodLevel ?? opts.lod ?? 0;
+  const lod = Math.max(0, Number(opts.lodLevel ?? opts.lod ?? 0) || 0);
   const rawGrid = buildGrid();
-  opts.inspectGrid?.(rawGrid, 'root');
-  const meshGrid = lod >= 1 ? rawGrid.downsample(2) : rawGrid;
-  const mesh = meshGrid.meshWithBakedAO();
-  const s = mesh.stats || {};
-  return {
-    assetId: entryId,
+  const h = finish(resolvedId, rawGrid, { ...opts, lodLevel: lod, lod }, {
+    id: resolvedId,
     entryId,
     spec,
-    buffers: mesh.buffers,
-    bounds: mesh.bounds,
-    stats: {
-      vertexCount: s.vertexCount ?? 0,
-      triangleCount: s.triangleCount ?? 0,
-      quadCount: s.quadCount ?? 0,
-      drawCalls: s.drawCalls ?? mesh.buffers.length,
-      solidVoxels: s.solidVoxels ?? 0,
-      distinctColorCount: s.distinctColorCount ?? 0,
-      voxelSizeMeters: meshGrid.voxelSizeMeters,
-      hasBakedAO: Boolean(s.hasBakedAO ?? true),
-    },
     interactionSockets,
     atomicSpec,
-    disposed: false,
-    isDisposed: false,
-    dispose() {
-      this.disposed = true;
-      this.isDisposed = true;
-    },
-  };
+    materialKeys: rawGrid.materialKeys,
+    groundOffsetY: 0,
+  });
+  h.buffers = h.object3D.buffers;
+  return h;
 }
 
 export function build(idOrOpts = {}, maybeOpts) {

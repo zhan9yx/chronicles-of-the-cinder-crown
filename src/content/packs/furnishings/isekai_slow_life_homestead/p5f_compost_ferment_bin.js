@@ -251,7 +251,7 @@ function measureOccupied(g) {
   };
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'standard') {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'timber') {
   const ix0 = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const iy0 = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
   const iz0 = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
@@ -277,7 +277,7 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
   for (let y = iy0; y <= iy1; y++) {
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, 0, 'standard');
+        g.clear(x, y, z);
       }
     }
   }
@@ -285,7 +285,7 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 
 function buildStaticCompostBin(g, isLod1) {
   // 1. Damp-Proof Bluestone Masonry Piers & Grounded Courtyard Apron (y = 0..5)
-  fillBox(g, 2, 0, 6, 82, 1, 44, P.bluestoneDark, 'standard');
+  fillBox(g, 2, 0, 6, 82, 1, 44, P.bluestoneDark, 'ashlar');
   // Six raised bluestone piers lifting the timber crib above ground moisture
   for (const [px0, px1] of [
     [10, 20],
@@ -296,12 +296,12 @@ function buildStaticCompostBin(g, isLod1) {
       [7, 15],
       [35, 43],
     ]) {
-      fillBox(g, px0, 1, pz0, px1, 4, pz1, P.bluestoneMid, 'standard');
-      fillBox(g, px0 + 1, 5, pz0 + 1, px1 - 1, 5, pz1 - 1, P.bluestoneLight, 'standard');
+      fillBox(g, px0, 1, pz0, px1, 4, pz1, P.bluestoneMid, 'ashlar');
+      fillBox(g, px0 + 1, 5, pz0 + 1, px1 - 1, 5, pz1 - 1, P.bluestoneLight, 'ashlar');
     }
   }
   // Base larch sill frame resting solidly on the bluestone piers (y = 5..7)
-  fillBox(g, 12, 5, 8, 78, 7, 42, P.larchDark, 'standard');
+  fillBox(g, 12, 5, 8, 78, 7, 42, P.larchDark, 'timber');
 
   // 2. Twin-Bay Aerobic Slatted Larch-Timber Crib (x = 12..78, y = 8..50, z = 8..42)
   // Six sturdy vertical corner & center posts (rear taller y = 50, front y = 45 for rain pitch)
@@ -310,8 +310,8 @@ function buildStaticCompostBin(g, isLod1) {
     [44, 46],
     [75, 78],
   ]) {
-    fillBox(g, px0, 7, 8, px1, 50, 11, P.larchDark, 'standard'); // Rear posts
-    fillBox(g, px0, 7, 39, px1, 45, 42, P.larchDark, 'standard'); // Front posts
+    fillBox(g, px0, 7, 8, px1, 50, 11, P.larchDark, 'timber'); // Rear posts
+    fillBox(g, px0, 7, 39, px1, 45, 42, P.larchDark, 'timber'); // Front posts
   }
   // Forged-iron corner L-straps & brass rivets on outer posts
   for (const [bx, bz] of [
@@ -332,33 +332,33 @@ function buildStaticCompostBin(g, isLod1) {
   for (let sy = 9; sy <= 45; sy += 4) {
     const col = (sy / 4) % 2 === 0 ? P.larchMid : P.larchWarm;
     // Rear wall slats (up to y = 49)
-    fillBox(g, 15, sy, 9, 75, Math.min(49, sy + 2), 10, col, 'standard');
+    fillBox(g, 15, sy, 9, 75, Math.min(49, sy + 2), 10, col, 'timber');
     // Left & right side wall slats (sloped down toward front above y = 43)
     const maxZ = sy <= 41 ? 39 : 26;
-    fillBox(g, 13, sy, 11, 14, sy + 2, maxZ, col, 'standard');
-    fillBox(g, 76, sy, 11, 77, sy + 2, maxZ, col, 'standard');
+    fillBox(g, 13, sy, 11, 14, sy + 2, maxZ, col, 'timber');
+    fillBox(g, 76, sy, 11, 77, sy + 2, maxZ, col, 'timber');
     // Center bay divider slats
-    fillBox(g, 45, sy, 11, 45, sy + 2, maxZ, P.larchDark, 'standard');
+    fillBox(g, 45, sy, 11, 45, sy + 2, maxZ, P.larchDark, 'timber');
   }
   // Front wall slats above bottom harvest hatches (y = 21..44)
   for (let sy = 21; sy <= 41; sy += 4) {
     const col = (sy / 4) % 2 === 0 ? P.larchWarm : P.larchMid;
-    fillBox(g, 15, sy, 40, 44, sy + 2, 41, col, 'standard');
-    fillBox(g, 46, sy, 40, 75, sy + 2, 41, col, 'standard');
+    fillBox(g, 15, sy, 40, 44, sy + 2, 41, col, 'timber');
+    fillBox(g, 46, sy, 40, 75, sy + 2, 41, col, 'timber');
   }
   // Bottom front humus harvest hatches (y = 8..19, z = 40..42) with forged-iron strap handles
   for (const [hx0, hx1] of [
     [16, 43],
     [47, 74],
   ]) {
-    fillBox(g, hx0, 8, 40, hx1, 19, 41, P.larchMid, 'standard');
+    fillBox(g, hx0, 8, 40, hx1, 19, 41, P.larchMid, 'timber');
     fillBox(g, hx0, 18, 41, hx1, 19, 41, P.ironDark, 'metal'); // Top iron lip
     const midX = Math.floor((hx0 + hx1) / 2);
     fillBox(g, midX - 3, 13, 42, midX + 3, 14, 42, P.ironMid, 'metal'); // Iron lift handle
   }
 
   // 3. Left Bay Organic Contents: Dark Aged Humus Compost Soil Mound (x = 16..43, y = 8..39, z = 12..38)
-  fillBox(g, 15, 8, 11, 44, 33, 39, P.humusDark, 'standard');
+  fillBox(g, 15, 8, 11, 44, 33, 39, P.humusDark, 'soil');
   for (let z = 12; z <= 38; z++) {
     for (let x = 16; x <= 43; x++) {
       const dx = (x - 29.5) / 14;
@@ -366,13 +366,13 @@ function buildStaticCompostBin(g, isLod1) {
       const moundH = Math.round(39 - (dx * dx + dz * dz) * 7 + Math.sin(x * 0.7) * Math.cos(z * 0.6) * 1.4);
       if (moundH >= 34) {
         const col = (x + z) % 3 === 0 ? P.humusWarm : P.humusMid;
-        fillBox(g, x, 34, z, x, moundH, z, col, 'standard');
+        fillBox(g, x, 34, z, x, moundH, z, col, 'soil');
       }
     }
   }
 
   // 4. Right Bay Organic Contents: Golden Wheat Straw & Red/Green/Orange Vegetable Scraps (x = 47..74)
-  fillBox(g, 46, 8, 11, 75, 32, 39, P.humusMid, 'standard');
+  fillBox(g, 46, 8, 11, 75, 32, 39, P.humusMid, 'soil');
   for (let z = 12; z <= 38; z++) {
     for (let x = 47; x <= 74; x++) {
       const dx = (x - 60.5) / 14;
@@ -380,7 +380,7 @@ function buildStaticCompostBin(g, isLod1) {
       const moundH = Math.round(40 - (dx * dx + dz * dz) * 6.5 + Math.cos(x * 0.55 + z * 0.4) * 1.6);
       if (moundH >= 33) {
         // Layered straw with lively fruit/vegetable scraps on top surface
-        fillBox(g, x, 33, z, x, moundH - 1, z, (x + z) % 2 === 0 ? P.strawGold : P.strawWarm, 'standard');
+        fillBox(g, x, 33, z, x, moundH - 1, z, (x + z) % 2 === 0 ? P.strawGold : P.strawWarm, 'thatch');
         const h = (x * 13 + z * 29) % 17;
         const topCol =
           h < 6
@@ -392,7 +392,7 @@ function buildStaticCompostBin(g, isLod1) {
                 : h < 15
                   ? P.squashOrange
                   : P.fruitRed;
-        fillBox(g, x, moundH, z, x, moundH, z, topCol, 'standard');
+        fillBox(g, x, moundH, z, x, moundH, z, topCol, topCol === P.strawGold ? 'thatch' : 'foliage');
       }
     }
   }
@@ -402,7 +402,7 @@ function buildStaticCompostBin(g, isLod1) {
     const t = (z - 7) / 37;
     const ly = Math.round(51 - t * 5);
     const col = z % 5 === 0 ? P.larchDark : P.larchWarm;
-    fillBox(g, 11, ly, z, 45, ly + 1, z, col, 'standard');
+    fillBox(g, 11, ly, z, 45, ly + 1, z, col, 'timber');
   }
   // Forged-iron rear strap hinges & front lift handle on left lid
   for (const hx of [18, 38]) {
@@ -419,15 +419,15 @@ function buildStaticCompostBin(g, isLod1) {
       for (let x = 2; x <= 11; x++) {
         if (Math.hypot(x - 6.5, z - 30.5) <= rad) {
           const col = (x + y + z) % 3 === 0 ? P.burlapDark : P.burlapMid;
-          fillBox(g, x, y, z, x, y, z, col, 'standard');
+          fillBox(g, x, y, z, x, y, z, col, 'fabric');
         }
       }
     }
   }
   // Hemp rope tie around sack neck (y = 17..18) & overflowing dark humus top (y = 19..21)
-  fillBox(g, 4, 17, 28, 9, 18, 33, P.hempRope, 'standard');
-  fillBox(g, 4, 19, 28, 9, 21, 33, P.humusDark, 'standard');
-  fillBox(g, 5, 22, 29, 8, 22, 32, P.humusWarm, 'standard');
+  fillBox(g, 4, 17, 28, 9, 18, 33, P.hempRope, 'thatch');
+  fillBox(g, 4, 19, 28, 9, 21, 33, P.humusDark, 'soil');
+  fillBox(g, 5, 22, 29, 8, 22, 32, P.humusWarm, 'soil');
 
   // Leaning 4-Tine Forged-Iron Pitchfork (grounded at y = 0, leaning smoothly into left bin wall)
   // 4 forged-iron tines planted on bluestone apron (x = 6..8, y = 0..13, z = 14..22)
@@ -440,16 +440,16 @@ function buildStaticCompostBin(g, isLod1) {
   for (let y = 19; y <= 58; y++) {
     const t = (y - 19) / 39;
     const sx = Math.round(8 + t * 4);
-    fillBox(g, sx, y, 17, sx + 1, y, 19, P.ashWood, 'standard');
+    fillBox(g, sx, y, 17, sx + 1, y, 19, P.ashWood, 'timber');
   }
   // D-grip handle at top of pitchfork (y = 59..64)
-  fillBox(g, 11, 59, 15, 13, 60, 21, P.larchMid, 'standard');
-  fillBox(g, 11, 61, 15, 13, 63, 16, P.larchMid, 'standard');
-  fillBox(g, 11, 61, 20, 13, 63, 21, P.larchMid, 'standard');
-  fillBox(g, 11, 63, 16, 13, 64, 20, P.ashWood, 'standard');
+  fillBox(g, 11, 59, 15, 13, 60, 21, P.larchMid, 'timber');
+  fillBox(g, 11, 61, 15, 13, 63, 16, P.larchMid, 'timber');
+  fillBox(g, 11, 61, 20, 13, 63, 21, P.larchMid, 'timber');
+  fillBox(g, 11, 63, 16, 13, 64, 20, P.ashWood, 'timber');
 
   // 7. Right Timber Lantern Post & Hanging Rustic Storm Lantern (x = 76..88, y = 45..69, z = 22..29)
-  fillBox(g, 76, 45, 24, 79, 68, 27, P.larchDark, 'standard');
+  fillBox(g, 76, 45, 24, 79, 68, 27, P.larchDark, 'timber');
   fillBox(g, 77, 65, 25, 86, 67, 26, P.ironDark, 'metal'); // Wrought-iron gallows arm
   fillBox(g, 79, 61, 25, 81, 64, 26, P.ironMid, 'metal'); // Diagonal iron brace
   fillBox(g, 84, 62, 25, 85, 65, 26, P.ironMid, 'metal'); // Hanging hook link
@@ -516,7 +516,7 @@ function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
       pos[i + 1] -= oy;
       pos[i + 2] -= oz;
     }
-    if (!buf.materialKey) buf.materialKey = 'standard';
+    if (!buf.materialKey) buf.materialKey = 'timber';
     buf.name = buf.materialKey;
   }
   return {
@@ -538,7 +538,7 @@ function buildRightLidGrid() {
     const t = z / 35;
     const ly = Math.round(6 - t * 5);
     const col = z % 5 === 0 ? P.larchDark : P.larchWarm;
-    fillBox(sg, 0, ly, z, 33, ly + 1, z, col, 'standard');
+    fillBox(sg, 0, ly, z, 33, ly + 1, z, col, 'timber');
   }
   // Twin forged-iron strap hinges along rear edge
   for (const hx of [6, 25]) {

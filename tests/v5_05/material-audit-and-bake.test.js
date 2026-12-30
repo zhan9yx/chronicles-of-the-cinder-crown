@@ -13,6 +13,7 @@ import {
   classifyGridMaterialFailures,
   extractCallerSourceFromStack,
 } from '../../scripts/engineering/v5-material-audit/audit-catalog-materials.mjs';
+import { auditSemanticCoverage } from '../../scripts/engineering/lib/semantic-coverage.mjs';
 import {
   DEFAULT_FAILED_MANIFEST_FILENAME,
   bakeCatalogBundle,
@@ -254,13 +255,13 @@ test('V5-05 negative gate: matte is NEVER mapped to stone and strictMaterials re
   const resolvedMatteVoxel = resolveDeclaredMaterial('matte_voxel');
   assert.equal(resolvedMatteVoxel.id, 29);
 
-  // Batch L1 positive proof: previously failing flora now pass strict semantic materials
+  // Previously failing flora/outcrop now pass strict semantic materials
   const tmpDir = makeTempDir(t);
   const fixedScan = await auditCatalogMaterials({
-    ids: ['c10_alp_crevice_snow_lotus', 'c10_alp_coldwind_tussock_grass'],
+    ids: ['c10_alp_crevice_snow_lotus', 'c10_alp_coldwind_tussock_grass', 'c10_alp_wind_eroded_shale_outcrop'],
     inProcess: true,
   });
-  assert.equal(fixedScan.summary.failedEntries, 0, 'Batch L1 fixed alpine flora must pass strict semantic audit');
+  assert.equal(fixedScan.summary.failedEntries, 0, 'Fixed alpine flora and shale outcrop must pass strict semantic audit');
 
   // Live strict export rejects explicit "matte" prop (c10_alp_dwarven_boundary_cairn)
   await assert.rejects(
@@ -271,37 +272,36 @@ test('V5-05 negative gate: matte is NEVER mapped to stone and strictMaterials re
     /\[semantic-materials\].*missing or undeclared key "matte"/,
   );
 
-  // Live strict export rejects forbidden matte_voxel ID 29 prop (c10_alp_wind_eroded_shale_outcrop)
-  await assert.rejects(
-    () => exportSingleAsset(
-      { entryId: 'c10_alp_wind_eroded_shale_outcrop', packId: 'pack_c10_alpine_snow_and_highland_flora' },
-      { outDir: tmpDir, strictMaterials: true, quiet: true },
-    ),
-    /\[semantic-materials\].*forbidden fallback "matte_voxel"/,
+  // Strict semantic coverage rejects forbidden matte_voxel ID 29 on an injected grid
+  const injectedMatteVoxelGrid = {
+    dimX: 2, dimY: 2, dimZ: 2, voxelSizeMeters: 0.05,
+    materialKeys: ['matte_voxel'],
+    cells: new Uint32Array([packCell(1), packCell(1), 0, 0, 0, 0, 0, 0]),
+  };
+  const matteVoxelAudit = auditSemanticCoverage(
+    [{ partName: 'root', grid: injectedMatteVoxelGrid }],
+    { entryId: 'synthetic_matte_voxel_prop' },
   );
+  assert.equal(matteVoxelAudit.ok, false);
+  assert.equal(matteVoxelAudit.unknownVoxelCount, 2);
+  assert.match(matteVoxelAudit.errors[0], /\[semantic-materials\].*forbidden fallback "matte_voxel"/);
+  assert.equal(classifyBakeError(matteVoxelAudit.errors[0], 'prop').failureKind, 'forbidden_matte_voxel');
 
   // Live pre-scanner classifies c10_alp_dwarven_boundary_cairn as asset_declared_matte
-  // and c10_alp_wind_eroded_shale_outcrop as missing_material_keys via exact runtime stack frame
+  // and confirms fixed c10_alp_wind_eroded_shale_outcrop + pi_item_lantern_small pass
   const scan = await auditCatalogMaterials({
     ids: ['c10_alp_dwarven_boundary_cairn', 'c10_alp_wind_eroded_shale_outcrop', 'pi_item_lantern_small'],
     inProcess: true,
   });
   assert.equal(scan.summary.auditedEntries, 3);
-  assert.equal(scan.summary.passedEntries, 1);
-  assert.equal(scan.summary.failedEntries, 2);
+  assert.equal(scan.summary.passedEntries, 2);
+  assert.equal(scan.summary.failedEntries, 1);
 
   const cairnFail = scan.failures.find((f) => f.entryId === 'c10_alp_dwarven_boundary_cairn');
   assert.ok(cairnFail);
   assert.equal(cairnFail.failureKind, FAILURE_KINDS.ASSET_DECLARED_MATTE);
   assert.equal(cairnFail.rawKey, 'matte');
   assert.equal(cairnFail.ownershipLane, OWNERSHIP_LANES.LOCAL_ASSET_FIX);
-
-  const shaleFail = scan.failures.find((f) => f.entryId === 'c10_alp_wind_eroded_shale_outcrop');
-  assert.ok(shaleFail);
-  assert.equal(shaleFail.failureKind, FAILURE_KINDS.MISSING_MATERIAL_KEYS);
-  assert.equal(shaleFail.rawKey, 'matte_voxel');
-  assert.equal(shaleFail.module, 'src/content/packs/flora/alpine_snow_and_highland_flora/p5p_wind_eroded_shale_outcrop.js');
-  assert.equal(shaleFail.ownershipLane, OWNERSHIP_LANES.LOCAL_ASSET_FIX);
 
   // Verify stack parser helper directly
   const parsed = extractCallerSourceFromStack(
@@ -369,13 +369,13 @@ test('V5-05 failure-isolated bake + resume + failed_manifest.json + 5-stage cove
   assert.equal(resumed.exportedCount, 0);
   assert.equal(resumed.failedCount, 1);
 
-  // 3. 5-stage coverage accounts for all 3,092 routes, surfaces failed_manifest.json, and enforces strictMaterials
+  // 3. 5-stage coverage accounts for all 3,575 routes, surfaces failed_manifest.json, and enforces strictMaterials
   const cov = buildWorldCoverageReport({ registry, catalogDir: outDir, strictMaterials: true });
   assert.equal(cov.ok, true);
-  assert.equal(cov.routeAccounting.totalEntries, 3092);
-  assert.equal(cov.routeAccounting.accountedEntries, 3092);
-  assert.equal(cov.routeAccounting.worldGlbEntries, 2849);
-  assert.equal(cov.routeAccounting.nonMeshRouteEntries, 243);
+  assert.equal(cov.routeAccounting.totalEntries, 3575);
+  assert.equal(cov.routeAccounting.accountedEntries, 3575);
+  assert.equal(cov.routeAccounting.worldGlbEntries, 3350);
+  assert.equal(cov.routeAccounting.nonMeshRouteEntries, 225);
   assert.equal(cov.routeAccounting.unaccountedEntries, 0);
   assert.equal(cov.bakeFailures.failedManifestPresent, true);
   assert.equal(cov.bakeFailures.totalFailed, 1);
@@ -390,12 +390,12 @@ test('V5-05 failure-isolated bake + resume + failed_manifest.json + 5-stage cove
   assert.ok(human.includes('Bake Failures (1 recorded in failed_manifest.json)'));
   assert.equal(human.includes(' \u00b7 '), false);
 
-  // 4. Negative check: a non-strict baked asset containing matte_voxel ID 29 is flagged by strictMaterials coverage
+  // 4. Negative check: a non-strict baked asset containing forbidden "matte" / unknown_solid ID 1 is flagged by strictMaterials coverage
   const nonStrictDir = makeTempDir(t, 'v5-05-nonstrict-');
   const nonStrictBake = await bakeCatalogBundle({
     registry,
     outDir: nonStrictDir,
-    ids: ['c10_alp_wind_eroded_shale_outcrop'],
+    ids: ['c10_alp_dwarven_boundary_cairn'],
     strictMaterials: false,
     quiet: true,
   });

@@ -305,6 +305,14 @@ export const interiorMeta = Object.freeze({
     doorHalf: 12,
     doorH: 36,
   }),
+  stairwell: Object.freeze({
+    x: B - 26,
+    width: 16,
+    z: C + 66,
+    run: 3,
+    rise: 3,
+    treads: 16,
+  }),
   entrances: Object.freeze([
     Object.freeze({
       id: 'bakery_front_arched_door',
@@ -798,17 +806,17 @@ function buildRedbrickHearthBakeryVoxels(M, isLod1) {
   box(g, A + 5, FLOOR2 - 2, C + 5, B - 5, FLOOR2, D - 5, M.plankXZ, MAT_TIMBER);
   g.clearBox(A + 5, FLOOR2 + 1, C + 5, B - 5, PLATE - 2, D - 5);
 
-  // Solid oak staircase in rear-east corner ascending from 1F to 2F (inset clear of East window cavities!)
-  g.clearBox(B - 28, FLOOR2 - 2, C + 12, B - 10, FLOOR2 + 1, C + 56);
+  // Solid oak staircase in rear-east corner ascending from 1F to 2F (16 unclamped treads, run=3, rise=3, z=C+18..C+66)
+  g.clearBox(B - 28, FLOOR2 - 2, C + 18, B - 10, FLOOR2 + 1, C + 66);
   const STEPS = 16;
   for (let s = 0; s < STEPS; s += 1) {
     const sy = FLOOR1 + s * 3;
-    const sz1 = C + 54 - s * 3;
-    const sz0 = Math.max(C + 10, sz1 - 3);
+    const sz1 = C + 66 - s * 3;
+    const sz0 = sz1 - 2;
     box(g, B - 26, FLOOR1, sz0, B - 10, sy + 2, sz1, PAL.oak, MAT_TIMBER);
     box(g, B - 27, sy + 2, sz0, B - 10, sy + 2, sz1, PAL.plank, MAT_TIMBER);
   }
-  box(g, B - 29, FLOOR2 + 1, C + 12, B - 28, FLOOR2 + 14, C + 56, PAL.oakDark, MAT_TIMBER);
+  box(g, B - 29, FLOOR2 + 1, C + 18, B - 28, FLOOR2 + 14, C + 66, PAL.oakDark, MAT_TIMBER);
 
   const frontStamp = semanticWallFrame(g, 'front', D, MAT_ASHLAR);
   const rearStamp = semanticWallFrame(g, 'rear', C, MAT_ASHLAR);
@@ -1403,7 +1411,7 @@ export const roomKit = {
   ],
 };
 
-const _ROOMKIT_FLOORS = Object.freeze([0, 1]);
+const _ROOMKIT_FLOORS = Object.freeze([F1_M, F2_M]);
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
   const resolvedId = typeof args[0] === 'string' ? args[0] : entryId;

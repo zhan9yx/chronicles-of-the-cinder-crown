@@ -353,9 +353,17 @@ export const moduleMeta = Object.freeze({
 
 export const interiorMeta = Object.freeze({
   stories: 2,
+  floors: Object.freeze([r4((FLOOR1_Y + 1 - GRADE) * VS), r4((FLOOR2_Y + 1 - GRADE) * VS)]),
   walkable: true,
   storyHeightsMeters: Object.freeze([3.375, 2.875]),
   plan: Object.freeze({
+    a: PLAN_A,
+    b: PLAN_B,
+    c: PLAN_C,
+    d: PLAN_D,
+    mid: PLAN_MID,
+    grade: GRADE,
+    plate: PLATE_Y,
     minX: toGridLocalX(PLAN_A + 4),
     maxX: toGridLocalX(PLAN_B - 4),
     minZ: toGridLocalZ(PLAN_C + 4),
@@ -368,7 +376,7 @@ export const interiorMeta = Object.freeze({
       id: 'heavy_armor_fitting_hall_1f',
       name: '一层重甲试穿大厅与修甲锻炉',
       floor: 1,
-      floorY: toGridLocalY(FLOOR1_Y),
+      floorY: toGridLocalY(FLOOR1_Y + 1),
       ceilingY: toGridLocalY(FLOOR2_Y - 2),
       bounds: Object.freeze({
         minX: toGridLocalX(PLAN_A + 4),
@@ -389,7 +397,7 @@ export const interiorMeta = Object.freeze({
       id: 'knight_armor_display_gallery_2f',
       name: '二层骑士试甲陈列回廊',
       floor: 2,
-      floorY: toGridLocalY(FLOOR2_Y),
+      floorY: toGridLocalY(FLOOR2_Y + 1),
       ceilingY: toGridLocalY(PLATE_Y - 2),
       bounds: Object.freeze({
         minX: toGridLocalX(PLAN_A + 4),
@@ -859,20 +867,20 @@ function addBannerMount(g, face, plane, uCenter, rodY, halfW, dOut) {
 }
 
 function buildFrontPortalShowcaseAndSign(g, M, glassRaw, clothRaw) {
-  // 1. Front (+Z) Iron-Banded Vaulted Granite Portal (2.00m clear width)
-  clearBox(g, PLAN_MID - 16, PLAN_MID + 16, FLOOR1_Y + 1, FLOOR1_Y + 29, PLAN_D - 6, PLAN_D + 5);
+  // 1. Front (+Z) Iron-Banded Vaulted Granite Portal (2.00m clear width, full 2.25m clear height above floor slab)
+  clearBox(g, PLAN_MID - 16, PLAN_MID + 16, FLOOR1_Y + 1, FLOOR1_Y + 36, PLAN_D - 8, PLAN_D + 5);
   for (let dx = -16; dx <= 16; dx += 1) {
     const ah = Math.round(Math.sqrt(Math.max(0, 16 * 16 - dx * dx)) * 0.5);
-    clearBox(g, PLAN_MID + dx, PLAN_MID + dx, FLOOR1_Y + 29, FLOOR1_Y + 29 + ah, PLAN_D - 6, PLAN_D + 5);
+    clearBox(g, PLAN_MID + dx, PLAN_MID + dx, FLOOR1_Y + 36, FLOOR1_Y + 36 + ah, PLAN_D - 8, PLAN_D + 5);
   }
   const frontStone = semanticWallFrame(g, 'front', PLAN_D, MAT_ASHLAR);
-  steppedPier(frontStone, { center: PLAN_MID - 19, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.plinthTrim });
-  steppedPier(frontStone, { center: PLAN_MID + 19, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.plinthTrim });
+  steppedPier(frontStone, { center: PLAN_MID - 20, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.plinthTrim });
+  steppedPier(frontStone, { center: PLAN_MID + 20, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.plinthTrim });
   archRing(frontStone, {
     center: PLAN_MID,
-    spring: FLOOR1_Y + 28,
+    spring: FLOOR1_Y + 36,
     radius: 16,
-    thickness: 4,
+    thickness: 3,
     depth: 5,
     stone: PAL.plinthTrim,
     joint: PAL.metalIron,
@@ -1365,9 +1373,9 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.5,7.5,6.8],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0.125,2.75],"yaw":0,"sizeM":[2,2.5,0.5],"options":["armory_arch"]},{"id":"hall_to_gallery_stairs","kind":"stair","at":[2.2,0.125,0],"yaw":0,"sizeM":[1.6,4,4.6],"options":["armory_stair"]},{"id":"finish_trim","kind":"wall","at":[0,0.125,-0.125],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]},{"id":"hall_to_gallery_stairs_alt","kind":"stair","at":[2.2,0.125,0],"yaw":0,"sizeM":[1.6,4,4.6],"options":["armory_stair_alt"]},{"id":"entry_door_alt","kind":"door","at":[0,0.125,-2.75],"yaw":3.1416,"sizeM":[2,2.5,0.5],"options":["armory_arch_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"heavy_armor_fitting_hall_1f","floorId":0,"kind":"hall","x":0,"z":-0.125,"hx":4.25,"hz":2.875,"floorY":0.125,"ceiling":3.25},{"roomId":"knight_armor_display_gallery_2f","floorId":1,"kind":"gallery","x":0,"z":-0.125,"hx":4.25,"hz":2.875,"floorY":3.5,"ceiling":2.75}],"connectors":[{"id":"hall_to_gallery_stairs","kind":"stair","from":"heavy_armor_fitting_hall_1f","to":"knight_armor_display_gallery_2f"}],"targets":[{"id":"hall_1f_target","kind":"room","at":[0,0.125,-0.125]},{"id":"gallery_2f_target","kind":"room","at":[0,3.5,-0.125]}],"parts":[{"id":"entry_door","roomId":"heavy_armor_fitting_hall_1f"},{"id":"finish_trim","roomId":"heavy_armor_fitting_hall_1f"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"heavy_armor_fitting_hall_1f","floorId":0,"kind":"hall","x":0,"z":0.125,"hx":4.25,"hz":2.875,"floorY":0.125,"ceiling":3.25},{"roomId":"knight_armor_display_gallery_2f","floorId":1,"kind":"gallery","x":0,"z":0.125,"hx":4.25,"hz":2.875,"floorY":3.5,"ceiling":2.75}],"connectors":[{"id":"hall_to_gallery_stairs_alt","kind":"stair","from":"heavy_armor_fitting_hall_1f","to":"knight_armor_display_gallery_2f"}],"targets":[{"id":"hall_1f_target","kind":"room","at":[0,0.125,0.125]},{"id":"gallery_2f_target","kind":"room","at":[0,3.5,0.125]}],"parts":[{"id":"entry_door_alt","roomId":"heavy_armor_fitting_hall_1f"},{"id":"finish_trim","roomId":"heavy_armor_fitting_hall_1f"}]},{"id":"armory_arch","kind":"door","frame":"stone_arch","sizeM":[2,2.5,0.5]},{"id":"armory_stair","kind":"stair","widthM":1,"points":[[0,0,1.4],[0,3.375,-1.4]]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"armory_stair_alt","kind":"stair","widthM":1,"points":[[0,0,-1.4],[0,3.375,1.4]]},{"id":"armory_arch_alt","kind":"door","frame":"stone_arch","sizeM":[2,2.5,0.5]}]};
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.5,7.5,6.8],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0.1875,2.75],"yaw":0,"sizeM":[1.75,2.25,0.5],"options":["armory_arch"]},{"id":"hall_to_gallery_stairs","kind":"stair","at":[2.2,0.1875,0],"yaw":0,"sizeM":[1.6,4,4.6],"options":["armory_stair"]},{"id":"finish_trim","kind":"wall","at":[0,0.1875,-0.125],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]},{"id":"hall_to_gallery_stairs_alt","kind":"stair","at":[2.2,0.1875,0],"yaw":0,"sizeM":[1.6,4,4.6],"options":["armory_stair_alt"]},{"id":"entry_door_alt","kind":"door","at":[0,0.1875,-2.75],"yaw":3.1416,"sizeM":[1.75,2.25,0.5],"options":["armory_arch_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"heavy_armor_fitting_hall_1f","floorId":0,"kind":"hall","x":0,"z":-0.125,"hx":4.25,"hz":2.875,"floorY":0.1875,"ceiling":3.25},{"roomId":"knight_armor_display_gallery_2f","floorId":1,"kind":"gallery","x":0,"z":-0.125,"hx":4.25,"hz":2.875,"floorY":3.5625,"ceiling":2.75}],"connectors":[{"id":"hall_to_gallery_stairs","kind":"stair","from":"heavy_armor_fitting_hall_1f","to":"knight_armor_display_gallery_2f"}],"targets":[{"id":"hall_1f_target","kind":"room","at":[0,0.1875,-0.125]},{"id":"gallery_2f_target","kind":"room","at":[0,3.5625,-0.125]}],"parts":[{"id":"entry_door","roomId":"heavy_armor_fitting_hall_1f"},{"id":"finish_trim","roomId":"heavy_armor_fitting_hall_1f"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"heavy_armor_fitting_hall_1f","floorId":0,"kind":"hall","x":0,"z":0.125,"hx":4.25,"hz":2.875,"floorY":0.1875,"ceiling":3.25},{"roomId":"knight_armor_display_gallery_2f","floorId":1,"kind":"gallery","x":0,"z":0.125,"hx":4.25,"hz":2.875,"floorY":3.5625,"ceiling":2.75}],"connectors":[{"id":"hall_to_gallery_stairs_alt","kind":"stair","from":"heavy_armor_fitting_hall_1f","to":"knight_armor_display_gallery_2f"}],"targets":[{"id":"hall_1f_target","kind":"room","at":[0,0.1875,0.125]},{"id":"gallery_2f_target","kind":"room","at":[0,3.5625,0.125]}],"parts":[{"id":"entry_door_alt","roomId":"heavy_armor_fitting_hall_1f"},{"id":"finish_trim","roomId":"heavy_armor_fitting_hall_1f"}]},{"id":"armory_arch","kind":"door","frame":"stone_arch","sizeM":[1.75,2.25,0.5]},{"id":"armory_stair","kind":"stair","widthM":1,"points":[[0,0,1.4],[0,3.375,-1.4]]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"armory_stair_alt","kind":"stair","widthM":1,"points":[[0,0,-1.4],[0,3.375,1.4]]},{"id":"armory_arch_alt","kind":"door","frame":"stone_arch","sizeM":[1.75,2.25,0.5]}]};
 
-const _ROOMKIT_FLOORS = Object.freeze([0, 1]);
+const _ROOMKIT_FLOORS = Object.freeze([r4((FLOOR1_Y + 1 - GRADE) * VS), r4((FLOOR2_Y + 1 - GRADE) * VS)]);
 
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});

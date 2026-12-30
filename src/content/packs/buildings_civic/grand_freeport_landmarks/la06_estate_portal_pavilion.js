@@ -100,6 +100,7 @@ const STORY1_M = +((PLATE - GRADE) * VS).toFixed(6); // 4.625m
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
+  floors: Object.freeze([r4(1 * VS)]),
   storyHeightsMeters: Object.freeze([STORY1_M]),
   doorClearanceMeters: Object.freeze({
     width: +(34 * VS).toFixed(5),
@@ -122,7 +123,7 @@ export const interiorMeta = Object.freeze({
       id: 'estate_portal_rotunda',
       name: '领地渡坊八角传送星台厅',
       floor: 0,
-      floorY: 0,
+      floorY: r4(1 * VS),
       ceilingM: STORY1_M,
       kind: 'portal_pavilion',
     }),
@@ -741,7 +742,7 @@ function buildShellSpec(mapper, glassSpecs) {
       Object.freeze({
         roomId: 1,
         floorId: 0,
-        floorY: 0,
+        floorY: r4(1 * VS),
         ceiling: STORY1_M,
         kind: 'portal_pavilion',
         x: roomCx,
@@ -983,7 +984,7 @@ export const kineticParts = Object.freeze([
   Object.freeze({ id: VANE_NODE, node: VANE_NODE, mode: 'wind', axis: Object.freeze([0, 1, 0]), pivot: Object.freeze([0, 10.125, 0]), speed: 0.85 }),
 ]);
 
-const _S2W6_FLOORS = Object.freeze([0]);
+const _S2W6_FLOORS = Object.freeze([r4(1 * VS)]);
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.2376,12.3625,9.2376],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-1.7956,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_main_nave","floorId":0,"kind":"hall","x":-1.539,"z":0,"hx":1.6673,"hz":3.2063,"floorY":0,"ceiling":3.25},{"roomId":"f0_archive_alcove","floorId":0,"kind":"storage","x":1.7073,"z":0,"hx":1.499,"hz":3.2063,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_main_nave","to":"f0_archive_alcove","points":[[-0.7053,0,0],[0.9578,0,0]]}],"targets":[{"id":"target_f0_main_nave","kind":"room","at":[-1.539,0,0]},{"id":"target_f0_archive_alcove","kind":"room","at":[1.7073,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_main_nave"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_main_nave","floorId":0,"kind":"hall","x":-1.7956,"z":0,"hx":1.4108,"hz":3.2063,"floorY":0,"ceiling":3.25},{"roomId":"f0_archive_alcove","floorId":0,"kind":"storage","x":1.4508,"z":0,"hx":1.7556,"hz":3.2063,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_main_nave","to":"f0_archive_alcove","points":[[-1.0902,0,0],[0.573,0,0]]}],"targets":[{"id":"target_f0_main_nave","kind":"room","at":[-1.7956,0,0]},{"id":"target_f0_archive_alcove","kind":"room","at":[1.4508,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_main_nave"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export function build(...args) {

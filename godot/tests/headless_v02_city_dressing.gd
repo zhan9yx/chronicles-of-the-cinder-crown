@@ -242,7 +242,9 @@ func _run_suite() -> void:
 			r["id"] = str(b.get("id", "V1"))
 			building_rects.append(r)
 
-	var placed: Array[Dictionary] = dresser.get_placed_props() if dresser != null else []
+	var placed: Array[Dictionary] = []
+	if dresser != null:
+		placed = dresser.get_placed_props()
 	var bld_overlaps: int = 0
 	var npc_overlaps: int = 0
 	var spawn_overlaps: int = 0

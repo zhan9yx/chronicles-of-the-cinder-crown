@@ -110,6 +110,7 @@ const STORY2_M = r4((PLATE - FLOOR_2) * VS);
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
+  floors: Object.freeze([0, STORY1_M]),
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   door: Object.freeze({
     face: 'front',
@@ -123,17 +124,27 @@ export const interiorMeta = Object.freeze({
     Object.freeze({
       id: 'expedition_issue_ration_hall',
       name: '一层远征装备领用与干粮储备大厅',
+      floorId: 0,
       story: 1,
       floorY: 0,
       ceilingY: (FLOOR_2 - FLOOR_1 - 3) * VS,
+      x: 0,
+      z: 0,
+      hx: r4(((PLAN_B - PLAN_A - 8) * 0.5) * VS),
+      hz: r4(((PLAN_D - PLAN_C - 8) * 0.5) * VS),
       boundsVoxels: Object.freeze({ x0: PLAN_A + 4, x1: PLAN_B - 4, z0: PLAN_C + 4, z1: PLAN_D - 4 }),
     }),
     Object.freeze({
       id: 'chart_drafting_rope_loft',
       name: '二层航海图测绘与深井绳索器械阁',
+      floorId: 1,
       story: 2,
       floorY: STORY1_M,
       ceilingY: (PLATE - FLOOR_1 - 3) * VS,
+      x: 0,
+      z: 0,
+      hx: r4(((PLAN_B - PLAN_A - 8) * 0.5) * VS),
+      hz: r4(((PLAN_D - PLAN_C - 8) * 0.5) * VS),
       boundsVoxels: Object.freeze({ x0: PLAN_A + 4, x1: PLAN_B - 4, z0: PLAN_C + 4, z1: PLAN_D - 4 }),
     }),
   ]),
@@ -1117,7 +1128,7 @@ export const kineticParts = Object.freeze([
   Object.freeze({ node: FRONT_DOOR_NODE, mode: 'actuator', travel: 'rotate', axis: Object.freeze([0, 1, 0]), pivot: Object.freeze([-0.75, 0.9375, 3.125]), amplitude: 0.45, speed: 0.75 }),
 ]);
 
-const _S2W6_FLOORS = Object.freeze([0, 1]);
+const _S2W6_FLOORS = Object.freeze([0, STORY1_M]);
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.7376,11.3625,10.05],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.1147,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-1.8126,0,0],"yaw":0,"sizeM":[0.93,3.45,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-2.1147,0,0],"yaw":0,"sizeM":[0.93,3.45,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.25,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_guard_chamber","floorId":0,"kind":"hall","x":-1.8126,"z":0,"hx":1.9637,"hz":3.515,"floorY":0,"ceiling":3.1},{"roomId":"f0_watch_alcove","floorId":0,"kind":"storage","x":2.0037,"z":0,"hx":1.7726,"hz":3.515,"floorY":0,"ceiling":3.1},{"roomId":"f1_upper_landing","floorId":1,"kind":"storage","x":-1.8126,"z":0,"hx":1.9637,"hz":3.515,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_lookout_bay","floorId":1,"kind":"bedroom","x":2.0037,"z":0,"hx":1.7726,"hz":3.515,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_guard_chamber","to":"f0_watch_alcove","points":[[-0.8307,0,0],[1.1174,0,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_upper_landing","to":"f1_lookout_bay","points":[[-0.8307,3.25,0],[1.1174,3.25,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_guard_chamber","to":"f1_upper_landing"}],"targets":[{"id":"target_f0_guard_chamber","kind":"room","at":[-1.8126,0,0]},{"id":"target_f0_watch_alcove","kind":"room","at":[2.0037,0,0]},{"id":"target_f1_upper_landing","kind":"room","at":[-1.8126,3.25,0]},{"id":"target_f1_lookout_bay","kind":"room","at":[2.0037,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_guard_chamber"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.25,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_guard_chamber","floorId":0,"kind":"hall","x":-2.1147,"z":0,"hx":1.6616,"hz":3.515,"floorY":0,"ceiling":3.1},{"roomId":"f0_watch_alcove","floorId":0,"kind":"storage","x":1.7016,"z":0,"hx":2.0748,"hz":3.515,"floorY":0,"ceiling":3.1},{"roomId":"f1_upper_landing","floorId":1,"kind":"storage","x":-2.1147,"z":0,"hx":1.6616,"hz":3.515,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_lookout_bay","floorId":1,"kind":"bedroom","x":1.7016,"z":0,"hx":2.0748,"hz":3.515,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_guard_chamber","to":"f0_watch_alcove","points":[[-1.2839,0,0],[0.6642,0,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_upper_landing","to":"f1_lookout_bay","points":[[-1.2839,3.25,0],[0.6642,3.25,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_guard_chamber","to":"f1_upper_landing"}],"targets":[{"id":"target_f0_guard_chamber","kind":"room","at":[-2.1147,0,0]},{"id":"target_f0_watch_alcove","kind":"room","at":[1.7016,0,0]},{"id":"target_f1_upper_landing","kind":"room","at":[-2.1147,3.25,0]},{"id":"target_f1_lookout_bay","kind":"room","at":[1.7016,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_guard_chamber"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export function build(...args) {

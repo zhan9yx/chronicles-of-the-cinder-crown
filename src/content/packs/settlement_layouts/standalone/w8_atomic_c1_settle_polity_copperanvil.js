@@ -9,6 +9,7 @@
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const ITEM_ID = 'c1_settle_polity_copperanvil';
 export const entryId = ITEM_ID;
@@ -165,28 +166,21 @@ function buildGrid() {
 }
 
 export function build(idOrOpts = {}, maybeOpts) {
+  const resolvedId = typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : ITEM_ID;
   const opts = (typeof idOrOpts === 'string' ? maybeOpts : idOrOpts) || {};
   const lodLevel = Math.max(0, Number(opts.lodLevel ?? opts.lod ?? 0) || 0);
   const g = buildGrid();
-  opts.inspectGrid?.(g, 'root');
-  const meshed = g.meshWithBakedAO({ lodStep: lodLevel >= 1 ? 2 : 1 });
-  const stats = {
-    ...meshed.stats,
-    vertexCount: meshed.stats?.vertexCount ?? 0,
-    solidVoxels: meshed.stats?.solidVoxels ?? g.countSolid(),
-    voxelSizeMeters: meshed.stats?.voxelSizeMeters ?? (BASE_VOXEL_SIZE * (lodLevel >= 1 ? 2 : 1)),
-    drawCalls: meshed.stats?.drawCalls ?? Math.max(1, meshed.buffers?.length ?? 1),
-    distinctColorCount: meshed.stats?.distinctColorCount ?? 0,
-  };
-  return {
-    ...meshed,
-    id: ITEM_ID,
+  const h = finish(resolvedId, g, { ...opts, lodLevel, lod: lodLevel }, {
+    id: resolvedId,
     entryId: ITEM_ID,
-    stats,
+    spec,
     atomicSpec,
     interactionSockets,
     materialKeys: g.materialKeys,
-  };
+    groundOffsetY: 0,
+  });
+  h.buffers = h.object3D.buffers;
+  return h;
 }
 
 export function buildVisual(idOrOpts = {}, maybeOpts) {
