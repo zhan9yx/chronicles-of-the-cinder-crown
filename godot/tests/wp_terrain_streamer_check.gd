@@ -224,7 +224,7 @@ func _phase_0_init_determinism_and_masks() -> void:
 	root.remove_child(s_other)
 	s_other.free()
 
-	# 4. Verify all 5 distinct seed-driven biomes + alpine backdrop (+190..+260m) + coastal sea level
+	# 4. Verify all 8 distinct seed-driven biomes + alpine backdrop (+190..+260m) + coastal sea level
 	var found_biomes: Dictionary = {}
 	for gx: int in range(-2200, 2201, 140):
 		for gz: int in range(-2200, 201, 140):
@@ -233,7 +233,16 @@ func _phase_0_init_determinism_and_masks() -> void:
 			var bcn: String = str(info.get("biome_name_cn", ""))
 			if not bid.is_empty() and not bcn.is_empty():
 				found_biomes[bid] = bcn
-	for req_biome: String in ["emerald_meadow", "pine_highland", "redsand_ridge", "river_gorge", "coastal_cliffs"]:
+	for req_biome: String in [
+		"coastal_bay",
+		"wildflower_meadow",
+		"whispering_forest",
+		"terracotta_canyon",
+		"highland_steppe",
+		"basalt_gorge",
+		"alpine_snowpeak",
+		"marsh_fen",
+	]:
 		_check(found_biomes.has(req_biome), "World generates distinct biome %s (found=%s)" % [req_biome, str(found_biomes.keys())])
 
 	# Verify dramatic northern mountain backdrop ridge behind Citadel (+190m..+260m)

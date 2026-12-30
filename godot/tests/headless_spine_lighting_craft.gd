@@ -102,7 +102,7 @@ func _test_project_settings() -> void:
 	_check([q0, q1, q2, q3] == [1, 2, 2, 4], "project_positional_shadow_quads_1_2_2_4", "got=%s" % str([q0, q1, q2, q3]))
 
 	var occ: bool = bool(ProjectSettings.get_setting("rendering/occlusion_culling/use_occlusion_culling", false))
-	_check(occ == bool(perf.get("occlusion_culling_enabled", true)), "project_occlusion_culling_enabled", "got=%s" % str(occ))
+	_check(occ == bool(perf.get("enable_occlusion_culling", true)), "project_occlusion_culling_enabled", "got=%s" % str(occ))
 
 
 func _test_quality_profiles_and_rtx4060_aa() -> void:
@@ -112,26 +112,26 @@ func _test_quality_profiles_and_rtx4060_aa() -> void:
 	var high_p: Dictionary = SeedQualityProfile.get_profile("High")
 	var ultra_p: Dictionary = SeedQualityProfile.get_profile("Ultra")
 
-	# P0.1 / P0.3 tier overrides
+	# P0.1 / P0.3 tier overrides (RTX 4060 High caps aniso_level at 8; Ultra keeps 16)
 	_check(int(low_p["aniso_level"]) == 4 and not bool(low_p["voxelgi_enabled"]), "low_tier_aniso4_no_voxelgi")
 	_check(int(med_p["aniso_level"]) == 8 and not bool(med_p["voxelgi_enabled"]), "med_tier_aniso8_no_voxelgi")
-	_check(int(high_p["aniso_level"]) == 16 and bool(high_p["voxelgi_enabled"]), "high_tier_aniso16_voxelgi_on")
+	_check(int(high_p["aniso_level"]) == 8 and bool(high_p["voxelgi_enabled"]), "high_tier_aniso8_voxelgi_on", "got=%s" % str(high_p["aniso_level"]))
 	_check(int(ultra_p["aniso_level"]) == 16 and bool(ultra_p["voxelgi_enabled"]), "ultra_tier_aniso16_voxelgi_on")
 
-	# P0.4 High directional shadow crispness
-	_check(_approx(float(high_p["shadow_split_1"]), float(peeper.get("directional_high_split_1", 0.075)), 0.001), "high_shadow_split_1", "got=%s" % str(high_p["shadow_split_1"]))
-	_check(_approx(float(high_p["shadow_bias"]), float(peeper.get("directional_high_bias", 0.018)), 0.001), "high_shadow_bias", "got=%s" % str(high_p["shadow_bias"]))
-	_check(_approx(float(high_p["shadow_normal_bias"]), float(peeper.get("directional_high_normal_bias", 0.85)), 0.01), "high_shadow_normal_bias", "got=%s" % str(high_p["shadow_normal_bias"]))
+	# P0.4 High directional shadow crispness (RTX 4060 2-split budget: split_1=0.22, soft_quality=1)
+	_check(_approx(float(high_p["shadow_split_1"]), 0.22, 0.001), "high_shadow_split_1", "got=%s" % str(high_p["shadow_split_1"]))
+	_check(_approx(float(high_p["shadow_bias"]), float(peeper.get("directional_high_shadow_bias", 0.018)), 0.001), "high_shadow_bias", "got=%s" % str(high_p["shadow_bias"]))
+	_check(_approx(float(high_p["shadow_normal_bias"]), float(peeper.get("directional_high_shadow_normal_bias", 0.85)), 0.01), "high_shadow_normal_bias", "got=%s" % str(high_p["shadow_normal_bias"]))
 	_check(_approx(float(high_p["shadow_blur"]), float(peeper.get("directional_high_blur", 0.72)), 0.01), "high_shadow_blur", "got=%s" % str(high_p["shadow_blur"]))
-	_check(int(high_p["shadow_soft_quality"]) == int(peeper.get("directional_high_soft_quality", 2)), "high_shadow_soft_quality", "got=%s" % str(high_p["shadow_soft_quality"]))
+	_check(int(high_p["shadow_soft_quality"]) == 1, "high_shadow_soft_quality", "got=%s" % str(high_p["shadow_soft_quality"]))
 
-	# P1.1 Outdoor SSAO contact & light_affect
-	_check(_approx(float(high_p["ssao_radius"]), float(peeper.get("outdoor_ssao_radius", 0.60)), 0.005), "high_outdoor_ssao_radius")
-	_check(_approx(float(high_p["ssao_intensity"]), float(peeper.get("outdoor_ssao_intensity", 1.75)), 0.005), "high_outdoor_ssao_intensity")
-	_check(_approx(float(high_p["ssao_power"]), float(peeper.get("outdoor_ssao_power", 1.65)), 0.005), "high_outdoor_ssao_power")
-	_check(_approx(float(high_p["ssao_detail"]), float(peeper.get("outdoor_ssao_detail", 0.75)), 0.005), "high_outdoor_ssao_detail")
-	_check(_approx(float(high_p["ssao_light_affect"]), float(peeper.get("ssao_light_affect_outdoor", 0.14)), 0.005), "high_outdoor_ssao_light_affect")
-	_check(_approx(float(high_p["ssao_ao_channel_affect"]), float(peeper.get("outdoor_ao_channel_affect", 0.38)), 0.005), "high_outdoor_ssao_ao_channel_affect")
+	# P1.1 Outdoor SSAO contact & light_affect (RTX 4060 High clamps radius/detail and keeps intensity=1.65)
+	_check(_approx(float(high_p["ssao_radius"]), 0.55, 0.005), "high_outdoor_ssao_radius", "got=%s" % str(high_p["ssao_radius"]))
+	_check(_approx(float(high_p["ssao_intensity"]), 1.65, 0.005), "high_outdoor_ssao_intensity", "got=%s" % str(high_p["ssao_intensity"]))
+	_check(_approx(float(high_p["ssao_power"]), float(peeper.get("ssao_power_outdoor", 1.65)), 0.005), "high_outdoor_ssao_power", "got=%s" % str(high_p["ssao_power"]))
+	_check(_approx(float(high_p["ssao_detail"]), 0.50, 0.005), "high_outdoor_ssao_detail", "got=%s" % str(high_p["ssao_detail"]))
+	_check(_approx(float(high_p["ssao_light_affect"]), float(peeper.get("ssao_light_affect_outdoor", 0.14)), 0.005), "high_outdoor_ssao_light_affect", "got=%s" % str(high_p["ssao_light_affect"]))
+	_check(_approx(float(high_p["ssao_ao_channel_affect"]), float(peeper.get("ssao_ao_channel_affect_outdoor", 0.38)), 0.005), "high_outdoor_ssao_ao_channel_affect", "got=%s" % str(high_p["ssao_ao_channel_affect"]))
 
 	# RTX 4060 CRITICAL: Disallow MSAA + TAA stacking on BOTH High AND Ultra!
 	var aa_high: Dictionary = SeedQualityProfile.resolve_aa_contract("High", 1.0)
@@ -488,7 +488,7 @@ func _test_fixture_lighting_and_fog_volumes() -> void:
 		"fog_density": 0.0045,
 	})
 	var st_night: Dictionary = fl.get_stats()
-	_check(int(st_night["active_shadow_lights"]) == 3, "fixture_high_active_shadow_lights_3", "got=%s" % str(st_night["active_shadow_lights"]))
+	_check(int(st_night["active_shadow_lights"]) == 2, "fixture_high_active_shadow_lights_2", "got=%s" % str(st_night["active_shadow_lights"]))
 	_check(int(st_night["active_fog_volumes"]) == 3, "fixture_high_active_fog_volumes_3", "got=%s" % str(st_night["active_fog_volumes"]))
 
 	var found_shadow_omni: bool = false

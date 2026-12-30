@@ -1077,13 +1077,71 @@ function positiveInteger(value, label, fallback) {
   return value;
 }
 
-function listRegistryImmediateSources() {
+const WAVE_EXPANSION_CATALOG_PATH = path.join(
+  REPO_ROOT,
+  'godot',
+  'data',
+  'wave_expansion_biome_catalog_v1.json',
+);
+
+function loadExpansionScope() {
+  const expansion = readJson(WAVE_EXPANSION_CATALOG_PATH, null);
+  const packIds = new Set(
+    expansion?.packs && typeof expansion.packs === 'object' && !Array.isArray(expansion.packs)
+      ? Object.keys(expansion.packs)
+      : [],
+  );
+  const assetIds = new Set(
+    expansion?.assets && typeof expansion.assets === 'object' && !Array.isArray(expansion.assets)
+      ? Object.keys(expansion.assets)
+      : [],
+  );
+  return { packIds, assetIds };
+}
+
+function filterOutExpansionAssets(registry, expansionAssetIds) {
+  if (!expansionAssetIds?.size || !Array.isArray(registry?.entries)) return registry;
+  const entries = registry.entries.filter(row => !expansionAssetIds.has(row.id));
+  if (entries.length === registry.entries.length) return registry;
+  const packIds = new Set();
+  const categoryCountsRaw = {};
+  for (const entry of entries) {
+    packIds.add(entry.packId);
+    categoryCountsRaw[entry.category] = (categoryCountsRaw[entry.category] || 0) + 1;
+  }
+  const categories = Object.keys(categoryCountsRaw).sort(asciiCompare);
+  const categoryCounts = {};
+  for (const cat of categories) {
+    categoryCounts[cat] = categoryCountsRaw[cat];
+  }
+  return {
+    schemaVersion: registry.schemaVersion,
+    packCount: packIds.size,
+    totalEntries: entries.length,
+    categoryCount: categories.length,
+    categories,
+    categoryCounts,
+    contentSha256: sha256Hex(JSON.stringify(entries)),
+    entries,
+  };
+}
+
+async function buildBaselineCatalogRegistry(expansionScope = loadExpansionScope()) {
+  const live = await buildFullCatalogRegistry();
+  return filterOutExpansionAssets(live, expansionScope.assetIds);
+}
+
+function listRegistryImmediateSources(expansionScope = loadExpansionScope(), registryPackIds = null) {
+  const expansionPackIds = expansionScope.packIds;
   return [
     path.join(REPO_ROOT, 'src/content/packs/manifest.json'),
     path.join(REPO_ROOT, 'data/asset_standards/asset_id_aliases.v1.json'),
     LANDFORM_CATALOG_PATH,
     QUALITY_FINDINGS_PATH,
-    ...Array.from(loadPackRecords().values(), pack => path.resolve(REPO_ROOT, 'src/content/packs', pack.modulePath)),
+    WAVE_EXPANSION_CATALOG_PATH,
+    ...Array.from(loadPackRecords().values())
+      .filter(pack => !expansionPackIds.has(pack.packId) || Boolean(registryPackIds?.has(pack.packId)))
+      .map(pack => path.resolve(REPO_ROOT, 'src/content/packs', pack.modulePath)),
   ];
 }
 
@@ -1103,15 +1161,27 @@ function computeRegistrySourcesDigest(files) {
   return hash.digest('hex');
 }
 
-function tryLoadRegistry(registryVerification = null) {
+function tryLoadRegistry(registryVerification = null, expansionScope = loadExpansionScope()) {
   const registryStat = fs.statSync(DEFAULT_REGISTRY_PATH, { throwIfNoEntry: false });
   if (!registryStat) return null;
-  const immediateSources = listRegistryImmediateSources();
+  const registry = readJson(DEFAULT_REGISTRY_PATH, null);
+  if (!registry ||
+      registry.schemaVersion !== 1 ||
+      !Array.isArray(registry.entries) ||
+      registry.totalEntries !== registry.entries.length ||
+      !registry.entries.every(row => row.worldBakeRoute) ||
+      registry.contentSha256 !== sha256Hex(JSON.stringify(registry.entries))) {
+    return null;
+  }
+  if (expansionScope.assetIds.size > 0 &&
+      registry.entries.some(row => expansionScope.assetIds.has(row.id))) {
+    return null;
+  }
+  const registryPackIds = new Set(registry.entries.map(row => row.packId));
+  const immediateSources = listRegistryImmediateSources(expansionScope, registryPackIds);
   const mtimeFresh = !immediateSources.some(
     file => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs > registryStat.mtimeMs,
   );
-  const registry = readJson(DEFAULT_REGISTRY_PATH, null);
-  if (!registry?.entries?.every(row => row.worldBakeRoute)) return null;
   if (mtimeFresh) return registry;
   if (registryVerification &&
       registryVerification.registrySha256 === registry.contentSha256 &&
@@ -1142,7 +1212,8 @@ function makeBakeTargets(registry, recipes, tags, findings) {
 /** Discovers real world geometry from the complete descriptor and recipe catalog. */
 export async function discoverFullCatalogTargets({ categories = null, limit = null, registry } = {}) {
   const categoryList = normalizeCategoriesOption(categories);
-  const catalog = registry ?? tryLoadRegistry() ?? await buildFullCatalogRegistry();
+  const expansionScope = loadExpansionScope();
+  const catalog = registry ?? tryLoadRegistry(null, expansionScope) ?? await buildBaselineCatalogRegistry(expansionScope);
   const targets = makeBakeTargets(catalog, readLandformRecipes(), new Map(), readQualityFindings());
   return targets.filter(target => target.route === WORLD_GLB_ROUTE &&
     (!categoryList || categoryList.includes(target.category))).slice(0, limit ?? targets.length);
@@ -1438,15 +1509,19 @@ async function runCatalogBake(options) {
   const bundle = options.bundle ?? (options.all || options.bakeAll || options.changed || missingMode ? 'all' : 'custom_ids');
   const resPrefix = deriveResPrefix(outDir, options.resPrefix);
   const loadedCacheState = loadBakeCacheState(outDir);
-  let registry = options.registry ?? tryLoadRegistry(loadedCacheState.registryVerification);
+  const expansionScope = loadExpansionScope();
+  let registry = options.registry ?? tryLoadRegistry(loadedCacheState.registryVerification, expansionScope);
   let registryVerification = loadedCacheState.registryVerification;
   if (!registry) {
-    registry = await buildFullCatalogRegistry();
+    registry = await buildBaselineCatalogRegistry(expansionScope);
     const diskReg = readJson(DEFAULT_REGISTRY_PATH, null);
     if (diskReg?.contentSha256 === registry.contentSha256) {
+      const registryPackIds = new Set(registry.entries.map(row => row.packId));
       registryVerification = {
         registrySha256: registry.contentSha256,
-        immediateSourcesDigest: computeRegistrySourcesDigest(listRegistryImmediateSources()),
+        immediateSourcesDigest: computeRegistrySourcesDigest(
+          listRegistryImmediateSources(expansionScope, registryPackIds),
+        ),
       };
     }
   }
