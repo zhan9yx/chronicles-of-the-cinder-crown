@@ -22,6 +22,14 @@ pub const WATER_LATENT_VAPORIZATION_J_PER_MG: f64 = 2.26;
 pub const WATER_LATENT_FUSION_J_PER_MG: f64 = 0.334;
 /// Nominal surface water mass corresponding to `moisture_01 == 1.0` (mg).
 pub const CELL_WATER_CAPACITY_MG: f32 = 50_000.0;
+/// Bounded default active frontier cell budget for deterministic cellular propagation.
+pub const DEFAULT_MAX_ACTIVE_FRONTIER_CELLS: usize = 64;
+/// Normalized rain intensity threshold above which rain actively douses open flames.
+pub const RAIN_DOUSE_INTENSITY_THRESHOLD_01: f32 = 0.2;
+/// Rain rate (m/s) corresponding to normalized `rain_intensity_01 == 1.0`.
+pub const RAIN_INTENSITY_FULL_RATE_M_S: f32 = 0.025;
+/// Ice thickness (m) corresponding to full normalized surface `frost_01 == 1.0`.
+pub const FROST_FULL_ICE_THICKNESS_M: f32 = 0.05;
 
 /// Authoritative M2 surface cell state for real chemistry, phase change,
 /// oil-on-water combustion, electrical conduction, and corrosion.
@@ -92,6 +100,47 @@ impl SurfaceCellState {
         self.oil_film_mg > 0.0
     }
 
+    /// Normalized surface frost/ice coverage in `[0.0, 1.0]` derived from `ice_thickness_m`.
+    pub fn frost_01(&self) -> f32 {
+        if !self.ice_thickness_m.is_finite() || self.ice_thickness_m <= 0.0 {
+            return 0.0;
+        }
+        (self.ice_thickness_m / FROST_FULL_ICE_THICKNESS_M).clamp(0.0, 1.0)
+    }
+
+    /// True if surface moisture meets the conductive/wetting threshold (`>= 0.25`).
+    pub fn is_wet(&self) -> bool {
+        self.moisture_01.is_finite() && self.moisture_01 >= 0.25
+    }
+
+    /// True if this cell carries an active electrical discharge potential (`> 1.0 V`).
+    pub fn is_electrified(&self) -> bool {
+        self.charge_v.is_finite() && self.charge_v > 1.0
+    }
+
+    /// True if this cell is actively sustaining solid combustion or floating hydrocarbon oil flame.
+    pub fn is_burning(&self, spec: &MaterialSpec) -> bool {
+        let solid_burn = !spec.is_hydrocarbon_oil
+            && spec.flammability_01 > 0.05
+            && spec.burn_rate_mg_s > 0.0
+            && self.fuel_mg > 0.0
+            && self.oxygen_01 > 0.08
+            && self.moisture_01 < 0.35
+            && self.ice_thickness_m <= 0.0
+            && self.temp_c >= spec.ignition_temp_c;
+        let oil_burn = (self.oil_film_mg > 0.0 || (spec.is_hydrocarbon_oil && self.fuel_mg > 0.0))
+            && self.oxygen_01 > 0.08
+            && self.temp_c >= 180.0;
+        solid_burn || oil_burn
+    }
+
+    /// Ambient-relative temperature differential `ΔT = temp_c - ambient_temp_c` (deg C).
+    pub fn delta_t_c(&self, ambient_temp_c: f32) -> f32 {
+        let t = sanitize_clamp(self.temp_c, MIN_TEMP_C, MAX_TEMP_C, 20.0);
+        let amb = sanitize_clamp(ambient_temp_c, MIN_TEMP_C, MAX_TEMP_C, 20.0);
+        t - amb
+    }
+
     /// Effective normalized electrical conductivity considering surface moisture and ice.
     pub fn effective_electrical_conductivity(&self, spec: &MaterialSpec) -> f32 {
         let base = spec.electrical_conductivity.clamp(0.0, 1.0);
@@ -156,6 +205,34 @@ impl WeatherInput {
         let sq = w[0] * w[0] + w[1] * w[1] + w[2] * w[2];
         sq.sqrt()
     }
+
+    /// Construct a sanitized weather boundary from normalized `rain_intensity_01` in `[0.0, 1.0]`.
+    pub fn from_rain_intensity_01(
+        ambient_temp_c: f32,
+        wind: [f32; 3],
+        rain_intensity_01: f32,
+        humidity_01: f32,
+    ) -> Self {
+        let intensity = sanitize_clamp(rain_intensity_01, 0.0, 1.0, 0.0);
+        Self {
+            ambient_temp_c,
+            wind,
+            rain_rate_m_s: intensity * RAIN_INTENSITY_FULL_RATE_M_S,
+            humidity_01,
+        }
+        .sanitized()
+    }
+
+    /// Normalized rain intensity in `[0.0, 1.0]`.
+    pub fn rain_intensity_01(&self) -> f32 {
+        let r = self.sanitized().rain_rate_m_s;
+        (r / RAIN_INTENSITY_FULL_RATE_M_S).clamp(0.0, 1.0)
+    }
+
+    /// True if normalized rain intensity exceeds the flame-dousing threshold (`> 0.2`).
+    pub fn is_dousing_rain(&self) -> bool {
+        self.rain_intensity_01() > RAIN_DOUSE_INTENSITY_THRESHOLD_01
+    }
 }
 
 /// Cumulative energy and mass accounting ledger for chemistry steps.
@@ -212,5 +289,39 @@ fn sanitize_clamp(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
         value.clamp(min, max)
     } else {
         fallback.clamp(min, max)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::material::MaterialRegistry;
+
+    #[test]
+    fn surface_state_helpers_report_frost_wet_burn_and_rain_intensity() {
+        let reg = MaterialRegistry::builtin_32();
+        let grass = reg.resolve("grass").expect("grass");
+        let stone = reg.resolve("stone").expect("stone");
+
+        let mut burning = SurfaceCellState::new(1, grass.id, 360.0, 1000.0);
+        assert!(burning.is_burning(grass));
+        assert!(!burning.is_wet());
+        assert_eq!(burning.frost_01(), 0.0);
+        assert!((burning.delta_t_c(10.0) - 350.0).abs() < 1e-4);
+
+        burning.moisture_01 = 0.6;
+        assert!(burning.is_wet());
+        assert!(!burning.is_burning(grass));
+
+        let mut iced = SurfaceCellState::new(2, stone.id, -8.0, 0.0);
+        iced.ice_thickness_m = 0.04;
+        assert!(iced.is_frozen());
+        assert!((iced.frost_01() - 0.8).abs() < 1e-4);
+
+        let dry_wx = WeatherInput::from_rain_intensity_01(18.0, [0.0; 3], 0.15, 0.5);
+        assert!(!dry_wx.is_dousing_rain());
+        let wet_wx = WeatherInput::from_rain_intensity_01(14.0, [0.0; 3], 0.65, 0.9);
+        assert!(wet_wx.is_dousing_rain());
+        assert!((wet_wx.rain_intensity_01() - 0.65).abs() < 1e-4);
     }
 }
