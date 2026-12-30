@@ -31,6 +31,84 @@ const ELDER_STROLL_RADIUS_M := 4.5
 
 const WET_WEATHERS := ["rain", "storm", "heavy_rain", "ash_storm", "snow", "blizzard"]
 
+## Semantic schedule rhythm profiles across all 5 capitals & wilderness towns
+## (neutral semantic IDs only; zero provisional display names).
+const SETTLEMENT_SCHEDULE_PROFILES := {
+	"freeport": {
+		"tier": "capital", "dawn_shift_h": 0.0, "market_weight": 1.30,
+		"craft_weight": 1.05, "tavern_weight": 1.25, "watch_weight": 1.05,
+		"lantern_plaza_active": true,
+	},
+	"morningstar": {
+		"tier": "capital", "dawn_shift_h": -0.25, "market_weight": 1.15,
+		"craft_weight": 1.00, "tavern_weight": 1.05, "watch_weight": 1.25,
+		"lantern_plaza_active": true,
+	},
+	"emerald_bough": {
+		"tier": "capital", "dawn_shift_h": -0.15, "market_weight": 0.95,
+		"craft_weight": 1.20, "tavern_weight": 1.10, "watch_weight": 1.00,
+		"lantern_plaza_active": true,
+	},
+	"copperanvil": {
+		"tier": "capital", "dawn_shift_h": -0.45, "market_weight": 1.00,
+		"craft_weight": 1.45, "tavern_weight": 1.20, "watch_weight": 1.15,
+		"lantern_plaza_active": true,
+	},
+	"ironthorn": {
+		"tier": "capital", "dawn_shift_h": -0.35, "market_weight": 0.85,
+		"craft_weight": 1.25, "tavern_weight": 1.15, "watch_weight": 1.45,
+		"lantern_plaza_active": true,
+	},
+	"steppe_nomad": {
+		"tier": "wilderness_town", "dawn_shift_h": -0.50, "market_weight": 1.10,
+		"craft_weight": 1.00, "tavern_weight": 1.15, "watch_weight": 1.10,
+		"lantern_plaza_active": true,
+	},
+	"mistfen": {
+		"tier": "wilderness_town", "dawn_shift_h": 0.25, "market_weight": 0.90,
+		"craft_weight": 1.15, "tavern_weight": 1.25, "watch_weight": 1.05,
+		"lantern_plaza_active": true,
+	},
+	"village": {
+		"tier": "wilderness_town", "dawn_shift_h": -0.30, "market_weight": 1.00,
+		"craft_weight": 1.10, "tavern_weight": 1.15, "watch_weight": 0.85,
+		"lantern_plaza_active": true,
+	},
+	"frontier_outpost": {
+		"tier": "wilderness_town", "dawn_shift_h": -0.40, "market_weight": 0.75,
+		"craft_weight": 1.10, "tavern_weight": 1.00, "watch_weight": 1.50,
+		"lantern_plaza_active": true,
+	},
+}
+
+
+static func resolve_settlement_schedule_profile(settlement_id: String) -> Dictionary:
+	var clean: String = settlement_id.strip_edges().to_lower()
+	if SETTLEMENT_SCHEDULE_PROFILES.has(clean):
+		var prof: Dictionary = (SETTLEMENT_SCHEDULE_PROFILES[clean] as Dictionary).duplicate()
+		prof["settlement_id"] = clean
+		return prof
+	var fb: Dictionary = (SETTLEMENT_SCHEDULE_PROFILES["freeport"] as Dictionary).duplicate()
+	fb["settlement_id"] = "freeport" if clean.is_empty() else clean
+	return fb
+
+
+static func day_sub_phase_at(hour: float) -> String:
+	var h := fposmod(hour, 24.0)
+	if h >= DAWN_START_H and h < DAYTIME_START_H:
+		return "early_dawn_setup"
+	if h >= DAYTIME_START_H and h < 10.25:
+		return "morning_market_rush"
+	if h >= 10.25 and h < 14.5:
+		return "midday_bustle"
+	if h >= 14.5 and h < DUSK_START_H:
+		return "afternoon_craft_cycle"
+	if h >= DUSK_START_H and h < NIGHT_START_H - 0.5:
+		return "dusk_lantern_gather"
+	if h >= NIGHT_START_H - 0.5 and h < NIGHT_START_H + 0.6:
+		return "late_evening_retreat"
+	return "deep_night_watch"
+
 
 static func local_hour(world_hours: float, offset_h: float) -> float:
 	return fposmod(world_hours + offset_h, 24.0)
@@ -207,19 +285,39 @@ static func living_activity_at(
 				RoleKind.GUARD: return "shift_rotation"
 				RoleKind.CHILD: return "morning_errand"
 				RoleKind.ELDER: return "morning_stroll"
-				RoleKind.TRAVELER: return "gate_inn_transit"
-				_: return "morning_commute"
+				RoleKind.TRAVELER:
+					return "morning_delivery" if posmod(resident_index, 2) == 0 else "gate_inn_transit"
+				_:
+					return "morning_delivery" if posmod(resident_index, 4) == 0 else "morning_commute"
 		DayPeriod.DAYTIME:
+			var local_h_mod := fposmod(local_h, 24.0)
 			match role_kind:
-				RoleKind.MERCHANT: return "tend_market_stall"
-				RoleKind.ARTISAN: return "work_station"
+				RoleKind.MERCHANT:
+					if local_h_mod < 8.75:
+						return "open_market_stall"
+					return "tend_market_stall"
+				RoleKind.ARTISAN:
+					if local_h_mod >= 14.5 and posmod(resident_index, 2) == 1:
+						return "artisan_craft_cycle"
+					return "work_station"
 				RoleKind.GUARD: return "patrol_street"
 				RoleKind.CHILD: return "child_play_chase"
 				RoleKind.ELDER:
 					return "elder_plaza_rest" if posmod(resident_index, 2) == 0 else "elder_stroll"
-				RoleKind.TRAVELER: return "gate_inn_transit"
+				RoleKind.TRAVELER:
+					if local_h_mod < 10.25 and posmod(resident_index, 2) == 0:
+						return "morning_delivery"
+					return "gate_inn_transit"
 				RoleKind.TAVERN_PATRON: return "tavern_hearth"
-				_: return "market_social" if posmod(resident_index, 3) == 0 else "daily_work"
+				_:
+					if local_h_mod < 10.25 and posmod(resident_index, 5) == 0:
+						return "morning_delivery"
+					var civ_mod := posmod(resident_index, 4)
+					if civ_mod == 0:
+						return "market_cluster_browse"
+					if civ_mod == 1:
+						return "market_social"
+					return "daily_work"
 		DayPeriod.DUSK:
 			if role_kind == RoleKind.GUARD:
 				return "evening_lantern_patrol"
@@ -355,6 +453,7 @@ static func resolve_scheduled_action(
 	var slot: int = int(floor(local_h * 6.0)) + maxi(0, resident_index)
 	var activity: String = activity_hint if not activity_hint.is_empty() else living_activity_at(role_kind, resident_index, local_h, is_wet, disturb)
 	var period_name: String = day_period_name(local_h)
+	var sub_phase_name: String = day_sub_phase_at(local_h)
 
 	var action: String = "idle"
 	var upper_action: String = ""
@@ -474,6 +573,24 @@ static func resolve_scheduled_action(
 			if is_wet:
 				upper_action = "cower_rain"
 				upper_weight = 0.78
+		elif activity == "morning_delivery":
+			action = "walk"
+			upper_action = "carry_crate"
+			upper_weight = 0.88
+			gait = "delivery_walk"
+			blend_s = 0.16
+		elif activity == "market_cluster_browse":
+			var browse_pool := ["talk_gesture", "inspect_clue", "nod_agree", "point_direction"]
+			action = browse_pool[posmod(slot, browse_pool.size())]
+			gait = "market_cluster"
+			blend_s = 0.18
+			if near_player and not is_wet:
+				upper_action = "wave_greet"
+				upper_weight = 0.78
+		elif activity == "artisan_craft_cycle":
+			action = _resolve_work_action(prof, slot)
+			gait = "artisan_cycle"
+			blend_s = 0.16
 		elif is_guard_role and (activity == "patrol_street" or activity == "rain_patrol"):
 			action = "walk" if posmod(slot, 3) != 0 else _resolve_work_action(prof, slot)
 			upper_action = "guard"
@@ -549,6 +666,7 @@ static func resolve_scheduled_action(
 		"gait": gait,
 		"activity": activity,
 		"day_period": period_name,
+		"sub_phase": sub_phase_name,
 		"cloak_hood_drawn": cloak_hood_drawn,
 		"carrying_lantern": lantern,
 	}
