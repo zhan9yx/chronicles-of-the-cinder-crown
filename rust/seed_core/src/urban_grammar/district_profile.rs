@@ -899,7 +899,6 @@ impl WorldBiomeGrammar {
             | "wildflower_meadow"
             | "dawncrest_alluvial_farmland"
             | "emerald_meadow"
-            | "temperate_woodland"
             | "alluvial"
             | "windward_meadows"
             | "eastmere_lowlands"
@@ -908,6 +907,7 @@ impl WorldBiomeGrammar {
             "ancient_forest"
             | "ancient_dense_pinewood"
             | "whispering_forest"
+            | "temperate_woodland"
             | "emerald_forest"
             | "pine_highland"
             | "forest" => Some(Self::AncientForest),
@@ -1362,8 +1362,8 @@ pub const fn settlement_district_profile(
             115.0,
             185.0,
             RoadGrade::Commercial,
-            4.2,
-            1.4,
+            4.0,
+            1.2,
             2.2,
             0.20,
             palette.wall_grammar_town,
@@ -1384,8 +1384,8 @@ pub const fn settlement_district_profile(
             160.0,
             240.0,
             RoadGrade::Commercial,
-            4.6,
-            1.7,
+            4.4,
+            1.4,
             2.6,
             0.18,
             palette.fortification_wall_grammar,
@@ -1406,8 +1406,8 @@ pub const fn settlement_district_profile(
             240.0,
             520.0,
             profile_for(archetype).road_grade,
-            5.4,
-            2.4,
+            5.1,
+            1.7,
             3.0,
             0.22,
             palette.fortification_wall_grammar,

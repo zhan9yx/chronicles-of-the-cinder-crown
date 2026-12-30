@@ -612,7 +612,7 @@ fn multi_biome_all_tiers_district_grammar_monotonic_scale_and_anti_homogenizatio
         assert!(fort.enclosure_height_m > market.enclosure_height_m);
         assert!(market.enclosure_height_m > village.enclosure_height_m);
 
-        // String resolver parity with direct const lookup.
+        // String resolver parity with direct const lookup + cross-section width invariant.
         for tier in SettlementScaleTier::ALL {
             let resolved = resolve_settlement_district_profile(tier.as_str(), biome.as_str(), "")
                 .expect("resolve profile");
@@ -620,8 +620,20 @@ fn multi_biome_all_tiers_district_grammar_monotonic_scale_and_anti_homogenizatio
             assert_eq!(resolved, direct);
             assert!((0.10..=0.40).contains(&resolved.verge_ratio));
             assert!((1.0..=5.0).contains(&resolved.front_setback_m));
+            assert!(
+                resolved.carriageway_width_m + 2.0 * resolved.sidewalk_width_m
+                    <= resolved.road_width_m + 1e-9,
+                "cross-section overflow for {tier:?}/{biome:?}: {} + 2*{} > {}",
+                resolved.carriageway_width_m,
+                resolved.sidewalk_width_m,
+                resolved.road_width_m
+            );
         }
     }
+    assert_eq!(
+        WorldBiomeGrammar::parse("temperate_woodland"),
+        Some(WorldBiomeGrammar::AncientForest)
+    );
 }
 
 #[test]
@@ -649,8 +661,86 @@ fn market_town_and_fortified_town_layouts_carry_biome_authentic_grammar_and_zero
         assert_eq!(town.layout.rings.len(), 4, "{} rings", town.id);
         assert!(!town.layout.courtyard_greens.is_empty(), "{} green", town.id);
         assert!(town.layout.lanes.len() >= 2, "{} lanes", town.id);
+        assert!(!town.layout.blocks.is_empty(), "{} blocks", town.id);
+        assert!(!town.layout.cottages.is_empty(), "{} cottages", town.id);
+        assert!(!town.layout.stalls.is_empty(), "{} stalls", town.id);
         assert!(!town.layout.enclosures.is_empty(), "{} enclosures", town.id);
         assert_eq!(town.layout.footpaths.len(), town.layout.stalls.len(), "{} footpaths", town.id);
+
+        // Intra-town geometry invariants: zero plot-vs-lane/arterial/square overlap,
+        // zero block-enclosure overlap, and for FortifiedTown zero curtain-wall penetrations
+        // with gate_pos strictly at edge 0 midpoint (never on a vertex).
+        let sq = &town.layout.courtyard_greens[0];
+        let sq_br = sq.half_extent[0].hypot(sq.half_extent[1]);
+        let all_corridors: Vec<&Lane> = town
+            .layout
+            .lanes
+            .iter()
+            .chain(town.layout.arterials.iter())
+            .collect();
+        for p in town
+            .layout
+            .blocks
+            .iter()
+            .chain(&town.layout.cottages)
+            .chain(&town.layout.stalls)
+            .chain(&town.layout.fields)
+        {
+            let pr = p.bounding_radius();
+            let d_sq = dist(p.position, sq.center);
+            assert!(
+                d_sq >= sq_br + pr,
+                "{} plot {} overlaps central square ({:.2}m < {:.2}m)",
+                town.id,
+                p.id,
+                d_sq,
+                sq_br + pr
+            );
+            for lane in &all_corridors {
+                let d_lane = min_dist_to_polyline(p.position, &lane.points);
+                assert!(
+                    d_lane >= lane.width_m * 0.5 + pr,
+                    "{} plot {} overlaps lane {} ({:.2}m < {:.2}m)",
+                    town.id,
+                    p.id,
+                    lane.id,
+                    d_lane,
+                    lane.width_m * 0.5 + pr
+                );
+            }
+        }
+
+        // Verify zero overlap between adjacent compound block enclosures (using circumcircle separation).
+        let block_enclosures: Vec<&YardEnclosure> = town
+            .layout
+            .enclosures
+            .iter()
+            .filter(|e| e.kind != "fortified_curtain_wall")
+            .collect();
+        let enc_disc = |e: &YardEnclosure| -> ([f64; 2], f64) {
+            let n = e.vertices.len() as f64;
+            let cx = e.vertices.iter().map(|v| v[0]).sum::<f64>() / n;
+            let cz = e.vertices.iter().map(|v| v[1]).sum::<f64>() / n;
+            let c = [cx, cz];
+            let r_max = e.vertices.iter().map(|&v| dist(c, v)).fold(0.0_f64, f64::max);
+            (c, r_max)
+        };
+        for (ei, a) in block_enclosures.iter().enumerate() {
+            let (ca, ra) = enc_disc(a);
+            for b in &block_enclosures[ei + 1..] {
+                let (cb, rb) = enc_disc(b);
+                let gap = dist(ca, cb);
+                assert!(
+                    gap >= ra + rb + 0.5,
+                    "{} enclosures {} and {} overlap ({:.2}m < {:.2}m)",
+                    town.id,
+                    a.id,
+                    b.id,
+                    gap,
+                    ra + rb + 0.5
+                );
+            }
+        }
 
         match spec.scale_tier {
             SettlementScaleTier::MarketTown => {
@@ -660,14 +750,71 @@ fn market_town_and_fortified_town_layouts_carry_biome_authentic_grammar_and_zero
             SettlementScaleTier::FortifiedTown => {
                 fortified_town_count += 1;
                 assert!(spec.max_building_height_m <= 19.0);
+                let wall = town
+                    .layout
+                    .enclosures
+                    .iter()
+                    .find(|e| e.closed && e.kind == "fortified_curtain_wall")
+                    .unwrap_or_else(|| panic!("{} missing fortified curtain wall", town.id));
+                let gate = wall.gate.as_ref().expect("curtain wall gate");
+                assert_eq!(gate.edge_index, 0);
+                let v0 = wall.vertices[0];
+                let v1 = wall.vertices[1];
+                let edge0_mid = [0.5 * (v0[0] + v1[0]), 0.5 * (v0[1] + v1[1])];
                 assert!(
-                    town.layout
-                        .enclosures
-                        .iter()
-                        .any(|e| e.closed && e.kind == "fortified_curtain_wall" && e.gate.is_some()),
-                    "{} missing fortified curtain wall",
+                    dist(gate.position, edge0_mid) < 1e-6,
+                    "{} curtain wall gate not on edge 0 midpoint: {:?} vs {:?}",
+                    town.id,
+                    gate.position,
+                    edge0_mid
+                );
+                assert!(
+                    dist(gate.position, v0) > 5.0 && dist(gate.position, v1) > 5.0,
+                    "{} curtain wall gate landed on a vertex",
                     town.id
                 );
+                // Inscribed apothem of the curtain wall polygon: every built plot and block enclosure must stay strictly inside.
+                let wall_apothem = dist(town.center(), edge0_mid);
+                for p in town
+                    .layout
+                    .blocks
+                    .iter()
+                    .chain(&town.layout.cottages)
+                    .chain(&town.layout.stalls)
+                {
+                    let outer = dist(town.center(), p.position) + p.bounding_radius();
+                    assert!(
+                        outer <= wall_apothem - 0.5,
+                        "{} plot {} penetrates curtain wall ({:.2}m > apothem {:.2}m)",
+                        town.id,
+                        p.id,
+                        outer,
+                        wall_apothem
+                    );
+                }
+                for enc in &block_enclosures {
+                    for &v in &enc.vertices {
+                        assert!(
+                            dist(town.center(), v) <= wall_apothem - 0.5,
+                            "{} enclosure {} vertex penetrates curtain wall",
+                            town.id,
+                            enc.id
+                        );
+                    }
+                }
+                // Outer fields must stay strictly outside the curtain wall circumradius.
+                let wall_circum_r = dist(town.center(), v0);
+                for f in &town.layout.fields {
+                    let inner = dist(town.center(), f.position) - f.bounding_radius();
+                    assert!(
+                        inner >= wall_circum_r + 0.5,
+                        "{} field {} penetrates curtain wall ({:.2}m < {:.2}m)",
+                        town.id,
+                        f.id,
+                        inner,
+                        wall_circum_r
+                    );
+                }
             }
             other => panic!("unexpected town scale tier {other:?} on {}", town.id),
         }

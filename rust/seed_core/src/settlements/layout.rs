@@ -864,10 +864,75 @@ fn concentric(
         .collect()
 }
 
-/// Town layout: frozen quest anchors and arterials; seeded blocks, cottages, fields, stalls.
+/// Oriented rectangular plot scatter for town layouts that strictly clears reserved
+/// discs, the central square, all street/arterial corridors, and an optional outer
+/// curtain-wall apothem ceiling (storing `pad_m` expanded radius in `reserved` so
+/// derived compound enclosures never overlap).
+#[allow(clippy::too_many_arguments)]
+fn scatter_town_plots(
+    seed: u64,
+    owner: &str,
+    kind: &'static str,
+    center: [f64; 2],
+    count: usize,
+    r_range: (f64, f64),
+    half: ([f64; 2], [f64; 2]),
+    enclosure_pad_m: f64,
+    max_outer_r_m: f64,
+    min_inner_r_m: f64,
+    lanes: &[Lane],
+    square_clear_r: f64,
+    reserved: &mut Vec<([f64; 2], f64)>,
+) -> Vec<Plot> {
+    let salt = hash_str(owner) as i64 ^ hash_str(kind) as i64;
+    let mut out = Vec::new();
+    for k in 0..count as i64 {
+        for t in 0..28_i64 {
+            let h = hash_words(seed, SALT_PLOTS, &[salt, k, t]);
+            let b = 360.0 * unit(h);
+            let r = r_range.0 + (r_range.1 - r_range.0) * unit(h.rotate_left(17));
+            let hx = half.0[0] + (half.1[0] - half.0[0]) * unit(h.rotate_left(31));
+            let hz = half.0[1] + (half.1[1] - half.0[1]) * unit(h.rotate_left(47));
+            let position = polar(center, b, r);
+            let enc_br = (hx + enclosure_pad_m).hypot(hz + enclosure_pad_m);
+            let d_center = dist(center, position);
+            if d_center + enc_br > max_outer_r_m {
+                continue;
+            }
+            if d_center - enc_br < min_inner_r_m.max(square_clear_r) {
+                continue;
+            }
+            if lane_edge_clearance(position, lanes) < enc_br + 0.6 {
+                continue;
+            }
+            if reserved
+                .iter()
+                .any(|&(p, pr)| dist(p, position) < pr + enc_br + 1.2)
+            {
+                continue;
+            }
+            reserved.push((position, enc_br));
+            out.push(Plot {
+                id: format!("{owner}_{kind}_{k}"),
+                kind,
+                position,
+                half_extent: [hx, hz],
+                yaw_deg: (b + 90.0).rem_euclid(360.0),
+            });
+            break;
+        }
+    }
+    out
+}
+
+/// Town layout: frozen quest anchors and arterials; seeded lanes, squares, blocks,
+/// cottages, fields, stalls, and biome-authentic enclosures with strict zero-overlap geometry.
 pub fn town_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &TownBlueprint) -> SettlementLayout {
+    const TOWN_BLOCK_ENCLOSURE_PAD_M: f64 = 0.70;
+
     let center = [site.x, site.z];
     let r = site.radius_m;
+    let id = bp.site_id;
     let quest_anchors: Vec<QuestAnchor> = bp
         .quest_anchors
         .iter()
@@ -876,49 +941,6 @@ pub fn town_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &TownBlueprin
             position: polar(center, a.bearing_deg, a.radius_frac * r),
         })
         .collect();
-    let mut reserved: Vec<([f64; 2], f64)> =
-        quest_anchors.iter().map(|a| (a.position, 10.0)).collect();
-    let id = bp.site_id;
-    let blocks = scatter(
-        seed,
-        id,
-        "block",
-        center,
-        count_in(seed, id, "block", 6, 10),
-        (0.38 * r, 0.66 * r),
-        ([10.0, 8.0], [18.0, 12.0]),
-        &mut reserved,
-    );
-    let cottages = scatter(
-        seed,
-        id,
-        "cottage",
-        center,
-        count_in(seed, id, "cottage", 14, 30),
-        (0.36 * r, 0.70 * r),
-        ([3.5, 3.0], [5.5, 4.5]),
-        &mut reserved,
-    );
-    let fields = scatter(
-        seed,
-        id,
-        "field",
-        center,
-        count_in(seed, id, "field", 3, 7),
-        (0.80 * r, 0.86 * r),
-        ([9.0, 7.0], [14.0, 10.0]),
-        &mut reserved,
-    );
-    let stalls = scatter(
-        seed,
-        id,
-        "stall",
-        center,
-        count_in(seed, id, "stall", 4, 10),
-        (0.08 * r, 0.24 * r),
-        ([1.4, 1.1], [2.2, 1.8]),
-        &mut reserved,
-    );
     let (dressing_seed, interior_seed) = seeds(seed, id);
     let has_fortified_pool = bp
         .layout_variant_pool
@@ -1009,12 +1031,15 @@ pub fn town_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &TownBlueprin
         ]
     };
 
+    // 1. Construct central square and internal streets BEFORE scattering any plots so
+    //    no house, compound block, or market stall ever overlaps a lane or square.
     let square_hx = if town_scale_tier == SettlementScaleTier::FortifiedTown {
-        (0.14 * r).clamp(11.0, 22.0)
+        (0.11 * r).clamp(9.0, 15.0)
     } else {
-        (0.16 * r).clamp(12.0, 26.0)
+        (0.13 * r).clamp(10.0, 17.0)
     };
     let square_hz = square_hx * 0.85;
+    let square_br = square_hx.hypot(square_hz);
     let courtyard_greens = vec![CourtyardGreen {
         id: format!("{id}_central_square"),
         kind: if town_scale_tier == SettlementScaleTier::FortifiedTown {
@@ -1028,10 +1053,16 @@ pub fn town_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &TownBlueprin
         surface_kind: town_profile.paving_material_tag,
     }];
 
-    // Seeded internal town ring and cross lanes calibrated to the tier's authoritative road width.
+    // Curtain wall geometry (12-gon offset by half a step so gate_pos lands strictly on
+    // edge 0 midpoint, never on a vertex).
+    let wall_sides: usize = 12;
+    let wall_r = r * 0.76;
+    let half_step_deg = 180.0 / wall_sides as f64;
+    let wall_apothem_m = wall_r * half_step_deg.to_radians().cos();
+
     let salt = hash_str(id) as i64;
     let h_lane = hash_words(seed, SALT_LANES, &[salt]);
-    let ring_r = r * (0.48 + 0.08 * unit(h_lane));
+    let ring_r = r * (0.40 + 0.04 * unit(h_lane));
     let mut town_lanes = vec![Lane {
         id: format!("{id}_ring_street"),
         grade: town_profile.road_grade,
@@ -1039,23 +1070,111 @@ pub fn town_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &TownBlueprin
         points: arc(center, ring_r, 0.0, 360.0),
         fixed: false,
     }];
-    let cross_deg = normalize_deg(primary_arterial_deg + 90.0 + (unit(h_lane.rotate_left(17)) - 0.5) * 16.0);
+    let cross_deg =
+        normalize_deg(primary_arterial_deg + 90.0 + (unit(h_lane.rotate_left(17)) - 0.5) * 16.0);
+    let cross_reach_m = if town_scale_tier == SettlementScaleTier::FortifiedTown {
+        (wall_apothem_m - 1.5).max(ring_r + 6.0)
+    } else {
+        r * 0.72
+    };
     town_lanes.push(Lane {
         id: format!("{id}_cross_street"),
         grade: RoadGrade::Residential,
         width_m: (town_profile.road_width_m - 1.2).max(4.0),
         points: vec![
-            polar(center, cross_deg, r * 0.74),
+            polar(center, cross_deg, cross_reach_m),
             center,
-            polar(center, normalize_deg(cross_deg + 180.0), r * 0.74),
+            polar(center, normalize_deg(cross_deg + 180.0), cross_reach_m),
         ],
         fixed: false,
     });
 
-    // Biome-authentic closed block enclosures and fortified perimeter bastion wall (for FortifiedTown).
+    // Combine internal town lanes + fixed arterials for strict plot-vs-corridor clearance.
+    let mut corridor_lanes = town_lanes.clone();
+    corridor_lanes.extend(fixed_arterials.iter().cloned());
+
+    // 2. Scatter plots with strict clearance from central square, lanes, curtain wall, and each other.
+    let mut reserved: Vec<([f64; 2], f64)> =
+        quest_anchors.iter().map(|a| (a.position, 8.5)).collect();
+    let max_built_r = if town_scale_tier == SettlementScaleTier::FortifiedTown {
+        wall_apothem_m - 1.5
+    } else {
+        0.74 * r
+    };
+
+    let blocks = scatter_town_plots(
+        seed,
+        id,
+        "block",
+        center,
+        count_in(seed, id, "block", 6, 10),
+        (ring_r + town_profile.road_width_m * 0.5 + 8.0, (max_built_r - 8.5).max(ring_r + 12.0)),
+        ([6.5, 5.0], [9.5, 7.5]),
+        TOWN_BLOCK_ENCLOSURE_PAD_M,
+        max_built_r,
+        square_br + 2.0,
+        &corridor_lanes,
+        square_br + 1.5,
+        &mut reserved,
+    );
+    let cottages = scatter_town_plots(
+        seed,
+        id,
+        "cottage",
+        center,
+        count_in(seed, id, "cottage", 14, 30),
+        (square_br + 6.0, (max_built_r - 6.0).max(square_br + 14.0)),
+        ([3.5, 3.0], [5.5, 4.5]),
+        0.0,
+        max_built_r,
+        square_br + 1.5,
+        &corridor_lanes,
+        square_br + 1.2,
+        &mut reserved,
+    );
+    let field_min_r = if town_scale_tier == SettlementScaleTier::FortifiedTown {
+        wall_r + 1.5
+    } else {
+        0.76 * r
+    };
+    let fields = scatter_town_plots(
+        seed,
+        id,
+        "field",
+        center,
+        count_in(seed, id, "field", 3, 7),
+        ((field_min_r + 6.5).min(0.89 * r), 0.90 * r),
+        ([5.0, 4.0], [7.5, 5.5]),
+        0.0,
+        r - 1.0,
+        field_min_r,
+        &corridor_lanes,
+        square_br + 1.5,
+        &mut reserved,
+    );
+    let stalls = scatter_town_plots(
+        seed,
+        id,
+        "stall",
+        center,
+        count_in(seed, id, "stall", 4, 10),
+        (square_br + 2.6, (ring_r - town_profile.road_width_m * 0.5 - 3.0).max(square_br + 5.0)),
+        ([1.4, 1.1], [2.2, 1.8]),
+        0.0,
+        max_built_r,
+        square_br + 0.8,
+        &corridor_lanes,
+        square_br + 0.8,
+        &mut reserved,
+    );
+
+    // 3. Biome-authentic closed block enclosures and fortified perimeter bastion wall.
     let mut town_enclosures = Vec::new();
     for (bi, blk) in blocks.iter().enumerate() {
-        let he = [blk.half_extent[0] + 1.4, blk.half_extent[1] + 1.4];
+        let he = [
+            blk.half_extent[0] + TOWN_BLOCK_ENCLOSURE_PAD_M,
+            blk.half_extent[1] + TOWN_BLOCK_ENCLOSURE_PAD_M,
+        ];
         let yaw_rad = blk.yaw_deg.to_radians();
         let verts = oriented_rect_bounds(blk.position, he, yaw_rad);
         let gate_pos = [
@@ -1077,15 +1196,18 @@ pub fn town_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &TownBlueprin
         });
     }
     if town_scale_tier == SettlementScaleTier::FortifiedTown {
-        let wall_r = r * 0.74;
-        let sides = 12usize;
-        let wall_verts: Vec<[f64; 2]> = (0..sides)
+        let step_deg = 360.0 / wall_sides as f64;
+        let wall_verts: Vec<[f64; 2]> = (0..wall_sides)
             .map(|i| {
-                let deg = normalize_deg(primary_arterial_deg + i as f64 * (360.0 / sides as f64));
+                let deg = normalize_deg(primary_arterial_deg - half_step_deg + i as f64 * step_deg);
                 polar(center, deg, wall_r)
             })
             .collect();
-        let gate_pos = polar(center, primary_arterial_deg, wall_r);
+        // Exact midpoint of edge 0 (connecting vertex 0 at -half_step to vertex 1 at +half_step).
+        let gate_pos = [
+            0.5 * (wall_verts[0][0] + wall_verts[1][0]),
+            0.5 * (wall_verts[0][1] + wall_verts[1][1]),
+        ];
         town_enclosures.push(YardEnclosure {
             id: format!("{id}_curtain_wall"),
             owner_plot_id: format!("{id}_signature"),
