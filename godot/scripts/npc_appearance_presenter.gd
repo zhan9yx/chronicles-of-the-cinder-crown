@@ -1324,6 +1324,7 @@ func resolve_settlement_identities(
 	var out: Dictionary = {}
 	var used_signatures: Dictionary = {}
 	var used_face_outfit_dye: Dictionary = {}
+	var used_outfit_dye: Dictionary = {}
 	for spec: Dictionary in sorted_specs:
 		var npc_id: String = _extract_stable_id(spec)
 		var chosen: Dictionary = {}
@@ -1340,10 +1341,17 @@ func resolve_settlement_identities(
 				str(candidate.get("outfit_id", "")),
 				str(candidate.get("dye_palette_id", "")),
 			]
-			if not saved.is_empty() or (not used_signatures.has(sig) and (cand_idx >= 16 or not used_face_outfit_dye.has(combo_key))):
+			var outfit_dye_key: String = "%s|%s|%s" % [
+				str(candidate.get("culture_id", "")),
+				str(candidate.get("outfit_id", "")),
+				str(candidate.get("dye_palette_id", "")),
+			]
+			var distinct_ok: bool = (not used_signatures.has(sig)) and (cand_idx >= 16 or not used_face_outfit_dye.has(combo_key)) and (cand_idx >= 10 or not used_outfit_dye.has(outfit_dye_key))
+			if not saved.is_empty() or distinct_ok:
 				chosen = candidate
 				used_signatures[sig] = true
 				used_face_outfit_dye[combo_key] = true
+				used_outfit_dye[outfit_dye_key] = true
 				break
 		if chosen.is_empty():
 			chosen = resolve_npc_identity(spec, seed_val, 0)
@@ -1608,7 +1616,7 @@ func resolve_npc_identity(
 	var beard_id: String = ""
 	var cohort_allows_beard: bool = bool(cohort_rule.get("beard_allowed", true))
 	var female_beard_races: Array = sex_rule.get("beard_allowed_parent_races", []) as Array
-	var sex_allows_beard: bool = bool(sex_rule.get("beard_allowed", false)) or female_beard_races.has(parent_race_id)
+	var sex_allows_beard: bool = bool(sex_rule.get("beard_allowed", false))
 	var beard_allowed_here: bool = cohort_allows_beard and sex_allows_beard
 	var allowed_cohort_beards: Array = cohort_rule.get("allowed_beard_ids", []) as Array
 	var pref_cohort_beards: Array = cohort_rule.get("preferred_beard_ids", []) as Array
@@ -1626,9 +1634,7 @@ func resolve_npc_identity(
 			beard_id = str(allowed_cohort_beards[0])
 	else:
 		var b_prob: float = float(cohort_rule.get("beard_probability", 0.45))
-		if sex == "female":
-			b_prob = float(sex_rule.get("dwarven_beard_probability", 0.14))
-		elif parent_race_id == "dwarf":
+		if parent_race_id == "dwarf":
 			b_prob = maxf(b_prob, float(sex_rule.get("dwarven_beard_probability", 0.86)))
 		elif parent_race_id == "elf":
 			b_prob = minf(b_prob, float(sex_rule.get("elven_beard_probability", 0.05)))
@@ -1653,8 +1659,8 @@ func resolve_npc_identity(
 			if not eligible_beards.is_empty():
 				var picked_beard: Dictionary = _pick_weighted_dict(eligible_beards, "_eff_w", "%s|hair|beard" % master_key)
 				beard_id = str(picked_beard.get("id", "")).strip_edges()
-	# Fail-closed cohort & sex beard invariant (never allow child beard or non-dwarven female beard!)
-	if not is_named and not beard_allowed_here:
+	# Fail-closed cohort & sex beard invariant (never allow child beard or female beard on generated town NPCs!)
+	if not is_named and (not beard_allowed_here or (sex == "female" and not female_beard_races.has(parent_race_id))):
 		beard_id = ""
 
 	var blocked_marks: Array = cohort_rule.get("blocked_surface_mark_ids", []) as Array
@@ -1884,13 +1890,20 @@ func resolve_npc_identity(
 	if dye_palette_id.is_empty() or not _dye_palettes_by_id.has(dye_palette_id):
 		var pool_dyes: Array = pool.get("paletteSets", []) as Array
 		var dye_choices: Array = []
-		for d_id_raw: Variant in pool_dyes:
-			var did: String = str(d_id_raw)
-			if _dye_palettes_by_id.has(did):
-				dye_choices.append(_dye_palettes_by_id[did])
+		var use_cosmopolitan_dyes: bool = (not is_named) and _dye_palettes_by_id.size() > pool_dyes.size() and (
+			pool_dyes.size() < 5 and _hash_range_int("%s|wardrobe|cosmo_dye" % master_key, 0, 99) < 35
+			or _hash_range_int("%s|wardrobe|cosmo_dye" % master_key, 0, 99) < 22
+		)
+		if not use_cosmopolitan_dyes:
+			for d_id_raw: Variant in pool_dyes:
+				var did: String = str(d_id_raw)
+				if _dye_palettes_by_id.has(did):
+					dye_choices.append(_dye_palettes_by_id[did])
 		if dye_choices.is_empty():
-			for d_raw: Variant in _dye_palettes_by_id.values():
-				dye_choices.append(d_raw)
+			var all_dye_keys: Array = _dye_palettes_by_id.keys()
+			all_dye_keys.sort()
+			for dk: Variant in all_dye_keys:
+				dye_choices.append(_dye_palettes_by_id[dk])
 		var picked_dye: Dictionary = _pick_weighted_dict(dye_choices, "weight", "%s|wardrobe|dye" % master_key)
 		dye_palette_id = str(picked_dye.get("id", "freeport_harbor_navy"))
 
@@ -2232,6 +2245,18 @@ func resolve_npc_identity(
 		str(option3_presets.get("beardId", "none")),
 	]
 
+	var v7_glove_id: String = ""
+	var glove_pool_v7: Array = Wardrobe.v7_cgrip_glove_ids()
+	if not glove_pool_v7.is_empty() and _hash_range_int("%s|v7|glove_wear" % master_key, 0, 99) < (25 if age_cohort == "child" else 68):
+		var eligible_gloves: Array[String] = []
+		for gid_v: Variant in glove_pool_v7:
+			var gid_s: String = str(gid_v)
+			if age_cohort == "child" and _matches_any_demographic_keyword(gid_s, blocked_outfit_kw):
+				continue
+			eligible_gloves.append(gid_s)
+		if not eligible_gloves.is_empty():
+			v7_glove_id = eligible_gloves[_hash_range_int("%s|v7|glove_pick" % master_key, 0, eligible_gloves.size() - 1)]
+
 	var identity: Dictionary = {
 		"npc_id": stable_id,
 		"stable_npc_id": stable_id,
@@ -2303,6 +2328,7 @@ func resolve_npc_identity(
 		},
 		"headwear_id": headwear_id,
 		"face_accessory_id": face_accessory_id,
+		"v7_glove_id": v7_glove_id,
 		"garment_pieces": ordered_pieces,
 		"weapon_pieces": weapon_pieces,
 		"appearance_recipe": appearance_recipe,
