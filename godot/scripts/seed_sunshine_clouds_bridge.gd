@@ -293,61 +293,111 @@ func sync_from_lighting_frame(frame: Dictionary, sky_state: Dictionary = {}, dt_
 		wind_speed = 3.5
 
 	var weather_id: String = str(sky_state.get("weather_id", intent.get("weather_id", "clear"))).strip_edges().to_lower()
-	var is_overcast: bool = (weather_id == "overcast") or (cloud_cover >= 0.65 and rain_darkening <= 0.35 and weather_id not in ["rain", "storm", "ash_storm", "ashfall"])
 	var metrics_d: Dictionary = frame.get("metrics", {}) as Dictionary
 	var is_night_frame: bool = bool(metrics_d.get("is_night", false))
 	var solar_elev_rad: float = float(sun_d.get("solar_elevation_rad", asin(clampf(sun_dir.y, -1.0, 1.0))))
-	var day_t: float = 0.0 if is_night_frame else clampf((sin(solar_elev_rad) + 0.08) / 0.24, 0.0, 1.0)
+	var sin_elev: float = sin(solar_elev_rad)
+	var day_t: float = 0.0 if is_night_frame else clampf((sin_elev + 0.08) / 0.24, 0.0, 1.0)
 	if metrics_d.has("daylight_factor"):
 		day_t = minf(day_t, clampf(float(metrics_d["daylight_factor"]) * 2.5, 0.0, 1.0))
 
-	# Map SeedLightingFrame cloud_cover [0..1] into lively SunshineClouds2 volumetric coverage
+	# Continuous weather/time blend weights (zero hard binary overcast/snow/ash snap during transitions).
+	var storm_blend: float = smoothstep(0.22, 0.88, rain_darkening)
+	var overcast_blend: float = clampf(smoothstep(0.46, 0.80, cloud_cover) * (1.0 - smoothstep(0.22, 0.72, rain_darkening)), 0.0, 1.0)
+	var golden_blend: float = smoothstep(-0.04, 0.05, sin_elev) * (1.0 - smoothstep(0.15, 0.36, sin_elev)) * (1.0 - 0.72 * storm_blend) * day_t
+	var wb_d: Dictionary = intent.get("weather_blend", {}) as Dictionary if intent.get("weather_blend", null) is Dictionary else {}
+	var snow_blend: float = 1.0 if weather_id == "snow" else 0.0
+	var ash_blend: float = 1.0 if weather_id in ["ashfall", "ash_storm"] else 0.0
+	if not wb_d.is_empty():
+		var wb_from: String = str(wb_d.get("from_weather_id", "")).strip_edges().to_lower()
+		var wb_to: String = str(wb_d.get("to_weather_id", "")).strip_edges().to_lower()
+		var wb_t: float = clampf(float(wb_d.get("blend_01", 1.0)), 0.0, 1.0)
+		snow_blend = lerpf(1.0 if wb_from == "snow" else 0.0, 1.0 if wb_to == "snow" else 0.0, wb_t)
+		ash_blend = lerpf(1.0 if wb_from in ["ashfall", "ash_storm"] else 0.0, 1.0 if wb_to in ["ashfall", "ash_storm"] else 0.0, wb_t)
+
+	# Map SeedLightingFrame cloud_cover [0..1] into lively, organically eroded SunshineClouds2 coverage
 	var mapped_coverage: float = clampf(lerpf(0.30, 0.94, cloud_cover), 0.0, 0.96)
 	if cloud_cover <= 0.01:
 		mapped_coverage = 0.0
-	var mapped_density: float = clampf(lerpf(0.11, 0.22, clampf(cloud_cover * 0.72 + rain_darkening * 0.45, 0.0, 1.0)), 0.08, 0.26)
+	var mapped_density: float = clampf(lerpf(0.11, 0.23, clampf(cloud_cover * 0.70 + rain_darkening * 0.46, 0.0, 1.0)), 0.08, 0.26)
 
-	var mapped_ambient_color: Color
-	var mapped_ambient_tint: Color
-	var mapped_ao_color: Color
-	var effective_sun_tint: Color = cloud_tint
-	if is_overcast:
-		# Clean cool bright overcast sky ambient during daylight without double-darkening;
-		# smoothly scales down to dark moonlit night ambient when solar elevation drops.
-		var sky_cool: Color = sky_horizon.lerp(sky_top, 0.30).lerp(amb_color, 0.25)
-		var overcast_lifted: Color = sky_cool.lerp(Color(0.72, 0.77, 0.84, 1.0), 0.48 * day_t)
-		mapped_ambient_color = Color(
-			clampf(overcast_lifted.r, lerpf(0.02, 0.42, day_t), 0.92),
-			clampf(overcast_lifted.g, lerpf(0.02, 0.46, day_t), 0.94),
-			clampf(overcast_lifted.b, lerpf(0.03, 0.52, day_t), 0.98),
+	# Structure shaping: eliminate chunky isolated blobs with softer silhouette sharpness,
+	# curl turbulence, and wind-sheared strata while staying strictly within RTX 4060 step budgets.
+	var deck_thick_t: float = clampf(overcast_blend * 0.60 + storm_blend, 0.0, 1.0)
+	var mapped_sharpness: float = lerpf(0.62, 0.44, deck_thick_t)
+	var mapped_detail_power: float = lerpf(1.24, 0.90, clampf(storm_blend * 0.85 + snow_blend * 0.45, 0.0, 1.0))
+	var mapped_curl_strength: float = lerpf(5400.0, 7600.0, clampf(wind_speed / 12.0, 0.0, 1.0))
+	var mapped_wind_swept: float = clampf(wind_speed * 68.0, 180.0, 1150.0)
+	var mapped_anisotropy: float = clampf(lerpf(0.52, 0.26, deck_thick_t) + golden_blend * 0.14, 0.18, 0.72)
+	var mapped_powder: float = clampf(lerpf(0.62, 0.34, deck_thick_t), 0.24, 0.72)
+	var mapped_lighting_density: float = lerpf(0.96, 1.22, storm_blend)
+	var mapped_lighting_sharpness: float = lerpf(0.42, 0.28, deck_thick_t)
+	var mapped_cloud_floor: float = lerpf(1260.0, 960.0, clampf(storm_blend * 0.85 + snow_blend * 0.40, 0.0, 1.0))
+	var mapped_cloud_ceiling: float = lerpf(9200.0, 10800.0, storm_blend)
+
+	# Continuous sky-harmonized cloud ambient, underbelly tint & AO colors (no discontinuous branch pop).
+	var clear_amb_mix: Color = sky_horizon.lerp(sky_top, 0.42).lerp(amb_color, 0.30) * cloud_tint
+	var storm_dim: float = lerpf(1.0, 0.58, storm_blend)
+	var clear_ambient_color := Color(
+		clampf(clear_amb_mix.r * storm_dim, 0.02, 1.0),
+		clampf(clear_amb_mix.g * storm_dim, 0.02, 1.0),
+		clampf(clear_amb_mix.b * storm_dim, 0.03, 1.0),
+		1.0
+	)
+	var clear_ambient_tint := Color(
+		clampf(lerpf(0.76, 0.54, storm_blend), 0.25, 1.0),
+		clampf(lerpf(0.82, 0.60, storm_blend), 0.28, 1.0),
+		clampf(lerpf(0.90, 0.70, storm_blend), 0.34, 1.0),
+		1.0
+	)
+	var clear_ao_color: Color = clear_ambient_color.darkened(0.22)
+
+	var sky_cool: Color = sky_horizon.lerp(sky_top, 0.30).lerp(amb_color, 0.25)
+	var overcast_lifted: Color = sky_cool.lerp(Color(0.74, 0.79, 0.86, 1.0), 0.48 * day_t)
+	var overcast_ambient_color := Color(
+		clampf(overcast_lifted.r, lerpf(0.02, 0.42, day_t), 0.92),
+		clampf(overcast_lifted.g, lerpf(0.02, 0.46, day_t), 0.94),
+		clampf(overcast_lifted.b, lerpf(0.03, 0.52, day_t), 0.98),
+		1.0
+	)
+	var overcast_ambient_tint := Color(
+		lerpf(0.28, 0.92, day_t),
+		lerpf(0.34, 0.95, day_t),
+		lerpf(0.46, 1.00, day_t),
+		1.0
+	)
+	var overcast_ao_target: Color = Color(0.02, 0.03, 0.06, 1.0).lerp(Color(0.54, 0.59, 0.68, 1.0), day_t)
+	var overcast_ao_color: Color = overcast_ambient_color.lerp(overcast_ao_target, 0.35)
+
+	var mapped_ambient_color: Color = clear_ambient_color.lerp(overcast_ambient_color, overcast_blend)
+	var mapped_ambient_tint: Color = clear_ambient_tint.lerp(overcast_ambient_tint, overcast_blend)
+	var mapped_ao_color: Color = clear_ao_color.lerp(overcast_ao_color, overcast_blend)
+	var effective_sun_tint: Color = cloud_tint.lerp(Color(1.0, 1.0, 1.0, 1.0), overcast_blend * day_t)
+
+	# Warm golden-hour underbelly tinting on dawn/dusk cumulus undersides
+	if golden_blend > 0.001:
+		var warm_belly: Color = sky_horizon.lerp(sun_color, 0.48)
+		mapped_ambient_tint = mapped_ambient_tint.lerp(Color(
+			clampf(warm_belly.r * 1.04, 0.35, 1.0),
+			clampf(warm_belly.g * 0.92, 0.28, 0.95),
+			clampf(warm_belly.b * 0.78, 0.20, 0.88),
 			1.0
-		)
-		mapped_ambient_tint = Color(
-			lerpf(0.28, 0.92, day_t),
-			lerpf(0.34, 0.95, day_t),
-			lerpf(0.46, 1.00, day_t),
+		), golden_blend * 0.46)
+		mapped_ao_color = mapped_ao_color.lerp(Color(
+			clampf(warm_belly.r * 0.64, 0.08, 0.82),
+			clampf(warm_belly.g * 0.50, 0.07, 0.68),
+			clampf(warm_belly.b * 0.48, 0.08, 0.66),
 			1.0
-		)
-		var ao_target: Color = Color(0.02, 0.03, 0.06, 1.0).lerp(Color(0.52, 0.57, 0.65, 1.0), day_t)
-		mapped_ao_color = mapped_ambient_color.lerp(ao_target, 0.35)
-		effective_sun_tint = cloud_tint.lerp(Color(1.0, 1.0, 1.0, 1.0), day_t)
-	else:
-		var ambient_mix: Color = sky_horizon.lerp(sky_top, 0.42).lerp(amb_color, 0.30) * cloud_tint
-		var storm_t: float = clampf((rain_darkening - 0.25) / 0.75, 0.0, 1.0)
-		var storm_dim: float = lerpf(1.0, 0.58, storm_t)
-		mapped_ambient_color = Color(
-			clampf(ambient_mix.r * storm_dim, 0.02, 1.0),
-			clampf(ambient_mix.g * storm_dim, 0.02, 1.0),
-			clampf(ambient_mix.b * storm_dim, 0.03, 1.0),
-			1.0
-		)
-		mapped_ambient_tint = Color(
-			clampf(lerpf(0.76, 0.54, storm_t), 0.25, 1.0),
-			clampf(lerpf(0.82, 0.60, storm_t), 0.28, 1.0),
-			clampf(lerpf(0.90, 0.70, storm_t), 0.34, 1.0),
-			1.0
-		)
-		mapped_ao_color = mapped_ambient_color.darkened(0.22)
+		), golden_blend * 0.36)
+
+	# Crisp alpine snow radiance & volcanic ashfall ember under-glow
+	if snow_blend > 0.001:
+		var snow_col: Color = Color(0.78, 0.85, 0.94, 1.0).lerp(Color(0.08, 0.12, 0.22, 1.0), 1.0 - day_t)
+		mapped_ambient_color = mapped_ambient_color.lerp(snow_col, snow_blend * 0.42)
+		mapped_ao_color = mapped_ao_color.lerp(snow_col.darkened(0.18), snow_blend * 0.35)
+	if ash_blend > 0.001:
+		mapped_ambient_color = mapped_ambient_color.lerp(Color(0.32, 0.24, 0.21, 1.0), ash_blend * 0.48)
+		mapped_ao_color = mapped_ao_color.lerp(Color(0.24, 0.12, 0.08, 1.0), ash_blend * 0.42)
 
 	var optics_jumped: bool = false
 	if _has_prev_sync_optics:
@@ -393,8 +443,17 @@ func sync_from_lighting_frame(frame: Dictionary, sky_state: Dictionary = {}, dt_
 		if should_run:
 			_effect.clouds_coverage = mapped_coverage
 			_effect.clouds_density = mapped_density
-			_effect.cloud_floor = 1200.0
-			_effect.cloud_ceiling = 9500.0
+			_effect.clouds_sharpness = mapped_sharpness
+			_effect.clouds_detail_power = mapped_detail_power
+			_effect.curl_noise_strength = mapped_curl_strength
+			_effect.wind_swept_range = 0.58
+			_effect.wind_swept_strength = mapped_wind_swept
+			_effect.clouds_anisotropy = mapped_anisotropy
+			_effect.clouds_powder = mapped_powder
+			_effect.lighting_density = mapped_lighting_density
+			_effect.lighting_sharpness = mapped_lighting_sharpness
+			_effect.cloud_floor = mapped_cloud_floor
+			_effect.cloud_ceiling = mapped_cloud_ceiling
 			_effect.cloud_ambient_color = mapped_ambient_color
 			_effect.cloud_ambient_tint = mapped_ambient_tint
 			_effect.ambient_occlusion_color = mapped_ao_color
@@ -424,7 +483,20 @@ func sync_from_lighting_frame(frame: Dictionary, sky_state: Dictionary = {}, dt_
 		"cloud_cover": cloud_cover,
 		"clouds_coverage": mapped_coverage,
 		"clouds_density": mapped_density,
+		"clouds_sharpness": mapped_sharpness,
+		"clouds_detail_power": mapped_detail_power,
+		"curl_noise_strength": mapped_curl_strength,
+		"wind_swept_strength": mapped_wind_swept,
+		"clouds_anisotropy": mapped_anisotropy,
+		"clouds_powder": mapped_powder,
+		"cloud_floor": mapped_cloud_floor,
+		"cloud_ceiling": mapped_cloud_ceiling,
+		"overcast_blend": overcast_blend,
+		"storm_blend": storm_blend,
+		"golden_hour_blend": golden_blend,
 		"cloud_ambient_color": mapped_ambient_color,
+		"cloud_ambient_tint": mapped_ambient_tint,
+		"ambient_occlusion_color": mapped_ao_color,
 		"sun_dir": sun_dir,
 		"sun_color": sun_color,
 		"sun_energy": sun_energy,
