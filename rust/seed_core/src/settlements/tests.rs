@@ -921,3 +921,129 @@ fn non_temperate_biomes_resolve_distinct_procedural_hamlet_archetypes() {
         HamletArchetype::HamletAgrarian
     );
 }
+
+#[test]
+fn volcanic_basalt_gorge_settlements_resolve_with_slag_grammar_and_zero_overlaps() {
+    use super::placement::is_volcanic_basalt_gorge_zone;
+    use crate::urban_grammar::district_profile::WorldBiomeGrammar;
+
+    let chart = atlas::atlas();
+    // Canonical seed 20261221 (SeedSettlementNode.resolve_world_settlements(20261221, 1))
+    // plus full multi-seed determinism coverage.
+    for seed in [20261221_u64, 0, 1, 2, 3, 7, 42, 1337] {
+        let world = SettlementWorld::resolve(seed, QualityTier::Medium);
+        let reach = world.verify_reachability();
+        assert!(
+            reach.ok && reach.components == 1,
+            "seed {seed} graph must stay single-component land-only: {reach:?}"
+        );
+
+        let basalt_settlements: Vec<&Settlement> =
+            world.settlements_of_biome("basalt_gorge").collect();
+        assert!(
+            !basalt_settlements.is_empty(),
+            "seed {seed}: expected >= 1 basalt_gorge settlement"
+        );
+        if seed == 20261221 {
+            let summary = world.summary_json();
+            assert_eq!(summary["counts"]["capital"], 5);
+            assert_eq!(summary["counts"]["town"], 9);
+            let json_basalt: Vec<_> = summary["settlements"]
+                .as_array()
+                .expect("summary settlements array")
+                .iter()
+                .filter(|v| v["biome_id"] == "basalt_gorge")
+                .collect();
+            assert!(
+                !json_basalt.is_empty(),
+                "resolve_world_settlements(20261221, 1) JSON must include >= 1 basalt_gorge settlement"
+            );
+            assert!(
+                basalt_settlements
+                    .iter()
+                    .any(|s| s.tier == SettlementTier::Village && s.identity == "volcanic_slag_settlement"),
+                "seed 20261221 must include >= 1 basalt_gorge village with VolcanicSlagSettlement grammar (got {:?})",
+                basalt_settlements.iter().map(|s| (&s.id, s.tier, &s.identity)).collect::<Vec<_>>()
+            );
+        }
+
+        for s in &basalt_settlements {
+            assert!(!s.fixed, "seed {seed} {}: fixed capitals/towns stay untouched", s.id);
+            let inf = atlas::influence(s.x, s.z);
+            assert!(
+                inf.envelope() > 0.99,
+                "seed {seed} {}: must stay completely outside Greyharbor core",
+                s.id
+            );
+            assert!(
+                is_volcanic_basalt_gorge_zone(s.x, s.z)
+                    || s.survey.is_some_and(|p| p.biome == crate::world_gen::MultiBiomeId::BasaltGorge),
+                "seed {seed} {}: must sit inside volcanic basalt gorge zone",
+                s.id
+            );
+            assert_eq!(s.world_biome(), WorldBiomeGrammar::VolcanicAsh);
+            let prof = s.district_profile();
+            assert_eq!(prof.biome_id, "volcanic_ash");
+            assert_eq!(prof.biome_palette_tag, "palette_volcanic_basalt_slag_iron");
+            assert_eq!(
+                s.layout.hamlet_archetype,
+                Some(HamletArchetype::VolcanicSlagSettlement),
+                "seed {seed} {}: must use VolcanicSlagSettlement grammar",
+                s.id
+            );
+            if s.tier == SettlementTier::Village {
+                assert_eq!(s.identity, "volcanic_slag_settlement");
+                assert!(
+                    s.layout.landmarks.iter().any(|l| l.kind == "slag_brazier_cairn"),
+                    "seed {seed} {}: volcanic village missing slag_brazier_cairn heart landmark",
+                    s.id
+                );
+            }
+            // Verify zero overlaps against all other settlements, highways, and rivers.
+            for other in &world.settlements {
+                if other.id == s.id {
+                    continue;
+                }
+                let need = min_center_separation_m(s.tier, s.radius_m, other.tier, other.radius_m);
+                let actual = dist(s.center(), other.center());
+                assert!(
+                    actual >= need - 1e-6,
+                    "seed {seed} {} overlaps {} ({actual:.1}m < {need:.1}m)",
+                    s.id,
+                    other.id
+                );
+            }
+            let road_pad = road_clearance_m(s.tier, s.radius_m);
+            if let Some((road, d_road)) = chart.nearest_road(s.x, s.z, road_pad + 10.0) {
+                assert!(
+                    d_road >= road.width_m * 0.5 + road_pad - 1e-6,
+                    "seed {seed} {} overlaps highway {} ({d_road:.1}m)",
+                    s.id,
+                    road.id
+                );
+            }
+            if let Some((river, d_riv)) = chart.nearest_river(s.x, s.z, s.radius_m + 400.0) {
+                assert!(
+                    d_riv >= river.width_m * 0.5 + s.radius_m + 15.0 - 1e-6,
+                    "seed {seed} {} overlaps river {} ({d_riv:.1}m)",
+                    s.id,
+                    river.id
+                );
+            }
+            if seed == 20261221 {
+                println!(
+                    "BASALT_SETTLEMENT seed=20261221 id={} name='{}' tier={} x={:.1} z={:.1} elev={:.1} r={:.1} identity={} belt={}",
+                    s.id,
+                    s.display_name,
+                    s.tier.as_str(),
+                    s.x,
+                    s.z,
+                    s.elevation_m,
+                    s.radius_m,
+                    s.identity,
+                    inf.belt_id
+                );
+            }
+        }
+    }
+}
