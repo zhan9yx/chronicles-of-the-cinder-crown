@@ -122,10 +122,21 @@ export function applyWave15cV2Pack(basePack, overrideMap) {
       if (!loaded || typeof loaded !== 'object') {
         return Object.freeze({ packId: basePack.packId, entries, instances: Object.freeze([]) });
       }
-      return Object.freeze({
+      const out = {
         ...loaded,
         entries,
-      });
+      };
+      const disposedDesc = Object.getOwnPropertyDescriptor(loaded, 'disposed');
+      if (disposedDesc && typeof disposedDesc.get === 'function') {
+        Object.defineProperty(out, 'disposed', {
+          enumerable: true,
+          configurable: false,
+          get() {
+            return loaded.disposed;
+          },
+        });
+      }
+      return Object.freeze(out);
     },
   });
 }

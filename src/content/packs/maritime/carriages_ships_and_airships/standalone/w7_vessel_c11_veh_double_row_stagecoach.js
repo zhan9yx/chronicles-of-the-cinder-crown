@@ -37,10 +37,10 @@ export const spec = Object.freeze({
 });
 
 export const kineticParts = Object.freeze([
-  Object.freeze({ id: 'wheel_fl', node: 'wheel_fl', kind: 'wheel', axis: 'x', pivot: Object.freeze([-0.94, 0.50, -1.35]) }),
-  Object.freeze({ id: 'wheel_fr', node: 'wheel_fr', kind: 'wheel', axis: 'x', pivot: Object.freeze([0.94, 0.50, -1.35]) }),
-  Object.freeze({ id: 'wheel_rl', node: 'wheel_rl', kind: 'wheel', axis: 'x', pivot: Object.freeze([-0.94, 0.62, 1.35]) }),
-  Object.freeze({ id: 'wheel_rr', node: 'wheel_rr', kind: 'wheel', axis: 'x', pivot: Object.freeze([0.94, 0.62, 1.35]) }),
+  Object.freeze({ id: 'wheel_fl', node: 'wheel_fl', kind: 'wheel', mode: 'actuator', travel: 'rotate', amplitude: 6.2832, axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([-0.9688, 0.5313, -1.375]) }),
+  Object.freeze({ id: 'wheel_fr', node: 'wheel_fr', kind: 'wheel', mode: 'actuator', travel: 'rotate', amplitude: 6.2832, axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([0.9688, 0.5313, -1.375]) }),
+  Object.freeze({ id: 'wheel_rl', node: 'wheel_rl', kind: 'wheel', mode: 'actuator', travel: 'rotate', amplitude: 6.2832, axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([-0.9688, 0.6563, 1.375]) }),
+  Object.freeze({ id: 'wheel_rr', node: 'wheel_rr', kind: 'wheel', mode: 'actuator', travel: 'rotate', amplitude: 6.2832, axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([0.9688, 0.6563, 1.375]) }),
 ]);
 
 export const fluidContainers = Object.freeze([
@@ -246,15 +246,10 @@ function buildStagecoachGrid() {
   box(g, 17, 7, 2, 19, 9, 20, oakMid, 'timber');
   box(g, 16, 7, 2, 20, 9, 4, ironDark, 'iron');
 
-  // Four spoked wheels grounded at y = 0
-  drawWheel(g, 2, 8, 22, 8, ironDark, oakMid, brass);
-  drawWheel(g, 33, 8, 22, 8, ironDark, oakMid, brass);
-  drawWheel(g, 2, 10, 66, 10, ironDark, oakMid, brass);
-  drawWheel(g, 33, 10, 66, 10, ironDark, oakMid, brass);
-
-  // Axles & leaf springs
-  box(g, 2, 7, 21, 33, 9, 23, ironDark, 'iron');
-  box(g, 2, 9, 65, 33, 11, 67, ironDark, 'iron');
+  // Four spoked wheels are emitted as pivoted kinetic child sub-grids (zero duplicates).
+  // Axles stop at inner wheel hub faces (x=4..31) & leaf springs
+  box(g, 4, 7, 21, 31, 9, 23, ironDark, 'iron');
+  box(g, 4, 9, 65, 31, 11, 67, ironDark, 'iron');
   box(g, 9, 9, 18, 11, 12, 26, ironDark, 'iron');
   box(g, 25, 9, 18, 27, 12, 26, ironDark, 'iron');
   box(g, 9, 11, 62, 11, 14, 70, ironDark, 'iron');
@@ -300,6 +295,90 @@ function buildStagecoachGrid() {
   return g;
 }
 
+function measureOcc(grid) {
+  const { dimX: X, dimY: Y, dimZ: Z, cells } = grid;
+  let minX = X, maxX = -1, minY = Y, maxY = -1, minZ = Z, maxZ = -1;
+  const strideY = X * Z;
+  for (let y = 0; y < Y; y++) {
+    const yOff = y * strideY;
+    for (let z = 0; z < Z; z++) {
+      const zOff = yOff + z * X;
+      for (let x = 0; x < X; x++) {
+        if (!cells[zOff + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function shiftHandlePos(handle, dx, dy, dz) {
+  if (dx === 0 && dy === 0 && dz === 0) return;
+  const seen = new Set();
+  for (const buf of handle.object3D?.buffers ?? []) {
+    const pos = buf?.positions;
+    if (!pos || seen.has(pos)) continue;
+    seen.add(pos);
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] += dx;
+      pos[i + 1] += dy;
+      pos[i + 2] += dz;
+    }
+  }
+  const b = handle.bounds;
+  if (b?.min && b?.max) {
+    b.min.x = +(b.min.x + dx).toFixed(4);
+    b.min.y = +(b.min.y + dy).toFixed(4);
+    b.min.z = +(b.min.z + dz).toFixed(4);
+    b.max.x = +(b.max.x + dx).toFixed(4);
+    b.max.y = +(b.max.y + dy).toFixed(4);
+    b.max.z = +(b.max.z + dz).toFixed(4);
+  }
+}
+
+function buildWheelSubGrid(cx, cy, cz, r) {
+  const oakMid = paint('timber', 0x73492a);
+  const ironDark = paint('metal', 0x2c3138);
+  const brass = paint('metal', 0xd1a447);
+  const ox = Math.max(0, cx - 1);
+  const oy = Math.max(0, cy - r);
+  const oz = Math.max(0, cz - r);
+  const maxX = Math.min(DIM_X - 1, cx + 1);
+  const maxY = Math.min(DIM_Y - 1, cy + r);
+  const maxZ = Math.min(DIM_Z - 1, cz + r);
+  const sub = new VoxelCraftGrid(maxX - ox + 1, maxY - oy + 1, maxZ - oz + 1, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'iron', 'brass'],
+  });
+  const lcx = cx - ox;
+  const lcy = cy - oy;
+  const lcz = cz - oz;
+  for (let dy = -r; dy <= r; dy += 1) {
+    for (let dz = -r; dz <= r; dz += 1) {
+      const d = Math.hypot(dy, dz);
+      if (d > r + 0.35 || d < r - 1.35) {
+        if (d <= 2.1) sub.set(lcx, lcy + dy, lcz + dz, brass, 'brass');
+        else if (d < r - 1.1 && (Math.abs(dy) <= 0.6 || Math.abs(dz) <= 0.6 || Math.abs(Math.abs(dy) - Math.abs(dz)) <= 0.7)) {
+          sub.set(lcx, lcy + dy, lcz + dz, oakMid, 'timber');
+        }
+        continue;
+      }
+      sub.set(lcx, lcy + dy, lcz + dz, d > r - 0.55 ? ironDark : oakMid, d > r - 0.55 ? 'iron' : 'timber');
+    }
+  }
+  sub.box(
+    Math.max(0, lcx - 1), Math.max(0, lcy - 1), Math.max(0, lcz - 1),
+    Math.min(sub.dimX - 1, lcx + 1), Math.min(sub.dimY - 1, lcy + 1), Math.min(sub.dimZ - 1, lcz + 1),
+    brass, 'brass'
+  );
+  return { sub, originCell: [ox, oy, oz], pivotCell: [cx + 0.5, cy + 0.5, cz + 0.5], bounds: measureOcc(sub) };
+}
+
 function __origBuildW13(idOrCtx = {}, maybeCtx = {}) {
   const options =
     idOrCtx && typeof idOrCtx === 'object' && !Array.isArray(idOrCtx)
@@ -308,11 +387,108 @@ function __origBuildW13(idOrCtx = {}, maybeCtx = {}) {
         ? maybeCtx
         : {};
   const g = buildStagecoachGrid();
+  const staticBounds = measureOcc(g);
+  const wheelSpecs = [
+    { node: 'wheel_fl', ...buildWheelSubGrid(2, 8, 22, 8) },
+    { node: 'wheel_fr', ...buildWheelSubGrid(33, 8, 22, 8) },
+    { node: 'wheel_rl', ...buildWheelSubGrid(2, 10, 66, 10) },
+    { node: 'wheel_rr', ...buildWheelSubGrid(33, 10, 66, 10) },
+  ];
+  let uMinX = staticBounds.minX, uMaxX = staticBounds.maxX;
+  let uMinY = staticBounds.minY, uMaxY = staticBounds.maxY;
+  let uMinZ = staticBounds.minZ, uMaxZ = staticBounds.maxZ;
+  for (const w of wheelSpecs) {
+    const [ox, oy, oz] = w.originCell;
+    if (w.bounds.minX + ox < uMinX) uMinX = w.bounds.minX + ox;
+    if (w.bounds.maxX + ox > uMaxX) uMaxX = w.bounds.maxX + ox;
+    if (w.bounds.minY + oy < uMinY) uMinY = w.bounds.minY + oy;
+    if (w.bounds.maxY + oy > uMaxY) uMaxY = w.bounds.maxY + oy;
+    if (w.bounds.minZ + oz < uMinZ) uMinZ = w.bounds.minZ + oz;
+    if (w.bounds.maxZ + oz > uMaxZ) uMaxZ = w.bounds.maxZ + oz;
+  }
+  const fullOff = [-((uMinX + uMaxX + 1) * 0.5) * VS, -(uMinY * VS), -((uMinZ + uMaxZ + 1) * 0.5) * VS];
+  const staticOff = [-((staticBounds.minX + staticBounds.maxX + 1) * 0.5) * VS, -(staticBounds.minY * VS), -((staticBounds.minZ + staticBounds.maxZ + 1) * 0.5) * VS];
   options?.inspectGrid?.(g, 'root');
-  const h = buildCraftAssetHandle(entryId, g, { lodLevel: options.lodLevel ?? 0 });
+  const lodLevel = options.lodLevel ?? 0;
+  const h = buildCraftAssetHandle(entryId, g, { lodLevel });
+  shiftHandlePos(h, fullOff[0] - staticOff[0], fullOff[1] - staticOff[1], fullOff[2] - staticOff[2]);
+  h.bounds = {
+    min: { x: +(uMinX * VS + fullOff[0]).toFixed(4), y: +(uMinY * VS + fullOff[1]).toFixed(4), z: +(uMinZ * VS + fullOff[2]).toFixed(4) },
+    max: { x: +((uMaxX + 1) * VS + fullOff[0]).toFixed(4), y: +((uMaxY + 1) * VS + fullOff[1]).toFixed(4), z: +((uMaxZ + 1) * VS + fullOff[2]).toFixed(4) },
+  };
+  h.object3D.bounds = h.bounds;
+  if (!Array.isArray(h.object3D.children)) h.object3D.children = [];
+  const subHandles = [];
+  const resolvedKineticParts = [];
+  let extraVerts = 0, extraTris = 0, extraQuads = 0, extraVoxels = 0, extraDraws = 0;
+  for (const w of wheelSpecs) {
+    const pivot = [
+      +(w.pivotCell[0] * VS + fullOff[0]).toFixed(4),
+      +(w.pivotCell[1] * VS + fullOff[1]).toFixed(4),
+      +(w.pivotCell[2] * VS + fullOff[2]).toFixed(4),
+    ];
+    options?.inspectGrid?.(w.sub, w.node, pivot);
+    const subHandle = buildCraftAssetHandle(w.node, w.sub, { lodLevel, pivotOrigin: 'center' });
+    const subCenterCell = [
+      (w.bounds.minX + w.bounds.maxX + 1) * 0.5,
+      (w.bounds.minY + w.bounds.maxY + 1) * 0.5,
+      (w.bounds.minZ + w.bounds.maxZ + 1) * 0.5,
+    ];
+    shiftHandlePos(
+      subHandle,
+      (subCenterCell[0] + w.originCell[0] - w.pivotCell[0]) * VS,
+      (subCenterCell[1] + w.originCell[1] - w.pivotCell[1]) * VS,
+      (subCenterCell[2] + w.originCell[2] - w.pivotCell[2]) * VS
+    );
+    h.object3D.children.push({
+      isObject3D: true,
+      isGroup: true,
+      type: 'Group',
+      name: w.node,
+      position: { x: pivot[0], y: pivot[1], z: pivot[2] },
+      rotation: [0, 0, 0],
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      scale: [1, 1, 1],
+      buffers: subHandle.object3D.buffers,
+      bounds: subHandle.bounds,
+      children: subHandle.object3D.children ?? [],
+      userData: { kineticNode: w.node, pivot: Object.freeze([...pivot]) },
+    });
+    subHandles.push(subHandle);
+    extraVerts += subHandle.stats?.vertexCount || 0;
+    extraTris += subHandle.stats?.triangleCount || 0;
+    extraQuads += subHandle.stats?.quadCount || 0;
+    extraVoxels += subHandle.stats?.solidVoxels || 0;
+    extraDraws += subHandle.stats?.drawCalls || 0;
+    resolvedKineticParts.push(Object.freeze({
+      id: w.node,
+      node: w.node,
+      kind: 'wheel',
+      mode: 'actuator',
+      travel: 'rotate',
+      amplitude: 6.2832,
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([...pivot]),
+    }));
+  }
+  if (h.stats) {
+    h.stats = {
+      ...h.stats,
+      vertexCount: (h.stats.vertexCount || 0) + extraVerts,
+      triangleCount: (h.stats.triangleCount || 0) + extraTris,
+      quadCount: (h.stats.quadCount || 0) + extraQuads,
+      solidVoxels: (h.stats.solidVoxels || 0) + extraVoxels,
+      drawCalls: (h.stats.drawCalls || 0) + extraDraws,
+    };
+  }
+  const baseDispose = h.dispose?.bind(h);
+  h.dispose = () => {
+    for (const sh of subHandles) sh.dispose?.();
+    baseDispose?.();
+  };
   h.entryId = entryId;
   h.spec = spec;
-  h.kineticParts = kineticParts;
+  h.kineticParts = Object.freeze(resolvedKineticParts);
   h.fluidContainers = fluidContainers;
   h.clothParts = clothParts;
   h.riggingLines = riggingLines;

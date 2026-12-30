@@ -145,8 +145,8 @@ export const riggingLines = Object.freeze([
 ]);
 
 export const kineticParts = Object.freeze([
-  Object.freeze({ node: 'kp_brig_helm_wheel', kind: 'hinge', axis: Object.freeze([0, 0, 1]), pivotLocal: Object.freeze({ x: 0, y: 4.85, z: -13.5 }), rangeDeg: Object.freeze([-180, 180]) }),
-  Object.freeze({ node: 'kp_brig_cargo_hatch', kind: 'hinge', axis: Object.freeze([1, 0, 0]), pivotLocal: Object.freeze({ x: 0, y: MAIN_DECK_M + 0.25, z: 2.8 }), rangeDeg: Object.freeze([0, 95]) }),
+  Object.freeze({ node: 'kp_brig_helm_wheel', kind: 'hinge', mode: 'actuator', travel: 'rotate', amplitude: 3.1416, axis: Object.freeze([0, 0, 1]), pivot: Object.freeze([0, 7.4375, -13.5]), rangeDeg: Object.freeze([-180, 180]) }),
+  Object.freeze({ node: 'kp_brig_cargo_hatch', kind: 'hinge', mode: 'actuator', travel: 'rotate', amplitude: 1.6581, axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([0, MAIN_DECK_M + 0.25, 4.4]), rangeDeg: Object.freeze([0, 95]) }),
 ]);
 
 export const interactionSockets = Object.freeze([
@@ -583,14 +583,9 @@ function buildSegment(segName, zOffsetM, P, options) {
         g.box(CX + 38, sy, sz, CX + 52, sy + 2, sz + 3, P.deck, 'timber');
       }
     }
-    // Spoked helm wheel & binnacle pedestal on quarterdeck (zM = -13.5 -> lz = CZ + 0.5/BP_VS)
+    // Binnacle pedestal stays static; spoked helm wheel moves into kp_brig_helm_wheel pivoted child sub-grid.
     const hz = CZ + Math.round(0.5 / BP_VS);
     g.box(CX - 5, CABIN_CEIL_Y + 4, hz - 4, CX + 5, CABIN_CEIL_Y + 14, hz + 4, P.dark, 'timber');
-    g.box(CX - 9, CABIN_CEIL_Y + 10, hz - 1, CX + 9, CABIN_CEIL_Y + 24, hz + 1, P.brass, 'brass');
-    g.clearBox(CX - 6, CABIN_CEIL_Y + 13, hz - 1, CX + 6, CABIN_CEIL_Y + 21, hz + 1);
-    g.box(CX - 2, CABIN_CEIL_Y + 15, hz - 2, CX + 2, CABIN_CEIL_Y + 19, hz + 2, P.dark, 'timber');
-    g.box(CX - 8, CABIN_CEIL_Y + 16, hz, CX + 8, CABIN_CEIL_Y + 18, hz, P.brass, 'brass');
-    g.box(CX - 1, CABIN_CEIL_Y + 10, hz, CX + 1, CABIN_CEIL_Y + 24, hz, P.brass, 'brass');
     // Three ornate brass taffrail stern lanterns at zM = -20.0
     const lz = CZ - Math.round(6.0 / BP_VS);
     for (const [lx, hExtra] of [[CX, 5], [CX - 22, 0], [CX + 22, 0]]) {
@@ -840,6 +835,79 @@ function __origBuildW13(idOrCtx = {}, maybeCtx) {
   }
   const drawCalls = mergedBuffers.length;
 
+  const shiftHandlePos = (hnd, dx, dy, dz) => {
+    if (dx === 0 && dy === 0 && dz === 0) return;
+    const seen = new Set();
+    for (const buf of hnd.object3D?.buffers ?? []) {
+      const pos = buf?.positions;
+      if (!pos || seen.has(pos)) continue;
+      seen.add(pos);
+      for (let i = 0; i < pos.length; i += 3) { pos[i] += dx; pos[i + 1] += dy; pos[i + 2] += dz; }
+    }
+    if (hnd.bounds?.min && hnd.bounds?.max) {
+      hnd.bounds.min.x = +(hnd.bounds.min.x + dx).toFixed(4);
+      hnd.bounds.min.y = +(hnd.bounds.min.y + dy).toFixed(4);
+      hnd.bounds.min.z = +(hnd.bounds.min.z + dz).toFixed(4);
+      hnd.bounds.max.x = +(hnd.bounds.max.x + dx).toFixed(4);
+      hnd.bounds.max.y = +(hnd.bounds.max.y + dy).toFixed(4);
+      hnd.bounds.max.z = +(hnd.bounds.max.z + dz).toFixed(4);
+    }
+  };
+  const lodLevel = options?.lodLevel ?? 0;
+  const wheelSub = new VoxelCraftGrid(19, 15, 5, { voxelSizeMeters: BP_VS, materialKeys: ['brass', 'timber'] });
+  wheelSub.box(0, 0, 1, 18, 14, 3, P.brass, 'brass');
+  wheelSub.clearBox(3, 3, 1, 15, 11, 3);
+  wheelSub.box(7, 5, 0, 11, 9, 4, P.dark, 'timber');
+  wheelSub.box(1, 6, 2, 17, 8, 2, P.brass, 'brass');
+  wheelSub.box(8, 0, 2, 10, 14, 2, P.brass, 'brass');
+
+  const hatchSub = new VoxelCraftGrid(36, 3, 52, { voxelSizeMeters: BP_VS, materialKeys: ['timber', 'iron'] });
+  hatchSub.box(0, 0, 0, 35, 1, 51, P.deck, 'timber');
+  hatchSub.box(0, 2, 0, 35, 2, 2, P.iron, 'iron');
+  hatchSub.box(0, 2, 49, 35, 2, 51, P.iron, 'iron');
+
+  const partSpecs = [
+    { node: 'kp_brig_helm_wheel', axis: [0, 0, 1], amplitude: 3.1416, rangeDeg: Object.freeze([-180, 180]), pivot: [0, +((CABIN_CEIL_Y + 17) * BP_VS).toFixed(4), -13.5], shift: [0, 0, 0], sub: wheelSub },
+    { node: 'kp_brig_cargo_hatch', axis: [1, 0, 0], amplitude: 1.6581, rangeDeg: Object.freeze([0, 95]), pivot: [0, MAIN_DECK_M + 0.25, 4.4], shift: [0, 0, -26 * BP_VS], sub: hatchSub },
+  ];
+  const children = [];
+  const subHandles = [];
+  const resolvedKineticParts = [];
+  for (const p of partSpecs) {
+    options?.inspectGrid?.(p.sub, p.node, p.pivot);
+    const subHandle = buildCraftAssetHandle(p.node, p.sub, { lodLevel, pivotOrigin: 'center' });
+    shiftHandlePos(subHandle, p.shift[0], p.shift[1], p.shift[2]);
+    children.push({
+      isObject3D: true,
+      isGroup: true,
+      type: 'Group',
+      name: p.node,
+      position: { x: p.pivot[0], y: p.pivot[1], z: p.pivot[2] },
+      rotation: [0, 0, 0],
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      scale: [1, 1, 1],
+      buffers: subHandle.object3D.buffers,
+      bounds: subHandle.bounds,
+      children: subHandle.object3D.children ?? [],
+      userData: { kineticNode: p.node, pivot: Object.freeze([...p.pivot]) },
+    });
+    subHandles.push(subHandle);
+    vertexCount += subHandle.stats?.vertexCount || 0;
+    triangleCount += subHandle.stats?.triangleCount || 0;
+    quadCount += subHandle.stats?.quadCount || 0;
+    solidVoxels += subHandle.stats?.solidVoxels || 0;
+    resolvedKineticParts.push(Object.freeze({
+      node: p.node,
+      kind: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
+      amplitude: p.amplitude,
+      axis: Object.freeze([...p.axis]),
+      pivot: Object.freeze([...p.pivot]),
+      rangeDeg: p.rangeDeg,
+    }));
+  }
+
   let disposed = false;
   return {
     id: entryId,
@@ -849,21 +917,22 @@ function __origBuildW13(idOrCtx = {}, maybeCtx) {
       name: entryId,
       position: { x: 0, y: 0, z: 0 },
       buffers: mergedBuffers,
-      children: [],
+      children,
       bounds,
       dispose() {
         for (const s of specs) s.handle.dispose?.();
+        for (const sh of subHandles) sh.dispose?.();
       },
     },
     parts,
     bounds,
-    stats: Object.freeze({ vertexCount, triangleCount, quadCount, drawCalls, solidVoxels, distinctColorCount, partCount: parts.length, voxelSizeMeters: VS }),
+    stats: Object.freeze({ vertexCount, triangleCount, quadCount, drawCalls: drawCalls + subHandles.length, solidVoxels, distinctColorCount, partCount: parts.length + partSpecs.length, voxelSizeMeters: VS }),
     spec,
     windPropulsion,
     fluidContainers,
     clothParts,
     riggingLines,
-    kineticParts,
+    kineticParts: Object.freeze(resolvedKineticParts),
     interactionSockets,
     atomicSpec,
     roomKit,
@@ -873,6 +942,7 @@ function __origBuildW13(idOrCtx = {}, maybeCtx) {
       if (disposed) return;
       disposed = true;
       for (const s of specs) s.handle.dispose?.();
+      for (const sh of subHandles) sh.dispose?.();
     },
   };
 }

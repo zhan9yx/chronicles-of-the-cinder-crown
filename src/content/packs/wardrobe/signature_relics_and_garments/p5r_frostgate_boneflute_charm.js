@@ -57,7 +57,26 @@ export const furnishingMeta = Object.freeze({
   style: 'frostgate_boneflute',
   portable: true,
   sizeM: SIZE_M,
-  interactionSockets: Object.freeze([]),
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_frostgate_boneflute_charm_inspect',
+      kind: 'inspect',
+      role: 'inspect_signature_relic',
+      actionId: 'equip_or_inspect_relic',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0, z: 0.36 }),
+        yawRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0.0813, z: 0.1031 }),
+        yawRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0, z: 0.44 }),
+        yawRad: Math.PI,
+      }),
+    }),
+  ]),
 });
 
 const PAL = Object.freeze({
@@ -94,7 +113,7 @@ const PAL = Object.freeze({
   cordLight: 0x5c96db,
 });
 
-function setMat(g, x, y, z, color, mat = 'stone_obsidian') {
+function setMat(g, x, y, z, color, mat = 'basalt') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -158,7 +177,7 @@ function buildObsidianForkStand(g) {
               : (x + z) % 4 === 0
                 ? PAL.obsidianDark
                 : PAL.obsidianMid;
-          setMat(g, x, y, z, col, 'stone_obsidian');
+          setMat(g, x, y, z, col, 'basalt');
         }
       }
     }
@@ -179,7 +198,7 @@ function buildObsidianForkStand(g) {
             : Math.abs(dx) === 2
               ? PAL.obsidianEdge
               : PAL.obsidianDark;
-          const mat = isIronRib ? 'metallic_forged' : 'stone_obsidian';
+          const mat = isIronRib ? 'metallic_forged' : 'basalt';
           setMat(g, px + dx, y, CZ + dz, col, mat);
         }
       }
@@ -271,7 +290,7 @@ function buildCarvedBoneflute(g) {
               : dy > -1.8
                 ? PAL.boneWarm
                 : PAL.boneShadow;
-          setMat(g, x, FLUTE_Y + dy, CZ + dz, col, 'bone_antler');
+          setMat(g, x, FLUTE_Y + dy, CZ + dz, col, 'plaster');
         }
       }
     }
@@ -285,7 +304,7 @@ function buildCarvedBoneflute(g) {
     for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
         if (dx === 0 && dz === 0) continue;
-        setMat(g, hx + dx, FLUTE_Y + 3, CZ + dz, PAL.boneShadow, 'bone_antler');
+        setMat(g, hx + dx, FLUTE_Y + 3, CZ + dz, PAL.boneShadow, 'plaster');
       }
     }
     // Pierce through top bone wall into hollow bore via g.clear()
@@ -375,17 +394,17 @@ function buildFrostCordKnot(g) {
       const isCenter = dx === 0 && dy === 0;
       const isWeave = (dx + dy) % 2 === 0;
       const col = isCenter ? PAL.coldSilverGleam : isWeave ? PAL.cordLight : PAL.cordBlue;
-      const mat = isCenter ? 'metallic_forged' : 'silk_cord';
+      const mat = isCenter ? 'metallic_forged' : 'cloth';
       setMat(g, kx + dx, ky + dy, CZ, col, mat);
       if (m <= 2) {
-        setMat(g, kx + dx, ky + dy, CZ + 1, isWeave ? PAL.cordBlue : PAL.cordDeep, 'silk_cord');
-        setMat(g, kx + dx, ky + dy, CZ - 1, isWeave ? PAL.cordBlue : PAL.cordDeep, 'silk_cord');
+        setMat(g, kx + dx, ky + dy, CZ + 1, isWeave ? PAL.cordBlue : PAL.cordDeep, 'cloth');
+        setMat(g, kx + dx, ky + dy, CZ - 1, isWeave ? PAL.cordBlue : PAL.cordDeep, 'cloth');
       }
     }
   }
   // Short cord neck joining eyelet to knot
-  setMat(g, ex, 13, CZ, PAL.cordLight, 'silk_cord');
-  setMat(g, ex, 14, CZ, PAL.cordBlue, 'silk_cord');
+  setMat(g, ex, 13, CZ, PAL.cordLight, 'cloth');
+  setMat(g, ex, 14, CZ, PAL.cordBlue, 'cloth');
 
   // Draped hard-surface frost-blue cord loop curving down onto the left obsidian plinth ledge (y = 5..9)
   const cordPath = [
@@ -409,8 +428,8 @@ function buildFrostCordKnot(g) {
       const cy = p0[1] + (p1[1] - p0[1]) * t;
       const cz = p0[2] + (p1[2] - p0[2]) * t;
       const col = (i + s) % 2 === 0 ? PAL.cordLight : PAL.cordBlue;
-      setMat(g, cx, cy, cz, col, 'silk_cord');
-      setMat(g, cx, cy - 0.8, cz, PAL.cordDeep, 'silk_cord');
+      setMat(g, cx, cy, cz, col, 'cloth');
+      setMat(g, cx, cy - 0.8, cz, PAL.cordDeep, 'cloth');
     }
   }
   // Tiny frost-crystal bead accent resting on the cord tail (x = 16, y = 5, z = CZ + 1)

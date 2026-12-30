@@ -47,8 +47,8 @@ export const windPropulsion = Object.freeze({
 });
 
 export const kineticParts = Object.freeze([
-  Object.freeze({ id: 'aether_stern_rudder', node: 'aether_stern_rudder', kind: 'rudder', axis: 'y', pivot: Object.freeze([0, 2.8, 8.6]) }),
-  Object.freeze({ id: 'aether_capstan_winch', node: 'aether_capstan_winch', kind: 'winch', axis: 'y', pivot: Object.freeze([0, 2.2, -1.8]) }),
+  Object.freeze({ id: 'aether_stern_rudder', node: 'aether_stern_rudder', kind: 'rudder', mode: 'actuator', travel: 'rotate', amplitude: 0.6109, axis: Object.freeze([0, 1, 0]), pivot: Object.freeze([0.0313, 2.0938, 8.75]) }),
+  Object.freeze({ id: 'aether_capstan_winch', node: 'aether_capstan_winch', kind: 'winch', mode: 'actuator', travel: 'rotate', amplitude: 6.2832, axis: Object.freeze([0, 1, 0]), pivot: Object.freeze([0.0313, 1.875, -2.0313]) }),
 ]);
 
 export const fluidContainers = Object.freeze([
@@ -289,8 +289,7 @@ function buildSkiffSegment(segName, options = {}, offset = [0, 0, 0]) {
     // Main mast rising cleanly (rigged with XPBD sails in clothParts)
     g.box(cx - 2, 25, 118, cx + 2, 92, 122, oakDark, 1);
     g.box(cx - 26, 84, 119, cx + 26, 87, 121, oakDeck, 1); // upper yardarm
-    // Capstan winch & cargo chest
-    g.box(cx - 4, 25, 108, cx + 4, 34, 114, iron, 'forged_metal');
+    // Cargo chest stays static; capstan winch drum moves into aether_capstan_winch pivoted child sub-grid.
     g.box(cx - 8, 25, 82, cx + 8, 32, 94, oakDark, 1);
   } else {
     // Walkable aft cabin shelter with >= 2.35m headroom (y = 25..64 -> 2.43m)
@@ -298,9 +297,8 @@ function buildSkiffSegment(segName, options = {}, offset = [0, 0, 0]) {
     g.box(cx - ch, 25, 24, cx + ch, 63, 76, oakDark, 1);
     g.clearBox(cx - ch + 2, 25, 26, cx + ch - 2, 62, 74);
     g.box(cx - ch - 1, 64, 22, cx + ch + 1, 66, 78, brass, 'forged_metal');
-    // Aft helm binnacle & stern rudder post
+    // Aft helm binnacle (stern rudder blade moves into aether_stern_rudder pivoted child sub-grid)
     g.box(cx - 3, 25, 78, cx + 3, 38, 86, brass, 'forged_metal');
-    g.box(cx - 2, 12, SEG_Z - 10, cx + 2, 54, SEG_Z - 4, iron, 'forged_metal');
     // Twin aft aether stabilizer crystal pods
     for (const side of [-1, 1]) {
       const px = cx + side * 26;
@@ -380,6 +378,115 @@ function __origBuildW13(idOrCtx = {}, maybeCtx = {}) {
     voxelSizeMeters: VS,
   };
 
+  const measureOcc = (grid) => {
+    const { dimX: X, dimY: Y, dimZ: Z, cells } = grid;
+    let minX = X, maxX = -1, minY = Y, maxY = -1, minZ = Z, maxZ = -1;
+    const strideY = X * Z;
+    for (let y = 0; y < Y; y++) {
+      const yOff = y * strideY;
+      for (let z = 0; z < Z; z++) {
+        const zOff = yOff + z * X;
+        for (let x = 0; x < X; x++) {
+          if (!cells[zOff + x]) continue;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+    return { minX, maxX, minY, maxY, minZ, maxZ };
+  };
+  const shiftHandlePos = (hnd, dx, dy, dz) => {
+    if (dx === 0 && dy === 0 && dz === 0) return;
+    const seen = new Set();
+    for (const buf of hnd.object3D?.buffers ?? []) {
+      const pos = buf?.positions;
+      if (!pos || seen.has(pos)) continue;
+      seen.add(pos);
+      for (let i = 0; i < pos.length; i += 3) { pos[i] += dx; pos[i + 1] += dy; pos[i + 2] += dz; }
+    }
+    if (hnd.bounds?.min && hnd.bounds?.max) {
+      hnd.bounds.min.x = +(hnd.bounds.min.x + dx).toFixed(4);
+      hnd.bounds.min.y = +(hnd.bounds.min.y + dy).toFixed(4);
+      hnd.bounds.min.z = +(hnd.bounds.min.z + dz).toFixed(4);
+      hnd.bounds.max.x = +(hnd.bounds.max.x + dx).toFixed(4);
+      hnd.bounds.max.y = +(hnd.bounds.max.y + dy).toFixed(4);
+      hnd.bounds.max.z = +(hnd.bounds.max.z + dz).toFixed(4);
+    }
+  };
+  const lodLevel = options.lodLevel ?? 0;
+  const cx = Math.floor(SEG_X / 2);
+  const iron = paint('metal', 0x3b424a);
+  const brass = paint('metal', 0xd6ad4b);
+
+  const rudSub = new VoxelCraftGrid(5, 43, 7, { voxelSizeMeters: VS, materialKeys: ['forged_metal'] });
+  rudSub.box(0, 0, 0, 4, 42, 6, iron, 'forged_metal');
+
+  const winchSub = new VoxelCraftGrid(9, 10, 7, { voxelSizeMeters: VS, materialKeys: ['forged_metal'] });
+  winchSub.box(0, 0, 0, 8, 9, 6, iron, 'forged_metal');
+  winchSub.box(0, 7, 1, 8, 9, 5, brass, 'forged_metal');
+
+  const foreOffZ = -segDepthM;
+  const aftOffZ = 0;
+  const partSpecs = [
+    { id: 'aether_stern_rudder', node: 'aether_stern_rudder', kind: 'rudder', axis: [0, 1, 0], amplitude: 0.6109, offZ: aftOffZ, originCell: [cx - 2, 12, SEG_Z - 10], pivotCell: [cx + 0.5, 33.5, SEG_Z - 4.0], sub: rudSub },
+    { id: 'aether_capstan_winch', node: 'aether_capstan_winch', kind: 'winch', axis: [0, 1, 0], amplitude: 6.2832, offZ: foreOffZ, originCell: [cx - 4, 25, 108], pivotCell: [cx + 0.5, 30.0, 111.5], sub: winchSub },
+  ];
+  const subHandles = [];
+  const resolvedKineticParts = [];
+  for (const p of partSpecs) {
+    const sb = measureOcc(p.sub);
+    const pivot = [
+      +((p.pivotCell[0] - cx) * VS).toFixed(4),
+      +(p.pivotCell[1] * VS).toFixed(4),
+      +(p.pivotCell[2] * VS + p.offZ).toFixed(4),
+    ];
+    options?.inspectGrid?.(p.sub, p.node, pivot);
+    const subHandle = buildCraftAssetHandle(p.node, p.sub, { lodLevel, pivotOrigin: 'center' });
+    const subCenter = [(sb.minX + sb.maxX + 1) * 0.5, (sb.minY + sb.maxY + 1) * 0.5, (sb.minZ + sb.maxZ + 1) * 0.5];
+    shiftHandlePos(
+      subHandle,
+      (subCenter[0] + p.originCell[0] - p.pivotCell[0]) * VS,
+      (subCenter[1] + p.originCell[1] - p.pivotCell[1]) * VS,
+      (subCenter[2] + p.originCell[2] - p.pivotCell[2]) * VS
+    );
+    children.push({
+      isObject3D: true,
+      isGroup: true,
+      type: 'Group',
+      name: p.node,
+      position: { x: pivot[0], y: pivot[1], z: pivot[2] },
+      rotation: [0, 0, 0],
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      scale: [1, 1, 1],
+      buffers: subHandle.object3D.buffers,
+      bounds: subHandle.bounds,
+      children: subHandle.object3D.children ?? [],
+      userData: { kineticNode: p.node, pivot: Object.freeze([...pivot]) },
+    });
+    subHandles.push(subHandle);
+    vertexCount += subHandle.stats?.vertexCount || 0;
+    triangleCount += subHandle.stats?.triangleCount || 0;
+    quadCount += subHandle.stats?.quadCount || 0;
+    drawCalls += subHandle.stats?.drawCalls || 0;
+    solidVoxels += subHandle.stats?.solidVoxels || 0;
+    resolvedKineticParts.push(Object.freeze({
+      id: p.id,
+      node: p.node,
+      kind: p.kind,
+      mode: 'actuator',
+      travel: 'rotate',
+      amplitude: p.amplitude,
+      axis: Object.freeze([...p.axis]),
+      pivot: Object.freeze([...pivot]),
+    }));
+  }
+  stats.vertexCount = vertexCount;
+  stats.triangleCount = triangleCount;
+  stats.quadCount = quadCount;
+  stats.drawCalls = drawCalls;
+  stats.solidVoxels = solidVoxels;
+
   const object3D = {
     isObject3D: true,
     type: 'Group',
@@ -393,6 +500,7 @@ function __origBuildW13(idOrCtx = {}, maybeCtx = {}) {
     dispose() {
       this.disposed = true;
       for (const seg of placedSegments) seg.handle.dispose?.();
+      for (const sh of subHandles) sh.dispose?.();
     },
   };
 
@@ -404,7 +512,7 @@ function __origBuildW13(idOrCtx = {}, maybeCtx = {}) {
     bounds,
     stats,
     windPropulsion,
-    kineticParts,
+    kineticParts: Object.freeze(resolvedKineticParts),
     fluidContainers,
     clothParts,
     riggingLines,

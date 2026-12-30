@@ -3526,13 +3526,42 @@ function upgradeLaRuralEntry(entry, cfg) {
         : pt
     )
   );
+  const targetStories = cfg.spec.stories ?? baseBm.stories;
   const floor0 = baseBm.floors?.[0];
-  const floors = floor0
-    ? Object.freeze([Object.freeze({ ...floor0, bottomY: minY, topY: minY < -0.001 ? 0 : 0.0625 })])
-    : Object.freeze([]);
+  const floorsList = [];
+  if (floor0) {
+    floorsList.push(Object.freeze({ ...floor0, bottomY: minY, topY: minY < -0.001 ? 0 : 0.0625 }));
+  }
+  const planObj = cfg.interiorMeta?.plan;
+  const gradeForPlan = Number.isFinite(planObj?.grade) ? planObj.grade : cfg.gradeCells;
+  const loftTopY =
+    Number.isFinite(planObj?.floor2) && Number.isFinite(gradeForPlan)
+      ? r4LaRural((planObj.floor2 - gradeForPlan) * voxelM)
+      : Number.isFinite(baseBm.floors?.[1]?.topY)
+        ? baseBm.floors[1].topY
+        : 3.2;
+  for (let fi = floorsList.length; fi < targetStories; fi += 1) {
+    const existing = baseBm.floors?.[fi];
+    const topY = fi === 1 ? loftTopY : r4LaRural(loftTopY + (fi - 1) * 3.0);
+    const bottomY = r4LaRural(topY - 0.22);
+    if (existing) {
+      floorsList.push(Object.freeze({ ...existing, floorId: fi, bottomY, topY }));
+    } else if (floor0) {
+      floorsList.push(
+        Object.freeze({
+          ...floor0,
+          id: (floor0.id ?? 0) + fi,
+          floorId: fi,
+          bottomY,
+          topY,
+        })
+      );
+    }
+  }
+  const floors = Object.freeze(floorsList);
   const buildingMeta = Object.freeze({
     ...baseBm,
-    stories: cfg.spec.stories ?? baseBm.stories,
+    stories: targetStories,
     doorClearWidthM: doorW,
     doorClearHeightM: doorH,
     foundationSkirtMeters: minY,

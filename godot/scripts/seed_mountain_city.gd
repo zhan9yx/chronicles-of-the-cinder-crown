@@ -24,6 +24,8 @@ const METERS_PER_Q: float = 0.0005
 const PLINTH_EMBED_M: float = 0.25
 const PERIMETER_STEP_M: float = 0.5
 const RETAINING_STEP_M: float = 2.0
+const TERRACE_MICRO_VIS_MARGIN_M: float = 16.0
+const TERRACE_MICRO_SHADOW_OFF_MAX_DIM_M: float = 4.0
 
 # v0.6.0 Shared Deduplicated Asset & Material Cache (WP-060-S: duplicate_model_loads == 0)
 static var _v6_asset_parts_cache: Dictionary = {}   # entry_id -> {parts, bounds, hydrated_from}
@@ -6064,6 +6066,15 @@ static func build_live_upper_terrace_spine(
 	return report
 
 
+static func _is_micro_dressing_placement(p: Dictionary) -> bool:
+	return (
+		bool(p.get("is_micro_prop", false))
+		or bool(p.get("terrace_fine_dressing", false))
+		or str(p.get("role", "")).begins_with("acropolis_terrace_")
+		or (p.has("cast_shadow") and not bool(p.get("cast_shadow", true)))
+	)
+
+
 static func _mount_live_terrace_batches(
 	placements: Array[Dictionary],
 	parent: Node3D,
@@ -6073,7 +6084,12 @@ static func _mount_live_terrace_batches(
 	vis_range_end_m: float
 ) -> Dictionary:
 	if placements.is_empty() or hydrator == null or not hydrator.has_method("hydrate_asset"):
-		return {"batches": 0, "instances": 0}
+		return {
+			"batches": 0,
+			"instances": 0,
+			"micro_shadow_culled_batches": 0,
+			"micro_shadow_culled_instances": 0,
+		}
 	var by_asset: Dictionary = {}
 	var order: Array[String] = []
 	for p: Dictionary in placements:
@@ -6085,13 +6101,18 @@ static func _mount_live_terrace_batches(
 			order.append(aid)
 		(by_asset[aid] as Array).append(p)
 	order.sort_custom(func(a: String, b: String) -> bool:
-		return (by_asset[a] as Array).size() > (by_asset[b] as Array).size()
+		var ca: int = (by_asset[a] as Array).size()
+		var cb: int = (by_asset[b] as Array).size()
+		if ca != cb:
+			return ca > cb
+		return a < b
 	)
 
-	var batches: int = 0
-	var instances: int = 0
+	# Phase 1: hydrate each unique resident GLB once, collect mesh parts & exact local bounds, and free proto immediately.
+	var hydrated_entries: Array[Dictionary] = []
+	var reserved_batches: int = 0
 	for aid: String in order:
-		if batches >= max_batches:
+		if reserved_batches >= max_batches:
 			break
 		var items: Array = by_asset[aid] as Array
 		var hres: Dictionary = hydrator.call("hydrate_asset", aid, null, Transform3D.IDENTITY, {
@@ -6107,6 +6128,8 @@ static func _mount_live_terrace_batches(
 			continue
 		var parts: Array[Dictionary] = []
 		var min_y: float = INF
+		var has_local_aabb: bool = false
+		var local_aabb := AABB()
 		var stack: Array[Dictionary] = [{"node": proto, "xf": Transform3D.IDENTITY}]
 		while not stack.is_empty():
 			var e: Dictionary = stack.pop_back() as Dictionary
@@ -6118,8 +6141,14 @@ static func _mount_live_terrace_batches(
 				var mi: MeshInstance3D = cur as MeshInstance3D
 				if mi.mesh != null and mi.mesh.get_surface_count() > 0:
 					var maabb: AABB = mi.mesh.get_aabb()
-					min_y = minf(min_y, (xf * maabb.position).y)
-					min_y = minf(min_y, (xf * maabb.end).y)
+					for ei: int in range(8):
+						var pt: Vector3 = xf * maabb.get_endpoint(ei)
+						min_y = minf(min_y, pt.y)
+						if not has_local_aabb:
+							local_aabb = AABB(pt, Vector3.ZERO)
+							has_local_aabb = true
+						else:
+							local_aabb = local_aabb.expand(pt)
 					parts.append({
 						"mesh": mi.mesh,
 						"mat": mi.material_override if mi.material_override != null else mi.get_active_material(0),
@@ -6128,69 +6157,236 @@ static func _mount_live_terrace_batches(
 					})
 			for ch: Node in cur.get_children():
 				stack.append({"node": ch, "xf": xf})
+		proto.free()
+		if parts.is_empty():
+			continue
 		if not is_finite(min_y):
 			min_y = 0.0
-		var take_parts: int = mini(parts.size(), max_batches - batches)
-		for pi: int in range(take_parts):
-			var part: Dictionary = parts[pi]
-			var pmesh: Mesh = part["mesh"] as Mesh
-			var px: Transform3D = part["xf"] as Transform3D
-			var maabb: AABB = pmesh.get_aabb()
-			var cnt: int = items.size()
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = pmesh
-			mm.instance_count = cnt
-			mm.visible_instance_count = cnt
-			var combined := AABB()
-			var xfs: Array[Transform3D] = []
-			var packed12 := PackedFloat32Array()
-			packed12.resize(cnt * 12)
-			for i: int in range(cnt):
-				var it: Dictionary = items[i] as Dictionary
-				var ixf: Transform3D = it["xform"] as Transform3D
-				var sy: float = maxf(0.1, ixf.basis.y.length())
-				var full_xf: Transform3D = Transform3D(ixf.basis, Vector3(ixf.origin.x, ixf.origin.y - min_y * sy, ixf.origin.z)) * px
-				mm.set_instance_transform(i, full_xf)
-				xfs.append(full_xf)
-				var a0: Vector3 = full_xf * maabb.position
-				var a1: Vector3 = full_xf * maabb.end
-				var iaabb := AABB(a0.min(a1), (a0 - a1).abs())
-				combined = iaabb if i == 0 else combined.merge(iaabb)
-				var bo: int = i * 12
-				packed12[bo + 0] = full_xf.basis.x.x
-				packed12[bo + 1] = full_xf.basis.x.y
-				packed12[bo + 2] = full_xf.basis.x.z
-				packed12[bo + 3] = full_xf.basis.y.x
-				packed12[bo + 4] = full_xf.basis.y.y
-				packed12[bo + 5] = full_xf.basis.y.z
-				packed12[bo + 6] = full_xf.basis.z.x
-				packed12[bo + 7] = full_xf.basis.z.y
-				packed12[bo + 8] = full_xf.basis.z.z
-				packed12[bo + 9] = full_xf.origin.x
-				packed12[bo + 10] = full_xf.origin.y
-				packed12[bo + 11] = full_xf.origin.z
-			mm.custom_aabb = combined
-			var mmi := MultiMeshInstance3D.new()
-			mmi.name = "%s_MM_%s_p%d" % [prefix, aid.validate_node_name(), pi]
-			mmi.multimesh = mm
-			mmi.custom_aabb = combined
-			mmi.cast_shadow = int(part["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
-			mmi.visibility_range_end = vis_range_end_m
-			mmi.visibility_range_end_margin = 16.0
-			if part["mat"] != null:
-				mmi.material_override = part["mat"] as Material
-			mmi.set_meta("entry_id", aid)
-			mmi.set_meta("asset_id", aid)
-			mmi.set_meta("glb_path", str(hres.get("glb_path", "")))
-			mmi.set_meta("hydrated_from", str(hres.get("hydrated_from", "catalog_glb")))
-			mmi.set_meta("instance_transforms", xfs)
-			mmi.set_meta("instance_transforms_12", packed12)
-			parent.add_child(mmi)
-			batches += 1
-		proto.free()
-		instances += items.size()
-	return {"batches": batches, "instances": instances}
+
+		var primary_items: Array = []
+		var micro_items: Array = []
+		var micro_disable_shadow: bool = false
+		var micro_vis_end_m: float = 0.0
+		var micro_shadow_cull_m: float = 0.0
+		var max_xz_scale: float = 0.0
+		var max_y_scale: float = 0.0
+		for it_v: Variant in items:
+			var it_d: Dictionary = it_v as Dictionary
+			var xf_sc: Transform3D = it_d["xform"] as Transform3D
+			max_xz_scale = maxf(max_xz_scale, maxf(xf_sc.basis.x.length(), xf_sc.basis.z.length()))
+			max_y_scale = maxf(max_y_scale, xf_sc.basis.y.length())
+			if _is_micro_dressing_placement(it_d):
+				micro_items.append(it_d)
+				if it_d.has("cast_shadow") and not bool(it_d.get("cast_shadow", true)):
+					micro_disable_shadow = true
+				elif not it_d.has("cast_shadow"):
+					micro_disable_shadow = true
+				var item_vis: float = float(it_d.get("visibility_range_end_m", 0.0))
+				if item_vis > 0.0:
+					micro_vis_end_m = item_vis if micro_vis_end_m <= 0.0 else minf(micro_vis_end_m, item_vis)
+				var item_scull: float = float(it_d.get("shadow_cull_distance_m", 0.0))
+				if item_scull > 0.0:
+					micro_shadow_cull_m = item_scull if micro_shadow_cull_m <= 0.0 else minf(micro_shadow_cull_m, item_scull)
+			else:
+				primary_items.append(it_d)
+
+		var take_parts: int = mini(parts.size(), max_batches - reserved_batches)
+		hydrated_entries.append({
+			"aid": aid,
+			"glb_path": str(hres.get("glb_path", "")),
+			"hydrated_from": str(hres.get("hydrated_from", "catalog_glb")),
+			"local_aabb": local_aabb,
+			"min_y": min_y,
+			"parts": parts,
+			"take_parts": take_parts,
+			"items": items,
+			"primary_items": primary_items,
+			"micro_items": micro_items,
+			"micro_disable_shadow": micro_disable_shadow,
+			"micro_vis_end_m": micro_vis_end_m,
+			"micro_shadow_cull_m": micro_shadow_cull_m,
+			"max_xz_scale": max_xz_scale,
+			"max_y_scale": max_y_scale,
+			"split_micro": false,
+		})
+		reserved_batches += take_parts
+
+	# Split mixed primary/micro groups ONLY when spare batch slots remain after reserving all base assets.
+	var spare_batches: int = maxi(0, max_batches - reserved_batches)
+	if spare_batches > 0:
+		var split_cands: Array[int] = []
+		for ei: int in range(hydrated_entries.size()):
+			var ed: Dictionary = hydrated_entries[ei]
+			if not (ed["primary_items"] as Array).is_empty() and not (ed["micro_items"] as Array).is_empty() and bool(ed["micro_disable_shadow"]):
+				split_cands.append(ei)
+		split_cands.sort_custom(func(ia: int, ib: int) -> bool:
+			var ma: int = (hydrated_entries[ia]["micro_items"] as Array).size()
+			var mb: int = (hydrated_entries[ib]["micro_items"] as Array).size()
+			if ma != mb:
+				return ma > mb
+			return str(hydrated_entries[ia]["aid"]) < str(hydrated_entries[ib]["aid"])
+		)
+		for ei: int in split_cands:
+			var need_extra: int = int(hydrated_entries[ei]["take_parts"])
+			if need_extra > 0 and spare_batches >= need_extra:
+				hydrated_entries[ei]["split_micro"] = true
+				spare_batches -= need_extra
+
+	# Phase 2: emit MultiMeshInstance3D batches strictly within `max_batches`.
+	var batches: int = 0
+	var instances: int = 0
+	var micro_shadow_culled_batches: int = 0
+	var micro_shadow_culled_instances: int = 0
+	for ed: Dictionary in hydrated_entries:
+		var aid: String = str(ed["aid"])
+		var glb_path: String = str(ed["glb_path"])
+		var hydrated_from: String = str(ed["hydrated_from"])
+		var local_aabb: AABB = ed["local_aabb"] as AABB
+		var min_y: float = float(ed["min_y"])
+		var parts: Array = ed["parts"] as Array
+		var take_parts: int = int(ed["take_parts"])
+		var micro_disable_shadow: bool = bool(ed["micro_disable_shadow"])
+		var micro_vis_end_m: float = float(ed["micro_vis_end_m"])
+		var micro_shadow_cull_m: float = float(ed["micro_shadow_cull_m"])
+		var max_xz_scale: float = float(ed["max_xz_scale"])
+		var max_y_scale: float = float(ed["max_y_scale"])
+		var is_small_prop_asset: bool = (
+			local_aabb.size.length_squared() > 1e-6
+			and (local_aabb.size.y * max_y_scale) <= TERRACE_MICRO_SHADOW_OFF_MAX_DIM_M
+			and maxf(local_aabb.size.x, local_aabb.size.z) * max_xz_scale <= TERRACE_MICRO_SHADOW_OFF_MAX_DIM_M
+		)
+
+		var sub_batches: Array[Dictionary] = []
+		if bool(ed["split_micro"]):
+			sub_batches.append({
+				"items": ed["primary_items"] as Array,
+				"is_micro_tier": false,
+				"micro_count": 0,
+				"name_suffix": "",
+			})
+			sub_batches.append({
+				"items": ed["micro_items"] as Array,
+				"is_micro_tier": true,
+				"micro_count": (ed["micro_items"] as Array).size(),
+				"name_suffix": "_micro",
+			})
+		else:
+			var all_items: Array = ed["items"] as Array
+			var m_cnt: int = (ed["micro_items"] as Array).size()
+			var p_cnt: int = (ed["primary_items"] as Array).size()
+			sub_batches.append({
+				"items": all_items,
+				"is_micro_tier": (p_cnt == 0 and m_cnt > 0),
+				"micro_count": m_cnt,
+				"name_suffix": "",
+			})
+
+		for sb: Dictionary in sub_batches:
+			var sub_items: Array = sb["items"] as Array
+			if sub_items.is_empty():
+				continue
+			var is_micro_tier: bool = bool(sb["is_micro_tier"])
+			var sub_micro_count: int = int(sb["micro_count"])
+			var name_suffix: String = str(sb["name_suffix"])
+			var majority_micro_small: bool = (
+				not is_micro_tier
+				and sub_micro_count > 0
+				and micro_disable_shadow
+				and is_small_prop_asset
+				and (sub_micro_count * 2 >= sub_items.size())
+			)
+			var disable_shadow: bool = (is_micro_tier and micro_disable_shadow) or majority_micro_small
+			var apply_micro_cull: bool = is_micro_tier or majority_micro_small
+			var cnt: int = sub_items.size()
+
+			for pi: int in range(take_parts):
+				if batches >= max_batches:
+					break
+				var part: Dictionary = parts[pi] as Dictionary
+				var pmesh: Mesh = part["mesh"] as Mesh
+				var px: Transform3D = part["xf"] as Transform3D
+				var maabb: AABB = pmesh.get_aabb()
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = pmesh
+				mm.instance_count = cnt
+				mm.visible_instance_count = cnt
+				var combined := AABB()
+				var xfs: Array[Transform3D] = []
+				var packed12 := PackedFloat32Array()
+				packed12.resize(cnt * 12)
+				for i: int in range(cnt):
+					var it: Dictionary = sub_items[i] as Dictionary
+					var ixf: Transform3D = it["xform"] as Transform3D
+					var sy: float = maxf(0.1, ixf.basis.y.length())
+					var full_xf: Transform3D = Transform3D(ixf.basis, Vector3(ixf.origin.x, ixf.origin.y - min_y * sy, ixf.origin.z)) * px
+					mm.set_instance_transform(i, full_xf)
+					xfs.append(full_xf)
+					var a0: Vector3 = full_xf * maabb.position
+					var a1: Vector3 = full_xf * maabb.end
+					var iaabb := AABB(a0.min(a1), (a0 - a1).abs())
+					combined = iaabb if i == 0 else combined.merge(iaabb)
+					var bo: int = i * 12
+					packed12[bo + 0] = full_xf.basis.x.x
+					packed12[bo + 1] = full_xf.basis.x.y
+					packed12[bo + 2] = full_xf.basis.x.z
+					packed12[bo + 3] = full_xf.basis.y.x
+					packed12[bo + 4] = full_xf.basis.y.y
+					packed12[bo + 5] = full_xf.basis.y.z
+					packed12[bo + 6] = full_xf.basis.z.x
+					packed12[bo + 7] = full_xf.basis.z.y
+					packed12[bo + 8] = full_xf.basis.z.z
+					packed12[bo + 9] = full_xf.origin.x
+					packed12[bo + 10] = full_xf.origin.y
+					packed12[bo + 11] = full_xf.origin.z
+				mm.custom_aabb = combined
+				var mmi := MultiMeshInstance3D.new()
+				mmi.name = "%s_MM_%s%s_p%d" % [prefix, aid.validate_node_name(), name_suffix, pi]
+				mmi.multimesh = mm
+				mmi.custom_aabb = combined
+				if disable_shadow:
+					mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				else:
+					mmi.cast_shadow = int(part["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
+				if apply_micro_cull:
+					var eff_vis_end: float = minf(vis_range_end_m, micro_vis_end_m) if micro_vis_end_m > 0.0 else vis_range_end_m
+					mmi.visibility_range_end = eff_vis_end
+					mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				else:
+					mmi.visibility_range_end = vis_range_end_m
+				mmi.visibility_range_end_margin = TERRACE_MICRO_VIS_MARGIN_M
+				if part["mat"] != null:
+					mmi.material_override = part["mat"] as Material
+				mmi.set_meta("entry_id", aid)
+				mmi.set_meta("asset_id", aid)
+				mmi.set_meta("glb_path", glb_path)
+				mmi.set_meta("hydrated_from", hydrated_from)
+				mmi.set_meta("instance_transforms", xfs)
+				mmi.set_meta("instance_transforms_12", packed12)
+				mmi.set_meta("micro_prop_count", sub_micro_count)
+				mmi.set_meta("micro_shadow_culled", disable_shadow)
+				if sub_micro_count > 0 and micro_shadow_cull_m > 0.0:
+					mmi.set_meta("shadow_cull_distance_m", micro_shadow_cull_m)
+				if is_micro_tier:
+					mmi.set_meta("is_micro_prop", true)
+					mmi.set_meta("terrace_fine_dressing", true)
+				elif disable_shadow:
+					mmi.set_meta("is_micro_prop", false)
+					mmi.set_meta("is_small_prop", true)
+					mmi.set_meta("terrace_fine_dressing", true)
+				parent.add_child(mmi)
+				batches += 1
+				if disable_shadow:
+					micro_shadow_culled_batches += 1
+			instances += cnt
+			if disable_shadow:
+				micro_shadow_culled_instances += cnt
+	return {
+		"batches": batches,
+		"instances": instances,
+		"micro_shadow_culled_batches": micro_shadow_culled_batches,
+		"micro_shadow_culled_instances": micro_shadow_culled_instances,
+	}
 
 
 static func teardown_live_upper_terrace_spine(spine_root: Node3D) -> void:

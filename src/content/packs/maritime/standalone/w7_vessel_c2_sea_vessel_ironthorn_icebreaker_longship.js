@@ -108,8 +108,8 @@ export const riggingLines = Object.freeze([
 ]);
 
 export const kineticParts = Object.freeze([
-  Object.freeze({ node: 'kp_longship_rudder', kind: 'hinge', axis: Object.freeze([0, 1, 0]), pivotLocal: Object.freeze({ x: 0, y: 2.2, z: -13.6 }), rangeDeg: Object.freeze([-40, 40]) }),
-  Object.freeze({ node: 'kp_longship_hatch', kind: 'hinge', axis: Object.freeze([1, 0, 0]), pivotLocal: Object.freeze({ x: 0, y: DECK_M + 0.25, z: 4.5 }), rangeDeg: Object.freeze([0, 95]) }),
+  Object.freeze({ node: 'kp_longship_rudder', kind: 'hinge', mode: 'actuator', travel: 'rotate', amplitude: 0.6981, axis: Object.freeze([0, 1, 0]), pivot: Object.freeze([0, 1.4063, -13.5]), rangeDeg: Object.freeze([-40, 40]) }),
+  Object.freeze({ node: 'kp_longship_hatch', kind: 'hinge', mode: 'actuator', travel: 'rotate', amplitude: 1.6581, axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([0, DECK_M + 0.25, 4.5]), rangeDeg: Object.freeze([0, 95]) }),
 ]);
 
 export const interactionSockets = Object.freeze([
@@ -320,10 +320,9 @@ function buildSegment(segName, zOffsetM, P, options) {
     g.box(CX - 2, DECK_Y + 23, bz + 4, CX + 2, DECK_Y + 27, bz + 8, P.brass, 'metal');
   }
 
-  // Heavy stern rudder in stern segment
+  // Stern rudder bracket stays static; rudder blade moves into kp_longship_rudder pivoted child sub-grid.
   if (segName === 'stern') {
     const rz = CZ - Math.round(4.0 / VS);
-    g.box(CX - 2, 2, rz - 4, CX + 2, DECK_Y + 14, rz + 2, P.iron, 'metal');
     g.box(CX - 3, DECK_Y + 15, rz - 2, CX + 3, DECK_Y + 20, rz + 8, P.brass, 'metal');
   }
 
@@ -426,6 +425,72 @@ function __origBuildW13(idOrCtx = {}, maybeCtx) {
     solidVoxels += p.stats?.solidVoxels || 0;
   }
 
+  const shiftHandlePos = (hnd, dx, dy, dz) => {
+    if (dx === 0 && dy === 0 && dz === 0) return;
+    const seen = new Set();
+    for (const buf of hnd.object3D?.buffers ?? []) {
+      const pos = buf?.positions;
+      if (!pos || seen.has(pos)) continue;
+      seen.add(pos);
+      for (let i = 0; i < pos.length; i += 3) { pos[i] += dx; pos[i + 1] += dy; pos[i + 2] += dz; }
+    }
+    if (hnd.bounds?.min && hnd.bounds?.max) {
+      hnd.bounds.min.x = +(hnd.bounds.min.x + dx).toFixed(4);
+      hnd.bounds.min.y = +(hnd.bounds.min.y + dy).toFixed(4);
+      hnd.bounds.min.z = +(hnd.bounds.min.z + dz).toFixed(4);
+      hnd.bounds.max.x = +(hnd.bounds.max.x + dx).toFixed(4);
+      hnd.bounds.max.y = +(hnd.bounds.max.y + dy).toFixed(4);
+      hnd.bounds.max.z = +(hnd.bounds.max.z + dz).toFixed(4);
+    }
+  };
+  const lodLevel = options?.lodLevel ?? 0;
+  const rudSub = new VoxelCraftGrid(5, DECK_Y + 13, 7, { voxelSizeMeters: VS, materialKeys: ['iron'] });
+  rudSub.box(0, 0, 0, 4, DECK_Y + 12, 6, P.iron, 'iron');
+  const hatchSub = new VoxelCraftGrid(32, 3, 28, { voxelSizeMeters: VS, materialKeys: ['timber', 'iron'] });
+  hatchSub.box(0, 0, 0, 31, 1, 27, P.main, 'timber');
+  hatchSub.box(0, 2, 0, 31, 2, 1, P.iron, 'iron');
+  hatchSub.box(0, 2, 26, 31, 2, 27, P.iron, 'iron');
+
+  const partSpecs = [
+    { node: 'kp_longship_rudder', axis: [0, 1, 0], amplitude: 0.6981, rangeDeg: Object.freeze([-40, 40]), pivot: [0, +((22.5) * VS).toFixed(4), -13.5], shift: [0, 0, -3.5 * VS], sub: rudSub },
+    { node: 'kp_longship_hatch', axis: [1, 0, 0], amplitude: 1.6581, rangeDeg: Object.freeze([0, 95]), pivot: [0, DECK_M + 0.25, 4.5], shift: [0, 0, -14 * VS], sub: hatchSub },
+  ];
+  const subHandles = [];
+  const resolvedKineticParts = [];
+  for (const p of partSpecs) {
+    options?.inspectGrid?.(p.sub, p.node, p.pivot);
+    const subHandle = buildCraftAssetHandle(p.node, p.sub, { lodLevel, pivotOrigin: 'center' });
+    shiftHandlePos(subHandle, p.shift[0], p.shift[1], p.shift[2]);
+    children.push({
+      isObject3D: true,
+      isGroup: true,
+      type: 'Group',
+      name: p.node,
+      position: { x: p.pivot[0], y: p.pivot[1], z: p.pivot[2] },
+      rotation: [0, 0, 0],
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      scale: [1, 1, 1],
+      buffers: subHandle.object3D.buffers,
+      bounds: subHandle.bounds,
+      children: subHandle.object3D.children ?? [],
+      userData: { kineticNode: p.node, pivot: Object.freeze([...p.pivot]) },
+    });
+    subHandles.push(subHandle);
+    vertexCount += subHandle.stats?.vertexCount || 0;
+    triangleCount += subHandle.stats?.triangleCount || 0;
+    solidVoxels += subHandle.stats?.solidVoxels || 0;
+    resolvedKineticParts.push(Object.freeze({
+      node: p.node,
+      kind: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
+      amplitude: p.amplitude,
+      axis: Object.freeze([...p.axis]),
+      pivot: Object.freeze([...p.pivot]),
+      rangeDeg: p.rangeDeg,
+    }));
+  }
+
   let disposed = false;
   return {
     id: entryId,
@@ -438,17 +503,18 @@ function __origBuildW13(idOrCtx = {}, maybeCtx) {
       bounds,
       dispose() {
         for (const s of specs) s.handle.dispose?.();
+        for (const sh of subHandles) sh.dispose?.();
       },
     },
     parts,
     bounds,
-    stats: Object.freeze({ vertexCount, triangleCount, solidVoxels, partCount: parts.length, voxelSizeMeters: VS }),
+    stats: Object.freeze({ vertexCount, triangleCount, solidVoxels, partCount: parts.length + partSpecs.length, voxelSizeMeters: VS }),
     spec,
     windPropulsion,
     fluidContainers,
     clothParts,
     riggingLines,
-    kineticParts,
+    kineticParts: Object.freeze(resolvedKineticParts),
     interactionSockets,
     atomicSpec,
     roomKit,
@@ -458,6 +524,7 @@ function __origBuildW13(idOrCtx = {}, maybeCtx) {
       if (disposed) return;
       disposed = true;
       for (const s of specs) s.handle.dispose?.();
+      for (const sh of subHandles) sh.dispose?.();
     },
   };
 }

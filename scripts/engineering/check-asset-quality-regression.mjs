@@ -1024,6 +1024,23 @@ export function collectPackQualityIndex(root = DEFAULT_REPO_ROOT, { onlyPackIds 
       : QUALITY_THRESHOLDS.BUILDING_SHOWCASE_MAX_VOXEL_M;
     return Boolean(vs !== null && vs <= limit && rep.hasArchitecturalRelief && rep.hasPaint);
   };
+  const resolveSingleGoldDelegator = (absFile, visited = new Set()) => {
+    if (visited.has(absFile) || visited.size >= 4 || !fs.existsSync(absFile)) return null;
+    visited.add(absFile);
+    const src = fs.readFileSync(absFile, 'utf8');
+    if (src.length > 4096) return null;
+    const codeNoComments = maskJsSource(src, { maskStrings: false });
+    if (/\b(?:new\s+VoxelCraftGrid|createGrid|VoxelV3SurfaceCraft|ArchitecturalRelief)\b/.test(codeNoComments)) {
+      return null;
+    }
+    const delMatch = codeNoComments.match(
+      /\b(?:import|export)\b[\s\S]{0,600}?\bbuild(?:\s+as\s+[A-Za-z_$][\w$]*)?[\s\S]{0,400}?\bfrom\s+['"](\.\/la\d+_[^/'"]+\.js)['"]/
+    );
+    if (!delMatch) return null;
+    const nextAbs = path.resolve(path.dirname(absFile), delMatch[1]);
+    if (!fs.existsSync(nextAbs)) return null;
+    return resolveSingleGoldDelegator(nextAbs, visited) || nextAbs;
+  };
 
   for (const pack of manifest.packs || []) {
     if (pack.enabled === false) continue;
@@ -1055,7 +1072,11 @@ export function collectPackQualityIndex(root = DEFAULT_REPO_ROOT, { onlyPackIds 
       const isLegacyRework = LEGACY_REWORK_PREFIX_RE.test(base);
       if (!isStrictOverride && !isLegacyRework) continue;
 
-      const report = inspectCached(targetAbs);
+      const rawReport = inspectCached(targetAbs);
+      const delegatedAbs = !isReportStandard(rawReport, declaredVs)
+        ? resolveSingleGoldDelegator(targetAbs)
+        : null;
+      const report = delegatedAbs ? { ...inspectCached(delegatedAbs), bucket: rawReport.bucket } : rawReport;
       const vs = report.voxelSizeMeters ?? (Number.isFinite(declaredVs) ? declaredVs : null);
       const overrideIsNonStandard = !isReportStandard(report, declaredVs);
 

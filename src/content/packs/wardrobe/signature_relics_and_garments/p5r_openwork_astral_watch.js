@@ -38,7 +38,26 @@ export const furnishingMeta = Object.freeze({
   category: 'signature_relic',
   subcategory: 'openwork_astral_watch',
   sizeM: SIZE_M,
-  interactionSockets: [],
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_openwork_astral_watch_inspect',
+      kind: 'inspect',
+      role: 'inspect_signature_relic',
+      actionId: 'equip_or_inspect_relic',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0, z: 0.41 }),
+        yawRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0.1914, z: 0.1555 }),
+        yawRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0, z: 0.49 }),
+        yawRad: Math.PI,
+      }),
+    }),
+  ]),
 });
 
 // 材质通道

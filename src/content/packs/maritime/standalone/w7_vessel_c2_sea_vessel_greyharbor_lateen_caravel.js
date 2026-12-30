@@ -108,8 +108,8 @@ export const riggingLines = Object.freeze([
 ]);
 
 export const kineticParts = Object.freeze([
-  Object.freeze({ node: 'kp_caravel_helm', kind: 'hinge', axis: Object.freeze([0, 1, 0]), pivotLocal: Object.freeze({ x: 0, y: 2.55, z: -6.4 }), rangeDeg: Object.freeze([-45, 45]) }),
-  Object.freeze({ node: 'kp_caravel_hatch', kind: 'hinge', axis: Object.freeze([1, 0, 0]), pivotLocal: Object.freeze({ x: 0, y: DECK_M + 0.2, z: 3.0 }), rangeDeg: Object.freeze([0, 95]) }),
+  Object.freeze({ node: 'kp_caravel_helm', kind: 'hinge', mode: 'actuator', travel: 'rotate', amplitude: 0.7854, axis: Object.freeze([0, 1, 0]), pivot: Object.freeze([0, 2.55, -6.4]), rangeDeg: Object.freeze([-45, 45]) }),
+  Object.freeze({ node: 'kp_caravel_hatch', kind: 'hinge', mode: 'actuator', travel: 'rotate', amplitude: 1.6581, axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([0, DECK_M + 0.2, 3.0]), rangeDeg: Object.freeze([0, 95]) }),
 ]);
 
 export const interactionSockets = Object.freeze([
@@ -428,6 +428,94 @@ function __origBuildW13(idOrCtx = {}, maybeCtx) {
     solidVoxels += p.stats?.solidVoxels || 0;
   }
 
+  const measureOcc = (grid) => {
+    const { dimX: X, dimY: Y, dimZ: Z, cells } = grid;
+    let minX = X, maxX = -1, minY = Y, maxY = -1, minZ = Z, maxZ = -1;
+    const strideY = X * Z;
+    for (let y = 0; y < Y; y++) {
+      const yOff = y * strideY;
+      for (let z = 0; z < Z; z++) {
+        const zOff = yOff + z * X;
+        for (let x = 0; x < X; x++) {
+          if (!cells[zOff + x]) continue;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+    return { minX, maxX, minY, maxY, minZ, maxZ };
+  };
+  const shiftHandlePos = (hnd, dx, dy, dz) => {
+    if (dx === 0 && dy === 0 && dz === 0) return;
+    const seen = new Set();
+    for (const buf of hnd.object3D?.buffers ?? []) {
+      const pos = buf?.positions;
+      if (!pos || seen.has(pos)) continue;
+      seen.add(pos);
+      for (let i = 0; i < pos.length; i += 3) { pos[i] += dx; pos[i + 1] += dy; pos[i + 2] += dz; }
+    }
+    if (hnd.bounds?.min && hnd.bounds?.max) {
+      hnd.bounds.min.x = +(hnd.bounds.min.x + dx).toFixed(4);
+      hnd.bounds.min.y = +(hnd.bounds.min.y + dy).toFixed(4);
+      hnd.bounds.min.z = +(hnd.bounds.min.z + dz).toFixed(4);
+      hnd.bounds.max.x = +(hnd.bounds.max.x + dx).toFixed(4);
+      hnd.bounds.max.y = +(hnd.bounds.max.y + dy).toFixed(4);
+      hnd.bounds.max.z = +(hnd.bounds.max.z + dz).toFixed(4);
+    }
+  };
+  const lodLevel = options?.lodLevel ?? 0;
+  const helmSub = new VoxelCraftGrid(11, 12, 3, { voxelSizeMeters: VS, materialKeys: ['timber', 'brass'] });
+  helmSub.box(4, 0, 0, 6, 10, 2, P.dark, 'timber');
+  helmSub.box(0, 6, 0, 10, 8, 2, P.brass, 'brass');
+  helmSub.box(4, 2, 0, 6, 11, 2, P.brass, 'brass');
+
+  const hatchSub = new VoxelCraftGrid(28, 3, 24, { voxelSizeMeters: VS, materialKeys: ['timber', 'iron'] });
+  hatchSub.box(0, 0, 0, 27, 1, 23, P.deck, 'timber');
+  hatchSub.box(0, 2, 0, 27, 2, 1, P.iron, 'iron');
+  hatchSub.box(0, 2, 22, 27, 2, 23, P.iron, 'iron');
+
+  const partSpecs = [
+    { node: 'kp_caravel_helm', axis: [0, 1, 0], amplitude: 0.7854, rangeDeg: Object.freeze([-45, 45]), pivot: [0, 2.55, -6.4], shift: [0, 0.25, 0], sub: helmSub },
+    { node: 'kp_caravel_hatch', axis: [1, 0, 0], amplitude: 1.6581, rangeDeg: Object.freeze([0, 95]), pivot: [0, DECK_M + 0.2, 3.0], shift: [0, 0, -12 * VS], sub: hatchSub },
+  ];
+  const subHandles = [];
+  const resolvedKineticParts = [];
+  for (const p of partSpecs) {
+    void measureOcc(p.sub);
+    options?.inspectGrid?.(p.sub, p.node, p.pivot);
+    const subHandle = buildCraftAssetHandle(p.node, p.sub, { lodLevel, pivotOrigin: 'center' });
+    shiftHandlePos(subHandle, p.shift[0], p.shift[1], p.shift[2]);
+    children.push({
+      isObject3D: true,
+      isGroup: true,
+      type: 'Group',
+      name: p.node,
+      position: { x: p.pivot[0], y: p.pivot[1], z: p.pivot[2] },
+      rotation: [0, 0, 0],
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      scale: [1, 1, 1],
+      buffers: subHandle.object3D.buffers,
+      bounds: subHandle.bounds,
+      children: subHandle.object3D.children ?? [],
+      userData: { kineticNode: p.node, pivot: Object.freeze([...p.pivot]) },
+    });
+    subHandles.push(subHandle);
+    vertexCount += subHandle.stats?.vertexCount || 0;
+    triangleCount += subHandle.stats?.triangleCount || 0;
+    solidVoxels += subHandle.stats?.solidVoxels || 0;
+    resolvedKineticParts.push(Object.freeze({
+      node: p.node,
+      kind: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
+      amplitude: p.amplitude,
+      axis: Object.freeze([...p.axis]),
+      pivot: Object.freeze([...p.pivot]),
+      rangeDeg: p.rangeDeg,
+    }));
+  }
+
   let disposed = false;
   return {
     id: entryId,
@@ -440,17 +528,18 @@ function __origBuildW13(idOrCtx = {}, maybeCtx) {
       bounds,
       dispose() {
         for (const s of specs) s.handle.dispose?.();
+        for (const sh of subHandles) sh.dispose?.();
       },
     },
     parts,
     bounds,
-    stats: Object.freeze({ vertexCount, triangleCount, solidVoxels, partCount: parts.length, voxelSizeMeters: VS }),
+    stats: Object.freeze({ vertexCount, triangleCount, solidVoxels, partCount: parts.length + partSpecs.length, voxelSizeMeters: VS }),
     spec,
     windPropulsion,
     fluidContainers,
     clothParts,
     riggingLines,
-    kineticParts,
+    kineticParts: Object.freeze(resolvedKineticParts),
     interactionSockets,
     atomicSpec,
     roomKit,
@@ -460,6 +549,7 @@ function __origBuildW13(idOrCtx = {}, maybeCtx) {
       if (disposed) return;
       disposed = true;
       for (const s of specs) s.handle.dispose?.();
+      for (const sh of subHandles) sh.dispose?.();
     },
   };
 }

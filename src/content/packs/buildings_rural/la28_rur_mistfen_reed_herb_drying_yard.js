@@ -110,8 +110,8 @@ export const spec = Object.freeze({
   plate: PLATE,
   span: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
   minY: ORIGIN_Y,
-  doorW: 24 / 16,
-  doorH: 36 / 16,
+  doorW: 26 / 16,
+  doorH: 38 / 16,
   waterBasin: HERB_WASH_BASIN,
 });
 
@@ -301,18 +301,18 @@ function buildApothecaryCottageAndTurret(g, frames, isLod1, panesRaw, clothRaw) 
   }
 
   // --- SOUTH FRONT ARCHED APOTHECARY PORCH & HERB DISPLAY BENCH ---
-  g.clear(MID_X - 12, 19, PLAN_D - 4, MID_X + 12, 52, PLAN_D + 4);
+  g.clear(MID_X - 13, 19, PLAN_D - 4, MID_X + 13, 56, PLAN_D + 4);
   archRing(frames.front, {
     center: MID_X,
-    spring: 38,
-    radius: 12,
+    spring: 42,
+    radius: 13,
     thickness: 4,
     depth: 4,
     stone: PAL.quoinStone,
     joint: PAL.plinthDark,
     key: PAL.timberDark,
   });
-  for (const vx of [54, 66, 86, 98]) {
+  for (const vx of [52, 62, 90, 100]) {
     g.box(vx - 1, 19, PLAN_D + 10, vx + 1, 58, PLAN_D + 12, PAL.timberDark);
   }
   g.box(50, 57, PLAN_D, 102, 61, PLAN_D + 14, PAL.timberMid);
@@ -326,8 +326,8 @@ function buildApothecaryCottageAndTurret(g, frames, isLod1, panesRaw, clothRaw) 
 
   // Warm apothecary porch & drying yard lanterns
   for (const [lx, ly, lz] of [
-    [66, 52, PLAN_D + 13],
-    [86, 52, PLAN_D + 13],
+    [62, 52, PLAN_D + 13],
+    [90, 52, PLAN_D + 13],
     [156, 50, 110],
     [156, 50, 64],
   ]) {

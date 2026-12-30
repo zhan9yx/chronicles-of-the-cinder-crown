@@ -1709,6 +1709,9 @@ const _FLAGSHIP_CORRIDOR_CLEARANCE_M: float = 6.5
 const _MICRO_PROP_FLATNESS_MAX_DELTA_M: float = 0.35
 const _MICRO_PROP_SHADOW_CULL_M: float = 25.0
 const _MICRO_PROP_VIS_RANGE_M: float = 150.0
+const _MICRO_PROP_MIN_RADIUS_M: float = 0.38
+const _MICRO_PROP_MIN_HEIGHT_M: float = 0.85
+const _MICRO_PROP_DEFAULT_HEIGHT_M: float = 1.8
 
 
 static func _is_outer_terrace_band(tier_cls: String, dist_id: String) -> bool:
@@ -1805,8 +1808,8 @@ static func _micro_prop_metrics(asset_id: String, kind: String, scale_f: float) 
 			base_r = 1.12
 			base_h = 1.85
 	return {
-		"r": maxf(0.38, base_r * scale_f),
-		"h": maxf(0.85, base_h * scale_f),
+		"r": maxf(_MICRO_PROP_MIN_RADIUS_M, base_r * scale_f),
+		"h": maxf(_MICRO_PROP_MIN_HEIGHT_M, base_h * scale_f),
 	}
 
 
@@ -1820,14 +1823,41 @@ static func _resolve_micro_dressing_palette(
 	var beacon_picks: Array[String] = pick_resident_assets_for_role(pool, "threshold_beacon", culture_archetype, 1, {}, asset_roles)
 	var furn_picks: Array[String] = pick_resident_assets_for_role(pool, "verge_furniture", culture_archetype, 1, {}, asset_roles)
 
-	var fallback_id: String = str(pool[0]) if not pool.is_empty() else ""
-	var wall_id: String = wall_picks[0] if not wall_picks.is_empty() else fallback_id
-	var sapling_id: String = garden_picks[0] if not garden_picks.is_empty() else wall_id
-	var planter_box_id: String = sapling_id
+	var fallback_id: String = ""
+	for candidate_id: String in pool:
+		var clean_c: String = candidate_id.strip_edges()
+		if not clean_c.is_empty():
+			fallback_id = clean_c
+			break
+
+	var wall_id: String = wall_picks[0].strip_edges() if (not wall_picks.is_empty() and not wall_picks[0].strip_edges().is_empty()) else fallback_id
+	var sapling_id: String = garden_picks[0].strip_edges() if (not garden_picks.is_empty() and not garden_picks[0].strip_edges().is_empty()) else ""
+	if sapling_id.is_empty():
+		for candidate_id: String in pool:
+			if _is_planter_sized_asset(candidate_id):
+				sapling_id = candidate_id
+				break
+	if sapling_id.is_empty():
+		sapling_id = wall_id if not wall_id.is_empty() else fallback_id
+
+	var planter_box_id: String = ""
 	if _is_planter_sized_asset(wall_id):
 		planter_box_id = wall_id
 	elif garden_picks.size() >= 2 and _is_planter_sized_asset(garden_picks[1]):
 		planter_box_id = garden_picks[1]
+	else:
+		for candidate_id: String in pool:
+			if candidate_id != sapling_id and _is_planter_sized_asset(candidate_id):
+				planter_box_id = candidate_id
+				break
+		if planter_box_id.is_empty():
+			for candidate_id: String in pool:
+				if _is_planter_sized_asset(candidate_id):
+					planter_box_id = candidate_id
+					break
+	if planter_box_id.is_empty():
+		planter_box_id = sapling_id if not sapling_id.is_empty() else fallback_id
+
 	# Prefer a distinct flowering/herb/shrub bed over reusing planter_box_id or sapling_id.
 	var bloom_id: String = ""
 	for candidate_id: String in pool:
@@ -1848,10 +1878,18 @@ static func _resolve_micro_dressing_palette(
 				bloom_id = candidate_id
 				break
 	if bloom_id.is_empty():
-		bloom_id = planter_box_id if _is_planter_sized_asset(planter_box_id) else sapling_id
-	var bench_id: String = furn_picks[0] if not furn_picks.is_empty() else sapling_id
-	var beacon_id: String = beacon_picks[0] if not beacon_picks.is_empty() else fallback_id
-	var lantern_id: String = beacon_id if _is_small_lantern_asset(beacon_id) else sapling_id
+		bloom_id = planter_box_id if _is_planter_sized_asset(planter_box_id) else (sapling_id if not sapling_id.is_empty() else fallback_id)
+
+	var bench_id: String = furn_picks[0].strip_edges() if (not furn_picks.is_empty() and not furn_picks[0].strip_edges().is_empty()) else (sapling_id if not sapling_id.is_empty() else fallback_id)
+	var beacon_id: String = beacon_picks[0].strip_edges() if (not beacon_picks.is_empty() and not beacon_picks[0].strip_edges().is_empty()) else fallback_id
+	var lantern_id: String = beacon_id if _is_small_lantern_asset(beacon_id) else ""
+	if lantern_id.is_empty():
+		for candidate_id: String in pool:
+			if _is_small_lantern_asset(candidate_id):
+				lantern_id = candidate_id
+				break
+	if lantern_id.is_empty():
+		lantern_id = sapling_id if not sapling_id.is_empty() else (beacon_id if not beacon_id.is_empty() else fallback_id)
 	return {
 		"sapling_collar_id": sapling_id,
 		"bloom_bed_id": bloom_id,
@@ -1940,7 +1978,8 @@ static func _make_micro_dressing_placement(
 	role: String,
 	scale_f: float,
 	rad_m: float,
-	extra: Dictionary
+	extra: Dictionary,
+	height_m: float = _MICRO_PROP_DEFAULT_HEIGHT_M
 ) -> Dictionary:
 	var meta: Dictionary = extra.duplicate(false)
 	meta["is_primary_anchor"] = false
@@ -1950,6 +1989,7 @@ static func _make_micro_dressing_placement(
 	meta["shadow_cull_distance_m"] = _MICRO_PROP_SHADOW_CULL_M
 	meta["visibility_range_end_m"] = _MICRO_PROP_VIS_RANGE_M
 	meta["footprint_m"] = snappedf(rad_m * 2.0, 0.01)
+	meta["height_m"] = snappedf(maxf(_MICRO_PROP_MIN_HEIGHT_M, height_m), 0.01)
 	return _make_placement(
 		asset_id,
 		pos,
@@ -2069,7 +2109,8 @@ static func _build_compound_micro_dressing(
 				"road_tangent_xz": [road_tan.x, road_tan.y],
 				"angle_error_deg": snappedf(ang_err, 0.01),
 				"anchor_kind": "oriented_compound",
-			}
+			},
+			h_m
 		))
 		pending_boxes.append({"x": wp.x, "y": wy, "z": wp.z, "r": rad_m, "h": h_m})
 
@@ -2260,7 +2301,8 @@ static func plan_outer_terrace_fine_dressing(
 						"road_tangent_xz": [road_tan.x, road_tan.y],
 						"angle_error_deg": snappedf(ang_err, 0.01),
 						"anchor_kind": "acropolis_terrace_micro_dressing",
-					}
+					},
+					h_m
 				))
 				var vbox: Dictionary = {"x": wp.x, "y": wy, "z": wp.z, "r": rad_m, "h": h_m}
 				local_placed.append(vbox)
@@ -2595,8 +2637,9 @@ static func plan_oriented_compounds(
 			for dr: Dictionary in dressing_recs:
 				pending_recs.append(dr)
 				var dxf: Transform3D = dr["xform"] as Transform3D
-				var drad: float = maxf(0.38, float(dr.get("footprint_m", 1.2)) * 0.5)
-				guard.add_placed(dxf.origin.x, dxf.origin.y, dxf.origin.z, drad, 1.8, false)
+				var drad: float = maxf(_MICRO_PROP_MIN_RADIUS_M, float(dr.get("footprint_m", 1.2)) * 0.5)
+				var dh_m: float = maxf(_MICRO_PROP_MIN_HEIGHT_M, float(dr.get("height_m", _MICRO_PROP_DEFAULT_HEIGHT_M)))
+				guard.add_placed(dxf.origin.x, dxf.origin.y, dxf.origin.z, drad, dh_m, false)
 
 			# Reserve compound interior clearance so subsequent compounds never interpenetrate
 			guard.anchors.append({"x": c_xz.x, "z": c_xz.y, "r": maxf(hw, hd) * 0.65})
@@ -2763,8 +2806,8 @@ static func infill(
 				placements_out.append(cp_d)
 				var cxf: Transform3D = cp_d["xform"] as Transform3D
 				var is_micro: bool = bool(cp_d.get("is_micro_prop", false))
-				var crad: float = maxf(0.38 if is_micro else 0.9, float(cp_d.get("footprint_m", 2.0)) * 0.5)
-				var ch_m: float = 1.8 if is_micro else 4.2
+				var crad: float = maxf(_MICRO_PROP_MIN_RADIUS_M if is_micro else 0.9, float(cp_d.get("footprint_m", 2.0)) * 0.5)
+				var ch_m: float = maxf(_MICRO_PROP_MIN_HEIGHT_M, float(cp_d.get("height_m", _MICRO_PROP_DEFAULT_HEIGHT_M))) if is_micro else 4.2
 				guard.add_placed(cxf.origin.x, cxf.origin.y, cxf.origin.z, crad, ch_m, not is_micro)
 				compound_occupied.append({
 					"kind": "box",
@@ -2782,8 +2825,9 @@ static func infill(
 	for od: Dictionary in outer_dressing:
 		placements_out.append(od)
 		var oxf: Transform3D = od["xform"] as Transform3D
-		var orad: float = maxf(0.38, float(od.get("footprint_m", 1.4)) * 0.5)
-		guard.add_placed(oxf.origin.x, oxf.origin.y, oxf.origin.z, orad, 1.8, false)
+		var orad: float = maxf(_MICRO_PROP_MIN_RADIUS_M, float(od.get("footprint_m", 1.4)) * 0.5)
+		var oh_m: float = maxf(_MICRO_PROP_MIN_HEIGHT_M, float(od.get("height_m", _MICRO_PROP_DEFAULT_HEIGHT_M)))
+		guard.add_placed(oxf.origin.x, oxf.origin.y, oxf.origin.z, orad, oh_m, false)
 
 	# Phase B: Iterative Largest-Empty-Circle + Anchor-Density Infill across every terrace band.
 	var target_circle_r: float = maxf(6.0, max_empty_r - 2.6)

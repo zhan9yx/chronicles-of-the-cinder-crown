@@ -97,9 +97,9 @@ export const riggingLines = Object.freeze([
 ]);
 
 export const kineticParts = Object.freeze([
-  Object.freeze({ node: 'kp_sled_runner_l', kind: 'runner', axis: Object.freeze([0, 0, 1]), pivotLocal: Object.freeze({ x: -0.8125, y: 0.0625, z: 0 }), travelM: 0.04 }),
-  Object.freeze({ node: 'kp_sled_runner_r', kind: 'runner', axis: Object.freeze([0, 0, 1]), pivotLocal: Object.freeze({ x: 0.8125, y: 0.0625, z: 0 }), travelM: 0.04 }),
-  Object.freeze({ node: 'kp_harness_yoke', kind: 'hinge', axis: Object.freeze([1, 0, 0]), pivotLocal: Object.freeze({ x: 0, y: 0.375, z: 2.1875 }), rangeDeg: Object.freeze([-18, 18]) }),
+  Object.freeze({ node: 'kp_sled_runner_l', kind: 'runner', mode: 'actuator', travel: 'slide', amplitude: 0.04, axis: Object.freeze([0, 0, 1]), pivot: Object.freeze([-0.9063, 0.0938, 0]), travelM: 0.04 }),
+  Object.freeze({ node: 'kp_sled_runner_r', kind: 'runner', mode: 'actuator', travel: 'slide', amplitude: 0.04, axis: Object.freeze([0, 0, 1]), pivot: Object.freeze([0.9063, 0.0938, 0]), travelM: 0.04 }),
+  Object.freeze({ node: 'kp_harness_yoke', kind: 'hinge', mode: 'actuator', travel: 'rotate', amplitude: 0.3142, axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([0.0313, 0.4375, 2.1563]), rangeDeg: Object.freeze([-18, 18]) }),
 ]);
 
 export const interactionSockets = Object.freeze([
@@ -172,6 +172,101 @@ export const roomKit = Object.freeze({
   ]),
 });
 
+function measureOcc(grid) {
+  const { dimX: X, dimY: Y, dimZ: Z, cells } = grid;
+  let minX = X, maxX = -1, minY = Y, maxY = -1, minZ = Z, maxZ = -1;
+  const strideY = X * Z;
+  for (let y = 0; y < Y; y++) {
+    const yOff = y * strideY;
+    for (let z = 0; z < Z; z++) {
+      const zOff = yOff + z * X;
+      for (let x = 0; x < X; x++) {
+        if (!cells[zOff + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function shiftHandlePos(handle, dx, dy, dz) {
+  if (dx === 0 && dy === 0 && dz === 0) return;
+  const seen = new Set();
+  for (const buf of handle.object3D?.buffers ?? []) {
+    const pos = buf?.positions;
+    if (!pos || seen.has(pos)) continue;
+    seen.add(pos);
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] += dx;
+      pos[i + 1] += dy;
+      pos[i + 2] += dz;
+    }
+  }
+  const b = handle.bounds;
+  if (b?.min && b?.max) {
+    b.min.x = +(b.min.x + dx).toFixed(4);
+    b.min.y = +(b.min.y + dy).toFixed(4);
+    b.min.z = +(b.min.z + dz).toFixed(4);
+    b.max.x = +(b.max.x + dx).toFixed(4);
+    b.max.y = +(b.max.y + dy).toFixed(4);
+    b.max.z = +(b.max.z + dz).toFixed(4);
+  }
+}
+
+function buildRunnerSubGrid(side, ashDark, ashMid, ironShoe) {
+  const rx0 = side < 0 ? CX - 16 : CX + 13;
+  const oy = 0;
+  const oz = 6;
+  const sub = new VoxelCraftGrid(3, 12, 76, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'iron'],
+  });
+  sub.box(0, 0, 0, 2, 0, 66, ironShoe, 'iron');
+  sub.box(0, 1, 0, 2, 2, 66, ashMid, 'timber');
+  for (let z = 73; z <= 81; z++) {
+    const t = (z - 72) / 9;
+    const yLift = Math.round(t * t * 9);
+    sub.box(0, yLift, z - oz, 2, yLift, z - oz, ironShoe, 'iron');
+    sub.box(0, yLift + 1, z - oz, 2, yLift + 2, z - oz, ashDark, 'timber');
+  }
+  return {
+    node: side < 0 ? 'kp_sled_runner_l' : 'kp_sled_runner_r',
+    kind: 'runner',
+    travel: 'slide',
+    amplitude: 0.04,
+    axis: [0, 0, 1],
+    sub,
+    originCell: [rx0, oy, oz],
+    pivotCell: [rx0 + 1.5, 1.5, 44.0],
+    bounds: measureOcc(sub),
+  };
+}
+
+function buildYokeSubGrid(brass) {
+  const sub = new VoxelCraftGrid(17, 2, 3, {
+    voxelSizeMeters: VS,
+    materialKeys: ['brass'],
+  });
+  sub.box(0, 0, 0, 16, 1, 2, brass, 'brass');
+  return {
+    node: 'kp_harness_yoke',
+    kind: 'hinge',
+    travel: 'rotate',
+    amplitude: 0.3142,
+    axis: [1, 0, 0],
+    rangeDeg: Object.freeze([-18, 18]),
+    sub,
+    originCell: [CX - 8, 6, 77],
+    pivotCell: [CX + 0.5, 7.0, 78.5],
+    bounds: measureOcc(sub),
+  };
+}
+
 export function build(id = entryId, ctx = {}) {
   const options = typeof id === 'object' && id !== null ? id : ctx;
   const resolvedId = typeof id === 'string' ? id : entryId;
@@ -188,22 +283,10 @@ export function build(id = entryId, ctx = {}) {
   const ironDark = paint('metal', spec.palette.ironDark);
   const brass = paint('metal', spec.palette.brass);
 
-  // 1. Twin curved ash ski runners with forged-iron bottom shoeing (x = CX +/- 13..15 -> W = 2.00m)
-  // z = 6..81 -> 76 voxels = 4.75m
+  // 1. Stanchion posts stay in static grid; twin curved ski runners live in pivoted child sub-grids.
   for (const side of [-1, 1]) {
     const rx0 = side < 0 ? CX - 16 : CX + 13;
     const rx1 = rx0 + 2;
-    // Flat grounded iron runner shoe & oak runner body
-    g.box(rx0, 0, 6, rx1, 0, 72, ironShoe, 'iron');
-    g.box(rx0, 1, 6, rx1, 2, 72, ashMid, 'timber');
-    // Upcurved prow tip (z = 73..81)
-    for (let z = 73; z <= 81; z++) {
-      const t = (z - 72) / 9;
-      const yLift = Math.round(t * t * 9);
-      g.box(rx0, yLift, z, rx1, yLift, z, ironShoe, 'iron');
-      g.box(rx0, yLift + 1, z, rx1, yLift + 2, z, ashDark, 'timber');
-    }
-    // Stanchion posts supporting cargo bed
     for (let sz = 14; sz <= 66; sz += 13) {
       g.box(rx0, 3, sz, rx1, 5, sz + 1, ashDark, 'timber');
     }
@@ -235,21 +318,117 @@ export function build(id = entryId, ctx = {}) {
   g.box(CX - 13, 19, 14, CX - 11, 20, 15, ironDark, 'iron');
   g.box(CX + 11, 19, 14, CX + 13, 20, 15, ironDark, 'iron');
 
-  // Front angled brushbow & brass harness pull yoke
+  // Front angled brushbow (brass harness pull yoke lives in kp_harness_yoke child sub-grid)
   g.box(CX - 12, 7, 74, CX + 12, 8, 76, ironDark, 'iron');
-  g.box(CX - 8, 6, 77, CX + 8, 7, 79, brass, 'brass');
+
+  const staticBounds = measureOcc(g);
+  const partSpecs = [
+    buildRunnerSubGrid(-1, ashDark, ashMid, ironShoe),
+    buildRunnerSubGrid(1, ashDark, ashMid, ironShoe),
+    buildYokeSubGrid(brass),
+  ];
+  let uMinX = staticBounds.minX, uMaxX = staticBounds.maxX;
+  let uMinY = staticBounds.minY, uMaxY = staticBounds.maxY;
+  let uMinZ = staticBounds.minZ, uMaxZ = staticBounds.maxZ;
+  for (const p of partSpecs) {
+    const [ox, oy, oz] = p.originCell;
+    if (p.bounds.minX + ox < uMinX) uMinX = p.bounds.minX + ox;
+    if (p.bounds.maxX + ox > uMaxX) uMaxX = p.bounds.maxX + ox;
+    if (p.bounds.minY + oy < uMinY) uMinY = p.bounds.minY + oy;
+    if (p.bounds.maxY + oy > uMaxY) uMaxY = p.bounds.maxY + oy;
+    if (p.bounds.minZ + oz < uMinZ) uMinZ = p.bounds.minZ + oz;
+    if (p.bounds.maxZ + oz > uMaxZ) uMaxZ = p.bounds.maxZ + oz;
+  }
+  const fullOff = [-((uMinX + uMaxX + 1) * 0.5) * VS, -(uMinY * VS), -((uMinZ + uMaxZ + 1) * 0.5) * VS];
+  const staticOff = [-((staticBounds.minX + staticBounds.maxX + 1) * 0.5) * VS, -(staticBounds.minY * VS), -((staticBounds.minZ + staticBounds.maxZ + 1) * 0.5) * VS];
 
   options?.inspectGrid?.(g, 'root');
+  const lodLevel = options?.lodLevel ?? 0;
   const handle = buildCraftAssetHandle(resolvedId, g, {
-    lodLevel: options?.lodLevel ?? 0,
+    lodLevel,
     pivotOrigin: 'feet_bottom_center',
   });
+  shiftHandlePos(handle, fullOff[0] - staticOff[0], fullOff[1] - staticOff[1], fullOff[2] - staticOff[2]);
+  handle.bounds = {
+    min: { x: +(uMinX * VS + fullOff[0]).toFixed(4), y: +(uMinY * VS + fullOff[1]).toFixed(4), z: +(uMinZ * VS + fullOff[2]).toFixed(4) },
+    max: { x: +((uMaxX + 1) * VS + fullOff[0]).toFixed(4), y: +((uMaxY + 1) * VS + fullOff[1]).toFixed(4), z: +((uMaxZ + 1) * VS + fullOff[2]).toFixed(4) },
+  };
+  handle.object3D.bounds = handle.bounds;
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  const subHandles = [];
+  const resolvedKineticParts = [];
+  let extraVerts = 0, extraTris = 0, extraQuads = 0, extraVoxels = 0, extraDraws = 0;
+  for (const p of partSpecs) {
+    const pivot = [
+      +(p.pivotCell[0] * VS + fullOff[0]).toFixed(4),
+      +(p.pivotCell[1] * VS + fullOff[1]).toFixed(4),
+      +(p.pivotCell[2] * VS + fullOff[2]).toFixed(4),
+    ];
+    options?.inspectGrid?.(p.sub, p.node, pivot);
+    const subHandle = buildCraftAssetHandle(p.node, p.sub, { lodLevel, pivotOrigin: 'center' });
+    const subCenterCell = [
+      (p.bounds.minX + p.bounds.maxX + 1) * 0.5,
+      (p.bounds.minY + p.bounds.maxY + 1) * 0.5,
+      (p.bounds.minZ + p.bounds.maxZ + 1) * 0.5,
+    ];
+    shiftHandlePos(
+      subHandle,
+      (subCenterCell[0] + p.originCell[0] - p.pivotCell[0]) * VS,
+      (subCenterCell[1] + p.originCell[1] - p.pivotCell[1]) * VS,
+      (subCenterCell[2] + p.originCell[2] - p.pivotCell[2]) * VS
+    );
+    handle.object3D.children.push({
+      isObject3D: true,
+      isGroup: true,
+      type: 'Group',
+      name: p.node,
+      position: { x: pivot[0], y: pivot[1], z: pivot[2] },
+      rotation: [0, 0, 0],
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      scale: [1, 1, 1],
+      buffers: subHandle.object3D.buffers,
+      bounds: subHandle.bounds,
+      children: subHandle.object3D.children ?? [],
+      userData: { kineticNode: p.node, pivot: Object.freeze([...pivot]) },
+    });
+    subHandles.push(subHandle);
+    extraVerts += subHandle.stats?.vertexCount || 0;
+    extraTris += subHandle.stats?.triangleCount || 0;
+    extraQuads += subHandle.stats?.quadCount || 0;
+    extraVoxels += subHandle.stats?.solidVoxels || 0;
+    extraDraws += subHandle.stats?.drawCalls || 0;
+    resolvedKineticParts.push(Object.freeze({
+      node: p.node,
+      kind: p.kind,
+      mode: 'actuator',
+      travel: p.travel,
+      amplitude: p.amplitude,
+      axis: Object.freeze([...p.axis]),
+      pivot: Object.freeze([...pivot]),
+      ...(p.travel === 'slide' ? { travelM: 0.04 } : { rangeDeg: p.rangeDeg }),
+    }));
+  }
+  if (handle.stats) {
+    handle.stats = {
+      ...handle.stats,
+      vertexCount: (handle.stats.vertexCount || 0) + extraVerts,
+      triangleCount: (handle.stats.triangleCount || 0) + extraTris,
+      quadCount: (handle.stats.quadCount || 0) + extraQuads,
+      solidVoxels: (handle.stats.solidVoxels || 0) + extraVoxels,
+      drawCalls: (handle.stats.drawCalls || 0) + extraDraws,
+    };
+  }
+  const baseDispose = handle.dispose?.bind(handle);
+  handle.dispose = () => {
+    for (const sh of subHandles) sh.dispose?.();
+    baseDispose?.();
+  };
   handle.groundOffsetY = 0;
   handle.spec = spec;
   handle.fluidContainers = fluidContainers;
   handle.clothParts = clothParts;
   handle.riggingLines = riggingLines;
-  handle.kineticParts = kineticParts;
+  handle.kineticParts = Object.freeze(resolvedKineticParts);
   handle.interactionSockets = interactionSockets;
   handle.atomicSpec = atomicSpec;
   handle.roomKit = roomKit;

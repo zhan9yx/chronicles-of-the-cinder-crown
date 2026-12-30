@@ -5089,7 +5089,7 @@
       "path": "godot/scripts/seed_mountain_city.gd",
       "domain": "godot_script",
       "symbol": "SeedMountainCity",
-      "lines": 6214,
+      "lines": 6410,
       "summary": "WP-050-N Hillside Mountain-City Masonry Infrastructure Orchestrator. Orchestrates `SeedPlinthBuilder` + `SeedStreetBuilder` to construct a complete",
       "keywords": [
         "asset",
@@ -6132,7 +6132,7 @@
       "path": "godot/scripts/seed_terrace_plan.gd",
       "domain": "godot_script",
       "symbol": "SeedTerracePlan",
-      "lines": 3188,
+      "lines": 3232,
       "summary": "Pure, deterministic terrace-band, multi-level landmark precinct compound, road-verge, and density-infill planner (WP-A6 single-spine owner).",
       "keywords": [
         "any",
@@ -8065,7 +8065,7 @@
       "path": "godot/scripts/v5_capital_masterplan_hydrator.gd",
       "domain": "godot_script",
       "symbol": "V5CapitalMasterplanHydrator",
-      "lines": 7250,
+      "lines": 7426,
       "summary": "Strictly Authored Non-Random Capital Masterplan Live GLB Hydrator. Mounts any authored capital blueprint (`data/worldgen/capitals/*.v1.json`)",
       "keywords": [
         "any",

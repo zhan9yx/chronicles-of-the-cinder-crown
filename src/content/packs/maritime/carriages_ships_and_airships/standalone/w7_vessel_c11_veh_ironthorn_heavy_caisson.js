@@ -98,10 +98,10 @@ export const riggingLines = Object.freeze([
 ]);
 
 export const kineticParts = Object.freeze([
-  Object.freeze({ node: 'kp_wheel_fl', kind: 'wheel', axis: Object.freeze([1, 0, 0]), pivotLocal: Object.freeze({ x: -0.94, y: 0.5625, z: 0.4375 }), radiusM: 0.5625 }),
-  Object.freeze({ node: 'kp_wheel_fr', kind: 'wheel', axis: Object.freeze([1, 0, 0]), pivotLocal: Object.freeze({ x: 0.94, y: 0.5625, z: 0.4375 }), radiusM: 0.5625 }),
-  Object.freeze({ node: 'kp_wheel_rl', kind: 'wheel', axis: Object.freeze([1, 0, 0]), pivotLocal: Object.freeze({ x: -0.94, y: 0.625, z: -1.375 }), radiusM: 0.625 }),
-  Object.freeze({ node: 'kp_wheel_rr', kind: 'wheel', axis: Object.freeze([1, 0, 0]), pivotLocal: Object.freeze({ x: 0.94, y: 0.625, z: -1.375 }), radiusM: 0.625 }),
+  Object.freeze({ node: 'kp_wheel_fl', kind: 'wheel', mode: 'actuator', travel: 'rotate', amplitude: 6.2832, axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([-1, 0.5938, 0.4375]), radiusM: 0.5625 }),
+  Object.freeze({ node: 'kp_wheel_fr', kind: 'wheel', mode: 'actuator', travel: 'rotate', amplitude: 6.2832, axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([1, 0.5938, 0.4375]), radiusM: 0.5625 }),
+  Object.freeze({ node: 'kp_wheel_rl', kind: 'wheel', mode: 'actuator', travel: 'rotate', amplitude: 6.2832, axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([-1, 0.6563, -1.375]), radiusM: 0.625 }),
+  Object.freeze({ node: 'kp_wheel_rr', kind: 'wheel', mode: 'actuator', travel: 'rotate', amplitude: 6.2832, axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([1, 0.6563, -1.375]), radiusM: 0.625 }),
 ]);
 
 export const interactionSockets = Object.freeze([
@@ -222,16 +222,10 @@ function __origBuildW13(id = entryId, ctx = {}) {
   const ironMid = paint('metal', spec.palette.ironMid);
   const brass = paint('metal', spec.palette.brass);
 
-  // 1. Spoked armored iron-rimmed wheels grounded strictly at y = 0
-  // Rear axle (z = CZ - 22 = 22, r = 10), front axle (z = CZ + 7 = 51, r = 9)
-  buildWheelOnGrid(g, CX - 17, 10, 22, 10, ironDark, oakMid, brass);
-  buildWheelOnGrid(g, CX + 15, 10, 22, 10, ironDark, oakMid, brass);
-  buildWheelOnGrid(g, CX - 17, 9, 51, 9, ironDark, oakMid, brass);
-  buildWheelOnGrid(g, CX + 15, 9, 51, 9, ironDark, oakMid, brass);
-
-  // Axles & chassis beams
-  g.box(CX - 16, 9, 21, CX + 16, 10, 23, ironDark, 'iron');
-  g.box(CX - 16, 8, 50, CX + 16, 9, 52, ironDark, 'iron');
+  // 1. Spoked armored wheels are emitted as pivoted kinetic child sub-grids (zero duplicates).
+  // Axles stop cleanly at inner wheel hub faces (x = CX-15 .. CX+14)
+  g.box(CX - 15, 9, 21, CX + 14, 10, 23, ironDark, 'iron');
+  g.box(CX - 15, 8, 50, CX + 14, 9, 52, ironDark, 'iron');
   g.box(CX - 12, 8, 13, CX - 9, 9, 58, oakDark, 'timber');
   g.box(CX + 9, 8, 13, CX + 12, 9, 58, oakDark, 'timber');
 
@@ -281,17 +275,180 @@ function __origBuildW13(id = entryId, ctx = {}) {
   // Rear axle bumper extending to z = 7 -> L = (81-7+1)*0.0625 = 4.6875m
   g.box(CX - 14, 9, 7, CX + 14, 11, 11, ironDark, 'iron');
 
+function measureOcc(grid) {
+  const { dimX: X, dimY: Y, dimZ: Z, cells } = grid;
+  let minX = X, maxX = -1, minY = Y, maxY = -1, minZ = Z, maxZ = -1;
+  const strideY = X * Z;
+  for (let y = 0; y < Y; y++) {
+    const yOff = y * strideY;
+    for (let z = 0; z < Z; z++) {
+      const zOff = yOff + z * X;
+      for (let x = 0; x < X; x++) {
+        if (!cells[zOff + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function shiftHandlePos(handle, dx, dy, dz) {
+  if (dx === 0 && dy === 0 && dz === 0) return;
+  const seen = new Set();
+  for (const buf of handle.object3D?.buffers ?? []) {
+    const pos = buf?.positions;
+    if (!pos || seen.has(pos)) continue;
+    seen.add(pos);
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] += dx;
+      pos[i + 1] += dy;
+      pos[i + 2] += dz;
+    }
+  }
+  const b = handle.bounds;
+  if (b?.min && b?.max) {
+    b.min.x = +(b.min.x + dx).toFixed(4);
+    b.min.y = +(b.min.y + dy).toFixed(4);
+    b.min.z = +(b.min.z + dz).toFixed(4);
+    b.max.x = +(b.max.x + dx).toFixed(4);
+    b.max.y = +(b.max.y + dy).toFixed(4);
+    b.max.z = +(b.max.z + dz).toFixed(4);
+  }
+}
+
+function buildCaissonWheelSubGrid(node, wx, cy, cz, r, ironDark, oakMid, brass) {
+  const ox = wx;
+  const oy = cy - r;
+  const oz = cz - r;
+  const sub = new VoxelCraftGrid(2, r * 2 + 1, r * 2 + 1, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'iron', 'brass'],
+  });
+  buildWheelOnGrid(sub, 0, r, r, r, ironDark, oakMid, brass);
+  return {
+    node,
+    radiusM: r * VS,
+    sub,
+    originCell: [ox, oy, oz],
+    pivotCell: [wx + 1.0, cy + 0.5, cz + 0.5],
+    bounds: measureOcc(sub),
+  };
+}
+
+  const staticBounds = measureOcc(g);
+  const wheelSpecs = [
+    buildCaissonWheelSubGrid('kp_wheel_fl', CX - 17, 9, 51, 9, ironDark, oakMid, brass),
+    buildCaissonWheelSubGrid('kp_wheel_fr', CX + 15, 9, 51, 9, ironDark, oakMid, brass),
+    buildCaissonWheelSubGrid('kp_wheel_rl', CX - 17, 10, 22, 10, ironDark, oakMid, brass),
+    buildCaissonWheelSubGrid('kp_wheel_rr', CX + 15, 10, 22, 10, ironDark, oakMid, brass),
+  ];
+  let uMinX = staticBounds.minX, uMaxX = staticBounds.maxX;
+  let uMinY = staticBounds.minY, uMaxY = staticBounds.maxY;
+  let uMinZ = staticBounds.minZ, uMaxZ = staticBounds.maxZ;
+  for (const w of wheelSpecs) {
+    const [ox, oy, oz] = w.originCell;
+    if (w.bounds.minX + ox < uMinX) uMinX = w.bounds.minX + ox;
+    if (w.bounds.maxX + ox > uMaxX) uMaxX = w.bounds.maxX + ox;
+    if (w.bounds.minY + oy < uMinY) uMinY = w.bounds.minY + oy;
+    if (w.bounds.maxY + oy > uMaxY) uMaxY = w.bounds.maxY + oy;
+    if (w.bounds.minZ + oz < uMinZ) uMinZ = w.bounds.minZ + oz;
+    if (w.bounds.maxZ + oz > uMaxZ) uMaxZ = w.bounds.maxZ + oz;
+  }
+  const fullOff = [-((uMinX + uMaxX + 1) * 0.5) * VS, -(uMinY * VS), -((uMinZ + uMaxZ + 1) * 0.5) * VS];
+  const staticOff = [-((staticBounds.minX + staticBounds.maxX + 1) * 0.5) * VS, -(staticBounds.minY * VS), -((staticBounds.minZ + staticBounds.maxZ + 1) * 0.5) * VS];
+
   options?.inspectGrid?.(g, 'root');
+  const lodLevel = options?.lodLevel ?? 0;
   const handle = buildCraftAssetHandle(resolvedId, g, {
-    lodLevel: options?.lodLevel ?? 0,
+    lodLevel,
     pivotOrigin: 'feet_bottom_center',
   });
+  shiftHandlePos(handle, fullOff[0] - staticOff[0], fullOff[1] - staticOff[1], fullOff[2] - staticOff[2]);
+  handle.bounds = {
+    min: { x: +(uMinX * VS + fullOff[0]).toFixed(4), y: +(uMinY * VS + fullOff[1]).toFixed(4), z: +(uMinZ * VS + fullOff[2]).toFixed(4) },
+    max: { x: +((uMaxX + 1) * VS + fullOff[0]).toFixed(4), y: +((uMaxY + 1) * VS + fullOff[1]).toFixed(4), z: +((uMaxZ + 1) * VS + fullOff[2]).toFixed(4) },
+  };
+  handle.object3D.bounds = handle.bounds;
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  const subHandles = [];
+  const resolvedKineticParts = [];
+  let extraVerts = 0, extraTris = 0, extraQuads = 0, extraVoxels = 0, extraDraws = 0;
+  for (const w of wheelSpecs) {
+    const pivot = [
+      +(w.pivotCell[0] * VS + fullOff[0]).toFixed(4),
+      +(w.pivotCell[1] * VS + fullOff[1]).toFixed(4),
+      +(w.pivotCell[2] * VS + fullOff[2]).toFixed(4),
+    ];
+    options?.inspectGrid?.(w.sub, w.node, pivot);
+    const subHandle = buildCraftAssetHandle(w.node, w.sub, { lodLevel, pivotOrigin: 'center' });
+    const subCenterCell = [
+      (w.bounds.minX + w.bounds.maxX + 1) * 0.5,
+      (w.bounds.minY + w.bounds.maxY + 1) * 0.5,
+      (w.bounds.minZ + w.bounds.maxZ + 1) * 0.5,
+    ];
+    shiftHandlePos(
+      subHandle,
+      (subCenterCell[0] + w.originCell[0] - w.pivotCell[0]) * VS,
+      (subCenterCell[1] + w.originCell[1] - w.pivotCell[1]) * VS,
+      (subCenterCell[2] + w.originCell[2] - w.pivotCell[2]) * VS
+    );
+    handle.object3D.children.push({
+      isObject3D: true,
+      isGroup: true,
+      type: 'Group',
+      name: w.node,
+      position: { x: pivot[0], y: pivot[1], z: pivot[2] },
+      rotation: [0, 0, 0],
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      scale: [1, 1, 1],
+      buffers: subHandle.object3D.buffers,
+      bounds: subHandle.bounds,
+      children: subHandle.object3D.children ?? [],
+      userData: { kineticNode: w.node, pivot: Object.freeze([...pivot]) },
+    });
+    subHandles.push(subHandle);
+    extraVerts += subHandle.stats?.vertexCount || 0;
+    extraTris += subHandle.stats?.triangleCount || 0;
+    extraQuads += subHandle.stats?.quadCount || 0;
+    extraVoxels += subHandle.stats?.solidVoxels || 0;
+    extraDraws += subHandle.stats?.drawCalls || 0;
+    resolvedKineticParts.push(Object.freeze({
+      node: w.node,
+      kind: 'wheel',
+      mode: 'actuator',
+      travel: 'rotate',
+      amplitude: 6.2832,
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([...pivot]),
+      radiusM: w.radiusM,
+    }));
+  }
+  if (handle.stats) {
+    handle.stats = {
+      ...handle.stats,
+      vertexCount: (handle.stats.vertexCount || 0) + extraVerts,
+      triangleCount: (handle.stats.triangleCount || 0) + extraTris,
+      quadCount: (handle.stats.quadCount || 0) + extraQuads,
+      solidVoxels: (handle.stats.solidVoxels || 0) + extraVoxels,
+      drawCalls: (handle.stats.drawCalls || 0) + extraDraws,
+    };
+  }
+  const baseDispose = handle.dispose?.bind(handle);
+  handle.dispose = () => {
+    for (const sh of subHandles) sh.dispose?.();
+    baseDispose?.();
+  };
   handle.groundOffsetY = 0;
   handle.spec = spec;
   handle.fluidContainers = fluidContainers;
   handle.clothParts = clothParts;
   handle.riggingLines = riggingLines;
-  handle.kineticParts = kineticParts;
+  handle.kineticParts = Object.freeze(resolvedKineticParts);
   handle.interactionSockets = interactionSockets;
   handle.atomicSpec = atomicSpec;
   handle.roomKit = roomKit;

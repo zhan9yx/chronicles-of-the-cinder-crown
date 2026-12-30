@@ -109,8 +109,8 @@ export const spec = Object.freeze({
   plate: PLATE,
   span: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
   minY: ORIGIN_Y,
-  doorW: 24 / 16,
-  doorH: 36 / 16,
+  doorW: 26 / 16,
+  doorH: 38 / 16,
   waterBasin: SHEEP_TROUGH_BASIN,
 });
 
@@ -327,11 +327,11 @@ function buildStonecroftAndSheepfold(g, frames, isLod1, panesRaw, clothRaw) {
   }
 
   // --- SOUTH FRONT ARCHED STONE DOORWAY & TIMBER STORM PORCH ---
-  clearBox(g, MID_X - 12, 19, PLAN_D - 4, MID_X + 12, 52, PLAN_D + 4);
+  clearBox(g, MID_X - 13, 19, PLAN_D - 4, MID_X + 13, 56, PLAN_D + 4);
   archRing(frames.front, {
     center: MID_X,
-    spring: 38,
-    radius: 12,
+    spring: 42,
+    radius: 13,
     thickness: 4,
     depth: 4,
     stone: PAL.quoinStone,
@@ -339,9 +339,9 @@ function buildStonecroftAndSheepfold(g, frames, isLod1, panesRaw, clothRaw) {
     key: PAL.timberDark,
   });
   // Timber inner door jambs & lintel recess framing the open stone archway
-  g.box(MID_X - 13, 19, PLAN_D - 3, MID_X - 12, 39, PLAN_D + 1, PAL.timberDark, 'timber');
-  g.box(MID_X + 12, 19, PLAN_D - 3, MID_X + 13, 39, PLAN_D + 1, PAL.timberDark, 'timber');
-  g.box(MID_X - 11, 19, PLAN_D + 1, MID_X + 11, 19, PLAN_D + 4, PAL.plinthDark, 'stone');
+  g.box(MID_X - 14, 19, PLAN_D - 3, MID_X - 13, 43, PLAN_D + 1, PAL.timberDark, 'timber');
+  g.box(MID_X + 13, 19, PLAN_D - 3, MID_X + 14, 43, PLAN_D + 1, PAL.timberDark, 'timber');
+  g.box(MID_X - 12, 19, PLAN_D + 1, MID_X + 12, 19, PLAN_D + 4, PAL.plinthDark, 'stone');
   for (const vx of [82, 122]) {
     g.box(vx - 2, 19, PLAN_D + 8, vx + 2, 58, PLAN_D + 12, highlandAshlar, 'ashlar');
   }

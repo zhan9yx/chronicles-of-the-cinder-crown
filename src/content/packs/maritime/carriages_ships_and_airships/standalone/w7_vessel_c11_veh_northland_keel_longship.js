@@ -14,6 +14,7 @@
 
 import {
   VoxelCraftGrid,
+  buildCraftAssetHandle,
 } from '../../../../../core/VoxelCraftKernel.js';
 import {
   finish,
@@ -149,7 +150,10 @@ export const kineticParts = Object.freeze([
     id: 'kp_steering_oar',
     node: 'steering_oar_node',
     kind: 'hinge',
-    pivot: Object.freeze([toX(CX + 28), toY(26), toZ(48)]),
+    mode: 'actuator',
+    travel: 'rotate',
+    amplitude: 0.6109,
+    pivot: Object.freeze([2.0625, 1.6563, -4.9688]),
     axis: Object.freeze([0, 1, 0]),
     rangeDeg: Object.freeze([-35, 35]),
   }),
@@ -435,16 +439,89 @@ function __origBuildW13(idOrOpts = entryId, maybeOpts = {}) {
   g.box(CX - 38, 108, 160, CX + 38, 112, 164, oakLight, 'timber');
   g.box(CX - 2, 122, 160, CX + 2, 126, 164, brass, 'iron');
 
-  // 5. Starboard quarter steering oar & iron boss
+  // 5. Starboard quarter iron boss stays static; steering oar moves into pivoted child sub-grid.
   g.box(CX + 26, 22, 46, CX + 32, 30, 52, ironDark, 'iron');
-  strand(g, [[CX + 30, 26, 48], [CX + 32, 6, 30]], oakLight, 1.2, 'timber');
 
   // Brass bow mooring cleats
   g.box(CX - 20, 27, 254, CX - 16, 30, 258, brass, 'iron');
   g.box(CX + 16, 27, 254, CX + 20, 30, 258, brass, 'iron');
 
-  safeCtx.inspectGrid?.(g, 'root');
-  const handle = finish(resolvedId, g, { ...safeCtx, lodLevel: safeCtx.lodLevel ?? safeCtx.lod ?? 0 }, {
+  const measureOcc = (grid) => {
+    const { dimX: X, dimY: Y, dimZ: Z, cells } = grid;
+    let minX = X, maxX = -1, minY = Y, maxY = -1, minZ = Z, maxZ = -1;
+    const strideY = X * Z;
+    for (let y = 0; y < Y; y++) {
+      const yOff = y * strideY;
+      for (let z = 0; z < Z; z++) {
+        const zOff = yOff + z * X;
+        for (let x = 0; x < X; x++) {
+          if (!cells[zOff + x]) continue;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+    return { minX, maxX, minY, maxY, minZ, maxZ };
+  };
+  const shiftHandlePos = (hnd, dx, dy, dz) => {
+    if (dx === 0 && dy === 0 && dz === 0) return;
+    const seen = new Set();
+    for (const buf of hnd.object3D?.buffers ?? []) {
+      const pos = buf?.positions;
+      if (!pos || seen.has(pos)) continue;
+      seen.add(pos);
+      for (let i = 0; i < pos.length; i += 3) { pos[i] += dx; pos[i + 1] += dy; pos[i + 2] += dz; }
+    }
+    if (hnd.bounds?.min && hnd.bounds?.max) {
+      hnd.bounds.min.x = +(hnd.bounds.min.x + dx).toFixed(4);
+      hnd.bounds.min.y = +(hnd.bounds.min.y + dy).toFixed(4);
+      hnd.bounds.min.z = +(hnd.bounds.min.z + dz).toFixed(4);
+      hnd.bounds.max.x = +(hnd.bounds.max.x + dx).toFixed(4);
+      hnd.bounds.max.y = +(hnd.bounds.max.y + dy).toFixed(4);
+      hnd.bounds.max.z = +(hnd.bounds.max.z + dz).toFixed(4);
+    }
+  };
+
+  // Steering oar sub-grid outside the iron boss (zero duplicate voxels)
+  const ox = CX + 33;
+  const oy = 4;
+  const oz = 28;
+  const oarSub = new VoxelCraftGrid(6, 25, 23, { voxelSizeMeters: VS, materialKeys: ['timber'] });
+  strand(oarSub, [[0, 22, 20], [3, 2, 2]], oakLight, 1.2, 'timber');
+  const oarBounds = measureOcc(oarSub);
+  const staticBounds = measureOcc(g);
+  const uMinX = Math.min(staticBounds.minX, oarBounds.minX + ox);
+  const uMaxX = Math.max(staticBounds.maxX, oarBounds.maxX + ox);
+  const uMinY = Math.min(staticBounds.minY, oarBounds.minY + oy);
+  const uMaxY = Math.max(staticBounds.maxY, oarBounds.maxY + oy);
+  const uMinZ = Math.min(staticBounds.minZ, oarBounds.minZ + oz);
+  const uMaxZ = Math.max(staticBounds.maxZ, oarBounds.maxZ + oz);
+  const fullOff = [-((uMinX + uMaxX + 1) * 0.5) * VS, -(uMinY * VS), -((uMinZ + uMaxZ + 1) * 0.5) * VS];
+  const staticOff = [-((staticBounds.minX + staticBounds.maxX + 1) * 0.5) * VS, -(staticBounds.minY * VS), -((staticBounds.minZ + staticBounds.maxZ + 1) * 0.5) * VS];
+
+  const lodLevel = safeCtx.lodLevel ?? safeCtx.lod ?? 0;
+  const pivotCell = [CX + 33.5, 26.5, 48.5];
+  const pivot = [
+    +(pivotCell[0] * VS + fullOff[0]).toFixed(4),
+    +(pivotCell[1] * VS + fullOff[1]).toFixed(4),
+    +(pivotCell[2] * VS + fullOff[2]).toFixed(4),
+  ];
+  const resolvedKineticParts = Object.freeze([
+    Object.freeze({
+      id: 'kp_steering_oar',
+      node: 'steering_oar_node',
+      kind: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
+      amplitude: 0.6109,
+      pivot: Object.freeze([...pivot]),
+      axis: Object.freeze([0, 1, 0]),
+      rangeDeg: Object.freeze([-35, 35]),
+    }),
+  ]);
+
+  const handle = finish(resolvedId, g, { ...safeCtx, lodLevel }, {
     spec,
     atomicSpec,
     interactionSockets,
@@ -453,9 +530,54 @@ function __origBuildW13(idOrOpts = entryId, maybeOpts = {}) {
     clothParts,
     riggingLines,
     windPropulsion,
-    kineticParts,
+    kineticParts: resolvedKineticParts,
     groundOffsetY: 0,
   });
+  shiftHandlePos(handle, fullOff[0] - staticOff[0], fullOff[1] - staticOff[1], fullOff[2] - staticOff[2]);
+  handle.bounds = {
+    min: { x: +(uMinX * VS + fullOff[0]).toFixed(4), y: +(uMinY * VS + fullOff[1]).toFixed(4), z: +(uMinZ * VS + fullOff[2]).toFixed(4) },
+    max: { x: +((uMaxX + 1) * VS + fullOff[0]).toFixed(4), y: +((uMaxY + 1) * VS + fullOff[1]).toFixed(4), z: +((uMaxZ + 1) * VS + fullOff[2]).toFixed(4) },
+  };
+  handle.object3D.bounds = handle.bounds;
+  safeCtx.inspectGrid?.(oarSub, 'steering_oar_node', pivot);
+  const oarHandle = buildCraftAssetHandle('steering_oar_node', oarSub, { lodLevel, pivotOrigin: 'center' });
+  const oarCenter = [(oarBounds.minX + oarBounds.maxX + 1) * 0.5, (oarBounds.minY + oarBounds.maxY + 1) * 0.5, (oarBounds.minZ + oarBounds.maxZ + 1) * 0.5];
+  shiftHandlePos(
+    oarHandle,
+    (oarCenter[0] + ox - pivotCell[0]) * VS,
+    (oarCenter[1] + oy - pivotCell[1]) * VS,
+    (oarCenter[2] + oz - pivotCell[2]) * VS
+  );
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  handle.object3D.children.push({
+    isObject3D: true,
+    isGroup: true,
+    type: 'Group',
+    name: 'steering_oar_node',
+    position: { x: pivot[0], y: pivot[1], z: pivot[2] },
+    rotation: [0, 0, 0],
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: [1, 1, 1],
+    buffers: oarHandle.object3D.buffers,
+    bounds: oarHandle.bounds,
+    children: oarHandle.object3D.children ?? [],
+    userData: { kineticNode: 'steering_oar_node', pivot: Object.freeze([...pivot]) },
+  });
+  if (handle.stats) {
+    handle.stats = {
+      ...handle.stats,
+      vertexCount: (handle.stats.vertexCount || 0) + (oarHandle.stats?.vertexCount || 0),
+      triangleCount: (handle.stats.triangleCount || 0) + (oarHandle.stats?.triangleCount || 0),
+      quadCount: (handle.stats.quadCount || 0) + (oarHandle.stats?.quadCount || 0),
+      solidVoxels: (handle.stats.solidVoxels || 0) + (oarHandle.stats?.solidVoxels || 0),
+      drawCalls: (handle.stats.drawCalls || 0) + (oarHandle.stats?.drawCalls || 0),
+    };
+  }
+  const baseDispose = handle.dispose?.bind(handle);
+  handle.dispose = () => {
+    oarHandle.dispose?.();
+    baseDispose?.();
+  };
 
   handle.spec = spec;
   handle.atomicSpec = atomicSpec;
@@ -465,7 +587,7 @@ function __origBuildW13(idOrOpts = entryId, maybeOpts = {}) {
   handle.clothParts = clothParts;
   handle.riggingLines = riggingLines;
   handle.windPropulsion = windPropulsion;
-  handle.kineticParts = kineticParts;
+  handle.kineticParts = resolvedKineticParts;
   handle.groundOffsetY = 0;
   return handle;
 }

@@ -229,16 +229,7 @@ function buildStern(options) {
     g.box(bx + 2, 20, 96, bx + 8, 30, 108, brass, 'brass');
     strand(g, [[bx + 5, 26, 56], [bx + 5, 26, 102]], iron, 1.8, 'iron');
   }
-  g.box(cx - 34, 22, 98, cx + 34, 30, 106, iron, 'iron');
-  for (let a = 0; a < 12; a++) {
-    const ang = (a * Math.PI) / 6;
-    const py = Math.round(26 + Math.sin(ang) * 22);
-    const pz = Math.round(102 + Math.cos(ang) * 22);
-    for (const rx of [cx - 28, cx, cx + 28]) {
-      strand(g, [[rx, 26, 102], [rx, py, pz]], iron, 1.1, 'iron');
-    }
-    g.box(cx - 30, Math.max(2, py - 2), Math.max(70, pz - 2), cx + 30, Math.min(54, py + 2), Math.min(126, pz + 2), redPaddle, 'timber');
-  }
+  // Stern paddlewheel drum, spokes, and paddles are built in a pivoted child sub-grid (zero duplicates).
   g.box(cx - 46, 60, 0, cx + 46, 63, 66, deck, 'timber');
 
   options.inspectGrid?.(g, 'stern');
@@ -283,8 +274,11 @@ export const kineticParts = Object.freeze([
   Object.freeze({
     node: 'stern_paddlewheel',
     kind: 'rotate',
+    mode: 'actuator',
+    travel: 'rotate',
+    amplitude: 6.2832,
     axis: Object.freeze([1, 0, 0]),
-    pivotLocal: Object.freeze([0, 1.625, 12.375]),
+    pivot: Object.freeze([0, 1.5625, 12.75]),
     speedRpm: 18,
   }),
 ]);
@@ -532,6 +526,7 @@ function combineParts(parts) {
 
 export function build(idOrCtx = {}, maybeCtx = {}) {
   const options = (idOrCtx && typeof idOrCtx === 'object' && !Array.isArray(idOrCtx)) ? idOrCtx : (maybeCtx && typeof maybeCtx === 'object' ? maybeCtx : {});
+  const lodLevel = options.lodLevel ?? 0;
   const bow = buildBow(options);
   const mid = buildMid(options);
   const stern = buildStern(options);
@@ -539,6 +534,91 @@ export function build(idOrCtx = {}, maybeCtx = {}) {
     { handle: bow, offset: [0, 0, -10.0] },
     { handle: mid, offset: [0, 0, 0.0] },
     { handle: stern, offset: [0, 0, 10.0] },
+  ]);
+
+  const iron = paint('metal', P.ironDark);
+  const redPaddle = paint('timber', P.awningRed);
+  const pwSub = new VoxelCraftGrid(67, 53, 53, { voxelSizeMeters: VS, materialKeys: ['iron', 'timber'] });
+  const lcx = 33;
+  const lcy = 26;
+  const lcz = 26;
+  pwSub.box(0, lcy - 4, lcz - 4, 66, lcy + 4, lcz + 4, iron, 'iron');
+  for (let a = 0; a < 12; a++) {
+    const ang = (a * Math.PI) / 6;
+    const py = Math.round(lcy + Math.sin(ang) * 22);
+    const pz = Math.round(lcz + Math.cos(ang) * 22);
+    for (const rx of [lcx - 28, lcx, lcx + 28]) {
+      strand(pwSub, [[rx, lcy, lcz], [rx, py, pz]], iron, 1.1, 'iron');
+    }
+    pwSub.box(lcx - 30, Math.max(0, py - 2), Math.max(0, pz - 2), lcx + 30, Math.min(52, py + 2), Math.min(52, pz + 2), redPaddle, 'timber');
+  }
+  const sternMinY = stern.bounds?.min?.y ?? 0;
+  const pwHandle = buildCraftAssetHandle(`${ITEM_ID}_stern_paddlewheel`, pwSub, { lodLevel, pivotOrigin: 'center' });
+  const minSafePivotY = Math.max(1.5625 + sternMinY, -(pwHandle.bounds?.min?.y ?? -1.5313));
+  const pivot = [0, +Math.ceil(minSafePivotY * 10000) / 10000, 12.75];
+  options.inspectGrid?.(pwSub, 'stern_paddlewheel', pivot);
+  handle.object3D.children.push({
+    isObject3D: true,
+    isGroup: true,
+    type: 'Group',
+    name: 'stern_paddlewheel',
+    position: { x: pivot[0], y: pivot[1], z: pivot[2] },
+    rotation: [0, 0, 0],
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: [1, 1, 1],
+    buffers: pwHandle.object3D.buffers,
+    bounds: pwHandle.bounds,
+    children: pwHandle.object3D.children ?? [],
+    userData: { kineticNode: 'stern_paddlewheel', pivot: Object.freeze([...pivot]) },
+  });
+  if (pwHandle.bounds?.min && pwHandle.bounds?.max && handle.bounds?.min && handle.bounds?.max) {
+    handle.bounds = {
+      min: {
+        x: +Math.min(handle.bounds.min.x, pwHandle.bounds.min.x + pivot[0]).toFixed(4),
+        y: +Math.min(handle.bounds.min.y, pwHandle.bounds.min.y + pivot[1]).toFixed(4),
+        z: +Math.min(handle.bounds.min.z, pwHandle.bounds.min.z + pivot[2]).toFixed(4),
+      },
+      max: {
+        x: +Math.max(handle.bounds.max.x, pwHandle.bounds.max.x + pivot[0]).toFixed(4),
+        y: +Math.max(handle.bounds.max.y, pwHandle.bounds.max.y + pivot[1]).toFixed(4),
+        z: +Math.max(handle.bounds.max.z, pwHandle.bounds.max.z + pivot[2]).toFixed(4),
+      },
+    };
+    handle.object3D.bounds = handle.bounds;
+    if (handle.object3D.userData) handle.object3D.userData.bounds = handle.bounds;
+  }
+  if (handle.stats && pwHandle.stats) {
+    const prevRaw = handle.stats.rawExposedFaceCount || 0;
+    const nextRaw = prevRaw + (pwHandle.stats.rawExposedFaceCount || 0);
+    const nextQuads = (handle.stats.quadCount || 0) + (pwHandle.stats.quadCount || 0);
+    handle.stats = Object.freeze({
+      ...handle.stats,
+      vertexCount: (handle.stats.vertexCount || 0) + (pwHandle.stats.vertexCount || 0),
+      triangleCount: (handle.stats.triangleCount || 0) + (pwHandle.stats.triangleCount || 0),
+      quadCount: nextQuads,
+      rawExposedFaceCount: nextRaw,
+      drawCalls: (handle.stats.drawCalls || 0) + (pwHandle.stats.drawCalls || 0),
+      solidVoxels: (handle.stats.solidVoxels || 0) + (pwHandle.stats.solidVoxels || 0),
+      greedyCompressionRatio: nextRaw > 0 ? +(nextQuads / nextRaw).toFixed(4) : 1,
+    });
+    if (handle.object3D.userData) handle.object3D.userData.stats = handle.stats;
+  }
+  const baseDispose = handle.dispose.bind(handle);
+  handle.dispose = () => {
+    pwHandle.dispose?.();
+    baseDispose();
+  };
+  const resolvedKineticParts = Object.freeze([
+    Object.freeze({
+      node: 'stern_paddlewheel',
+      kind: 'rotate',
+      mode: 'actuator',
+      travel: 'rotate',
+      amplitude: 6.2832,
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([...pivot]),
+      speedRpm: 18,
+    }),
   ]);
   handle.spec = spec;
   handle.facadePlan = facadePlan;
@@ -551,7 +631,7 @@ export function build(idOrCtx = {}, maybeCtx = {}) {
   handle.clothParts = clothParts;
   handle.riggingLines = riggingLines;
   handle.windPropulsion = windPropulsion;
-  handle.kineticParts = kineticParts;
+  handle.kineticParts = resolvedKineticParts;
   handle.furnishingMeta = furnishingMeta;
   handle.interactionSockets = interactionSockets;
   handle.atomicSpec = atomicSpec;

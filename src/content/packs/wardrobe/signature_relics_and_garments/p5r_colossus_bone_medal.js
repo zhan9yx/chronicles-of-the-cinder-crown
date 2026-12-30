@@ -38,7 +38,26 @@ export const furnishingMeta = Object.freeze({
   category: 'signature_relic',
   subcategory: 'colossus_bone_medal',
   sizeM: SIZE_M,
-  interactionSockets: [],
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_colossus_bone_medal_inspect',
+      kind: 'inspect',
+      role: 'inspect_signature_relic',
+      actionId: 'equip_or_inspect_relic',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0, z: 0.42 }),
+        yawRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0.211, z: 0.1633 }),
+        yawRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0, z: 0.5 }),
+        yawRad: Math.PI,
+      }),
+    }),
+  ]),
 });
 
 // 材质通道

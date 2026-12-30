@@ -12,7 +12,7 @@
  *  - Physical windPropulsion + strict v1 atomicSpec + compileRoomKit-valid roomKit
  */
 
-import { VoxelCraftGrid } from '../../../../../core/VoxelCraftKernel.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../../core/VoxelCraftKernel.js';
 import {
   finish,
   paint,
@@ -83,7 +83,7 @@ export const riggingLines = Object.freeze([
 ]);
 
 export const kineticParts = Object.freeze([
-  Object.freeze({ id: 'kp_steering_paddle', node: 'proa_steering_paddle', kind: 'hinge', pivot: Object.freeze([toX(MAIN_X), toY(20), toZ(48)]), axis: Object.freeze([0, 1, 0]), rangeDeg: Object.freeze([-40, 40]) }),
+  Object.freeze({ id: 'kp_steering_paddle', node: 'proa_steering_paddle', kind: 'hinge', mode: 'actuator', travel: 'rotate', amplitude: 0.6981, pivot: Object.freeze([-1.5, 1.4063, -4.9688]), axis: Object.freeze([0, 1, 0]), rangeDeg: Object.freeze([-40, 40]) }),
 ]);
 
 export const roomKit = Object.freeze({
@@ -194,15 +194,131 @@ function __origBuildW13(idOrOpts = entryId, maybeOpts = {}) {
   strand(g, [[MAIN_X, 28, 160], [MAIN_X, 112, 238]], koaLight, 1.0, 'timber');
   g.box(MAIN_X - 2, 122, 158, MAIN_X + 2, 126, 162, brass, 'timber');
 
-  // 6. Steering paddle & bow mooring cleat
-  strand(g, [[MAIN_X, 22, 48], [MAIN_X - 6, 4, 28]], koaLight, 1.0, 'timber');
+  // 6. Bow mooring cleat (steering paddle moves into proa_steering_paddle pivoted child sub-grid).
   g.box(MAIN_X - 6, 22, 246, MAIN_X - 2, 25, 250, brass, 'timber');
 
-  opts?.inspectGrid?.(g, 'root');
-  const handle = finish(resolvedId, g, { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 }, {
-    spec, atomicSpec, interactionSockets, roomKit, fluidContainers, clothParts, riggingLines, windPropulsion, kineticParts, groundOffsetY: 0,
+  const measureOcc = (grid) => {
+    const { dimX: X, dimY: Y, dimZ: Z, cells } = grid;
+    let minX = X, maxX = -1, minY = Y, maxY = -1, minZ = Z, maxZ = -1;
+    const strideY = X * Z;
+    for (let y = 0; y < Y; y++) {
+      const yOff = y * strideY;
+      for (let z = 0; z < Z; z++) {
+        const zOff = yOff + z * X;
+        for (let x = 0; x < X; x++) {
+          if (!cells[zOff + x]) continue;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+    return { minX, maxX, minY, maxY, minZ, maxZ };
+  };
+  const shiftHandlePos = (hnd, dx, dy, dz) => {
+    if (dx === 0 && dy === 0 && dz === 0) return;
+    const seen = new Set();
+    for (const buf of hnd.object3D?.buffers ?? []) {
+      const pos = buf?.positions;
+      if (!pos || seen.has(pos)) continue;
+      seen.add(pos);
+      for (let i = 0; i < pos.length; i += 3) { pos[i] += dx; pos[i + 1] += dy; pos[i + 2] += dz; }
+    }
+    if (hnd.bounds?.min && hnd.bounds?.max) {
+      hnd.bounds.min.x = +(hnd.bounds.min.x + dx).toFixed(4);
+      hnd.bounds.min.y = +(hnd.bounds.min.y + dy).toFixed(4);
+      hnd.bounds.min.z = +(hnd.bounds.min.z + dz).toFixed(4);
+      hnd.bounds.max.x = +(hnd.bounds.max.x + dx).toFixed(4);
+      hnd.bounds.max.y = +(hnd.bounds.max.y + dy).toFixed(4);
+      hnd.bounds.max.z = +(hnd.bounds.max.z + dz).toFixed(4);
+    }
+  };
+  const ox = MAIN_X - 8;
+  const oy = 2;
+  const oz = 26;
+  const padSub = new VoxelCraftGrid(11, 22, 25, { voxelSizeMeters: VS, materialKeys: ['timber'] });
+  strand(padSub, [[8, 20, 22], [2, 2, 2]], koaLight, 1.0, 'timber');
+  const padBounds = measureOcc(padSub);
+  const staticBounds = measureOcc(g);
+  const uMinX = Math.min(staticBounds.minX, padBounds.minX + ox);
+  const uMaxX = Math.max(staticBounds.maxX, padBounds.maxX + ox);
+  const uMinY = Math.min(staticBounds.minY, padBounds.minY + oy);
+  const uMaxY = Math.max(staticBounds.maxY, padBounds.maxY + oy);
+  const uMinZ = Math.min(staticBounds.minZ, padBounds.minZ + oz);
+  const uMaxZ = Math.max(staticBounds.maxZ, padBounds.maxZ + oz);
+  const fullOff = [-((uMinX + uMaxX + 1) * 0.5) * VS, -(uMinY * VS), -((uMinZ + uMaxZ + 1) * 0.5) * VS];
+  const staticOff = [-((staticBounds.minX + staticBounds.maxX + 1) * 0.5) * VS, -(staticBounds.minY * VS), -((staticBounds.minZ + staticBounds.maxZ + 1) * 0.5) * VS];
+  const lodLevel = opts.lodLevel ?? opts.lod ?? 0;
+
+  const pivotCell = [MAIN_X + 0.5, 22.5, 48.5];
+  const pivot = [
+    +(pivotCell[0] * VS + fullOff[0]).toFixed(4),
+    +(pivotCell[1] * VS + fullOff[1]).toFixed(4),
+    +(pivotCell[2] * VS + fullOff[2]).toFixed(4),
+  ];
+  const resolvedKineticParts = Object.freeze([
+    Object.freeze({
+      id: 'kp_steering_paddle',
+      node: 'proa_steering_paddle',
+      kind: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
+      amplitude: 0.6981,
+      pivot: Object.freeze([...pivot]),
+      axis: Object.freeze([0, 1, 0]),
+      rangeDeg: Object.freeze([-40, 40]),
+    }),
+  ]);
+
+  const handle = finish(resolvedId, g, { ...opts, lodLevel }, {
+    spec, atomicSpec, interactionSockets, roomKit, fluidContainers, clothParts, riggingLines, windPropulsion, kineticParts: resolvedKineticParts, groundOffsetY: 0,
   });
-  Object.assign(handle, { spec, atomicSpec, interactionSockets, roomKit, fluidContainers, clothParts, riggingLines, windPropulsion, kineticParts, groundOffsetY: 0 });
+  shiftHandlePos(handle, fullOff[0] - staticOff[0], fullOff[1] - staticOff[1], fullOff[2] - staticOff[2]);
+  handle.bounds = {
+    min: { x: +(uMinX * VS + fullOff[0]).toFixed(4), y: +(uMinY * VS + fullOff[1]).toFixed(4), z: +(uMinZ * VS + fullOff[2]).toFixed(4) },
+    max: { x: +((uMaxX + 1) * VS + fullOff[0]).toFixed(4), y: +((uMaxY + 1) * VS + fullOff[1]).toFixed(4), z: +((uMaxZ + 1) * VS + fullOff[2]).toFixed(4) },
+  };
+  handle.object3D.bounds = handle.bounds;
+  opts?.inspectGrid?.(padSub, 'proa_steering_paddle', pivot);
+  const padHandle = buildCraftAssetHandle('proa_steering_paddle', padSub, { lodLevel, pivotOrigin: 'center' });
+  const padCenter = [(padBounds.minX + padBounds.maxX + 1) * 0.5, (padBounds.minY + padBounds.maxY + 1) * 0.5, (padBounds.minZ + padBounds.maxZ + 1) * 0.5];
+  shiftHandlePos(
+    padHandle,
+    (padCenter[0] + ox - pivotCell[0]) * VS,
+    (padCenter[1] + oy - pivotCell[1]) * VS,
+    (padCenter[2] + oz - pivotCell[2]) * VS
+  );
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  handle.object3D.children.push({
+    isObject3D: true,
+    isGroup: true,
+    type: 'Group',
+    name: 'proa_steering_paddle',
+    position: { x: pivot[0], y: pivot[1], z: pivot[2] },
+    rotation: [0, 0, 0],
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: [1, 1, 1],
+    buffers: padHandle.object3D.buffers,
+    bounds: padHandle.bounds,
+    children: padHandle.object3D.children ?? [],
+    userData: { kineticNode: 'proa_steering_paddle', pivot: Object.freeze([...pivot]) },
+  });
+  if (handle.stats) {
+    handle.stats = {
+      ...handle.stats,
+      vertexCount: (handle.stats.vertexCount || 0) + (padHandle.stats?.vertexCount || 0),
+      triangleCount: (handle.stats.triangleCount || 0) + (padHandle.stats?.triangleCount || 0),
+      quadCount: (handle.stats.quadCount || 0) + (padHandle.stats?.quadCount || 0),
+      solidVoxels: (handle.stats.solidVoxels || 0) + (padHandle.stats?.solidVoxels || 0),
+      drawCalls: (handle.stats.drawCalls || 0) + (padHandle.stats?.drawCalls || 0),
+    };
+  }
+  const baseDispose = handle.dispose?.bind(handle);
+  handle.dispose = () => {
+    padHandle.dispose?.();
+    baseDispose?.();
+  };
+  Object.assign(handle, { spec, atomicSpec, interactionSockets, roomKit, fluidContainers, clothParts, riggingLines, windPropulsion, kineticParts: resolvedKineticParts, groundOffsetY: 0 });
   return handle;
 }
 

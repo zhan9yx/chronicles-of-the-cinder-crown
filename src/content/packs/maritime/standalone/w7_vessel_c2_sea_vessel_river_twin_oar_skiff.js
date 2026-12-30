@@ -11,7 +11,7 @@
  *  - Physical windPropulsion + strict v1 atomicSpec + compileRoomKit-valid roomKit
  */
 
-import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import {
   finish,
   paint,
@@ -103,9 +103,9 @@ export const riggingLines = Object.freeze([
 ]);
 
 export const kineticParts = Object.freeze([
-  Object.freeze({ id: 'kp_oar_port', node: 'oar_port', kind: 'hinge', pivot: Object.freeze([toX(CX - 21), toY(17), toZ(62)]), axis: Object.freeze([0, 1, 0]), rangeDeg: Object.freeze([-45, 45]) }),
-  Object.freeze({ id: 'kp_oar_starboard', node: 'oar_starboard', kind: 'hinge', pivot: Object.freeze([toX(CX + 21), toY(17), toZ(62)]), axis: Object.freeze([0, 1, 0]), rangeDeg: Object.freeze([-45, 45]) }),
-  Object.freeze({ id: 'kp_rudder_tiller', node: 'rudder_tiller', kind: 'hinge', pivot: Object.freeze([0, toY(16), toZ(10)]), axis: Object.freeze([0, 1, 0]), rangeDeg: Object.freeze([-35, 35]) }),
+  Object.freeze({ id: 'kp_oar_port', node: 'oar_port', kind: 'hinge', mode: 'actuator', travel: 'rotate', amplitude: 0.7854, pivot: Object.freeze([-1.3125, 1.1563, -0.0938]), axis: Object.freeze([0, 1, 0]), rangeDeg: Object.freeze([-45, 45]) }),
+  Object.freeze({ id: 'kp_oar_starboard', node: 'oar_starboard', kind: 'hinge', mode: 'actuator', travel: 'rotate', amplitude: 0.7854, pivot: Object.freeze([1.3125, 1.1563, -0.0938]), axis: Object.freeze([0, 1, 0]), rangeDeg: Object.freeze([-45, 45]) }),
+  Object.freeze({ id: 'kp_rudder_tiller', node: 'rudder_tiller', kind: 'hinge', mode: 'actuator', travel: 'rotate', amplitude: 0.6109, pivot: Object.freeze([0, 0.6563, -3.5]), axis: Object.freeze([0, 1, 0]), rangeDeg: Object.freeze([-35, 35]) }),
 ]);
 
 export const roomKit = Object.freeze({
@@ -201,18 +201,11 @@ function __origBuildW13(idOrOpts = entryId, maybeOpts = {}) {
     g.box(CX - thwartSpan, DECK_Y, tz + 1, CX - thwartSpan + 1, DECK_Y + 4, tz + 4, oakDark, 'timber');
     g.box(CX + thwartSpan - 1, DECK_Y, tz + 1, CX + thwartSpan, DECK_Y + 4, tz + 4, oakDark, 'timber');
   }
-  // Twin iron oarlocks & clearly visible outboard rowing oars with paddle blades
+  // Twin iron oarlocks stay static; outboard oars and paddle blades move to pivoted child sub-grids.
   const hempRope = paint('thatch', 0xc7a772);
   for (const side of [-1, 1]) {
     const ox = CX + side * 21;
     g.box(ox - 1, 16, 61, ox + 1, 19, 63, ironDark, 'iron');
-    // Oar loom handle angled slightly inboard over gunwale to resting thwart bracket
-    strand(g, [[CX + side * 12, 16, 68], [ox, 18, 62]], ashOar, 0.72, 'timber');
-    // Outboard oar shaft extending aft & outward past hull beam so twin oars read clearly
-    strand(g, [[ox, 18, 62], [CX + side * 23, 14, 34]], ashOar, 0.72, 'timber');
-    // Broad flat rowing paddle blade angled at the aft end
-    g.box(CX + side * 23 - (side < 0 ? 1 : 0), 12, 26, CX + side * 23 + (side > 0 ? 1 : 0), 15, 34, cedar, 'timber');
-    g.box(CX + side * 23, 13, 25, CX + side * 23, 14, 26, oakDark, 'timber');
   }
   // Light mast & yard spar (XPBD lugsail in clothParts)
   g.box(CX - 1, DECK_Y, 87, CX + 1, 59, 89, oakDark, 'timber');
@@ -237,9 +230,7 @@ function __origBuildW13(idOrOpts = entryId, maybeOpts = {}) {
       }
     }
   }
-  // Stern rudder & tiller
-  g.box(CX - 1, 4, 2, CX + 1, 16, 8, oakDark, 'timber');
-  g.box(CX - 1, 15, 8, CX + 1, 17, 22, ashOar, 'timber');
+  // Stern rudder & tiller move into rudder_tiller pivoted child sub-grid (zero duplicates).
   // Bow mooring cleat
   g.box(CX - 17, 17, 106, CX - 14, 19, 110, brass, 'iron');
 
@@ -264,11 +255,178 @@ function __origBuildW13(idOrOpts = entryId, maybeOpts = {}) {
   // Central ridge rail tying cross-beams together
   g.box(CX - 1, 29, 24, CX + 1, 30, 52, cedar, 'timber');
 
-  opts?.inspectGrid?.(g, 'root');
-  const handle = finish(resolvedId, g, { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 }, {
+  const measureOcc = (grid) => {
+    const { dimX: X, dimY: Y, dimZ: Z, cells } = grid;
+    let minX = X, maxX = -1, minY = Y, maxY = -1, minZ = Z, maxZ = -1;
+    const strideY = X * Z;
+    for (let y = 0; y < Y; y++) {
+      const yOff = y * strideY;
+      for (let z = 0; z < Z; z++) {
+        const zOff = yOff + z * X;
+        for (let x = 0; x < X; x++) {
+          if (!cells[zOff + x]) continue;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+    return { minX, maxX, minY, maxY, minZ, maxZ };
+  };
+  const shiftHandlePos = (hnd, dx, dy, dz) => {
+    if (dx === 0 && dy === 0 && dz === 0) return;
+    const seen = new Set();
+    for (const buf of hnd.object3D?.buffers ?? []) {
+      const pos = buf?.positions;
+      if (!pos || seen.has(pos)) continue;
+      seen.add(pos);
+      for (let i = 0; i < pos.length; i += 3) { pos[i] += dx; pos[i + 1] += dy; pos[i + 2] += dz; }
+    }
+    if (hnd.bounds?.min && hnd.bounds?.max) {
+      hnd.bounds.min.x = +(hnd.bounds.min.x + dx).toFixed(4);
+      hnd.bounds.min.y = +(hnd.bounds.min.y + dy).toFixed(4);
+      hnd.bounds.min.z = +(hnd.bounds.min.z + dz).toFixed(4);
+      hnd.bounds.max.x = +(hnd.bounds.max.x + dx).toFixed(4);
+      hnd.bounds.max.y = +(hnd.bounds.max.y + dy).toFixed(4);
+      hnd.bounds.max.z = +(hnd.bounds.max.z + dz).toFixed(4);
+    }
+  };
+  const makeOarSub = (side) => {
+    const ox = CX + side * 21;
+    const minGX = Math.min(CX + side * 12, CX + side * 23) - 2;
+    const maxGX = Math.max(CX + side * 12, CX + side * 23) + 2;
+    const minGY = 12;
+    const minGZ = 25;
+    const sub = new VoxelCraftGrid(maxGX - minGX + 1, 9, 45, { voxelSizeMeters: VS, materialKeys: ['timber'] });
+    strand(sub, [[CX + side * 12 - minGX, 16 - minGY, 68 - minGZ], [ox - minGX, 18 - minGY, 62 - minGZ]], ashOar, 0.72, 'timber');
+    strand(sub, [[ox - minGX, 18 - minGY, 62 - minGZ], [CX + side * 23 - minGX, 14 - minGY, 34 - minGZ]], ashOar, 0.72, 'timber');
+    sub.box(
+      CX + side * 23 - (side < 0 ? 1 : 0) - minGX, 12 - minGY, 26 - minGZ,
+      CX + side * 23 + (side > 0 ? 1 : 0) - minGX, 15 - minGY, 34 - minGZ,
+      cedar, 'timber'
+    );
+    sub.box(CX + side * 23 - minGX, 13 - minGY, 25 - minGZ, CX + side * 23 - minGX, 14 - minGY, 26 - minGZ, oakDark, 'timber');
+    return {
+      id: side < 0 ? 'kp_oar_port' : 'kp_oar_starboard',
+      node: side < 0 ? 'oar_port' : 'oar_starboard',
+      amplitude: 0.7854,
+      rangeDeg: Object.freeze([-45, 45]),
+      sub,
+      originCell: [minGX, minGY, minGZ],
+      pivotCell: [ox + 0.5, 18.5, 62.5],
+      bounds: measureOcc(sub),
+    };
+  };
+  const rudSub = new VoxelCraftGrid(3, 14, 21, { voxelSizeMeters: VS, materialKeys: ['timber'] });
+  rudSub.box(0, 0, 0, 2, 12, 6, oakDark, 'timber');
+  rudSub.box(0, 11, 6, 2, 13, 20, ashOar, 'timber');
+  const partSpecs = [
+    makeOarSub(-1),
+    makeOarSub(1),
+    {
+      id: 'kp_rudder_tiller',
+      node: 'rudder_tiller',
+      amplitude: 0.6109,
+      rangeDeg: Object.freeze([-35, 35]),
+      sub: rudSub,
+      originCell: [CX - 1, 4, 2],
+      pivotCell: [CX + 0.5, 10.5, 8.0],
+      bounds: measureOcc(rudSub),
+    },
+  ];
+  const staticBounds = measureOcc(g);
+  let uMinX = staticBounds.minX, uMaxX = staticBounds.maxX;
+  let uMinY = staticBounds.minY, uMaxY = staticBounds.maxY;
+  let uMinZ = staticBounds.minZ, uMaxZ = staticBounds.maxZ;
+  for (const p of partSpecs) {
+    const [ox, oy, oz] = p.originCell;
+    if (p.bounds.minX + ox < uMinX) uMinX = p.bounds.minX + ox;
+    if (p.bounds.maxX + ox > uMaxX) uMaxX = p.bounds.maxX + ox;
+    if (p.bounds.minY + oy < uMinY) uMinY = p.bounds.minY + oy;
+    if (p.bounds.maxY + oy > uMaxY) uMaxY = p.bounds.maxY + oy;
+    if (p.bounds.minZ + oz < uMinZ) uMinZ = p.bounds.minZ + oz;
+    if (p.bounds.maxZ + oz > uMaxZ) uMaxZ = p.bounds.maxZ + oz;
+  }
+  const fullOff = [-((uMinX + uMaxX + 1) * 0.5) * VS, -(uMinY * VS), -((uMinZ + uMaxZ + 1) * 0.5) * VS];
+  const staticOff = [-((staticBounds.minX + staticBounds.maxX + 1) * 0.5) * VS, -(staticBounds.minY * VS), -((staticBounds.minZ + staticBounds.maxZ + 1) * 0.5) * VS];
+  const lodLevel = opts.lodLevel ?? opts.lod ?? 0;
+
+  const handle = finish(resolvedId, g, { ...opts, lodLevel }, {
     spec, atomicSpec, interactionSockets, roomKit, fluidContainers, clothParts, riggingLines, windPropulsion, kineticParts, groundOffsetY: 0,
   });
-  Object.assign(handle, { spec, atomicSpec, interactionSockets, roomKit, fluidContainers, clothParts, riggingLines, windPropulsion, kineticParts, groundOffsetY: 0 });
+  shiftHandlePos(handle, fullOff[0] - staticOff[0], fullOff[1] - staticOff[1], fullOff[2] - staticOff[2]);
+  handle.bounds = {
+    min: { x: +(uMinX * VS + fullOff[0]).toFixed(4), y: +(uMinY * VS + fullOff[1]).toFixed(4), z: +(uMinZ * VS + fullOff[2]).toFixed(4) },
+    max: { x: +((uMaxX + 1) * VS + fullOff[0]).toFixed(4), y: +((uMaxY + 1) * VS + fullOff[1]).toFixed(4), z: +((uMaxZ + 1) * VS + fullOff[2]).toFixed(4) },
+  };
+  handle.object3D.bounds = handle.bounds;
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  const subHandles = [];
+  const resolvedKineticParts = [];
+  let extraVerts = 0, extraTris = 0, extraQuads = 0, extraVoxels = 0, extraDraws = 0;
+  for (const p of partSpecs) {
+    const pivot = [
+      +(p.pivotCell[0] * VS + fullOff[0]).toFixed(4),
+      +(p.pivotCell[1] * VS + fullOff[1]).toFixed(4),
+      +(p.pivotCell[2] * VS + fullOff[2]).toFixed(4),
+    ];
+    opts?.inspectGrid?.(p.sub, p.node, pivot);
+    const subHandle = buildCraftAssetHandle(p.node, p.sub, { lodLevel, pivotOrigin: 'center' });
+    const subCenter = [(p.bounds.minX + p.bounds.maxX + 1) * 0.5, (p.bounds.minY + p.bounds.maxY + 1) * 0.5, (p.bounds.minZ + p.bounds.maxZ + 1) * 0.5];
+    shiftHandlePos(
+      subHandle,
+      (subCenter[0] + p.originCell[0] - p.pivotCell[0]) * VS,
+      (subCenter[1] + p.originCell[1] - p.pivotCell[1]) * VS,
+      (subCenter[2] + p.originCell[2] - p.pivotCell[2]) * VS
+    );
+    handle.object3D.children.push({
+      isObject3D: true,
+      isGroup: true,
+      type: 'Group',
+      name: p.node,
+      position: { x: pivot[0], y: pivot[1], z: pivot[2] },
+      rotation: [0, 0, 0],
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      scale: [1, 1, 1],
+      buffers: subHandle.object3D.buffers,
+      bounds: subHandle.bounds,
+      children: subHandle.object3D.children ?? [],
+      userData: { kineticNode: p.node, pivot: Object.freeze([...pivot]) },
+    });
+    subHandles.push(subHandle);
+    extraVerts += subHandle.stats?.vertexCount || 0;
+    extraTris += subHandle.stats?.triangleCount || 0;
+    extraQuads += subHandle.stats?.quadCount || 0;
+    extraVoxels += subHandle.stats?.solidVoxels || 0;
+    extraDraws += subHandle.stats?.drawCalls || 0;
+    resolvedKineticParts.push(Object.freeze({
+      id: p.id,
+      node: p.node,
+      kind: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
+      amplitude: p.amplitude,
+      pivot: Object.freeze([...pivot]),
+      axis: Object.freeze([0, 1, 0]),
+      rangeDeg: p.rangeDeg,
+    }));
+  }
+  if (handle.stats) {
+    handle.stats = {
+      ...handle.stats,
+      vertexCount: (handle.stats.vertexCount || 0) + extraVerts,
+      triangleCount: (handle.stats.triangleCount || 0) + extraTris,
+      quadCount: (handle.stats.quadCount || 0) + extraQuads,
+      solidVoxels: (handle.stats.solidVoxels || 0) + extraVoxels,
+      drawCalls: (handle.stats.drawCalls || 0) + extraDraws,
+    };
+  }
+  const baseDispose = handle.dispose?.bind(handle);
+  handle.dispose = () => {
+    for (const sh of subHandles) sh.dispose?.();
+    baseDispose?.();
+  };
+  Object.assign(handle, { spec, atomicSpec, interactionSockets, roomKit, fluidContainers, clothParts, riggingLines, windPropulsion, kineticParts: Object.freeze(resolvedKineticParts), groundOffsetY: 0 });
   return handle;
 }
 

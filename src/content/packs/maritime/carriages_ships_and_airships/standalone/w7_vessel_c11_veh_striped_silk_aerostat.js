@@ -47,8 +47,8 @@ export const windPropulsion = Object.freeze({
 });
 
 export const kineticParts = Object.freeze([
-  Object.freeze({ id: 'aft_silk_rudder', node: 'aft_silk_rudder', kind: 'rudder', axis: 'y', pivot: Object.freeze([0, 4.6, 9.2]) }),
-  Object.freeze({ id: 'ballast_winch_drum', node: 'ballast_winch_drum', kind: 'winch', axis: 'x', pivot: Object.freeze([0, 1.4, 2.4]) }),
+  Object.freeze({ id: 'aft_silk_rudder', node: 'aft_silk_rudder', kind: 'rudder', mode: 'actuator', travel: 'rotate', amplitude: 0.6109, axis: Object.freeze([0, 1, 0]), pivot: Object.freeze([0.0313, 4.2813, 9.6875]) }),
+  Object.freeze({ id: 'ballast_winch_drum', node: 'ballast_winch_drum', kind: 'winch', mode: 'actuator', travel: 'rotate', amplitude: 6.2832, axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([0.0313, 0.9063, 2.4063]) }),
 ]);
 
 export const fluidContainers = Object.freeze([
@@ -306,20 +306,16 @@ function buildAerostatSegment(segName, options = {}, offset = [0, 0, 0]) {
     strand(g, [[cx, 16, 12], [cx, 86, 56]], iron, 1.2, 'forged_metal');
     g.box(cx - 2, 82, 0, cx + 2, 92, 8, brass, 'forged_metal');
   } else {
-    // Aft cabin bulkhead framing & ballast winch drum
+    // Aft cabin bulkhead framing (ballast_winch_drum and aft_silk_rudder move to pivoted child sub-grids).
     g.box(cx - 22, 10, SEG_Z - 62, cx - 10, 46, SEG_Z - 60, silkCream, 'silk');
     g.box(cx + 10, 10, SEG_Z - 62, cx + 22, 46, SEG_Z - 60, silkCream, 'silk');
     g.box(cx - 10, 38, SEG_Z - 62, cx + 10, 46, SEG_Z - 60, oakDark, 'timber');
     g.box(cx - 2, 10, 34, cx + 2, 22, 42, iron, 'forged_metal');
-    g.box(cx - 6, 12, 36, cx + 6, 16, 40, brass, 'forged_metal');
     // Aft rudder post anchored solidly all the way down into lower keel (y = 4..90) with ZERO gap
     g.box(cx - 2, 4, SEG_Z - 12, cx + 2, 90, SEG_Z - 6, oakDark, 'timber');
-    g.box(cx - 3, 46, SEG_Z - 14, cx + 3, 50, SEG_Z - 4, brass, 'forged_metal');
+    g.box(cx - 3, 46, SEG_Z - 14, cx + 3, 50, SEG_Z - 7, brass, 'forged_metal');
     strand(g, [[cx, 48, SEG_Z - 60], [cx, 86, SEG_Z - 10]], oakDark, 1.4, 'timber');
     strand(g, [[cx, 6, SEG_Z - 58], [cx, 54, SEG_Z - 10]], iron, 1.2, 'forged_metal');
-    // Sculpted rear silk rudder vane attached directly to rudder post
-    g.box(cx - 1, 52, SEG_Z - 6, cx + 1, 84, SEG_Z - 2, silkRed, 'silk');
-    g.box(cx - 1, 66, SEG_Z - 6, cx + 1, 69, SEG_Z - 1, brass, 'forged_metal');
   }
 
   options?.inspectGrid?.(g, segName, offset);
@@ -517,6 +513,132 @@ function __origBuildW13(idOrCtx = {}, maybeCtx = {}) {
     },
   };
 
+  const measureOcc = (grid) => {
+    const { dimX: X, dimY: Y, dimZ: Z, cells } = grid;
+    let minX = X, maxX = -1, minY = Y, maxY = -1, minZ = Z, maxZ = -1;
+    const strideY = X * Z;
+    for (let y = 0; y < Y; y++) {
+      const yOff = y * strideY;
+      for (let z = 0; z < Z; z++) {
+        const zOff = yOff + z * X;
+        for (let x = 0; x < X; x++) {
+          if (!cells[zOff + x]) continue;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+    return { minX, maxX, minY, maxY, minZ, maxZ };
+  };
+  const shiftHandlePos = (hnd, dx, dy, dz) => {
+    if (dx === 0 && dy === 0 && dz === 0) return;
+    const seen = new Set();
+    for (const buf of hnd.object3D?.buffers ?? []) {
+      const pos = buf?.positions;
+      if (!pos || seen.has(pos)) continue;
+      seen.add(pos);
+      for (let i = 0; i < pos.length; i += 3) { pos[i] += dx; pos[i + 1] += dy; pos[i + 2] += dz; }
+    }
+    if (hnd.bounds?.min && hnd.bounds?.max) {
+      hnd.bounds.min.x = +(hnd.bounds.min.x + dx).toFixed(4);
+      hnd.bounds.min.y = +(hnd.bounds.min.y + dy).toFixed(4);
+      hnd.bounds.min.z = +(hnd.bounds.min.z + dz).toFixed(4);
+      hnd.bounds.max.x = +(hnd.bounds.max.x + dx).toFixed(4);
+      hnd.bounds.max.y = +(hnd.bounds.max.y + dy).toFixed(4);
+      hnd.bounds.max.z = +(hnd.bounds.max.z + dz).toFixed(4);
+    }
+  };
+  const lodLevel = options.lodLevel ?? 0;
+  const cx = Math.floor(SEG_X / 2);
+  const segOff = [0, 0, segDepthM * 0.5];
+  const aftMinZ = aftHandle.bounds?.min?.z ?? -segDepthM * 0.5;
+  const aftMaxZ = aftHandle.bounds?.max?.z ?? segDepthM * 0.5;
+  const aftMinX = aftHandle.bounds?.min?.x ?? -((SEG_X * VS) * 0.5);
+  const aftMaxX = aftHandle.bounds?.max?.x ?? ((SEG_X * VS) * 0.5);
+  const aftMinY = aftHandle.bounds?.min?.y ?? 0;
+  const aftSegX = (aftMaxX - aftMinX) / VS;
+  const aftOffX = 0;
+  const aftOffZ = segOff[2] - (SEG_Z * VS) * 0.5;
+  const silkRed = paint('silk', 0xa6322d);
+  const brass = paint('metal', 0xdcb452);
+
+  const rudderSub = new VoxelCraftGrid(3, 33, 5, { voxelSizeMeters: VS, materialKeys: ['silk', 'forged_metal'] });
+  rudderSub.box(0, 0, 0, 2, 32, 3, silkRed, 'silk');
+  rudderSub.box(0, 14, 0, 2, 17, 4, brass, 'forged_metal');
+
+  const winchSub = new VoxelCraftGrid(13, 5, 5, { voxelSizeMeters: VS, materialKeys: ['forged_metal'] });
+  winchSub.box(0, 0, 0, 12, 4, 4, brass, 'forged_metal');
+  winchSub.clearBox(4, 0, 0, 8, 4, 4);
+
+  const partSpecs = [
+    { id: 'aft_silk_rudder', node: 'aft_silk_rudder', kind: 'rudder', axis: [0, 1, 0], amplitude: 0.6109, originCell: [cx - 1, 52, SEG_Z - 5], pivotCell: [cx + 0.5, 68.5, SEG_Z - 5.0], sub: rudderSub },
+    { id: 'ballast_winch_drum', node: 'ballast_winch_drum', kind: 'winch', axis: [1, 0, 0], amplitude: 6.2832, originCell: [cx - 6, 12, 36], pivotCell: [cx + 0.5, 14.5, 38.5], sub: winchSub },
+  ];
+  const subHandles = [];
+  const resolvedKineticParts = [];
+  const aftShiftX = aftSegX > 0 ? aftOffX : 0;
+  for (const p of partSpecs) {
+    const sb = measureOcc(p.sub);
+    const pivot = [
+      +((p.pivotCell[0] - cx) * VS + aftShiftX).toFixed(4),
+      +(p.pivotCell[1] * VS - aftMinY).toFixed(4),
+      +(p.pivotCell[2] * VS + aftOffZ).toFixed(4),
+    ];
+    options?.inspectGrid?.(p.sub, p.node, pivot);
+    const subHandle = buildCraftAssetHandle(p.node, p.sub, { lodLevel, pivotOrigin: 'center' });
+    const subCenter = [(sb.minX + sb.maxX + 1) * 0.5, (sb.minY + sb.maxY + 1) * 0.5, (sb.minZ + sb.maxZ + 1) * 0.5];
+    shiftHandlePos(
+      subHandle,
+      (subCenter[0] + p.originCell[0] - p.pivotCell[0]) * VS,
+      (subCenter[1] + p.originCell[1] - p.pivotCell[1]) * VS,
+      (subCenter[2] + p.originCell[2] - p.pivotCell[2]) * VS
+    );
+    children.push({
+      isObject3D: true,
+      isGroup: true,
+      type: 'Group',
+      name: p.node,
+      position: { x: pivot[0], y: pivot[1], z: pivot[2] },
+      rotation: [0, 0, 0],
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      scale: [1, 1, 1],
+      buffers: subHandle.object3D.buffers,
+      bounds: subHandle.bounds,
+      children: subHandle.object3D.children ?? [],
+      userData: { kineticNode: p.node, pivot: Object.freeze([...pivot]) },
+    });
+    subHandles.push(subHandle);
+    const st = subHandle.stats || {};
+    vertexCount += st.vertexCount || 0;
+    triangleCount += st.triangleCount || 0;
+    quadCount += st.quadCount || 0;
+    drawCalls += st.drawCalls || 0;
+    solidVoxels += st.solidVoxels || 0;
+    resolvedKineticParts.push(Object.freeze({
+      id: p.id,
+      node: p.node,
+      kind: p.kind,
+      mode: 'actuator',
+      travel: 'rotate',
+      amplitude: p.amplitude,
+      axis: Object.freeze([...p.axis]),
+      pivot: Object.freeze([...pivot]),
+    }));
+  }
+  stats.vertexCount = vertexCount;
+  stats.triangleCount = triangleCount;
+  stats.quadCount = quadCount;
+  stats.drawCalls = drawCalls;
+  stats.solidVoxels = solidVoxels;
+  void aftMinZ; void aftMaxZ;
+
+  const baseObjDispose = object3D.dispose.bind(object3D);
+  object3D.dispose = () => {
+    for (const sh of subHandles) sh.dispose?.();
+    baseObjDispose();
+  };
+
   return {
     assetId: entryId,
     entryId,
@@ -524,7 +646,7 @@ function __origBuildW13(idOrCtx = {}, maybeCtx = {}) {
     object3D,
     bounds,
     stats,
-    kineticParts,
+    kineticParts: Object.freeze(resolvedKineticParts),
     fluidContainers,
     clothParts,
     riggingLines,

@@ -58,7 +58,26 @@ export const furnishingMeta = Object.freeze({
   style: 'horology_chime_watch',
   portable: true,
   sizeM: SIZE_M,
-  interactionSockets: Object.freeze([]),
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_chime_repeater_watch_inspect',
+      kind: 'inspect',
+      role: 'inspect_signature_relic',
+      actionId: 'equip_or_inspect_relic',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0, z: 0.44 }),
+        yawRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0.1375, z: 0.1875 }),
+        yawRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0, z: 0.52 }),
+        yawRad: Math.PI,
+      }),
+    }),
+  ]),
 });
 
 const PAL = Object.freeze({
@@ -96,7 +115,7 @@ const PAL = Object.freeze({
   chimeGoldGlow: 0xfde047,
 });
 
-function setMat(g, x, y, z, color, mat = 'wood_mahogany') {
+function setMat(g, x, y, z, color, mat = 'wood') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -152,7 +171,7 @@ function buildMahoganyStand(g) {
         if (isBrassWire) {
           setMat(g, x, y, z, PAL.brassMid, 'metallic_forged');
         } else if (isTray) {
-          setMat(g, x, y, z, PAL.velvetBurgundy, 'cloth_velvet');
+          setMat(g, x, y, z, PAL.velvetBurgundy, 'cloth');
         } else {
           const col = y === 0
             ? PAL.mahoganyDeep
@@ -161,7 +180,7 @@ function buildMahoganyStand(g) {
               : (x + z) % 4 === 0
                 ? PAL.mahoganyDark
                 : PAL.mahoganyMid;
-          setMat(g, x, y, z, col, 'wood_mahogany');
+          setMat(g, x, y, z, col, 'wood');
         }
       }
     }
@@ -176,7 +195,7 @@ function buildMahoganyStand(g) {
       for (let dz = 0; dz <= 2; dz++) {
         const isEdge = Math.abs(dx) >= halfW - 1 || y === 26;
         const col = isEdge ? PAL.mahoganyLight : dz === 0 ? PAL.mahoganyDark : PAL.mahoganyMid;
-        setMat(g, WX + dx, y, zBack + dz, col, 'wood_mahogany');
+        setMat(g, WX + dx, y, zBack + dz, col, 'wood');
       }
     }
   }
@@ -199,7 +218,7 @@ function buildMahoganyStand(g) {
       if (y > curveY) continue;
       for (let dz = 2; dz <= 6; dz++) {
         const isRim = y === curveY && dz === 6;
-        setMat(g, WX + dx, y, CZ + dz, isRim ? PAL.brassMid : PAL.mahoganyMid, isRim ? 'metallic_forged' : 'wood_mahogany');
+        setMat(g, WX + dx, y, CZ + dz, isRim ? PAL.brassMid : PAL.mahoganyMid, isRim ? 'metallic_forged' : 'wood');
       }
     }
   }
@@ -303,11 +322,11 @@ function buildChimeRepeaterWatch(g) {
         // Solid ivory-white enamel dial plate (w in [-1.5 .. +1.0])
         if (w <= 1.0) {
           if (w < 0.4) {
-            setMat(g, gx, gy, gz, PAL.enamelShadow, 'glazed_ceramic');
+            setMat(g, gx, gy, gz, PAL.enamelShadow, 'ceramic');
           } else {
             // Surface of ivory enamel dial: chapter ring, Roman hour markers, sub-seconds dial
             let col = PAL.enamelIvory;
-            let mat = 'glazed_ceramic';
+            let mat = 'ceramic';
 
             // Outer minute railroad track
             if (r >= 11.4 && r <= 12.2) {
@@ -329,7 +348,7 @@ function buildChimeRepeaterWatch(g) {
               mat = 'metallic_forged';
             } else if (subR < 2.7) {
               col = subR < 0.7 ? PAL.blueSteelBright : PAL.enamelShadow;
-              mat = subR < 0.7 ? 'metallic_forged' : 'glazed_ceramic';
+              mat = subR < 0.7 ? 'metallic_forged' : 'ceramic';
             }
 
             setMat(g, gx, gy, gz, col, mat);

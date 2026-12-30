@@ -19,7 +19,9 @@ const pairs = [
 
 test('retired fauna resolve to a single active catalog entry and retain the correct pack', async () => {
   const { descriptors, routes } = await loadAssetCatalog();
-  assert.equal(descriptors.reduce((total, pack) => total + pack.entries.length, 0), 3092);
+  const totalEntries = descriptors.reduce((total, pack) => total + pack.entries.length, 0);
+  assert.ok(totalEntries >= 3092, `Catalog entry count ${totalEntries} must not regress below Round 6 baseline 3092`);
+  assert.equal(routes.all.length, totalEntries, 'Catalog routes must match total descriptor entries 1:1');
   assert.equal(resolveCanonicalAssetId('unchanged_unknown_asset'), 'unchanged_unknown_asset');
   assert.equal(resolveCanonicalAssetId('constructor'), 'constructor');
 

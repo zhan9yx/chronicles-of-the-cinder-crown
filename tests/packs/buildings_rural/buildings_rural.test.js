@@ -216,8 +216,19 @@ test('pack_c1_buildings_rural_massing validates all 20 entries (12 preserved c1_
       assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c5_rur_'));
     }
     assert.equal(entry.iconRecipe.recipeId, `icon_${entry.id}`);
-    assert.equal(entry.allowSubmergedBelowZero, true);
-    assert.ok(entry.craftTier === 'v3_mastercraft' ? entry.bounds.min.y === -.25 : entry.bounds.min.y <= -2.2, `${entry.id} bounds.min.y (${entry.bounds.min.y}) must be <= -2.2`);
+    const isGroundedMastercraft = entry.craftTier === 'v3_mastercraft' && entry.bounds.min.y === 0;
+    const isSkirtedMastercraft = entry.craftTier === 'v3_mastercraft' && entry.bounds.min.y === -1;
+    assert.equal(
+      entry.allowSubmergedBelowZero,
+      entry.bounds.min.y < -0.001,
+      `${entry.id} allowSubmergedBelowZero (${entry.allowSubmergedBelowZero}) must match bounds.min.y (${entry.bounds.min.y}) < 0`
+    );
+    assert.ok(
+      entry.craftTier === 'v3_mastercraft'
+        ? isGroundedMastercraft || isSkirtedMastercraft || entry.bounds.min.y === -0.25
+        : entry.bounds.min.y <= -2.2,
+      `${entry.id} bounds.min.y (${entry.bounds.min.y}) must match grounded (0), LA28/LA29 skirt (-1), or legacy (-0.25 / <= -2.2)`
+    );
     assert.ok(entry.budget.voxelSizeMeters <= 0.125, `${entry.id} voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be <= 0.125`);
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(entry.pivotOrigin, 'feet_bottom_center');

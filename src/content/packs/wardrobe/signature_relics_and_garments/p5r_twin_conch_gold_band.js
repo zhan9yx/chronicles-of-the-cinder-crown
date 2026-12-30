@@ -58,7 +58,26 @@ export const furnishingMeta = Object.freeze({
   style: 'maritime_gold_band',
   portable: true,
   sizeM: SIZE_M,
-  interactionSockets: Object.freeze([]),
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_twin_conch_gold_band_inspect',
+      kind: 'inspect',
+      role: 'inspect_signature_relic',
+      actionId: 'equip_or_inspect_relic',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0, z: 0.42 }),
+        yawRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0.105, z: 0.16 }),
+        yawRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0, z: 0.5 }),
+        yawRad: Math.PI,
+      }),
+    }),
+  ]),
 });
 
 const PAL = Object.freeze({
@@ -95,7 +114,7 @@ const PAL = Object.freeze({
   aquaGlow: 0x7dd3fc,
 });
 
-function setMat(g, x, y, z, color, mat = 'glazed_ceramic') {
+function setMat(g, x, y, z, color, mat = 'ceramic') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -180,7 +199,7 @@ function buildLacquerShellBox(g) {
               : r2 > 0.85
                 ? PAL.lacquerBlue
                 : PAL.lacquerDeep;
-          setMat(g, x, y, z, col, 'glazed_ceramic');
+          setMat(g, x, y, z, col, 'ceramic');
         }
       }
     }
@@ -211,7 +230,7 @@ function buildLacquerShellBox(g) {
         const maxY = 10.5 + (1 - r2) * 2.8;
         if (y > maxY) continue;
         const col = y >= maxY - 0.9 ? PAL.cushionTeal : PAL.cushionDeep;
-        setMat(g, x, y, z, col, 'cloth_velvet');
+        setMat(g, x, y, z, col, 'cloth');
       }
     }
   }
@@ -267,7 +286,7 @@ function buildLacquerShellBox(g) {
         : isFluteCrest
           ? PAL.lacquerHighlight
           : PAL.lacquerBlue;
-      const outMat = isRim ? 'metallic_forged' : 'glazed_ceramic';
+      const outMat = isRim ? 'metallic_forged' : 'ceramic';
       setMat(g, CX + dx, ly, lzBase - 1 - domeDepth, outCol, outMat);
       setMat(g, CX + dx, ly, lzBase - domeDepth, isRim ? PAL.redGoldMid : PAL.lacquerDeep, outMat);
 
@@ -279,7 +298,7 @@ function buildLacquerShellBox(g) {
         if (isRingCrest || isWaveRay) {
           setMat(g, CX + dx, ly, lzBase + 1, PAL.goldGleam, 'metallic_forged');
         } else {
-          setMat(g, CX + dx, ly, lzBase + 1, PAL.nacreCream, 'pearl_nacre');
+          setMat(g, CX + dx, ly, lzBase + 1, PAL.nacreCream, 'porcelain');
         }
       } else {
         setMat(g, CX + dx, ly, lzBase + 1, PAL.redGoldBright, 'metallic_forged');
@@ -409,11 +428,11 @@ function buildTwinConchGoldBand(g) {
         if (specDist < 1.35) {
           setMat(g, gx, gy, gz, PAL.pearlSparkle, 'emissive_rune');
         } else if (v + w > 2.0) {
-          setMat(g, gx, gy, gz, PAL.pearlLuster, 'pearl_nacre');
+          setMat(g, gx, gy, gz, PAL.pearlLuster, 'porcelain');
         } else if (v + w > -1.2) {
-          setMat(g, gx, gy, gz, PAL.pearlIvory, 'pearl_nacre');
+          setMat(g, gx, gy, gz, PAL.pearlIvory, 'porcelain');
         } else {
-          setMat(g, gx, gy, gz, PAL.pearlShadow, 'pearl_nacre');
+          setMat(g, gx, gy, gz, PAL.pearlShadow, 'porcelain');
         }
       }
     }

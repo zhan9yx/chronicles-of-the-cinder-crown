@@ -168,7 +168,11 @@ test('1. pack_c9_signature_relics_and_garments passes validateAssetPackDescripto
   assert.equal(SIGNATURE_GARMENT_ENTRIES.length, 20);
   assert.equal(SIGNATURE_RELIC_ENTRIES.length, 12);
   assert.equal(pack.entries.length, 32);
-  assert.equal(pack.entries, SIGNATURE_PACK_ENTRIES);
+  assert.equal(SIGNATURE_PACK_ENTRIES.length, 32);
+  assert.deepEqual(
+    pack.entries.map((e) => e.id),
+    SIGNATURE_PACK_ENTRIES.map((e) => e.id)
+  );
 
   const validation = validateAssetPackDescriptor(pack);
   assert.equal(validation.ok, true, JSON.stringify(validation.errors, null, 2));
@@ -205,29 +209,53 @@ test('1. pack_c9_signature_relics_and_garments passes validateAssetPackDescripto
     assert.equal(entry.bounds.min.y, 0);
     assert.ok(entry.bounds.max.y > 0.14);
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
+    assert.equal(entry.craftTier, 'v3_mastercraft');
     if (entry.category === 'garment') {
       assert.ok(
-        entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.028,
-        `${entry.id} garment voxelSizeMeters=${entry.budget.voxelSizeMeters} must be in 0.018..0.028m`
+        entry.budget.voxelSizeMeters >= 0.005 && entry.budget.voxelSizeMeters <= 0.0125,
+        `${entry.id} V3 garment voxelSizeMeters=${entry.budget.voxelSizeMeters} must be in 0.005..0.0125m`
       );
+      if (entry.budgetVariant) {
+        assert.ok(
+          entry.budgetVariant.budget.voxelSizeMeters >= 0.018 &&
+            entry.budgetVariant.budget.voxelSizeMeters <= 0.028,
+          `${entry.id} V2 budgetVariant garment voxelSizeMeters=${entry.budgetVariant.budget.voxelSizeMeters} must be in 0.018..0.028m`
+        );
+      }
     } else {
       assert.ok(
-        entry.budget.voxelSizeMeters >= 0.010 && entry.budget.voxelSizeMeters <= 0.018,
-        `${entry.id} relic voxelSizeMeters=${entry.budget.voxelSizeMeters} must be in 0.010..0.018m`
+        entry.budget.voxelSizeMeters >= 0.005 && entry.budget.voxelSizeMeters <= 0.01,
+        `${entry.id} V3 relic voxelSizeMeters=${entry.budget.voxelSizeMeters} must be in 0.005..0.01m`
       );
+      if (entry.budgetVariant) {
+        assert.ok(
+          entry.budgetVariant.budget.voxelSizeMeters >= 0.01 &&
+            entry.budgetVariant.budget.voxelSizeMeters <= 0.018,
+          `${entry.id} V2 budgetVariant relic voxelSizeMeters=${entry.budgetVariant.budget.voxelSizeMeters} must be in 0.010..0.018m`
+        );
+      }
     }
     assert.equal(entry.budget.usesSmoothPrimitives, false);
   }
 });
 
-test('2. all 4 JS files pass full-content auditPackJsSource, check-copy-and-ip (0 errors / 0 warnings), 0 middle-dot, and 4-level relative import isolation', () => {
+test('2. all 18 JS files pass full-content auditPackJsSource, check-copy-and-ip (0 errors / 0 warnings), 0 middle-dot, and strict relative import isolation', () => {
   const jsFiles = collectJsFilesInDir(PACK_DIR);
-  assert.equal(jsFiles.length, 4);
+  assert.equal(jsFiles.length, 18);
 
   const allowedExternalTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
     path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelV3SurfaceCraft.js'),
+    path.join(REPO_ROOT, 'src/content/packs/phase2Wire.js'),
+  ]);
+  const allowedSiblingDirs = new Set([
+    path.join(REPO_ROOT, 'src/content/packs/wardrobe/wave11c_v2'),
+    path.join(REPO_ROOT, 'src/content/packs/wardrobe/wave15a_v2'),
+    path.join(REPO_ROOT, 'src/content/packs/wardrobe/wave15b_v2'),
+    path.join(REPO_ROOT, 'src/content/packs/wardrobe/wave15c_v2'),
+    path.join(REPO_ROOT, 'src/content/packs/wardrobe/wave17b_v2'),
   ]);
 
   for (const absPath of jsFiles) {
@@ -268,9 +296,11 @@ test('2. all 4 JS files pass full-content auditPackJsSource, check-copy-and-ip (
       const isSameDir =
         spec.startsWith('./') &&
         path.dirname(resolvedAbs) === path.dirname(absPath) &&
-        spec.endsWith('.js');
+        (spec.endsWith('.js') || spec === './descriptorMetrics.json');
+      const isAllowedSiblingWave =
+        allowedSiblingDirs.has(path.dirname(resolvedAbs)) && resolvedAbs.endsWith('.js');
       assert.ok(
-        allowedExternalTargets.has(resolvedAbs) || isSameDir,
+        allowedExternalTargets.has(resolvedAbs) || isSameDir || isAllowedSiblingWave,
         `Forbidden import "${spec}" in ${repoRelPath}`
       );
     }
@@ -352,7 +382,11 @@ test('3. all 32 entries carry valid C9 discoveryMeta, 2-6 pure Chinese names, 25
         secondary: true,
         hardwareFixed: true,
       });
-      assert.ok(Array.isArray(hints.softClothZones) && hints.softClothZones.length >= 1);
+      if (gm.slot === 'cloak_backpiece' || entry.hasDynamicCloth === true) {
+        assert.ok(Array.isArray(hints.softClothZones) && hints.softClothZones.length >= 1);
+      } else {
+        assert.equal(entry.hasDynamicCloth, false, `${entry.id} rigid/skinned V3 garment must declare hasDynamicCloth: false`);
+      }
     } else {
       assert.equal(dm.rewardCategory, 'armor_relic');
       assert.equal(dm.hybridProfileId, 'micro_voxel_heirloom_relic_v1');
@@ -376,44 +410,66 @@ test('3. all 32 entries carry valid C9 discoveryMeta, 2-6 pure Chinese names, 25
   }
 });
 
-test('4. all 32 items build V2 Baked-AO micro-voxel meshes (650..2400v) with >= 10 exposed colors, 6-BFS 0 floating voxels, dual-channel garment dyeing, and RouteCPackAdapter compatibility', async () => {
+test('4. all 32 items build V3 Mastercraft meshes resting at y=0 with Baked AO and >= 10 colors, while budgetVariant retains V2 650..2400v, 6-BFS 0 floating voxels, dual-channel dyeing, and RouteCPackAdapter compatibility', async () => {
   assert.equal(parseDyeHex('#2277cc', 0), 0x2277cc);
   const adapter = createRouteCPackAdapter();
 
   for (const entry of pack.entries) {
-    const cap = ASSET_BUDGETS[entry.category];
-    assert.ok(entry.budget.declaredPrimitives <= cap.maxPrimitives);
-    assert.ok(entry.budget.declaredVertices <= cap.maxVertices);
+    // Live V3 Mastercraft build check
+    const v3Scope = new ResourceScope(`scope_v3_${entry.id}`);
+    const v3Visual = entry.buildVisual({ scope: v3Scope });
+    const v3Stats = v3Visual.stats || {};
+    const v3ObjStats = v3Visual.object3D?.stats || {};
+    const v3HasBakedAO = v3Stats.hasBakedAO ?? v3ObjStats.hasBakedAO;
+    const v3Colors = v3Stats.distinctColorCount ?? v3ObjStats.distinctColorCount ?? 0;
+    const v3DrawCalls = v3Stats.drawCalls ?? v3ObjStats.drawCalls ?? 0;
+    const v3Verts = v3Stats.vertexCount ?? v3ObjStats.vertexCount ?? 0;
+    const v3MinY = v3Visual.bounds?.min?.y ?? v3Visual.object3D?.bounds?.min?.y;
 
-    const scope = new ResourceScope(`scope_${entry.id}`);
-    const visual = entry.buildVisual({ scope });
+    assert.equal(v3HasBakedAO, true, `${entry.id} V3 must have Baked AO`);
+    assert.equal(v3MinY, 0, `${entry.id} V3 must rest at y === 0`);
+    assert.ok(v3Verts > 0, `${entry.id} V3 vertexCount must be > 0`);
+    assert.ok(v3DrawCalls >= 2, `${entry.id} V3 must emit >= 2 draw calls`);
+    assert.ok(v3Colors >= 10, `${entry.id} V3 distinctColorCount (${v3Colors}) must be >= 10`);
+    v3Scope.dispose();
+    v3Visual.dispose?.();
+
+    // Preserved V2 budgetVariant contract check
+    const v2Entry = entry.budgetVariant;
+    assert.ok(v2Entry, `${entry.id} must preserve V2 budgetVariant`);
+    const cap = ASSET_BUDGETS[v2Entry.category];
+    assert.ok(v2Entry.budget.declaredPrimitives <= cap.maxPrimitives);
+    assert.ok(v2Entry.budget.declaredVertices <= cap.maxVertices);
+
+    const scope = new ResourceScope(`scope_${v2Entry.id}`);
+    const visual = v2Entry.buildVisual({ scope });
     const stats = visual.object3D.voxelStats;
 
-    assert.equal(visual.assetId, entry.id);
+    assert.equal(visual.assetId, v2Entry.id);
     assert.equal(visual.craftTier, 'v2_sculpted');
     assert.equal(visual.stats.hasBakedAO, true);
-    assert.equal(stats.boundsMinY, 0, `${entry.id} must rest at y === 0`);
+    assert.equal(stats.boundsMinY, 0, `${v2Entry.id} must rest at y === 0`);
     assert.ok(stats.boundsMaxY > 0);
     assert.equal(
       stats.floatingVoxels,
       0,
-      `${entry.id} has ${stats.floatingVoxels} floating voxels (must be 0 via 6-BFS)`
+      `${v2Entry.id} has ${stats.floatingVoxels} floating voxels (must be 0 via 6-BFS)`
     );
     assert.equal(stats.groundedVoxels, stats.solidVoxels);
     assert.ok(
       stats.exposedDistinctColors >= 10,
-      `${entry.id} exposedDistinctColors (${stats.exposedDistinctColors}) must be >= 10`
+      `${v2Entry.id} exposedDistinctColors (${stats.exposedDistinctColors}) must be >= 10`
     );
-    assert.equal(stats.drawCalls, 2, `${entry.id} must emit 2 draw calls`);
-    assert.equal(stats.vertexCount, entry.budget.declaredVertices);
+    assert.equal(stats.drawCalls, 2, `${v2Entry.id} must emit 2 draw calls`);
+    assert.equal(stats.vertexCount, v2Entry.budget.declaredVertices);
     assert.ok(
       stats.vertexCount >= 650 && stats.vertexCount <= 2400 && stats.vertexCount <= cap.maxVertices,
-      `${entry.id} vertexCount ${stats.vertexCount} must fall in golden LOD0 band 650..2400v`
+      `${v2Entry.id} vertexCount ${stats.vertexCount} must fall in golden LOD0 band 650..2400v`
     );
 
-    if (entry.category === 'garment') {
-      const primRecolored = entry.buildVisual({ primaryDyeHex: '#15b8e6' });
-      const secRecolored = entry.buildVisual({ secondaryDyeHex: '#f05822' });
+    if (v2Entry.category === 'garment') {
+      const primRecolored = v2Entry.buildVisual({ primaryDyeHex: '#15b8e6' });
+      const secRecolored = v2Entry.buildVisual({ secondaryDyeHex: '#f05822' });
 
       const subDef = visual.object3D.mesh.subMeshes.find(
         (s) => s.channelRole === 'dyeable_or_matte_body'
@@ -435,29 +491,29 @@ test('4. all 32 items build V2 Baked-AO micro-voxel meshes (650..2400v) with >= 
       assert.equal(
         floatArraysDiffer(subDef.colors, subPrim.colors),
         true,
-        `${entry.id} primaryDyeHex must recolor dyeable garment body`
+        `${v2Entry.id} primaryDyeHex must recolor dyeable garment body`
       );
       assert.equal(
         floatArraysDiffer(subDef.colors, subSec.colors),
         true,
-        `${entry.id} secondaryDyeHex must recolor dyeable garment trim`
+        `${v2Entry.id} secondaryDyeHex must recolor dyeable garment trim`
       );
       assert.equal(
         floatArraysDiffer(fixDef.colors, fixPrim.colors),
         false,
-        `${entry.id} fixed_trim hardware colors must remain invariant`
+        `${v2Entry.id} fixed_trim hardware colors must remain invariant`
       );
       assert.equal(
         floatArraysDiffer(fixDef.colors, fixSec.colors),
         false,
-        `${entry.id} fixed_trim hardware colors must remain invariant`
+        `${v2Entry.id} fixed_trim hardware colors must remain invariant`
       );
 
       primRecolored.dispose();
       secRecolored.dispose();
 
-      const clothBundle = await adapter.buildSoftClothFromC7Part(entry);
-      assert.equal(clothBundle.entryId, entry.id);
+      const clothBundle = await adapter.buildSoftClothFromC7Part(v2Entry);
+      assert.equal(clothBundle.entryId, v2Entry.id);
       assert.equal(clothBundle.routeVersion, 'route_c_v2');
       assert.ok(clothBundle.attachments.length >= 1);
       clothBundle.update(0.016, { windX: 0.4, windZ: -0.2 });
