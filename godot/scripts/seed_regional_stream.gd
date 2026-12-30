@@ -3714,11 +3714,21 @@ static func _v2_push_box(
 	var b1 := Vector3(b0.x, y_top, b0.z)
 	var c1 := Vector3(c0.x, y_top, c0.z)
 	var d1 := Vector3(d0.x, y_top, d0.z)
-	_v2_push_quad(b, a1, d1, c1, b1, col_top, kit_top, Vector3.ZERO, sem_top, Vector4(0.0, 0.0, 0.0, 0.35), 0.15)
-	_v2_push_quad(b, d0, a0, a1, d1, col_side, kit_side, Vector3.ZERO, sem_side, Vector4(0.0, 0.0, 1.0, 0.25), 0.15)
-	_v2_push_quad(b, b0, c0, c1, b1, col_side, kit_side, Vector3.ZERO, sem_side, Vector4(0.0, 0.0, 1.0, 0.25), 0.15)
-	_v2_push_quad(b, a0, b0, b1, a1, col_side.darkened(0.08), kit_side, Vector3.ZERO, sem_side, Vector4(0.0, 0.0, 1.0, 0.25), 0.15)
-	_v2_push_quad(b, c0, d0, d1, c1, col_side.darkened(0.08), kit_side, Vector3.ZERO, sem_side, Vector4(0.0, 0.0, 1.0, 0.25), 0.15)
+	var fn_raw := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
+	var rn_raw := Vector3(right.x, 0.0, right.z)
+	var fn: Vector3 = fn_raw.normalized() if fn_raw.length_squared() > 1e-8 else Vector3.RIGHT
+	var rn: Vector3 = rn_raw.normalized() if rn_raw.length_squared() > 1e-8 else Vector3.BACK
+	var side_n := Vector3(fn.z, 0.0, -fn.x)
+	if side_n.dot(rn) < 0.0:
+		side_n = -side_n
+	var end_n := Vector3(rn.z, 0.0, -rn.x)
+	if end_n.dot(fn) < 0.0:
+		end_n = -end_n
+	_v2_push_quad(b, a1, d1, c1, b1, col_top, kit_top, Vector3.UP, sem_top, Vector4(0.0, 0.0, 0.0, 0.35), 0.15)
+	_v2_push_quad(b, d0, a0, a1, d1, col_side, kit_side, -side_n, sem_side, Vector4(0.0, 0.0, 1.0, 0.25), 0.15)
+	_v2_push_quad(b, b0, c0, c1, b1, col_side, kit_side, side_n, sem_side, Vector4(0.0, 0.0, 1.0, 0.25), 0.15)
+	_v2_push_quad(b, a0, b0, b1, a1, col_side.darkened(0.08), kit_side, -end_n, sem_side, Vector4(0.0, 0.0, 1.0, 0.25), 0.15)
+	_v2_push_quad(b, c0, d0, d1, c1, col_side.darkened(0.08), kit_side, end_n, sem_side, Vector4(0.0, 0.0, 1.0, 0.25), 0.15)
 
 
 static func _v2_push_pebble(
@@ -3743,11 +3753,27 @@ static func _v2_push_pebble(
 	var t2: Vector3 = center + right * (rx * top_scale) + fwd * (rz * top_scale) + Vector3(0.0, ry, 0.0)
 	var t3: Vector3 = center - right * (rx * top_scale) + fwd * (rz * top_scale) + Vector3(0.0, ry, 0.0)
 	var sem := Vector4(0.0, 0.75, 0.25, 0.0)
-	_v2_push_quad(b, t0, t3, t2, t1, col_top, kit_pair, Vector3.ZERO, sem, Vector4(0.0, 0.0, 0.0, 0.3), 0.20)
-	_v2_push_quad(b, b0, t0, t1, b1, col_side, kit_pair, Vector3.ZERO, sem, Vector4(0.0, 0.0, 0.7, 0.3), 0.20)
-	_v2_push_quad(b, b1, t1, t2, b2, col_side.darkened(0.06), kit_pair, Vector3.ZERO, sem, Vector4(0.0, 0.0, 0.7, 0.3), 0.20)
-	_v2_push_quad(b, b2, t2, t3, b3, col_side.darkened(0.10), kit_pair, Vector3.ZERO, sem, Vector4(0.0, 0.0, 0.7, 0.3), 0.20)
-	_v2_push_quad(b, b3, t3, t0, b0, col_side.darkened(0.04), kit_pair, Vector3.ZERO, sem, Vector4(0.0, 0.0, 0.7, 0.3), 0.20)
+	var fn_p: Vector3 = fwd.normalized() if fwd.length_squared() > 1e-8 else Vector3.BACK
+	var rn_p: Vector3 = right.normalized() if right.length_squared() > 1e-8 else Vector3.RIGHT
+	var side_p := Vector3(fn_p.z, 0.0, -fn_p.x)
+	if side_p.dot(rn_p) < 0.0:
+		side_p = -side_p
+	var end_p := Vector3(rn_p.z, 0.0, -rn_p.x)
+	if end_p.dot(fn_p) < 0.0:
+		end_p = -end_p
+	var n_f0: Vector3 = (t1 - b0).cross(t0 - b0)
+	n_f0 = (-n_f0 if n_f0.dot(-end_p) < 0.0 else n_f0).normalized() if n_f0.length_squared() > 1e-8 else -end_p
+	var n_f1: Vector3 = (t2 - b1).cross(t1 - b1)
+	n_f1 = (-n_f1 if n_f1.dot(side_p) < 0.0 else n_f1).normalized() if n_f1.length_squared() > 1e-8 else side_p
+	var n_f2: Vector3 = (t3 - b2).cross(t2 - b2)
+	n_f2 = (-n_f2 if n_f2.dot(end_p) < 0.0 else n_f2).normalized() if n_f2.length_squared() > 1e-8 else end_p
+	var n_f3: Vector3 = (t0 - b3).cross(t3 - b3)
+	n_f3 = (-n_f3 if n_f3.dot(-side_p) < 0.0 else n_f3).normalized() if n_f3.length_squared() > 1e-8 else -side_p
+	_v2_push_quad(b, t0, t3, t2, t1, col_top, kit_pair, Vector3.UP, sem, Vector4(0.0, 0.0, 0.0, 0.3), 0.20)
+	_v2_push_quad(b, b0, t0, t1, b1, col_side, kit_pair, n_f0, sem, Vector4(0.0, 0.0, 0.7, 0.3), 0.20)
+	_v2_push_quad(b, b1, t1, t2, b2, col_side.darkened(0.06), kit_pair, n_f1, sem, Vector4(0.0, 0.0, 0.7, 0.3), 0.20)
+	_v2_push_quad(b, b2, t2, t3, b3, col_side.darkened(0.10), kit_pair, n_f2, sem, Vector4(0.0, 0.0, 0.7, 0.3), 0.20)
+	_v2_push_quad(b, b3, t3, t0, b0, col_side.darkened(0.04), kit_pair, n_f3, sem, Vector4(0.0, 0.0, 0.7, 0.3), 0.20)
 
 
 ## Grounded terminal bollard (timber post or dressed dry-stone pier set in a mossy
@@ -4836,7 +4862,8 @@ func _build_town_wetland_water(job: Dictionary, group: Dictionary, sample_ground
 			h_max = maxf(h_max, hy)
 			poly.append(w_pt)
 			rim_heights.append(hy)
-			var out_dir: Vector2 = (w_pt - w_ctr).normalized()
+			var out_delta: Vector2 = w_pt - w_ctr
+			var out_dir: Vector2 = out_delta.normalized() if out_delta.length_squared() > 1e-8 else Vector2(cos(ang), sin(ang)).rotated(axis_ang)
 			var out_pt: Vector2 = w_pt + out_dir * 1.35
 			var g_o: Dictionary = sample_ground.call(out_pt.x, out_pt.y)
 			if bool(g_o.get("pending", false)):
@@ -4904,7 +4931,7 @@ func _build_town_wetland_water(job: Dictionary, group: Dictionary, sample_ground
 		"shallow_tint", "mid_teal_tint", "deep_tint", "foam_color",
 		"absorption_coeff", "max_absorption_depth_m", "caustic_strength",
 		"shore_foam_distance_m", "pier_foam_strength", "wave_amplitude_m",
-		"flow_normal_strength", "flow_phase_speed", "night_fresnel_cap",
+		"night_fresnel_cap",
 	]:
 		if prof.has(param_k):
 			base_marsh_mat.set_shader_parameter(param_k, prof[param_k])
@@ -4960,15 +4987,19 @@ func _build_town_wetland_water(job: Dictionary, group: Dictionary, sample_ground
 			# Inner wet bank rise up to mossy dike crest (+0.14m above water_y)
 			var c0_in := Vector3(p0.x, dike_crest_y, p0.y)
 			var c1_in := Vector3(p1.x, dike_crest_y, p1.y)
-			var dir0: Vector2 = (p0 - w_ctr).normalized()
-			var dir1: Vector2 = (p1 - w_ctr).normalized()
+			var d0_raw: Vector2 = p0 - w_ctr
+			var d1_raw: Vector2 = p1 - w_ctr
+			var o0_raw: Vector2 = o0 - p0
+			var o1_raw: Vector2 = o1 - p1
+			var dir0: Vector2 = d0_raw.normalized() if d0_raw.length_squared() > 1e-8 else (o0_raw.normalized() if o0_raw.length_squared() > 1e-8 else Vector2.RIGHT)
+			var dir1: Vector2 = d1_raw.normalized() if d1_raw.length_squared() > 1e-8 else (o1_raw.normalized() if o1_raw.length_squared() > 1e-8 else Vector2.RIGHT)
 			var c0_out := Vector3(p0.x + dir0.x * 0.58, dike_crest_y, p0.y + dir0.y * 0.58)
 			var c1_out := Vector3(p1.x + dir1.x * 0.58, dike_crest_y, p1.y + dir1.y * 0.58)
 			var e0_bot := Vector3(o0.x, minf(oy0, dike_crest_y - 0.45), o0.y)
 			var e1_bot := Vector3(o1.x, minf(oy1, dike_crest_y - 0.45), o1.y)
-			_v2_push_quad(bed_acc, b0, b1, c1_in, c0_in, col_silt_edge, kit_silt, Vector3.ZERO, Vector4(0.0, 0.1, 0.9, 0.0), Vector4(0.0, 0.0, 0.0, 0.8), 0.25)
-			_v2_push_quad(bed_acc, c0_in, c1_in, c1_out, c0_out, col_bank_moss, kit_bank, Vector3.ZERO, Vector4(0.35, 0.1, 0.55, 0.0), Vector4(0.0, 0.0, 0.0, 0.55), 0.30)
-			_v2_push_quad(bed_acc, c0_out, c1_out, e1_bot, e0_bot, col_bank_peat, kit_bank, Vector3.ZERO, Vector4(0.25, 0.15, 0.60, 0.0), Vector4(0.0, 0.0, 0.0, 0.65), 0.35)
+			_v2_push_quad(bed_acc, b0, c0_in, c1_in, b1, col_silt_edge, kit_silt, Vector3.ZERO, Vector4(0.0, 0.1, 0.9, 0.0), Vector4(0.0, 0.0, 0.0, 0.8), 0.25)
+			_v2_push_quad(bed_acc, c0_in, c0_out, c1_out, c1_in, col_bank_moss, kit_bank, Vector3.UP, Vector4(0.35, 0.1, 0.55, 0.0), Vector4(0.0, 0.0, 0.0, 0.55), 0.30)
+			_v2_push_quad(bed_acc, c0_out, e0_bot, e1_bot, c1_out, col_bank_peat, kit_bank, Vector3.ZERO, Vector4(0.25, 0.15, 0.60, 0.0), Vector4(0.0, 0.0, 0.0, 0.65), 0.35)
 			# Weathered timber-crib revetment logs & stakes reinforcing the marsh bank edge
 			if (vi % 2) == 0:
 				var seg_d3 := Vector3(p1.x - p0.x, 0.0, p1.y - p0.y)
@@ -5912,7 +5943,7 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 				var is_lane: bool = (not is_skirt) and (ix >= 4 and ix <= 7)
 				var q_col: Color = col_earth_skirt if is_skirt else (col_curb.darkened(0.05) if is_lane else (col_cobble if ((ix + iz) % 2 == 0) else col_cobble_alt))
 				var q_kit: Vector2 = kit_skirt if is_skirt else (kit_plaza if is_lane else kit_cobble)
-				_v2_push_quad(acc, r0[ix] as Vector3, r1[ix] as Vector3, r1[ix + 1] as Vector3, r0[ix + 1] as Vector3, q_col, q_kit, Vector3.ZERO, Vector4(0.0, 0.25, 0.20, 0.55), Vector4(0.0, 0.0, 0.0, 0.35), 0.35 if is_skirt else 0.16)
+				_v2_push_quad(acc, r0[ix] as Vector3, r0[ix + 1] as Vector3, r1[ix + 1] as Vector3, r1[ix] as Vector3, q_col, q_kit, Vector3.ZERO, Vector4(0.0, 0.25, 0.20, 0.55), Vector4(0.0, 0.0, 0.0, 0.35), 0.35 if is_skirt else 0.16)
 
 		# 3-sided stepped sandstone caravanserai parapet curb (North, West, East — open to caravan highway!)
 		for iz: int in [1, NZ_C + 1]:
@@ -8772,7 +8803,7 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 				var d := Vector3(p01.x, p01.y + ridge0, p01.z)
 				var sc: Color = col_soil_ridge.lerp(col_soil_dark, 0.35) if is_frost_agri else (col_soil_ridge if ((ix + iz) % 2 == 0) else col_soil_dark)
 				var bed_q_kit: Vector2 = kit_crop if is_frost_agri else kit_soil
-				_v2_push_quad(acc, a, d, c, b, sc, bed_q_kit, Vector3.ZERO, Vector4(0.0, 0.0, 1.0, 0.0), Vector4(0.0, 0.0, 0.0, 0.75), 0.18)
+				_v2_push_quad(acc, a, b, c, d, sc, bed_q_kit, Vector3.ZERO, Vector4(0.0, 0.0, 1.0, 0.0), Vector4(0.0, 0.0, 0.0, 0.75), 0.18)
 
 		# 2. Retaining timber/stone border curbing around all 4 bed edges (embedded -0.40m into hillside!)
 		for ix: int in range(nx - 1):

@@ -124,5 +124,1209 @@
     "outfitShowcaseExemptions": [
       "race_steppe_nomad_human"
     ]
+  },
+  "displayNameDictionary": {
+    "schemaVersion": 1,
+    "singleSourceOfTruth": true,
+    "relatedRuntimeLexicon": "src/i18n/lexicon.js",
+    "renamingPassNotes": "Centralized provisional world, place, biome, culture, polity, lair faction, NPC role, settlement archetype, and modular snap-kit display names. Edit zh/en values here during the renaming pass. Existing entryIdSpec, packAndFileSpec, displayNameRules, and singleVersionEnforcement sections remain unchanged for CI compatibility.",
+    "capitals": {
+      "pilot_port_hydro_megacity": {
+        "token": "capital.pilot_port_hydro_megacity",
+        "zh": "灰帆港",
+        "en": "Greyharbor Freeport",
+        "provisional": true,
+        "aliases": [
+          "greyharbor",
+          "hub_grand_freeport"
+        ],
+        "source": "godot/data/world_atlas_v1.json"
+      },
+      "capital_copperanvil_ironvein": {
+        "token": "capital.capital_copperanvil_ironvein",
+        "zh": "铁脉城",
+        "en": "Ironvein Hold",
+        "provisional": true,
+        "aliases": [
+          "copperanvil",
+          "ironvein"
+        ],
+        "source": "godot/data/world_atlas_v1.json"
+      },
+      "capital_morningstar_dawncrest": {
+        "token": "capital.capital_morningstar_dawncrest",
+        "zh": "晨辉城",
+        "en": "Morningstar Dawncrest",
+        "provisional": true,
+        "aliases": [
+          "morningstar",
+          "dawncrest"
+        ],
+        "source": "godot/data/world_atlas_v1.json"
+      },
+      "capital_emeraldbough_whitebirch": {
+        "token": "capital.capital_emeraldbough_whitebirch",
+        "zh": "白桦城",
+        "en": "Whitebirch Citadel",
+        "provisional": true,
+        "aliases": [
+          "emeraldbough",
+          "whitebirch"
+        ],
+        "source": "godot/data/world_atlas_v1.json"
+      },
+      "capital_ironthorn_frostgate": {
+        "token": "capital.capital_ironthorn_frostgate",
+        "zh": "霜关城",
+        "en": "Frostgate March",
+        "provisional": true,
+        "aliases": [
+          "ironthorn",
+          "frostgate"
+        ],
+        "source": "godot/data/world_atlas_v1.json"
+      }
+    },
+    "towns": {
+      "town_caravan_crossing": {
+        "token": "town.town_caravan_crossing",
+        "zh": "风帆驿镇",
+        "en": "Caravan Crossing",
+        "provisional": true,
+        "source": "godot/data/regional_towns/secondary_towns_v1.json"
+      },
+      "town_silver_claim": {
+        "token": "town.town_silver_claim",
+        "zh": "青纹银镇",
+        "en": "Silver Claim",
+        "provisional": true,
+        "source": "godot/data/regional_towns/secondary_towns_v1.json"
+      },
+      "town_steppe": {
+        "token": "town.town_steppe",
+        "zh": "苍风集",
+        "en": "Palewind Steppe Market",
+        "provisional": true,
+        "source": "godot/data/regional_towns/secondary_towns_v1.json"
+      },
+      "town_observatory": {
+        "token": "town.town_observatory",
+        "zh": "云顶镇",
+        "en": "Cloudspire Observatory",
+        "provisional": true,
+        "source": "godot/data/regional_towns/secondary_towns_v1.json"
+      },
+      "town_mistfen": {
+        "token": "town.town_mistfen",
+        "zh": "雾泽寨",
+        "en": "Mistfen Hollow",
+        "provisional": true,
+        "source": "godot/data/regional_towns/secondary_towns_v1.json"
+      },
+      "town_oak_ring": {
+        "token": "town.town_oak_ring",
+        "zh": "古橡镇",
+        "en": "Oak Ring",
+        "provisional": true,
+        "source": "godot/data/regional_towns/secondary_towns_v1.json"
+      },
+      "town_copper_springs": {
+        "token": "town.town_copper_springs",
+        "zh": "铜泉关",
+        "en": "Copper Springs",
+        "provisional": true,
+        "source": "godot/data/regional_towns/secondary_towns_v1.json"
+      },
+      "town_white_horn": {
+        "token": "town.town_white_horn",
+        "zh": "白角哨镇",
+        "en": "White Horn Post",
+        "provisional": true,
+        "source": "godot/data/regional_towns/secondary_towns_v1.json"
+      },
+      "town_eastmere": {
+        "token": "town.town_eastmere",
+        "zh": "东丘驿",
+        "en": "Eastmere Waystation",
+        "provisional": true,
+        "source": "godot/data/regional_towns/secondary_towns_v1.json"
+      }
+    },
+    "biomes": {
+      "coastal_harbor": {
+        "token": "biome.coastal_harbor",
+        "zh": "海港海岸",
+        "en": "Coastal Harbor",
+        "provisional": false,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "emerald_forest": {
+        "token": "biome.emerald_forest",
+        "zh": "翡翠林地",
+        "en": "Emerald Forest",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "steppe_grassland": {
+        "token": "biome.steppe_grassland",
+        "zh": "风草草原",
+        "en": "Steppe Grassland",
+        "provisional": false,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "highland_alpine": {
+        "token": "biome.highland_alpine",
+        "zh": "高地雪山",
+        "en": "Highland Alpine",
+        "provisional": false,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "arid_desert": {
+        "token": "biome.arid_desert",
+        "zh": "赤岩荒漠",
+        "en": "Arid Desert",
+        "provisional": false,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "volcanic_ash": {
+        "token": "biome.volcanic_ash",
+        "zh": "火山灰原",
+        "en": "Volcanic Ash",
+        "provisional": false,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "deepwell_subterranean": {
+        "token": "biome.deepwell_subterranean",
+        "zh": "深井地底",
+        "en": "Deepwell Subterranean",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "urban_capital": {
+        "token": "biome.urban_capital",
+        "zh": "王城城区",
+        "en": "Urban Capital",
+        "provisional": false,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      }
+    },
+    "subBiomes": {
+      "birch_sunlit_grove": {
+        "token": "sub_biome.birch_sunlit_grove",
+        "zh": "晴桦林间",
+        "en": "Birch Sunlit Grove",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "ancient_dense_pinewood": {
+        "token": "sub_biome.ancient_dense_pinewood",
+        "zh": "古松密林",
+        "en": "Ancient Dense Pinewood",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "mistfen_willow_mire": {
+        "token": "sub_biome.mistfen_willow_mire",
+        "zh": "雾泽柳沼",
+        "en": "Mistfen Willow Mire",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "highland_windswept_larch": {
+        "token": "sub_biome.highland_windswept_larch",
+        "zh": "风松高坡",
+        "en": "Highland Windswept Larch",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "alpine_frost_ridge": {
+        "token": "sub_biome.alpine_frost_ridge",
+        "zh": "霜脊冰棱",
+        "en": "Alpine Frost Ridge",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "cinder_charred_thicket": {
+        "token": "sub_biome.cinder_charred_thicket",
+        "zh": "余烬焦林",
+        "en": "Cinder Charred Thicket",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "coastal_saltmarsh_harbor": {
+        "token": "sub_biome.coastal_saltmarsh_harbor",
+        "zh": "盐沼港湾",
+        "en": "Coastal Saltmarsh Harbor",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "steppe_windgrass_plateau": {
+        "token": "sub_biome.steppe_windgrass_plateau",
+        "zh": "风草高原",
+        "en": "Steppe Windgrass Plateau",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "amber_canyon_badlands": {
+        "token": "sub_biome.amber_canyon_badlands",
+        "zh": "琥珀峡谷",
+        "en": "Amber Canyon Badlands",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "dawncrest_alluvial_farmland": {
+        "token": "sub_biome.dawncrest_alluvial_farmland",
+        "zh": "晨辉沃野",
+        "en": "Dawncrest Alluvial Farmland",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "underdark_mycelium_cavern": {
+        "token": "sub_biome.underdark_mycelium_cavern",
+        "zh": "下界菌光洞窟",
+        "en": "Underlands Mycelium Cavern",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      },
+      "deepwell_salt_karst_darkriver": {
+        "token": "sub_biome.deepwell_salt_karst_darkriver",
+        "zh": "深井盐溶暗河",
+        "en": "Deepwell Salt Karst Darkriver",
+        "provisional": true,
+        "source": "godot/data/full_catalog_biome_rules.json"
+      }
+    },
+    "regionBiomes": {
+      "maritime_coast": {
+        "token": "region_biome.maritime_coast",
+        "zh": "海港沿岸",
+        "en": "Maritime Coast",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "temperate_woodland": {
+        "token": "region_biome.temperate_woodland",
+        "zh": "温带林地",
+        "en": "Temperate Woodland",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "alpine_highland": {
+        "token": "region_biome.alpine_highland",
+        "zh": "高山峻岭",
+        "en": "Alpine Highland",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "volcanic_forge": {
+        "token": "region_biome.volcanic_forge",
+        "zh": "熔岩铸谷",
+        "en": "Volcanic Forge",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "sunstone_steppe": {
+        "token": "region_biome.sunstone_steppe",
+        "zh": "曜石赤原",
+        "en": "Sunstone Steppe",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "mistfen_marsh": {
+        "token": "region_biome.mistfen_marsh",
+        "zh": "雾泽泥沼",
+        "en": "Mistfen Marsh",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "subterranean_delve": {
+        "token": "region_biome.subterranean_delve",
+        "zh": "地底幽窟",
+        "en": "Subterranean Delve",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      }
+    },
+    "architecturalCultures": {
+      "greyharbor": {
+        "token": "culture.greyharbor",
+        "zh": "灰帆港风",
+        "en": "Greyharbor Maritime",
+        "provisional": true,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "frostgate": {
+        "token": "culture.frostgate",
+        "zh": "霜关石风",
+        "en": "Frostgate Alpine",
+        "provisional": true,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "ironvein": {
+        "token": "culture.ironvein",
+        "zh": "铁脉铸风",
+        "en": "Ironvein Foundry",
+        "provisional": true,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "dawncrest": {
+        "token": "culture.dawncrest",
+        "zh": "晨辉柱廊",
+        "en": "Dawncrest Sunstone",
+        "provisional": true,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "whitebirch": {
+        "token": "culture.whitebirch",
+        "zh": "白桦林风",
+        "en": "Whitebirch Sylvan",
+        "provisional": true,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "neutral": {
+        "token": "culture.neutral",
+        "zh": "乡野通用",
+        "en": "Neutral Frontier",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      }
+    },
+    "settlementCultures": {
+      "maritime_guild": {
+        "token": "settlement_culture.maritime_guild",
+        "zh": "海港行会",
+        "en": "Maritime Guild",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "sunstone_order": {
+        "token": "settlement_culture.sunstone_order",
+        "zh": "曜石圣团",
+        "en": "Sunstone Order",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "sylvan_conclave": {
+        "token": "settlement_culture.sylvan_conclave",
+        "zh": "林冠议会",
+        "en": "Sylvan Conclave",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "volcanic_foundry": {
+        "token": "settlement_culture.volcanic_foundry",
+        "zh": "赤炉铸坊",
+        "en": "Volcanic Foundry",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "alpine_warden": {
+        "token": "settlement_culture.alpine_warden",
+        "zh": "雪岭守望",
+        "en": "Alpine Warden",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "frontier_rural": {
+        "token": "settlement_culture.frontier_rural",
+        "zh": "边陲乡野",
+        "en": "Frontier Rural",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      }
+    },
+    "polities": {
+      "kingdom_morningstar": {
+        "token": "polity.kingdom_morningstar",
+        "zh": "晨星王国",
+        "en": "Kingdom of Morningstar",
+        "provisional": true,
+        "source": "data/asset_standards/world_tag_dictionary.v1.json"
+      },
+      "kingdom_greyharbor_south": {
+        "token": "polity.kingdom_greyharbor_south",
+        "zh": "灰帆南湾盟",
+        "en": "Greyharbor Southbay",
+        "provisional": true,
+        "source": "data/asset_standards/world_tag_dictionary.v1.json"
+      },
+      "commonwealth_copperanvil": {
+        "token": "polity.commonwealth_copperanvil",
+        "zh": "铜砧山国",
+        "en": "Copperanvil Commonwealth",
+        "provisional": true,
+        "source": "data/asset_standards/world_tag_dictionary.v1.json"
+      },
+      "marches_ironthorn": {
+        "token": "polity.marches_ironthorn",
+        "zh": "铁棘边疆",
+        "en": "Ironthorn Marches",
+        "provisional": true,
+        "source": "data/asset_standards/world_tag_dictionary.v1.json"
+      },
+      "concord_emerald_bough": {
+        "token": "polity.concord_emerald_bough",
+        "zh": "翡翠枝林盟",
+        "en": "Emerald Bough Concord",
+        "provisional": true,
+        "source": "data/asset_standards/world_tag_dictionary.v1.json"
+      },
+      "neutral_steppe_nomad_khanate": {
+        "token": "polity.neutral_steppe_nomad_khanate",
+        "zh": "苍原游牧汗庭",
+        "en": "Steppe Nomad Khanate",
+        "provisional": true,
+        "source": "data/asset_standards/world_tag_dictionary.v1.json"
+      },
+      "neutral_mistfen_apothecary_coven": {
+        "token": "polity.neutral_mistfen_apothecary_coven",
+        "zh": "雾泽药师集会",
+        "en": "Mistfen Apothecary Coven",
+        "provisional": true,
+        "source": "data/asset_standards/world_tag_dictionary.v1.json"
+      },
+      "neutral_astral_monastic_order": {
+        "token": "polity.neutral_astral_monastic_order",
+        "zh": "星穹修院",
+        "en": "Astral Monastic Order",
+        "provisional": true,
+        "source": "data/asset_standards/world_tag_dictionary.v1.json"
+      },
+      "neutral_clockwork_relic_expedition": {
+        "token": "polity.neutral_clockwork_relic_expedition",
+        "zh": "发条遗迹探队",
+        "en": "Clockwork Relic Expedition",
+        "provisional": true,
+        "source": "data/asset_standards/world_tag_dictionary.v1.json"
+      }
+    },
+    "monsterLairFactions": {
+      "goblin_warren_camp": {
+        "token": "lair_faction.goblin_warren_camp",
+        "zh": "哥布林巢营",
+        "en": "Goblin Warren Camp",
+        "provisional": false,
+        "source": "data/worldgen/monster_lair_templates.v1.json"
+      },
+      "orc_warband_fort": {
+        "token": "lair_faction.orc_warband_fort",
+        "zh": "兽人战团寨",
+        "en": "Orc Warband Fort",
+        "provisional": false,
+        "source": "data/worldgen/monster_lair_templates.v1.json"
+      },
+      "bandit_hideout": {
+        "token": "lair_faction.bandit_hideout",
+        "zh": "匪徒藏匿点",
+        "en": "Bandit Hideout",
+        "provisional": false,
+        "source": "data/worldgen/monster_lair_templates.v1.json"
+      },
+      "kobold_mine_burrow": {
+        "token": "lair_faction.kobold_mine_burrow",
+        "zh": "狗头人矿穴",
+        "en": "Kobold Mine Burrow",
+        "provisional": false,
+        "source": "data/worldgen/monster_lair_templates.v1.json"
+      },
+      "lizardfolk_marsh_camp": {
+        "token": "lair_faction.lizardfolk_marsh_camp",
+        "zh": "蜥蜴人泽营",
+        "en": "Lizardfolk Marsh Camp",
+        "provisional": false,
+        "source": "data/worldgen/monster_lair_templates.v1.json"
+      },
+      "spider_webbed_hollow": {
+        "token": "lair_faction.spider_webbed_hollow",
+        "zh": "蛛网幽谷",
+        "en": "Spider Webbed Hollow",
+        "provisional": false,
+        "source": "data/worldgen/monster_lair_templates.v1.json"
+      },
+      "undead_crypt_barrow": {
+        "token": "lair_faction.undead_crypt_barrow",
+        "zh": "亡灵墓冢",
+        "en": "Undead Crypt Barrow",
+        "provisional": false,
+        "source": "data/worldgen/monster_lair_templates.v1.json"
+      },
+      "wild_beast_den": {
+        "token": "lair_faction.wild_beast_den",
+        "zh": "野兽巢穴",
+        "en": "Wild Beast Den",
+        "provisional": false,
+        "source": "data/worldgen/monster_lair_templates.v1.json"
+      },
+      "ancient_ruin_outpost": {
+        "token": "lair_faction.ancient_ruin_outpost",
+        "zh": "古迹哨垒",
+        "en": "Ancient Ruin Outpost",
+        "provisional": true,
+        "source": "data/worldgen/monster_lair_templates.v1.json"
+      }
+    },
+    "npcRoles": {
+      "blacksmith": {
+        "token": "npc_role.blacksmith",
+        "zh": "铁匠",
+        "en": "Blacksmith",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "smith": {
+        "token": "npc_role.smith",
+        "zh": "铸工",
+        "en": "Smith",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "merchant": {
+        "token": "npc_role.merchant",
+        "zh": "行商",
+        "en": "Merchant",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "guard": {
+        "token": "npc_role.guard",
+        "zh": "城卫",
+        "en": "Town Guard",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "tavern_keeper": {
+        "token": "npc_role.tavern_keeper",
+        "zh": "酒馆掌柜",
+        "en": "Tavern Keeper",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "herbalist": {
+        "token": "npc_role.herbalist",
+        "zh": "草药师",
+        "en": "Herbalist",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "alchemist": {
+        "token": "npc_role.alchemist",
+        "zh": "炼金师",
+        "en": "Alchemist",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "scholar": {
+        "token": "npc_role.scholar",
+        "zh": "学者",
+        "en": "Scholar",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "fisher": {
+        "token": "npc_role.fisher",
+        "zh": "渔夫",
+        "en": "Fisher",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "harbor": {
+        "token": "npc_role.harbor",
+        "zh": "港务工",
+        "en": "Harbor Hand",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "miner": {
+        "token": "npc_role.miner",
+        "zh": "矿工",
+        "en": "Miner",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "carpenter": {
+        "token": "npc_role.carpenter",
+        "zh": "木匠",
+        "en": "Carpenter",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "farmer": {
+        "token": "npc_role.farmer",
+        "zh": "农夫",
+        "en": "Farmer",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "baker": {
+        "token": "npc_role.baker",
+        "zh": "烘焙师",
+        "en": "Baker",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "healer": {
+        "token": "npc_role.healer",
+        "zh": "医者",
+        "en": "Healer",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "courier": {
+        "token": "npc_role.courier",
+        "zh": "驿使",
+        "en": "Courier",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "scribe": {
+        "token": "npc_role.scribe",
+        "zh": "书吏",
+        "en": "Scribe",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "hunter": {
+        "token": "npc_role.hunter",
+        "zh": "猎人",
+        "en": "Hunter",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "ranger": {
+        "token": "npc_role.ranger",
+        "zh": "游侠",
+        "en": "Ranger",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "scout": {
+        "token": "npc_role.scout",
+        "zh": "斥候",
+        "en": "Scout",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "falconer": {
+        "token": "npc_role.falconer",
+        "zh": "驯鹰人",
+        "en": "Falconer",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "dockworker": {
+        "token": "npc_role.dockworker",
+        "zh": "码头搬运工",
+        "en": "Dockworker",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "civilian": {
+        "token": "npc_role.civilian",
+        "zh": "居民",
+        "en": "Townsfolk",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "youth": {
+        "token": "npc_role.youth",
+        "zh": "村中少年",
+        "en": "Village Youth",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "chancellor": {
+        "token": "npc_role.chancellor",
+        "zh": "城务官",
+        "en": "Chancellor",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      }
+    },
+    "settlementArchetypes": {
+      "capital": {
+        "token": "settlement_archetype.capital",
+        "zh": "都会王城",
+        "en": "Cosmopolitan Capital",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "village": {
+        "token": "settlement_archetype.village",
+        "zh": "腹地村落",
+        "en": "Heartland Village",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      },
+      "frontier_outpost": {
+        "token": "settlement_archetype.frontier_outpost",
+        "zh": "边陲哨所",
+        "en": "Frontier Outpost",
+        "provisional": false,
+        "source": "data/characters/npc_demographic_rules.v1.json"
+      }
+    },
+    "settlementScaleTiers": {
+      "solo_outpost_shrine": {
+        "token": "scale_tier.solo_outpost_shrine",
+        "zh": "荒野孤祠",
+        "en": "Solo Outpost Shrine",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "hamlet": {
+        "token": "scale_tier.hamlet",
+        "zh": "小村落",
+        "en": "Hamlet",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "village": {
+        "token": "scale_tier.village",
+        "zh": "村庄",
+        "en": "Village",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "market_town": {
+        "token": "scale_tier.market_town",
+        "zh": "集镇",
+        "en": "Market Town",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "fortified_town": {
+        "token": "scale_tier.fortified_town",
+        "zh": "壁垒要镇",
+        "en": "Fortified Town",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "capital_district": {
+        "token": "scale_tier.capital_district",
+        "zh": "王城街区",
+        "en": "Capital District",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      }
+    },
+    "settlementLayoutArchetypes": {
+      "roadside_shrine_enclosure": {
+        "token": "layout_archetype.roadside_shrine_enclosure",
+        "zh": "道旁围院小祠",
+        "en": "Roadside Shrine Enclosure",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "waystation_relay_pavilion": {
+        "token": "layout_archetype.waystation_relay_pavilion",
+        "zh": "驿站歇亭",
+        "en": "Waystation Relay Pavilion",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "overlook_cairn_sanctum": {
+        "token": "layout_archetype.overlook_cairn_sanctum",
+        "zh": "眺岭石冢圣所",
+        "en": "Overlook Cairn Sanctum",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "linear_postroad_ribbon": {
+        "token": "layout_archetype.linear_postroad_ribbon",
+        "zh": "驿道带状村",
+        "en": "Linear Postroad Ribbon",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "forked_crossroads_green": {
+        "token": "layout_archetype.forked_crossroads_green",
+        "zh": "岔道草坪村",
+        "en": "Forked Crossroads Green",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "terraced_hillside_farmstead": {
+        "token": "layout_archetype.terraced_hillside_farmstead",
+        "zh": "阶坡农庄",
+        "en": "Terraced Hillside Farmstead",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "riverside_mill_cluster": {
+        "token": "layout_archetype.riverside_mill_cluster",
+        "zh": "滨水磨坊聚落",
+        "en": "Riverside Mill Cluster",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "crossroads_well_green": {
+        "token": "layout_archetype.crossroads_well_green",
+        "zh": "古井十字村坪",
+        "en": "Crossroads Well Green",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "walled_frontier_stockade": {
+        "token": "layout_archetype.walled_frontier_stockade",
+        "zh": "边塞栅寨",
+        "en": "Walled Frontier Stockade",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "colonnaded_square": {
+        "token": "layout_archetype.colonnaded_square",
+        "zh": "柱廊集场",
+        "en": "Colonnaded Square",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "dual_street_bazaar": {
+        "token": "layout_archetype.dual_street_bazaar",
+        "zh": "双街巴扎",
+        "en": "Dual Street Bazaar",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "harbor_fishmarket_quay": {
+        "token": "layout_archetype.harbor_fishmarket_quay",
+        "zh": "渔市码头",
+        "en": "Harbor Fishmarket Quay",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "craft_guild_court": {
+        "token": "layout_archetype.craft_guild_court",
+        "zh": "工匠行会院",
+        "en": "Craft Guild Court",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "u_court_rowhouse_a": {
+        "token": "layout_archetype.u_court_rowhouse_a",
+        "zh": "合院排屋坊",
+        "en": "Courtyard Rowhouse Block",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "o_cloister_garden_b": {
+        "token": "layout_archetype.o_cloister_garden_b",
+        "zh": "回廊中庭园",
+        "en": "Cloister Garden Court",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "citadel_bailey_compound": {
+        "token": "layout_archetype.citadel_bailey_compound",
+        "zh": "内堡瓮城",
+        "en": "Citadel Bailey Compound",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "stepped_terrace_duplex_c": {
+        "token": "layout_archetype.stepped_terrace_duplex_c",
+        "zh": "叠台双层街区",
+        "en": "Stepped Terrace Duplex",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "canal_wharf_courtyard_d": {
+        "token": "layout_archetype.canal_wharf_courtyard_d",
+        "zh": "运河船坞院",
+        "en": "Canal Wharf Courtyard",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "grand_sanctuary_precinct": {
+        "token": "layout_archetype.grand_sanctuary_precinct",
+        "zh": "大圣殿坊",
+        "en": "Grand Sanctuary Precinct",
+        "provisional": false,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "slag_terrace_spur": {
+        "token": "layout_archetype.slag_terrace_spur",
+        "zh": "炉渣台村",
+        "en": "Slag Terrace Spur",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "oasis_caravan_laager": {
+        "token": "layout_archetype.oasis_caravan_laager",
+        "zh": "绿洲商队营",
+        "en": "Oasis Caravan Laager",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "canopy_amphitheater_glade": {
+        "token": "layout_archetype.canopy_amphitheater_glade",
+        "zh": "林冠剧场坪",
+        "en": "Canopy Amphitheater Glade",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "switchback_hearth_hamlet": {
+        "token": "layout_archetype.switchback_hearth_hamlet",
+        "zh": "盘山暖炉村",
+        "en": "Switchback Hearth Hamlet",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "reed_channel_stilt_row": {
+        "token": "layout_archetype.reed_channel_stilt_row",
+        "zh": "芦渠吊脚排",
+        "en": "Reed Channel Stilt Row",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "geode_switch_terrace": {
+        "token": "layout_archetype.geode_switch_terrace",
+        "zh": "晶洞折台村",
+        "en": "Geode Switch Terrace",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "terraced_forge_bridge_market": {
+        "token": "layout_archetype.terraced_forge_bridge_market",
+        "zh": "阶炉桥市",
+        "en": "Terraced Forge Bridge Market",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "canyon_caravan_caravanserai": {
+        "token": "layout_archetype.canyon_caravan_caravanserai",
+        "zh": "峡谷商栈",
+        "en": "Canyon Caravanserai",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "bough_bridge_lantern_fair": {
+        "token": "layout_archetype.bough_bridge_lantern_fair",
+        "zh": "枝桥灯市",
+        "en": "Bough Bridge Lantern Fair",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "switchback_timber_exchange": {
+        "token": "layout_archetype.switchback_timber_exchange",
+        "zh": "盘道木货场",
+        "en": "Switchback Timber Exchange",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "raised_fen_boardwalk_trade_wharf": {
+        "token": "layout_archetype.raised_fen_boardwalk_trade_wharf",
+        "zh": "高架泽道商埠",
+        "en": "Raised Fen Boardwalk Wharf",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "underdark_fungal_bridge_bazaar": {
+        "token": "layout_archetype.underdark_fungal_bridge_bazaar",
+        "zh": "下界菌桥集市",
+        "en": "Underlands Fungal Bridge Bazaar",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "twin_causeway_foundry_keep": {
+        "token": "layout_archetype.twin_causeway_foundry_keep",
+        "zh": "双堤铸炉堡",
+        "en": "Twin Causeway Foundry Keep",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "canyon_relay_bastion_court": {
+        "token": "layout_archetype.canyon_relay_bastion_court",
+        "zh": "峡关驿堡院",
+        "en": "Canyon Relay Bastion Court",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "canopy_watch_rampart_ring": {
+        "token": "layout_archetype.canopy_watch_rampart_ring",
+        "zh": "树冠哨垒环",
+        "en": "Canopy Watch Rampart Ring",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "glacial_gatehouse_muster_court": {
+        "token": "layout_archetype.glacial_gatehouse_muster_court",
+        "zh": "冰关校场院",
+        "en": "Glacial Gatehouse Muster Court",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "wetland_beacon_causeway_bailey": {
+        "token": "layout_archetype.wetland_beacon_causeway_bailey",
+        "zh": "泽塔堤堡",
+        "en": "Wetland Beacon Causeway Bailey",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "crystal_ward_chasm_gate": {
+        "token": "layout_archetype.crystal_ward_chasm_gate",
+        "zh": "晶护裂隙关",
+        "en": "Crystal Ward Chasm Gate",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "iron_viaduct_foundry_forum": {
+        "token": "layout_archetype.iron_viaduct_foundry_forum",
+        "zh": "铁桥铸造广场",
+        "en": "Iron Viaduct Foundry Forum",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "stepped_colonnade_bazaar_forum": {
+        "token": "layout_archetype.stepped_colonnade_bazaar_forum",
+        "zh": "叠廊大市集",
+        "en": "Stepped Colonnade Bazaar Forum",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "rootwoven_conclave_terrace": {
+        "token": "layout_archetype.rootwoven_conclave_terrace",
+        "zh": "盘根议事台",
+        "en": "Rootwoven Conclave Terrace",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "ironthorn_citadel_rampart_plaza": {
+        "token": "layout_archetype.ironthorn_citadel_rampart_plaza",
+        "zh": "铁棘堡垒广场",
+        "en": "Ironthorn Citadel Rampart Plaza",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "wetland_conservatory_canal_ward": {
+        "token": "layout_archetype.wetland_conservatory_canal_ward",
+        "zh": "水泽温室运河坊",
+        "en": "Wetland Conservatory Canal Ward",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      },
+      "abyss_vault_bridge_sanctum": {
+        "token": "layout_archetype.abyss_vault_bridge_sanctum",
+        "zh": "深渊穹桥圣所",
+        "en": "Abyss Vault Bridge Sanctum",
+        "provisional": true,
+        "source": "data/worldgen/settlement_layout_variants.v1.json"
+      }
+    },
+    "snapKitFamilies": {
+      "bridge": {
+        "token": "snap_kit_family.bridge",
+        "zh": "模块化桥梁",
+        "en": "Modular Bridge",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "arcade": {
+        "token": "snap_kit_family.arcade",
+        "zh": "模块化连廊",
+        "en": "Modular Arcade",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "wall_aqueduct": {
+        "token": "snap_kit_family.wall_aqueduct",
+        "zh": "城墙与引水渠",
+        "en": "Wall and Aqueduct",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "stair_terrace": {
+        "token": "snap_kit_family.stair_terrace",
+        "zh": "阶梯台地",
+        "en": "Stair and Terrace",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "quay_pier": {
+        "token": "snap_kit_family.quay_pier",
+        "zh": "驳岸码头栈桥",
+        "en": "Quay and Pier",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "rural_barrier": {
+        "token": "snap_kit_family.rural_barrier",
+        "zh": "乡野围栏矮墙",
+        "en": "Rural Barrier",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      }
+    },
+    "snapKitProfiles": {
+      "brg_road_6m": {
+        "token": "snap_kit_profile.brg_road_6m",
+        "zh": "车行石桥",
+        "en": "Road Bridge",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "brg_foot_4m": {
+        "token": "snap_kit_profile.brg_foot_4m",
+        "zh": "步廊拱桥",
+        "en": "Footbridge",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "arc_street_4m": {
+        "token": "snap_kit_profile.arc_street_4m",
+        "zh": "街市拱廊",
+        "en": "Street Arcade",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "arc_civic_6m": {
+        "token": "snap_kit_profile.arc_civic_6m",
+        "zh": "市政柱廊",
+        "en": "Civic Colonnade",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "wal_town_6m": {
+        "token": "snap_kit_profile.wal_town_6m",
+        "zh": "城镇矮墙",
+        "en": "Town Wall",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "wal_capital_8m": {
+        "token": "snap_kit_profile.wal_capital_8m",
+        "zh": "王城高墙",
+        "en": "Capital Curtain Wall",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "aqd_arch_8m": {
+        "token": "snap_kit_profile.aqd_arch_8m",
+        "zh": "高拱引水渠",
+        "en": "Arched Aqueduct",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "str_civic_4m": {
+        "token": "snap_kit_profile.str_civic_4m",
+        "zh": "市政阶梯",
+        "en": "Civic Stair Terrace",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "quy_stone_6m": {
+        "token": "snap_kit_profile.quy_stone_6m",
+        "zh": "石砌驳岸栈桥",
+        "en": "Stone Quay Pier",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      },
+      "fnc_rural_4m": {
+        "token": "snap_kit_profile.fnc_rural_4m",
+        "zh": "乡野围栏",
+        "en": "Rural Fence",
+        "provisional": false,
+        "source": "data/worldgen/modular_snap_kits.v1.json"
+      }
+    }
   }
 }

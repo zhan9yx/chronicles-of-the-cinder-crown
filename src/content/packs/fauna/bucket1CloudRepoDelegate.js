@@ -321,13 +321,21 @@ export function getBucket1ComparisonPairs() {
 
 export function applyBucket1CloudRepoEntries(entries) {
   if (!Array.isArray(entries)) return entries;
-  return Object.freeze(entries.map(wrapDelegatedEntry));
+  let changed = false;
+  const wrapped = entries.map((entry) => {
+    const next = wrapDelegatedEntry(entry);
+    if (next !== entry) changed = true;
+    return next;
+  });
+  return changed ? Object.freeze(wrapped) : entries;
 }
 
 export function applyBucket1CloudRepoPack(pack) {
   if (!pack || !Array.isArray(pack.entries)) return pack;
+  const nextEntries = applyBucket1CloudRepoEntries(pack.entries);
+  if (nextEntries === pack.entries) return pack;
   return Object.freeze({
     ...pack,
-    entries: applyBucket1CloudRepoEntries(pack.entries),
+    entries: nextEntries,
   });
 }

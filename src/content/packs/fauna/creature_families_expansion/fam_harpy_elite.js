@@ -916,7 +916,6 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
   partMat('head', 'neck_0', [0, 73, 2], [-15, 66, -12], [15, 99, 19], ({ point, loft, rod }) => {
     const crownMat = isTieredAccent ? (isCliffReaver ? 'iron' : 'brass') : 'skin_living';
     const headPlumeMat = isTieredAccent ? 'feather' : 'skin_living';
-    rod([[-5.4, 72.0, 0.0, 4.6], [5.4, 72.0, 0.0, 4.6]], (x, y, z) => paintSkinDusk(x, y, z), 'skin_living');
     plugHead.draw(loft, (x, y, z) => [paintSkinDusk(x, y, z), 'skin_living']);
 
     loft(HEAD_PROFILE, -5, 15, (x, y, z, v, u, depth) => {

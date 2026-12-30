@@ -2372,7 +2372,7 @@
           ],
           "front_apron_m": 0.65,
           "required": true,
-          "surface_clutter_profile": "bathhouse_refreshments"
+          "surface_clutter_profile": null
         },
         {
           "role": "bathhouse_bench",

@@ -650,16 +650,16 @@ test('all 40 family-bound entries pass dual-LOD build, checkFamilyModel, bindMot
   assert.equal(totalLookBuilds, 944, 'all 472 reachable looks must build and dispose at both LOD0 and LOD1');
 });
 
-test('zero-build catalog delta confirms zero ID/recipeId collisions and live 121-pack / 3092-asset / 74-family / 374-creature totals', async () => {
+test('zero-build catalog delta confirms zero ID/recipeId collisions and live 348-pack / 4591-asset / 86-family / 611-creature totals', async () => {
   const records = packSources();
-  assert.equal(records.length, 121);
+  assert.equal(records.length, 348);
   assert.equal(records.some((r) => r.packId === TARGET_PACK_ID), true);
   const descriptors = [];
   for (const rec of records) {
     descriptors.push(await readDescriptor(rec));
   }
   const otherDescriptors = descriptors.filter((d) => d.packId !== TARGET_PACK_ID);
-  assert.equal(otherDescriptors.length, 120);
+  assert.equal(otherDescriptors.length, 347);
 
   const otherIds = new Set();
   const otherRecipes = new Set();
@@ -674,10 +674,10 @@ test('zero-build catalog delta confirms zero ID/recipeId collisions and live 121
     }
   }
   const otherAudit = auditCatalog(otherRows, { requireFit: false });
-  assert.equal(otherAudit.summary.packs, 120);
-  assert.equal(otherAudit.summary.assets, 3052);
-  assert.equal(otherAudit.summary.creatures, 334);
-  assert.equal(otherFamilyModels, 34);
+  assert.equal(otherAudit.summary.packs, 347);
+  assert.equal(otherAudit.summary.assets, 4551);
+  assert.equal(otherAudit.summary.creatures, 571);
+  assert.equal(otherFamilyModels, 46);
 
   const collisions = ENTRIES.filter(
     (e) => otherIds.has(e.id) || (e.iconRecipe?.recipeId && otherRecipes.has(e.iconRecipe.recipeId))
@@ -685,22 +685,22 @@ test('zero-build catalog delta confirms zero ID/recipeId collisions and live 121
   assert.deepEqual(collisions, []);
 
   const routes = compileAssetRoutes(descriptors);
-  assert.equal(routes.all.length, 3092);
-  assert.equal(routes.select('world').length, 2942);
+  assert.equal(routes.all.length, 4591);
+  assert.equal(routes.select('world').length, 4458);
 
   const allFamilyModels = descriptors.reduce(
     (n, desc) => n + desc.entries.filter((e) => e.creatureFamily !== undefined).length,
     0
   );
-  assert.equal(allFamilyModels, 74);
+  assert.equal(allFamilyModels, 86);
 
   const liveAudit = auditCatalog(
     [...otherRows, ...ENTRIES.map((e) => probeEntry(TARGET_PACK_ID, e))],
     { requireFit: false }
   );
-  assert.equal(liveAudit.summary.packs, 121);
-  assert.equal(liveAudit.summary.assets, 3092);
-  assert.equal(liveAudit.summary.creatures, 374);
+  assert.equal(liveAudit.summary.packs, 348);
+  assert.equal(liveAudit.summary.assets, 4591);
+  assert.equal(liveAudit.summary.creatures, 611);
   assert.equal(liveAudit.summary.unmatchedPorts, otherAudit.summary.unmatchedPorts);
 });
 
