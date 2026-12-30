@@ -366,11 +366,16 @@ var _excluded_by_mask_count: int = 0
 var _ecological_plan_digest: String = ""
 var _ecological_zones: Array[Dictionary] = []
 var _ground_cover_noise: FastNoiseLite = FastNoiseLite.new()
+const VIEW_REPLAN_COOLDOWN_S: float = 0.30
+const VIEW_REPLAN_MIN_DOT: float = 0.90
 var _last_view_cam_id: int = 0
 var _last_view_fwd: Vector3 = Vector3.ZERO
+var _view_replan_cooldown_s: float = 0.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _view_replan_cooldown_s > 0.0:
+		_view_replan_cooldown_s = maxf(0.0, _view_replan_cooldown_s - maxf(delta, 0.0))
 	if _tiles.is_empty() or not _has_explicit_focus:
 		return
 	var vc: Dictionary = _active_view_cone(_focus_position)
@@ -378,12 +383,21 @@ func _process(_delta: float) -> void:
 		return
 	var cid: int = int(vc["id"])
 	var fwd: Vector3 = vc["fwd"] as Vector3
-	if cid != _last_view_cam_id or _last_view_fwd.dot(fwd) < 0.96:
-		_last_view_cam_id = cid
-		_last_view_fwd = fwd
+	var cam_swapped: bool = (cid != _last_view_cam_id)
+	var cam_turned: bool = (_view_replan_cooldown_s <= 0.0 and _last_view_fwd.dot(fwd) < VIEW_REPLAN_MIN_DOT)
+	if not cam_swapped and not cam_turned:
+		return
+	_last_view_cam_id = cid
+	_last_view_fwd = fwd
+	_view_replan_cooldown_s = VIEW_REPLAN_COOLDOWN_S
+	# Strictly time-sliced replanning during live GPU gameplay (ZERO main-thread frame spikes on RTX 4060!);
+	# synchronous replan only when explicitly non-live or on headless camera-swap capture sync.
+	if cam_swapped and (not _live_budget_enabled or DisplayServer.get_name() == "headless"):
 		_cancel_budget_replan()
 		_budget_dirty = false
 		_plan_quality_and_budget()
+	else:
+		_refresh_quality_and_budget()
 
 
 func _active_view_cone(plan_focus: Vector3) -> Dictionary:
@@ -1012,11 +1026,12 @@ func _is_point_excluded_by_masks(world_pos: Vector3, clearance_r: float) -> Dict
 
 ## Generalized built-clearing detector (hamlet courtyards, town yards, palisaded monster lairs).
 ## Uses only `_vegetation_exclusion_query` with O(1) broad-phase skip in open wilderness:
-## a point enclosed on BOTH opposite sides of >= 2 axes by built footprints is inside a clearing.
+## requires tight enclosure (<= 18m probe reach, >= 2 opposite axes AND >= 5 of 8 surrounding rays)
+## so open woodland between parallel roads (~55m apart) is NEVER falsely cleared.
 func _is_inside_built_clearing(pos: Vector3) -> bool:
 	if not _vegetation_exclusion_query.is_valid():
 		return false
-	if not bool(_vegetation_exclusion_query.call(pos, 28.0)):
+	if not bool(_vegetation_exclusion_query.call(pos, 18.0)):
 		return false
 	var axes: Array[Vector2] = [
 		Vector2(1.0, 0.0),
@@ -1025,25 +1040,28 @@ func _is_inside_built_clearing(pos: Vector3) -> bool:
 		Vector2(0.70710678, -0.70710678),
 	]
 	var opposite_pairs: int = 0
+	var total_dir_hits: int = 0
 	for axis: Vector2 in axes:
 		var hit_pos: bool = false
 		var hit_neg: bool = false
-		for d_m: float in [7.0, 14.0, 21.0, 28.0]:
+		for d_m: float in [6.0, 12.0, 18.0]:
 			if not hit_pos:
 				var p_pos := Vector3(pos.x + axis.x * d_m, pos.y, pos.z + axis.y * d_m)
-				if bool(_vegetation_exclusion_query.call(p_pos, 4.8)):
+				if bool(_vegetation_exclusion_query.call(p_pos, 3.4)):
 					hit_pos = true
 			if not hit_neg:
 				var p_neg := Vector3(pos.x - axis.x * d_m, pos.y, pos.z - axis.y * d_m)
-				if bool(_vegetation_exclusion_query.call(p_neg, 4.8)):
+				if bool(_vegetation_exclusion_query.call(p_neg, 3.4)):
 					hit_neg = true
 			if hit_pos and hit_neg:
 				break
+		if hit_pos:
+			total_dir_hits += 1
+		if hit_neg:
+			total_dir_hits += 1
 		if hit_pos and hit_neg:
 			opposite_pairs += 1
-			if opposite_pairs >= 2:
-				return true
-	return false
+	return opposite_pairs >= 2 and total_dir_hits >= 5
 
 
 func get_species_lod_cache_info(species_id: String) -> Dictionary:
@@ -3643,8 +3661,9 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 
 		for l_idx: int in [LOD_0, LOD_1, LOD_2, LOD_CROWN_PROXY]:
 			var sub_indices: PackedInt32Array = PackedInt32Array(by_lod[l_idx] as Array)
-			# RTX 4060 shadow discipline: cast_shadow = ON strictly on LOD0 trees/saplings/boulders
-			# and close LOD1 boulders (<= 90m); OFF on LOD1+ trees/saplings, all LOD2/proxies, and all shrubs/wildflowers!
+			# RTX 4060 shadow discipline: cast_shadow = ON strictly on LOD0 trees/saplings/boulders and close
+			# LOD1 boulders (<= 90m), OFF on LOD1+ trees/saplings, all LOD2, shrubs, and wildflowers;
+			# LOD_CROWN_PROXY follows `proxy_shadows` (OFF on Low/Medium/High, ON for canopy trees on Ultra).
 			var allow_lod_shadow: bool = (l_idx == LOD_0) or (l_idx == LOD_1 and lyr == LAYER_BOULDER)
 			var shadow_s: GeometryInstance3D.ShadowCastingSetting = (
 				shadow_proxy if l_idx == LOD_CROWN_PROXY else (shadow_near if allow_lod_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)

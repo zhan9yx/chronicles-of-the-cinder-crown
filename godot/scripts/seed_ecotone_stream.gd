@@ -862,6 +862,18 @@ static func _microvoxel_proportion_scale(entry: Dictionary, layer: int, raw_scal
 	return raw_scale
 
 
+## O(1) signature tracking terrain revision + host exclusion/reservation counts so
+## `_prune_newly_blocked_poses()` only runs when exclusions actually change (zero per-frame scan).
+func _current_exclusion_signature() -> int:
+	if _host == null or not is_instance_valid(_host):
+		return _revision
+	var ex_v: Variant = _host.get("_terrain_exclusions")
+	var lot_v: Variant = _host.get("_lot_reservations")
+	var ex_cnt: int = (ex_v as Array).size() if ex_v is Array else 0
+	var lot_cnt: int = (lot_v as Dictionary).size() if lot_v is Dictionary else 0
+	return (_revision << 20) ^ (ex_cnt * 131 + lot_cnt)
+
+
 ## Dynamically prunes existing non-cultivated poses in near already-planned patches
 ## whenever a newly spawned hamlet, road, or monster lair enters `_blocked` after planning.
 func _prune_newly_blocked_poses(key: Vector3i, patch: Dictionary) -> void:
@@ -937,6 +949,7 @@ func update(focus: Vector2, tier: String, revision: int) -> void:
 			_lattices.erase(chunk)
 	if _band_palettes.size() > 20000:
 		_band_palettes.clear()
+	var excl_sig: int = _current_exclusion_signature()
 	for key: Vector3i in _patches.keys():
 		var patch: Dictionary = _patches[key]
 		if _patch_distance(key) > LEAVE_M[key.z]:
@@ -947,8 +960,9 @@ func update(focus: Vector2, tier: String, revision: int) -> void:
 			continue
 		var distance := _patch_distance(key)
 		var edge_dist := _patch_edge_distance(key)
-		if edge_dist <= 185.0:
+		if edge_dist <= 185.0 and patch.planned and int(patch.get("pruned_excl_sig", -1)) != excl_sig:
 			_prune_newly_blocked_poses(key, patch)
+			patch["pruned_excl_sig"] = excl_sig
 		for id: String in patch.batches:
 			var batch: Dictionary = patch.batches[id]
 			if batch.poses.is_empty():
