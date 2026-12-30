@@ -90,10 +90,11 @@ const FOREST_FLOOR_LOG_BOULDER_CANDIDATES := [
 	{"id": "eco_can_woodland_fern_moss_mound", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
 ]
 const ALPINE_FLOOR_UNDERSTORY_CANDIDATES := [
-	{"id": "eco_can_juniper_low_rock_shrub", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
-	{"id": "lf_det_glacial_alpine_lichen_scree_berm", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+	{"id": "c10_alp_hardy_thorn_scrub", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	{"id": "c10_alp_snow_redberry_shrub", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	{"id": "c10_alp_red_moss_boulder_pile", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
 	{"id": "c10_alp_snowmelt_green_moss_pad", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.SLOPE_ALIGNED},
-	{"id": "eco_can_highland_heather_gorse_patch", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	{"id": "eco_can_juniper_low_rock_shrub", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
 ]
 const MISTFEN_FLOOR_UNDERSTORY_CANDIDATES := [
 	{"id": "c1_flora_mistfen_glow_cattail_reed", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
@@ -102,9 +103,10 @@ const MISTFEN_FLOOR_UNDERSTORY_CANDIDATES := [
 	{"id": "c10_bir_forest_floor_moss_boulder", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.EMBEDDED_ROCK},
 ]
 const ARID_STEPPE_UNDERSTORY_CANDIDATES := [
-	{"id": "eco_can_steppe_sagebrush_tussock_group", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	{"id": "c10_alp_hardy_thorn_scrub", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
 	{"id": "c10_dsv_cliff_draped_bramble_bush", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
-	{"id": "lf_det_erosion_alluvial_boulder_fan", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+	{"id": "c10_alp_red_moss_boulder_pile", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+	{"id": "eco_can_steppe_sagebrush_tussock_group", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
 	{"id": "eco_can_juniper_low_rock_shrub", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
 ]
 const VOLCANIC_UNDERSTORY_CANDIDATES := [
@@ -191,6 +193,7 @@ var _root: Node3D
 var _hydrator: RefCounted
 var _outside: Callable
 var _blocked: Callable
+var _default_ground: Callable
 var _layout := Layout.new()
 var _asset_pool: WorldPool
 var _world_seed: int
@@ -359,6 +362,7 @@ func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCo
 	_world_seed = seed_value
 	_outside = outside
 	_blocked = blocked
+	_default_ground = ground
 	_layout.configure(atlas, seed_value, climate if climate.is_valid() else ground)
 	_source.configure(atlas, seed_value, _layout, outside)
 	_parts.clear()
@@ -816,6 +820,99 @@ func _patch_distance(key: Vector3i) -> float:
 	return _focus.distance_to(center)
 
 
+## Nearest distance from `_focus` to the 128m x 128m patch AABB so foreground
+## shrubs, boulders, and trees near a patch edge never drop to coarse LOD1/LOD2.
+func _patch_edge_distance(key: Vector3i) -> float:
+	var lo := Vector2(key.x, key.y) * Layout.CELL_M
+	var hi := lo + Vector2(Layout.CELL_M, Layout.CELL_M)
+	var nearest := Vector2(clampf(_focus.x, lo.x, hi.x), clampf(_focus.y, lo.y, hi.y))
+	return _focus.distance_to(nearest)
+
+
+## Keeps wild shrubs, boulders, groundcover & trees at crisp micro-voxel scale
+## matching our buildings and fences (downscales oversized 3-5m `eco_can_*`/`lf_det_*`
+## clusters so their effective voxel pitch matches ~0.025-0.04m micro-voxel craft).
+static func _microvoxel_proportion_scale(entry: Dictionary, layer: int, raw_scale: float, cultivated: bool = false) -> float:
+	if cultivated:
+		return raw_scale
+	var sz: Vector3 = entry.get("size", Vector3.ONE) as Vector3
+	var horiz: float = maxf(sz.x, sz.z)
+	var height: float = maxf(sz.y, 0.1)
+	var norm: float = 1.0
+	if layer == Plan.Layer.UNDERSTORY:
+		if horiz > 1.85:
+			norm = minf(norm, 1.72 / horiz)
+		if height > 1.40:
+			norm = minf(norm, 1.24 / height)
+		return clampf(raw_scale * norm, 0.36, 0.94)
+	elif layer == Plan.Layer.LITHIC or layer == Plan.Layer.LOCAL_DETAIL:
+		if horiz > 2.00:
+			norm = minf(norm, 1.82 / horiz)
+		if height > 1.25:
+			norm = minf(norm, 1.12 / height)
+		return clampf(raw_scale * norm, 0.36, 0.92)
+	elif layer == Plan.Layer.GROUNDCOVER:
+		if horiz > 1.65:
+			norm = minf(norm, 1.38 / horiz)
+		if height > 1.15:
+			norm = minf(norm, 0.96 / height)
+		return clampf(raw_scale * norm, 0.42, 0.88)
+	elif layer == Plan.Layer.CANOPY:
+		return clampf(raw_scale, 0.68, 1.36)
+	return raw_scale
+
+
+## Dynamically prunes existing non-cultivated poses in near already-planned patches
+## whenever a newly spawned hamlet, road, or monster lair enters `_blocked` after planning.
+func _prune_newly_blocked_poses(key: Vector3i, patch: Dictionary) -> void:
+	if not patch.planned or not _blocked.is_valid() or not _default_ground.is_valid():
+		return
+	var origin: Vector2 = patch.origin as Vector2
+	for id: String in patch.batches.keys():
+		var batch: Dictionary = patch.batches[id] as Dictionary
+		if bool(batch.get("cultivated", false)) or bool(batch.get("landmark", false)):
+			continue
+		var poses: Array = batch.get("poses", []) as Array
+		if poses.is_empty():
+			continue
+		var entry: Dictionary = batch.entry
+		var rect: Rect2 = entry.rect
+		var base_r: float = rect.position.abs().max(rect.end.abs()).length()
+		var kept: Array = []
+		var pruned: bool = false
+		for p_rec_v: Variant in poses:
+			var p_rec: Dictionary = p_rec_v as Dictionary
+			var xf: Transform3D = p_rec.pose as Transform3D
+			var sc_est: float = maxf(xf.basis.get_scale().x, 0.4)
+			var world_pt := Vector2(origin.x + xf.origin.x, origin.y + xf.origin.z)
+			var b_margin: float = maxf(base_r * sc_est + 1.25, 1.5)
+			var res: int = int(_blocked.call(world_pt, b_margin, false, _default_ground))
+			if res > 0:
+				pruned = true
+			else:
+				kept.append(p_rec)
+		if pruned:
+			batch.poses = kept
+			if kept.is_empty():
+				for ex_n_v: Variant in (batch.nodes as Array):
+					if ex_n_v is MultiMeshInstance3D and is_instance_valid(ex_n_v):
+						var ex_mmi: MultiMeshInstance3D = ex_n_v as MultiMeshInstance3D
+						_unregister_batch_node(ex_mmi)
+						if ex_mmi.get_parent() != null:
+							ex_mmi.get_parent().remove_child(ex_mmi)
+						ex_mmi.free()
+						_telemetry.multimesh_freed += 1
+				batch.nodes = []
+				batch.visible_count = 0
+				batch.lod = -1
+				patch.refresh.erase(id)
+			else:
+				batch.lod = -1
+				patch.refresh[id] = true
+				if not _queue.has(key):
+					_queue.append(key)
+
+
 func update(focus: Vector2, tier: String, revision: int) -> void:
 	if not enabled():
 		return
@@ -849,9 +946,14 @@ func update(focus: Vector2, tier: String, revision: int) -> void:
 			_patches.erase(key)
 			continue
 		var distance := _patch_distance(key)
+		var edge_dist := _patch_edge_distance(key)
+		if edge_dist <= 185.0:
+			_prune_newly_blocked_poses(key, patch)
 		for id: String in patch.batches:
 			var batch: Dictionary = patch.batches[id]
-			if _batch_lod(batch, distance) != batch.lod:
+			if batch.poses.is_empty():
+				continue
+			if _batch_lod(batch, edge_dist) != batch.lod:
 				patch.refresh[id] = true
 			else:
 				patch.refresh.erase(id)
@@ -947,12 +1049,12 @@ func step(deadline_usec: int, sample_ground: Callable, allow_blocking: bool) -> 
 		batch.lod = -1
 		batch.visible_count = -1
 		patch.batches[key_id] = batch
-		_set_batch_view(patch, key_id, _patch_distance(key))
+		_set_batch_view(patch, key_id, _patch_distance(key), _patch_edge_distance(key))
 		return
 	if not patch.refresh.is_empty():
 		var id: String = patch.refresh.keys()[0]
 		patch.refresh.erase(id)
-		_set_batch_view(patch, id, _patch_distance(key))
+		_set_batch_view(patch, id, _patch_distance(key), _patch_edge_distance(key))
 		return
 	if patch.planned:
 		patch.rows.clear()
@@ -1063,12 +1165,14 @@ func _place_slot(key: Vector3i, patch: Dictionary, slot: Dictionary, sample_grou
 		scale = clampf(raw_scale * lerpf(1.0, cluster_scale, 0.72), Layout.CLUSTER_SCALE_MIN, scale_max)
 	if layer != Plan.Layer.CANOPY and layer != Plan.Layer.GROUNDCOVER:
 		scale = maxf(scale, 0.76)
+	scale = _microvoxel_proportion_scale(entry, layer, scale, layer == Plan.Layer.AGRARIAN)
 	var rect: Rect2 = entry.rect
 	var radius := rect.position.abs().max(rect.end.abs()).length() * scale
 	var grounding: int = slot.grounding
 	var core := TRUNK_M if grounding == Plan.Grounding.ROOTED_UPRIGHT and layer == Plan.Layer.CANOPY \
 		else radius * (0.2 if layer == Plan.Layer.GROUNDCOVER else 0.5)
-	var blocked: int = _blocked.call(point, maxf(core, minf(radius, float(slot.clearance))),
+	var extra_clear := 0.0 if layer == Plan.Layer.AGRARIAN else (0.95 if layer in [Plan.Layer.UNDERSTORY, Plan.Layer.LITHIC] else 0.45)
+	var blocked: int = _blocked.call(point, maxf(core, minf(radius, float(slot.clearance))) + extra_clear,
 		layer == Plan.Layer.AGRARIAN, sample_ground)
 	if blocked < 0:
 		return -1
@@ -1474,18 +1578,18 @@ func _plan_ecotone_edge_scatter(key: Vector3i, patch: Dictionary, sample_ground:
 		if not _outside.call(point):
 			patch.scatter_index = idx + 1
 			continue
-		var base_scale := 0.88 + 0.22 * Plan.eco_unit(_world_seed, gx, gz, 6149)
+		var base_scale := 0.84 + 0.20 * Plan.eco_unit(_world_seed, gx, gz, 6149)
 		var cluster_scale := Layout.ecotone_cluster_scale(point, transition, scatter_layer)
-		var scale := clampf(base_scale * lerpf(1.0, cluster_scale, 0.65), 0.78, 1.18)
+		var scale := _microvoxel_proportion_scale(entry, scatter_layer, clampf(base_scale * lerpf(1.0, cluster_scale, 0.65), 0.72, 1.08))
 		var rect: Rect2 = entry.rect
 		var radius := rect.position.abs().max(rect.end.abs()).length() * scale
-		var core := maxf(radius * 0.55, 0.75)
+		var core := maxf(radius * 0.55, 0.70)
 		var ctx := _source.context(_world_seed, point.x, point.y)
-		if bool(ctx.paved) or float(ctx.settlement) < 12.0 \
-				or float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + radius + 0.5 or float(ctx.water) < 2.0:
+		if bool(ctx.paved) or float(ctx.settlement) < 16.0 \
+				or float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + radius + 1.60 or float(ctx.water) < 2.0:
 			patch.scatter_index = idx + 1
 			continue
-		var blocked: int = _blocked.call(point, maxf(core, radius + 0.35), false, sample_ground)
+		var blocked: int = _blocked.call(point, maxf(core, radius + 1.35), false, sample_ground)
 		if blocked < 0:
 			patch.waiting_support = true
 			return false
@@ -1674,17 +1778,17 @@ func _plan_forest_understory_clusters(key: Vector3i, patch: Dictionary, sample_g
 		var entry: Dictionary = spec.entry
 		var u_layer: int = int(spec.layer)
 		var grounding: int = int(spec.grounding)
-		var scale := lerpf(0.84, 1.16, Plan.eco_unit(_world_seed, ax, az, 7603 + ring_i * 61))
+		var scale := _microvoxel_proportion_scale(entry, u_layer, lerpf(0.76, 1.04, Plan.eco_unit(_world_seed, ax, az, 7603 + ring_i * 61)))
 		var rect: Rect2 = entry.rect
 		var radius := rect.position.abs().max(rect.end.abs()).length() * scale
 		var core := radius * (0.22 if u_layer == Plan.Layer.GROUNDCOVER else 0.48)
 
 		var ctx := _source.context(_world_seed, point.x, point.y)
-		if bool(ctx.paved) or float(ctx.settlement) < 14.0 \
-				or float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + radius + 0.6 or float(ctx.water) < 1.6:
+		if bool(ctx.paved) or float(ctx.settlement) < 16.0 \
+				or float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + radius + 1.60 or float(ctx.water) < 1.6:
 			patch.understory_index = flat_i + 1
 			continue
-		var blocked: int = _blocked.call(point, maxf(core, radius + 0.30), false, sample_ground)
+		var blocked: int = _blocked.call(point, maxf(core, radius + 1.35), false, sample_ground)
 		if blocked < 0:
 			patch.waiting_support = true
 			return false
@@ -1919,7 +2023,7 @@ func _plan_road_verge_clusters(key: Vector3i, patch: Dictionary, sample_ground: 
 			patch.road_verge_index = idx + 1
 			continue
 		var ctx := _source.context(_world_seed, pt.x, pt.y)
-		if bool(ctx.paved) or float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + 0.5 or float(ctx.water) < 1.5:
+		if bool(ctx.paved) or float(ctx.settlement) < 16.0 or float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + 1.25 or float(ctx.water) < 1.5:
 			patch.road_verge_index = idx + 1
 			continue
 		var bucket: Array
@@ -1951,14 +2055,15 @@ func _plan_road_verge_clusters(key: Vector3i, patch: Dictionary, sample_ground: 
 		if not FloraPolicy.admit(StringName(str(entry.id)), StringName(biome_s), pzone, lyr_sn):
 			patch.road_verge_index = idx + 1
 			continue
-		var scale: float = lerpf(0.82, 1.18, Plan.eco_unit(_world_seed, hx, hz, 8147))
+		var scale: float = _microvoxel_proportion_scale(entry, u_layer, lerpf(0.72, 1.00, Plan.eco_unit(_world_seed, hx, hz, 8147)))
 		var rect: Rect2 = entry.rect
 		var radius: float = rect.position.abs().max(rect.end.abs()).length() * scale
-		if float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + radius + 0.45:
+		var road_pad: float = 1.15 if u_layer == Plan.Layer.GROUNDCOVER else 1.85
+		if float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + radius + road_pad:
 			patch.road_verge_index = idx + 1
 			continue
 		var core: float = radius * (0.24 if u_layer == Plan.Layer.GROUNDCOVER else 0.52)
-		var blocked: int = _blocked.call(pt, maxf(core, radius + 0.40), false, sample_ground)
+		var blocked: int = _blocked.call(pt, maxf(core, radius + 1.50), false, sample_ground)
 		if blocked < 0:
 			patch.waiting_support = true
 			return false
@@ -2054,8 +2159,8 @@ func _plan_open_biome_pockets(key: Vector3i, patch: Dictionary, sample_ground: C
 			patch.open_pocket_index = idx + 1
 			continue
 		var ctx := _source.context(_world_seed, pt.x, pt.y)
-		if bool(ctx.paved) or float(ctx.settlement) < 10.0 \
-				or float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + 1.0 or float(ctx.water) < 1.8:
+		if bool(ctx.paved) or float(ctx.settlement) < 18.0 \
+				or float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + 1.65 or float(ctx.water) < 1.8:
 			patch.open_pocket_index = idx + 1
 			continue
 		var use_us: bool = (mi == 0 and not reusable_us.is_empty()) or reusable_gc.is_empty()
@@ -2080,14 +2185,15 @@ func _plan_open_biome_pockets(key: Vector3i, patch: Dictionary, sample_ground: C
 		if not FloraPolicy.admit(StringName(str(entry.id)), StringName(biome_s), pzone, lyr_sn):
 			patch.open_pocket_index = idx + 1
 			continue
-		var scale: float = lerpf(0.80, 1.18, Plan.eco_unit(_world_seed, hx, hz, 8693))
+		var scale: float = _microvoxel_proportion_scale(entry, u_layer, lerpf(0.72, 1.02, Plan.eco_unit(_world_seed, hx, hz, 8693)))
 		var rect: Rect2 = entry.rect
 		var radius: float = rect.position.abs().max(rect.end.abs()).length() * scale
-		if float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + radius + 0.55:
+		var pocket_road_pad: float = 1.15 if u_layer == Plan.Layer.GROUNDCOVER else 1.85
+		if float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + radius + pocket_road_pad:
 			patch.open_pocket_index = idx + 1
 			continue
 		var core: float = radius * (0.24 if u_layer == Plan.Layer.GROUNDCOVER else 0.50)
-		var blocked: int = _blocked.call(pt, maxf(core, radius + 0.40), false, sample_ground)
+		var blocked: int = _blocked.call(pt, maxf(core, radius + 1.65), false, sample_ground)
 		if blocked < 0:
 			patch.waiting_support = true
 			return false
@@ -2323,15 +2429,18 @@ func _collect_parts(node: Node, parent: Transform3D, level: int, lod_roots: Dict
 		_collect_parts(child, parent, level, lod_roots, parts)
 
 
-func _batch_lod(batch: Dictionary, distance: float) -> int:
+func _batch_lod(batch: Dictionary, edge_distance: float) -> int:
 	var lod_floor: int = TIER_LODS.get(_tier, 1)
-	var near_threshold := 80.0 if batch.lod == 0 else 70.0
-	var middle_threshold := 180.0 if batch.lod < 2 else 158.0
-	var wanted := maxi(lod_floor, 0 if distance < near_threshold else (1 if distance < middle_threshold else 2))
+	var near_threshold := 56.0 if batch.lod == 0 else 48.0
+	var middle_threshold := 152.0 if batch.lod < 2 else 136.0
+	var wanted := maxi(lod_floor, 0 if edge_distance < near_threshold else (1 if edge_distance < middle_threshold else 2))
 	var vertices: Array = batch.entry.lod_vertices
-	if wanted == 0 and batch.poses.size() > 1 and vertices.size() >= 1 and int(vertices[0]) * batch.poses.size() > 96000:
+	# Keep foreground micro-voxel shrubs, boulders & trees at crisp LOD0 (never demote 2-6 foreground
+	# instances straight to blocky LOD1/LOD2!); apply sane instanced GPU budgets only on dense/midground patches.
+	var lod0_cap: int = 1250000 if edge_distance <= near_threshold else 420000
+	if wanted == 0 and batch.poses.size() > 1 and vertices.size() >= 1 and int(vertices[0]) * batch.poses.size() > lod0_cap:
 		wanted = 1
-	if wanted == 1 and vertices.size() >= 2 and int(vertices[1]) * batch.poses.size() > 210000:
+	if wanted == 1 and edge_distance > 115.0 and vertices.size() >= 2 and int(vertices[1]) * batch.poses.size() > 480000:
 		wanted = 2
 	return wanted
 
@@ -2358,10 +2467,13 @@ func _set_visible_count(batch: Dictionary, distance: float) -> void:
 		batch.visible_count = count
 
 
-func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void:
+func _set_batch_view(patch: Dictionary, key_id: String, distance: float, edge_distance: float = -1.0) -> void:
 	var batch: Dictionary = patch.batches[key_id]
+	if batch.poses.is_empty():
+		return
 	var id: String = batch.entry.id
-	var wanted := _batch_lod(batch, distance)
+	var eff_edge_dist: float = edge_distance if edge_distance >= 0.0 else distance
+	var wanted := _batch_lod(batch, eff_edge_dist)
 	if wanted == batch.lod:
 		_set_visible_count(batch, distance)
 		var cur_used: int = int(batch.get("active_lod", batch.lod))
