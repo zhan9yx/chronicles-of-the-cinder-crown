@@ -388,10 +388,24 @@ func _test_3_faction_distinct_ecology() -> void:
 			saw_gnoll_hunt = true
 		if float(deer_rec.get("herd_alert_timer", 0.0)) > 0.0 or str(deer_rec.get("guild_state_id", "")) == "herd_escape":
 			saw_deer_alert = true
+	var pred_evs_before_snare_drain: int = int(eco.get_monster_ecology_telemetry().get("predation_event_count", 0))
+	var stats_pred_before: int = int(eco.get_monster_ecology_telemetry().get("wildlife_predation_triggers", 0))
+	eco.drain_web_snare_events()
+	var telem_after_snare_drain: Dictionary = eco.get_monster_ecology_telemetry()
+	_assert(int(telem_after_snare_drain.get("predation_event_count", 0)) == pred_evs_before_snare_drain, "drain_web_snare_events() must NOT wipe pending monster predation events")
+	_assert(int(telem_after_snare_drain.get("wildlife_predation_triggers", 0)) == stats_pred_before and stats_pred_before >= 1, "drain_web_snare_events() must NOT reset monster_ecology_stats")
+
 	var pred_evs: Array[Dictionary] = eco.drain_monster_predation_events()
 	_assert(saw_gnoll_hunt, "Gnoll hunter actively enters monster_wildlife_hunt against nearby wild deer")
 	_assert(pred_evs.size() >= 1, "Monster-vs-wildlife predation event recorded (count=%d)" % pred_evs.size())
 	_assert(saw_deer_alert, "Gnoll hunt organically triggers wild deer herd alert / escape reaction")
+
+	# 3F. unbind_monster_lair() hygiene: despawn_members=true prunes web anchors; despawn_members=false clears lair bindings
+	_assert(eco.get_active_web_anchors().size() >= 1, "Spider web anchor active prior to unbind")
+	_assert(eco.unbind_monster_lair("lair_web", true), "unbind_monster_lair(lair_web, true) succeeded")
+	_assert(eco.get_active_web_anchors().is_empty(), "unbind_monster_lair(despawn_members=true) pruned spider web anchors cleanly")
+	_assert(eco.unbind_monster_lair("lair_gnoll", false), "unbind_monster_lair(lair_gnoll, false) succeeded")
+	_assert(str(gnoll_hunter.get("lair_id", "stale")) == "" and str(gnoll_hunter.get("camp_id", "stale")) == "" and str(gnoll_hunter.get("lair_role", "stale")) == "", "unbind_monster_lair(despawn_members=false) cleared lair_id, camp_id, and lair_role on surviving members")
 
 	loop.detach_and_cleanup()
 	eco.clear_actors()

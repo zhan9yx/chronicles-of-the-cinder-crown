@@ -1362,6 +1362,16 @@ var _camp_coord_accum_s: float = 0.0
 var _scratch_camp_groups: Dictionary = {}
 var _scratch_camp_payload: Dictionary = {}
 var _scratch_camp_members: Array = []
+var _scratch_lair_step_out: Dictionary = {
+	"handled": true,
+	"primitive": "idle",
+	"velocity": Vector3.ZERO,
+	"habit": "rest",
+	"alertness": 0.25,
+	"hostile_glow": false,
+	"look_target": null,
+	"is_flee_motion": false,
+}
 var _scratch_decayed_ids: Array[String] = []
 var _scratch_prey_indices: PackedInt32Array = PackedInt32Array()
 var _scratch_predator_indices: PackedInt32Array = PackedInt32Array()
@@ -1381,6 +1391,7 @@ var _scratch_guild_role_cursor: Dictionary = {}
 var _scratch_guild_stim_payload: Dictionary = {}
 var _scratch_guild_driven_ids: Dictionary = {}
 var _guild_planner_accum_s: float = 0.066
+var _spatial_scratch_dirty: bool = false
 var _web_snare_events: Array[Dictionary] = []
 var _camp_coord_stats: Dictionary = {
 	"evaluations": 0,
@@ -1831,6 +1842,7 @@ func clear_actors() -> void:
 	_scratch_guild_role_cursor.clear()
 	_scratch_guild_stim_payload.clear()
 	_scratch_guild_driven_ids.clear()
+	_spatial_scratch_dirty = false
 	_web_snare_events.clear()
 	_monster_predation_events.clear()
 	for mk: String in _monster_ecology_stats.keys():
@@ -3551,6 +3563,7 @@ func bind_monster_lair(
 		"last_decision": {},
 	}
 	_camp_runtime_meta[lair_id] = lair_state
+	_spatial_scratch_dirty = true
 
 	var spawned_ids: Array[String] = []
 	var should_spawn: bool = bool(lair_meta.get("spawn_garrison", true))
@@ -3657,16 +3670,55 @@ func attach_monster_to_lair(
 	return true
 
 
+func _prune_web_anchors_for_actor(actor_id: String) -> int:
+	var aid: String = actor_id.strip_edges()
+	if aid.is_empty() or _active_web_anchors.is_empty():
+		return 0
+	var removed: int = 0
+	for idx: int in range(_active_web_anchors.size() - 1, -1, -1):
+		var rec: Dictionary = _active_web_anchors[idx]
+		if str(rec.get("actor_id", "")) != aid:
+			continue
+		var node_v: Variant = rec.get("node", null)
+		if node_v is Node and is_instance_valid(node_v):
+			var n: Node = node_v as Node
+			if n.get_parent() != null:
+				n.get_parent().remove_child(n)
+			n.free()
+		_active_web_anchors.remove_at(idx)
+		removed += 1
+	return removed
+
+
 func unbind_monster_lair(lair_id: String, despawn_members: bool = false) -> bool:
 	var lid: String = lair_id.strip_edges()
 	if lid.is_empty() or not _camp_runtime_meta.has(lid):
 		return false
 	var lmeta: Dictionary = _camp_runtime_meta[lid] as Dictionary
+	var mids: Array = (lmeta.get("member_ids", []) as Array).duplicate()
 	if despawn_members:
-		var mids: Array = (lmeta.get("member_ids", []) as Array).duplicate()
 		for mid_v: Variant in mids:
-			despawn_camp_roster_member(str(mid_v))
+			var mid_s: String = str(mid_v)
+			_prune_web_anchors_for_actor(mid_s)
+			despawn_camp_roster_member(mid_s)
+	else:
+		for mid_v: Variant in mids:
+			var mid_s: String = str(mid_v)
+			if not _creature_index.has(mid_s):
+				continue
+			var mrec: Dictionary = _creature_index[mid_s] as Dictionary
+			mrec["lair_id"] = ""
+			mrec["camp_id"] = ""
+			mrec["lair_role"] = ""
+			mrec["camp_role"] = ""
+			var mnode: Node3D = mrec.get("node", null) as Node3D
+			if mnode != null and is_instance_valid(mnode):
+				mnode.set_meta("lair_id", "")
+				mnode.set_meta("camp_id", "")
+				mnode.set_meta("lair_role", "")
+				mnode.set_meta("camp_role", "")
 	_camp_runtime_meta.erase(lid)
+	_spatial_scratch_dirty = true
 	return true
 
 
@@ -3741,6 +3793,8 @@ func despawn_camp_roster_member(actor_id: String) -> bool:
 	_creature_index.erase(cid)
 	_creatures.erase(rec)
 	_streamed_biome_creatures.erase(cid)
+	_prune_web_anchors_for_actor(cid)
+	_spatial_scratch_dirty = true
 	var node: Variant = rec.get("node", null)
 	if node is Node and is_instance_valid(node):
 		var n: Node = node as Node
@@ -4386,7 +4440,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		_tick_monster_lair_runtime_states(dt)
 		step_collective_camp_coordination(dt, sim_state, player_pos, false)
 
-	if (guild_replan_due or (not _camp_runtime_meta.is_empty() and _scratch_prey_indices.is_empty())) and not _creatures.is_empty():
+	if (guild_replan_due or _spatial_scratch_dirty) and not _creatures.is_empty():
 		_rebuild_ecology_spatial_scratch(sim_hour, sim_is_raining_hostile)
 	_scratch_guild_driven_ids.clear()
 	_scratch_decayed_ids.clear()
@@ -5963,6 +6017,7 @@ func _spawn_creature(
 	rec["weapon_mount"] = w_mount
 	_update_creature_hp_label(rec)
 	_refresh_actor_render_caches(rec)
+	_spatial_scratch_dirty = true
 	return rec
 
 
@@ -6409,9 +6464,6 @@ func get_web_snare_events() -> Array[Dictionary]:
 func drain_web_snare_events() -> Array[Dictionary]:
 	var out: Array[Dictionary] = get_web_snare_events()
 	_web_snare_events.clear()
-	_monster_predation_events.clear()
-	for mk: String in _monster_ecology_stats.keys():
-		_monster_ecology_stats[mk] = 0
 	return out
 
 
@@ -6440,6 +6492,7 @@ func _trigger_spider_web_snare(spider_rec: Dictionary, spider_pos: Vector3, targ
 
 
 func _rebuild_ecology_spatial_scratch(_sim_hour: float, _is_raining: bool) -> void:
+	_spatial_scratch_dirty = false
 	_scratch_prey_indices.clear()
 	_scratch_predator_indices.clear()
 	_scratch_insect_indices.clear()
@@ -7177,21 +7230,49 @@ func _propagate_lair_alarm(lair_id: String, caller_id: String, threat_pos: Vecto
 		lmeta["alarm_rally_count"] = int(lmeta.get("alarm_rally_count", 0)) + 1
 		_monster_ecology_stats["alarm_rallies"] = int(_monster_ecology_stats["alarm_rallies"]) + 1
 	var notified: int = 0
-	for ally: Dictionary in _creatures:
-		if not bool(ally.get("alive", true)):
+	var member_ids: Array = lmeta.get("member_ids", []) as Array
+	for mid_v: Variant in member_ids:
+		var mid: String = str(mid_v)
+		if not _creature_index.has(mid):
 			continue
-		var a_lid: String = str(ally.get("lair_id", ally.get("camp_id", "")))
-		if a_lid != lair_id:
+		var ally: Dictionary = _creature_index[mid] as Dictionary
+		if not bool(ally.get("alive", true)):
 			continue
 		if str(ally.get("monster_ecology_state", "")) == "monster_sleep_offshift":
 			ally["woken_by_alarm"] = true
 			_monster_ecology_stats["woken_from_sleep"] = int(_monster_ecology_stats["woken_from_sleep"]) + 1
 		ally["pack_alert_timer"] = maxf(float(ally.get("pack_alert_timer", 0.0)), 10.0)
 		ally["lair_alarm_target"] = threat_pos
-		if str(ally.get("id", "")) != caller_id:
+		if mid != caller_id:
 			ally["monster_ecology_state"] = "monster_alarm_rally"
 		notified += 1
 	return notified
+
+
+func _pack_lair_step(
+	c: Dictionary,
+	c_node: Node3D,
+	eco_state: String,
+	prim: String,
+	vel: Vector3,
+	habit: String,
+	alertness: float,
+	hostile_glow: bool,
+	look_target: Variant = null,
+	is_flee: bool = false
+) -> Dictionary:
+	if str(c.get("monster_ecology_state", "")) != eco_state:
+		c["monster_ecology_state"] = eco_state
+		c_node.set_meta("monster_ecology_state", eco_state)
+	_scratch_lair_step_out["handled"] = true
+	_scratch_lair_step_out["primitive"] = prim
+	_scratch_lair_step_out["velocity"] = vel
+	_scratch_lair_step_out["habit"] = habit
+	_scratch_lair_step_out["alertness"] = alertness
+	_scratch_lair_step_out["hostile_glow"] = hostile_glow
+	_scratch_lair_step_out["look_target"] = look_target
+	_scratch_lair_step_out["is_flee_motion"] = is_flee
+	return _scratch_lair_step_out
 
 
 func _step_hostile_monster_ecology(
@@ -7242,18 +7323,7 @@ func _step_hostile_monster_ecology(
 		var is_undead_night: bool = sim_hour >= 18.5 or sim_hour < 6.5
 		if not is_undead_night and not alarm_active and dist_player > maxf(4.5, aggro_r * 0.35):
 			c["undead_emerged"] = false
-			c["monster_ecology_state"] = "undead_daytime_dormant"
-			c_node.set_meta("monster_ecology_state", "undead_daytime_dormant")
-			return {
-				"handled": true,
-				"primitive": "sleep",
-				"velocity": Vector3.ZERO,
-				"habit": "rest",
-				"alertness": 0.12,
-				"hostile_glow": false,
-				"look_target": null,
-				"is_flee_motion": false,
-			}
+			return _pack_lair_step(c, c_node, "undead_daytime_dormant", "sleep", Vector3.ZERO, "rest", 0.12, false, null, false)
 		if is_undead_night:
 			if not bool(c.get("undead_emerged", false)):
 				c["undead_emerged"] = true
@@ -7271,52 +7341,18 @@ func _step_hostile_monster_ecology(
 		if dist_camp > 6.5:
 			if str(c.get("monster_ecology_state", "")) != "monster_commander_flee":
 				_monster_ecology_stats["commander_fall_routs"] = int(_monster_ecology_stats["commander_fall_routs"]) + 1
-			c["monster_ecology_state"] = "monster_commander_flee"
-			c_node.set_meta("monster_ecology_state", "monster_commander_flee")
 			var camp_dir: Vector3 = to_camp / maxf(dist_camp, 0.001)
 			var flee_v: Vector3 = _compute_hysteresis_flee_velocity(c, cur_pos, player_pos, lair_center, roam_r, speed * 1.25, step_dt)
 			var blended: Vector3 = (flee_v.normalized() * 0.45 + camp_dir * 0.55).normalized() * speed * 1.22
-			return {
-				"handled": true,
-				"primitive": "run",
-				"velocity": blended,
-				"habit": "flee",
-				"alertness": 0.94,
-				"hostile_glow": false,
-				"look_target": lair_center,
-				"is_flee_motion": true,
-			}
-		else:
-			c["monster_ecology_state"] = "monster_camp_rally"
-			c_node.set_meta("monster_ecology_state", "monster_camp_rally")
-			return {
-				"handled": true,
-				"primitive": "monster_alarm_horn",
-				"velocity": Vector3.ZERO,
-				"habit": "pack_call",
-				"alertness": 0.92,
-				"hostile_glow": true,
-				"look_target": player_pos,
-				"is_flee_motion": false,
-			}
+			return _pack_lair_step(c, c_node, "monster_commander_flee", "run", blended, "flee", 0.94, false, lair_center, true)
+		return _pack_lair_step(c, c_node, "monster_camp_rally", "monster_alarm_horn", Vector3.ZERO, "pack_call", 0.92, true, player_pos, false)
 
 	# -------------------------------------------------------------------------
 	# 3. Active Horn / Howl Alarm Callout & Lair-Wide Rally Propagation
 	# -------------------------------------------------------------------------
 	if pack_call_active > 0.0:
 		var alarm_cue: String = str(lmeta.get("alarm_cue", "monster_alarm_horn"))
-		c["monster_ecology_state"] = "monster_alarm_rally"
-		c_node.set_meta("monster_ecology_state", "monster_alarm_rally")
-		return {
-			"handled": true,
-			"primitive": alarm_cue,
-			"velocity": Vector3.ZERO,
-			"habit": "pack_call",
-			"alertness": 0.98,
-			"hostile_glow": true,
-			"look_target": player_pos,
-			"is_flee_motion": false,
-		}
+		return _pack_lair_step(c, c_node, "monster_alarm_rally", alarm_cue, Vector3.ZERO, "pack_call", 0.98, true, player_pos, false)
 
 	if dist_player <= alert_r and lair_role == "sentry" and not alarm_active and pack_call_cd <= 0.0 and faction_id != "lizardfolk" and faction_id != "giant_spiders_insects":
 		c["pack_call_timer"] = 1.15
@@ -7324,18 +7360,7 @@ func _step_hostile_monster_ecology(
 		_propagate_lair_alarm(lair_id, cid, player_pos)
 		fresh_pack_alerts[lair_id] = cur_pos
 		var alarm_cue_s: String = str(lmeta.get("alarm_cue", "monster_alarm_horn"))
-		c["monster_ecology_state"] = "monster_alarm_rally"
-		c_node.set_meta("monster_ecology_state", "monster_alarm_rally")
-		return {
-			"handled": true,
-			"primitive": alarm_cue_s,
-			"velocity": Vector3.ZERO,
-			"habit": "pack_call",
-			"alertness": 0.98,
-			"hostile_glow": true,
-			"look_target": player_pos,
-			"is_flee_motion": false,
-		}
+		return _pack_lair_step(c, c_node, "monster_alarm_rally", alarm_cue_s, Vector3.ZERO, "pack_call", 0.98, true, player_pos, false)
 
 	# -------------------------------------------------------------------------
 	# 4. Lizardfolk: Wetland/Reed Stillness Ambush -> Explosive Ambush Burst
@@ -7345,56 +7370,22 @@ func _step_hostile_monster_ecology(
 		if dist_player <= ambush_trigger_r or alarm_active:
 			if str(c.get("monster_ecology_state", "")) == "monster_wetland_ambush":
 				_monster_ecology_stats["lizardfolk_ambush_bursts"] = int(_monster_ecology_stats["lizardfolk_ambush_bursts"]) + 1
-			c["monster_ecology_state"] = "lizardfolk_ambush_burst"
-			c_node.set_meta("monster_ecology_state", "lizardfolk_ambush_burst")
 			if not alarm_active:
 				_propagate_lair_alarm(lair_id, cid, player_pos)
 			var burst_vel: Vector3 = dir_to_player * speed * 1.42 if dist_player > atk_r else Vector3.ZERO
-			return {
-				"handled": true,
-				"primitive": "lizard_swim_ambush" if dist_player <= atk_r * 2.2 else "run",
-				"velocity": burst_vel,
-				"habit": "alert",
-				"alertness": 0.96,
-				"hostile_glow": true,
-				"look_target": player_pos,
-				"is_flee_motion": false,
-			}
-		elif lair_role in ["sentry", "patrol"]:
+			return _pack_lair_step(c, c_node, "lizardfolk_ambush_burst", "lizard_swim_ambush" if dist_player <= atk_r * 2.2 else "run", burst_vel, "alert", 0.96, true, player_pos, false)
+		elif lair_role == "sentry":
 			var water_pt: Vector3 = lmeta.get("water_edge_pos", home_pos) as Vector3
 			var to_w := Vector3(water_pt.x - cur_pos.x, 0.0, water_pt.z - cur_pos.z)
-			if lair_role == "sentry" and to_w.length() > 3.5:
-				c["monster_ecology_state"] = "monster_raid_patrol"
-				c_node.set_meta("monster_ecology_state", "monster_raid_patrol")
-				return {
-					"handled": true,
-					"primitive": "monster_raid_march",
-					"velocity": to_w.normalized() * speed * 0.62,
-					"habit": "patrol",
-					"alertness": 0.48,
-					"hostile_glow": false,
-					"look_target": water_pt,
-					"is_flee_motion": false,
-				}
-			if lair_role == "sentry":
-				c["monster_ecology_state"] = "monster_wetland_ambush"
-				c_node.set_meta("monster_ecology_state", "monster_wetland_ambush")
-				return {
-					"handled": true,
-					"primitive": "monster_ambush_crouch",
-					"velocity": Vector3.ZERO,
-					"habit": "alert",
-					"alertness": 0.56,
-					"hostile_glow": false,
-					"look_target": water_pt + Vector3(0.0, 0.0, 4.0),
-					"is_flee_motion": false,
-				}
+			if to_w.length() > 3.5:
+				return _pack_lair_step(c, c_node, "monster_raid_patrol", "monster_raid_march", to_w.normalized() * speed * 0.62, "patrol", 0.48, false, water_pt, false)
+			return _pack_lair_step(c, c_node, "monster_wetland_ambush", "monster_ambush_crouch", Vector3.ZERO, "alert", 0.56, false, water_pt + Vector3(0.0, 0.0, 4.0), false)
 
 	# -------------------------------------------------------------------------
 	# 5. Giant Spiders / Insects: Web-Tether Ambush + Venom Lunge
 	# -------------------------------------------------------------------------
 	if faction_id == "giant_spiders_insects":
-		var is_spider_unit: bool = _species_haystack(c).contains("spider") or str(c.get("family_id", "")) == "spider"
+		var is_spider_unit: bool = str(c.get("family_id", "")) == "spider"
 		if is_spider_unit and not bool(c.get("has_web_anchor", false)):
 			var web_pt: Vector3 = lmeta.get("web_hollow_pos", home_pos) as Vector3
 			_spawn_spider_web_anchor(cid, cur_pos if cur_pos.distance_to(web_pt) < 6.0 else web_pt)
@@ -7403,46 +7394,15 @@ func _step_hostile_monster_ecology(
 		if dist_player <= web_trigger_r or alarm_active:
 			if str(c.get("monster_ecology_state", "")) != "monster_venom_lunge":
 				_monster_ecology_stats["spider_venom_lunges"] = int(_monster_ecology_stats["spider_venom_lunges"]) + 1
-			c["monster_ecology_state"] = "monster_venom_lunge"
-			c_node.set_meta("monster_ecology_state", "monster_venom_lunge")
 			if is_spider_unit and dist_player > atk_r and dist_player <= web_trigger_r:
 				if _sim_clock - float(c.get("last_web_snare_clock", -99.0)) >= 3.5:
 					_trigger_spider_web_snare(c, cur_pos, player_pos, {})
 				_emit_guild_vfx_event(cid, "spider_web_ambush", "silk_shoot", cur_pos, dir_to_player, player_pos, 1.0)
-				return {
-					"handled": true,
-					"primitive": "silk_shoot",
-					"velocity": dir_to_player * speed * 0.72,
-					"habit": "alert",
-					"alertness": 0.96,
-					"hostile_glow": true,
-					"look_target": player_pos,
-					"is_flee_motion": false,
-				}
+				return _pack_lair_step(c, c_node, "monster_venom_lunge", "silk_shoot", dir_to_player * speed * 0.72, "alert", 0.96, true, player_pos, false)
 			_emit_guild_vfx_event(cid, "spider_web_ambush", "venom_sting", cur_pos, dir_to_player, player_pos, 1.0)
-			return {
-				"handled": true,
-				"primitive": "venom_sting" if dist_player <= atk_r + 1.2 else "run",
-				"velocity": dir_to_player * speed * 1.15 if dist_player > atk_r else Vector3.ZERO,
-				"habit": "alert",
-				"alertness": 0.96,
-				"hostile_glow": true,
-				"look_target": player_pos,
-				"is_flee_motion": false,
-			}
+			return _pack_lair_step(c, c_node, "monster_venom_lunge", "venom_sting" if dist_player <= atk_r + 1.2 else "run", dir_to_player * speed * 1.15 if dist_player > atk_r else Vector3.ZERO, "alert", 0.96, true, player_pos, false)
 		elif lair_role == "sentry":
-			c["monster_ecology_state"] = "monster_web_ambush"
-			c_node.set_meta("monster_ecology_state", "monster_web_ambush")
-			return {
-				"handled": true,
-				"primitive": "monster_ambush_crouch",
-				"velocity": Vector3.ZERO,
-				"habit": "alert",
-				"alertness": 0.58,
-				"hostile_glow": is_nocturnal_window,
-				"look_target": lair_center,
-				"is_flee_motion": false,
-			}
+			return _pack_lair_step(c, c_node, "monster_web_ambush", "monster_ambush_crouch", Vector3.ZERO, "alert", 0.58, is_nocturnal_window, lair_center, false)
 
 	# -------------------------------------------------------------------------
 	# 6. Orcs / Trolls / Ogres: Territorial War-Drumming / Chest-Beat Challenge -> Heavy Charge
@@ -7457,60 +7417,14 @@ func _step_hostile_monster_ecology(
 			if not alarm_active:
 				_propagate_lair_alarm(lair_id, cid, player_pos)
 			var drum_prim: String = "celebrate_beat" if (faction_id == "orcs" and str(c.get("camp_role", "")) == "drummer") else "chest_beat_roar"
-			c["monster_ecology_state"] = "monster_war_drum_challenge"
-			c_node.set_meta("monster_ecology_state", "monster_war_drum_challenge")
-			return {
-				"handled": true,
-				"primitive": drum_prim,
-				"velocity": Vector3.ZERO,
-				"habit": "pack_call",
-				"alertness": 0.96,
-				"hostile_glow": true,
-				"look_target": player_pos,
-				"is_flee_motion": false,
-			}
+			return _pack_lair_step(c, c_node, "monster_war_drum_challenge", drum_prim, Vector3.ZERO, "pack_call", 0.96, true, player_pos, false)
 		if wd_rem > 0.0:
 			var drum_prim2: String = "celebrate_beat" if (faction_id == "orcs" and str(c.get("camp_role", "")) == "drummer") else "chest_beat_roar"
-			c["monster_ecology_state"] = "monster_war_drum_challenge"
-			c_node.set_meta("monster_ecology_state", "monster_war_drum_challenge")
-			return {
-				"handled": true,
-				"primitive": drum_prim2,
-				"velocity": Vector3.ZERO,
-				"habit": "pack_call",
-				"alertness": 0.96,
-				"hostile_glow": true,
-				"look_target": player_pos,
-				"is_flee_motion": false,
-			}
-		# Troll regen crouch when hurt and not recently hit by fire
+			return _pack_lair_step(c, c_node, "monster_war_drum_challenge", drum_prim2, Vector3.ZERO, "pack_call", 0.96, true, player_pos, false)
 		if faction_id == "trolls_ogres" and str(c.get("family_id", "")) == "troll" and hp_ratio < 0.50 and (_sim_clock - float(c.get("last_fire_hit_clock", -999.0))) > 6.0:
 			c["hp"] = minf(float(c.get("max_hp", 150.0)), float(c.get("hp", 75.0)) + 6.0 * step_dt)
-			c["monster_ecology_state"] = "troll_regen_crouch"
-			c_node.set_meta("monster_ecology_state", "troll_regen_crouch")
-			return {
-				"handled": true,
-				"primitive": "troll_regen_crouch",
-				"velocity": Vector3.ZERO,
-				"habit": "rest",
-				"alertness": 0.88,
-				"hostile_glow": true,
-				"look_target": player_pos,
-				"is_flee_motion": false,
-			}
-		# Heavy territorial charge into melee!
-		c["monster_ecology_state"] = "monster_heavy_charge"
-		c_node.set_meta("monster_ecology_state", "monster_heavy_charge")
-		return {
-			"handled": true,
-			"primitive": "attack" if dist_player <= atk_r else "charge",
-			"velocity": dir_to_player * speed * 1.32 if dist_player > atk_r else Vector3.ZERO,
-			"habit": "alert",
-			"alertness": 0.96,
-			"hostile_glow": true,
-			"look_target": player_pos,
-			"is_flee_motion": false,
-		}
+			return _pack_lair_step(c, c_node, "troll_regen_crouch", "troll_regen_crouch", Vector3.ZERO, "rest", 0.88, true, player_pos, false)
+		return _pack_lair_step(c, c_node, "monster_heavy_charge", "attack" if dist_player <= atk_r else "charge", dir_to_player * speed * 1.32 if dist_player > atk_r else Vector3.ZERO, "alert", 0.96, true, player_pos, false)
 
 	# -------------------------------------------------------------------------
 	# 7. Gnolls / Predators: Monster-vs-Wildlife Territorial Hunting (Food Chain!)
@@ -7519,18 +7433,7 @@ func _step_hostile_monster_ecology(
 		var feed_rem: float = float(c.get("feed_timer_s", 0.0))
 		if feed_rem > 0.0:
 			var fp: Vector3 = c.get("feed_target_pos", cur_pos) as Vector3
-			c["monster_ecology_state"] = "feed_at_kill"
-			c_node.set_meta("monster_ecology_state", "feed_at_kill")
-			return {
-				"handled": true,
-				"primitive": "corpse_feast",
-				"velocity": Vector3.ZERO,
-				"habit": "forage",
-				"alertness": 0.45,
-				"hostile_glow": false,
-				"look_target": fp,
-				"is_flee_motion": false,
-			}
+			return _pack_lair_step(c, c_node, "feed_at_kill", "corpse_feast", Vector3.ZERO, "forage", 0.45, false, fp, false)
 		var best_prey_i: int = -1
 		var best_prey_d2: float = 36.0 * 36.0
 		for pi: int in _scratch_prey_indices:
@@ -7566,9 +7469,6 @@ func _step_hostile_monster_ecology(
 				while _monster_predation_events.size() > 64:
 					_monster_predation_events.pop_front()
 			c["hunt_target_id"] = prey_id
-			c["monster_ecology_state"] = "monster_wildlife_hunt"
-			c_node.set_meta("monster_ecology_state", "monster_wildlife_hunt")
-			# Alert wildlife herd so BotW prey stotting-flee reacts organically!
 			if d_prey <= 16.0:
 				prey_rec["herd_alert_timer"] = maxf(float(prey_rec.get("herd_alert_timer", 0.0)), 2.8)
 				prey_rec["_last_threat_pos"] = cur_pos
@@ -7576,28 +7476,10 @@ func _step_hostile_monster_ecology(
 				if atk_cd <= 0.0:
 					c["attack_cooldown"] = 1.4
 					_apply_predator_hunt_strike(c, prey_rec, prey_p)
-				return {
-					"handled": true,
-					"primitive": "attack",
-					"velocity": dir_prey * speed * 0.55,
-					"habit": "alert",
-					"alertness": 0.92,
-					"hostile_glow": true,
-					"look_target": prey_p,
-					"is_flee_motion": false,
-				}
+				return _pack_lair_step(c, c_node, "monster_wildlife_hunt", "attack", dir_prey * speed * 0.55, "alert", 0.92, true, prey_p, false)
 			var hunt_prim: String = "wolf_snarl_stalk" if d_prey > 10.0 else "run"
 			var hunt_spd: float = speed * (0.78 if d_prey > 10.0 else 1.28)
-			return {
-				"handled": true,
-				"primitive": hunt_prim,
-				"velocity": dir_prey * hunt_spd,
-				"habit": "alert",
-				"alertness": 0.88,
-				"hostile_glow": true,
-				"look_target": prey_p,
-				"is_flee_motion": false,
-			}
+			return _pack_lair_step(c, c_node, "monster_wildlife_hunt", hunt_prim, dir_prey * hunt_spd, "alert", 0.88, true, prey_p, false)
 
 	# -------------------------------------------------------------------------
 	# 8. Alarmed / Engaged Combat Rally Formation
@@ -7610,170 +7492,59 @@ func _step_hostile_monster_ecology(
 		if not alarm_active:
 			_propagate_lair_alarm(lair_id, cid, target_p)
 		if d_tgt <= atk_r:
-			c["monster_ecology_state"] = "combat_engage"
-			c_node.set_meta("monster_ecology_state", "combat_engage")
 			var strike_prim: String = "shamble_lunge" if faction_id == "undead" else "attack"
 			if atk_cd <= 0.0:
 				c["attack_cooldown"] = float(c.get("attack_interval", 1.8))
 			else:
 				strike_prim = "prowl"
-			return {
-				"handled": true,
-				"primitive": strike_prim,
-				"velocity": Vector3.ZERO,
-				"habit": "alert",
-				"alertness": 0.96,
-				"hostile_glow": true,
-				"look_target": target_p,
-				"is_flee_motion": false,
-			}
-		# Pack-swarm flanking offset for goblins/kobolds/gnolls
+			return _pack_lair_step(c, c_node, "combat_engage", strike_prim, Vector3.ZERO, "alert", 0.96, true, target_p, false)
 		var move_dir: Vector3 = dir_tgt
 		if faction_id in ["goblins", "kobolds", "gnolls"]:
 			var side_s: float = 1.0 if posmod(int(c.get("seed", 1)), 2) == 0 else -1.0
 			var lat := Vector3(-dir_tgt.z * side_s, 0.0, dir_tgt.x * side_s)
 			move_dir = (dir_tgt * 0.78 + lat * 0.42).normalized()
-		c["monster_ecology_state"] = "monster_alarm_rally" if alarm_active and dist_player > aggro_r else "pack_swarm_flank"
-		c_node.set_meta("monster_ecology_state", str(c["monster_ecology_state"]))
-		return {
-			"handled": true,
-			"primitive": "run" if d_tgt > atk_r * 1.8 else "prowl",
-			"velocity": move_dir * speed * 1.18,
-			"habit": "alert",
-			"alertness": 0.94,
-			"hostile_glow": true,
-			"look_target": target_p,
-			"is_flee_motion": false,
-		}
+		var eng_st: String = "monster_alarm_rally" if alarm_active and dist_player > aggro_r else "pack_swarm_flank"
+		return _pack_lair_step(c, c_node, eng_st, "run" if d_tgt > atk_r * 1.8 else "prowl", move_dir * speed * 1.18, "alert", 0.94, true, target_p, false)
 
 	# -------------------------------------------------------------------------
 	# 9. Calm Living Lair Garrison Schedules (Sentry / Hearth / Raid Patrol)
 	# -------------------------------------------------------------------------
 	c["war_drum_challenged"] = false
 	if faction_id == "undead":
-		# Nocturnal undead surge outward raid march!
 		var route_u: Array = c.get("patrol_route", lmeta.get("patrol_route", [])) as Array
 		var wp_u: Vector3 = _advance_lair_patrol_waypoint(c, cur_pos, route_u, lair_center, roam_r * 1.45)
 		var to_u := Vector3(wp_u.x - cur_pos.x, 0.0, wp_u.z - cur_pos.z)
 		var dir_u: Vector3 = to_u.normalized() if to_u.length_squared() > 0.04 else Vector3.FORWARD
-		c["monster_ecology_state"] = "nocturnal_undead_surge"
-		c_node.set_meta("monster_ecology_state", "nocturnal_undead_surge")
-		return {
-			"handled": true,
-			"primitive": "monster_raid_march",
-			"velocity": dir_u * speed * 0.78,
-			"habit": "patrol",
-			"alertness": 0.72,
-			"hostile_glow": true,
-			"look_target": wp_u,
-			"is_flee_motion": false,
-		}
+		return _pack_lair_step(c, c_node, "nocturnal_undead_surge", "monster_raid_march", dir_u * speed * 0.78, "patrol", 0.72, true, wp_u, false)
 
 	if lair_role == "sentry":
 		var to_post := Vector3(home_pos.x - cur_pos.x, 0.0, home_pos.z - cur_pos.z)
 		if to_post.length() > 1.6:
-			c["monster_ecology_state"] = "monster_raid_patrol"
-			c_node.set_meta("monster_ecology_state", "monster_raid_patrol")
-			return {
-				"handled": true,
-				"primitive": "monster_raid_march",
-				"velocity": to_post.normalized() * speed * 0.58,
-				"habit": "patrol",
-				"alertness": 0.52,
-				"hostile_glow": false,
-				"look_target": home_pos,
-				"is_flee_motion": false,
-			}
-		c["monster_ecology_state"] = "monster_sentry_scan"
-		c_node.set_meta("monster_ecology_state", "monster_sentry_scan")
+			return _pack_lair_step(c, c_node, "monster_raid_patrol", "monster_raid_march", to_post.normalized() * speed * 0.58, "patrol", 0.52, false, home_pos, false)
 		var outward := Vector3(home_pos.x - lair_center.x, 0.0, home_pos.z - lair_center.z)
 		var scan_look: Vector3 = home_pos + (outward.normalized() * 8.0 if outward.length_squared() > 0.1 else Vector3(0.0, 0.0, 8.0))
-		return {
-			"handled": true,
-			"primitive": "monster_sentry_scan",
-			"velocity": Vector3.ZERO,
-			"habit": "alert",
-			"alertness": 0.58,
-			"hostile_glow": false,
-			"look_target": scan_look,
-			"is_flee_motion": false,
-		}
+		return _pack_lair_step(c, c_node, "monster_sentry_scan", "monster_sentry_scan", Vector3.ZERO, "alert", 0.58, false, scan_look, false)
 
 	if lair_role == "hearth":
 		var is_offshift_sleep: bool = (sim_hour >= 22.0 or sim_hour < 5.0) and not (faction_id in ["undead", "giant_spiders_insects"])
 		if is_offshift_sleep and not bool(c.get("woken_by_alarm", false)):
-			c["monster_ecology_state"] = "monster_sleep_offshift"
-			c_node.set_meta("monster_ecology_state", "monster_sleep_offshift")
-			return {
-				"handled": true,
-				"primitive": "sleep",
-				"velocity": Vector3.ZERO,
-				"habit": "rest",
-				"alertness": 0.12,
-				"hostile_glow": false,
-				"look_target": hearth_pos,
-				"is_flee_motion": false,
-			}
+			return _pack_lair_step(c, c_node, "monster_sleep_offshift", "sleep", Vector3.ZERO, "rest", 0.12, false, hearth_pos, false)
 		var to_h := Vector3(hearth_pos.x - cur_pos.x, 0.0, hearth_pos.z - cur_pos.z)
 		if to_h.length() > 3.6:
-			c["monster_ecology_state"] = "monster_camp_idle"
-			c_node.set_meta("monster_ecology_state", "monster_camp_idle")
-			return {
-				"handled": true,
-				"primitive": "walk",
-				"velocity": to_h.normalized() * speed * 0.52,
-				"habit": "patrol",
-				"alertness": 0.28,
-				"hostile_glow": false,
-				"look_target": hearth_pos,
-				"is_flee_motion": false,
-			}
+			return _pack_lair_step(c, c_node, "monster_camp_idle", "walk", to_h.normalized() * speed * 0.52, "patrol", 0.28, false, hearth_pos, false)
 		var hearth_cycle: int = (int(_sim_clock / 5.5) + int(c.get("seed", 1))) % 3
 		if is_raining:
-			c["monster_ecology_state"] = "monster_camp_idle"
-			c_node.set_meta("monster_ecology_state", "monster_camp_idle")
-			return {
-				"handled": true,
-				"primitive": "monster_campfire_gather",
-				"velocity": Vector3.ZERO,
-				"habit": "rest",
-				"alertness": 0.26,
-				"hostile_glow": false,
-				"look_target": hearth_pos,
-				"is_flee_motion": false,
-			}
+			return _pack_lair_step(c, c_node, "monster_camp_idle", "monster_campfire_gather", Vector3.ZERO, "rest", 0.26, false, hearth_pos, false)
 		var h_state: String = "monster_campfire_feast" if hearth_cycle != 2 else "monster_camp_idle"
 		var h_prim: String = "monster_campfire_gather" if hearth_cycle != 2 else "campfire_banter"
-		c["monster_ecology_state"] = h_state
-		c_node.set_meta("monster_ecology_state", h_state)
-		return {
-			"handled": true,
-			"primitive": h_prim,
-			"velocity": Vector3.ZERO,
-			"habit": "forage" if hearth_cycle != 2 else "rest",
-			"alertness": 0.25,
-			"hostile_glow": false,
-			"look_target": hearth_pos,
-			"is_flee_motion": false,
-		}
+		return _pack_lair_step(c, c_node, h_state, h_prim, Vector3.ZERO, "forage" if hearth_cycle != 2 else "rest", 0.25, false, hearth_pos, false)
 
 	# Outward Raiding & Foraging Patrol Squad
 	var route_p: Array = c.get("patrol_route", lmeta.get("patrol_route", [])) as Array
 	var wp_p: Vector3 = _advance_lair_patrol_waypoint(c, cur_pos, route_p, lair_center, roam_r)
 	var to_wp := Vector3(wp_p.x - cur_pos.x, 0.0, wp_p.z - cur_pos.z)
 	var dir_wp: Vector3 = to_wp.normalized() if to_wp.length_squared() > 0.04 else Vector3.FORWARD
-	c["monster_ecology_state"] = "monster_raid_patrol"
-	c_node.set_meta("monster_ecology_state", "monster_raid_patrol")
-	return {
-		"handled": true,
-		"primitive": "monster_raid_march",
-		"velocity": dir_wp * speed * (0.76 if is_nocturnal_window else 0.64),
-		"habit": "patrol",
-		"alertness": 0.44,
-		"hostile_glow": false,
-		"look_target": wp_p,
-		"is_flee_motion": false,
-	}
+	return _pack_lair_step(c, c_node, "monster_raid_patrol", "monster_raid_march", dir_wp * speed * (0.76 if is_nocturnal_window else 0.64), "patrol", 0.44, false, wp_p, false)
 
 
 func _advance_lair_patrol_waypoint(

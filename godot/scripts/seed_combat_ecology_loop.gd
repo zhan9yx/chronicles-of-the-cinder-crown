@@ -1055,9 +1055,9 @@ func detach_and_cleanup() -> void:
 	_weapon_actions = WeaponCombat.new()
 	_ammunition.shutdown()
 	_ammunition.bind_inventory({})
-	for body: Area3D in _weapon_hurtboxes.values():
-		if is_instance_valid(body):
-			body.queue_free()
+	for body_v: Variant in _weapon_hurtboxes.values():
+		if is_instance_valid(body_v):
+			(body_v as Area3D).queue_free()
 	_weapon_hurtboxes.clear()
 	_creature_death_serials.clear()
 	_active_spell_projectiles.clear()
@@ -2043,12 +2043,10 @@ func _alert_squad(squad_id: String, caller_id: String) -> void:
 	sq["alert_caller_id"] = caller_id
 	_squads[squad_id] = sq
 	if _npc_ecology != null and is_instance_valid(_npc_ecology):
-		if _npc_ecology.has_method("get_bound_monster_lairs"):
-			var bl: Dictionary = _npc_ecology.call("get_bound_monster_lairs") as Dictionary
-			if bl.has(squad_id):
-				var lm: Dictionary = bl[squad_id] as Dictionary
-				if not bool(lm.get("alarm_active", false)) and _npc_ecology.has_method("_propagate_lair_alarm"):
-					_npc_ecology.call("_propagate_lair_alarm", squad_id, caller_id, _last_player_pos)
+		if _npc_ecology.has_method("get_monster_lair_state"):
+			var lm: Dictionary = _npc_ecology.call("get_monster_lair_state", squad_id) as Dictionary
+			if not lm.is_empty() and not bool(lm.get("alarm_active", false)) and _npc_ecology.has_method("_propagate_lair_alarm"):
+				_npc_ecology.call("_propagate_lair_alarm", squad_id, caller_id, _last_player_pos)
 	for mid_raw: Variant in (sq.get("member_ids", []) as Array):
 		var mid: String = str(mid_raw)
 		if _unit_state.has(mid):
