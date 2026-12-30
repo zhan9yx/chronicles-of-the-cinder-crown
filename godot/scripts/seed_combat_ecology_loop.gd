@@ -843,6 +843,8 @@ var _player_max_mana: int = 120
 var _naming_authority_tokens: int = 0
 var _naming_authority_tier: int = 0
 var _authorized_namers: Dictionary = {"player_hero": true, "npc_guild_master_aldric": true}
+var _unit_kinematics: Dictionary = {} # transient smooth vel / flee hysteresis per unit (outside F5/F9 snapshot)
+var _scratch_override_patch: Dictionary = {}
 
 var _unit_state: Dictionary = {} # creature_id -> Dictionary
 var _squads: Dictionary = {} # squad_id -> Dictionary
@@ -961,6 +963,9 @@ func attach_to_world(
 		_hud.call("register_world_pack_content", "v04_wilds_combat_loot", typed_recipes, empty_quests)
 
 	_attached = true
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_signal("web_snare_triggered"):
+		if not _npc_ecology.is_connected("web_snare_triggered", Callable(self, "_on_ecology_web_snare_triggered")):
+			_npc_ecology.connect("web_snare_triggered", Callable(self, "_on_ecology_web_snare_triggered"))
 	sync_from_ecology_runtime()
 	_sync_inventory_to_world_and_hud()
 
@@ -982,9 +987,14 @@ func bind_vfx_pool(pool: Node3D) -> void:
 
 
 func detach_and_cleanup() -> void:
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_signal("web_snare_triggered"):
+		if _npc_ecology.is_connected("web_snare_triggered", Callable(self, "_on_ecology_web_snare_triggered")):
+			_npc_ecology.disconnect("web_snare_triggered", Callable(self, "_on_ecology_web_snare_triggered"))
 	if _hud != null and is_instance_valid(_hud) and _hud.has_method("unregister_world_pack_content"):
 		_hud.call("unregister_world_pack_content", "v04_wilds_combat_loot")
 	_unit_state.clear()
+	_unit_kinematics.clear()
+	_scratch_override_patch.clear()
 	_squads.clear()
 	_campfires.clear()
 	_loot_inventory.clear()
@@ -1322,6 +1332,7 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 	var weather_id: String = str(context.get("weather", "clear")).strip_edges().to_lower()
 	var is_raining: bool = weather_id in ["rain", "storm", "ash_storm", "snow"]
 	var is_night: bool = hour_val < 5.5 or hour_val >= 21.0
+	var is_nocturnal_window: bool = hour_val < 6.0 or hour_val >= 19.0
 
 	if context.has("campfire_positions") and context["campfire_positions"] is Array:
 		var idx: int = 0
@@ -1361,9 +1372,23 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 		var next_state: String = prev_state
 		var vel: Vector3 = Vector3.ZERO
 		var cur_pos: Vector3 = _get_creature_pos(cid)
-		var facing_yaw: float = _get_creature_yaw(cid)
+		var prev_yaw: float = _get_creature_yaw(cid)
+		var desired_yaw: float = prev_yaw
+		var has_desired_yaw: bool = false
 		var alertness: float = 0.25
 		var hostile_glow: bool = false
+		var is_flee_motion: bool = false
+
+		var kin: Dictionary = _unit_kinematics.get(cid, {}) as Dictionary
+		if kin.is_empty():
+			kin = {
+				"vel": Vector3.ZERO,
+				"flee_commit_dir": Vector3.ZERO,
+				"flee_commit_s": 0.0,
+				"flee_arc_sign": 1.0 if posmod(abs(cid.hash()), 2) == 0 else -1.0,
+			}
+			_unit_kinematics[cid] = kin
+		kin["flee_commit_s"] = maxf(0.0, float(kin.get("flee_commit_s", 0.0)) - dt)
 
 		var to_player: Vector3 = player_pos - cur_pos
 		var horiz_player: Vector3 = Vector3(to_player.x, 0.0, to_player.z)
@@ -1372,6 +1397,8 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 
 		var stunned: bool = int(u.get("stun_timer_ms", 0)) > 0
 		var blinded: bool = int(u.get("blind_timer_ms", 0)) > 0
+		var web_snared: bool = str(u.get("element_status", "")) in ["web_snared", "webbed"] and int(u.get("status_timer_ms", 0)) > 0
+		var nocturnal_boost: bool = is_nocturnal_window and SeedNpcEcologyRuntime.is_nocturnal_species(crec)
 
 		if stunned:
 			next_state = "stagger"
@@ -1383,28 +1410,67 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 				var ally_res: Dictionary = _step_allied_retainer_ai(u, cur_pos, player_pos, dt_ms, companion_actions)
 				next_state = str(ally_res["state"])
 				vel = ally_res["velocity"] as Vector3
-				facing_yaw = float(ally_res["facing_yaw"])
+				desired_yaw = float(ally_res["facing_yaw"])
+				has_desired_yaw = true
 				alertness = float(ally_res["alertness"])
 			else:
 				next_state = "idle"
 				alertness = 0.45
 				if dist_player > 0.2:
-					facing_yaw = atan2(dir_to_player.x, dir_to_player.z)
+					desired_yaw = atan2(dir_to_player.x, dir_to_player.z)
+					has_desired_yaw = true
 		elif clade == "herbivore":
 			var flee_r: float = float(u["sprint_flee_radius"]) if player_sprinting else float(u["flee_radius"])
 			var alert_r: float = float(u["alert_radius"]) + (3.0 if player_sprinting else 0.0)
-			if dist_player <= flee_r:
+			var flee_commit_s: float = float(kin.get("flee_commit_s", 0.0))
+			if dist_player <= flee_r or (flee_commit_s > 0.0 and dist_player <= flee_r + SeedNpcEcologyRuntime.FLEE_HYSTERESIS_EXIT_PAD_M):
 				next_state = "stotting_flee"
+				is_flee_motion = true
 				var away: Vector3 = -dir_to_player
-				vel = away * float(u["move_speed"]) * 1.45
-				facing_yaw = atan2(away.x, away.z)
+				var commit_dir: Vector3 = kin.get("flee_commit_dir", Vector3.ZERO) as Vector3
+				var arc_sign: float = float(kin.get("flee_arc_sign", 1.0))
+				if commit_dir.length_squared() < 0.01:
+					commit_dir = away
+					kin["flee_commit_s"] = maxf(flee_commit_s, SeedNpcEcologyRuntime.FLEE_MIN_COMMIT_S)
+				else:
+					var steer_target: Vector3 = away
+					if commit_dir.dot(away) < -0.20:
+						steer_target = (commit_dir * 0.35 + Vector3(-commit_dir.z * arc_sign, 0.0, commit_dir.x * arc_sign) * 0.85).normalized()
+					var cur_a: float = atan2(commit_dir.x, commit_dir.z)
+					var tgt_a: float = atan2(steer_target.x, steer_target.z)
+					var max_curve: float = minf(1.25, SeedNpcEcologyRuntime.resolve_max_turn_rate_rad_s(crec) * 0.42)
+					var next_a: float = SeedNpcEcologyRuntime.step_bounded_yaw(cur_a, tgt_a, max_curve, dt)
+					commit_dir = Vector3(sin(next_a), 0.0, cos(next_a))
+					if dist_player <= flee_r:
+						kin["flee_commit_s"] = maxf(flee_commit_s, 0.65)
+				# Gentle lateral leash arc so fleeing herbivores never ping-pong at boundary
+				var home_p_h: Vector3 = u["home_pos"] as Vector3
+				var max_leash_h: float = maxf(float(crec.get("roam_radius", 14.0)) * 2.4, 24.0)
+				var from_h := Vector3(cur_pos.x - home_p_h.x, 0.0, cur_pos.z - home_p_h.z)
+				var dist_h: float = from_h.length()
+				if dist_h > max_leash_h * SeedNpcEcologyRuntime.LEASH_SOFT_ARC_RATIO:
+					var rad_out: Vector3 = from_h / maxf(dist_h, 0.001)
+					if commit_dir.dot(rad_out) > -0.05:
+						var tan_h := Vector3(-rad_out.z * arc_sign, 0.0, rad_out.x * arc_sign)
+						var arc_goal: Vector3 = (tan_h * 0.92 - rad_out * 0.34).normalized()
+						var ca2: float = atan2(commit_dir.x, commit_dir.z)
+						var aa2: float = atan2(arc_goal.x, arc_goal.z)
+						var na2: float = SeedNpcEcologyRuntime.step_bounded_yaw(ca2, aa2, SeedNpcEcologyRuntime.resolve_max_turn_rate_rad_s(crec) * 0.85, dt)
+						commit_dir = Vector3(sin(na2), 0.0, cos(na2))
+				kin["flee_commit_dir"] = commit_dir
+				vel = commit_dir * float(u["move_speed"]) * 1.45
+				desired_yaw = atan2(commit_dir.x, commit_dir.z)
+				has_desired_yaw = true
 				alertness = 0.92
 			elif dist_player <= alert_r:
+				kin["flee_commit_dir"] = Vector3.ZERO
 				next_state = "ear_flick_alert"
 				vel = Vector3.ZERO
-				facing_yaw = atan2(dir_to_player.x, dir_to_player.z)
+				desired_yaw = atan2(dir_to_player.x, dir_to_player.z)
+				has_desired_yaw = true
 				alertness = 0.72
 			else:
+				kin["flee_commit_dir"] = Vector3.ZERO
 				if is_raining or is_night:
 					var planner_out: Dictionary = query_creature_ecology_plan(cid, {"hour": hour_val, "weather": weather_id, "is_raining": is_raining, "threat01": 0.0})
 					next_state = str(planner_out.get("mapped_state", "seek_shelter_rain" if is_raining else "sleep_rest"))
@@ -1413,7 +1479,7 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 				vel = Vector3.ZERO
 				alertness = 0.20
 		elif clade == "apex" or clade == "construct":
-			var alert_r: float = float(u["alert_radius"])
+			var alert_r: float = float(u["alert_radius"]) * (1.20 if nocturnal_boost else 1.0)
 			var atk_r: float = float(u["attack_range"])
 			var sp: String = str(u["species_id"])
 			var is_drake: bool = sp.contains("drake") or sp.contains("dragon")
@@ -1422,10 +1488,10 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 			if engaged:
 				hostile_glow = true
 				alertness = 0.95
-				facing_yaw = atan2(dir_to_player.x, dir_to_player.z)
+				desired_yaw = atan2(dir_to_player.x, dir_to_player.z)
+				has_desired_yaw = true
 				var tele_ms: int = int(u.get("telegraph_remaining_ms", 0))
 				if blinded:
-					# Blinded apex still stands ground with dignified roar/brace, reduced speed
 					next_state = "wing_mantle" if is_drake else "territorial_roar"
 					vel = Vector3.ZERO
 				elif tele_ms > 0:
@@ -1447,11 +1513,9 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 						next_state = "wing_mantle" if is_drake else "territorial_roar"
 						vel = Vector3.ZERO
 				elif dist_player <= alert_r and dist_player > alert_r * 0.65:
-					# Territorial display zone: wing_mantle for frilldrake, territorial_roar for bear/golem
 					next_state = "wing_mantle" if is_drake else "territorial_roar"
 					vel = Vector3.ZERO
 				else:
-					# Territorial stand-ground advance into strike range
 					next_state = "wing_mantle" if (is_drake and (_sim_clock_ms / 1200) % 2 == 0) else "territorial_roar"
 					vel = dir_to_player * float(u["move_speed"]) * 0.85
 			else:
@@ -1467,7 +1531,7 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 			# Pack predators & hostiles: campfire huddle / patrol / scent-sniff -> horn/howl alert -> Rank x Role + Commander squad combat!
 			var sq_id: String = str(u.get("squad_id", ""))
 			var sq_alerted: bool = _is_squad_alerted(sq_id)
-			var alert_r: float = float(u["alert_radius"])
+			var alert_r: float = float(u["alert_radius"]) * (1.25 if nocturnal_boost else 1.0)
 			var detected: bool = dist_player <= alert_r or int(u.get("aggro_timer_ms", 0)) > 0 or sq_alerted
 
 			if detected:
@@ -1478,14 +1542,16 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 				if not sq_alerted and int(u.get("horn_cooldown_ms", 0)) <= 0:
 					next_state = "horn_howl_alert"
 					u["horn_cooldown_ms"] = 10000
-					facing_yaw = atan2(dir_to_player.x, dir_to_player.z)
+					desired_yaw = atan2(dir_to_player.x, dir_to_player.z)
+					has_desired_yaw = true
 					vel = Vector3.ZERO
 					_alert_squad(sq_id, cid)
 				else:
 					var tac: Dictionary = _step_squad_role_tactics(u, cur_pos, player_pos, fwd_xz, blinded, squad_heals)
 					next_state = str(tac["state"])
 					vel = tac["velocity"] as Vector3
-					facing_yaw = float(tac["facing_yaw"])
+					desired_yaw = float(tac["facing_yaw"])
+					has_desired_yaw = true
 			else:
 				var near_camp: Dictionary = _find_nearest_lit_campfire(cur_pos, 9.5)
 				if not near_camp.is_empty() and CAMPFIRE_SPECIES.has(str(u["species_id"])):
@@ -1497,10 +1563,10 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 					else:
 						vel = Vector3.ZERO
 					if h_fire.length() > 0.15:
-						facing_yaw = atan2(h_fire.x, h_fire.z)
+						desired_yaw = atan2(h_fire.x, h_fire.z)
+						has_desired_yaw = true
 					alertness = 0.22
 				else:
-					# Alternate scent-sniff and patrol cleanly by deterministic clock phase
 					var phase_bucket: int = ((_sim_clock_ms / 1800) + abs(cid.hash())) % 2
 					if phase_bucket == 0:
 						next_state = "sniff"
@@ -1509,14 +1575,16 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 					else:
 						next_state = "patrol"
 						var home_p: Vector3 = u["home_pos"] as Vector3
+						var pat_r_u: float = 3.5 * (1.45 if nocturnal_boost else 1.0)
 						var angle: float = float((_sim_clock_ms / 100 + abs(cid.hash())) % 360) * (PI / 180.0)
-						var target_p: Vector3 = home_p + Vector3(cos(angle) * 3.5, 0.0, sin(angle) * 3.5)
+						var target_p: Vector3 = home_p + Vector3(cos(angle) * pat_r_u, 0.0, sin(angle) * pat_r_u)
 						var to_t: Vector3 = target_p - cur_pos
 						var ht: Vector3 = Vector3(to_t.x, 0.0, to_t.z)
 						if ht.length() > 0.4:
 							var pdir: Vector3 = ht.normalized()
-							vel = pdir * float(u["move_speed"]) * 0.48
-							facing_yaw = atan2(pdir.x, pdir.z)
+							vel = pdir * float(u["move_speed"]) * (0.62 if nocturnal_boost else 0.48)
+							desired_yaw = atan2(pdir.x, pdir.z)
+							has_desired_yaw = true
 						alertness = 0.30
 
 		# Apply dignity check & state transition
@@ -1524,8 +1592,59 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 			_dignity_violations_blocked += 1
 			next_state = _dignified_fallback_state(clade, str(u["species_id"]))
 
-		var next_pos: Vector3 = cur_pos + Vector3(vel.x, 0.0, vel.z) * dt
+		# Let SeedNpcEcologyRuntime's 9-guild living-world AI own calm specialist / non-engaged
+		# wildlife when SeedWorldMain steps visuals directly, preventing override_ai_ttl_s starvation!
+		var guild_id_u: String = str(crec.get("ecology_guild", ""))
+		var is_specialist_guild: bool = guild_id_u in [
+			"fish_school_flock", "dog_companion_life", "cat_playful_stalk",
+			"spider_web_ambush", "insect_forage_swarm", "avian_flock_perch", "amphibian_chorus_ambush",
+		]
+		var combat_owned: bool = (
+			stunned
+			or blinded
+			or hostile_glow
+			or str(u.get("disposition", "")) == "allied"
+			or bool(u.get("yielded", false))
+			or next_state in [
+				"stotting_flee", "ear_flick_alert", "fire_huddle", "core_hum_idle",
+				"horn_howl_alert", "telegraph_windup", "combat_lunge", "wing_mantle", "territorial_roar",
+			]
+		)
+		var yield_to_guild_ai: bool = (
+			not combat_owned
+			and ((not manage_npc_visuals_stepping) or is_specialist_guild)
+		)
+		if yield_to_guild_ai:
+			if next_state != prev_state:
+				u["ecology_state"] = next_state
+				_record_state_history(cid, next_state)
+			crec["override_ai_ttl_s"] = 0.0
+			_unit_state[cid] = u
+			continue
+
+		if web_snared:
+			vel *= 0.35
+
+		# Smooth acceleration/deceleration velocity ramp + mass-scaled bounded angular turn rate
+		var prev_vel_u: Vector3 = kin.get("vel", Vector3.ZERO) as Vector3
+		var prev_xz_u := Vector2(prev_vel_u.x, prev_vel_u.z)
+		var des_xz_u := Vector2(vel.x, vel.z)
+		var ad_u: Vector2 = SeedNpcEcologyRuntime.resolve_accel_decel_mps2(crec)
+		var ramp_u: float = (ad_u.x * 1.65 if is_flee_motion else ad_u.x) if des_xz_u.length_squared() > prev_xz_u.length_squared() else ad_u.y
+		var smooth_xz_u: Vector2 = prev_xz_u.move_toward(des_xz_u, ramp_u * dt)
+		var smooth_vel_u := Vector3(smooth_xz_u.x, 0.0, smooth_xz_u.y)
+		kin["vel"] = smooth_vel_u
+
+		var max_turn_u: float = SeedNpcEcologyRuntime.resolve_max_turn_rate_rad_s(crec)
+		if smooth_xz_u.length_squared() > 0.02 and not has_desired_yaw:
+			desired_yaw = atan2(smooth_xz_u.x, smooth_xz_u.y)
+			has_desired_yaw = true
+		var facing_yaw: float = SeedNpcEcologyRuntime.step_bounded_yaw(prev_yaw, desired_yaw, max_turn_u, dt) if has_desired_yaw else prev_yaw
+		var yaw_rate_u: float = angle_difference(prev_yaw, facing_yaw) / maxf(dt, 1e-4)
+
+		var next_pos: Vector3 = cur_pos + smooth_vel_u * dt
 		next_pos.y = (u["home_pos"] as Vector3).y
+		var ground_spd_u: float = Vector2(next_pos.x - cur_pos.x, next_pos.z - cur_pos.z).length() / maxf(dt, 1e-4)
 
 		if next_state != prev_state:
 			u["ecology_state"] = next_state
@@ -1538,26 +1657,30 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 			})
 			ecology_state_changed.emit(cid, clade, prev_state, next_state)
 
-		var ov_res: Dictionary = _npc_ecology.call("apply_creature_state_override", cid, {
-			"emergent_state": next_state,
-			"position": next_pos,
-			"facing_yaw": facing_yaw,
-			"override_velocity": Vector3.ZERO,
-			"override_ai_ttl_s": 0.25,
-			"alertness": alertness,
-			"hostile_glow": hostile_glow,
-			"hp": float(u["hp"]),
-			"max_hp": float(u["max_hp"]),
-			"alive": bool(u["alive"]),
-			"element_status": str(u["element_status"]),
-			"status_timer": float(int(u["status_timer_ms"])) / 1000.0,
-			"stun_timer": float(int(u["stun_timer_ms"])) / 1000.0,
-			"blind_timer": float(int(u["blind_timer_ms"])) / 1000.0,
-			"commander_buff_active": bool(u["commander_buff_active"]),
-			"tactical_order": str(u["tactical_order"]),
-			"flank_angle_deg": float(u["flank_angle_deg"]),
-			"is_commander": bool(u["is_commander"]),
-		}) as Dictionary
+		_scratch_override_patch.clear()
+		_scratch_override_patch["emergent_state"] = next_state
+		_scratch_override_patch["position"] = next_pos
+		_scratch_override_patch["facing_yaw"] = facing_yaw
+		_scratch_override_patch["ground_speed_mps"] = ground_spd_u
+		_scratch_override_patch["nominal_speed_mps"] = maxf(0.5, float(u["move_speed"]) * (1.35 if is_flee_motion else 1.0))
+		_scratch_override_patch["yaw_rate_rad_s"] = yaw_rate_u
+		_scratch_override_patch["override_velocity"] = Vector3.ZERO
+		_scratch_override_patch["override_ai_ttl_s"] = 0.25
+		_scratch_override_patch["alertness"] = alertness
+		_scratch_override_patch["hostile_glow"] = hostile_glow
+		_scratch_override_patch["hp"] = float(u["hp"])
+		_scratch_override_patch["max_hp"] = float(u["max_hp"])
+		_scratch_override_patch["alive"] = bool(u["alive"])
+		_scratch_override_patch["element_status"] = str(u["element_status"])
+		_scratch_override_patch["status_timer"] = float(int(u["status_timer_ms"])) / 1000.0
+		_scratch_override_patch["stun_timer"] = float(int(u["stun_timer_ms"])) / 1000.0
+		_scratch_override_patch["blind_timer"] = float(int(u["blind_timer_ms"])) / 1000.0
+		_scratch_override_patch["commander_buff_active"] = bool(u["commander_buff_active"])
+		_scratch_override_patch["tactical_order"] = str(u["tactical_order"])
+		_scratch_override_patch["flank_angle_deg"] = float(u["flank_angle_deg"])
+		_scratch_override_patch["is_commander"] = bool(u["is_commander"])
+
+		var ov_res: Dictionary = _npc_ecology.call("apply_creature_state_override", cid, _scratch_override_patch) as Dictionary
 		u["active_primitive"] = str(ov_res.get("active_primitive", next_state))
 		_unit_state[cid] = u
 		if attack_cooldown_before == 0 and int(u["attack_cooldown_ms"]) > 0 and (next_state in ["combat_lunge", "draw_bow", "signal"]):
@@ -4478,9 +4601,20 @@ func import_snapshot_json(json_str: String) -> bool:
 	return import_snapshot(parsed as Dictionary)
 
 
+func _on_ecology_web_snare_triggered(snare_info: Dictionary) -> void:
+	var tid: String = str(snare_info.get("target_id", ""))
+	if not tid.is_empty() and _unit_state.has(tid):
+		var tu: Dictionary = _unit_state[tid] as Dictionary
+		tu["element_status"] = "web_snared"
+		var dur_ms: int = int(round(float(snare_info.get("duration_s", 3.0)) * 1000.0))
+		tu["status_timer_ms"] = maxi(int(tu.get("status_timer_ms", 0)), dur_ms)
+		_unit_state[tid] = tu
+
+
 func import_snapshot(data: Dictionary) -> bool:
 	if int(data.get("schema_version", 0)) != SCHEMA_VERSION:
 		return false
+	_unit_kinematics.clear()
 
 	_sim_clock_ms = int(data.get("sim_clock_ms", 0))
 	_combo_step = int(data.get("combo_step", 0))
