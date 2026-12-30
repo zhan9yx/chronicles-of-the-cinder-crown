@@ -1420,6 +1420,27 @@ static func settlement_road_half_width(center: Vector2, roads: Array) -> float:
 	return best_hw
 
 
+static func resolve_town_topology(site: Dictionary, town_cfg: Dictionary) -> String:
+	var biome: String = str(site.get("biome_id", town_cfg.get("biome", "wildflower_meadow")))
+	var culture: String = str(town_cfg.get("cultureId", ""))
+	var hint: String = "%s %s" % [str(town_cfg.get("fenceStyle", "")), str(town_cfg.get("agriculturalStyle", ""))]
+	return LayoutTemplateLibrary.town_topology_for_biome_culture(biome, culture, hint)
+
+
+static func plaza_shape_for_topology(topology: String) -> String:
+	match topology:
+		"alpine_bastion_crossroads":
+			return "octagonal_bastion_terrace"
+		"wetland_boardwalk_spine":
+			return "linear_boardwalk_deck"
+		"canyon_caravanserai_court":
+			return "rectilinear_caravanserai_court"
+		"volcanic_foundry_yard":
+			return "hexagonal_slag_terrace"
+		_:
+			return "organic_crossroads_green"
+
+
 static func settlement_market_square(site: Dictionary, roads: Array) -> Dictionary:
 	var site_id := str(site.get("id", ""))
 	var town_cfg: Dictionary = get_secondary_town_config(site_id)
@@ -1434,8 +1455,21 @@ static func settlement_market_square(site: Dictionary, roads: Array) -> Dictiona
 	var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
 	var axis := settlement_axis(center, roads)
 	var road_hw := settlement_road_half_width(center, roads)
-	var lateral_m := 14.5 if is_pilot else (road_hw + 14.8)
-	var local_center := Vector2(0.0, -lateral_m)
+	var topology: String = "temperate_crossroad_green" if is_pilot else resolve_town_topology(site, town_cfg)
+	var plaza_shape: String = "organic_crossroads_green" if is_pilot else plaza_shape_for_topology(topology)
+	var local_center := Vector2(0.0, -(14.5 if is_pilot else (road_hw + 14.8)))
+	if not is_pilot:
+		match topology:
+			"alpine_bastion_crossroads":
+				local_center = Vector2(0.0, -(road_hw + 14.4))
+			"wetland_boardwalk_spine":
+				local_center = Vector2(0.0, -(road_hw + 12.6))
+			"canyon_caravanserai_court":
+				local_center = Vector2(0.0, -(road_hw + 15.0))
+			"volcanic_foundry_yard":
+				local_center = Vector2(-2.2, -(road_hw + 14.8))
+			_:
+				local_center = Vector2(2.0, -(road_hw + 14.2))
 	var world_center := center + local_center.rotated(axis.angle())
 	var cobble_r := clampf(float(ms.get("cobbleRadiusM", 13.0 if is_pilot else 14.5)), 12.0, 16.0)
 	return {
@@ -1445,6 +1479,8 @@ static func settlement_market_square(site: Dictionary, roads: Array) -> Dictiona
 		"radius_m": cobble_r,
 		"axis": axis,
 		"yaw": -axis.angle(),
+		"town_topology": topology,
+		"plaza_shape": plaza_shape,
 		"well_asset_id": str(ms.get("wellAssetId", "c8_str_stepped_stone_well")),
 		"dry_shell_only": bool(ms.get("dryShellOnly", true)),
 		"stall_asset_ids": ms.get("stallAssetIds", []),
@@ -1507,32 +1543,91 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 		var sq_local: Vector2 = ms_spec.get("local_center", Vector2(0.0, -19.3)) as Vector2
 		var cobble_r: float = float(ms_spec.get("radius_m", 14.5))
 		var sq_world: Vector2 = ms_spec.get("center", center + sq_local.rotated(axis.angle())) as Vector2
+		var town_topology: String = str(ms_spec.get("town_topology", resolve_town_topology(site, town_cfg)))
+		var plaza_shape: String = str(ms_spec.get("plaza_shape", plaza_shape_for_topology(town_topology)))
+		var tpl_tag: String = variant_id if not variant_id.is_empty() else town_topology
 
 		var lots: Array[Dictionary] = []
-		# Ring 1: Architectural block-template composition diversified per selected
-		# SeedLayoutTemplateLibrary archetype (strict 0/+-90/180 deg street alignment,
-		# zero random scatter, strict scale-tier height caps!).
-		var wing_shift_x: float = 0.0
-		var south_shift_x: float = 0.0
-		if variant_arch.contains("bazaar") or variant_arch.contains("dual_street"):
-			wing_shift_x = 1.4
-		elif variant_arch.contains("cloister") or variant_arch.contains("guild_court") or variant_arch.contains("bailey"):
-			south_shift_x = 1.2
-		var building_slots: Array[Dictionary] = [
-			# North Market Square Civic Row (flush to north rim of cobblestone green)
-			{"pos": Vector2(0.0, -38.4), "yaw": 0.0, "role": "civic", "template_id": variant_id if not variant_id.is_empty() else "hamlet_green_block"},
-			{"pos": Vector2(-13.8 - wing_shift_x, -38.0), "yaw": 0.0, "role": "housing", "template_id": variant_id if not variant_id.is_empty() else "hamlet_green_block"},
-			{"pos": Vector2(13.8 + wing_shift_x, -38.0), "yaw": 0.0, "role": "housing", "template_id": variant_id if not variant_id.is_empty() else "hamlet_green_block"},
-			# West & East Market Square Flanking Arcade Wings (flush to west/east cobble edges)
-			{"pos": Vector2(-20.4 - wing_shift_x, -20.2), "yaw": -PI * 0.5, "role": "market", "template_id": variant_id if not variant_id.is_empty() else "hamlet_green_block"},
-			{"pos": Vector2(20.4 + wing_shift_x, -20.2), "yaw": PI * 0.5, "role": "trade", "template_id": variant_id if not variant_id.is_empty() else "hamlet_green_block"},
-			# South Postroad Continuous Commercial Frontage Row (exact PI alignment facing postroad)
-			{"pos": Vector2(-23.6 - south_shift_x, 14.2), "yaw": PI, "role": "watch", "template_id": variant_id if not variant_id.is_empty() else "commercial_frontage_row"},
-			{"pos": Vector2(-11.8, 14.2), "yaw": PI, "role": "trade", "template_id": variant_id if not variant_id.is_empty() else "commercial_frontage_row"},
-			{"pos": Vector2(0.0, 14.2), "yaw": PI, "role": "housing", "template_id": variant_id if not variant_id.is_empty() else "commercial_frontage_row"},
-			{"pos": Vector2(11.8, 14.2), "yaw": PI, "role": "stable", "template_id": variant_id if not variant_id.is_empty() else "commercial_frontage_row"},
-			{"pos": Vector2(23.6 + south_shift_x, 14.2), "yaw": PI, "role": "housing", "template_id": variant_id if not variant_id.is_empty() else "commercial_frontage_row"},
-		]
+		# Ring 1: Five genuinely distinct biome-authentic architectural town topologies
+		# (ZERO repeated circular ring copy-paste across alpine, wetland, canyon, volcanic & temperate towns!).
+		var building_slots: Array[Dictionary] = []
+		var farmhouse_local := Vector2(1.0, 41.0)
+		match town_topology:
+			"alpine_bastion_crossroads":
+				# Fortified stone/timber chevron bastion keep + terraced crossroads compound
+				building_slots = [
+					{"pos": Vector2(0.0, -37.8), "yaw": 0.0, "role": "civic", "template_id": tpl_tag},
+					{"pos": Vector2(-17.4, -32.2), "yaw": -0.40, "role": "watch", "template_id": tpl_tag},
+					{"pos": Vector2(17.4, -32.2), "yaw": 0.40, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(-21.2, -15.6), "yaw": -PI * 0.5, "role": "market", "template_id": tpl_tag},
+					{"pos": Vector2(21.2, -15.6), "yaw": PI * 0.5, "role": "trade", "template_id": tpl_tag},
+					{"pos": Vector2(-24.8, 14.8), "yaw": PI, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(-11.8, 14.8), "yaw": PI, "role": "trade", "template_id": tpl_tag},
+					{"pos": Vector2(11.8, 14.8), "yaw": PI, "role": "stable", "template_id": tpl_tag},
+					{"pos": Vector2(24.8, 14.8), "yaw": PI, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(0.0, 27.6), "yaw": PI, "role": "housing", "template_id": tpl_tag},
+				]
+				farmhouse_local = Vector2(16.0, 39.5)
+			"wetland_boardwalk_spine":
+				# Asymmetric waterside stilt-village clusters straddling NW/NE/SE marsh water pools & timber boardwalks
+				building_slots = [
+					{"pos": Vector2(0.0, -34.2), "yaw": 0.0, "role": "civic", "template_id": tpl_tag},
+					{"pos": Vector2(-12.2, -35.8), "yaw": 0.24, "role": "market", "template_id": tpl_tag},
+					{"pos": Vector2(12.2, -35.8), "yaw": -0.24, "role": "trade", "template_id": tpl_tag},
+					{"pos": Vector2(-27.2, -10.4), "yaw": -PI * 0.5, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(27.2, -10.4), "yaw": PI * 0.5, "role": "trade", "template_id": tpl_tag},
+					{"pos": Vector2(-26.0, 14.6), "yaw": PI, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(-14.0, 14.6), "yaw": PI, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(-1.8, 14.6), "yaw": PI, "role": "stable", "template_id": tpl_tag},
+					{"pos": Vector2(10.6, 14.6), "yaw": PI, "role": "watch", "template_id": tpl_tag},
+					{"pos": Vector2(-18.8, 29.2), "yaw": 0.0, "role": "housing", "template_id": tpl_tag},
+				]
+				farmhouse_local = Vector2(-3.5, 39.5)
+			"canyon_caravanserai_court":
+				# Tight rectilinear 3-sided sandstone caravanserai court + shaded caravan bazaar lane
+				building_slots = [
+					{"pos": Vector2(0.0, -36.0), "yaw": 0.0, "role": "civic", "template_id": tpl_tag},
+					{"pos": Vector2(-15.2, -36.0), "yaw": 0.0, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(15.2, -36.0), "yaw": 0.0, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(-19.2, -22.2), "yaw": -PI * 0.5, "role": "market", "template_id": tpl_tag},
+					{"pos": Vector2(19.2, -22.2), "yaw": PI * 0.5, "role": "trade", "template_id": tpl_tag},
+					{"pos": Vector2(-24.2, 14.0), "yaw": PI, "role": "watch", "template_id": tpl_tag},
+					{"pos": Vector2(-12.0, 14.0), "yaw": PI, "role": "trade", "template_id": tpl_tag},
+					{"pos": Vector2(12.0, 14.0), "yaw": PI, "role": "stable", "template_id": tpl_tag},
+					{"pos": Vector2(24.2, 14.0), "yaw": PI, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(0.0, 26.4), "yaw": PI, "role": "housing", "template_id": tpl_tag},
+				]
+				farmhouse_local = Vector2(15.2, 39.5)
+			"volcanic_foundry_yard":
+				# Split-level asymmetric basalt/ironwork forge compound & riveted slag yard
+				building_slots = [
+					{"pos": Vector2(-3.6, -36.8), "yaw": 0.0, "role": "civic", "template_id": tpl_tag},
+					{"pos": Vector2(-18.6, -33.6), "yaw": -0.22, "role": "trade", "template_id": tpl_tag},
+					{"pos": Vector2(12.4, -34.6), "yaw": 0.18, "role": "market", "template_id": tpl_tag},
+					{"pos": Vector2(-23.2, -18.6), "yaw": -PI * 0.5, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(18.6, -19.6), "yaw": PI * 0.5, "role": "watch", "template_id": tpl_tag},
+					{"pos": Vector2(-25.4, 14.6), "yaw": PI, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(-13.0, 15.6), "yaw": PI, "role": "trade", "template_id": tpl_tag},
+					{"pos": Vector2(1.4, 14.6), "yaw": PI, "role": "stable", "template_id": tpl_tag},
+					{"pos": Vector2(15.4, 15.6), "yaw": PI, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(26.2, 22.8), "yaw": PI + 0.34, "role": "housing", "template_id": tpl_tag},
+				]
+				farmhouse_local = Vector2(-14.0, 39.5)
+			_:
+				# Temperate organic staggered crossroads woodland hamlet
+				building_slots = [
+					{"pos": Vector2(4.4, -36.2), "yaw": -0.12, "role": "civic", "template_id": tpl_tag},
+					{"pos": Vector2(-11.6, -34.2), "yaw": 0.18, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(19.4, -32.6), "yaw": -0.22, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(-18.8, -18.2), "yaw": -PI * 0.44, "role": "market", "template_id": tpl_tag},
+					{"pos": Vector2(22.4, -16.8), "yaw": PI * 0.42, "role": "trade", "template_id": tpl_tag},
+					{"pos": Vector2(-24.2, 15.4), "yaw": PI + 0.14, "role": "watch", "template_id": tpl_tag},
+					{"pos": Vector2(-11.2, 13.8), "yaw": PI - 0.08, "role": "trade", "template_id": tpl_tag},
+					{"pos": Vector2(2.2, 18.2), "yaw": PI + 0.06, "role": "housing", "template_id": tpl_tag},
+					{"pos": Vector2(14.6, 14.2), "yaw": PI - 0.10, "role": "stable", "template_id": tpl_tag},
+					{"pos": Vector2(26.4, 17.6), "yaw": PI - 0.18, "role": "housing", "template_id": tpl_tag},
+				]
+				farmhouse_local = Vector2(-2.0, 40.5)
 		var fallback_blds: Array[String] = [
 			"c7_town_civic_well_pavilion",
 			"c7_town_housing_rowhouse_t2",
@@ -1547,50 +1642,164 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 		]
 		var town_scale_spec: Dictionary = settlement_scale_spec(town_tier_sn, biome)
 		var town_max_h: float = float(town_scale_spec.get("max_building_height_m", 12.5))
+		var arid_or_volcanic: bool = town_topology in ["volcanic_foundry_yard", "canyon_caravanserai_court"]
 		for bi: int in range(building_slots.size()):
 			var slot: Dictionary = building_slots[bi]
 			var slot_role: String = str(slot["role"])
 			var raw_entry: String = fallback_blds[bi]
+			var roster_pick: String = str(roster[bi % roster.size()]) if not roster.is_empty() else fallback_blds[bi]
 			if bi < variant_buildings.size() and bi in [0, 1, 2, 3, 4]:
 				var vcand: String = variant_buildings[bi]
 				var vh: float = asset_height_m(vcand)
-				if vh > 0.0 and vh <= town_max_h:
+				var forbidden: bool = LayoutTemplateLibrary.is_asset_forbidden_for_culture(vcand, biome, town_culture_raw)
+				var wrong_temperate_barn: bool = arid_or_volcanic and (vcand.contains("orchard") or vcand.contains("windmill") or vcand.contains("birch"))
+				if not forbidden and not wrong_temperate_barn and vh > 0.0 and vh <= town_max_h:
 					raw_entry = vcand
-				elif bi < roster.size():
-					raw_entry = str(roster[bi])
+				else:
+					raw_entry = roster_pick
 			elif bi < roster.size():
 				raw_entry = str(roster[bi])
 			elif not roster.is_empty():
-				raw_entry = str(roster[bi % roster.size()])
+				raw_entry = roster_pick
+			if LayoutTemplateLibrary.is_asset_forbidden_for_culture(raw_entry, biome, town_culture_raw):
+				raw_entry = roster_pick
 			var b_entry: String = resolve_scale_matched_building(raw_entry, slot_role, town_tier_sn, biome)
 			var lp: Vector2 = slot["pos"] as Vector2
 			var blot := _lot(b_entry, lp.x, lp.y, float(slot["yaw"]), slot_role)
 			blot["template_id"] = str(slot["template_id"])
 			blot["layout_variant_id"] = variant_id
+			blot["town_topology"] = town_topology
 			lots.append(blot)
-		# Rustic timber fence returns linking the north civic row corners to the side arcades
+		# Rustic timber/stone fence returns (skipped over Mistfen marsh water channels!)
 		var rpal: Dictionary = get_rural_biome_palette(biome)
 		var wall_link: String = str(rpal.get("fence_wall", "mc_wild_split_rail_pasture_fence"))
-		lots.append(_lot(wall_link, -20.4, -30.5, -PI * 0.5, "farm"))
-		lots.append(_lot(wall_link, 20.4, -30.5, PI * 0.5, "farm"))
+		if town_topology != "wetland_boardwalk_spine":
+			lots.append(_lot(wall_link, -20.4, -30.5, -PI * 0.5, "farm"))
+			lots.append(_lot(wall_link, 20.4, -30.5, PI * 0.5, "farm"))
 
-		# Structured Market Square / Town Commons side-plaza (all items tightly ON cobblestone apron!)
+		# Structured Market Square / Town Commons / Boardwalk / Caravanserai / Forge Yard
 		var well_id: String = str(ms_spec.get("well_asset_id", "c8_str_stepped_stone_well"))
 		var well_lot := _lot(well_id, sq_local.x, sq_local.y, 0.0, "market_well_shell")
 		well_lot["dry_shell_only"] = true
 		well_lot["market_square_center"] = sq_world
 		well_lot["market_square_radius_m"] = cobble_r
+		well_lot["town_topology"] = town_topology
 		if well_id == "c7_town_civic_well_pavilion":
 			well_lot["needs_adaptive_plinth"] = true
 		lots.append(well_lot)
 
 		var ring_r: float = 7.6 if well_id == "c7_town_civic_well_pavilion" else 5.6
 		var stall_ids: Array = ms_spec.get("stall_asset_ids", []) as Array
-		var stall_offsets: Array[Dictionary] = [
-			{"off": Vector2(-ring_r * 0.90, -ring_r * 0.42), "yaw": -0.82},
-			{"off": Vector2(0.0, -ring_r * 1.02), "yaw": 0.0},
-			{"off": Vector2(ring_r * 0.90, -ring_r * 0.42), "yaw": 0.82},
-		]
+		var stall_offsets: Array[Dictionary] = []
+		var bench_offsets: Array[Dictionary] = []
+		var lamp_offsets: Array[Vector2] = []
+		var entry_lip_y: float = minf(cobble_r - 3.6, 9.8)
+		var notice_off := Vector2(-3.6, entry_lip_y)
+		var mc_left_off := Vector2(-5.4, -6.2)
+		var mc_right_off := Vector2(5.4, -6.2)
+		match town_topology:
+			"alpine_bastion_crossroads":
+				stall_offsets = [
+					{"off": Vector2(-7.8, -5.2), "yaw": -PI * 0.35},
+					{"off": Vector2(7.8, -5.2), "yaw": PI * 0.35},
+					{"off": Vector2(0.0, -8.8), "yaw": 0.0},
+				]
+				bench_offsets = [
+					{"off": Vector2(-6.2, 4.6), "yaw": -2.25},
+					{"off": Vector2(6.2, 4.6), "yaw": 2.25},
+					{"off": Vector2(4.2, 8.2), "yaw": PI},
+				]
+				lamp_offsets = [
+					Vector2(-9.2, -9.2),
+					Vector2(9.2, -9.2),
+					Vector2(-9.2, 7.2),
+					Vector2(9.2, 7.2),
+				]
+				notice_off = Vector2(-4.4, 8.0)
+				mc_left_off = Vector2(-4.8, -7.8)
+				mc_right_off = Vector2(4.8, -7.8)
+			"wetland_boardwalk_spine":
+				stall_offsets = [
+					{"off": Vector2(-9.2, -2.4), "yaw": 0.0},
+					{"off": Vector2(0.0, -5.2), "yaw": 0.0},
+					{"off": Vector2(9.2, -2.4), "yaw": 0.0},
+				]
+				bench_offsets = [
+					{"off": Vector2(-7.4, 3.4), "yaw": PI},
+					{"off": Vector2(7.4, 3.4), "yaw": PI},
+					{"off": Vector2(3.6, 5.0), "yaw": PI},
+				]
+				lamp_offsets = [
+					Vector2(-11.4, -4.6),
+					Vector2(11.4, -4.6),
+					Vector2(-11.4, 4.4),
+					Vector2(11.4, 4.4),
+				]
+				notice_off = Vector2(-4.0, 5.0)
+				mc_left_off = Vector2(-5.2, -4.2)
+				mc_right_off = Vector2(5.2, -4.2)
+			"canyon_caravanserai_court":
+				stall_offsets = [
+					{"off": Vector2(-9.4, -5.6), "yaw": -PI * 0.5},
+					{"off": Vector2(-9.4, 2.2), "yaw": -PI * 0.5},
+					{"off": Vector2(9.4, -1.8), "yaw": PI * 0.5},
+				]
+				bench_offsets = [
+					{"off": Vector2(-4.8, -8.2), "yaw": 0.0},
+					{"off": Vector2(4.8, -8.2), "yaw": 0.0},
+					{"off": Vector2(5.4, 7.6), "yaw": PI},
+				]
+				lamp_offsets = [
+					Vector2(-11.2, -9.2),
+					Vector2(11.2, -9.2),
+					Vector2(-11.2, 8.2),
+					Vector2(11.2, 8.2),
+				]
+				notice_off = Vector2(-5.4, 7.6)
+				mc_left_off = Vector2(8.4, -7.8)
+				mc_right_off = Vector2(8.4, 5.6)
+			"volcanic_foundry_yard":
+				stall_offsets = [
+					{"off": Vector2(-8.6, -3.4), "yaw": -0.65},
+					{"off": Vector2(2.4, -8.2), "yaw": 0.15},
+					{"off": Vector2(8.8, 1.2), "yaw": 1.15},
+				]
+				bench_offsets = [
+					{"off": Vector2(-6.8, 5.2), "yaw": -2.1},
+					{"off": Vector2(5.2, 6.4), "yaw": 2.4},
+					{"off": Vector2(3.8, 9.0), "yaw": PI},
+				]
+				lamp_offsets = [
+					Vector2(-10.2, -8.2),
+					Vector2(10.0, -7.6),
+					Vector2(-9.4, 7.8),
+					Vector2(9.8, 7.4),
+				]
+				notice_off = Vector2(-4.4, 8.6)
+				mc_left_off = Vector2(-4.8, -8.0)
+				mc_right_off = Vector2(7.6, -5.6)
+			_:
+				stall_offsets = [
+					{"off": Vector2(-ring_r * 0.90, -ring_r * 0.42), "yaw": -0.82},
+					{"off": Vector2(0.0, -ring_r * 1.02), "yaw": 0.0},
+					{"off": Vector2(ring_r * 0.90, -ring_r * 0.42), "yaw": 0.82},
+				]
+				bench_offsets = [
+					{"off": Vector2(-ring_r * 0.84, ring_r * 0.56), "yaw": -2.15},
+					{"off": Vector2(ring_r * 0.84, ring_r * 0.56), "yaw": 2.15},
+					{"off": Vector2(3.6, entry_lip_y), "yaw": PI},
+				]
+				var lamp_r: float = minf(cobble_r - 2.3, 11.2)
+				lamp_offsets = [
+					Vector2(-lamp_r * 0.78, -lamp_r * 0.72),
+					Vector2(lamp_r * 0.78, -lamp_r * 0.72),
+					Vector2(-lamp_r * 0.80, lamp_r * 0.64),
+					Vector2(lamp_r * 0.80, lamp_r * 0.64),
+				]
+				notice_off = Vector2(-3.6, entry_lip_y)
+				var mc_r: float = minf(cobble_r - 2.6, ring_r + 1.8)
+				mc_left_off = Vector2(-mc_r * 0.62, -mc_r * 0.78)
+				mc_right_off = Vector2(mc_r * 0.62, -mc_r * 0.78)
 		var stall_count: int = 0
 		if not stall_ids.is_empty():
 			for si: int in range(stall_offsets.size()):
@@ -1600,12 +1809,6 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 				stall_count += 1
 
 		var bench_ids: Array = ms_spec.get("bench_asset_ids", []) as Array
-		var entry_lip_y: float = minf(cobble_r - 3.6, 9.8)
-		var bench_offsets: Array[Dictionary] = [
-			{"off": Vector2(-ring_r * 0.84, ring_r * 0.56), "yaw": -2.15},
-			{"off": Vector2(ring_r * 0.84, ring_r * 0.56), "yaw": 2.15},
-			{"off": Vector2(3.6, entry_lip_y), "yaw": PI},
-		]
 		var bench_count: int = 0
 		if not bench_ids.is_empty():
 			for bi2: int in range(bench_offsets.size()):
@@ -1615,13 +1818,6 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 				bench_count += 1
 
 		var lamp_ids: Array = ms_spec.get("lamp_asset_ids", []) as Array
-		var lamp_r: float = minf(cobble_r - 2.3, 11.2)
-		var lamp_offsets: Array[Vector2] = [
-			Vector2(-lamp_r * 0.78, -lamp_r * 0.72),
-			Vector2(lamp_r * 0.78, -lamp_r * 0.72),
-			Vector2(-lamp_r * 0.80, lamp_r * 0.64),
-			Vector2(lamp_r * 0.80, lamp_r * 0.64),
-		]
 		var lamp_count: int = 0
 		if not lamp_ids.is_empty():
 			for li: int in range(lamp_offsets.size()):
@@ -1633,20 +1829,19 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 		var notice_id: String = str(ms_spec.get("notice_board_asset_id", "c10_rdw_fourway_wood_signpost"))
 		var notice_count: int = 0
 		if not notice_id.is_empty():
-			var noff: Vector2 = sq_local + Vector2(-3.6, entry_lip_y)
+			var noff: Vector2 = sq_local + notice_off
 			lots.append(_lot(notice_id, noff.x, noff.y, 0.0, "market_notice_board"))
 			notice_count = 1
 
-		# Cozy market courtyard cargo barrels/crates/pallets + variant courtyard focal props strictly ON cobblestone apron
+		# Cozy market courtyard cargo barrels/crates/pallets + variant courtyard focal props strictly ON plaza/boardwalk
 		var usable_courtyard_props: Array[String] = []
 		for cprop_id: String in variant_courtyard_props:
 			var ch: float = asset_height_m(cprop_id)
-			if ch > 0.0 and ch <= 4.5:
+			if ch > 0.0 and ch <= 4.5 and not LayoutTemplateLibrary.is_asset_forbidden_for_culture(cprop_id, biome, town_culture_raw):
 				usable_courtyard_props.append(cprop_id)
 		if not yard_clutter.is_empty() or not usable_courtyard_props.is_empty():
-			var mc_r: float = minf(cobble_r - 2.6, ring_r + 1.8)
-			var mc_left: Vector2 = sq_local + Vector2(-mc_r * 0.62, -mc_r * 0.78)
-			var mc_right: Vector2 = sq_local + Vector2(mc_r * 0.62, -mc_r * 0.78)
+			var mc_left: Vector2 = sq_local + mc_left_off
+			var mc_right: Vector2 = sq_local + mc_right_off
 			var left_prop: String = usable_courtyard_props[0] if not usable_courtyard_props.is_empty() else str(yard_clutter[2 % yard_clutter.size()])
 			var right_prop: String = usable_courtyard_props[1] if usable_courtyard_props.size() > 1 else (str(yard_clutter[5 % yard_clutter.size()]) if not yard_clutter.is_empty() else left_prop)
 			var left_lot := _lot(left_prop, mc_left.x, mc_left.y, -0.45, "garden")
@@ -1657,7 +1852,7 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 			lots.append(left_lot)
 			lots.append(right_lot)
 
-		# Ring 2: Private cottage yard domestic clutter nestled 1.5-3.2m beside side/back walls
+		# Ring 2: Private cottage yard domestic clutter nestled beside walls (cleared of Mistfen water basins!)
 		if not yard_clutter.is_empty():
 			var yard_spots: Array[Dictionary] = [
 				{"pos": Vector2(-19.5, 22.8), "yaw": 0.15},
@@ -1670,34 +1865,52 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 				{"pos": Vector2(-28.5, -22.5), "yaw": -PI * 0.44},
 				{"pos": Vector2(28.5, -22.5), "yaw": PI * 0.44},
 			]
+			if town_topology == "wetland_boardwalk_spine":
+				yard_spots = [
+					{"pos": Vector2(-24.0, 21.8), "yaw": 0.15},
+					{"pos": Vector2(-13.5, 21.8), "yaw": -0.25},
+					{"pos": Vector2(-2.5, 21.8), "yaw": 0.10},
+					{"pos": Vector2(6.5, 21.8), "yaw": -0.18},
+					{"pos": Vector2(-7.5, -39.5), "yaw": 0.20},
+					{"pos": Vector2(7.5, -39.5), "yaw": -0.20},
+					{"pos": Vector2(-33.5, -10.5), "yaw": -PI * 0.45},
+					{"pos": Vector2(33.5, -10.5), "yaw": PI * 0.45},
+				]
 			for yi: int in range(yard_spots.size()):
 				var yid: String = str(yard_clutter[(yi + posmod(site_id.hash(), yard_clutter.size())) % yard_clutter.size()])
 				var ys: Dictionary = yard_spots[yi]
 				var yp: Vector2 = ys["pos"] as Vector2
 				lots.append(_lot(yid, yp.x, yp.y, float(ys["yaw"]), "garden"))
 
-		# Ring 3: Working agricultural transition belt directly behind cottages
-		# (continuous connected paddock rails are built via WP-MOD-3B fence_span — ZERO gappy 2m fence props!)
+		# Ring 3: Working agricultural / winter-supply transition belt behind cottages
 		var farm_entry: String = resolve_scale_matched_building(
 			str(town_cfg.get("farmhouseAssetId", "c7_town_granary_t1")), "farmhouse", &"market_town", biome
 		)
-		lots.append(_lot(farm_entry, 1.0, 41.0, PI, "farmhouse"))
-		var pump_lot := _lot("c10_frm_castiron_lever_pump_well", -6.8, 39.5, PI, "farm")
+		lots.append(_lot(farm_entry, farmhouse_local.x, farmhouse_local.y, PI, "farmhouse"))
+		var pump_lot := _lot("c10_frm_castiron_lever_pump_well", farmhouse_local.x - 7.4, farmhouse_local.y - 1.4, PI, "farm")
 		pump_lot["dry_shell_only"] = true
 		lots.append(pump_lot)
 		var trough_lot := _lot("c6_home_hay_feeding_trough", -14.5, 40.5, PI, "farm")
 		trough_lot["dry_shell_only"] = true
 		lots.append(trough_lot)
-		lots.append(_lot("c10_frm_domed_tall_haystack", -21.5, 41.5, 0.3, "farm"))
-		lots.append(_lot("c10_frm_domed_tall_haystack", 14.5, 41.0, -0.4, "farm"))
-		lots.append(_lot("mc_wild_hay_wain_roadside_cart", 9.8, 39.5, PI * 0.18, "farm"))
+		var is_alpine_winter: bool = town_topology == "alpine_bastion_crossroads" or float(site.get("elevation_m", 0.0)) >= 178.0
+		if is_alpine_winter:
+			lots.append(_lot("c10_frm_split_firewood_stack", -21.5, 41.5, 0.3, "farm"))
+			lots.append(_lot("c10_frm_split_firewood_stack", 9.5, 41.0, -0.4, "farm"))
+			lots.append(_lot("mc_wild_hay_wain_roadside_cart", -5.5, 40.5, PI * 0.18, "farm"))
+		else:
+			lots.append(_lot("c10_frm_domed_tall_haystack", -21.5, 41.5, 0.3, "farm"))
+			if town_topology != "wetland_boardwalk_spine":
+				lots.append(_lot("c10_frm_domed_tall_haystack", 14.5, 41.0, -0.4, "farm"))
+				lots.append(_lot("mc_wild_hay_wain_roadside_cart", 9.8, 39.5, PI * 0.18, "farm"))
 		if not agri_props.is_empty():
 			var ap0: String = str(agri_props[0 % agri_props.size()])
 			var ap1: String = str(agri_props[1 % agri_props.size()])
 			var ap2: String = str(agri_props[2 % agri_props.size()])
-			lots.append(_lot(ap0, -8.5, 29.5, 0.12, "farm"))
-			lots.append(_lot(ap1, 8.2, 29.5, -0.15, "farm"))
-			lots.append(_lot(ap2, 18.8, 41.0, 0.4, "farm"))
+			lots.append(_lot(ap0, -8.5, 31.5, 0.12, "farm"))
+			if town_topology != "wetland_boardwalk_spine":
+				lots.append(_lot(ap1, 8.2, 31.5, -0.15, "farm"))
+				lots.append(_lot(ap2, 18.8, 42.0, 0.4, "farm"))
 		for fi: int in range(3):
 			lots.append(_lot("c2_fauna_highland_wool_sheep", -26.0 - fi * 2.8, 35.5 + (fi % 2) * 3.8, float(fi) * 1.3, "pasture"))
 
@@ -1710,6 +1923,8 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 			"scale_spec": town_scale_spec,
 			"layout_variant_id": variant_id,
 			"layout_archetype": variant_arch,
+			"town_topology": town_topology,
+			"plaza_shape": plaza_shape,
 			"layout_tier": town_tier_str,
 			"layout_culture": str(selected_variant.get("faction_culture", town_culture_raw)),
 			"market_square_enabled": true,

@@ -340,6 +340,70 @@ static func infer_culture_for_biome(region_biome: String) -> String:
 			return "frontier_rural"
 
 
+## Maps semantic (biome, culture, belt/fence hint) to one of 5 distinct,
+## non-homogenized regional town topologies:
+##   - `alpine_bastion_crossroads` (alpine_snowpeak / highland_larch)
+##   - `wetland_boardwalk_spine` (marsh_fen / mistfen_marsh)
+##   - `volcanic_foundry_yard` (basalt_gorge / copper_uplands / volcanic_ash / foundry compounds)
+##   - `canyon_caravanserai_court` (terracotta_canyon / desert_oasis / red_mesa / steppe)
+##   - `temperate_crossroad_green` (wildflower_meadow / whispering_forest / coastal_bay)
+static func town_topology_for_biome_culture(
+	region_biome: String,
+	faction_culture: String = "",
+	hint: String = ""
+) -> String:
+	var raw_b: String = region_biome.strip_edges().to_lower()
+	var norm_b: String = normalize_region_biome(raw_b)
+	var norm_c: String = normalize_faction_culture(faction_culture) if not faction_culture.strip_edges().is_empty() else ""
+	var h: String = hint.strip_edges().to_lower()
+
+	if raw_b in ["alpine_snowpeak", "highland_larch", "alpine_highland", "snow_divide", "white_horn_range"] or norm_b == "alpine_highland":
+		return "alpine_bastion_crossroads"
+	if raw_b in ["marsh_fen", "mistfen_marsh", "mist_marsh"] or norm_b == "mistfen_marsh":
+		return "wetland_boardwalk_spine"
+	if raw_b in ["basalt_gorge", "copper_uplands", "volcanic_ash", "volcanic_forge", "subterranean_delve"] or norm_b in ["volcanic_forge", "subterranean_delve"]:
+		return "volcanic_foundry_yard"
+	if norm_c == "volcanic_foundry" and (h.contains("iron_estate") or h.contains("copper_uplands") or h.contains("volcanic") or h.contains("foundry")):
+		return "volcanic_foundry_yard"
+	if raw_b in ["terracotta_canyon", "desert_oasis", "red_mesa", "highland_steppe", "sunstone_steppe", "arid_desert"] or norm_b == "sunstone_steppe":
+		return "canyon_caravanserai_court"
+	return "temperate_crossroad_green"
+
+
+## Blocks bright white-marble / gold Dawncrest-Morningstar astronomical armillary
+## observatories and cathedral rotundas from spawning in volcanic, foundry,
+## canyon, alpine, marsh, or frontier regional towns.
+static func is_asset_forbidden_for_culture(
+	asset_id: String,
+	region_biome: String,
+	faction_culture: String = ""
+) -> bool:
+	var aid: String = asset_id.strip_edges().to_lower()
+	if aid.is_empty():
+		return false
+	var norm_c: String = normalize_faction_culture(faction_culture) if not faction_culture.strip_edges().is_empty() else ""
+	var norm_b: String = normalize_region_biome(region_biome)
+	var is_dawncrest_observatory_or_marble: bool = (
+		aid == "mc_imperial_library_observatory"
+		or aid == "c3_as_bld_alabaster_zenith_observatory"
+		or aid == "c4_as_bld_celestial_sundial_scriptorium"
+		or aid == "c3_ms_bld_abbey_meadery_cloister"
+		or aid == "c4_cw_bld_grand_brass_orrery_rotunda"
+		or aid == "c1_civic_astral_orrery_alchemical_spire"
+		or aid == "c3_sk_bld_golden_horn_council_pavilion"
+		or aid == "mc_cathedral_rotunda_sanctum"
+		or aid.begins_with("c9_cap_dc_")
+		or aid.begins_with("c1_civic_morningstar_")
+		or (aid.contains("armillary") or aid.contains("orrery"))
+	)
+	if is_dawncrest_observatory_or_marble:
+		if norm_c in ["volcanic_foundry", "alpine_warden", "sylvan_conclave", "frontier_rural", "maritime_guild"]:
+			return true
+		if norm_b in ["volcanic_forge", "alpine_highland", "mistfen_marsh", "subterranean_delve", "sunstone_steppe"]:
+			return true
+	return false
+
+
 ## Computes the world Y rotation (radians) so a template's `gate_opening_local_xz`
 ## opens cleanly toward `target_outward_dir_xz` (e.g. from settlement center toward
 ## the approaching postroad or footpath).
@@ -458,7 +522,13 @@ static func select_settlement_variant(
 			tier_culture.append(tpl)
 
 	var excluded: Dictionary = _exclude_set(exclude_ids)
+	# When a caller specifies an explicit faction_culture (e.g. volcanic_foundry on
+	# terracotta_canyon), preserve cultural identity before falling back to an
+	# unrelated culture's biome pool (prevents Dawncrest marble observatories in
+	# Ironvein volcanic/copper foundry towns!).
 	var pools: Array[Array] = [exact_primary, exact_compat, tier_biome, tier_culture, tier_only, _settlement_list]
+	if not norm_culture.is_empty():
+		pools = [exact_primary, exact_compat, tier_culture, tier_biome, tier_only, _settlement_list]
 	var chosen_pool: Array[Dictionary] = []
 	if not excluded.is_empty():
 		for p_arr: Array in pools:
@@ -801,6 +871,7 @@ static func instantiate_layout_spec(
 		"faction_id": str(tpl.get("faction_id", "")),
 		"faction_culture": str(tpl.get("faction_culture", "")),
 		"layout_archetype": str(tpl.get("layout_archetype", tpl.get("variant_archetype", ""))),
+		"plaza_topology": str(tpl.get("plaza_topology", town_topology_for_biome_culture(str(tpl.get("primary_biome", "")), str(tpl.get("faction_culture", ""))))),
 		"max_height_m": max_height_m,
 		"max_stories": max_stories,
 		"origin": origin,

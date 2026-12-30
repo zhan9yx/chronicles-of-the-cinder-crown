@@ -77,6 +77,8 @@ const REGIONAL_PLINTH_EMBED_M: float = 0.55
 const REGIONAL_STAIR_RISER_M: float = 0.1875
 const REGIONAL_STAIR_TREAD_M: float = 0.375
 const REGIONAL_STAIR_MAX_RISERS: int = 16
+const ALPINE_SNOWLINE_M: float = 178.0
+const TOWN_ENCLOSURE_RADIUS_M: float = 48.0
 const MARKET_SQUARE_ROLES: Array[String] = [
 	"market_well_shell",
 	"market_stall",
@@ -461,6 +463,8 @@ func _release_node_resources_recursive(root_node: Node) -> void:
 		var cur: Node = stack.pop_back() as Node
 		if cur == null or not is_instance_valid(cur):
 			continue
+		if cur.has_meta("water_material"):
+			cur.remove_meta("water_material")
 		if cur is MultiMeshInstance3D:
 			var mmi: MultiMeshInstance3D = cur as MultiMeshInstance3D
 			if mmi.multimesh != null:
@@ -478,6 +482,35 @@ func _release_node_resources_recursive(root_node: Node) -> void:
 			(cur as Decal).texture_albedo = null
 		for ch: Node in cur.get_children():
 			stack.append(ch)
+
+
+static func _is_above_alpine_snowline(y_m: float, biome_id: String = "") -> bool:
+	if not is_finite(y_m):
+		return false
+	return y_m >= ALPINE_SNOWLINE_M or (biome_id == "alpine_snowpeak" and y_m >= 170.0)
+
+
+static func _town_enclosure_radius_m(_site: Dictionary) -> float:
+	return TOWN_ENCLOSURE_RADIUS_M
+
+
+static func _point_in_wetland_pools(pt: Vector2, pools: Array, pad_m: float = 0.0) -> bool:
+	for p_v: Variant in pools:
+		if not (p_v is Dictionary):
+			continue
+		var pd: Dictionary = p_v as Dictionary
+		var ctr: Vector2 = pd.get("center", Vector2.INF) as Vector2
+		if not ctr.is_finite():
+			continue
+		var rx: float = maxf(float(pd.get("rx", 6.0)) + pad_m, 0.5)
+		var rz: float = maxf(float(pd.get("rz", 5.0)) + pad_m, 0.5)
+		var ang: float = float(pd.get("angle", 0.0))
+		var loc: Vector2 = (pt - ctr).rotated(-ang)
+		var nx: float = loc.x / rx
+		var nz: float = loc.y / rz
+		if nx * nx + nz * nz <= 1.0:
+			return true
+	return false
 
 
 func _teardown_group_fence_nodes(group: Dictionary) -> void:
@@ -939,11 +972,30 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 	if site.id == "town_caravan_crossing":
 		_expand_trade_frontage(site, lots)
 	if site.kind == "town":
+		var is_pilot_town: bool = bool(town_cfg.get("pilotPreserveLegacyLots", false))
+		var town_topology: String = "temperate_crossroad_green" if is_pilot_town else str(plan.get("town_topology", Plan.resolve_town_topology(site, town_cfg)))
+		var plaza_shape: String = "organic_crossroads_green" if is_pilot_town else str(plan.get("plaza_shape", Plan.plaza_shape_for_topology(town_topology)))
+		if town_topology == "wetland_boardwalk_spine":
+			lots.append({
+				"entry": "",
+				"town_wetland_water": true,
+				"site": site,
+				"town_config": town_cfg,
+				"town_topology": town_topology,
+				"plaza_shape": plaza_shape,
+				"point": Vector2(site.x, site.z),
+				"market_square_center": plan.get("market_square_center", Vector2.INF),
+				"market_square_radius_m": float(plan.get("market_square_radius_m", 0.0)),
+				"yaw": 0.0,
+				"role": "town_wetland_water",
+			})
 		lots.append({
 			"entry": "",
 			"town_entrance": true,
 			"site": site,
 			"town_config": town_cfg,
+			"town_topology": town_topology,
+			"plaza_shape": plaza_shape,
 			"point": Vector2(site.x, site.z),
 			"yaw": 0.0,
 			"role": "town_entrance",
@@ -954,6 +1006,8 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 				"town_market_square": true,
 				"site": site,
 				"town_config": town_cfg,
+				"town_topology": town_topology,
+				"plaza_shape": plaza_shape,
 				"point": plan.get("market_square_center", Vector2(site.x, site.z)),
 				"radius_m": float(plan.get("market_square_radius_m", 15.0)),
 				"yaw": float(plan.get("market_square_yaw", 0.0)),
@@ -965,6 +1019,8 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 			"town_perimeter_fences": true,
 			"site": site,
 			"town_config": town_cfg,
+			"town_topology": town_topology,
+			"plaza_shape": plaza_shape,
 			"point": Vector2(site.x, site.z),
 			"market_square_center": plan.get("market_square_center", Vector2.INF),
 			"market_square_radius_m": float(plan.get("market_square_radius_m", 0.0)),
@@ -976,6 +1032,8 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 			"town_door_footpaths": true,
 			"site": site,
 			"town_config": town_cfg,
+			"town_topology": town_topology,
+			"plaza_shape": plaza_shape,
 			"point": Vector2(site.x, site.z),
 			"market_square_enabled": bool(plan.get("market_square_enabled", false)),
 			"market_square_center": plan.get("market_square_center", Vector2.INF),
@@ -988,6 +1046,8 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 			"town_cottage_yards": true,
 			"site": site,
 			"town_config": town_cfg,
+			"town_topology": town_topology,
+			"plaza_shape": plaza_shape,
 			"point": Vector2(site.x, site.z),
 			"market_square_enabled": bool(plan.get("market_square_enabled", false)),
 			"market_square_center": plan.get("market_square_center", Vector2.INF),
@@ -1000,6 +1060,8 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 			"town_agricultural_belt": true,
 			"site": site,
 			"town_config": town_cfg,
+			"town_topology": town_topology,
+			"plaza_shape": plaza_shape,
 			"point": Vector2(site.x, site.z),
 			"market_square_enabled": bool(plan.get("market_square_enabled", false)),
 			"market_square_center": plan.get("market_square_center", Vector2.INF),
@@ -1012,6 +1074,8 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 			"town_backdrop_foliage": true,
 			"site": site,
 			"town_config": town_cfg,
+			"town_topology": town_topology,
+			"plaza_shape": plaza_shape,
 			"point": Vector2(site.x, site.z),
 			"market_square_enabled": bool(plan.get("market_square_enabled", false)),
 			"market_square_center": plan.get("market_square_center", Vector2.INF),
@@ -1024,6 +1088,8 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 			"town_road_verge_clusters": true,
 			"site": site,
 			"town_config": town_cfg,
+			"town_topology": town_topology,
+			"plaza_shape": plaza_shape,
 			"point": Vector2(site.x, site.z),
 			"market_square_enabled": bool(plan.get("market_square_enabled", false)),
 			"market_square_center": plan.get("market_square_center", Vector2.INF),
@@ -1037,6 +1103,8 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 				"settlement_terrace_ground": true,
 				"settlement_id": str(site.id),
 				"site": site,
+				"town_topology": town_topology,
+				"plaza_shape": plaza_shape,
 				"point": Vector2(site.x, site.z),
 				"biome_id": str(site.get("biome_id", town_cfg.get("biome", "wildflower_meadow"))),
 				"yaw": 0.0,
@@ -1135,6 +1203,8 @@ func pump(allow_blocking: bool = true) -> void:
 		var finished: bool
 		if job.get("masterplan", false):
 			finished = _mount_capital_masterplan(job, group, allow_blocking, started + 1500)
+		elif job.get("town_wetland_water", false):
+			finished = _build_town_wetland_water(job, group, sample_ground)
 		elif job.get("town_entrance", false):
 			finished = _build_town_entrance_threshold(job, group, sample_ground)
 		elif job.get("town_market_square", false):
@@ -1198,6 +1268,10 @@ func _new_group(key: String, kind: String, center: Vector2, radius: float, lots:
 		"town_verge_clusters": 0, "town_verge_clusters_per_100m": 0.0,
 		"town_verge_wall_hedge_ratio": 0.0, "town_verge_multimesh_batches": 0,
 		"terrace_ground_bands": 0, "terrace_ground_mounted": false,
+		"town_topology": "", "plaza_shape": "",
+		"wetland_water_bodies": 0, "wetland_water_pools": [], "wetland_boardwalk_mounted": false,
+		"frost_paved": false, "town_summer_crop_beds": 0,
+		"town_gate_wing_anchors": [], "detached_gates": 0,
 		"layout_variant_id": "", "layout_archetype": "", "scale_tier": "",
 		"faction_culture": "", "enclosure_anchored": false, "gate_road_connected": false,
 		"gate_opening_world_xz": null, "enclosure_world_xz": [],
@@ -1787,7 +1861,7 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 				_town_precinct_dirty = true
 				_teardown_group_fence_nodes(rec)
 				for ejob: Dictionary in rec.jobs:
-					if ejob.get("town_entrance", false) or ejob.get("town_market_square", false) or ejob.get("town_perimeter_fences", false) \
+					if ejob.get("town_wetland_water", false) or ejob.get("town_entrance", false) or ejob.get("town_market_square", false) or ejob.get("town_perimeter_fences", false) \
 							or ejob.get("town_door_footpaths", false) or ejob.get("town_cottage_yards", false) \
 							or ejob.get("town_agricultural_belt", false) or ejob.get("town_backdrop_foliage", false) \
 							or ejob.get("town_road_verge_clusters", false) or ejob.get("settlement_terrace_ground", false):
@@ -1813,6 +1887,13 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 				rec["town_verge_multimesh_batches"] = 0
 				rec["terrace_ground_bands"] = 0
 				rec["terrace_ground_mounted"] = false
+				rec["wetland_water_bodies"] = 0
+				rec["wetland_water_pools"] = []
+				rec["wetland_boardwalk_mounted"] = false
+				rec["frost_paved"] = false
+				rec["town_summer_crop_beds"] = 0
+				rec["town_gate_wing_anchors"] = []
+				rec["detached_gates"] = 0
 			elif rec.kind in ["village", "post_station", "camp", "solo_outpost_shrine", "hamlet", "market_town", "fortified_town", "capital_district", "monster_lair"]:
 				for pjob: Dictionary in rec.jobs:
 					if pjob.get("town_road_verge_clusters", false) or pjob.get("settlement_terrace_ground", false) \
@@ -3896,21 +3977,66 @@ static func build_regional_plinth(
 		Vector2(V2_KIT_ASHLAR, V2_KIT_CURB_STONE)
 	)
 
-	# 4. Four corner rusticated masonry quoins for crisp silhouette grounding
-	var q_sz: float = clampf(minf(sx, sz) * 0.09, 0.24, 0.44)
-	for qx_s: float in [-1.0, 1.0]:
-		for qz_s: float in [-1.0, 1.0]:
-			var qx: float = min_x if qx_s < 0.0 else max_x
-			var qz: float = min_z if qz_s < 0.0 else max_z
+	# 4. Four corner rusticated masonry quoins (or soaked timber stilt pilings + ledger beams for marsh_fen!)
+	var is_marsh_stilt: bool = (biome_id == "marsh_fen")
+	if is_marsh_stilt:
+		var col_pile := Color("3b2c1e")
+		var col_pile_top := Color("59422d")
+		var col_sill := Color("6c5035")
+		var col_sill_top := Color("826243")
+		var kit_stilt := Vector2(V2_KIT_STAIR_TREAD, V2_KIT_ASHLAR)
+		var pile_hw: float = 0.24
+		# Heavy soaked timber perimeter pilings every ~2.2m hugging all 4 facades
+		var nx_piles: int = maxi(2, int(round(sx / 2.2)) + 1)
+		var nz_piles: int = maxi(2, int(round(sz / 2.2)) + 1)
+		for ix: int in range(nx_piles):
+			var px: float = lerpf(min_x - 0.08, max_x + 0.08, float(ix) / float(nx_piles - 1))
+			for pz_edge: float in [min_z - 0.08, max_z + 0.08]:
+				_v2_push_aabb_local(
+					acc,
+					Vector3(px - pile_hw, bottom_y - 0.15, pz_edge - pile_hw),
+					Vector3(px + pile_hw, top_y + 0.04, pz_edge + pile_hw),
+					col_pile, col_pile_top, kit_stilt, kit_stilt
+				)
+		for iz: int in range(1, nz_piles - 1):
+			var pz: float = lerpf(min_z - 0.08, max_z + 0.08, float(iz) / float(nz_piles - 1))
+			for px_edge: float in [min_x - 0.08, max_x + 0.08]:
+				_v2_push_aabb_local(
+					acc,
+					Vector3(px_edge - pile_hw, bottom_y - 0.15, pz - pile_hw),
+					Vector3(px_edge + pile_hw, top_y + 0.04, pz + pile_hw),
+					col_pile, col_pile_top, kit_stilt, kit_stilt
+				)
+		# Projecting horizontal timber sill ledger beams & mid-height cross-bracing tie beams
+		_v2_push_aabb_local(
+			acc,
+			Vector3(min_x - 0.22, top_y - 0.24, min_z - 0.22),
+			Vector3(max_x + 0.22, top_y + 0.03, max_z + 0.22),
+			col_sill, col_sill_top, kit_stilt, kit_stilt
+		)
+		var mid_brace_y: float = lerpf(bottom_y + 0.25, top_y - 0.28, 0.55)
+		if top_y - bottom_y >= 0.72:
 			_v2_push_aabb_local(
 				acc,
-				Vector3(qx - q_sz * 0.5, bottom_y, qz - q_sz * 0.5),
-				Vector3(qx + q_sz * 0.5, top_y + 0.02, qz + q_sz * 0.5),
-				col_cap.darkened(0.10),
-				col_cap.lightened(0.04),
-				kit_ashlar,
-				kit_ashlar
+				Vector3(min_x - 0.16, mid_brace_y - 0.10, min_z - 0.16),
+				Vector3(max_x + 0.16, mid_brace_y + 0.10, max_z + 0.16),
+				col_pile_top, col_sill, kit_stilt, kit_stilt
 			)
+	else:
+		var q_sz: float = clampf(minf(sx, sz) * 0.09, 0.24, 0.44)
+		for qx_s: float in [-1.0, 1.0]:
+			for qz_s: float in [-1.0, 1.0]:
+				var qx: float = min_x if qx_s < 0.0 else max_x
+				var qz: float = min_z if qz_s < 0.0 else max_z
+				_v2_push_aabb_local(
+					acc,
+					Vector3(qx - q_sz * 0.5, bottom_y, qz - q_sz * 0.5),
+					Vector3(qx + q_sz * 0.5, top_y + 0.02, qz + q_sz * 0.5),
+					col_cap.darkened(0.10),
+					col_cap.lightened(0.04),
+					kit_ashlar,
+					kit_ashlar
+				)
 
 	# 5. Automatic doorway entrance porch stairs descending from floor_y down to front_y (+Z face)
 	var stair_drop: float = floor_y - front_y
@@ -3987,6 +4113,7 @@ static func build_regional_plinth(
 	plinth_root.set_meta("floor_y", floor_y)
 	plinth_root.set_meta("stair_riser_count", riser_count)
 	plinth_root.set_meta("biome_id", biome_id)
+	plinth_root.set_meta("stilt_supported", is_marsh_stilt)
 	plinth_root.set_meta("material_layout_version", 2)
 	plinth_root.set_meta("has_v2_surface_channels", true)
 
@@ -4458,6 +4585,13 @@ func _refresh_town_infra_summary(group: Dictionary) -> void:
 		"town_verge_multimesh_batches": int(group.get("town_verge_multimesh_batches", 0)),
 		"terrace_ground_bands": int(group.get("terrace_ground_bands", 0)),
 		"terrace_ground_mounted": bool(group.get("terrace_ground_mounted", false)),
+		"town_topology": str(group.get("town_topology", "")),
+		"plaza_shape": str(group.get("plaza_shape", "")),
+		"wetland_water_bodies": int(group.get("wetland_water_bodies", 0)),
+		"wetland_boardwalk_mounted": bool(group.get("wetland_boardwalk_mounted", false)),
+		"frost_paved": bool(group.get("frost_paved", false)),
+		"town_summer_crop_beds": int(group.get("town_summer_crop_beds", 0)),
+		"detached_gates": int(group.get("detached_gates", 0)),
 		"town_plinths": int(group.get("adaptive_plinths", 0)),
 		"buildings": int(group.get("buildings", 0)),
 		"dry_shell_only": true,
@@ -4573,24 +4707,26 @@ func _find_road_frame_at_distance(center: Vector2, dir_hint: Vector2, target_dis
 	return {"point": best_pt, "outward": best_tan, "half_w": best_half_w}
 
 
-## Builds sculpted multi-voxel overhead Cultural Town Gates / Entry Archways aligned
-## strictly perpendicular to every incoming postroad tangent:
-## - Twin grounded stone-plinth gate piers seated >= 0.65m into terrain, spaced strictly
-##   outside the carriageway (clear_width >= road_w + 1.6m),
-## - Overhead arched stone/timber lintel + cultural gable/battlement canopy with
-##   clear_height >= 5.1m (>= 4.8m requirement, ZERO carriageway collider block!),
-## - Cultural heraldic crest plaque + twin hanging warm lanterns + stepped wing walls,
-## - Single combined vertex-colored ArrayMesh per gate (1 draw call!) with metadata.
-func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
+## Mounts real stepped shallow marsh water lagoons / reed-lined pools inside
+## wetland towns (`wetland_boardwalk_spine`, e.g. `town_mistfen`) using ONLY the
+## canonical single-spine `SeedWaterDomainRenderer.mount_body()` + `marsh_fen_pool`
+## profile (ZERO custom water shaders, ZERO `FOG =`, ZERO leaked material RIDs).
+func _build_town_wetland_water(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
 	if is_instance_valid(job.get("node", null)):
 		return true
 	var site: Dictionary = job.get("site", {}) as Dictionary
 	var site_id: String = str(site.get("id", group.root.name))
 	var town_cfg: Dictionary = job.get("town_config", _secondary_towns_cfg.get(site_id, {})) as Dictionary
-	var culture_id: String = str(town_cfg.get("cultureId", ModularSpanAssembler.normalize_culture_id(str(site.get("biome_id", site_id)))))
-	var gate_style: String = str(town_cfg.get("gateStyle", "steppe_timber"))
-	var fence_style_cfg: String = str(town_cfg.get("fenceStyle", "timber_split_rail"))
-	var pal: Dictionary = town_cfg.get("gatePalette", {}) as Dictionary
+	var town_topology: String = str(job.get("town_topology", Plan.resolve_town_topology(site, town_cfg)))
+	var plaza_shape: String = str(job.get("plaza_shape", Plan.plaza_shape_for_topology(town_topology)))
+	group["town_topology"] = town_topology
+	group["plaza_shape"] = plaza_shape
+
+	if town_topology != "wetland_boardwalk_spine":
+		group["wetland_water_bodies"] = 0
+		group["wetland_water_pools"] = []
+		_refresh_town_infra_summary(group)
+		return true
 
 	var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
 	var axis: Vector2 = Plan.settlement_axis(center, _sections)
@@ -4598,8 +4734,355 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 		axis = Vector2.RIGHT
 	else:
 		axis = axis.normalized()
+	var axis_ang: float = axis.angle()
 
-	var gate_specs: Array[Dictionary] = _discover_town_road_entries(center, axis, 48.0)
+	# Collect mounted building circles so every marsh lagoon stays strictly clear of foundations
+	var bld_checks: Array[Dictionary] = []
+	for bjob: Dictionary in (group.get("jobs", []) as Array):
+		if str(bjob.get("role", "")) in BUILDINGS and bjob.get("point", null) is Vector2:
+			bld_checks.append({
+				"pos": bjob["point"] as Vector2,
+				"r": maxf(_half_bounds(str(bjob.get("entry", ""))).length(), 4.6),
+			})
+
+	# Three prominent organic marsh lagoons carved cleanly into wetland_boardwalk_spine's
+	# open NW, NE, and SE pockets, paired with projecting wooden dock piers from the boardwalk!
+	var pool_specs: Array[Dictionary] = [
+		{
+			"id": "nw_fen_lagoon",
+			"local": Vector2(-21.8, -24.2),
+			"rx": 6.9,
+			"rz": 5.2,
+			"phase": 0.4,
+			"dock_from_local": Vector2(-13.2, -20.4),
+			"dock_to_local": Vector2(-20.8, -23.4),
+		},
+		{
+			"id": "ne_dock_pool",
+			"local": Vector2(21.8, -24.2),
+			"rx": 6.9,
+			"rz": 5.2,
+			"phase": 2.1,
+			"dock_from_local": Vector2(13.2, -20.4),
+			"dock_to_local": Vector2(20.8, -23.4),
+		},
+		{
+			"id": "se_marsh_backwater",
+			"local": Vector2(22.8, 25.0),
+			"rx": 8.0,
+			"rz": 6.2,
+			"phase": 4.0,
+			"dock_from_local": Vector2(13.8, 20.6),
+			"dock_to_local": Vector2(21.8, 24.4),
+		},
+	]
+
+	const POLY_VERTS: int = 16
+	var prepared_pools: Array[Dictionary] = []
+	for p_idx: int in range(pool_specs.size()):
+		var spec: Dictionary = pool_specs[p_idx]
+		var loc_c: Vector2 = spec["local"] as Vector2
+		var w_ctr: Vector2 = center + loc_c.rotated(axis_ang)
+		var rx_base: float = float(spec["rx"])
+		var rz_base: float = float(spec["rz"])
+		var ph: float = float(spec["phase"])
+
+		var g_ctr: Dictionary = sample_ground.call(w_ctr.x, w_ctr.y)
+		if bool(g_ctr.get("pending", false)):
+			return false
+		var ctr_y: float = float(g_ctr.get("height_m", NAN))
+		if not is_finite(ctr_y):
+			continue
+
+		var poly := PackedVector2Array()
+		var rim_outer := PackedVector2Array()
+		var rim_heights := PackedFloat32Array()
+		var outer_heights := PackedFloat32Array()
+		var h_min: float = ctr_y
+		var h_max: float = ctr_y
+		var max_eff_rx: float = 0.0
+		var max_eff_rz: float = 0.0
+		var valid_poly: bool = true
+
+		for vi: int in range(POLY_VERTS):
+			var ang: float = float(vi) * (TAU / float(POLY_VERTS))
+			var lobe: float = 1.0 + 0.13 * sin(ang * 3.0 + ph) + 0.07 * cos(ang * 5.0 - ph * 0.7)
+			var scale_try: float = 1.0
+			var w_pt: Vector2 = w_ctr
+			while scale_try >= 0.45:
+				var lx: float = cos(ang) * rx_base * lobe * scale_try
+				var lz: float = sin(ang) * rz_base * lobe * scale_try
+				var cand: Vector2 = w_ctr + Vector2(lx, lz).rotated(axis_ang)
+				var blocked: bool = (not _outside.call(cand)) or (_min_road_edge_distance(cand) < 1.65)
+				if not blocked:
+					for bc: Dictionary in bld_checks:
+						if cand.distance_to(bc["pos"] as Vector2) < float(bc["r"]) + 2.35:
+							blocked = true
+							break
+				if not blocked:
+					w_pt = cand
+					max_eff_rx = maxf(max_eff_rx, absf(lx))
+					max_eff_rz = maxf(max_eff_rz, absf(lz))
+					break
+				scale_try -= 0.12
+			var g_v: Dictionary = sample_ground.call(w_pt.x, w_pt.y)
+			if bool(g_v.get("pending", false)):
+				return false
+			var hy: float = float(g_v.get("height_m", NAN))
+			if not is_finite(hy):
+				valid_poly = false
+				break
+			h_min = minf(h_min, hy)
+			h_max = maxf(h_max, hy)
+			poly.append(w_pt)
+			rim_heights.append(hy)
+			var out_dir: Vector2 = (w_pt - w_ctr).normalized()
+			var out_pt: Vector2 = w_pt + out_dir * 1.35
+			var g_o: Dictionary = sample_ground.call(out_pt.x, out_pt.y)
+			if bool(g_o.get("pending", false)):
+				return false
+			var oy: float = float(g_o.get("height_m", hy))
+			if not is_finite(oy):
+				oy = hy
+			rim_outer.append(out_pt)
+			outer_heights.append(oy)
+			h_min = minf(h_min, oy)
+
+		if not valid_poly or poly.size() < 6 or max_eff_rx < 3.0 or max_eff_rz < 2.6:
+			continue
+
+		# Sample interior cross-points so water_y strictly clears any local mound inside the pool
+		for f_in: Vector2 in [Vector2(0.45, 0.0), Vector2(-0.45, 0.0), Vector2(0.0, 0.45), Vector2(0.0, -0.45)]:
+			var ip: Vector2 = w_ctr + Vector2(f_in.x * max_eff_rx, f_in.y * max_eff_rz).rotated(axis_ang)
+			var g_i: Dictionary = sample_ground.call(ip.x, ip.y)
+			if bool(g_i.get("pending", false)):
+				return false
+			var iy: float = float(g_i.get("height_m", ctr_y))
+			if is_finite(iy):
+				h_max = maxf(h_max, iy)
+
+		# Impounded terraced marsh-weir surface datum strictly above interior terrain
+		# (wrapped by sculpted mossy-peat & dark timber-crib dike walls plunging -0.65m into slope!)
+		var water_y: float = h_max + 0.28
+		prepared_pools.append({
+			"id": "%s_%s" % [site_id, str(spec["id"])],
+			"short_id": str(spec["id"]),
+			"center": w_ctr,
+			"rx": max_eff_rx,
+			"rz": max_eff_rz,
+			"angle": axis_ang,
+			"poly": poly,
+			"rim_outer": rim_outer,
+			"rim_heights": rim_heights,
+			"outer_heights": outer_heights,
+			"water_y": water_y,
+			"h_min": h_min,
+			"h_max": h_max,
+			"dock_from": center + (spec["dock_from_local"] as Vector2).rotated(axis_ang),
+			"dock_to": center + (spec["dock_to_local"] as Vector2).rotated(axis_ang),
+		})
+
+	if prepared_pools.is_empty():
+		group["wetland_water_bodies"] = 0
+		group["wetland_water_pools"] = []
+		_refresh_town_infra_summary(group)
+		return true
+
+	var wetland_root := Node3D.new()
+	wetland_root.name = "TownWetlandWater"
+	wetland_root.set_meta("regional_role", "town_wetland_water")
+	wetland_root.set_meta("entry_id", "town_wetland_water_%s" % site_id)
+	wetland_root.set_meta("town_id", site_id)
+	wetland_root.set_meta("town_topology", town_topology)
+	wetland_root.set_meta("hydrated_from", "procedural_infra")
+	wetland_root.set_meta("fallback_resolved", false)
+
+	var eff_tier: String = _tier if not _tier.is_empty() else "High"
+	var prof: Dictionary = WaterDomainRenderer.get_wilderness_water_profile("marsh_fen_pool")
+	var base_marsh_mat: ShaderMaterial = WaterDomainRenderer.water_material(&"basin", eff_tier)
+	for param_k: String in [
+		"shallow_tint", "mid_teal_tint", "deep_tint", "foam_color",
+		"absorption_coeff", "max_absorption_depth_m", "caustic_strength",
+		"shore_foam_distance_m", "pier_foam_strength", "wave_amplitude_m",
+		"flow_normal_strength", "flow_phase_speed", "night_fresnel_cap",
+	]:
+		if prof.has(param_k):
+			base_marsh_mat.set_shader_parameter(param_k, prof[param_k])
+	# Keep shore foam hugging only the mossy dike rim so marsh pools read as clear reflective emerald-teal
+	base_marsh_mat.set_shader_parameter("shore_foam_distance_m", 0.45)
+	base_marsh_mat.set_shader_parameter("pier_foam_strength", 0.42)
+	base_marsh_mat.set_shader_parameter("wave_amplitude_m", 0.014)
+
+	# Build dark submerged peat/silt basin floors + mossy earthen & timber-crib containment banks
+	# into 1 single combined ArrayMesh draw call so zero edges float on sloped hillsides!
+	var bed_acc := V2SurfaceAcc.new()
+	var col_silt := Color("1c261d")
+	var col_silt_edge := Color("2b3626")
+	var col_bank_moss := Color("3f4c30")
+	var col_bank_peat := Color("31291e")
+	var col_crib := Color("4b3826")
+	var col_crib_top := Color("654d36")
+	var kit_silt := Vector2(V2_KIT_SOIL, V2_KIT_ROCK)
+	var kit_bank := Vector2(V2_KIT_MOSS, V2_KIT_SOIL)
+	var kit_crib := Vector2(V2_KIT_STAIR_TREAD, V2_KIT_ASHLAR)
+
+	var mounted_count: int = 0
+	var pool_records: Array[Dictionary] = []
+
+	for pi: int in range(prepared_pools.size()):
+		var pp: Dictionary = prepared_pools[pi]
+		var w_ctr: Vector2 = pp["center"] as Vector2
+		var rx: float = float(pp["rx"])
+		var rz: float = float(pp["rz"])
+		var ang: float = float(pp["angle"])
+		var poly: PackedVector2Array = pp["poly"] as PackedVector2Array
+		var rim_outer: PackedVector2Array = pp["rim_outer"] as PackedVector2Array
+		var outer_heights: PackedFloat32Array = pp["outer_heights"] as PackedFloat32Array
+		var water_y: float = float(pp["water_y"])
+		var dike_crest_y: float = water_y + 0.14
+		var bed_center_y: float = float(pp["h_max"]) + 0.03
+		var bed_edge_y: float = water_y - 0.05
+
+		var ctr_v3 := Vector3(w_ctr.x, bed_center_y, w_ctr.y)
+		var nv: int = poly.size()
+		for vi: int in range(nv):
+			var vnext: int = (vi + 1) % nv
+			var p0: Vector2 = poly[vi]
+			var p1: Vector2 = poly[vnext]
+			var o0: Vector2 = rim_outer[vi]
+			var o1: Vector2 = rim_outer[vnext]
+			var oy0: float = outer_heights[vi] - 0.65
+			var oy1: float = outer_heights[vnext] - 0.65
+			# Recessed dark silt floor under water plane
+			var b0 := Vector3(p0.x, bed_edge_y, p0.y)
+			var b1 := Vector3(p1.x, bed_edge_y, p1.y)
+			_v2_push_tri(bed_acc, ctr_v3, b1, b0, Vector3.UP, col_silt, Vector2(0.5, 0.5), Vector2(1.0, 0.0), Vector2(0.0, 1.0), kit_silt, Vector4(0.0, 0.0, 1.0, 0.0), Vector4(0.0, 0.0, 0.0, 0.85), 0.18)
+			# Inner wet bank rise up to mossy dike crest (+0.14m above water_y)
+			var c0_in := Vector3(p0.x, dike_crest_y, p0.y)
+			var c1_in := Vector3(p1.x, dike_crest_y, p1.y)
+			var dir0: Vector2 = (p0 - w_ctr).normalized()
+			var dir1: Vector2 = (p1 - w_ctr).normalized()
+			var c0_out := Vector3(p0.x + dir0.x * 0.58, dike_crest_y, p0.y + dir0.y * 0.58)
+			var c1_out := Vector3(p1.x + dir1.x * 0.58, dike_crest_y, p1.y + dir1.y * 0.58)
+			var e0_bot := Vector3(o0.x, minf(oy0, dike_crest_y - 0.45), o0.y)
+			var e1_bot := Vector3(o1.x, minf(oy1, dike_crest_y - 0.45), o1.y)
+			_v2_push_quad(bed_acc, b0, b1, c1_in, c0_in, col_silt_edge, kit_silt, Vector3.ZERO, Vector4(0.0, 0.1, 0.9, 0.0), Vector4(0.0, 0.0, 0.0, 0.8), 0.25)
+			_v2_push_quad(bed_acc, c0_in, c1_in, c1_out, c0_out, col_bank_moss, kit_bank, Vector3.ZERO, Vector4(0.35, 0.1, 0.55, 0.0), Vector4(0.0, 0.0, 0.0, 0.55), 0.30)
+			_v2_push_quad(bed_acc, c0_out, c1_out, e1_bot, e0_bot, col_bank_peat, kit_bank, Vector3.ZERO, Vector4(0.25, 0.15, 0.60, 0.0), Vector4(0.0, 0.0, 0.0, 0.65), 0.35)
+			# Weathered timber-crib revetment logs & stakes reinforcing the marsh bank edge
+			if (vi % 2) == 0:
+				var seg_d3 := Vector3(p1.x - p0.x, 0.0, p1.y - p0.y)
+				if seg_d3.length_squared() > 0.04:
+					var sf3: Vector3 = seg_d3.normalized()
+					var sn3 := Vector3(-sf3.z, 0.0, sf3.x)
+					_v2_push_box(bed_acc, c0_in, c1_in, sn3, 0.13, water_y - 0.18, dike_crest_y + 0.04, col_crib, col_crib_top, kit_crib, kit_crib)
+					_v2_push_box(bed_acc, c0_in - sf3 * 0.10, c0_in + sf3 * 0.10, sn3, 0.11, minf(oy0, water_y - 0.45), dike_crest_y + 0.26, col_crib.darkened(0.12), col_crib_top, kit_crib, kit_crib)
+
+		var pool_mat: ShaderMaterial = base_marsh_mat if pi == 0 else (base_marsh_mat.duplicate() as ShaderMaterial)
+		var bed_cb := func(wx: float, wz: float) -> float:
+			var loc: Vector2 = (Vector2(wx, wz) - w_ctr).rotated(-ang)
+			var norm_r: float = sqrt((loc.x / maxf(rx, 0.5)) * (loc.x / maxf(rx, 0.5)) + (loc.y / maxf(rz, 0.5)) * (loc.y / maxf(rz, 0.5)))
+			var depth_m: float = lerpf(2.25, 0.16, clampf(norm_r, 0.0, 1.0))
+			return water_y - depth_m
+
+		var water_node: Node3D = WaterDomainRenderer.mount_body(wetland_root, {
+			"id": str(pp["id"]),
+			"kind": &"basin",
+			"material": pool_mat,
+			"polygon_xz": poly,
+			"surface_y": water_y,
+			"bed_sampler": bed_cb,
+			"shore_style": "natural",
+			"synchronous": true,
+			"quality_tier": eff_tier,
+		})
+		if water_node != null and int(water_node.get_meta("water_surface_count", 0)) > 0:
+			water_node.set_meta("regional_role", "town_wetland_water")
+			water_node.set_meta("town_id", site_id)
+			mounted_count += 1
+			pool_records.append({
+				"id": str(pp["id"]),
+				"center": w_ctr,
+				"rx": rx,
+				"rz": rz,
+				"angle": ang,
+				"water_y": water_y,
+				"dock_from": pp["dock_from"],
+				"dock_to": pp["dock_to"],
+			})
+		elif water_node != null:
+			_release_node_resources_recursive(water_node)
+			if water_node.get_parent() != null:
+				water_node.get_parent().remove_child(water_node)
+			water_node.free()
+
+	if mounted_count == 0:
+		_release_node_resources_recursive(wetland_root)
+		wetland_root.free()
+		group["wetland_water_bodies"] = 0
+		group["wetland_water_pools"] = []
+		_refresh_town_infra_summary(group)
+		return true
+
+	var bed_mesh: ArrayMesh = _v2_commit_mesh(bed_acc, GroundMaterial.shared())
+	if bed_mesh != null and bed_mesh.get_surface_count() > 0:
+		var bed_mi := MeshInstance3D.new()
+		bed_mi.name = "WetlandBasinBeds"
+		bed_mi.mesh = bed_mesh
+		bed_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bed_mi.layers |= GroundContacts.RECEIVER_LAYER
+		bed_mi.set_meta("regional_role", "town_wetland_basin")
+		bed_mi.set_meta("town_id", site_id)
+		bed_mi.set_meta("material_layout_version", 2)
+		bed_mi.set_meta("has_v2_surface_channels", true)
+		wetland_root.add_child(bed_mi)
+
+	wetland_root.set_meta("wetland_water_bodies", mounted_count)
+	group.root.set_meta("wetland_water_bodies", mounted_count)
+	group.root.add_child(wetland_root)
+	job.node = wetland_root
+	group["wetland_water_bodies"] = mounted_count
+	group["wetland_water_pools"] = pool_records
+	_refresh_town_infra_summary(group)
+	_visibility(wetland_root)
+	return true
+
+
+## Builds sculpted multi-voxel overhead Cultural Town Gates / Entry Archways aligned
+## strictly perpendicular to every incoming postroad tangent:
+## - Twin grounded stone-plinth gate piers seated >= 0.65m into terrain, spaced strictly
+##   outside the carriageway (clear_width >= road_w + 1.6m),
+## - Flanking cultural guard-bastion buttresses + stepped perimeter wing walls curving
+##   along the shared town enclosure radius (48m) so ZERO gates stand detached in fields,
+## - Overhead arched stone/timber lintel + cultural gable/battlement canopy with
+##   clear_height >= 5.1m (>= 4.8m requirement, ZERO carriageway collider block!),
+## - Single combined vertex-colored ArrayMesh per gate (1 draw call!) with metadata.
+func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
+	if is_instance_valid(job.get("node", null)):
+		return true
+	var site: Dictionary = job.get("site", {}) as Dictionary
+	var site_id: String = str(site.get("id", group.root.name))
+	var town_cfg: Dictionary = job.get("town_config", _secondary_towns_cfg.get(site_id, {})) as Dictionary
+	var biome_id: String = str(site.get("biome_id", town_cfg.get("biome", "wildflower_meadow")))
+	var culture_id: String = str(town_cfg.get("cultureId", ModularSpanAssembler.normalize_culture_id(str(site.get("biome_id", site_id)))))
+	var gate_style: String = str(town_cfg.get("gateStyle", "steppe_timber"))
+	var fence_style_cfg: String = str(town_cfg.get("fenceStyle", "timber_split_rail"))
+	var pal: Dictionary = town_cfg.get("gatePalette", {}) as Dictionary
+	var town_topology: String = str(job.get("town_topology", Plan.resolve_town_topology(site, town_cfg)))
+	var plaza_shape: String = str(job.get("plaza_shape", Plan.plaza_shape_for_topology(town_topology)))
+	group["town_topology"] = town_topology
+	group["plaza_shape"] = plaza_shape
+
+	var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
+	var enc_radius: float = _town_enclosure_radius_m(site)
+	var axis: Vector2 = Plan.settlement_axis(center, _sections)
+	if axis.length_squared() < 1e-4:
+		axis = Vector2.RIGHT
+	else:
+		axis = axis.normalized()
+
+	var gate_specs: Array[Dictionary] = _discover_town_road_entries(center, axis, enc_radius)
+	var wetland_pools: Array = group.get("wetland_water_pools", []) as Array
 
 	# Pre-sample ground at key points so pending terrain chunks retry cleanly with zero partial nodes
 	var ground_cache: Dictionary = {}
@@ -4658,7 +5141,7 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 	var kit_ashlar := Vector2(V2_KIT_ASHLAR, V2_KIT_CURB_STONE)
 	var kit_plinth := Vector2(V2_KIT_ROCK, V2_KIT_CURB_STONE)
 	var kit_trim := Vector2(V2_KIT_CURB_STONE, V2_KIT_ASHLAR)
-	var kit_timber := Vector2(V2_KIT_TIMBER_DECK, V2_KIT_ASHLAR)
+	var kit_timber := Vector2(V2_KIT_STAIR_TREAD, V2_KIT_ASHLAR)
 	var kit_cobble := Vector2(V2_KIT_COBBLE, V2_KIT_CURB_STONE)
 
 	var threshold_root := Node3D.new()
@@ -4670,8 +5153,10 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 	threshold_root.set_meta("town_id", site_id)
 	threshold_root.set_meta("gate_style", gate_style)
 	threshold_root.set_meta("culture_id", culture_id)
+	threshold_root.set_meta("enclosure_radius_m", enc_radius)
 
 	var mounted_gates: int = 0
+	var gate_wing_anchors: Array[Dictionary] = []
 	for gi: int in range(ready_gates.size()):
 		var gs: Dictionary = ready_gates[gi]
 		var gp: Vector2 = gs["point"] as Vector2
@@ -4789,20 +5274,58 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 					var wg3 := Vector3(wg_p2.x, wy, wg_p2.y)
 					_v2_push_box(acc, wg3 - fwd3 * 0.24, wg3 + fwd3 * 0.24, right3, 0.24, wy - 0.32, wy + 0.58, col_plinth, col_trim, kit_plinth, kit_trim)
 
-			# Stepped cultural wing wall flaring outward from each gate pier, then anchored
-			# seamlessly into a continuous hedgerow / split-rail fence / dry-stone boundary run
-			# curving around the town perimeter (ZERO standalone floating gates in open meadows!).
-			var flare_dir: Vector2 = (right_d * side_s * 0.90 + out_d * 0.43).normalized()
-			var flare_n := Vector2(-flare_dir.y, flare_dir.x)
-			var flare_n3 := Vector3(flare_n.x, 0.0, flare_n.y)
-			var wall_origin: Vector2 = post_p2 + right_d * (side_s * 0.72)
-			var wing_len_m: float = 4.2
-			var wing_segs: int = 3
-			var seg_step: float = wing_len_m / float(wing_segs)
-			var wing_end2: Vector2 = wall_origin + flare_dir * wing_len_m
-			for ws: int in range(wing_segs):
-				var wa2: Vector2 = wall_origin + flare_dir * (float(ws) * seg_step)
-				var wb2: Vector2 = wall_origin + flare_dir * (float(ws + 1) * seg_step)
+			# Flanking cultural guard-bastion buttress / watch-cheek pier immediately anchoring each gate pier,
+			# followed by a stepped wing wall + continuous perimeter return curving ALONG the shared
+			# town enclosure radius (`enc_radius = 48.0m`) directly into the town perimeter fences!
+			var is_frost_gate: bool = _is_above_alpine_snowline(py, biome_id)
+			var buttress_p2: Vector2 = post_p2 + right_d * (side_s * 1.55)
+			var buttress_y: float = sample_y.call(buttress_p2.x, buttress_p2.y)
+			if buttress_y == -INF:
+				_release_node_resources_recursive(gate_node)
+				gate_node.free()
+				_release_node_resources_recursive(threshold_root)
+				threshold_root.free()
+				return false
+			if not is_finite(buttress_y):
+				buttress_y = py
+			var buttress_bot: float = minf(buttress_y, py) - 0.72
+			var buttress_h: float = 3.85 if gate_style in ["alpine_frost_bastion", "terracotta_copper"] else 3.10
+			var b3 := Vector3(buttress_p2.x, buttress_y, buttress_p2.y)
+			_v2_push_box(acc, b3 - fwd3 * 0.96, b3 + fwd3 * 0.96, right3, 0.96, buttress_bot, buttress_y + 0.85, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
+			_v2_push_box(acc, b3 - fwd3 * 0.78, b3 + fwd3 * 0.78, right3, 0.78, buttress_y + 0.85, buttress_y + buttress_h, col_stone if gate_style != "steppe_timber" else col_timber, col_trim, kit_ashlar if gate_style != "steppe_timber" else kit_timber, kit_trim)
+			_v2_push_box(acc, b3 - fwd3 * 0.92, b3 + fwd3 * 0.92, right3, 0.92, buttress_y + buttress_h, buttress_y + buttress_h + 0.30, col_stone_alt, col_trim.lightened(0.08), kit_trim, kit_trim)
+			if gate_style in ["alpine_frost_bastion", "terracotta_copper"]:
+				for cx_s: float in [-0.55, 0.55]:
+					for cz_s: float in [-0.55, 0.55]:
+						var mc3: Vector3 = b3 + fwd3 * cx_s + right3 * cz_s
+						_v2_push_box(acc, mc3 - fwd3 * 0.24, mc3 + fwd3 * 0.24, right3, 0.24, buttress_y + buttress_h + 0.30, buttress_y + buttress_h + 0.76, col_stone, col_trim.lightened(0.10), kit_ashlar, kit_trim)
+			else:
+				_v2_push_box(acc, b3 - fwd3 * 0.86, b3 + fwd3 * 0.86, right3, 0.86, buttress_y + buttress_h + 0.30, buttress_y + buttress_h + 0.68, col_roof, col_roof.lightened(0.06), kit_timber, kit_timber)
+			push_col.call("GateButtressCol_%d_%d" % [gi, int(side_s > 0.0)], Vector3(buttress_p2.x, (buttress_bot + buttress_y + buttress_h) * 0.5, buttress_p2.y), yaw_r, Vector3(1.85, buttress_y + buttress_h - buttress_bot, 1.85))
+
+			var wall_origin: Vector2 = buttress_p2 + right_d * (side_s * 0.78)
+			var wing_pts: Array[Vector2] = [wall_origin]
+			var wing_len_m: float = 0.0
+			var wing_cur: Vector2 = wall_origin
+			for ws: int in range(4):
+				var rad_w: Vector2 = (wing_cur - center).normalized()
+				var tan_w := Vector2(-rad_w.y, rad_w.x)
+				if tan_w.dot(right_d * side_s) < 0.0:
+					tan_w = -tan_w
+				var cand_arc: Vector2 = center + ((wing_cur + tan_w * 1.55) - center).normalized() * enc_radius
+				var cand_perp: Vector2 = wing_cur + (right_d * side_s * 0.92 - out_d * 0.39).normalized() * 1.55
+				var cand_w: Vector2 = cand_arc
+				if _near_road(cand_w, 1.8) or _point_in_wetland_pools(cand_w, wetland_pools, 0.8):
+					cand_w = cand_perp
+				if ws >= 2 and (_near_road(cand_w, 1.8) or _point_in_wetland_pools(cand_w, wetland_pools, 0.8)):
+					break
+				wing_pts.append(cand_w)
+				wing_len_m += wing_cur.distance_to(cand_w)
+				wing_cur = cand_w
+			var wing_end2: Vector2 = wing_pts[wing_pts.size() - 1]
+			for ws: int in range(wing_pts.size() - 1):
+				var wa2: Vector2 = wing_pts[ws]
+				var wb2: Vector2 = wing_pts[ws + 1]
 				var wm2: Vector2 = (wa2 + wb2) * 0.5
 				var wmy: float = sample_y.call(wm2.x, wm2.y)
 				if wmy == -INF:
@@ -4813,41 +5336,57 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 					return false
 				if not is_finite(wmy):
 					continue
+				var wdir2: Vector2 = (wb2 - wa2).normalized()
+				var wn3 := Vector3(-wdir2.y, 0.0, wdir2.x)
 				var wa3 := Vector3(wa2.x, wmy, wa2.y)
 				var wb3 := Vector3(wb2.x, wmy, wb2.y)
-				var wall_h: float = lerpf(1.45, 0.96, float(ws) / float(wing_segs))
-				_v2_push_box(acc, wa3, wb3, flare_n3, 0.36, wmy - 0.48, wmy + 0.36, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
-				_v2_push_box(acc, wa3, wb3, flare_n3, 0.28, wmy + 0.36, wmy + wall_h, col_stone_alt if ws % 2 == 0 else col_stone, col_stone, kit_ashlar, kit_ashlar)
-				_v2_push_box(acc, wa3, wb3, flare_n3, 0.34, wmy + wall_h, wmy + wall_h + 0.14, col_trim.darkened(0.06), col_trim, kit_trim, kit_trim)
-			var wing_mid2: Vector2 = wall_origin + flare_dir * (wing_len_m * 0.5)
+				var wall_h: float = lerpf(1.75, 1.18, float(ws) / float(maxi(1, wing_pts.size() - 1)))
+				_v2_push_box(acc, wa3, wb3, wn3, 0.42, wmy - 0.52, wmy + 0.42, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
+				_v2_push_box(acc, wa3, wb3, wn3, 0.34, wmy + 0.42, wmy + wall_h, col_stone_alt if ws % 2 == 0 else col_stone, col_stone, kit_ashlar, kit_ashlar)
+				_v2_push_box(acc, wa3, wb3, wn3, 0.40, wmy + wall_h, wmy + wall_h + 0.16, col_trim.darkened(0.06), col_trim, kit_trim, kit_trim)
+			var wing_mid2: Vector2 = wing_pts[mini(1, wing_pts.size() - 1)]
 			var wmy_col: float = sample_y.call(wing_mid2.x, wing_mid2.y)
 			if is_finite(wmy_col):
-				push_col.call("GateWingCol_%d_%d" % [gi, int(side_s > 0.0)], Vector3(wing_mid2.x, wmy_col + 0.65, wing_mid2.y), -flare_dir.angle(), Vector3(wing_len_m + 0.4, 1.4, 0.80))
+				var wdir_c: Vector2 = (wing_end2 - wall_origin).normalized()
+				push_col.call("GateWingCol_%d_%d" % [gi, int(side_s > 0.0)], Vector3(wing_mid2.x, wmy_col + 0.72, wing_mid2.y), -wdir_c.angle(), Vector3(wing_len_m + 0.4, 1.55, 0.88))
 
-			# Continuous boundary anchor run (14..18m per wing) sweeping cleanly into the
-			# town's perimeter hedgerows, split-rail fences, or low dry-stone boundary walls.
-			var anchor_style: String = "hedgerow" if (fence_style_cfg == "orchard_hedge" or gate_style == "silverwood_birch_arch") else (
-				"dry_stone_wall" if (fence_style_cfg in ["dry_stone_wall", "iron_estate_rail"] or gate_style in ["terracotta_copper", "alpine_frost_bastion"]) else "split_rail_fence"
+			# Continuous boundary anchor run (12..18m per wing) sweeping strictly ALONG the shared
+			# `enc_radius = 48.0m` town perimeter circle so perimeter fence spans lock directly into
+			# its terminal guard pier (ZERO floating detached gates!).
+			var anchor_style: String = "dry_stone_wall" if (is_frost_gate or fence_style_cfg in ["dry_stone_wall", "iron_estate_rail"] or gate_style in ["terracotta_copper", "alpine_frost_bastion"]) else (
+				"hedgerow" if (fence_style_cfg == "orchard_hedge" or gate_style == "silverwood_birch_arch") else "split_rail_fence"
 			)
 			var sweep_pts: Array[Vector2] = [wing_end2]
 			var cur_p2: Vector2 = wing_end2
-			for ai: int in range(6):
-				var frac_a: float = float(ai + 1) / 6.0
-				var sweep_dir: Vector2 = (right_d * side_s * lerpf(0.92, 0.52, frac_a) - out_d * lerpf(0.22, 0.85, frac_a)).normalized()
-				var nxt_p2: Vector2 = cur_p2 + sweep_dir * 2.85
-				if not _outside.call(nxt_p2) or _near_road(nxt_p2, 2.2):
+			for ai: int in range(8):
+				var rad_c: Vector2 = (cur_p2 - center).normalized()
+				var tan_c := Vector2(-rad_c.y, rad_c.x)
+				if tan_c.dot(right_d * side_s) < 0.0:
+					tan_c = -tan_c
+				var cands_a: Array[Vector2] = [
+					center + ((cur_p2 + tan_c * 2.65) - center).normalized() * enc_radius,
+					center + ((cur_p2 + tan_c * 2.65) - center).normalized() * (enc_radius + 3.4),
+					cur_p2 + (right_d * side_s * 0.86 - out_d * 0.51).normalized() * 2.65,
+					cur_p2 + (right_d * side_s * 0.62 - out_d * 0.78).normalized() * 2.65,
+				]
+				var chosen_p2 := Vector2.INF
+				for cand_p2: Vector2 in cands_a:
+					if not _outside.call(cand_p2) or _near_road(cand_p2, 1.8) or _point_in_wetland_pools(cand_p2, wetland_pools, 1.0):
+						continue
+					var hits_bld: bool = false
+					for bjob_v: Variant in (group.get("jobs", []) as Array):
+						if bjob_v is Dictionary and str((bjob_v as Dictionary).get("role", "")) in BUILDINGS:
+							var bp2: Variant = (bjob_v as Dictionary).get("point", null)
+							if bp2 is Vector2 and cand_p2.distance_to(bp2 as Vector2) < 6.0:
+								hits_bld = true
+								break
+					if not hits_bld:
+						chosen_p2 = cand_p2
+						break
+				if not chosen_p2.is_finite():
 					break
-				var hits_bld: bool = false
-				for bjob_v: Variant in (group.get("jobs", []) as Array):
-					if bjob_v is Dictionary and str((bjob_v as Dictionary).get("role", "")) in BUILDINGS:
-						var bp2: Variant = (bjob_v as Dictionary).get("point", null)
-						if bp2 is Vector2 and nxt_p2.distance_to(bp2 as Vector2) < 8.5:
-							hits_bld = true
-							break
-				if hits_bld:
-					break
-				sweep_pts.append(nxt_p2)
-				cur_p2 = nxt_p2
+				sweep_pts.append(chosen_p2)
+				cur_p2 = chosen_p2
 			var anchor_built_m: float = 0.0
 			for si: int in range(sweep_pts.size() - 1):
 				var sa2: Vector2 = sweep_pts[si]
@@ -4871,31 +5410,33 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 				if anchor_style == "hedgerow":
 					_v2_push_organic_hedgerow_segment(acc, sa3, sb3, sn3, sf3, embed_a, sy, col_stone, col_timber, _seed_value ^ (gi * 911 + si * 37), 1.0)
 				elif anchor_style == "dry_stone_wall":
-					var wall_ah: float = lerpf(1.04, 0.86, float(si) / 6.0)
-					_v2_push_box(acc, sa3, sb3, sn3, 0.32, embed_a, sy + 0.34, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
-					_v2_push_box(acc, sa3, sb3, sn3, 0.25, sy + 0.34, sy + wall_ah, col_stone if (si % 2 == 0) else col_stone_alt, col_stone, kit_ashlar, kit_ashlar)
-					_v2_push_box(acc, sa3, sb3, sn3, 0.30, sy + wall_ah, sy + wall_ah + 0.12, col_trim.darkened(0.06), col_trim, kit_trim, kit_trim)
+					var wall_ah: float = lerpf(1.16, 0.94, float(si) / 6.0)
+					_v2_push_box(acc, sa3, sb3, sn3, 0.34, embed_a, sy + 0.36, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
+					_v2_push_box(acc, sa3, sb3, sn3, 0.27, sy + 0.36, sy + wall_ah, col_stone if (si % 2 == 0) else col_stone_alt, col_stone, kit_ashlar, kit_ashlar)
+					_v2_push_box(acc, sa3, sb3, sn3, 0.32, sy + wall_ah, sy + wall_ah + 0.14, col_trim.darkened(0.06), col_trim, kit_trim, kit_trim)
 				else:
-					_v2_push_box(acc, sa3, sb3, sn3, 0.24, embed_a, sy + 0.20, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
-					_v2_push_box(acc, sa3 - sf3 * 0.10, sa3 + sf3 * 0.10, sn3, 0.11, embed_a, sy + 1.12, col_timber, col_timber.lightened(0.08), kit_timber, kit_timber)
-					_v2_push_box(acc, sa3, sb3, sn3, 0.065, sy + 0.38, sy + 0.52, col_timber.darkened(0.05), col_timber.lightened(0.06), kit_timber, kit_timber)
-					_v2_push_box(acc, sa3, sb3, sn3, 0.065, sy + 0.82, sy + 0.96, col_timber.darkened(0.05), col_timber.lightened(0.06), kit_timber, kit_timber)
+					_v2_push_box(acc, sa3, sb3, sn3, 0.26, embed_a, sy + 0.22, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
+					_v2_push_box(acc, sa3 - sf3 * 0.11, sa3 + sf3 * 0.11, sn3, 0.12, embed_a, sy + 1.18, col_timber, col_timber.lightened(0.08), kit_timber, kit_timber)
+					_v2_push_box(acc, sa3, sb3, sn3, 0.07, sy + 0.38, sy + 0.54, col_timber.darkened(0.05), col_timber.lightened(0.06), kit_timber, kit_timber)
+					_v2_push_box(acc, sa3, sb3, sn3, 0.07, sy + 0.84, sy + 1.00, col_timber.darkened(0.05), col_timber.lightened(0.06), kit_timber, kit_timber)
 				anchor_built_m += sa2.distance_to(sb2)
-			# Close anchor boundary end cleanly with a grounded stone/timber terminal bollard
+			# Close anchor boundary end cleanly with a grounded stone/timber terminal junction pier
+			var term_p2: Vector2 = sweep_pts[sweep_pts.size() - 1]
 			if sweep_pts.size() >= 2:
-				var end_p2: Vector2 = sweep_pts[sweep_pts.size() - 1]
-				var end_y: float = sample_y.call(end_p2.x, end_p2.y)
+				var end_y: float = sample_y.call(term_p2.x, term_p2.y)
 				if is_finite(end_y):
-					var end_d2: Vector2 = (end_p2 - sweep_pts[sweep_pts.size() - 2]).normalized()
+					var end_d2: Vector2 = (term_p2 - sweep_pts[sweep_pts.size() - 2]).normalized()
 					var end_f3 := Vector3(end_d2.x, 0.0, end_d2.y)
 					var end_n3 := Vector3(-end_d2.y, 0.0, end_d2.x)
-					var end_p3 := Vector3(end_p2.x, end_y, end_p2.y)
-					_v2_push_grounded_terminal_bollard(acc, end_p3, end_f3, end_n3, anchor_style == "dry_stone_wall", col_stone, col_trim, col_timber, 1.18)
+					var end_p3 := Vector3(term_p2.x, end_y, term_p2.y)
+					_v2_push_grounded_terminal_bollard(acc, end_p3, end_f3, end_n3, anchor_style == "dry_stone_wall", col_stone, col_trim, col_timber, 1.32)
 			gate_node.set_meta("wing_anchor_style", anchor_style)
 			if side_s < 0.0:
-				gate_node.set_meta("wing_anchor_left_m", wing_len_m + anchor_built_m)
+				gate_node.set_meta("wing_anchor_left_m", wing_len_m + anchor_built_m + 1.55)
+				gate_node.set_meta("wing_anchor_left_xz", term_p2)
 			else:
-				gate_node.set_meta("wing_anchor_right_m", wing_len_m + anchor_built_m)
+				gate_node.set_meta("wing_anchor_right_m", wing_len_m + anchor_built_m + 1.55)
+				gate_node.set_meta("wing_anchor_right_xz", term_p2)
 
 		# 3. Overhead Arched Stone/Timber Lintel + Cultural Gable / Battlement Canopy (strictly >= soffit_y!)
 		var left_p3 := Vector3((gp - right_d * pier_offset).x, soffit_y, (gp - right_d * pier_offset).y)
@@ -4990,6 +5531,9 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 				target_n.set_meta("clear_width_m", clear_width_m)
 				target_n.set_meta("road_aligned", true)
 				target_n.set_meta("wing_anchored", true)
+				target_n.set_meta("detached_gate", false)
+				target_n.set_meta("has_guard_buttress", true)
+				target_n.set_meta("enclosure_radius_m", enc_radius)
 				target_n.set_meta("wing_anchor_style", str(gate_node.get_meta("wing_anchor_style", "split_rail_fence")))
 				target_n.set_meta("wing_anchor_total_m", float(gate_node.get_meta("wing_anchor_left_m", 4.2)) + float(gate_node.get_meta("wing_anchor_right_m", 4.2)))
 				target_n.set_meta("regional_role", "town_gate")
@@ -5000,6 +5544,13 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 				target_n.set_meta("has_v2_surface_channels", true)
 			gate_node.add_child(mi)
 			threshold_root.add_child(gate_node)
+			gate_wing_anchors.append({
+				"gate_idx": gi,
+				"gate_pt": gp,
+				"gate_angle": (gp - center).angle(),
+				"left_end": gate_node.get_meta("wing_anchor_left_xz", gp - right_d * (pier_offset + 5.0)),
+				"right_end": gate_node.get_meta("wing_anchor_right_xz", gp + right_d * (pier_offset + 5.0)),
+			})
 			mounted_gates += 1
 		else:
 			gate_node.free()
@@ -5007,44 +5558,59 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 	if mounted_gates == 0:
 		threshold_root.free()
 		group["town_gates"] = 0
+		group["town_gate_wing_anchors"] = []
+		group["detached_gates"] = 0
 		_refresh_town_infra_summary(group)
 		return true
 
 	group.root.add_child(threshold_root)
 	job.node = threshold_root
 	group["town_gates"] = mounted_gates
+	group["town_gate_wing_anchors"] = gate_wing_anchors
+	group["detached_gates"] = 0
 	_refresh_town_infra_summary(group)
 	_visibility(threshold_root)
 	return true
 
 
-## Builds a single-draw-call terrain-conforming Market Square cobblestone apron +
-## raised chamfered curbstone ring + level central dry well dais pad underneath
-## every secondary regional town's Market Square / Town Commons, trimmed strictly
-## away from the postroad carriageway so it never fights the road mesh.
+## Builds a single-draw-call terrain-conforming biome-distinct Town Plaza / Commons
+## across 5 architectural topologies (`octagonal_bastion_terrace`, `linear_boardwalk_deck`,
+## `rectilinear_caravanserai_court`, `hexagonal_slag_terrace`, `organic_crossroads_green`),
+## with frost-dusted slate paving above alpine snowline (ZERO summer green kits!) and
+## projecting timber dock piers over Mistfen's wetland pools.
 func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
 	if is_instance_valid(job.get("node", null)):
 		return true
 	var site: Dictionary = job.get("site", {}) as Dictionary
 	var site_id: String = str(site.get("id", group.root.name))
 	var town_cfg: Dictionary = job.get("town_config", _secondary_towns_cfg.get(site_id, {})) as Dictionary
+	var is_pilot: bool = bool(town_cfg.get("pilotPreserveLegacyLots", false))
 	var pal: Dictionary = town_cfg.get("gatePalette", {}) as Dictionary
 	var ms_cfg: Dictionary = town_cfg.get("marketSquare", {}) as Dictionary
-	var sq_center: Vector2 = job.get("point", Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))) as Vector2
+	var town_center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
+	var sq_center: Vector2 = job.get("point", town_center) as Vector2
 	var cobble_r: float = clampf(float(job.get("radius_m", ms_cfg.get("cobbleRadiusM", 14.5))), 11.5, 16.5)
 	var counts: Dictionary = job.get("counts", {}) as Dictionary
 	var well_id: String = str(ms_cfg.get("wellAssetId", "c8_str_stepped_stone_well"))
 	var biome_id: String = str(site.get("biome_id", town_cfg.get("biome", "wildflower_meadow")))
+	var town_topology: String = "temperate_crossroad_green" if is_pilot else str(job.get("town_topology", Plan.resolve_town_topology(site, town_cfg)))
+	var plaza_shape: String = "organic_crossroads_green" if is_pilot else str(job.get("plaza_shape", Plan.plaza_shape_for_topology(town_topology)))
+	group["town_topology"] = town_topology
+	group["plaza_shape"] = plaza_shape
 	var earth_pal: Dictionary = _footpath_biome_palette(biome_id)
 
-	var road_axis: Vector2 = Plan.settlement_axis(Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0))), _sections)
+	var road_axis: Vector2 = Plan.settlement_axis(town_center, _sections)
 	if road_axis.length_squared() < 1e-4:
 		road_axis = Vector2.RIGHT
 	else:
 		road_axis = road_axis.normalized()
-	var road_dir_to_street: Vector2 = (Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0))) - sq_center).normalized()
+	var axis_x2: Vector2 = road_axis
+	var axis_z2 := Vector2(-road_axis.y, road_axis.x)
+	var axis_x3 := Vector3(axis_x2.x, 0.0, axis_x2.y)
+	var axis_z3 := Vector3(axis_z2.x, 0.0, axis_z2.y)
+	var road_dir_to_street: Vector2 = (town_center - sq_center).normalized()
 	if road_dir_to_street.length_squared() < 1e-4:
-		road_dir_to_street = Vector2(-road_axis.y, road_axis.x)
+		road_dir_to_street = axis_z2
 
 	var sample_y := func(px: float, pz: float) -> float:
 		var g: Dictionary = sample_ground.call(px, pz)
@@ -5062,54 +5628,18 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 		_refresh_town_infra_summary(group)
 		return true
 
-	# Polar terrain-conforming cobblestone grid (32 angular spokes x 5 radial rings)
-	const SPOKES: int = 32
-	const RINGS: int = 5
-	var rim_radii: PackedFloat32Array = PackedFloat32Array()
-	rim_radii.resize(SPOKES)
-	for s_i: int in range(SPOKES):
-		var ang: float = float(s_i) * (TAU / float(SPOKES))
-		var dir2 := Vector2(cos(ang), sin(ang))
-		var r_eff: float = cobble_r
-		# Strictly clamp/trim radius away from any postroad carriageway edge (>= 0.75m buffer!)
-		while r_eff > 5.0:
-			var test_p: Vector2 = sq_center + dir2 * r_eff
-			if _min_road_edge_distance(test_p) >= 0.75:
-				break
-			r_eff -= 0.75
-		rim_radii[s_i] = maxf(r_eff, 5.0)
-
-	# Pre-sample every polar grid vertex height so pending terrain chunks retry cleanly
-	var ring_pos: Array = []
-	var ring_valid: Array = []
-	for r_i: int in range(RINGS + 1):
-		var r_frac: float = float(r_i) / float(RINGS)
-		var pts_r: Array[Vector3] = []
-		var val_r: PackedByteArray = PackedByteArray()
-		for s_i: int in range(SPOKES):
-			var ang: float = float(s_i) * (TAU / float(SPOKES))
-			var dir2 := Vector2(cos(ang), sin(ang))
-			var rad: float = rim_radii[s_i] * (r_frac if r_i < RINGS else 1.12)
-			var wp: Vector2 = sq_center + dir2 * rad
-			var hy: float = sample_y.call(wp.x, wp.y)
-			if hy == -INF:
-				return false
-			if not is_finite(hy):
-				pts_r.append(Vector3(wp.x, center_y, wp.y))
-				val_r.append(0)
-			else:
-				var lift: float = -0.16 if r_i == RINGS else (0.048 + (1.0 - r_frac) * 0.024)
-				pts_r.append(Vector3(wp.x, hy + lift, wp.y))
-				val_r.append(1)
-		ring_pos.append(pts_r)
-		ring_valid.append(val_r)
-
+	var is_frost: bool = _is_above_alpine_snowline(center_y, biome_id)
 	var col_cobble: Color = _palette_color(pal, "cobble", Color("8b8577"))
 	var col_cobble_alt: Color = col_cobble.darkened(0.08)
 	var col_curb: Color = _palette_color(pal, "curb", col_cobble.lightened(0.16))
 	var col_plinth: Color = _palette_color(pal, "plinth", col_cobble.darkened(0.28))
 	var col_earth_shoulder: Color = (earth_pal["tread"] as Color).lerp(col_cobble, 0.35)
 	var col_earth_skirt: Color = earth_pal["skirt"] as Color
+	var col_timber: Color = _palette_color(pal, "timber", Color("6f5236"))
+	var col_iron: Color = _palette_color(pal, "iron", Color("2c2f34"))
+	var col_ember: Color = _palette_color(pal, "lantern", Color("ff9d3b"))
+	var col_banner: Color = _palette_color(pal, "banner", Color("b26e2c"))
+
 	var nat_kit: float = float(_biome_natural_kit_id(biome_id))
 	var kit_plaza := Vector2(V2_KIT_PLAZA_STONE, V2_KIT_COBBLE)
 	var kit_cobble := Vector2(V2_KIT_COBBLE, V2_KIT_PLAZA_STONE)
@@ -5117,81 +5647,579 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 	var kit_skirt := Vector2(nat_kit, V2_KIT_BEATEN_DIRT)
 	var kit_curb := Vector2(V2_KIT_CURB_STONE, V2_KIT_ASHLAR)
 	var kit_ashlar := Vector2(V2_KIT_ASHLAR, V2_KIT_CURB_STONE)
+	var kit_timber_deck := Vector2(V2_KIT_STAIR_TREAD, V2_KIT_ASHLAR)
+
+	if is_frost:
+		# Strictly frost-dusted granite flagstone & icy scree kits above alpine_snowline_m
+		# (ZERO summer green 0/4/20/21/22 and ZERO mossy cobble-8 mortar tint!)
+		col_cobble = Color("bcc7d2")
+		col_cobble_alt = Color("a6b3c0")
+		col_curb = Color("d4dde6")
+		col_plinth = Color("646f7c")
+		col_earth_shoulder = Color("c6d1dc")
+		col_earth_skirt = Color("d6dfe8")
+		kit_plaza = Vector2(V2_KIT_PLAZA_STONE, V2_KIT_CURB_STONE)
+		kit_cobble = Vector2(V2_KIT_SIDEWALK_FLAG, V2_KIT_PLAZA_STONE)
+		kit_shoulder = Vector2(V2_KIT_SIDEWALK_FLAG, V2_KIT_SCREE)
+		kit_skirt = Vector2(V2_KIT_SCREE, V2_KIT_ROCK)
+	elif town_topology == "canyon_caravanserai_court":
+		col_cobble = Color("c5976d")
+		col_cobble_alt = Color("b18058")
+		col_curb = Color("d8b48e")
+		col_plinth = Color("7b5239")
+		col_earth_shoulder = Color("b8855c")
+		col_earth_skirt = Color("9b6c48")
+		kit_plaza = Vector2(V2_KIT_PLAZA_STONE, V2_KIT_SIDEWALK_FLAG)
+		kit_cobble = Vector2(V2_KIT_SIDEWALK_FLAG, V2_KIT_SAND)
+		kit_shoulder = Vector2(V2_KIT_SAND, V2_KIT_SIDEWALK_FLAG)
+		kit_skirt = Vector2(V2_KIT_SAND, V2_KIT_ROCK)
+	elif town_topology == "volcanic_foundry_yard":
+		col_cobble = Color("4f5156")
+		col_cobble_alt = Color("3f4146")
+		col_curb = Color("7a6652")
+		col_plinth = Color("2b2c30")
+		col_earth_shoulder = Color("464549")
+		col_earth_skirt = Color("363538")
+		kit_plaza = Vector2(V2_KIT_COBBLE, V2_KIT_ASHLAR)
+		kit_cobble = Vector2(V2_KIT_ASHLAR, V2_KIT_ROCK)
+		kit_shoulder = Vector2(V2_KIT_SCREE, V2_KIT_ROCK)
+		kit_skirt = Vector2(V2_KIT_ROCK, V2_KIT_SCREE)
 
 	var acc := V2SurfaceAcc.new()
-
-	# 1. Terrain-conforming cobblestone apron triangles + feathered packed-earth outer transition skirt
-	for r_i: int in range(RINGS):
-		var cur_pts: Array = ring_pos[r_i] as Array
-		var nxt_pts: Array = ring_pos[r_i + 1] as Array
-		var cur_val: PackedByteArray = ring_valid[r_i] as PackedByteArray
-		var nxt_val: PackedByteArray = ring_valid[r_i + 1] as PackedByteArray
-		var is_skirt: bool = (r_i == RINGS - 1)
-		for s_i: int in range(SPOKES):
-			var s_next: int = (s_i + 1) % SPOKES
-			if cur_val[s_i] == 0 or cur_val[s_next] == 0 or nxt_val[s_i] == 0 or nxt_val[s_next] == 0:
-				continue
-			var a: Vector3 = cur_pts[s_i] as Vector3
-			var b: Vector3 = cur_pts[s_next] as Vector3
-			var c: Vector3 = nxt_pts[s_next] as Vector3
-			var d: Vector3 = nxt_pts[s_i] as Vector3
-			var q_col: Color = col_earth_skirt if is_skirt else (col_earth_shoulder if r_i == RINGS - 2 else (col_curb.darkened(0.06) if r_i == 0 else (col_cobble if ((r_i + s_i) % 2 == 0) else col_cobble_alt)))
-			var q_kit: Vector2 = kit_skirt if is_skirt else (kit_shoulder if r_i == RINGS - 2 else (kit_plaza if r_i == 0 else kit_cobble))
-			var q_blend: float = 0.45 if is_skirt else (0.35 if r_i == RINGS - 2 else 0.15)
-			_v2_push_quad(acc, a, d, c, b, q_col, q_kit, Vector3.ZERO, Vector4(0.0, 0.25, 0.20, 0.55), Vector4(0.0, 0.0, 0.0, 0.35), q_blend)
-
-	# 2. Raised chamfered curbstone ring around outer apron perimeter (open facing postroad!)
-	var curb_pts: Array = ring_pos[RINGS - 1] as Array
-	var curb_val: PackedByteArray = ring_valid[RINGS - 1] as PackedByteArray
-	for s_i: int in range(SPOKES):
-		var s_next: int = (s_i + 1) % SPOKES
-		if curb_val[s_i] == 0 or curb_val[s_next] == 0:
-			continue
-		var ang_mid: float = (float(s_i) + 0.5) * (TAU / float(SPOKES))
-		var dir_mid := Vector2(cos(ang_mid), sin(ang_mid))
-		if dir_mid.dot(road_dir_to_street) > 0.72:
-			continue
-		var pa: Vector3 = curb_pts[s_i] as Vector3
-		var pb: Vector3 = curb_pts[s_next] as Vector3
-		var seg_d := Vector3(pb.x - pa.x, 0.0, pb.z - pa.z)
-		if seg_d.length_squared() < 1e-4:
-			continue
-		var seg_n: Vector3 = Vector3(-seg_d.z, 0.0, seg_d.x).normalized()
-		var curb_y: float = (pa.y + pb.y) * 0.5
-		_v2_push_box(acc, pa, pb, seg_n, 0.24, curb_y - 0.30, curb_y + 0.14, col_plinth, col_curb, kit_curb, kit_ashlar)
-
-	# 3. Level stepped octagonal dry well dais pad at center (ZERO floating well corners!)
+	var has_boardwalk_deck: bool = false
+	var dock_pier_count: int = 0
 	var dais_r: float = 4.6 if well_id == "c7_town_civic_well_pavilion" else 2.45
-	var dais_min_y: float = center_y
-	var dais_max_y: float = center_y
-	for di: int in range(8):
-		var da: float = float(di) * (TAU / 8.0)
-		var dp: Vector2 = sq_center + Vector2(cos(da), sin(da)) * dais_r
-		var dy: float = sample_y.call(dp.x, dp.y)
-		if dy == -INF:
-			return false
-		if is_finite(dy):
-			dais_min_y = minf(dais_min_y, dy)
-			dais_max_y = maxf(dais_max_y, dy)
-	var dais_bot: float = dais_min_y - 0.42
-	var dais_top: float = dais_max_y + 0.10
-	var dais_mid_top: float = dais_top - 0.08
-	for layer_spec: Array in [[dais_r + 0.42, dais_bot, dais_mid_top, col_plinth, col_cobble], [dais_r, dais_bot, dais_top, col_stone_alt_or_curb(pal), col_curb]]:
-		var lr: float = float(layer_spec[0])
-		var ly0: float = float(layer_spec[1])
-		var ly1: float = float(layer_spec[2])
-		var l_side: Color = layer_spec[3] as Color
-		var l_top: Color = layer_spec[4] as Color
-		var ctr_top := Vector3(sq_center.x, ly1, sq_center.y)
-		for di: int in range(8):
-			var a0: float = float(di) * (TAU / 8.0)
-			var a1: float = float((di + 1) % 8) * (TAU / 8.0)
-			var p0_top := Vector3(sq_center.x + cos(a0) * lr, ly1, sq_center.y + sin(a0) * lr)
-			var p1_top := Vector3(sq_center.x + cos(a1) * lr, ly1, sq_center.y + sin(a1) * lr)
-			var p0_bot := Vector3(p0_top.x, ly0, p0_top.z)
-			var p1_bot := Vector3(p1_top.x, ly0, p1_top.z)
-			_v2_push_tri(acc, ctr_top, p0_top, p1_top, Vector3.UP, l_top, Vector2(0.5, 0.5), Vector2(0.0, 1.0), Vector2(1.0, 0.0), kit_plaza, Vector4(0.0, 0.25, 0.0, 0.75), Vector4(0.0, 0.0, 0.0, 0.35), 0.15)
-			_v2_push_quad(acc, p0_bot, p1_bot, p1_top, p0_top, l_side, kit_ashlar, Vector3.ZERO, Vector4(0.0, 0.80, 0.0, 0.20), Vector4(0.0, 0.0, 1.0, 0.25), 0.18)
+
+	# =========================================================================
+	# TOPOLOGY 1: WETLAND LINEAR TIMBER BOARDWALK DECK + PROJECTING DOCK PIERS
+	# =========================================================================
+	if town_topology == "wetland_boardwalk_spine":
+		has_boardwalk_deck = true
+		var col_plank_a := Color("9a7752")
+		var col_plank_b := Color("7d5e3d")
+		var col_plank_c := Color("ab8860")
+		var col_stringer := Color("513b27")
+		var col_piling := Color("3b2c1d")
+		var bw_hx: float = 13.4
+		var bw_hz: float = 5.6
+		const NX_BW: int = 18
+		const NZ_BW: int = 6
+
+		# Pre-sample terrain under the rectangular boardwalk promenade
+		var bw_grid: Array = []
+		var bw_max_y: float = center_y
+		var bw_min_y: float = center_y
+		for iz: int in range(NZ_BW + 1):
+			var row_y: PackedFloat32Array = PackedFloat32Array()
+			var vz: float = lerpf(-bw_hz, bw_hz, float(iz) / float(NZ_BW))
+			for ix: int in range(NX_BW + 1):
+				var ux: float = lerpf(-bw_hx, bw_hx, float(ix) / float(NX_BW))
+				var wp: Vector2 = sq_center + axis_x2 * ux + axis_z2 * vz
+				var hy: float = sample_y.call(wp.x, wp.y)
+				if hy == -INF:
+					return false
+				if not is_finite(hy):
+					hy = center_y
+				bw_max_y = maxf(bw_max_y, hy)
+				bw_min_y = minf(bw_min_y, hy)
+				row_y.append(hy)
+			bw_grid.append(row_y)
+
+		# Individual transverse chamfered cedar deck planks following gentle grade +0.38m above marsh
+		for ix: int in range(NX_BW):
+			var ux0: float = lerpf(-bw_hx, bw_hx, float(ix) / float(NX_BW))
+			var ux1: float = lerpf(-bw_hx, bw_hx, float(ix + 1) / float(NX_BW)) - 0.11
+			var ux_mid: float = (ux0 + ux1) * 0.5
+			var pcol: Color = col_plank_a if (ix % 3 == 0) else (col_plank_b if (ix % 3 == 1) else col_plank_c)
+			for iz: int in range(NZ_BW):
+				var vz0: float = lerpf(-bw_hz, bw_hz, float(iz) / float(NZ_BW))
+				var vz1: float = lerpf(-bw_hz, bw_hz, float(iz + 1) / float(NZ_BW)) - 0.06
+				var wp0: Vector2 = sq_center + axis_x2 * ux_mid + axis_z2 * vz0
+				var wp1: Vector2 = sq_center + axis_x2 * ux_mid + axis_z2 * vz1
+				if _min_road_edge_distance(wp0) < 0.65 or _min_road_edge_distance(wp1) < 0.65:
+					continue
+				var g0: float = maxf((bw_grid[iz] as PackedFloat32Array)[ix], (bw_grid[iz] as PackedFloat32Array)[ix + 1])
+				var g1: float = maxf((bw_grid[iz + 1] as PackedFloat32Array)[ix], (bw_grid[iz + 1] as PackedFloat32Array)[ix + 1])
+				var deck_y: float = maxf(g0, g1) + 0.38
+				var p0_v := Vector3(wp0.x, deck_y, wp0.y)
+				var p1_v := Vector3(wp1.x, deck_y, wp1.y)
+				_v2_push_box(acc, p1_v, p0_v, axis_x3, (ux1 - ux0) * 0.5, deck_y - 0.14, deck_y, col_stringer, pcol, kit_timber_deck, kit_timber_deck)
+
+		# Longitudinal heavy dark timber stringer beams & corner/perimeter pilings plunging -0.85m
+		for iz_edge: int in [0, NZ_BW]:
+			var vz_e: float = -bw_hz if iz_edge == 0 else bw_hz
+			for ix: int in range(0, NX_BW + 1, 2):
+				var ux_e: float = lerpf(-bw_hx, bw_hx, float(ix) / float(NX_BW))
+				var ep: Vector2 = sq_center + axis_x2 * ux_e + axis_z2 * vz_e
+				if _min_road_edge_distance(ep) < 0.65:
+					continue
+				var ey: float = (bw_grid[iz_edge] as PackedFloat32Array)[ix]
+				var deck_e: float = ey + 0.38
+				var ep3 := Vector3(ep.x, deck_e, ep.y)
+				var bollard_top: float = deck_e + (0.68 if (ix == 0 or ix == NX_BW or ix == NX_BW / 2) else 0.16)
+				_v2_push_box(acc, ep3 - axis_x3 * 0.18, ep3 + axis_x3 * 0.18, axis_z3, 0.18, ey - 0.85, bollard_top, col_piling, col_stringer.lightened(0.08), kit_timber_deck, kit_timber_deck)
+			for ix: int in range(NX_BW):
+				var ux0: float = lerpf(-bw_hx, bw_hx, float(ix) / float(NX_BW))
+				var ux1: float = lerpf(-bw_hx, bw_hx, float(ix + 1) / float(NX_BW))
+				var pa: Vector2 = sq_center + axis_x2 * ux0 + axis_z2 * vz_e
+				var pb: Vector2 = sq_center + axis_x2 * ux1 + axis_z2 * vz_e
+				if _min_road_edge_distance(pa) < 0.65 or _min_road_edge_distance(pb) < 0.65:
+					continue
+				var y_str: float = maxf((bw_grid[iz_edge] as PackedFloat32Array)[ix], (bw_grid[iz_edge] as PackedFloat32Array)[ix + 1]) + 0.38
+				_v2_push_box(acc, Vector3(pa.x, y_str, pa.y), Vector3(pb.x, y_str, pb.y), axis_z3, 0.22, y_str - 0.32, y_str + 0.04, col_stringer, col_plank_b, kit_timber_deck, kit_timber_deck)
+
+		# North & South timber boardwalk approach spurs connecting civic hall & road edge
+		for spur_sgn: float in [-1.0, 1.0]:
+			var spur_len: float = 5.4
+			var s_steps: int = 5
+			for si: int in range(s_steps):
+				var z0: float = spur_sgn * (bw_hz + float(si) * (spur_len / float(s_steps)))
+				var z1: float = spur_sgn * (bw_hz + float(si + 1) * (spur_len / float(s_steps)))
+				var p0_2: Vector2 = sq_center + axis_z2 * z0
+				var p1_2: Vector2 = sq_center + axis_z2 * z1
+				if _min_road_edge_distance(p0_2) < 0.70 or _min_road_edge_distance(p1_2) < 0.70:
+					break
+				var sy0: float = sample_y.call(p0_2.x, p0_2.y)
+				var sy1: float = sample_y.call(p1_2.x, p1_2.y)
+				if sy0 == -INF or sy1 == -INF:
+					return false
+				if not is_finite(sy0) or not is_finite(sy1):
+					break
+				var step_lift: float = lerpf(0.36, 0.14, float(si) / float(s_steps))
+				var dy_s: float = maxf(sy0, sy1) + step_lift
+				var sp_a3 := Vector3(p0_2.x, dy_s, p0_2.y)
+				var sp_b3 := Vector3(p1_2.x, dy_s, p1_2.y)
+				if spur_sgn > 0.0:
+					_v2_push_box(acc, sp_b3, sp_a3, axis_x3, 2.2, dy_s - 0.22, dy_s, col_stringer, col_plank_a if (si % 2 == 0) else col_plank_c, kit_timber_deck, kit_timber_deck)
+				else:
+					_v2_push_box(acc, sp_a3, sp_b3, axis_x3, 2.2, dy_s - 0.22, dy_s, col_stringer, col_plank_a if (si % 2 == 0) else col_plank_c, kit_timber_deck, kit_timber_deck)
+				for side_p: float in [-2.05, 2.05]:
+					var pp: Vector2 = (p0_2 + p1_2) * 0.5 + axis_x2 * side_p
+					var pp3 := Vector3(pp.x, dy_s, pp.y)
+					_v2_push_box(acc, pp3 - axis_x3 * 0.14, pp3 + axis_x3 * 0.14, axis_z3, 0.14, minf(sy0, sy1) - 0.65, dy_s + 0.18, col_piling, col_stringer, kit_timber_deck, kit_timber_deck)
+
+		# Projecting Wooden Dock Piers jutting straight out OVER each Mistfen marsh water pool!
+		var wetland_pools: Array = group.get("wetland_water_pools", []) as Array
+		for p_v: Variant in wetland_pools:
+			if not (p_v is Dictionary):
+				continue
+			var pd: Dictionary = p_v as Dictionary
+			var d_from: Vector2 = pd.get("dock_from", Vector2.INF) as Vector2
+			var d_to: Vector2 = pd.get("dock_to", Vector2.INF) as Vector2
+			var wy_pool: float = float(pd.get("water_y", center_y))
+			if not d_from.is_finite() or not d_to.is_finite():
+				continue
+			var pier_vec: Vector2 = d_to - d_from
+			var pier_len: float = pier_vec.length()
+			if pier_len < 2.2:
+				continue
+			var pf2: Vector2 = pier_vec.normalized()
+			var pr2 := Vector2(-pf2.y, pf2.x)
+			var pf3 := Vector3(pf2.x, 0.0, pf2.y)
+			var pr3 := Vector3(pr2.x, 0.0, pr2.y)
+			var bank_y: float = sample_y.call(d_from.x, d_from.y)
+			if bank_y == -INF:
+				return false
+			if not is_finite(bank_y):
+				bank_y = wy_pool
+			var deck_y_pier: float = maxf(wy_pool + 0.44, bank_y + 0.28)
+			var pier_hw: float = 1.65
+			var n_planks: int = maxi(6, int(round(pier_len / 0.72)))
+			for ki: int in range(n_planks):
+				var t0: float = float(ki) / float(n_planks)
+				var t1: float = float(ki + 1) / float(n_planks)
+				var pa2: Vector2 = d_from.lerp(d_to, t0)
+				var pb2: Vector2 = d_from.lerp(d_to, t1) - pf2 * 0.05
+				var p_col_k: Color = col_plank_a if (ki % 2 == 0) else col_plank_c
+				_v2_push_box(acc, Vector3(pa2.x, deck_y_pier, pa2.y), Vector3(pb2.x, deck_y_pier, pb2.y), pr3, pier_hw, deck_y_pier - 0.14, deck_y_pier, col_stringer, p_col_k, kit_timber_deck, kit_timber_deck)
+			# Side stringers & submerged dock pilings + mooring bollards at pier end
+			for s_sgn: float in [-1.0, 1.0]:
+				var s_a: Vector2 = d_from + pr2 * (s_sgn * (pier_hw - 0.16))
+				var s_b: Vector2 = d_to + pr2 * (s_sgn * (pier_hw - 0.16))
+				_v2_push_box(acc, Vector3(s_a.x, deck_y_pier, s_a.y), Vector3(s_b.x, deck_y_pier, s_b.y), pr3, 0.14, deck_y_pier - 0.30, deck_y_pier + 0.03, col_stringer, col_plank_b, kit_timber_deck, kit_timber_deck)
+				for pf_frac: float in [0.08, 0.45, 0.80, 0.98]:
+					var pil_p: Vector2 = s_a.lerp(s_b, pf_frac)
+					var pil3 := Vector3(pil_p.x, deck_y_pier, pil_p.y)
+					var top_h: float = deck_y_pier + (0.85 if pf_frac > 0.9 else 0.38)
+					_v2_push_box(acc, pil3 - pf3 * 0.16, pil3 + pf3 * 0.16, pr3, 0.16, wy_pool - 1.35, top_h, col_piling, col_stringer.lightened(0.10), kit_timber_deck, kit_timber_deck)
+			dock_pier_count += 1
+
+		# Level square timber-crib well deck at sq_center
+		var w_top: float = bw_max_y + 0.42
+		var w_bot: float = bw_min_y - 0.55
+		var w_ctr3 := Vector3(sq_center.x, w_top, sq_center.y)
+		_v2_push_box(acc, w_ctr3 - axis_x3 * (dais_r + 0.35), w_ctr3 + axis_x3 * (dais_r + 0.35), axis_z3, dais_r + 0.35, w_bot, w_top - 0.06, col_piling, col_stringer, kit_timber_deck, kit_timber_deck)
+		_v2_push_box(acc, w_ctr3 - axis_x3 * dais_r, w_ctr3 + axis_x3 * dais_r, axis_z3, dais_r, w_bot, w_top + 0.04, col_stringer, col_plank_c, kit_timber_deck, kit_timber_deck)
+
+	# =========================================================================
+	# TOPOLOGY 2: CANYON RECTILINEAR SANDSTONE CARAVANSERAI COURT + SHADE PERGOLAS
+	# =========================================================================
+	elif town_topology == "canyon_caravanserai_court":
+		var rect_hx: float = 12.6
+		var rect_hz: float = 10.2
+		const NX_C: int = 12
+		const NZ_C: int = 10
+		var c_pts: Array = []
+		var c_val: Array = []
+		for iz: int in range(NZ_C + 3):
+			var row_p: Array[Vector3] = []
+			var row_v: PackedByteArray = PackedByteArray()
+			var vz: float
+			var is_sk_z: bool = false
+			if iz == 0:
+				vz = -rect_hz - 1.8
+				is_sk_z = true
+			elif iz == NZ_C + 2:
+				vz = rect_hz + 1.8
+				is_sk_z = true
+			else:
+				vz = lerpf(-rect_hz, rect_hz, float(iz - 1) / float(NZ_C))
+			for ix: int in range(NX_C + 3):
+				var ux: float
+				var is_sk_x: bool = false
+				if ix == 0:
+					ux = -rect_hx - 1.8
+					is_sk_x = true
+				elif ix == NX_C + 2:
+					ux = rect_hx + 1.8
+					is_sk_x = true
+				else:
+					ux = lerpf(-rect_hx, rect_hx, float(ix - 1) / float(NX_C))
+				var wp: Vector2 = sq_center + axis_x2 * ux + axis_z2 * vz
+				var hy: float = sample_y.call(wp.x, wp.y)
+				if hy == -INF:
+					return false
+				if not is_finite(hy) or _min_road_edge_distance(wp) < 0.72:
+					row_p.append(Vector3(wp.x, center_y, wp.y))
+					row_v.append(0)
+				else:
+					var lift: float = -0.16 if (is_sk_x or is_sk_z) else 0.064
+					row_p.append(Vector3(wp.x, hy + lift, wp.y))
+					row_v.append(1)
+			c_pts.append(row_p)
+			c_val.append(row_v)
+
+		for iz: int in range(NZ_C + 2):
+			var r0: Array = c_pts[iz] as Array
+			var r1: Array = c_pts[iz + 1] as Array
+			var v0: PackedByteArray = c_val[iz] as PackedByteArray
+			var v1: PackedByteArray = c_val[iz + 1] as PackedByteArray
+			for ix: int in range(NX_C + 2):
+				if v0[ix] == 0 or v0[ix + 1] == 0 or v1[ix] == 0 or v1[ix + 1] == 0:
+					continue
+				var is_skirt: bool = (ix == 0 or ix == NX_C + 1 or iz == 0 or iz == NZ_C + 1)
+				var is_lane: bool = (not is_skirt) and (ix >= 4 and ix <= 7)
+				var q_col: Color = col_earth_skirt if is_skirt else (col_curb.darkened(0.05) if is_lane else (col_cobble if ((ix + iz) % 2 == 0) else col_cobble_alt))
+				var q_kit: Vector2 = kit_skirt if is_skirt else (kit_plaza if is_lane else kit_cobble)
+				_v2_push_quad(acc, r0[ix] as Vector3, r1[ix] as Vector3, r1[ix + 1] as Vector3, r0[ix + 1] as Vector3, q_col, q_kit, Vector3.ZERO, Vector4(0.0, 0.25, 0.20, 0.55), Vector4(0.0, 0.0, 0.0, 0.35), 0.35 if is_skirt else 0.16)
+
+		# 3-sided stepped sandstone caravanserai parapet curb (North, West, East — open to caravan highway!)
+		for iz: int in [1, NZ_C + 1]:
+			if iz == NZ_C + 1 and axis_z2.dot(road_dir_to_street) > 0.35:
+				continue
+			if iz == 1 and (-axis_z2).dot(road_dir_to_street) > 0.35:
+				continue
+			var r_c: Array = c_pts[iz] as Array
+			var v_c: PackedByteArray = c_val[iz] as PackedByteArray
+			for ix: int in range(1, NX_C + 1):
+				if v_c[ix] == 1 and v_c[ix + 1] == 1:
+					var pa: Vector3 = r_c[ix] as Vector3
+					var pb: Vector3 = r_c[ix + 1] as Vector3
+					var cy_m: float = (pa.y + pb.y) * 0.5
+					_v2_push_box(acc, pa, pb, axis_z3, 0.30, cy_m - 0.34, cy_m + 0.38, col_plinth, col_curb, kit_curb, kit_ashlar)
+		for ix: int in [1, NX_C + 1]:
+			for iz: int in range(1, NZ_C + 1):
+				var v0: PackedByteArray = c_val[iz] as PackedByteArray
+				var v1: PackedByteArray = c_val[iz + 1] as PackedByteArray
+				if v0[ix] == 1 and v1[ix] == 1:
+					var pa: Vector3 = (c_pts[iz] as Array)[ix] as Vector3
+					var pb: Vector3 = (c_pts[iz + 1] as Array)[ix] as Vector3
+					var cy_m: float = (pa.y + pb.y) * 0.5
+					_v2_push_box(acc, pa, pb, axis_x3, 0.30, cy_m - 0.34, cy_m + 0.38, col_plinth, col_curb, kit_curb, kit_ashlar)
+
+		# Sculpted terracotta-and-cream shade-awning market pergolas over the West & East bazaar lanes
+		var col_awning_a := Color("b64a2d")
+		var col_awning_b := Color("e4cfa8")
+		for side_x: float in [-9.4, 9.4]:
+			var perg_z0: float = -7.6
+			var perg_z1: float = 4.6
+			var p_y_max: float = center_y
+			var p_ok: bool = true
+			for pz_s: float in [perg_z0, (perg_z0 + perg_z1) * 0.5, perg_z1]:
+				var pp2: Vector2 = sq_center + axis_x2 * side_x + axis_z2 * pz_s
+				if _min_road_edge_distance(pp2) < 1.2:
+					p_ok = false
+					break
+				var py_s: float = sample_y.call(pp2.x, pp2.y)
+				if py_s == -INF:
+					return false
+				if not is_finite(py_s):
+					p_ok = false
+					break
+				p_y_max = maxf(p_y_max, py_s)
+			if p_ok:
+				var roof_y: float = p_y_max + 3.45
+				for post_z: float in [perg_z0, (perg_z0 + perg_z1) * 0.5, perg_z1]:
+					for post_dx: float in [-2.1, 2.1]:
+						var gp2: Vector2 = sq_center + axis_x2 * (side_x + post_dx) + axis_z2 * post_z
+						var gpy: float = sample_y.call(gp2.x, gp2.y)
+						if is_finite(gpy):
+							var gp3 := Vector3(gp2.x, gpy, gp2.y)
+							_v2_push_box(acc, gp3 - axis_x3 * 0.14, gp3 + axis_x3 * 0.14, axis_z3, 0.14, gpy - 0.45, roof_y, col_timber.darkened(0.14), col_timber, kit_timber_deck, kit_timber_deck)
+				# Striped shade-cloth & cedar-slat pergola roof bands
+				var n_stripes: int = 8
+				for sti: int in range(n_stripes):
+					var za: float = lerpf(perg_z0 - 0.3, perg_z1 + 0.3, float(sti) / float(n_stripes))
+					var zb: float = lerpf(perg_z0 - 0.3, perg_z1 + 0.3, float(sti + 1) / float(n_stripes))
+					var pa2: Vector2 = sq_center + axis_x2 * side_x + axis_z2 * za
+					var pb2: Vector2 = sq_center + axis_x2 * side_x + axis_z2 * zb
+					var acol: Color = col_awning_a if (sti % 2 == 0) else col_awning_b
+					_v2_push_box(acc, Vector3(pa2.x, roof_y, pa2.y), Vector3(pb2.x, roof_y, pb2.y), axis_x3, 2.35, roof_y, roof_y + 0.14, col_timber, acol, kit_timber_deck, kit_curb)
+
+		# Square stepped sandstone well dais at sq_center
+		var d_min_y: float = center_y
+		var d_max_y: float = center_y
+		for sx_s: float in [-dais_r, dais_r]:
+			for sz_s: float in [-dais_r, dais_r]:
+				var dp: Vector2 = sq_center + axis_x2 * sx_s + axis_z2 * sz_s
+				var dy: float = sample_y.call(dp.x, dp.y)
+				if dy == -INF:
+					return false
+				if is_finite(dy):
+					d_min_y = minf(d_min_y, dy)
+					d_max_y = maxf(d_max_y, dy)
+		var d_ctr3 := Vector3(sq_center.x, d_max_y + 0.12, sq_center.y)
+		_v2_push_box(acc, d_ctr3 - axis_x3 * (dais_r + 0.48), d_ctr3 + axis_x3 * (dais_r + 0.48), axis_z3, dais_r + 0.48, d_min_y - 0.42, d_max_y + 0.04, col_plinth, col_cobble, kit_ashlar, kit_plaza)
+		_v2_push_box(acc, d_ctr3 - axis_x3 * dais_r, d_ctr3 + axis_x3 * dais_r, axis_z3, dais_r, d_min_y - 0.42, d_max_y + 0.16, col_curb.darkened(0.08), col_curb, kit_curb, kit_plaza)
+
+	# =========================================================================
+	# TOPOLOGIES 3, 4, 5: POLYGONAL / FACETED / ORGANIC PLAZA TOPOLOGIES
+	# - alpine_bastion_crossroads: 8-faceted octagonal bastion terrace + frost boulevard + 4 brazier piers
+	# - volcanic_foundry_yard:     6-faceted hexagonal obsidian/slag compound + 6 riveted forge bollards
+	# - temperate_crossroad_green: asymmetric organic woodland green (modulated lobe contour)
+	# =========================================================================
+	else:
+		var is_alpine_oct: bool = (town_topology == "alpine_bastion_crossroads")
+		var is_volcanic_hex: bool = (town_topology == "volcanic_foundry_yard")
+		var spokes: int = 8 if is_alpine_oct else (6 if is_volcanic_hex else 24)
+		var ang_phase: float = axis_x2.angle() + (PI / 8.0 if is_alpine_oct else (PI / 6.0 if is_volcanic_hex else 0.0))
+		const RINGS: int = 5
+		var rim_radii: PackedFloat32Array = PackedFloat32Array()
+		rim_radii.resize(spokes)
+		for s_i: int in range(spokes):
+			var ang: float = ang_phase + float(s_i) * (TAU / float(spokes))
+			var dir2 := Vector2(cos(ang), sin(ang))
+			var base_r: float = cobble_r
+			if is_alpine_oct:
+				base_r = cobble_r * 0.98
+			elif is_volcanic_hex:
+				base_r = cobble_r * 1.04
+			elif not is_pilot:
+				# Asymmetric organic village green (wider SE lobe, gentler W taper — NOT a mechanical circle!)
+				var rel_a: float = ang - axis_x2.angle()
+				base_r = cobble_r * (0.94 + 0.15 * sin(rel_a * 2.0 + 0.65) + 0.09 * cos(rel_a * 3.0 - 0.4))
+			var r_eff: float = base_r
+			while r_eff > 5.0:
+				var test_p: Vector2 = sq_center + dir2 * r_eff
+				if _min_road_edge_distance(test_p) >= 0.75:
+					break
+				r_eff -= 0.75
+			rim_radii[s_i] = maxf(r_eff, 5.0)
+
+		var ring_pos: Array = []
+		var ring_valid: Array = []
+		for r_i: int in range(RINGS + 1):
+			var r_frac: float = float(r_i) / float(RINGS)
+			var pts_r: Array[Vector3] = []
+			var val_r: PackedByteArray = PackedByteArray()
+			for s_i: int in range(spokes):
+				var ang: float = ang_phase + float(s_i) * (TAU / float(spokes))
+				var dir2 := Vector2(cos(ang), sin(ang))
+				var rad: float = rim_radii[s_i] * (r_frac if r_i < RINGS else 1.13)
+				var wp: Vector2 = sq_center + dir2 * rad
+				var hy: float = sample_y.call(wp.x, wp.y)
+				if hy == -INF:
+					return false
+				if not is_finite(hy):
+					pts_r.append(Vector3(wp.x, center_y, wp.y))
+					val_r.append(0)
+				else:
+					var lift: float = -0.16 if r_i == RINGS else (0.052 + (1.0 - r_frac) * 0.028)
+					pts_r.append(Vector3(wp.x, hy + lift, wp.y))
+					val_r.append(1)
+			ring_pos.append(pts_r)
+			ring_valid.append(val_r)
+
+		for r_i: int in range(RINGS):
+			var cur_pts: Array = ring_pos[r_i] as Array
+			var nxt_pts: Array = ring_pos[r_i + 1] as Array
+			var cur_val: PackedByteArray = ring_valid[r_i] as PackedByteArray
+			var nxt_val: PackedByteArray = ring_valid[r_i + 1] as PackedByteArray
+			var is_skirt: bool = (r_i == RINGS - 1)
+			for s_i: int in range(spokes):
+				var s_next: int = (s_i + 1) % spokes
+				if cur_val[s_i] == 0 or cur_val[s_next] == 0 or nxt_val[s_i] == 0 or nxt_val[s_next] == 0:
+					continue
+				var a: Vector3 = cur_pts[s_i] as Vector3
+				var b: Vector3 = cur_pts[s_next] as Vector3
+				var c: Vector3 = nxt_pts[s_next] as Vector3
+				var d: Vector3 = nxt_pts[s_i] as Vector3
+				var q_col: Color = col_earth_skirt if is_skirt else (col_earth_shoulder if r_i == RINGS - 2 else (col_curb.darkened(0.06) if r_i == 0 else (col_cobble if ((r_i + s_i) % 2 == 0) else col_cobble_alt)))
+				var q_kit: Vector2 = kit_skirt if is_skirt else (kit_shoulder if r_i == RINGS - 2 else (kit_plaza if r_i == 0 else kit_cobble))
+				var q_blend: float = 0.45 if is_skirt else (0.35 if r_i == RINGS - 2 else 0.15)
+				_v2_push_quad(acc, a, d, c, b, q_col, q_kit, Vector3.ZERO, Vector4(0.0, 0.25, 0.20, 0.55), Vector4(0.0, 0.0, 0.0, 0.35), q_blend)
+
+		# Raised perimeter curb (heavier bastion parapet for alpine/volcanic; subtle curb for temperate)
+		var curb_pts: Array = ring_pos[RINGS - 1] as Array
+		var curb_val: PackedByteArray = ring_valid[RINGS - 1] as PackedByteArray
+		var curb_h: float = 0.34 if (is_alpine_oct or is_volcanic_hex) else 0.14
+		var curb_w: float = 0.34 if (is_alpine_oct or is_volcanic_hex) else 0.24
+		for s_i: int in range(spokes):
+			var s_next: int = (s_i + 1) % spokes
+			if curb_val[s_i] == 0 or curb_val[s_next] == 0:
+				continue
+			var ang_mid: float = ang_phase + (float(s_i) + 0.5) * (TAU / float(spokes))
+			var dir_mid := Vector2(cos(ang_mid), sin(ang_mid))
+			if dir_mid.dot(road_dir_to_street) > 0.65:
+				continue
+			var pa: Vector3 = curb_pts[s_i] as Vector3
+			var pb: Vector3 = curb_pts[s_next] as Vector3
+			var seg_d := Vector3(pb.x - pa.x, 0.0, pb.z - pa.z)
+			if seg_d.length_squared() < 1e-4:
+				continue
+			var seg_n: Vector3 = Vector3(-seg_d.z, 0.0, seg_d.x).normalized()
+			var curb_y: float = (pa.y + pb.y) * 0.5
+			_v2_push_box(acc, pa, pb, seg_n, curb_w, curb_y - 0.36, curb_y + curb_h, col_plinth, col_curb, kit_curb, kit_ashlar)
+
+		# Topology-signature architectural features on plaza corners:
+		if is_alpine_oct:
+			# Four crenellated alpine corner bastion piers with iron brazier bowls & glowing coals
+			for ci: int in [0, 2, 4, 6]:
+				if ci < curb_pts.size() and curb_val[ci] == 1:
+					var cp: Vector3 = curb_pts[ci] as Vector3
+					_v2_push_box(acc, cp - axis_x3 * 0.62, cp + axis_x3 * 0.62, axis_z3, 0.62, cp.y - 0.55, cp.y + 1.15, col_plinth, col_curb, kit_ashlar, kit_curb)
+					_v2_push_box(acc, cp - axis_x3 * 0.42, cp + axis_x3 * 0.42, axis_z3, 0.42, cp.y + 1.15, cp.y + 1.52, col_iron, col_iron.lightened(0.08), kit_ashlar, kit_ashlar)
+					_v2_push_box(acc, cp - axis_x3 * 0.28, cp + axis_x3 * 0.28, axis_z3, 0.28, cp.y + 1.48, cp.y + 1.66, col_ember.darkened(0.15), col_ember, kit_curb, kit_curb)
+		elif is_volcanic_hex:
+			# Six riveted obsidian/bronze forge bollards + radial sunken slag-drain ironwork channels
+			var col_bronze := Color("8d5c38")
+			for hi: int in range(spokes):
+				if hi < curb_pts.size() and curb_val[hi] == 1:
+					var hp: Vector3 = curb_pts[hi] as Vector3
+					_v2_push_box(acc, hp - axis_x3 * 0.48, hp + axis_x3 * 0.48, axis_z3, 0.48, hp.y - 0.50, hp.y + 1.05, col_plinth, col_bronze, kit_ashlar, kit_curb)
+					_v2_push_box(acc, hp - axis_x3 * 0.30, hp + axis_x3 * 0.30, axis_z3, 0.30, hp.y + 1.05, hp.y + 1.42, col_iron, col_bronze.lightened(0.10), kit_curb, kit_curb)
+					# Radial forged-iron slag grate strip linking dais to vertex bollard
+					var inner_p: Vector3 = (ring_pos[1] as Array)[hi] as Vector3
+					var rdir := Vector3(hp.x - inner_p.x, 0.0, hp.z - inner_p.z)
+					if rdir.length_squared() > 1.0:
+						var rn := Vector3(-rdir.z, 0.0, rdir.x).normalized()
+						var gy: float = (inner_p.y + hp.y) * 0.5
+						_v2_push_box(acc, inner_p, hp, rn, 0.22, gy - 0.04, gy + 0.035, col_iron, col_bronze.darkened(0.15), kit_ashlar, kit_curb)
+
+		# Level stepped well dais (square for alpine bastion, hexagonal for volcanic, octagonal for temperate)
+		var dais_sides: int = 4 if is_alpine_oct else (6 if is_volcanic_hex else 8)
+		var dais_phase: float = axis_x2.angle() + (PI * 0.25 if is_alpine_oct else (PI / 6.0 if is_volcanic_hex else 0.0))
+		var dais_min_y: float = center_y
+		var dais_max_y: float = center_y
+		for di: int in range(dais_sides):
+			var da: float = dais_phase + float(di) * (TAU / float(dais_sides))
+			var dp: Vector2 = sq_center + Vector2(cos(da), sin(da)) * dais_r
+			var dy: float = sample_y.call(dp.x, dp.y)
+			if dy == -INF:
+				return false
+			if is_finite(dy):
+				dais_min_y = minf(dais_min_y, dy)
+				dais_max_y = maxf(dais_max_y, dy)
+		var dais_bot: float = dais_min_y - 0.42
+		var dais_top: float = dais_max_y + 0.12
+		var dais_mid_top: float = dais_top - 0.08
+		for layer_spec: Array in [[dais_r + 0.44, dais_bot, dais_mid_top, col_plinth, col_cobble], [dais_r, dais_bot, dais_top, col_stone_alt_or_curb(pal), col_curb]]:
+			var lr: float = float(layer_spec[0])
+			var ly0: float = float(layer_spec[1])
+			var ly1: float = float(layer_spec[2])
+			var l_side: Color = layer_spec[3] as Color
+			var l_top: Color = layer_spec[4] as Color
+			var ctr_top := Vector3(sq_center.x, ly1, sq_center.y)
+			for di: int in range(dais_sides):
+				var a0: float = dais_phase + float(di) * (TAU / float(dais_sides))
+				var a1: float = dais_phase + float((di + 1) % dais_sides) * (TAU / float(dais_sides))
+				var p0_top := Vector3(sq_center.x + cos(a0) * lr, ly1, sq_center.y + sin(a0) * lr)
+				var p1_top := Vector3(sq_center.x + cos(a1) * lr, ly1, sq_center.y + sin(a1) * lr)
+				var p0_bot := Vector3(p0_top.x, ly0, p0_top.z)
+				var p1_bot := Vector3(p1_top.x, ly0, p1_top.z)
+				_v2_push_tri(acc, ctr_top, p0_top, p1_top, Vector3.UP, l_top, Vector2(0.5, 0.5), Vector2(0.0, 1.0), Vector2(1.0, 0.0), kit_plaza, Vector4(0.0, 0.25, 0.0, 0.75), Vector4(0.0, 0.0, 0.0, 0.35), 0.15)
+				_v2_push_quad(acc, p0_bot, p1_bot, p1_top, p0_top, l_side, kit_ashlar, Vector3.ZERO, Vector4(0.0, 0.80, 0.0, 0.20), Vector4(0.0, 0.0, 1.0, 0.25), 0.18)
+
+	# Above alpine_snowline_m (178m), cap every road section inside the town radius (<= 96m)
+	# with frost-dusted granite cobbles & icy curbstone shoulders sitting cleanly above
+	# LiveWildernessPostRoadRelief's upper-envelope crown (y_max_loc + 0.116m) so snow towns
+	# NEVER display a summer-green grass highway strip through the town center!
+	if is_frost:
+		var blvd_cuts_f: Array[float] = [-1.52, -1.16, -0.72, 0.0, 0.72, 1.16, 1.52]
+		var blvd_lifts: Array[float] = [-0.22, 0.185, 0.245, 0.275, 0.245, 0.185, -0.22]
+		var blvd_cols: Array[Color] = [
+			Color("d8e1ea"), Color("c6d1dc"), Color("aeb9c5"), Color("bcc7d2"),
+			Color("aeb9c5"), Color("c6d1dc"), Color("d8e1ea"),
+		]
+		for sec: Dictionary in _sections:
+			if bool(sec.get("river", false)):
+				continue
+			var sa: Vector2 = sec.a as Vector2
+			var sb: Vector2 = sec.b as Vector2
+			var smid: Vector2 = (sa + sb) * 0.5
+			if smid.distance_to(town_center) > 108.0:
+				continue
+			var slen: float = sa.distance_to(sb)
+			if slen < 0.5:
+				continue
+			var sdir: Vector2 = (sb - sa) / slen
+			var sright := Vector2(-sdir.y, sdir.x)
+			var hw_s: float = clampf((sec.side_a.length() + sec.side_b.length()) * 0.5, 3.2, 5.4)
+			var s_steps: int = maxi(4, int(ceil(slen / 2.2)))
+			var s_rows: Array = []
+			for si: int in range(s_steps + 1):
+				var frac_s: float = float(si) / float(s_steps)
+				var c_xz: Vector2 = sa.lerp(sb, frac_s)
+				if c_xz.distance_to(town_center) > 96.0 or not _outside.call(c_xz):
+					s_rows.append([])
+					continue
+				# Match LiveWildernessPostRoadRelief's upper-envelope lookahead height so zero green peeks through!
+				var env_y: float = -INF
+				for ds_p: float in [-1.6, 0.0, 1.6]:
+					var p_c: Vector2 = c_xz + sdir * ds_p
+					for df_p: float in [-0.95, 0.0, 0.95]:
+						var q_p: Vector2 = p_c + sright * (hw_s * df_p)
+						var qy: float = sample_y.call(q_p.x, q_p.y)
+						if qy == -INF:
+							return false
+						if is_finite(qy):
+							env_y = maxf(env_y, qy)
+				if not is_finite(env_y):
+					s_rows.append([])
+					continue
+				var row_v: Array[Vector3] = []
+				for ci: int in range(blvd_cuts_f.size()):
+					var wp: Vector2 = c_xz + sright * (hw_s * blvd_cuts_f[ci])
+					var vy: float = env_y + blvd_lifts[ci]
+					if ci == 0 or ci == blvd_cuts_f.size() - 1:
+						var edge_y: float = sample_y.call(wp.x, wp.y)
+						if edge_y == -INF:
+							return false
+						if is_finite(edge_y):
+							vy = minf(edge_y - 0.18, env_y - 0.18)
+					row_v.append(Vector3(wp.x, vy, wp.y))
+				s_rows.append(row_v)
+			for si: int in range(s_steps):
+				var r0: Array = s_rows[si] as Array
+				var r1: Array = s_rows[si + 1] as Array
+				if r0.is_empty() or r1.is_empty():
+					continue
+				for ci: int in range(blvd_cuts_f.size() - 1):
+					var is_sk_b: bool = (ci == 0 or ci == blvd_cuts_f.size() - 2)
+					var is_sh_b: bool = (ci == 1 or ci == blvd_cuts_f.size() - 3)
+					var b_kit: Vector2 = kit_skirt if is_sk_b else (kit_shoulder if is_sh_b else kit_cobble)
+					var b_col: Color = blvd_cols[ci].lerp(blvd_cols[ci + 1], 0.5)
+					_v2_push_quad(acc, r0[ci] as Vector3, r1[ci] as Vector3, r1[ci + 1] as Vector3, r0[ci + 1] as Vector3, b_col, b_kit, Vector3.ZERO, Vector4(0.0, 0.25, 0.25, 0.50), Vector4(0.0, 0.0, 0.0, 0.35), 0.30 if is_sk_b else 0.14)
 
 	var apron_mesh: ArrayMesh = _v2_commit_mesh(acc, GroundMaterial.shared())
 	if apron_mesh == null or apron_mesh.get_surface_count() == 0:
@@ -5209,6 +6237,11 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 	for target_n: Node in [sq_root, mi]:
 		target_n.set_meta("market_square_relief", true)
 		target_n.set_meta("town_id", site_id)
+		target_n.set_meta("town_topology", town_topology)
+		target_n.set_meta("plaza_shape", plaza_shape)
+		target_n.set_meta("frost_paved", is_frost)
+		target_n.set_meta("has_boardwalk_deck", has_boardwalk_deck)
+		target_n.set_meta("dock_pier_count", dock_pier_count)
 		target_n.set_meta("dry_shell_only", true)
 		target_n.set_meta("has_well_shell", true)
 		target_n.set_meta("well_asset_id", well_id)
@@ -5228,6 +6261,8 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 	group.root.add_child(sq_root)
 	job.node = sq_root
 	group["town_market_squares"] = 1
+	group["wetland_boardwalk_mounted"] = has_boardwalk_deck
+	group["frost_paved"] = is_frost
 	_refresh_town_infra_summary(group)
 	_visibility(sq_root)
 	return true
@@ -5249,14 +6284,18 @@ func _build_town_perimeter_fences(
 ) -> Dictionary:
 	var site_id: String = str(site_meta.get("id", group.root.name))
 	var center := Vector2(float(site_meta.get("x", 0.0)), float(site_meta.get("z", 0.0)))
-	var town_radius: float = float(site_meta.get("radius_m", 112.0))
-	var arc_radius: float = town_radius * 0.68 # Strictly within 0.62..0.76
+	# Unify perimeter fence radius with the cultural town gates (`48.0m`) so gates lock
+	# cleanly into the town perimeter enclosure instead of floating detached 28m inside!
+	var arc_radius: float = _town_enclosure_radius_m(site_meta)
 	var culture_id: String = str(town_cfg.get("cultureId", ModularSpanAssembler.normalize_culture_id(str(site_meta.get("biome_id", site_id)))))
 	var fence_style: String = str(town_cfg.get("fenceStyle", "timber_split_rail"))
+	var biome_id_f: String = str(site_meta.get("biome_id", town_cfg.get("biome", "wildflower_meadow")))
 	var is_pilot: bool = site_id == "town_caravan_crossing"
 	var max_arcs: int = int(town_cfg.get("fenceMaxArcs", 2 if is_pilot else 4))
-	var max_arc_len_m: float = float(town_cfg.get("fenceMaxArcLengthM", 26.0 if is_pilot else 44.0))
+	var max_arc_len_m: float = float(town_cfg.get("fenceMaxArcLengthM", 28.0 if is_pilot else 46.0))
 	var ground_cb: Callable = sample_ground if sample_ground.is_valid() else _ground
+	var wetland_pools: Array = group.get("wetland_water_pools", []) as Array
+	var gate_anchors: Array = group.get("town_gate_wing_anchors", []) as Array
 
 	# Collect town building/market-square/farm-field exclusions to avoid overlap
 	var bld_points: Array[Vector2] = []
@@ -5272,7 +6311,7 @@ func _build_town_perimeter_fences(
 	var sq_center: Vector2 = sq_info.get("center", Vector2.INF) as Vector2
 	var sq_radius: float = float(sq_info.get("radius_m", 0.0))
 
-	# Sample 60 angular steps around the town fringe (6 deg spacing ~ 7.5..9.0m chord)
+	# Sample 60 angular steps around the unified town perimeter (r = 48.0m, ~5.0m chord)
 	const SAMPLES: int = 60
 	var valid_pts: Array = []
 	valid_pts.resize(SAMPLES)
@@ -5286,22 +6325,33 @@ func _build_town_perimeter_fences(
 		valid_pts[i] = Vector3.ZERO
 		if not _outside.call(pt):
 			continue
-		# Strictly >= 14m total road opening (>= 9.5m clearance outside carriageway edge -> >= 26m gap!)
-		if _near_road(pt, 9.5):
+		# Leave clean opening for incoming postroads + gate wing-wall spans
+		if _near_road(pt, 7.5):
+			continue
+		var in_gate_wing: bool = false
+		for ga_v: Variant in gate_anchors:
+			if ga_v is Dictionary:
+				var gp: Vector2 = (ga_v as Dictionary).get("gate_pt", Vector2.INF) as Vector2
+				if gp.is_finite() and pt.distance_to(gp) < 16.5:
+					in_gate_wing = true
+					break
+		if in_gate_wing:
+			continue
+		if _point_in_wetland_pools(pt, wetland_pools, 1.5):
 			continue
 		var near_bld: bool = false
 		for bp: Vector2 in bld_points:
-			if pt.distance_to(bp) < 12.5:
+			if pt.distance_to(bp) < 8.5:
 				near_bld = true
 				break
 		if near_bld:
 			continue
-		if sq_enabled and sq_center.is_finite() and pt.distance_to(sq_center) < sq_radius + 4.5:
+		if sq_enabled and sq_center.is_finite() and pt.distance_to(sq_center) < sq_radius + 3.5:
 			continue
 		var local_p: Vector2 = (pt - center).rotated(-axis_ang)
 		var in_farm: bool = false
 		for fr: Rect2 in farm_rects:
-			if fr.grow(3.5).has_point(local_p):
+			if fr.grow(2.5).has_point(local_p):
 				in_farm = true
 				break
 		if in_farm:
@@ -5414,11 +6464,48 @@ func _build_town_perimeter_fences(
 	var mounted_spans: int = 0
 	var fence_nodes: Array = group.get("fence_nodes", []) as Array
 	var mounted_polylines: Array[PackedVector3Array] = []
+	var gate_term_pts: Array[Vector2] = []
+	for ga_v: Variant in gate_anchors:
+		if ga_v is Dictionary:
+			for ek: String in ["left_end", "right_end"]:
+				var ep_v: Variant = (ga_v as Dictionary).get(ek, null)
+				if ep_v is Vector2 and (ep_v as Vector2).is_finite():
+					gate_term_pts.append(ep_v as Vector2)
+
+	var snap_to_gate_anchor := func(end_v3: Vector3) -> Variant:
+		var ep2 := Vector2(end_v3.x, end_v3.z)
+		var best_anc := Vector2.INF
+		var best_d: float = 14.5
+		for anc: Vector2 in gate_term_pts:
+			var d: float = ep2.distance_to(anc)
+			if d >= 0.8 and d < best_d:
+				var mid2: Vector2 = ep2.lerp(anc, 0.5)
+				if not _near_road(mid2, 2.8) and not _point_in_wetland_pools(mid2, wetland_pools, 0.9):
+					best_d = d
+					best_anc = anc
+		if not best_anc.is_finite():
+			return null
+		var g_anc: Dictionary = ground_cb.call(best_anc.x, best_anc.y)
+		if bool(g_anc.get("pending", false)):
+			return null
+		var ay: float = float(g_anc.get("height_m", end_v3.y))
+		if not is_finite(ay):
+			ay = end_v3.y
+		return Vector3(best_anc.x, ay, best_anc.y)
+
 	for ai: int in range(chosen_arcs.size()):
 		var arc_v: Array[Vector3] = chosen_arcs[ai] as Array[Vector3]
 		var pts := PackedVector3Array()
+		if not arc_v.is_empty():
+			var lead_snap: Variant = snap_to_gate_anchor.call(arc_v[0])
+			if lead_snap is Vector3:
+				pts.append(lead_snap as Vector3)
 		for p3: Vector3 in arc_v:
 			pts.append(p3)
+		if not arc_v.is_empty():
+			var tail_snap: Variant = snap_to_gate_anchor.call(arc_v[arc_v.size() - 1])
+			if tail_snap is Vector3:
+				pts.append(tail_snap as Vector3)
 		if pts.size() < 2:
 			continue
 		var assembled: Dictionary = ModularSpanAssembler.assemble_span(
@@ -5456,7 +6543,7 @@ func _build_town_perimeter_fences(
 	var paddock_ok: bool = true
 	for ploc: Vector2 in paddock_local:
 		var pworld: Vector2 = center + ploc.rotated(axis_ang)
-		if not _outside.call(pworld) or _near_road(pworld, 5.5):
+		if not _outside.call(pworld) or _near_road(pworld, 5.5) or _point_in_wetland_pools(pworld, wetland_pools, 1.4):
 			paddock_ok = false
 			break
 		for bp: Vector2 in bld_points:
@@ -5537,7 +6624,7 @@ func _build_town_perimeter_fences(
 			var f1: Vector3 = d1.normalized()
 			var r1 := Vector3(-f1.z, 0.0, f1.x)
 			_v2_push_grounded_terminal_bollard(cap_acc, mp[last_i], f1, r1, is_stone_cap, f_stone, f_trim, f_timber, 1.18)
-		if fence_style == "orchard_hedge":
+		if fence_style == "orchard_hedge" and not _is_above_alpine_snowline(mp[0].y, biome_id_f):
 			for si: int in range(mp.size() - 1):
 				var p0: Vector3 = mp[si]
 				var p1: Vector3 = mp[si + 1]
@@ -5626,6 +6713,8 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 	var site_id: String = str(site.get("id", group.root.name))
 	var town_cfg: Dictionary = job.get("town_config", _secondary_towns_cfg.get(site_id, {})) as Dictionary
 	var biome_id: String = str(site.get("biome_id", town_cfg.get("biome", "wildflower_meadow")))
+	var town_topology: String = str(job.get("town_topology", group.get("town_topology", Plan.resolve_town_topology(site, town_cfg))))
+	var is_wetland_boardwalk: bool = (town_topology == "wetland_boardwalk_spine")
 	var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
 	var sq_enabled: bool = bool(job.get("market_square_enabled", false))
 	var sq_center: Vector2 = job.get("market_square_center", Vector2.INF) as Vector2
@@ -5825,6 +6914,8 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 
 	# Pre-sample all terrain heights so pending chunks retry cleanly with zero partial nodes
 	var sampled_paths: Array = []
+	var sum_fp_y: float = 0.0
+	var cnt_fp_y: int = 0
 	for p_idx: int in range(path_spines.size()):
 		var spine: PackedVector2Array = path_spines[p_idx]
 		var base_hw: float = spine_hws[p_idx] if p_idx < spine_hws.size() else 0.80
@@ -5857,16 +6948,34 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 				if not _outside.call(probe) or not Plan.dry_site(g, 31.0, 0.05):
 					support.clear()
 					break
-				support.append(float(g.height_m))
+				var hy_p: float = float(g.height_m)
+				support.append(hy_p)
+				if ratio == 0.0 and is_finite(hy_p):
+					sum_fp_y += hy_p
+					cnt_fp_y += 1
 			rows_data.append({"pt": pt, "fwd": fwd, "right": right, "hw": hw, "s": accum_s, "support": support})
 		sampled_paths.append(rows_data)
 
+	var mean_fp_y: float = (sum_fp_y / float(cnt_fp_y)) if cnt_fp_y > 0 else float(site.get("elevation_m", 0.0))
+	var is_frost_fp: bool = _is_above_alpine_snowline(mean_fp_y, biome_id)
 	var nat_kit: float = float(_biome_natural_kit_id(biome_id))
 	var kit_tread := Vector2(V2_KIT_GRAVEL, V2_KIT_SOIL)
 	var kit_rut := Vector2(V2_KIT_RUTTED_EARTH, V2_KIT_SOIL)
 	var kit_shoulder := Vector2(V2_KIT_GRAVEL, nat_kit)
 	var kit_skirt := Vector2(nat_kit, V2_KIT_SOIL)
 	var kit_pebble := Vector2(V2_KIT_SCREE, V2_KIT_ROCK)
+	if is_frost_fp:
+		# Strictly frost-dusted slate cobble & snow-scree footpaths above snowline (ZERO 0/4/20/21/22!)
+		col_tread = Color("99a4b0")
+		col_tread_alt = Color("87939f")
+		col_shoulder = Color("b9c5d1")
+		col_skirt = Color("d0dae3")
+		col_pebble = Color("c2ccd6")
+		col_pebble_moss = Color("9aa6b2")
+		kit_tread = Vector2(V2_KIT_SIDEWALK_FLAG, V2_KIT_COBBLE)
+		kit_rut = Vector2(V2_KIT_COBBLE, V2_KIT_SCREE)
+		kit_shoulder = Vector2(V2_KIT_SCREE, V2_KIT_ROCK)
+		kit_skirt = Vector2(V2_KIT_ROCK, V2_KIT_SCREE)
 	var acc := V2SurfaceAcc.new()
 
 	var fp_cuts: Array[float] = [-1.24, -0.82, -0.36, 0.36, 0.82, 1.24]
@@ -5910,6 +7019,48 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 		var prev_cols: Array[Color] = []
 		var prev_norms: Array[Vector3] = []
 		var path_tris: int = 0
+		if is_wetland_boardwalk and not is_country_lane:
+			# Raised weathered-timber duckboard boardwalk walkways on soaked pilings for marsh_fen!
+			var kit_bw_fp := Vector2(V2_KIT_STAIR_TREAD, V2_KIT_ASHLAR)
+			var col_bw_a := Color("7d5e40")
+			var col_bw_b := Color("6d5136")
+			var col_bw_str := Color("4c3724")
+			var col_bw_pil := Color("3a2b1d")
+			var prev_pt_bw := Vector2.INF
+			var prev_y_bw: float = 0.0
+			for i: int in range(rows_data.size()):
+				var rd_b: Dictionary = rows_data[i] as Dictionary
+				var sup_b: PackedFloat32Array = rd_b["support"] as PackedFloat32Array
+				if sup_b.size() != 3:
+					prev_pt_bw = Vector2.INF
+					continue
+				var pt_b: Vector2 = rd_b["pt"] as Vector2
+				var rgt_b: Vector2 = rd_b["right"] as Vector2
+				var hw_b: float = clampf(float(rd_b["hw"]), 0.78, 1.05)
+				var y_b: float = maxf(sup_b[1], maxf(sup_b[0], sup_b[2]))
+				if prev_pt_bw.is_finite() and absf(y_b - prev_y_bw) <= 0.70 and prev_pt_bw.distance_squared_to(pt_b) > 0.04:
+					var seg_f2: Vector2 = (pt_b - prev_pt_bw).normalized()
+					var seg_r3 := Vector3(-seg_f2.y, 0.0, seg_f2.x)
+					var seg_f3 := Vector3(seg_f2.x, 0.0, seg_f2.y)
+					var deck_y: float = maxf(prev_y_bw, y_b) + 0.24
+					var pa3 := Vector3(prev_pt_bw.x, deck_y, prev_pt_bw.y)
+					var pb3 := Vector3(pt_b.x, deck_y, pt_b.y)
+					var pcol_b: Color = col_bw_a if (i % 2 == 0) else col_bw_b
+					_v2_push_box(acc, pa3, pb3, seg_r3, hw_b, deck_y - 0.11, deck_y, col_bw_str, pcol_b, kit_bw_fp, kit_bw_fp)
+					for side_s: float in [-1.0, 1.0]:
+						var sa3: Vector3 = pa3 + seg_r3 * (side_s * (hw_b - 0.10))
+						var sb3: Vector3 = pb3 + seg_r3 * (side_s * (hw_b - 0.10))
+						_v2_push_box(acc, sa3, sb3, seg_r3, 0.09, deck_y - 0.22, deck_y + 0.025, col_bw_str, col_bw_b, kit_bw_fp, kit_bw_fp)
+						if (i % 2) == 0:
+							var pil_y_bot: float = minf(prev_y_bw, y_b) - 0.45
+							_v2_push_box(acc, sb3 - seg_f3 * 0.10, sb3 + seg_f3 * 0.10, seg_r3, 0.10, pil_y_bot, deck_y + 0.08, col_bw_pil, col_bw_str, kit_bw_fp, kit_bw_fp)
+					ribbon_tris += 24
+					path_tris += 24
+				prev_pt_bw = pt_b
+				prev_y_bw = y_b
+			if path_tris > 0:
+				paths_built += 1
+			continue
 
 		for i: int in range(rows_data.size()):
 			var rd: Dictionary = rows_data[i] as Dictionary
@@ -6036,6 +7187,8 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 	mi.set_meta("town_id", site_id)
 	mi.set_meta("footpath_count", paths_built)
 	mi.set_meta("footpath_triangles", ribbon_tris)
+	mi.set_meta("frost_paved", is_frost_fp)
+	mi.set_meta("is_timber_boardwalk", is_wetland_boardwalk)
 	mi.set_meta("hydrated_from", "procedural_infra")
 	mi.set_meta("fallback_resolved", false)
 	mi.set_meta("material_layout_version", 2)
@@ -6107,7 +7260,7 @@ func _build_layout_enclosure_job(job: Dictionary, group: Dictionary, sample_grou
 	var kit_ashlar := Vector2(V2_KIT_ASHLAR, V2_KIT_CURB_STONE)
 	var kit_plinth := Vector2(V2_KIT_ROCK, V2_KIT_CURB_STONE)
 	var kit_trim := Vector2(V2_KIT_CURB_STONE, V2_KIT_ASHLAR)
-	var kit_timber := Vector2(V2_KIT_TIMBER_DECK, V2_KIT_ASHLAR)
+	var kit_timber := Vector2(V2_KIT_STAIR_TREAD, V2_KIT_ASHLAR)
 
 	# Collect contiguous perimeter runs outside the gate opening & road carriageways
 	var runs: Array = []
@@ -7035,11 +8188,13 @@ func _build_town_cottage_yards(job: Dictionary, group: Dictionary, sample_ground
 	var site: Dictionary = job.get("site", {}) as Dictionary
 	var site_id: String = str(site.get("id", group.root.name))
 	var town_cfg: Dictionary = job.get("town_config", _secondary_towns_cfg.get(site_id, {})) as Dictionary
+	var biome_id_y: String = str(site.get("biome_id", town_cfg.get("biome", "wildflower_meadow")))
 	var fence_style: String = str(town_cfg.get("fenceStyle", "timber_split_rail"))
 	var pal: Dictionary = town_cfg.get("gatePalette", {}) as Dictionary
 	var sq_enabled: bool = bool(job.get("market_square_enabled", false))
 	var sq_center: Vector2 = job.get("market_square_center", Vector2.INF) as Vector2
 	var sq_r: float = float(job.get("market_square_radius_m", 0.0))
+	var wetland_pools: Array = group.get("wetland_water_pools", []) as Array
 
 	var all_buildings: Array[Dictionary] = []
 	for bjob: Dictionary in (group.get("jobs", []) as Array):
@@ -7101,7 +8256,7 @@ func _build_town_cottage_yards(job: Dictionary, group: Dictionary, sample_ground
 
 		var cur_run: Array[Vector3] = []
 		for pt: Vector2 in poly_pts:
-			var ok_pt: bool = _outside.call(pt) and not _near_road(pt, 2.0)
+			var ok_pt: bool = _outside.call(pt) and not _near_road(pt, 2.0) and not _point_in_wetland_pools(pt, wetland_pools, 1.0)
 			if ok_pt and sq_enabled and sq_center.is_finite() and pt.distance_to(sq_center) < sq_r + 1.4:
 				ok_pt = false
 			if ok_pt:
@@ -7142,7 +8297,7 @@ func _build_town_cottage_yards(job: Dictionary, group: Dictionary, sample_ground
 	var kit_ashlar := Vector2(V2_KIT_ASHLAR, V2_KIT_CURB_STONE)
 	var kit_plinth := Vector2(V2_KIT_ROCK, V2_KIT_CURB_STONE)
 	var kit_trim := Vector2(V2_KIT_CURB_STONE, V2_KIT_ASHLAR)
-	var kit_timber := Vector2(V2_KIT_TIMBER_DECK, V2_KIT_ASHLAR)
+	var kit_timber := Vector2(V2_KIT_STAIR_TREAD, V2_KIT_ASHLAR)
 
 	var acc := V2SurfaceAcc.new()
 
@@ -7164,7 +8319,7 @@ func _build_town_cottage_yards(job: Dictionary, group: Dictionary, sample_ground
 			var y_mid: float = (p0.y + p1.y) * 0.5
 			var embed_bot: float = y_min - 0.36
 
-			if fence_style in ["dry_stone_wall", "iron_estate_rail"]:
+			if fence_style in ["dry_stone_wall", "iron_estate_rail"] or _is_above_alpine_snowline(y_mid, biome_id_y):
 				_v2_push_box(acc, p0, p1, right, 0.28, embed_bot, y_mid + 0.32, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
 				_v2_push_box(acc, p0, p1, right, 0.23, y_mid + 0.32, y_mid + 0.78, col_stone if (i % 2 == 0) else col_stone_alt, col_stone, kit_ashlar, kit_ashlar)
 				_v2_push_box(acc, p0, p1, right, 0.27, y_mid + 0.78, y_mid + 0.90, col_trim.darkened(0.06), col_trim, kit_trim, kit_trim)
@@ -7235,6 +8390,8 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 	var site: Dictionary = job.get("site", {}) as Dictionary
 	var site_id: String = str(site.get("id", group.root.name))
 	var town_cfg: Dictionary = job.get("town_config", _secondary_towns_cfg.get(site_id, {})) as Dictionary
+	var biome_id_ag: String = str(site.get("biome_id", town_cfg.get("biome", "wildflower_meadow")))
+	var town_topology_ag: String = str(job.get("town_topology", group.get("town_topology", Plan.resolve_town_topology(site, town_cfg))))
 	var agri_style: String = str(town_cfg.get("agriculturalStyle", "meadow_loam_crops"))
 	var pal: Dictionary = town_cfg.get("gatePalette", {}) as Dictionary
 	var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
@@ -7245,6 +8402,7 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 	var sq_enabled: bool = bool(job.get("market_square_enabled", false))
 	var sq_center: Vector2 = job.get("market_square_center", Vector2.INF) as Vector2
 	var sq_r: float = float(job.get("market_square_radius_m", 0.0))
+	var wetland_pools: Array = group.get("wetland_water_pools", []) as Array
 
 	var bld_checks: Array[Dictionary] = []
 	for bjob: Dictionary in (group.get("jobs", []) as Array):
@@ -7254,8 +8412,8 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 				"r": maxf(_half_bounds(str(bjob.get("entry", ""))).length(), 4.8),
 			})
 
-	# Six raised furrowed crop/garden beds directly behind the cottage rows (lateral 25..36m)
-	# Strictly clear of farm_fields (z >= 41), road carriageway, buildings, and caravan drain ditch (x=13.5)!
+	# Raised agricultural terraces behind the cottage rows (topology-tuned to clear
+	# buildings, roads, and Mistfen's 3 marsh water pools, capping at 6 mounted beds!)
 	var bed_rects: Array[Rect2] = [
 		Rect2(-22.5, 25.8, 4.6, 8.6),
 		Rect2(-16.5, 25.8, 4.6, 8.6),
@@ -7263,10 +8421,38 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 		Rect2(22.8, 25.8, 4.6, 8.6),
 		Rect2(-31.5, -35.0, 4.4, 7.6),
 		Rect2(-25.8, -35.0, 4.4, 7.6),
+		Rect2(-9.5, 26.2, 4.4, 7.8),
+		Rect2(25.5, -35.0, 4.4, 7.6),
 	]
+	if town_topology_ag == "wetland_boardwalk_spine":
+		bed_rects = [
+			Rect2(-36.0, 23.0, 4.4, 7.6),
+			Rect2(-36.0, 32.0, 4.4, 7.6),
+			Rect2(-10.0, 25.5, 4.4, 7.6),
+			Rect2(-4.0, 25.5, 4.4, 7.6),
+			Rect2(2.2, 25.5, 4.4, 7.6),
+			Rect2(-37.5, -2.5, 4.2, 7.2),
+			Rect2(35.0, -2.5, 4.2, 7.2),
+			Rect2(-26.0, 38.5, 4.4, 7.4),
+		]
+	elif town_topology_ag == "volcanic_foundry_yard":
+		bed_rects = [
+			Rect2(-26.5, 25.8, 4.4, 7.8),
+			Rect2(-20.5, 25.8, 4.4, 7.8),
+			Rect2(-7.5, 25.8, 4.4, 7.8),
+			Rect2(-1.5, 25.8, 4.4, 7.8),
+			Rect2(4.8, 25.8, 4.4, 7.8),
+			Rect2(11.0, 25.8, 4.4, 7.8),
+			Rect2(25.0, -35.0, 4.4, 7.6),
+			Rect2(-34.0, -27.0, 4.4, 7.6),
+		]
 
 	var sampled_beds: Array = []
+	var sum_bed_y: float = 0.0
+	var cnt_bed_y: int = 0
 	for bed_i: int in range(bed_rects.size()):
+		if sampled_beds.size() >= 6:
+			break
 		var br: Rect2 = bed_rects[bed_i]
 		const NX: int = 5
 		const NZ: int = 7
@@ -7278,7 +8464,7 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 			for ix: int in range(NX):
 				var lx: float = lerpf(br.position.x, br.end.x, float(ix) / float(NX - 1))
 				var wp: Vector2 = center + Vector2(lx, lz).rotated(axis_ang)
-				if not _outside.call(wp) or _near_road(wp, 2.2):
+				if not _outside.call(wp) or _near_road(wp, 2.2) or _point_in_wetland_pools(wp, wetland_pools, 1.2):
 					valid_bed = false
 					break
 				if sq_enabled and sq_center.is_finite() and wp.distance_to(sq_center) < sq_r + 2.0:
@@ -7296,7 +8482,11 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 				if not Plan.dry_site(g, 25.0, 0.08):
 					valid_bed = false
 					break
-				row_pts.append(Vector3(wp.x, float(g.height_m), wp.y))
+				var hy_b: float = float(g.height_m)
+				row_pts.append(Vector3(wp.x, hy_b, wp.y))
+				if is_finite(hy_b):
+					sum_bed_y += hy_b
+					cnt_bed_y += 1
 			if not valid_bed:
 				break
 			grid_pts.append(row_pts)
@@ -7305,8 +8495,12 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 
 	if sampled_beds.is_empty():
 		group["town_agricultural_beds"] = 0
+		group["town_summer_crop_beds"] = 0
 		_refresh_town_infra_summary(group)
 		return true
+
+	var mean_bed_y: float = (sum_bed_y / float(cnt_bed_y)) if cnt_bed_y > 0 else float(site.get("elevation_m", 0.0))
+	var is_frost_agri: bool = _is_above_alpine_snowline(mean_bed_y, biome_id_ag)
 
 	var col_soil_dark := Color(0.24, 0.17, 0.11, 1.0)
 	var col_soil_ridge := Color(0.35, 0.25, 0.16, 1.0)
@@ -7315,20 +8509,25 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 	var col_crop_gold := Color(0.76, 0.62, 0.24, 1.0)
 	var col_border_side: Color = _palette_color(pal, "timber", Color("684c32"))
 	var col_border_top: Color = col_border_side.lightened(0.10)
-	var use_stone_border: bool = agri_style in ["canyon_stone_terraces", "alpine_root_terraces"]
+	var use_stone_border: bool = is_frost_agri or agri_style in ["canyon_stone_terraces", "alpine_root_terraces"]
 	if use_stone_border:
-		col_border_side = _palette_color(pal, "stone", Color("8a7662"))
-		col_border_top = _palette_color(pal, "trim", Color("b29d86"))
-	if agri_style == "canyon_stone_terraces":
+		col_border_side = Color("6b747f") if is_frost_agri else _palette_color(pal, "stone", Color("8a7662"))
+		col_border_top = Color("cad4df") if is_frost_agri else _palette_color(pal, "trim", Color("b29d86"))
+	if is_frost_agri:
+		# Snow-blanketed frozen earth & granite cold-frame winter beds (ZERO summer green cabbages!)
+		col_soil_dark = Color("3a3d42")
+		col_soil_ridge = Color("c9d4df")
+	elif agri_style == "canyon_stone_terraces":
 		col_soil_dark = Color(0.42, 0.26, 0.17, 1.0)
 		col_soil_ridge = Color(0.54, 0.35, 0.22, 1.0)
 	elif agri_style == "marsh_raised_beds":
 		col_soil_dark = Color(0.19, 0.16, 0.12, 1.0)
 		col_soil_ridge = Color(0.29, 0.24, 0.17, 1.0)
 
-	var kit_soil := Vector2(V2_KIT_SOIL, V2_KIT_BEATEN_DIRT)
-	var kit_border := Vector2(V2_KIT_ASHLAR, V2_KIT_CURB_STONE) if use_stone_border else Vector2(V2_KIT_TIMBER_DECK, V2_KIT_SOIL)
-	var kit_crop := Vector2(V2_KIT_MEADOW, V2_KIT_MOSS)
+	var kit_soil := Vector2(V2_KIT_SOIL, V2_KIT_SCREE) if is_frost_agri else Vector2(V2_KIT_SOIL, V2_KIT_BEATEN_DIRT)
+	var kit_border := Vector2(V2_KIT_ASHLAR, V2_KIT_CURB_STONE) if use_stone_border else Vector2(V2_KIT_STAIR_TREAD, V2_KIT_ASHLAR)
+	var kit_crop := Vector2(V2_KIT_ROCK, V2_KIT_SCREE) if is_frost_agri else Vector2(V2_KIT_MEADOW, V2_KIT_MOSS)
+	var kit_frame_slat := Vector2(V2_KIT_STAIR_TREAD, V2_KIT_ASHLAR)
 	var acc := V2SurfaceAcc.new()
 
 	var axis_x3 := Vector3(cos(axis_ang), 0.0, sin(axis_ang))
@@ -7341,7 +8540,7 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 		var nz: int = grid.size()
 		var nx: int = (grid[0] as Array).size()
 
-		# 1. Raised tilled loam soil slab + undulating furrow ridges across interior grid
+		# 1. Raised tilled loam soil slab (or snow-crusted winter cold-frame bed above snowline!)
 		for iz: int in range(nz - 1):
 			var r0: Array = grid[iz] as Array
 			var r1: Array = grid[iz + 1] as Array
@@ -7357,7 +8556,8 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 				var c := Vector3(p11.x, p11.y + ridge1, p11.z)
 				var d := Vector3(p01.x, p01.y + ridge0, p01.z)
 				var sc: Color = col_soil_ridge if ((ix + iz) % 2 == 0) else col_soil_dark
-				_v2_push_quad(acc, a, d, c, b, sc, kit_soil, Vector3.ZERO, Vector4(0.0, 0.0, 1.0, 0.0), Vector4(0.0, 0.0, 0.0, 0.75), 0.18)
+				var bed_q_kit: Vector2 = kit_crop if (is_frost_agri and ((ix + iz) % 2 == 0)) else kit_soil
+				_v2_push_quad(acc, a, d, c, b, sc, bed_q_kit, Vector3.ZERO, Vector4(0.0, 0.0, 1.0, 0.0), Vector4(0.0, 0.0, 0.0, 0.75), 0.18)
 
 		# 2. Retaining timber/stone border curbing around all 4 bed edges (embedded -0.40m into hillside!)
 		for ix: int in range(nx - 1):
@@ -7374,39 +8574,59 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 				var ym: float = (pa.y + pb.y) * 0.5
 				_v2_push_box(acc, pa, pb, axis_x3, 0.16, minf(pa.y, pb.y) - 0.40, ym + 0.24, col_border_side, col_border_top, kit_border, kit_border)
 
-		# 3. Sculpted leafy green & golden crop rows rising cleanly from furrow crowns
-		var is_grain_bed: bool = (bed_i % 2 == 1) and agri_style in ["meadow_loam_crops", "steppe_barley_terraces", "canyon_stone_terraces"]
-		for iz: int in range(nz - 1):
-			var r0: Array = grid[iz] as Array
-			var r1: Array = grid[iz + 1] as Array
-			for furrow_i: int in range(1, nx - 1):
-				var f0: Vector3 = r0[furrow_i] as Vector3
-				var f1: Vector3 = r1[furrow_i] as Vector3
-				var fmid: Vector3 = (f0 + f1) * 0.5
-				_v2_push_box(acc, f0, f1, axis_x3, 0.22, fmid.y + 0.04, fmid.y + 0.24, col_soil_dark, col_soil_ridge, kit_soil, kit_soil, Vector4(0.0, 0.0, 1.0, 0.0), Vector4(0.0, 0.0, 1.0, 0.0))
-				for k: int in range(3):
-					var tf: float = (float(k) + 0.5) / 3.0
-					var cp: Vector3 = f0.lerp(f1, tf)
-					var chash: int = _hash_i32(int(round(cp.x * 4.0)), int(round(cp.z * 4.0)), _seed_value ^ (bed_i * 73 + furrow_i * 19 + k))
-					if is_grain_bed:
-						var stalk_h: float = 0.46 + float(chash % 24) * 0.012
-						var sw: float = 0.22
-						_v2_push_box(acc, cp - axis_z3 * sw, cp + axis_z3 * sw, axis_x3, sw, cp.y + 0.18, cp.y + 0.18 + stalk_h * 0.55, col_crop_green, col_crop_gold.darkened(0.08), kit_crop, kit_crop, Vector4(0.9, 0.0, 0.1, 0.0), Vector4(0.9, 0.0, 0.1, 0.0))
-						_v2_push_box(acc, cp - axis_z3 * (sw * 0.72), cp + axis_z3 * (sw * 0.72), axis_x3, sw * 0.72, cp.y + 0.18 + stalk_h * 0.52, cp.y + 0.18 + stalk_h, col_crop_gold.darkened(0.06), col_crop_gold.lightened(0.08), kit_crop, kit_crop, Vector4(0.9, 0.0, 0.1, 0.0), Vector4(0.9, 0.0, 0.1, 0.0))
-					else:
-						var leaf_h: float = 0.24 + float(chash % 18) * 0.01
-						var lw: float = 0.26
-						var c_lo: Color = col_crop_green if ((chash & 1) == 0) else col_crop_green.darkened(0.08)
-						var c_hi: Color = col_crop_bright if ((chash >> 1) & 1) == 0 else col_crop_bright.lightened(0.06)
-						_v2_push_box(acc, cp - axis_z3 * lw, cp + axis_z3 * lw, axis_x3, lw, cp.y + 0.18, cp.y + 0.18 + leaf_h * 0.65, c_lo, c_hi, kit_crop, kit_crop, Vector4(0.9, 0.0, 0.1, 0.0), Vector4(0.9, 0.0, 0.1, 0.0))
-						_v2_push_box(acc, cp - axis_z3 * (lw * 0.56), cp + axis_z3 * (lw * 0.56), axis_x3, lw * 0.56, cp.y + 0.18 + leaf_h * 0.62, cp.y + 0.18 + leaf_h, c_hi.darkened(0.05), c_hi.lightened(0.08), kit_crop, kit_crop, Vector4(0.9, 0.0, 0.1, 0.0), Vector4(0.9, 0.0, 0.1, 0.0))
+		# 3. Sculpted snow-crusted winter root-cellar/cold-frame covers above snowline,
+		#    OR summer green/golden crop rows below snowline!
+		if is_frost_agri:
+			var col_snow_lo := Color("c1cdd9")
+			var col_snow_hi := Color("dce5ef")
+			var col_slat := Color("59483a")
+			var col_slat_top := Color("a8b4c0")
+			for iz: int in range(nz - 1):
+				var r0: Array = grid[iz] as Array
+				var r1: Array = grid[iz + 1] as Array
+				for furrow_i: int in range(1, nx - 1):
+					var f0: Vector3 = r0[furrow_i] as Vector3
+					var f1: Vector3 = r1[furrow_i] as Vector3
+					var fmid: Vector3 = (f0 + f1) * 0.5
+					# Snow-blanketed winter ridge + weathered cold-frame timber batten
+					_v2_push_box(acc, f0, f1, axis_x3, 0.26, fmid.y + 0.08, fmid.y + 0.28, col_snow_lo, col_snow_hi, kit_crop, kit_crop)
+					if (iz % 2) == 0:
+						_v2_push_box(acc, fmid - axis_z3 * 0.14, fmid + axis_z3 * 0.14, axis_x3, 0.34, fmid.y + 0.22, fmid.y + 0.34, col_slat, col_slat_top, kit_frame_slat, kit_frame_slat)
+		else:
+			var is_grain_bed: bool = (bed_i % 2 == 1) and agri_style in ["meadow_loam_crops", "steppe_barley_terraces", "canyon_stone_terraces"]
+			for iz: int in range(nz - 1):
+				var r0: Array = grid[iz] as Array
+				var r1: Array = grid[iz + 1] as Array
+				for furrow_i: int in range(1, nx - 1):
+					var f0: Vector3 = r0[furrow_i] as Vector3
+					var f1: Vector3 = r1[furrow_i] as Vector3
+					var fmid: Vector3 = (f0 + f1) * 0.5
+					_v2_push_box(acc, f0, f1, axis_x3, 0.22, fmid.y + 0.04, fmid.y + 0.24, col_soil_dark, col_soil_ridge, kit_soil, kit_soil, Vector4(0.0, 0.0, 1.0, 0.0), Vector4(0.0, 0.0, 1.0, 0.0))
+					for k: int in range(3):
+						var tf: float = (float(k) + 0.5) / 3.0
+						var cp: Vector3 = f0.lerp(f1, tf)
+						var chash: int = _hash_i32(int(round(cp.x * 4.0)), int(round(cp.z * 4.0)), _seed_value ^ (bed_i * 73 + furrow_i * 19 + k))
+						if is_grain_bed:
+							var stalk_h: float = 0.46 + float(chash % 24) * 0.012
+							var sw: float = 0.22
+							_v2_push_box(acc, cp - axis_z3 * sw, cp + axis_z3 * sw, axis_x3, sw, cp.y + 0.18, cp.y + 0.18 + stalk_h * 0.55, col_crop_green, col_crop_gold.darkened(0.08), kit_crop, kit_crop, Vector4(0.9, 0.0, 0.1, 0.0), Vector4(0.9, 0.0, 0.1, 0.0))
+							_v2_push_box(acc, cp - axis_z3 * (sw * 0.72), cp + axis_z3 * (sw * 0.72), axis_x3, sw * 0.72, cp.y + 0.18 + stalk_h * 0.52, cp.y + 0.18 + stalk_h, col_crop_gold.darkened(0.06), col_crop_gold.lightened(0.08), kit_crop, kit_crop, Vector4(0.9, 0.0, 0.1, 0.0), Vector4(0.9, 0.0, 0.1, 0.0))
+						else:
+							var leaf_h: float = 0.24 + float(chash % 18) * 0.01
+							var lw: float = 0.26
+							var c_lo: Color = col_crop_green if ((chash & 1) == 0) else col_crop_green.darkened(0.08)
+							var c_hi: Color = col_crop_bright if ((chash >> 1) & 1) == 0 else col_crop_bright.lightened(0.06)
+							_v2_push_box(acc, cp - axis_z3 * lw, cp + axis_z3 * lw, axis_x3, lw, cp.y + 0.18, cp.y + 0.18 + leaf_h * 0.65, c_lo, c_hi, kit_crop, kit_crop, Vector4(0.9, 0.0, 0.1, 0.0), Vector4(0.9, 0.0, 0.1, 0.0))
+							_v2_push_box(acc, cp - axis_z3 * (lw * 0.56), cp + axis_z3 * (lw * 0.56), axis_x3, lw * 0.56, cp.y + 0.18 + leaf_h * 0.62, cp.y + 0.18 + leaf_h, c_hi.darkened(0.05), c_hi.lightened(0.08), kit_crop, kit_crop, Vector4(0.9, 0.0, 0.1, 0.0), Vector4(0.9, 0.0, 0.1, 0.0))
 
 	var agri_mesh: ArrayMesh = _v2_commit_mesh(acc, GroundMaterial.shared())
 	if agri_mesh == null or agri_mesh.get_surface_count() == 0:
 		group["town_agricultural_beds"] = 0
+		group["town_summer_crop_beds"] = 0
 		_refresh_town_infra_summary(group)
 		return true
 
+	var summer_crop_n: int = 0 if is_frost_agri else sampled_beds.size()
 	var mi := MeshInstance3D.new()
 	mi.name = "TownAgriculturalBelt"
 	mi.mesh = agri_mesh
@@ -7416,8 +8636,10 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 	mi.set_meta("regional_role", "town_agricultural_belt")
 	mi.set_meta("entry_id", "town_agricultural_belt_%s" % site_id)
 	mi.set_meta("town_id", site_id)
-	mi.set_meta("agricultural_style", agri_style)
+	mi.set_meta("agricultural_style", "alpine_winter_cold_frames" if is_frost_agri else agri_style)
 	mi.set_meta("crop_bed_count", sampled_beds.size())
+	mi.set_meta("summer_crop_bed_count", summer_crop_n)
+	mi.set_meta("is_alpine_winter_bed", is_frost_agri)
 	mi.set_meta("hydrated_from", "procedural_infra")
 	mi.set_meta("fallback_resolved", false)
 	mi.set_meta("material_layout_version", 2)
@@ -7425,6 +8647,7 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 	group.root.add_child(mi)
 	job.node = mi
 	group["town_agricultural_beds"] = sampled_beds.size()
+	group["town_summer_crop_beds"] = summer_crop_n
 	_refresh_town_infra_summary(group)
 	_visibility(mi)
 	return true
@@ -7516,6 +8739,7 @@ func _build_town_backdrop_foliage(job: Dictionary, group: Dictionary, sample_gro
 	]
 	var is_caravan: bool = site_id == "town_caravan_crossing"
 	var culvert_world: Vector2 = center + Vector2(13.5, 42.0).rotated(axis_ang)
+	var wetland_pools_f: Array = group.get("wetland_water_pools", []) as Array
 	var site_biome_sn := StringName(str(site.get("biome_id", site.get("biome", town_cfg.get("biome", "wildflower_meadow")))))
 	var roadway_mask: float = FloraPolicy.botanical_density_multiplier(&"active_roadway", site_biome_sn, &"canopy")
 	var plaza_mask: float = FloraPolicy.botanical_density_multiplier(&"market_plaza", site_biome_sn, &"canopy")
@@ -7524,6 +8748,8 @@ func _build_town_backdrop_foliage(job: Dictionary, group: Dictionary, sample_gro
 
 	var is_spot_clear := func(pt: Vector2, is_tree: bool) -> bool:
 		if not _outside.call(pt):
+			return false
+		if _point_in_wetland_pools(pt, wetland_pools_f, 1.5 if is_tree else 0.5):
 			return false
 		var road_buf: float = 5.8 if is_tree else 4.2
 		if roadway_mask <= 0.0 and _near_road(pt, road_buf):
@@ -7643,6 +8869,51 @@ func _build_town_backdrop_foliage(job: Dictionary, group: Dictionary, sample_gro
 			if not species_xforms.has(sid_pick):
 				species_xforms[sid_pick] = {"is_tree": false, "xforms": [] as Array[Transform3D]}
 			(species_xforms[sid_pick]["xforms"] as Array[Transform3D]).append(xf_s)
+
+	# 3. Ring Mistfen's wetland water pool banks with lush reed/cattail/fern shoreline clusters!
+	if not wetland_pools_f.is_empty() and not shrub_pool.is_empty():
+		var reed_pool: Array[String] = []
+		for rcand: String in ["c5_flr_streamside_cattail_reed_bed", "eco_can_cattail_sedge_reed_clump", "c1_flora_mistfen_glow_cattail_reed"]:
+			if _is_verified_catalog_asset(rcand) and bool(_hydrator.call("has_formal_asset", rcand)):
+				reed_pool.append(rcand)
+		if reed_pool.is_empty():
+			reed_pool = shrub_pool
+		for p_i: int in range(wetland_pools_f.size()):
+			var pd: Dictionary = wetland_pools_f[p_i] as Dictionary
+			var p_ctr: Vector2 = pd.get("center", Vector2.INF) as Vector2
+			if not p_ctr.is_finite():
+				continue
+			var prx: float = float(pd.get("rx", 6.5))
+			var prz: float = float(pd.get("rz", 5.5))
+			var pang: float = float(pd.get("angle", 0.0))
+			var p_wy: float = float(pd.get("water_y", 0.0))
+			for ri: int in range(10):
+				var rang: float = float(ri) * (TAU / 10.0) + float(p_i) * 0.31
+				var off_l := Vector2(cos(rang) * (prx + 1.25), sin(rang) * (prz + 1.25))
+				var rpt: Vector2 = p_ctr + off_l.rotated(pang)
+				if not _outside.call(rpt) or _near_road(rpt, 2.2):
+					continue
+				var near_b_r: bool = false
+				for bc: Dictionary in bld_checks:
+					if rpt.distance_to(bc["pos"] as Vector2) < float(bc["r"]) + 1.8:
+						near_b_r = true
+						break
+				if near_b_r:
+					continue
+				var ry: float = probe_embed_y.call(rpt, 0.55, 0.16)
+				if ry == -INF:
+					return false
+				if not is_finite(ry):
+					continue
+				var reed_y: float = maxf(ry, p_wy - 0.10)
+				var rh: int = _hash_i32(p_i * 31 + ri, town_h, 0x51a7)
+				var rid: String = reed_pool[posmod(rh + ri, reed_pool.size())]
+				var yaw_r: float = float((rh >> 4) % 360) * PI / 180.0
+				var sc_r: float = 0.94 + float((rh >> 11) % 30) * 0.01
+				var xf_r := Transform3D(Basis(Vector3.UP, yaw_r).scaled(Vector3.ONE * sc_r), Vector3(rpt.x, reed_y, rpt.y))
+				if not species_xforms.has(rid):
+					species_xforms[rid] = {"is_tree": false, "xforms": [] as Array[Transform3D]}
+				(species_xforms[rid]["xforms"] as Array[Transform3D]).append(xf_r)
 
 	if species_xforms.is_empty():
 		group["town_backdrop_trees"] = 0
@@ -8105,7 +9376,8 @@ func build_settlement_terrace_ground(
 		for i: int in range(total):
 			terraced_heights[i] += datum_shift
 
-	var nat_kit_i: int = _biome_natural_kit_id(biome_id)
+	var is_frost_terrace: bool = _is_above_alpine_snowline(fallback_y, biome_id)
+	var nat_kit_i: int = int(V2_KIT_SCREE) if is_frost_terrace else _biome_natural_kit_id(biome_id)
 	var kits := PackedByteArray()
 	kits.resize(total)
 	var mask := PackedByteArray()
@@ -8131,11 +9403,11 @@ func build_settlement_terrace_ground(
 					in_terrace = true
 					var prole: String = str(pr["role"]).to_lower()
 					if prole.find("agri") >= 0 or prole.find("crop") >= 0 or prole.find("farm") >= 0:
-						chosen_kit = int(V2_KIT_SOIL)
+						chosen_kit = int(V2_KIT_SCREE) if is_frost_terrace else int(V2_KIT_SOIL)
 					elif prole.find("market") >= 0 or prole.find("court") >= 0 or prole.find("plaza") >= 0 or prole.find("well") >= 0:
 						chosen_kit = int(V2_KIT_COBBLE)
 					else:
-						chosen_kit = int(V2_KIT_BEATEN_DIRT)
+						chosen_kit = int(V2_KIT_SIDEWALK_FLAG) if is_frost_terrace else int(V2_KIT_BEATEN_DIRT)
 					break
 				elif d_pad <= float(pr["reach"]) + cell_m * 0.5:
 					in_terrace = true
@@ -8990,12 +10262,27 @@ func _pave(section: Dictionary, group: Dictionary, sample_ground: Callable) -> b
 	var town_stone := [Color("707554"), Color("928b76"), Color("aba492"), Color("b6afa0"), Color("968e7f"), Color("bfb8aa"),
 		Color("968e7f"), Color("b6afa0"), Color("aba492"), Color("928b76"), Color("707554")]
 	var mid_sample_r: Dictionary = sample_ground.call(mid_section.x, mid_section.y)
-	var nat_kit_r: float = float(_biome_natural_kit_id(str(mid_sample_r.get("biome_id", mid_sample_r.get("biome", "wildflower_meadow")))))
+	var mid_y_r: float = float(mid_sample_r.get("height_m", NAN))
+	var mid_bio_r: String = str(mid_sample_r.get("biome_id", mid_sample_r.get("biome", "wildflower_meadow")))
+	var is_frost_road: bool = _is_above_alpine_snowline(mid_y_r, mid_bio_r)
+	var nat_kit_r: float = float(_biome_natural_kit_id(mid_bio_r))
 	var kit_road_tread := Vector2(V2_KIT_GRAVEL, V2_KIT_SOIL)
 	var kit_road_rut := Vector2(V2_KIT_RUTTED_EARTH, V2_KIT_SOIL)
 	var kit_road_town := Vector2(V2_KIT_GRAVEL, V2_KIT_COBBLE)
 	var kit_road_shoulder := Vector2(V2_KIT_GRAVEL, nat_kit_r)
 	var kit_road_skirt := Vector2(nat_kit_r, V2_KIT_SOIL)
+	if is_frost_road:
+		# Strictly frost-dusted slate & icy stone kits (>= 6 && <= 19) above alpine snowline
+		# so GradedRoad (UV.x = 7.0) NEVER triggers summer grass rural-track synthesis!
+		gravel = [Color("cfd9e2"), Color("b7c3cf"), Color("9ca8b4"), Color("909ca8"), Color("788490"), Color("a4b0bc"),
+			Color("788490"), Color("909ca8"), Color("9ca8b4"), Color("b7c3cf"), Color("cfd9e2")]
+		town_stone = [Color("d4dde6"), Color("becad6"), Color("a2aeb9"), Color("98a4b0"), Color("828e9b"), Color("b0bcc8"),
+			Color("828e9b"), Color("98a4b0"), Color("a2aeb9"), Color("becad6"), Color("d4dde6")]
+		kit_road_tread = Vector2(V2_KIT_SIDEWALK_FLAG, V2_KIT_PLAZA_STONE)
+		kit_road_rut = Vector2(V2_KIT_ASHLAR, V2_KIT_SIDEWALK_FLAG)
+		kit_road_town = Vector2(V2_KIT_PLAZA_STONE, V2_KIT_SIDEWALK_FLAG)
+		kit_road_shoulder = Vector2(V2_KIT_SIDEWALK_FLAG, V2_KIT_CURB_STONE)
+		kit_road_skirt = Vector2(V2_KIT_CURB_STONE, V2_KIT_ASHLAR)
 	var previous := PackedFloat32Array()
 	var prev_verts: Array[Vector3] = []
 	var prev_norms: Array[Vector3] = []
@@ -9112,7 +10399,11 @@ func _pave(section: Dictionary, group: Dictionary, sample_ground: Callable) -> b
 					var is_outer_skirt: bool = (ui == 0 or ui == u_fracs.size() - 1 or vi == v_fracs.size() - 1)
 					var is_edge: bool = (ui == 1 or ui == u_fracs.size() - 2 or vi == v_fracs.size() - 2)
 					var y_off_t: float = -0.22 if is_outer_skirt else (0.115 if is_edge else 0.145)
-					var col_t: Color = Color("6b714d") if is_outer_skirt else (Color("96896d") if is_edge else Color("ae9e82"))
+					var col_t: Color
+					if is_frost_road:
+						col_t = Color("ced8e2") if is_outer_skirt else (Color("a7b3bf") if is_edge else Color("929ea9"))
+					else:
+						col_t = Color("6b714d") if is_outer_skirt else (Color("96896d") if is_edge else Color("ae9e82"))
 					row_v.append(Vector3(pt.x, hy + y_off_t, pt.y))
 					row_c.append(col_t)
 				if not grid_ok:
