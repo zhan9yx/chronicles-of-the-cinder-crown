@@ -5,11 +5,17 @@
 //! Every method is read-only over a resolved [`SettlementWorld`], returns deterministic
 //! JSON (or packed arrays), validates all inputs and never panics across the FFI boundary.
 
+use std::collections::HashMap;
+
 use godot::prelude::*;
 use seed_core::serde_json::{self, json, Value};
 use seed_core::settlements::{
-    exclusion_generator_label, LandformExclusion, QualityTier, RegionRect, SettlementTier,
-    SettlementWorld,
+    exclusion_generator_label, LandformExclusion, QualityTier, RegionRect, Settlement,
+    SettlementScaleTier, SettlementTier, SettlementWorld,
+};
+use seed_core::urban_grammar::district_profile::{
+    resolve_settlement_district_profile, settlement_district_profile, SettlementDistrictProfile,
+    WorldBiomeGrammar,
 };
 
 #[derive(GodotClass)]
@@ -17,6 +23,7 @@ use seed_core::settlements::{
 pub struct SeedSettlementNode {
     base: Base<Node>,
     world: Option<SettlementWorld>,
+    settlement_index: HashMap<String, usize>,
     exclusions: Vec<LandformExclusion>,
 }
 
@@ -26,6 +33,7 @@ impl INode for SeedSettlementNode {
         Self {
             base,
             world: None,
+            settlement_index: HashMap::new(),
             exclusions: Vec::new(),
         }
     }
@@ -42,6 +50,53 @@ fn fail(code: &str) -> GString {
 fn region(min_x: f64, min_z: f64, max_x: f64, max_z: f64) -> Option<RegionRect> {
     let rect = RegionRect::new(min_x, min_z, max_x, max_z);
     rect.is_valid().then_some(rect)
+}
+
+fn profile_payload(
+    settlement_id: Option<&str>,
+    district_id: Option<&str>,
+    profile: &SettlementDistrictProfile,
+) -> Value {
+    json!({
+        "ok": true,
+        "settlement_id": settlement_id,
+        "district_id": district_id,
+        "streaming_tier": profile.streaming_tier.as_str(),
+        "archetype": profile.archetype.as_str(),
+        "biome_id": profile.biome_id,
+        "biome_palette_tag": profile.biome_palette_tag,
+        "style_family": profile.style_family,
+        "min_district_radius_m": profile.min_district_radius_m,
+        "max_district_radius_m": profile.max_district_radius_m,
+        "max_building_height_m": profile.max_building_height_m,
+        "max_stories": profile.max_stories,
+        "road_width_m": profile.road_width_m,
+        "carriageway_width_m": profile.carriageway_width_m,
+        "sidewalk_width_m": profile.sidewalk_width_m,
+        "front_setback_m": profile.front_setback_m,
+        "verge_ratio": profile.verge_ratio,
+        "enclosure_style": profile.enclosure_style,
+        "enclosure_height_m": profile.enclosure_height_m,
+        "wall_material_tag": profile.wall_material_tag,
+        "roof_material_tag": profile.roof_material_tag,
+        "paving_material_tag": profile.paving_material_tag,
+        "roof_pitch_class": profile.roof_pitch_class,
+        "elevated_stilt_foundation": profile.elevated_stilt_foundation,
+        "colonnade_enclosure": profile.colonnade_enclosure,
+        "min_frontage_coverage_01": profile.min_frontage_coverage_01,
+        "exclusion_radius_m": profile.exclusion_radius_m,
+        "forbids_monumental_structures": profile.forbids_monumental_structures,
+        "forbids_multi_story_mansions": profile.forbids_multi_story_mansions,
+    })
+}
+
+impl SeedSettlementNode {
+    #[inline]
+    fn settlement_by_id(&self, id: &str) -> Option<&Settlement> {
+        let world = self.world.as_ref()?;
+        let &idx = self.settlement_index.get(id)?;
+        world.settlements.get(idx)
+    }
 }
 
 #[godot_api]
@@ -97,6 +152,11 @@ impl SeedSettlementNode {
             &self.exclusions,
         );
         let summary = world.summary_json();
+        self.settlement_index.clear();
+        self.settlement_index.reserve(world.settlements.len());
+        for (idx, s) in world.settlements.iter().enumerate() {
+            self.settlement_index.insert(s.id.clone(), idx);
+        }
         self.world = Some(world);
         out(&summary)
     }
@@ -346,5 +406,137 @@ impl SeedSettlementNode {
             Some(world) => GString::from(&world.authoritative_digest()),
             None => GString::new(),
         }
+    }
+
+    /// O(1) authoritative `SettlementDistrictProfile` JSON for a resolved settlement ID.
+    #[func]
+    pub fn get_district_profile_json(&self, settlement_id: GString) -> GString {
+        if self.world.is_none() {
+            return fail("not_resolved");
+        }
+        let id = settlement_id.to_string();
+        match self.settlement_by_id(&id) {
+            Some(s) => {
+                let profile = s.district_profile();
+                let district_id = s.layout.districts.first().map(|d| d.id.as_str());
+                out(&profile_payload(Some(&s.id), district_id, &profile))
+            }
+            None => fail("unknown_settlement"),
+        }
+    }
+
+    /// Authoritative `SettlementDistrictProfile` JSON for the settlement & district at `(x, z)`.
+    #[func]
+    pub fn query_district_profile_at(&self, x: f64, z: f64) -> GString {
+        let Some(world) = &self.world else {
+            return fail("not_resolved");
+        };
+        if !x.is_finite() || !z.is_finite() {
+            return fail("non_finite_point");
+        }
+        match world.district_profile_at(x, z) {
+            Some((sid, did, profile)) => {
+                out(&profile_payload(Some(&sid), Some(&did), &profile))
+            }
+            None => fail("outside_settlement"),
+        }
+    }
+
+    /// Pure O(1) lookup of the authoritative `SettlementDistrictProfile` for any
+    /// `(streaming_tier, biome_id, archetype)` tuple (works without resolving a world).
+    #[func]
+    pub fn resolve_district_profile_json(
+        &self,
+        streaming_tier: GString,
+        biome_id: GString,
+        archetype: GString,
+    ) -> GString {
+        let tier_str = streaming_tier.to_string();
+        let biome_str = biome_id.to_string();
+        let arch_str = archetype.to_string();
+        match resolve_settlement_district_profile(&tier_str, &biome_str, &arch_str) {
+            Some(profile) => out(&profile_payload(None, None, &profile)),
+            None => fail("unknown_streaming_tier"),
+        }
+    }
+
+    /// O(1) streaming tier string (`camp_lair`, `hamlet`, `village`, `market_town`,
+    /// `fortified_town`, `capital_district`) for a resolved settlement ID; empty if unknown.
+    #[func]
+    pub fn get_settlement_streaming_tier(&self, settlement_id: GString) -> GString {
+        let id = settlement_id.to_string();
+        match self.settlement_by_id(&id) {
+            Some(s) => GString::from(s.streaming_tier().as_str()),
+            None => GString::new(),
+        }
+    }
+
+    /// O(1) authoritative max building height cap in meters for a resolved settlement ID (`-1.0` if unknown).
+    #[func]
+    pub fn get_settlement_max_building_height_m(&self, settlement_id: GString) -> f64 {
+        let id = settlement_id.to_string();
+        match self.settlement_by_id(&id) {
+            Some(s) => s.district_profile().max_building_height_m,
+            None => -1.0,
+        }
+    }
+
+    /// O(1) authoritative street width in meters for a resolved settlement ID (`-1.0` if unknown).
+    #[func]
+    pub fn get_settlement_road_width_m(&self, settlement_id: GString) -> f64 {
+        let id = settlement_id.to_string();
+        match self.settlement_by_id(&id) {
+            Some(s) => s.district_profile().road_width_m,
+            None => -1.0,
+        }
+    }
+
+    /// O(1) authoritative biome-authentic wall/fence enclosure style for a resolved settlement ID.
+    #[func]
+    pub fn get_settlement_enclosure_style(&self, settlement_id: GString) -> GString {
+        let id = settlement_id.to_string();
+        match self.settlement_by_id(&id) {
+            Some(s) => GString::from(s.district_profile().enclosure_style),
+            None => GString::new(),
+        }
+    }
+
+    /// O(1) authoritative biome palette tag for a resolved settlement ID.
+    #[func]
+    pub fn get_settlement_biome_palette_tag(&self, settlement_id: GString) -> GString {
+        let id = settlement_id.to_string();
+        match self.settlement_by_id(&id) {
+            Some(s) => GString::from(s.district_profile().biome_palette_tag),
+            None => GString::new(),
+        }
+    }
+
+    /// Allocation-lean O(1) numeric grammar vector for `(streaming_tier, biome_id)`:
+    /// `[max_building_height_m, max_stories, road_width_m, front_setback_m, verge_ratio,
+    ///   enclosure_height_m, min_district_radius_m, exclusion_radius_m]`.
+    /// Returns an empty array if `streaming_tier` is unrecognized.
+    #[func]
+    pub fn get_tier_biome_grammar_metrics(
+        &self,
+        streaming_tier: GString,
+        biome_id: GString,
+    ) -> PackedFloat64Array {
+        let mut packed = PackedFloat64Array::new();
+        let tier_str = streaming_tier.to_string();
+        let Some(tier) = SettlementScaleTier::parse(&tier_str) else {
+            return packed;
+        };
+        let biome_str = biome_id.to_string();
+        let biome = WorldBiomeGrammar::from_biome_key(&biome_str);
+        let p = settlement_district_profile(tier, biome, tier.default_archetype());
+        packed.push(p.max_building_height_m);
+        packed.push(f64::from(p.max_stories));
+        packed.push(p.road_width_m);
+        packed.push(p.front_setback_m);
+        packed.push(p.verge_ratio);
+        packed.push(p.enclosure_height_m);
+        packed.push(p.min_district_radius_m);
+        packed.push(p.exclusion_radius_m);
+        packed
     }
 }

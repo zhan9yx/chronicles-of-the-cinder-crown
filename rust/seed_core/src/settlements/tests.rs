@@ -511,3 +511,266 @@ fn wp_rust_settlement_post_station_camp_and_contour_blend_smoothness() {
         prev_h = Some(h);
     }
 }
+
+#[test]
+fn multi_biome_all_tiers_district_grammar_monotonic_scale_and_anti_homogenization() {
+    use std::collections::BTreeSet;
+    use crate::urban_grammar::district_profile::{
+        biome_culture_palette, resolve_settlement_district_profile, settlement_district_profile,
+        WorldBiomeGrammar,
+    };
+    use crate::world_gen::MultiBiomeId;
+
+    // 1. All 12 canonical world biomes have distinct palettes, materials, and wall/fence grammars.
+    assert_eq!(WorldBiomeGrammar::ALL.len(), 12);
+    let mut palette_tags = BTreeSet::new();
+    let mut wall_mats = BTreeSet::new();
+    let mut roof_mats = BTreeSet::new();
+    let mut paving_mats = BTreeSet::new();
+    let mut rural_fences = BTreeSet::new();
+    let mut town_walls = BTreeSet::new();
+    let mut fort_walls = BTreeSet::new();
+    let temperate = biome_culture_palette(WorldBiomeGrammar::TemperateMeadow);
+
+    for biome in WorldBiomeGrammar::ALL {
+        let pal = biome_culture_palette(biome);
+        assert!(palette_tags.insert(pal.palette_tag), "duplicate palette {}", pal.palette_tag);
+        assert!(wall_mats.insert(pal.wall_material_tag), "duplicate wall mat {}", pal.wall_material_tag);
+        assert!(roof_mats.insert(pal.roof_material_tag), "duplicate roof mat {}", pal.roof_material_tag);
+        assert!(paving_mats.insert(pal.paving_material_tag), "duplicate paving {}", pal.paving_material_tag);
+        assert!(rural_fences.insert(pal.fence_grammar_rural), "duplicate rural fence {}", pal.fence_grammar_rural);
+        assert!(town_walls.insert(pal.wall_grammar_town), "duplicate town wall {}", pal.wall_grammar_town);
+        assert!(fort_walls.insert(pal.fortification_wall_grammar), "duplicate fort wall {}", pal.fortification_wall_grammar);
+        if biome.is_non_temperate() {
+            assert_ne!(pal.palette_tag, temperate.palette_tag);
+            assert_ne!(pal.fence_grammar_rural, temperate.fence_grammar_rural);
+            assert_ne!(pal.wall_grammar_town, temperate.wall_grammar_town);
+            assert_ne!(pal.fortification_wall_grammar, temperate.fortification_wall_grammar);
+        }
+        assert_eq!(WorldBiomeGrammar::parse(biome.as_str()), Some(biome));
+    }
+
+    // 2. Every atlas MultiBiomeId maps 1-to-1 to a distinct WorldBiomeGrammar (zero collapse).
+    let mapped_macro: BTreeSet<WorldBiomeGrammar> = MultiBiomeId::ALL
+        .into_iter()
+        .map(WorldBiomeGrammar::from_multi_biome)
+        .collect();
+    assert_eq!(mapped_macro.len(), MultiBiomeId::ALL.len());
+
+    // 3. Key non-temperate biome aliases parse deterministically without falling back to temperate.
+    for (alias, expected) in [
+        ("alpine_snow", WorldBiomeGrammar::AlpineSnow),
+        ("alpine_snowpeak", WorldBiomeGrammar::AlpineSnow),
+        ("alpine_frost_ridge", WorldBiomeGrammar::AlpineSnow),
+        ("volcanic_ash", WorldBiomeGrammar::VolcanicAsh),
+        ("volcanic_basalt", WorldBiomeGrammar::VolcanicAsh),
+        ("basalt_gorge", WorldBiomeGrammar::VolcanicAsh),
+        ("cinder_charred_thicket", WorldBiomeGrammar::VolcanicAsh),
+        ("mistfen_marsh", WorldBiomeGrammar::MistfenMarsh),
+        ("marsh_fen", WorldBiomeGrammar::MistfenMarsh),
+        ("mistfen_willow_mire", WorldBiomeGrammar::MistfenMarsh),
+        ("desert_oasis", WorldBiomeGrammar::DesertOasis),
+        ("terracotta_canyon", WorldBiomeGrammar::DesertOasis),
+        ("amber_canyon_badlands", WorldBiomeGrammar::DesertOasis),
+        ("coastal_cliff", WorldBiomeGrammar::CoastalCliff),
+        ("coastal_bay", WorldBiomeGrammar::CoastalCliff),
+        ("ancient_forest", WorldBiomeGrammar::AncientForest),
+        ("whispering_forest", WorldBiomeGrammar::AncientForest),
+        ("emerald_forest", WorldBiomeGrammar::AncientForest),
+    ] {
+        assert_eq!(WorldBiomeGrammar::parse(alias), Some(expected), "alias {alias}");
+    }
+
+    // 4. All 6 tiers x 12 biomes satisfy strict scale monotonicity, height caps, and no tiny-hamlet mansions.
+    for biome in WorldBiomeGrammar::ALL {
+        let profiles: Vec<_> = SettlementScaleTier::ALL
+            .into_iter()
+            .map(|tier| settlement_district_profile(tier, biome, tier.default_archetype()))
+            .collect();
+        for w in profiles.windows(2) {
+            assert!(w[0].max_building_height_m < w[1].max_building_height_m);
+            assert!(w[0].max_stories <= w[1].max_stories);
+            assert!(w[0].road_width_m < w[1].road_width_m);
+            assert!(w[0].carriageway_width_m < w[1].carriageway_width_m);
+            assert!(w[0].sidewalk_width_m < w[1].sidewalk_width_m);
+            assert!(w[0].min_district_radius_m < w[1].min_district_radius_m);
+            assert!(w[0].max_district_radius_m < w[1].max_district_radius_m);
+            assert!(w[0].exclusion_radius_m < w[1].exclusion_radius_m);
+        }
+        // Strict height ceilings per tier.
+        let camp = settlement_district_profile(SettlementScaleTier::CampLair, biome, SettlementScaleTier::CampLair.default_archetype());
+        let hamlet = settlement_district_profile(SettlementScaleTier::Hamlet, biome, SettlementScaleTier::Hamlet.default_archetype());
+        let village = settlement_district_profile(SettlementScaleTier::Village, biome, SettlementScaleTier::Village.default_archetype());
+        let market = settlement_district_profile(SettlementScaleTier::MarketTown, biome, SettlementScaleTier::MarketTown.default_archetype());
+        let fort = settlement_district_profile(SettlementScaleTier::FortifiedTown, biome, SettlementScaleTier::FortifiedTown.default_archetype());
+
+        assert!(camp.max_building_height_m <= 6.5 && camp.forbids_multi_story_mansions);
+        assert!(hamlet.max_building_height_m <= 8.5 && hamlet.max_stories == 1 && hamlet.forbids_multi_story_mansions && hamlet.forbids_monumental_structures);
+        assert!(village.max_building_height_m <= 11.5 && village.forbids_monumental_structures);
+        assert!(market.max_building_height_m <= 15.5 && market.forbids_monumental_structures);
+        assert!(fort.max_building_height_m <= 19.0 && !fort.forbids_monumental_structures);
+        assert!(fort.enclosure_height_m > market.enclosure_height_m);
+        assert!(market.enclosure_height_m > village.enclosure_height_m);
+
+        // String resolver parity with direct const lookup.
+        for tier in SettlementScaleTier::ALL {
+            let resolved = resolve_settlement_district_profile(tier.as_str(), biome.as_str(), "")
+                .expect("resolve profile");
+            let direct = settlement_district_profile(tier, biome, tier.default_archetype());
+            assert_eq!(resolved, direct);
+            assert!((0.10..=0.40).contains(&resolved.verge_ratio));
+            assert!((1.0..=5.0).contains(&resolved.front_setback_m));
+        }
+    }
+}
+
+#[test]
+fn market_town_and_fortified_town_layouts_carry_biome_authentic_grammar_and_zero_overlaps() {
+    use std::collections::BTreeSet;
+    let world_a = SettlementWorld::resolve(20261230, QualityTier::Medium);
+    let world_b = SettlementWorld::resolve(20261230, QualityTier::High);
+    assert_eq!(world_a.authoritative_digest(), world_b.authoritative_digest());
+
+    let mut market_town_count = 0usize;
+    let mut fortified_town_count = 0usize;
+    let mut town_palettes = BTreeSet::new();
+    let chart = atlas::atlas();
+
+    for town in world_a.settlements_of_tier(SettlementTier::Town) {
+        let spec = town.layout.scale_spec.as_ref().expect("town scale_spec");
+        let profile = town.district_profile();
+        assert_eq!(spec.scale_tier, profile.streaming_tier);
+        assert_eq!(spec.biome_palette_tag, profile.biome_palette_tag);
+        assert_eq!(spec.enclosure_style, profile.enclosure_style);
+        assert_eq!(spec.max_building_height_m, profile.max_building_height_m);
+        assert_eq!(spec.road_width_m, profile.road_width_m);
+        town_palettes.insert(profile.biome_palette_tag);
+
+        assert_eq!(town.layout.rings.len(), 4, "{} rings", town.id);
+        assert!(!town.layout.courtyard_greens.is_empty(), "{} green", town.id);
+        assert!(town.layout.lanes.len() >= 2, "{} lanes", town.id);
+        assert!(!town.layout.enclosures.is_empty(), "{} enclosures", town.id);
+        assert_eq!(town.layout.footpaths.len(), town.layout.stalls.len(), "{} footpaths", town.id);
+
+        match spec.scale_tier {
+            SettlementScaleTier::MarketTown => {
+                market_town_count += 1;
+                assert!(spec.max_building_height_m <= 15.5);
+            }
+            SettlementScaleTier::FortifiedTown => {
+                fortified_town_count += 1;
+                assert!(spec.max_building_height_m <= 19.0);
+                assert!(
+                    town.layout
+                        .enclosures
+                        .iter()
+                        .any(|e| e.closed && e.kind == "fortified_curtain_wall" && e.gate.is_some()),
+                    "{} missing fortified curtain wall",
+                    town.id
+                );
+            }
+            other => panic!("unexpected town scale tier {other:?} on {}", town.id),
+        }
+
+        // Verify world.district_profile_at matches Settlement::district_profile at center.
+        let (sid, _did, at_prof) = world_a
+            .district_profile_at(town.x, town.z)
+            .expect("town center district_profile_at");
+        assert_eq!(sid, town.id);
+        assert_eq!(at_prof.streaming_tier, profile.streaming_tier);
+        assert_eq!(at_prof.biome_palette_tag, profile.biome_palette_tag);
+    }
+    assert!(market_town_count >= 4, "expected >= 4 market towns, got {market_town_count}");
+    assert!(fortified_town_count >= 4, "expected >= 4 fortified towns, got {fortified_town_count}");
+    assert!(
+        town_palettes.len() >= 5,
+        "towns must span >= 5 distinct biome palettes, got {:?}",
+        town_palettes
+    );
+
+    // Pairwise non-overlap & exclusion spacing across ALL settlements + highway clearance.
+    for (i, a) in world_a.settlements.iter().enumerate() {
+        for b in &world_a.settlements[i + 1..] {
+            let need = min_center_separation_m(a.tier, a.radius_m, b.tier, b.radius_m);
+            let actual = dist(a.center(), b.center());
+            assert!(
+                actual >= need - 1e-6,
+                "spacing violation between {} and {}: {:.1}m < {:.1}m",
+                a.id,
+                b.id,
+                actual,
+                need
+            );
+        }
+        if !a.fixed {
+            let pad = road_clearance_m(a.tier, a.radius_m);
+            if let Some((road, d_road)) = chart.nearest_road(a.x, a.z, pad + 10.0) {
+                assert!(
+                    d_road >= road.width_m * 0.5 + pad - 1e-6,
+                    "{} overlaps highway {} ({:.1}m)",
+                    a.id,
+                    road.id,
+                    d_road
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn non_temperate_biomes_resolve_distinct_procedural_hamlet_archetypes() {
+    use crate::world_gen::MultiBiomeId;
+    let probe_for = |biome: MultiBiomeId| TerrainProbe {
+        x: 0.0,
+        z: 0.0,
+        footprint_m: 72.0,
+        height_m: if biome == MultiBiomeId::AlpineSnowpeak { 240.0 } else { 45.0 },
+        center_grade: 0.03,
+        footprint_grade: 0.05,
+        relief_m: 4.0,
+        max_cliff: 0.1,
+        wet: false,
+        ocean: false,
+        near_water: false,
+        coastal: biome == MultiBiomeId::CoastalBay,
+        river_distance_m: 1_200.0,
+        road_distance_m: 1_500.0,
+        on_site_pad: false,
+        biome,
+        temperature_c: if biome == MultiBiomeId::TerracottaCanyon { 28.0 } else { 12.0 },
+        humidity: if biome == MultiBiomeId::TerracottaCanyon { 0.15 } else { 0.55 },
+    };
+
+    assert_eq!(
+        hamlet_archetype_for_probe(SettlementTier::Village, &probe_for(MultiBiomeId::BasaltGorge), ResourceKind::Stone),
+        HamletArchetype::VolcanicSlagSettlement
+    );
+    assert_eq!(
+        hamlet_archetype_for_probe(SettlementTier::Village, &probe_for(MultiBiomeId::MarshFen), ResourceKind::Peat),
+        HamletArchetype::MistfenStiltVillage
+    );
+    assert_eq!(
+        hamlet_archetype_for_probe(SettlementTier::Village, &probe_for(MultiBiomeId::AlpineSnowpeak), ResourceKind::Livestock),
+        HamletArchetype::AlpineOutpost
+    );
+    assert_eq!(
+        hamlet_archetype_for_probe(SettlementTier::Village, &probe_for(MultiBiomeId::TerracottaCanyon), ResourceKind::Livestock),
+        HamletArchetype::OasisCaravanserai
+    );
+    assert_eq!(
+        hamlet_archetype_for_probe(SettlementTier::Village, &probe_for(MultiBiomeId::CoastalBay), ResourceKind::Fish),
+        HamletArchetype::CoastalFishingVillage
+    );
+    assert_eq!(
+        hamlet_archetype_for_probe(SettlementTier::Village, &probe_for(MultiBiomeId::WhisperingForest), ResourceKind::Timber),
+        HamletArchetype::ForestClearingHamlet
+    );
+    assert_eq!(
+        hamlet_archetype_for_probe(SettlementTier::Village, &probe_for(MultiBiomeId::HighlandSteppe), ResourceKind::Livestock),
+        HamletArchetype::SteppeHearthSettlement
+    );
+    assert_eq!(
+        hamlet_archetype_for_probe(SettlementTier::Village, &probe_for(MultiBiomeId::WildflowerMeadow), ResourceKind::Grain),
+        HamletArchetype::HamletAgrarian
+    );
+}

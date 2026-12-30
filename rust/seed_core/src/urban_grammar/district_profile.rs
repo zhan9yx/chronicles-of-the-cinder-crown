@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 use crate::relief::road_detail::RoadGrade;
+use crate::settlements::layout::SettlementScaleTier;
+use crate::world_gen::MultiBiomeId;
 
 /// Canonical district archetypes driving street sections, facade massing, and plaza grammar.
 #[derive(
@@ -801,4 +803,668 @@ pub const fn streetwall_policy_for(archetype: DistrictArchetype) -> StreetwallDi
             preferred_alley_bridges: &["sw_conn_village_wattle_gate_connector"],
         },
     }
+}
+
+// ---------------------------------------------------------------------------
+// Multi-Biome (12 World Biomes) & Multi-Tier Settlement District Grammar Spine
+// ---------------------------------------------------------------------------
+
+#[inline]
+const fn clamp_f64(value: f64, min_v: f64, max_v: f64) -> f64 {
+    if value < min_v {
+        min_v
+    } else if value > max_v {
+        max_v
+    } else {
+        value
+    }
+}
+
+/// Canonical 12-biome architectural & cultural grammar taxonomy spanning all
+/// macro atlas biomes (`MultiBiomeId`) and all 12 ecological sub-biomes.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum WorldBiomeGrammar {
+    TemperateMeadow,
+    AncientForest,
+    BirchGrove,
+    MistfenMarsh,
+    CoastalCliff,
+    HighlandSteppe,
+    HighlandLarch,
+    AlpineSnow,
+    DesertOasis,
+    VolcanicAsh,
+    MyceliumCavern,
+    KarstDarkriver,
+}
+
+impl WorldBiomeGrammar {
+    /// All 12 canonical world biomes in deterministic order.
+    pub const ALL: [Self; 12] = [
+        Self::TemperateMeadow,
+        Self::AncientForest,
+        Self::BirchGrove,
+        Self::MistfenMarsh,
+        Self::CoastalCliff,
+        Self::HighlandSteppe,
+        Self::HighlandLarch,
+        Self::AlpineSnow,
+        Self::DesertOasis,
+        Self::VolcanicAsh,
+        Self::MyceliumCavern,
+        Self::KarstDarkriver,
+    ];
+
+    #[inline]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::TemperateMeadow => "temperate_meadow",
+            Self::AncientForest => "ancient_forest",
+            Self::BirchGrove => "birch_grove",
+            Self::MistfenMarsh => "mistfen_marsh",
+            Self::CoastalCliff => "coastal_cliff",
+            Self::HighlandSteppe => "highland_steppe",
+            Self::HighlandLarch => "highland_larch",
+            Self::AlpineSnow => "alpine_snow",
+            Self::DesertOasis => "desert_oasis",
+            Self::VolcanicAsh => "volcanic_ash",
+            Self::MyceliumCavern => "mycelium_cavern",
+            Self::KarstDarkriver => "karst_darkriver",
+        }
+    }
+
+    /// 1-to-1 non-homogenizing mapping from the 8 atlas `MultiBiomeId` variants.
+    #[inline]
+    pub const fn from_multi_biome(biome: MultiBiomeId) -> Self {
+        match biome {
+            MultiBiomeId::WildflowerMeadow => Self::TemperateMeadow,
+            MultiBiomeId::WhisperingForest => Self::AncientForest,
+            MultiBiomeId::MarshFen => Self::MistfenMarsh,
+            MultiBiomeId::CoastalBay => Self::CoastalCliff,
+            MultiBiomeId::HighlandSteppe => Self::HighlandSteppe,
+            MultiBiomeId::AlpineSnowpeak => Self::AlpineSnow,
+            MultiBiomeId::TerracottaCanyon => Self::DesertOasis,
+            MultiBiomeId::BasaltGorge => Self::VolcanicAsh,
+        }
+    }
+
+    /// Parse any canonical biome ID, `MultiBiomeId`, 12 sub-biome ID, or regional alias.
+    pub fn parse(raw: &str) -> Option<Self> {
+        let key = raw.trim().to_ascii_lowercase();
+        match key.as_str() {
+            "temperate_meadow"
+            | "wildflower_meadow"
+            | "dawncrest_alluvial_farmland"
+            | "emerald_meadow"
+            | "temperate_woodland"
+            | "alluvial"
+            | "windward_meadows"
+            | "eastmere_lowlands"
+            | "meadow" => Some(Self::TemperateMeadow),
+
+            "ancient_forest"
+            | "ancient_dense_pinewood"
+            | "whispering_forest"
+            | "emerald_forest"
+            | "pine_highland"
+            | "forest" => Some(Self::AncientForest),
+
+            "birch_grove" | "birch_sunlit_grove" | "silverwoods" | "eastmere_woods" => {
+                Some(Self::BirchGrove)
+            }
+
+            "mistfen_marsh"
+            | "marsh_fen"
+            | "mistfen_willow_mire"
+            | "mist_marsh"
+            | "wetland"
+            | "mistfen"
+            | "marsh" => Some(Self::MistfenMarsh),
+
+            "coastal_cliff"
+            | "coastal_cliffs"
+            | "coastal_bay"
+            | "coastal_saltmarsh_harbor"
+            | "maritime_coast"
+            | "coastal_harbor"
+            | "freeport_coast"
+            | "coast"
+            | "coastal" => Some(Self::CoastalCliff),
+
+            "highland_steppe"
+            | "steppe_windgrass_plateau"
+            | "steppe_grassland"
+            | "sunstone_steppe"
+            | "wind_grassland"
+            | "windscar_prairie"
+            | "steppe" => Some(Self::HighlandSteppe),
+
+            "highland_larch"
+            | "highland_windswept_larch"
+            | "white_horn_foothills"
+            | "white_horn_range" => Some(Self::HighlandLarch),
+
+            "alpine_snow"
+            | "alpine_snowpeak"
+            | "alpine_frost_ridge"
+            | "alpine_highland"
+            | "highland_alpine"
+            | "snow_divide"
+            | "tundra"
+            | "alpine" => Some(Self::AlpineSnow),
+
+            "desert_oasis"
+            | "terracotta_canyon"
+            | "amber_canyon_badlands"
+            | "arid_desert"
+            | "redsand_ridge"
+            | "red_mesa"
+            | "oasis"
+            | "desert"
+            | "canyon" => Some(Self::DesertOasis),
+
+            "volcanic_ash"
+            | "basalt_gorge"
+            | "cinder_charred_thicket"
+            | "volcanic_forge"
+            | "volcanic_slag"
+            | "volcanic_basalt"
+            | "copper_uplands"
+            | "ashlands"
+            | "volcanic"
+            | "basalt" => Some(Self::VolcanicAsh),
+
+            "mycelium_cavern" | "underdark_mycelium_cavern" | "subterranean_delve" => {
+                Some(Self::MyceliumCavern)
+            }
+
+            "karst_darkriver"
+            | "deepwell_salt_karst_darkriver"
+            | "deepwell_subterranean"
+            | "deepwell" => Some(Self::KarstDarkriver),
+
+            _ => None,
+        }
+    }
+
+    /// Resolve any biome key string with a deterministic fallback to `TemperateMeadow`.
+    pub fn from_biome_key(raw: &str) -> Self {
+        Self::parse(raw).unwrap_or(Self::TemperateMeadow)
+    }
+
+    /// Derive a canonical biome grammar from an architectural style family tag.
+    pub fn from_style_family(style_family: &str) -> Self {
+        match style_family.trim() {
+            "maritime_timber_stone" | "coastal_maritime" => Self::CoastalCliff,
+            "sylvan_half_timber" | "sylvan_organic" => Self::AncientForest,
+            "steppe_hearth_timber" | "sunstone_arcade" => Self::HighlandSteppe,
+            "alpine_larch_masonry" | "alpine_slate" => Self::AlpineSnow,
+            "canyon_adobe_terracotta" => Self::DesertOasis,
+            "fenland_stilt_slate" => Self::MistfenMarsh,
+            "basalt_forge_stone" | "volcanic_forge" => Self::VolcanicAsh,
+            _ => Self::TemperateMeadow,
+        }
+    }
+
+    #[inline]
+    pub const fn is_non_temperate(self) -> bool {
+        !matches!(self, Self::TemperateMeadow)
+    }
+}
+
+impl fmt::Display for WorldBiomeGrammar {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Biome-authentic material, palette, enclosure, and micro-climate architectural grammar.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct BiomeCulturePalette {
+    pub biome: WorldBiomeGrammar,
+    pub biome_id: &'static str,
+    pub palette_tag: &'static str,
+    pub style_family: &'static str,
+    pub wall_material_tag: &'static str,
+    pub roof_material_tag: &'static str,
+    pub paving_material_tag: &'static str,
+    pub camp_perimeter_grammar: &'static str,
+    pub fence_grammar_rural: &'static str,
+    pub wall_grammar_town: &'static str,
+    pub fortification_wall_grammar: &'static str,
+    pub roof_pitch_class: &'static str,
+    pub elevated_stilt_foundation: bool,
+    pub climate_setback_bonus_m: f64,
+    pub verge_ratio_offset: f64,
+}
+
+/// Retrieve the authoritative architectural material & enclosure palette for any of the 12 world biomes.
+pub const fn biome_culture_palette(biome: WorldBiomeGrammar) -> BiomeCulturePalette {
+    match biome {
+        WorldBiomeGrammar::TemperateMeadow => BiomeCulturePalette {
+            biome,
+            biome_id: "temperate_meadow",
+            palette_tag: "palette_temperate_meadow_oak_limestone",
+            style_family: "meadow_rural_half_timber",
+            wall_material_tag: "limewash_oak_wattle",
+            roof_material_tag: "pitched_reed_clay_tile",
+            paving_material_tag: "cobble_clover_verge",
+            camp_perimeter_grammar: "oak_stake_palisade_ring",
+            fence_grammar_rural: "split_rail_hawthorn_hedge",
+            wall_grammar_town: "mortared_fieldstone_low_wall",
+            fortification_wall_grammar: "dressed_limestone_curtain_wall",
+            roof_pitch_class: "pitched_rain",
+            elevated_stilt_foundation: false,
+            climate_setback_bonus_m: 0.0,
+            verge_ratio_offset: 0.0,
+        },
+        WorldBiomeGrammar::AncientForest => BiomeCulturePalette {
+            biome,
+            biome_id: "ancient_forest",
+            palette_tag: "palette_ancient_forest_cedar_moss",
+            style_family: "sylvan_half_timber",
+            wall_material_tag: "moss_cedar_hewn_timber",
+            roof_material_tag: "steep_cedar_bark_shake",
+            paving_material_tag: "moss_flagstone_pine_corduroy",
+            camp_perimeter_grammar: "woven_bramble_timber_ring",
+            fence_grammar_rural: "woven_cedar_wattle_hurdle",
+            wall_grammar_town: "moss_granite_timber_arcade_wall",
+            fortification_wall_grammar: "timber_palisade_stone_bastion",
+            roof_pitch_class: "steep_rain",
+            elevated_stilt_foundation: false,
+            climate_setback_bonus_m: 0.35,
+            verge_ratio_offset: 0.03,
+        },
+        WorldBiomeGrammar::BirchGrove => BiomeCulturePalette {
+            biome,
+            biome_id: "birch_grove",
+            palette_tag: "palette_birch_grove_pale_timber_thatch",
+            style_family: "sylvan_half_timber",
+            wall_material_tag: "pale_birch_plaster_frame",
+            roof_material_tag: "golden_thatch_birch_shingle",
+            paving_material_tag: "pale_gravel_leaf_stepping",
+            camp_perimeter_grammar: "birch_pole_cord_ring",
+            fence_grammar_rural: "peeled_birch_rail_fence",
+            wall_grammar_town: "pale_sandstone_birch_parapet",
+            fortification_wall_grammar: "ashlar_birch_gallery_curtain",
+            roof_pitch_class: "pitched_rain",
+            elevated_stilt_foundation: false,
+            climate_setback_bonus_m: 0.20,
+            verge_ratio_offset: 0.02,
+        },
+        WorldBiomeGrammar::MistfenMarsh => BiomeCulturePalette {
+            biome,
+            biome_id: "mistfen_marsh",
+            palette_tag: "palette_mistfen_stilt_cypress_reed",
+            style_family: "fenland_stilt_slate",
+            wall_material_tag: "tarred_cypress_stilt_planking",
+            roof_material_tag: "steep_bog_reed_slate_eave",
+            paving_material_tag: "elevated_timber_duckboard",
+            camp_perimeter_grammar: "driven_piling_reed_ring",
+            fence_grammar_rural: "stilt_willow_wattle_barrier",
+            wall_grammar_town: "piling_causeway_timber_wall",
+            fortification_wall_grammar: "fenland_piling_bulwark_curtain",
+            roof_pitch_class: "steep_rain",
+            elevated_stilt_foundation: true,
+            climate_setback_bonus_m: 0.50,
+            verge_ratio_offset: 0.04,
+        },
+        WorldBiomeGrammar::CoastalCliff => BiomeCulturePalette {
+            biome,
+            biome_id: "coastal_cliff",
+            palette_tag: "palette_coastal_cliff_saltstone_driftwood",
+            style_family: "maritime_timber_stone",
+            wall_material_tag: "salt_weathered_coral_ashlar",
+            roof_material_tag: "weighted_slate_driftwood_hip",
+            paving_material_tag: "sea_cobble_shell_flagstone",
+            camp_perimeter_grammar: "driftwood_rope_windbreak_ring",
+            fence_grammar_rural: "dry_saltstone_windwall",
+            wall_grammar_town: "mortared_seastone_quay_parapet",
+            fortification_wall_grammar: "coastal_cliff_seawall_bastion",
+            roof_pitch_class: "low_wind",
+            elevated_stilt_foundation: true,
+            climate_setback_bonus_m: 0.30,
+            verge_ratio_offset: 0.01,
+        },
+        WorldBiomeGrammar::HighlandSteppe => BiomeCulturePalette {
+            biome,
+            biome_id: "highland_steppe",
+            palette_tag: "palette_steppe_sunstone_felt_hearth",
+            style_family: "steppe_hearth_timber",
+            wall_material_tag: "sunstone_rubble_timber_post",
+            roof_material_tag: "low_sod_felt_timber_roof",
+            paving_material_tag: "compacted_loess_sunstone_slab",
+            camp_perimeter_grammar: "steppe_corral_post_ring",
+            fence_grammar_rural: "steppe_corral_post_and_rail",
+            wall_grammar_town: "sunstone_block_caravan_wall",
+            fortification_wall_grammar: "sunstone_battered_rampart_wall",
+            roof_pitch_class: "low_wind",
+            elevated_stilt_foundation: false,
+            climate_setback_bonus_m: 0.40,
+            verge_ratio_offset: 0.02,
+        },
+        WorldBiomeGrammar::HighlandLarch => BiomeCulturePalette {
+            biome,
+            biome_id: "highland_larch",
+            palette_tag: "palette_highland_larch_granite_shingle",
+            style_family: "alpine_larch_masonry",
+            wall_material_tag: "rough_granite_dark_larch",
+            roof_material_tag: "heavy_larch_shingle_stone_weight",
+            paving_material_tag: "split_granite_ridge_cobble",
+            camp_perimeter_grammar: "larch_log_cairn_ring",
+            fence_grammar_rural: "stacked_granite_larch_fence",
+            wall_grammar_town: "granite_plinth_larch_wall",
+            fortification_wall_grammar: "highland_granite_larch_curtain",
+            roof_pitch_class: "steep_snow",
+            elevated_stilt_foundation: false,
+            climate_setback_bonus_m: 0.45,
+            verge_ratio_offset: 0.01,
+        },
+        WorldBiomeGrammar::AlpineSnow => BiomeCulturePalette {
+            biome,
+            biome_id: "alpine_snow",
+            palette_tag: "palette_alpine_snow_larch_slate",
+            style_family: "alpine_larch_masonry",
+            wall_material_tag: "frost_granite_interlock_larch",
+            roof_material_tag: "steep_slate_snow_shed_gable",
+            paving_material_tag: "heated_granite_frost_flagstone",
+            camp_perimeter_grammar: "snow_berm_larch_crib_ring",
+            fence_grammar_rural: "larch_snow_crib_dry_wall",
+            wall_grammar_town: "frost_granite_timber_gallery_wall",
+            fortification_wall_grammar: "alpine_timber_bastion_curtain",
+            roof_pitch_class: "steep_snow",
+            elevated_stilt_foundation: false,
+            climate_setback_bonus_m: 0.65,
+            verge_ratio_offset: 0.03,
+        },
+        WorldBiomeGrammar::DesertOasis => BiomeCulturePalette {
+            biome,
+            biome_id: "desert_oasis",
+            palette_tag: "palette_desert_oasis_adobe_ochre",
+            style_family: "canyon_adobe_terracotta",
+            wall_material_tag: "sunbaked_ochre_adobe_mudbrick",
+            roof_material_tag: "flat_terracotta_shade_parapet",
+            paving_material_tag: "sandstone_oasis_courtyard_tile",
+            camp_perimeter_grammar: "tethered_canvas_sandbag_ring",
+            fence_grammar_rural: "low_adobe_mudbrick_courtyard_wall",
+            wall_grammar_town: "ochre_adobe_caravan_arcade_wall",
+            fortification_wall_grammar: "desert_rammed_earth_bastion_wall",
+            roof_pitch_class: "flat_arid",
+            elevated_stilt_foundation: false,
+            climate_setback_bonus_m: -0.35,
+            verge_ratio_offset: -0.03,
+        },
+        WorldBiomeGrammar::VolcanicAsh => BiomeCulturePalette {
+            biome,
+            biome_id: "volcanic_ash",
+            palette_tag: "palette_volcanic_basalt_slag_iron",
+            style_family: "basalt_forge_stone",
+            wall_material_tag: "cast_basalt_slag_iron_brace",
+            roof_material_tag: "iron_seam_basalt_ash_pitch",
+            paving_material_tag: "hex_basalt_slag_sett",
+            camp_perimeter_grammar: "slag_cairn_iron_chain_ring",
+            fence_grammar_rural: "stacked_slag_basalt_berm",
+            wall_grammar_town: "basalt_ashlar_foundry_wall",
+            fortification_wall_grammar: "volcanic_basalt_iron_battlement",
+            roof_pitch_class: "steep_ash",
+            elevated_stilt_foundation: false,
+            climate_setback_bonus_m: 0.55,
+            verge_ratio_offset: -0.02,
+        },
+        WorldBiomeGrammar::MyceliumCavern => BiomeCulturePalette {
+            biome,
+            biome_id: "mycelium_cavern",
+            palette_tag: "palette_mycelium_cavern_chitin_basalt",
+            style_family: "basalt_forge_stone",
+            wall_material_tag: "carved_cavern_shale_mycelium_rib",
+            roof_material_tag: "vaulted_fungal_slate_cap",
+            paving_material_tag: "phosphor_shale_causeway_slab",
+            camp_perimeter_grammar: "fungal_rib_cairn_ring",
+            fence_grammar_rural: "low_shale_spore_curb",
+            wall_grammar_town: "carved_shale_cavern_arcade_wall",
+            fortification_wall_grammar: "cavern_shale_gate_bastion",
+            roof_pitch_class: "vaulted_cavern",
+            elevated_stilt_foundation: false,
+            climate_setback_bonus_m: -0.20,
+            verge_ratio_offset: -0.02,
+        },
+        WorldBiomeGrammar::KarstDarkriver => BiomeCulturePalette {
+            biome,
+            biome_id: "karst_darkriver",
+            palette_tag: "palette_karst_darkriver_saltstone_iron",
+            style_family: "basalt_forge_stone",
+            wall_material_tag: "cut_karst_limestone_iron_clamp",
+            roof_material_tag: "pitched_karst_slab_drip_canopy",
+            paving_material_tag: "drained_karst_step_causeway",
+            camp_perimeter_grammar: "iron_stanchion_karst_ring",
+            fence_grammar_rural: "karst_stone_iron_railing",
+            wall_grammar_town: "karst_pier_floodgate_wall",
+            fortification_wall_grammar: "karst_darkriver_bastion_curtain",
+            roof_pitch_class: "vaulted_cavern",
+            elevated_stilt_foundation: true,
+            climate_setback_bonus_m: 0.25,
+            verge_ratio_offset: 0.0,
+        },
+    }
+}
+
+/// Authoritative scale-calibrated, biome-authentic district grammar profile spanning all
+/// streaming settlement tiers (`CampLair`, `Hamlet`, `Village`, `MarketTown`, `FortifiedTown`,
+/// `CapitalDistrict`) and all 12 world biomes.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct SettlementDistrictProfile {
+    pub streaming_tier: SettlementScaleTier,
+    pub archetype: DistrictArchetype,
+    pub biome: WorldBiomeGrammar,
+    pub biome_id: &'static str,
+    pub biome_palette_tag: &'static str,
+    pub style_family: &'static str,
+    pub min_district_radius_m: f64,
+    pub max_district_radius_m: f64,
+    pub max_building_height_m: f64,
+    pub max_stories: u8,
+    pub road_grade: RoadGrade,
+    pub road_width_m: f64,
+    pub carriageway_width_m: f64,
+    pub sidewalk_width_m: f64,
+    pub front_setback_m: f64,
+    pub verge_ratio: f64,
+    pub enclosure_style: &'static str,
+    pub enclosure_height_m: f64,
+    pub wall_material_tag: &'static str,
+    pub roof_material_tag: &'static str,
+    pub paving_material_tag: &'static str,
+    pub roof_pitch_class: &'static str,
+    pub elevated_stilt_foundation: bool,
+    pub colonnade_enclosure: bool,
+    pub min_frontage_coverage_01: f64,
+    pub exclusion_radius_m: f64,
+    pub forbids_monumental_structures: bool,
+    pub forbids_multi_story_mansions: bool,
+}
+
+/// O(1) pure `const` lookup of the authoritative [`SettlementDistrictProfile`] for any
+/// `(streaming_tier, biome, archetype)` tuple.
+pub const fn settlement_district_profile(
+    streaming_tier: SettlementScaleTier,
+    biome: WorldBiomeGrammar,
+    archetype: DistrictArchetype,
+) -> SettlementDistrictProfile {
+    let palette = biome_culture_palette(biome);
+    let (
+        min_district_radius_m,
+        max_district_radius_m,
+        road_grade,
+        carriageway_width_m,
+        sidewalk_width_m,
+        base_setback_m,
+        base_verge_ratio,
+        enclosure_style,
+        enclosure_height_m,
+        colonnade_enclosure,
+        min_frontage_coverage_01,
+        exclusion_radius_m,
+        forbids_monumental_structures,
+        forbids_multi_story_mansions,
+    ) = match streaming_tier {
+        SettlementScaleTier::CampLair => (
+            22.0,
+            44.0,
+            RoadGrade::Trail,
+            2.0,
+            0.0,
+            1.6,
+            0.18,
+            palette.camp_perimeter_grammar,
+            1.80,
+            false,
+            0.25,
+            120.0,
+            true,
+            true,
+        ),
+        SettlementScaleTier::Hamlet => (
+            34.0,
+            66.0,
+            RoadGrade::Rural,
+            3.0,
+            0.6,
+            2.4,
+            0.24,
+            palette.fence_grammar_rural,
+            1.05,
+            false,
+            0.40,
+            220.0,
+            true,
+            true,
+        ),
+        SettlementScaleTier::Village => (
+            68.0,
+            108.0,
+            RoadGrade::Rural,
+            3.6,
+            0.9,
+            2.8,
+            0.26,
+            palette.fence_grammar_rural,
+            1.30,
+            false,
+            0.58,
+            420.0,
+            true,
+            false,
+        ),
+        SettlementScaleTier::MarketTown => (
+            115.0,
+            185.0,
+            RoadGrade::Commercial,
+            4.2,
+            1.4,
+            2.2,
+            0.20,
+            palette.wall_grammar_town,
+            2.20,
+            matches!(
+                archetype,
+                DistrictArchetype::Market
+                    | DistrictArchetype::Guild
+                    | DistrictArchetype::InnerCity
+                    | DistrictArchetype::Harbor
+            ),
+            0.78,
+            620.0,
+            true,
+            false,
+        ),
+        SettlementScaleTier::FortifiedTown => (
+            160.0,
+            240.0,
+            RoadGrade::Commercial,
+            4.6,
+            1.7,
+            2.6,
+            0.18,
+            palette.fortification_wall_grammar,
+            4.80,
+            matches!(
+                archetype,
+                DistrictArchetype::Market
+                    | DistrictArchetype::Guild
+                    | DistrictArchetype::InnerCity
+                    | DistrictArchetype::Citadel
+            ),
+            0.82,
+            760.0,
+            false,
+            false,
+        ),
+        SettlementScaleTier::CapitalDistrict => (
+            240.0,
+            520.0,
+            profile_for(archetype).road_grade,
+            5.4,
+            2.4,
+            3.0,
+            0.22,
+            palette.fortification_wall_grammar,
+            6.20,
+            profile_for(archetype).colonnade_enclosure,
+            streetwall_policy_for(archetype).min_frontage_coverage_01,
+            1100.0,
+            false,
+            false,
+        ),
+    };
+
+    SettlementDistrictProfile {
+        streaming_tier,
+        archetype,
+        biome,
+        biome_id: palette.biome_id,
+        biome_palette_tag: palette.palette_tag,
+        style_family: palette.style_family,
+        min_district_radius_m,
+        max_district_radius_m,
+        max_building_height_m: streaming_tier.max_building_height_m(),
+        max_stories: streaming_tier.max_stories(),
+        road_grade,
+        road_width_m: streaming_tier.road_width_m(),
+        carriageway_width_m,
+        sidewalk_width_m,
+        front_setback_m: clamp_f64(base_setback_m + palette.climate_setback_bonus_m, 1.0, 5.0),
+        verge_ratio: clamp_f64(base_verge_ratio + palette.verge_ratio_offset, 0.10, 0.40),
+        enclosure_style,
+        enclosure_height_m,
+        wall_material_tag: palette.wall_material_tag,
+        roof_material_tag: palette.roof_material_tag,
+        paving_material_tag: palette.paving_material_tag,
+        roof_pitch_class: palette.roof_pitch_class,
+        elevated_stilt_foundation: palette.elevated_stilt_foundation,
+        colonnade_enclosure,
+        min_frontage_coverage_01,
+        exclusion_radius_m,
+        forbids_monumental_structures,
+        forbids_multi_story_mansions,
+    }
+}
+
+/// Resolve an authoritative [`SettlementDistrictProfile`] directly from string keys
+/// (used by Godot `SeedSettlementNode` O(1) bridge helpers).
+pub fn resolve_settlement_district_profile(
+    tier_key: &str,
+    biome_key: &str,
+    archetype_key: &str,
+) -> Option<SettlementDistrictProfile> {
+    let tier = SettlementScaleTier::parse(tier_key)?;
+    let biome = WorldBiomeGrammar::from_biome_key(biome_key);
+    let archetype = if archetype_key.trim().is_empty() {
+        tier.default_archetype()
+    } else {
+        archetype_for_district_key(archetype_key)
+    };
+    Some(settlement_district_profile(tier, biome, archetype))
 }

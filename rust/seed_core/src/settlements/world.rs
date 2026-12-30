@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use super::catalog::{capital_blueprints, town_blueprints, TransportRole};
 use super::layout::{
     capital_layout, facilities, procedural_layout_on_terrain, supply_hook, town_layout,
-    FacilityCount, HamletArchetype, SettlementLayout,
+    FacilityCount, HamletArchetype, SettlementLayout, SettlementScaleTier,
 };
 use super::network::{CorridorClip, ReachabilityReport, TradeRoute, TransportNetwork};
 use super::placement::{
@@ -16,6 +16,9 @@ use super::terrain::{LandformExclusion, TerrainProbe, TerrainSurveyor};
 use super::{
     bearing_deg, dist, hash_str, hash_words, unit, FacilityKind, QualityTier, RegionRect,
     ResourceKind, SettlementTier, SETTLEMENT_SOLVER_VERSION,
+};
+use crate::urban_grammar::district_profile::{
+    settlement_district_profile, SettlementDistrictProfile, WorldBiomeGrammar,
 };
 use crate::urban_grammar::DistrictArchetype;
 use crate::world_gen::atlas;
@@ -63,6 +66,59 @@ impl Settlement {
             .filter(|f| f.kind == kind)
             .map(|f| f.count)
             .sum()
+    }
+
+    /// Authoritative streaming scale tier (`camp_lair`, `hamlet`, `village`,
+    /// `market_town`, `fortified_town`, `capital_district`).
+    pub fn streaming_tier(&self) -> SettlementScaleTier {
+        if let Some(spec) = &self.layout.scale_spec {
+            return spec.scale_tier;
+        }
+        match self.tier {
+            SettlementTier::Camp => SettlementScaleTier::CampLair,
+            SettlementTier::PostStation => SettlementScaleTier::Hamlet,
+            SettlementTier::Village => {
+                if self.radius_m < 68.0 {
+                    SettlementScaleTier::Hamlet
+                } else {
+                    SettlementScaleTier::Village
+                }
+            }
+            SettlementTier::Town => {
+                if self.population >= 1_800 {
+                    SettlementScaleTier::FortifiedTown
+                } else {
+                    SettlementScaleTier::MarketTown
+                }
+            }
+            SettlementTier::Capital => SettlementScaleTier::CapitalDistrict,
+        }
+    }
+
+    /// Canonical 12-biome architectural grammar resolved from this settlement's biome.
+    pub fn world_biome(&self) -> WorldBiomeGrammar {
+        if let Some(spec) = &self.layout.scale_spec {
+            return spec.biome;
+        }
+        WorldBiomeGrammar::from_biome_key(self.biome_id)
+    }
+
+    /// Primary district archetype for this settlement's core.
+    pub fn primary_archetype(&self) -> DistrictArchetype {
+        self.layout
+            .districts
+            .first()
+            .map_or_else(|| self.streaming_tier().default_archetype(), |d| d.archetype)
+    }
+
+    /// Authoritative [`SettlementDistrictProfile`] for this settlement's core district.
+    pub fn district_profile(&self) -> SettlementDistrictProfile {
+        self.district_profile_for(self.primary_archetype())
+    }
+
+    /// Authoritative [`SettlementDistrictProfile`] for a specific district archetype in this settlement.
+    pub fn district_profile_for(&self, archetype: DistrictArchetype) -> SettlementDistrictProfile {
+        settlement_district_profile(self.streaming_tier(), self.world_biome(), archetype)
     }
 
     fn compact(&self) -> Value {
@@ -402,6 +458,28 @@ impl SettlementWorld {
             distance_m: r,
             bearing_deg: b,
         })
+    }
+
+    /// Authoritative [`SettlementDistrictProfile`] at `(x, z)` when inside a settlement footprint.
+    pub fn district_profile_at(
+        &self,
+        x: f64,
+        z: f64,
+    ) -> Option<(String, String, SettlementDistrictProfile)> {
+        let s = self.settlement_at(x, z)?;
+        let r = dist(s.center(), [x, z]);
+        let b = bearing_deg(s.center(), [x, z]);
+        let d = s
+            .layout
+            .districts
+            .iter()
+            .find(|d| d.contains_polar(b, r))
+            .or_else(|| s.layout.districts.last())?;
+        Some((
+            s.id.clone(),
+            d.id.clone(),
+            s.district_profile_for(d.archetype),
+        ))
     }
 
     /// Settlements whose centers lie in the half-open region (exactly one tile owns each).

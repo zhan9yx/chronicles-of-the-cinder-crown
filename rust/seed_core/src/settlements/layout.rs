@@ -7,7 +7,7 @@
 
 use serde::Serialize;
 
-use super::catalog::{CityBlueprint, TownBlueprint};
+use super::catalog::{CityBlueprint, TownBlueprint, TownIdentity};
 use super::terrain::{
     build_terraced_site_plan, riser_kind_for_biome, sample_macro_gradient, TerracePadInput,
     TerracePadRole, TerracedSitePlan, TerrainSurveyor,
@@ -18,6 +18,7 @@ use super::{
 };
 use crate::relief::road_detail::RoadGrade;
 use crate::relief::street_section::StreetCrossSectionProfile;
+use crate::urban_grammar::district_profile::{settlement_district_profile, WorldBiomeGrammar};
 use crate::urban_grammar::DistrictArchetype;
 use crate::world_gen::atlas::{Site, WorldAtlas};
 use crate::world_gen::MultiBiomeId;
@@ -93,6 +94,39 @@ impl SettlementScaleTier {
             Self::CapitalDistrict => 8.5,
         }
     }
+
+    /// Parse any canonical streaming tier key or alias (`camp_lair`, `hamlet`, `village`,
+    /// `market_town`, `fortified_town`, `capital_district`, plus legacy `post_station`,
+    /// `solo_outpost_shrine`, `town`, `camp`, `capital`).
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "camp_lair" | "camp" => Some(Self::CampLair),
+            "hamlet" | "post_station" | "solo_outpost_shrine" | "outpost" => Some(Self::Hamlet),
+            "village" => Some(Self::Village),
+            "market_town" | "town" => Some(Self::MarketTown),
+            "fortified_town" => Some(Self::FortifiedTown),
+            "capital_district" | "capital" => Some(Self::CapitalDistrict),
+            _ => None,
+        }
+    }
+
+    /// Default primary urban/settlement district archetype for this streaming scale tier.
+    pub const fn default_archetype(self) -> DistrictArchetype {
+        match self {
+            Self::CampLair | Self::Hamlet => DistrictArchetype::Outskirts,
+            Self::Village => DistrictArchetype::Village,
+            Self::MarketTown => DistrictArchetype::Market,
+            Self::FortifiedTown | Self::CapitalDistrict => DistrictArchetype::Citadel,
+        }
+    }
+
+    /// Wilderness & regional streaming tiers outside fixed capitals.
+    pub const fn is_wilderness_tier(self) -> bool {
+        matches!(
+            self,
+            Self::Hamlet | Self::Village | Self::MarketTown | Self::FortifiedTown
+        )
+    }
 }
 
 /// Oriented walled parcel / compound specification (residential compound, sanctuary
@@ -116,10 +150,20 @@ pub struct CompoundParcelSpec {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct SettlementScaleSpec {
     pub scale_tier: SettlementScaleTier,
+    pub biome: WorldBiomeGrammar,
     pub max_building_height_m: f64,
     pub max_stories: u8,
     pub road_width_m: f64,
     pub style_family: &'static str,
+    pub biome_palette_tag: &'static str,
+    pub enclosure_style: &'static str,
+    pub enclosure_height_m: f64,
+    pub front_setback_m: f64,
+    pub verge_ratio: f64,
+    pub wall_material_tag: &'static str,
+    pub roof_material_tag: &'static str,
+    pub paving_material_tag: &'static str,
+    pub exclusion_radius_m: f64,
     pub compound_parcels: Vec<CompoundParcelSpec>,
 }
 
@@ -135,10 +179,13 @@ pub enum HamletArchetype {
     OasisCaravanserai,
     CoastalFishingVillage,
     ForestClearingHamlet,
+    VolcanicSlagSettlement,
+    MistfenStiltVillage,
+    SteppeHearthSettlement,
 }
 
 impl HamletArchetype {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 10] = [
         Self::HamletAgrarian,
         Self::TimberCrossroads,
         Self::RiverMillVillage,
@@ -146,6 +193,9 @@ impl HamletArchetype {
         Self::OasisCaravanserai,
         Self::CoastalFishingVillage,
         Self::ForestClearingHamlet,
+        Self::VolcanicSlagSettlement,
+        Self::MistfenStiltVillage,
+        Self::SteppeHearthSettlement,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -157,17 +207,24 @@ impl HamletArchetype {
             Self::OasisCaravanserai => "oasis_caravanserai",
             Self::CoastalFishingVillage => "coastal_fishing_village",
             Self::ForestClearingHamlet => "forest_clearing_hamlet",
+            Self::VolcanicSlagSettlement => "volcanic_slag_settlement",
+            Self::MistfenStiltVillage => "mistfen_stilt_village",
+            Self::SteppeHearthSettlement => "steppe_hearth_settlement",
         }
     }
 
     pub const fn default_biome(self) -> MultiBiomeId {
         match self {
-            Self::HamletAgrarian | Self::TimberCrossroads => MultiBiomeId::WildflowerMeadow,
-            Self::RiverMillVillage => MultiBiomeId::MarshFen,
+            Self::HamletAgrarian | Self::TimberCrossroads | Self::RiverMillVillage => {
+                MultiBiomeId::WildflowerMeadow
+            }
             Self::AlpineOutpost => MultiBiomeId::AlpineSnowpeak,
             Self::OasisCaravanserai => MultiBiomeId::TerracottaCanyon,
             Self::CoastalFishingVillage => MultiBiomeId::CoastalBay,
             Self::ForestClearingHamlet => MultiBiomeId::WhisperingForest,
+            Self::VolcanicSlagSettlement => MultiBiomeId::BasaltGorge,
+            Self::MistfenStiltVillage => MultiBiomeId::MarshFen,
+            Self::SteppeHearthSettlement => MultiBiomeId::HighlandSteppe,
         }
     }
 
@@ -175,6 +232,9 @@ impl HamletArchetype {
         match self {
             Self::OasisCaravanserai => "caravanserai_well",
             Self::ForestClearingHamlet | Self::AlpineOutpost => "shrine",
+            Self::VolcanicSlagSettlement => "slag_brazier_cairn",
+            Self::MistfenStiltVillage => "fen_lantern_post",
+            Self::SteppeHearthSettlement => "steppe_hearth_stone",
             _ => "well",
         }
     }
@@ -188,6 +248,9 @@ impl HamletArchetype {
             Self::OasisCaravanserai => ["caravanserai", "granary", "smithy"],
             Self::CoastalFishingVillage => ["smokehouse", "inn", "boathouse"],
             Self::ForestClearingHamlet => ["lodge", "woodshop", "granary"],
+            Self::VolcanicSlagSettlement => ["smelter", "smithy", "slag_storehouse"],
+            Self::MistfenStiltVillage => ["stilt_hall", "apothecary", "boathouse"],
+            Self::SteppeHearthSettlement => ["hearth_lodge", "stable", "granary"],
         }
     }
 
@@ -196,6 +259,9 @@ impl HamletArchetype {
             Self::AlpineOutpost | Self::OasisCaravanserai | Self::CoastalFishingVillage => {
                 "stepping_stone"
             }
+            Self::VolcanicSlagSettlement => "crushed_basalt_slag",
+            Self::MistfenStiltVillage => "elevated_timber_duckboard",
+            Self::SteppeHearthSettlement => "compacted_loess_track",
             Self::RiverMillVillage => "gravel_path",
             Self::HamletAgrarian | Self::TimberCrossroads | Self::ForestClearingHamlet => {
                 "packed_dirt"
@@ -206,6 +272,9 @@ impl HamletArchetype {
     const fn courtyard_surface(self) -> &'static str {
         match self {
             Self::AlpineOutpost | Self::OasisCaravanserai => "flagstone_court",
+            Self::VolcanicSlagSettlement => "hex_basalt_slag_sett",
+            Self::MistfenStiltVillage => "elevated_timber_boardwalk",
+            Self::SteppeHearthSettlement => "compacted_sunstone_court",
             Self::CoastalFishingVillage | Self::RiverMillVillage => "gravel_yard",
             _ => "cobble_and_clover",
         }
@@ -213,12 +282,15 @@ impl HamletArchetype {
 
     const fn fence_style(self) -> &'static str {
         match self {
-            Self::AlpineOutpost | Self::CoastalFishingVillage => "dry_stone_wall",
-            Self::OasisCaravanserai => "low_adobe_wall",
+            Self::AlpineOutpost => "larch_snow_crib_dry_wall",
+            Self::CoastalFishingVillage => "dry_saltstone_windwall",
+            Self::OasisCaravanserai => "low_adobe_mudbrick_courtyard_wall",
+            Self::VolcanicSlagSettlement => "stacked_slag_basalt_berm",
+            Self::MistfenStiltVillage => "stilt_willow_wattle_barrier",
+            Self::SteppeHearthSettlement => "steppe_corral_post_and_rail",
             Self::RiverMillVillage => "wattle_hurdle",
-            Self::HamletAgrarian | Self::TimberCrossroads | Self::ForestClearingHamlet => {
-                "split_rail_fence"
-            }
+            Self::ForestClearingHamlet => "woven_cedar_wattle_hurdle",
+            Self::HamletAgrarian | Self::TimberCrossroads => "split_rail_fence",
         }
     }
 
@@ -231,6 +303,9 @@ impl HamletArchetype {
             Self::OasisCaravanserai => ["date_irrigation_bed", "barley_terrace", "herb_terrace"],
             Self::CoastalFishingVillage => ["sea_kale_bed", "root_crop_rows", "barley_terrace"],
             Self::ForestClearingHamlet => ["herb_terrace", "vegetable_beds", "root_crop_rows"],
+            Self::VolcanicSlagSettlement => ["ash_barley_terrace", "cinder_root_bed", "mineral_herb_plot"],
+            Self::MistfenStiltVillage => ["bog_cranberry_bed", "reed_flax_patch", "fen_herb_terrace"],
+            Self::SteppeHearthSettlement => ["millet_strip", "oat_strip", "steppe_herb_plot"],
         }
     }
 
@@ -242,6 +317,9 @@ impl HamletArchetype {
             Self::OasisCaravanserai => ["date_palm_grove", "fig_terrace_grove"],
             Self::CoastalFishingVillage => ["olive_terrace", "windbreak_fig_grove"],
             Self::ForestClearingHamlet => ["berry_coppice", "hazelnut_grove"],
+            Self::VolcanicSlagSettlement => ["charred_fig_terrace", "ash_pomegranate_grove"],
+            Self::MistfenStiltVillage => ["fen_willow_coppice", "bog_alder_grove"],
+            Self::SteppeHearthSettlement => ["apricot_windbreak", "hardy_plum_grove"],
         }
     }
 
@@ -252,6 +330,9 @@ impl HamletArchetype {
             Self::CoastalFishingVillage => "coastal_tamarisk",
             Self::ForestClearingHamlet => "bramble_border",
             Self::RiverMillVillage => "willow_hedgerow",
+            Self::VolcanicSlagSettlement => "basalt_slag_windwall",
+            Self::MistfenStiltVillage => "fen_reed_willow_hedge",
+            Self::SteppeHearthSettlement => "steppe_thorn_windbreak",
             Self::HamletAgrarian | Self::TimberCrossroads => "hawthorn_hedgerow",
         }
     }
@@ -750,9 +831,12 @@ pub fn capital_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &CityBluep
         interior_seed,
         ..SettlementLayout::default()
     };
-    layout.scale_spec = Some(build_scale_spec_for_layout(
+    let capital_biome = WorldBiomeGrammar::parse(bp.region_biome)
+        .unwrap_or_else(|| WorldBiomeGrammar::from_multi_biome(site.biome_id));
+    layout.scale_spec = Some(build_scale_spec_for_biome(
         bp.site_id,
         SettlementScaleTier::CapitalDistrict,
+        capital_biome,
         style_family_for_biome(site.biome_id),
         center,
         r,
@@ -836,13 +920,206 @@ pub fn town_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &TownBlueprin
         &mut reserved,
     );
     let (dressing_seed, interior_seed) = seeds(seed, id);
-    let town_scale_tier = if bp.population >= 1_800 {
+    let has_fortified_pool = bp
+        .layout_variant_pool
+        .iter()
+        .any(|v| v.starts_with("fortified_town_"));
+    let town_scale_tier = if has_fortified_pool
+        || matches!(
+            bp.identity,
+            TownIdentity::PassMonastery
+                | TownIdentity::HotSpringSmelting
+                | TownIdentity::SilverMining
+                | TownIdentity::Observatory
+        ) {
         SettlementScaleTier::FortifiedTown
     } else if bp.population >= 900 {
         SettlementScaleTier::MarketTown
     } else {
         SettlementScaleTier::Village
     };
+    let town_biome = WorldBiomeGrammar::parse(bp.region_biome)
+        .unwrap_or_else(|| WorldBiomeGrammar::from_multi_biome(site.biome_id));
+    let town_profile =
+        settlement_district_profile(town_scale_tier, town_biome, town_scale_tier.default_archetype());
+
+    let fixed_arterials = arterials(chart, site, RoadGrade::Commercial);
+    let primary_arterial_deg = fixed_arterials
+        .first()
+        .and_then(|a| {
+            let p0 = *a.points.first()?;
+            let p1 = *a.points.last()?;
+            Some(bearing_deg(p0, p1))
+        })
+        .unwrap_or(0.0);
+
+    let town_rings = if town_scale_tier == SettlementScaleTier::FortifiedTown {
+        vec![
+            SettlementRingSpec {
+                ring_index: 1,
+                id: "citadel_bailey",
+                inner_m: 0.0,
+                outer_m: 0.28 * r,
+            },
+            SettlementRingSpec {
+                ring_index: 2,
+                id: "garrison_market_ward",
+                inner_m: 0.28 * r,
+                outer_m: 0.62 * r,
+            },
+            SettlementRingSpec {
+                ring_index: 3,
+                id: "curtain_wall_ring",
+                inner_m: 0.62 * r,
+                outer_m: 0.78 * r,
+            },
+            SettlementRingSpec {
+                ring_index: 4,
+                id: "outer_farmland",
+                inner_m: 0.78 * r,
+                outer_m: r,
+            },
+        ]
+    } else {
+        vec![
+            SettlementRingSpec {
+                ring_index: 1,
+                id: "market_square",
+                inner_m: 0.0,
+                outer_m: 0.26 * r,
+            },
+            SettlementRingSpec {
+                ring_index: 2,
+                id: "merchant_arcade_belt",
+                inner_m: 0.26 * r,
+                outer_m: 0.56 * r,
+            },
+            SettlementRingSpec {
+                ring_index: 3,
+                id: "craft_residential_blocks",
+                inner_m: 0.56 * r,
+                outer_m: 0.76 * r,
+            },
+            SettlementRingSpec {
+                ring_index: 4,
+                id: "outskirt_fields",
+                inner_m: 0.76 * r,
+                outer_m: r,
+            },
+        ]
+    };
+
+    let square_hx = if town_scale_tier == SettlementScaleTier::FortifiedTown {
+        (0.14 * r).clamp(11.0, 22.0)
+    } else {
+        (0.16 * r).clamp(12.0, 26.0)
+    };
+    let square_hz = square_hx * 0.85;
+    let courtyard_greens = vec![CourtyardGreen {
+        id: format!("{id}_central_square"),
+        kind: if town_scale_tier == SettlementScaleTier::FortifiedTown {
+            "fortified_bailey_square"
+        } else {
+            "market_town_square"
+        },
+        center,
+        half_extent: [square_hx, square_hz],
+        yaw_deg: primary_arterial_deg,
+        surface_kind: town_profile.paving_material_tag,
+    }];
+
+    // Seeded internal town ring and cross lanes calibrated to the tier's authoritative road width.
+    let salt = hash_str(id) as i64;
+    let h_lane = hash_words(seed, SALT_LANES, &[salt]);
+    let ring_r = r * (0.48 + 0.08 * unit(h_lane));
+    let mut town_lanes = vec![Lane {
+        id: format!("{id}_ring_street"),
+        grade: town_profile.road_grade,
+        width_m: town_profile.road_width_m,
+        points: arc(center, ring_r, 0.0, 360.0),
+        fixed: false,
+    }];
+    let cross_deg = normalize_deg(primary_arterial_deg + 90.0 + (unit(h_lane.rotate_left(17)) - 0.5) * 16.0);
+    town_lanes.push(Lane {
+        id: format!("{id}_cross_street"),
+        grade: RoadGrade::Residential,
+        width_m: (town_profile.road_width_m - 1.2).max(4.0),
+        points: vec![
+            polar(center, cross_deg, r * 0.74),
+            center,
+            polar(center, normalize_deg(cross_deg + 180.0), r * 0.74),
+        ],
+        fixed: false,
+    });
+
+    // Biome-authentic closed block enclosures and fortified perimeter bastion wall (for FortifiedTown).
+    let mut town_enclosures = Vec::new();
+    for (bi, blk) in blocks.iter().enumerate() {
+        let he = [blk.half_extent[0] + 1.4, blk.half_extent[1] + 1.4];
+        let yaw_rad = blk.yaw_deg.to_radians();
+        let verts = oriented_rect_bounds(blk.position, he, yaw_rad);
+        let gate_pos = [
+            blk.position[0] + yaw_rad.sin() * he[1],
+            blk.position[1] + yaw_rad.cos() * he[1],
+        ];
+        town_enclosures.push(YardEnclosure {
+            id: format!("{id}_block_enclosure_{bi}"),
+            owner_plot_id: blk.id.clone(),
+            kind: if bi == 0 { "market_block" } else { "town_compound" },
+            fence_style: town_profile.enclosure_style,
+            vertices: verts,
+            closed: true,
+            gate: Some(GateOpening {
+                position: gate_pos,
+                width_m: 2.8,
+                edge_index: 2,
+            }),
+        });
+    }
+    if town_scale_tier == SettlementScaleTier::FortifiedTown {
+        let wall_r = r * 0.74;
+        let sides = 12usize;
+        let wall_verts: Vec<[f64; 2]> = (0..sides)
+            .map(|i| {
+                let deg = normalize_deg(primary_arterial_deg + i as f64 * (360.0 / sides as f64));
+                polar(center, deg, wall_r)
+            })
+            .collect();
+        let gate_pos = polar(center, primary_arterial_deg, wall_r);
+        town_enclosures.push(YardEnclosure {
+            id: format!("{id}_curtain_wall"),
+            owner_plot_id: format!("{id}_signature"),
+            kind: "fortified_curtain_wall",
+            fence_style: town_profile.enclosure_style,
+            vertices: wall_verts,
+            closed: true,
+            gate: Some(GateOpening {
+                position: gate_pos,
+                width_m: town_profile.road_width_m.max(4.8),
+                edge_index: 0,
+            }),
+        });
+    }
+
+    let mut town_footpaths = Vec::new();
+    for (si, st) in stalls.iter().enumerate() {
+        let (_, v) = axes_from_yaw(st.yaw_deg);
+        let door = [
+            st.position[0] + v[0] * (st.half_extent[1] + 0.25),
+            st.position[1] + v[1] * (st.half_extent[1] + 0.25),
+        ];
+        town_footpaths.push(build_footpath(
+            &st.id,
+            si,
+            door,
+            None,
+            town_profile.paving_material_tag,
+            1.4,
+            &town_lanes,
+            &courtyard_greens,
+        ));
+    }
+
     let mut layout = SettlementLayout {
         districts: concentric(
             r,
@@ -858,8 +1135,8 @@ pub fn town_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &TownBlueprin
             position: quest_anchors.first().map_or(center, |a| a.position),
             narrative: true,
         }],
-        arterials: arterials(chart, site, RoadGrade::Commercial),
-        lanes: Vec::new(),
+        arterials: fixed_arterials,
+        lanes: town_lanes,
         waterways: Vec::new(),
         quest_anchors,
         blocks,
@@ -869,16 +1146,21 @@ pub fn town_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &TownBlueprin
         shop_mix: shop_mix(seed, id, bp.population),
         dressing_seed,
         interior_seed,
+        rings: town_rings,
+        courtyard_greens,
+        footpaths: town_footpaths,
+        enclosures: town_enclosures,
         ..SettlementLayout::default()
     };
-    layout.scale_spec = Some(build_scale_spec_for_layout(
+    layout.scale_spec = Some(build_scale_spec_for_biome(
         id,
         town_scale_tier,
-        style_family_for_biome(site.biome_id),
+        town_biome,
+        town_profile.style_family,
         center,
         r,
         &layout,
-        0.0,
+        primary_arterial_deg,
     ));
     layout
 }
@@ -1854,6 +2136,11 @@ pub fn procedural_layout_with_sampler<F: Fn(f64, f64) -> f64>(
                     outer_m: 0.96 * r,
                 },
             ];
+            let post_profile = settlement_district_profile(
+                SettlementScaleTier::Hamlet,
+                WorldBiomeGrammar::from_multi_biome(biome),
+                DistrictArchetype::Outskirts,
+            );
             let yard_id = format!("{id}_relay_yard");
             layout.courtyard_greens.push(CourtyardGreen {
                 id: yard_id.clone(),
@@ -1861,7 +2148,7 @@ pub fn procedural_layout_with_sampler<F: Fn(f64, f64) -> f64>(
                 center,
                 half_extent: [6.5, 5.5],
                 yaw_deg: primary_bearing,
-                surface_kind: "gravel_yard",
+                surface_kind: post_profile.paving_material_tag,
             });
             pad_inputs.push(TerracePadInput {
                 id: yard_id,
@@ -1874,15 +2161,15 @@ pub fn procedural_layout_with_sampler<F: Fn(f64, f64) -> f64>(
             });
             layout.landmarks.push(Landmark {
                 id: format!("{id}_heart"),
-                kind: "well".to_string(),
+                kind: archetype.heart_landmark_kind().to_string(),
                 position: polar(center, normalize_deg(primary_bearing + 90.0), 1.6),
                 narrative: false,
             });
             let spur_pts = curved_arm(center, primary_bearing, r * 0.94, 0.0, 4);
             layout.lanes.push(Lane {
                 id: format!("{id}_lane_entry"),
-                grade: RoadGrade::Rural,
-                width_m: 4.0,
+                grade: post_profile.road_grade,
+                width_m: post_profile.road_width_m,
                 points: spur_pts,
                 fixed: false,
             });
@@ -1923,7 +2210,7 @@ pub fn procedural_layout_with_sampler<F: Fn(f64, f64) -> f64>(
                     i,
                     door,
                     None,
-                    "gravel_path",
+                    post_profile.paving_material_tag,
                     1.5,
                     &layout.lanes,
                     &layout.courtyard_greens,
@@ -1941,7 +2228,7 @@ pub fn procedural_layout_with_sampler<F: Fn(f64, f64) -> f64>(
                     format!("{id}_horse_corral"),
                     stable.id.clone(),
                     "corral",
-                    "split_rail_fence",
+                    post_profile.enclosure_style,
                     corral_center,
                     [6.0, 4.5],
                     stable.yaw_deg,
@@ -2108,9 +2395,11 @@ pub fn procedural_layout_with_sampler<F: Fn(f64, f64) -> f64>(
         SettlementTier::Town => SettlementScaleTier::MarketTown,
         SettlementTier::Capital => SettlementScaleTier::CapitalDistrict,
     };
-    layout.scale_spec = Some(build_scale_spec_for_layout(
+    let proc_biome = WorldBiomeGrammar::from_multi_biome(biome);
+    layout.scale_spec = Some(build_scale_spec_for_biome(
         id,
         proc_scale_tier,
+        proc_biome,
         style_family_for_biome(biome),
         center,
         r,
@@ -2185,7 +2474,37 @@ pub fn build_scale_spec_for_layout(
     layout: &SettlementLayout,
     primary_bearing_deg: f64,
 ) -> SettlementScaleSpec {
-    let max_h = scale_tier.max_building_height_m();
+    build_scale_spec_for_biome(
+        id,
+        scale_tier,
+        WorldBiomeGrammar::from_style_family(style_family),
+        style_family,
+        center,
+        r,
+        layout,
+        primary_bearing_deg,
+    )
+}
+
+/// Builds a biome-calibrated [`SettlementScaleSpec`] sourcing height/story/road/setback/verge/
+/// enclosure/palette parameters directly from [`settlement_district_profile`].
+#[allow(clippy::too_many_arguments)]
+pub fn build_scale_spec_for_biome(
+    id: &str,
+    scale_tier: SettlementScaleTier,
+    biome: WorldBiomeGrammar,
+    style_family: &'static str,
+    center: [f64; 2],
+    r: f64,
+    layout: &SettlementLayout,
+    primary_bearing_deg: f64,
+) -> SettlementScaleSpec {
+    let primary_arch = layout
+        .districts
+        .first()
+        .map_or_else(|| scale_tier.default_archetype(), |d| d.archetype);
+    let profile = settlement_district_profile(scale_tier, biome, primary_arch);
+    let max_h = profile.max_building_height_m;
     let mut parcels: Vec<CompoundParcelSpec> = Vec::new();
 
     if scale_tier == SettlementScaleTier::CampLair {
@@ -2325,10 +2644,20 @@ pub fn build_scale_spec_for_layout(
 
     SettlementScaleSpec {
         scale_tier,
-        max_building_height_m: max_h,
-        max_stories: scale_tier.max_stories(),
-        road_width_m: scale_tier.road_width_m(),
+        biome,
+        max_building_height_m: profile.max_building_height_m,
+        max_stories: profile.max_stories,
+        road_width_m: profile.road_width_m,
         style_family,
+        biome_palette_tag: profile.biome_palette_tag,
+        enclosure_style: profile.enclosure_style,
+        enclosure_height_m: profile.enclosure_height_m,
+        front_setback_m: profile.front_setback_m,
+        verge_ratio: profile.verge_ratio,
+        wall_material_tag: profile.wall_material_tag,
+        roof_material_tag: profile.roof_material_tag,
+        paving_material_tag: profile.paving_material_tag,
+        exclusion_radius_m: profile.exclusion_radius_m,
         compound_parcels: parcels,
     }
 }
