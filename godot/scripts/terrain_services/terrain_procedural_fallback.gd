@@ -230,13 +230,8 @@ static func evaluate(s_lo: int, s_hi: int, wx: float, wz: float) -> Dictionary:
 	var sea_cliff_boost: float = coast_band * (1.0 - smootherstep(-0.55, 0.05, e)) * 14.0
 
 	var height: float = base_cont_h + pv_delta * erosion_amp * (0.35 + 0.65 * land_w) + detail * (1.8 + 2.8 * erosion_amp) + sea_cliff_boost
-	# Subtle deterministic multi-octave meadow & bank micro-undulation (0.12-0.24 m hummock relief)
-	var hummock_a: float = vnoise_2d(s_lo, s_hi, wx + 29.0, wz - 43.0, 11.0, 151) - 0.5
-	var hummock_b: float = vnoise_2d(s_lo, s_hi, wx - 61.0, wz + 17.0, 5.5, 167) - 0.5
-	var micro_hummock: float = (hummock_a * 0.65 + hummock_b * 0.35) * 0.38
 	var wild_river_t: float = (1.0 - smootherstep(-0.96, -0.66, pv)) * land_w
 	var river_factor: float = maxf(cap_gorge_channel, wild_river_t * (1.0 - south_sea_w))
-	height += micro_hummock * land_w * (1.0 - smootherstep(0.55, 0.95, river_factor) * 0.50)
 	var water_surface_y: float = 0.0
 
 	if cap_gorge_wall > 0.001:
@@ -244,10 +239,8 @@ static func evaluate(s_lo: int, s_hi: int, wx: float, wz: float) -> Dictionary:
 	if river_factor > 0.001:
 		var r_water: float = (0.5 + clampf((-220.0 - wz) / 1150.0, 0.0, 1.0) * 44.0) if cap_gorge_channel >= wild_river_t else clampf((base_cont_h - 4.0) * 0.34, 0.25, 36.0)
 		water_surface_y = r_water
-		var bed_target: float = r_water - (1.4 + 2.2 * river_factor)
-		# Gentle asymmetric riverbank valley transition (~8-18 deg instead of steep trapezoidal ditch)
-		var asym_bias: float = (vnoise_2d(s_lo, s_hi, wx * 0.5 + 19.0, wz * 0.5 - 31.0, 28.0, 193) - 0.5) * 0.16
-		var carve_w: float = smootherstep(0.0, 0.94, clampf(river_factor + asym_bias * river_factor, 0.0, 1.0)) * 0.86
+		var bed_target: float = r_water - (1.8 + 2.4 * river_factor)
+		var carve_w: float = smootherstep(0.0, 0.85, river_factor) * 0.88
 		height = height * (1.0 - carve_w) + bed_target * carve_w
 
 	var t_eff: float = clampf(t - minf(maxf(height - 35.0, 0.0) * 0.0048, 1.15), -1.0, 1.0)

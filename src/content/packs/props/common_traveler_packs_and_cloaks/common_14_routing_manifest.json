@@ -4,8 +4,8 @@
   "queueId": "COMMON_EVERYDAY_GAMEPLAY_EXPANSION_QUEUE_V1",
   "title": "Traveler Backpacks, Satchels & Worn Starter Cloaks (25 Rule #10 wearables & gear)",
   "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
-  "targetModule": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
-  "targetDir": "src/content/packs/garments/common_14_traveler_packs_and_cloaks",
+  "targetModule": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
+  "targetDir": "src/content/packs/props/common_traveler_packs_and_cloaks",
   "trackedFilesModified": 0,
   "zeroMatteVoxel": true,
   "zeroThreeImports": true,
@@ -23,8 +23,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_canvas_rucksack.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_bag_canvas_rucksack.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_bag_canvas_rucksack.jpg",
       "materialKeys": [
         "fabric",
@@ -53,8 +53,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_leather_frame_pack.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_bag_leather_frame_pack.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_bag_leather_frame_pack.jpg",
       "materialKeys": [
         "timber",
@@ -83,8 +83,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_herb_wicker_creel.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_bag_herb_wicker_creel.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_bag_herb_wicker_creel.jpg",
       "materialKeys": [
         "thatch",
@@ -113,8 +113,8 @@
       "category": "garment",
       "hostSlot": "waist_ornament",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_oilcloth_courier_satchel.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_bag_oilcloth_courier_satchel.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_bag_oilcloth_courier_satchel.jpg",
       "materialKeys": [
         "glaze",
@@ -143,8 +143,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_child_linen_knapsack.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_bag_child_linen_knapsack.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_bag_child_linen_knapsack.jpg",
       "materialKeys": [
         "fabric",
@@ -170,8 +170,8 @@
       "category": "garment",
       "hostSlot": "waist_ornament",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_burlap_seed_pouch_belt.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_bag_burlap_seed_pouch_belt.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_bag_burlap_seed_pouch_belt.jpg",
       "materialKeys": [
         "fur",
@@ -201,8 +201,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_peddler_box_pack.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_bag_peddler_box_pack.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_bag_peddler_box_pack.jpg",
       "materialKeys": [
         "timber",
@@ -231,8 +231,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_rolled_blanket_sling.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_bag_rolled_blanket_sling.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_bag_rolled_blanket_sling.jpg",
       "materialKeys": [
         "fabric",
@@ -261,8 +261,8 @@
       "category": "garment",
       "hostSlot": "waist_ornament",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_tattered_messenger_bag.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_bag_tattered_messenger_bag.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_bag_tattered_messenger_bag.jpg",
       "materialKeys": [
         "fabric",
@@ -292,8 +292,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_frayed_wool_cloak.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_clk_frayed_wool_cloak.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_clk_frayed_wool_cloak.jpg",
       "materialKeys": [
         "fabric",
@@ -322,8 +322,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_patched_linen_cape.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_clk_patched_linen_cape.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_clk_patched_linen_cape.jpg",
       "materialKeys": [
         "fabric",
@@ -352,8 +352,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_shepherd_mud_poncho.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_clk_shepherd_mud_poncho.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_clk_shepherd_mud_poncho.jpg",
       "materialKeys": [
         "fabric",
@@ -381,8 +381,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_burlap_rain_shawl.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_clk_burlap_rain_shawl.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_clk_burlap_rain_shawl.jpg",
       "materialKeys": [
         "thatch",
@@ -411,8 +411,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_child_patchwork_capelet.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_clk_child_patchwork_capelet.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_clk_child_patchwork_capelet.jpg",
       "materialKeys": [
         "fabric",
@@ -438,8 +438,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_elder_knitted_shawl.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_clk_elder_knitted_shawl.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_clk_elder_knitted_shawl.jpg",
       "materialKeys": [
         "fabric",
@@ -466,8 +466,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_forest_moss_cape.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_clk_forest_moss_cape.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_clk_forest_moss_cape.jpg",
       "materialKeys": [
         "fabric",
@@ -495,8 +495,8 @@
       "category": "garment",
       "hostSlot": "cloak_backpiece",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_weathered_hide_drape.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_clk_weathered_hide_drape.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_clk_weathered_hide_drape.jpg",
       "materialKeys": [
         "fur",
@@ -524,8 +524,8 @@
       "category": "garment",
       "hostSlot": "face_accessory",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_road_scarf_muffler.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_clk_road_scarf_muffler.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_clk_road_scarf_muffler.jpg",
       "materialKeys": [
         "fabric",
@@ -554,8 +554,8 @@
       "category": "garment",
       "hostSlot": "waist_ornament",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_blt_hemp_rope_belt.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_blt_hemp_rope_belt.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_blt_hemp_rope_belt.jpg",
       "materialKeys": [
         "thatch",
@@ -583,8 +583,8 @@
       "category": "garment",
       "hostSlot": "waist_ornament",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_blt_patched_utility_belt.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_blt_patched_utility_belt.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_blt_patched_utility_belt.jpg",
       "materialKeys": [
         "fur",
@@ -612,8 +612,8 @@
       "category": "garment",
       "hostSlot": "headwear_hat",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_hat_straw_sun_brim.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_hat_straw_sun_brim.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_hat_straw_sun_brim.jpg",
       "materialKeys": [
         "thatch",
@@ -642,8 +642,8 @@
       "category": "garment",
       "hostSlot": "headwear_hat",
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_hat_wool_travel_hood.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_hat_wool_travel_hood.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_hat_wool_travel_hood.jpg",
       "materialKeys": [
         "fabric",
@@ -671,8 +671,8 @@
       "category": "prop",
       "hostSlot": null,
       "voxelSizeMeters": 0.03125,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_prp_battered_brass_compass.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_prp_battered_brass_compass.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_prp_battered_brass_compass.jpg",
       "materialKeys": [
         "brass",
@@ -680,9 +680,20 @@
         "iron",
         "glass"
       ],
-      "allowedAgeCohorts": null,
-      "allowedSexes": null,
-      "allowedRaces": null
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
     },
     {
       "id": "com_prp_bedroll_pack_ground",
@@ -691,8 +702,8 @@
       "category": "prop",
       "hostSlot": null,
       "voxelSizeMeters": 0.0625,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_prp_bedroll_pack_ground.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_prp_bedroll_pack_ground.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_prp_bedroll_pack_ground.jpg",
       "materialKeys": [
         "fabric",
@@ -700,9 +711,20 @@
         "thatch",
         "metal"
       ],
-      "allowedAgeCohorts": null,
-      "allowedSexes": null,
-      "allowedRaces": null
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
     },
     {
       "id": "com_prp_walking_staff_crook",
@@ -711,8 +733,8 @@
       "category": "weapon_tool",
       "hostSlot": null,
       "voxelSizeMeters": 0.03125,
-      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_prp_walking_staff_crook.js",
-      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "modulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/com_prp_walking_staff_crook.js",
+      "barrelModulePath": "src/content/packs/props/common_traveler_packs_and_cloaks/index.js",
       "contactSheet": "evidence/com_prp_walking_staff_crook.jpg",
       "materialKeys": [
         "timber",
@@ -721,9 +743,20 @@
         "thatch",
         "iron"
       ],
-      "allowedAgeCohorts": null,
-      "allowedSexes": null,
-      "allowedRaces": null
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
     }
   ]
 }

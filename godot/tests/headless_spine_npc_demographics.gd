@@ -11,6 +11,7 @@ const Population = preload("res://scripts/npc_population/npc_population_runtime.
 const Tier = preload("res://scripts/npc_population/npc_tier_policy.gd")
 const Outfit = preload("res://scripts/seed_npc_outfit.gd")
 const Wardrobe = preload("res://scripts/seed_wardrobe_runtime.gd")
+const CosmeticsV7 = preload("res://scripts/studio_stage_cosmetics.gd")
 
 const WORLD := 20261229
 const COUNT := 1000
@@ -78,6 +79,7 @@ func _run() -> void:
 	var node_start := _nodes()
 
 	var rules := _verify_ssot_rules()
+	_verify_v7_pure_human_presets(rules)
 	_verify_settlement_registries(rules)
 	_verify_presenter_fallback_and_scaling(rules)
 	_verify_runtime_lossless_forwarding(rules)
@@ -107,10 +109,173 @@ func _verify_ssot_rules() -> Dictionary:
 	for arch: String in ARCHETYPES:
 		_check(archetypes.has(arch), "settlement archetype defined: %s" % arch)
 
-	_check(godot_rules.has("profession_overlays") and godot_rules["profession_overlays"] is Dictionary, "future hook profession_overlays present")
-	_check(godot_rules.has("stat_profiles") and godot_rules["stat_profiles"] is Dictionary, "future hook stat_profiles present")
-	_check(godot_rules.has("hostile_mob_profiles") and godot_rules["hostile_mob_profiles"] is Dictionary, "future hook hostile_mob_profiles present")
+	_check(godot_rules.has("profession_overlays") and godot_rules["profession_overlays"] is Dictionary and (godot_rules["profession_overlays"] as Dictionary).is_empty(), "future hook profession_overlays present and empty for Wave C6")
+	_check(godot_rules.has("stat_profiles") and godot_rules["stat_profiles"] is Dictionary and (godot_rules["stat_profiles"] as Dictionary).is_empty(), "future hook stat_profiles present and empty for Wave C6")
+	_check(godot_rules.has("hostile_mob_profiles") and godot_rules["hostile_mob_profiles"] is Dictionary and (godot_rules["hostile_mob_profiles"] as Dictionary).is_empty(), "future hook hostile_mob_profiles present and empty for Wave C6")
 	return godot_rules
+
+
+func _verify_v7_pure_human_presets(rules: Dictionary) -> void:
+	var section: Dictionary = rules.get("v7_pure_human_presets", {}) as Dictionary
+	_check(not section.is_empty(), "v7_pure_human_presets section present in SSOT")
+	var expected_counts := {
+		"hair_presets": 38,
+		"face_presets": 36,
+		"child_garments": 24,
+		"elder_garments": 24,
+		"common_traveler_wearables": 25,
+	}
+	var reg := Registry.new()
+	var reg_counts: Dictionary = reg.get_v7_preset_counts()
+	var total_checked := 0
+	var non_human_allow_leaks := 0
+	var bad_race_tags := 0
+	var all_ids: Array[String] = []
+	var child_garment_ids: Array[String] = []
+	var elder_garment_ids: Array[String] = []
+	var facial_hair_ids: Array[String] = []
+
+	var forbidden_races: Array[String] = [
+		"orc", "goblin", "dragonkin", "lizardfolk", "werewolf", "troll",
+		"elf", "dwarf", "fey", "undead", "fiend", "giantkin", "beastkin",
+		"c2_rc_race_wood_elf", "c2_rc_race_astral_high_elf", "c2_rc_race_underdark_drow",
+		"c2_rc_race_copperanvil_shield_dwarf", "c2_rc_race_deepforge_gold_dwarf",
+		"c2_rc_race_diplomat_half_elf", "c2_rc_race_ironthorn_half_orc",
+		"c2_rc_race_ancient_dragonborn", "c2_rc_race_cinder_tiefling",
+		"c2_rc_race_dawn_aasimar", "c2_rc_race_frostspine_goliath",
+		"c2_rc_race_rivervale_lightfoot_halfling", "c2_rc_race_clockwork_rock_gnome",
+		"c2_rc_race_astral_bladekin", "c2_rc_race_sporelight_myconid_kin",
+		"human_orc", "",
+	]
+
+	for pool_key: String in expected_counts.keys():
+		var want: int = int(expected_counts[pool_key])
+		var list: Array = section.get(pool_key, []) as Array
+		_check(list.size() == want, "SSOT %s count == %d" % [pool_key, want], str(list.size()))
+		_check(int(reg_counts.get(pool_key, -1)) == want, "Registry %s count == %d" % [pool_key, want], str(reg_counts.get(pool_key, -1)))
+		for raw_item: Variant in list:
+			var item: Dictionary = raw_item as Dictionary
+			var iid: String = str(item.get("id", ""))
+			var allowed_races: Array = item.get("allowed_races", []) as Array
+			if allowed_races.size() != 1 or str(allowed_races[0]) != "human":
+				bad_race_tags += 1
+			all_ids.append(iid)
+			total_checked += 1
+			if pool_key == "child_garments":
+				child_garment_ids.append(iid)
+			elif pool_key == "elder_garments":
+				elder_garment_ids.append(iid)
+			elif pool_key == "hair_presets" and str(item.get("slot", "")) == "facial_hair":
+				facial_hair_ids.append(iid)
+
+	_check(total_checked == 147, "all 122 V7-PRESET-01..04 + 25 COMMON-14 entries present (147)", str(total_checked))
+	_check(int(reg_counts.get("total", -1)) == 147, "Registry reports total 147 pure-human presets", str(reg_counts.get("total", -1)))
+	_check(bad_race_tags == 0, "every single V7-PRESET-01..04 and COMMON-14 entry enforces allowed_races == ['human']", str(bad_race_tags))
+
+	# Non-human rejection across registry & studio cosmetics helpers
+	for bad_race: String in forbidden_races:
+		if not reg.get_v7_pure_human_presets_for(bad_race, "male", "adult").is_empty():
+			non_human_allow_leaks += 1
+		if not CosmeticsV7.get_v7_pure_human_presets(bad_race, "female", "child").is_empty():
+			non_human_allow_leaks += 1
+		for sample_id: String in [
+			"hair_univ_child_messy_crop",
+			"hair_univ_elder_dwarf_banded_crest",
+			"race_univ_face_adult_chiseled_cheek",
+			"grm_univ_kid_linen_play_tunic",
+			"grm_univ_elder_long_scholar_coat",
+			"com_bag_canvas_rucksack",
+		]:
+			if reg.is_v7_preset_allowed(sample_id, bad_race, "male", "adult"):
+				non_human_allow_leaks += 1
+			if reg.is_v7_preset_allowed(sample_id, bad_race, "male", "child"):
+				non_human_allow_leaks += 1
+			if reg.is_v7_preset_allowed(sample_id, bad_race, "male", "elder"):
+				non_human_allow_leaks += 1
+			if CosmeticsV7.is_v7_pure_human_preset_allowed(sample_id, bad_race, "female", "elder"):
+				non_human_allow_leaks += 1
+	_check(non_human_allow_leaks == 0, "zero demihuman/monstrous race leaks across all preset guards", str(non_human_allow_leaks))
+
+	# Cross-cohort leakage checks: child garments NEVER leak to non-child; elder garments NEVER leak to child/young_adult/adult
+	var child_garment_leaks := 0
+	for cid: String in child_garment_ids:
+		for non_child: String in ["young_adult", "adult", "middle_aged", "elder"]:
+			if reg.is_v7_preset_allowed(cid, "human", "male", non_child) or reg.is_v7_preset_allowed(cid, "human", "female", non_child):
+				child_garment_leaks += 1
+	_check(child_garment_leaks == 0, "child garments never leak to non-child cohorts", str(child_garment_leaks))
+
+	var elder_garment_leaks := 0
+	for eid: String in elder_garment_ids:
+		for non_elder: String in ["child", "young_adult", "adult"]:
+			if reg.is_v7_preset_allowed(eid, "human", "male", non_elder) or reg.is_v7_preset_allowed(eid, "human", "female", non_elder):
+				elder_garment_leaks += 1
+	_check(elder_garment_leaks == 0, "elder garments never leak to child/young_adult/adult cohorts", str(elder_garment_leaks))
+
+	var facial_hair_leaks := 0
+	for fid: String in facial_hair_ids:
+		if reg.is_v7_preset_allowed(fid, "human", "male", "child") or reg.is_v7_preset_allowed(fid, "human", "female", "elder"):
+			facial_hair_leaks += 1
+	_check(facial_hair_leaks == 0, "facial_hair presets never leak to child or female", str(facial_hair_leaks))
+
+	# Positive pure-human + sex-specific sanity checks
+	_check(reg.is_v7_preset_allowed("hair_univ_child_sprout_pigtails", "human", "female", "child"), "female human child allowed sprout pigtails")
+	_check(not reg.is_v7_preset_allowed("hair_univ_child_sprout_pigtails", "human", "male", "child"), "male human child rejected sprout pigtails")
+	_check(reg.is_v7_preset_allowed("hair_univ_child_messy_crop", "c2_rc_race_morningstar_human", "male", "child"), "morningstar human child boy allowed messy crop")
+	_check(not reg.is_v7_preset_allowed("hair_univ_child_messy_crop", "c2_rc_race_morningstar_human", "female", "child"), "morningstar human child girl rejected male-unisex messy crop")
+	_check(reg.is_v7_preset_allowed("hair_univ_layered_feathered_shag", "human", "male", "adult") and reg.is_v7_preset_allowed("hair_univ_layered_feathered_shag", "human", "female", "adult"), "unisex-only hairstyle allowed for both male and female adult humans")
+	_check(reg.is_v7_preset_allowed("com_bag_child_linen_knapsack", "c2_rc_race_steppe_nomad_human", "female", "child"), "steppe human child allowed child linen knapsack")
+	_check(not reg.is_v7_preset_allowed("com_bag_child_linen_knapsack", "c2_rc_race_steppe_nomad_human", "female", "adult"), "steppe human adult rejected child linen knapsack")
+	_check(reg.is_v7_preset_allowed("com_clk_elder_knitted_shawl", "human", "female", "elder"), "human elder allowed elder knitted shawl")
+	_check(not reg.is_v7_preset_allowed("com_clk_elder_knitted_shawl", "human", "female", "child"), "human child rejected elder knitted shawl")
+
+	# Presenter isolation check: pure humans receive preset bundles, non-humans receive ineligible empty bundle
+	var presenter := NpcAppearancePresenter.new()
+	presenter.configure(WORLD)
+	var hum_child := presenter.resolve_npc_identity({
+		"npc_id": "v7ph_human_child",
+		"race_id": "c2_rc_race_morningstar_human",
+		"pin_race": true,
+		"sex": "female",
+		"age_cohort": "child",
+		"role": "civilian",
+		"v7_traveler_wearable_id": "com_bag_child_linen_knapsack",
+	}, WORLD)
+	var hum_child_bundle: Dictionary = hum_child.get("v7_pure_human_presets", {}) as Dictionary
+	_check(bool(hum_child.get("v7_pure_human_eligible", false)) and bool(hum_child_bundle.get("eligible", false)), "presenter marks pure-human child eligible for V7 presets")
+	_check(str(hum_child_bundle.get("traveler_wearable_id", "")) == "com_bag_child_linen_knapsack", "presenter honors valid human child COMMON-14 item")
+	_check(str(hum_child_bundle.get("facial_hair_preset_id", "")) == "", "presenter gives human child zero facial hair preset")
+	var child_cg_ok := true
+	for cgid: Variant in (hum_child_bundle.get("cohort_garment_ids", []) as Array):
+		if not str(cgid).begins_with("grm_univ_kid_"):
+			child_cg_ok = false
+	_check(child_cg_ok and not (hum_child_bundle.get("cohort_garment_ids", []) as Array).is_empty(), "presenter assigns only grm_univ_kid_* cohort garments to human child")
+
+	var non_hum_elf := presenter.resolve_npc_identity({
+		"npc_id": "v7ph_elf_adult",
+		"race_id": "c2_rc_race_wood_elf",
+		"pin_race": true,
+		"sex": "male",
+		"age_cohort": "adult",
+		"role": "scout",
+		"v7_hair_preset_id": "hair_univ_knight_swept_taper",
+		"v7_traveler_wearable_id": "com_bag_canvas_rucksack",
+	}, WORLD)
+	var elf_bundle: Dictionary = non_hum_elf.get("v7_pure_human_presets", {}) as Dictionary
+	_check(not bool(non_hum_elf.get("v7_pure_human_eligible", true)) and not bool(elf_bundle.get("eligible", true)), "presenter rejects wood elf from pure-human presets")
+	_check(str(elf_bundle.get("traveler_wearable_id", "")) == "" and str(elf_bundle.get("hair_preset_id", "")) == "", "presenter strips pure-human overrides from wood elf")
+
+	var non_hum_dragon := presenter.resolve_npc_identity({
+		"npc_id": "v7ph_dragonborn_elder",
+		"race_id": "c2_rc_race_ancient_dragonborn",
+		"pin_race": true,
+		"sex": "male",
+		"age_cohort": "elder",
+		"role": "merchant",
+		"v7_traveler_wearable_id": "com_clk_elder_knitted_shawl",
+	}, WORLD)
+	_check(not bool(non_hum_dragon.get("v7_pure_human_eligible", true)) and ((non_hum_dragon.get("v7_pure_human_presets", {}) as Dictionary).get("cohort_garment_ids", []) as Array).is_empty(), "presenter rejects dragonborn elder from pure-human presets")
+	presenter.teardown_all()
+	_summary_lines.append("V7-PURE-HUMAN-PRESETS total=147 non_human_leaks=%d child_leaks=%d elder_leaks=%d fh_leaks=%d" % [non_human_allow_leaks, child_garment_leaks, elder_garment_leaks, facial_hair_leaks])
 
 
 func _verify_settlement_registries(rules: Dictionary) -> void:

@@ -4,6 +4,39 @@ extends RefCounted
 ## pre-composited head must remove its own head segment first.
 const FacialChannelsScript := preload("res://scripts/facial_channels.gd")
 const PARTS := "res://data/studio_parts_v1.json"
+const DEMOGRAPHIC_RULES_PATH := "res://../data/characters/npc_demographic_rules.v1.json"
+const V7_PURE_HUMAN_RACE_IDS: Array[String] = [
+	"human",
+	"c2_rc_race_morningstar_human",
+	"c2_rc_race_steppe_nomad_human",
+]
+const V7_PRESET_POOL_KEYS: Array[String] = [
+	"hair_presets",
+	"face_presets",
+	"child_garments",
+	"elder_garments",
+	"common_traveler_wearables",
+]
+const V7_PRESET_KIND_ALIASES := {
+	"hair": "hair_presets",
+	"hair_preset": "hair_presets",
+	"hair_presets": "hair_presets",
+	"face": "face_presets",
+	"face_preset": "face_presets",
+	"face_presets": "face_presets",
+	"child": "child_garments",
+	"child_garment": "child_garments",
+	"child_garments": "child_garments",
+	"elder": "elder_garments",
+	"elder_garment": "elder_garments",
+	"elder_garments": "elder_garments",
+	"common": "common_traveler_wearables",
+	"traveler": "common_traveler_wearables",
+	"common_traveler": "common_traveler_wearables",
+	"common_traveler_wearables": "common_traveler_wearables",
+}
+const V7_PRESET_VALID_SEXES: Array[String] = ["male", "female", "unisex"]
+const V7_PRESET_ELDER_GARMENT_COHORTS: Array[String] = ["middle_aged", "elder"]
 const VARIANTS := ["hair.default", "hair.under_hat", "hair.under_helmet"]
 const DEFAULT_FACE_STYLE := "sculpted_c3"
 const SUPPORTED_FACE_STYLES := ["sculpted_c3", "planar_noir"]
@@ -271,6 +304,9 @@ static var _style_parts := {}
 static var _hero := {}
 static var _face_offsets := {}
 static var _style_face_offsets := {}
+static var _v7_preset_rules_loaded := false
+static var _v7_preset_pools := {}
+static var _v7_preset_index := {}
 var _meshes := {}
 
 
@@ -285,6 +321,141 @@ static func _ensure_loaded() -> bool:
 		_face_offsets = data.get("faceOffsets", {})
 		_style_face_offsets = data.get("styleFaceOffsets", {})
 	return not _catalog.is_empty()
+
+
+static func _ensure_v7_presets_loaded() -> bool:
+	if _v7_preset_rules_loaded:
+		return not _v7_preset_index.is_empty()
+	_v7_preset_pools.clear()
+	_v7_preset_index.clear()
+	var rules: Dictionary = {}
+	for candidate: String in [
+		ProjectSettings.globalize_path(DEMOGRAPHIC_RULES_PATH),
+		ProjectSettings.globalize_path(DEMOGRAPHIC_RULES_PATH.replace("res://../", "res://")),
+		DEMOGRAPHIC_RULES_PATH,
+		DEMOGRAPHIC_RULES_PATH.replace("res://../", "res://"),
+	]:
+		if FileAccess.file_exists(candidate):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(candidate))
+			if parsed is Dictionary:
+				rules = parsed as Dictionary
+				break
+	var section: Dictionary = rules.get("v7_pure_human_presets", {}) as Dictionary
+	for pool_key: String in V7_PRESET_POOL_KEYS:
+		var bucket: Array[Dictionary] = []
+		for raw_item: Variant in (section.get(pool_key, []) as Array):
+			if not (raw_item is Dictionary):
+				continue
+			var item: Dictionary = (raw_item as Dictionary).duplicate(true)
+			var iid: String = str(item.get("id", "")).strip_edges()
+			if iid.is_empty():
+				continue
+			item["_pool_key"] = pool_key
+			bucket.append(item)
+			_v7_preset_index[iid] = item
+		_v7_preset_pools[pool_key] = bucket
+	_v7_preset_rules_loaded = true
+	return not _v7_preset_index.is_empty()
+
+
+static func is_pure_human_race(race_id: String) -> bool:
+	var low: String = race_id.strip_edges().to_lower()
+	return not low.is_empty() and V7_PURE_HUMAN_RACE_IDS.has(low)
+
+
+static func _is_v7_preset_sex_allowed(allowed_sexes: Array, sex_id: String) -> bool:
+	var clean_sex: String = sex_id.strip_edges().to_lower()
+	if allowed_sexes.is_empty() or clean_sex.is_empty():
+		return false
+	for sv: Variant in allowed_sexes:
+		if str(sv).strip_edges().to_lower() == clean_sex:
+			return true
+	if allowed_sexes.size() == 1 and str(allowed_sexes[0]).strip_edges().to_lower() == "unisex":
+		return V7_PRESET_VALID_SEXES.has(clean_sex)
+	return false
+
+
+static func get_v7_pure_human_preset_entry(item_id: String) -> Dictionary:
+	var clean_id: String = item_id.strip_edges()
+	if clean_id.is_empty() or not _ensure_v7_presets_loaded():
+		return {}
+	if not _v7_preset_index.has(clean_id):
+		return {}
+	return (_v7_preset_index[clean_id] as Dictionary).duplicate(true)
+
+
+static func is_v7_pure_human_preset_allowed(
+	item_id: String,
+	race_id: String,
+	sex_id: String,
+	age_cohort_id: String
+) -> bool:
+	if not is_pure_human_race(race_id):
+		return false
+	var entry: Dictionary = get_v7_pure_human_preset_entry(item_id)
+	if entry.is_empty():
+		return false
+	var allowed_races: Array = entry.get("allowed_races", []) as Array
+	if allowed_races.size() != 1 or str(allowed_races[0]).strip_edges().to_lower() != "human":
+		return false
+	var clean_sex: String = sex_id.strip_edges().to_lower()
+	var clean_cohort: String = age_cohort_id.strip_edges().to_lower()
+	if clean_cohort.is_empty():
+		return false
+	if not _is_v7_preset_sex_allowed(entry.get("allowed_sexes", []) as Array, clean_sex):
+		return false
+	var cohort_ok := false
+	for cv: Variant in (entry.get("allowed_age_cohorts", []) as Array):
+		if str(cv).strip_edges().to_lower() == clean_cohort:
+			cohort_ok = true
+			break
+	if not cohort_ok:
+		return false
+	if str(entry.get("slot", "")).strip_edges().to_lower() == "facial_hair" and (clean_cohort == "child" or clean_sex == "female"):
+		return false
+	var pool_key: String = str(entry.get("_pool_key", ""))
+	if pool_key == "child_garments" and clean_cohort != "child":
+		return false
+	if pool_key == "elder_garments" and not V7_PRESET_ELDER_GARMENT_COHORTS.has(clean_cohort):
+		return false
+	return true
+
+
+static func get_v7_pure_human_presets(
+	race_id: String,
+	sex_id: String,
+	age_cohort_id: String,
+	kind: String = ""
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not is_pure_human_race(race_id) or not _ensure_v7_presets_loaded():
+		return out
+	var clean_kind: String = kind.strip_edges().to_lower()
+	var target_pools: Array[String] = []
+	var slot_filter := ""
+	if clean_kind.is_empty() or clean_kind == "all":
+		target_pools = V7_PRESET_POOL_KEYS.duplicate()
+	elif V7_PRESET_KIND_ALIASES.has(clean_kind):
+		target_pools.append(str(V7_PRESET_KIND_ALIASES[clean_kind]))
+	else:
+		target_pools = V7_PRESET_POOL_KEYS.duplicate()
+		slot_filter = clean_kind
+	for pool_key: String in target_pools:
+		var bucket: Array = _v7_preset_pools.get(pool_key, []) as Array
+		for entry_v: Variant in bucket:
+			var entry: Dictionary = entry_v as Dictionary
+			if not slot_filter.is_empty() and str(entry.get("slot", "")).strip_edges().to_lower() != slot_filter:
+				continue
+			if is_v7_pure_human_preset_allowed(str(entry.get("id", "")), race_id, sex_id, age_cohort_id):
+				var copy: Dictionary = entry.duplicate(true)
+				copy.erase("_pool_key")
+				out.append(copy)
+	return out
+
+
+static func is_v7_common_traveler_wearable(item_id: String) -> bool:
+	var entry: Dictionary = get_v7_pure_human_preset_entry(item_id)
+	return str(entry.get("_pool_key", "")) == "common_traveler_wearables"
 
 
 static func hero_source() -> Dictionary:

@@ -10,7 +10,7 @@
     "skybridge": 3,
     "subterranean": 4,
     "not_a_span": 16,
-    "pier_supports": 6,
+    "pier_supports": 7,
     "abutment_wings": 4,
     "bridgehead_lantern_piers": 8
   },
@@ -31,7 +31,8 @@
     },
     "ironvein": {
       "bridge_style": "forge_bronze_truss",
-      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "pier_support_id": "bld_univ_slim_stone_bridge_pier",
+      "fallback_pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
       "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
       "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern",
       "covered_span_id": "c10_rdw_redbrick_twin_arch_bridge"
@@ -103,7 +104,8 @@
       "swap_xz": false,
       "lod_mesh_count": 3,
       "lod0_surface_count": 3,
-      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "pier_support_id": "bld_univ_slim_stone_bridge_pier",
+      "fallback_pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
       "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
       "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern"
     },
@@ -129,7 +131,8 @@
       "swap_xz": false,
       "lod_mesh_count": 3,
       "lod0_surface_count": 3,
-      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "pier_support_id": "bld_univ_slim_stone_bridge_pier",
+      "fallback_pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
       "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
       "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern"
     },
@@ -1085,6 +1088,41 @@
     }
   ],
   "pier_supports": [
+    {
+      "glb_id": "bld_univ_slim_stone_bridge_pier",
+      "cultures": [
+        "ironvein",
+        "frostgate",
+        "greyharbor",
+        "dawncrest",
+        "whitebirch",
+        "neutral"
+      ],
+      "biomes": [
+        "alpine_snowline",
+        "basalt_gorge",
+        "cinder_steppe",
+        "road_network",
+        "temperate_meadow",
+        "urban_capital"
+      ],
+      "native_length_m": 5.25,
+      "native_width_m": 2,
+      "native_height_m": 4,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        5.25,
+        2
+      ],
+      "swap_xz": true,
+      "lod_mesh_count": 2,
+      "lod0_surface_count": 1,
+      "tier": "standard",
+      "fallback_pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
+      "has_moss_collar_flange": false,
+      "dry_shell_only": true,
+      "profile_id": "pier_cutwater_stone_2m"
+    },
     {
       "glb_id": "c10_run_ancient_aqueduct_pier",
       "cultures": [

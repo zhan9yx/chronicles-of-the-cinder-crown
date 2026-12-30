@@ -25,10 +25,18 @@ const WorldgenConfig = preload("res://scripts/seed_worldgen_config.gd")
 const HydratorScript = preload("res://scripts/seed_asset_hydrator.gd")
 
 const SPAN_CATALOG_PATH: String = "res://data/span_catalog.v1.json"
+const MODULAR_SNAP_KITS_PATH: String = "res://data/worldgen/modular_snap_kits.v1.json"
 const STRUCTURAL_SURFACE_SHADER_PATH: String = "res://shaders/seed_surface.gdshader"
+const SLIM_STONE_PIER_ID: String = "bld_univ_slim_stone_bridge_pier"
+const SLIM_STONE_PIER_FALLBACK_ID: String = "sw_conn_arcade_corner_pier_chamfer"
+const LEGACY_AQUEDUCT_PIER_ID: String = "c10_run_ancient_aqueduct_pier"
 
 static var _span_catalog_cache: Dictionary = {}
 static var _span_catalog_loaded: bool = false
+static var _modular_snap_kits_cache: Dictionary = {}
+static var _modular_snap_kits_loaded: bool = false
+static var _modular_kits_by_id: Dictionary = {}
+static var _modular_pieces_by_id: Dictionary = {}
 
 const STAIR_RISER_M: float = 0.1875
 const STAIR_TREAD_M: float = 0.375
@@ -211,6 +219,447 @@ static func release_span_catalog() -> void:
 	_span_catalog_loaded = false
 
 
+static func _compute_pier_fallback_id(pier_id: String, explicit_fallback: String = "") -> String:
+	var clean_fb: String = explicit_fallback.strip_edges()
+	if not clean_fb.is_empty():
+		return clean_fb
+	if pier_id == SLIM_STONE_PIER_ID:
+		return SLIM_STONE_PIER_FALLBACK_ID
+	return LEGACY_AQUEDUCT_PIER_ID
+
+
+static func _normalize_family_id(raw: String) -> String:
+	var low: String = raw.strip_edges().to_lower()
+	match low:
+		"bridge", "bridge_span", "viaduct":
+			return "bridge"
+		"arcade", "arcade_span", "corridor", "colonnade":
+			return "arcade"
+		"wall_aqueduct", "wall_span", "wall", "curtain_wall", "aqueduct":
+			return "wall_aqueduct"
+		"stair_terrace", "stair_span", "stair", "stairs", "grand_stair":
+			return "stair_terrace"
+		"quay_pier", "quay_span", "quay", "pier", "embankment":
+			return "quay_pier"
+		"rural_barrier", "fence_span", "fence", "hedge", "barrier":
+			return "rural_barrier"
+		_:
+			return low
+
+
+static func _default_profile_for_family(family: String) -> String:
+	var doc: Dictionary = load_modular_snap_kits()
+	var defaults_v: Variant = doc.get("default_profiles_by_family", {})
+	if defaults_v is Dictionary:
+		var def_id: String = str((defaults_v as Dictionary).get(family, ""))
+		if not def_id.is_empty():
+			return def_id
+	match family:
+		"bridge":
+			return "brg_road_6m"
+		"arcade":
+			return "arc_street_4m"
+		"wall_aqueduct":
+			return "wal_town_6m"
+		"stair_terrace":
+			return "str_civic_4m"
+		"quay_pier":
+			return "quy_stone_6m"
+		"rural_barrier":
+			return "fnc_rural_4m"
+		_:
+			return ""
+
+
+## Lazy-cached loader for canonical multi-culture modular snap-kit library
+## (res://data/worldgen/modular_snap_kits.v1.json).
+static func load_modular_snap_kits() -> Dictionary:
+	if _modular_snap_kits_loaded:
+		return _modular_snap_kits_cache
+	_modular_snap_kits_loaded = true
+	_modular_snap_kits_cache = {}
+	_modular_kits_by_id = {}
+	_modular_pieces_by_id = {}
+	if not FileAccess.file_exists(MODULAR_SNAP_KITS_PATH):
+		push_warning("SeedModularSpanAssembler: missing %s" % MODULAR_SNAP_KITS_PATH)
+		return _modular_snap_kits_cache
+	var text: String = FileAccess.get_file_as_string(MODULAR_SNAP_KITS_PATH)
+	if text.is_empty():
+		push_warning("SeedModularSpanAssembler: empty %s" % MODULAR_SNAP_KITS_PATH)
+		return _modular_snap_kits_cache
+	var parsed: Variant = JSON.parse_string(text)
+	if not (parsed is Dictionary):
+		push_warning("SeedModularSpanAssembler: invalid JSON in %s" % MODULAR_SNAP_KITS_PATH)
+		return _modular_snap_kits_cache
+	_modular_snap_kits_cache = (parsed as Dictionary).duplicate(true)
+	var raw_pieces: Variant = _modular_snap_kits_cache.get("pieces", [])
+	if raw_pieces is Array:
+		for pv: Variant in (raw_pieces as Array):
+			if pv is Dictionary:
+				var pd: Dictionary = pv as Dictionary
+				var eid: String = str(pd.get("entryId", "")).strip_edges()
+				if not eid.is_empty():
+					_modular_pieces_by_id[eid] = pd
+	var raw_kits: Variant = _modular_snap_kits_cache.get("kits", [])
+	if raw_kits is Array:
+		for kv: Variant in (raw_kits as Array):
+			if kv is Dictionary:
+				var kd: Dictionary = kv as Dictionary
+				var kid: String = str(kd.get("kitId", "")).strip_edges()
+				if not kid.is_empty():
+					_modular_kits_by_id[kid] = kd
+	return _modular_snap_kits_cache
+
+
+static func release_modular_snap_kits() -> void:
+	_modular_snap_kits_cache.clear()
+	_modular_kits_by_id.clear()
+	_modular_pieces_by_id.clear()
+	_modular_snap_kits_loaded = false
+
+
+static func _hydrate_modular_kit_record(kit_meta: Dictionary) -> Dictionary:
+	if kit_meta.is_empty():
+		return {}
+	var pieces_out: Dictionary = {}
+	var roles_v: Variant = kit_meta.get("roles", {})
+	if roles_v is Dictionary:
+		var roles_d: Dictionary = roles_v as Dictionary
+		for role_k: Variant in roles_d.keys():
+			var role_name: String = str(role_k)
+			var eid: String = str(roles_d[role_k])
+			if _modular_pieces_by_id.has(eid):
+				pieces_out[role_name] = (_modular_pieces_by_id[eid] as Dictionary).duplicate(true)
+	var out: Dictionary = kit_meta.duplicate(true)
+	out["kit_id"] = str(kit_meta.get("kitId", ""))
+	out["culture_id"] = str(kit_meta.get("cultureId", "neutral"))
+	out["profile_id"] = str(kit_meta.get("profileId", ""))
+	out["family"] = str(kit_meta.get("family", ""))
+	out["pieces"] = pieces_out
+	return out
+
+
+## Retrieve a hydrated modular snap-kit descriptor by exact kitId.
+## Returns a Dictionary compatible directly with assemble_span().
+static func get_modular_kit(kit_id: String) -> Dictionary:
+	load_modular_snap_kits()
+	var key: String = kit_id.strip_edges()
+	if not _modular_kits_by_id.has(key):
+		return {}
+	return _hydrate_modular_kit_record(_modular_kits_by_id[key] as Dictionary)
+
+
+## Resolve the best snap-kit matching (family, culture_id, profile_id) with
+## deterministic fallback to neutral culture and family default profile.
+static func resolve_culture_kit(
+	family: String,
+	culture_id: String = "neutral",
+	profile_id: String = ""
+) -> Dictionary:
+	load_modular_snap_kits()
+	var norm_fam: String = _normalize_family_id(family)
+	var norm_cult: String = _normalize_plan_culture(culture_id)
+	var req_prof: String = profile_id.strip_edges()
+	var def_prof: String = _default_profile_for_family(norm_fam)
+
+	var candidates: Array[Array] = []
+	if not req_prof.is_empty():
+		candidates.append([norm_cult, req_prof])
+		if norm_cult != "neutral":
+			candidates.append(["neutral", req_prof])
+	if not def_prof.is_empty() and def_prof != req_prof:
+		candidates.append([norm_cult, def_prof])
+		if norm_cult != "neutral":
+			candidates.append(["neutral", def_prof])
+
+	for pair: Array in candidates:
+		var want_c: String = str(pair[0])
+		var want_p: String = str(pair[1])
+		for kv: Variant in _modular_kits_by_id.values():
+			if not (kv is Dictionary):
+				continue
+			var kd: Dictionary = kv as Dictionary
+			if str(kd.get("family", "")) == norm_fam and str(kd.get("cultureId", "")) == want_c and str(kd.get("profileId", "")) == want_p:
+				return _hydrate_modular_kit_record(kd)
+
+	for kv2: Variant in _modular_kits_by_id.values():
+		if not (kv2 is Dictionary):
+			continue
+		var kd2: Dictionary = kv2 as Dictionary
+		if str(kd2.get("family", "")) == norm_fam:
+			return _hydrate_modular_kit_record(kd2)
+	return {}
+
+
+## Pure-data modular bridge chain planner consuming modular_snap_kits.v1.json
+## and span_catalog.v1.json pier routing without constructing SceneTree nodes.
+static func plan_modular_bridge_chain(
+	length_m: float,
+	culture_id: String = "neutral",
+	profile_id: String = "brg_road_6m",
+	options: Dictionary = {}
+) -> Dictionary:
+	var kit: Dictionary = resolve_culture_kit("bridge", culture_id, profile_id)
+	if kit.is_empty():
+		return {"ok": false, "errors": ["No bridge modular snap-kit resolved for %s/%s" % [culture_id, profile_id]]}
+
+	var norm_cult: String = _normalize_plan_culture(culture_id)
+	var cat_binding: Dictionary = get_catalog_bridge_binding(norm_cult)
+	var req_pier_id: String = str(kit.get("catalogPierId", cat_binding.get("pier_support_id", LEGACY_AQUEDUCT_PIER_ID)))
+	var fb_pier_id: String = _compute_pier_fallback_id(req_pier_id, str(kit.get("catalogFallbackPierId", cat_binding.get("fallback_pier_support_id", ""))))
+
+	var safe_len: float = maxf(length_m, 2.0)
+	var start_pt: Vector3 = options.get("start_pos", Vector3.ZERO) as Vector3
+	var dir_xz: Vector3 = _dir_xz(Vector3.ZERO, options.get("direction", Vector3.RIGHT) as Vector3)
+	if dir_xz.length_squared() < 1e-4:
+		dir_xz = Vector3.RIGHT
+	var end_pt: Vector3 = start_pt + dir_xz * safe_len
+
+	var chain: Dictionary = plan_modular_corridor_or_wall_chain(
+		"bridge",
+		culture_id,
+		[start_pt, end_pt],
+		{
+			"profile_id": str(kit.get("profile_id", profile_id)),
+			"allow_center_feature": bool(options.get("allow_center_feature", true)),
+			"center_feature_min_span_m": float(options.get("center_feature_min_span_m", CENTER_FEATURE_MIN_SPAN_M)),
+			"_bypass_bridge_delegate": true,
+		}
+	)
+	chain["pier_support_id"] = req_pier_id
+	chain["fallback_pier_support_id"] = fb_pier_id
+	chain["catalog_bridge_binding"] = cat_binding
+	return chain
+
+
+## Generalized pure-data snap-chain planner across arcade, wall_aqueduct,
+## quay_pier, stair_terrace, rural_barrier, and bridge families.
+## Computes exact socket-mated placements, corners, pier anchors, and joint metrics.
+static func plan_modular_corridor_or_wall_chain(
+	family: String,
+	culture_id: String,
+	waypoints: Variant,
+	options: Dictionary = {}
+) -> Dictionary:
+	var norm_fam: String = _normalize_family_id(family)
+	var req_profile: String = str(options.get("profile_id", ""))
+	if norm_fam == "bridge" and not bool(options.get("_bypass_bridge_delegate", false)):
+		var parsed_b: Dictionary = _parse_curve_or_points(waypoints, false)
+		var b_pts: Array[Vector3] = _to_vec3_array(parsed_b.get("points", []))
+		var b_len: float = 0.0
+		for bi: int in range(maxi(0, b_pts.size() - 1)):
+			b_len += Vector2(b_pts[bi + 1].x - b_pts[bi].x, b_pts[bi + 1].z - b_pts[bi].z).length()
+		var b_opts: Dictionary = options.duplicate(false)
+		if b_pts.size() >= 2:
+			b_opts["start_pos"] = b_pts[0]
+			b_opts["direction"] = b_pts[b_pts.size() - 1] - b_pts[0]
+		return plan_modular_bridge_chain(b_len, culture_id, req_profile if not req_profile.is_empty() else "brg_road_6m", b_opts)
+
+	var kit_spec: Dictionary = resolve_culture_kit(norm_fam, culture_id, req_profile)
+	if kit_spec.is_empty():
+		return {"ok": false, "errors": ["No modular snap-kit resolved for %s/%s/%s" % [norm_fam, culture_id, req_profile]]}
+
+	var errors: Array[String] = []
+	var kit: Dictionary = _resolve_kit_pieces(kit_spec, null, errors)
+	if not errors.is_empty():
+		return {"ok": false, "errors": errors}
+
+	var closed_loop: bool = bool(options.get("closed_loop", false))
+	var allow_center: bool = bool(options.get("allow_center_feature", true))
+	var center_min_span: float = float(options.get("center_feature_min_span_m", CENTER_FEATURE_MIN_SPAN_M))
+	var corner_angle_deg: float = float(options.get("corner_angle_deg", CORNER_BREAK_ANGLE_DEG))
+	var include_gate: bool = bool(options.get("include_gate", false))
+
+	var parsed_geom: Dictionary = _parse_curve_or_points(waypoints, closed_loop)
+	var pts: Array[Vector3] = _to_vec3_array(parsed_geom.get("points", []))
+	var input_curve: Curve3D = parsed_geom["curve"] as Curve3D
+	if pts.size() < 2 and input_curve == null:
+		return {"ok": false, "errors": ["plan_modular_corridor_or_wall_chain requires at least 2 waypoints"]}
+
+	var topology: Dictionary = _solve_polyline_topology(pts, input_curve, closed_loop, corner_angle_deg, kit)
+	var segments: Array[Dictionary] = _to_dict_array(topology.get("segments", []))
+	var corners: Array[Dictionary] = _to_dict_array(topology.get("corners", []))
+	var target_len: float = float(topology["target_length_m"])
+
+	var raw_placements: Array[Dictionary] = []
+	var joint_metrics: Dictionary = {
+		"max_joint_gap_m": 0.0,
+		"max_seam_step_m": 0.0,
+		"structural_length_m": 0.0,
+		"residual_embed_each_m": 0.0,
+	}
+
+	var corner_anchors: Dictionary = {}
+	var corner_piece: Dictionary = _pick_role(kit, ["corner_90", "corner_bastion"])
+	for c_rec: Dictionary in corners:
+		if corner_piece.is_empty():
+			continue
+		var c_idx: int = int(c_rec["index"])
+		var vertex: Vector3 = c_rec["vertex"] as Vector3
+		var dir_in: Vector3 = c_rec["dir_in"] as Vector3
+		var dir_out: Vector3 = c_rec["dir_out"] as Vector3
+		var turn_sign: float = float(c_rec["turn_sign"])
+		var c_deck_y: float = float(corner_piece.get("deckY", 0.0))
+		var c_span: float = float(corner_piece.get("spanM", 4.0))
+		var half_span: float = c_span * 0.5
+		var horiz_fwd := Vector3(dir_in.x, 0.0, dir_in.z).normalized()
+		var horiz_right := Vector3(-horiz_fwd.z, 0.0, horiz_fwd.x).normalized()
+		var c_basis := Basis(horiz_fwd, Vector3.UP, horiz_right)
+		var c_origin := Vector3(vertex.x, vertex.y - c_deck_y, vertex.z)
+		var c_xform := Transform3D(c_basis, c_origin)
+		raw_placements.append({
+			"role": str(corner_piece.get("role", "corner_90")),
+			"piece": corner_piece,
+			"xform": c_xform,
+			"visual_xform": c_xform,
+			"horiz_fwd": horiz_fwd,
+			"horiz_right": horiz_right,
+			"is_corner": true,
+		})
+		joint_metrics["structural_length_m"] = float(joint_metrics["structural_length_m"]) + c_span
+		corner_anchors[c_idx] = {
+			"in_socket_world": c_xform * Vector3(-half_span, c_deck_y, 0.0),
+			"out_socket_world": c_xform * Vector3(0.0, c_deck_y, half_span if turn_sign >= 0.0 else -half_span),
+			"dir_out": dir_out,
+			"turn_sign": turn_sign,
+		}
+
+	for seg: Dictionary in segments:
+		if norm_fam == "rural_barrier" and include_gate:
+			var gate_piece: Dictionary = _pick_role(kit, ["gate_opening_2m"])
+			if not gate_piece.is_empty():
+				var seg_pts: Array[Vector3] = _to_vec3_array(seg.get("points", []))
+				var seg_len_g: float = float(seg["length_m"])
+				var g_span: float = float(gate_piece.get("spanM", 2.0))
+				var s_c_idx: int = int(seg["start_corner_idx"])
+				var e_c_idx: int = int(seg["end_corner_idx"])
+				var p0: Vector3 = (corner_anchors[s_c_idx] as Dictionary)["out_socket_world"] as Vector3 if (s_c_idx >= 0 and corner_anchors.has(s_c_idx)) else seg_pts[0]
+				var fwd: Vector3 = _curve_tangent_xz(seg["curve"] as Curve3D, 0.0, seg_len_g)
+				var right := Vector3(-fwd.z, 0.0, fwd.x).normalized()
+				var basis := Basis(fwd, Vector3.UP, right)
+				var b4: Dictionary = _pick_role(kit, ["straight_4m", "straight_2m"])
+				var b2: Dictionary = _pick_role(kit, ["straight_2m"])
+				var ep: Dictionary = _pick_role(kit, ["end_post"])
+				var seq_g: Array[Dictionary] = []
+				var rem_g: float = maxf(0.0, seg_len_g - g_span)
+				var left_n: int = int(floor((rem_g * 0.5) / maxf(float(b4.get("spanM", 4.0)), 1.0))) if not b4.is_empty() else 0
+				for _li: int in range(left_n):
+					seq_g.append(b4)
+				seq_g.append(gate_piece)
+				var used_g: float = float(left_n) * float(b4.get("spanM", 4.0)) + g_span
+				var tail_g: float = maxf(0.0, seg_len_g - used_g)
+				var b4_span: float = float(b4.get("spanM", 4.0)) if not b4.is_empty() else 4.0
+				var right_n: int = int(floor(tail_g / b4_span))
+				for _ri: int in range(right_n):
+					seq_g.append(b4)
+				if not b2.is_empty() and (tail_g - float(right_n) * b4_span) >= float(b2.get("spanM", 2.0)) * 0.5:
+					seq_g.append(b2)
+				var cur_w: Vector3 = _quantize_mm(p0)
+				var prev_end_w: Vector3 = Vector3.ZERO
+				var has_prev_g: bool = false
+				for gp: Dictionary in seq_g:
+					var sp_m: float = float(gp.get("spanM", 2.0))
+					var sl := Vector3(-sp_m * 0.5, 0.0, 0.0)
+					var el := Vector3(sp_m * 0.5, 0.0, 0.0)
+					var xf := Transform3D(basis, cur_w - basis * sl)
+					var ps: Vector3 = xf * sl
+					var pe: Vector3 = xf * el
+					if has_prev_g:
+						joint_metrics["max_joint_gap_m"] = maxf(float(joint_metrics["max_joint_gap_m"]), prev_end_w.distance_to(ps))
+						joint_metrics["max_seam_step_m"] = maxf(float(joint_metrics["max_seam_step_m"]), absf(prev_end_w.y - ps.y))
+					raw_placements.append({
+						"role": str(gp.get("role", "straight_4m")),
+						"piece": gp,
+						"xform": xf,
+						"visual_xform": xf,
+						"horiz_fwd": fwd,
+						"horiz_right": right,
+						"is_corner": false,
+					})
+					joint_metrics["structural_length_m"] = float(joint_metrics["structural_length_m"]) + sp_m
+					prev_end_w = pe
+					cur_w = _quantize_mm(pe)
+					has_prev_g = true
+				if e_c_idx < 0 and not ep.is_empty() and has_prev_g:
+					var ep_span: float = float(ep.get("spanM", 0.25))
+					var ep_xf := Transform3D(basis, _quantize_mm(prev_end_w) - basis * Vector3(-ep_span * 0.5, 0.0, 0.0))
+					raw_placements.append({
+						"role": "end_post",
+						"piece": ep,
+						"xform": ep_xf,
+						"visual_xform": ep_xf,
+						"horiz_fwd": fwd,
+						"horiz_right": right,
+						"is_corner": false,
+					})
+				continue
+		_assemble_smooth_segment(
+			seg,
+			kit,
+			norm_fam,
+			Callable(),
+			allow_center,
+			center_min_span,
+			0.0,
+			corner_anchors,
+			raw_placements,
+			joint_metrics,
+			errors
+		)
+
+	var plan_placements: Array[Dictionary] = []
+	var pier_anchors: Array[Vector3] = []
+	var hollow_count: int = 0
+	for pl: Dictionary in raw_placements:
+		var pc: Dictionary = pl["piece"] as Dictionary
+		var xf: Transform3D = pl["xform"] as Transform3D
+		var hf: Vector3 = pl["horiz_fwd"] as Vector3
+		var sp_m: float = float(pc.get("spanM", 0.0))
+		var dy: float = float(pc.get("deckY", 0.0))
+		var hollows: Array = pc.get("hollowClearances", []) as Array if (pc.get("hollowClearances", null) is Array) else []
+		hollow_count += hollows.size()
+		var sockets: Array = pc.get("snapSockets", []) as Array if (pc.get("snapSockets", null) is Array) else []
+		for sv: Variant in sockets:
+			if sv is Dictionary and str((sv as Dictionary).get("role", "")) == "pier_down":
+				var wp: Vector3 = xf * _parse_vec3((sv as Dictionary).get("pos", [0.0, 0.0, 0.0]))
+				var dup: bool = false
+				for ep: Vector3 in pier_anchors:
+					if Vector2(ep.x - wp.x, ep.z - wp.z).length() <= PIER_DEDUP_DIST_M:
+						dup = true
+						break
+				if not dup:
+					pier_anchors.append(wp)
+		plan_placements.append({
+			"entry_id": str(pc.get("_entry_id", "")),
+			"role": str(pl["role"]),
+			"pos": xf.origin,
+			"rot_y_deg": rad_to_deg(atan2(-hf.z, hf.x)),
+			"span_m": sp_m,
+			"deck_y": dy,
+			"is_corner": bool(pl["is_corner"]),
+		})
+
+	return {
+		"ok": errors.is_empty() and not plan_placements.is_empty(),
+		"kit_id": str(kit["kit_id"]),
+		"family": norm_fam,
+		"culture_id": str(kit["culture_id"]),
+		"profile_id": str(kit_spec.get("profile_id", "")),
+		"module_count": plan_placements.size(),
+		"corner_count": corners.size(),
+		"segment_count": segments.size(),
+		"hollow_clearance_count": hollow_count,
+		"pier_anchors": pier_anchors,
+		"target_length_m": target_len,
+		"structural_length_m": float(joint_metrics["structural_length_m"]),
+		"residual_embed_each_m": float(joint_metrics["residual_embed_each_m"]),
+		"max_joint_gap_m": float(joint_metrics["max_joint_gap_m"]),
+		"max_seam_step_m": float(joint_metrics["max_seam_step_m"]),
+		"placements": plan_placements,
+		"errors": errors,
+	}
+
+
 static func _normalize_plan_culture(raw: String) -> String:
 	var low: String = raw.strip_edges().to_lower()
 	if low.is_empty() or low == "neutral" or low == "default" or low == "generic" or low == "standard":
@@ -268,6 +717,10 @@ static func get_catalog_bridge_binding(culture_or_hint: String) -> Dictionary:
 		"covered_span_glb": str(def_d.get("covered_span_id", ordered_single[0])),
 		"lamp_glb": str(def_d.get("bridgehead_lantern_id", "mc_lit_bridge_parapet_stone_lamp")),
 		"pier_support_id": str(def_d.get("pier_support_id", "c10_run_ancient_aqueduct_pier")),
+		"fallback_pier_support_id": _compute_pier_fallback_id(
+			str(def_d.get("pier_support_id", "c10_run_ancient_aqueduct_pier")),
+			str(def_d.get("fallback_pier_support_id", ""))
+		),
 		"abutment_wing_id": str(def_d.get("abutment_wing_id", "sw_conn_sloped_ramp_parapet_stone")),
 		"bridge_style": str(def_d.get("bridge_style", "coastal_vault_balustrade")),
 	}
@@ -4002,6 +4455,11 @@ static func plan_bays(length_m: float, culture: StringName, cls: StringName) -> 
 
 	var glb_id: String = str(best_entry.get("glb_id", fallback_id))
 	var pier_support_id: String = str(best_entry.get("pier_support_id", c_def.get("pier_support_id", "c10_run_ancient_aqueduct_pier")))
+	var pier_cat_rec: Dictionary = _find_catalog_record("pier_supports", pier_support_id)
+	var fallback_pier_support_id: String = _compute_pier_fallback_id(
+		pier_support_id,
+		str(best_entry.get("fallback_pier_support_id", c_def.get("fallback_pier_support_id", pier_cat_rec.get("fallback_pier_support_id", ""))))
+	)
 	var abutment_wing_id: String = str(best_entry.get("abutment_wing_id", c_def.get("abutment_wing_id", "sw_conn_sloped_ramp_parapet_stone")))
 	var bridgehead_lantern_id: String = str(best_entry.get("bridgehead_lantern_id", c_def.get("bridgehead_lantern_id", "mc_lit_bridge_parapet_stone_lamp")))
 
@@ -4020,6 +4478,7 @@ static func plan_bays(length_m: float, culture: StringName, cls: StringName) -> 
 		"abutment_m": best_abutment,
 		"pier_ids": pier_ids,
 		"pier_support_id": pier_support_id,
+		"fallback_pier_support_id": fallback_pier_support_id,
 		"abutment_wing_id": abutment_wing_id,
 		"bridgehead_lantern_id": bridgehead_lantern_id,
 		"native_length_m": out_len,
@@ -4204,6 +4663,7 @@ static func assemble(req: Dictionary) -> Node3D:
 	var bay_scale: float = float(plan.get("scale", 1.0))
 	var abutment_m: float = float(plan.get("abutment_m", 0.0))
 	var pier_support_id: String = str(plan.get("pier_support_id", "c10_run_ancient_aqueduct_pier"))
+	var fallback_pier_support_id: String = _compute_pier_fallback_id(pier_support_id, str(plan.get("fallback_pier_support_id", "")))
 	var abutment_wing_id: String = str(plan.get("abutment_wing_id", "sw_conn_sloped_ramp_parapet_stone"))
 	var lantern_id: String = str(plan.get("bridgehead_lantern_id", "mc_lit_bridge_parapet_stone_lamp"))
 
@@ -4289,14 +4749,17 @@ static func assemble(req: Dictionary) -> Node3D:
 	total_instances += bay_xforms.size() * bay_dc
 
 	# 2. Deep-gorge stacked sculpted catalog pier supports at every interior joint & abutment
-	var pier_ext: Dictionary = _extract_catalog_glb_parts(hydrator, pier_support_id, "c10_run_ancient_aqueduct_pier")
+	var pier_ext: Dictionary = _extract_catalog_glb_parts(hydrator, pier_support_id, fallback_pier_support_id)
+	if not bool(pier_ext.get("ok", false)) and fallback_pier_support_id != LEGACY_AQUEDUCT_PIER_ID:
+		pier_ext = _extract_catalog_glb_parts(hydrator, fallback_pier_support_id, LEGACY_AQUEDUCT_PIER_ID)
 	var resolved_pier_id: String = str(pier_ext.get("glb_id", pier_support_id))
 	var pier_parts: Array[Dictionary] = _to_dict_array(pier_ext.get("parts", []))
 	var pier_aabb: AABB = pier_ext.get("aabb", AABB()) as AABB
 	var pier_rec_cat: Dictionary = _find_catalog_record("pier_supports", resolved_pier_id)
 	var pier_h: float = float(pier_rec_cat.get("native_height_m", 4.45))
-	var pier_raw_x: float = float(pier_rec_cat.get("native_length_m", 4.2))
-	var pier_raw_z: float = float(pier_rec_cat.get("native_width_m", 3.5))
+	var pier_swap_xz: bool = bool(pier_rec_cat.get("swap_xz", false))
+	var pier_raw_x: float = float(pier_rec_cat.get("native_width_m", 2.0)) if pier_swap_xz else float(pier_rec_cat.get("native_length_m", 4.2))
+	var pier_raw_z: float = float(pier_rec_cat.get("native_length_m", 5.25)) if pier_swap_xz else float(pier_rec_cat.get("native_width_m", 3.5))
 	var pier_min_y: float = float(pier_rec_cat.get("pier_base_y_m", 0.0))
 	var pier_cx: float = 0.0
 	var pier_cz: float = 0.0
@@ -4514,6 +4977,8 @@ static func assemble(req: Dictionary) -> Node3D:
 		"scale": bay_scale,
 		"abutment_m": abutment_m,
 		"pier_support_id": resolved_pier_id,
+		"requested_pier_support_id": pier_support_id,
+		"fallback_pier_support_id": fallback_pier_support_id,
 		"abutment_wing_id": resolved_wing_id,
 		"bridgehead_lantern_id": resolved_lantern_id,
 		"module_count": bays,

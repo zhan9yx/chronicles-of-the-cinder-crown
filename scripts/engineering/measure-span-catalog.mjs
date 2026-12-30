@@ -294,7 +294,8 @@ const BRIDGE_CURATION = {
     span_class: 'road_bridge',
     cultures: ['ironvein', 'frostgate'],
     biomes: ['basalt_gorge', 'cinder_steppe', 'alpine_snowline'],
-    pier_support_id: 'c10_run_ancient_aqueduct_pier',
+    pier_support_id: 'bld_univ_slim_stone_bridge_pier',
+    fallback_pier_support_id: 'sw_conn_arcade_corner_pier_chamfer',
     abutment_wing_id: 'sw_conn_sloped_retaining_wall_stepped',
     bridgehead_lantern_id: 'u_sec_canal_parapet_endcap_lantern',
   },
@@ -303,7 +304,8 @@ const BRIDGE_CURATION = {
     span_class: 'road_bridge',
     cultures: ['ironvein'],
     biomes: ['basalt_gorge', 'cinder_steppe'],
-    pier_support_id: 'c10_run_ancient_aqueduct_pier',
+    pier_support_id: 'bld_univ_slim_stone_bridge_pier',
+    fallback_pier_support_id: 'sw_conn_arcade_corner_pier_chamfer',
     abutment_wing_id: 'sw_conn_sloped_retaining_wall_stepped',
     bridgehead_lantern_id: 'u_sec_canal_parapet_endcap_lantern',
   },
@@ -611,6 +613,12 @@ const BRIDGE_CURATION = {
 
 const PIER_SUPPORT_CURATION = [
   {
+    glb_id: 'bld_univ_slim_stone_bridge_pier',
+    cultures: ['ironvein', 'frostgate', 'greyharbor', 'dawncrest', 'whitebirch', 'neutral'],
+    biomes: ['alpine_snowline', 'basalt_gorge', 'cinder_steppe', 'road_network', 'temperate_meadow', 'urban_capital'],
+    tier: 'standard',
+  },
+  {
     glb_id: 'c10_run_ancient_aqueduct_pier',
     cultures: ['neutral', 'ironvein', 'dawncrest', 'whitebirch'],
     biomes: ['ancient_ruins', 'basalt_gorge', 'steppe_canyon', 'temperate_meadow'],
@@ -743,7 +751,8 @@ const CULTURE_STYLE_DEFAULTS = {
   },
   ironvein: {
     bridge_style: 'forge_bronze_truss',
-    pier_support_id: 'c10_run_ancient_aqueduct_pier',
+    pier_support_id: 'bld_univ_slim_stone_bridge_pier',
+    fallback_pier_support_id: 'sw_conn_arcade_corner_pier_chamfer',
     abutment_wing_id: 'sw_conn_sloped_retaining_wall_stepped',
     bridgehead_lantern_id: 'u_sec_canal_parapet_endcap_lantern',
     covered_span_id: 'c10_rdw_redbrick_twin_arch_bridge',

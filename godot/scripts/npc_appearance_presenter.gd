@@ -26,6 +26,13 @@ const ToolInstrumentMotion = preload("res://scripts/motion/npc_tool_instrument_m
 const CosmeticsV7 := preload("res://scripts/studio_stage_cosmetics.gd")
 const FacialChannelsScript := preload("res://scripts/facial_channels.gd")
 const FitterV7 := preload("res://scripts/wearable_fitter.gd")
+const PopulationRegistryScript := preload("res://scripts/npc_population/npc_population_registry.gd")
+
+const TRAVELER_WEARABLE_ROLES: Array[String] = [
+	"traveler", "merchant", "harbor_merchant", "scout", "ranger",
+	"hunter", "courier", "peddler", "herbalist", "harbor", "sailor",
+]
+const TRAVELER_WEARABLE_EXCLUDED_CATEGORIES: Array[String] = ["prop", "weapon_tool"]
 
 const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	"guard": {
@@ -1027,6 +1034,8 @@ var _beards: Array = []
 var _surface_marks: Array = []
 var _race_profiles_by_id: Dictionary = {}
 var _demographic_rules: Dictionary = {}
+var _v7_preset_index: Dictionary = {}
+var _v7_presets_by_pool: Dictionary = {}
 
 var _registered_hub_garments: Dictionary = {}
 var _identities: Dictionary = {} # npc_id -> identity Dictionary
@@ -2257,6 +2266,15 @@ func resolve_npc_identity(
 		if not eligible_gloves.is_empty():
 			v7_glove_id = eligible_gloves[_hash_range_int("%s|v7|glove_pick" % master_key, 0, eligible_gloves.size() - 1)]
 
+	var v7_pure_human_presets: Dictionary = resolve_v7_pure_human_preset_bundle(
+		master_key,
+		race_id,
+		sex,
+		age_cohort,
+		raw_role,
+		spec
+	)
+
 	var identity: Dictionary = {
 		"npc_id": stable_id,
 		"stable_npc_id": stable_id,
@@ -2340,6 +2358,9 @@ func resolve_npc_identity(
 		"option3_presets": option3_presets,
 		"option3_signature": option3_signature,
 		"v7_style_version": "v7_hybrid_final_v1",
+		"v7_pure_human_eligible": bool(v7_pure_human_presets.get("eligible", false)),
+		"v7_pure_human_presets": v7_pure_human_presets,
+		"v7_traveler_wearable_id": str(v7_pure_human_presets.get("traveler_wearable_id", "")),
 		"has_chancellor_surcoat": has_chancellor_surcoat,
 	}
 	return identity
@@ -2649,6 +2670,163 @@ func _resolve_npc_option3_presets(
 		"pointedEars": is_elf or face_shape_id == "elven_tapered",
 		"expressionId": "neutral",
 		"blinkStage": 0,
+	}
+
+
+func is_v7_preset_allowed(item_id: String, race_id: String, sex_id: String, age_cohort_id: String) -> bool:
+	_ensure_catalogs_loaded()
+	if not PopulationRegistryScript.is_pure_human_race(race_id):
+		return false
+	var clean_id: String = item_id.strip_edges()
+	if clean_id.is_empty() or not _v7_preset_index.has(clean_id):
+		return false
+	var entry: Dictionary = _v7_preset_index[clean_id] as Dictionary
+	return PopulationRegistryScript._is_v7_preset_entry_allowed(
+		entry, race_id, sex_id, age_cohort_id, str(entry.get("_pool_key", ""))
+	)
+
+
+func get_v7_pure_human_presets_for(
+	race_id: String,
+	sex_id: String,
+	age_cohort_id: String,
+	kind: String = ""
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not PopulationRegistryScript.is_pure_human_race(race_id):
+		return out
+	_ensure_catalogs_loaded()
+	var clean_kind: String = kind.strip_edges().to_lower()
+	var target_pools: Array[String] = []
+	var slot_filter := ""
+	if clean_kind.is_empty() or clean_kind == "all":
+		target_pools = PopulationRegistryScript.V7_PRESET_POOL_KEYS.duplicate()
+	elif PopulationRegistryScript.V7_PRESET_KIND_ALIASES.has(clean_kind):
+		target_pools.append(str(PopulationRegistryScript.V7_PRESET_KIND_ALIASES[clean_kind]))
+	else:
+		target_pools = PopulationRegistryScript.V7_PRESET_POOL_KEYS.duplicate()
+		slot_filter = clean_kind
+	for pool_key: String in target_pools:
+		var bucket: Array = _v7_presets_by_pool.get(pool_key, []) as Array
+		for entry_v: Variant in bucket:
+			var entry: Dictionary = entry_v as Dictionary
+			if not slot_filter.is_empty() and str(entry.get("slot", "")).strip_edges().to_lower() != slot_filter:
+				continue
+			if PopulationRegistryScript._is_v7_preset_entry_allowed(entry, race_id, sex_id, age_cohort_id, pool_key):
+				var copy: Dictionary = entry.duplicate(true)
+				copy.erase("_pool_key")
+				out.append(copy)
+	return out
+
+
+func resolve_v7_pure_human_preset_bundle(
+	master_key: String,
+	race_id: String,
+	sex_id: String,
+	age_cohort_id: String,
+	role: String,
+	spec: Dictionary = {}
+) -> Dictionary:
+	var empty_bundle: Dictionary = {
+		"eligible": false,
+		"hair_preset_id": "",
+		"facial_hair_preset_id": "",
+		"face_preset_ids": {},
+		"cohort_garment_ids": [],
+		"traveler_wearable_id": "",
+		"traveler_wearable_ids": [],
+	}
+	# IRON RULE: Non-human species NEVER touch V7-PRESET-01..04 or COMMON-14 pools.
+	if not PopulationRegistryScript.is_pure_human_race(race_id):
+		return empty_bundle
+	_ensure_catalogs_loaded()
+
+	var hair_candidates := get_v7_pure_human_presets_for(race_id, sex_id, age_cohort_id, "hairstyle")
+	var req_hair := str(spec.get("v7_hair_preset_id", "")).strip_edges()
+	var hair_preset_id := ""
+	if not req_hair.is_empty() and is_v7_preset_allowed(req_hair, race_id, sex_id, age_cohort_id):
+		var req_hair_entry: Dictionary = _v7_preset_index.get(req_hair, {}) as Dictionary
+		if str(req_hair_entry.get("_pool_key", "")) == "hair_presets" and str(req_hair_entry.get("slot", "")) == "hairstyle":
+			hair_preset_id = req_hair
+	if hair_preset_id.is_empty() and not hair_candidates.is_empty():
+		var h_idx := _hash_range_int("%s|v7ph|hair" % master_key, 0, hair_candidates.size() - 1)
+		hair_preset_id = str(hair_candidates[h_idx].get("id", ""))
+
+	var facial_hair_preset_id := ""
+	if age_cohort_id != "child" and sex_id == "male":
+		var fh_candidates := get_v7_pure_human_presets_for(race_id, sex_id, age_cohort_id, "facial_hair")
+		var req_fh := str(spec.get("v7_facial_hair_preset_id", "")).strip_edges()
+		if not req_fh.is_empty() and is_v7_preset_allowed(req_fh, race_id, sex_id, age_cohort_id):
+			var req_fh_entry: Dictionary = _v7_preset_index.get(req_fh, {}) as Dictionary
+			if str(req_fh_entry.get("_pool_key", "")) == "hair_presets" and str(req_fh_entry.get("slot", "")) == "facial_hair":
+				facial_hair_preset_id = req_fh
+		if facial_hair_preset_id.is_empty() and not fh_candidates.is_empty() and _hash_range_int("%s|v7ph|fh_wear" % master_key, 0, 99) < 42:
+			var fh_idx := _hash_range_int("%s|v7ph|fh" % master_key, 0, fh_candidates.size() - 1)
+			facial_hair_preset_id = str(fh_candidates[fh_idx].get("id", ""))
+
+	var face_preset_ids := {}
+	for f_slot: String in ["face_shape", "eyebrow", "eye_style", "nose", "mouth"]:
+		var f_candidates := get_v7_pure_human_presets_for(race_id, sex_id, age_cohort_id, f_slot)
+		if not f_candidates.is_empty():
+			var f_idx := _hash_range_int("%s|v7ph|face|%s" % [master_key, f_slot], 0, f_candidates.size() - 1)
+			face_preset_ids[f_slot] = str(f_candidates[f_idx].get("id", ""))
+
+	var cohort_garment_ids: Array[String] = []
+	var cohort_pool_kind := ""
+	if age_cohort_id == "child":
+		cohort_pool_kind = "child_garments"
+	elif age_cohort_id == "middle_aged" or age_cohort_id == "elder":
+		cohort_pool_kind = "elder_garments"
+	if not cohort_pool_kind.is_empty():
+		var cg_candidates := get_v7_pure_human_presets_for(race_id, sex_id, age_cohort_id, cohort_pool_kind)
+		var cg_by_slot: Dictionary = {}
+		for cg: Dictionary in cg_candidates:
+			var cg_slot := str(cg.get("slot", ""))
+			if not cg_by_slot.has(cg_slot):
+				cg_by_slot[cg_slot] = []
+			(cg_by_slot[cg_slot] as Array).append(str(cg.get("id", "")))
+		var cg_slots: Array = cg_by_slot.keys()
+		cg_slots.sort()
+		for cg_slot_v: Variant in cg_slots:
+			var cg_slot_s := str(cg_slot_v)
+			var ids_in_slot: Array = cg_by_slot[cg_slot_s] as Array
+			if not ids_in_slot.is_empty():
+				var pick_cg := _hash_range_int("%s|v7ph|cg|%s" % [master_key, cg_slot_s], 0, ids_in_slot.size() - 1)
+				cohort_garment_ids.append(str(ids_in_slot[pick_cg]))
+
+	var traveler_wearable_ids: Array[String] = []
+	var traveler_wearable_id := ""
+	var req_tr := str(spec.get("v7_traveler_wearable_id", "")).strip_edges()
+	if not req_tr.is_empty() and is_v7_preset_allowed(req_tr, race_id, sex_id, age_cohort_id):
+		var req_tr_entry: Dictionary = _v7_preset_index.get(req_tr, {}) as Dictionary
+		if str(req_tr_entry.get("_pool_key", "")) == "common_traveler_wearables":
+			traveler_wearable_id = req_tr
+			traveler_wearable_ids.append(req_tr)
+	if traveler_wearable_id.is_empty():
+		var role_low := role.strip_edges().to_lower()
+		var wear_pct := 78 if TRAVELER_WEARABLE_ROLES.has(role_low) else 32
+		if age_cohort_id == "child":
+			wear_pct = 38
+		if _hash_range_int("%s|v7ph|tr_wear" % master_key, 0, 99) < wear_pct:
+			var tr_all := get_v7_pure_human_presets_for(race_id, sex_id, age_cohort_id, "common_traveler_wearables")
+			var tr_wearables: Array[Dictionary] = []
+			for tr_entry: Dictionary in tr_all:
+				if not TRAVELER_WEARABLE_EXCLUDED_CATEGORIES.has(str(tr_entry.get("category", ""))):
+					tr_wearables.append(tr_entry)
+			if not tr_wearables.is_empty():
+				var tr_idx := _hash_range_int("%s|v7ph|tr_pick" % master_key, 0, tr_wearables.size() - 1)
+				traveler_wearable_id = str(tr_wearables[tr_idx].get("id", ""))
+				if not traveler_wearable_id.is_empty():
+					traveler_wearable_ids.append(traveler_wearable_id)
+
+	return {
+		"eligible": true,
+		"hair_preset_id": hair_preset_id,
+		"facial_hair_preset_id": facial_hair_preset_id,
+		"face_preset_ids": face_preset_ids,
+		"cohort_garment_ids": cohort_garment_ids,
+		"traveler_wearable_id": traveler_wearable_id,
+		"traveler_wearable_ids": traveler_wearable_ids,
 	}
 
 
@@ -5280,6 +5458,8 @@ func _refresh_actor_metadata(actor: Dictionary) -> void:
 		host_node.set_meta("outfitted", mounted_items.size() >= 1)
 		host_node.set_meta("wearable_count", mounted_items.size())
 		host_node.set_meta("has_chancellor_surcoat", has_surcoat)
+		host_node.set_meta("v7_pure_human_eligible", bool(identity.get("v7_pure_human_eligible", false)))
+		host_node.set_meta("v7_traveler_wearable_id", str(identity.get("v7_traveler_wearable_id", "")))
 		host_node.set_meta("pinned_signature_items", (identity.get("pinned_signature_items", []) as Array).duplicate())
 
 
@@ -5403,6 +5583,22 @@ func _ensure_catalogs_loaded() -> void:
 		return
 	_catalogs_loaded = true
 	_demographic_rules = _load_character_json("npc_demographic_rules.v1.json")
+	_v7_presets_by_pool.clear()
+	_v7_preset_index.clear()
+	var v7_section: Dictionary = _demographic_rules.get("v7_pure_human_presets", {}) as Dictionary
+	for pool_key: String in PopulationRegistryScript.V7_PRESET_POOL_KEYS:
+		var bucket: Array[Dictionary] = []
+		for raw_item: Variant in (v7_section.get(pool_key, []) as Array):
+			if not (raw_item is Dictionary):
+				continue
+			var item: Dictionary = (raw_item as Dictionary).duplicate(true)
+			var iid: String = str(item.get("id", "")).strip_edges()
+			if iid.is_empty():
+				continue
+			item["_pool_key"] = pool_key
+			bucket.append(item)
+			_v7_preset_index[iid] = item
+		_v7_presets_by_pool[pool_key] = bucket
 
 	var cw: Dictionary = _load_character_json("cultural_wardrobes.json")
 	for od_raw: Variant in (cw.get("outfitDefinitions", []) as Array):

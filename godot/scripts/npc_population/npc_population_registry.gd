@@ -76,6 +76,40 @@ const V7_DEFAULT_HUMAN_FALLBACK_RACES: Array[String] = [
 	"c2_rc_race_morningstar_human",
 	"c2_rc_race_steppe_nomad_human",
 ]
+## Strict pure-human allowlist for V7-PRESET-01..04 (122) & COMMON-14 (25).
+## Demihumans, half-breeds, beastkin, and monstrous species are strictly excluded.
+const V7_PURE_HUMAN_RACE_IDS: Array[String] = [
+	"human",
+	"c2_rc_race_morningstar_human",
+	"c2_rc_race_steppe_nomad_human",
+]
+const V7_PRESET_POOL_KEYS: Array[String] = [
+	"hair_presets",
+	"face_presets",
+	"child_garments",
+	"elder_garments",
+	"common_traveler_wearables",
+]
+const V7_PRESET_KIND_ALIASES := {
+	"hair": "hair_presets",
+	"hair_preset": "hair_presets",
+	"hair_presets": "hair_presets",
+	"face": "face_presets",
+	"face_preset": "face_presets",
+	"face_presets": "face_presets",
+	"child": "child_garments",
+	"child_garment": "child_garments",
+	"child_garments": "child_garments",
+	"elder": "elder_garments",
+	"elder_garment": "elder_garments",
+	"elder_garments": "elder_garments",
+	"common": "common_traveler_wearables",
+	"traveler": "common_traveler_wearables",
+	"common_traveler": "common_traveler_wearables",
+	"common_traveler_wearables": "common_traveler_wearables",
+}
+const V7_PRESET_VALID_SEXES: Array[String] = ["male", "female", "unisex"]
+const V7_PRESET_ELDER_GARMENT_COHORTS: Array[String] = ["middle_aged", "elder"]
 
 var world_seed := 0
 var count := 0
@@ -143,6 +177,9 @@ var _eye_shapes: Array = []
 var _nose_styles: Array = []
 var _mouth_styles: Array = []
 var _lip_palettes: Array = []
+var _v7_presets_loaded := false
+var _v7_presets_by_pool: Dictionary = {}
+var _v7_preset_index: Dictionary = {}
 
 
 static func _roll(key: String, modulo: int) -> int:
@@ -262,6 +299,170 @@ static func sanitize_v7_allowed_races(
 		for fb: String in V7_DEFAULT_HUMAN_FALLBACK_RACES:
 			out.append(fb)
 	return out
+
+
+## Returns true strictly for pure-human species identifiers allowed to consume
+## V7-PRESET-01..04 and COMMON-14 pools (excludes elves, dwarves, half-breeds,
+## beastkin, draconic, greenskin, undead, fiend, and monstrous races).
+static func is_pure_human_race(race_id: String) -> bool:
+	var low: String = race_id.strip_edges().to_lower()
+	return not low.is_empty() and V7_PURE_HUMAN_RACE_IDS.has(low)
+
+
+static func _is_preset_sex_allowed(allowed_sexes: Array, sex_id: String) -> bool:
+	var clean_sex: String = sex_id.strip_edges().to_lower()
+	if allowed_sexes.is_empty() or clean_sex.is_empty():
+		return false
+	for sv: Variant in allowed_sexes:
+		if str(sv).strip_edges().to_lower() == clean_sex:
+			return true
+	if allowed_sexes.size() == 1 and str(allowed_sexes[0]).strip_edges().to_lower() == "unisex":
+		return V7_PRESET_VALID_SEXES.has(clean_sex)
+	return false
+
+
+static func _is_v7_preset_entry_allowed(
+	entry: Dictionary,
+	race_id: String,
+	sex_id: String,
+	age_cohort_id: String,
+	pool_key: String = ""
+) -> bool:
+	if entry.is_empty() or not is_pure_human_race(race_id):
+		return false
+	var allowed_races: Array = entry.get("allowed_races", []) as Array
+	if allowed_races.size() != 1 or str(allowed_races[0]).strip_edges().to_lower() != "human":
+		return false
+	var clean_sex: String = sex_id.strip_edges().to_lower()
+	var clean_cohort: String = age_cohort_id.strip_edges().to_lower()
+	if clean_cohort.is_empty():
+		return false
+	var allowed_sexes: Array = entry.get("allowed_sexes", []) as Array
+	if not _is_preset_sex_allowed(allowed_sexes, clean_sex):
+		return false
+	var allowed_cohorts: Array = entry.get("allowed_age_cohorts", []) as Array
+	var cohort_ok := false
+	for cv: Variant in allowed_cohorts:
+		if str(cv).strip_edges().to_lower() == clean_cohort:
+			cohort_ok = true
+			break
+	if not cohort_ok:
+		return false
+	var slot_s: String = str(entry.get("slot", "")).strip_edges().to_lower()
+	if slot_s == "facial_hair" and (clean_cohort == "child" or clean_sex == "female"):
+		return false
+	var resolved_pool: String = pool_key if not pool_key.is_empty() else str(entry.get("_pool_key", ""))
+	if resolved_pool == "child_garments" and clean_cohort != "child":
+		return false
+	if resolved_pool == "elder_garments" and not V7_PRESET_ELDER_GARMENT_COHORTS.has(clean_cohort):
+		return false
+	return true
+
+
+func _ensure_v7_presets_loaded() -> void:
+	if _v7_presets_loaded:
+		return
+	if demographic_rules.is_empty():
+		demographic_rules = _read_json(DEMOGRAPHIC_RULES_PATH)
+	_v7_presets_by_pool.clear()
+	_v7_preset_index.clear()
+	var section: Dictionary = demographic_rules.get("v7_pure_human_presets", {}) as Dictionary
+	for pool_key: String in V7_PRESET_POOL_KEYS:
+		var bucket: Array[Dictionary] = []
+		var raw_list: Array = section.get(pool_key, []) as Array
+		for raw_item: Variant in raw_list:
+			if not (raw_item is Dictionary):
+				continue
+			var item: Dictionary = (raw_item as Dictionary).duplicate(true)
+			var item_id: String = str(item.get("id", "")).strip_edges()
+			if item_id.is_empty():
+				continue
+			item["_pool_key"] = pool_key
+			bucket.append(item)
+			_v7_preset_index[item_id] = item
+		_v7_presets_by_pool[pool_key] = bucket
+	_v7_presets_loaded = true
+
+
+## Returns deterministic deep-copied pure-human preset entries filtered strictly
+## by race_id (human only), sex_id, age_cohort_id, and optional pool or slot kind.
+## Non-human races always receive an empty array.
+func get_v7_pure_human_presets_for(
+	race_id: String,
+	sex_id: String,
+	age_cohort_id: String,
+	kind: String = ""
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not is_pure_human_race(race_id):
+		return out
+	_ensure_v7_presets_loaded()
+	var clean_kind: String = kind.strip_edges().to_lower()
+	var target_pools: Array[String] = []
+	var slot_filter := ""
+	if clean_kind.is_empty() or clean_kind == "all":
+		target_pools = V7_PRESET_POOL_KEYS.duplicate()
+	elif V7_PRESET_KIND_ALIASES.has(clean_kind):
+		target_pools.append(str(V7_PRESET_KIND_ALIASES[clean_kind]))
+	else:
+		target_pools = V7_PRESET_POOL_KEYS.duplicate()
+		slot_filter = clean_kind
+	for pool_key: String in target_pools:
+		var bucket: Array = _v7_presets_by_pool.get(pool_key, []) as Array
+		for entry_v: Variant in bucket:
+			var entry: Dictionary = entry_v as Dictionary
+			if not slot_filter.is_empty() and str(entry.get("slot", "")).strip_edges().to_lower() != slot_filter:
+				continue
+			if _is_v7_preset_entry_allowed(entry, race_id, sex_id, age_cohort_id, pool_key):
+				var copy: Dictionary = entry.duplicate(true)
+				copy.erase("_pool_key")
+				out.append(copy)
+	return out
+
+
+## Strictly validates whether a V7-PRESET-01..04 or COMMON-14 item may be
+## equipped/assigned to (race_id, sex_id, age_cohort_id). Always returns false
+## for non-human races, unknown IDs, or cross-sex / cross-cohort pairings.
+func is_v7_preset_allowed(
+	item_id: String,
+	race_id: String,
+	sex_id: String,
+	age_cohort_id: String
+) -> bool:
+	if not is_pure_human_race(race_id):
+		return false
+	var clean_id: String = item_id.strip_edges()
+	if clean_id.is_empty():
+		return false
+	_ensure_v7_presets_loaded()
+	if not _v7_preset_index.has(clean_id):
+		return false
+	var entry: Dictionary = _v7_preset_index[clean_id] as Dictionary
+	return _is_v7_preset_entry_allowed(entry, race_id, sex_id, age_cohort_id, str(entry.get("_pool_key", "")))
+
+
+func get_v7_preset_entry(item_id: String) -> Dictionary:
+	var clean_id: String = item_id.strip_edges()
+	if clean_id.is_empty():
+		return {}
+	_ensure_v7_presets_loaded()
+	if not _v7_preset_index.has(clean_id):
+		return {}
+	var copy: Dictionary = (_v7_preset_index[clean_id] as Dictionary).duplicate(true)
+	copy.erase("_pool_key")
+	return copy
+
+
+func get_v7_preset_counts() -> Dictionary:
+	_ensure_v7_presets_loaded()
+	var counts := {}
+	var total := 0
+	for pool_key: String in V7_PRESET_POOL_KEYS:
+		var sz: int = (_v7_presets_by_pool.get(pool_key, []) as Array).size()
+		counts[pool_key] = sz
+		total += sz
+	counts["total"] = total
+	return counts
 
 
 func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dictionary = {}) -> bool:
@@ -828,6 +1029,8 @@ func _load_catalogs() -> void:
 	if not races.is_empty() and not demographic_rules.is_empty():
 		return
 	demographic_rules = _read_json(DEMOGRAPHIC_RULES_PATH)
+	_v7_presets_loaded = false
+	_ensure_v7_presets_loaded()
 	var bake := _read_json(Wardrobe.BAKE_PATH)
 	var known: Array = (bake.get("races", {}) as Dictionary).keys()
 	known.sort()

@@ -2730,4 +2730,302 @@ mod tests {
         let after = store.degrade_equipment("shield", w_block.durability_delta);
         assert!(after < 1.0 && (after - (1.0 - w_block.durability_delta)).abs() < 1e-5);
     }
+
+    #[test]
+    fn chemistry_flash_freeze_reaction_deterministic() {
+        let reg = StatusRegistry::with_builtin_rules();
+        let mut store = StatusStore::new();
+
+        // Case 1: wet + frost -> flash_freeze
+        let target_wet = TargetRef::Entity(EntityId(21));
+        store
+            .apply(&reg, target_wet.clone(), "wet", 10, Some(120), 1.0, None)
+            .unwrap();
+        let rx = store
+            .evaluate_chemistry_reaction(&reg, &target_wet, "frost", 11)
+            .expect("wet + frost must trigger flash_freeze");
+        assert_eq!(rx.reaction, ChemistryReactionKind::FlashFreeze);
+        assert!(!store.has_status(&target_wet, "wet"));
+        assert!(!store.has_status(&target_wet, "soaked"));
+        assert!(store.has_status(&target_wet, "frozen"));
+        assert!((rx.damage_multiplier - 1.25).abs() < 1e-5);
+        assert!((rx.temp_delta_c - (-24.0)).abs() < 1e-5);
+        assert_eq!(rx.vfx_cue, "frost_mist");
+        assert!(rx.spawned_statuses.contains(&"frozen".to_string()));
+        assert!(rx.cancelled_statuses.contains(&"wet".to_string()));
+        assert!(store
+            .query_target(&target_wet)
+            .iter()
+            .any(|inst| inst.status_id == "frozen"
+                && inst.source_key.as_deref() == Some("reaction:flash_freeze")));
+
+        // Case 2: soaked + non-canonical 'cold' does not match SSOT ["frost", "ice", "frozen"];
+        // soaked + canonical 'ice' triggers flash_freeze and clears soaked
+        let target_soaked = TargetRef::Entity(EntityId(22));
+        store
+            .apply(&reg, target_soaked.clone(), "soaked", 20, Some(120), 1.0, None)
+            .unwrap();
+        assert!(
+            store
+                .evaluate_chemistry_reaction(&reg, &target_soaked, "cold", 21)
+                .is_none(),
+            "non-canonical 'cold' token must not trigger flash_freeze per chemistry_reactions.v1.json"
+        );
+        let rx2 = store
+            .evaluate_chemistry_reaction(&reg, &target_soaked, "ice", 22)
+            .expect("soaked + ice must trigger flash_freeze");
+        assert_eq!(rx2.reaction, ChemistryReactionKind::FlashFreeze);
+        assert!(!store.has_status(&target_soaked, "soaked"));
+        assert!(store.has_status(&target_soaked, "frozen"));
+    }
+
+    #[test]
+    fn chemistry_web_ignite_reaction_deterministic() {
+        let reg = StatusRegistry::with_builtin_rules();
+        let mut store = StatusStore::new();
+        let target = TargetRef::Entity(EntityId(25));
+
+        store
+            .apply(&reg, target.clone(), "webbed", 10, Some(160), 1.0, None)
+            .unwrap();
+        assert!(store.has_status(&target, "webbed"));
+
+        let rx = store
+            .evaluate_chemistry_reaction(&reg, &target, "fire", 12)
+            .expect("webbed + fire must trigger web_ignite");
+        assert_eq!(rx.reaction, ChemistryReactionKind::WebIgnite);
+        assert!(!store.has_status(&target, "webbed"));
+        assert!(store.has_status(&target, "burning"));
+        assert!((rx.damage_multiplier - 1.35).abs() < 1e-5);
+        assert!((rx.chain_radius_m - 2.0).abs() < 1e-5);
+        assert!((rx.temp_delta_c - 95.0).abs() < 1e-5);
+        assert_eq!(rx.vfx_cue, "burning");
+        assert_eq!(rx.cancelled_statuses, vec!["webbed".to_string()]);
+        assert_eq!(rx.spawned_statuses, vec!["burning".to_string()]);
+        assert!(store
+            .query_target(&target)
+            .iter()
+            .any(|inst| inst.status_id == "burning"
+                && inst.source_key.as_deref() == Some("reaction:web_ignite")
+                && (inst.potency - 1.2).abs() < 1e-5));
+    }
+
+    #[test]
+    fn repair_equipment_full_partial_clamping_and_unknown_slot() {
+        let mut store = StatusStore::new();
+
+        // Unknown slot reads as pristine (1.0) without panicking and repair clamps at 1.0
+        assert!((store.equipment_durability_01("unknown_cloak") - 1.0).abs() < 1e-6);
+        assert!((store.repair_equipment("unknown_cloak", 0.5) - 1.0).abs() < 1e-6);
+        assert!((store.equipment_durability_01("unknown_cloak") - 1.0).abs() < 1e-6);
+
+        // Degrade weapon to broken (0.0), clamping negative/NaN wear safely
+        assert!((store.degrade_equipment("weapon", -0.25) - 1.0).abs() < 1e-6);
+        assert!((store.degrade_equipment("weapon", f32::NAN) - 1.0).abs() < 1e-6);
+        let broken = store.degrade_equipment("weapon", 1.5);
+        assert!((broken - 0.0).abs() < 1e-6);
+        assert!((store.equipment_durability_01("weapon") - 0.0).abs() < 1e-6);
+
+        // Non-finite / negative repair deltas must not mutate durability
+        assert!((store.repair_equipment("weapon", -0.4) - 0.0).abs() < 1e-6);
+        assert!((store.repair_equipment("weapon", f32::NAN) - 0.0).abs() < 1e-6);
+        assert!((store.repair_equipment("weapon", f32::INFINITY) - 0.0).abs() < 1e-6);
+
+        // Partial repair steps and upper clamping at 1.0
+        let p1 = store.repair_equipment("weapon", 0.35);
+        assert!((p1 - 0.35).abs() < 1e-5);
+        let p2 = store.repair_equipment("weapon", 0.50);
+        assert!((p2 - 0.85).abs() < 1e-5);
+        let clamped = store.repair_equipment("weapon", 0.40);
+        assert!((clamped - 1.0).abs() < 1e-6);
+
+        // Full repair restores worn shield straight back to pristine
+        store.degrade_equipment("shield", 0.78);
+        assert!((store.equipment_durability_01("shield") - 0.22).abs() < 1e-5);
+        let full = store.repair_equipment("shield", 1.0);
+        assert!((full - 1.0).abs() < 1e-6);
+        assert!((store.equipment_durability_01("shield") - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn on_wear_channel_thresholds_and_dispatch() {
+        let mut store = StatusStore::new();
+        let target = TargetRef::ItemInstance("worn_blade".to_string());
+        let metal = PhysicalState::new(20.0, HostArchetype::MetalEquipment, MatterClass::Metal);
+
+        let cases = [
+            ("weapon_strike", HostArchetype::MetalEquipment, 0.015_f32),
+            ("weapon_crit", HostArchetype::MetalEquipment, 0.025_f32),
+            ("tool_mine", HostArchetype::MetalEquipment, 0.020_f32),
+            ("shield_block", HostArchetype::Shield, 0.025_f32),
+            ("shield_parry", HostArchetype::Shield, 0.005_f32),
+            ("shield_guard_break", HostArchetype::Shield, 0.060_f32),
+            ("armor_hit", HostArchetype::MetalEquipment, 0.018_f32),
+            ("garment_weather", HostArchetype::Garment, 0.004_f32),
+            ("acid_corrosion", HostArchetype::MetalEquipment, 0.045_f32),
+            ("unmapped_tag", HostArchetype::Shield, 0.025_f32),
+            ("unmapped_tag", HostArchetype::Garment, 0.006_f32),
+            ("unmapped_tag", HostArchetype::MetalEquipment, 0.015_f32),
+            ("unmapped_tag", HostArchetype::LivingActor, 0.010_f32),
+        ];
+
+        for (tag, arch, expected) in cases {
+            let res = resolve_channel_effect(
+                &metal,
+                target.clone(),
+                arch,
+                InteractionChannel::OnWear,
+                tag,
+                "test:on_wear",
+            );
+            assert!(
+                (res.durability_delta - expected).abs() < 1e-6,
+                "OnWear tag={tag} arch={arch:?} expected={expected} got={}",
+                res.durability_delta
+            );
+            assert!(res.notes.iter().any(|n| n.starts_with("wear:")));
+        }
+
+        // Accumulate acid_corrosion and guard_break events across worn (<0.55), damaged (<0.25), and broken (0.0)
+        let acid = resolve_channel_effect(
+            &metal,
+            target.clone(),
+            HostArchetype::Shield,
+            InteractionChannel::OnWear,
+            "acid_corrosion",
+            "hazard:acid",
+        );
+        let mut dur = 1.0_f32;
+        for _ in 0..11 {
+            dur = store.degrade_equipment("shield", acid.durability_delta);
+        }
+        assert!(dur < 0.55 && dur > 0.25, "expected worn tier, got {dur}");
+
+        for _ in 0..7 {
+            dur = store.degrade_equipment("shield", acid.durability_delta);
+        }
+        assert!(dur < 0.25 && dur > 0.0, "expected damaged tier, got {dur}");
+
+        for _ in 0..6 {
+            dur = store.degrade_equipment("shield", acid.durability_delta);
+        }
+        assert!((dur - 0.0).abs() < 1e-6, "expected broken tier, got {dur}");
+        assert!((store.repair_equipment("shield", 1.0) - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn thermal_ambient_relative_on_tick_thresholds_and_recovery() {
+        let hero = TargetRef::Entity(EntityId(42));
+
+        // Direct OnTick threshold verification for LivingActor
+        let frost_phys = PhysicalState::new(-10.0, HostArchetype::LivingActor, MatterClass::OrganicFlesh);
+        let r_frost = resolve_channel_effect(
+            &frost_phys,
+            hero.clone(),
+            HostArchetype::LivingActor,
+            InteractionChannel::OnTick,
+            "thermal_tick",
+            "env:tick",
+        );
+        assert!(r_frost.proposals.iter().any(|p| p.status_id == "frostbitten"));
+        assert!(!r_frost.proposals.iter().any(|p| p.status_id == "chilled"));
+
+        let chill_phys = PhysicalState::new(2.0, HostArchetype::LivingActor, MatterClass::OrganicFlesh);
+        let r_chill = resolve_channel_effect(
+            &chill_phys,
+            hero.clone(),
+            HostArchetype::LivingActor,
+            InteractionChannel::OnTick,
+            "thermal_tick",
+            "env:tick",
+        );
+        assert!(r_chill.proposals.iter().any(|p| p.status_id == "chilled"));
+        assert!(!r_chill.proposals.iter().any(|p| p.status_id == "frostbitten"));
+
+        let comfort_phys = PhysicalState::new(20.0, HostArchetype::LivingActor, MatterClass::OrganicFlesh);
+        let r_comfort = resolve_channel_effect(
+            &comfort_phys,
+            hero.clone(),
+            HostArchetype::LivingActor,
+            InteractionChannel::OnTick,
+            "thermal_tick",
+            "env:tick",
+        );
+        assert!(r_comfort.proposals.is_empty());
+
+        let hot_phys = PhysicalState::new(50.0, HostArchetype::LivingActor, MatterClass::OrganicFlesh);
+        assert!(!hot_phys.can_ignite(), "50C overheated living actor must not ignite");
+        let r_hot = resolve_channel_effect(
+            &hot_phys,
+            hero.clone(),
+            HostArchetype::LivingActor,
+            InteractionChannel::OnTick,
+            "thermal_tick",
+            "env:tick",
+        );
+        assert!(r_hot.proposals.iter().any(|p| p.status_id == "overheated"));
+        assert!(!r_hot.proposals.iter().any(|p| p.status_id == "burning"));
+
+        // Wet + <= 0C freezes via can_freeze()
+        let mut wet_cold = PhysicalState::new(-1.0, HostArchetype::LivingActor, MatterClass::OrganicFlesh);
+        wet_cold.wetness_01 = 0.5;
+        assert!(wet_cold.can_freeze());
+        let r_freeze = resolve_channel_effect(
+            &wet_cold,
+            hero.clone(),
+            HostArchetype::LivingActor,
+            InteractionChannel::OnTick,
+            "thermal_tick",
+            "env:tick",
+        );
+        assert!(r_freeze.proposals.iter().any(|p| p.status_id == "frozen"));
+
+        // Ambient-relative Newton relaxation recovery through StatusStore::step_physical_states
+        let mut store = StatusStore::new();
+        let mut cold_actor = PhysicalState::new(-12.0, HostArchetype::LivingActor, MatterClass::OrganicFlesh);
+        cold_actor.thermal_rate_per_s = 0.25;
+        assert!((cold_actor.delta_t_c(22.0) - (-34.0)).abs() < 1e-4);
+        store.set_physical_state("entity:42", cold_actor);
+
+        let res_initial = store.step_physical_states(22.0, 0.0);
+        assert!(res_initial
+            .iter()
+            .any(|(k, r)| k == "entity:42" && r.proposals.iter().any(|p| p.status_id == "frostbitten")));
+
+        // Relax toward 22C ambient until body passes into chilled band, then fully recovers
+        let mut saw_chilled = false;
+        for _ in 0..8 {
+            let res = store.step_physical_states(22.0, 1.0);
+            if res
+                .iter()
+                .any(|(k, r)| k == "entity:42" && r.proposals.iter().any(|p| p.status_id == "chilled"))
+            {
+                saw_chilled = true;
+                break;
+            }
+        }
+        assert!(saw_chilled, "warming from -12C in 22C ambient must transition through chilled");
+
+        let res_recovered = store.step_physical_states(22.0, 20.0);
+        assert!(
+            res_recovered.is_empty(),
+            "living actor equilibrated in 22C ambient must emit 0 thermal status proposals"
+        );
+
+        // Overheated recovery in cool ambient
+        let mut hot_actor = PhysicalState::new(56.0, HostArchetype::LivingActor, MatterClass::OrganicFlesh);
+        hot_actor.thermal_rate_per_s = 0.25;
+        assert!((hot_actor.delta_t_c(18.0) - 38.0).abs() < 1e-4);
+        store.set_physical_state("entity:43", hot_actor);
+
+        let res_hot = store.step_physical_states(18.0, 0.0);
+        assert!(res_hot
+            .iter()
+            .any(|(k, r)| k == "entity:43" && r.proposals.iter().any(|p| p.status_id == "overheated")));
+        let res_hot_recovered = store.step_physical_states(18.0, 20.0);
+        assert!(
+            res_hot_recovered.is_empty(),
+            "overheated actor equilibrated in 18C ambient must clear overheated proposal"
+        );
+    }
 }

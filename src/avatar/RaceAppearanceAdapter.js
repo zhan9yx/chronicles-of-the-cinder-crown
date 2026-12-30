@@ -114,6 +114,151 @@ export const NPC_DEMOGRAPHIC_RULES = Object.freeze(npcDemographicRulesData);
 const DEMOGRAPHIC_SEX_SET = new Set(DEMOGRAPHIC_SEX_IDS);
 const AGE_COHORT_SET = new Set(AGE_COHORT_IDS);
 
+export const V7_PURE_HUMAN_RACE_IDS = Object.freeze([
+  ...(npcDemographicRulesData.v7_pure_human_presets?.canonical_human_race_ids || [
+    'human',
+    'c2_rc_race_morningstar_human',
+    'c2_rc_race_steppe_nomad_human',
+  ]),
+]);
+const V7_PURE_HUMAN_RACE_SET = new Set(V7_PURE_HUMAN_RACE_IDS.map((r) => String(r).toLowerCase()));
+export const V7_PRESET_POOL_KEYS = Object.freeze([
+  'hair_presets',
+  'face_presets',
+  'child_garments',
+  'elder_garments',
+  'common_traveler_wearables',
+]);
+const V7_PRESET_KIND_ALIASES = Object.freeze({
+  hair: 'hair_presets',
+  hair_preset: 'hair_presets',
+  hair_presets: 'hair_presets',
+  face: 'face_presets',
+  face_preset: 'face_presets',
+  face_presets: 'face_presets',
+  child: 'child_garments',
+  child_garment: 'child_garments',
+  child_garments: 'child_garments',
+  elder: 'elder_garments',
+  elder_garment: 'elder_garments',
+  elder_garments: 'elder_garments',
+  common: 'common_traveler_wearables',
+  traveler: 'common_traveler_wearables',
+  common_traveler: 'common_traveler_wearables',
+  common_traveler_wearables: 'common_traveler_wearables',
+});
+const V7_PRESET_VALID_SEX_SET = new Set(['male', 'female', 'unisex']);
+const V7_PRESET_ELDER_GARMENT_COHORT_SET = new Set(['middle_aged', 'elder']);
+
+const V7_PURE_HUMAN_PRESETS_SECTION = npcDemographicRulesData.v7_pure_human_presets || {};
+const V7_PRESET_POOLS_MAP = new Map();
+const V7_PRESET_INDEX_MAP = new Map();
+for (const poolKey of V7_PRESET_POOL_KEYS) {
+  const rawList = Array.isArray(V7_PURE_HUMAN_PRESETS_SECTION[poolKey])
+    ? V7_PURE_HUMAN_PRESETS_SECTION[poolKey]
+    : [];
+  const frozenBucket = [];
+  for (const rawItem of rawList) {
+    if (!rawItem || typeof rawItem !== 'object' || !rawItem.id) continue;
+    const cleanEntry = Object.freeze({
+      ...rawItem,
+      allowed_races: Object.freeze([...(rawItem.allowed_races || [])]),
+      allowed_sexes: Object.freeze([...(rawItem.allowed_sexes || [])]),
+      allowed_age_cohorts: Object.freeze([...(rawItem.allowed_age_cohorts || [])]),
+    });
+    frozenBucket.push(cleanEntry);
+    V7_PRESET_INDEX_MAP.set(String(rawItem.id), { poolKey, entry: cleanEntry });
+  }
+  V7_PRESET_POOLS_MAP.set(poolKey, Object.freeze(frozenBucket));
+}
+
+export function isPureHumanRace(raceId) {
+  if (typeof raceId !== 'string') return false;
+  const low = raceId.trim().toLowerCase();
+  return low.length > 0 && V7_PURE_HUMAN_RACE_SET.has(low);
+}
+
+function isPresetSexAllowed(allowedSexes, sex) {
+  const cleanSex = typeof sex === 'string' ? sex.trim().toLowerCase() : '';
+  if (!Array.isArray(allowedSexes) || allowedSexes.length === 0 || !cleanSex) return false;
+  for (const sv of allowedSexes) {
+    if (String(sv).trim().toLowerCase() === cleanSex) return true;
+  }
+  if (allowedSexes.length === 1 && String(allowedSexes[0]).trim().toLowerCase() === 'unisex') {
+    return V7_PRESET_VALID_SEX_SET.has(cleanSex);
+  }
+  return false;
+}
+
+function isV7PresetEntryAllowed(entry, poolKey, raceId, sex, ageCohort) {
+  if (!entry || !isPureHumanRace(raceId)) return false;
+  const allowedRaces = Array.isArray(entry.allowed_races) ? entry.allowed_races : [];
+  if (allowedRaces.length !== 1 || String(allowedRaces[0]).trim().toLowerCase() !== 'human') {
+    return false;
+  }
+  const cleanSex = typeof sex === 'string' ? sex.trim().toLowerCase() : '';
+  const cleanCohort = typeof ageCohort === 'string' ? ageCohort.trim().toLowerCase() : '';
+  if (!cleanCohort || !isPresetSexAllowed(entry.allowed_sexes, cleanSex)) return false;
+  const allowedCohorts = Array.isArray(entry.allowed_age_cohorts) ? entry.allowed_age_cohorts : [];
+  if (!allowedCohorts.some((c) => String(c).trim().toLowerCase() === cleanCohort)) return false;
+  if (String(entry.slot || '').trim().toLowerCase() === 'facial_hair' && (cleanCohort === 'child' || cleanSex === 'female')) {
+    return false;
+  }
+  if (poolKey === 'child_garments' && cleanCohort !== 'child') return false;
+  if (poolKey === 'elder_garments' && !V7_PRESET_ELDER_GARMENT_COHORT_SET.has(cleanCohort)) return false;
+  return true;
+}
+
+export function getV7PureHumanPresetCounts() {
+  const counts = {};
+  let total = 0;
+  for (const poolKey of V7_PRESET_POOL_KEYS) {
+    const len = (V7_PRESET_POOLS_MAP.get(poolKey) || []).length;
+    counts[poolKey] = len;
+    total += len;
+  }
+  counts.total = total;
+  return Object.freeze(counts);
+}
+
+export function getV7PureHumanPresetEntry(itemId) {
+  if (typeof itemId !== 'string') return null;
+  const hit = V7_PRESET_INDEX_MAP.get(itemId.trim());
+  return hit ? hit.entry : null;
+}
+
+export function isV7PresetAllowed(itemId, raceId, sex, ageCohort) {
+  if (!isPureHumanRace(raceId) || typeof itemId !== 'string') return false;
+  const hit = V7_PRESET_INDEX_MAP.get(itemId.trim());
+  if (!hit) return false;
+  return isV7PresetEntryAllowed(hit.entry, hit.poolKey, raceId, sex, ageCohort);
+}
+
+export function getV7PureHumanPresetsFor(raceId, sex, ageCohort, kind = '') {
+  if (!isPureHumanRace(raceId)) return Object.freeze([]);
+  const cleanKind = typeof kind === 'string' ? kind.trim().toLowerCase() : '';
+  let targetPools = V7_PRESET_POOL_KEYS;
+  let slotFilter = '';
+  if (cleanKind && cleanKind !== 'all') {
+    if (Object.prototype.hasOwnProperty.call(V7_PRESET_KIND_ALIASES, cleanKind)) {
+      targetPools = [V7_PRESET_KIND_ALIASES[cleanKind]];
+    } else {
+      slotFilter = cleanKind;
+    }
+  }
+  const out = [];
+  for (const poolKey of targetPools) {
+    const bucket = V7_PRESET_POOLS_MAP.get(poolKey) || [];
+    for (const entry of bucket) {
+      if (slotFilter && String(entry.slot || '').trim().toLowerCase() !== slotFilter) continue;
+      if (isV7PresetEntryAllowed(entry, poolKey, raceId, sex, ageCohort)) {
+        out.push(entry);
+      }
+    }
+  }
+  return Object.freeze(out);
+}
+
 export function resolveSettlementArchetype(rawName) {
   const archetypes = npcDemographicRulesData.settlement_archetypes || {};
   const defaultArch = npcDemographicRulesData.defaultSettlementArchetype || 'capital';
@@ -2262,6 +2407,8 @@ export default Object.freeze({
   NPC_DEMOGRAPHIC_RULES,
   DEMOGRAPHIC_SEX_IDS,
   AGE_COHORT_IDS,
+  V7_PURE_HUMAN_RACE_IDS,
+  V7_PRESET_POOL_KEYS,
   SETTLEMENT_ARCHETYPE_IDS,
   DEFAULT_FACE_STYLE,
   FACE_STYLE_IDS,
@@ -2278,6 +2425,11 @@ export default Object.freeze({
   getDemographicCohortRule,
   getDemographicSexRule,
   validateNpcDemographicsSpec,
+  isPureHumanRace,
+  getV7PureHumanPresetCounts,
+  getV7PureHumanPresetEntry,
+  isV7PresetAllowed,
+  getV7PureHumanPresetsFor,
   getRaceAppearanceProfile,
   getHeroAppearanceProfile,
   getSpeciesSculptSplitSpec,

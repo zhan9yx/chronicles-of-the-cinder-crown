@@ -3881,6 +3881,41 @@ impl SeedSession {
                     vec!["equipment_degraded".to_string()],
                 ))
             }
+            "repair_equipment" => {
+                let slot_key = cmd
+                    .body
+                    .get("slot_key")
+                    .or_else(|| cmd.body.get("slot"))
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.trim().is_empty())
+                    .ok_or_else(|| {
+                        Reject::new(
+                            RejectCode::InvalidSchema,
+                            "body.slot_key",
+                            self.revision,
+                            false,
+                        )
+                    })?;
+                let restore_delta = cmd
+                    .body
+                    .get("restore_delta")
+                    .and_then(Value::as_f64)
+                    .filter(|v| v.is_finite() && *v >= 0.0)
+                    .unwrap_or(1.0);
+                let norm_slot = slot_key.trim().to_ascii_lowercase();
+                Ok((
+                    vec![TxOp {
+                        slice: "status".to_string(),
+                        kind: "repair_equipment".to_string(),
+                        payload: json!({
+                            "slot_key": norm_slot,
+                            "restore_delta": restore_delta,
+                        }),
+                    }],
+                    vec![format!("status:equipment:{norm_slot}")],
+                    vec!["equipment_repaired".to_string()],
+                ))
+            }
             "apply_status" | "trigger_buff" => {
                 let entity_id = cmd
                     .body
@@ -4517,6 +4552,32 @@ impl SeedSession {
                     .map(|v| v as f32)
                     .unwrap_or(0.015);
                 let remaining = self.status_store.degrade_equipment(slot_key, wear_delta);
+                let val = json!({
+                    "slot_key": slot_key,
+                    "durability_01": remaining,
+                    "wear_01": 1.0 - remaining,
+                });
+                let patch = DeltaPatch {
+                    domain: "status".to_string(),
+                    key: format!("equipment:{slot_key}"),
+                    value_json: val.to_string(),
+                    audience: Audience::Public,
+                };
+                Ok((val, Some(patch)))
+            }
+            ("status", "repair_equipment") => {
+                let slot_key = op
+                    .payload
+                    .get("slot_key")
+                    .and_then(Value::as_str)
+                    .unwrap_or("weapon");
+                let restore_delta = op
+                    .payload
+                    .get("restore_delta")
+                    .and_then(Value::as_f64)
+                    .map(|v| v as f32)
+                    .unwrap_or(1.0);
+                let remaining = self.status_store.repair_equipment(slot_key, restore_delta);
                 let val = json!({
                     "slot_key": slot_key,
                     "durability_01": remaining,
@@ -9318,5 +9379,51 @@ mod combat_feel_and_spell_tests {
                 json!("spell_sigil")
             );
         }
+    }
+
+    #[test]
+    fn session_degrade_and_repair_equipment_roundtrip() {
+        let mut session = SeedSession::new_from_seed(91_500);
+        session.bootstrap_playable_world(None);
+
+        let deg = dispatch_ok(
+            &mut session,
+            "deg_weapon_1",
+            json!({
+                "cmd": "degrade_equipment",
+                "slot_key": "Weapon",
+                "wear_delta": 0.65
+            }),
+        );
+        assert_eq!(deg["ok"], Value::Bool(true));
+        let after_deg = deg["result"]["durability_01"].as_f64().unwrap();
+        assert!((after_deg - 0.35).abs() < 1e-5, "after_deg={after_deg}");
+
+        let rep_part = dispatch_ok(
+            &mut session,
+            "rep_weapon_1",
+            json!({
+                "cmd": "repair_equipment",
+                "slot_key": "Weapon",
+                "restore_delta": 0.40
+            }),
+        );
+        assert_eq!(rep_part["ok"], Value::Bool(true));
+        let after_part = rep_part["result"]["durability_01"].as_f64().unwrap();
+        assert!((after_part - 0.75).abs() < 1e-5, "after_part={after_part}");
+        assert!((rep_part["result"]["wear_01"].as_f64().unwrap() - 0.25).abs() < 1e-5);
+
+        let rep_full = dispatch_ok(
+            &mut session,
+            "rep_weapon_2",
+            json!({
+                "cmd": "repair_equipment",
+                "slot": "weapon",
+                "restore_delta": 1.0
+            }),
+        );
+        assert_eq!(rep_full["ok"], Value::Bool(true));
+        assert!((rep_full["result"]["durability_01"].as_f64().unwrap() - 1.0).abs() < 1e-5);
+        assert!((rep_full["result"]["wear_01"].as_f64().unwrap() - 0.0).abs() < 1e-5);
     }
 }

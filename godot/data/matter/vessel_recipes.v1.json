@@ -964,6 +964,626 @@
       "heap_bump_m": 0,
       "macro_buoyant_capable": false,
       "garnishes": []
+    },
+    "alpine_hot_spiced_cider": {
+      "id": "alpine_hot_spiced_cider",
+      "domain": "beverages_and_food",
+      "matter_id": "spiced_tea",
+      "surface_layer": "cream_swirl",
+      "surface_layer_strength": 0.34,
+      "default_fill_ratio": 0.84,
+      "temp_override_c": 74,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "spiced_apple_slice",
+          "mount_mode": "buoyant_surface",
+          "count": 2,
+          "item_density_kg_m3": 680,
+          "shape": "citrus_disc",
+          "size_m": [
+            0.04,
+            0.007,
+            0.04
+          ],
+          "albedo_rgb": [
+            0.84,
+            0.42,
+            0.16
+          ],
+          "roughness": 0.38,
+          "metallic": 0,
+          "emission_rgb": [
+            0,
+            0,
+            0
+          ],
+          "emission_energy": 0,
+          "radial_spread_frac": 0.36
+        },
+        {
+          "id": "clove_cinnamon_sprig",
+          "mount_mode": "rim_clip",
+          "count": 1,
+          "item_density_kg_m3": 540,
+          "shape": "leaf_sprig",
+          "size_m": [
+            0.022,
+            0.045,
+            0.014
+          ],
+          "albedo_rgb": [
+            0.46,
+            0.24,
+            0.12
+          ],
+          "roughness": 0.72,
+          "metallic": 0,
+          "emission_rgb": [
+            0,
+            0,
+            0
+          ],
+          "emission_energy": 0,
+          "rim_angle_deg": 42,
+          "rim_inset_frac": 0.92,
+          "rim_vertical_offset_m": 0
+        }
+      ]
+    },
+    "mistfen_bog_herbal_infusion": {
+      "id": "mistfen_bog_herbal_infusion",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "hydroponic_water",
+      "surface_layer": "oil_sheen",
+      "surface_layer_strength": 0.42,
+      "default_fill_ratio": 0.78,
+      "temp_override_c": 68,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "bog_myrtle_sprig",
+          "mount_mode": "buoyant_surface",
+          "count": 2,
+          "item_density_kg_m3": 490,
+          "shape": "leaf_sprig",
+          "size_m": [
+            0.028,
+            0.008,
+            0.018
+          ],
+          "albedo_rgb": [
+            0.22,
+            0.46,
+            0.32
+          ],
+          "roughness": 0.66,
+          "metallic": 0,
+          "emission_rgb": [
+            0,
+            0,
+            0
+          ],
+          "emission_energy": 0,
+          "radial_spread_frac": 0.38
+        }
+      ]
+    },
+    "amber_canyon_spring_water": {
+      "id": "amber_canyon_spring_water",
+      "domain": "civic_and_environmental_water",
+      "matter_id": "clear_water",
+      "surface_layer": "frost_rim",
+      "surface_layer_strength": 0.38,
+      "default_fill_ratio": 0.86,
+      "temp_override_c": 8,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "canyon_lime_disc",
+          "mount_mode": "buoyant_surface",
+          "count": 1,
+          "item_density_kg_m3": 640,
+          "shape": "citrus_disc",
+          "size_m": [
+            0.036,
+            0.007,
+            0.036
+          ],
+          "albedo_rgb": [
+            0.68,
+            0.84,
+            0.28
+          ],
+          "roughness": 0.32,
+          "metallic": 0,
+          "emission_rgb": [
+            0,
+            0,
+            0
+          ],
+          "emission_energy": 0,
+          "radial_spread_frac": 0.28
+        }
+      ]
+    },
+    "volcanic_cinder_mineral_broth": {
+      "id": "volcanic_cinder_mineral_broth",
+      "domain": "beverages_and_food",
+      "matter_id": "clear_broth",
+      "surface_layer": "oil_sheen",
+      "surface_layer_strength": 0.56,
+      "default_fill_ratio": 0.8,
+      "temp_override_c": 88,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "charred_pepper_chunk",
+          "mount_mode": "buoyant_surface",
+          "count": 3,
+          "item_density_kg_m3": 820,
+          "shape": "chunk",
+          "size_m": [
+            0.022,
+            0.016,
+            0.02
+          ],
+          "albedo_rgb": [
+            0.66,
+            0.16,
+            0.09
+          ],
+          "roughness": 0.46,
+          "metallic": 0,
+          "emission_rgb": [
+            0,
+            0,
+            0
+          ],
+          "emission_energy": 0,
+          "radial_spread_frac": 0.46
+        },
+        {
+          "id": "cinder_salt_pearl",
+          "mount_mode": "submerged_bed",
+          "count": 4,
+          "item_density_kg_m3": 1950,
+          "shape": "spore_orb",
+          "size_m": [
+            0.012,
+            0.012,
+            0.012
+          ],
+          "albedo_rgb": [
+            0.88,
+            0.54,
+            0.34
+          ],
+          "roughness": 0.32,
+          "metallic": 0,
+          "emission_rgb": [
+            0.85,
+            0.28,
+            0.08
+          ],
+          "emission_energy": 0.4,
+          "radial_spread_frac": 0.44
+        }
+      ]
+    },
+    "frosty_meltwater_flask": {
+      "id": "frosty_meltwater_flask",
+      "domain": "civic_and_environmental_water",
+      "matter_id": "clear_water",
+      "surface_layer": "frost_rim",
+      "surface_layer_strength": 0.72,
+      "default_fill_ratio": 0.84,
+      "temp_override_c": 2,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "glowing_cavern_spore_tonic": {
+      "id": "glowing_cavern_spore_tonic",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "mana_draught",
+      "surface_layer": "frost_rim",
+      "surface_layer_strength": 0.52,
+      "default_fill_ratio": 0.78,
+      "temp_override_c": 11,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "cavern_cap_spore",
+          "mount_mode": "buoyant_surface",
+          "count": 5,
+          "item_density_kg_m3": 740,
+          "shape": "spore_orb",
+          "size_m": [
+            0.01,
+            0.01,
+            0.01
+          ],
+          "albedo_rgb": [
+            0.54,
+            0.92,
+            0.96
+          ],
+          "roughness": 0.24,
+          "metallic": 0,
+          "emission_rgb": [
+            0.22,
+            0.76,
+            1.0
+          ],
+          "emission_energy": 1.85,
+          "radial_spread_frac": 0.48
+        }
+      ]
+    },
+    "lantern_oil_refill": {
+      "id": "lantern_oil_refill",
+      "domain": "lighting_and_fuel",
+      "matter_id": "lamp_oil",
+      "surface_layer": "oil_sheen",
+      "surface_layer_strength": 0.82,
+      "default_fill_ratio": 0.88,
+      "temp_override_c": 22,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "pine_pitch_tar_pot": {
+      "id": "pine_pitch_tar_pot",
+      "domain": "cooking_and_forge",
+      "matter_id": "squid_ink",
+      "surface_layer": "oil_sheen",
+      "surface_layer_strength": 0.76,
+      "default_fill_ratio": 0.74,
+      "temp_override_c": 92,
+      "heap_bump_m": 0.01,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "honeyed_oat_gruel": {
+      "id": "honeyed_oat_gruel",
+      "domain": "beverages_and_food",
+      "matter_id": "thick_stew",
+      "surface_layer": "cream_swirl",
+      "surface_layer_strength": 0.62,
+      "default_fill_ratio": 0.8,
+      "temp_override_c": 72,
+      "heap_bump_m": 0.01,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "toasted_oat_tuft",
+          "mount_mode": "buoyant_surface",
+          "count": 4,
+          "item_density_kg_m3": 760,
+          "shape": "grain_tuft",
+          "size_m": [
+            0.022,
+            0.01,
+            0.014
+          ],
+          "albedo_rgb": [
+            0.88,
+            0.68,
+            0.34
+          ],
+          "roughness": 0.68,
+          "metallic": 0,
+          "emission_rgb": [
+            0,
+            0,
+            0
+          ],
+          "emission_energy": 0,
+          "radial_spread_frac": 0.44
+        }
+      ]
+    },
+    "salt_brine_cure_cask": {
+      "id": "salt_brine_cure_cask",
+      "domain": "beverages_and_food",
+      "matter_id": "brine",
+      "surface_layer": "frost_rim",
+      "surface_layer_strength": 0.64,
+      "default_fill_ratio": 0.84,
+      "temp_override_c": 9,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": true,
+      "garnishes": [
+        {
+          "id": "cure_dill_tuft",
+          "mount_mode": "buoyant_surface",
+          "count": 3,
+          "item_density_kg_m3": 510,
+          "shape": "herb_tuft",
+          "size_m": [
+            0.032,
+            0.018,
+            0.024
+          ],
+          "albedo_rgb": [
+            0.28,
+            0.56,
+            0.24
+          ],
+          "roughness": 0.68,
+          "metallic": 0,
+          "emission_rgb": [
+            0,
+            0,
+            0
+          ],
+          "emission_energy": 0,
+          "radial_spread_frac": 0.48
+        }
+      ]
+    },
+    "cold_brew_willow_bark_tea": {
+      "id": "cold_brew_willow_bark_tea",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "spiced_tea",
+      "surface_layer": "frost_rim",
+      "surface_layer_strength": 0.46,
+      "default_fill_ratio": 0.8,
+      "temp_override_c": 7,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "willow_leaf_sprig",
+          "mount_mode": "buoyant_surface",
+          "count": 2,
+          "item_density_kg_m3": 470,
+          "shape": "leaf_sprig",
+          "size_m": [
+            0.03,
+            0.006,
+            0.014
+          ],
+          "albedo_rgb": [
+            0.34,
+            0.56,
+            0.3
+          ],
+          "roughness": 0.62,
+          "metallic": 0,
+          "emission_rgb": [
+            0,
+            0,
+            0
+          ],
+          "emission_energy": 0,
+          "radial_spread_frac": 0.36
+        }
+      ]
+    },
+    "harbor_fisherman_chowder": {
+      "id": "harbor_fisherman_chowder",
+      "domain": "beverages_and_food",
+      "matter_id": "milk",
+      "surface_layer": "cream_swirl",
+      "surface_layer_strength": 0.66,
+      "default_fill_ratio": 0.8,
+      "temp_override_c": 80,
+      "heap_bump_m": 0.006,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "whitefish_chunk",
+          "mount_mode": "buoyant_surface",
+          "count": 3,
+          "item_density_kg_m3": 920,
+          "shape": "chunk",
+          "size_m": [
+            0.028,
+            0.018,
+            0.024
+          ],
+          "albedo_rgb": [
+            0.92,
+            0.88,
+            0.8
+          ],
+          "roughness": 0.48,
+          "metallic": 0,
+          "emission_rgb": [
+            0,
+            0,
+            0
+          ],
+          "emission_energy": 0,
+          "radial_spread_frac": 0.46
+        },
+        {
+          "id": "sea_fennel_sprig",
+          "mount_mode": "buoyant_surface",
+          "count": 2,
+          "item_density_kg_m3": 440,
+          "shape": "leaf_sprig",
+          "size_m": [
+            0.024,
+            0.007,
+            0.016
+          ],
+          "albedo_rgb": [
+            0.22,
+            0.52,
+            0.34
+          ],
+          "roughness": 0.64,
+          "metallic": 0,
+          "emission_rgb": [
+            0,
+            0,
+            0
+          ],
+          "emission_energy": 0,
+          "radial_spread_frac": 0.34
+        }
+      ]
+    },
+    "sunbaked_clay_water_amphora": {
+      "id": "sunbaked_clay_water_amphora",
+      "domain": "civic_and_environmental_water",
+      "matter_id": "clear_water",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.82,
+      "temp_override_c": 13,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "forge_quench_oil_trough": {
+      "id": "forge_quench_oil_trough",
+      "domain": "cooking_and_forge",
+      "matter_id": "cooking_oil",
+      "surface_layer": "oil_sheen",
+      "surface_layer_strength": 0.78,
+      "default_fill_ratio": 0.78,
+      "temp_override_c": 48,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": true,
+      "garnishes": []
+    },
+    "frostmoss_poultice_jar": {
+      "id": "frostmoss_poultice_jar",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "mossy_mulch",
+      "surface_layer": "frost_rim",
+      "surface_layer_strength": 0.58,
+      "default_fill_ratio": 0.76,
+      "temp_override_c": 5,
+      "heap_bump_m": 0.015,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "frostmoss_tuft",
+          "mount_mode": "heap_top",
+          "count": 3,
+          "item_density_kg_m3": 580,
+          "shape": "herb_tuft",
+          "size_m": [
+            0.028,
+            0.016,
+            0.024
+          ],
+          "albedo_rgb": [
+            0.46,
+            0.72,
+            0.62
+          ],
+          "roughness": 0.74,
+          "metallic": 0,
+          "emission_rgb": [
+            0,
+            0,
+            0
+          ],
+          "emission_energy": 0,
+          "radial_spread_frac": 0.42
+        }
+      ]
+    },
+    "smoked_honey_mead_flagon": {
+      "id": "smoked_honey_mead_flagon",
+      "domain": "beverages_and_food",
+      "matter_id": "honey",
+      "surface_layer": "ale_froth",
+      "surface_layer_strength": 0.64,
+      "default_fill_ratio": 0.82,
+      "temp_override_c": 16,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "charcoal_water_filter_basin": {
+      "id": "charcoal_water_filter_basin",
+      "domain": "civic_and_environmental_water",
+      "matter_id": "murky_water",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.8,
+      "temp_override_c": 12,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": true,
+      "garnishes": [
+        {
+          "id": "filter_charcoal_bed",
+          "mount_mode": "submerged_bed",
+          "count": 6,
+          "item_density_kg_m3": 1480,
+          "shape": "chunk",
+          "size_m": [
+            0.044,
+            0.024,
+            0.038
+          ],
+          "albedo_rgb": [
+            0.14,
+            0.14,
+            0.15
+          ],
+          "roughness": 0.86,
+          "metallic": 0.04,
+          "emission_rgb": [
+            0,
+            0,
+            0
+          ],
+          "emission_energy": 0,
+          "radial_spread_frac": 0.58
+        }
+      ]
+    },
+    "ember_brazier_coal_scuttle": {
+      "id": "ember_brazier_coal_scuttle",
+      "domain": "granular_and_bulk_storage",
+      "matter_id": "coal_heap",
+      "surface_layer": "slag_crust",
+      "surface_layer_strength": 0.68,
+      "default_fill_ratio": 0.82,
+      "temp_override_c": 420,
+      "heap_bump_m": 0.06,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "glowing_coal_nugget",
+          "mount_mode": "heap_top",
+          "count": 5,
+          "item_density_kg_m3": 840,
+          "shape": "chunk",
+          "size_m": [
+            0.038,
+            0.026,
+            0.034
+          ],
+          "albedo_rgb": [
+            0.18,
+            0.14,
+            0.13
+          ],
+          "roughness": 0.82,
+          "metallic": 0.06,
+          "emission_rgb": [
+            1.0,
+            0.34,
+            0.06
+          ],
+          "emission_energy": 2.2,
+          "radial_spread_frac": 0.52
+        }
+      ]
     }
   }
 }

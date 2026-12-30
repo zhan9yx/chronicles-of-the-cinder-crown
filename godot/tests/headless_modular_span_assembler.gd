@@ -294,6 +294,75 @@ func _phase_build_all() -> void:
 	_mount_span("hydrator_string_id", r_hyd)
 	stub.clear_cache()
 
+	# 11. SSOT modular_snap_kits.v1.json loader, resolver, planners, and slim stone pier routing
+	var kits_doc: Dictionary = Assembler.load_modular_snap_kits()
+	_expect(not kits_doc.is_empty(), "Loaded res://data/worldgen/modular_snap_kits.v1.json")
+	var kits_list: Array = kits_doc.get("kits", []) as Array if (kits_doc.get("kits", null) is Array) else []
+	_expect(kits_list.size() == 60, "modular_snap_kits.v1.json exposes 60 culture/profile kits", "got %d" % kits_list.size())
+
+	var iv_kit: Dictionary = Assembler.resolve_culture_kit("bridge", "copperanvil", "brg_road_6m")
+	_expect(str(iv_kit.get("culture_id", "")) == "ironvein", "resolve_culture_kit maps copperanvil alias -> ironvein")
+	_expect(str(iv_kit.get("catalogPierId", "")) == "bld_univ_slim_stone_bridge_pier", "ironvein bridge kit routes to bld_univ_slim_stone_bridge_pier")
+	_expect(str(iv_kit.get("catalogFallbackPierId", "")) == "sw_conn_arcade_corner_pier_chamfer", "ironvein bridge kit falls back to sw_conn_arcade_corner_pier_chamfer")
+
+	var iv_brg_plan: Dictionary = Assembler.plan_modular_bridge_chain(20.0, "ironvein", "brg_road_6m")
+	_expect(bool(iv_brg_plan.get("ok", false)), "plan_modular_bridge_chain ironvein 20m ok", str(iv_brg_plan.get("errors", [])))
+	_expect(str(iv_brg_plan.get("pier_support_id", "")) == "bld_univ_slim_stone_bridge_pier", "plan_modular_bridge_chain routes pier_support_id to slim stone pier")
+	_expect(str(iv_brg_plan.get("fallback_pier_support_id", "")) == "sw_conn_arcade_corner_pier_chamfer", "plan_modular_bridge_chain sets chamfer fallback")
+	_expect(float(iv_brg_plan.get("max_joint_gap_m", 99.0)) <= 0.002, "plan_modular_bridge_chain joint gap <= 0.002m")
+	_expect(float(iv_brg_plan.get("max_seam_step_m", 99.0)) <= 0.001, "plan_modular_bridge_chain seam step <= 0.001m")
+
+	var arc_plan: Dictionary = Assembler.plan_modular_corridor_or_wall_chain(
+		"arcade",
+		"frostgate",
+		[Vector3(0.0, 0.25, 0.0), Vector3(12.0, 0.25, 0.0), Vector3(12.0, 0.25, 12.0)],
+		{"profile_id": "arc_street_4m"}
+	)
+	_expect(bool(arc_plan.get("ok", false)) and int(arc_plan.get("corner_count", 0)) == 1, "plan_modular_corridor_or_wall_chain arcade 90-deg ok")
+	_expect(float(arc_plan.get("max_joint_gap_m", 99.0)) <= 0.002, "arcade chain joint gap <= 0.002m")
+
+	var wal_plan: Dictionary = Assembler.plan_modular_corridor_or_wall_chain(
+		"wall_aqueduct",
+		"dawncrest",
+		[Vector3(0.0, 4.0, 0.0), Vector3(24.0, 4.0, 0.0), Vector3(24.0, 4.0, 12.0)],
+		{"profile_id": "wal_town_6m"}
+	)
+	_expect(bool(wal_plan.get("ok", false)) and int(wal_plan.get("corner_count", 0)) == 1, "plan_modular_corridor_or_wall_chain wall 90-deg ok")
+	_expect(float(wal_plan.get("max_joint_gap_m", 99.0)) <= 0.002, "wall chain joint gap <= 0.002m")
+
+	var fnc_plan: Dictionary = Assembler.plan_modular_corridor_or_wall_chain(
+		"rural_barrier",
+		"whitebirch",
+		[Vector3(0.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0)],
+		{"profile_id": "fnc_rural_4m", "include_gate": true}
+	)
+	_expect(bool(fnc_plan.get("ok", false)) and int(fnc_plan.get("hollow_clearance_count", 0)) >= 1, "rural barrier chain includes hollow gate_opening_2m")
+
+	var str_plan: Dictionary = Assembler.plan_modular_corridor_or_wall_chain(
+		"stair_terrace",
+		"greyharbor",
+		[Vector3(0.0, 0.0, 0.0), Vector3(14.0, 3.75, 0.0)],
+		{"profile_id": "str_civic_4m"}
+	)
+	_expect(bool(str_plan.get("ok", false)) and float(str_plan.get("max_joint_gap_m", 99.0)) <= 0.002, "stair_terrace civic 4m plan ok")
+
+	var loaded_arc_kit: Dictionary = Assembler.resolve_culture_kit("arcade", "frostgate", "arc_street_4m")
+	var r_ssot_arc: Dictionary = Assembler.assemble_span(
+		loaded_arc_kit,
+		PackedVector3Array([Vector3(0.0, 0.25, 620.0), Vector3(16.0, 0.25, 620.0), Vector3(16.0, 0.25, 636.0)]),
+		Callable(self, "_rolling_meadow_y"),
+		{"name": "SsotFrostgateArcade"}
+	)
+	_mount_span("ssot_frostgate_arcade", r_ssot_arc)
+
+	var r_ssot_brg: Dictionary = Assembler.assemble_span(
+		iv_kit,
+		PackedVector3Array([Vector3(0.0, 2.5, 680.0), Vector3(20.0, 2.5, 680.0)]),
+		Callable(self, "_shallow_stream_y"),
+		{"name": "SsotIronveinBridge6m"}
+	)
+	_mount_span("ssot_ironvein_bridge", r_ssot_brg)
+
 
 func _mount_span(key: String, res: Dictionary) -> void:
 	_expect(bool(res.get("ok", false)), "assemble_span '%s' succeeded" % key, str((res.get("diagnostics", {}) as Dictionary).get("errors", [])))
@@ -571,6 +640,9 @@ func _phase_teardown_and_cycle_leak_test() -> void:
 	if _hydrator != null:
 		_hydrator.clear_cache()
 		_hydrator = null
+
+	Assembler.release_modular_snap_kits()
+	Assembler.release_span_catalog()
 
 	if _stage != null and is_instance_valid(_stage):
 		_stage.get_parent().remove_child(_stage)

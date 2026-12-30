@@ -3,8 +3,17 @@
   "version": "1.0.0",
   "ownerWp": "WP-NPC-DEMOGRAPHICS",
   "description": "Authoritative SSOT multi-dimensional sex x age x race demographic ratio, cross-dimension compatibility, scaling, and future overlay hook rules for deterministic NPC generation across Godot and Web runtimes.",
-  "sexOrder": ["male", "female"],
-  "ageCohortOrder": ["child", "young_adult", "adult", "middle_aged", "elder"],
+  "sexOrder": [
+    "male",
+    "female"
+  ],
+  "ageCohortOrder": [
+    "child",
+    "young_adult",
+    "adult",
+    "middle_aged",
+    "elder"
+  ],
   "defaultSettlementArchetype": "capital",
   "settlement_archetype_aliases": {
     "city": "capital",
@@ -26,11 +35,11 @@
         "young_adult": 0.24,
         "adult": 0.44,
         "middle_aged": 0.16,
-        "elder": 0.10
+        "elder": 0.1
       },
       "sex_ratios": {
-        "male": 0.50,
-        "female": 0.50
+        "male": 0.5,
+        "female": 0.5
       },
       "diaspora_permille": 60,
       "culture_share_permille": {
@@ -65,15 +74,15 @@
     "village": {
       "label": "Heartland Village",
       "age_cohort_ratios": {
-        "child": 0.10,
-        "young_adult": 0.20,
-        "adult": 0.40,
+        "child": 0.1,
+        "young_adult": 0.2,
+        "adult": 0.4,
         "middle_aged": 0.16,
         "elder": 0.14
       },
       "sex_ratios": {
-        "male": 0.50,
-        "female": 0.50
+        "male": 0.5,
+        "female": 0.5
       },
       "diaspora_permille": 45,
       "culture_share_permille": {
@@ -110,13 +119,13 @@
       "age_cohort_ratios": {
         "child": 0.02,
         "young_adult": 0.28,
-        "adult": 0.50,
+        "adult": 0.5,
         "middle_aged": 0.15,
         "elder": 0.05
       },
       "sex_ratios": {
-        "male": 0.50,
-        "female": 0.50
+        "male": 0.5,
+        "female": 0.5
       },
       "diaspora_permille": 60,
       "culture_share_permille": {
@@ -165,7 +174,9 @@
   "sex_rules": {
     "male": {
       "beard_allowed": true,
-      "beard_allowed_parent_races": ["*"],
+      "beard_allowed_parent_races": [
+        "*"
+      ],
       "dwarven_beard_probability": 0.86,
       "elven_beard_probability": 0.05,
       "hairstyle_preference": "male",
@@ -239,7 +250,9 @@
     },
     "female": {
       "beard_allowed": false,
-      "beard_allowed_parent_races": ["dwarf"],
+      "beard_allowed_parent_races": [
+        "dwarf"
+      ],
       "dwarven_beard_probability": 0.14,
       "hairstyle_preference": "female",
       "blocked_hairstyle_ids": [
@@ -310,16 +323,24 @@
   "age_cohorts": {
     "child": {
       "label": "Child",
-      "height_scale_range": [0.62, 0.76],
-      "height_permille_range": [620, 760],
+      "height_scale_range": [
+        0.62,
+        0.76
+      ],
+      "height_permille_range": [
+        620,
+        760
+      ],
       "head_scale_mul": 1.12,
-      "posture_stoop_deg": 0.0,
+      "posture_stoop_deg": 0,
       "beard_allowed": false,
-      "beard_probability": 0.0,
+      "beard_probability": 0,
       "allowed_beard_ids": [],
-      "allowed_option3_beard_ids": ["none"],
-      "silver_hair_probability": 0.0,
-      "salt_and_pepper_probability": 0.0,
+      "allowed_option3_beard_ids": [
+        "none"
+      ],
+      "silver_hair_probability": 0,
+      "salt_and_pepper_probability": 0,
       "blocked_hairstyle_ids": [
         "elder_receding_15",
         "shaved_close_07",
@@ -591,14 +612,26 @@
         "female": "bob_cut"
       },
       "fallback_hair_palette_id": "hair_chestnut_warm",
-      "fallback_option3_hair_color_id": "chestnut_warm"
+      "fallback_option3_hair_color_id": "chestnut_warm",
+      "v7_pure_human_preset_pools": [
+        "hair_presets",
+        "face_presets",
+        "child_garments",
+        "common_traveler_wearables"
+      ]
     },
     "young_adult": {
       "label": "Young Adult",
-      "height_scale_range": [0.94, 1.03],
-      "height_permille_range": [940, 1030],
-      "head_scale_mul": 1.00,
-      "posture_stoop_deg": 0.0,
+      "height_scale_range": [
+        0.94,
+        1.03
+      ],
+      "height_permille_range": [
+        940,
+        1030
+      ],
+      "head_scale_mul": 1,
+      "posture_stoop_deg": 0,
       "beard_allowed": true,
       "beard_probability": 0.24,
       "allowed_beard_ids": [
@@ -670,14 +703,25 @@
       "fallback_option3_hairstyle_by_sex": {
         "male": "side_swept",
         "female": "high_ponytail"
-      }
+      },
+      "v7_pure_human_preset_pools": [
+        "hair_presets",
+        "face_presets",
+        "common_traveler_wearables"
+      ]
     },
     "adult": {
       "label": "Adult",
-      "height_scale_range": [0.96, 1.06],
-      "height_permille_range": [960, 1060],
-      "head_scale_mul": 1.00,
-      "posture_stoop_deg": 0.0,
+      "height_scale_range": [
+        0.96,
+        1.06
+      ],
+      "height_permille_range": [
+        960,
+        1060
+      ],
+      "head_scale_mul": 1,
+      "posture_stoop_deg": 0,
       "beard_allowed": true,
       "beard_probability": 0.48,
       "allowed_beard_ids": [],
@@ -703,13 +747,24 @@
       "fallback_option3_hairstyle_by_sex": {
         "male": "short_crop",
         "female": "wavy_shoulder"
-      }
+      },
+      "v7_pure_human_preset_pools": [
+        "hair_presets",
+        "face_presets",
+        "common_traveler_wearables"
+      ]
     },
     "middle_aged": {
       "label": "Middle-Aged",
-      "height_scale_range": [0.95, 1.05],
-      "height_permille_range": [950, 1050],
-      "head_scale_mul": 1.00,
+      "height_scale_range": [
+        0.95,
+        1.05
+      ],
+      "height_permille_range": [
+        950,
+        1050
+      ],
+      "head_scale_mul": 1,
       "posture_stoop_deg": 1.5,
       "beard_allowed": true,
       "beard_probability": 0.62,
@@ -738,7 +793,7 @@
         "dwarven_twin_braid",
         "trimmed_goatee"
       ],
-      "silver_hair_probability": 0.10,
+      "silver_hair_probability": 0.1,
       "salt_and_pepper_probability": 0.36,
       "salt_and_pepper_hair_palette_ids": [
         "hair_silver_streaked",
@@ -809,14 +864,26 @@
       "fallback_option3_hairstyle_by_sex": {
         "male": "slick_back",
         "female": "braided_crown"
-      }
+      },
+      "v7_pure_human_preset_pools": [
+        "hair_presets",
+        "face_presets",
+        "elder_garments",
+        "common_traveler_wearables"
+      ]
     },
     "elder": {
       "label": "Elder",
-      "height_scale_range": [0.89, 0.98],
-      "height_permille_range": [890, 980],
-      "head_scale_mul": 1.00,
-      "posture_stoop_deg": 6.0,
+      "height_scale_range": [
+        0.89,
+        0.98
+      ],
+      "height_permille_range": [
+        890,
+        980
+      ],
+      "head_scale_mul": 1,
+      "posture_stoop_deg": 6,
       "beard_allowed": true,
       "beard_probability": 0.74,
       "allowed_beard_ids": [
@@ -994,8 +1061,2987 @@
         "female": "braided_crown"
       },
       "fallback_hair_palette_id": "hair_snow_white",
-      "fallback_option3_hair_color_id": "snow_white"
+      "fallback_option3_hair_color_id": "snow_white",
+      "v7_pure_human_preset_pools": [
+        "hair_presets",
+        "face_presets",
+        "elder_garments",
+        "common_traveler_wearables"
+      ]
     }
+  },
+  "v7_pure_human_presets": {
+    "schemaVersion": 1,
+    "allowed_races": [
+      "human"
+    ],
+    "canonical_human_race_ids": [
+      "human",
+      "c2_rc_race_morningstar_human",
+      "c2_rc_race_steppe_nomad_human"
+    ],
+    "counts": {
+      "hair_presets": 38,
+      "face_presets": 36,
+      "child_garments": 24,
+      "elder_garments": 24,
+      "common_traveler_wearables": 25,
+      "total": 147
+    },
+    "hair_presets": [
+      {
+        "id": "hair_univ_child_fluffy_bob",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "幼童蓬松短波波",
+        "label_en": "Child Fluffy Rounded Bob",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_child_messy_crop",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "幼童凌乱碎短发",
+        "label_en": "Child Messy Touseled Crop",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_child_sprout_pigtails",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "幼童翘芽小双辫",
+        "label_en": "Child Sprout Twin Braids",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_child_bowl_fringe",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "幼童圆弧刘海发",
+        "label_en": "Child Soft Bowl Fringe",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_child_ribbon_halfbun",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "幼童绸带小半丸",
+        "label_en": "Child Ribbon Half-Bun",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_child_pageboy_tuck",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "幼童侍童内扣发",
+        "label_en": "Child Pageboy Tucked Cut",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_layered_feathered_shag",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "层次羽剪中长发",
+        "label_en": "Layered Feathered Shag",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_swept_archer_ponytail",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "游猎束带高马尾",
+        "label_en": "Swept Archer Tail",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_woven_sailor_braid",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "水手单束长麻辫",
+        "label_en": "Woven Mariner Braid",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_merchant_parted_wave",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "行商偏分微卷发",
+        "label_en": "Merchant Parted Wave",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_apothecary_low_chignon",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "药师低盘木簪髻",
+        "label_en": "Apothecary Low Chignon",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_artisan_kerchief_twists",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "工匠头巾束卷发",
+        "label_en": "Artisan Twists with Band",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_knight_swept_taper",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "护卫后梳渐层发",
+        "label_en": "Sentinel Swept Taper",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_bard_ribbon_cascade",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "吟游丝带卷长发",
+        "label_en": "Minstrel Ribbon Cascades",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_smithy_tied_dreads",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "铁匠皮绳束脏辫",
+        "label_en": "Smithy Corded Locs",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_scholar_parted_curtain",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "学者中分垂鬓发",
+        "label_en": "Scholar Parted Curtain",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_baker_puff_bun",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "面点师高蓬圆髻",
+        "label_en": "Baker High Puff Bun",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_scout_side_undercut_braid",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "斥候侧编狼尾发",
+        "label_en": "Scout Side-Braid Shag",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_scribe_sleek_halfknot",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "书记官半挽发结",
+        "label_en": "Scribe Half-Knot",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_nomad_beaded_cornrows",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "游牧串珠贴头辫",
+        "label_en": "Nomad Beaded Rows",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_elder_high_forehead_sweep",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "长者高额后梳银发",
+        "label_en": "Elder High-Brow Sweep",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_elder_soft_tonsure_fringe",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "长者疏顶柔环发",
+        "label_en": "Elder Thinning Ring Fringe",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "elder"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_elder_matron_braided_bun",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "祖母盘辫银发髻",
+        "label_en": "Elder Matron Braided Bun",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_elder_silver_side_bun",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "长者斜挽温婉髻",
+        "label_en": "Elder Soft Side Bun",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_elder_sage_long_wave",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "贤者垂肩银波发",
+        "label_en": "Elder Sage Long Wave",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_elder_tied_scholar_knot",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "老学士布巾发髻",
+        "label_en": "Elder Scholar Wrapped Knot",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "elder"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_elder_dwarf_banded_crest",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "老匠人箍环编髻",
+        "label_en": "Elder Artisan Banded Braid",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_elder_cropped_salt_pepper",
+        "slot": "hairstyle",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "长者干练霜短发",
+        "label_en": "Elder Cropped Silver Cut",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "hairstyle"
+      },
+      {
+        "id": "hair_univ_merchant_trim_mustache",
+        "slot": "facial_hair",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "行商短修八字胡",
+        "label_en": "Merchant Trimmed Mustache",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "facial_hair"
+      },
+      {
+        "id": "hair_univ_elder_sage_fork_beard",
+        "slot": "facial_hair",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "贤者垂胸双叉须",
+        "label_en": "Elder Sage Forked Beard",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "facial_hair"
+      },
+      {
+        "id": "hair_univ_blacksmith_square_beard",
+        "slot": "facial_hair",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "铁匠阔方络腮胡",
+        "label_en": "Smithy Broad Square Beard",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "facial_hair"
+      },
+      {
+        "id": "hair_univ_innkeeper_handlebar_stache",
+        "slot": "facial_hair",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "酒保翘尖浓须",
+        "label_en": "Innkeeper Handlebar Mustache",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "facial_hair"
+      },
+      {
+        "id": "hair_univ_scholar_pointed_chinbeard",
+        "slot": "facial_hair",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "学者清瘦尖须",
+        "label_en": "Scholar Pointed Chin Beard",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "facial_hair"
+      },
+      {
+        "id": "hair_univ_mariner_full_chinstrap",
+        "slot": "facial_hair",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "老水手宽鬓连须",
+        "label_en": "Mariner Full Chinstrap",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "facial_hair"
+      },
+      {
+        "id": "hair_univ_noble_walrus_mustache",
+        "slot": "facial_hair",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "贵族垂覆厚胡",
+        "label_en": "Noble Walrus Mustache",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "facial_hair"
+      },
+      {
+        "id": "hair_univ_mason_braided_goatee",
+        "slot": "facial_hair",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "石匠单辫山羊胡",
+        "label_en": "Mason Braided Goatee",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "facial_hair"
+      },
+      {
+        "id": "hair_univ_elder_hermit_cloud_beard",
+        "slot": "facial_hair",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "隐者蓬松长髯",
+        "label_en": "Elder Hermit Full Beard",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "elder"
+        ],
+        "sub_kind": "facial_hair"
+      },
+      {
+        "id": "hair_univ_farmer_rough_stubble_chops",
+        "slot": "facial_hair",
+        "category": "hair",
+        "wave_id": "V7-PRESET-01",
+        "label_zh": "农夫粗犷鬓茬",
+        "label_en": "Farmer Scruffy Sideburns",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "facial_hair"
+      }
+    ],
+    "face_presets": [
+      {
+        "id": "race_univ_face_child_round_full",
+        "slot": "face_shape",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "幼童圆润肉颊",
+        "label_en": "Child Round Full Cheeks",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "face_shape"
+      },
+      {
+        "id": "race_univ_face_child_button_soft",
+        "slot": "face_shape",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "幼童小巧嫩颜",
+        "label_en": "Child Soft Button Face",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "face_shape"
+      },
+      {
+        "id": "race_univ_face_youth_fresh_oval",
+        "slot": "face_shape",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "少年清朗鹅蛋",
+        "label_en": "Youth Fresh Oval",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult"
+        ],
+        "sub_kind": "face_shape"
+      },
+      {
+        "id": "race_univ_face_adult_chiseled_cheek",
+        "slot": "face_shape",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "成人立颧菱颜",
+        "label_en": "Adult Chiseled Cheekbone",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ],
+        "sub_kind": "face_shape"
+      },
+      {
+        "id": "race_univ_face_adult_warm_pear",
+        "slot": "face_shape",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "成人丰润梨颜",
+        "label_en": "Adult Warm Rounded Jaw",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged"
+        ],
+        "sub_kind": "face_shape"
+      },
+      {
+        "id": "race_univ_face_mature_weathered_jaw",
+        "slot": "face_shape",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "中年坚毅沧桑脸",
+        "label_en": "Mature Weathered Jaw",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "face_shape"
+      },
+      {
+        "id": "race_univ_face_elder_gentle_hollow",
+        "slot": "face_shape",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "长者清癯慈颜",
+        "label_en": "Elder Gentle Tapered Face",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "elder"
+        ],
+        "sub_kind": "face_shape"
+      },
+      {
+        "id": "race_univ_face_elder_jolly_broad",
+        "slot": "face_shape",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "长者福态圆颌",
+        "label_en": "Elder Jolly Broad Cheeks",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "elder"
+        ],
+        "sub_kind": "face_shape"
+      },
+      {
+        "id": "race_univ_brow_child_soft_puff",
+        "slot": "eyebrow",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "幼童浅柔短眉",
+        "label_en": "Child Soft Short Brow",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "eyebrow"
+      },
+      {
+        "id": "race_univ_brow_child_innocent_lift",
+        "slot": "eyebrow",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "幼童微扬童眉",
+        "label_en": "Child Bright Raised Brow",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "eyebrow"
+      },
+      {
+        "id": "race_univ_brow_youth_clean_taper",
+        "slot": "eyebrow",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "青年利落渐细眉",
+        "label_en": "Youth Clean Taper Brow",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult"
+        ],
+        "sub_kind": "eyebrow"
+      },
+      {
+        "id": "race_univ_brow_adult_hawk_ridge",
+        "slot": "eyebrow",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "成人锐利鹰峰眉",
+        "label_en": "Adult Sharp Ridge Brow",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged"
+        ],
+        "sub_kind": "eyebrow"
+      },
+      {
+        "id": "race_univ_brow_adult_merchant_even",
+        "slot": "eyebrow",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "成人沉稳平直眉",
+        "label_en": "Adult Calm Even Brow",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "eyebrow"
+      },
+      {
+        "id": "race_univ_brow_mature_tufted_thick",
+        "slot": "eyebrow",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "中年浓密丰眉",
+        "label_en": "Mature Tufted Thick Brow",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "eyebrow"
+      },
+      {
+        "id": "race_univ_brow_elder_droop_kind",
+        "slot": "eyebrow",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "长者慈祥下垂眉",
+        "label_en": "Elder Kind Drooping Brow",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "elder"
+        ],
+        "sub_kind": "eyebrow"
+      },
+      {
+        "id": "race_univ_brow_elder_sage_swept",
+        "slot": "eyebrow",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "贤者长飞银眉",
+        "label_en": "Elder Sage Swept Brow",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "elder"
+        ],
+        "sub_kind": "eyebrow"
+      },
+      {
+        "id": "race_univ_eye_child_wide_bright",
+        "slot": "eye_style",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "幼童清澈圆亮眼",
+        "label_en": "Child Bright Wide Eye",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "eye_style"
+      },
+      {
+        "id": "race_univ_eye_child_pixel_spark",
+        "slot": "eye_style",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "幼童像素闪亮眼",
+        "label_en": "Child Pixel Spark Eye",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "eye_style"
+      },
+      {
+        "id": "race_univ_eye_youth_crescent_warm",
+        "slot": "eye_style",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "少年暖笑月牙眼",
+        "label_en": "Youth Warm Crescent Eye",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult"
+        ],
+        "sub_kind": "eye_style"
+      },
+      {
+        "id": "race_univ_eye_adult_hawk_focused",
+        "slot": "eye_style",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "成人凝神锐目",
+        "label_en": "Adult Focused Hawk Eye",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ],
+        "sub_kind": "eye_style"
+      },
+      {
+        "id": "race_univ_eye_adult_pixel_calm",
+        "slot": "eye_style",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "成人像素沉静眼",
+        "label_en": "Adult Pixel Calm Eye",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "eye_style"
+      },
+      {
+        "id": "race_univ_eye_mature_deep_hooded",
+        "slot": "eye_style",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "中年沉毅微垂眼",
+        "label_en": "Mature Hooded Calm Eye",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "eye_style"
+      },
+      {
+        "id": "race_univ_eye_elder_gentle_crinkle",
+        "slot": "eye_style",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "长者慈和笑纹眼",
+        "label_en": "Elder Gentle Crinkle Eye",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "elder"
+        ],
+        "sub_kind": "eye_style"
+      },
+      {
+        "id": "race_univ_eye_elder_squint_wise",
+        "slot": "eye_style",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "长者睿智眯笑眼",
+        "label_en": "Elder Wise Squint Eye",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "elder"
+        ],
+        "sub_kind": "eye_style"
+      },
+      {
+        "id": "race_univ_nose_child_tiny_button",
+        "slot": "nose",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "幼童小巧圆点鼻",
+        "label_en": "Child Tiny Button Nose",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "nose"
+      },
+      {
+        "id": "race_univ_nose_youth_perky_slope",
+        "slot": "nose",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "少年俏挺小坡鼻",
+        "label_en": "Youth Subtle Slope Nose",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child",
+          "young_adult"
+        ],
+        "sub_kind": "nose"
+      },
+      {
+        "id": "race_univ_nose_adult_flat_bridge",
+        "slot": "nose",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "成人温厚平梁鼻",
+        "label_en": "Adult Flat Bridge Nose",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "nose"
+      },
+      {
+        "id": "race_univ_nose_adult_sculpted_straight",
+        "slot": "nose",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "成人匀称挺鼻",
+        "label_en": "Adult Sculpted Straight Nose",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "nose"
+      },
+      {
+        "id": "race_univ_nose_mature_prominent_roman",
+        "slot": "nose",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "中年隆起鹰梁鼻",
+        "label_en": "Mature Prominent Ridge Nose",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "nose"
+      },
+      {
+        "id": "race_univ_nose_elder_broad_gentle",
+        "slot": "nose",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "长者圆润宽鼻",
+        "label_en": "Elder Broad Warm Nose",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "elder"
+        ],
+        "sub_kind": "nose"
+      },
+      {
+        "id": "race_univ_mouth_child_small_smile",
+        "slot": "mouth",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "幼童乖巧小弯唇",
+        "label_en": "Child Small Bright Smile",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "mouth"
+      },
+      {
+        "id": "race_univ_mouth_child_cheer_open",
+        "slot": "mouth",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "幼童活泼小口",
+        "label_en": "Child Cheerful Small Mouth",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ],
+        "sub_kind": "mouth"
+      },
+      {
+        "id": "race_univ_mouth_adult_warm_poise",
+        "slot": "mouth",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "成人端庄舒唇",
+        "label_en": "Adult Warm Poised Mouth",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ],
+        "sub_kind": "mouth"
+      },
+      {
+        "id": "race_univ_mouth_adult_firm_set",
+        "slot": "mouth",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "成人坚毅抿唇",
+        "label_en": "Adult Firm Set Mouth",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "mouth"
+      },
+      {
+        "id": "race_univ_mouth_mature_smile_lines",
+        "slot": "mouth",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "中年带纹爽笑唇",
+        "label_en": "Mature Lined Warm Smile",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ],
+        "sub_kind": "mouth"
+      },
+      {
+        "id": "race_univ_mouth_elder_kind_soft",
+        "slot": "mouth",
+        "category": "races_classes",
+        "wave_id": "V7-PRESET-02",
+        "label_zh": "长者慈祥浅抿唇",
+        "label_en": "Elder Kind Soft Mouth",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "elder"
+        ],
+        "sub_kind": "mouth"
+      }
+    ],
+    "child_garments": [
+      {
+        "id": "grm_univ_kid_linen_play_tunic",
+        "slot": "torso",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装麻布日常短袍",
+        "label_en": "Child Linen Play Tunic",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_striped_knit_shirt",
+        "slot": "torso",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装条纹针织衫",
+        "label_en": "Child Striped Knit Shirt",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_embroidered_pinafore",
+        "slot": "outfit",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装刺绣围裙连衣裙",
+        "label_en": "Child Embroidered Pinafore Dress",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_checkered_pinafore",
+        "slot": "outfit",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装格纹背带裙",
+        "label_en": "Child Checkered Pinafore",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_patched_shorts",
+        "slot": "legs",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装补丁短裤",
+        "label_en": "Child Patched Play Shorts",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_suspenders_shorts",
+        "slot": "legs",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装背带短裤",
+        "label_en": "Child Button Suspender Shorts",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_patched_trousers",
+        "slot": "legs",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装耐磨补丁长裤",
+        "label_en": "Child Patched Everyday Trousers",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_apprentice_smock",
+        "slot": "torso",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装学徒粗布罩衫",
+        "label_en": "Child Apprentice Work Smock",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_baker_helper_apron",
+        "slot": "outer",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装帮厨小围裙",
+        "label_en": "Child Kitchen Helper Apron",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_hooded_rain_cape",
+        "slot": "cloak",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装兜帽防雨短披",
+        "label_en": "Child Hooded Rain Cape",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_wool_winter_cape",
+        "slot": "cloak",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装暖绒小斗篷",
+        "label_en": "Child Warm Wool Capelet",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_quilted_play_vest",
+        "slot": "outer",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装夹棉小马甲",
+        "label_en": "Child Quilted Wool Vest",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_sailor_collar_top",
+        "slot": "torso",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装方领短上衣",
+        "label_en": "Child Harbor Collar Tunic",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_pleated_skirt",
+        "slot": "legs",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装百褶素布裙",
+        "label_en": "Child Pleated Cloth Skirt",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_cotton_nightshirt",
+        "slot": "torso",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装软棉居家衫",
+        "label_en": "Child Soft Nightshirt",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_soft_knit_beanie",
+        "slot": "headwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装绒球针织帽",
+        "label_en": "Child Pom Knit Cap",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_canvas_flat_cap",
+        "slot": "headwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装小报童鸭舌帽",
+        "label_en": "Child Canvas Flat Cap",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_cloth_sun_bonnet",
+        "slot": "headwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装束带布遮阳帽",
+        "label_en": "Child Cloth Sun Bonnet",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_canvas_school_bag",
+        "slot": "accessory",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装斜挎小布包",
+        "label_en": "Child Canvas Satchel Bag",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_cloth_tie_shoes",
+        "slot": "footwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装软布系带鞋",
+        "label_en": "Child Cloth Tie Shoes",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_mary_jane_flats",
+        "slot": "footwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装圆头搭扣鞋",
+        "label_en": "Child Buckled Strap Flats",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_woven_summer_sandals",
+        "slot": "footwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装轻便编绳凉鞋",
+        "label_en": "Child Woven Cord Sandals",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_short_rain_boots",
+        "slot": "footwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装齐踝小短靴",
+        "label_en": "Child Short Ankle Boots",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "grm_univ_kid_lined_winter_booties",
+        "slot": "footwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-03",
+        "label_zh": "童装毛边暖冬靴",
+        "label_en": "Child Fur-Trim Winter Booties",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      }
+    ],
+    "elder_garments": [
+      {
+        "id": "grm_univ_elder_quilted_wool_shawl",
+        "slot": "outer",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者夹棉羊毛披肩",
+        "label_en": "Elder Quilted Wool Shawl",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_fringed_hearth_shawl",
+        "slot": "outer",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者流苏暖绒披肩",
+        "label_en": "Elder Fringed Hearth Shawl",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_long_scholar_coat",
+        "slot": "outer",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者垂膝学者大衣",
+        "label_en": "Elder Long Scholar Coat",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_artisan_wool_coat",
+        "slot": "outer",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者厚呢匠人长外套",
+        "label_en": "Elder Craftsman Heavy Wool Coat",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_layered_linen_robe",
+        "slot": "outfit",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者叠领亚麻长袍",
+        "label_en": "Elder Layered Linen Robe",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_embroidered_house_robe",
+        "slot": "outfit",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者暖绣居家袍",
+        "label_en": "Elder Embroidered House Robe",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_buttoned_cardigan",
+        "slot": "outer",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者排扣针织开衫",
+        "label_en": "Elder Buttoned Wool Cardigan",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_pleated_wool_waistcoat",
+        "slot": "outer",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者暖呢长马甲",
+        "label_en": "Elder Tailored Wool Waistcoat",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_matron_apron_dress",
+        "slot": "outfit",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "祖母素纹围裙长裙",
+        "label_en": "Elder Matron Apron Gown",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_sage_travel_cloak",
+        "slot": "cloak",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "贤者厚织长斗篷",
+        "label_en": "Elder Sage Heavy Cloak",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_high_neck_tunic",
+        "slot": "torso",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者护颈棉麻衫",
+        "label_en": "Elder High-Neck Linen Tunic",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_loose_flannel_trousers",
+        "slot": "legs",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者宽松暖绒长裤",
+        "label_en": "Elder Relaxed Flannel Trousers",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_knitted_watch_cap",
+        "slot": "headwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者厚织保暖绒帽",
+        "label_en": "Elder Thick Knit Cap",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_folded_linen_kerchief",
+        "slot": "headwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者素雅头巾",
+        "label_en": "Elder Folded Linen Kerchief",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "female"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_felt_scholar_beret",
+        "slot": "headwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者呢毡学者贝雷帽",
+        "label_en": "Elder Felt Scholar Cap",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_quilted_winter_hood",
+        "slot": "headwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者棉衬防风头兜",
+        "label_en": "Elder Quilted Winter Hood",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_knit_wrist_warmers",
+        "slot": "accessory",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者露指保暖护腕",
+        "label_en": "Elder Knit Wrist Warmers",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_woven_lap_scarf",
+        "slot": "accessory",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者加厚长围巾",
+        "label_en": "Elder Thick Woven Scarf",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_wide_support_shoes",
+        "slot": "footwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者稳底宽楦皮鞋",
+        "label_en": "Elder Wide-Sole Walking Shoes",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_fur_lined_slippers",
+        "slot": "footwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者绒衬保暖便鞋",
+        "label_en": "Elder Fur-Lined Indoor Shoes",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "grm_univ_elder_soft_ankle_boots",
+        "slot": "footwear",
+        "category": "garment",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者低跟护踝软靴",
+        "label_en": "Elder Low-Heel Support Boots",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "prop_univ_elder_round_spectacles",
+        "slot": "accessory",
+        "category": "prop",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者圆框黄铜眼镜",
+        "label_en": "Elder Round Brass Spectacles",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "prop_univ_elder_halfmoon_readers",
+        "slot": "accessory",
+        "category": "prop",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者半框老花镜",
+        "label_en": "Elder Half-Moon Reading Glasses",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "prop_univ_elder_carved_walking_cane",
+        "slot": "accessory",
+        "category": "prop",
+        "wave_id": "V7-PRESET-04",
+        "label_zh": "长者雕木曲柄手杖",
+        "label_en": "Elder Carved Walking Cane",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "elder"
+        ]
+      }
+    ],
+    "common_traveler_wearables": [
+      {
+        "id": "com_bag_canvas_rucksack",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "旧帆布旅行背包",
+        "label_en": "Weathered Canvas Traveler Rucksack",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_bag_leather_frame_pack",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "木架皮卷背囊",
+        "label_en": "Timber-Frame Leather Roll Pack",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged"
+        ]
+      },
+      {
+        "id": "com_bag_herb_wicker_creel",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "柳编采药背篓",
+        "label_en": "Wicker Herb-Gatherer Back Creel",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_bag_oilcloth_courier_satchel",
+        "slot": "waist_ornament",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "油布缝线信使挎包",
+        "label_en": "Stitched Oilcloth Courier Satchel",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ]
+      },
+      {
+        "id": "com_bag_child_linen_knapsack",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "小号补丁儿童麻布袋",
+        "label_en": "Small Patched Child Linen Knapsack",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "com_bag_burlap_seed_pouch_belt",
+        "slot": "waist_ornament",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "双联粗麻腰袋",
+        "label_en": "Twin Burlap Forager Belt Pouches",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_bag_peddler_box_pack",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "背带松木货郎箱",
+        "label_en": "Strapped Pine Peddler Sample Box",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_bag_rolled_blanket_sling",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "斜挎粗毛毯卷",
+        "label_en": "Twine-Tied Wool Blanket Sling",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ]
+      },
+      {
+        "id": "com_bag_tattered_messenger_bag",
+        "slot": "waist_ornament",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "搭扣旧帆布斜包",
+        "label_en": "Buckled Canvas Messenger Bag",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_clk_frayed_wool_cloak",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "磨边灰毛旅人披风",
+        "label_en": "Frayed Grey Wool Shoulder Cloak",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_clk_patched_linen_cape",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "补丁本白亚麻短斗篷",
+        "label_en": "Patched Undyed Linen Travel Cape",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_clk_shepherd_mud_poncho",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "沾泥厚呢牧羊披毡",
+        "label_en": "Mud-Hemmed Heavy Shepherd Poncho",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_clk_burlap_rain_shawl",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "兜帽蜡麻防雨披肩",
+        "label_en": "Hooded Waxed-Burlap Rain Shawl",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_clk_child_patchwork_capelet",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "儿童补丁羊毛小斗篷",
+        "label_en": "Child Patched Wool Capelet",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child"
+        ]
+      },
+      {
+        "id": "com_clk_elder_knitted_shawl",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "长者流苏针织披肩",
+        "label_en": "Elder Fringed Knitted Shoulder Shawl",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_clk_forest_moss_cape",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "缝线松绿连帽披肩",
+        "label_en": "Stitched Pine-Green Hooded Mantle",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged"
+        ]
+      },
+      {
+        "id": "com_clk_weathered_hide_drape",
+        "slot": "cloak_backpiece",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "熟皮边民肩披",
+        "label_en": "Tanned Hide Frontier Shoulder Drape",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_clk_road_scarf_muffler",
+        "slot": "face_accessory",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "粗织手纺旅途围巾",
+        "label_en": "Coarse Homespun Road Muffler Scarf",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child",
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_blt_hemp_rope_belt",
+        "slot": "waist_ornament",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "打结粗麻绳腰带",
+        "label_en": "Knotted Coarse Hemp Rope Belt",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_blt_patched_utility_belt",
+        "slot": "waist_ornament",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "补丁皮质工具腰带",
+        "label_en": "Patched Leather Tool-Loop Belt",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_hat_straw_sun_brim",
+        "slot": "headwear_hat",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "编织宽檐草帽",
+        "label_en": "Woven Wide-Brim Straw Work Hat",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "child",
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_hat_wool_travel_hood",
+        "slot": "headwear_hat",
+        "category": "garment",
+        "wave_id": "COMMON-14",
+        "label_zh": "亚麻里衬褐呢兜帽",
+        "label_en": "Linen-Lined Brown Wool Cowl Hood",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_prp_battered_brass_compass",
+        "slot": "prop",
+        "category": "prop",
+        "wave_id": "COMMON-14",
+        "label_zh": "磕痕黄铜袖珍罗盘",
+        "label_en": "Battered Pocket Brass Compass",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_prp_bedroll_pack_ground",
+        "slot": "prop",
+        "category": "prop",
+        "wave_id": "COMMON-14",
+        "label_zh": "地面倚靠行囊铺盖",
+        "label_en": "Resting Traveler Pack & Bedroll",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      },
+      {
+        "id": "com_prp_walking_staff_crook",
+        "slot": "weapon_tool",
+        "category": "weapon_tool",
+        "wave_id": "COMMON-14",
+        "label_zh": "旧梣木弯曲手杖",
+        "label_en": "Worn Ash-Wood Walking Staff",
+        "allowed_races": [
+          "human"
+        ],
+        "allowed_sexes": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "allowed_age_cohorts": [
+          "young_adult",
+          "adult",
+          "middle_aged",
+          "elder"
+        ]
+      }
+    ]
   },
   "profession_overlays": {},
   "stat_profiles": {},

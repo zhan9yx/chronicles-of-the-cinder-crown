@@ -54,6 +54,7 @@ export const WORLDGEN_SUBDIR_MIRROR_FILES = Object.freeze([
   'urban_block_templates.v1.json',
   'settlement_layout_variants.v1.json',
   'monster_lair_templates.v1.json',
+  'modular_snap_kits.v1.json',
 ]);
 
 export const EFFECTS_MIRROR_FILES = Object.freeze([

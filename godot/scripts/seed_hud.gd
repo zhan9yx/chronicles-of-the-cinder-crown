@@ -138,6 +138,7 @@ const STATUS_BADGE_META: Dictionary = {
 	"fortified": {"category": "buff", "glyph": "shield", "color": Color("#d6b269"), "vignette_priority": 0},
 	"frost_resist": {"category": "buff", "glyph": "shield", "color": Color("#8de1cf"), "vignette_priority": 0},
 	"blade_quenched": {"category": "buff", "glyph": "blade", "color": Color("#f5c74c"), "vignette_priority": 0},
+	"steamed": {"category": "thermal", "glyph": "drop", "color": Color("#b4dce6"), "vignette_priority": 0},
 	"sailing_wind_buff": {"category": "buff", "glyph": "speed", "color": Color("#52dbc2"), "vignette_priority": 0},
 }
 

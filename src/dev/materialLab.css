@@ -289,7 +289,8 @@ body {
 }
 
 .ml-metric-val {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--mg-font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--ml-apricot-bright);
@@ -428,8 +429,10 @@ body {
 
 .ml-gaps-list code {
   color: var(--ml-apricot-bright);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.7rem;
+  font-family: var(--mg-font-sans);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
 
@@ -528,7 +531,7 @@ body {
 }
 
 .ml-control-value {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--mg-font-sans);
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--ml-apricot-bright);

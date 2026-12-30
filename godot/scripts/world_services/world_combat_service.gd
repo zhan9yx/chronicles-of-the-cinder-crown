@@ -1224,19 +1224,113 @@ func degrade_equipment(slot_id: String, wear_delta: float, reason: String = "com
 	}
 
 
-func repair_equipment(slot_id: String, restore_delta: float = 1.0) -> Dictionary:
+func repair_equipment(slot_id: String, restore_delta: float = 1.0, reason: String = "repair") -> Dictionary:
 	var slot: String = slot_id.strip_edges().to_lower()
 	if slot.is_empty():
 		slot = "weapon"
 	var cur: float = clampf(float(_equipment_durability.get(slot, 1.0)), 0.0, 1.0)
-	var next_d: float = clampf(cur + maxf(0.0, restore_delta), 0.0, 1.0)
+	var delta_r: float = maxf(0.0, restore_delta)
+	var next_d: float = clampf(cur + delta_r, 0.0, 1.0)
+	var runtime_synced: bool = false
+	var w: Variant = _world()
+	if w != null:
+		var payload: Dictionary = {
+			"slot_key": slot,
+			"restore_delta": delta_r,
+			"reason": reason,
+		}
+		var reply_v: Variant = null
+		if w.has_method("submit_status_command"):
+			reply_v = w.call("submit_status_command", "repair_equipment", payload)
+		elif w.has_method("submit_runtime_command"):
+			var rt: Variant = w.get("_runtime_node")
+			if rt != null and is_instance_valid(rt):
+				reply_v = w.call("submit_runtime_command", "repair_equipment", payload)
+		if reply_v is Dictionary:
+			var reply: Dictionary = reply_v as Dictionary
+			if bool(reply.get("ok", false)):
+				var auth_d: Variant = _extract_durability_from_receipt(reply)
+				if auth_d != null:
+					next_d = clampf(float(auth_d), 0.0, 1.0)
+					runtime_synced = true
 	_equipment_durability[slot] = next_d
+	_notify_equipment_wear_presenter(slot, next_d)
+	var wear_01: float = clampf(1.0 - next_d, 0.0, 1.0)
 	return {
 		"ok": true,
 		"slot": slot,
 		"durability_01": snappedf(next_d, 0.0001),
-		"durability_wear_01": snappedf(1.0 - next_d, 0.0001),
+		"durability_wear_01": snappedf(wear_01, 0.0001),
+		"worn": next_d < 0.55,
+		"damaged": next_d < 0.25,
+		"broken": next_d <= 0.0,
+		"runtime_synced": runtime_synced,
+		"reason": reason,
 	}
+
+
+func _extract_durability_from_receipt(reply: Dictionary) -> Variant:
+	if reply.has("durability_01"):
+		var raw_top: Variant = reply["durability_01"]
+		if (raw_top is float or raw_top is int) and not is_nan(float(raw_top)):
+			return float(raw_top)
+	for nested_key: String in ["result", "value", "data"]:
+		var nested_v: Variant = reply.get(nested_key, null)
+		if nested_v is Dictionary and (nested_v as Dictionary).has("durability_01"):
+			var raw_nested: Variant = (nested_v as Dictionary)["durability_01"]
+			if (raw_nested is float or raw_nested is int) and not is_nan(float(raw_nested)):
+				return float(raw_nested)
+	return null
+
+
+func _notify_equipment_wear_presenter(slot: String, durability_01: float) -> void:
+	var presenter: StatusVfxPresenterScript = get_status_vfx_presenter()
+	if presenter == null or not is_instance_valid(presenter):
+		return
+	var w: Variant = _world()
+	var p_pos: Vector3 = Vector3.ZERO
+	var player_visual: Node3D = null
+	var vfx_pool: Node = null
+	if w != null:
+		var p_node: Variant = w.get("player")
+		if p_node is Node3D and is_instance_valid(p_node):
+			p_pos = (p_node as Node3D).global_position
+			player_visual = p_node as Node3D
+		var rig_node: Variant = w.get("_hero_avatar_rig_v2")
+		if rig_node is Node3D and is_instance_valid(rig_node):
+			player_visual = rig_node as Node3D
+		var pool_node: Variant = w.get("vfx_pool")
+		if pool_node is Node and is_instance_valid(pool_node):
+			vfx_pool = pool_node as Node
+	presenter.present_entity_state(
+		"equipment:" + slot,
+		p_pos,
+		null,
+		[],
+		"metal",
+		"metal_equipment",
+		_last_ambient_temp_c,
+		_last_ambient_temp_c,
+		0.0,
+		durability_01,
+		null,
+		0.0
+	)
+	if slot == "garment":
+		presenter.present_entity_state(
+			"player",
+			p_pos,
+			player_visual,
+			_unified_statuses.keys(),
+			"organic_flesh",
+			"living_actor",
+			float(_player_physical_state.get("temperature_c", _last_ambient_temp_c)),
+			_last_ambient_temp_c,
+			float(_player_physical_state.get("wetness_01", 0.0)),
+			durability_01,
+			vfx_pool,
+			0.0
+		)
 
 
 func get_equipment_durability(slot_id: String) -> float:

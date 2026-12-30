@@ -74,6 +74,10 @@ var _blink_stage := 0
 var _sex := "male"
 var _age_cohort := "adult"
 var _v7_gloves_id := ""
+var _v7_hair_preset_id := ""
+var _v7_face_preset_id := ""
+var _v7_traveler_wearable_id := ""
+var _v7_cohort_garment_id := ""
 var _active_face_style := DEFAULT_FACE_STYLE
 var _external_cosmetics: CosmeticsScript = CosmeticsScript.new()
 var _undo_timeline: Array[Dictionary] = []
@@ -215,6 +219,7 @@ func open_customizer(
 	_init_option3_from_recipe(initial_recipe if not initial_recipe.is_empty() else draft.get_draft_recipe())
 	_suppress_draft_history_capture = true
 	_enforce_demographic_beard_gate()
+	_enforce_v7_pure_human_preset_gate()
 	_suppress_draft_history_capture = false
 	_v7_committed_state = _capture_v7_state()
 	_reset_history_baseline()
@@ -316,11 +321,133 @@ func _enforce_demographic_beard_gate() -> bool:
 	return stripped
 
 
+func is_pure_human_selected() -> bool:
+	var race_id: String = str(draft.get_draft_recipe().get("raceId", "")) if draft != null else ""
+	return CosmeticsScript.is_pure_human_race(race_id)
+
+
+func _current_race_id() -> String:
+	return str(draft.get_draft_recipe().get("raceId", "")) if draft != null else ""
+
+
+func _enforce_v7_pure_human_preset_gate() -> bool:
+	var race_id: String = _current_race_id()
+	var stripped := false
+	if not _v7_hair_preset_id.is_empty() and not CosmeticsScript.is_v7_pure_human_preset_allowed(_v7_hair_preset_id, race_id, _sex, _age_cohort):
+		_v7_hair_preset_id = ""
+		stripped = true
+	if not _v7_face_preset_id.is_empty() and not CosmeticsScript.is_v7_pure_human_preset_allowed(_v7_face_preset_id, race_id, _sex, _age_cohort):
+		_v7_face_preset_id = ""
+		stripped = true
+	if not _v7_traveler_wearable_id.is_empty() and not CosmeticsScript.is_v7_pure_human_preset_allowed(_v7_traveler_wearable_id, race_id, _sex, _age_cohort):
+		_v7_traveler_wearable_id = ""
+		stripped = true
+	if not _v7_cohort_garment_id.is_empty() and not CosmeticsScript.is_v7_pure_human_preset_allowed(_v7_cohort_garment_id, race_id, _sex, _age_cohort):
+		_v7_cohort_garment_id = ""
+		stripped = true
+	return stripped
+
+
+func get_available_v7_hair_presets() -> Array[Dictionary]:
+	return CosmeticsScript.get_v7_pure_human_presets(_current_race_id(), _sex, _age_cohort, "hair_presets")
+
+
+func get_available_v7_face_presets() -> Array[Dictionary]:
+	return CosmeticsScript.get_v7_pure_human_presets(_current_race_id(), _sex, _age_cohort, "face_presets")
+
+
+func get_available_v7_cohort_garments() -> Array[Dictionary]:
+	if _age_cohort == "child":
+		return CosmeticsScript.get_v7_pure_human_presets(_current_race_id(), _sex, _age_cohort, "child_garments")
+	if _age_cohort == "middle_aged" or _age_cohort == "elder":
+		return CosmeticsScript.get_v7_pure_human_presets(_current_race_id(), _sex, _age_cohort, "elder_garments")
+	return []
+
+
+func get_available_v7_traveler_wearables() -> Array[Dictionary]:
+	var all_entries := CosmeticsScript.get_v7_pure_human_presets(_current_race_id(), _sex, _age_cohort, "common_traveler_wearables")
+	var out: Array[Dictionary] = []
+	for entry: Dictionary in all_entries:
+		var cat := str(entry.get("category", ""))
+		if cat != "prop" and cat != "weapon_tool":
+			out.append(entry)
+	return out
+
+
+func _select_v7_pure_human_entry(preset_id: String, expected_pool: String, state_field: String, ok_msg: String) -> Dictionary:
+	var clean_id := preset_id.strip_edges()
+	var race_id := _current_race_id()
+	if not clean_id.is_empty():
+		var entry := CosmeticsScript.get_v7_pure_human_preset_entry(clean_id)
+		if entry.is_empty() or str(entry.get("_pool_key", "")) != expected_pool:
+			var bad_kind := {"ok": false, "code": "unknown_v7_preset", "preset_id": clean_id}
+			_handle_mutation_result(bad_kind, "")
+			return bad_kind
+		if not CosmeticsScript.is_v7_pure_human_preset_allowed(clean_id, race_id, _sex, _age_cohort):
+			var blocked := {
+				"ok": false,
+				"code": "v7_preset_disallowed",
+				"preset_id": clean_id,
+				"race_id": race_id,
+				"sex": _sex,
+				"age_cohort": _age_cohort,
+			}
+			_handle_mutation_result(blocked, "")
+			return blocked
+	var cur_val := str(get(state_field))
+	if cur_val != clean_id:
+		var v7_before := _capture_v7_state()
+		var d_before: int = draft.get_undo_depth() if draft != null else 0
+		set(state_field, clean_id)
+		_commit_v7_history_entry(v7_before, d_before)
+	if _open:
+		_refresh_ui()
+		_sync_preview_rig()
+	var res := {"ok": true, "preset_id": clean_id, "pool": expected_pool}
+	_handle_mutation_result(res, ok_msg)
+	return res
+
+
+func select_v7_hair_preset(preset_id: String) -> Dictionary:
+	return _select_v7_pure_human_entry(preset_id, "hair_presets", "_v7_hair_preset_id", "已更新人类发须预设")
+
+
+func select_v7_face_preset(preset_id: String) -> Dictionary:
+	return _select_v7_pure_human_entry(preset_id, "face_presets", "_v7_face_preset_id", "已更新人类面容预设")
+
+
+func select_v7_traveler_wearable(item_id: String) -> Dictionary:
+	var clean_id := item_id.strip_edges()
+	if not clean_id.is_empty():
+		var entry := CosmeticsScript.get_v7_pure_human_preset_entry(clean_id)
+		var cat := str(entry.get("category", ""))
+		if cat == "prop" or cat == "weapon_tool":
+			return {"ok": false, "code": "v7_traveler_not_wearable", "preset_id": clean_id}
+	return _select_v7_pure_human_entry(item_id, "common_traveler_wearables", "_v7_traveler_wearable_id", "已更新旅人随身装备")
+
+
+func select_v7_cohort_garment(item_id: String) -> Dictionary:
+	var clean_id := item_id.strip_edges()
+	var expected_pool := "child_garments" if _age_cohort == "child" else "elder_garments"
+	if not clean_id.is_empty():
+		var entry := CosmeticsScript.get_v7_pure_human_preset_entry(clean_id)
+		if entry.is_empty():
+			return {"ok": false, "code": "unknown_v7_preset", "preset_id": clean_id}
+		expected_pool = str(entry.get("_pool_key", ""))
+		if expected_pool != "child_garments" and expected_pool != "elder_garments":
+			return {"ok": false, "code": "unknown_v7_preset", "preset_id": clean_id}
+	return _select_v7_pure_human_entry(clean_id, expected_pool, "_v7_cohort_garment_id", "已更新年龄阶段服饰")
+
+
 func _capture_v7_state() -> Dictionary:
 	return {
 		"sex": _sex,
 		"age_cohort": _age_cohort,
 		"gloves_id": _v7_gloves_id,
+		"v7_hair_preset_id": _v7_hair_preset_id,
+		"v7_face_preset_id": _v7_face_preset_id,
+		"v7_traveler_wearable_id": _v7_traveler_wearable_id,
+		"v7_cohort_garment_id": _v7_cohort_garment_id,
 		"expression": _expression,
 		"blink_stage": _blink_stage,
 		"option3_state": _option3_state.duplicate(true),
@@ -333,6 +460,10 @@ func _restore_v7_state(snap: Dictionary) -> void:
 	_sex = str(snap.get("sex", "male"))
 	_age_cohort = str(snap.get("age_cohort", "adult"))
 	_v7_gloves_id = str(snap.get("gloves_id", ""))
+	_v7_hair_preset_id = str(snap.get("v7_hair_preset_id", ""))
+	_v7_face_preset_id = str(snap.get("v7_face_preset_id", ""))
+	_v7_traveler_wearable_id = str(snap.get("v7_traveler_wearable_id", ""))
+	_v7_cohort_garment_id = str(snap.get("v7_cohort_garment_id", ""))
 	_expression = str(snap.get("expression", "neutral"))
 	_blink_stage = clampi(int(snap.get("blink_stage", 0)), 0, 3)
 	if snap.get("option3_state") is Dictionary:
@@ -391,6 +522,13 @@ func get_effective_v7_recipe() -> Dictionary:
 	if not _v7_gloves_id.is_empty():
 		w_out["gloves"] = {"asset_id": _v7_gloves_id, "primary_dye": "", "secondary_dye": ""}
 	rec["wardrobe"] = w_out
+	rec["v7PureHumanEligible"] = is_pure_human_selected()
+	rec["v7PureHumanPresets"] = {
+		"hairPresetId": _v7_hair_preset_id,
+		"facePresetId": _v7_face_preset_id,
+		"travelerWearableId": _v7_traveler_wearable_id,
+		"cohortGarmentId": _v7_cohort_garment_id,
+	}
 	return rec
 
 
@@ -484,6 +622,11 @@ func get_studio_state() -> Dictionary:
 		"sex": _sex,
 		"age_cohort": _age_cohort,
 		"beard_allowed": is_beard_allowed(),
+		"pure_human_eligible": is_pure_human_selected(),
+		"v7_hair_preset_id": _v7_hair_preset_id,
+		"v7_face_preset_id": _v7_face_preset_id,
+		"v7_traveler_wearable_id": _v7_traveler_wearable_id,
+		"v7_cohort_garment_id": _v7_cohort_garment_id,
 		"option3_state": _option3_state.duplicate(true),
 		"blink_stage": _blink_stage,
 		"zoom": _preview_zoom_mode, "pose": _preview_pose_id, "expression": _expression, "lighting": _lighting,
@@ -609,6 +752,7 @@ func select_sex(sex_id: String) -> Dictionary:
 		_suppress_draft_history_capture = true
 		_sex = clean
 		_enforce_demographic_beard_gate()
+		_enforce_v7_pure_human_preset_gate()
 		_suppress_draft_history_capture = false
 		_commit_v7_history_entry(v7_before, d_before)
 	if _open:
@@ -631,6 +775,7 @@ func select_age_cohort(cohort_id: String) -> Dictionary:
 		_suppress_draft_history_capture = true
 		_age_cohort = clean
 		_enforce_demographic_beard_gate()
+		_enforce_v7_pure_human_preset_gate()
 		_suppress_draft_history_capture = false
 		_commit_v7_history_entry(v7_before, d_before)
 	if _open:
@@ -642,6 +787,11 @@ func select_age_cohort(cohort_id: String) -> Dictionary:
 
 
 func select_wardrobe_piece(slot: String, asset_id: String) -> Dictionary:
+	var clean_id := asset_id.strip_edges()
+	if slot == "traveler_wearable" or slot == "common_traveler" or (not clean_id.is_empty() and CosmeticsScript.is_v7_common_traveler_wearable(clean_id)):
+		return select_v7_traveler_wearable(clean_id)
+	if slot == "cohort_garment" or clean_id.begins_with("grm_univ_kid_") or clean_id.begins_with("grm_univ_elder_") or clean_id.begins_with("prop_univ_elder_"):
+		return select_v7_cohort_garment(clean_id)
 	if slot == "gloves":
 		var clean_g := asset_id.strip_edges()
 		if not clean_g.is_empty() and not WardrobeRuntime.is_v7_cgrip_glove(clean_g):
@@ -679,6 +829,7 @@ func select_race(race_id: String) -> Dictionary:
 	var res: Dictionary = draft.set_race(race_id)
 	if bool(res.get("ok", false)):
 		_enforce_demographic_beard_gate()
+		_enforce_v7_pure_human_preset_gate()
 		_suppress_draft_history_capture = false
 		_commit_v7_history_entry(v7_before, d_before)
 		if _open:
@@ -715,6 +866,8 @@ func set_body_morphs(shoulder_pm: int, waist_pm: int, hip_pm: int, muscle_pm: in
 
 
 func select_face_preset(face_id: String) -> Dictionary:
+	if face_id.strip_edges().begins_with("race_univ_"):
+		return select_v7_face_preset(face_id)
 	var v7_before := _capture_v7_state()
 	var d_before: int = draft.get_undo_depth() if draft != null else 0
 	if CosmeticsScript.OPTION3_FACE_SHAPES.has(face_id):
@@ -768,6 +921,8 @@ func select_face_style(style_id: String) -> Dictionary:
 
 
 func select_hairstyle(hair_id: String) -> Dictionary:
+	if hair_id.strip_edges().begins_with("hair_univ_"):
+		return select_v7_hair_preset(hair_id)
 	var v7_before := _capture_v7_state()
 	var d_before: int = draft.get_undo_depth() if draft != null else 0
 	if CosmeticsScript.OPTION3_HAIRSTYLES.has(hair_id):
@@ -1327,8 +1482,13 @@ func reset_to_default() -> Dictionary:
 		_sex = "male"
 		_age_cohort = "adult"
 		_v7_gloves_id = ""
+		_v7_hair_preset_id = ""
+		_v7_face_preset_id = ""
+		_v7_traveler_wearable_id = ""
+		_v7_cohort_garment_id = ""
 		_init_option3_from_recipe(draft.get_draft_recipe())
 		_enforce_demographic_beard_gate()
+		_enforce_v7_pure_human_preset_gate()
 		_suppress_draft_history_capture = false
 		_commit_v7_history_entry(v7_before, d_before)
 		if _open:
@@ -1374,7 +1534,7 @@ func confirm_changes(cmd_id: String = "") -> Dictionary:
 		result["v7_recipe"] = v7_snapshot
 		if result.get("recipe") is Dictionary:
 			var rec_out: Dictionary = (result["recipe"] as Dictionary).duplicate(true)
-			for v7k: String in ["styleId", "v7StyleVersion", "faceStyle", "sex", "ageCohort", "expressionId", "blinkStage", "lipColorHex", "lipColorId", "option3Presets"]:
+			for v7k: String in ["styleId", "v7StyleVersion", "faceStyle", "sex", "ageCohort", "expressionId", "blinkStage", "lipColorHex", "lipColorId", "option3Presets", "v7PureHumanEligible", "v7PureHumanPresets"]:
 				rec_out[v7k] = v7_snapshot[v7k]
 			result["recipe"] = rec_out
 		confirmed.emit(result)
@@ -1429,6 +1589,8 @@ func _handle_mutation_result(res: Dictionary, ok_msg: String) -> void:
 		var code_s: String = str(res.get("code", ""))
 		if code_s == "beard_disallowed_for_demographic":
 			_set_footer_status("当前性别或年龄阶段不支持胡须", Tokens.STATUS_WARNING)
+		elif code_s == "v7_preset_disallowed":
+			_set_footer_status("该预设仅限对应性别与年龄阶段的人类使用", Tokens.STATUS_WARNING)
 		else:
 			_set_footer_status("当前选项暂不可用", Tokens.STATUS_DANGER)
 
@@ -1572,6 +1734,53 @@ func _polish_v7_studio_ui() -> void:
 			gbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			gbtn.pressed.connect(select_wardrobe_piece.bind("gloves", gid))
 			gl_grid.add_child(gbtn)
+
+	# Inject pure-human-only COMMON-14 traveler wearable picker on "wardrobe" tab
+	if _active_tab == "wardrobe":
+		var existing_tr_hdr: Node = page.get_node_or_null("V7TravelerSection")
+		var existing_tr_grid: Node = page.get_node_or_null("V7TravelerGrid")
+		if not is_pure_human_selected():
+			if is_instance_valid(existing_tr_hdr):
+				existing_tr_hdr.get_parent().remove_child(existing_tr_hdr)
+				existing_tr_hdr.free()
+			if is_instance_valid(existing_tr_grid):
+				existing_tr_grid.get_parent().remove_child(existing_tr_grid)
+				existing_tr_grid.free()
+		elif existing_tr_hdr == null:
+			var tr_items := get_available_v7_traveler_wearables()
+			if not tr_items.is_empty():
+				var tr_hdr := Label.new()
+				tr_hdr.name = "V7TravelerSection"
+				tr_hdr.text = "旅人随身"
+				tr_hdr.add_theme_color_override("font_color", Tokens.OCHRE)
+				tr_hdr.add_theme_font_size_override("font_size", 14)
+				page.add_child(tr_hdr)
+				var tr_grid := GridContainer.new()
+				tr_grid.name = "V7TravelerGrid"
+				tr_grid.columns = 2
+				page.add_child(tr_grid)
+				var tr_none := Button.new()
+				tr_none.name = "Traveler_none"
+				tr_none.text = "卸下随身"
+				tr_none.theme_type_variation = "StudioSelected" if _v7_traveler_wearable_id.is_empty() else "StudioChoice"
+				tr_none.custom_minimum_size = Vector2(0, 30)
+				tr_none.add_theme_font_size_override("font_size", 12)
+				tr_none.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				tr_none.pressed.connect(select_wardrobe_piece.bind("traveler_wearable", ""))
+				tr_grid.add_child(tr_none)
+				for tr_spec: Dictionary in tr_items:
+					var tid := str(tr_spec.get("id", ""))
+					if tid.is_empty():
+						continue
+					var tbtn := Button.new()
+					tbtn.name = "Traveler_" + tid
+					tbtn.text = str(tr_spec.get("label_zh", tid))
+					tbtn.theme_type_variation = "StudioSelected" if _v7_traveler_wearable_id == tid else "StudioChoice"
+					tbtn.custom_minimum_size = Vector2(0, 30)
+					tbtn.add_theme_font_size_override("font_size", 12)
+					tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					tbtn.pressed.connect(select_wardrobe_piece.bind("traveler_wearable", tid))
+					tr_grid.add_child(tbtn)
 
 	# Keep Undo / Redo footer buttons synced with the unified chronological timeline
 	var undo_btn: Button = _ui.get("_undo") as Button
