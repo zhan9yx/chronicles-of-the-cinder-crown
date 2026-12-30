@@ -58,9 +58,7 @@ class MockPatchTerrain extends Node3D:
 	var _mat: Material = null
 
 	func _init() -> void:
-		var sm := StandardMaterial3D.new()
-		sm.roughness = 0.85
-		_mat = sm
+		_mat = ShaderMaterial.new()
 
 	func add_chunk(cx: int, cz: int, mesh: ArrayMesh) -> MeshInstance3D:
 		var chunk_node := Node3D.new()

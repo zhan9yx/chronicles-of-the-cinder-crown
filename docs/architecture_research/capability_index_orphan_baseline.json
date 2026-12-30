@@ -1,12 +1,11 @@
 {
   "schema_version": "capability_index_orphan_baseline.v1",
   "policy": "ZERO_NEW_ORPHAN_GD_SCRIPTS",
-  "orphan_count": 5,
+  "orphan_count": 4,
   "orphans": [
     "godot/scripts/release_benchmark.gd",
     "godot/scripts/seed_geometry_witness.gd",
     "godot/scripts/seed_hydro_structure_audit.gd",
-    "godot/scripts/seed_mount_saddle_runtime.gd",
     "godot/scripts/seed_reflection_zones.gd"
   ]
 }
