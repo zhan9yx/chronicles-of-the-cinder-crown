@@ -232,6 +232,122 @@ const VALID_SURFACE_ROLES: Array[String] = [
 	"retaining_wall",
 ]
 
+## ORCH-EPSILON-1 Authoritative Multi-Biome Ground Surface Palettes
+## Shared 1:1 with `rust/seed_core/src/relief/surface.rs`,
+## `godot/shaders/seed_terrain_triplanar_pbr.gdshader`, and `scripts/engineering/lib/round4-cpu.cpp`.
+const BIOME_GROUND_PALETTES: Dictionary = {
+	"terracotta_canyon": {
+		"biome_key": "terracotta_canyon",
+		"lithology_id": 4,
+		"allow_emerald_grass": false,
+		"resists_snow": false,
+		"primary_srgb": Color(0.69, 0.44, 0.27, 1.0),
+		"secondary_srgb": Color(0.56, 0.29, 0.18, 1.0),
+		"accent_srgb": Color(0.76, 0.58, 0.39, 1.0),
+		"dry_roughness": 0.88,
+		"wet_roughness": 0.34,
+		"default_wetness": 0.10,
+		"ground_cover": {
+			"substrate": 4,
+			"paving": 0.28,
+			"soil": 0.42,
+			"moss": 0.02,
+			"gravel": 0.56,
+			"wear": 0.48,
+			"runoff": 0.06,
+			"snow": 0.0,
+		},
+	},
+	"basalt_gorge": {
+		"biome_key": "basalt_gorge",
+		"lithology_id": 1,
+		"allow_emerald_grass": false,
+		"resists_snow": true,
+		"primary_srgb": Color(0.15, 0.16, 0.19, 1.0),
+		"secondary_srgb": Color(0.26, 0.25, 0.26, 1.0),
+		"accent_srgb": Color(0.42, 0.21, 0.14, 1.0),
+		"dry_roughness": 0.76,
+		"wet_roughness": 0.26,
+		"default_wetness": 0.14,
+		"ground_cover": {
+			"substrate": 1,
+			"paving": 0.24,
+			"soil": 0.26,
+			"moss": 0.02,
+			"gravel": 0.72,
+			"wear": 0.54,
+			"runoff": 0.12,
+			"snow": 0.0,
+		},
+	},
+	"marsh_fen": {
+		"biome_key": "marsh_fen",
+		"lithology_id": 5,
+		"allow_emerald_grass": false,
+		"resists_snow": false,
+		"primary_srgb": Color(0.16, 0.14, 0.10, 1.0),
+		"secondary_srgb": Color(0.26, 0.30, 0.16, 1.0),
+		"accent_srgb": Color(0.10, 0.11, 0.095, 1.0),
+		"dry_roughness": 0.88,
+		"wet_roughness": 0.28,
+		"default_wetness": 0.82,
+		"ground_cover": {
+			"substrate": 5,
+			"paving": 0.18,
+			"soil": 0.76,
+			"moss": 0.64,
+			"gravel": 0.14,
+			"wear": 0.36,
+			"runoff": 0.82,
+			"snow": 0.0,
+		},
+	},
+	"alpine_snowpeak": {
+		"biome_key": "alpine_snowpeak",
+		"lithology_id": 2,
+		"allow_emerald_grass": false,
+		"resists_snow": false,
+		"primary_srgb": Color(0.95, 0.96, 0.98, 1.0),
+		"secondary_srgb": Color(0.73, 0.81, 0.92, 1.0),
+		"accent_srgb": Color(0.28, 0.31, 0.37, 1.0),
+		"dry_roughness": 0.56,
+		"wet_roughness": 0.36,
+		"default_wetness": 0.22,
+		"ground_cover": {
+			"substrate": 2,
+			"paving": 0.20,
+			"soil": 0.12,
+			"moss": 0.0,
+			"gravel": 0.28,
+			"wear": 0.32,
+			"runoff": 0.18,
+			"snow": 0.88,
+		},
+	},
+	"wildflower_meadow": {
+		"biome_key": "wildflower_meadow",
+		"lithology_id": 0,
+		"allow_emerald_grass": true,
+		"resists_snow": false,
+		"primary_srgb": Color(0.26, 0.42, 0.16, 1.0),
+		"secondary_srgb": Color(0.46, 0.48, 0.20, 1.0),
+		"accent_srgb": Color(0.19, 0.36, 0.16, 1.0),
+		"dry_roughness": 0.84,
+		"wet_roughness": 0.30,
+		"default_wetness": 0.32,
+		"ground_cover": {
+			"substrate": 0,
+			"paving": 0.34,
+			"soil": 0.36,
+			"moss": 0.26,
+			"gravel": 0.18,
+			"wear": 0.32,
+			"runoff": 0.22,
+			"snow": 0.0,
+		},
+	},
+}
+
 ## Canonical v0.7 shared uniforms declared in `seed_ground_material_v07.gdshaderinc`.
 const SHARED_V07_UNIFORMS: Array[String] = [
 	"v07_ground_style_preset",
@@ -542,6 +658,131 @@ static func get_preset_config(preset_id: String) -> Dictionary:
 	if STYLE_PRESETS.has(key):
 		return (STYLE_PRESETS[key] as Dictionary).duplicate(true)
 	return {}
+
+
+## Resolves any controlled biome / sub-biome tag into its canonical multi-biome ground palette.
+static func resolve_biome_ground_profile(biome_id: String) -> Dictionary:
+	var key: String = biome_id.strip_edges().to_lower()
+	match key:
+		"terracotta_canyon", "red_mesa", "amber_canyon_badlands", "desert_oasis", "arid_desert", "canyon":
+			return (BIOME_GROUND_PALETTES["terracotta_canyon"] as Dictionary).duplicate(true)
+		"basalt_gorge", "volcanic_ash", "cinder_charred_thicket", "volcanic":
+			return (BIOME_GROUND_PALETTES["basalt_gorge"] as Dictionary).duplicate(true)
+		"marsh_fen", "mistfen", "mistfen_marsh", "mistfen_willow_mire", "marsh":
+			return (BIOME_GROUND_PALETTES["marsh_fen"] as Dictionary).duplicate(true)
+		"alpine_snowpeak", "alpine_frost_ridge", "highland_alpine", "alpine":
+			return (BIOME_GROUND_PALETTES["alpine_snowpeak"] as Dictionary).duplicate(true)
+		_:
+			return (BIOME_GROUND_PALETTES["wildflower_meadow"] as Dictionary).duplicate(true)
+
+
+## Builds a validated v0.7 ground binding packet pre-configured for a biome's lithology and cover.
+static func build_biome_ground_packet(
+	biome_id: String,
+	preset_id: String = DEFAULT_PRESET_ID,
+	overrides: Dictionary = {}
+) -> Dictionary:
+	var prof: Dictionary = resolve_biome_ground_profile(biome_id)
+	var merged: Dictionary = {
+		"ground_cover": (prof["ground_cover"] as Dictionary).duplicate(true),
+		"use_substrate_override": false,
+		"wetness_global": float(prof.get("default_wetness", 0.14)),
+	}
+	for k_v: Variant in overrides.keys():
+		var k: String = str(k_v)
+		if k == "ground_cover" and overrides[k] is Dictionary:
+			var gc: Dictionary = merged["ground_cover"] as Dictionary
+			var ov_gc: Dictionary = overrides[k] as Dictionary
+			for gk_v: Variant in ov_gc.keys():
+				gc[str(gk_v)] = ov_gc[gk_v]
+			merged["ground_cover"] = gc
+		else:
+			merged[k] = overrides[k]
+	return build_default_packet(preset_id, merged)
+
+
+## Deterministic CPU signature mirror of `epsilon1_eval_multibiome_ground_and_snow` for
+## headless verification of terracotta/volcanic/marsh/alpine color, sastrugi relief & roughness contrast.
+static func evaluate_multibiome_ground_signature(
+	biome_id: String,
+	world_pos: Vector3,
+	wn: Vector3 = Vector3.UP,
+	wetness_in: float = -1.0,
+	macro_slope: float = 0.08,
+	cam_dist: float = 18.0,
+	alpine_snowline_m: float = 178.0
+) -> Dictionary:
+	var prof: Dictionary = resolve_biome_ground_profile(biome_id)
+	var lith_id: int = int(prof["lithology_id"])
+	var eff_wet: float = clampf(wetness_in if wetness_in >= 0.0 else float(prof["default_wetness"]), 0.0, 1.0)
+	var up_n: Vector3 = wn.normalized() if wn.length_squared() > 1e-6 else Vector3.UP
+	var micro_lod: float = 1.0 - _smoothstep_f(42.0, 65.0, cam_dist)
+	var shared_fold: float = _gnd_noise2(Vector2(world_pos.x * 0.028 + world_pos.y * 0.019 + 13.7, world_pos.z * 0.028 - world_pos.y * 0.015 - 21.4))
+	var meso_n: float = lerpf(shared_fold, _gnd_noise2(Vector2(world_pos.x * 0.145 - 23.7, world_pos.z * 0.145 + 11.4)), micro_lod)
+	var is_volcanic: bool = (lith_id == 1)
+	var is_terracotta: bool = (lith_id == 4)
+	var is_marsh: bool = (lith_id == 5 and eff_wet >= 0.64 and world_pos.y < 65.0)
+	var north_aspect: float = clampf(-up_n.z, 0.0, 1.0)
+	var eff_snowline: float = alpine_snowline_m - north_aspect * 24.0 + clampf(macro_slope, 0.0, 1.0) * 34.0 + (shared_fold - 0.5) * 14.0
+	var alt_snow: float = _smoothstep_f(eff_snowline - 18.0, eff_snowline + 24.0, world_pos.y)
+	var slope_hold: float = (1.0 - _smoothstep_f(0.42, 0.72, clampf(macro_slope, 0.0, 1.0))) * _smoothstep_f(0.44, 0.78, up_n.y)
+	var alpine_snow_w: float = clampf(alt_snow * slope_hold * (0.0 if is_volcanic else 1.0), 0.0, 1.0)
+
+	var col := Color(0.26, 0.42, 0.16, 1.0)
+	var rough: float = 0.84
+	var sastrugi_relief: float = 0.0
+	var mire_mask: float = 0.0
+
+	if is_terracotta:
+		var dip_y: float = world_pos.y - 0.022 * world_pos.x - 0.015 * world_pos.z + (shared_fold - 0.5) * 3.2
+		var strata_w: float = sin(dip_y * 0.78 + meso_n * 2.4) * 0.5 + 0.5
+		col = Color(0.56, 0.29, 0.18, 1.0).lerp(Color(0.69, 0.44, 0.27, 1.0), _smoothstep_f(0.18, 0.78, strata_w * 0.62 + shared_fold * 0.38))
+		col = col.lerp(Color(0.76, 0.58, 0.39, 1.0), _smoothstep_f(0.44, 0.82, meso_n) * 0.62)
+		rough = lerpf(0.74, 0.92, meso_n)
+	elif is_volcanic:
+		var ash_cover: float = _smoothstep_f(0.32, 0.76, meso_n * 0.62 + shared_fold * 0.38)
+		col = Color(0.15, 0.16, 0.19, 1.0).lerp(Color(0.26, 0.25, 0.26, 1.0), ash_cover * 0.76)
+		col = col.lerp(Color(0.42, 0.21, 0.14, 1.0), _smoothstep_f(0.56, 0.86, absf(shared_fold - 0.5) * 2.0 + meso_n * 0.35) * 0.42)
+		rough = lerpf(0.54, 0.92, ash_cover)
+	elif is_marsh:
+		var hummock: float = clampf(shared_fold * 0.56 + meso_n * 0.44, 0.0, 1.0)
+		mire_mask = (1.0 - _smoothstep_f(0.28, 0.58, hummock)) * _smoothstep_f(0.54, 0.82, eff_wet)
+		var tussock_mask: float = _smoothstep_f(0.48, 0.82, hummock)
+		var tussock_col: Color = Color(0.26, 0.30, 0.16, 1.0).lerp(Color(0.34, 0.31, 0.17, 1.0), _smoothstep_f(0.30, 0.78, meso_n))
+		col = Color(0.16, 0.14, 0.10, 1.0).lerp(tussock_col, tussock_mask * 0.78).lerp(Color(0.10, 0.11, 0.095, 1.0), mire_mask * 0.82)
+		rough = lerpf(0.88, 0.28, mire_mask)
+
+	if not is_volcanic and world_pos.y >= alpine_snowline_m - 12.0 and alpine_snow_w < 0.98:
+		var alpine_zone_blend: float = _smoothstep_f(alpine_snowline_m - 12.0, alpine_snowline_m + 14.0, world_pos.y)
+		var alpine_slate: Color = Color(0.22, 0.25, 0.30, 1.0).lerp(Color(0.37, 0.40, 0.45, 1.0), clampf(shared_fold * 0.58 + meso_n * 0.42, 0.0, 1.0))
+		col = col.lerp(alpine_slate, alpine_zone_blend * (1.0 - alpine_snow_w) * 0.92)
+		rough = lerpf(rough, lerpf(0.68, 0.88, 1.0 - shared_fold), alpine_zone_blend * (1.0 - alpine_snow_w) * 0.72)
+
+	if alpine_snow_w > 0.01:
+		var wind_u: float = world_pos.x * 0.84 - world_pos.z * 0.54
+		var wind_v: float = world_pos.x * 0.54 + world_pos.z * 0.84
+		var warp_n: float = _gnd_noise2(Vector2(wind_u * 0.095 + 17.3, wind_v * 0.16 - 41.2))
+		var dune_v: float = wind_v * 0.68 + (warp_n - 0.5) * 2.8 + (meso_n - 0.5) * 1.1
+		var dune_raw: float = sin(dune_v) * 0.5 + 0.5
+		var dune_sculpt: float = clampf(dune_raw * dune_raw * (1.45 - 0.45 * dune_raw), 0.0, 1.0)
+		var sast_ridge: float = lerpf(sin(wind_v * 0.52 + shared_fold * 3.8) * 0.5 + 0.5, dune_sculpt, micro_lod)
+		sastrugi_relief = absf(cos(dune_v)) * micro_lod * alpine_snow_w
+		var snow_col: Color = Color(0.73, 0.81, 0.92, 1.0).lerp(Color(0.87, 0.91, 0.96, 1.0), _smoothstep_f(0.16, 0.56, sast_ridge))
+		snow_col = snow_col.lerp(Color(0.95, 0.96, 0.98, 1.0), _smoothstep_f(0.54, 0.90, sast_ridge))
+		col = col.lerp(snow_col, alpine_snow_w)
+		rough = lerpf(rough, lerpf(0.74, 0.38, _smoothstep_f(0.32, 0.86, sast_ridge)), alpine_snow_w * 0.92)
+
+	var is_emerald_grass: bool = (col.g > col.r + 0.06 and col.g > col.b + 0.12 and col.g >= 0.34)
+	return {
+		"biome_key": str(prof["biome_key"]),
+		"lithology_id": lith_id,
+		"color_srgb": col,
+		"roughness": rough,
+		"alpine_snow_weight": alpine_snow_w,
+		"sastrugi_relief": sastrugi_relief,
+		"mire_mask": mire_mask,
+		"is_emerald_grass": is_emerald_grass,
+	}
 
 
 static func get_managed_uniform_names() -> Array[String]:
