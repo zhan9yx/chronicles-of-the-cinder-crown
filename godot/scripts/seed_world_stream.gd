@@ -191,6 +191,9 @@ var _trimmed_civil_works_ids: Dictionary = {}
 var _trimmed_civil_works_tris: int = 0
 var _depressed_terrain_chunk_rids: Dictionary = {}
 var _depressed_terrain_chunk_verts: int = 0
+var _depressed_postroad_chunk_rids: Dictionary = {}
+var _depressed_postroad_chunk_verts: int = 0
+var _postroad_hydrator_ref: SeedAssetHydrator = null
 var _corridor_cleanup_accum: float = 0.0
 var _live_urban_seg_envs_cache: Array[Dictionary] = []
 var _live_deck_y_cache: Dictionary = {}
@@ -512,6 +515,9 @@ func clear_world(reset_relief_v5: bool = false) -> void:
 	_trimmed_civil_works_tris = 0
 	_depressed_terrain_chunk_rids.clear()
 	_depressed_terrain_chunk_verts = 0
+	_depressed_postroad_chunk_rids.clear()
+	_depressed_postroad_chunk_verts = 0
+	_postroad_hydrator_ref = null
 	_live_urban_seg_envs_cache.clear()
 	_live_deck_y_cache.clear()
 	if _deferred_street_worker_gid != -1:
@@ -1121,6 +1127,8 @@ func build_true_scale_world(
 	clear_world()
 
 	var effective_hydrator: SeedAssetHydrator = hydrator if hydrator != null else SeedAssetHydrator.new()
+	if hydrator != null:
+		_postroad_hydrator_ref = hydrator
 	var plan: Dictionary = load_site_plan(site_plan_path)
 	if plan.is_empty():
 		return {
@@ -2068,14 +2076,17 @@ func update_streaming(camera_pos: Vector3, quality_tier: String, delta: float) -
 			_last_decal_budget_tier = _active_quality_tier
 			GroundContacts.update_active_decal_budget(camera_pos, _active_quality_tier)
 	_update_wilderness_postroad_relief_streaming(camera_pos, delta <= 0.0, 240.0)
-	if not _live_urban_corridor_specs.is_empty():
+	if (not _live_urban_corridor_specs.is_empty()) or (not _postroad_chunks.is_empty()):
 		var run_corridor_pass: bool = delta <= 0.0 or _corridor_cleanup_accum <= 0.0
 		if delta > 0.0:
 			_corridor_cleanup_accum -= delta
 		if run_corridor_pass:
 			_corridor_cleanup_accum = 0.25
-			trim_intruding_civil_works_approaches()
-			depress_intruding_terrain_voxel_chunks()
+			if not _live_urban_corridor_specs.is_empty():
+				trim_intruding_civil_works_approaches()
+				depress_intruding_terrain_voxel_chunks()
+			if not _postroad_chunks.is_empty():
+				_depress_intruding_postroad_terrain_chunks()
 
 	var dt: float = clampf(delta, 0.0, 0.1)
 	if dt <= 0.0:
@@ -6497,7 +6508,7 @@ func _sample_live_urban_deck_y(wx: float, wz: float, ref_y: float) -> float:
 	return result_y
 
 
-func _sample_wilderness_postroad_terrain_y(wx: float, wz: float) -> float:
+func _sample_raw_wilderness_terrain_y(wx: float, wz: float) -> float:
 	var y_raw: float = 0.0
 	var found_r6: bool = false
 	if _relief_v5_world_gen != null and is_instance_valid(_relief_v5_world_gen):
@@ -6520,6 +6531,11 @@ func _sample_wilderness_postroad_terrain_y(wx: float, wz: float) -> float:
 			y_raw = float(sup.get("y_m", 0.0))
 		else:
 			y_raw = get_ground_height_at(Vector2(wx, wz))
+	return y_raw
+
+
+func _sample_wilderness_postroad_terrain_y(wx: float, wz: float) -> float:
+	var y_raw: float = _sample_raw_wilderness_terrain_y(wx, wz)
 	# Match live 0.25m quantized VoxelSurfaceMesh top so kerbs/swales/roadbed never sink beneath
 	# quantized meadow steps, while deep -0.32m footings anchor solidly below both y_raw and voxel top!
 	var y_voxel_top: float = floor(y_raw * 4.0 + 0.5) * 0.25
@@ -7710,7 +7726,7 @@ func _resolve_regional_stream_node() -> Node:
 func _restore_all_suppressed_regional_roads() -> void:
 	for iid_v: Variant in _suppressed_regional_roads.keys():
 		var road_v: Variant = _suppressed_regional_roads[iid_v]
-		if road_v is MeshInstance3D and is_instance_valid(road_v):
+		if road_v != null and is_instance_valid(road_v) and road_v is MeshInstance3D:
 			(road_v as MeshInstance3D).visible = true
 	_suppressed_regional_roads.clear()
 
@@ -7733,7 +7749,7 @@ func _deduplicate_regional_flat_roads() -> void:
 		if str(grp.get("kind", "")) != "road":
 			continue
 		var surf_v: Variant = grp.get("surface", null)
-		if not (surf_v is MeshInstance3D) or not is_instance_valid(surf_v):
+		if surf_v == null or not is_instance_valid(surf_v) or not (surf_v is MeshInstance3D):
 			continue
 		var flat_mesh: MeshInstance3D = surf_v as MeshInstance3D
 		var route_id: String = str(flat_mesh.get_meta("route", ""))
@@ -7757,9 +7773,733 @@ func _deduplicate_regional_flat_roads() -> void:
 	for prev_id_v: Variant in _suppressed_regional_roads.keys():
 		if not desired_suppressed.has(prev_id_v):
 			var prev_v: Variant = _suppressed_regional_roads[prev_id_v]
-			if prev_v is MeshInstance3D and is_instance_valid(prev_v):
+			if prev_v != null and is_instance_valid(prev_v) and prev_v is MeshInstance3D:
 				(prev_v as MeshInstance3D).visible = true
 	_suppressed_regional_roads = desired_suppressed
+
+
+func _resolve_postroad_hydrator() -> SeedAssetHydrator:
+	if _postroad_hydrator_ref != null and is_instance_valid(_postroad_hydrator_ref):
+		return _postroad_hydrator_ref
+	if _relief_v5_hydrator_ref != null and is_instance_valid(_relief_v5_hydrator_ref):
+		return _relief_v5_hydrator_ref
+	var reg: Node = _resolve_regional_stream_node()
+	if reg != null and is_instance_valid(reg):
+		var rh: Variant = reg.get("_hydrator")
+		if rh != null and is_instance_valid(rh) and rh is SeedAssetHydrator:
+			return rh as SeedAssetHydrator
+	return null
+
+
+func _collect_postroad_turnouts_for_chunk(chunk: Dictionary) -> Dictionary:
+	var out_list: Array[Dictionary] = []
+	var reg: Node = _resolve_regional_stream_node()
+	if reg == null or not is_instance_valid(reg):
+		return {"turnouts": out_list, "sig": ""}
+	var secs_v: Variant = reg.get("_sections")
+	if not (secs_v is Array):
+		return {"turnouts": out_list, "sig": ""}
+
+	var road_id: String = str(chunk.get("road_id", ""))
+	var a_xz: Vector2 = chunk["a_xz"] as Vector2
+	var b_xz: Vector2 = chunk["b_xz"] as Vector2
+	var mid_xz: Vector2 = chunk["mid_xz"] as Vector2
+	var half_len: float = float(chunk["half_len"])
+	var hw: float = maxf(float(chunk.get("width_m", 8.0)), 5.0) * 0.5
+	var seg_vec: Vector2 = b_xz - a_xz
+	var seg_len: float = seg_vec.length()
+	if seg_len < 1.0:
+		return {"turnouts": out_list, "sig": ""}
+	var f2: Vector2 = seg_vec / seg_len
+	var r2 := Vector2(-f2.y, f2.x)
+	var reach_sq: float = (half_len + 36.0) * (half_len + 36.0)
+
+	for sec_v: Variant in (secs_v as Array):
+		if not (sec_v is Dictionary):
+			continue
+		var sec: Dictionary = sec_v as Dictionary
+		var sec_route: String = str(sec.get("route", ""))
+		if not road_id.is_empty() and not sec_route.is_empty() and sec_route != road_id:
+			continue
+		var to_v: Variant = sec.get("roadside_turnouts", null)
+		if not (to_v is Array) or (to_v as Array).is_empty():
+			continue
+		for td_v: Variant in (to_v as Array):
+			if not (td_v is Dictionary):
+				continue
+			var td: Dictionary = td_v as Dictionary
+			var anc: Vector2 = td.get("anchor", Vector2.ZERO) as Vector2
+			if anc.distance_squared_to(mid_xz) > reach_sq:
+				continue
+			var rel: Vector2 = anc - a_xz
+			var loc_s: float = rel.dot(f2)
+			var lat_off: float = rel.dot(r2)
+			if loc_s < -8.0 or loc_s > seg_len + 8.0 or absf(lat_off) > hw + 4.5:
+				continue
+			var dup: bool = false
+			for prev: Dictionary in out_list:
+				if anc.distance_squared_to(prev["anchor"] as Vector2) < 36.0:
+					dup = true
+					break
+			if dup:
+				continue
+			var raw_tan: Vector2 = td.get("tangent", f2) as Vector2
+			var tan_n: Vector2 = raw_tan.normalized() if raw_tan.length_squared() >= 1e-4 else f2
+			var raw_out: Vector2 = td.get("out_n", r2) as Vector2
+			var out_n: Vector2 = raw_out.normalized() if raw_out.length_squared() >= 1e-4 else r2
+			var side_sgn: float = 1.0 if out_n.dot(r2) >= 0.0 else -1.0
+			# Align out_n cleanly perpendicular to chunk road axis so curb/fence gap & throat sit flush
+			var road_out: Vector2 = r2 * side_sgn
+			out_list.append({
+				"anchor": anc,
+				"center_on_road": a_xz + f2 * clampf(loc_s, 0.0, seg_len),
+				"tangent": f2,
+				"raw_tangent": tan_n,
+				"out_n": road_out,
+				"raw_out_n": out_n,
+				"side_sgn": side_sgn,
+				"loc_s": loc_s,
+				"half_road_w": maxf(float(td.get("half_road_w", hw)), hw),
+				"pad_half_along": maxf(float(td.get("pad_half_along", 5.4)), 4.2),
+				"pad_depth": maxf(float(td.get("pad_depth", 6.4)), 5.2),
+				"biome": str(td.get("biome", "wildflower_meadow")),
+				"archetype": str(td.get("archetype", "wayshrine_alcove")),
+			})
+
+	var sig_parts: PackedStringArray = PackedStringArray()
+	for td: Dictionary in out_list:
+		var a: Vector2 = td["anchor"] as Vector2
+		sig_parts.append("%d,%d" % [roundi(a.x), roundi(a.y)])
+	sig_parts.sort()
+	return {"turnouts": out_list, "sig": "|".join(sig_parts)}
+
+
+func _build_turnout_verge_exclusions(chunk_turnouts: Array[Dictionary], hw: float) -> Array[Dictionary]:
+	var ex_list: Array[Dictionary] = []
+	for td: Dictionary in chunk_turnouts:
+		var road_ctr: Vector2 = td["center_on_road"] as Vector2
+		var tan_n: Vector2 = td["tangent"] as Vector2
+		var out_n: Vector2 = td["out_n"] as Vector2
+		var pad_half_along: float = float(td["pad_half_along"])
+		# Capsule 1: opens stone curbstones & side drainage swale across the full turnout driveway
+		# mouth (~9.6m wide, strictly >= 5.5m) while staying >= 2.6m clear of road centerline.
+		var half_open_kerb: float = maxf(pad_half_along - 1.5, 3.0)
+		var c1: Vector2 = road_ctr + out_n * (hw + 1.45)
+		ex_list.append({
+			"kind": "bridge_span",
+			"a": c1 - tan_n * half_open_kerb,
+			"b": c1 + tan_n * half_open_kerb,
+			"half_w": 0.85,
+		})
+		# Capsule 2: opens adjacent wooden split-rail guardrails & isolated verge pads so no 4.2m
+		# guardrail run ever blocks or traps the compacted-gravel turnout apron.
+		var half_open_rail: float = maxf(pad_half_along + 1.1, 5.6)
+		var c2: Vector2 = road_ctr + out_n * (hw + 2.30)
+		ex_list.append({
+			"kind": "bridge_span",
+			"a": c2 - tan_n * half_open_rail,
+			"b": c2 + tan_n * half_open_rail,
+			"half_w": 0.70,
+		})
+	return ex_list
+
+
+static func _postroad_carriageway_shader_lat_01(abs_lat: float, in_turnout_mouth: bool) -> float:
+	# Maps normalized lateral cross-road offset [0..1] across the sculpted 3D roadbed onto the
+	# rural micro-voxel road shader's lat_01 coordinate (GPU track_half_w=2.35, CPU=2.40 at grade=3):
+	#   0.00 -> 0.00 (crowned gravel + worn cobble spine)
+	#   0.28 -> 0.38 (3D sunken wagon wheel-rut troughs aligned 1:1 with dark packed-loam shader ruts)
+	#   0.44 -> 0.44 (outer rut bank -> compacted dusty gravel shoulder)
+	#   0.76 -> 0.50 (outer gravel shoulder, zero green grass lawn)
+	#   0.98 -> 0.62 (kerb apron with subtle feathered grass-soil verge; 0.34 at opened turnout mouth)
+	if abs_lat <= 0.14:
+		return lerpf(0.0, 0.16, abs_lat / 0.14)
+	if abs_lat <= 0.28:
+		return lerpf(0.16, 0.38, (abs_lat - 0.14) / 0.14)
+	if abs_lat <= 0.44:
+		return lerpf(0.38, 0.44, (abs_lat - 0.28) / 0.16)
+	if abs_lat <= 0.76:
+		var t_sh: float = (abs_lat - 0.44) / 0.32
+		return lerpf(0.44, 0.36 if in_turnout_mouth else 0.50, t_sh)
+	if abs_lat <= 1.00:
+		var t_kb: float = (abs_lat - 0.76) / 0.24
+		return lerpf(0.36 if in_turnout_mouth else 0.50, 0.32 if in_turnout_mouth else 0.62, t_kb)
+	return 0.42 if in_turnout_mouth else 0.78
+
+
+func _upgrade_postroad_carriageway_and_turnouts_buffer(
+	buf: StreetReliefBuilder.V2ReliefBuffer,
+	chunk: Dictionary,
+	chunk_turnouts: Array[Dictionary],
+	sample_cb: Callable
+) -> void:
+	if buf == null or buf.pos.is_empty():
+		return
+	var a_xz: Vector2 = chunk["a_xz"] as Vector2
+	var b_xz: Vector2 = chunk["b_xz"] as Vector2
+	var s_start: float = float(chunk.get("s_start", 0.0))
+	var hw: float = maxf(float(chunk.get("width_m", 8.0)), 5.0) * 0.5
+	var seg_vec: Vector2 = b_xz - a_xz
+	var seg_len: float = seg_vec.length()
+	if seg_len < 1.0:
+		return
+	var f2: Vector2 = seg_vec / seg_len
+	var r2 := Vector2(-f2.y, f2.x)
+	var dir_f := Vector3(f2.x, 0.0, f2.y)
+	var dir_r := Vector3(r2.x, 0.0, r2.y)
+
+	# 1. Fix canonical Layout v2 CUSTOM2 = (roadS_m, roadD_scaled, ZONE_CARRIAGEWAY, grade=3.0),
+	#    isotropic micro-voxel road kits (KIT_GRAVEL_SHOULDER + KIT_SOIL / KIT_COBBLE_COMMERCIAL),
+	#    and UV.x = 7.0 across EVERY roadbed strip vertex so ALL wilderness postroads render as
+	#    rich packed-dirt / gravel / worn-cobble twin-rut highways instead of green verge grass!
+	var vcount: int = buf.pos.size()
+	for vi: int in range(vcount):
+		var wp: Vector3 = buf.pos[vi]
+		var rel := Vector2(wp.x - a_xz.x, wp.z - a_xz.y)
+		var loc_s: float = rel.dot(f2)
+		var lat_d: float = rel.dot(r2)
+		var i4: int = vi * 4
+		var c2x: float = buf.c2[i4 + 0]
+		var z_id: int = int(round(buf.c2[i4 + 2]))
+		var pri_k: int = int(round(buf.uv2[vi].x))
+
+		var is_roadbed_strip: bool = (
+			absf(lat_d) <= hw + 0.08
+			and (
+				z_id == StreetReliefBuilder.ZONE_CARRIAGEWAY
+				or z_id == StreetReliefBuilder.ZONE_TRAIL
+				or z_id == StreetReliefBuilder.ZONE_SHOULDER
+			)
+			and c2x >= 0.80 and c2x <= 3.20
+			and (
+				pri_k == StreetReliefBuilder.KIT_COBBLE_POST_ROAD
+				or pri_k == StreetReliefBuilder.KIT_GRAVEL_SHOULDER
+			)
+		)
+		if is_roadbed_strip:
+			var abs_lat: float = absf(lat_d) / maxf(hw, 1.0)
+			var sgn_lat: float = -1.0 if lat_d < 0.0 else 1.0
+			var in_mouth: bool = false
+			for td: Dictionary in chunk_turnouts:
+				if sgn_lat * float(td["side_sgn"]) > 0.0 and absf(loc_s - float(td["loc_s"])) <= float(td["pad_half_along"]) + 0.45:
+					in_mouth = true
+					break
+			var lat_01: float = _postroad_carriageway_shader_lat_01(abs_lat, in_mouth)
+			# grade_id = 3.0 locks CPU half_w_cpu (2.40m) to Godot GPU track_half_w (2.35m) within ~1%
+			buf.c2[i4 + 0] = s_start + loc_s
+			buf.c2[i4 + 1] = sgn_lat * lat_01 * 2.38
+			buf.c2[i4 + 2] = float(StreetReliefBuilder.ZONE_CARRIAGEWAY)
+			buf.c2[i4 + 3] = 3.0
+			buf.uv[vi] = Vector2(7.0, lerpf(0.38, 0.14, minf(abs_lat, 1.0)))
+
+			if abs_lat <= 0.16:
+				# Crowned gravel + worn cobble spine (sec=KIT_COBBLE_COMMERCIAL tempers crown weeds cleanly)
+				buf.uv2[vi] = Vector2(float(StreetReliefBuilder.KIT_GRAVEL_SHOULDER), float(StreetReliefBuilder.KIT_COBBLE_COMMERCIAL))
+				buf.col[vi] = Color(0.96, 0.91, 0.80, 0.42)
+			elif abs_lat <= 0.46:
+				# Twin sunken wagon wheel ruts: rich compacted dark earth & loam
+				buf.uv2[vi] = Vector2(float(StreetReliefBuilder.KIT_GRAVEL_SHOULDER), float(StreetReliefBuilder.KIT_SOIL))
+				var is_rut_core: bool = (abs_lat >= 0.21 and abs_lat <= 0.37)
+				buf.col[vi] = Color(0.66, 0.56, 0.43, 0.52) if is_rut_core else Color(0.78, 0.69, 0.56, 0.44)
+			elif abs_lat <= 0.90:
+				# Compacted dusty gravel outer shoulders
+				buf.uv2[vi] = Vector2(float(StreetReliefBuilder.KIT_GRAVEL_SHOULDER), float(StreetReliefBuilder.KIT_SOIL))
+				buf.col[vi] = Color(0.92, 0.86, 0.75, 0.28)
+			else:
+				# Kerb apron / buried skirt toe
+				buf.uv2[vi] = Vector2(float(StreetReliefBuilder.KIT_GRAVEL_SHOULDER), float(StreetReliefBuilder.KIT_SOIL))
+				buf.col[vi] = Color(0.86, 0.80, 0.69, 0.30) if in_mouth else Color(0.80, 0.75, 0.64, 0.32)
+
+			# Guarantee non-skirt carriageway vertices sit cleanly proud of 0.25m/0.5m voxel steps
+			var y_raw: float = _sample_raw_wilderness_terrain_y(wp.x, wp.z)
+			if wp.y >= y_raw - 0.08:
+				var min_proud_y: float = y_raw + (0.095 if abs_lat > 0.92 else (0.115 if abs_lat <= 0.46 else 0.125))
+				if wp.y < min_proud_y:
+					wp.y = minf(min_proud_y, y_raw + 0.32)
+					buf.pos[vi] = wp
+		elif absf(lat_d) > hw + 0.25 and z_id == StreetReliefBuilder.ZONE_GUTTER and pri_k == StreetReliefBuilder.KIT_GRAVEL_SHOULDER:
+			# Side drainage swale invert: keep damp gravel/earth ditch instead of clamped verge grass
+			var sgn_sw: float = -1.0 if lat_d < 0.0 else 1.0
+			buf.c2[i4 + 1] = sgn_sw * 0.40 * 2.38
+			buf.c2[i4 + 3] = 3.0
+
+	# 2. Bridge any roadbed row-skip gaps flanking transverse drainage culverts (~40m cadence)
+	#    so zero green terrain bands ever peek through beside culvert stone cheek rims!
+	_emit_postroad_culvert_approach_aprons(buf, chunk, chunk_turnouts, hw, s_start, a_xz, f2, r2, sample_cb)
+
+	# 3. Emit seamless flared compacted-gravel driveway throats bridging the carriageway
+	#    through each opened curb/fence/swale gap onto the adjacent roadside turnout apron.
+	for td: Dictionary in chunk_turnouts:
+		_emit_postroad_turnout_throat(buf, td, hw, s_start, dir_f, dir_r, sample_cb)
+
+
+func _emit_postroad_culvert_approach_aprons(
+	buf: StreetReliefBuilder.V2ReliefBuffer,
+	chunk: Dictionary,
+	chunk_turnouts: Array[Dictionary],
+	hw: float,
+	s_start: float,
+	a_xz: Vector2,
+	f2: Vector2,
+	r2: Vector2,
+	sample_cb: Callable
+) -> void:
+	var b_xz: Vector2 = chunk["b_xz"] as Vector2
+	var seg_len: float = a_xz.distance_to(b_xz)
+	if seg_len < 6.0:
+		return
+	var cv_phase: float = StreetReliefBuilder.POSTROAD_CULVERT_PHASE_M
+	var cv_spacing: float = StreetReliefBuilder.POSTROAD_CULVERT_SPACING_M
+	var first_k: int = int(ceil((s_start - cv_phase) / cv_spacing))
+	var s_cv_global: float = cv_phase + float(first_k) * cv_spacing
+	var lats: Array[float] = [-hw, -hw * 0.76, -hw * 0.44, -hw * 0.28, -hw * 0.14, 0.0, hw * 0.14, hw * 0.28, hw * 0.44, hw * 0.76, hw]
+	var yoffs: Array[float] = [0.068, 0.088, 0.102, 0.072, 0.102, 0.114, 0.102, 0.072, 0.102, 0.088, 0.068]
+	var z_cw: float = float(StreetReliefBuilder.ZONE_CARRIAGEWAY)
+
+	while s_cv_global <= s_start + seg_len - 2.5:
+		var loc_s: float = s_cv_global - s_start
+		if loc_s >= 2.5:
+			var c_xz: Vector2 = a_xz + f2 * loc_s
+			if not StreetReliefBuilder.point_inside_any_capital_bounds(c_xz.x, c_xz.y, _postroad_capital_bounds):
+				# Emit two flush compacted-gravel approach sleeves closing the 1.8m roadbed skip
+				# on both sides of the culvert (culvert rims sit at +-0.68m around loc_s).
+				for side_cv: float in [-1.0, 1.0]:
+					var s_a_loc: float = clampf(loc_s + side_cv * 0.62, 0.0, seg_len)
+					var s_b_loc: float = clampf(loc_s + side_cv * 2.45, 0.0, seg_len)
+					var s0_loc: float = minf(s_a_loc, s_b_loc)
+					var s1_loc: float = maxf(s_a_loc, s_b_loc)
+					if s1_loc - s0_loc < 0.25:
+						continue
+					var ca: Vector2 = a_xz + f2 * s0_loc
+					var cb: Vector2 = a_xz + f2 * s1_loc
+					var ya: float = -INF
+					var yb: float = -INF
+					for df: float in [-0.90, -0.45, 0.0, 0.45, 0.90]:
+						ya = maxf(ya, float(sample_cb.call(ca.x + r2.x * (hw * df), ca.y + r2.y * (hw * df))))
+						yb = maxf(yb, float(sample_cb.call(cb.x + r2.x * (hw * df), cb.y + r2.y * (hw * df))))
+					for bi: int in range(lats.size() - 1):
+						var d0: float = lats[bi]
+						var d1: float = lats[bi + 1]
+						var abs0: float = absf(d0) / maxf(hw, 1.0)
+						var abs1: float = absf(d1) / maxf(hw, 1.0)
+						var mid_abs: float = (abs0 + abs1) * 0.5
+						var sgn0: float = -1.0 if d0 < 0.0 else 1.0
+						var sgn1: float = -1.0 if d1 < 0.0 else 1.0
+						var in_m0: bool = false
+						var in_m1: bool = false
+						for td: Dictionary in chunk_turnouts:
+							if absf(loc_s - float(td["loc_s"])) <= float(td["pad_half_along"]) + 0.5:
+								if sgn0 * float(td["side_sgn"]) > 0.0:
+									in_m0 = true
+								if sgn1 * float(td["side_sgn"]) > 0.0:
+									in_m1 = true
+						var l0: float = _postroad_carriageway_shader_lat_01(abs0, in_m0) * 2.38 * sgn0
+						var l1: float = _postroad_carriageway_shader_lat_01(abs1, in_m1) * 2.38 * sgn1
+						var uv2_q := Vector2(float(StreetReliefBuilder.KIT_GRAVEL_SHOULDER), float(StreetReliefBuilder.KIT_COBBLE_COMMERCIAL)) if mid_abs <= 0.16 else Vector2(float(StreetReliefBuilder.KIT_GRAVEL_SHOULDER), float(StreetReliefBuilder.KIT_SOIL))
+						var col_q := Color(0.95, 0.90, 0.80, 0.40) if mid_abs <= 0.16 else (Color(0.68, 0.58, 0.45, 0.50) if mid_abs <= 0.44 else Color(0.90, 0.84, 0.73, 0.28))
+						var v00 := Vector3(ca.x + r2.x * d0, ya + yoffs[bi], ca.y + r2.y * d0)
+						var v10 := Vector3(ca.x + r2.x * d1, ya + yoffs[bi + 1], ca.y + r2.y * d1)
+						var v11 := Vector3(cb.x + r2.x * d1, yb + yoffs[bi + 1], cb.y + r2.y * d1)
+						var v01 := Vector3(cb.x + r2.x * d0, yb + yoffs[bi], cb.y + r2.y * d0)
+						var nrm: Vector3 = ((v10 - v00).cross(v01 - v00)).normalized()
+						if nrm.y < 0.0:
+							nrm = -nrm
+						StreetReliefBuilder.push_quad(
+							buf, v00, v01, v11, v10, nrm, col_q, uv2_q,
+							Vector4(s_start + s0_loc, l0, z_cw, 3.0),
+							Vector4(s_start + s1_loc, l0, z_cw, 3.0),
+							Vector4(s_start + s1_loc, l1, z_cw, 3.0),
+							Vector4(s_start + s0_loc, l1, z_cw, 3.0),
+							0.12
+						)
+		s_cv_global += cv_spacing
+
+
+func _emit_postroad_turnout_throat(
+	buf: StreetReliefBuilder.V2ReliefBuffer,
+	td: Dictionary,
+	hw: float,
+	s_start: float,
+	dir_f: Vector3,
+	dir_r: Vector3,
+	sample_cb: Callable
+) -> void:
+	var road_ctr: Vector2 = td["center_on_road"] as Vector2
+	var tan2: Vector2 = td["tangent"] as Vector2
+	var out2: Vector2 = td["out_n"] as Vector2
+	var loc_s: float = float(td["loc_s"])
+	var pad_half_along: float = float(td["pad_half_along"])
+	var side_sgn: float = float(td["side_sgn"])
+	var out_v := Vector3(out2.x, 0.0, out2.y)
+
+	# 7x8 terrain-conforming flared gravel throat + outer pull-off apron spanning from carriageway
+	# shoulder (hw - 0.40m) across the opened curb/swale gap to hw + 6.0m. Outer apron rows sit at
+	# +0.105m (cleanly beneath RoadsideTurnoutAprons +0.145m when present -> zero z-fighting, while
+	# guaranteeing a continuous gravel pull-off under wayside furniture on sloped hillsides too!).
+	var u_fracs: Array[float] = [-1.06, -0.96, -0.52, 0.0, 0.52, 0.96, 1.06]
+	var v_lats: Array[float] = [hw - 0.40, hw + 0.15, hw + 1.15, hw + 2.30, hw + 3.45, hw + 4.75, hw + 5.95, hw + 6.45]
+	var v_yoffs: Array[float] = [0.095, 0.125, 0.142, 0.138, 0.112, 0.105, 0.098, -0.180]
+	var grid_p: Array = []
+	for vi: int in range(v_lats.size()):
+		var lat_m: float = v_lats[vi]
+		var flare: float = lerpf(1.02, 0.80, minf(float(vi) / float(v_lats.size() - 2), 1.0))
+		var row_p: Array[Vector3] = []
+		for ui: int in range(u_fracs.size()):
+			var uf: float = u_fracs[ui]
+			var pt: Vector2 = road_ctr + tan2 * (uf * pad_half_along * flare) + out2 * lat_m
+			var gy: float = float(sample_cb.call(pt.x, pt.y))
+			var is_flank_skirt: bool = (ui == 0 or ui == u_fracs.size() - 1)
+			var y_off: float = -0.22 if is_flank_skirt else v_yoffs[vi]
+			row_p.append(Vector3(pt.x, gy + y_off, pt.y))
+		grid_p.append(row_p)
+
+	var uv2_throat := Vector2(float(StreetReliefBuilder.KIT_GRAVEL_SHOULDER), float(StreetReliefBuilder.KIT_SOIL))
+	var col_throat := Color(0.92, 0.85, 0.74, 0.28)
+	var col_skirt := Color(0.74, 0.70, 0.58, 0.34)
+	var z_cw: float = float(StreetReliefBuilder.ZONE_CARRIAGEWAY)
+	for vi: int in range(v_lats.size() - 1):
+		var r0: Array = grid_p[vi] as Array
+		var r1: Array = grid_p[vi + 1] as Array
+		var is_outer_toe: bool = (vi == v_lats.size() - 2)
+		for ui: int in range(u_fracs.size() - 1):
+			var is_sk: bool = (ui == 0 or ui == u_fracs.size() - 2 or is_outer_toe)
+			var lat_c: float = (0.72 if is_sk else 0.26) * 2.38
+			var s0: float = s_start + loc_s + u_fracs[ui] * pad_half_along
+			var s1: float = s_start + loc_s + u_fracs[ui + 1] * pad_half_along
+			var v00: Vector3 = r0[ui] as Vector3
+			var v10: Vector3 = r0[ui + 1] as Vector3
+			var v11: Vector3 = r1[ui + 1] as Vector3
+			var v01: Vector3 = r1[ui] as Vector3
+			var nrm: Vector3 = ((v10 - v00).cross(v01 - v00)).normalized()
+			if nrm.y < 0.0:
+				nrm = -nrm
+			StreetReliefBuilder.push_quad(
+				buf, v00, v01, v11, v10, nrm,
+				col_skirt if is_sk else col_throat,
+				uv2_throat,
+				Vector4(s0, lat_c, z_cw, 3.0),
+				Vector4(s0, lat_c, z_cw, 3.0),
+				Vector4(s1, lat_c, z_cw, 3.0),
+				Vector4(s1, lat_c, z_cw, 3.0),
+				0.10
+			)
+
+	# Dressed-stone turnout entrance cheek kerbs cleanly terminating the open curbstone line
+	var cheek_tint := Color(0.92, 0.90, 0.84, 0.16)
+	for end_s: float in [-1.0, 1.0]:
+		var ck_xz: Vector2 = road_ctr + tan2 * (end_s * (pad_half_along - 0.15)) + out2 * (hw + 0.34)
+		if StreetReliefBuilder.point_inside_any_capital_bounds(ck_xz.x, ck_xz.y, _postroad_capital_bounds):
+			continue
+		var cky: float = float(sample_cb.call(ck_xz.x, ck_xz.y))
+		StreetReliefBuilder.push_beveled_box(
+			buf, Vector3(ck_xz.x, cky, ck_xz.y), dir_f, dir_r * side_sgn,
+			0.56, 0.42, -0.32, 0.24,
+			StreetReliefBuilder.KIT_CURB_DRESSED_STONE, StreetReliefBuilder.KIT_ASHLAR_CEREMONIAL,
+			StreetReliefBuilder.ZONE_CURB, cheek_tint, 2.0, 0.030, 0.12
+		)
+	# Ensure side_sgn / out_v stay clean (avoid unused warnings)
+	if out_v.length_squared() < 0.0:
+		return
+
+
+func _has_existing_regional_prop_near(pt: Vector2, min_dist_m: float) -> bool:
+	var reg: Node = _resolve_regional_stream_node()
+	if reg == null or not is_instance_valid(reg):
+		return false
+	var groups_v: Variant = reg.get("_groups")
+	if not (groups_v is Dictionary):
+		return false
+	var min_sq: float = min_dist_m * min_dist_m
+	for g_v: Variant in (groups_v as Dictionary).values():
+		if not (g_v is Dictionary):
+			continue
+		var grp: Dictionary = g_v as Dictionary
+		if str(grp.get("kind", "")) != "road":
+			continue
+		var gmid: Vector2 = grp.get("mid", Vector2.ZERO) as Vector2
+		if gmid.distance_squared_to(pt) > 75.0 * 75.0:
+			continue
+		var groot: Variant = grp.get("root", null)
+		if groot == null or not is_instance_valid(groot) or not (groot is Node):
+			continue
+		for ch: Node in (groot as Node).get_children():
+			if not (ch is Node3D):
+				continue
+			var cname: String = str(ch.name)
+			if cname == "GradedRoad" or cname == "RoadsideTurnoutAprons":
+				continue
+			var role: String = str(ch.get_meta("regional_role", ""))
+			if role == "verge_ditch" or role == "roadside_turnout":
+				continue
+			var gp: Vector3 = (ch as Node3D).global_position
+			if Vector2(gp.x, gp.z).distance_squared_to(pt) < min_sq:
+				return true
+	return false
+
+
+func _select_biome_wayside_shrine_id(biome_id: String, seed_h: int) -> String:
+	var bio: String = biome_id.strip_edges().to_lower()
+	match bio:
+		"whispering_forest", "eastmere_woods", "emerald_forest":
+			return "mc_wild_wayside_shrine_kiosk" if (posmod(seed_h, 2) == 0) else "mc_wild_wayside_timber_mile_shrine"
+		"highland_steppe", "alpine_snowpeak":
+			return "c5_bio_roadside_moss_cairn_wayshrine" if (posmod(seed_h, 2) == 0) else "mc_wild_wayside_shrine_kiosk"
+		"terracotta_canyon", "basalt_gorge":
+			return "c10_run_roadside_earth_shrine" if (posmod(seed_h, 2) == 0) else "mc_wild_wayside_shrine_kiosk"
+		"coastal_bay", "marsh_fen":
+			return "c10_rdw_roadside_blessing_shrine" if (posmod(seed_h, 2) == 0) else "mc_wild_wayside_timber_mile_shrine"
+		_:
+			return "mc_wild_wayside_timber_mile_shrine" if (posmod(seed_h, 2) == 0) else "c10_rdw_roadside_blessing_shrine"
+
+
+func _mount_postroad_turnout_furniture(
+	chunk_mi: Node3D,
+	chunk_turnouts: Array[Dictionary],
+	hw: float,
+	sample_cb: Callable
+) -> int:
+	if chunk_mi == null or not is_instance_valid(chunk_mi) or chunk_turnouts.is_empty():
+		return 0
+	var hydrator: SeedAssetHydrator = _resolve_postroad_hydrator()
+	if hydrator == null:
+		return 0
+
+	var furn_root := Node3D.new()
+	furn_root.name = "WaysideTurnoutFurniture"
+	var mounted: int = 0
+	var placed_pts: Array[Vector2] = []
+
+	for ti: int in range(chunk_turnouts.size()):
+		var td: Dictionary = chunk_turnouts[ti]
+		var road_ctr: Vector2 = td["center_on_road"] as Vector2
+		var tan2: Vector2 = td["tangent"] as Vector2
+		var out2: Vector2 = td["out_n"] as Vector2
+		var pad_half_along: float = float(td["pad_half_along"])
+		var biome_id: String = str(td.get("biome", "wildflower_meadow"))
+		var thash: int = StreetReliefBuilder.hash_u32(roundi(road_ctr.x) * 73 ^ roundi(road_ctr.y) * 197 + ti * 31)
+
+		var face_road_dir: Vector2 = -out2
+		var face_road_yaw: float = atan2(face_road_dir.x, face_road_dir.y)
+		var along_yaw: float = atan2(tan2.x, tan2.y)
+
+		var shrine_id: String = _select_biome_wayside_shrine_id(biome_id, thash)
+		var sign_id: String = "c10_rdw_fourway_wood_signpost" if (posmod(thash >> 1, 2) == 0) else "mc_wild_crossroads_notice_board_lamp"
+		var hitch_id: String = "c10_frm_stonepost_hitching_rail" if (posmod(thash >> 2, 2) == 0) else "c8_str_nightlamp_hitching_post"
+		var edge_along: float = minf(pad_half_along - 1.0, 4.4)
+
+		# Cohesive human-scale BotW roadside rest stop arranged right around the cleared
+		# compacted-gravel pull-off apron (strictly outside ROAD_CORRIDOR_BUFFER_M = 2.5m!)
+		# with clear walking gaps between roofed structures and open sightlines from the road.
+		var slots: Array[Dictionary] = [
+			{"id": shrine_id, "tag": "wayside_shrine", "along": 0.9, "lat": hw + 5.6, "yaw": face_road_yaw, "clear_r": 1.6},
+			{"id": "c10_rdw_shaded_traveler_bench", "tag": "wayside_bench", "along": -2.2, "lat": hw + 5.5, "yaw": face_road_yaw + 0.18, "clear_r": 1.5},
+			{"id": "c10_rdw_night_guide_stone_lantern", "tag": "wayside_lantern", "along": -edge_along, "lat": hw + 3.05, "yaw": face_road_yaw, "clear_r": 0.9},
+			{"id": sign_id, "tag": "wayside_signpost", "along": edge_along, "lat": hw + 3.15, "yaw": face_road_yaw - 0.35, "clear_r": 1.1},
+			{"id": hitch_id, "tag": "wayside_hitching", "along": 3.8, "lat": hw + 5.6, "yaw": along_yaw, "clear_r": 1.4},
+		]
+
+		for si: int in range(slots.size()):
+			var sl: Dictionary = slots[si]
+			var pt: Vector2 = road_ctr + tan2 * float(sl["along"]) + out2 * float(sl["lat"])
+			if StreetReliefBuilder.point_inside_any_capital_bounds(pt.x, pt.y, _postroad_capital_bounds):
+				continue
+			var min_clear: float = float(sl["clear_r"])
+			var blocked: bool = _has_existing_regional_prop_near(pt, min_clear + 0.6)
+			if not blocked:
+				for prev_pt: Vector2 in placed_pts:
+					if pt.distance_to(prev_pt) < min_clear + 0.75:
+						blocked = true
+						break
+			if blocked:
+				continue
+			var py: float = float(sample_cb.call(pt.x, pt.y)) + 0.06
+			var xform := Transform3D(Basis(Vector3.UP, float(sl["yaw"])), Vector3(pt.x, py, pt.y))
+			var hres: Dictionary = hydrator.hydrate_asset(
+				str(sl["id"]),
+				furn_root,
+				xform,
+				{
+					"node_name": "%s_%d_%d" % [str(sl["tag"]), ti, si],
+					"collision": true,
+					"strict_no_fallback": true,
+				}
+			)
+			if bool(hres.get("ok", false)) and hres.get("node", null) is Node3D:
+				var fnode: Node3D = hres["node"] as Node3D
+				fnode.set_meta("mesh_source", "v6_wilderness_wayside_furniture")
+				fnode.set_meta("wayside_role", str(sl["tag"]))
+				placed_pts.append(pt)
+				mounted += 1
+
+	if mounted > 0:
+		chunk_mi.add_child(furn_root)
+	else:
+		furn_root.free()
+	return mounted
+
+
+func _depress_intruding_postroad_terrain_chunks() -> Dictionary:
+	var result: Dictionary = {
+		"chunks_depressed": 0,
+		"verts_depressed": 0,
+		"total_verts_depressed": _depressed_postroad_chunk_verts,
+	}
+	if _postroad_chunks.is_empty():
+		return result
+	var par: Node = get_parent()
+	if par == null or not is_instance_valid(par):
+		return result
+	var chunks_root: Node = par.get_node_or_null("SeedTerrainStreamer/ProceduralTerrainChunks")
+	if chunks_root == null or not is_instance_valid(chunks_root):
+		return result
+
+	var seg_envs: Array[Dictionary] = []
+	var sig_parts: PackedStringArray = PackedStringArray()
+	for ckey_v: Variant in _postroad_chunks.keys():
+		var rec: Dictionary = _postroad_chunks[ckey_v] as Dictionary
+		if not rec.has("a_xz") or not rec.has("b_xz"):
+			continue
+		sig_parts.append(str(ckey_v))
+		var a2: Vector2 = rec["a_xz"] as Vector2
+		var b2: Vector2 = rec["b_xz"] as Vector2
+		var sv: Vector2 = b2 - a2
+		var slen: float = sv.length()
+		if slen < 1.0:
+			continue
+		var f2: Vector2 = sv / slen
+		var r2 := Vector2(-f2.y, f2.x)
+		var hw: float = float(rec.get("hw", 4.0))
+		var turnouts: Array[Dictionary] = rec.get("turnouts", []) as Array[Dictionary]
+		var pad_bb: float = hw + 10.0
+		seg_envs.append({
+			"a": a2,
+			"f": f2,
+			"r": r2,
+			"len": slen,
+			"hw": hw,
+			"turnouts": turnouts,
+			"min_x": minf(a2.x, b2.x) - pad_bb,
+			"max_x": maxf(a2.x, b2.x) + pad_bb,
+			"min_z": minf(a2.y, b2.y) - pad_bb,
+			"max_z": maxf(a2.y, b2.y) + pad_bb,
+		})
+	if seg_envs.is_empty():
+		return result
+	sig_parts.sort()
+	var active_sig: String = "|".join(sig_parts)
+
+	var custom_mask: int = (
+		(7 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		| (7 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+		| (7 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+	)
+
+	for ch: Node in chunks_root.get_children():
+		var mi: MeshInstance3D = ch.get_node_or_null("VoxelSurfaceMesh") as MeshInstance3D
+		if mi == null or not is_instance_valid(mi) or not (mi.mesh is ArrayMesh):
+			continue
+		var amesh: ArrayMesh = mi.mesh as ArrayMesh
+		if amesh.get_surface_count() <= 0:
+			continue
+		var cache_key: String = "%d:%d:%s" % [mi.get_instance_id(), amesh.get_rid().get_id(), active_sig]
+		if _depressed_postroad_chunk_rids.has(cache_key):
+			continue
+
+		var xf: Transform3D = mi.global_transform if mi.is_inside_tree() else mi.transform
+		var local_aabb: AABB = amesh.get_aabb()
+		var c_min: Vector3 = xf * local_aabb.position
+		var c_max: Vector3 = xf * (local_aabb.position + local_aabb.size)
+		var lo_x: float = minf(c_min.x, c_max.x)
+		var hi_x: float = maxf(c_min.x, c_max.x)
+		var lo_z: float = minf(c_min.z, c_max.z)
+		var hi_z: float = maxf(c_min.z, c_max.z)
+
+		var active_segs: Array[Dictionary] = []
+		for se: Dictionary in seg_envs:
+			if hi_x < float(se["min_x"]) or lo_x > float(se["max_x"]):
+				continue
+			if hi_z < float(se["min_z"]) or lo_z > float(se["max_z"]):
+				continue
+			active_segs.append(se)
+
+		if active_segs.is_empty():
+			_depressed_postroad_chunk_rids[cache_key] = true
+			continue
+
+		var orig_fmt: int = amesh.surface_get_format(0)
+		var orig_mat: Material = amesh.surface_get_material(0)
+		var arrs: Array = amesh.surface_get_arrays(0)
+		var pos: PackedVector3Array = (arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+		if pos.is_empty():
+			_depressed_postroad_chunk_rids[cache_key] = true
+			continue
+
+		var xf_inv: Transform3D = xf.affine_inverse()
+		var depressed_here: int = 0
+		for vi: int in range(pos.size()):
+			var wp: Vector3 = xf * pos[vi]
+			var best_cap_y: float = wp.y
+			var hit_any: bool = false
+			for se: Dictionary in active_segs:
+				if wp.x < float(se["min_x"]) or wp.x > float(se["max_x"]) or wp.z < float(se["min_z"]) or wp.z > float(se["max_z"]):
+					continue
+				var a2: Vector2 = se["a"] as Vector2
+				var f2: Vector2 = se["f"] as Vector2
+				var r2: Vector2 = se["r"] as Vector2
+				var slen: float = float(se["len"])
+				var hw: float = float(se["hw"])
+				var rel := Vector2(wp.x, wp.z) - a2
+				var s_along: float = rel.dot(f2)
+				if s_along < -1.0 or s_along > slen + 1.0:
+					continue
+				var lat_d: float = rel.dot(r2)
+				var abs_d: float = absf(lat_d)
+				var in_turnout: bool = false
+				for td: Dictionary in (se["turnouts"] as Array[Dictionary]):
+					var sgn_t: float = float(td["side_sgn"])
+					if lat_d * sgn_t >= hw - 0.5 and lat_d * sgn_t <= hw + float(td["pad_depth"]) + 0.25:
+						if absf(s_along - float(td["loc_s"])) <= float(td["pad_half_along"]) + 0.35:
+							in_turnout = true
+							break
+				var feather_out: float = hw + 0.95
+				if not in_turnout and abs_d > feather_out:
+					continue
+				var y_raw: float = _sample_raw_wilderness_terrain_y(wp.x, wp.z)
+				if wp.y < y_raw - 0.60 or wp.y > y_raw + 0.85:
+					continue
+				var cap_y: float = wp.y
+				if abs_d <= hw + 0.14 or in_turnout:
+					# Strictly below sculpted carriageway & compacted-gravel turnout apron -> zero grass poke-through!
+					cap_y = y_raw - 0.04
+				else:
+					var ft: float = clampf((abs_d - (hw + 0.14)) / maxf(feather_out - (hw + 0.14), 0.1), 0.0, 1.0)
+					cap_y = lerpf(y_raw - 0.04, wp.y, ft * ft)
+				if cap_y < best_cap_y - 1e-4:
+					best_cap_y = cap_y
+					hit_any = true
+			if hit_any:
+				wp.y = best_cap_y
+				pos[vi] = xf_inv * wp
+				depressed_here += 1
+
+		if depressed_here > 0:
+			var new_arrs: Array = arrs.duplicate()
+			new_arrs[Mesh.ARRAY_VERTEX] = pos
+			var new_mesh := ArrayMesh.new()
+			new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, new_arrs, [], {}, orig_fmt & custom_mask)
+			if orig_mat != null:
+				new_mesh.surface_set_material(0, orig_mat)
+			mi.mesh = new_mesh
+			var new_key: String = "%d:%d:%s" % [mi.get_instance_id(), new_mesh.get_rid().get_id(), active_sig]
+			_depressed_postroad_chunk_rids[new_key] = true
+			_depressed_postroad_chunk_verts += depressed_here
+			result["chunks_depressed"] = int(result["chunks_depressed"]) + 1
+			result["verts_depressed"] = int(result["verts_depressed"]) + depressed_here
+		else:
+			_depressed_postroad_chunk_rids[cache_key] = true
+
+	result["total_verts_depressed"] = _depressed_postroad_chunk_verts
+	return result
 
 
 func _update_wilderness_postroad_relief_streaming(
@@ -7787,7 +8527,8 @@ func _update_wilderness_postroad_relief_streaming(
 	var sample_cb := Callable(self, "_sample_wilderness_postroad_terrain_y")
 	var leave_pad: float = 140.0
 
-	# 1. Evict distant chunks cleanly (zero orphan nodes!)
+	# 1. Evict distant chunks cleanly (zero orphan nodes!) and invalidate any active chunk
+	#    whose adjacent RegionalStream roadside_turnouts appeared after initial build.
 	var evict_keys: Array[String] = []
 	for ckey_v: Variant in _postroad_chunks.keys():
 		var ckey: String = str(ckey_v)
@@ -7797,6 +8538,10 @@ func _update_wilderness_postroad_relief_streaming(
 		var evict_r: float = radius_m + hl + leave_pad
 		if focus_xz.distance_squared_to(mid) > evict_r * evict_r:
 			evict_keys.append(ckey)
+		elif rec.has("chunk_spec"):
+			var live_to: Dictionary = _collect_postroad_turnouts_for_chunk(rec["chunk_spec"] as Dictionary)
+			if str(live_to["sig"]) != str(rec.get("turnout_sig", "")):
+				evict_keys.append(ckey)
 	for ckey: String in evict_keys:
 		var rec: Dictionary = _postroad_chunks[ckey] as Dictionary
 		var node: Node3D = rec.get("node", null) as Node3D
@@ -7854,20 +8599,31 @@ func _update_wilderness_postroad_relief_streaming(
 		var ckey: String = str(chunk["key"])
 		var mid: Vector2 = chunk["mid_xz"] as Vector2
 		var hl: float = float(chunk["half_len"])
+		var hw: float = maxf(float(chunk.get("width_m", 8.0)), 5.0) * 0.5
+		var to_info: Dictionary = _collect_postroad_turnouts_for_chunk(chunk)
+		var chunk_turnouts: Array[Dictionary] = to_info["turnouts"] as Array[Dictionary]
+		var turnout_sig: String = str(to_info["sig"])
+		var chunk_exclusions: Array[Dictionary] = _postroad_exclusions
+		if not chunk_turnouts.is_empty():
+			chunk_exclusions = _postroad_exclusions.duplicate(false)
+			chunk_exclusions.append_array(_build_turnout_verge_exclusions(chunk_turnouts, hw))
 		var b0_usec: int = Time.get_ticks_usec()
 		var built: Dictionary = StreetReliefBuilder.build_wilderness_postroad_relief_buffer(
 			chunk,
 			sample_cb,
 			_postroad_capital_bounds,
-			_postroad_exclusions
+			chunk_exclusions
 		)
-		var build_ms: float = float(Time.get_ticks_usec() - b0_usec) / 1000.0
 		var buf: StreetReliefBuilder.V2ReliefBuffer = built.get("buffer", null) as StreetReliefBuilder.V2ReliefBuffer
 		var m: Dictionary = built.get("metrics", {}) as Dictionary
 		built.clear()
 		if buf == null or buf.pos.is_empty() or buf.idx.is_empty():
 			buf = null
 			continue
+		_upgrade_postroad_carriageway_and_turnouts_buffer(buf, chunk, chunk_turnouts, sample_cb)
+		m["relief_triangles"] = buf.idx.size() / 3
+		m["turnout_opening_count"] = chunk_turnouts.size()
+		var build_ms: float = float(Time.get_ticks_usec() - b0_usec) / 1000.0
 		var mesh: ArrayMesh = StreetReliefBuilder.commit_mesh(buf, mat)
 		buf = null
 		if mesh == null or mesh.get_surface_count() <= 0:
@@ -7881,18 +8637,26 @@ func _update_wilderness_postroad_relief_streaming(
 		mi.visibility_range_end_margin = 24.0
 		mi.layers |= GroundContacts.RECEIVER_LAYER
 		mi.set_meta("mesh_source", "v6_wilderness_postroad_relief")
-		mi.set_meta("surface_zone", "shoulder")
+		mi.set_meta("surface_zone", "carriageway")
 		mi.set_meta("owner_id", "postroad_relief:%s" % ckey)
 		mi.set_meta("material_layout_version", 2)
 		mi.set_meta("has_v2_surface_channels", true)
 		mi.set_meta("road_id", str(chunk["road_id"]))
 		mi.set_meta("postroad_relief_metrics", m)
 		_postroad_relief_root.add_child(mi)
+		var furn_cnt: int = _mount_postroad_turnout_furniture(mi, chunk_turnouts, hw, sample_cb)
+		m["wayside_furniture_count"] = furn_cnt
 		_postroad_chunks[ckey] = {
 			"node": mi,
 			"road_id": str(chunk["road_id"]),
 			"mid_xz": mid,
 			"half_len": hl,
+			"a_xz": chunk["a_xz"],
+			"b_xz": chunk["b_xz"],
+			"hw": hw,
+			"turnouts": chunk_turnouts,
+			"turnout_sig": turnout_sig,
+			"chunk_spec": chunk,
 			"metrics": m,
 		}
 		built_now += 1
@@ -7908,8 +8672,11 @@ func _update_wilderness_postroad_relief_streaming(
 		_last_postroad_focus_xz = focus_xz
 
 	# 4. Suppress overlapping flat SeedRegionalStream GradedRoad strips to avoid duplicate roads
+	#    and smoothly depress any protruding terrain voxel steps beneath active postroad corridors.
 	if built_now > 0 or not evict_keys.is_empty() or not _suppressed_regional_roads.is_empty():
 		_deduplicate_regional_flat_roads()
+	if built_now > 0 or (force and not _postroad_chunks.is_empty()):
+		_depress_intruding_postroad_terrain_chunks()
 
 	# 5. Recompute active streamed wilderness post-road metrics
 	var active_totals: Dictionary = StreetReliefBuilder.empty_postroad_metrics()
