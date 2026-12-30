@@ -974,16 +974,43 @@ static func _sat_obb_overlaps(pa: PackedVector2Array, pb: PackedVector2Array) ->
 	return true
 
 
+const BANNED_MONSTER_LAIR_ASSETS: PackedStringArray = [
+	"c6_homeland_orc_hide_yurt_lodge",
+	"c6_homeland_orc_rib_butcher_shed",
+	"c6_homeland_orc_pelt_bazaar_stall",
+	"c8_war_field_triage_pavilion",
+	"c8_war_refugee_relief_shelter",
+	"c1_lab_orcish_subterranean_granary_cabin",
+	"c1_lab_aquifer_crystal_survey_shelter",
+	"c11_trp_biolume_spore_safe_lodge",
+	"c1_rural_shanty_thatch_lean_to_hovel",
+	"c1_rural_ruined_watchpost_charred_cottage",
+	"c8_str_nightwatch_booth",
+	"c10_rdw_caravan_campfire_laager",
+	"c10_run_moss_roof_prayer_pavilion",
+	"c7_homeb_lizardfolk_stilted_reed_lodge",
+	"c7_homeb_lizardfolk_smokefish_bamboo_hut",
+	"c7_homeb_lizardfolk_fen_dugout_landing",
+	"c10_frm_morningglory_bamboo_fence",
+	"c7_town_defense_palisade_t1",
+	"c1_furn_roasting_spit_tavern_hearth",
+	"c3_ca_furn_riveted_strongbox_vault_counter",
+]
+
+
 ## Audits a single template for catalog existence, previewOnlyMesh exclusion,
-## scale-height and story-band compliance, and 2D SAT rotated-box non-overlap.
+## scale-height and story-band compliance, civilized-house exclusion in monster
+## lairs, and 2D SAT rotated-box non-overlap.
 static func check_template_integrity(template_id: String) -> Dictionary:
 	_ensure_loaded()
 	var tid: String = template_id.strip_edges()
 	var tpl: Dictionary = {}
+	var is_lair_tpl: bool = false
 	if _settlement_by_id.has(tid):
 		tpl = _settlement_by_id[tid] as Dictionary
 	elif _lair_by_id.has(tid):
 		tpl = _lair_by_id[tid] as Dictionary
+		is_lair_tpl = true
 	else:
 		return {"ok": false, "template_id": tid, "error": "unknown_template_id"}
 
@@ -993,6 +1020,7 @@ static func check_template_integrity(template_id: String) -> Dictionary:
 	var preview_hits: Array[String] = []
 	var height_violations: Array[String] = []
 	var story_violations: Array[String] = []
+	var civilized_lair_violations: Array[String] = []
 	var overlaps: Array[String] = []
 
 	var slots: Array = tpl.get("slots", []) as Array
@@ -1006,6 +1034,9 @@ static func check_template_integrity(template_id: String) -> Dictionary:
 		var sid: String = str(slot.get("slot_id", ""))
 		var aid: String = str(slot.get("asset_id", "")).strip_edges()
 		var scale_f: float = float(slot.get("scale", 1.0))
+
+		if is_lair_tpl and BANNED_MONSTER_LAIR_ASSETS.has(aid):
+			civilized_lair_violations.append("%s:%s" % [sid, aid])
 
 		if not _asset_pool_by_id.has(aid):
 			missing.append("%s:%s" % [sid, aid])
@@ -1028,6 +1059,8 @@ static func check_template_integrity(template_id: String) -> Dictionary:
 		if fb_v is Array:
 			for f_v: Variant in (fb_v as Array):
 				var fid: String = str(f_v).strip_edges()
+				if is_lair_tpl and BANNED_MONSTER_LAIR_ASSETS.has(fid):
+					civilized_lair_violations.append("%s_fb:%s" % [sid, fid])
 				if not _asset_pool_by_id.has(fid):
 					missing.append("%s_fb:%s" % [sid, fid])
 				else:
@@ -1043,6 +1076,8 @@ static func check_template_integrity(template_id: String) -> Dictionary:
 			if s_v is Dictionary:
 				var sd: Dictionary = s_v as Dictionary
 				var said: String = str(sd.get("asset_id", "")).strip_edges()
+				if is_lair_tpl and BANNED_MONSTER_LAIR_ASSETS.has(said):
+					civilized_lair_violations.append("socket:%s" % said)
 				if not _asset_pool_by_id.has(said):
 					missing.append("socket:%s" % said)
 
@@ -1056,13 +1091,14 @@ static func check_template_integrity(template_id: String) -> Dictionary:
 				overlaps.append("%s_vs_%s" % [slot_ids[i], slot_ids[j]])
 
 	return {
-		"ok": missing.is_empty() and preview_hits.is_empty() and height_violations.is_empty() and story_violations.is_empty() and overlaps.is_empty(),
+		"ok": missing.is_empty() and preview_hits.is_empty() and height_violations.is_empty() and story_violations.is_empty() and civilized_lair_violations.is_empty() and overlaps.is_empty(),
 		"template_id": tid,
 		"slot_count": slot_ids.size(),
 		"missing_assets": missing,
 		"preview_only_assets": preview_hits,
 		"height_violations": height_violations,
 		"story_violations": story_violations,
+		"civilized_lair_violations": civilized_lair_violations,
 		"overlaps": overlaps,
 	}
 
