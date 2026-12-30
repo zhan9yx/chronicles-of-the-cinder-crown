@@ -988,6 +988,12 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
       bld_it_heated_stone_stables: [-1096, 216, -5562],
       bld_it_smoked_larch_storehouse: [-1126, 216, -5530],
     },
+    capital_copperanvil_ironvein: {
+      bld_ca_assay_s_02: [-4537.0, 128, -1706.84],
+      bld_ca_assay_s_03: [-4549.7, 128, -1707.41],
+      bld_ca_assay_s_04: [-4560.5, 128, -1707.69],
+      bld_ca_mint_smithy_sw: [-4418.0, 136, -1826.0],
+    },
   };
   const bldShifts = curatedBaseBuildingPosByCity[cityId] || {};
   for (const b of mp.buildings) {
@@ -1008,17 +1014,23 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
 
   // Curated base-prop polish:
   // - Greyharbor Grand Maritime Exchange: shift foreground crate stacks to left/right flanking edges
-  // - Emeraldbough Sylvan Conservatory & plazas: pull outer plaza-rim benches cleanly inside curb
+  // - Greyharbor, Emeraldbough, Ironthorn plazas: pull outer plaza-rim benches cleanly outside halfRoadCurb + 0.35m
   const curatedBasePropPosByCity = {
     pilot_port_hydro_megacity: {
       prop_quay_cargo_01: [161.5, 2, -205.5],
       prop_quay_cargo_02: [178.5, 2, -205.5],
       prop_quay_cargo_03: [179.5, 2, -208.5],
       prop_quay_cargo_04: [161.5, 2, -208.5],
+      w2_greyharbor_pl0_isl_1: [62.0, 12, -444.3],
+      w2_greyharbor_pl2_isl_1: [351.2, 136, -1072.8],
     },
     capital_emeraldbough_whitebirch: {
       w2_emeraldbough_pl0_isl_9: [4288.4, 52, -2035.6],
       w2_emeraldbough_pl1_isl_9: [4255.0, 60, -2139.6],
+      prop_eb_cons_bench_01: [4479.0, 60, -2057.2],
+    },
+    capital_ironthorn_frostgate: {
+      w2_ironthorn_pl0_isl_9: [-946.9, 208, -5454.8],
     },
   };
   const propShifts = curatedBasePropPosByCity[cityId] || {};

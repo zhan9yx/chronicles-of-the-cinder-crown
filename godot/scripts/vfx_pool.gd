@@ -489,7 +489,8 @@ func get_vfx_budget_report() -> Dictionary:
 		if rec_v is Dictionary:
 			var p_val: Variant = (rec_v as Dictionary).get("node", null)
 			if p_val is GPUParticles3D and is_instance_valid(p_val):
-				if (p_val as GPUParticles3D).process_material is ParticleProcessMaterial:
+				var pm: Material = (p_val as GPUParticles3D).process_material
+				if pm != null and not (pm is ShaderMaterial):
 					particle_process_materials += 1
 	return {
 		"ok": true,

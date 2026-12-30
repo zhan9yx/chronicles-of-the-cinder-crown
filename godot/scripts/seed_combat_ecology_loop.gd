@@ -2572,8 +2572,10 @@ func _resolve_projectile_impact(impact: Dictionary) -> Dictionary:
 			var hit_cnode: Node3D = _get_creature_node(cid)
 			if hit_cnode != null and _vfx_pool.has_method("flash_target_hit"):
 				_vfx_pool.call("flash_target_hit", hit_cnode, Color(1.0, 0.94, 0.72, 1.0), 0.09)
-			if _vfx_pool.has_method("spawn_combat_actor"):
-				_vfx_pool.call("spawn_combat_actor", "hitspark_star", point, horizontal, {"element": "martial", "radius": 0.72})
+			if _vfx_pool.has_method("spawn_mundane_impact"):
+				_vfx_pool.call("spawn_mundane_impact", "flesh", point, -horizontal, horizontal, 0.82)
+			elif _vfx_pool.has_method("spawn_combat_actor"):
+				_vfx_pool.call("spawn_combat_actor", "hitspark_star", point, horizontal, {"element": "martial", "vfx_tier": 1, "radius": 0.56})
 		_emit_directional_popup(point, "-%d" % roundi(damage), Vector3.UP, Color(1.0, 0.95, 0.82), 1.1, false, _weapon_player)
 		combat_hit_resolved.emit(report)
 	var impact_is_bolt: bool = str(impact.get("ammo_id", "")) == Ammunition.BOLT

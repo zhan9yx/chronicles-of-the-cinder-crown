@@ -768,7 +768,7 @@
       "path": "godot/scripts/combat_blade_ribbon.gd",
       "domain": "godot_script",
       "symbol": "CombatBladeRibbon",
-      "lines": 677,
+      "lines": 747,
       "summary": "Track 2B + Track 14: Zero-GC pooled world-space weapon blade ribbon trail (Godot 4.7 Forward+). Pattern adapted from OBKF/Godot-Trail-System / EDGEFLUX Lite:",
       "keywords": [
         "active",
@@ -780,18 +780,18 @@
         "emitter",
         "forward",
         "holder",
-        "initialize",
         "lite",
         "obkf",
         "pattern",
         "pooled",
-        "push",
         "resolve",
         "ribbon",
         "space",
         "system",
+        "tier",
         "track",
         "trail",
+        "vfx",
         "weapon",
         "world",
         "zero"
@@ -870,7 +870,7 @@
       "path": "godot/scripts/combat_vfx_actors.gd",
       "domain": "godot_script",
       "symbol": "CombatVfxActors",
-      "lines": 4569,
+      "lines": 4842,
       "summary": "Track 2B + 2C + Track 14: Zero-GC Pooled Procedural 3D Weapon, 4-Bank MultiMesh & 9-School 4-Phase Spell VFX. - Dedicated hard-edged cel GDShaders (seed_vfx_slash, seed_vfx_beam_bo",
       "keywords": [
         "active",
@@ -889,14 +889,14 @@
         "phase",
         "pooled",
         "procedural",
+        "resolve",
         "school",
         "slash",
         "spawn",
         "spell",
+        "tier",
         "track",
-        "vfx",
-        "weapon",
-        "zero"
+        "vfx"
       ],
       "reachability": "LIVE"
     },
@@ -1672,7 +1672,7 @@
       "path": "godot/scripts/horizon.gd",
       "domain": "godot_script",
       "symbol": "Horizon",
-      "lines": 7517,
+      "lines": 7776,
       "summary": "4-Ring Continuous Distance-LOD Terrain Skirt & Mountain Horizon + Seat 409A View Cones. Unifies:",
       "keywords": [
         "active",
@@ -1904,7 +1904,7 @@
       "path": "godot/scripts/megacity_hlod.gd",
       "domain": "godot_script",
       "symbol": "MegacityHlod",
-      "lines": 3575,
+      "lines": 3582,
       "summary": "Megacity HLOD ring selector with bidirectional hysteresis, prewarm, double-buffered residency swap, occlusion culling, and entity-driven",
       "keywords": [
         "add",
@@ -3502,7 +3502,7 @@
       "path": "godot/scripts/seed_city_dresser.gd",
       "domain": "godot_script",
       "symbol": "SeedCityDresser",
-      "lines": 5262,
+      "lines": 5264,
       "summary": "Deterministic Capital street-dressing orchestrator (`WP-V02-C`). Populates all 6 Capital districts (Zone A..F) plus Outer Wilds trailheads",
       "keywords": [
         "active",
@@ -3601,7 +3601,7 @@
       "path": "godot/scripts/seed_combat_ecology_loop.gd",
       "domain": "godot_script",
       "symbol": "SeedCombatEcologyLoop",
-      "lines": 6589,
+      "lines": 6607,
       "summary": "V04-COMBAT-ECOLOGY: Live Wilds Combat, Emergent BOTW-Style Creature Ecology, Orthogonal Rank x Role + Commander Squad AI, Elemental Synergies, Loot-to-Workshop",
       "keywords": [
         "action",
@@ -3833,7 +3833,7 @@
       "path": "godot/scripts/seed_ecotone_stream.gd",
       "domain": "godot_script",
       "symbol": "seed_ecotone_stream",
-      "lines": 2653,
+      "lines": 2779,
       "summary": "seed_ecotone_stream (seed_ecotone_stream.gd)",
       "keywords": [
         "active",
@@ -4439,7 +4439,7 @@
       "path": "godot/scripts/seed_habitat_renderer.gd",
       "domain": "godot_script",
       "symbol": "SeedHabitatRenderer",
-      "lines": 5508,
+      "lines": 5724,
       "summary": "Batched Multi-Tier Hillside Forest & Ecology Renderer (v0.6.0, WP-060-F). Consumes deterministic v0.5.0/v0.6.0 habitat packets produced by",
       "keywords": [
         "band",
@@ -4770,7 +4770,7 @@
       "path": "godot/scripts/seed_layout_template_library.gd",
       "domain": "godot_script",
       "symbol": "SeedLayoutTemplateLibrary",
-      "lines": 1113,
+      "lines": 1149,
       "summary": "Single authoritative multi-dimensional settlement and monster lair layout template library, deterministic anti-clone variant selector, and world-space",
       "keywords": [
         "all",
@@ -5530,7 +5530,7 @@
       "path": "godot/scripts/seed_regional_stream.gd",
       "domain": "godot_script",
       "symbol": "seed_regional_stream",
-      "lines": 8632,
+      "lines": 9492,
       "summary": "Stream the atlas and its planted countryside. Surveyed positions and bearing probes use world coordinates independently of graphics quality.",
       "keywords": [
         "assigned",
@@ -5868,7 +5868,7 @@
       "path": "godot/scripts/seed_status_vfx_presenter.gd",
       "domain": "godot_script",
       "symbol": "SeedStatusVfxPresenter",
-      "lines": 884,
+      "lines": 981,
       "summary": "Single authoritative visual presenter for unified status effects, ambient-relative thermal ΔT vapor/frost plumes, chemistry bursts, and equipment durability wear.",
       "keywords": [
         "ambient",
@@ -6727,7 +6727,7 @@
       "path": "godot/scripts/seed_wilderness_composition.gd",
       "domain": "godot_script",
       "symbol": "seed_wilderness_composition",
-      "lines": 5085,
+      "lines": 5124,
       "summary": "seed_wilderness_composition (seed_wilderness_composition.gd)",
       "keywords": [
         "approaches",
@@ -7671,7 +7671,7 @@
       "path": "godot/scripts/terrain_services/terrain_scatter_library.gd",
       "domain": "godot_script",
       "symbol": "terrain_scatter_library",
-      "lines": 1995,
+      "lines": 2046,
       "summary": "terrain_scatter_library (terrain_scatter_library.gd)",
       "keywords": [
         "active",
@@ -8235,7 +8235,7 @@
       "path": "godot/scripts/v5_plaza_runtime.gd",
       "domain": "godot_script",
       "symbol": "V5PlazaRuntime",
-      "lines": 1859,
+      "lines": 1898,
       "summary": "Wave 5 Package V5-08: Greyharbor Plaza & Functional Life Clusters Runtime Materializer. Consumes the FULL architectural plaza plan from `SeedCityExpansion.compose_plaza_plan(...)`:",
       "keywords": [
         "architectural",
@@ -8315,7 +8315,7 @@
       "path": "godot/scripts/vfx_pool.gd",
       "domain": "godot_script",
       "symbol": "VfxPool",
-      "lines": 1405,
+      "lines": 1449,
       "summary": "Seat 213B: Forward+ Depth-Soft VFX Particle Pool (Godot 4.7) - Backward-compatible with M1 VfxPool (vertical_slice_main.gd).",
       "keywords": [
         "active",
@@ -8334,12 +8334,12 @@
         "particle",
         "pool",
         "quality",
+        "ribbon",
         "seat",
         "slice",
         "slot",
         "soft",
         "spawn",
-        "tier",
         "vertical",
         "vfx"
       ],
@@ -9398,7 +9398,7 @@
       "path": "godot/shaders/seed_combat_vfx.gdshader",
       "domain": "godot_shader",
       "symbol": "seed_combat_vfx",
-      "lines": 295,
+      "lines": 300,
       "summary": "seed_combat_vfx (seed_combat_vfx.gdshader)",
       "keywords": [
         "alpha",
@@ -9444,7 +9444,7 @@
       "path": "godot/shaders/seed_distant_relief.gdshader",
       "domain": "godot_shader",
       "symbol": "seed_distant_relief",
-      "lines": 421,
+      "lines": 441,
       "summary": "seed_distant_relief (seed_distant_relief.gdshader)",
       "keywords": [
         "aerial",
@@ -9753,7 +9753,7 @@
       "path": "godot/shaders/seed_terrain_triplanar_pbr.gdshader",
       "domain": "godot_shader",
       "symbol": "seed_terrain_triplanar_pbr",
-      "lines": 2225,
+      "lines": 2475,
       "summary": "seed_terrain_triplanar_pbr (seed_terrain_triplanar_pbr.gdshader)",
       "keywords": [
         "aerial",
@@ -9786,7 +9786,7 @@
       "path": "godot/shaders/seed_vfx_beam_bolt.gdshader",
       "domain": "godot_shader",
       "symbol": "seed_vfx_beam_bolt",
-      "lines": 317,
+      "lines": 322,
       "summary": "seed_vfx_beam_bolt (seed_vfx_beam_bolt.gdshader)",
       "keywords": [
         "alpha",

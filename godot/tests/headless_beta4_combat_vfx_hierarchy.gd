@@ -116,12 +116,12 @@ func _verify_3tier_combat_status_and_spell_hierarchy() -> void:
 	host.name = "Beta4VfxHierarchyHost"
 	root.add_child(host)
 
-	var vfx: VfxPool = VfxPoolScript.new()
+	var vfx: VfxPoolScript = VfxPoolScript.new()
 	vfx.name = "Beta4VfxPool"
 	vfx.set_external_actor_stepping(true)
 	host.add_child(vfx)
 
-	var presenter: SeedStatusVfxPresenter = StatusVfxPresenterScript.new()
+	var presenter: StatusVfxPresenterScript = StatusVfxPresenterScript.new()
 	presenter.name = "Beta4StatusPresenter"
 	host.add_child(presenter)
 

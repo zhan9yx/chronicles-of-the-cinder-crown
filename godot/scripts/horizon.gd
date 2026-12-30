@@ -1913,7 +1913,7 @@ func _bind_world_gen_node(shared_node: Node, capital_rects: Array) -> void:
 		_world_gen_node = shared_node
 		_owns_world_gen_node = false
 		_rust_active = true
-		if not rust_masks.is_empty() and _world_gen_node.has_method("set_capital_masks"):
+		if _world_gen_node.has_method("set_capital_masks"):
 			_world_gen_node.call("set_capital_masks", rust_masks)
 		return
 
