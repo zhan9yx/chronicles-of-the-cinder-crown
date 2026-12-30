@@ -508,6 +508,61 @@ function _w8aOrig_buildVisual(ctx = {}) {
     motionFit,
     availableActions,
   });
+
+  // I6-W14: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w14OrigBone = model.bone;
+  const _w14EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  model.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w14OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = 'fur';
+    return _w14OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      const _i6w14HedgehogLut = new Map([
+        [PALETTE.quillDark, 'plaster'],
+        [PALETTE.quillMid, 'plaster'],
+        [PALETTE.quillWarm, 'plaster'],
+        [PALETTE.quillCream, 'plaster'],
+        [PALETTE.quillTip, 'plaster'],
+        [PALETTE.faceCream, 'fur'],
+        [PALETTE.faceOatmeal, 'fur'],
+        [PALETTE.faceShade, 'fur'],
+        [PALETTE.pawDark, 'fur'],
+        [PALETTE.pawPad, 'skin_living'],
+        [PALETTE.claw, 'plaster'],
+        [PALETTE.noseDark, 'skin_living'],
+        [PALETTE.earInner, 'skin_living'],
+        [PALETTE.gum, 'skin_living'],
+        [PALETTE.palate, 'skin_living'],
+        [PALETTE.tongue, 'skin_living'],
+      ]);
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        const curSlot = val >>> 24;
+        if (!val || curSlot === 0) continue;
+        const curKey = g.materialKeys[curSlot - 1];
+        if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const nextKey = _i6w14HedgehogLut.get(rgb) || primaryMat;
+        if (nextKey && nextKey !== curKey) {
+          cells[i] = ((_w14EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = createAnatomicalSculptor(model);
 
   // 1. Pelvis / Rounded Rear Quill Dome

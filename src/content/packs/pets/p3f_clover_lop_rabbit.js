@@ -576,6 +576,64 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
   };
 
 
+  const _lutOrigBone = kernel.bone.bind(kernel);
+const _lutPrimary = (name) => {
+  return 'fur';
+};
+const _lutHex = Object.freeze({
+  0xf0dfc4: 'fur',
+  0xf8f0e2: 'fur',
+  0xc28c54: 'fur',
+  0x9b6b3c: 'fur',
+  0xfaf8f2: 'fur',
+  0xe2d4bc: 'fur',
+  0xfdfcf9: 'fur',
+  0xf6f1e8: 'fur',
+  0xf0a0aa: 'skin_living',
+  0xf2869e: 'skin_living',
+  0xd66b84: 'skin_living',
+  0x2e2420: 'skin_living',
+  0xc57078: 'skin_living',
+  0xec9aa2: 'skin_living',
+  0x1b8340: 'fabric',
+  0x125e2d: 'fabric',
+  0x3ec864: 'foliage',
+  0xe6be46: 'brass',
+  0xb09980: 'plaster',
+});
+const _lutResolve = (name, rgb, p) => {
+  
+  return _lutHex[rgb] || p;
+};
+const _lutBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _lutOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _lutOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = _lutPrimary(_nm);
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        if (!_v) continue;
+        const _curSlot = _v >>> 24;
+        if (!_curSlot) continue;
+        const _curKey = grid.materialKeys[_curSlot - 1];
+        if (_curKey === 'eye_cornea' || _curKey === 'eyelid_skin') continue;
+        const _rgb = _v & 0x00ffffff;
+        const _key = _lutResolve(_nm, _rgb, _curKey || _prim);
+        if (_key && _key !== _curKey) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | _rgb;
+        }
+      }
+    }
+    return _out;
+  });
+};
+kernel.bone = _lutBone;
   const part = sculptor(kernel);
 
   // 1. TORSO: Plump honey-cream & butterscotch patched body with snowy chest ruff
@@ -877,7 +935,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 60,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['soft_fur', 'clover_ribbon']),
+    sharedMaterialKeys: Object.freeze(['fur', 'foliage', 'fabric', 'brass', 'skin_living', 'plaster', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

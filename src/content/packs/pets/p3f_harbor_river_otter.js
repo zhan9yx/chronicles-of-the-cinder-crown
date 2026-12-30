@@ -8,9 +8,9 @@
  *
  * Creature V3.2 Craft Highlights:
  * - Continuously lofted playful harbor-companion otter (`axialProfile`, `sculptor`,
- *   `loftSocketPlug`) with sleek glossy chestnut-brown dorsal coat (`iridescent_scale` sheen),
+ *   `loftSocketPlug`) with sleek glossy chestnut-brown dorsal coat (glossy `glaze` wet sheen),
  *   pale cream throat and belly, whiskered snout, small rounded ears (`ear_L/R`), braided
- *   sailor-blue neck cord with tiny forged brass anchor charm (`metallic_forged`), and muscular
+ *   sailor-blue neck cord with tiny forged brass anchor charm (`brass`), and muscular
  *   tapered 3-segment rudder tail (`tail_0 -> tail_1 -> tail_2`).
  * - Articulated piscivorous oral cavity, tongue & dentition via `oralSculpt` (`oral: mouth.meta`).
  * - Four sturdy short 3-segment limbs ending in broad webbed paddle paws
@@ -467,6 +467,73 @@ function _w8aOrig_buildVisual(ctx = {}) {
     oral: mouth.meta,
     lodStep: 2,
   });
+  {
+    const _lutOrigBone = rigHandle.bone.bind(rigHandle);
+    const _lutPrimary = (bn) => {
+      return 'fur';
+    };
+    const _lutHex = Object.freeze({
+      0x3e2618: 'fur',
+      0x54331f: 'fur',
+      0x674028: 'fur',
+      0x784c31: 'fur',
+      0x8e5d3e: 'fur',
+      0xe8dcc6: 'fur',
+      0xd5c5a8: 'fur',
+      0xf2ebe0: 'fur',
+      0x224c82: 'fabric',
+      0x3c74b8: 'fabric',
+      0xe6ba3e: 'brass',
+      0xb88f28: 'brass',
+      0x1c1512: 'skin_living',
+      0x38251a: 'skin_living',
+      0x3d1c23: 'skin_living',
+      0x70323f: 'skin_living',
+      0x2e2420: 'skin_living',
+      0xb55e6e: 'skin_living',
+    });
+    const _lutResolve = (bn, rgb, x, y, z, dims, p) => {
+      if ((bn.startsWith('leg_') && bn.endsWith('_paw')) && rgb === 0x38251a) return 'skin_living';
+      if (bn.startsWith('tail_')) return 'fur';
+      return _lutHex[rgb] || p;
+    };
+    rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _lutOrigBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _lutOrigBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _lutPrimary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let y = 0; y < dy; y++) {
+            for (let z = 0; z < dz; z++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + z * dx + y * dx * dz;
+                const val = cells[idx];
+                if (!val) continue;
+                const curSlot = val >>> 24;
+                if (!curSlot) continue;
+                const curKey = g.materialKeys[curSlot - 1];
+                if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _lutResolve(boneName, rgb, x, y, z, dims, curKey || _p);
+                if (mk && mk !== curKey) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
   const part = sculptor(rigHandle);
   const partMat = createMaterialPart(rigHandle);

@@ -268,12 +268,12 @@ function makePalette() {
     creamFeather: paint('fur', 0xf2dfb8),
     velvetEar: paint('fur', 0xb87428),
     darkEye: paint('glaze', 0x241812),
-    noseBlack: paint('glaze', 0x1e1816),
-    leatherCollar: paint('silk', 0x442a1a),
+    noseBlack: paint('fur', 0x1e1816),
+    leatherCollar: paint('fur', 0x442a1a),
     cobaltScarf: paint('silk', 0x2856a8),
     cobaltShadow: paint('silk', 0x1c3d7a),
     brassTag: paint('metal', 0xe6ba4c),
-    pawPad: paint('ashlar', 0x362c28),
+    pawPad: paint('fur', 0x362c28),
     oralGumHex: 0x9c525c,
     oralPalateHex: 0x7a3c44,
     oralTongueHex: 0xc26c78,
@@ -428,6 +428,69 @@ function _w7b_orig_buildVisual(ctx = {}) {
       solve: applyRetrieverMotion,
     },
   );
+  {
+    const _lutOrigBone = r.bone.bind(r);
+    const _lutPrimary = (bn) => {
+      return 'fur';
+    };
+    const _lutHex = Object.freeze({
+      0xd89c46: 'fur',
+      0xc2802e: 'fur',
+      0xf2dfb8: 'fur',
+      0xb87428: 'fur',
+      0x442a1a: 'fur',
+      0x1e1816: 'skin_living',
+      0x362c28: 'skin_living',
+      0x9c525c: 'skin_living',
+      0x7a3c44: 'skin_living',
+      0xc26c78: 'skin_living',
+      0x2856a8: 'silk',
+      0x1c3d7a: 'silk',
+      0xe6ba4c: 'brass',
+    });
+    const _lutResolve = (bn, rgb, x, y, z, dims, p) => {
+      if (bn === 'neck' && (rgb === 0x2856a8 || rgb === 0x1c3d7a)) return 'silk';
+      if (bn === 'neck' && rgb === 0xe6ba4c) return 'brass';
+      if (bn.startsWith('leg_') && bn.endsWith('_lower') && rgb === 0x362c28) return 'skin_living';
+      return _lutHex[rgb] || p;
+    };
+    r.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _lutOrigBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _lutOrigBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _lutPrimary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let y = 0; y < dy; y++) {
+            for (let z = 0; z < dz; z++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + z * dx + y * dx * dz;
+                const val = cells[idx];
+                if (!val) continue;
+                const curSlot = val >>> 24;
+                if (!curSlot) continue;
+                const curKey = g.materialKeys[curSlot - 1];
+                if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _lutResolve(boneName, rgb, x, y, z, dims, curKey || _p);
+                if (mk && mk !== curKey) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
 
 function sculptorWithEyeMat(r) {

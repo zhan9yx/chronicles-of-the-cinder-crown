@@ -193,9 +193,9 @@ const FEATHER_RUFOUS_BRIGHT = paint('fur', 0xd14c26);
 const FEATHER_CREAM = paint('fur', 0xece0c8);
 const FEATHER_STREAK = paint('fur', 0x6b462c);
 const BEAK_SLATE = paint('ashlar', 0x2a2d34);
-const CERE_YELLOW = paint('ashlar', 0xe8b82e);
+const CERE_YELLOW = paint('fur', 0xe8b82e);
 const LEG_YELLOW = paint('ashlar', 0xe2ad2c);
-const LEATHER_JESS = paint('ashlar', 0x64361c);
+const LEATHER_JESS = paint('fur', 0x64361c);
 const BRASS_BELL = 0xf0c244;
 const TALON_BLACK = paint('ashlar', 0x161518);
 const EYE_AMBER = 0xf2a418;
@@ -627,6 +627,72 @@ function _w7b_orig_build(ctx = {}) {
       wing_R_shoulder: { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] },
     },
   });
+
+  {
+    const _lutOrigBone = builder.bone.bind(builder);
+    const _lutPrimary = (bn) => {
+      if (bn.startsWith('foot_') || bn.endsWith('_lower')) return 'scale';
+      return 'feather';
+    };
+    const _lutHex = Object.freeze({
+      0x563926: 'feather',
+      0x2c201a: 'feather',
+      0x8e5c36: 'feather',
+      0xb83c1c: 'feather',
+      0xd14c26: 'feather',
+      0xece0c8: 'feather',
+      0x6b462c: 'feather',
+      0x2a2d34: 'plaster',
+      0x161518: 'plaster',
+      0xe8b82e: 'skin_living',
+      0xe2ad2c: 'scale',
+      0x64361c: 'fur',
+      0xf0c244: 'brass',
+      0x5c363e: 'skin_living',
+      0x8f4d57: 'skin_living',
+      0xc97b84: 'skin_living',
+    });
+    const _lutResolve = (bn, rgb, x, y, z, dims, p) => {
+      if (bn === 'jaw' && (rgb === 0xece0c8 || rgb === 0x563926 || rgb === 0x2c201a || rgb === 0x8e5c36 || rgb === 0x6b462c)) return 'feather';
+      return _lutHex[rgb] || p;
+    };
+    builder.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _lutOrigBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _lutOrigBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _lutPrimary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let y = 0; y < dy; y++) {
+            for (let z = 0; z < dz; z++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + z * dx + y * dx * dz;
+                const val = cells[idx];
+                if (!val) continue;
+                const curSlot = val >>> 24;
+                if (!curSlot) continue;
+                const curKey = g.materialKeys[curSlot - 1];
+                if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _lutResolve(boneName, rgb, x, y, z, dims, curKey || _p);
+                if (mk && mk !== curKey) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
   const _origBone = builder.bone.bind(builder);
   builder.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
     if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {

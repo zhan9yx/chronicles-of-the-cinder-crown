@@ -482,6 +482,81 @@ function _w7b_orig_buildVisual(ctx = {}) {
     },
   });
 
+
+  // I6-W14: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w14OrigBone = rigHandle.bone;
+  const _w14EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+const _w14ResolveMat_LUT = [
+  [252, 250, 245, 'feather', null],
+  [242, 239, 232, 'feather', null],
+  [230, 225, 213, 'feather', null],
+  [200, 196, 184, 'feather', null],
+  [247, 210, 49, 'feather', null],
+  [235, 182, 28, 'feather', null],
+  [255, 240, 120, 'feather', null],
+  [245, 222, 110, 'feather', null],
+  [38, 37, 43, 'plaster', null],
+  [63, 62, 71, 'plaster', null],
+  [23, 22, 26, 'plaster', null],
+  [34, 33, 38, 'plaster', null],
+  [92, 91, 99, 'scale', null],
+  [122, 120, 130, 'scale', null],
+  [53, 29, 41, 'skin_living', null],
+  [143, 67, 74, 'skin_living', null],
+  [46, 36, 32, 'skin_living', null],
+  [217, 122, 126, 'skin_living', null],
+  [212, 132, 126, 'skin_living', null],
+  [226, 152, 146, 'skin_living', null],
+  [74, 31, 38, 'skin_living', null],
+  [217, 232, 245, 'skin_living', null],
+];
+function _w14ResolveMat(bn, r, g, b, fallback) {
+  let bestD = 1e9, bestM = fallback;
+  for (let i = 0; i < _w14ResolveMat_LUT.length; i++) {
+    const e = _w14ResolveMat_LUT[i];
+    if (e[4] && !e[4].test(bn)) continue;
+    const dr = r - e[0], dg = g - e[1], db = b - e[2];
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; bestM = e[3]; if (d === 0) break; }
+  }
+  return bestM;
+}
+  rigHandle.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w14OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = (/foot|toe/.test(name) ? 'scale' : 'feather');
+    return _w14OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const curKey = slot > 0 ? g.materialKeys[slot - 1] : null;
+        if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        const nextKey = _w14ResolveMat(name, r, gr, b, primaryMat);
+        if (nextKey !== curKey) {
+          cells[i] = ((_w14EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = sculptor(rigHandle);
 
   // 1. AXIAL SNOWY COCKATOO BODY: pelvis -> torso -> neck_0 + broad square-tipped tail_0

@@ -1,0 +1,1016 @@
+{
+  "schemaVersion": 1,
+  "packId": "pack_props_micro_garnish_floaters",
+  "waveId": "MAT-G01",
+  "queueId": "MICRO_GARNISH_AND_FLOATERS_QUEUE_V1",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "category": "prop",
+  "targetDir": "src/content/packs/props/micro_garnish_floaters",
+  "trackedFilesModified": 0,
+  "itemCount": 40,
+  "dryShell": true,
+  "zeroMatteVoxel": true,
+  "zeroWoodFallback": true,
+  "items": [
+    {
+      "id": "prop_univ_marshmallow_cube_single",
+      "name": "单颗烤棉花糖方",
+      "nameEn": "Single Toasted Marshmallow Cube",
+      "category": "prop",
+      "subKind": "marshmallow",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_marshmallow_cube_single.js",
+      "contactSheet": "evidence/prop_univ_marshmallow_cube_single.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "glaze",
+        "plaster"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 280,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "hot_cocoa_foam_marshmallow",
+        "spiced_milk_mug"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_marshmallow_mini_cluster",
+      "name": "迷你棉花糖浮簇",
+      "nameEn": "Mini Marshmallow Cluster",
+      "category": "prop",
+      "subKind": "marshmallow",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_marshmallow_mini_cluster.js",
+      "contactSheet": "evidence/prop_univ_marshmallow_mini_cluster.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "glaze",
+        "plaster"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 240,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "hot_cocoa_foam_marshmallow",
+        "campfire_cocoa"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_marshmallow_charred_trio",
+      "name": "焦糖微烤棉花糖组",
+      "nameEn": "Charred Marshmallow Trio",
+      "category": "prop",
+      "subKind": "marshmallow",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_marshmallow_charred_trio.js",
+      "contactSheet": "evidence/prop_univ_marshmallow_charred_trio.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "plaster",
+        "soil"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 270,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "campfire_cocoa",
+        "hot_cocoa_foam_marshmallow"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_marshmallow_swirl_puff",
+      "name": "双色棉花糖圆团",
+      "nameEn": "Swirl Marshmallow Puff",
+      "category": "prop",
+      "subKind": "marshmallow",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_marshmallow_swirl_puff.js",
+      "contactSheet": "evidence/prop_univ_marshmallow_swirl_puff.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "glaze",
+        "plaster"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 260,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "hot_cocoa_foam_marshmallow",
+        "sweet_cream_tea"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_lemon_slice_wheel",
+      "name": "鲜切柠檬圆片",
+      "nameEn": "Fresh Lemon Wheel Slice",
+      "category": "prop",
+      "subKind": "citrus_slice",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_lemon_slice_wheel.js",
+      "contactSheet": "evidence/prop_univ_lemon_slice_wheel.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage",
+        "glaze"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 820,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "citrus_mint_infusion",
+        "honey_lemon_tea",
+        "spiced_ale"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_lemon_wedge_rim",
+      "name": "杯沿柠檬月牙瓣",
+      "nameEn": "Rim-Clip Lemon Wedge",
+      "category": "prop",
+      "subKind": "citrus_slice",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_lemon_wedge_rim.js",
+      "contactSheet": "evidence/prop_univ_lemon_wedge_rim.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage",
+        "glaze"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 840,
+        "mount_mode": "rim_clip",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "citrus_mint_infusion",
+        "coastal_tonic"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_lime_slice_wheel",
+      "name": "青柠薄圆片",
+      "nameEn": "Thin Lime Wheel Slice",
+      "category": "prop",
+      "subKind": "citrus_slice",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_lime_slice_wheel.js",
+      "contactSheet": "evidence/prop_univ_lime_slice_wheel.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage",
+        "glaze"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 830,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "citrus_mint_infusion",
+        "herb_spritz"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_orange_slice_half",
+      "name": "半月甜橙切片",
+      "nameEn": "Half-Moon Orange Slice",
+      "category": "prop",
+      "subKind": "citrus_slice",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_orange_slice_half.js",
+      "contactSheet": "evidence/prop_univ_orange_slice_half.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage",
+        "glaze"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 850,
+        "mount_mode": "rim_clip",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "mulled_wine_spice",
+        "autumn_cider"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_blood_orange_wheel",
+      "name": "红橙薄片装饰",
+      "nameEn": "Blood Orange Wheel Slice",
+      "category": "prop",
+      "subKind": "citrus_slice",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_blood_orange_wheel.js",
+      "contactSheet": "evidence/prop_univ_blood_orange_wheel.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage",
+        "glaze"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 860,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "mulled_wine_spice",
+        "citrus_mint_infusion"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_mint_sprig_twin",
+      "name": "双叶鲜薄荷嫩梢",
+      "nameEn": "Twin-Leaf Mint Sprig",
+      "category": "prop",
+      "subKind": "herb_sprig",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_mint_sprig_twin.js",
+      "contactSheet": "evidence/prop_univ_mint_sprig_twin.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 420,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "citrus_mint_infusion",
+        "iced_tea_mint"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_mint_crown_cluster",
+      "name": "薄荷叶冠顶饰",
+      "nameEn": "Mint Crown Leaf Cluster",
+      "category": "prop",
+      "subKind": "herb_sprig",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_mint_crown_cluster.js",
+      "contactSheet": "evidence/prop_univ_mint_crown_cluster.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 390,
+        "mount_mode": "rim_clip",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "citrus_mint_infusion",
+        "berry_cooler"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_rosemary_twig_garnish",
+      "name": "迷迭香针叶细枝",
+      "nameEn": "Rosemary Herb Twig",
+      "category": "prop",
+      "subKind": "herb_sprig",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_rosemary_twig_garnish.js",
+      "contactSheet": "evidence/prop_univ_rosemary_twig_garnish.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage",
+        "timber"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 510,
+        "mount_mode": "heap_top",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "simmering_herb_stew",
+        "roast_broth_pot"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_thyme_sprig_small",
+      "name": "百里香细叶嫩枝",
+      "nameEn": "Small Thyme Sprig",
+      "category": "prop",
+      "subKind": "herb_sprig",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_thyme_sprig_small.js",
+      "contactSheet": "evidence/prop_univ_thyme_sprig_small.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage",
+        "timber"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 480,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "simmering_herb_stew",
+        "mushroom_soup"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_parsley_leaf_tuft",
+      "name": "碎叶欧芹浮饰簇",
+      "nameEn": "Curled Parsley Leaf Tuft",
+      "category": "prop",
+      "subKind": "herb_sprig",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_parsley_leaf_tuft.js",
+      "contactSheet": "evidence/prop_univ_parsley_leaf_tuft.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 380,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "simmering_herb_stew",
+        "plain_oat_porridge"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_cinnamon_stick_quill",
+      "name": "卷筒肉桂干棒",
+      "nameEn": "Rolled Cinnamon Stick",
+      "category": "prop",
+      "subKind": "spice_dry",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_cinnamon_stick_quill.js",
+      "contactSheet": "evidence/prop_univ_cinnamon_stick_quill.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 620,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "mulled_wine_spice",
+        "autumn_cider",
+        "hot_cocoa_foam_marshmallow"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_cinnamon_bundle_pair",
+      "name": "双支肉桂香料束",
+      "nameEn": "Paired Cinnamon Stick Bundle",
+      "category": "prop",
+      "subKind": "spice_dry",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_cinnamon_bundle_pair.js",
+      "contactSheet": "evidence/prop_univ_cinnamon_bundle_pair.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "fabric",
+        "timber"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 650,
+        "mount_mode": "rim_clip",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "mulled_wine_spice",
+        "spiced_tea"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_star_anise_whole",
+      "name": "八角茴香整果",
+      "nameEn": "Whole Star Anise Pod",
+      "category": "prop",
+      "subKind": "spice_dry",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_star_anise_whole.js",
+      "contactSheet": "evidence/prop_univ_star_anise_whole.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 740,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "mulled_wine_spice",
+        "simmering_herb_stew"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_clove_spice_pinch",
+      "name": "丁香花蕾散粒",
+      "nameEn": "Clove Bud Spice Pinch",
+      "category": "prop",
+      "subKind": "spice_dry",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_clove_spice_pinch.js",
+      "contactSheet": "evidence/prop_univ_clove_spice_pinch.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "endgrain",
+        "soil"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 780,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "mulled_wine_spice",
+        "spiced_broth"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_ice_cube_faceted",
+      "name": "晶透切面冰块",
+      "nameEn": "Faceted Ice Cube",
+      "category": "prop",
+      "subKind": "ice_cube",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_ice_cube_faceted.js",
+      "contactSheet": "evidence/prop_univ_ice_cube_faceted.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "glass",
+        "ice"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 917,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "iced_tea_mint",
+        "coastal_tonic"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_ice_shard_cluster",
+      "name": "碎冰浮层簇",
+      "nameEn": "Crushed Ice Shard Cluster",
+      "category": "prop",
+      "subKind": "ice_cube",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_ice_shard_cluster.js",
+      "contactSheet": "evidence/prop_univ_ice_shard_cluster.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "ice",
+        "snow"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 880,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "iced_tea_mint",
+        "berry_cooler"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_ice_block_chilled",
+      "name": "微融方正大冰块",
+      "nameEn": "Chilled Large Ice Block",
+      "category": "prop",
+      "subKind": "ice_cube",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_ice_block_chilled.js",
+      "contactSheet": "evidence/prop_univ_ice_block_chilled.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "ice"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 917,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "amber_tavern_ale",
+        "coastal_tonic"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_stew_beef_cube_chunk",
+      "name": "炖肉方块料",
+      "nameEn": "Braised Meat Stew Cube",
+      "category": "prop",
+      "subKind": "stew_chunk",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_stew_beef_cube_chunk.js",
+      "contactSheet": "evidence/prop_univ_stew_beef_cube_chunk.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "skin_living",
+        "soil"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 1080,
+        "mount_mode": "submerged_bed",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "simmering_herb_stew",
+        "hearty_camp_stew"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_stew_carrot_coin_pair",
+      "name": "熟炖胡萝卜圆片",
+      "nameEn": "Cooked Carrot Coin Pair",
+      "category": "prop",
+      "subKind": "stew_chunk",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_stew_carrot_coin_pair.js",
+      "contactSheet": "evidence/prop_univ_stew_carrot_coin_pair.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage",
+        "glaze"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 1020,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "simmering_herb_stew",
+        "root_veg_broth"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_stew_potato_wedge_set",
+      "name": "炖煮土豆切块",
+      "nameEn": "Simmered Potato Wedge Set",
+      "category": "prop",
+      "subKind": "stew_chunk",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_stew_potato_wedge_set.js",
+      "contactSheet": "evidence/prop_univ_stew_potato_wedge_set.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "plaster",
+        "soil"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 1090,
+        "mount_mode": "submerged_bed",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "simmering_herb_stew",
+        "root_veg_broth"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_stew_mushroom_cap_slice",
+      "name": "林菌切半炖料",
+      "nameEn": "Halved Mushroom Stew Cap",
+      "category": "prop",
+      "subKind": "stew_chunk",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_stew_mushroom_cap_slice.js",
+      "contactSheet": "evidence/prop_univ_stew_mushroom_cap_slice.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "plaster",
+        "soil"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 960,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "mushroom_soup",
+        "simmering_herb_stew"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_noodle_ribbon_coil",
+      "name": "手工面条浮卷",
+      "nameEn": "Hand-Cut Noodle Coil",
+      "category": "prop",
+      "subKind": "noodle_dumpling",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_noodle_ribbon_coil.js",
+      "contactSheet": "evidence/prop_univ_noodle_ribbon_coil.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "glaze",
+        "plaster"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 1040,
+        "mount_mode": "submerged_bed",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "savory_noodle_broth"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_dumpling_pleated_pair",
+      "name": "褶边水饺双枚",
+      "nameEn": "Pleated Dumpling Pair",
+      "category": "prop",
+      "subKind": "noodle_dumpling",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_dumpling_pleated_pair.js",
+      "contactSheet": "evidence/prop_univ_dumpling_pleated_pair.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "fabric",
+        "plaster"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 980,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "savory_noodle_broth",
+        "dumpling_pot"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_grain_oat_cluster",
+      "name": "燕麦糊顶层谷粒",
+      "nameEn": "Oat Porridge Topping Cluster",
+      "category": "prop",
+      "subKind": "noodle_dumpling",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_grain_oat_cluster.js",
+      "contactSheet": "evidence/prop_univ_grain_oat_cluster.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "plaster",
+        "thatch"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 930,
+        "mount_mode": "heap_top",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "plain_oat_porridge",
+        "grain_heap"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_blossom_petal_scatter",
+      "name": "落花漂浮花瓣组",
+      "nameEn": "Floating Blossom Petal Scatter",
+      "category": "prop",
+      "subKind": "water_botanical",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_blossom_petal_scatter.js",
+      "contactSheet": "evidence/prop_univ_blossom_petal_scatter.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 310,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "pond_still_water",
+        "courtyard_fountain"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_lotus_petal_float",
+      "name": "莲瓣水面浮片",
+      "nameEn": "Floating Lotus Petal",
+      "category": "prop",
+      "subKind": "water_botanical",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_lotus_petal_float.js",
+      "contactSheet": "evidence/prop_univ_lotus_petal_float.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage",
+        "silk"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 340,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "pond_still_water",
+        "garden_basin"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_lily_pad_notched",
+      "name": "缺口睡莲圆叶",
+      "nameEn": "Notched Lily Pad",
+      "category": "prop",
+      "subKind": "water_botanical",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_lily_pad_notched.js",
+      "contactSheet": "evidence/prop_univ_lily_pad_notched.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 460,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "pond_still_water",
+        "marsh_water"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_lily_pad_bloom_set",
+      "name": "盛开睡莲叶花组",
+      "nameEn": "Blooming Lily Pad Set",
+      "category": "prop",
+      "subKind": "water_botanical",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_lily_pad_bloom_set.js",
+      "contactSheet": "evidence/prop_univ_lily_pad_bloom_set.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "foliage",
+        "glaze"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 480,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "pond_still_water",
+        "courtyard_fountain"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_water_lantern_lotus_paper",
+      "name": "折纸莲花河灯",
+      "nameEn": "Paper Lotus Water Lantern",
+      "category": "prop",
+      "subKind": "water_lantern",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_water_lantern_lotus_paper.js",
+      "contactSheet": "evidence/prop_univ_water_lantern_lotus_paper.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "emissive_rune",
+        "fabric",
+        "timber"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 360,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "festival_canal_water",
+        "pond_still_water"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_water_lantern_square_frame",
+      "name": "木框糊纸浮灯",
+      "nameEn": "Timber-Frame Paper Float Lantern",
+      "category": "prop",
+      "subKind": "water_lantern",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_water_lantern_square_frame.js",
+      "contactSheet": "evidence/prop_univ_water_lantern_square_frame.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "emissive_rune",
+        "fabric",
+        "timber"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 430,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "festival_canal_water",
+        "courtyard_fountain"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_water_lantern_wax_cup",
+      "name": "浮水蜡杯小灯",
+      "nameEn": "Floating Wax Cup Lantern",
+      "category": "prop",
+      "subKind": "water_lantern",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_water_lantern_wax_cup.js",
+      "contactSheet": "evidence/prop_univ_water_lantern_wax_cup.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "emissive_rune",
+        "glaze",
+        "plaster"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 520,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "garden_basin",
+        "festival_canal_water"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_beeswax_stub_float",
+      "name": "浮水蜂蜡短烛",
+      "nameEn": "Floating Beeswax Stub Candle",
+      "category": "prop",
+      "subKind": "floating_candle",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_beeswax_stub_float.js",
+      "contactSheet": "evidence/prop_univ_beeswax_stub_float.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "emissive_rune",
+        "fabric",
+        "plaster"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 890,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "wash_water",
+        "garden_basin",
+        "bathhouse_pool"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_tallow_candle_stub",
+      "name": "牛油短残烛芯",
+      "nameEn": "Tallow Stub Candle",
+      "category": "prop",
+      "subKind": "floating_candle",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_tallow_candle_stub.js",
+      "contactSheet": "evidence/prop_univ_tallow_candle_stub.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "emissive_rune",
+        "fabric",
+        "plaster"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 910,
+        "mount_mode": "heap_top",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "humble_saucer_light"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_cork_stopper_float",
+      "name": "软木瓶塞浮块",
+      "nameEn": "Floating Cork Bottle Stopper",
+      "category": "prop",
+      "subKind": "cork_bath_toy",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_cork_stopper_float.js",
+      "contactSheet": "evidence/prop_univ_cork_stopper_float.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 240,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "quench_water",
+        "wash_water"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_bath_toy_wood_duck",
+      "name": "木雕沐浴小鸭",
+      "nameEn": "Carved Wooden Bath Duck",
+      "category": "prop",
+      "subKind": "cork_bath_toy",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_bath_toy_wood_duck.js",
+      "contactSheet": "evidence/prop_univ_bath_toy_wood_duck.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "glaze",
+        "timber"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 590,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "wash_water",
+        "bathhouse_pool"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_bath_toy_paper_boat",
+      "name": "折纸小船浮具",
+      "nameEn": "Folded Paper Float Boat",
+      "category": "prop",
+      "subKind": "cork_bath_toy",
+      "modulePath": "src/content/packs/props/micro_garnish_floaters/prop_univ_bath_toy_paper_boat.js",
+      "contactSheet": "evidence/prop_univ_bath_toy_paper_boat.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fabric",
+        "timber"
+      ],
+      "buoyancy": {
+        "density_kg_m3": 210,
+        "mount_mode": "buoyant_surface",
+        "fluidInteraction": true
+      },
+      "suggestedRecipeTags": [
+        "wash_water",
+        "pond_still_water"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    }
+  ]
+}

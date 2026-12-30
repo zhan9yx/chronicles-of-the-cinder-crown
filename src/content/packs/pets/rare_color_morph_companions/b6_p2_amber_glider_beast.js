@@ -490,6 +490,79 @@ function _w8aOrig_buildVisual(ctx = {}) {
     },
   });
 
+
+  // I6-W14: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w14OrigBone = rigHandle.bone;
+  const _w14EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+const _w14ResolveMat_LUT = [
+  [120, 53, 15, 'fur', null],
+  [146, 64, 14, 'fur', null],
+  [217, 119, 6, 'fur', null],
+  [245, 158, 11, 'fur', null],
+  [251, 191, 36, 'fur', null],
+  [253, 224, 71, 'fur', null],
+  [253, 230, 138, 'fur', null],
+  [254, 243, 199, 'fur', null],
+  [255, 251, 235, 'fur', null],
+  [59, 24, 6, 'fur', null],
+  [69, 26, 3, 'plaster', null],
+  [41, 37, 36, 'skin_living', null],
+  [66, 29, 36, 'skin_living', null],
+  [125, 61, 74, 'skin_living', null],
+  [46, 36, 32, 'skin_living', null],
+  [194, 109, 125, 'skin_living', null],
+  [6, 95, 70, 'fabric', null],
+  [52, 211, 153, 'fabric', null],
+  [113, 63, 18, 'fur', null],
+  [250, 204, 21, 'brass', null],
+];
+function _w14ResolveMat(bn, r, g, b, fallback) {
+  let bestD = 1e9, bestM = fallback;
+  for (let i = 0; i < _w14ResolveMat_LUT.length; i++) {
+    const e = _w14ResolveMat_LUT[i];
+    if (e[4] && !e[4].test(bn)) continue;
+    const dr = r - e[0], dg = g - e[1], db = b - e[2];
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; bestM = e[3]; if (d === 0) break; }
+  }
+  return bestM;
+}
+  rigHandle.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w14OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = 'fur';
+    return _w14OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const curKey = slot > 0 ? g.materialKeys[slot - 1] : null;
+        if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        const nextKey = _w14ResolveMat(name, r, gr, b, primaryMat);
+        if (nextKey !== curKey) {
+          cells[i] = ((_w14EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = createAnatomicalSculptor(rigHandle);
 
   // --------------------------------------------------------------------------

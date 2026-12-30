@@ -7,7 +7,7 @@
  * - Rare subterranean crystal-armored riding lizard sculpted with continuous
  *   `axialProfile` + `loft` + `loftSocketPlug`: deep obsidian-slate heavy-scaled
  *   armored torso, prismatic violet/indigo glowing crystal clusters along the
- *   dorsal ridge, brow ridges, and tail crest (Skill 13 `translucent_crystal`
+ *   dorsal ridge, brow ridges, and tail crest (Skill 13 `glass`
  *   and `emissive_rune` material channels), worn subterranean miner's leather
  *   riding saddle with brass buckles and cave-lantern gear, low-slung reptilian
  *   neck (`neck_0` -> `neck_1`), armored head with glowing slit-pupil cavern
@@ -548,6 +548,83 @@ function buildLizardRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
+
+  // I6-W14: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w14OrigBone = model.bone;
+  const _w14EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+const _w14ResolveMat_LUT = [
+  [26, 31, 43, 'scale', null],
+  [38, 46, 64, 'scale', null],
+  [54, 65, 86, 'scale', null],
+  [75, 88, 114, 'scale', null],
+  [100, 116, 139, 'scale', null],
+  [148, 163, 184, 'scale', null],
+  [79, 70, 229, 'glass', null],
+  [139, 92, 246, 'glass', null],
+  [56, 189, 248, 'glass', null],
+  [192, 132, 252, 'emissive_rune', null],
+  [233, 213, 255, 'emissive_rune', null],
+  [69, 39, 21, 'fur', null],
+  [107, 62, 34, 'fur', null],
+  [140, 85, 48, 'fur', null],
+  [194, 160, 112, 'fabric', null],
+  [217, 119, 6, 'brass', null],
+  [254, 240, 138, 'emissive_rune', null],
+  [30, 41, 59, 'plaster', null],
+  [203, 213, 225, 'plaster', null],
+  [241, 245, 249, 'plaster', null],
+  [49, 46, 129, 'skin_living', null],
+  [76, 29, 87, 'skin_living', null],
+  [126, 59, 122, 'skin_living', null],
+  [167, 139, 250, 'skin_living', null],
+];
+function _w14ResolveMat(bn, r, g, b, fallback) {
+  let bestD = 1e9, bestM = fallback;
+  for (let i = 0; i < _w14ResolveMat_LUT.length; i++) {
+    const e = _w14ResolveMat_LUT[i];
+    if (e[4] && !e[4].test(bn)) continue;
+    const dr = r - e[0], dg = g - e[1], db = b - e[2];
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; bestM = e[3]; if (d === 0) break; }
+  }
+  return bestM;
+}
+  model.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w14OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = (/ear_/.test(name) ? 'emissive_rune' : 'scale');
+    return _w14OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const curKey = slot > 0 ? g.materialKeys[slot - 1] : null;
+        if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        const nextKey = _w14ResolveMat(name, r, gr, b, primaryMat);
+        if (nextKey !== curKey) {
+          cells[i] = ((_w14EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = sculptor(model);
 
   // 1. PELVIS (armored obsidian-slate hindquarters with glowing hip crystal studs, z = -31..0)
@@ -760,7 +837,7 @@ function buildLizardRig(id = ASSET_ID, ctx = {}) {
   handle.availableActions = availableActions;
 
   // Tag Skill 13 glowing crystal material channels onto dorsal & brow crystal clusters and crystal tail tip
-  applyMaterialChannel(handle.joints.tail_2, 'translucent_crystal');
+  // Biological scaled tail_2 kept as 'scale'; only crystal spires receive 'glass'/'emissive_rune' via LUT.
   applyMaterialChannel(handle.joints.ear_L, 'emissive_rune');
   applyMaterialChannel(handle.joints.ear_R, 'emissive_rune');
 
@@ -833,7 +910,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 146,
     maxPrimitives: 180,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'translucent_crystal', 'emissive_rune', 'obsidian_scales']),
+    sharedMaterialKeys: Object.freeze(['scale', 'glass', 'emissive_rune', 'fur', 'fabric', 'brass', 'skin_living', 'plaster', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

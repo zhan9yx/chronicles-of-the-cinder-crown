@@ -289,7 +289,7 @@ function sculptGrippingGliderPaw(point, cx, cz, halfW, lenB, lenF) {
     const tipZ = Math.round(frontLimit + (Math.abs(frac) < 0.48 ? 1.0 : 0.25));
     for (let z = Math.floor(frontLimit - 1.5); z <= tipZ; z++) {
       point(tx, 1, z, GLIDER_PAL.pawSlate, 'fur');
-      point(tx, 0, z, z === tipZ ? GLIDER_PAL.clawNight : GLIDER_PAL.pawSlate, z === tipZ ? 'horn' : 'fur');
+      point(tx, 0, z, z === tipZ ? GLIDER_PAL.clawNight : GLIDER_PAL.pawSlate, z === tipZ ? 'plaster' : 'fur');
     }
   }
 }
@@ -388,6 +388,25 @@ export function buildVisual(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
   });
 
+  const _i6w14GliderLut = new Map([
+    [GLIDER_PAL.slateCoat, 'fur'],
+    [GLIDER_PAL.slateDeep, 'fur'],
+    [GLIDER_PAL.silverPlush, 'fur'],
+    [GLIDER_PAL.bellyIvory, 'fur'],
+    [GLIDER_PAL.cloakTrim, 'fur'],
+    [GLIDER_PAL.earBlush, 'skin_living'],
+    [GLIDER_PAL.nosePlum, 'skin_living'],
+    [GLIDER_PAL.pawSlate, 'fur'],
+    [GLIDER_PAL.clawNight, 'plaster'],
+    [0x6e434a, 'skin_living'],
+    [0xa66670, 'skin_living'],
+  ]);
+  _w14WrapBones(
+    rigH,
+    () => 'fur',
+    (_n, _r, _g, _b, p, rgb) => _i6w14GliderLut.get(rgb) || p,
+  );
+
   const carve = createAnatomicalSculptor(rigH);
   const plushRel = (x, y, z) => coatFlowRelief(x, y, z, 0.42, 0.2, 151);
   let sockets = EYE_SOCKETS;
@@ -456,7 +475,7 @@ export function buildVisual(ctx = {}) {
 
   carve('head', 'neck_0', GLIDER_HEAD_PIVOT, [-12, 16, 12], [12, 39, 33], ({ point, clear, loft, sweep }) => {
     loft(GLIDER_CRANIUM, 15, 30, (x, y, z) => {
-      if (z >= 29 && Math.abs(x) <= 2 && y >= 22 && y <= 24) return { color: GLIDER_PAL.nosePlum, mat: 'skin' };
+      if (z >= 29 && Math.abs(x) <= 2 && y >= 22 && y <= 24) return { color: GLIDER_PAL.nosePlum, mat: 'skin_living' };
       if (y < 20.5) return { color: GLIDER_PAL.bellyIvory, mat: 'fur' };
       if (y > 28 && Math.abs(x) < 4) return { color: GLIDER_PAL.slateDeep, mat: 'fur' };
       return { color: z > 24 ? GLIDER_PAL.silverPlush : GLIDER_PAL.slateCoat, mat: 'fur' };
@@ -482,10 +501,10 @@ export function buildVisual(ctx = {}) {
         { capStart: true, capEnd: true }
       );
     }
-    point(0, 23, 31, GLIDER_PAL.nosePlum, 'skin');
-    point(-1, 22, 31, GLIDER_PAL.nosePlum, 'skin');
-    point(0, 22, 31, GLIDER_PAL.nosePlum, 'skin');
-    point(1, 22, 31, GLIDER_PAL.nosePlum, 'skin');
+    point(0, 23, 31, GLIDER_PAL.nosePlum, 'skin_living');
+    point(-1, 22, 31, GLIDER_PAL.nosePlum, 'skin_living');
+    point(0, 22, 31, GLIDER_PAL.nosePlum, 'skin_living');
+    point(1, 22, 31, GLIDER_PAL.nosePlum, 'skin_living');
 
     // Big luminous nocturnal Option B dark-amber eyes (5x5 socket with dilated 3x3 round night pupil + starlight glint!)
     sockets = sculptOptionBLateralEyes({
@@ -576,3 +595,39 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+function _w14WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          const curSlot = v >>> 24;
+          if (!v || curSlot === 0) continue;
+          const curKey = g.materialKeys[curSlot - 1];
+          if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, curKey || primary, rgb);
+          if (nextKey && nextKey !== curKey) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
+}

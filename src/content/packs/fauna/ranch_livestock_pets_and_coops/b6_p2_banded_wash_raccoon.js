@@ -224,7 +224,7 @@ const FUR_CREAM = paint('fur', 0xe2ddd2);
 const FUR_DARK = paint('fur', 0x3b3836);
 const MASK_BLACK = paint('fur', 0x1e1d1f);
 const PAW_DARK = paint('fur', 0x2b292c);
-const PAW_PAD = paint('scale', 0x453b3b);
+const PAW_PAD = paint('silk', 0x453b3b);
 const EAR_INNER = paint('fur', 0xd8cec2);
 const NOSE_WET = 0x161518;
 const EYE_DARK = 0x141216;
@@ -467,6 +467,27 @@ function _w8aOrig_build(ctx = {}) {
     motionFit: ctx.motionFit ?? MOTION_FIT,
     oral: { ...mouth.meta, back: 33, tip: 41 },
   });
+
+  const _i6w14RaccoonLut = new Map([
+    [0x6b6762, 'fur'],
+    [0x87827b, 'fur'],
+    [0xbab3a6, 'fur'],
+    [0xe2ddd2, 'fur'],
+    [0x3b3836, 'fur'],
+    [0x1e1d1f, 'fur'],
+    [0x2b292c, 'fur'],
+    [0x453b3b, 'skin_living'],
+    [0xd8cec2, 'fur'],
+    [NOSE_WET, 'skin_living'],
+    [ORAL_GUM, 'skin_living'],
+    [ORAL_PALATE, 'skin_living'],
+    [ORAL_TONGUE, 'skin_living'],
+  ]);
+  _w14WrapBones(
+    builder,
+    () => 'fur',
+    (_n, _r, _g, _b, p, rgb) => _i6w14RaccoonLut.get(rgb) || p,
+  );
 
   const add = sculptor(builder);
 
@@ -949,4 +970,40 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+function _w14WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          const curSlot = v >>> 24;
+          if (!v || curSlot === 0) continue;
+          const curKey = g.materialKeys[curSlot - 1];
+          if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, curKey || primary, rgb);
+          if (nextKey && nextKey !== curKey) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
 }

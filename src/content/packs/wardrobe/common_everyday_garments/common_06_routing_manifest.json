@@ -1,0 +1,1656 @@
+{
+  "schemaVersion": "1.0",
+  "packId": "pack_wardrobe_common_everyday_garments",
+  "waveId": "COMMON-06",
+  "queueId": "COMMON_EVERYDAY_ASSETS_QUEUE_V1",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "category": "garment",
+  "targetStandard": "teardown_v7_option3",
+  "targetDir": "src/content/packs/wardrobe/common_everyday_garments",
+  "trackedFilesModified": 0,
+  "itemCount": 30,
+  "rule10DemographicTagsVerified": true,
+  "zeroMatteVoxel": true,
+  "oilRemappedToGlazeIds": [
+    "grm_univ_rain_oilcloth_cape"
+  ],
+  "items": [
+    {
+      "id": "grm_univ_coarse_linen_tunic",
+      "name": "原色粗亚麻短衣",
+      "nameEn": "Coarse Linen Tunic",
+      "category": "garment",
+      "standardId": "garment.upper",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "subKind": "upper",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_coarse_linen_tunic.js",
+      "contactSheet": "evidence/grm_univ_coarse_linen_tunic.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 25360,
+      "lod1Verts": 6256,
+      "spanM": [
+        0.5469,
+        0.625,
+        0.2344
+      ],
+      "fillRatio": 0.1629,
+      "shapeHash": "ed081c5d63642262"
+    },
+    {
+      "id": "grm_univ_faded_ochre_tunic",
+      "name": "褪色赭黄麻布衫",
+      "nameEn": "Faded Ochre Linen Tunic",
+      "category": "garment",
+      "standardId": "garment.upper",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "subKind": "upper",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_faded_ochre_tunic.js",
+      "contactSheet": "evidence/grm_univ_faded_ochre_tunic.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 21064,
+      "lod1Verts": 5248,
+      "spanM": [
+        0.4531,
+        0.5938,
+        0.2031
+      ],
+      "fillRatio": 0.1964,
+      "shapeHash": "bcaace07f26dea95"
+    },
+    {
+      "id": "grm_univ_burlap_novice_shirt",
+      "name": "粗麻布初学衬衣",
+      "nameEn": "Burlap Novice Shirt",
+      "category": "garment",
+      "standardId": "garment.upper",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "subKind": "upper",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_burlap_novice_shirt.js",
+      "contactSheet": "evidence/grm_univ_burlap_novice_shirt.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 22752,
+      "lod1Verts": 5264,
+      "spanM": [
+        0.5625,
+        0.5625,
+        0.2031
+      ],
+      "fillRatio": 0.1864,
+      "shapeHash": "01a0c1ce7a2b90e2"
+    },
+    {
+      "id": "grm_univ_rag_patched_shirt",
+      "name": "补丁百纳粗布衫",
+      "nameEn": "Patched Rag Shirt",
+      "category": "garment",
+      "standardId": "garment.upper",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "subKind": "upper",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_rag_patched_shirt.js",
+      "contactSheet": "evidence/grm_univ_rag_patched_shirt.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 20404,
+      "lod1Verts": 5076,
+      "spanM": [
+        0.5156,
+        0.5469,
+        0.2031
+      ],
+      "fillRatio": 0.1873,
+      "shapeHash": "35476b8281ef8109"
+    },
+    {
+      "id": "grm_univ_plain_wool_smock",
+      "name": "素色粗毛长罩衫",
+      "nameEn": "Plain Homespun Smock",
+      "category": "garment",
+      "standardId": "garment.upper",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "subKind": "upper",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_plain_wool_smock.js",
+      "contactSheet": "evidence/grm_univ_plain_wool_smock.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 30884,
+      "lod1Verts": 7204,
+      "spanM": [
+        0.5781,
+        0.7188,
+        0.2344
+      ],
+      "fillRatio": 0.1686,
+      "shapeHash": "7405e5d2ebdb449f"
+    },
+    {
+      "id": "grm_univ_plain_padded_vest",
+      "name": "朴素缝棉布背心",
+      "nameEn": "Plain Padded Cloth Vest",
+      "category": "garment",
+      "standardId": "garment.upper",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "subKind": "upper",
+      "layer": 3,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_plain_padded_vest.js",
+      "contactSheet": "evidence/grm_univ_plain_padded_vest.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 14908,
+      "lod1Verts": 3944,
+      "spanM": [
+        0.3281,
+        0.5313,
+        0.2344
+      ],
+      "fillRatio": 0.2298,
+      "shapeHash": "dfcf10c6b55e2b8f"
+    },
+    {
+      "id": "grm_univ_quilted_canvas_jerkin",
+      "name": "帆布绗缝短马甲",
+      "nameEn": "Quilted Canvas Jerkin",
+      "category": "garment",
+      "standardId": "garment.upper",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "subKind": "upper",
+      "layer": 3,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_quilted_canvas_jerkin.js",
+      "contactSheet": "evidence/grm_univ_quilted_canvas_jerkin.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 20180,
+      "lod1Verts": 5264,
+      "spanM": [
+        0.4063,
+        0.5625,
+        0.25
+      ],
+      "fillRatio": 0.2794,
+      "shapeHash": "997e71d0ad4f8c99"
+    },
+    {
+      "id": "grm_univ_sleeveless_linen_shirt",
+      "name": "无袖亚麻农工衫",
+      "nameEn": "Sleeveless Linen Work Shirt",
+      "category": "garment",
+      "standardId": "garment.upper",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "subKind": "upper",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_sleeveless_linen_shirt.js",
+      "contactSheet": "evidence/grm_univ_sleeveless_linen_shirt.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 18912,
+      "lod1Verts": 5020,
+      "spanM": [
+        0.4063,
+        0.5781,
+        0.2188
+      ],
+      "fillRatio": 0.275,
+      "shapeHash": "4a4039fe0ef53a15"
+    },
+    {
+      "id": "grm_univ_patched_drawstring_pants",
+      "name": "补丁抽绳粗布裤",
+      "nameEn": "Patched Drawstring Trousers",
+      "category": "garment",
+      "standardId": "garment.lower",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "lower_outfit",
+      "mountSlot": "outer_bottom",
+      "subKind": "lower",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_patched_drawstring_pants.js",
+      "contactSheet": "evidence/grm_univ_patched_drawstring_pants.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 28296,
+      "lod1Verts": 6800,
+      "spanM": [
+        0.375,
+        0.7969,
+        0.2188
+      ],
+      "fillRatio": 0.2494,
+      "shapeHash": "ea4cc2dd5f8b1c31"
+    },
+    {
+      "id": "grm_univ_coarse_burlap_trousers",
+      "name": "麻布宽腿干活裤",
+      "nameEn": "Coarse Burlap Work Trousers",
+      "category": "garment",
+      "standardId": "garment.lower",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "lower_outfit",
+      "mountSlot": "outer_bottom",
+      "subKind": "lower",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_coarse_burlap_trousers.js",
+      "contactSheet": "evidence/grm_univ_coarse_burlap_trousers.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 32464,
+      "lod1Verts": 7788,
+      "spanM": [
+        0.4375,
+        0.7969,
+        0.2344
+      ],
+      "fillRatio": 0.2442,
+      "shapeHash": "b6c438ca4a2055a4"
+    },
+    {
+      "id": "grm_univ_rolled_hem_breeches",
+      "name": "卷边粗棉及膝裤",
+      "nameEn": "Rolled-Hem Work Breeches",
+      "category": "garment",
+      "standardId": "garment.lower",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "lower_outfit",
+      "mountSlot": "outer_bottom",
+      "subKind": "lower",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_rolled_hem_breeches.js",
+      "contactSheet": "evidence/grm_univ_rolled_hem_breeches.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 20124,
+      "lod1Verts": 4960,
+      "spanM": [
+        0.375,
+        0.5469,
+        0.2188
+      ],
+      "fillRatio": 0.2799,
+      "shapeHash": "0fcca9e9a02f4e43"
+    },
+    {
+      "id": "grm_univ_patched_wool_hose",
+      "name": "素织厚羊毛长裤",
+      "nameEn": "Plain Wool Work Trousers",
+      "category": "garment",
+      "standardId": "garment.lower",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "lower_outfit",
+      "mountSlot": "outer_bottom",
+      "subKind": "lower",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_patched_wool_hose.js",
+      "contactSheet": "evidence/grm_univ_patched_wool_hose.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 26476,
+      "lod1Verts": 6260,
+      "spanM": [
+        0.3438,
+        0.7969,
+        0.1875
+      ],
+      "fillRatio": 0.2938,
+      "shapeHash": "8823ff155a0305d2"
+    },
+    {
+      "id": "grm_univ_homespun_wool_cloak",
+      "name": "手织灰毛粗斗篷",
+      "nameEn": "Homespun Wool Cloak",
+      "category": "garment",
+      "standardId": "garment.cloak",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "cloak_backpiece",
+      "mountSlot": "cape",
+      "subKind": "cape",
+      "layer": 4,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_homespun_wool_cloak.js",
+      "contactSheet": "evidence/grm_univ_homespun_wool_cloak.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 37284,
+      "lod1Verts": 2544,
+      "spanM": [
+        0.5313,
+        0.9844,
+        0.3281
+      ],
+      "fillRatio": 0.1648,
+      "shapeHash": "587142516763f50b"
+    },
+    {
+      "id": "grm_univ_rain_oilcloth_cape",
+      "name": "油布防雨短披肩",
+      "nameEn": "Oilcloth Rain Shoulder Cape",
+      "category": "garment",
+      "standardId": "garment.cloak",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "cloak_backpiece",
+      "mountSlot": "cape",
+      "subKind": "cape",
+      "layer": 4,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_rain_oilcloth_cape.js",
+      "contactSheet": "evidence/grm_univ_rain_oilcloth_cape.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "glaze"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 27032,
+      "lod1Verts": 1820,
+      "spanM": [
+        0.5781,
+        0.5313,
+        0.3906
+      ],
+      "fillRatio": 0.1934,
+      "shapeHash": "136d4fb5ed2da33d"
+    },
+    {
+      "id": "grm_univ_rough_burlap_mantle",
+      "name": "麻织挡风短披风",
+      "nameEn": "Rough Burlap Mantle",
+      "category": "garment",
+      "standardId": "garment.cloak",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "cloak_backpiece",
+      "mountSlot": "cape",
+      "subKind": "cape",
+      "layer": 4,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_rough_burlap_mantle.js",
+      "contactSheet": "evidence/grm_univ_rough_burlap_mantle.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 17728,
+      "lod1Verts": 1368,
+      "spanM": [
+        0.5156,
+        0.4688,
+        0.3594
+      ],
+      "fillRatio": 0.148,
+      "shapeHash": "20d47aa5b060a4d8"
+    },
+    {
+      "id": "grm_univ_faded_canvas_apron",
+      "name": "褪色粗帆布围裙",
+      "nameEn": "Faded Canvas Apron",
+      "category": "garment",
+      "standardId": "garment.upper",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "subKind": "upper",
+      "layer": 3,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_faded_canvas_apron.js",
+      "contactSheet": "evidence/grm_univ_faded_canvas_apron.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 13052,
+      "lod1Verts": 1220,
+      "spanM": [
+        0.3594,
+        0.8438,
+        0.2344
+      ],
+      "fillRatio": 0.1213,
+      "shapeHash": "4bef11fd3ed0e200"
+    },
+    {
+      "id": "grm_univ_brown_leather_apron",
+      "name": "旧皮工匠长围裙",
+      "nameEn": "Plain Leather Craft Apron",
+      "category": "garment",
+      "standardId": "garment.upper",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "subKind": "upper",
+      "layer": 3,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_brown_leather_apron.js",
+      "contactSheet": "evidence/grm_univ_brown_leather_apron.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 13676,
+      "lod1Verts": 1300,
+      "spanM": [
+        0.3594,
+        0.875,
+        0.2344
+      ],
+      "fillRatio": 0.117,
+      "shapeHash": "446e98ae8c313887"
+    },
+    {
+      "id": "grm_univ_woven_straw_sun_hat",
+      "name": "编织宽檐草帽",
+      "nameEn": "Woven Straw Sun Hat",
+      "category": "garment",
+      "standardId": "garment.headwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "headwear_hat",
+      "mountSlot": "hat",
+      "subKind": "headwear",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_woven_straw_sun_hat.js",
+      "contactSheet": "evidence/grm_univ_woven_straw_sun_hat.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin"
+      ],
+      "lod0Verts": 15664,
+      "lod1Verts": 992,
+      "spanM": [
+        0.4375,
+        0.15,
+        0.4375
+      ],
+      "fillRatio": 0.149,
+      "shapeHash": "51c51795cdbbd32f"
+    },
+    {
+      "id": "grm_univ_conical_reed_hat",
+      "name": "尖顶防雨芦苇笠",
+      "nameEn": "Conical Reed Rain Hat",
+      "category": "garment",
+      "standardId": "garment.headwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "headwear_hat",
+      "mountSlot": "hat",
+      "subKind": "headwear",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_conical_reed_hat.js",
+      "contactSheet": "evidence/grm_univ_conical_reed_hat.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "thatch",
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin"
+      ],
+      "lod0Verts": 17596,
+      "lod1Verts": 4632,
+      "spanM": [
+        0.4625,
+        0.2,
+        0.4625
+      ],
+      "fillRatio": 0.1101,
+      "shapeHash": "d72337d9b51bf7c9"
+    },
+    {
+      "id": "grm_univ_plain_knit_cap",
+      "name": "素针灰毛圆帽",
+      "nameEn": "Plain Knit Wool Cap",
+      "category": "garment",
+      "standardId": "garment.headwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "headwear_hat",
+      "mountSlot": "hat",
+      "subKind": "headwear",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_plain_knit_cap.js",
+      "contactSheet": "evidence/grm_univ_plain_knit_cap.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin"
+      ],
+      "lod0Verts": 7932,
+      "lod1Verts": 2040,
+      "spanM": [
+        0.2375,
+        0.175,
+        0.2625
+      ],
+      "fillRatio": 0.195,
+      "shapeHash": "1d8510c3bcecd4ae"
+    },
+    {
+      "id": "grm_univ_linen_work_headscarf",
+      "name": "亚麻绑头防尘巾",
+      "nameEn": "Linen Work Headscarf",
+      "category": "garment",
+      "standardId": "garment.headwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "headwear_hat",
+      "mountSlot": "hat",
+      "subKind": "headwear",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_linen_work_headscarf.js",
+      "contactSheet": "evidence/grm_univ_linen_work_headscarf.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin"
+      ],
+      "lod0Verts": 6432,
+      "lod1Verts": 1760,
+      "spanM": [
+        0.2375,
+        0.1875,
+        0.2875
+      ],
+      "fillRatio": 0.1166,
+      "shapeHash": "4000b7af6d015481"
+    },
+    {
+      "id": "grm_univ_simple_felt_hood",
+      "name": "粗毛毡遮雨兜帽",
+      "nameEn": "Simple Felt Hood",
+      "category": "garment",
+      "standardId": "garment.headwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "headwear_hat",
+      "mountSlot": "hat",
+      "subKind": "headwear",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_simple_felt_hood.js",
+      "contactSheet": "evidence/grm_univ_simple_felt_hood.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin"
+      ],
+      "lod0Verts": 12984,
+      "lod1Verts": 3468,
+      "spanM": [
+        0.3125,
+        0.2875,
+        0.3125
+      ],
+      "fillRatio": 0.1193,
+      "shapeHash": "db73e6dbafba0d8a"
+    },
+    {
+      "id": "grm_univ_leather_belt_pouch",
+      "name": "素皮腰带配钱袋",
+      "nameEn": "Simple Leather Belt & Pouch",
+      "category": "garment",
+      "standardId": "garment.waist",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "waist_ornament",
+      "mountSlot": "belt",
+      "subKind": "belt_accessory",
+      "layer": 3,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_leather_belt_pouch.js",
+      "contactSheet": "evidence/grm_univ_leather_belt_pouch.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "brass",
+        "fur",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 3488,
+      "lod1Verts": 1204,
+      "spanM": [
+        0.4219,
+        0.1406,
+        0.25
+      ],
+      "fillRatio": 0.1322,
+      "shapeHash": "ebd49a2053da8c94"
+    },
+    {
+      "id": "grm_univ_hemp_rope_belt",
+      "name": "粗编麻绳束腰带",
+      "nameEn": "Hemp Rope Waist Belt",
+      "category": "garment",
+      "standardId": "garment.waist",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "waist_ornament",
+      "mountSlot": "belt",
+      "subKind": "belt_accessory",
+      "layer": 3,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_hemp_rope_belt.js",
+      "contactSheet": "evidence/grm_univ_hemp_rope_belt.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 3872,
+      "lod1Verts": 1292,
+      "spanM": [
+        0.3594,
+        0.1875,
+        0.25
+      ],
+      "fillRatio": 0.1266,
+      "shapeHash": "428f9b3f6c07e3fc"
+    },
+    {
+      "id": "grm_univ_cloth_hand_wraps",
+      "name": "粗棉绑手护布",
+      "nameEn": "Cloth Hand Wraps",
+      "category": "garment",
+      "standardId": "garment.gloves",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "gloves",
+      "mountSlot": "glove.L",
+      "subKind": "gloves",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_cloth_hand_wraps.js",
+      "contactSheet": "evidence/grm_univ_cloth_hand_wraps.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 5352,
+      "lod1Verts": 416,
+      "spanM": [
+        0.3906,
+        0.2344,
+        0.0938
+      ],
+      "fillRatio": 0.2569,
+      "shapeHash": "e5504a56d3e86979"
+    },
+    {
+      "id": "grm_univ_worn_canvas_mitts",
+      "name": "耐磨帆布劳作套",
+      "nameEn": "Worn Canvas Work Mitts",
+      "category": "garment",
+      "standardId": "garment.gloves",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "gloves",
+      "mountSlot": "glove.L",
+      "subKind": "gloves",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_worn_canvas_mitts.js",
+      "contactSheet": "evidence/grm_univ_worn_canvas_mitts.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 6500,
+      "lod1Verts": 428,
+      "spanM": [
+        0.4219,
+        0.2969,
+        0.1094
+      ],
+      "fillRatio": 0.2239,
+      "shapeHash": "90ffb8f903614ac4"
+    },
+    {
+      "id": "grm_univ_plain_knit_scarf",
+      "name": "素色手织长围巾",
+      "nameEn": "Plain Knit Wool Scarf",
+      "category": "garment",
+      "standardId": "garment.face_accessory",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "face_accessory",
+      "mountSlot": "mask",
+      "subKind": "face_accessory",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_plain_knit_scarf.js",
+      "contactSheet": "evidence/grm_univ_plain_knit_scarf.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 7928,
+      "lod1Verts": 708,
+      "spanM": [
+        0.2375,
+        0.3375,
+        0.275
+      ],
+      "fillRatio": 0.1519,
+      "shapeHash": "48ef07030749476c"
+    },
+    {
+      "id": "grm_univ_linen_dust_neckerchief",
+      "name": "粗麻防汗三角巾",
+      "nameEn": "Linen Dust Neckerchief",
+      "category": "garment",
+      "standardId": "garment.face_accessory",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "face_accessory",
+      "mountSlot": "mask",
+      "subKind": "face_accessory",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_linen_dust_neckerchief.js",
+      "contactSheet": "evidence/grm_univ_linen_dust_neckerchief.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 5424,
+      "lod1Verts": 512,
+      "spanM": [
+        0.2125,
+        0.225,
+        0.2625
+      ],
+      "fillRatio": 0.1096,
+      "shapeHash": "5979c1c7fd015893"
+    },
+    {
+      "id": "grm_univ_common_petticoat_skirt",
+      "name": "粗麻百褶长裙",
+      "nameEn": "Coarse Linen Peasant Skirt",
+      "category": "garment",
+      "standardId": "garment.lower.split",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "lower_outfit",
+      "mountSlot": "skirt",
+      "subKind": "lower_split",
+      "layer": 2,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_common_petticoat_skirt.js",
+      "contactSheet": "evidence/grm_univ_common_petticoat_skirt.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 35724,
+      "lod1Verts": 2276,
+      "spanM": [
+        0.4531,
+        0.7656,
+        0.3906
+      ],
+      "fillRatio": 0.1462,
+      "shapeHash": "121d01a26b751499"
+    },
+    {
+      "id": "grm_univ_canvas_shoulder_satchel",
+      "name": "斜挎旧帆布邮包",
+      "nameEn": "Canvas Crossbody Satchel",
+      "category": "garment",
+      "standardId": "garment.cloak",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "cloak_backpiece",
+      "mountSlot": "back_accessory",
+      "subKind": "back_accessory",
+      "layer": 3,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_garments/grm_univ_canvas_shoulder_satchel.js",
+      "contactSheet": "evidence/grm_univ_canvas_shoulder_satchel.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "fur",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 6824,
+      "lod1Verts": 660,
+      "spanM": [
+        0.3906,
+        0.5469,
+        0.4219
+      ],
+      "fillRatio": 0.036,
+      "shapeHash": "6bd908d8b05b910b"
+    }
+  ]
+}

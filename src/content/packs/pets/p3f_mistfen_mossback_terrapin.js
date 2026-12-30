@@ -471,6 +471,73 @@ export function buildMistfenMossbackTerrapinRig(id = ASSET_ID, ctx = {}) {
       }
     },
   });
+  {
+    const _lutOrigBone = kernel.bone.bind(kernel);
+    const _lutPrimary = (bn) => {
+      return 'scale';
+    };
+    const _lutHex = Object.freeze({
+      0x2f4b42: 'scale',
+      0x3b4d52: 'scale',
+      0x1e2c2a: 'scale',
+      0x4b6b5c: 'scale',
+      0xc9a86a: 'scale',
+      0xa2834b: 'scale',
+      0x4f6e3f: 'scale',
+      0x6f8e56: 'scale',
+      0x364d2c: 'scale',
+      0xd9cfa0: 'scale',
+      0x3f5e4d: 'scale',
+      0x2f8a6b: 'foliage',
+      0x4cb582: 'foliage',
+      0x1f624e: 'foliage',
+      0xc2b28a: 'plaster',
+      0x627848: 'plaster',
+      0x2e2420: 'skin_living',
+      0xa26462: 'skin_living',
+      0xcf8782: 'skin_living',
+    });
+    const _lutResolve = (bn, rgb, x, y, z, dims, p) => {
+      if (bn.endsWith('_foot') && rgb === 0xc2b28a) return 'plaster';
+      return _lutHex[rgb] || p;
+    };
+    kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _lutOrigBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _lutOrigBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _lutPrimary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let y = 0; y < dy; y++) {
+            for (let z = 0; z < dz; z++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + z * dx + y * dx * dz;
+                const val = cells[idx];
+                if (!val) continue;
+                const curSlot = val >>> 24;
+                if (!curSlot) continue;
+                const curKey = g.materialKeys[curSlot - 1];
+                if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _lutResolve(boneName, rgb, x, y, z, dims, curKey || _p);
+                if (mk && mk !== curKey) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
 
 function sculptorWithEyeMat(r) {
@@ -776,7 +843,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 60,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'jade_shell', 'soft_moss']),
+    sharedMaterialKeys: Object.freeze(['scale', 'foliage', 'plaster', 'skin_living', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

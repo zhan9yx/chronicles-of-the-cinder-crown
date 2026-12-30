@@ -260,13 +260,13 @@ function sculptChipmunkAcorn(point, cx, cy, cz) {
           } else if (dx > 0 && dz > 0) {
             shade = CHIP_PAL.acornSheen;
           }
-          point(cx + dx, cy + dy, cz + dz, shade, 'wood');
+          point(cx + dx, cy + dy, cz + dz, shade, 'timber');
         }
       }
     }
   }
-  point(cx, cy + 5, cz, CHIP_PAL.acornCap, 'wood');
-  point(cx, cy + 6, cz - 1, CHIP_PAL.acornCap, 'wood');
+  point(cx, cy + 5, cz, CHIP_PAL.acornCap, 'timber');
+  point(cx, cy + 6, cz - 1, CHIP_PAL.acornCap, 'timber');
 }
 
 function stampChipmunkPaw(point, cx, cz, halfW, lenB, lenF) {
@@ -289,7 +289,7 @@ function stampChipmunkPaw(point, cx, cz, halfW, lenB, lenF) {
     const tipZ = Math.round(padFront + (Math.abs(frac) < 0.45 ? 0.9 : 0.2));
     for (let z = Math.floor(padFront - 1.5); z <= tipZ; z++) {
       point(tx, 1, z, CHIP_PAL.pawTan, 'fur');
-      point(tx, 0, z, z === tipZ ? CHIP_PAL.clawDark : CHIP_PAL.pawTan, z === tipZ ? 'horn' : 'fur');
+      point(tx, 0, z, z === tipZ ? CHIP_PAL.clawDark : CHIP_PAL.pawTan, z === tipZ ? 'plaster' : 'fur');
     }
   }
 }
@@ -387,6 +387,61 @@ export function buildVisual(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
   });
 
+  const _lutOrigBone = rigH.bone.bind(rigH);
+const _lutPrimary = (name) => {
+  return 'fur';
+};
+const _lutHex = Object.freeze({
+  0xaa6f3e: 'fur',
+  0xc9965c: 'fur',
+  0x2f1b0e: 'fur',
+  0xf4ead3: 'fur',
+  0xf4eee0: 'fur',
+  0xe6cfa8: 'fur',
+  0x8d5e36: 'fur',
+  0xcf9a7d: 'skin_living',
+  0x331f16: 'skin_living',
+  0x332114: 'plaster',
+  0x995824: 'timber',
+  0xc47936: 'timber',
+  0x3b2412: 'timber',
+  0x5c3c20: 'timber',
+  0x734139: 'skin_living',
+  0xb06660: 'skin_living',
+});
+const _lutResolve = (name, rgb, p) => {
+  
+  return _lutHex[rgb] || p;
+};
+const _lutBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _lutOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _lutOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = _lutPrimary(_nm);
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        if (!_v) continue;
+        const _curSlot = _v >>> 24;
+        if (!_curSlot) continue;
+        const _curKey = grid.materialKeys[_curSlot - 1];
+        if (_curKey === 'eye_cornea' || _curKey === 'eyelid_skin') continue;
+        const _rgb = _v & 0x00ffffff;
+        const _key = _lutResolve(_nm, _rgb, _curKey || _prim);
+        if (_key && _key !== _curKey) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | _rgb;
+        }
+      }
+    }
+    return _out;
+  });
+};
+rigH.bone = _lutBone;
   const make = createAnatomicalSculptor(rigH);
   const softCoat = (x, y, z) => coatFlowRelief(x, y, z, 0.45, 0.2, 131);
   let sockets = EYE_SOCKETS;
@@ -442,7 +497,7 @@ export function buildVisual(ctx = {}) {
 
   make('head', 'neck_0', CHIP_HEAD_PIVOT, [-13, 15, 10], [13, 35, 30], ({ point, clear, loft, sweep }) => {
     loft(CHIP_HEAD_SPEC, 13, 27, (x, y, z) => {
-      if (z >= 26 && Math.abs(x) <= 1.5 && y >= 21 && y <= 23) return { color: CHIP_PAL.noseButton, mat: 'skin' };
+      if (z >= 26 && Math.abs(x) <= 1.5 && y >= 21 && y <= 23) return { color: CHIP_PAL.noseButton, mat: 'skin_living' };
       if (y < 19.5) return { color: CHIP_PAL.bellyIvory, mat: 'fur' };
       // Crisp chipmunk facial eye-mask stripes (cream brow & lower eye-ring, dark eye stripe)
       if (z >= 15 && z <= 24 && Math.abs(x) >= 4) {
@@ -473,9 +528,9 @@ export function buildVisual(ctx = {}) {
         { capStart: true, capEnd: 'dome' }
       );
     }
-    point(0, 22, 28, CHIP_PAL.noseButton, 'skin');
-    point(-1, 22, 28, CHIP_PAL.noseButton, 'skin');
-    point(1, 22, 28, CHIP_PAL.noseButton, 'skin');
+    point(0, 22, 28, CHIP_PAL.noseButton, 'skin_living');
+    point(-1, 22, 28, CHIP_PAL.noseButton, 'skin_living');
+    point(1, 22, 28, CHIP_PAL.noseButton, 'skin_living');
 
     sockets = sculptOptionBLateralEyes({
       point,

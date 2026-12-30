@@ -494,6 +494,69 @@ function _w8aOrig_buildVisual(ctx = {}) {
     },
   });
 
+  const _lutOrigBone = rigHandle.bone.bind(rigHandle);
+const _lutPrimary = (name) => {
+  return 'feather';
+};
+const _lutHex = Object.freeze({
+  0xef4444: 'feather',
+  0xdc2626: 'feather',
+  0xb91c1c: 'feather',
+  0x991b1b: 'feather',
+  0xfacc15: 'feather',
+  0xfde047: 'feather',
+  0x16a34a: 'feather',
+  0x1d4ed8: 'feather',
+  0x1e40af: 'feather',
+  0x38bdf8: 'feather',
+  0x5c1111: 'feather',
+  0xfffbeb: 'skin_living',
+  0xfef9c3: 'skin_living',
+  0x4a1620: 'skin_living',
+  0x802b3a: 'skin_living',
+  0x2e2420: 'skin_living',
+  0x26262b: 'skin_living',
+  0xf5f0dc: 'plaster',
+  0x18181b: 'plaster',
+  0x1e293b: 'plaster',
+  0x475569: 'scale',
+  0x334155: 'scale',
+});
+const _lutResolve = (name, rgb, p) => {
+  if ((name.includes('leg_') && name.includes('_upper')) && (rgb === 0xef4444 || rgb === 0xdc2626 || rgb === 0xb91c1c || rgb === 0x991b1b)) return 'feather';
+  if ((name.startsWith('foot_') || name.includes('talon') || name.includes('claw')) && rgb === 0x1e293b) return 'plaster';
+  if (name === 'jaw' && (rgb === 0x18181b || rgb === 0xf5f0dc)) return 'plaster';
+  return _lutHex[rgb] || p;
+};
+const _lutBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _lutOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _lutOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = _lutPrimary(_nm);
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        if (!_v) continue;
+        const _curSlot = _v >>> 24;
+        if (!_curSlot) continue;
+        const _curKey = grid.materialKeys[_curSlot - 1];
+        if (_curKey === 'eye_cornea' || _curKey === 'eyelid_skin') continue;
+        const _rgb = _v & 0x00ffffff;
+        const _key = _lutResolve(_nm, _rgb, _curKey || _prim);
+        if (_key && _key !== _curKey) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | _rgb;
+        }
+      }
+    }
+    return _out;
+  });
+};
+rigHandle.bone = _lutBone;
   const part = sculptor(rigHandle);
   const partEye = (name, parent, pivot, lo, hi, fn) =>
     rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {

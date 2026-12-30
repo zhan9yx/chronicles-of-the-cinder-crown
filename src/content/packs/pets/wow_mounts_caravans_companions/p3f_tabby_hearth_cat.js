@@ -12,7 +12,7 @@
  *   (`neck_0`), rounded feline skull (`head`), triangular pink-lined ears (`ear_L/R`), and
  *   expressive upright ringed tail (`tail_0 -> tail_1 -> tail_2`).
  * - Warm mackerel-tabby coat with dark dorsal stripe, flank stripes, cream belly and dainty
- *   white paw socks, crimson cord ribbon collar with a `metallic_forged` brass bell, and
+ *   white paw socks, crimson cord ribbon collar with a `brass` bell, and
  *   amber-green eyes with `emissive_rune` catchlights.
  * - Articulated feline lower jaw, pink nose, and delicate fangs via `oralSculpt` (`oral: mouth.meta`).
  * - Four 3-segment feline legs (`leg_{FL,FR,BL,BR}_{upper,lower,paw}`) grounded strictly flush at
@@ -446,6 +446,30 @@ function _w7b_orig_buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
+  const _i6w14TabbyLut = new Map([
+    [PAL.furMain, 'fur'],
+    [PAL.furLight, 'fur'],
+    [PAL.stripeDark, 'fur'],
+    [PAL.stripeDeep, 'fur'],
+    [PAL.cream, 'fur'],
+    [PAL.pink, 'skin_living'],
+    [PAL.pinkDeep, 'skin_living'],
+    [PAL.collarRed, 'fabric'],
+    [PAL.collarDark, 'fabric'],
+    [PAL.brassMid, 'brass'],
+    [PAL.brassBright, 'brass'],
+    [PAL.throat, 'skin_living'],
+    [PAL.palate, 'skin_living'],
+    [PAL.gum, 'skin_living'],
+    [PAL.tongue, 'skin_living'],
+    [PAL.fangIvory, 'plaster'],
+  ]);
+  _w14WrapBones(
+    rigHandle,
+    (n) => /collar/i.test(n) ? 'fabric' : /bell/i.test(n) ? 'brass' : 'fur',
+    (_n, _r, _g, _b, p, rgb) => _i6w14TabbyLut.get(rgb) || p,
+  );
+
   const part = sculptor(rigHandle);
   const partMat = createMaterialPart(rigHandle);
 
@@ -762,3 +786,39 @@ export default ASSET_ENTRY;
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
+
+function _w14WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          const curSlot = v >>> 24;
+          if (!v || curSlot === 0) continue;
+          const curKey = g.materialKeys[curSlot - 1];
+          if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, curKey || primary, rgb);
+          if (nextKey && nextKey !== curKey) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
+}

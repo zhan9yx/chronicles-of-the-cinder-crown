@@ -609,6 +609,68 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
   };
 
 
+  const _lutOrigBone = model.bone.bind(model);
+const _lutPrimary = (name) => {
+  return 'fur';
+};
+const _lutHex = Object.freeze({
+  0xfffdf8: 'fur',
+  0xfaf3e3: 'fur',
+  0xf3e8ce: 'fur',
+  0xead8b0: 'fur',
+  0xe2cc9e: 'fur',
+  0x26262b: 'fur',
+  0x15151a: 'fur',
+  0x6b3f23: 'fur',
+  0x472815: 'fur',
+  0xf8f5ee: 'fur',
+  0xd99b26: 'brass',
+  0xfacc15: 'brass',
+  0xf4a3b0: 'skin_living',
+  0xe68496: 'skin_living',
+  0xf6c1cb: 'skin_living',
+  0xe9a3af: 'skin_living',
+  0x9c4654: 'skin_living',
+  0x2e2420: 'skin_living',
+  0xeb92a0: 'skin_living',
+  0xd6d3d1: 'plaster',
+  0xffffff: 'plaster',
+});
+const _lutResolve = (name, rgb, p) => {
+  if (name.startsWith('hoof_') && rgb === 0xd6d3d1) return 'plaster';
+  if (name.startsWith('hoof_') && rgb === 0xe9a3af) return 'skin_living';
+  if (name.startsWith('hoof_') && rgb === 0xfffdf8) return 'fur';
+  return _lutHex[rgb] || p;
+};
+const _lutBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _lutOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _lutOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = _lutPrimary(_nm);
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        if (!_v) continue;
+        const _curSlot = _v >>> 24;
+        if (!_curSlot) continue;
+        const _curKey = grid.materialKeys[_curSlot - 1];
+        if (_curKey === 'eye_cornea' || _curKey === 'eyelid_skin') continue;
+        const _rgb = _v & 0x00ffffff;
+        const _key = _lutResolve(_nm, _rgb, _curKey || _prim);
+        if (_key && _key !== _curKey) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | _rgb;
+        }
+      }
+    }
+    return _out;
+  });
+};
+model.bone = _lutBone;
   const part = sculptor(model);
 
   // 1. PELVIS (silky creamy-white hindquarters with warm butter-cream dorsal tint, z = -24..0)
@@ -864,7 +926,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 118,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'silky_fur', 'brass_bell']),
+    sharedMaterialKeys: Object.freeze(['fur', 'brass', 'skin_living', 'plaster', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

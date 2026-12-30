@@ -1,0 +1,1587 @@
+{
+  "schemaVersion": "1.0",
+  "packId": "pack_wardrobe_common_everyday_footwear",
+  "waveId": "COMMON-05",
+  "queueId": "COMMON_EVERYDAY_ASSETS_QUEUE_V1",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "category": "garment",
+  "targetStandard": "teardown_v7_option3",
+  "hostSlot": "footwear_shoes",
+  "targetDir": "src/content/packs/wardrobe/common_everyday_footwear",
+  "trackedFilesModified": 0,
+  "itemCount": 30,
+  "rule10DemographicTagsVerified": true,
+  "zeroMatteVoxel": true,
+  "items": [
+    {
+      "id": "grm_univ_plain_cloth_shoes",
+      "name": "素色粗麻布鞋",
+      "nameEn": "Plain Linen Cloth Shoes",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_plain_cloth_shoes.js",
+      "contactSheet": "evidence/grm_univ_plain_cloth_shoes.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 4924,
+      "lod1Verts": 1392,
+      "spanM": [
+        0.3594,
+        0.1094,
+        0.25
+      ],
+      "brickFill": 0.5337,
+      "shapeHash": "43fd43f923451138"
+    },
+    {
+      "id": "grm_univ_dark_cloth_flats",
+      "name": "靛染平底布鞋",
+      "nameEn": "Indigo Flat Cloth Shoes",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_dark_cloth_flats.js",
+      "contactSheet": "evidence/grm_univ_dark_cloth_flats.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 4648,
+      "lod1Verts": 1260,
+      "spanM": [
+        0.3594,
+        0.0938,
+        0.25
+      ],
+      "brickFill": 0.5532,
+      "shapeHash": "e1f96fd4581a2521"
+    },
+    {
+      "id": "grm_univ_patched_cloth_shoes",
+      "name": "打补丁灰布鞋",
+      "nameEn": "Patched Grey Cloth Shoes",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_patched_cloth_shoes.js",
+      "contactSheet": "evidence/grm_univ_patched_cloth_shoes.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 5004,
+      "lod1Verts": 1460,
+      "spanM": [
+        0.3594,
+        0.1094,
+        0.2656
+      ],
+      "brickFill": 0.5135,
+      "shapeHash": "a2032aa4f60195ea"
+    },
+    {
+      "id": "grm_univ_stitched_canvas_slippers",
+      "name": "粗线帆布便鞋",
+      "nameEn": "Stitched Canvas Slippers",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_stitched_canvas_slippers.js",
+      "contactSheet": "evidence/grm_univ_stitched_canvas_slippers.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "endgrain"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 4172,
+      "lod1Verts": 1228,
+      "spanM": [
+        0.3594,
+        0.0938,
+        0.25
+      ],
+      "brickFill": 0.5231,
+      "shapeHash": "23b48df2447dc951"
+    },
+    {
+      "id": "grm_univ_indoor_felt_slippers",
+      "name": "羊毛毡居家拖鞋",
+      "nameEn": "Wool Felt Indoor Slippers",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_indoor_felt_slippers.js",
+      "contactSheet": "evidence/grm_univ_indoor_felt_slippers.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 5224,
+      "lod1Verts": 1528,
+      "spanM": [
+        0.3594,
+        0.1094,
+        0.25
+      ],
+      "brickFill": 0.6131,
+      "shapeHash": "0e66a966b9d69a80"
+    },
+    {
+      "id": "grm_univ_laced_canvas_shoes",
+      "name": "绑带粗帆布鞋",
+      "nameEn": "Laced Canvas Work Shoes",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_laced_canvas_shoes.js",
+      "contactSheet": "evidence/grm_univ_laced_canvas_shoes.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 5448,
+      "lod1Verts": 1588,
+      "spanM": [
+        0.3594,
+        0.125,
+        0.2656
+      ],
+      "brickFill": 0.509,
+      "shapeHash": "a06607f5faad4230"
+    },
+    {
+      "id": "grm_univ_woven_straw_sandals",
+      "name": "手工编织草鞋",
+      "nameEn": "Woven Straw Sandals",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_woven_straw_sandals.js",
+      "contactSheet": "evidence/grm_univ_woven_straw_sandals.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "thatch",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 3400,
+      "lod1Verts": 288,
+      "spanM": [
+        0.3281,
+        0.0938,
+        0.25
+      ],
+      "brickFill": 0.3244,
+      "shapeHash": "50eb7ca15dad0f9a"
+    },
+    {
+      "id": "grm_univ_tied_reed_sandals",
+      "name": "绑脚芦苇草鞋",
+      "nameEn": "Ankle-Tied Reed Sandals",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_tied_reed_sandals.js",
+      "contactSheet": "evidence/grm_univ_tied_reed_sandals.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "thatch",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 5608,
+      "lod1Verts": 468,
+      "spanM": [
+        0.3594,
+        0.1563,
+        0.25
+      ],
+      "brickFill": 0.2586,
+      "shapeHash": "13930f30885e026b"
+    },
+    {
+      "id": "grm_univ_rope_sole_sandals",
+      "name": "麻绳厚底凉鞋",
+      "nameEn": "Rope-Soled Sandals",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_rope_sole_sandals.js",
+      "contactSheet": "evidence/grm_univ_rope_sole_sandals.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 4368,
+      "lod1Verts": 424,
+      "spanM": [
+        0.3281,
+        0.1094,
+        0.25
+      ],
+      "brickFill": 0.4898,
+      "shapeHash": "6449527d6826f525"
+    },
+    {
+      "id": "grm_univ_leather_strap_sandals",
+      "name": "粗皮条系带凉鞋",
+      "nameEn": "Simple Leather Strap Sandals",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_leather_strap_sandals.js",
+      "contactSheet": "evidence/grm_univ_leather_strap_sandals.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 4068,
+      "lod1Verts": 352,
+      "spanM": [
+        0.3281,
+        0.1094,
+        0.25
+      ],
+      "brickFill": 0.3138,
+      "shapeHash": "a532647b05cee395"
+    },
+    {
+      "id": "grm_univ_rough_wooden_clogs",
+      "name": "整木雕凿木屐",
+      "nameEn": "Rough Wooden Clogs",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_rough_wooden_clogs.js",
+      "contactSheet": "evidence/grm_univ_rough_wooden_clogs.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "timber",
+        "endgrain"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 4936,
+      "lod1Verts": 384,
+      "spanM": [
+        0.3281,
+        0.125,
+        0.25
+      ],
+      "brickFill": 0.4263,
+      "shapeHash": "6721d4e708843873"
+    },
+    {
+      "id": "grm_univ_strapped_wood_clogs",
+      "name": "皮面硬底木鞋",
+      "nameEn": "Leather-Strap Wooden Clogs",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_strapped_wood_clogs.js",
+      "contactSheet": "evidence/grm_univ_strapped_wood_clogs.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "timber",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 4160,
+      "lod1Verts": 360,
+      "spanM": [
+        0.3281,
+        0.1094,
+        0.25
+      ],
+      "brickFill": 0.4043,
+      "shapeHash": "222f3262fc0f5d94"
+    },
+    {
+      "id": "grm_univ_painted_farm_clogs",
+      "name": "暗红旧漆木鞋",
+      "nameEn": "Scuffed Farm Wooden Clogs",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_painted_farm_clogs.js",
+      "contactSheet": "evidence/grm_univ_painted_farm_clogs.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "timber",
+        "glaze"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 4860,
+      "lod1Verts": 340,
+      "spanM": [
+        0.3594,
+        0.125,
+        0.25
+      ],
+      "brickFill": 0.5368,
+      "shapeHash": "b1f5ff2681541aa8"
+    },
+    {
+      "id": "grm_univ_worn_villager_boots",
+      "name": "磨损村民皮靴",
+      "nameEn": "Worn Villager Leather Boots",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_worn_villager_boots.js",
+      "contactSheet": "evidence/grm_univ_worn_villager_boots.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 6280,
+      "lod1Verts": 436,
+      "spanM": [
+        0.3594,
+        0.1875,
+        0.2656
+      ],
+      "brickFill": 0.4174,
+      "shapeHash": "6f54c87d87f3177e"
+    },
+    {
+      "id": "grm_univ_short_turnshoe_boots",
+      "name": "翻缝短筒皮靴",
+      "nameEn": "Simple Leather Turnshoes",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_short_turnshoe_boots.js",
+      "contactSheet": "evidence/grm_univ_short_turnshoe_boots.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 4520,
+      "lod1Verts": 388,
+      "spanM": [
+        0.3906,
+        0.1563,
+        0.25
+      ],
+      "brickFill": 0.3602,
+      "shapeHash": "72e8c5d61d1857aa"
+    },
+    {
+      "id": "grm_univ_patched_ankle_boots",
+      "name": "补皮及踝短靴",
+      "nameEn": "Patched Ankle Boots",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_patched_ankle_boots.js",
+      "contactSheet": "evidence/grm_univ_patched_ankle_boots.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "fabric",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 6704,
+      "lod1Verts": 512,
+      "spanM": [
+        0.3594,
+        0.2031,
+        0.2656
+      ],
+      "brickFill": 0.3982,
+      "shapeHash": "2e9ee4a36fa31544"
+    },
+    {
+      "id": "grm_univ_laced_worker_boots",
+      "name": "系带粗皮工靴",
+      "nameEn": "Laced Worker Ankle Boots",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_laced_worker_boots.js",
+      "contactSheet": "evidence/grm_univ_laced_worker_boots.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 7560,
+      "lod1Verts": 504,
+      "spanM": [
+        0.3594,
+        0.2188,
+        0.2813
+      ],
+      "brickFill": 0.4342,
+      "shapeHash": "522b69c8d8fa61bc"
+    },
+    {
+      "id": "grm_univ_folded_cuff_boots",
+      "name": "翻领软皮中筒靴",
+      "nameEn": "Folded-Cuff Peasant Boots",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_folded_cuff_boots.js",
+      "contactSheet": "evidence/grm_univ_folded_cuff_boots.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 8504,
+      "lod1Verts": 588,
+      "spanM": [
+        0.3594,
+        0.2656,
+        0.2656
+      ],
+      "brickFill": 0.3979,
+      "shapeHash": "9a35ea9de7e7efd6"
+    },
+    {
+      "id": "grm_univ_buckled_stable_boots",
+      "name": "铁扣马厩厚靴",
+      "nameEn": "Buckled Stable Boots",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_buckled_stable_boots.js",
+      "contactSheet": "evidence/grm_univ_buckled_stable_boots.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 9980,
+      "lod1Verts": 752,
+      "spanM": [
+        0.3594,
+        0.2813,
+        0.2813
+      ],
+      "brickFill": 0.4394,
+      "shapeHash": "8e1b1ee24863ee1c"
+    },
+    {
+      "id": "grm_univ_simple_hide_moccasins",
+      "name": "素缝软皮莫卡辛",
+      "nameEn": "Simple Hide Moccasins",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_simple_hide_moccasins.js",
+      "contactSheet": "evidence/grm_univ_simple_hide_moccasins.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 6412,
+      "lod1Verts": 536,
+      "spanM": [
+        0.3594,
+        0.1406,
+        0.2656
+      ],
+      "brickFill": 0.5065,
+      "shapeHash": "e001bd2d66732ba8"
+    },
+    {
+      "id": "grm_univ_fur_trimmed_moccasins",
+      "name": "毛边软皮便靴",
+      "nameEn": "Fur-Trimmed Hide Moccasins",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_fur_trimmed_moccasins.js",
+      "contactSheet": "evidence/grm_univ_fur_trimmed_moccasins.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 7280,
+      "lod1Verts": 532,
+      "spanM": [
+        0.3594,
+        0.1719,
+        0.2656
+      ],
+      "brickFill": 0.4587,
+      "shapeHash": "c3e8a6bbe87bfa27"
+    },
+    {
+      "id": "grm_univ_muddy_work_boots",
+      "name": "沾泥厚底农工靴",
+      "nameEn": "Muddy Work Boots",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_muddy_work_boots.js",
+      "contactSheet": "evidence/grm_univ_muddy_work_boots.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 9144,
+      "lod1Verts": 644,
+      "spanM": [
+        0.3594,
+        0.2344,
+        0.2969
+      ],
+      "brickFill": 0.4303,
+      "shapeHash": "17e7ae459a013497"
+    },
+    {
+      "id": "grm_univ_tarred_dock_boots",
+      "name": "涂油防湿渔工靴",
+      "nameEn": "Tarred Dockside Boots",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_tarred_dock_boots.js",
+      "contactSheet": "evidence/grm_univ_tarred_dock_boots.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "glaze"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 11960,
+      "lod1Verts": 860,
+      "spanM": [
+        0.3594,
+        0.3281,
+        0.2969
+      ],
+      "brickFill": 0.3723,
+      "shapeHash": "653058f402f45026"
+    },
+    {
+      "id": "grm_univ_hobnailed_miner_boots",
+      "name": "钉铁底矿工厚靴",
+      "nameEn": "Hobnailed Miner Boots",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_hobnailed_miner_boots.js",
+      "contactSheet": "evidence/grm_univ_hobnailed_miner_boots.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 8988,
+      "lod1Verts": 640,
+      "spanM": [
+        0.3594,
+        0.25,
+        0.2969
+      ],
+      "brickFill": 0.4552,
+      "shapeHash": "95dcd54163d3b461"
+    },
+    {
+      "id": "grm_univ_cloth_wrap_puttees",
+      "name": "布条裹腿农鞋",
+      "nameEn": "Cloth-Wrapped Puttee Boots",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_cloth_wrap_puttees.js",
+      "contactSheet": "evidence/grm_univ_cloth_wrap_puttees.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ],
+      "lod0Verts": 10336,
+      "lod1Verts": 792,
+      "spanM": [
+        0.4219,
+        0.2813,
+        0.2656
+      ],
+      "brickFill": 0.4248,
+      "shapeHash": "087eef33304eb20d"
+    },
+    {
+      "id": "grm_univ_sheepskin_winter_boots",
+      "name": "羊皮毛里粗冬靴",
+      "nameEn": "Sheepskin Winter Boots",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_sheepskin_winter_boots.js",
+      "contactSheet": "evidence/grm_univ_sheepskin_winter_boots.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 10732,
+      "lod1Verts": 848,
+      "spanM": [
+        0.4219,
+        0.2656,
+        0.2656
+      ],
+      "brickFill": 0.5074,
+      "shapeHash": "f52f51eb2f9960d1"
+    },
+    {
+      "id": "grm_univ_raw_rawhide_shoes",
+      "name": "生牛皮绑带软鞋",
+      "nameEn": "Rawhide Tied Shoes",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_raw_rawhide_shoes.js",
+      "contactSheet": "evidence/grm_univ_raw_rawhide_shoes.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 5728,
+      "lod1Verts": 440,
+      "spanM": [
+        0.3906,
+        0.125,
+        0.25
+      ],
+      "brickFill": 0.533,
+      "shapeHash": "7e29c63cb6595f40"
+    },
+    {
+      "id": "grm_univ_baker_flat_loafers",
+      "name": "面粉渍平口便鞋",
+      "nameEn": "Dusted Flat Work Loafers",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_baker_flat_loafers.js",
+      "contactSheet": "evidence/grm_univ_baker_flat_loafers.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "plaster"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 5208,
+      "lod1Verts": 432,
+      "spanM": [
+        0.3906,
+        0.1094,
+        0.25
+      ],
+      "brickFill": 0.5972,
+      "shapeHash": "fe03960df0cdd2b5"
+    },
+    {
+      "id": "grm_univ_mason_scuffed_boots",
+      "name": "灰渍石匠短皮靴",
+      "nameEn": "Limestone-Dusted Mason Boots",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_mason_scuffed_boots.js",
+      "contactSheet": "evidence/grm_univ_mason_scuffed_boots.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "plaster",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 7964,
+      "lod1Verts": 580,
+      "spanM": [
+        0.4219,
+        0.1875,
+        0.2656
+      ],
+      "brickFill": 0.5374,
+      "shapeHash": "0dd0a7a4766a748b"
+    },
+    {
+      "id": "grm_univ_pilgrim_dusty_boots",
+      "name": "风尘行旅绑带靴",
+      "nameEn": "Dusty Pilgrim Travel Boots",
+      "category": "garment",
+      "standardId": "garment.footwear",
+      "targetStandard": "teardown_v7_option3",
+      "hostSlot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "subKind": "footwear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/wardrobe/common_everyday_footwear/grm_univ_pilgrim_dusty_boots.js",
+      "contactSheet": "evidence/grm_univ_pilgrim_dusty_boots.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fur",
+        "soil",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ],
+      "lod0Verts": 11072,
+      "lod1Verts": 808,
+      "spanM": [
+        0.4219,
+        0.2969,
+        0.2656
+      ],
+      "brickFill": 0.4444,
+      "shapeHash": "daf5044c30c3a096"
+    }
+  ]
+}

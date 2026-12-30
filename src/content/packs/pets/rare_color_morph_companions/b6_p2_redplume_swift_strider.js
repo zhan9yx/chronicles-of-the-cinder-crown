@@ -329,20 +329,20 @@ const PAL = Object.freeze({
   bellyCream: paint('scale', 0xfef3c7),
   // Scaled running legs, beak & dark talons
   shinOchre: paint('scale', 0xd97706),
-  shinGold: paint('scale', 0xf59e0b),
+  shinGold: paint('scale', 0xf49d0c),
   beakTip: 0x451a03,
   talonDark: paint('ashlar', 0x27272a),
   talonEdge: 0x52525b,
   // Emerald eyes & oral cavity
   eyeEmerald: 0x065f46,
   eyeGlint: 0xfef9c3,
-  throat: 0x451a03,
+  throat: 0x461b04,
   palate: 0x9a3412,
   gum: 0x2e2420,
   tongue: 0xfb923c,
   // Woven rattan riding saddle, leather reins, steppe-green blanket & steel stirrups
   rattanMid: paint('ashlar', 0xb45309),
-  rattanLight: paint('ashlar', 0xd97706),
+  rattanLight: paint('thatch', 0xd87607),
   leatherDark: paint('ashlar', 0x78350f),
   blanketGreen: paint('scale', 0x15803d),
   canteenGreen: paint('ashlar', 0x166534),
@@ -500,6 +500,46 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
       },
     }
   );
+
+const _w14ResolveMat_LUT = [
+  [127, 29, 29, 'feather', null],
+  [153, 27, 27, 'feather', null],
+  [185, 28, 28, 'feather', null],
+  [220, 38, 38, 'feather', null],
+  [234, 88, 12, 'feather', null],
+  [245, 158, 11, 'feather', null],
+  [251, 191, 36, 'feather', null],
+  [250, 204, 21, 'feather', null],
+  [254, 240, 138, 'feather', null],
+  [254, 243, 199, 'feather', null],
+  [217, 119, 6, 'scale', null],
+  [244, 157, 12, 'scale', null],
+  [69, 26, 3, 'plaster', null],
+  [39, 39, 42, 'plaster', null],
+  [82, 82, 91, 'plaster', null],
+  [70, 27, 4, 'skin_living', null],
+  [154, 52, 18, 'skin_living', null],
+  [46, 36, 32, 'skin_living', null],
+  [251, 146, 60, 'skin_living', null],
+  [180, 83, 9, 'thatch', null],
+  [216, 118, 7, 'thatch', null],
+  [120, 53, 15, 'fur', null],
+  [21, 128, 61, 'fabric', null],
+  [22, 101, 52, 'metal', null],
+  [226, 232, 240, 'forged_metal', null],
+];
+function _w14ResolveMat(bn, r, g, b, fallback) {
+  let bestD = 1e9, bestM = fallback;
+  for (let i = 0; i < _w14ResolveMat_LUT.length; i++) {
+    const e = _w14ResolveMat_LUT[i];
+    if (e[4] && !e[4].test(bn)) continue;
+    const dr = r - e[0], dg = g - e[1], db = b - e[2];
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; bestM = e[3]; if (d === 0) break; }
+  }
+  return bestM;
+}
+  _i6w14WrapRigMaterials(kernel, 'feather', (bn, p) => _w14ResolveMat(bn, p.r, p.g, p.b, 'feather'));
   const part = sculptor(kernel);
 
   // 1. Feathered athletic runner haunches (`pelvis`, z = -16..0) + strapped green traveler's canteen
@@ -891,3 +931,57 @@ export default ASSET_ENTRY;
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
+
+
+function _i6w14RgbProps(col) {
+  const c = (col >>> 0) & 0xffffff;
+  const r = (c >> 16) & 255;
+  const g = (c >> 8) & 255;
+  const b = c & 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const sat = mx > 0 ? (mx - mn) / mx : 0;
+  return { r, g, b, lum, sat };
+}
+
+function _i6w14WrapRigMaterials(rigObj, primaryMat, classify) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return;
+  const origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (typeof sculpt !== 'function') {
+      return origBone(name, parent, origin, dims, anchor, sculpt);
+    }
+    return origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primaryMat];
+        g._matIndexByKey = new Map([[primaryMat, 1]]);
+      }
+      sculpt(g, ...rest);
+      if (!g || !g.cells || typeof g._resolveMatId !== 'function') return;
+      const bn = String(name || '');
+      const cells = g.cells;
+      const sx = g.dimX ?? g.sx ?? 1;
+      const sy = g.dimY ?? g.sy ?? 1;
+      const sz = g.dimZ ?? g.sz ?? 1;
+      const strideY = g._strideY ?? (sx * sz);
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        if (!cell) continue;
+        const matId = cell >>> 24;
+        if (matId !== 1) continue; // Strictly preserve eye_cornea, eyelid_skin, emissive_rune, and explicit slots >= 2
+        const col = cell & 0xffffff;
+        const p = _i6w14RgbProps(col);
+        const y = Math.floor(i / strideY);
+        const rem = i - y * strideY;
+        const z = Math.floor(rem / sx);
+        const x = rem - z * sx;
+        const nextMat = classify(bn, p, x, y, z, sx, sy, sz);
+        if (nextMat && nextMat !== primaryMat) {
+          const id = g._resolveMatId(nextMat);
+          cells[i] = ((id & 0xff) << 24) | col;
+        }
+      }
+    });
+  };
+}

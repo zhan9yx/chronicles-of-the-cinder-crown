@@ -1,0 +1,763 @@
+{
+  "schemaVersion": "1.0",
+  "packId": "pack_props_common_camp_lighting_gear",
+  "waveId": "COMMON-08",
+  "queueId": "COMMON_EVERYDAY_ASSETS_QUEUE_V1",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "categories": [
+    "prop",
+    "weapon_tool"
+  ],
+  "targetDir": "src/content/packs/props/common_camp_lighting_gear",
+  "trackedFilesModified": 0,
+  "itemCount": 25,
+  "oilRemappedToGlazeIds": [
+    "wpn_univ_pitch_wooden_torch",
+    "prop_univ_plain_tin_oil_flask"
+  ],
+  "dryShellVesselsVerified": [
+    "prop_univ_plain_wooden_pail",
+    "prop_univ_iron_bail_bucket",
+    "prop_univ_plain_tin_oil_flask",
+    "prop_univ_burlap_travel_sack",
+    "prop_univ_open_burlap_grain_sack",
+    "prop_univ_tripod_camp_kettle",
+    "prop_univ_tin_mess_pot_lid",
+    "prop_univ_clay_oil_lamp_dish"
+  ],
+  "zeroMatteVoxel": true,
+  "items": [
+    {
+      "id": "wpn_univ_pitch_wooden_torch",
+      "name": "浸脂粗木火把",
+      "nameEn": "Pitch-Soaked Wooden Torch",
+      "category": "weapon_tool",
+      "standardId": "weapon.staff",
+      "subKind": "lighting",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/wpn_univ_pitch_wooden_torch.js",
+      "contactSheet": "evidence/wpn_univ_pitch_wooden_torch.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fabric",
+        "glaze",
+        "timber"
+      ],
+      "lod0Verts": 8000,
+      "lod1Verts": 2332,
+      "spanM": [
+        0.096,
+        0.544,
+        0.104
+      ],
+      "fillRatio": 0.2266,
+      "shapeHash": "7dbb9139aefe45b5",
+      "weaponClass": "wand",
+      "gripMode": "one_hand",
+      "targetLengthM": 0.54
+    },
+    {
+      "id": "prop_univ_flint_steel_tinderbox",
+      "name": "打火石铁火镰盒",
+      "nameEn": "Flint & Steel Tinderbox",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_flint_steel_tinderbox.js",
+      "contactSheet": "evidence/prop_univ_flint_steel_tinderbox.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron",
+        "stone",
+        "thatch"
+      ],
+      "lod0Verts": 12344,
+      "lod1Verts": 3184,
+      "spanM": [
+        0.1625,
+        0.1313,
+        0.1313
+      ],
+      "fillRatio": 0.1982,
+      "shapeHash": "157fad8da47cfdc4"
+    },
+    {
+      "id": "prop_univ_rough_wool_blanket_roll",
+      "name": "绑带粗毛卷毯",
+      "nameEn": "Rolled Rough Wool Blanket",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_rough_wool_blanket_roll.js",
+      "contactSheet": "evidence/prop_univ_rough_wool_blanket_roll.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "lod0Verts": 39656,
+      "lod1Verts": 8692,
+      "spanM": [
+        0.448,
+        0.208,
+        0.176
+      ],
+      "fillRatio": 0.267,
+      "shapeHash": "6d28e7de9aa8005d"
+    },
+    {
+      "id": "prop_univ_folded_wool_blanket",
+      "name": "折叠素灰毛毯",
+      "nameEn": "Folded Grey Wool Blanket",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_folded_wool_blanket.js",
+      "contactSheet": "evidence/prop_univ_folded_wool_blanket.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fabric"
+      ],
+      "lod0Verts": 45252,
+      "lod1Verts": 11824,
+      "spanM": [
+        0.408,
+        0.096,
+        0.296
+      ],
+      "fillRatio": 0.458,
+      "shapeHash": "db7a3dd6d10b2103"
+    },
+    {
+      "id": "prop_univ_woven_straw_bed_mat",
+      "name": "捆扎干稻草席",
+      "nameEn": "Rolled Woven Straw Mat",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_woven_straw_bed_mat.js",
+      "contactSheet": "evidence/prop_univ_woven_straw_bed_mat.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "lod0Verts": 34564,
+      "lod1Verts": 8204,
+      "spanM": [
+        0.75,
+        0.225,
+        0.225
+      ],
+      "fillRatio": 0.3713,
+      "shapeHash": "f4825b4c38570fc9"
+    },
+    {
+      "id": "prop_univ_hemp_rope_coil",
+      "name": "盘卷粗麻绳索",
+      "nameEn": "Coiled Hemp Rope",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_hemp_rope_coil.js",
+      "contactSheet": "evidence/prop_univ_hemp_rope_coil.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "lod0Verts": 23688,
+      "lod1Verts": 5176,
+      "spanM": [
+        0.32,
+        0.128,
+        0.272
+      ],
+      "fillRatio": 0.2968,
+      "shapeHash": "1e2ea9f0a9c21e94"
+    },
+    {
+      "id": "prop_univ_plain_wooden_pail",
+      "name": "铁箍粗木水桶",
+      "nameEn": "Plain Wooden Pail",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_vessel",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_plain_wooden_pail.js",
+      "contactSheet": "evidence/prop_univ_plain_wooden_pail.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 15652,
+      "lod1Verts": 4064,
+      "spanM": [
+        0.3125,
+        0.3625,
+        0.275
+      ],
+      "fillRatio": 0.1313,
+      "shapeHash": "9e37ef4aa786df76",
+      "dryShellOnly": true,
+      "defaultRecipe": "well_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "bucket",
+          "capacity_ml": 10000,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "well_water"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_iron_bail_bucket",
+      "name": "铁提梁厚木桶",
+      "nameEn": "Iron-Bail Water Bucket",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_vessel",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_iron_bail_bucket.js",
+      "contactSheet": "evidence/prop_univ_iron_bail_bucket.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "forged_metal",
+        "timber"
+      ],
+      "lod0Verts": 18036,
+      "lod1Verts": 4748,
+      "spanM": [
+        0.325,
+        0.4,
+        0.325
+      ],
+      "fillRatio": 0.1221,
+      "shapeHash": "9b3b7d5e0afc65a5",
+      "dryShellOnly": true,
+      "defaultRecipe": "quench_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "bucket",
+          "capacity_ml": 12000,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "quench_water"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_tallow_candle_clay_saucer",
+      "name": "陶碟牛油残蜡烛",
+      "nameEn": "Tallow Stub Candle in Clay Saucer",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "lighting",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_tallow_candle_clay_saucer.js",
+      "contactSheet": "evidence/prop_univ_tallow_candle_clay_saucer.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "emissive_rune",
+        "plaster",
+        "tile"
+      ],
+      "lod0Verts": 8544,
+      "lod1Verts": 2296,
+      "spanM": [
+        0.1563,
+        0.1188,
+        0.15
+      ],
+      "fillRatio": 0.1817,
+      "shapeHash": "f77a0bda21c9c732"
+    },
+    {
+      "id": "prop_univ_tin_candle_holder",
+      "name": "旧铁皮单耳烛台",
+      "nameEn": "Plain Tin Saucer Candleholder",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "lighting",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_tin_candle_holder.js",
+      "contactSheet": "evidence/prop_univ_tin_candle_holder.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "emissive_rune",
+        "iron",
+        "plaster"
+      ],
+      "lod0Verts": 8208,
+      "lod1Verts": 2228,
+      "spanM": [
+        0.175,
+        0.1375,
+        0.1375
+      ],
+      "fillRatio": 0.1322,
+      "shapeHash": "35c009400481ff37"
+    },
+    {
+      "id": "prop_univ_plain_tin_oil_flask",
+      "name": "旧铁皮扁灯油壶",
+      "nameEn": "Plain Tin Oil Flask",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "lighting_vessel",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_plain_tin_oil_flask.js",
+      "contactSheet": "evidence/prop_univ_plain_tin_oil_flask.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "glaze",
+        "iron"
+      ],
+      "lod0Verts": 16884,
+      "lod1Verts": 1112,
+      "spanM": [
+        0.15,
+        0.2125,
+        0.0938
+      ],
+      "fillRatio": 0.2389,
+      "shapeHash": "ca666ce55ea3d9e8",
+      "dryShellOnly": true,
+      "defaultRecipe": "lamp_oil",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "bottle",
+          "capacity_ml": 500,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "lamp_oil"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_humble_wire_lantern",
+      "name": "铁丝护网油灯",
+      "nameEn": "Humble Tin Wire Lantern",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "lighting",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_humble_wire_lantern.js",
+      "contactSheet": "evidence/prop_univ_humble_wire_lantern.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "emissive_rune",
+        "glass",
+        "iron"
+      ],
+      "lod0Verts": 21764,
+      "lod1Verts": 1368,
+      "spanM": [
+        0.168,
+        0.336,
+        0.168
+      ],
+      "fillRatio": 0.2622,
+      "shapeHash": "69d62d6ef93704cc"
+    },
+    {
+      "id": "prop_univ_burlap_travel_sack",
+      "name": "扎口粗麻旅行袋",
+      "nameEn": "Burlap Travel Sack",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_vessel",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_burlap_travel_sack.js",
+      "contactSheet": "evidence/prop_univ_burlap_travel_sack.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "lod0Verts": 30368,
+      "lod1Verts": 1928,
+      "spanM": [
+        0.3875,
+        0.4375,
+        0.3375
+      ],
+      "fillRatio": 0.1698,
+      "shapeHash": "9fb962567eb60ee4",
+      "dryShellOnly": true,
+      "defaultRecipe": "grain_heap",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "sack",
+          "capacity_ml": 18000,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "grain_heap"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_open_burlap_grain_sack",
+      "name": "敞口麻袋空壳",
+      "nameEn": "Open Burlap Grain Sack Shell",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_vessel",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_open_burlap_grain_sack.js",
+      "contactSheet": "evidence/prop_univ_open_burlap_grain_sack.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "lod0Verts": 31036,
+      "lod1Verts": 2088,
+      "spanM": [
+        0.3875,
+        0.375,
+        0.3625
+      ],
+      "fillRatio": 0.2458,
+      "shapeHash": "caf27151db4f29df",
+      "dryShellOnly": true,
+      "defaultRecipe": "grain_heap",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "sack",
+          "capacity_ml": 22000,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "grain_heap"
+        }
+      ]
+    },
+    {
+      "id": "wpn_univ_simple_walking_cane",
+      "name": "磨光橡木手杖",
+      "nameEn": "Simple Wooden Walking Cane",
+      "category": "weapon_tool",
+      "standardId": "weapon.staff",
+      "subKind": "travel_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/wpn_univ_simple_walking_cane.js",
+      "contactSheet": "evidence/wpn_univ_simple_walking_cane.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "endgrain",
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 12072,
+      "lod1Verts": 1352,
+      "spanM": [
+        0.168,
+        1.144,
+        0.04
+      ],
+      "fillRatio": 0.1642,
+      "shapeHash": "781e33f7598343e0",
+      "weaponClass": "staff",
+      "gripMode": "one_hand",
+      "targetLengthM": 1.15
+    },
+    {
+      "id": "prop_univ_bindle_cloth_stick",
+      "name": "挑担花布行囊棒",
+      "nameEn": "Traveller Cloth Bindle",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_bindle_cloth_stick.js",
+      "contactSheet": "evidence/prop_univ_bindle_cloth_stick.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "fabric",
+        "timber"
+      ],
+      "lod0Verts": 10320,
+      "lod1Verts": 3044,
+      "spanM": [
+        0.85,
+        0.2625,
+        0.2375
+      ],
+      "fillRatio": 0.1595,
+      "shapeHash": "b80a69b9838d809b"
+    },
+    {
+      "id": "prop_univ_tripod_camp_kettle",
+      "name": "铁三角架吊空锅",
+      "nameEn": "Camp Tripod Iron Kettle",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_vessel",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_tripod_camp_kettle.js",
+      "contactSheet": "evidence/prop_univ_tripod_camp_kettle.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "forged_metal",
+        "iron"
+      ],
+      "lod0Verts": 21628,
+      "lod1Verts": 6196,
+      "spanM": [
+        0.4625,
+        0.7,
+        0.425
+      ],
+      "fillRatio": 0.0445,
+      "shapeHash": "52a55d5e69ddc691",
+      "dryShellOnly": true,
+      "defaultRecipe": "simmering_herb_stew",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cauldron",
+          "capacity_ml": 6500,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "simmering_herb_stew"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_firewood_twigs_bundle",
+      "name": "绑绳干枯引火枝",
+      "nameEn": "Tied Kindling Twigs Bundle",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_firewood_twigs_bundle.js",
+      "contactSheet": "evidence/prop_univ_firewood_twigs_bundle.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "fabric",
+        "timber"
+      ],
+      "lod0Verts": 22160,
+      "lod1Verts": 4028,
+      "spanM": [
+        0.6,
+        0.2375,
+        0.1875
+      ],
+      "fillRatio": 0.2635,
+      "shapeHash": "9603aaf4f700104c"
+    },
+    {
+      "id": "prop_univ_tin_mess_pot_lid",
+      "name": "行旅铁皮焖锅",
+      "nameEn": "Plain Tin Camp Mess Pot",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_vessel",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_tin_mess_pot_lid.js",
+      "contactSheet": "evidence/prop_univ_tin_mess_pot_lid.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "iron"
+      ],
+      "lod0Verts": 13188,
+      "lod1Verts": 3616,
+      "spanM": [
+        0.2,
+        0.192,
+        0.152
+      ],
+      "fillRatio": 0.2046,
+      "shapeHash": "68ea0d303258577e",
+      "dryShellOnly": true,
+      "defaultRecipe": "plain_oat_porridge",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 1600,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "plain_oat_porridge"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_canvas_tarp_rolled",
+      "name": "卷收粗帆布天幕",
+      "nameEn": "Rolled Canvas Tarp",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_canvas_tarp_rolled.js",
+      "contactSheet": "evidence/prop_univ_canvas_tarp_rolled.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "lod0Verts": 18384,
+      "lod1Verts": 4912,
+      "spanM": [
+        0.8,
+        0.2125,
+        0.225
+      ],
+      "fillRatio": 0.6118,
+      "shapeHash": "d3db67bc6732739a"
+    },
+    {
+      "id": "prop_univ_wooden_tent_pegs",
+      "name": "麻绳捆木帐篷钉",
+      "nameEn": "Bundle of Wooden Tent Pegs",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_wooden_tent_pegs.js",
+      "contactSheet": "evidence/prop_univ_wooden_tent_pegs.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fabric",
+        "timber"
+      ],
+      "lod0Verts": 16484,
+      "lod1Verts": 800,
+      "spanM": [
+        0.312,
+        0.112,
+        0.136
+      ],
+      "fillRatio": 0.2714,
+      "shapeHash": "159b4f6638098b51"
+    },
+    {
+      "id": "prop_univ_small_leather_satchel",
+      "name": "旧皮单肩药草包",
+      "nameEn": "Small Worn Leather Satchel",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_small_leather_satchel.js",
+      "contactSheet": "evidence/prop_univ_small_leather_satchel.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "brass",
+        "fur"
+      ],
+      "lod0Verts": 24856,
+      "lod1Verts": 1440,
+      "spanM": [
+        0.264,
+        0.24,
+        0.168
+      ],
+      "fillRatio": 0.2696,
+      "shapeHash": "6e0b1a916bc4284c"
+    },
+    {
+      "id": "prop_univ_charcoal_brazier_pan",
+      "name": "粗铁便携小炭盆",
+      "nameEn": "Portable Iron Charcoal Pan",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "lighting",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_charcoal_brazier_pan.js",
+      "contactSheet": "evidence/prop_univ_charcoal_brazier_pan.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "iron",
+        "soil"
+      ],
+      "lod0Verts": 15436,
+      "lod1Verts": 880,
+      "spanM": [
+        0.4125,
+        0.2,
+        0.3875
+      ],
+      "fillRatio": 0.1919,
+      "shapeHash": "d62b19c5e219ebc5"
+    },
+    {
+      "id": "prop_univ_clay_oil_lamp_dish",
+      "name": "双嘴素陶豆油灯",
+      "nameEn": "Plain Clay Wick Oil Lamp",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "lighting",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_clay_oil_lamp_dish.js",
+      "contactSheet": "evidence/prop_univ_clay_oil_lamp_dish.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "emissive_rune",
+        "fabric",
+        "tile"
+      ],
+      "lod0Verts": 9564,
+      "lod1Verts": 660,
+      "spanM": [
+        0.1875,
+        0.0875,
+        0.1625
+      ],
+      "fillRatio": 0.1035,
+      "shapeHash": "313a8628f96d5636",
+      "dryShellOnly": true,
+      "defaultRecipe": "lamp_oil",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "hemisphere",
+          "capacity_ml": 180,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "lamp_oil"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_canteen_strap_rack",
+      "name": "木钩挂式行囊架",
+      "nameEn": "Portable Wooden Gear Peg",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "camp_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_camp_lighting_gear/prop_univ_canteen_strap_rack.js",
+      "contactSheet": "evidence/prop_univ_canteen_strap_rack.jpg",
+      "voxelSizeMeters": 0.0125,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 8596,
+      "lod1Verts": 1056,
+      "spanM": [
+        0.5375,
+        0.3375,
+        0.2625
+      ],
+      "fillRatio": 0.0612,
+      "shapeHash": "e69f61c56b29ae61"
+    }
+  ]
+}

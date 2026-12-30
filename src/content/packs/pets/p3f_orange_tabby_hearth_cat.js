@@ -582,6 +582,72 @@ function _w7b_orig_buildVisual(ctx = {}) {
     motionFit,
     availableActions,
   });
+  {
+    const _lutOrigBone = model.bone.bind(model);
+    const _lutPrimary = (bn) => {
+      return 'fur';
+    };
+    const _lutHex = Object.freeze({
+      0xe68832: 'fur',
+      0xf2a64e: 'fur',
+      0xb85418: 'fur',
+      0x8f3c10: 'fur',
+      0xf7eee0: 'fur',
+      0xe8d7be: 'fur',
+      0xfaf7f0: 'fur',
+      0xe28f8c: 'skin_living',
+      0xe6a6a0: 'skin_living',
+      0xd9928c: 'skin_living',
+      0x2e2420: 'skin_living',
+      0x9c555c: 'skin_living',
+      0xde848a: 'skin_living',
+      0xe8dfd2: 'plaster',
+      0xb82824: 'fabric',
+      0x8a1c19: 'fabric',
+      0xe0ae3c: 'brass',
+      0xf7d36b: 'brass',
+    });
+    const _lutResolve = (bn, rgb, x, y, z, dims, p) => {
+      
+      return _lutHex[rgb] || p;
+    };
+    model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _lutOrigBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _lutOrigBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _lutPrimary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let y = 0; y < dy; y++) {
+            for (let z = 0; z < dz; z++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + z * dx + y * dx * dz;
+                const val = cells[idx];
+                if (!val) continue;
+                const curSlot = val >>> 24;
+                if (!curSlot) continue;
+                const curKey = g.materialKeys[curSlot - 1];
+                if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _lutResolve(boneName, rgb, x, y, z, dims, curKey || _p);
+                if (mk && mk !== curKey) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
   const ORANGE_RELIEF = (x, y, z) => coatFlowRelief(x, y, z, 0.44, 0.16, 23);
   const ORANGE_LANDMARKS = [
     { mirror: true, x: 5.5, y: 31.0, z: -15, rx: 4.5, ry: 5.5, rz: 7.5, weight: 0.72 },

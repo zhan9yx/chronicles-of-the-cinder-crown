@@ -8,16 +8,16 @@
  *
  * Creature V3.2 Craft Highlights:
  * - Translucent bioluminescent floating jellyfish companion (`axialProfile`, `sculptor`,
- *   `loftSocketPlug`) with an ice-blue to violet-amethyst domed umbrella bell (`translucent_gel`)
+ *   `loftSocketPlug`) with an ice-blue to violet-amethyst domed umbrella bell (`glass`)
  *   speckled with glowing gold-white starlight spots and radial star-veins (`emissive_rune`).
  * - Suspended warm golden-rose starlight umbrella nucleus (`core`, `emissive_rune` +
- *   `translucent_crystal`) visible inside the translucent dome cavity.
+ *   `emissive_rune`) visible inside the translucent dome cavity.
  * - Subumbrella oral manubrium & articulated oral aperture (`head` + `jaw`) wired via
  *   `oralSculpt` (`oral: mouth.meta`).
  * - Four-segment continuous undulating central oral-arm ribbon chain (`tail_0 -> tail_1 ->
  *   tail_2 -> tail_3`) plus four graceful multi-segment outer trailing tentacles
  *   (`tentacle_{FL,FR,BL,BR}_{0,1,2}`), with a tiny iridescent pearl-conch nameplate charm
- *   (`iridescent_scale` + `metallic_forged`) looped on the front-left tentacle.
+ *   (`glaze` + `brass`) looped on the front-left tentacle.
  * - Lowest tentacle/oral-arm tips grounded strictly flush at `y = 0` on both LOD0 and LOD1,
  *   wired to `JointConstraints` (`jointLimits`) and `motionFit` (`preset: 'gel'`).
  */
@@ -250,16 +250,16 @@ const ORAL_PROFILE = axialProfile([
   [6, 31.0, 3.2, 2.8],
 ]);
 
-// Material-aware bone sculptor supporting Skill 13 channels (translucent_gel, emissive_rune, translucent_crystal, iridescent_scale, metallic_forged)
+// Material-aware bone sculptor supporting canonical PBR channels (glass, emissive_rune, glaze, silk, brass)
 function createMaterialPart(rigHandle) {
   return (name, parent, pivot, lo, hi, draw) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, mat = 'translucent_gel') => {
+      const point = (x, y, z, color, mat = 'glass') => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
-      const rod = (nodes, color, mat = 'translucent_gel') => {
+      const rod = (nodes, color, mat = 'glass') => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
           { color, material: mat, stepsPerSeg: 40 }
@@ -274,7 +274,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 'translucent_gel');
+              else point(x, y, z, res, 'glass');
             }
           }
         }
@@ -284,7 +284,7 @@ function createMaterialPart(rigHandle) {
   };
 }
 
-function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'translucent_gel') {
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'glass') {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
   for (let z = z0; z <= z1; z++) {
     for (let y = y0; y <= y1; y++) {
@@ -322,6 +322,11 @@ function _w8aOrig_buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
+  _i6w14WrapRigMaterials(rigHandle, 'glass', (bn, p) => {
+  if (/tentacle|ribbon|frill/i.test(bn)) return p.lum > 185 ? 'silk' : 'glaze';
+  return 'glass'; // Keep outer bell dome homogeneously 'glass' for low vertex count
+});
+
   const part = sculptor(rigHandle);
   const partMat = createMaterialPart(rigHandle);
 
@@ -330,7 +335,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 1. TORSO: Translucent domed astral jellyfish umbrella bell with starspot bioluminescence & radial veins
   partMat('torso', 'root', [0, 14, 0], [-18, 32, -18], [18, 59, 18], ({ point, rod, loft }) => {
     // Translucent central mesoglea suspension stalk anchoring dome apex to core and subumbrella manubrium
-    rod([[0, 34, 0, 3.6], [0, 45, 0, 3.8], [0, 56, 0, 3.2]], PAL.bellLilac, 'translucent_gel');
+    rod([[0, 34, 0, 3.6], [0, 45, 0, 3.8], [0, 56, 0, 3.2]], PAL.bellLilac, 'glass');
     loft(BELL_PROFILE, -15, 15, (x, y, z, v) => {
       // Sculpt hollow dome bell (keep upper umbrella dome y >= 37 and hollow inner cavity so glowing core shines through)
       const rXZ = Math.hypot(x, z);
@@ -353,10 +358,10 @@ function _w8aOrig_buildVisual(ctx = {}) {
         return [PAL.veinGlow, 'emissive_rune'];
       }
       // Ice-blue crown -> royal sapphire/violet mid-bell -> pale cyan mist lower margin
-      if (y >= 52) return [PAL.bellCrown, 'translucent_gel'];
-      if (y >= 46) return [v > 0.2 ? PAL.bellIce : PAL.bellViolet, 'translucent_gel'];
-      if (y >= 41) return [Math.sin(angle * 4) > 0 ? PAL.bellCyan : PAL.bellLilac, 'translucent_gel'];
-      return [PAL.bellMist, 'translucent_gel'];
+      if (y >= 52) return [PAL.bellCrown, 'glass'];
+      if (y >= 46) return [v > 0.2 ? PAL.bellIce : PAL.bellViolet, 'glass'];
+      if (y >= 41) return [Math.sin(angle * 4) > 0 ? PAL.bellCyan : PAL.bellLilac, 'glass'];
+      return [PAL.bellMist, 'glass'];
     });
 
     // Scalloped luminous bioluminescent bell margin skirt (y = 33..37)
@@ -372,7 +377,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         const col = isTip
           ? (deg % 24 === 0 ? PAL.starGold : PAL.bellRim)
           : PAL.bellCyan;
-        point(rx, y, rz, col, isTip ? 'emissive_rune' : 'translucent_gel');
+        point(rx, y, rz, col, isTip ? 'emissive_rune' : 'glass');
       }
     }
   });
@@ -380,7 +385,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 2. CORE: Warm luminous four-lobed starlight umbrella nucleus suspended inside the dome cavity
   partMat('core', 'torso', [0, 45, 0], [-9, 39, -9], [9, 56, 9], ({ point, rod }) => {
     // Luminous suspension stem fusing core into upper dome mesoglea
-    rod([[0, 45, 0, 3.0], [0, 54, 0, 2.4]], PAL.coreRose, 'translucent_crystal');
+    rod([[0, 45, 0, 3.0], [0, 54, 0, 2.4]], PAL.coreRose, 'emissive_rune');
     // Central glowing golden-white astral core orb
     for (let z = -5; z <= 5; z++) {
       for (let y = 41; y <= 50; y++) {
@@ -392,7 +397,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           } else if (d < 0.78) {
             point(x, y, z, PAL.coreWarm, 'emissive_rune');
           } else {
-            point(x, y, z, PAL.coreRose, 'translucent_crystal');
+            point(x, y, z, PAL.coreRose, 'emissive_rune');
           }
         }
       }
@@ -411,8 +416,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 3. HEAD: Subumbrella luminous oral manubrium chamber (upper oral sculpt)
   partMat('head', 'torso', [0, 34, 0], [-6, 27, -6], [6, 43, 7], ({ point, rod, loft }) => {
     // Translucent suspension collar anchoring subumbrella manubrium into torso mesoglea stalk
-    rod([[0, 34, -1, 3.2], [0, 41, -1, 3.0]], PAL.bellLilac, 'translucent_gel');
-    plugOral.draw(loft, () => [PAL.ribbonLight, 'translucent_gel']);
+    rod([[0, 34, -1, 3.2], [0, 41, -1, 3.0]], PAL.bellLilac, 'glass');
+    plugOral.draw(loft, () => [PAL.ribbonLight, 'glass']);
     loft(ORAL_PROFILE, -5, 6, (x, y, z, v, u, depth) => {
       if (z >= 2 && z <= 3) {
         const ax = Math.abs(x);
@@ -423,17 +428,17 @@ function _w8aOrig_buildVisual(ctx = {}) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
       }
-      return [y >= 33 ? PAL.bellLilac : PAL.ribbonLight, 'translucent_gel'];
+      return [y >= 33 ? PAL.bellLilac : PAL.ribbonLight, 'glass'];
     });
     // Ensure interior-only vaulted palate roof & solid oral throat bulkhead behind aperture
     for (let z = 2; z <= 3; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
         if (ax === 2) {
-          for (let y = 32; y <= 34; y++) point(x, y, z, PAL.bellLilac, 'translucent_gel');
+          for (let y = 32; y <= 34; y++) point(x, y, z, PAL.bellLilac, 'glass');
         } else {
-          point(x, 34, z, ax === 0 ? PAL.oralPalate : PAL.bellLilac, ax === 0 ? 'emissive_rune' : 'translucent_gel');
-          point(x, 35, z, PAL.bellLilac, 'translucent_gel');
+          point(x, 34, z, ax === 0 ? PAL.oralPalate : PAL.bellLilac, ax === 0 ? 'emissive_rune' : 'glass');
+          point(x, 35, z, PAL.bellLilac, 'glass');
         }
       }
     }
@@ -441,7 +446,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       for (let y = 27; y <= 36; y++) {
         for (let x = -3; x <= 3; x++) {
           const isThroat = z === 0 && Math.abs(x) <= 2 && y >= 28 && y <= 32;
-          point(x, y, z, isThroat ? mouth.meta.throat : PAL.ribbonLight, 'translucent_gel');
+          point(x, y, z, isThroat ? mouth.meta.throat : PAL.ribbonLight, 'glass');
         }
       }
     }
@@ -512,7 +517,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
             y,
             cz,
             isStar ? PAL.starGold : isEdge ? PAL.ribbonCyan : PAL.ribbonLight,
-            isStar ? 'emissive_rune' : 'translucent_gel'
+            isStar ? 'emissive_rune' : 'glass'
           );
         }
         for (let dz = -w; dz <= w; dz++) {
@@ -523,7 +528,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
             y,
             cz + dz,
             isStar ? PAL.starAmber : isEdge ? PAL.bellLilac : PAL.ribbonMid,
-            isStar ? 'emissive_rune' : 'translucent_gel'
+            isStar ? 'emissive_rune' : 'glass'
           );
         }
       }
@@ -531,7 +536,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       if (seg.name === 'tail_3') {
         fillBox(point, -2, 0, -2, 2, 2, 2, (x, y, z) => {
           if (Math.abs(x) === 2 && Math.abs(z) === 2) return null;
-          return y === 0 ? [PAL.starGold, 'emissive_rune'] : [PAL.ribbonCyan, 'translucent_gel'];
+          return y === 0 ? [PAL.starGold, 'emissive_rune'] : [PAL.ribbonCyan, 'glass'];
         });
       }
     });
@@ -569,7 +574,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
             [sx + ox2, s.yBot, sz + oz2, Math.max(1.4, s.r)],
           ],
           s.idx === 1 ? PAL.tentacleViolet : PAL.tentacleIce,
-          'translucent_gel'
+          'glass'
         );
         // Bioluminescent star-bead nodes spaced along each trailing tentacle
         point(sx + ox1, yMid, sz + oz1, PAL.starGold, 'emissive_rune');
@@ -582,10 +587,10 @@ function _w8aOrig_buildVisual(ctx = {}) {
           const cz = sz + oz1;
           fillBox(point, cx - 2, cy - 2, cz - 1, cx + 2, cy + 1, cz + 2, (x, y, z) => {
             if (Math.abs(x - cx) === 2 && (y === cy - 2 || y === cy + 1)) return null;
-            if (y === cy + 1 && x === cx) return [PAL.goldClasp, 'metallic_forged'];
+            if (y === cy + 1 && x === cx) return [PAL.goldClasp, 'brass'];
             return (x + y + z) % 2 === 0
-              ? [PAL.pearlShell, 'iridescent_scale']
-              : [PAL.pearlBlush, 'iridescent_scale'];
+              ? [PAL.pearlShell, 'glaze']
+              : [PAL.pearlBlush, 'glaze'];
           });
         }
       });
@@ -652,4 +657,58 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+
+function _i6w14RgbProps(col) {
+  const c = (col >>> 0) & 0xffffff;
+  const r = (c >> 16) & 255;
+  const g = (c >> 8) & 255;
+  const b = c & 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const sat = mx > 0 ? (mx - mn) / mx : 0;
+  return { r, g, b, lum, sat };
+}
+
+function _i6w14WrapRigMaterials(rigObj, primaryMat, classify) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return;
+  const origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (typeof sculpt !== 'function') {
+      return origBone(name, parent, origin, dims, anchor, sculpt);
+    }
+    return origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primaryMat];
+        g._matIndexByKey = new Map([[primaryMat, 1]]);
+      }
+      sculpt(g, ...rest);
+      if (!g || !g.cells || typeof g._resolveMatId !== 'function') return;
+      const bn = String(name || '');
+      const cells = g.cells;
+      const sx = g.dimX ?? g.sx ?? 1;
+      const sy = g.dimY ?? g.sy ?? 1;
+      const sz = g.dimZ ?? g.sz ?? 1;
+      const strideY = g._strideY ?? (sx * sz);
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        if (!cell) continue;
+        const matId = cell >>> 24;
+        if (matId !== 1) continue; // Strictly preserve eye_cornea, eyelid_skin, emissive_rune, and explicit slots >= 2
+        const col = cell & 0xffffff;
+        const p = _i6w14RgbProps(col);
+        const y = Math.floor(i / strideY);
+        const rem = i - y * strideY;
+        const z = Math.floor(rem / sx);
+        const x = rem - z * sx;
+        const nextMat = classify(bn, p, x, y, z, sx, sy, sz);
+        if (nextMat && nextMat !== primaryMat) {
+          const id = g._resolveMatId(nextMat);
+          cells[i] = ((id & 0xff) << 24) | col;
+        }
+      }
+    });
+  };
 }

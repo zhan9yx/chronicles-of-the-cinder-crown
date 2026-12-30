@@ -576,6 +576,64 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
   };
 
 
+  const _pbrOrigBone = kernel.bone.bind(kernel);
+const _i6w14ParakeetLut = new Map([
+  [PAL.emeraldBright, 'feather'],
+  [PAL.emeraldMain, 'feather'],
+  [PAL.emeraldDeep, 'feather'],
+  [PAL.tealBright, 'feather'],
+  [PAL.tealMain, 'feather'],
+  [PAL.tealDeep, 'feather'],
+  [PAL.yellowBright, 'feather'],
+  [PAL.yellowMain, 'feather'],
+  [PAL.yellowGold, 'feather'],
+  [PAL.cheekOrange, 'feather'],
+  [PAL.cheekLight, 'feather'],
+  [PAL.pinionDark, 'feather'],
+  [PAL.pinionTeal, 'feather'],
+  [PAL.cereWarm, 'skin_living'],
+  [PAL.beakGold, 'plaster'],
+  [PAL.beakShade, 'plaster'],
+  [PAL.beakTip, 'plaster'],
+  [PAL.throat, 'skin_living'],
+  [PAL.palate, 'skin_living'],
+  [PAL.gum, 'skin_living'],
+  [PAL.tongue, 'skin_living'],
+  [PAL.legScale, 'scale'],
+  [PAL.legLight, 'scale'],
+  [PAL.clawDark, 'plaster'],
+  [PAL.brassRing, 'brass'],
+  [PAL.brassGlint, 'brass'],
+]);
+const _pbrClassify = (_name, rgb, curKey) => _i6w14ParakeetLut.get(rgb) || curKey || 'feather';
+const _pbrBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = 'feather';
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        const _curSlot = _v >>> 24;
+        if (!_v || _curSlot === 0) continue;
+        const _curKey = grid.materialKeys[_curSlot - 1];
+        if (_curKey === 'eye_cornea' || _curKey === 'eyelid_skin') continue;
+        const _rgb = _v & 0x00ffffff;
+        const _key = _pbrClassify(_nm, _rgb, _curKey);
+        if (_key && _key !== _curKey) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | _rgb;
+        }
+      }
+    }
+    return _out;
+  });
+};
+kernel.bone = _pbrBone;
   const part = sculptor(kernel);
 
   // 1. TORSO (emerald-teal perched parakeet body)
@@ -946,7 +1004,7 @@ function applyParakeetWalkGait(joints, t, clip) {
     const lo = touch(`leg_${side}_lower`);
     const ft = touch(`foot_${side}`);
     if (up) up.rotation.x = (-0.64 * lift + 0.38 * Math.max(0, -swing)) * amp;
-    if (lo) lo.rotation.x = 0.80 * lift * amp;
+    if (lo) lo.rotation.x = -0.80 * lift * amp;
     if (ft) ft.rotation.x = -0.20 * lift * amp - (up ? up.rotation.x * 0.5 : 0);
     const ws = touch(`wing_${side}_shoulder`);
     if (ws) ws.rotation.z += (side === 'L' ? -1 : 1) * 0.16 * bob * amp;
@@ -1045,7 +1103,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 112,
     maxPrimitives: 164,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'emerald_plumage', 'keratin_beak', 'brass_ring']),
+    sharedMaterialKeys: Object.freeze(['feather', 'plaster', 'brass', 'scale', 'skin_living', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

@@ -193,7 +193,7 @@ const CHEEK_WHITE = 0xffffff;
 const CAP_CHARCOAL = paint('feather', 0x0f172a);
 const SKY_SPECKLE = 0x38bdf8;
 
-const BEAK_DARK = paint('ashlar', 0x0f172a);
+const BEAK_DARK = paint('plaster', 0x10182b);
 const EYE_DARK = 0x1e293b;
 const EYE_SPARKLE = 0xfef9c3;
 
@@ -205,8 +205,8 @@ const BEAD_GOLD = paint('metal', 0xfbbf24);
 const BERRY_RED = 0xb91c1c;
 const BERRY_ROSE = 0xf43f5e;
 
-const ORAL_GUM = 0xf43f5e;
-const ORAL_PALATE = 0xb91c1c;
+const ORAL_GUM = 0xf5405f;
+const ORAL_PALATE = 0xba1d1d;
 const ORAL_TONGUE = 0xfda4af;
 
 /* ============================================================================
@@ -574,6 +574,39 @@ function _w7b_orig_build(ctx = {}) {
       }
     },
   });
+
+const _w14ResolveMat_LUT = [
+  [16, 185, 129, 'feather', null],
+  [5, 150, 105, 'feather', null],
+  [6, 78, 59, 'feather', null],
+  [167, 243, 208, 'feather', null],
+  [248, 250, 252, 'feather', null],
+  [255, 255, 255, 'feather', null],
+  [15, 23, 42, 'feather', null],
+  [56, 189, 248, 'feather', null],
+  [16, 24, 43, 'plaster', null],
+  [51, 65, 85, 'plaster', null],
+  [100, 116, 139, 'scale', null],
+  [120, 53, 15, 'fabric', null],
+  [251, 191, 36, 'brass', null],
+  [185, 28, 28, 'foliage', null],
+  [244, 63, 94, 'foliage', null],
+  [245, 64, 95, 'skin_living', null],
+  [186, 29, 29, 'skin_living', null],
+  [253, 164, 175, 'skin_living', null],
+];
+function _w14ResolveMat(bn, r, g, b, fallback) {
+  let bestD = 1e9, bestM = fallback;
+  for (let i = 0; i < _w14ResolveMat_LUT.length; i++) {
+    const e = _w14ResolveMat_LUT[i];
+    if (e[4] && !e[4].test(bn)) continue;
+    const dr = r - e[0], dg = g - e[1], db = b - e[2];
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; bestM = e[3]; if (d === 0) break; }
+  }
+  return bestM;
+}
+  _i6w14WrapRigMaterials(builder, 'feather', (bn, p) => _w14ResolveMat(bn, p.r, p.g, p.b, 'feather'));
 
   const add = sculptor(builder);
 
@@ -964,3 +997,57 @@ export default ASSET_ENTRY;
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
+
+
+function _i6w14RgbProps(col) {
+  const c = (col >>> 0) & 0xffffff;
+  const r = (c >> 16) & 255;
+  const g = (c >> 8) & 255;
+  const b = c & 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const sat = mx > 0 ? (mx - mn) / mx : 0;
+  return { r, g, b, lum, sat };
+}
+
+function _i6w14WrapRigMaterials(rigObj, primaryMat, classify) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return;
+  const origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (typeof sculpt !== 'function') {
+      return origBone(name, parent, origin, dims, anchor, sculpt);
+    }
+    return origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primaryMat];
+        g._matIndexByKey = new Map([[primaryMat, 1]]);
+      }
+      sculpt(g, ...rest);
+      if (!g || !g.cells || typeof g._resolveMatId !== 'function') return;
+      const bn = String(name || '');
+      const cells = g.cells;
+      const sx = g.dimX ?? g.sx ?? 1;
+      const sy = g.dimY ?? g.sy ?? 1;
+      const sz = g.dimZ ?? g.sz ?? 1;
+      const strideY = g._strideY ?? (sx * sz);
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        if (!cell) continue;
+        const matId = cell >>> 24;
+        if (matId !== 1) continue; // Strictly preserve eye_cornea, eyelid_skin, emissive_rune, and explicit slots >= 2
+        const col = cell & 0xffffff;
+        const p = _i6w14RgbProps(col);
+        const y = Math.floor(i / strideY);
+        const rem = i - y * strideY;
+        const z = Math.floor(rem / sx);
+        const x = rem - z * sx;
+        const nextMat = classify(bn, p, x, y, z, sx, sy, sz);
+        if (nextMat && nextMat !== primaryMat) {
+          const id = g._resolveMatId(nextMat);
+          cells[i] = ((id & 0xff) << 24) | col;
+        }
+      }
+    });
+  };
+}

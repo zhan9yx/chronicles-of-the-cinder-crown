@@ -8,7 +8,7 @@
  *
  * Creature V3.2 Craft Highlights:
  * - Continuously lofted vibrant emerald-leaf green amphibian (`axialProfile`, `sculptor`,
- *   `loftSocketPlug`) with glossy damp dorsal sheen (`iridescent_scale`), organic golden dorsal
+ *   `loftSocketPlug`) with glossy damp dorsal sheen (`glaze`), organic golden dorsal
  *   spots, arched perched back, creamy inflated vocal throat sac, prominent glossy amber eyes
  *   with horizontal pupils, and compact tailless urostyle ridge.
  * - Wide articulated frog mouth and fleshy tongue via `oralSculpt` (`oral: mouth.meta`).
@@ -510,6 +510,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
+  _w14WrapBones(
+    rigHandle,
+    () => 'skin_living',
+    () => 'skin_living',
+  );
+
   const part = sculptor(rigHandle);
   const partMat = createMaterialPart(rigHandle);
 
@@ -520,7 +526,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 1. PELVIS: Low rounded frog hindquarters with gold-spotted emerald back
   partMat('pelvis', 'root', [0, 12, -10], [-12, 5, -20], [12, 24, 4], ({ loft }) => {
     loft(FROG_PROFILE, -18, -5, (x, y, z, v) => {
-      if (v > 0.35) return [shadeFrogSkin(x, y, z, v), 'iridescent_scale'];
+      if (v > 0.35) return [shadeFrogSkin(x, y, z, v), 'skin_living'];
       return shadeFrogSkin(x, y, z, v);
     }, { capStart: true, capEnd: true });
   });
@@ -529,7 +535,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   partMat('torso', 'pelvis', [0, 15, -5], [-13, 8, -9], [13, 29, 13], ({ loft }) => {
     plugTorso.draw(loft, (x, y, z) => shadeFrogSkin(x, y, z, 0));
     loft(FROG_PROFILE, -5, 10, (x, y, z, v) => {
-      if (v > 0.35) return [shadeFrogSkin(x, y, z, v), 'iridescent_scale'];
+      if (v > 0.35) return [shadeFrogSkin(x, y, z, v), 'skin_living'];
       return shadeFrogSkin(x, y, z, v);
     });
   });
@@ -538,7 +544,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   partMat('neck_0', 'torso', [0, 18, 10], [-12, 10, 4], [12, 28, 22], ({ loft }) => {
     plugNeck.draw(loft, (x, y, z) => shadeFrogSkin(x, y, z, 0));
     loft(FROG_PROFILE, 10, 15, (x, y, z, v) => {
-      if (v > 0.35) return [shadeFrogSkin(x, y, z, v), 'iridescent_scale'];
+      if (v > 0.35) return [shadeFrogSkin(x, y, z, v), 'skin_living'];
       return shadeFrogSkin(x, y, z, v);
     }, { capStart: true, capEnd: true });
   });
@@ -553,7 +559,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         if (Math.abs(x) <= 3 && z <= 24 && (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum)) return oral;
       }
       if (z === 27 && Math.abs(x) === 2 && y === 20) return PAL.leafShadow;
-      if (v > 0.35) return [shadeFrogSkin(x, y, z, v), 'iridescent_scale'];
+      if (v > 0.35) return [shadeFrogSkin(x, y, z, v), 'skin_living'];
       return shadeFrogSkin(x, y, z, v);
     });
     // Internal throat bulkhead (z=16..17) & vaulted palate roof strictly inside frog skull (z=19..22, zero exterior bleed)
@@ -583,7 +589,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         const dy = y - 24.5;
         const dz = z - 21;
         if (dx * dx + dy * dy + dz * dz > 11.5) return null;
-        return [PAL.leafBright, 'iridescent_scale'];
+        return [PAL.leafBright, 'skin_living'];
       });
       // 1) Clear recessed outer eye socket air cells
       for (let y = 23; y <= 26; y += 1) {
@@ -673,7 +679,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         [0, 9.8, -19.5, 1.8],
       ],
       PAL.leafDeep,
-      'iridescent_scale'
+      'skin_living'
     );
   });
 
@@ -694,7 +700,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           [elX, 9, 10, 2.4],
         ],
         (x, y) => (y < 10 ? PAL.bellyShade : PAL.leafEmerald),
-        'iridescent_scale'
+        'skin_living'
       );
     });
 
@@ -708,7 +714,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           [wrX, 3, 13, 2.0],
         ],
         (x, y) => (y <= 4 ? PAL.toeAmber : PAL.leafBright),
-        'iridescent_scale'
+        'skin_living'
       );
     });
 
@@ -751,7 +757,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           [kneeX, 13, -3, 3.2],
         ],
         (x, y, z) => (y < 10 ? PAL.bellyShade : (isGoldSpot(x * 0.4, z) || PAL.leafEmerald)),
-        'iridescent_scale'
+        'skin_living'
       );
     });
 
@@ -765,7 +771,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           [ankleX, 3, -13, 2.3],
         ],
         (x, y) => (y <= 5 ? PAL.leafDeep : PAL.leafBright),
-        'iridescent_scale'
+        'skin_living'
       );
     });
 
@@ -860,4 +866,40 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+function _w14WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          const curSlot = v >>> 24;
+          if (!v || curSlot === 0) continue;
+          const curKey = g.materialKeys[curSlot - 1];
+          if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, curKey || primary, rgb);
+          if (nextKey && nextKey !== curKey) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
 }
