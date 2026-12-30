@@ -497,7 +497,7 @@ export const interiorMeta = Object.freeze({
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [9.875, 9.4375, 8.875], options: ['plan_primary', 'plan_alt'] },
-    { id: 'finish_trim', kind: 'wall', at: [0, 0, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, 0.875, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
   ],
   variants: [
     {

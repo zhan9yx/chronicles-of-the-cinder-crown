@@ -8780,6 +8780,30 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 	var sq_center: Vector2 = job.get("market_square_center", Vector2.INF) as Vector2
 	var sq_r: float = float(job.get("market_square_radius_m", 0.0))
 	var wetland_pools: Array = group.get("wetland_water_pools", []) as Array
+	var oasis_pools: Array = group.get("oasis_water_pools", []) as Array
+	var town_water_level_m: float = float(town_cfg.get("water_level_m", group.get("town_water_level_m", NAN)))
+	var is_probe_wet := func(pwp: Vector2, pg: Dictionary) -> bool:
+		if _point_in_wetland_pools(pwp, wetland_pools, 3.0) or _point_in_wetland_pools(pwp, oasis_pools, 3.0):
+			return true
+		var p_hy: float = float(pg.get("height_m", NAN))
+		var p_wy: float = float(pg.get("water_surface_y_m", NAN))
+		var p_eff_wy: float = p_wy if is_finite(p_wy) else 0.0
+		var p_wet: float = maxf(float(pg.get("wetness", 0.0)), float(pg.get("atlas_wetness", 0.0)))
+		var p_river: float = float(pg.get("river_factor", 0.0))
+		var p_submerged: bool = bool(pg.get("underwater", false)) or bool(pg.get("is_underwater", false)) or p_wet >= 0.78 or p_river >= 0.22
+		if not is_finite(p_hy) or p_submerged or p_hy <= p_eff_wy + 0.20 or not Plan.dry_site(pg, 25.0, 0.20):
+			return true
+		if is_finite(town_water_level_m) and p_hy <= town_water_level_m + 0.20:
+			return true
+		for pool_list: Array in [wetland_pools, oasis_pools]:
+			for wpool_v: Variant in pool_list:
+				if not (wpool_v is Dictionary):
+					continue
+				var wpd: Dictionary = wpool_v as Dictionary
+				var wp_wy: float = float(wpd.get("water_y", NAN))
+				if is_finite(wp_wy) and _point_in_wetland_pools(pwp, [wpd], 4.2) and p_hy <= wp_wy + 0.20:
+					return true
+		return false
 
 	var bld_checks: Array[Dictionary] = []
 	for bjob: Dictionary in (group.get("jobs", []) as Array):
@@ -8802,14 +8826,16 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 		Rect2(25.5, -35.0, 4.4, 7.6),
 	]
 	if town_topology_ag == "wetland_boardwalk_spine":
+		# Keep all Mistfen wetland raised beds strictly on elevated west/southwest dry banks,
+		# clear of nw_fen_lagoon, ne_dock_pool, and se_marsh_backwater.
 		bed_rects = [
 			Rect2(-36.0, 23.0, 4.4, 7.6),
 			Rect2(-36.0, 32.0, 4.4, 7.6),
-			Rect2(-10.0, 25.5, 4.4, 7.6),
-			Rect2(-4.0, 25.5, 4.4, 7.6),
-			Rect2(2.2, 25.5, 4.4, 7.6),
-			Rect2(-37.5, -2.5, 4.2, 7.2),
-			Rect2(35.0, -2.5, 4.2, 7.2),
+			Rect2(-36.0, 13.0, 4.4, 7.6),
+			Rect2(-37.5, -12.5, 4.2, 7.2),
+			Rect2(-29.5, 30.0, 4.4, 7.4),
+			Rect2(-37.5, -21.5, 4.2, 7.2),
+			Rect2(-19.5, 38.5, 4.4, 7.4),
 			Rect2(-26.0, 38.5, 4.4, 7.4),
 		]
 	elif town_topology_ag == "volcanic_foundry_yard":
@@ -8836,7 +8862,7 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 		var grid_pts: Array = []
 		var valid_bed: bool = true
 		# Explicit dry-ground & water-surface clearance gate across plot center, 4 corners & 4 edge midpoints
-		# checking BOTH wetland_water_pools AND sample_ground water_surface_y_m/wetness/underwater flags.
+		# checking wetland_water_pools, oasis_water_pools, sea level, river_factor & atlas_wetness.
 		var b_ctr_loc: Vector2 = br.position + br.size * 0.5
 		var hw_b: float = br.size.x * 0.5
 		var hd_b: float = br.size.y * 0.5
@@ -8852,28 +8878,11 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 			b_ctr_loc + Vector2(hw_b, 0.0),
 		]:
 			var pwp: Vector2 = center + probe_loc.rotated(axis_ang)
-			if _point_in_wetland_pools(pwp, wetland_pools, 2.2):
-				valid_bed = false
-				break
 			var pg: Dictionary = sample_ground.call(pwp.x, pwp.y)
 			if bool(pg.get("pending", false)):
 				return false
-			var p_hy: float = float(pg.get("height_m", NAN))
-			var p_wy: float = float(pg.get("water_surface_y_m", NAN))
-			var p_wet: float = float(pg.get("wetness", 0.0))
-			var p_submerged: bool = bool(pg.get("underwater", false)) or bool(pg.get("is_underwater", false)) or p_wet >= 0.78
-			if not is_finite(p_hy) or p_submerged or (is_finite(p_wy) and p_wy > p_hy - 0.15) or not Plan.dry_site(pg, 25.0, 0.15):
+			if bool(is_probe_wet.call(pwp, pg)):
 				valid_bed = false
-				break
-			for wpool_v: Variant in wetland_pools:
-				if not (wpool_v is Dictionary):
-					continue
-				var wpd: Dictionary = wpool_v as Dictionary
-				var wp_wy: float = float(wpd.get("water_y", NAN))
-				if is_finite(wp_wy) and _point_in_wetland_pools(pwp, [wpd], 3.8) and wp_wy > p_hy - 0.15:
-					valid_bed = false
-					break
-			if not valid_bed:
 				break
 		if not valid_bed:
 			continue
@@ -8883,7 +8892,7 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 			for ix: int in range(NX):
 				var lx: float = lerpf(br.position.x, br.end.x, float(ix) / float(NX - 1))
 				var wp: Vector2 = center + Vector2(lx, lz).rotated(axis_ang)
-				if not _outside.call(wp) or _near_road(wp, 2.2) or _point_in_wetland_pools(wp, wetland_pools, 2.2):
+				if not _outside.call(wp) or _near_road(wp, 2.2):
 					valid_bed = false
 					break
 				if sq_enabled and sq_center.is_finite() and wp.distance_to(sq_center) < sq_r + 2.0:
@@ -8898,23 +8907,10 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 				var g: Dictionary = sample_ground.call(wp.x, wp.y)
 				if bool(g.get("pending", false)):
 					return false
-				var hy_b: float = float(g.get("height_m", NAN))
-				var wy_b: float = float(g.get("water_surface_y_m", NAN))
-				var wet_b: float = float(g.get("wetness", 0.0))
-				var sub_b: bool = bool(g.get("underwater", false)) or bool(g.get("is_underwater", false)) or wet_b >= 0.78
-				if not is_finite(hy_b) or sub_b or (is_finite(wy_b) and wy_b > hy_b - 0.15) or not Plan.dry_site(g, 25.0, 0.15):
+				if bool(is_probe_wet.call(wp, g)):
 					valid_bed = false
 					break
-				for wpool_v2: Variant in wetland_pools:
-					if not (wpool_v2 is Dictionary):
-						continue
-					var wpd2: Dictionary = wpool_v2 as Dictionary
-					var wp_wy2: float = float(wpd2.get("water_y", NAN))
-					if is_finite(wp_wy2) and _point_in_wetland_pools(wp, [wpd2], 3.8) and wp_wy2 > hy_b - 0.15:
-						valid_bed = false
-						break
-				if not valid_bed:
-					break
+				var hy_b: float = float(g.get("height_m", NAN))
 				row_pts.append(Vector3(wp.x, hy_b, wp.y))
 				sum_bed_y += hy_b
 				cnt_bed_y += 1

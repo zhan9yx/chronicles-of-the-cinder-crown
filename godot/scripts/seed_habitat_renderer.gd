@@ -1329,6 +1329,12 @@ func _install_habitat_tile(
 	var boulder_cells: Dictionary = {}
 	var sapling_cells: Dictionary = {}
 
+	const COASTAL_CANOPY_FALLBACKS: Array[String] = [
+		"c10_cst_windbent_coastal_palm",
+		"c10_alp_cliff_welcome_pine",
+		"eco_can_coastal_sea_buckthorn_windbent",
+		"eco_can_scots_pine_windswept_crown",
+	]
 	for i: int in range(count):
 		if install != null and (i & 127) == 0:
 			if profile_live:
@@ -1345,8 +1351,15 @@ func _install_habitat_tile(
 		var biome_s: String = _resolve_habitat_biome_at(pos, packet_biome, use_ecological_zones)
 		var lyr_sn: StringName = _habitat_layer_name(lyr)
 		var pzone: StringName = FloraPolicy.zone_at(Vector2(pos.x, pos.z), {"biome": biome_s, "elevation_m": pos.y})
-		if not FloraPolicy.admit(StringName(sp), StringName(biome_s), pzone, lyr_sn):
-			sp = FloraPolicy.resolve_admitted_species(StringName(sp), StringName(biome_s), pzone, lyr_sn)
+		if not FloraPolicy.admit(StringName(sp), StringName(biome_s), pzone, lyr_sn, pos.y):
+			var is_intertidal_coastal: bool = FloraPolicy.is_coastal_biome_or_zone(StringName(biome_s), pzone) \
+				or (is_finite(pos.y) and pos.y < FloraPolicy.COASTAL_INTERTIDAL_ELEVATION_M)
+			if is_intertidal_coastal and lyr in [LAYER_CANOPY_TREE, LAYER_SAPLING]:
+				sp = COASTAL_CANOPY_FALLBACKS[posmod(int(iid), COASTAL_CANOPY_FALLBACKS.size())]
+			elif is_intertidal_coastal and lyr == LAYER_SHRUB:
+				sp = "eco_can_coastal_sea_buckthorn_windbent"
+			else:
+				sp = FloraPolicy.resolve_admitted_species(StringName(sp), StringName(biome_s), pzone, lyr_sn, pos.y)
 		var yaw: float = raw_yaws[i] if i < raw_yaws.size() else 0.0
 		var sc: float = maxf(raw_scales[i] if i < raw_scales.size() else 1.0, 0.1)
 		var cr: float = raw_crowns[i] if i < raw_crowns.size() else (3.2 * sc)
@@ -1401,6 +1414,18 @@ func _install_habitat_tile(
 				var embed_m: float = _compute_root_embedment_m(lyr, eff_slope, iid)
 				pos.y = sup_y - embed_m
 				sl = eff_slope
+				# Re-check FloraPolicy with resampled ground elevation so shoreline drops below 5m
+				# never admit broad-leaf oaks, birches, maples, or weeping willows.
+				pzone = FloraPolicy.zone_at(Vector2(pos.x, pos.z), {"biome": biome_s, "elevation_m": sup_y})
+				if not FloraPolicy.admit(StringName(sp), StringName(biome_s), pzone, lyr_sn, sup_y):
+					var is_intertidal_sup: bool = FloraPolicy.is_coastal_biome_or_zone(StringName(biome_s), pzone) \
+						or (is_finite(sup_y) and sup_y < FloraPolicy.COASTAL_INTERTIDAL_ELEVATION_M)
+					if is_intertidal_sup and lyr in [LAYER_CANOPY_TREE, LAYER_SAPLING]:
+						sp = COASTAL_CANOPY_FALLBACKS[posmod(int(iid), COASTAL_CANOPY_FALLBACKS.size())]
+					elif is_intertidal_sup and lyr == LAYER_SHRUB:
+						sp = "eco_can_coastal_sea_buckthorn_windbent"
+					else:
+						sp = FloraPolicy.resolve_admitted_species(StringName(sp), StringName(biome_s), pzone, lyr_sn, sup_y)
 
 		if not _exclusion_masks.is_empty():
 			start_usec = Time.get_ticks_usec() if profile_live else 0

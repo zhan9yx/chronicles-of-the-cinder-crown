@@ -1324,11 +1324,11 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [13.0625, 10.875, 9.3125], options: ['plan_primary', 'plan_alt'] },
-    { id: 'entry_door', kind: 'door', at: [-1.1563, 0.25, 2.5938], yaw: 0, sizeM: [3, 2.5, 0.5], options: ['quarry_arch_door'] },
+    { id: 'entry_door', kind: 'door', at: [-1.1563, 0.25, 3.0], yaw: 0, sizeM: [3, 2.5, 0.5], options: ['quarry_arch_door'] },
     { id: 'stair_1_2', kind: 'stair', at: [0, 0.25, -0.5], yaw: 0, sizeM: [1, 3.5, 4], options: ['loft_stair'] },
     { id: 'finish_trim', kind: 'wall', at: [-1.1563, 0.25, -0.4375], yaw: 0, sizeM: [1.5, 1.5, 0.25], options: ['trim_standard', 'trim_weathered'] },
     { id: 'stair_1_2_alt', kind: 'stair', at: [0, 0.25, -0.5], yaw: 0, sizeM: [1, 3.5, 4], options: ['loft_stair_alt'] },
-    { id: 'entry_door_alt', kind: 'door', at: [1.1563, 0.25, 2.5938], yaw: 0, sizeM: [3, 2.5, 0.5], options: ['quarry_arch_door_alt'] },
+    { id: 'entry_door_alt', kind: 'door', at: [1.1563, 0.25, 3.0], yaw: 0, sizeM: [3, 2.5, 0.5], options: ['quarry_arch_door_alt'] },
   ],
   variants: [
     {
@@ -1337,7 +1337,7 @@ export const roomKit = {
       use: 'residential',
       rooms: [
         { roomId: 'stonecutting_hall_1f', floorId: 0, kind: 'workshop', x: -1.1563, z: -0.4375, hx: 3.75, hz: 3.4375, floorY: 0.25, ceiling: 3 },
-        { roomId: 'chisel_forge_bay_1f', floorId: 0, kind: 'forge', x: -5.8125, z: -0.625, hx: 0.8125, hz: 2, floorY: 0.25, ceiling: 3 },
+        { roomId: 'chisel_forge_bay_1f', floorId: 0, kind: 'forge', x: -5.8125, z: -0.625, hx: 0.71875, hz: 2, floorY: 0.25, ceiling: 3 },
         { roomId: 'mason_drafting_loft_2f', floorId: 1, kind: 'loft', x: -1.1563, z: -0.4375, hx: 3.75, hz: 3.4375, floorY: 3.5, ceiling: 2.625 },
       ],
       connectors: [
@@ -1357,7 +1357,7 @@ export const roomKit = {
       use: 'residential',
       rooms: [
         { roomId: 'stonecutting_hall_1f', floorId: 0, kind: 'workshop', x: 1.1563, z: -0.4375, hx: 3.75, hz: 3.4375, floorY: 0.25, ceiling: 3 },
-        { roomId: 'chisel_forge_bay_1f', floorId: 0, kind: 'forge', x: 5.8125, z: -0.625, hx: 0.8125, hz: 2, floorY: 0.25, ceiling: 3 },
+        { roomId: 'chisel_forge_bay_1f', floorId: 0, kind: 'forge', x: 5.8125, z: -0.625, hx: 0.71875, hz: 2, floorY: 0.25, ceiling: 3 },
         { roomId: 'mason_drafting_loft_2f', floorId: 1, kind: 'loft', x: 1.1563, z: -0.4375, hx: 3.75, hz: 3.4375, floorY: 3.5, ceiling: 2.625 },
       ],
       connectors: [

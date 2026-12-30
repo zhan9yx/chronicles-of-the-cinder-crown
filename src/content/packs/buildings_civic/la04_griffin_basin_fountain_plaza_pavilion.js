@@ -873,8 +873,8 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   }
 
   // Attach articulated kinetic submeshes (canonical semantic materials, zero undeclared keys!)
-  const valvePivot = toLocal(MID + 14, 25, MID + 26);
-  const vanePivot = toLocal(MID, 187, MID);
+  const valvePivot = [...kineticParts[0].pivot];
+  const vanePivot = [...kineticParts[1].pivot];
   const subHandles = [
     attachKineticChild(handle, 'griffin_fountain_valve_wheel', buildValveWheelGrid(pal), valvePivot, ctx),
     attachKineticChild(handle, 'griffin_pavilion_weathervane', buildPavilionWeathervaneGrid(pal), vanePivot, ctx),

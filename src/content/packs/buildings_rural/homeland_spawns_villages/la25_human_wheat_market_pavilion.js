@@ -1319,7 +1319,7 @@ export const roomKit = {
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'commercial',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_main_nave', floorId: 0, kind: 'hall', x: -1.9038, z: 0, hx: 2.0625, hz: 2.66, floorY: 0, ceiling: 3.25 },
         { roomId: 'f0_archive_alcove', floorId: 0, kind: 'storage', x: 2.1025, z: 0, hx: 1.8638, hz: 2.66, floorY: 0, ceiling: 3.25 },
@@ -1331,7 +1331,7 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'commercial',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_main_nave', floorId: 0, kind: 'hall', x: -2.2211, z: 0, hx: 1.7452, hz: 2.66, floorY: 0, ceiling: 3.25 },
         { roomId: 'f0_archive_alcove', floorId: 0, kind: 'storage', x: 1.7851, z: 0, hx: 2.1812, hz: 2.66, floorY: 0, ceiling: 3.25 },

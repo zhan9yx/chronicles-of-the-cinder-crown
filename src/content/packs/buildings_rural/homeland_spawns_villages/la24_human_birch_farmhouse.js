@@ -1182,7 +1182,9 @@ const _ROOMKIT_FLOORS = Object.freeze([0.875, 4.125]);
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [10.125, 11.0625, 10.375], options: ['primary_plan', 'plan_alt'] },
-    { id: 'finish_trim', kind: 'wall', at: [0, 0, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, 0.875, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'birch_loft_stair', kind: 'stair', at: [-2.5, 0.875, -0.5], yaw: 0, sizeM: [1.0, 3.25, 3.0], options: ['birch_loft_stair_flight'] },
+    { id: 'birch_loft_stair_alt', kind: 'stair', at: [-2.5, 0.875, -0.5], yaw: 0, sizeM: [1.0, 3.25, 3.0], options: ['birch_loft_stair_alt_flight'] },
   ],
   variants: [
     {
@@ -1193,7 +1195,7 @@ export const roomKit = {
         { roomId: 'ground_hearth_living_and_kitchen_hall', floorId: 0, kind: 'hall', x: 0, z: 0, hx: 3.8, hz: 3.4, floorY: 0.875, ceiling: 3.25 },
         { roomId: 'upper_birch_loft_bedroom_and_hay_store', floorId: 1, kind: 'bedroom', x: 0, z: 0, hx: 3.8, hz: 3.4, floorY: 4.125, ceiling: 3.0 },
       ],
-      connectors: [{ id: 'birch_loft_stair', kind: 'stair', from: 'ground_hearth_living_and_kitchen_hall', to: 'upper_birch_loft_bedroom_and_hay_store', points: [[-2.5, 0.875, -1.5], [-2.5, 4.125, 0.5]] }],
+      connectors: [{ id: 'birch_loft_stair', kind: 'stair', from: 'ground_hearth_living_and_kitchen_hall', to: 'upper_birch_loft_bedroom_and_hay_store' }],
       targets: [{ id: 'target_f0_hearth', kind: 'room', at: [0, 0.875, 0] }, { id: 'target_f1_loft', kind: 'room', at: [0, 4.125, 0] }],
       parts: [{ id: 'finish_trim', roomId: 'ground_hearth_living_and_kitchen_hall' }],
     },
@@ -1205,12 +1207,14 @@ export const roomKit = {
         { roomId: 'ground_hearth_living_and_kitchen_hall', floorId: 0, kind: 'hall', x: -0.2, z: 0, hx: 3.6, hz: 3.4, floorY: 0.875, ceiling: 3.25 },
         { roomId: 'upper_birch_loft_bedroom_and_hay_store', floorId: 1, kind: 'bedroom', x: 0.2, z: 0, hx: 3.6, hz: 3.4, floorY: 4.125, ceiling: 3.0 },
       ],
-      connectors: [{ id: 'birch_loft_stair_alt', kind: 'stair', from: 'ground_hearth_living_and_kitchen_hall', to: 'upper_birch_loft_bedroom_and_hay_store', points: [[-2.5, 0.875, -1.5], [-2.5, 4.125, 0.5]] }],
+      connectors: [{ id: 'birch_loft_stair_alt', kind: 'stair', from: 'ground_hearth_living_and_kitchen_hall', to: 'upper_birch_loft_bedroom_and_hay_store' }],
       targets: [{ id: 'target_f0_hearth', kind: 'room', at: [-0.2, 0.875, 0] }, { id: 'target_f1_loft', kind: 'room', at: [0.2, 4.125, 0] }],
       parts: [{ id: 'finish_trim', roomId: 'ground_hearth_living_and_kitchen_hall' }],
     },
     { id: 'trim_standard', kind: 'wall', material: 'stone' },
     { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+    { id: 'birch_loft_stair_flight', kind: 'stair', widthM: 0.75, points: [[0, 0, -1.0], [0, 3.25, 1.0]] },
+    { id: 'birch_loft_stair_alt_flight', kind: 'stair', widthM: 0.75, points: [[0, 0, -1.0], [0, 3.25, 1.0]] },
   ],
 };
 

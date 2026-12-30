@@ -527,7 +527,8 @@ export const moduleMeta = Object.freeze({
 export const roomKit = {
   slots: [
     { id: 'plan_slot', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [9.4375, 9.3125, 10.25], options: ['plan_primary', 'plan_alt'] },
-    { id: 'finish_trim', kind: 'wall', at: [0, 0, 0], yaw: 0, sizeM: [1.5, 1.5, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, 0.375, 0], yaw: 0, sizeM: [1.5, 1.5, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_f0_to_f1', kind: 'stair', at: [-2.0, 0.375, -1.5], yaw: 0, sizeM: [1.0, 2.875, 3.5], options: ['cottage_loft_stair'] },
   ],
   variants: [
     {
@@ -538,9 +539,12 @@ export const roomKit = {
         { roomId: 'ground_hearth_parlor', floorId: 0, floorY: 0.375, ceiling: 2.75, kind: 'cottage', x: 0, z: -1.5, hx: 3.4, hz: 2.5 },
         { roomId: 'second_sunlit_loft', floorId: 1, floorY: 3.25, ceiling: 2.75, kind: 'bedroom', x: 0, z: -1.5, hx: 3.4, hz: 2.5 },
       ],
-      connectors: [],
+      connectors: [
+        { id: 'stair_f0_to_f1', kind: 'stair', from: 'ground_hearth_parlor', to: 'second_sunlit_loft' },
+      ],
       targets: [
         { id: 'target_cottage_hearth', kind: 'shelter', at: [0, 0.375, -1.5] },
+        { id: 'target_second_sunlit_loft', kind: 'room', at: [0, 3.25, -1.5] },
       ],
       parts: [{ id: 'finish_trim', roomId: 'ground_hearth_parlor' }],
     },
@@ -555,15 +559,18 @@ export const roomKit = {
       ],
       connectors: [
         { id: 'door_alt_ground_hearth_parlor_alcove', kind: 'doorway', from: 'ground_hearth_parlor', to: 'ground_hearth_parlor_alcove', points: [[-0.4, 0.375, -1.5], [1.1, 0.375, -1.5]] },
+        { id: 'stair_f0_to_f1', kind: 'stair', from: 'ground_hearth_parlor', to: 'second_sunlit_loft' },
       ],
       targets: [
         { id: 'target_cottage_hearth', kind: 'shelter', at: [-1.4, 0.375, -1.5] },
         { id: 'ground_hearth_parlor_alcove_target', kind: 'room', at: [2.0, 0.375, -1.5] },
+        { id: 'target_second_sunlit_loft', kind: 'room', at: [0, 3.25, -1.5] },
       ],
       parts: [{ id: 'finish_trim', roomId: 'ground_hearth_parlor' }],
     },
     { id: 'trim_standard', kind: 'wall', material: 'stone' },
     { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+    { id: 'cottage_loft_stair', kind: 'stair', widthM: 0.875, points: [[0, 0, 1.125], [0, 2.875, -1.125]] },
   ],
 };
 

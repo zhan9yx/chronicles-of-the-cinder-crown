@@ -1215,13 +1215,13 @@ const _S2W6_FLOORS = Object.freeze([0, 1]);
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [12.0625, 10.75, 11.3125], options: ['plan_primary', 'plan_alt'] },
-    { id: 'finish_trim', kind: 'wall', at: [-2.567, 0, 0], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'finish_trim', kind: 'wall', at: [-2.567, 1.0, 0], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
   ],
   variants: [
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'guild',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_paddock_yard', floorId: 0, kind: 'hall', x: 0, z: 2.0, hx: 4.5, hz: 2.8, floorY: 1.0, ceiling: 4.625 },
         { roomId: 'f0_beast_barn', floorId: 0, kind: 'storage', x: 0, z: -3.0, hx: 5.0, hz: 2.0, floorY: 1.0, ceiling: 4.625 },
@@ -1238,7 +1238,7 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'guild',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_paddock_yard', floorId: 0, kind: 'hall', x: 0, z: 2.0, hx: 4.5, hz: 2.8, floorY: 1.0, ceiling: 4.625 },
         { roomId: 'f0_beast_barn', floorId: 0, kind: 'storage', x: 0, z: -3.0, hx: 5.0, hz: 2.0, floorY: 1.0, ceiling: 4.625 },

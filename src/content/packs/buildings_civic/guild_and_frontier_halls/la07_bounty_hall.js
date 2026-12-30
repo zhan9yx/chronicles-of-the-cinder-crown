@@ -1301,13 +1301,13 @@ const _S2W6_FLOORS = Object.freeze([0, 1]);
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [12.5625, 10.4375, 10.8125], options: ['plan_primary', 'plan_alt'] },
-    { id: 'finish_trim', kind: 'wall', at: [-2.6733, 0, 0], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'finish_trim', kind: 'wall', at: [-2.6733, 0.5, 0], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
   ],
   variants: [
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'guild',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_common_room', floorId: 0, kind: 'hall', x: -2.2914, z: 0, hx: 2.4824, hz: 4.1088, floorY: 0.5, ceiling: 4.125 },
         { roomId: 'f0_clerk_counter', floorId: 0, kind: 'counter', x: 2.5224, z: 0, hx: 2.2514, hz: 4.1088, floorY: 0.5, ceiling: 4.125 },
@@ -1324,7 +1324,7 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'guild',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_common_room', floorId: 0, kind: 'hall', x: -2.6733, z: 0, hx: 2.1005, hz: 4.1088, floorY: 0.5, ceiling: 4.125 },
         { roomId: 'f0_clerk_counter', floorId: 0, kind: 'counter', x: 2.1404, z: 0, hx: 2.6334, hz: 4.1088, floorY: 0.5, ceiling: 4.125 },

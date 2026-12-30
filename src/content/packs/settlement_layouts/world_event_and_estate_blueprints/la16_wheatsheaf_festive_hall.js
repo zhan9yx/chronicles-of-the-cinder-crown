@@ -1143,7 +1143,7 @@ function _buildRoomKitBase(idArg = entryId, ctxArg = {}) {
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [11.3125, 11.0625, 10.375], options: ['plan_primary', 'plan_alt'] },
-    { id: 'stair_1f_to_2f', kind: 'stair', at: [2.25, 0, 0], yaw: 0, sizeM: [1.0, 3.25, 4.875], options: ['oak_banquet_stair'] },
+    { id: 'stair_1f_to_2f', kind: 'stair', at: [2.25, 0, 0], yaw: 0, sizeM: [4.0, 3.25, 1.25], options: ['oak_banquet_stair'] },
     { id: 'finish_trim', kind: 'wall', at: [0, 0, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_oak', 'trim_terracotta'] },
   ],
   variants: [

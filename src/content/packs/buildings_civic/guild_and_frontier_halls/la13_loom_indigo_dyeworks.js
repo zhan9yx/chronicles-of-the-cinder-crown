@@ -496,7 +496,7 @@ export const roomKit = {
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'workshop',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_dye_hall', floorId: 0, kind: 'hall', x: -2.0, z: 0, hx: 2.1, hz: 3.9, floorY: 0, ceiling: 3.375 },
         { roomId: 'f0_cloth_vault', floorId: 0, kind: 'storage', x: 2.2, z: 0, hx: 1.9, hz: 3.9, floorY: 0, ceiling: 3.375 },
@@ -520,7 +520,7 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'workshop',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_dye_hall', floorId: 0, kind: 'hall', x: -2.3, z: 0, hx: 1.8, hz: 3.9, floorY: 0, ceiling: 3.375 },
         { roomId: 'f0_cloth_vault', floorId: 0, kind: 'storage', x: 1.9, z: 0, hx: 2.2, hz: 3.9, floorY: 0, ceiling: 3.375 },

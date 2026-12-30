@@ -459,14 +459,14 @@ export const moduleMeta = Object.freeze({
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [10.6875, 9.875, 9.0625], options: ['plan_primary', 'plan_alt'] },
-    { id: 'stair_f1_to_f2_east', kind: 'stair', at: [3.4375, 0.75, -0.75], yaw: 0, sizeM: [1.0, 2.875, 3.125], options: ['stair_bamboo_oak'] },
+    { id: 'stair_f1_to_f2_east', kind: 'stair', at: [3.25, 0.75, -0.75], yaw: 0, sizeM: [1.0, 2.875, 4.0], options: ['stair_bamboo_oak'] },
     { id: 'finish_trim', kind: 'wall', at: [0, 0.75, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
   ],
   variants: [
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'commercial',
+      use: 'residential',
       rooms: [
         { roomId: 'ground_apothecary_shop', floorId: 0, kind: 'hall', x: 0, z: -0.7813, hx: 3.9375, hz: 2.4375, floorY: 0.75, ceiling: 2.6875 },
         { roomId: 'ground_alchemy_wing_lab', floorId: 0, kind: 'workshop', x: -2.0938, z: 2.1563, hx: 1.875, hz: 0.5, floorY: 0.75, ceiling: 2.6875 },
@@ -475,17 +475,21 @@ export const roomKit = {
       ],
       connectors: [
         { id: 'stair_f1_to_f2_east', kind: 'stair', from: 'ground_apothecary_shop', to: 'second_herb_drying_loft' },
+        { id: 'door_shop_alchemy', kind: 'door', from: 'ground_apothecary_shop', to: 'ground_alchemy_wing_lab', points: [[-2.0938, 0.75, 1.4], [-2.0938, 0.75, 1.9]] },
+        { id: 'door_loft_conservatory', kind: 'door', from: 'second_herb_drying_loft', to: 'second_conservatory_alcove', points: [[-2.0938, 3.625, 1.4], [-2.0938, 3.625, 1.9]] },
       ],
       targets: [
         { id: 'apothecary_counter_focus', kind: 'room', at: [1.4, 0.75, -0.4] },
+        { id: 'alchemy_lab_focus', kind: 'room', at: [-2.0938, 0.75, 2.1563] },
         { id: 'drying_loft_focus', kind: 'room', at: [0, 3.625, -0.7813] },
+        { id: 'conservatory_focus', kind: 'room', at: [-2.0938, 3.625, 2.1563] },
       ],
       parts: [{ id: 'finish_trim', roomId: 'ground_apothecary_shop' }],
     },
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'commercial',
+      use: 'residential',
       rooms: [
         { roomId: 'ground_apothecary_shop', floorId: 0, kind: 'hall', x: 0, z: -0.7813, hx: 3.8125, hz: 2.4375, floorY: 0.75, ceiling: 2.6875 },
         { roomId: 'ground_alchemy_wing_lab', floorId: 0, kind: 'workshop', x: -2.0938, z: 2.1563, hx: 1.875, hz: 0.5, floorY: 0.75, ceiling: 2.6875 },
@@ -494,10 +498,14 @@ export const roomKit = {
       ],
       connectors: [
         { id: 'stair_f1_to_f2_east', kind: 'stair', from: 'ground_apothecary_shop', to: 'second_herb_drying_loft' },
+        { id: 'door_shop_alchemy_alt', kind: 'door', from: 'ground_apothecary_shop', to: 'ground_alchemy_wing_lab', points: [[-2.0938, 0.75, 1.4], [-2.0938, 0.75, 1.9]] },
+        { id: 'door_loft_conservatory_alt', kind: 'door', from: 'second_herb_drying_loft', to: 'second_conservatory_alcove', points: [[-2.0938, 3.625, 1.4], [-2.0938, 3.625, 1.9]] },
       ],
       targets: [
         { id: 'apothecary_counter_focus', kind: 'room', at: [1.2, 0.75, -0.4] },
+        { id: 'alchemy_lab_focus', kind: 'room', at: [-2.0938, 0.75, 2.1563] },
         { id: 'drying_loft_focus', kind: 'room', at: [0, 3.625, -0.7813] },
+        { id: 'conservatory_focus', kind: 'room', at: [-2.0938, 3.625, 2.1563] },
       ],
       parts: [{ id: 'finish_trim', roomId: 'ground_apothecary_shop' }],
     },

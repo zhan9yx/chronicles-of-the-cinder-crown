@@ -1632,8 +1632,10 @@ func _make_soft_puff_array_mesh(rx: float, ry: float, rz: float, rings: int = 5,
 			var v10 := Vector3(cos(p0) * cos(t1) * rx, sin(p0) * ry, cos(p0) * sin(t1) * rz)
 			var v01 := Vector3(cos(p1) * cos(t0) * rx, sin(p1) * ry, cos(p1) * sin(t0) * rz)
 			var v11 := Vector3(cos(p1) * cos(t1) * rx, sin(p1) * ry, cos(p1) * sin(t1) * rz)
-			st.add_vertex(v00); st.add_vertex(v10); st.add_vertex(v11)
-			st.add_vertex(v00); st.add_vertex(v11); st.add_vertex(v01)
+			if r > 0:
+				st.add_vertex(v00); st.add_vertex(v10); st.add_vertex(v11)
+			if r < rings - 1:
+				st.add_vertex(v00); st.add_vertex(v11); st.add_vertex(v01)
 	st.generate_normals()
 	return st.commit()
 

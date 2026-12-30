@@ -462,6 +462,7 @@ export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [13.5, 9.5625, 11.5], options: ['primary_plan'] },
     { id: 'finish_trim', kind: 'wall', at: [0, 0.625, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_f0_to_f1', kind: 'stair', at: [2.5, 0.625, -2], yaw: 0, sizeM: [1.0, 3.0, 3.5], options: ['kiln_loft_stair'] },
   ],
   variants: [
     {
@@ -475,14 +476,18 @@ export const roomKit = {
       ],
       connectors: [
         { id: 'workshop_to_vestibule', kind: 'archway', from: 'main_stonehouse_workshop', to: 'kiln_charging_vestibule', points: [[0, 0.625, 0.25], [0, 0.625, 0.75]] },
+        { id: 'stair_f0_to_f1', kind: 'stair', from: 'main_stonehouse_workshop', to: 'upper_timber_charcoal_loft' },
       ],
       targets: [
         { id: 'primary_focus', kind: 'room', at: [0, 0.625, -2] },
+        { id: 'vestibule_focus', kind: 'room', at: [0, 0.625, 1.125] },
+        { id: 'loft_focus', kind: 'room', at: [0, 3.625, -2] },
       ],
       parts: [{ id: 'finish_trim', roomId: 'main_stonehouse_workshop' }],
     },
     { id: 'trim_standard', kind: 'wall', material: 'stone' },
     { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+    { id: 'kiln_loft_stair', kind: 'stair', widthM: 0.875, points: [[0, 0, 1.125], [0, 3.0, -1.125]] },
   ],
 };
 

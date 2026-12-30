@@ -365,9 +365,12 @@ class FastTerrainMeshBuf extends RefCounted:
 		var p101: Vector3 = xform * Vector3(h.x, -h.y, h.z)
 		var p110: Vector3 = xform * Vector3(h.x, h.y, -h.z)
 		var p111: Vector3 = xform * Vector3(h.x, h.y, h.z)
-		var ax_x: Vector3 = xform.basis.x.normalized()
-		var ax_y: Vector3 = xform.basis.y.normalized()
-		var ax_z: Vector3 = xform.basis.z.normalized()
+		var bx: Vector3 = xform.basis.x
+		var by: Vector3 = xform.basis.y
+		var bz: Vector3 = xform.basis.z
+		var ax_x: Vector3 = bx.normalized() if bx.length_squared() > 1e-10 else Vector3.RIGHT
+		var ax_y: Vector3 = by.normalized() if by.length_squared() > 1e-10 else Vector3.UP
+		var ax_z: Vector3 = bz.normalized() if bz.length_squared() > 1e-10 else Vector3.BACK
 		var wall_col: Color = top_col.darkened(0.06)
 		var dark_wall: Color = top_col.darkened(0.11)
 		var east_col: Color = wall_col.darkened(0.05)
@@ -1226,7 +1229,8 @@ func build_true_scale_world(
 		if ww_raw is Dictionary:
 			var ww: Dictionary = (ww_raw as Dictionary).duplicate(true)
 			ww["world_position"] = _vec3_from_array(ww.get("pos", [0.0, 0.0, 0.0]))
-			ww["axis"] = _vec3_from_array(ww.get("axis", [1.0, 0.0, 0.0])).normalized()
+			var ww_axis_raw: Vector3 = _vec3_from_array(ww.get("axis", [1.0, 0.0, 0.0]))
+			ww["axis"] = ww_axis_raw.normalized() if ww_axis_raw.length_squared() > 1e-8 else Vector3.RIGHT
 			_waterwheel_anchors.append(ww)
 
 	# 4. Hydrate L01..L20 Hero Landmarks at 1:1 true scale (in progressive mode, mount spawn-critical & locked skyline landmarks immediately and queue distant outer landmarks)
@@ -2110,7 +2114,8 @@ func update_streaming(camera_pos: Vector3, quality_tier: String, delta: float) -
 			continue
 		var kp_node: Node3D = kp_node_var as Node3D
 		var mode: String = str(kp.get("mode", "oscillate"))
-		var axis: Vector3 = (kp.get("axis", Vector3.UP) as Vector3).normalized()
+		var axis_raw: Vector3 = kp.get("axis", Vector3.UP) as Vector3
+		var axis: Vector3 = axis_raw.normalized() if axis_raw.length_squared() > 1e-8 else Vector3.UP
 		var speed: float = float(kp.get("speed_rad_s", 0.35))
 		var amp: float = float(kp.get("amplitude_rad", 0.14))
 		var phase: float = float(kp.get("phase", 0.0))
@@ -7192,7 +7197,8 @@ func trim_intruding_civil_works_approaches() -> Dictionary:
 		var read_vert := func(vi: int) -> Dictionary:
 			var d: Dictionary = {"pos": xf * pos[vi]}
 			if has_nrm:
-				d["nrm"] = (xf.basis * nrm_a[vi]).normalized()
+				var wn: Vector3 = xf.basis * nrm_a[vi]
+				d["nrm"] = wn.normalized() if wn.length_squared() > 1e-8 else Vector3.UP
 			if has_col:
 				d["col"] = col_a[vi]
 			if has_uv:
@@ -7314,7 +7320,8 @@ func trim_intruding_civil_works_approaches() -> Dictionary:
 					var vd: Dictionary = tri_v[vi_loc] as Dictionary
 					new_pos.append(xf_inv * (vd["pos"] as Vector3))
 					if has_nrm:
-						new_nrm.append((xf_inv.basis * (vd["nrm"] as Vector3)).normalized())
+						var ln: Vector3 = xf_inv.basis * (vd["nrm"] as Vector3)
+						new_nrm.append(ln.normalized() if ln.length_squared() > 1e-8 else Vector3.UP)
 					if has_col:
 						new_col.append(vd["col"] as Color)
 					if has_uv:
@@ -8120,7 +8127,8 @@ func _emit_postroad_culvert_approach_aprons(
 						var v10 := Vector3(ca.x + r2.x * d1, ya + yoffs[bi + 1], ca.y + r2.y * d1)
 						var v11 := Vector3(cb.x + r2.x * d1, yb + yoffs[bi + 1], cb.y + r2.y * d1)
 						var v01 := Vector3(cb.x + r2.x * d0, yb + yoffs[bi], cb.y + r2.y * d0)
-						var nrm: Vector3 = ((v10 - v00).cross(v01 - v00)).normalized()
+						var raw_nrm: Vector3 = (v10 - v00).cross(v01 - v00)
+						var nrm: Vector3 = raw_nrm.normalized() if raw_nrm.length_squared() > 1e-10 else Vector3.UP
 						if nrm.y < 0.0:
 							nrm = -nrm
 						StreetReliefBuilder.push_quad(
@@ -8189,7 +8197,8 @@ func _emit_postroad_turnout_throat(
 			var v10: Vector3 = r0[ui + 1] as Vector3
 			var v11: Vector3 = r1[ui + 1] as Vector3
 			var v01: Vector3 = r1[ui] as Vector3
-			var nrm: Vector3 = ((v10 - v00).cross(v01 - v00)).normalized()
+			var raw_nrm: Vector3 = (v10 - v00).cross(v01 - v00)
+			var nrm: Vector3 = raw_nrm.normalized() if raw_nrm.length_squared() > 1e-10 else Vector3.UP
 			if nrm.y < 0.0:
 				nrm = -nrm
 			StreetReliefBuilder.push_quad(

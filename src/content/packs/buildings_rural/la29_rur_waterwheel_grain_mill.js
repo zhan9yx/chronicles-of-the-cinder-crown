@@ -581,7 +581,7 @@ export const roomKit = {
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'workshop',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_millstone_hall', floorId: 0, kind: 'hall', x: -1.8, z: 0, hx: 2.0, hz: 2.9, floorY: 0.125, ceiling: 3.0 },
         { roomId: 'f0_miller_hearth', floorId: 0, kind: 'kitchen', x: 2.0, z: 0, hx: 1.8, hz: 2.9, floorY: 0.125, ceiling: 3.0 },
@@ -605,7 +605,7 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'workshop',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_millstone_hall', floorId: 0, kind: 'hall', x: -2.0, z: 0, hx: 1.8, hz: 2.9, floorY: 0.125, ceiling: 3.0 },
         { roomId: 'f0_miller_hearth', floorId: 0, kind: 'kitchen', x: 1.8, z: 0, hx: 2.0, hz: 2.9, floorY: 0.125, ceiling: 3.0 },

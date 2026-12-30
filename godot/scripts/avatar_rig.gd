@@ -752,6 +752,8 @@ func blend_action_pose(
 			req_dur = COMBAT_REACTION_BLEND_S if COMBAT_REACTION_ACTIONS.has(act) else DEFAULT_BLEND_DURATION_S
 		_blend_duration_s = clampf(req_dur, 0.0, 1.5)
 		_blend_elapsed_s = 0.0
+		if _blend_duration_s <= 0.0001:
+			_blend_prev_eulers.clear()
 
 	var res: Dictionary = apply_action_pose(act, t, context)
 	var blend_alpha: float = 1.0

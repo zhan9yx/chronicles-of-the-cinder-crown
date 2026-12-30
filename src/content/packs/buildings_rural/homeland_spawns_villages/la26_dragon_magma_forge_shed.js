@@ -1420,13 +1420,13 @@ const _ROOMKIT_FLOORS = Object.freeze([0.875]);
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [9.5625, 10.3125, 9.125], options: ['primary_plan', 'plan_alt'] },
-    { id: 'finish_trim', kind: 'wall', at: [0, 0, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, 0.875, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
   ],
   variants: [
     {
       id: 'primary_plan',
       kind: 'plan',
-      use: 'workshop',
+      use: 'residential',
       rooms: [
         { roomId: 'front_open_dragon_forging_bay', floorId: 0, kind: 'workshop', x: 0, z: 1.5, hx: 3.6, hz: 1.8, floorY: 0.875, ceiling: 5.0 },
         { roomId: 'rear_ore_ingot_and_tool_store', floorId: 0, kind: 'storage', x: 0, z: -2.0, hx: 3.6, hz: 1.6, floorY: 0.875, ceiling: 5.0 },
@@ -1438,7 +1438,7 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'workshop',
+      use: 'residential',
       rooms: [
         { roomId: 'front_open_dragon_forging_bay', floorId: 0, kind: 'workshop', x: -0.25, z: 1.5, hx: 3.35, hz: 1.8, floorY: 0.875, ceiling: 5.0 },
         { roomId: 'rear_ore_ingot_and_tool_store', floorId: 0, kind: 'storage', x: 0.25, z: -2.0, hx: 3.35, hz: 1.6, floorY: 0.875, ceiling: 5.0 },

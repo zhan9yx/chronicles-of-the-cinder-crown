@@ -67,7 +67,7 @@ pub const REAL_CATALOG_DIORAMA_IDS: &[&str] = &[
     "c8_lnd_vine_hermit_grotto",
     "c9_clu_overturned_gilded_coach",
     "c10_run_abandoned_minecart_track",
-    "c6_lab_broken_bridge_springpad",
+    "c10_dsv_oasis_terracotta_flume",
     "c10_cst_stranded_whalebone_dune",
     "c10_cst_stepped_brine_saltpan",
     "c9_clu_century_fragrant_orchard",
@@ -1192,7 +1192,7 @@ pub fn canonical_biome_diorama_catalog() -> Vec<ScenicBiomeDioramaSpec> {
             hero_asset_id: "c10_run_abandoned_minecart_track".to_string(),
             fallback_asset_id: "c10_run_vine_broken_belfry".to_string(),
             companion_asset_ids: vec![
-                "c6_lab_broken_bridge_springpad".to_string(),
+                "c10_dsv_oasis_terracotta_flume".to_string(),
                 "c8_lnd_basalt_pillar_cluster".to_string(),
                 "c8_lnd_boulder_windbreak_hollow".to_string(),
             ],
@@ -3358,7 +3358,7 @@ mod tests {
             "c8_lnd_lightning_hollow_camphor",
             "c9_clu_century_fragrant_orchard",
             "c10_alp_ridge_lightning_pine",
-            "c6_lab_broken_bridge_springpad",
+            "c10_dsv_oasis_terracotta_flume",
         ];
         for hero in required_heroes {
             assert!(

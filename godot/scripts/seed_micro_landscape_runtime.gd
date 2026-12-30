@@ -43,7 +43,7 @@ const BOOT_ARCHETYPE_CATALOG_UPGRADES: Dictionary = {
 	"waterfall_plunge_gorge::plunge_basin_masonry": "c8_lnd_rotted_dam_waterwheel",
 	"waterfall_plunge_gorge::catchment_trough": "c8_lnd_boulder_windbreak_hollow",
 	"ancient_aqueduct_ruin_crossing::hero_ruin_pier": "c10_run_ancient_aqueduct_pier",
-	"ancient_aqueduct_ruin_crossing::cistern_trough": "c6_lab_broken_bridge_springpad",
+	"ancient_aqueduct_ruin_crossing::cistern_trough": "c10_dsv_oasis_terracotta_flume",
 	"ancient_aqueduct_ruin_crossing::relic_prop": "c10_run_half_sunken_stone_gate",
 	"wayside_shrine_grove::shrine_sanctuary": "c8_lnd_vine_hermit_grotto",
 	"wayside_shrine_grove::offering_table": "c10_run_mossy_sacred_altar",
@@ -148,7 +148,7 @@ const REGIONAL_SCENIC_DIORAMA_TEMPLATES: Dictionary = {
 		"coastal_only": false,
 		"hero": {"asset_id": "c10_run_abandoned_minecart_track", "fallback_id": "c10_run_vine_broken_belfry", "scale": 1.26, "embed_m": 0.08},
 		"companions": [
-			{"id": "broken_bridge", "asset_id": "c6_lab_broken_bridge_springpad", "offset": Vector2(6.4, -1.6), "yaw": 0.24, "scale": 0.98, "embed_m": 0.08, "half_w": 2.4},
+			{"id": "terracotta_flume", "asset_id": "c10_dsv_oasis_terracotta_flume", "offset": Vector2(6.4, -1.6), "yaw": 0.24, "scale": 1.55, "embed_m": 0.08, "half_w": 2.0},
 			{"id": "severed_satchel", "asset_id": "c9_clu_severed_bridge_satchel", "offset": Vector2(-6.2, -2.4), "yaw": 0.62, "scale": 0.94, "embed_m": 0.09, "half_w": 2.2},
 			{"id": "trail_cairn", "asset_id": "c10_run_traveler_prayer_cairn", "offset": Vector2(-3.8, 3.2), "yaw": 0.42, "scale": 1.20, "embed_m": 0.07, "half_w": 0.9},
 			{"id": "miner_chest", "asset_id": "c9_clu_triple_locked_iron_chest", "offset": Vector2(3.2, 2.8), "yaw": -0.78, "scale": 1.25, "embed_m": 0.06, "half_w": 0.7},
@@ -341,6 +341,12 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_alp_heavy_snow_tower_fir",
 		"c10_alp_snowcap_ironthorn_cypress",
 		"c10_bir_waterside_weeping_willow",
+	],
+	"landmark_tree_coastal": [
+		"c10_cst_windbent_coastal_palm",
+		"c10_alp_cliff_welcome_pine",
+		"eco_can_coastal_sea_buckthorn_windbent",
+		"eco_can_scots_pine_windswept_crown",
 	],
 	"sacred_tree": [
 		"c10_bir_tiered_canopy_ancient_oak",
@@ -1684,19 +1690,27 @@ func _bake_collected_meshes_to_array_mesh(items: Array[Dictionary]) -> Dictionar
 	return {"mesh": am, "vertex_count": out_pos.size()}
 
 
-func _try_load_catalog_pool_mesh(pool_key: String) -> Dictionary:
+func _try_load_catalog_pool_mesh(
+	pool_key: String,
+	biome_sn: StringName = &"whispering_forest",
+	zone_sn_override: StringName = &"",
+	elevation_m: float = NAN
+) -> Dictionary:
 	var raw_pool: Array = CATALOG_SCATTER_POOLS.get(pool_key, []) as Array
-	var zone_sn: StringName = &"silverwood_shrine" if pool_key == "sacred_tree_shrine" else &"evergreen_temperate"
-	var lyr_sn: StringName = &"landmark_tree" if pool_key in ["landmark_tree", "sacred_tree", "sacred_tree_shrine"] else &"groundcover"
-	var pool: Array = FloraPolicy.filter_palette(raw_pool, &"whispering_forest", zone_sn, lyr_sn) if not raw_pool.is_empty() else []
+	var zone_sn: StringName = zone_sn_override
+	if zone_sn == &"":
+		zone_sn = &"silverwood_shrine" if pool_key == "sacred_tree_shrine" else (&"coastal_saltmarsh_harbor" if pool_key == "landmark_tree_coastal" else &"evergreen_temperate")
+	var lyr_sn: StringName = &"landmark_tree" if pool_key in ["landmark_tree", "landmark_tree_coastal", "sacred_tree", "sacred_tree_shrine"] else &"groundcover"
+	var pool: Array = FloraPolicy.filter_palette(raw_pool, biome_sn, zone_sn, lyr_sn, elevation_m) if not raw_pool.is_empty() else []
 	for id_v: Variant in pool:
 		var cid: String = str(id_v)
-		if not FloraPolicy.admit(StringName(cid), &"whispering_forest", zone_sn, lyr_sn):
+		if not FloraPolicy.admit(StringName(cid), biome_sn, zone_sn, lyr_sn, elevation_m):
 			continue
 		var glb_path: String = _resolve_catalog_glb_path(cid)
 		if glb_path.is_empty():
 			continue
-		var res: Dictionary = extract_catalog_lod0_mesh(glb_path, pool_key in SCATTER_BATCH_KINDS)
+		var is_batch: bool = (pool_key in SCATTER_BATCH_KINDS) or (pool_key == "landmark_tree_coastal")
+		var res: Dictionary = extract_catalog_lod0_mesh(glb_path, is_batch)
 		if bool(res.get("ok", false)):
 			if res.has("lower_lods"):
 				_scatter_catalog_lods[pool_key] = res["lower_lods"]
@@ -1851,6 +1865,15 @@ func _ensure_shared_resources() -> void:
 			_scatter_meshes["landmark_tree"] = _build_sculpted_landmark_tree_canopy_mesh()
 			_scatter_materials["landmark_tree"] = _shared_foliage_mat
 			_catalog_uses_direct_mesh["landmark_tree"] = false
+
+		var cat_coastal_tree: Dictionary = _try_load_catalog_pool_mesh("landmark_tree_coastal", &"coastal_bay", &"coastal_saltmarsh_harbor", 2.0)
+		if bool(cat_coastal_tree.get("ok", false)):
+			_scatter_meshes["landmark_tree_coastal"] = cat_coastal_tree["mesh"] as Mesh
+			_scatter_materials["landmark_tree_coastal"] = cat_coastal_tree["material"] as Material if cat_coastal_tree.get("material", null) != null else _shared_foliage_mat
+			_catalog_loaded_ids["landmark_tree_coastal"] = str(cat_coastal_tree["entry_id"])
+			_catalog_uses_direct_mesh["landmark_tree_coastal"] = true
+		else:
+			_catalog_uses_direct_mesh["landmark_tree_coastal"] = false
 
 		var cat_sacred: Dictionary = _try_load_catalog_pool_mesh("sacred_tree")
 		if bool(cat_sacred.get("ok", false)):
@@ -2087,11 +2110,13 @@ func _hydrate_biome_scatter(
 		var yaw: float = float(item.get("yaw", 0.0))
 		var sc: float = clampf(float(item.get("scale", 1.0)), 0.25, 2.5)
 		var tint: Color = item.get("tint", Color(0.6, 0.6, 0.55, 1.0)) as Color
+		var biome_s: String = str(item.get("biome", "wildflower_meadow"))
+		var pzone: StringName = FloraPolicy.zone_at(Vector2(wpos.x, wpos.z), {"biome": biome_s, "elevation_m": wpos.y})
+		var is_coastal_pt: bool = FloraPolicy.is_coastal_biome_or_zone(StringName(biome_s), pzone) \
+			or (is_finite(wpos.y) and wpos.y < FloraPolicy.COASTAL_INTERTIDAL_ELEVATION_M)
 		if not asset_id.is_empty():
-			var biome_s: String = str(item.get("biome", "wildflower_meadow"))
-			var pzone: StringName = FloraPolicy.zone_at(Vector2(wpos.x, wpos.z), {"biome": biome_s, "elevation_m": wpos.y})
-			if not FloraPolicy.admit(StringName(asset_id), StringName(biome_s), pzone, &"landmark_tree"):
-				asset_id = FloraPolicy.resolve_admitted_species(StringName(asset_id), StringName(biome_s), pzone, &"landmark_tree")
+			if not FloraPolicy.admit(StringName(asset_id), StringName(biome_s), pzone, &"landmark_tree", wpos.y):
+				asset_id = FloraPolicy.resolve_admitted_species(StringName(asset_id), StringName(biome_s), pzone, &"landmark_tree", wpos.y)
 				item["asset_id"] = asset_id
 
 		if has_real_glb and not asset_id.is_empty():
@@ -2111,25 +2136,29 @@ func _hydrate_biome_scatter(
 				prop.set_meta("scatter_item_id", sid)
 				_scatter_props.append({"node": prop, "groups": hres.get("lod_nodes", {}), "lod": -1})
 		elif kind in SCATTER_BATCH_KINDS:
+			var batch_key: String = kind
+			if kind == "landmark_tree" and is_coastal_pt and _scatter_meshes.has("landmark_tree_coastal"):
+				batch_key = "landmark_tree_coastal"
 			var xf: Transform3D = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc)), wpos)
 			var cell := Vector2i(floori(wpos.x / SCATTER_BATCH_SIZE_M), floori(wpos.z / SCATTER_BATCH_SIZE_M))
 			if not cells.has(cell):
 				cells[cell] = {}
 			var kinds: Dictionary = cells[cell]
-			if not kinds.has(kind):
-				kinds[kind] = []
-			(kinds[kind] as Array).append({"id": sid, "xform": xf, "color": tint})
+			if not kinds.has(batch_key):
+				kinds[batch_key] = []
+			(kinds[batch_key] as Array).append({"id": sid, "xform": xf, "color": tint, "kind": kind})
 			item["hydrated_from"] = "sculpted_multimesh"
 		_scatter_items.append(item)
 
 	for cell: Vector2i in cells:
 		var kinds: Dictionary = cells[cell]
-		for kind: String in kinds:
-			var entries: Array = kinds[kind]
-			_create_scatter_batch(kind, kind, cell, entries)
+		for mesh_key: String in kinds:
+			var entries: Array = kinds[mesh_key]
+			var logic_kind: String = "landmark_tree" if mesh_key == "landmark_tree_coastal" else mesh_key
+			_create_scatter_batch(mesh_key, logic_kind, cell, entries)
 			# The procedural fallback has a separate trunk and canopy with the same placements.
-			if kind == "landmark_tree" and _scatter_meshes.has("landmark_tree_trunk"):
-				_create_scatter_batch("landmark_tree_trunk", kind, cell, entries)
+			if mesh_key == "landmark_tree" and _scatter_meshes.has("landmark_tree_trunk"):
+				_create_scatter_batch("landmark_tree_trunk", logic_kind, cell, entries)
 			_scatter_multimesh_count += entries.size()
 
 
@@ -2170,8 +2199,6 @@ func populate_road_verge_ecology(
 		var eid: String = str(rec.get("entry_id", ""))
 		var lyr_sn: StringName = rec.get("layer", &"understory") as StringName
 		var pzone: StringName = rec.get("zone", &"evergreen_temperate") as StringName
-		if not FloraPolicy.admit(StringName(eid), biome, pzone, lyr_sn):
-			continue
 		var pt2: Vector2 = rec["point"] as Vector2
 		var gy: float = 0.0
 		if ground_sampler.is_valid():
@@ -2183,11 +2210,17 @@ func populate_road_verge_ecology(
 				gy = float(sd.get("height_m", sd.get("y", 0.0)))
 			elif sample_v is float or sample_v is int:
 				gy = float(sample_v)
+		if not FloraPolicy.admit(StringName(eid), biome, pzone, lyr_sn, gy):
+			eid = FloraPolicy.resolve_admitted_species(StringName(eid), biome, pzone, lyr_sn, gy)
+			if not FloraPolicy.admit(StringName(eid), biome, pzone, lyr_sn, gy):
+				continue
 		var yaw: float = float(rec.get("yaw", 0.0))
 		var sc: float = float(rec.get("scale", 1.0))
 		var embed: float = 0.22 if lyr_sn == &"canopy" else (0.12 if lyr_sn == &"understory" else 0.05)
 		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc), Vector3(pt2.x, gy - embed, pt2.y))
-		var pool_key: String = "landmark_tree" if lyr_sn == &"canopy" else ("boulder_cluster" if eid.contains("boulder") else "wildflower_patch")
+		var is_coastal_verge: bool = FloraPolicy.is_coastal_biome_or_zone(biome, pzone) \
+			or (is_finite(gy) and gy < FloraPolicy.COASTAL_INTERTIDAL_ELEVATION_M)
+		var pool_key: String = ("landmark_tree_coastal" if (is_coastal_verge and _scatter_meshes.has("landmark_tree_coastal")) else "landmark_tree") if lyr_sn == &"canopy" else ("boulder_cluster" if eid.contains("boulder") else "wildflower_patch")
 		var bucket_key: String = "%s::%s" % [pool_key, eid]
 		if not grouped.has(bucket_key):
 			grouped[bucket_key] = {"pool_key": pool_key, "entry_id": eid, "layer": String(lyr_sn), "xforms": []}
@@ -2228,7 +2261,7 @@ func populate_road_verge_ecology(
 		mmi.set_meta("entry_id", eid)
 		mmi.set_meta("verge_layer", str(bucket["layer"]))
 		mmi.set_meta("instance_transforms", xforms)
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if pool_key == "landmark_tree" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if pool_key in ["landmark_tree", "landmark_tree_coastal"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_verge_root.add_child(mmi)
 		batch_count += 1
 
@@ -5245,6 +5278,13 @@ func _hydrate_regional_diorama(
 		var cg_probe: Dictionary = _sample_live_ground_at(cw_probe.x, cw_probe.z, world_pos.y)
 		if bool(cg_probe.get("is_underwater", false)):
 			continue
+		var cg_y: float = float(cg_probe.get("height_m", world_pos.y))
+		if FloraPolicy.is_coastal_excluded_intertidal_tree(StringName(comp_asset)):
+			var comp_zone: StringName = FloraPolicy.zone_at(Vector2(cw_probe.x, cw_probe.z), {"biome": biome_id, "elevation_m": cg_y})
+			if not FloraPolicy.admit(StringName(comp_asset), StringName(biome_id), comp_zone, &"canopy", cg_y):
+				comp_asset = _resolve_preferred_diorama_asset("c10_alp_cliff_welcome_pine", "c10_cst_windbent_coastal_palm")
+				if comp_asset.is_empty():
+					continue
 		var comp_g: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, off, chalf_w, cembed, cyaw, plinth_pads, true)
 		var comp_xf := Transform3D(Basis(Vector3.UP, cyaw), Vector3(off.x, float(comp_g["local_y"]), off.y))
 		var cres: Dictionary = _live_hydrator.call("hydrate_asset", comp_asset, dio_node, comp_xf, {

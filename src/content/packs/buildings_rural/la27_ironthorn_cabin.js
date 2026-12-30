@@ -474,7 +474,7 @@ export const roomKit = Object.freeze({
     Object.freeze({
       id: 'finish_trim',
       kind: 'wall',
-      at: Object.freeze([0, 0, 0]),
+      at: Object.freeze([0, 0.875, 0]),
       yaw: 0,
       sizeM: Object.freeze([2, 2, 0.25]),
       options: Object.freeze(['trim_standard', 'trim_weathered']),

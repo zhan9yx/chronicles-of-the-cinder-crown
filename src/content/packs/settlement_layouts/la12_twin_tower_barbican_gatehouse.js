@@ -1156,7 +1156,7 @@ export const roomKit = {
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'landmark',
+      use: 'residential',
       rooms: [
         { roomId: 'barbican_carriageway_passage', floorId: 0, kind: 'hall', x: 0, z: 0, hx: 1.75, hz: 2.625, floorY: 0, ceiling: 3.875 },
         { roomId: 'west_bastion_guardroom', floorId: 0, kind: 'gallery', x: -4.625, z: 0, hx: 1.625, hz: 1.625, floorY: 0, ceiling: 4.125 },
@@ -1182,7 +1182,7 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'landmark',
+      use: 'residential',
       rooms: [
         { roomId: 'barbican_carriageway_passage', floorId: 0, kind: 'hall', x: 0, z: 0, hx: 1.75, hz: 2.625, floorY: 0, ceiling: 3.875 },
         { roomId: 'west_bastion_guardroom', floorId: 0, kind: 'gallery', x: 4.625, z: 0, hx: 1.625, hz: 1.625, floorY: 0, ceiling: 4.125 },

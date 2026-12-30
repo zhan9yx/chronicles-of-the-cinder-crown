@@ -1188,7 +1188,7 @@ export const roomKit = {
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'landmark',
+      use: 'residential',
       rooms: [
         { roomId: 'hexagonal_wayfarer_pavilion_podium', floorId: 0, kind: 'pavilion', x: 0, z: 0, hx: 2.25, hz: 2.5, floorY: 0, ceiling: 4.5 },
         { roomId: 'east_highway_milestone_court', floorId: 0, kind: 'court', x: 3.35, z: 0, hx: 1.1, hz: 2.5, floorY: 0, ceiling: 4.5 },
@@ -1211,7 +1211,7 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'landmark',
+      use: 'residential',
       rooms: [
         { roomId: 'hexagonal_wayfarer_pavilion_podium', floorId: 0, kind: 'pavilion', x: 0, z: 0, hx: 2.25, hz: 2.5, floorY: 0, ceiling: 4.5 },
         { roomId: 'east_highway_milestone_court', floorId: 0, kind: 'court', x: -3.35, z: 0, hx: 1.1, hz: 2.5, floorY: 0, ceiling: 4.5 },

@@ -468,6 +468,17 @@ void alpha1_eval_stochastic_biome_breakup(
 			vec3 tundra_sedge = srgb_to_linear(vec3(0.43, 0.46, 0.36)) * mix(0.88, 1.12, meso_patch);
 			meadow_broken = mix(meadow_broken, tundra_sedge, tundra_elev * 0.56);
 		}
+		// Smoothly mute dry upland/rock-margin meadow cells flanking volcanic scoria so integer lith_id transitions
+		// never create abrupt square olive-green patches (zero impact on moist lowland temperate meadows).
+		float rock_edge_w = (sec_kit == SEED_SA_KIT_NATURAL_ROCK || sec_kit == SEED_SA_KIT_NATURAL_SCREE)
+			? clamp(sec_blend * 1.4, 0.0, 1.0)
+			: 0.0;
+		float dry_upland_w = (1.0 - smoothstep(0.28, 0.62, wetness_in)) * tundra_elev;
+		float badlands_mute_w = clamp(max(dry_upland_w * 0.78, rock_edge_w * 0.82 * (1.0 - smoothstep(0.35, 0.72, wetness_in))), 0.0, 0.85);
+		if (badlands_mute_w > 0.01) {
+			vec3 ash_sedge = srgb_to_linear(vec3(0.36, 0.34, 0.28)) * mix(0.86, 1.14, meso_patch);
+			meadow_broken = mix(meadow_broken, ash_sedge, badlands_mute_w);
+		}
 		io_albedo = mix(io_albedo, meadow_broken, m_w * 0.82 * up_w);
 	} else if (is_duff) {
 		vec3 pine_russet = srgb_to_linear(vec3(0.33, 0.23, 0.14)) * mix(0.85, 1.15, meso_patch);
@@ -958,6 +969,12 @@ void alpha1_apply_v1_lush_turf_parity(
 	vec3 moss_pine_duff = vec3(0.095, 0.148, 0.048);
 	vec3 humus_warm = vec3(0.138, 0.114, 0.064);
 	vec3 veg_mul = mix(lush_em, warm_sun, smoothstep(0.28, 0.78, patch_m));
+	float tundra_elev = smoothstep(alpine_snowline_m - 58.0, alpine_snowline_m - 12.0, wpos.y);
+	float rock_edge_w = (sec_kit == SEED_SA_KIT_NATURAL_ROCK || sec_kit == SEED_SA_KIT_NATURAL_SCREE)
+		? clamp(sec_blend * 1.3, 0.0, 1.0)
+		: 0.0;
+	float dry_hi_desat = clamp(max(tundra_elev * 0.75, rock_edge_w * 0.80) * (1.0 - smoothstep(0.32, 0.68, wetness_in)), 0.0, 0.85);
+	veg_mul = mix(veg_mul, vec3(0.92, 0.90, 0.84), dry_hi_desat);
 	vec3 base_veg = io_albedo * veg_mul;
 	if (pri_kit == SEED_SA_KIT_NATURAL_FOREST_DUFF) {
 		vec3 duff_col = mix(humus_warm, moss_pine_duff, smoothstep(0.20, 0.72, patch_m));

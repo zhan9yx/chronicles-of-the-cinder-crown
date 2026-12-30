@@ -2123,6 +2123,13 @@ inline void alpha1ApplyStochasticGroundCraftCpu(
             V tundra_sedge = srgbToLinearV({0.43f, 0.46f, 0.36f}) * mixF(0.88f, 1.12f, meso_patch);
             meadow_broken = mixV(meadow_broken, tundra_sedge, tundra_elev * 0.56f);
         }
+        float rock_edge_w = (sec_layer == 2 || sec_layer == 3) ? sat(sec_blend * 1.4f) : 0.0f;
+        float dry_upland_w = (1.0f - smoothstepF(0.28f, 0.62f, terrain_wetness)) * tundra_elev;
+        float badlands_mute_w = clamp(max(dry_upland_w * 0.78f, rock_edge_w * 0.82f * (1.0f - smoothstepF(0.35f, 0.72f, terrain_wetness))), 0.0f, 0.85f);
+        if (badlands_mute_w > 0.01f) {
+            V ash_sedge = srgbToLinearV({0.36f, 0.34f, 0.28f}) * mixF(0.86f, 1.14f, meso_patch);
+            meadow_broken = mixV(meadow_broken, ash_sedge, badlands_mute_w);
+        }
         io_albedo = mixV(io_albedo, meadow_broken, m_w * 0.82f * up_w);
     } else if (is_duff) {
         V pine_russet = srgbToLinearV({0.33f, 0.23f, 0.14f}) * mixF(0.85f, 1.15f, meso_patch);
@@ -4898,6 +4905,10 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                         V moss_pine_duff{0.095f, 0.148f, 0.048f};
                         V humus_warm{0.138f, 0.114f, 0.064f};
                         V veg_mul = mixV(lush_em, warm_sun, smoothstepF(0.28f, 0.78f, patch_m));
+                        float v1_tundra_elev = smoothstepF(120.0f, 166.0f, world_pos.y);
+                        float v1_rock_edge_w = (sec_k == 2 || sec_k == 3) ? sat(blend_w * 1.3f) : 0.0f;
+                        float v1_dry_hi_desat = clamp(max(v1_tundra_elev * 0.75f, v1_rock_edge_w * 0.80f) * (1.0f - smoothstepF(0.32f, 0.68f, sat(c0.y))), 0.0f, 0.85f);
+                        veg_mul = mixV(veg_mul, V{0.92f, 0.90f, 0.84f}, v1_dry_hi_desat);
                         V base_veg = surf.albedo * veg_mul;
                         if (pri_k == 4) {
                             V duff_col = mixV(humus_warm, moss_pine_duff, smoothstepF(0.20f, 0.72f, patch_m));

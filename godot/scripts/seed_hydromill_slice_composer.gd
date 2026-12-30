@@ -1664,7 +1664,7 @@ func _append_tapered_limb(st: SurfaceTool, p0: Vector3, p1: Vector3, r0: float, 
 		var a1: float = float((i + 1) % sides) * (TAU / float(sides))
 		var d0: Vector3 = u_ax * cos(a0) + v_ax * sin(a0)
 		var d1: Vector3 = u_ax * cos(a1) + v_ax * sin(a1)
-		_emit_quad(st, p0 + d0 * r0, p1 + d0 * r1, p1 + d1 * r1, p0 + d1 * r0, col, Vector2.ZERO)
+		_emit_quad(st, p0 + d0 * r0, p0 + d1 * r0, p1 + d1 * r1, p1 + d0 * r1, col, Vector2.ZERO)
 
 
 func _append_voxel_foliage_cluster(st: SurfaceTool, center: Vector3, rad_xz: float, rad_y: float, col: Color) -> void:

@@ -1433,7 +1433,7 @@ export const roomKit = {
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'commercial',
+      use: 'residential',
       rooms: [
         { roomId: 'ground_bakery_sales_hall', floorId: 0, kind: 'shop', x: 0, z: 1.125, hx: 4.125, hz: 1.375, floorY: 0.625, ceiling: 2.9375 },
         { roomId: 'ground_brickoven_bakehouse', floorId: 0, kind: 'workshop', x: 0, z: -1.5938, hx: 4.125, hz: 1.2813, floorY: 0.625, ceiling: 2.9375 },
@@ -1453,7 +1453,7 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'commercial',
+      use: 'residential',
       rooms: [
         { roomId: 'ground_bakery_sales_hall', floorId: 0, kind: 'shop', x: 0, z: -1.125, hx: 4.125, hz: 1.375, floorY: 0.625, ceiling: 2.9375 },
         { roomId: 'ground_brickoven_bakehouse', floorId: 0, kind: 'workshop', x: 0, z: 1.5938, hx: 4.125, hz: 1.2813, floorY: 0.625, ceiling: 2.9375 },

@@ -523,12 +523,13 @@ export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0.5, 0], yaw: 0, sizeM: [10.5, 9.5625, 9.0], options: ['plan_primary', 'plan_alt'] },
     { id: 'finish_trim', kind: 'wall', at: [-2.2344, 0.5, 0], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_f0_to_f1', kind: 'stair', at: [-1.9, 0.5, -0.6], yaw: 0, sizeM: [1.0, 3.625, 3.5], options: ['forge_loft_stair'] },
   ],
   variants: [
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'workshop',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_forge_hall', floorId: 0, kind: 'hall', x: -1.9, z: -0.6, hx: 2.0, hz: 2.6, floorY: 0.5, ceiling: 3.6 },
         { roomId: 'f0_quench_bay', floorId: 0, kind: 'storage', x: 2.1, z: -0.6, hx: 1.8, hz: 2.6, floorY: 0.5, ceiling: 3.6 },
@@ -536,6 +537,7 @@ export const roomKit = {
       ],
       connectors: [
         { id: 'door_plan_primary_f0', kind: 'doorway', from: 'f0_forge_hall', to: 'f0_quench_bay', points: [[-0.85, 0.5, -0.6], [1.15, 0.5, -0.6]] },
+        { id: 'stair_f0_to_f1', kind: 'stair', from: 'f0_forge_hall', to: 'f1_armory_loft' },
       ],
       targets: [
         { id: 'target_f0_forge_hall', kind: 'room', at: [-1.9, 0.5, -0.6] },
@@ -547,7 +549,7 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'workshop',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_forge_hall', floorId: 0, kind: 'hall', x: -2.2, z: -0.6, hx: 1.75, hz: 2.6, floorY: 0.5, ceiling: 3.6 },
         { roomId: 'f0_quench_bay', floorId: 0, kind: 'storage', x: 1.8, z: -0.6, hx: 2.15, hz: 2.6, floorY: 0.5, ceiling: 3.6 },
@@ -555,6 +557,7 @@ export const roomKit = {
       ],
       connectors: [
         { id: 'door_plan_alt_f0', kind: 'doorway', from: 'f0_forge_hall', to: 'f0_quench_bay', points: [[-1.35, 0.5, -0.6], [0.7, 0.5, -0.6]] },
+        { id: 'stair_f0_to_f1', kind: 'stair', from: 'f0_forge_hall', to: 'f1_armory_loft' },
       ],
       targets: [
         { id: 'target_f0_forge_hall', kind: 'room', at: [-2.2, 0.5, -0.6] },
@@ -565,6 +568,7 @@ export const roomKit = {
     },
     { id: 'trim_standard', kind: 'wall', material: 'stone' },
     { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+    { id: 'forge_loft_stair', kind: 'stair', widthM: 0.875, points: [[0, 0, 1.125], [0, 3.625, -1.125]] },
   ],
 };
 

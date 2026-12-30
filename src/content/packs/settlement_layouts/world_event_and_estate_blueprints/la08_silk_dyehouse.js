@@ -1495,15 +1495,15 @@ function _buildRoomKitBase(idArg = entryId, ctxArg = {}) {
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [13.25, 9.1875, 9.0], options: ['plan_primary', 'plan_alt'] },
-    { id: 'finish_trim', kind: 'wall', at: [-2.859, 0, 0], yaw: 0, sizeM: [1.8, 1.8, 0.4], options: ['trim_standard', 'trim_weathered'] },
-    { id: 'stair_plan_primary_f0_f1', kind: 'stair', at: [4.25, 0, 0], yaw: 0, sizeM: [1.0, 3.125, 3.25], options: ['stair_plan_primary_f0_f1_flight'] },
+    { id: 'finish_trim', kind: 'wall', at: [-2.859, 0.625, 0], yaw: 0, sizeM: [1.8, 1.8, 0.4], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_plan_primary_f0_f1', kind: 'stair', at: [4.0, 0.625, 0.4], yaw: 0, sizeM: [1.0, 3.125, 4.25], options: ['stair_plan_primary_f0_f1_flight'] },
   ],
   variants: [
-    { id: 'stair_plan_primary_f0_f1_flight', kind: 'stair', widthM: 1.0, points: [[0, 0.625, 1.4], [0, 3.75, -1.6]] },
+    { id: 'stair_plan_primary_f0_f1_flight', kind: 'stair', widthM: 1.0, points: [[0, 0, 1.5], [0, 3.125, -1.5]] },
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'commercial',
+      use: 'residential',
       rooms: [
         { roomId: 'ground_silk_showroom', floorId: 0, kind: 'hall', x: 0, z: 0.4, hx: 5.2, hz: 2.4, floorY: 0.625, ceiling: 3.0 },
         { roomId: 'rear_dyeyard_arcade', floorId: 0, kind: 'workshop', x: 0, z: -3.2, hx: 5.4, hz: 1.0, floorY: 0.625, ceiling: 2.8 },
@@ -1511,9 +1511,11 @@ export const roomKit = {
       ],
       connectors: [
         { id: 'stair_plan_primary_f0_f1', kind: 'stair', from: 'ground_silk_showroom', to: 'second_dye_loft_gallery' },
+        { id: 'door_showroom_dyeyard', kind: 'door', from: 'ground_silk_showroom', to: 'rear_dyeyard_arcade', points: [[0, 0.625, -1.8], [0, 0.625, -2.5]] },
       ],
       targets: [
         { id: 'target_ground_silk_showroom', kind: 'room', at: [0, 0.625, 0.4] },
+        { id: 'target_rear_dyeyard_arcade', kind: 'room', at: [0, 0.625, -3.2] },
         { id: 'target_second_dye_loft_gallery', kind: 'room', at: [0, 3.75, 0.4] },
       ],
       parts: [{ id: 'finish_trim', roomId: 'ground_silk_showroom' }],
@@ -1521,7 +1523,7 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'commercial',
+      use: 'residential',
       rooms: [
         { roomId: 'ground_silk_showroom', floorId: 0, kind: 'hall', x: -0.25, z: 0.4, hx: 5.0, hz: 2.4, floorY: 0.625, ceiling: 3.0 },
         { roomId: 'rear_dyeyard_arcade', floorId: 0, kind: 'workshop', x: 0, z: -3.2, hx: 5.4, hz: 1.0, floorY: 0.625, ceiling: 2.8 },
@@ -1529,9 +1531,11 @@ export const roomKit = {
       ],
       connectors: [
         { id: 'stair_plan_primary_f0_f1', kind: 'stair', from: 'ground_silk_showroom', to: 'second_dye_loft_gallery' },
+        { id: 'door_showroom_dyeyard_alt', kind: 'door', from: 'ground_silk_showroom', to: 'rear_dyeyard_arcade', points: [[0, 0.625, -1.8], [0, 0.625, -2.5]] },
       ],
       targets: [
         { id: 'target_ground_silk_showroom', kind: 'room', at: [-0.25, 0.625, 0.4] },
+        { id: 'target_rear_dyeyard_arcade', kind: 'room', at: [0, 0.625, -3.2] },
         { id: 'target_second_dye_loft_gallery', kind: 'room', at: [0, 3.75, 0.4] },
       ],
       parts: [{ id: 'finish_trim', roomId: 'ground_silk_showroom' }],

@@ -245,7 +245,7 @@
       "path": "godot/scripts/avatar_rig.gd",
       "domain": "godot_script",
       "symbol": "AvatarRig",
-      "lines": 3018,
+      "lines": 3020,
       "summary": "Ticket 314A: Canonical 20-Bone Humanoid Avatar Rig with Immutable LOD Bone Indices, Protected Pivots (pelvis / shoulder.L / shoulder.R / thigh.L / thigh.R),",
       "keywords": [
         "action",
@@ -2174,7 +2174,7 @@
       "path": "godot/scripts/npc_population/npc_rig_pool.gd",
       "domain": "godot_script",
       "symbol": "npc_rig_pool",
-      "lines": 276,
+      "lines": 284,
       "summary": "Pooled resident rigs for VIS_HERO_7SLOT and VIS_REDUCED_OUTFIT. A rig is an AvatarRig + CharacterAssembler + the race's fitted body, dressed from the",
       "keywords": [
         "acquire",
@@ -3697,7 +3697,7 @@
       "path": "godot/scripts/seed_destruction_fire_runtime.gd",
       "domain": "godot_script",
       "symbol": "SeedDestructionFireRuntime",
-      "lines": 2678,
+      "lines": 2680,
       "summary": "Interactive Destruction, Spreading 3D Fire-Front/Steam, and Wind-Responsive Guild Cloth Banner Runtime (Track B8).",
       "keywords": [
         "ambient",
@@ -4439,7 +4439,7 @@
       "path": "godot/scripts/seed_habitat_renderer.gd",
       "domain": "godot_script",
       "symbol": "SeedHabitatRenderer",
-      "lines": 5792,
+      "lines": 5817,
       "summary": "Batched Multi-Tier Hillside Forest & Ecology Renderer (v0.6.0, WP-060-F). Consumes deterministic v0.5.0/v0.6.0 habitat packets produced by",
       "keywords": [
         "band",
@@ -4987,7 +4987,7 @@
       "path": "godot/scripts/seed_micro_landscape_runtime.gd",
       "domain": "godot_script",
       "symbol": "SeedMicroLandscapeRuntime",
-      "lines": 5467,
+      "lines": 5507,
       "summary": "Procedural Micro-Landscape & Causal Scenic Diorama Runtime (WP-V02-B). Bridges Rust GDExtension `SeedMicroLandscapeNode` (`seed_core::micro_landscape`)",
       "keywords": [
         "bridges",
@@ -5530,7 +5530,7 @@
       "path": "godot/scripts/seed_regional_stream.gd",
       "domain": "godot_script",
       "symbol": "seed_regional_stream",
-      "lines": 11909,
+      "lines": 11905,
       "summary": "Stream the atlas and its planted countryside. Surveyed positions and bearing probes use world coordinates independently of graphics quality.",
       "keywords": [
         "assigned",
@@ -6894,7 +6894,7 @@
       "path": "godot/scripts/seed_world_stream.gd",
       "domain": "godot_script",
       "symbol": "SeedWorldStream",
-      "lines": 8723,
+      "lines": 8732,
       "summary": "True-scale terraced capital world builder and HLOD streamer driven by Constructs:",
       "keywords": [
         "active",
@@ -9753,7 +9753,7 @@
       "path": "godot/shaders/seed_terrain_triplanar_pbr.gdshader",
       "domain": "godot_shader",
       "symbol": "seed_terrain_triplanar_pbr",
-      "lines": 2936,
+      "lines": 2953,
       "summary": "seed_terrain_triplanar_pbr (seed_terrain_triplanar_pbr.gdshader)",
       "keywords": [
         "aerial",

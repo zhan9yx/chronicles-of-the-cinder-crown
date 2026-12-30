@@ -1382,16 +1382,16 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [12.75, 9.5, 9], options: ['plan_primary', 'plan_alt'] },
-    { id: 'finish_trim', kind: 'wall', at: [-2.964, 0, 0], yaw: 0, sizeM: [1.8, 1.8, 0.4], options: ['trim_standard', 'trim_weathered'] },
-    { id: 'stair_plan_primary_f0_f1', kind: 'stair', at: [-2.542, 0, 0], yaw: 0, sizeM: [1.0, 3.875, 3.27], options: ['stair_plan_primary_f0_f1_flight'] },
-    { id: 'stair_plan_alt_f0_f1', kind: 'stair', at: [-2.964, 0, 0], yaw: 0, sizeM: [1.0, 3.875, 3.27], options: ['stair_plan_alt_f0_f1_flight'] },
+    { id: 'finish_trim', kind: 'wall', at: [-2.964, 0.625, 0], yaw: 0, sizeM: [1.8, 1.8, 0.4], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_plan_primary_f0_f1', kind: 'stair', at: [-2.542, 0.625, 0], yaw: 0, sizeM: [1.0, 3.875, 3.5], options: ['stair_plan_primary_f0_f1_flight'] },
+    { id: 'stair_plan_alt_f0_f1', kind: 'stair', at: [-2.964, 0.625, 0], yaw: 0, sizeM: [1.0, 3.875, 3.5], options: ['stair_plan_alt_f0_f1_flight'] },
   ],
   variants: [
-    { id: 'stair_plan_primary_f0_f1_flight', kind: 'stair', widthM: 1.0, points: [[0, 0, -1.14], [0, 3.875, 1.14]] },
+    { id: 'stair_plan_primary_f0_f1_flight', kind: 'stair', widthM: 1.0, points: [[0, 0, -1.14], [0, 3.25, 1.14]] },
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'commercial',
+      use: 'residential',
       rooms: [
         { roomId: 'ground_huntgear_showroom', floorId: 0, kind: 'shop', x: -2.542, z: 0, hx: 2.733, hz: 3.4, floorY: 0.625, ceiling: 3.125 },
         { roomId: 'ground_tannery_workroom', floorId: 0, kind: 'workshop', x: 2.753, z: 0, hx: 2.522, hz: 3.4, floorY: 0.625, ceiling: 3.125 },
@@ -1408,11 +1408,11 @@ export const roomKit = {
       ],
       parts: [{ id: 'finish_trim', roomId: 'ground_huntgear_showroom' }],
     },
-    { id: 'stair_plan_alt_f0_f1_flight', kind: 'stair', widthM: 1.0, points: [[0, 0, -1.14], [0, 3.875, 1.14]] },
+    { id: 'stair_plan_alt_f0_f1_flight', kind: 'stair', widthM: 1.0, points: [[0, 0, -1.14], [0, 3.25, 1.14]] },
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'commercial',
+      use: 'residential',
       rooms: [
         { roomId: 'ground_huntgear_showroom', floorId: 0, kind: 'shop', x: -2.964, z: 0, hx: 2.311, hz: 3.4, floorY: 0.625, ceiling: 3.125 },
         { roomId: 'ground_tannery_workroom', floorId: 0, kind: 'workshop', x: 2.331, z: 0, hx: 2.944, hz: 3.4, floorY: 0.625, ceiling: 3.125 },

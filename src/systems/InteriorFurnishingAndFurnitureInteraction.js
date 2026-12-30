@@ -733,9 +733,89 @@ function buildBufferGeometryFromRaw(raw, scope) {
   return threeVisualGeometry(raw,{scope});
 }
 
+function rawPositionArray(src) {
+  const pos =
+    src?.positions ??
+    src?.attributes?.position ??
+    src?.geometry?.attributes?.position ??
+    src?.geometryData?.positions;
+  return pos?.array ?? pos ?? null;
+}
+
+function applyMockNodeTransform(target, node) {
+  if (!node || typeof node !== 'object') return;
+  if (node.position) {
+    if (Array.isArray(node.position)) {
+      target.position.set(
+        Number(node.position[0]) || 0,
+        Number(node.position[1]) || 0,
+        Number(node.position[2]) || 0
+      );
+    } else if (typeof node.position === 'object') {
+      target.position.set(
+        Number(node.position.x) || 0,
+        Number(node.position.y) || 0,
+        Number(node.position.z) || 0
+      );
+    }
+  }
+  if (node.rotation) {
+    if (Array.isArray(node.rotation)) {
+      target.rotation.set(
+        Number(node.rotation[0]) || 0,
+        Number(node.rotation[1]) || 0,
+        Number(node.rotation[2]) || 0
+      );
+    } else if (typeof node.rotation === 'object') {
+      target.rotation.set(
+        Number(node.rotation.x) || 0,
+        Number(node.rotation.y) || 0,
+        Number(node.rotation.z) || 0
+      );
+    }
+  } else if (node.quaternion) {
+    if (Array.isArray(node.quaternion)) {
+      target.quaternion.set(
+        Number(node.quaternion[0]) || 0,
+        Number(node.quaternion[1]) || 0,
+        Number(node.quaternion[2]) || 0,
+        isFiniteNumber(Number(node.quaternion[3])) ? Number(node.quaternion[3]) : 1
+      );
+    } else if (typeof node.quaternion === 'object') {
+      target.quaternion.set(
+        Number(node.quaternion.x) || 0,
+        Number(node.quaternion.y) || 0,
+        Number(node.quaternion.z) || 0,
+        isFiniteNumber(Number(node.quaternion.w)) ? Number(node.quaternion.w) : 1
+      );
+    }
+  }
+  if (node.scale) {
+    if (Array.isArray(node.scale)) {
+      const sx = Number(node.scale[0]);
+      const sy = Number(node.scale[1]);
+      const sz = Number(node.scale[2]);
+      target.scale.set(
+        isFiniteNumber(sx) ? sx : 1,
+        isFiniteNumber(sy) ? sy : 1,
+        isFiniteNumber(sz) ? sz : 1
+      );
+    } else if (typeof node.scale === 'object') {
+      const sx = Number(node.scale.x);
+      const sy = Number(node.scale.y);
+      const sz = Number(node.scale.z);
+      target.scale.set(
+        isFiniteNumber(sx) ? sx : 1,
+        isFiniteNumber(sy) ? sy : 1,
+        isFiniteNumber(sz) ? sz : 1
+      );
+    }
+  }
+}
+
 /**
  * Converts any Track C `entry.buildVisual()` result (whether a native `THREE.Object3D`,
- * a `GreedyMicroVoxelFurnishingGroup` with `children[].geometry.attributes`, or a
+ * a `GreedyMicroVoxelFurnishingGroup` with `buffers` and/or `children`, or a
  * `geometryData` construct) into an authentic `THREE.Group` tracked inside `scope`.
  */
 export function materializePackVisualToThreeGroup(entry, scope = null, options = {}) {
@@ -763,6 +843,88 @@ export function materializePackVisualToThreeGroup(entry, scope = null, options =
   const obj = rawVis?.object3D || null;
   let meshAdded = false;
 
+  const createMockMesh = (rawGeo, meta, fallbackName, targetParent) => {
+    const geom = buildBufferGeometryFromRaw(rawGeo, scope);
+    if (!geom) return null;
+    const hasColor = Boolean(geom.getAttribute('color'));
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: hasColor,
+      color: hasColor ? 0xffffff : 0x9c7a4c,
+      roughness: isFiniteNumber(meta?.material?.roughness) ? meta.material.roughness : 0.82,
+      metalness: isFiniteNumber(meta?.material?.metalness) ? meta.material.metalness : 0.14,
+      side: THREE.DoubleSide,
+    });
+    if (scope) scope.trackMaterial(mat);
+    const mesh = new THREE.Mesh(geom, mat);
+    mesh.name = meta?.name || rawGeo?.name || fallbackName;
+    mesh.castShadow = meta?.castShadow !== false;
+    mesh.receiveShadow = meta?.receiveShadow !== false;
+    if (scope) scope.retain(mesh, { kind: 'mesh' });
+    targetParent.add(mesh);
+    meshAdded = true;
+    return mesh;
+  };
+
+  const appendNodeContent = (node, targetParent, prefix) => {
+    const seenPos = new Set();
+    const hasBuffers = Array.isArray(node.buffers) && node.buffers.length > 0;
+    if (hasBuffers) {
+      for (let i = 0; i < node.buffers.length; i += 1) {
+        const buf = node.buffers[i];
+        if (!buf) continue;
+        const posRef = rawPositionArray(buf);
+        if (posRef) seenPos.add(posRef);
+        createMockMesh(buf, { name: buf.name }, `${prefix}_part_${i}`, targetParent);
+      }
+    }
+    if (Array.isArray(node.children) && node.children.length > 0) {
+      for (let i = 0; i < node.children.length; i += 1) {
+        const child = node.children[i];
+        if (!child) continue;
+        const childHasBuffers = Array.isArray(child.buffers) && child.buffers.length > 0;
+        const childHasChildren = Array.isArray(child.children) && child.children.length > 0;
+        const childGeo = child.geometry || child.geometryData;
+        const childPosRef = rawPositionArray(childGeo);
+        const isMirrorLeaf = Boolean(hasBuffers && childPosRef && seenPos.has(childPosRef));
+        // Skip mirror leaf meshes whose geometry shares a positions TypedArray already emitted by this node.
+        if (isMirrorLeaf && !childHasBuffers && !childHasChildren) continue;
+
+        const isContainer =
+          childHasBuffers ||
+          childHasChildren ||
+          Boolean(child.isBone) ||
+          Boolean(child.isGroup) ||
+          child.type === 'Group';
+        if (isContainer) {
+          const subGroup = new THREE.Group();
+          subGroup.name = child.name || `${prefix}_group_${i}`;
+          applyMockNodeTransform(subGroup, child);
+          if (child.userData && typeof child.userData === 'object') {
+            subGroup.userData = { ...child.userData };
+          }
+          targetParent.add(subGroup);
+          if (childGeo && !isMirrorLeaf && !childHasBuffers) {
+            createMockMesh(childGeo, { ...child, name: child.name || childGeo.name }, `${prefix}_part_${i}`, subGroup);
+          }
+          appendNodeContent(child, subGroup, `${prefix}_ch_${i}`);
+          if (
+            !subGroup.children.length &&
+            !child.isBone &&
+            !child.isGroup &&
+            child.type !== 'Group'
+          ) {
+            targetParent.remove(subGroup);
+          } else if (scope) {
+            scope.retain(subGroup, { kind: 'mesh' });
+          }
+        } else if (childGeo && !isMirrorLeaf) {
+          const mesh = createMockMesh(childGeo, child, `${prefix}_part_${i}`, targetParent);
+          if (mesh) applyMockNodeTransform(mesh, child);
+        }
+      }
+    }
+  };
+
   if (obj instanceof THREE.Object3D) {
     const copy=cloneVisualNode(obj,scope);
     rootGroup.add(copy);
@@ -771,35 +933,7 @@ export function materializePackVisualToThreeGroup(entry, scope = null, options =
       if (node.material?.isMaterial) node.material.side=THREE.DoubleSide;
     });
   } else if (obj?.buffers?.length || obj?.children?.length) {
-    const parts = obj.buffers?.length ? obj.buffers.map(geometry => ({geometry,name:geometry.name})) : obj.children;
-    for (let i = 0; i < parts.length; i += 1) {
-      const child = parts[i];
-      const geom = buildBufferGeometryFromRaw(child.geometry || child.geometryData, scope);
-      if (!geom) continue;
-      const hasColor = Boolean(geom.getAttribute('color'));
-      const mat = new THREE.MeshStandardMaterial({
-        vertexColors: hasColor,
-        color: hasColor ? 0xffffff : 0x9c7a4c,
-        roughness: isFiniteNumber(child.material?.roughness) ? child.material.roughness : 0.82,
-        metalness: isFiniteNumber(child.material?.metalness) ? child.material.metalness : 0.14,
-        side: THREE.DoubleSide,
-      });
-      if (scope) scope.trackMaterial(mat);
-      const mesh = new THREE.Mesh(geom, mat);
-      mesh.name = child.name || `${entry.id}_part_${i}`;
-      mesh.castShadow = child.castShadow !== false;
-      mesh.receiveShadow = child.receiveShadow !== false;
-      if (child.position) {
-        mesh.position.set(
-          Number(child.position.x) || 0,
-          Number(child.position.y) || 0,
-          Number(child.position.z) || 0
-        );
-      }
-      if (scope) scope.retain(mesh, { kind: 'mesh' });
-      rootGroup.add(mesh);
-      meshAdded = true;
-    }
+    appendNodeContent(obj, rootGroup, entry?.id || 'asset');
   } else if (obj && obj.geometryData) {
     const geom = buildBufferGeometryFromRaw(obj.geometryData, scope);
     if (geom) {

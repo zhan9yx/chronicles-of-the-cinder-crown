@@ -402,15 +402,15 @@ export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [9.3125, 12.875, 9.3125], options: ['plan_primary', 'plan_alt'] },
     { id: 'finish_trim', kind: 'wall', at: [-1.85, 0, 0], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
-    { id: 'stair_plan_primary_f0_f1', kind: 'stair', at: [1.9, 0, -2.5], yaw: 0, sizeM: [0.93, 3.5, 3.27], options: ['stair_plan_primary_f0_f1_flight'] },
-    { id: 'stair_plan_alt_f0_f1', kind: 'stair', at: [1.6, 0, -2.5], yaw: 0, sizeM: [0.93, 3.5, 3.27], options: ['stair_plan_alt_f0_f1_flight'] },
+    { id: 'stair_plan_primary_f0_f1', kind: 'stair', at: [-1.5, 0, 0], yaw: 0, sizeM: [0.93, 3.5, 3.27], options: ['stair_plan_primary_f0_f1_flight'] },
+    { id: 'stair_plan_alt_f0_f1', kind: 'stair', at: [-1.75, 0, 0], yaw: 0, sizeM: [0.93, 3.5, 3.27], options: ['stair_plan_alt_f0_f1_flight'] },
   ],
   variants: [
     { id: 'stair_plan_primary_f0_f1_flight', kind: 'stair', widthM: 0.85, points: [[0, 0, -1.15], [0, 3.5, 1.15]] },
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'watchpost',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_ranger_duty_hall', floorId: 0, kind: 'hall', x: -1.5, z: 0, hx: 1.75, hz: 3.3, floorY: 0, ceiling: 3.35 },
         { roomId: 'f0_fletching_store', floorId: 0, kind: 'storage', x: 1.7, z: 0, hx: 1.55, hz: 3.3, floorY: 0, ceiling: 3.35 },
@@ -431,7 +431,7 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'watchpost',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_ranger_duty_hall', floorId: 0, kind: 'hall', x: -1.75, z: 0, hx: 1.5, hz: 3.3, floorY: 0, ceiling: 3.35 },
         { roomId: 'f0_fletching_store', floorId: 0, kind: 'storage', x: 1.45, z: 0, hx: 1.8, hz: 3.3, floorY: 0, ceiling: 3.35 },

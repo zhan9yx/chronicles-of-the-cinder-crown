@@ -902,16 +902,16 @@ func _run_living_town_v7_npc_shot() -> void:
 	var lane_slots: Array[Dictionary] = [
 		{"dx": 6.5, "dz": -2.2, "yaw": 0.35, "act": "walk"},
 		{"dx": 8.0, "dz": 2.0, "yaw": 2.80, "act": "walk"},
-		{"dx": 10.5, "dz": -0.7, "yaw": -0.80, "act": "talk"},
-		{"dx": 12.0, "dz": -1.4, "yaw": 2.25, "act": "talk"},
+		{"dx": 10.5, "dz": -0.7, "yaw": -0.80, "act": "talk_gesture"},
+		{"dx": 12.0, "dz": -1.4, "yaw": 2.25, "act": "talk_gesture"},
 		{"dx": 13.8, "dz": 2.8, "yaw": 0.12, "act": "walk"},
 		{"dx": 15.6, "dz": -3.0, "yaw": 3.00, "act": "walk"},
 		{"dx": 17.5, "dz": 0.6, "yaw": -1.10, "act": "idle"},
 		{"dx": 19.2, "dz": -1.8, "yaw": 0.45, "act": "walk"},
 		{"dx": 21.6, "dz": 2.3, "yaw": 2.75, "act": "walk"},
 		{"dx": 23.4, "dz": -2.6, "yaw": -0.25, "act": "walk"},
-		{"dx": 25.8, "dz": 1.0, "yaw": 1.55, "act": "talk"},
-		{"dx": 27.2, "dz": 0.3, "yaw": -1.55, "act": "talk"},
+		{"dx": 25.8, "dz": 1.0, "yaw": 1.55, "act": "talk_gesture"},
+		{"dx": 27.2, "dz": 0.3, "yaw": -1.55, "act": "talk_gesture"},
 		{"dx": 29.8, "dz": -2.1, "yaw": 0.18, "act": "walk"},
 		{"dx": 31.6, "dz": 2.4, "yaw": 3.05, "act": "walk"},
 		{"dx": 34.5, "dz": -0.8, "yaw": 0.05, "act": "walk"},
@@ -920,6 +920,7 @@ func _run_living_town_v7_npc_shot() -> void:
 		{"dx": 43.0, "dz": 0.9, "yaw": 3.00, "act": "walk"},
 	]
 
+	var tilted_npcs: Array[String] = []
 	var slot_i: int = 0
 	for lid_v: Variant in live_ids:
 		var lid: String = str(lid_v)
@@ -927,26 +928,42 @@ func _run_living_town_v7_npc_shot() -> void:
 		var hr: Node3D = h.get("root", null) as Node3D
 		if hr == null or not is_instance_valid(hr):
 			continue
+		var rig_n: AvatarRig = h.get("rig", null) as AvatarRig
+		if rig_n != null and is_instance_valid(rig_n):
+			rig_n.rotation = Vector3.ZERO
+			if rig_n.has_method("reset_blend_state"):
+				rig_n.reset_blend_state()
+		var act_use: String = "walk"
 		if slot_i < lane_slots.size():
 			var sl: Dictionary = lane_slots[slot_i]
 			var px: float = cam_x + float(sl["dx"])
 			var pz: float = -376.0 + float(sl["dz"])
+			act_use = str(sl["act"])
 			hr.global_position = Vector3(px, 12.0, pz)
 			hr.rotation = Vector3(0.0, float(sl["yaw"]), 0.0)
-			rig_pool.call("step", lid, 0.28 + float(slot_i) * 0.07, str(sl["act"]), Vector3.ZERO)
+			rig_pool.call("step", lid, 0.28 + float(slot_i) * 0.07, act_use, Vector3.ZERO, "", 0.0, "", 0.0)
 			var res_d: Dictionary = h.get("resident", {}) as Dictionary
 			placed_npcs.append({
 				"id": lid,
 				"race": str(res_d.get("race_id", "")),
 				"pos": [px, 12.0, pz],
-				"action": str(sl["act"]),
+				"action": act_use,
 			})
 		else:
-			# Place any extra pooled rigs further down the open avenue rather than inside flanking buildings
+			# Place any extra pooled rigs further down the open avenue and step with upright poses
+			# so ZERO residual bow_courtesy/dodge/cower_rain/lean_wall poses survive pop.step().
 			var extra_idx: int = slot_i - lane_slots.size()
+			act_use = "walk" if (extra_idx % 3 != 0) else "idle"
 			hr.global_position = Vector3(cam_x + 46.0 + float(extra_idx) * 3.0, 12.0, -376.0 + (-2.0 if (extra_idx % 2 == 0) else 2.0))
 			hr.rotation = Vector3(0.0, 0.0 if (extra_idx % 2 == 0) else PI, 0.0)
+			rig_pool.call("step", lid, 0.30 + float(extra_idx) * 0.09, act_use, Vector3.ZERO, "", 0.0, "", 0.0)
+		if rig_n != null and is_instance_valid(rig_n) and rig_n.skeleton != null:
+			for bn_chk: String in ["pelvis", "spine", "chest"]:
+				var b_up: Vector3 = rig_n.get_bone_world_pose(bn_chk).basis.y.normalized()
+				if b_up.dot(Vector3.UP) < 0.90:
+					tilted_npcs.append("%s:%s:%s:%.2f" % [lid, act_use, bn_chk, b_up.dot(Vector3.UP)])
 		slot_i += 1
+	_check(tilted_npcs.is_empty(), "Shot 06 all placed V7 NPCs remain upright (up.y >= 0.90)", str(tilted_npcs))
 
 	# Allow Skeleton3D + BoneAttachment3D global transforms to update cleanly before snapshot dump
 	await process_frame

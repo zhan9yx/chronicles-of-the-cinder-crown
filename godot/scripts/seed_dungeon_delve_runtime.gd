@@ -3008,15 +3008,15 @@ func _emit_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	st.set_color(col)
 	st.add_vertex(a)
 	st.set_color(col)
-	st.add_vertex(b)
-	st.set_color(col)
 	st.add_vertex(c)
+	st.set_color(col)
+	st.add_vertex(b)
 	st.set_color(col)
 	st.add_vertex(a)
 	st.set_color(col)
-	st.add_vertex(c)
-	st.set_color(col)
 	st.add_vertex(d)
+	st.set_color(col)
+	st.add_vertex(c)
 
 
 func _vec3_from_variant(raw: Variant) -> Vector3:

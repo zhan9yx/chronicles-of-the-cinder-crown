@@ -471,22 +471,22 @@ export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0.5, 0], yaw: 0, sizeM: [14.5, 9.5, 9.0], options: ['plan_primary', 'plan_alt'] },
     { id: 'finish_trim', kind: 'wall', at: [-3.0, 0.5, 0], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
-    { id: 'stair_plan_primary_f0_f1', kind: 'stair', at: [1.1, 0.5, -1.0], yaw: 0, sizeM: [0.99, 3.625, 3.27], options: ['stair_plan_primary_f0_f1_flight'] },
-    { id: 'stair_plan_alt_f0_f1', kind: 'stair', at: [0.8, 0.5, -1.0], yaw: 0, sizeM: [0.99, 3.625, 3.27], options: ['stair_plan_alt_f0_f1_flight'] },
+    { id: 'stair_plan_primary_f0_f1', kind: 'stair', at: [0.1, 0.5, -1.0], yaw: 0, sizeM: [0.99, 3.625, 3.27], options: ['stair_plan_primary_f0_f1_flight'] },
+    { id: 'stair_plan_alt_f0_f1', kind: 'stair', at: [-0.6, 0.5, -1.0], yaw: 0, sizeM: [0.99, 3.625, 3.27], options: ['stair_plan_alt_f0_f1_flight'] },
   ],
   variants: [
     { id: 'stair_plan_primary_f0_f1_flight', kind: 'stair', widthM: 0.95, points: [[0, 0, 1.14], [0, 3.625, -1.14]] },
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'inn',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_common_hall', floorId: 0, kind: 'hall', x: -2.4, z: 0, hx: 3.2, hz: 3.1, floorY: 0.5, ceiling: 3.5 },
         { roomId: 'f0_horse_stables', floorId: 0, kind: 'storage', x: 4.3, z: 0, hx: 2.1, hz: 2.9, floorY: 0.5, ceiling: 3.3 },
         { roomId: 'f1_guest_chambers', floorId: 1, kind: 'bedroom', x: -2.4, z: 0, hx: 3.2, hz: 3.1, floorY: 4.125, ceiling: 2.875 },
       ],
       connectors: [
-        { id: 'door_plan_primary_f0', kind: 'doorway', from: 'f0_common_hall', to: 'f0_horse_stables', points: [[1.6, 0.5, 1.5], [2.6, 0.5, 1.5]] },
+        { id: 'door_plan_primary_f0', kind: 'doorway', from: 'f0_common_hall', to: 'f0_horse_stables', points: [[0.5, 0.5, 1.5], [2.6, 0.5, 1.5]] },
         { id: 'stair_plan_primary_f0_f1', kind: 'stair', from: 'f0_common_hall', to: 'f1_guest_chambers' },
       ],
       targets: [
@@ -500,14 +500,14 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'inn',
+      use: 'residential',
       rooms: [
         { roomId: 'f0_common_hall', floorId: 0, kind: 'hall', x: -2.8, z: 0, hx: 2.8, hz: 3.1, floorY: 0.5, ceiling: 3.5 },
         { roomId: 'f0_horse_stables', floorId: 0, kind: 'storage', x: 3.9, z: 0, hx: 2.5, hz: 2.9, floorY: 0.5, ceiling: 3.3 },
         { roomId: 'f1_guest_chambers', floorId: 1, kind: 'bedroom', x: -2.4, z: 0, hx: 3.2, hz: 3.1, floorY: 4.125, ceiling: 2.875 },
       ],
       connectors: [
-        { id: 'door_plan_alt_f0', kind: 'doorway', from: 'f0_common_hall', to: 'f0_horse_stables', points: [[1.2, 0.5, 1.5], [2.2, 0.5, 1.5]] },
+        { id: 'door_plan_alt_f0', kind: 'doorway', from: 'f0_common_hall', to: 'f0_horse_stables', points: [[-0.2, 0.5, 1.5], [2.2, 0.5, 1.5]] },
         { id: 'stair_plan_alt_f0_f1', kind: 'stair', from: 'f0_common_hall', to: 'f1_guest_chambers' },
       ],
       targets: [

@@ -52,8 +52,12 @@ func acquire(resident: Dictionary, slots: Array) -> Dictionary:
 	handle.npc_id = npc_id
 	handle.resident = resident
 	handle.root.name = "NpcPop_" + npc_id
+	handle.root.rotation = Vector3.ZERO
 	handle.root.show()
 	var rig: AvatarRig = handle.rig
+	rig.rotation = Vector3.ZERO
+	if rig.has_method("reset_blend_state"):
+		rig.reset_blend_state()
 	var height := clampf(float(resident.get("height_permille", 1000)) / 1000.0, 0.9, 1.1)
 	# Uniform scale keeps every proven fit. Non-uniform morphs are unverified.
 	rig.scale = Vector3.ONE * height
@@ -158,6 +162,10 @@ func step(
 	handle.anim_t += safe_dt
 	handle.expr_clock += safe_dt
 	var rig: AvatarRig = handle.rig
+	var hr_node: Node3D = handle.get("root", null) as Node3D
+	if hr_node != null and is_instance_valid(hr_node):
+		hr_node.rotation = Vector3(0.0, hr_node.rotation.y, 0.0)
+	rig.rotation = Vector3.ZERO
 	var pose_ctx: Dictionary = {}
 	if not upper_action.is_empty() and upper_weight > 0.001:
 		pose_ctx["upper_action"] = upper_action

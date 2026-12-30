@@ -1485,55 +1485,148 @@ export class PackWorldHydrator {
       return totalVertices > 0 ? group : null;
     }
 
-    // Layout 2: subMeshes array
+    const rawPosRef = (src) => {
+      const pos = src?.positions ?? src?.attributes?.position ?? src?.geometryData?.positions;
+      return pos?.array ?? pos ?? null;
+    };
+    const applyMockTransform = (target, node) => {
+      if (!node || typeof node !== 'object') return;
+      if (node.position) {
+        if (Array.isArray(node.position)) {
+          target.position.set(Number(node.position[0]) || 0, Number(node.position[1]) || 0, Number(node.position[2]) || 0);
+        } else if (typeof node.position === 'object') {
+          target.position.set(Number(node.position.x || 0), Number(node.position.y || 0), Number(node.position.z || 0));
+        }
+      }
+      if (node.rotation) {
+        if (Array.isArray(node.rotation)) {
+          target.rotation.set(Number(node.rotation[0]) || 0, Number(node.rotation[1]) || 0, Number(node.rotation[2]) || 0);
+        } else if (typeof node.rotation === 'object') {
+          target.rotation.set(Number(node.rotation.x || 0), Number(node.rotation.y || 0), Number(node.rotation.z || 0));
+        }
+      } else if (node.quaternion) {
+        if (Array.isArray(node.quaternion)) {
+          const qw = Number(node.quaternion[3]);
+          target.quaternion.set(
+            Number(node.quaternion[0]) || 0,
+            Number(node.quaternion[1]) || 0,
+            Number(node.quaternion[2]) || 0,
+            Number.isFinite(qw) ? qw : 1
+          );
+        } else if (typeof node.quaternion === 'object') {
+          const qw = Number(node.quaternion.w);
+          target.quaternion.set(
+            Number(node.quaternion.x || 0),
+            Number(node.quaternion.y || 0),
+            Number(node.quaternion.z || 0),
+            Number.isFinite(qw) ? qw : 1
+          );
+        }
+      }
+      if (node.scale) {
+        if (Array.isArray(node.scale)) {
+          const sx = Number(node.scale[0]);
+          const sy = Number(node.scale[1]);
+          const sz = Number(node.scale[2]);
+          target.scale.set(Number.isFinite(sx) ? sx : 1, Number.isFinite(sy) ? sy : 1, Number.isFinite(sz) ? sz : 1);
+        } else if (typeof node.scale === 'object') {
+          const sx = Number(node.scale.x ?? 1);
+          const sy = Number(node.scale.y ?? 1);
+          const sz = Number(node.scale.z ?? 1);
+          target.scale.set(Number.isFinite(sx) ? sx : 1, Number.isFinite(sy) ? sy : 1, Number.isFinite(sz) ? sz : 1);
+        }
+      }
+    };
+
+    const appendSubBuffer = (raw, targetParent, fallbackName) => {
+      const geom = buildBufferGeometryFromRawArrays({
+        positions: raw.positions,
+        normals: raw.normals,
+        colors: raw.colors,
+        uvs: raw.uvs,
+        indices: raw.indices,
+      });
+      if (!geom) return false;
+      geometryScope.track(geom);
+      const hasColors = Boolean(geom.getAttribute('color'));
+      const matKey = isMonumentCenterpiece
+        ? `monument_${raw.materialKey || 'submesh'}`
+        : raw.materialKey || 'submesh_matte';
+      const mesh = this.assetRuntime.surfaceMesh(geom, raw.materialKey, () => this._getOrCreateMaterial(matKey, {
+        vertexColors: hasColors,
+        ...(isMonumentCenterpiece
+          ? {
+              roughness: 0.56,
+              metalness: 0.42,
+              emissiveHex: String(raw.materialKey || '').includes('glow') ? 0xffb347 : 0x2a1a0a,
+              emissiveIntensity: String(raw.materialKey || '').includes('glow') ? 0.95 : 0.32,
+            }
+          : {}),
+      }));
+      mesh.name = raw.name || fallbackName;
+      targetParent.add(mesh);
+      totalVertices += geom.getAttribute('position').count;
+      return true;
+    };
+
+    // Layout 2: subMeshes/buffers array (plus mixed object3D.children kinetic nodes below)
     const subMeshes = visual?.mesh?.subMeshes || visual?.object3D?.mesh?.subMeshes ||
       visual?.object3D?.buffers;
+    const seenRootPos = new Set();
     if (Array.isArray(subMeshes) && subMeshes.length > 0) {
       for (let i = 0; i < subMeshes.length; i += 1) {
         const sm = subMeshes[i];
-        const geom = buildBufferGeometryFromRawArrays({
-          positions: sm.positions,
-          normals: sm.normals,
-          colors: sm.colors,
-          uvs: sm.uvs,
-          indices: sm.indices,
-        });
-        if (!geom) continue;
-        geometryScope.track(geom);
-        const hasColors = Boolean(geom.getAttribute('color'));
-        const matKey = isMonumentCenterpiece
-          ? `monument_${sm.materialKey || 'submesh'}`
-          : sm.materialKey || 'submesh_matte';
-        const mesh = this.assetRuntime.surfaceMesh(geom, sm.materialKey, () => this._getOrCreateMaterial(matKey, {
-          vertexColors: hasColors,
-          ...(isMonumentCenterpiece
-            ? {
-                roughness: 0.56,
-                metalness: 0.42,
-                emissiveHex: String(sm.materialKey || '').includes('glow') ? 0xffb347 : 0x2a1a0a,
-                emissiveIntensity: String(sm.materialKey || '').includes('glow') ? 0.95 : 0.32,
-              }
-            : {}),
-        }));
-        mesh.name = sm.name || `${labelId}_sub_${i}`;
-        group.add(mesh);
-        totalVertices += geom.getAttribute('position').count;
-      }
-      if (totalVertices > 0) {
-        this._groundNormalizeTemplateGroup(group);
-        group.userData.vertexCount = totalVertices;
-        return group;
+        if (!sm) continue;
+        const posRef = rawPosRef(sm);
+        if (posRef) seenRootPos.add(posRef);
+        appendSubBuffer(sm, group, `${labelId}_sub_${i}`);
       }
     }
 
-    // Layout 3: object3D.children mock-mesh hierarchy
-    const appendMockChildren = (childrenArr, targetParent) => {
+    // Layout 3: object3D.children mock-mesh and mixed kinetic-group hierarchy
+    const appendMockChildren = (childrenArr, targetParent, parentSeenPos = null) => {
       if (!Array.isArray(childrenArr)) return;
       for (let i = 0; i < childrenArr.length; i += 1) {
         const ch = childrenArr[i];
         if (!ch) continue;
+        const chHasBuffers = Array.isArray(ch.buffers) && ch.buffers.length > 0;
+        const chHasChildren = Array.isArray(ch.children) && ch.children.length > 0;
         const attrs = ch?.geometry?.attributes;
-        if (attrs && attrs.position) {
+        const chPosRef = rawPosRef(ch.geometry) ?? rawPosRef(ch.geometryData);
+        const isMirrorLeaf = Boolean(parentSeenPos && chPosRef && parentSeenPos.has(chPosRef));
+        // Skip mirror leaf meshes whose geometry shares a positions TypedArray already emitted by parent buffers.
+        if (isMirrorLeaf && !chHasBuffers && !chHasChildren) continue;
+
+        const isContainer =
+          chHasBuffers ||
+          chHasChildren ||
+          Boolean(ch.isBone) ||
+          Boolean(ch.isGroup) ||
+          ch.type === 'Group';
+        let nodeParent = targetParent;
+        if (isContainer) {
+          const subGroup = new THREE.Group();
+          subGroup.name = ch.name || `${labelId}_group_${i}`;
+          applyMockTransform(subGroup, ch);
+          if (ch.userData && typeof ch.userData === 'object') {
+            subGroup.userData = { ...ch.userData };
+          }
+          targetParent.add(subGroup);
+          nodeParent = subGroup;
+        }
+
+        const childSeenPos = new Set();
+        if (chHasBuffers) {
+          for (let b = 0; b < ch.buffers.length; b += 1) {
+            const raw = ch.buffers[b];
+            if (!raw) continue;
+            const bufPosRef = rawPosRef(raw);
+            if (bufPosRef) childSeenPos.add(bufPosRef);
+            appendSubBuffer(raw, nodeParent, `${ch.name || labelId}_sub_${b}`);
+          }
+        }
+
+        if (!isMirrorLeaf && !chHasBuffers && attrs && attrs.position) {
           const geom = buildBufferGeometryFromRawArrays({
             positions: attrs.position,
             normals: attrs.normal,
@@ -1558,43 +1651,37 @@ export class PackWorldHydrator {
             );
             const mesh = new THREE.Mesh(geom, mat);
             mesh.name = ch.name || `${labelId}_part_${i}`;
-            if (ch.position) {
-              mesh.position.set(Number(ch.position.x || 0), Number(ch.position.y || 0), Number(ch.position.z || 0));
-            }
-            if (ch.rotation) {
-              mesh.rotation.set(Number(ch.rotation.x || 0), Number(ch.rotation.y || 0), Number(ch.rotation.z || 0));
-            }
-            if (ch.scale) {
-              mesh.scale.set(Number(ch.scale.x ?? 1), Number(ch.scale.y ?? 1), Number(ch.scale.z ?? 1));
-            }
+            if (!isContainer) applyMockTransform(mesh, ch);
             mesh.castShadow = true;
             mesh.receiveShadow = true;
-            targetParent.add(mesh);
+            nodeParent.add(mesh);
             totalVertices += geom.getAttribute('position').count;
           }
         }
-        if (Array.isArray(ch.children) && ch.children.length > 0) {
-          const subGroup = new THREE.Group();
-          if (ch.position) {
-            subGroup.position.set(Number(ch.position.x || 0), Number(ch.position.y || 0), Number(ch.position.z || 0));
-          }
-          if (ch.rotation) {
-            subGroup.rotation.set(Number(ch.rotation.x || 0), Number(ch.rotation.y || 0), Number(ch.rotation.z || 0));
-          }
-          targetParent.add(subGroup);
-          appendMockChildren(ch.children, subGroup);
+
+        if (chHasChildren) {
+          appendMockChildren(ch.children, nodeParent, childSeenPos.size > 0 ? childSeenPos : null);
+        }
+        if (
+          isContainer &&
+          !nodeParent.children.length &&
+          !ch.isBone &&
+          !ch.isGroup &&
+          ch.type !== 'Group'
+        ) {
+          targetParent.remove(nodeParent);
         }
       }
     };
 
     const mockChildren = visual?.object3D?.children;
     if (Array.isArray(mockChildren) && mockChildren.length > 0) {
-      appendMockChildren(mockChildren, group);
-      if (totalVertices > 0) {
-        this._groundNormalizeTemplateGroup(group);
-        group.userData.vertexCount = totalVertices;
-        return group;
-      }
+      appendMockChildren(mockChildren, group, seenRootPos.size > 0 ? seenRootPos : null);
+    }
+    if (totalVertices > 0) {
+      this._groundNormalizeTemplateGroup(group);
+      group.userData.vertexCount = totalVertices;
+      return group;
     }
 
     // Layout 4: object3D.lod0 (instanced botany / C10 temperate birch forests)

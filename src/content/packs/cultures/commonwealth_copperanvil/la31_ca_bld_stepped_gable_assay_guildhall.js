@@ -1219,7 +1219,7 @@ export const roomKit = {
     { id: 'stair_plan_alt_f0_f1', kind: 'stair', at: [-1.9817, 0.375, 0], yaw: 0, sizeM: [0.93, 3.7, 3.27], options: ['stair_plan_alt_f0_f1_flight'] },
   ],
   variants: [
-    { id: 'stair_plan_primary_f0_f1_flight', kind: 'stair', widthM: 0.85, points: [[0, 0, -1.15], [0, 3.375, 1.15]] },
+    { id: 'stair_plan_primary_f0_f1_flight', kind: 'stair', widthM: 0.85, points: [[0, 0, -1.15], [0, 3.5625, 1.15]] },
     {
       id: 'plan_primary',
       kind: 'plan',
@@ -1243,7 +1243,7 @@ export const roomKit = {
       ],
       parts: [{ id: 'finish_trim', roomId: 'f0_common_room' }],
     },
-    { id: 'stair_plan_alt_f0_f1_flight', kind: 'stair', widthM: 0.85, points: [[0, 0, -1.15], [0, 3.375, 1.15]] },
+    { id: 'stair_plan_alt_f0_f1_flight', kind: 'stair', widthM: 0.85, points: [[0, 0, -1.15], [0, 3.5625, 1.15]] },
     {
       id: 'plan_alt',
       kind: 'plan',

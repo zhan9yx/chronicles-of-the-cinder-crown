@@ -1120,7 +1120,7 @@ function buildKineticSubmesh(nodeName, subGrid, offset, pivotGrid, rootOcc, lodL
   };
 }
 
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.25,10.75,7.625],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"hall","x":0,"z":0,"hx":4.2,"hz":2.75,"floorY":0.875,"ceiling":3.25}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0.875,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.25,10.75,7.625],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0.875,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"hall","x":0,"z":0,"hx":4.2,"hz":2.75,"floorY":0.875,"ceiling":3.25}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0.875,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;

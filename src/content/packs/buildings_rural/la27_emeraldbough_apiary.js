@@ -457,6 +457,7 @@ export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [11.8125, 10.6875, 9.1875], options: ['primary_plan'] },
     { id: 'finish_trim', kind: 'wall', at: [0, 0.625, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_f0_to_f1', kind: 'stair', at: [2.5, 0.625, -0.5], yaw: 0, sizeM: [1.0, 2.875, 3.5], options: ['apiary_loft_stair'] },
   ],
   variants: [
     {
@@ -467,12 +468,13 @@ export const roomKit = {
         { roomId: 'ground_honey_extraction_hall', floorId: 0, kind: 'hall', x: 0, z: -0.5, hx: 4.625, hz: 2.875, floorY: 0.625, ceiling: 2.75 },
         { roomId: 'upper_apiary_drying_loft', floorId: 1, kind: 'storage', x: 0, z: -0.5, hx: 4.625, hz: 2.875, floorY: 3.5, ceiling: 2.375 },
       ],
-      connectors: [],
-      targets: [{ id: 'primary_focus', kind: 'room', at: [0, 0.625, -0.5] }],
+      connectors: [{ id: 'stair_f0_to_f1', kind: 'stair', from: 'ground_honey_extraction_hall', to: 'upper_apiary_drying_loft' }],
+      targets: [{ id: 'primary_focus', kind: 'room', at: [0, 0.625, -0.5] }, { id: 'loft_focus', kind: 'room', at: [0, 3.5, -0.5] }],
       parts: [{ id: 'finish_trim', roomId: 'ground_honey_extraction_hall' }],
     },
     { id: 'trim_standard', kind: 'wall', material: 'stone' },
     { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+    { id: 'apiary_loft_stair', kind: 'stair', widthM: 0.875, points: [[0, 0, 1.125], [0, 2.875, -1.125]] },
   ],
 };
 

@@ -737,7 +737,8 @@ function shiftRootBuffersY(handle, deltaY) {
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [9.0625, 9.8125, 8.5625], options: ['primary_plan'] },
-    { id: 'finish_trim', kind: 'wall', at: [0, 0, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, FLOOR1_M, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_f0_to_f1', kind: 'stair', at: [1.75, FLOOR1_M, 0], yaw: 0, sizeM: [1.0, STORY1_H, 3.5], options: ['moonwell_loft_stair'] },
   ],
   variants: [
     {
@@ -748,14 +749,18 @@ export const roomKit = {
         { roomId: 'moonwell_brocade_sanctum', floorId: 0, kind: 'hall', x: 0, z: 0, hx: 3.375, hz: 3.125, floorY: FLOOR1_M, ceiling: STORY1_H },
         { roomId: 'starlight_loom_gallery', floorId: 1, kind: 'gallery', x: 0, z: 0, hx: 3.375, hz: 3.125, floorY: FLOOR2_M, ceiling: STORY2_H },
       ],
-      connectors: [],
+      connectors: [
+        { id: 'stair_f0_to_f1', kind: 'stair', from: 'moonwell_brocade_sanctum', to: 'starlight_loom_gallery' },
+      ],
       targets: [
         { id: 'primary_focus', kind: 'room', at: [0, FLOOR1_M, 0] },
+        { id: 'gallery_focus', kind: 'room', at: [0, FLOOR2_M, 0] },
       ],
       parts: [{ id: 'finish_trim', roomId: 'moonwell_brocade_sanctum' }],
     },
     { id: 'trim_standard', kind: 'wall', material: 'stone' },
     { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+    { id: 'moonwell_loft_stair', kind: 'stair', widthM: 0.875, points: [[0, 0, 1.125], [0, STORY1_H, -1.125]] },
   ],
 };
 

@@ -494,14 +494,14 @@ export const moduleMeta = Object.freeze({
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [13.875, 10.25, 11.0], options: ['plan_primary', 'plan_alt'] },
-    { id: 'stair_f1_to_f2_east', kind: 'stair', at: [4.6875, 0.625, -1.25], yaw: 0, sizeM: [1.5, 3.25, 3.25], options: ['stair_iron_oak'] },
+    { id: 'stair_f1_to_f2_east', kind: 'stair', at: [4.6875, 0.625, -1.25], yaw: 0, sizeM: [1.5, 3.25, 4.5], options: ['stair_iron_oak'] },
     { id: 'finish_trim', kind: 'wall', at: [0, 0.625, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
   ],
   variants: [
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'industrial',
+      use: 'residential',
       rooms: [
         { roomId: 'ground_forge_floor', floorId: 0, kind: 'workshop', x: -0.0625, z: -1.3125, hx: 5.5, hz: 2.6875, floorY: 0.625, ceiling: 3.0625 },
         { roomId: 'ground_showroom_wing', floorId: 0, kind: 'hall', x: 3.3125, z: 2.2813, hx: 2.125, hz: 0.8438, floorY: 0.625, ceiling: 3.0625 },
@@ -510,17 +510,21 @@ export const roomKit = {
       ],
       connectors: [
         { id: 'stair_f1_to_f2_east', kind: 'stair', from: 'ground_forge_floor', to: 'second_smith_loft' },
+        { id: 'door_forge_showroom', kind: 'door', from: 'ground_forge_floor', to: 'ground_showroom_wing', points: [[3.3125, 0.625, 1.0], [3.3125, 0.625, 1.75]] },
+        { id: 'door_loft_storeroom', kind: 'door', from: 'second_smith_loft', to: 'second_wing_storeroom', points: [[3.3125, 3.875, 1.0], [3.3125, 3.875, 1.75]] },
       ],
       targets: [
         { id: 'forge_hearth_focus', kind: 'room', at: [-3.9375, 0.625, -3.375] },
         { id: 'showroom_focus', kind: 'room', at: [3.3125, 0.625, 2.2813] },
+        { id: 'loft_focus', kind: 'room', at: [-0.0625, 3.875, -1.3125] },
+        { id: 'storeroom_focus', kind: 'room', at: [3.3125, 3.875, 2.2813] },
       ],
       parts: [{ id: 'finish_trim', roomId: 'ground_forge_floor' }],
     },
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'industrial',
+      use: 'residential',
       rooms: [
         { roomId: 'ground_forge_floor', floorId: 0, kind: 'workshop', x: -0.0625, z: -1.3125, hx: 5.375, hz: 2.6875, floorY: 0.625, ceiling: 3.0625 },
         { roomId: 'ground_showroom_wing', floorId: 0, kind: 'hall', x: 3.3125, z: 2.2813, hx: 2.125, hz: 0.8438, floorY: 0.625, ceiling: 3.0625 },
@@ -529,10 +533,14 @@ export const roomKit = {
       ],
       connectors: [
         { id: 'stair_f1_to_f2_east', kind: 'stair', from: 'ground_forge_floor', to: 'second_smith_loft' },
+        { id: 'door_forge_showroom_alt', kind: 'door', from: 'ground_forge_floor', to: 'ground_showroom_wing', points: [[3.3125, 0.625, 1.0], [3.3125, 0.625, 1.75]] },
+        { id: 'door_loft_storeroom_alt', kind: 'door', from: 'second_smith_loft', to: 'second_wing_storeroom', points: [[3.3125, 3.875, 1.0], [3.3125, 3.875, 1.75]] },
       ],
       targets: [
         { id: 'forge_hearth_focus', kind: 'room', at: [-3.6, 0.625, -3.375] },
         { id: 'showroom_focus', kind: 'room', at: [3.3125, 0.625, 2.2813] },
+        { id: 'loft_focus', kind: 'room', at: [-0.0625, 3.875, -1.3125] },
+        { id: 'storeroom_focus', kind: 'room', at: [3.3125, 3.875, 2.2813] },
       ],
       parts: [{ id: 'finish_trim', roomId: 'ground_forge_floor' }],
     },

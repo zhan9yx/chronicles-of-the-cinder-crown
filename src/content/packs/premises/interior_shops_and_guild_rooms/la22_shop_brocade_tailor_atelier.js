@@ -1382,9 +1382,9 @@ const _ROOMKIT_STATUS = 'enterable';
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [8.8125, 9.5, 6.5], options: ['plan_primary', 'plan_alt'] },
-    { id: 'finish_trim', kind: 'wall', at: [-2.124, 0, 0], yaw: 0, sizeM: [1.8, 1.8, 0.4], options: ['trim_standard', 'trim_weathered'] },
-    { id: 'stair_plan_primary_f0_f1', kind: 'stair', at: [-1.822, 0, 0], yaw: 0, sizeM: [0.99, 3.5, 3.27], options: ['stair_plan_primary_f0_f1_flight'] },
-    { id: 'stair_plan_alt_f0_f1', kind: 'stair', at: [-2.124, 0, 0], yaw: 0, sizeM: [0.99, 3.5, 3.27], options: ['stair_plan_alt_f0_f1_flight'] },
+    { id: 'finish_trim', kind: 'wall', at: [-2.124, 0.125, 0], yaw: 0, sizeM: [1.8, 1.8, 0.4], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_plan_primary_f0_f1', kind: 'stair', at: [-1.822, 0.125, 0], yaw: 0, sizeM: [0.99, 3.5, 3.27], options: ['stair_plan_primary_f0_f1_flight'] },
+    { id: 'stair_plan_alt_f0_f1', kind: 'stair', at: [-2.124, 0.125, 0], yaw: 0, sizeM: [0.99, 3.5, 3.27], options: ['stair_plan_alt_f0_f1_flight'] },
   ],
   variants: [
     { id: 'stair_plan_primary_f0_f1_flight', kind: 'stair', widthM: 0.75, points: [[0, 0, -1.14], [0, 3.375, 1.14]] },
