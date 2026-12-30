@@ -439,6 +439,49 @@ var _nominal_locomotion_speed_mps: float = 2.6
 var _target_turn_rate_rad_s: float = 0.0
 var _smoothed_turn_rate_rad_s: float = 0.0
 var _last_effective_stride_hz: float = 0.0
+var _smoothed_stride_amp: float = 0.0
+var _last_nominal_stride_length_m: float = 1.45
+var _cached_stride_prim: String = ""
+var _cached_stride_family: String = ""
+var _cached_stride_len_m: float = 1.45
+var _cached_max_stride_family: String = ""
+var _cached_max_stride_hz: float = 3.15
+var _context_family_synced: bool = false
+var _rom_limit_cache: Dictionary = {}
+var _bone_rom_rad_cache: Dictionary = {}
+var _bone_rom_rad_flight_cache: Dictionary = {}
+var _apply_is_flight: bool = false
+var _bone_rest_quat_cache: Dictionary = {}
+var _bone_bend_sign_cache: Dictionary = {}
+var _eye_traits_family: String = ""
+var _eye_nocturnal: bool = false
+var _eye_is_compound: bool = false
+var _eye_is_slit: bool = false
+var _eye_is_horiz: bool = false
+var _eye_p_shape: String = "Round"
+var _eye_p_shape_id: int = 0
+var _last_gait_tier: String = "idle"
+var _v2_gait_phase: float = 0.0
+var _v2_step_dt: float = 0.0
+
+const _LOCOMOTION_STRIDE_PRIMS: Dictionary = {
+	"walk": true, "trot": true, "run": true, "gallop": true, "prowl": true,
+	"hop": true, "backstep": true, "charge": true, "circle_play": true,
+	"stalk_chase": true, "flock_dart": true, "swim": true, "tail_burst_dart": true,
+	"serpentine_slither": true, "prowl_stalk": true,
+	"fly": true, "fly_flap": true, "fly_glide": true, "dive": true,
+	"surface": true, "bank": true, "wolf_snarl_stalk": true,
+	"vampire_cape_stalk": true, "rat_burrow_scurry": true,
+	"lateral_scuttle": true, "haul": true, "haul_cargo": true,
+}
+const _AERIAL_FLIGHT_PRIMS: Dictionary = {
+	"fly": true, "fly_flap": true, "fly_glide": true, "flock_dart": true,
+	"takeoff": true, "land": true,
+}
+const _LOCO_ARM_RELAX_PRIMS: Dictionary = {
+	"trot": true, "run": true, "gallop": true, "prowl": true,
+	"backstep": true, "circle_play": true,
+}
 
 const _SkeletonPoseScript = preload("res://scripts/skeleton_pose.gd")
 const _ContactIkScript = preload("res://scripts/contact_ik.gd")
@@ -829,6 +872,9 @@ func load_motion_library(base_dir: String = "res://data/motion_library") -> Dict
 	if bool(bundle.get("loaded", false)):
 		_shared_library_cache[cache_key] = bundle
 	_apply_parsed_library_bundle(bundle)
+	_rom_limit_cache.clear()
+	_bone_rom_rad_cache.clear()
+	_bone_rom_rad_flight_cache.clear()
 	_sync_clade_and_archetype_from_library()
 	return get_motion_library_status()
 
@@ -841,6 +887,9 @@ func set_motion_library_data(data: Dictionary) -> Dictionary:
 	var source_name: String = str(data.get("source", "injected"))
 	var bundle: Dictionary = _normalize_library_bundle(source_name, raw_templates, raw_taxonomy, raw_rom, raw_archetypes)
 	_apply_parsed_library_bundle(bundle)
+	_rom_limit_cache.clear()
+	_bone_rom_rad_cache.clear()
+	_bone_rom_rad_flight_cache.clear()
 	_sync_clade_and_archetype_from_library()
 	return get_motion_library_status()
 
@@ -1303,6 +1352,15 @@ func _normalize_joint_alias_key(joint_or_bone: String) -> String:
 func _resolve_rom_limit(joint_or_bone: String, archetype_id: String = "", bend_sign_override: float = 0.0) -> Dictionary:
 	if _motion_library_rom_joints.is_empty():
 		return {}
+	var aid: String = archetype_id.strip_edges().to_lower()
+	if aid.is_empty():
+		aid = _resolved_archetype_id if not _resolved_archetype_id.is_empty() else _map_runtime_archetype_to_library_archetype(_archetype)
+	var bsign_tag: int = 1 if bend_sign_override > 0.5 else (-1 if bend_sign_override < -0.5 else 0)
+	var cache_k: String = "%s|%s|%d" % [joint_or_bone, aid, bsign_tag]
+	var cached_v: Variant = _rom_limit_cache.get(cache_k, null)
+	if cached_v is Dictionary:
+		return cached_v as Dictionary
+
 	var alias_key: String = _normalize_joint_alias_key(joint_or_bone)
 	var alias_info: Dictionary = _motion_library_joint_aliases.get(alias_key, {}) as Dictionary
 	var rom_key: String = str(alias_info.get("romKey", "")).strip_edges()
@@ -1311,13 +1369,11 @@ func _resolve_rom_limit(joint_or_bone: String, archetype_id: String = "", bend_s
 		if _motion_library_rom_joints.has(alias_key):
 			rom_key = alias_key
 		else:
+			_rom_limit_cache[cache_k] = {}
 			return {}
 	if rom_key == "core":
+		_rom_limit_cache[cache_k] = {}
 		return {}
-
-	var aid: String = archetype_id.strip_edges().to_lower()
-	if aid.is_empty():
-		aid = _resolved_archetype_id if not _resolved_archetype_id.is_empty() else _map_runtime_archetype_to_library_archetype(_archetype)
 
 	if alias_info.has("digitigradeRomKey"):
 		var bsign: float = bend_sign_override
@@ -1328,6 +1384,7 @@ func _resolve_rom_limit(joint_or_bone: String, archetype_id: String = "", bend_s
 
 	var base_lim: Dictionary = _motion_library_rom_joints.get(rom_key, {}) as Dictionary
 	if base_lim.is_empty():
+		_rom_limit_cache[cache_k] = {}
 		return {}
 
 	var merged: Dictionary = base_lim.duplicate(true)
@@ -1346,6 +1403,7 @@ func _resolve_rom_limit(joint_or_bone: String, archetype_id: String = "", bend_s
 	merged["_rom_key"] = rom_key
 	merged["_side"] = side
 	merged["_has_override"] = has_override
+	_rom_limit_cache[cache_k] = merged
 	return merged
 
 
@@ -1564,6 +1622,17 @@ func bind_target(target_root: Node3D) -> void:
 	_part_nodes.clear()
 	_clear_skeleton_groups()
 	_applied_bone_eulers.clear()
+	_context_family_synced = false
+	_cached_stride_prim = ""
+	_cached_stride_family = ""
+	_cached_max_stride_family = ""
+	_eye_traits_family = ""
+	_v2_gait_phase = 0.0
+	_rom_limit_cache.clear()
+	_bone_rom_rad_cache.clear()
+	_bone_rom_rad_flight_cache.clear()
+	_bone_rest_quat_cache.clear()
+	_bone_bend_sign_cache.clear()
 	_has_explicit_dimensions = false
 	_cue_has_weapon_id = false
 	_cue_has_combat_set = false
@@ -1606,9 +1675,20 @@ func bind_target(target_root: Node3D) -> void:
 
 
 func set_creature_context(family_id: String, ambient_light: float = 0.75, alertness: float = 0.20) -> void:
-	_family_id = family_id.strip_edges().to_lower()
+	var next_fam: String = family_id.strip_edges().to_lower()
 	_ambient_light = clampf(ambient_light, 0.0, 1.0)
 	_alertness = clampf(alertness, 0.0, 1.0)
+	if _context_family_synced and next_fam == _family_id:
+		return
+	_family_id = next_fam
+	_context_family_synced = true
+	_cached_stride_prim = ""
+	_cached_stride_family = ""
+	_cached_max_stride_family = ""
+	_rom_limit_cache.clear()
+	_bone_rom_rad_cache.clear()
+	_bone_rom_rad_flight_cache.clear()
+	_bone_bend_sign_cache.clear()
 	var defaults: Dictionary = _resolve_family_defaults(_family_id)
 	_archetype = str(defaults["archetype"])
 	_attack_style = str(defaults["attack_style"])
@@ -1646,6 +1726,13 @@ func set_archetype_context(
 		_sync_clade_and_archetype_from_library()
 	_infer_all_leg_bend_signs()
 	_recompute_mass_scale()
+	_cached_stride_prim = ""
+	_cached_stride_family = ""
+	_cached_max_stride_family = ""
+	_rom_limit_cache.clear()
+	_bone_rom_rad_cache.clear()
+	_bone_rom_rad_flight_cache.clear()
+	_bone_bend_sign_cache.clear()
 
 
 func set_leg_bend_sign(leg_id: String, bend_sign: float) -> void:
@@ -1654,6 +1741,9 @@ func set_leg_bend_sign(leg_id: String, bend_sign: float) -> void:
 	if _leg_chains.has(leg_id):
 		var chain: Dictionary = _leg_chains[leg_id] as Dictionary
 		chain["bend_sign"] = s
+	_bone_bend_sign_cache.clear()
+	_bone_rom_rad_cache.clear()
+	_bone_rom_rad_flight_cache.clear()
 
 
 func get_leg_bend_sign(leg_id: String) -> float:
@@ -1789,6 +1879,13 @@ func has_explicit_primitive(prim: String) -> bool:
 
 func transition_to_cue(cue: Dictionary, blend_sec: float = 0.25) -> bool:
 	var prim: String = str(cue.get("primitive", cue.get("activity", "idle"))).strip_edges().to_lower()
+	var prev_prim: String = _active_primitive
+	var prev_phase: float = _phase
+	var preserve_loco_phase: bool = (
+		_is_locomotion_stride_primitive(prev_prim)
+		and _is_locomotion_stride_primitive(prim)
+		and str(cue.get("loop_mode", "loop")).strip_edges().to_lower() == "loop"
+	)
 	if _should_use_motion_v2(prim, cue) and not _v2_last_pre_ik_snapshot.is_empty():
 		_v2_crossfade_from = _v2_last_pre_ik_snapshot.duplicate(true)
 		_v2_crossfade_duration = clampf(blend_sec, 0.0, 1.5)
@@ -1797,7 +1894,10 @@ func transition_to_cue(cue: Dictionary, blend_sec: float = 0.25) -> bool:
 		_prev_pose = _last_pose.duplicate(true)
 		_blend_duration = clampf(blend_sec, 0.0, 1.5)
 		_blend_elapsed = 0.0
-	return apply_action_cue(cue)
+	var ok: bool = apply_action_cue(cue)
+	if ok and preserve_loco_phase:
+		_phase = prev_phase
+	return ok
 
 
 func apply_action_cue_json(cue_json: String) -> bool:
@@ -1885,13 +1985,14 @@ func set_locomotion_kinematics(
 	yaw_rate_rad_s: float = 0.0
 ) -> void:
 	var spd: float = maxf(0.0, ground_speed_mps) if is_finite(ground_speed_mps) else 0.0
+	if nominal_speed_mps > 0.05 and is_finite(nominal_speed_mps):
+		_nominal_locomotion_speed_mps = nominal_speed_mps
 	if not _locomotion_speed_coupled:
 		_smoothed_ground_speed_mps = spd
 		_smoothed_turn_rate_rad_s = clampf(yaw_rate_rad_s, -6.0, 6.0) if is_finite(yaw_rate_rad_s) else 0.0
+		_smoothed_stride_amp = _compute_target_stride_amp(spd, _nominal_locomotion_speed_mps)
 	_locomotion_speed_coupled = true
 	_target_ground_speed_mps = spd
-	if nominal_speed_mps > 0.05 and is_finite(nominal_speed_mps):
-		_nominal_locomotion_speed_mps = nominal_speed_mps
 	_target_turn_rate_rad_s = clampf(yaw_rate_rad_s, -6.0, 6.0) if is_finite(yaw_rate_rad_s) else 0.0
 
 
@@ -1905,6 +2006,8 @@ func clear_locomotion_speed_coupling() -> void:
 	_smoothed_ground_speed_mps = 0.0
 	_target_turn_rate_rad_s = 0.0
 	_smoothed_turn_rate_rad_s = 0.0
+	_smoothed_stride_amp = 0.0
+	_last_gait_tier = "idle"
 
 
 func get_effective_stride_frequency_hz() -> float:
@@ -1915,37 +2018,200 @@ func get_coupled_ground_speed_mps() -> float:
 	return _smoothed_ground_speed_mps
 
 
-func _is_locomotion_stride_primitive(prim: String) -> bool:
+func get_effective_stride_amplitude_scale() -> float:
+	return _smoothed_stride_amp
+
+
+func get_effective_gait_tier() -> String:
+	return _last_gait_tier
+
+
+func get_nominal_gait_stride_length_m(prim: String = "") -> float:
+	var p: String = prim.strip_edges().to_lower() if not prim.is_empty() else _active_primitive
+	return _resolve_nominal_gait_stride_length_m(p)
+
+
+func _resolve_nominal_gait_stride_length_m(prim: String) -> float:
+	if prim == _cached_stride_prim and _family_id == _cached_stride_family and _cached_stride_len_m > 0.0:
+		return _cached_stride_len_m
+	var p: String = prim.strip_edges().to_lower()
+	var clade: String = _resolved_clade_id if not _resolved_clade_id.is_empty() else _resolve_smooth_flee_clade()
+	var fam: String = _family_id.to_lower()
+	var base_walk_m: float = clampf(maxf(_body_length_m * 1.18, _body_height_m * 1.25), 0.55, 3.60)
+
+	# Clade/family-authentic nominal walk/cruise stride lengths across all 17 clades / 49 families
+	if _is_amphibian_context() or fam.contains("rabbit") or fam.contains("hare") or clade == "hopper" or clade == "amphibian_frog":
+		base_walk_m = clampf(_body_length_m * 1.35, 0.58, 1.35)
+	elif clade in ["arachnid_insect", "crustacean_crab", "arachnid", "multi_limb"] or _archetype == "crustacean_arachnid":
+		base_walk_m = clampf(_body_length_m * 0.92, 0.48, 1.18)
+	elif clade in ["aquatic_swimmer", "aquatic"] or _archetype in ["aquatic", "serpentine_aquatic"]:
+		base_walk_m = clampf(_body_length_m * 1.28, 0.85, 2.20)
+	elif clade in ["draconic_wyrm_serpent", "serpent"] or _archetype == "serpentine":
+		base_walk_m = clampf(_body_length_m * 1.15, 0.95, 2.30)
+	elif clade in ["poultry_waterfowl_songbird", "bird_raptor", "chiroptera_bat", "avian"] or _archetype == "avian_winged":
+		var in_flight: bool = _AERIAL_FLIGHT_PRIMS.has(p)
+		base_walk_m = clampf(_body_length_m * (1.85 if in_flight else 1.05), 0.72, 2.40)
+	elif clade in ["amorphous_slime_elemental", "slime"] or _is_slime_context():
+		base_walk_m = clampf(_body_length_m * 1.10, 0.72, 1.45)
+	elif clade in ["ogre_troll", "construct_golem", "botanical_treant_mandrake", "dragon", "treant_golem"]:
+		base_walk_m = clampf(maxf(_body_height_m * 1.15, _body_length_m * 1.25), 2.10, 4.10)
+	elif clade in ["horse_cattle_swine", "bear_ursid"]:
+		base_walk_m = clampf(maxf(_body_length_m * 1.22, 1.65), 1.55, 2.85)
+	elif clade in ["deer_cervid", "wolf_canid", "cat_felid", "quadruped"]:
+		base_walk_m = clampf(maxf(_body_length_m * 1.24, 1.35), 1.20, 2.35)
+	elif clade in ["goblin"] or fam.contains("goblin") or fam.contains("kobold"):
+		base_walk_m = clampf(_body_height_m * 0.96, 0.85, 1.30)
+	elif clade in ["humanoid", "skeleton_undead", "biped"] or _is_humanoid_topology():
+		base_walk_m = clampf(_body_height_m * 0.88, 1.15, 1.85)
+
+	# Gait-tier stride lengthening (smooth sub-linear growth so f = v / L stays strictly monotonic!)
+	var gait_mul: float = 1.0
+	if p == "prowl" or p == "prowl_stalk" or p == "wolf_snarl_stalk" or p == "vampire_cape_stalk" or p == "stalk_chase" or p == "backstep":
+		gait_mul = 0.86
+	elif p == "trot" or p == "circle_play" or p == "hop":
+		gait_mul = 1.08
+	elif p == "run" or p == "gallop" or p == "charge" or p == "tail_burst_dart" or _is_flee_primitive(p):
+		gait_mul = 1.18
+	elif p == "fly_glide":
+		gait_mul = 1.32
+
+	# Respect exact species walk strideLengthM from motion_program.v2.json when directly defined
+	if _v2_program_loaded and not fam.is_empty():
+		var exact_gp: Dictionary = {}
+		if _v2_gait_by_id.has(fam):
+			exact_gp = _v2_gait_by_id[fam] as Dictionary
+		elif _v2_gait_by_alias.has(fam):
+			exact_gp = _v2_gait_by_alias[fam] as Dictionary
+		if not exact_gp.is_empty():
+			var gaits_m: Dictionary = exact_gp.get("gaits", {}) as Dictionary
+			var walk_spec: Dictionary = gaits_m.get("walk", {}) as Dictionary
+			var json_walk_stride: float = float(walk_spec.get("strideLengthM", 0.0))
+			if json_walk_stride > 0.25:
+				base_walk_m = clampf(json_walk_stride, 0.45, 3.80)
+
+	var resolved_m: float = clampf(base_walk_m * gait_mul, 0.45, 4.40)
+	_cached_stride_prim = prim
+	_cached_stride_family = _family_id
+	_cached_stride_len_m = resolved_m
+	return resolved_m
+
+
+func _resolve_clade_max_stride_hz() -> float:
+	if _family_id == _cached_max_stride_family and _cached_max_stride_hz > 0.5:
+		return _cached_max_stride_hz
+	var clade: String = _resolved_clade_id if not _resolved_clade_id.is_empty() else _resolve_smooth_flee_clade()
+	var hz: float = 3.15
+	match clade:
+		"ogre_troll", "construct_golem", "botanical_treant_mandrake", "treant_golem", "dragon":
+			hz = 2.35
+		"bear_ursid", "horse_cattle_swine":
+			hz = 2.85
+		"amorphous_slime_elemental", "slime", "draconic_wyrm_serpent", "serpent":
+			hz = 2.75
+		"arachnid_insect", "crustacean_crab", "arachnid", "multi_limb", "poultry_waterfowl_songbird", "chiroptera_bat", "avian", "hopper":
+			hz = 3.35
+	_cached_max_stride_family = _family_id
+	_cached_max_stride_hz = hz
+	return hz
+
+
+func _compute_target_stride_amp(spd: float, nom: float) -> float:
+	var safe_nom: float = maxf(nom, 0.35)
+	if spd < 0.045:
+		return 0.0
+	var ramp: float = _c2_smootherstep(clampf((spd - 0.03) / maxf(safe_nom * 0.42, 0.25), 0.0, 1.0))
+	var speed_ratio: float = clampf(spd / safe_nom, 0.0, 1.35)
+	return clampf(ramp * lerpf(0.36, 1.08, clampf(speed_ratio, 0.0, 1.25)), 0.0, 1.15)
+
+
+func _resolve_gait_tier_label(prim: String, spd: float, nom: float) -> String:
+	if spd < 0.06:
+		return "idle"
 	if _is_flee_primitive(prim):
-		return true
-	return prim in [
-		"walk", "trot", "run", "gallop", "prowl", "hop", "backstep",
-		"circle_play", "stalk_chase", "flock_dart", "swim",
-		"wolf_snarl_stalk", "vampire_cape_stalk", "rat_burrow_scurry",
-	]
+		return "flee"
+	var ratio: float = spd / maxf(nom, 0.35)
+	if prim == "prowl" or prim == "wolf_snarl_stalk" or prim == "vampire_cape_stalk" or prim == "stalk_chase" or ratio < 0.38:
+		return "stalk"
+	if ratio < 0.72:
+		return "walk"
+	if ratio < 1.08:
+		return "trot"
+	return "gallop"
+
+
+func _is_locomotion_stride_primitive(prim: String) -> bool:
+	return _LOCOMOTION_STRIDE_PRIMS.has(prim) or _is_flee_primitive(prim)
+
+
+func _is_aerial_flight_primitive(prim: String) -> bool:
+	return _AERIAL_FLIGHT_PRIMS.has(prim)
 
 
 func _apply_speed_coupled_stride_modulation(pose: Dictionary, prim: String) -> void:
 	if not _locomotion_speed_coupled or not _is_locomotion_stride_primitive(prim):
 		pose["stride_freq_hz"] = _last_effective_stride_hz
+		pose["stride_amp_scale"] = 1.0
+		pose["nominal_stride_length_m"] = _last_nominal_stride_length_m
+		pose["gait_tier"] = "idle" if prim == "idle" else prim
 		pose["coupled_ground_speed_mps"] = _smoothed_ground_speed_mps
 		return
 	var nom: float = maxf(_nominal_locomotion_speed_mps, 0.35)
 	var spd: float = maxf(0.0, _smoothed_ground_speed_mps)
-	var speed_ratio: float = clampf(spd / nom, 0.0, 1.40)
-	var amp_scale: float = _c2_smootherstep(clampf(spd / maxf(nom * 0.42, 0.25), 0.0, 1.0))
-	var stride_scale: float = clampf(amp_scale * lerpf(0.35, 1.08, clampf(speed_ratio, 0.0, 1.25)), 0.0, 1.15)
+	var stride_scale: float = clampf(_smoothed_stride_amp, 0.0, 1.15)
+	var amp_01: float = clampf(stride_scale, 0.0, 1.0)
+	var is_aerial: bool = _is_aerial_flight_primitive(prim) and (_archetype == "avian_winged" or not _wing_chains.is_empty() or _part_nodes.has("wing_l"))
+	var is_aquatic: bool = _is_floating_or_aquatic()
+	_last_gait_tier = _resolve_gait_tier_label(prim, spd, nom)
+
+	# 1. Scale limb swing, knee flexion, and spine/body undulation smoothly down to zero as speed -> 0
 	pose["limb_stride"] = float(pose.get("limb_stride", 0.0)) * stride_scale
 	pose["arm_swing"] = float(pose.get("arm_swing", 0.0)) * stride_scale
-	pose["leg_knee_flex"] = float(pose.get("leg_knee_flex", 0.0)) * lerpf(0.18, 1.0, amp_scale)
+	pose["leg_knee_flex"] = float(pose.get("leg_knee_flex", 0.0)) * amp_01
+	var spine_floor: float = 0.14 if is_aquatic else 0.0
+	pose["spine_wave"] = float(pose.get("spine_wave", 0.0)) * lerpf(spine_floor, 1.0, amp_01)
+	var tail_floor: float = 0.18 if is_aquatic else 0.10
+	pose["tail_wag"] = float(pose.get("tail_wag", 0.0)) * lerpf(tail_floor, 1.0, amp_01)
+
+	# 2. Wingbeat modulation: gentle glide/hover floor when aloft, crisp zero-flap settle on ground halt
+	var wf: float = float(pose.get("wing_flap", 0.0))
+	if absf(wf) > 1e-4:
+		var wing_floor: float = 0.20 if is_aerial else 0.0
+		pose["wing_flap"] = wf * lerpf(wing_floor, 1.05, amp_01)
+
+	# 3. Bipedal / quadruped locomotion arm raises smoothly relax back to neutral at halt
+	if _LOCO_ARM_RELAX_PRIMS.has(prim) or _is_flee_primitive(prim):
+		pose["arm_raise_l"] = float(pose.get("arm_raise_l", 0.0)) * amp_01
+		pose["arm_raise_r"] = float(pose.get("arm_raise_r", 0.0)) * amp_01
+
+	# 4. Body bob & root pitch/yaw/roll smoothly scale down to neutral stance (zero bouncing-in-place!)
 	var ro: Vector3 = pose.get("root_offset", Vector3.ZERO) as Vector3
-	pose["root_offset"] = Vector3(ro.x * stride_scale, ro.y * stride_scale, ro.z * stride_scale)
-	var bank_roll: float = clampf(-_smoothed_turn_rate_rad_s * 0.055 * amp_scale, -0.12, 0.12)
+	var bob_floor_y: float = 0.18 if (is_aquatic or is_aerial) else 0.0
+	pose["root_offset"] = Vector3(
+		ro.x * stride_scale,
+		ro.y * lerpf(bob_floor_y, 1.0, amp_01),
+		ro.z * stride_scale
+	)
+	var re: Vector3 = pose.get("root_euler", Vector3.ZERO) as Vector3
+	pose["root_euler"] = re * amp_01
+
+	# 5. Smooth turn-rate banking on torso roll + locomotion torso oscillation decay
+	var bank_roll: float = clampf(-_smoothed_turn_rate_rad_s * 0.055 * amp_01, -0.12, 0.12)
 	var te: Vector3 = pose.get("torso_euler", Vector3.ZERO) as Vector3
-	pose["torso_euler"] = Vector3(te.x, te.y, clampf(te.z + bank_roll, -0.24, 0.24))
-	if spd < 0.06 and not _is_floating_or_aquatic() and _archetype != "avian_winged":
+	var te_mod: Vector3 = te * lerpf(0.08, 1.0, amp_01)
+	pose["torso_euler"] = Vector3(te_mod.x, te_mod.y, clampf(te_mod.z + bank_roll, -0.24, 0.24))
+
+	# 6. Hard ground-contact lock once halted & settled (strictly zero foot-sliding / marching in place)
+	if stride_scale <= 0.015 and _target_ground_speed_mps < 0.05 and not is_aquatic and not is_aerial:
+		pose["limb_stride"] = 0.0
+		pose["arm_swing"] = 0.0
+		pose["spine_wave"] = 0.0
+		pose["root_offset"] = Vector3.ZERO
 		pose["grounded_legs_locked"] = true
+
 	pose["stride_freq_hz"] = _last_effective_stride_hz
+	pose["stride_amp_scale"] = stride_scale
+	pose["nominal_stride_length_m"] = _last_nominal_stride_length_m
+	pose["gait_tier"] = _last_gait_tier
 	pose["coupled_ground_speed_mps"] = spd
 
 
@@ -1954,15 +2220,27 @@ func step_animation(delta: float) -> Dictionary:
 	_eye_clock += dt
 	_action_elapsed += dt
 	if _locomotion_speed_coupled:
+		var nom_s: float = maxf(_nominal_locomotion_speed_mps, 0.35)
 		if _target_ground_speed_mps < 0.05:
-			_smoothed_ground_speed_mps = 0.0
+			# Smooth bounded deceleration to 0 so joint angles never snap on sudden halt/terrain block
+			var decel_rate: float = maxf(nom_s * 4.5, 11.0)
+			_smoothed_ground_speed_mps = move_toward(_smoothed_ground_speed_mps, 0.0, decel_rate * dt)
+			if _smoothed_ground_speed_mps < 0.04:
+				_smoothed_ground_speed_mps = 0.0
 		else:
-			var rate_v: float = 24.0 if _target_ground_speed_mps < _smoothed_ground_speed_mps else 16.0
+			var rate_v: float = 18.0 if _target_ground_speed_mps < _smoothed_ground_speed_mps else 14.0
 			_smoothed_ground_speed_mps = lerpf(_smoothed_ground_speed_mps, _target_ground_speed_mps, clampf(dt * rate_v, 0.0, 1.0))
+		var tgt_amp: float = _compute_target_stride_amp(_smoothed_ground_speed_mps, nom_s)
+		var amp_rate: float = 8.5 if tgt_amp < _smoothed_stride_amp else 10.0
+		_smoothed_stride_amp = move_toward(_smoothed_stride_amp, tgt_amp, amp_rate * dt)
+		if _smoothed_ground_speed_mps <= 0.001 and _smoothed_stride_amp < 0.015:
+			_smoothed_stride_amp = 0.0
 		_smoothed_turn_rate_rad_s = lerpf(_smoothed_turn_rate_rad_s, _target_turn_rate_rad_s, clampf(dt * 12.0, 0.0, 1.0))
 
-	if _should_use_motion_v2(_active_primitive, _v2_active_context):
+	if _v2_mode_enabled and _should_use_motion_v2(_active_primitive, _v2_active_context):
 		var step_ctx: Dictionary = _v2_active_context.duplicate(true)
+		if _locomotion_speed_coupled and not step_ctx.has("speed_mps"):
+			step_ctx["speed_mps"] = _smoothed_ground_speed_mps
 		if _v2_crossfade_duration > 0.001 and not _v2_crossfade_from.is_empty():
 			_v2_crossfade_elapsed = minf(_v2_crossfade_elapsed + dt, _v2_crossfade_duration)
 			var alpha: float = clampf(_v2_crossfade_elapsed / _v2_crossfade_duration, 0.0, 1.0)
@@ -1974,7 +2252,13 @@ func step_animation(delta: float) -> Dictionary:
 			if alpha >= 1.0:
 				_v2_crossfade_duration = 0.0
 				_v2_crossfade_from.clear()
+		_v2_step_dt = dt
 		var v2_out: Dictionary = _evaluate_motion_v2_core(_v2_active_action, _action_elapsed, step_ctx, true)
+		_v2_step_dt = 0.0
+		if v2_out.has("gait_diagnostics") and v2_out["gait_diagnostics"] is Dictionary:
+			var gd: Dictionary = v2_out["gait_diagnostics"] as Dictionary
+			_last_effective_stride_hz = float(gd.get("stride_freq_hz", _last_effective_stride_hz))
+			_last_nominal_stride_length_m = float(gd.get("effective_stride_m", _last_nominal_stride_length_m))
 		_last_pose = v2_out
 		return v2_out.duplicate(true)
 
@@ -2004,7 +2288,7 @@ func step_animation(delta: float) -> Dictionary:
 	_dispatch_vfx_event_from_pose(pose)
 	_last_eye_state = _evaluate_eye_state(_family_id, _active_primitive, _ambient_light, _alertness, _eye_clock, _variant_seed)
 	_apply_eye_state_to_materials(_last_eye_state)
-	return pose.duplicate(true)
+	return pose.duplicate(false)
 
 
 func get_last_vfx_event() -> Dictionary:
@@ -4260,6 +4544,7 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 				torso_n.scale = Vector3.ONE
 
 	if _skeleton != null and is_instance_valid(_skeleton):
+		_apply_is_flight = _is_flight_template(_active_primitive)
 		var tpl_rad_var: Variant = pose.get("template_channels_rad", null)
 		if tpl_rad_var is Dictionary and not (tpl_rad_var as Dictionary).is_empty():
 			_apply_template_channels_to_skeleton(tpl_rad_var as Dictionary)
@@ -4426,30 +4711,32 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 			_apply_bone_euler(sb, Vector3(shell_pulse * 0.4, 0.0, shell_pulse * 0.2))
 		_apply_vocal_sac_and_tongue_bones(throat_sac_scale, tongue_extend)
 
-	# Fallback part-node rig synchronization
-	_apply_part_euler("torso", torso_euler)
-	_apply_part_euler("head", Vector3(head_pitch, head_yaw, head_roll))
-	_apply_part_euler("jaw", Vector3(maxf(0.0, jaw_open), jaw_lateral, 0.0))
-	_apply_part_euler("tail", Vector3(tail_pitch, tail_wag, 0.0))
-	_apply_part_euler("arm_l", Vector3(arm_raise_l + arm_swing, 0.0, arm_splay_l))
-	_apply_part_euler("arm_r", Vector3(arm_raise_r - arm_swing, 0.0, arm_splay_r))
-	var limb_val: float = 0.0 if legs_locked else limb_stride
-	var quad_fore_raise_node: bool = (
-		not _part_nodes.has("arm_l")
-		and not _part_nodes.has("arm_r")
-		and (absf(arm_splay_l) > 0.01 or absf(arm_splay_r) > 0.01 or (_is_bear_context() and (absf(arm_raise_l) > 0.25 or absf(arm_raise_r) > 0.25)))
-	)
-	if quad_fore_raise_node:
-		_apply_part_euler("limb_fl", Vector3(arm_raise_l, 0.0, arm_splay_l))
-		_apply_part_euler("limb_fr", Vector3(arm_raise_r, 0.0, arm_splay_r))
-	else:
-		_apply_part_euler("limb_fl", Vector3(limb_val, 0.0, 0.0))
-		_apply_part_euler("limb_fr", Vector3(-limb_val, 0.0, 0.0))
-	_apply_part_euler("limb_bl", Vector3(-limb_val * 0.85 + hind_hip_rx, 0.0, 0.0))
-	_apply_part_euler("limb_br", Vector3(limb_val * 0.85 + hind_hip_rx, 0.0, 0.0))
-	_apply_part_euler("wing_l", Vector3(0.0, 0.0, wing_flap + wing_asym_l))
-	_apply_part_euler("wing_r", Vector3(0.0, 0.0, -(wing_flap + wing_asym_r)))
-	_apply_vocal_sac_and_tongue_nodes(throat_sac_scale, tongue_extend)
+	# Fallback part-node rig synchronization (skip when Skeleton3D rig has no part nodes)
+	if not _part_nodes.is_empty():
+		_apply_part_euler("torso", torso_euler)
+		_apply_part_euler("head", Vector3(head_pitch, head_yaw, head_roll))
+		_apply_part_euler("jaw", Vector3(maxf(0.0, jaw_open), jaw_lateral, 0.0))
+		_apply_part_euler("tail", Vector3(tail_pitch, tail_wag, 0.0))
+		_apply_part_euler("arm_l", Vector3(arm_raise_l + arm_swing, 0.0, arm_splay_l))
+		_apply_part_euler("arm_r", Vector3(arm_raise_r - arm_swing, 0.0, arm_splay_r))
+		var limb_val: float = 0.0 if legs_locked else limb_stride
+		var quad_fore_raise_node: bool = (
+			not _part_nodes.has("arm_l")
+			and not _part_nodes.has("arm_r")
+			and (absf(arm_splay_l) > 0.01 or absf(arm_splay_r) > 0.01 or (_is_bear_context() and (absf(arm_raise_l) > 0.25 or absf(arm_raise_r) > 0.25)))
+		)
+		if quad_fore_raise_node:
+			_apply_part_euler("limb_fl", Vector3(arm_raise_l, 0.0, arm_splay_l))
+			_apply_part_euler("limb_fr", Vector3(arm_raise_r, 0.0, arm_splay_r))
+		else:
+			_apply_part_euler("limb_fl", Vector3(limb_val, 0.0, 0.0))
+			_apply_part_euler("limb_fr", Vector3(-limb_val, 0.0, 0.0))
+		_apply_part_euler("limb_bl", Vector3(-limb_val * 0.85 + hind_hip_rx, 0.0, 0.0))
+		_apply_part_euler("limb_br", Vector3(limb_val * 0.85 + hind_hip_rx, 0.0, 0.0))
+		_apply_part_euler("wing_l", Vector3(0.0, 0.0, wing_flap + wing_asym_l))
+		_apply_part_euler("wing_r", Vector3(0.0, 0.0, -(wing_flap + wing_asym_r)))
+	if not _vocal_sac_nodes.is_empty() or not _tongue_nodes.is_empty():
+		_apply_vocal_sac_and_tongue_nodes(throat_sac_scale, tongue_extend)
 
 
 func _apply_template_channels_to_skeleton(tpl_rad: Dictionary) -> void:
@@ -4550,16 +4837,17 @@ func _apply_template_channels_to_skeleton(tpl_rad: Dictionary) -> void:
 		_apply_bone_euler(cb, core_v)
 
 
-func _apply_bone_euler(bone_key: String, euler: Vector3) -> void:
-	if not _bone_indices.has(bone_key):
-		return
-	var idx: int = int(_bone_indices[bone_key])
-	if idx < 0 or _skeleton == null:
-		return
-	var final_euler: Vector3 = euler
-	if _motion_library_loaded and not _motion_library_rom_joints.is_empty():
+func _get_cached_bone_rom_rad(bone_key: String, is_flight: bool) -> PackedFloat64Array:
+	var cache_dict: Dictionary = _bone_rom_rad_flight_cache if is_flight else _bone_rom_rad_cache
+	var hit: Variant = cache_dict.get(bone_key, null)
+	if hit is PackedFloat64Array:
+		return hit as PackedFloat64Array
+	var bsign: float = 0.0
+	var cached_bs: Variant = _bone_bend_sign_cache.get(bone_key, null)
+	if cached_bs != null:
+		bsign = float(cached_bs)
+	else:
 		var low_b: String = bone_key.to_lower()
-		var bsign: float = 0.0
 		if low_b.ends_with("_lower") and low_b.begins_with("leg_"):
 			var parts: PackedStringArray = low_b.split("_")
 			var lid: String = parts[1].to_upper() if parts.size() >= 2 else ""
@@ -4569,20 +4857,142 @@ func _apply_bone_euler(bone_key: String, euler: Vector3) -> void:
 			var lid_s: String = "L" if low_b.ends_with(".l") else "R"
 			if _leg_bend_signs.has(lid_s):
 				bsign = float(_leg_bend_signs[lid_s])
-		var clamped_deg: Vector3 = clamp_joint_angles_deg(
-			bone_key,
-			rad_to_deg(final_euler.x),
-			rad_to_deg(final_euler.y),
-			rad_to_deg(final_euler.z),
-			_resolved_archetype_id,
-			_is_flight_template(_active_primitive),
-			bsign
-		)
-		final_euler = Vector3(deg_to_rad(clamped_deg.x), deg_to_rad(clamped_deg.y), deg_to_rad(clamped_deg.z))
+		_bone_bend_sign_cache[bone_key] = bsign
+
+	var lim: Dictionary = _resolve_rom_limit(bone_key, _resolved_archetype_id, bsign)
+	if lim.is_empty():
+		var empty_rec: PackedFloat64Array = PackedFloat64Array()
+		cache_dict[bone_key] = empty_rec
+		return empty_rec
+
+	var rx_min: float = -PI
+	var rx_max: float = PI
+	var ry_min: float = -PI
+	var ry_max: float = PI
+	var rz_min: float = -PI
+	var rz_max: float = PI
+	var has_rx: bool = lim.has("rx") and lim["rx"] is Array and (lim["rx"] as Array).size() >= 2
+	if has_rx:
+		var r_rx: Array = lim["rx"] as Array
+		rx_min = deg_to_rad(float(r_rx[0]))
+		rx_max = deg_to_rad(float(r_rx[1]))
+	var has_ry: bool = lim.has("ry") and lim["ry"] is Array and (lim["ry"] as Array).size() >= 2
+	if has_ry:
+		var r_ry: Array = lim["ry"] as Array
+		ry_min = deg_to_rad(float(r_ry[0]))
+		ry_max = deg_to_rad(float(r_ry[1]))
+
+	var rom_key: String = str(lim.get("_rom_key", ""))
+	var side: String = str(lim.get("_side", "C"))
+	var rz_range: Variant = null
+	if rom_key == "wing_wrist_outer":
+		if is_flight and lim.has("rz_flight"):
+			rz_range = lim["rz_flight"]
+		elif not is_flight and lim.has("rz_idle"):
+			rz_range = lim["rz_idle"]
+	if rz_range == null:
+		if side == "L" and lim.has("rz_L"):
+			rz_range = lim["rz_L"]
+		elif side == "R" and lim.has("rz_R"):
+			rz_range = lim["rz_R"]
+		elif lim.has("rz"):
+			rz_range = lim["rz"]
+	var has_rz: bool = rz_range is Array and (rz_range as Array).size() >= 2
+	if has_rz:
+		var r_rz: Array = rz_range as Array
+		rz_min = deg_to_rad(float(r_rz[0]))
+		rz_max = deg_to_rad(float(r_rz[1]))
+
+	var ulock: String = str(lim.get("unidirectionalLock", ""))
+	var ulock_mode: int = 0 # 0=none, 1=pos_rx, 2=pos_rz, 3=neg_rx, 4=neg_rz
+	if ulock == "positive_only":
+		ulock_mode = 2 if rom_key == "wing_elbow" else 1
+	elif ulock == "negative_only":
+		ulock_mode = 4 if rom_key == "wing_elbow" else 3
+	var has_bend: bool = false
+	var bend_max_rad: float = 0.0
+	if lim.has("bend"):
+		var bend_lim: float = float(lim["bend"])
+		if bend_lim > 0.0 and bend_lim < 90.0:
+			has_bend = true
+			bend_max_rad = deg_to_rad(bend_lim)
+	var zero_ok: bool = (
+		(not has_rx or (rx_min <= 0.0 and rx_max >= 0.0))
+		and (not has_ry or (ry_min <= 0.0 and ry_max >= 0.0))
+		and (not has_rz or (rz_min <= 0.0 and rz_max >= 0.0))
+	)
+	var flags: int = (
+		(1 if zero_ok else 0)
+		| (2 if has_rx else 0)
+		| (4 if has_ry else 0)
+		| (8 if has_rz else 0)
+		| (16 if has_bend else 0)
+	)
+	var rec: PackedFloat64Array = PackedFloat64Array([
+		float(flags),
+		rx_min, rx_max,
+		ry_min, ry_max,
+		rz_min, rz_max,
+		float(ulock_mode),
+		bend_max_rad,
+	])
+	cache_dict[bone_key] = rec
+	return rec
+
+
+func _apply_bone_euler(bone_key: String, euler: Vector3) -> void:
+	var idx_v: Variant = _bone_indices.get(bone_key, null)
+	if idx_v == null or _skeleton == null:
+		return
+	var idx: int = int(idx_v)
+	if idx < 0:
+		return
+	var rest_q: Quaternion
+	var rq_v: Variant = _bone_rest_quat_cache.get(idx, null)
+	if rq_v != null:
+		rest_q = rq_v as Quaternion
+	else:
+		rest_q = _skeleton.get_bone_rest(idx).basis.get_rotation_quaternion()
+		_bone_rest_quat_cache[idx] = rest_q
+	var final_euler: Vector3 = euler
+	if _motion_library_loaded and not _motion_library_rom_joints.is_empty():
+		var rom: PackedFloat64Array = _get_cached_bone_rom_rad(bone_key, _apply_is_flight)
+		if rom.size() >= 9:
+			var flags: int = int(rom[0])
+			if euler.length_squared() < 1e-10 and (flags & 1) != 0:
+				_applied_bone_eulers[bone_key] = Vector3.ZERO
+				_skeleton.set_bone_pose_rotation(idx, rest_q)
+				return
+			var rx: float = clampf(final_euler.x, rom[1], rom[2]) if (flags & 2) != 0 else final_euler.x
+			var ry: float = clampf(final_euler.y, rom[3], rom[4]) if (flags & 4) != 0 else final_euler.y
+			var rz: float = clampf(final_euler.z, rom[5], rom[6]) if (flags & 8) != 0 else final_euler.z
+			var ulock_mode: int = int(rom[7])
+			if ulock_mode == 1:
+				rx = maxf(rx, 0.0)
+			elif ulock_mode == 2:
+				rz = maxf(rz, 0.0)
+			elif ulock_mode == 3:
+				rx = minf(rx, 0.0)
+			elif ulock_mode == 4:
+				rz = minf(rz, 0.0)
+			if (flags & 16) != 0:
+				var bmax: float = rom[8]
+				var mag: float = sqrt(rx * rx + ry * ry)
+				if mag > bmax:
+					var sc: float = bmax / mag
+					rx *= sc
+					ry *= sc
+			final_euler = Vector3(rx, ry, rz)
+		elif euler.length_squared() < 1e-10:
+			_applied_bone_eulers[bone_key] = Vector3.ZERO
+			_skeleton.set_bone_pose_rotation(idx, rest_q)
+			return
+	elif euler.length_squared() < 1e-10:
+		_applied_bone_eulers[bone_key] = Vector3.ZERO
+		_skeleton.set_bone_pose_rotation(idx, rest_q)
+		return
 	_applied_bone_eulers[bone_key] = final_euler
-	var rest: Transform3D = _skeleton.get_bone_rest(idx)
-	var delta_q: Quaternion = Quaternion.from_euler(final_euler)
-	_skeleton.set_bone_pose_rotation(idx, rest.basis.get_rotation_quaternion() * delta_q)
+	_skeleton.set_bone_pose_rotation(idx, rest_q * Quaternion.from_euler(final_euler))
 
 
 func _apply_part_euler(part_key: String, euler: Vector3) -> void:
@@ -4948,11 +5358,25 @@ func _resolve_frequency(prim: String, chan: String) -> float:
 			base_omega = (3.0 if chan != "locomotion" else 5.2) * tempo_scale
 
 	if _locomotion_speed_coupled and _is_locomotion_stride_primitive(prim):
-		if _smoothed_ground_speed_mps < 0.06:
+		var stride_len: float = _resolve_nominal_gait_stride_length_m(prim)
+		_last_nominal_stride_length_m = stride_len
+		# Immediate phase-rate halt when target planar speed is 0 (zero treadmill spin!)
+		if _target_ground_speed_mps < 0.05 or _smoothed_ground_speed_mps < 0.05:
 			return 0.0
 		var nom: float = maxf(_nominal_locomotion_speed_mps, 0.35)
-		var spd_ratio: float = clampf(_smoothed_ground_speed_mps / nom, 0.0, 1.35)
-		return base_omega * clampf(0.18 + 0.82 * spd_ratio, 0.0, 1.35)
+		var spd: float = _smoothed_ground_speed_mps
+		# True speed-coupled stride frequency: planar_speed / nominal_gait_stride_length
+		var phys_hz: float = spd / maxf(stride_len, 0.35)
+		# Blend slightly with nominal base_omega so clade character is preserved while staying strictly monotonic with speed
+		var base_hz: float = maxf(0.45, base_omega / TAU)
+		var nom_ratio: float = clampf(spd / nom, 0.0, 1.60)
+		var raw_hz: float = lerpf(phys_hz, base_hz * nom_ratio, 0.25)
+		# Smooth low-speed creep floor (prevents freeze-stutter at slow stalk/creep) and clade sprint cap (prevents blur-jitter)
+		var creep_ramp: float = _c2_smootherstep(clampf((spd - 0.04) / 0.36, 0.0, 1.0))
+		var min_creep_hz: float = 0.44 * creep_ramp
+		var max_hz: float = _resolve_clade_max_stride_hz()
+		var eff_hz: float = clampf(maxf(raw_hz, min_creep_hz), 0.0, max_hz)
+		return eff_hz * TAU
 	return base_omega
 
 
@@ -5033,7 +5457,15 @@ func _lerp_pose(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
 
 func _evaluate_eye_state(family_id: String, prim: String, ambient: float, alert: float, t: float, seed_val: int) -> Dictionary:
 	var darkness: float = 1.0 - clampf(ambient, 0.0, 1.0)
-	var nocturnal: bool = _has_any_word_or_substr(family_id, ["leopard", "wolf", "werewolf", "vampire", "giantbat", "spider"], ["cat", "fox", "bat", "owl"])
+	if family_id != _eye_traits_family:
+		_eye_traits_family = family_id
+		_eye_nocturnal = _has_any_word_or_substr(family_id, ["leopard", "wolf", "werewolf", "vampire", "giantbat", "spider"], ["cat", "fox", "bat", "owl"])
+		_eye_is_compound = _has_any_word_or_substr(family_id, ["spider", "crab", "scorpion", "beetle", "mantis", "butterfly", "firefl", "honeybee", "shrimp", "prawn", "squid", "scythebug", "dragonfly"], ["bee", "wasp", "ant", "moth"])
+		_eye_is_slit = _has_any_word_or_substr(family_id, ["leopard", "tiger", "lizard", "dragon", "wyvern", "drake", "snake", "vampire"], ["cat", "fox"])
+		_eye_is_horiz = _has_any_word_or_substr(family_id, ["deer", "goat", "sheep", "horse", "cattle", "camel"], ["cow", "ox", "ram"])
+		_eye_p_shape = "Compound" if _eye_is_compound else ("VerticalSlit" if _eye_is_slit else ("HorizontalRect" if _eye_is_horiz else "Round"))
+		_eye_p_shape_id = 4 if _eye_is_compound else (1 if _eye_is_slit else (2 if _eye_is_horiz else 0))
+	var nocturnal: bool = _eye_nocturnal
 	var period: float = 3.4 + float(posmod(seed_val, 19)) * 0.1
 	var phase_off: float = float(posmod(seed_val * 37, 255)) / 255.0 * period
 	var cyc: float = fmod(t + phase_off, period)
@@ -5088,11 +5520,10 @@ func _evaluate_eye_state(family_id: String, prim: String, ambient: float, alert:
 		night_glow = 0.08
 
 	var open_factor: float = clampf(1.0 - blink_closed, 0.0, 1.0)
-	var is_compound: bool = _has_any_word_or_substr(family_id, ["spider", "crab", "scorpion", "beetle", "mantis", "butterfly", "firefl", "honeybee", "shrimp", "prawn", "squid", "scythebug", "dragonfly"], ["bee", "wasp", "ant", "moth"])
-	var is_slit: bool = _has_any_word_or_substr(family_id, ["leopard", "tiger", "lizard", "dragon", "wyvern", "drake", "snake", "vampire"], ["cat", "fox"])
-	var is_horiz: bool = _has_any_word_or_substr(family_id, ["deer", "goat", "sheep", "horse", "cattle", "camel"], ["cow", "ox", "ram"])
-	var p_shape: String = "Compound" if is_compound else ("VerticalSlit" if is_slit else ("HorizontalRect" if is_horiz else "Round"))
-	var p_shape_id: int = 4 if is_compound else (1 if is_slit else (2 if is_horiz else 0))
+	var is_compound: bool = _eye_is_compound
+	var is_slit: bool = _eye_is_slit
+	var p_shape: String = _eye_p_shape
+	var p_shape_id: int = _eye_p_shape_id
 	var rim_gain: float = 0.0
 	var rim_color: Color = Color(0.98, 0.78, 0.28, 1.0)
 	if mood == "nocturnal" and (nocturnal or is_slit):
@@ -8642,9 +9073,19 @@ func _v2_evaluate_gait(
 		1.0
 	)
 	var eff_stride: float = maxf(0.05, stride_len * stride_scale)
-	var freq_hz: float = absf(speed_mps) / eff_stride
-	var phase: float = fposmod(float(context["phase"]), 1.0) if context.has("phase") else fposmod(eff_time * freq_hz, 1.0)
-	var drive: float = clampf(float(context["drive_override"]), 0.0, 1.0) if context.has("drive_override") else (_smooth01(freq_hz / 0.6) if freq_hz > 0.0 else 0.0)
+	var max_v2_hz: float = _resolve_clade_max_stride_hz()
+	var raw_freq_hz: float = absf(speed_mps) / eff_stride
+	var freq_hz: float = clampf(raw_freq_hz, 0.0, max_v2_hz) if absf(speed_mps) >= 0.045 else 0.0
+	var phase: float
+	if context.has("phase"):
+		phase = fposmod(float(context["phase"]), 1.0)
+	elif _v2_step_dt > 0.0:
+		# Continuous incremental phase integration avoids phase discontinuities when speed ramps smoothly!
+		_v2_gait_phase = fposmod(_v2_gait_phase + _v2_step_dt * freq_hz, 1.0)
+		phase = _v2_gait_phase
+	else:
+		phase = fposmod(eff_time * freq_hz, 1.0)
+	var drive: float = clampf(float(context["drive_override"]), 0.0, 1.0) if context.has("drive_override") else (_c2_smootherstep(clampf(freq_hz / 0.6, 0.0, 1.0)) if freq_hz > 0.0 else 0.0)
 	var moving: bool = drive > 1e-6
 	var dir_sign: float = -1.0 if speed_mps < -1e-6 else 1.0
 	var lead_str: String = str(context.get("lead", "right")).strip_edges().to_lower()
@@ -8782,6 +9223,9 @@ func _v2_evaluate_gait(
 			"profile_id": str(gp.get("id", "")),
 			"gait": req_gait,
 			"phase": phase,
+			"stride_freq_hz": freq_hz,
+			"effective_stride_m": eff_stride,
+			"drive": drive,
 			"duty_factor": duty,
 			"body_height_m": body_h,
 			"max_pelvis_bounce_height_ratio": float(gp.get("maxPelvisBounceHeightRatio", 0.14)),

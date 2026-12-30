@@ -59,6 +59,24 @@ const DISTRICT_ANCHORS := {
 const HOME_RADIUS_M := 70.0
 const WORK_RADIUS_M := 45.0
 
+## Binding V7 Option-3 Human-Rig Demographic Boundary (2026-12-30):
+## V7 human rig & V7 hair/face/garment presets strictly target standard
+## human/town-civilian bodies. Bespoke demihumans, beastkin, and monstrous
+## species MUST route to bespoke species rigs — NEVER V7 human preset assembly.
+const RIG_ROUTE_V7_HUMAN := "v7_human_rig"
+const RIG_ROUTE_BESPOKE_SPECIES := "bespoke_species_rig"
+const BESPOKE_DEMIHUMAN_MONSTER_TOKENS: Array[String] = [
+	"werewolf", "goblin", "dragonborn", "lizardfolk", "kobold", "gnoll",
+	"minotaur", "undead", "skeleton", "zombie", "vampire", "ghost", "wraith",
+	"dryad", "myconid", "beastkin", "wolfkin", "catfolk", "foxkin", "centaur",
+	"harpy", "satyr", "troll", "ogre", "boarfolk", "bugbear", "hobgoblin",
+	"treant", "golem", "slime", "demon", "drake", "wyvern", "dragon",
+]
+const V7_DEFAULT_HUMAN_FALLBACK_RACES: Array[String] = [
+	"c2_rc_race_morningstar_human",
+	"c2_rc_race_steppe_nomad_human",
+]
+
 var world_seed := 0
 var count := 0
 var digest := ""
@@ -108,9 +126,12 @@ var posture_stoop_deg := PackedFloat32Array()
 var profession_slot := PackedStringArray()
 var stat_profile_slot := PackedStringArray()
 var hostile_variant_slot := PackedStringArray()
+var rig_assembly_route := PackedStringArray()
+var v7_human_rig_eligible := PackedByteArray()
 
 var _index_by_id: Dictionary = {}
 var _parent_race_by_id: Dictionary = {}
+var _modular_baseline_by_id: Dictionary = {}
 var _skin_palettes: Array = []
 var _hair_palettes: Array = []
 var _iris_palettes: Array = []
@@ -175,6 +196,74 @@ var _gen_blocked_match_cache: Dictionary = {}
 var _gen_pref_match_cache: Dictionary = {}
 
 
+static func _is_segment_monster_token(low: String) -> bool:
+	var allow_orc_compound: bool = low.contains("half_orc") or low.contains("halforc")
+	for seg: String in low.replace("-", "_").replace(" ", "_").split("_", false):
+		if not allow_orc_compound and (seg == "orc" or seg == "orcs" or seg == "orcish"):
+			return true
+		if seg == "imp" or seg == "imps":
+			return true
+	return false
+
+
+## Returns true when `race_or_species_id` is a bespoke demihuman, beastkin, or
+## monstrous species that MUST NOT be routed through V7 human-rig preset assembly.
+static func is_bespoke_demihuman_or_monster_race(
+	race_or_species_id: String,
+	modular_baseline: String = ""
+) -> bool:
+	var base_low: String = modular_baseline.strip_edges().to_lower()
+	if base_low == "species_unique_head_humanoid_body" or base_low == "bespoke_species_rig":
+		return true
+	var low: String = race_or_species_id.strip_edges().to_lower()
+	if low.is_empty():
+		return false
+	if _is_segment_monster_token(low):
+		return true
+	for tok: String in BESPOKE_DEMIHUMAN_MONSTER_TOKENS:
+		if low.contains(tok):
+			return true
+	return false
+
+
+## Returns true ONLY for standard human/town-civilian bodies eligible for V7
+## Option-3 human-rig hair/face/garment preset assembly.
+static func is_v7_human_rig_eligible(
+	race_or_species_id: String,
+	modular_baseline: String = ""
+) -> bool:
+	return not is_bespoke_demihuman_or_monster_race(race_or_species_id, modular_baseline)
+
+
+static func resolve_rig_assembly_route(
+	race_or_species_id: String,
+	modular_baseline: String = ""
+) -> String:
+	return RIG_ROUTE_V7_HUMAN if is_v7_human_rig_eligible(race_or_species_id, modular_baseline) else RIG_ROUTE_BESPOKE_SPECIES
+
+
+## Strips any bespoke demihuman/beastkin/monstrous race IDs from a V7 human-rig
+## allowedRaces list, falling back to canonical human town races if none survive.
+static func sanitize_v7_allowed_races(
+	raw_races: Array,
+	modular_baselines: Dictionary = {}
+) -> PackedStringArray:
+	var out := PackedStringArray()
+	var seen: Dictionary = {}
+	for rv: Variant in raw_races:
+		var rid: String = str(rv).strip_edges()
+		if rid.is_empty() or seen.has(rid):
+			continue
+		var mb: String = str(modular_baselines.get(rid, ""))
+		if is_v7_human_rig_eligible(rid, mb):
+			seen[rid] = true
+			out.append(rid)
+	if out.is_empty():
+		for fb: String in V7_DEFAULT_HUMAN_FALLBACK_RACES:
+			out.append(fb)
+	return out
+
+
 func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dictionary = {}) -> bool:
 	_gen_slot_opts_cache.clear()
 	_gen_role_match_cache.clear()
@@ -230,11 +319,46 @@ func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dic
 	var profession_overlays: Dictionary = demographic_rules.get("profession_overlays", {}) as Dictionary
 	var hostile_profiles: Dictionary = demographic_rules.get("hostile_mob_profiles", {}) as Dictionary
 	var requested_hostile: String = str(options.get("hostile_variant_id", "")).strip_edges()
+	# Never route bespoke demihuman/beastkin/monstrous hostile species through V7 town crowd assembly.
+	if not requested_hostile.is_empty() and is_bespoke_demihuman_or_monster_race(requested_hostile):
+		requested_hostile = ""
+
+	# Optional explicit allowedRaces / strict_v7_human_only demographic boundary filter.
+	var strict_v7_human_only: bool = bool(options.get("strict_v7_human_only", false))
+	var raw_allowed_v: Variant = options.get("allowedRaces", options.get("allowed_races", null))
+	var active_races := PackedStringArray()
+	if raw_allowed_v is Array and not (raw_allowed_v as Array).is_empty():
+		var sanitized: PackedStringArray = sanitize_v7_allowed_races(raw_allowed_v as Array, _modular_baseline_by_id)
+		for sr: String in sanitized:
+			if races.has(sr):
+				active_races.append(sr)
+		if active_races.is_empty():
+			for fb_r: String in V7_DEFAULT_HUMAN_FALLBACK_RACES:
+				if races.has(fb_r):
+					active_races.append(fb_r)
+		strict_v7_human_only = true
+	elif strict_v7_human_only:
+		for r_cand: String in races:
+			var mb_c: String = str(_modular_baseline_by_id.get(r_cand, ""))
+			if is_v7_human_rig_eligible(r_cand, mb_c):
+				active_races.append(r_cand)
+	else:
+		active_races = races
+	if active_races.is_empty():
+		active_races = races
+
+	var effective_arch_race_dist: Dictionary = arch_race_dist
+	if strict_v7_human_only:
+		effective_arch_race_dist = {}
+		for rk_v: Variant in arch_race_dist.keys():
+			var rk_s: String = str(rk_v)
+			if active_races.has(rk_s) and is_v7_human_rig_eligible(rk_s, str(_modular_baseline_by_id.get(rk_s, ""))):
+				effective_arch_race_dist[rk_s] = arch_race_dist[rk_v]
 
 	var lines := PackedStringArray()
 	lines.resize(resident_count)
 	var worn_rows: Array[PackedStringArray] = []
-	var diaspora := _roll("%d|%s|diaspora_start" % [seed_value, settlement_archetype], races.size())
+	var diaspora := _roll("%d|%s|diaspora_start" % [seed_value, settlement_archetype], active_races.size())
 	var rng := RandomNumberGenerator.new()
 
 	for i: int in resident_count:
@@ -259,15 +383,18 @@ func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dic
 				p = fallback_civilian_pool
 		var pool: Dictionary = pools[p]
 
-		var race := _pick_race_for_archetype(rng, pool, arch_race_dist, diaspora_permille)
-		if race.is_empty():
-			race = races[diaspora % races.size()]
+		var race := _pick_race_for_archetype(rng, pool, effective_arch_race_dist, diaspora_permille, active_races)
+		if race.is_empty() or not active_races.has(race):
+			race = active_races[diaspora % active_races.size()]
 			diaspora += 1
 		var r := races.find(race)
 		if r < 0:
-			r = 0
-			race = races[0]
+			race = active_races[0]
+			r = maxi(0, races.find(race))
 		var parent_race: String = str(_parent_race_by_id.get(race, "human"))
+		var mod_baseline: String = str(_modular_baseline_by_id.get(race, ""))
+		var is_v7_rig: bool = is_v7_human_rig_eligible(race, mod_baseline)
+		var rig_route_v: String = RIG_ROUTE_V7_HUMAN if is_v7_rig else RIG_ROUTE_BESPOKE_SPECIES
 
 		var d := _pick_dye(rng, pool, cohort_rule)
 		var anchor: Vector3 = anchors.get(culture, Vector3.ZERO)
@@ -339,6 +466,8 @@ func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dic
 		profession_slot[i] = prof_v
 		stat_profile_slot[i] = stat_v
 		hostile_variant_slot[i] = hostile_v
+		rig_assembly_route[i] = rig_route_v
+		v7_human_rig_eligible[i] = 1 if is_v7_rig else 0
 
 		var loadout := _cohort_seven_slot_loadout(
 			rng, race, culture, str(pool.factionId), str(pool.role), cohort_rule, sex_rule
@@ -471,6 +600,14 @@ func hostile_variant_slot_of(i: int) -> String:
 	return hostile_variant_slot[i]
 
 
+func rig_assembly_route_of(i: int) -> String:
+	return rig_assembly_route[i] if (i >= 0 and i < rig_assembly_route.size()) else RIG_ROUTE_V7_HUMAN
+
+
+func is_v7_human_rig_of(i: int) -> bool:
+	return (v7_human_rig_eligible[i] == 1) if (i >= 0 and i < v7_human_rig_eligible.size()) else true
+
+
 func loadout_of(i: int, slots: Array = Outfit.LOADOUT_ORDER) -> Dictionary:
 	var out := {}
 	for s: int in Outfit.LOADOUT_ORDER.size():
@@ -549,6 +686,8 @@ func identity_of(i: int) -> Dictionary:
 		"profession_slot": profession_slot[i],
 		"stat_profile_slot": stat_profile_slot[i],
 		"hostile_variant_slot": hostile_variant_slot[i],
+		"rig_assembly_route": rig_assembly_route[i],
+		"v7_human_rig_eligible": v7_human_rig_eligible[i] == 1,
 		"schedule_offset_h": schedule_offset_h[i], "outfit_seed": outfit_seed[i],
 		"home": home[i], "work": work[i], "loadout": loadout_of(i),
 	}
@@ -568,11 +707,22 @@ func get_demographic_summary() -> Dictionary:
 	var child_height_violation := 0
 	var elder_total := 0
 	var elder_silver := 0
+	var v7_human_rig_count := 0
+	var bespoke_species_rig_count := 0
+	var v7_boundary_violations := 0
 	for i: int in count:
 		var c: String = age_cohort[i]
 		var s: String = sex[i]
 		var r: String = race_of(i)
 		var pr: String = parent_race_of(i)
+		var mb: String = str(_modular_baseline_by_id.get(r, ""))
+		var route_s: String = rig_assembly_route_of(i)
+		if route_s == RIG_ROUTE_V7_HUMAN:
+			v7_human_rig_count += 1
+			if is_bespoke_demihuman_or_monster_race(r, mb):
+				v7_boundary_violations += 1
+		else:
+			bespoke_species_rig_count += 1
 		by_cohort[c] = int(by_cohort.get(c, 0)) + 1
 		by_sex[s] = int(by_sex.get(s, 0)) + 1
 		by_race[r] = int(by_race.get(r, 0)) + 1
@@ -614,7 +764,10 @@ func get_demographic_summary() -> Dictionary:
 		"non_dwarf_female_beard": non_dwarf_female_beard,
 		"child_height_violation": child_height_violation,
 		"elder_silver_hair_ratio": float(elder_silver) / maxf(1.0, float(elder_total)),
-		"forbidden_combo_count": child_with_beard + child_with_elder_hair + non_dwarf_female_beard + child_height_violation,
+		"v7_human_rig_count": v7_human_rig_count,
+		"bespoke_species_rig_count": bespoke_species_rig_count,
+		"v7_boundary_violations": v7_boundary_violations,
+		"forbidden_combo_count": child_with_beard + child_with_elder_hair + non_dwarf_female_beard + child_height_violation + v7_boundary_violations,
 	}
 
 
@@ -662,6 +815,8 @@ func _resize(n: int) -> void:
 	profession_slot.resize(n)
 	stat_profile_slot.resize(n)
 	hostile_variant_slot.resize(n)
+	rig_assembly_route.resize(n)
+	v7_human_rig_eligible.resize(n)
 	loadout_columns.clear()
 	for slot: String in Outfit.LOADOUT_ORDER:
 		var column := PackedStringArray()
@@ -680,9 +835,20 @@ func _load_catalogs() -> void:
 
 	var body := _read_json(BODY_PROFILES_PATH)
 	var race_profiles: Dictionary = body.get("raceProfiles", {}) as Dictionary
+	_modular_baseline_by_id.clear()
 	for r_id: Variant in race_profiles.keys():
 		if race_profiles[r_id] is Dictionary:
-			_parent_race_by_id[str(r_id)] = str((race_profiles[r_id] as Dictionary).get("parentRaceId", "human"))
+			var rp_d: Dictionary = race_profiles[r_id] as Dictionary
+			_parent_race_by_id[str(r_id)] = str(rp_d.get("parentRaceId", "human"))
+			_modular_baseline_by_id[str(r_id)] = str(rp_d.get("modularBaseline", "standard_humanoid_core"))
+
+	# Guard against external monstrous/beastkin/demihuman IDs leaking into town crowd races
+	var filtered_known: Array = []
+	for kr: Variant in known:
+		var ks: String = str(kr)
+		if race_profiles.has(ks) or is_v7_human_rig_eligible(ks):
+			filtered_known.append(ks)
+	races = PackedStringArray(filtered_known)
 
 	var wardrobe := _read_json(WARDROBE_PATH)
 	var palette := _read_json(PALETTE_PATH)
@@ -801,13 +967,20 @@ func _weighted_culture(rng: RandomNumberGenerator, cultures: Array, share_map: D
 	return str(available.keys()[0])
 
 
-func _pick_race_for_archetype(rng: RandomNumberGenerator, pool: Dictionary, arch_race_dist: Dictionary, diaspora_permille: int) -> String:
+func _pick_race_for_archetype(
+	rng: RandomNumberGenerator,
+	pool: Dictionary,
+	arch_race_dist: Dictionary,
+	diaspora_permille: int,
+	allowed_races: PackedStringArray = PackedStringArray()
+) -> String:
+	var candidate_races: PackedStringArray = allowed_races if not allowed_races.is_empty() else races
 	if rng.randi_range(0, 999) < diaspora_permille:
 		return ""
 	if not arch_race_dist.is_empty():
 		var total := 0
 		var entries: Array[Array] = []
-		for r_id: String in races:
+		for r_id: String in candidate_races:
 			var base_w: int = int(arch_race_dist.get(r_id, 0))
 			if base_w <= 0:
 				continue
@@ -829,14 +1002,20 @@ func _pick_race_for_archetype(rng: RandomNumberGenerator, pool: Dictionary, arch
 	if pool.raceWeights.is_empty():
 		return ""
 	var p_total := 0
+	var p_entries: Array[Dictionary] = []
 	for entry: Dictionary in pool.raceWeights:
-		p_total += int(entry.weight)
+		var erid: String = str(entry.raceId)
+		if candidate_races.has(erid):
+			p_entries.append(entry)
+			p_total += int(entry.weight)
+	if p_entries.is_empty():
+		return ""
 	var p_roll := rng.randi_range(0, maxi(p_total - 1, 0))
-	for entry: Dictionary in pool.raceWeights:
+	for entry: Dictionary in p_entries:
 		p_roll -= int(entry.weight)
 		if p_roll < 0:
 			return str(entry.raceId)
-	return str(pool.raceWeights[0].raceId)
+	return str(p_entries[0].raceId)
 
 
 func _pick_dye(rng: RandomNumberGenerator, pool: Dictionary, cohort_rule: Dictionary) -> int:

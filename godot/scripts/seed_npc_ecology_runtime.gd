@@ -5497,6 +5497,10 @@ static func is_diurnal_shelter_species(c_or_spec: Dictionary) -> bool:
 func _resolve_shelter_position(c: Dictionary, shelter_nodes_raw: Variant) -> Vector3:
 	var home_p: Vector3 = c.get("home_pos", c.get("world_pos", Vector3.ZERO)) as Vector3
 	var cur_p: Vector3 = c.get("world_pos", home_p) as Vector3
+	var seed_v: int = int(c.get("seed", 1))
+	var role_i: int = int(c.get("guild_role_index", posmod(seed_v, 6)))
+	var slot_ang: float = float(posmod(role_i * 53 + seed_v * 17, 360)) * (PI / 180.0)
+	var slot_off := Vector3(cos(slot_ang) * 0.85, 0.0, sin(slot_ang) * 0.85)
 	var best_p: Vector3 = Vector3.ZERO
 	var best_d2: float = 1e12
 	if shelter_nodes_raw is Array and not (shelter_nodes_raw as Array).is_empty():
@@ -5507,12 +5511,12 @@ func _resolve_shelter_position(c: Dictionary, shelter_nodes_raw: Variant) -> Vec
 				best_d2 = d2
 				best_p = sp
 		if best_d2 < 1e11:
-			return best_p
+			# Gentle canopy/ledge spacing so huddled herd peers never stack on the same point
+			return best_p + slot_off * 0.45
 	if c.has("shelter_pos"):
 		return _vec3_from_variant(c["shelter_pos"])
-	var seed_v: int = int(c.get("seed", 1))
 	var ang: float = float(posmod(seed_v * 47, 360)) * (PI / 180.0)
-	var canopy_pos := home_p + Vector3(cos(ang) * 3.2, 0.0, sin(ang) * 3.2)
+	var canopy_pos := home_p + Vector3(cos(ang) * 3.2, 0.0, sin(ang) * 3.2) + slot_off * 0.35
 	c["shelter_pos"] = canopy_pos
 	return canopy_pos
 
@@ -5787,8 +5791,20 @@ func _enrich_guild_directive_for_living_world(
 	var cur_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
 	var home_pos: Vector3 = c.get("home_pos", cur_pos) as Vector3
 	var base_roam: float = float(c.get("roam_radius", 16.0))
-	var nocturnal_boost: bool = is_nocturnal_window and is_nocturnal_species(c)
+	var is_noct_sp: bool = is_nocturnal_species(c)
+	var nocturnal_boost: bool = is_nocturnal_window and is_noct_sp
 	c["nocturnal_boost_active"] = nocturnal_boost
+	var is_crepuscular: bool = (sim_hour >= 5.25 and sim_hour < 7.5) or (sim_hour >= 17.75 and sim_hour < 20.5)
+	c["diurnal_phase"] = (
+		"nocturnal_active" if nocturnal_boost else (
+			"night_rest" if (is_night_deep and is_diurnal_shelter_species(c)) else (
+				"crepuscular_handoff" if is_crepuscular else (
+					"day_roost" if (is_noct_sp and sim_hour >= 9.0 and sim_hour <= 16.0) else "day_active"
+				)
+			)
+		)
+	)
+	c["sheltered_from_rain"] = false
 	var roam_r: float = base_roam * (1.45 if nocturnal_boost else 1.0)
 	c["effective_patrol_radius_m"] = roam_r
 	var speed: float = float(c.get("move_speed", 2.4)) * (1.18 if nocturnal_boost else 1.0)
@@ -5864,6 +5880,7 @@ func _enrich_guild_directive_for_living_world(
 					d["look_target"] = _vec3_to_arr(sh_p)
 					d["signal_tag"] = "rain_shelter_seek"
 				else:
+					c["sheltered_from_rain"] = true
 					d["state_id"] = "seek_shelter_rain"
 					d["animation_clip"] = "huddle"
 					d["desired_velocity"] = [0.0, 0.0, 0.0]
@@ -5902,12 +5919,21 @@ func _enrich_guild_directive_for_living_world(
 						d["look_target"] = _vec3_to_arr(water_pos)
 						d["signal_tag"] = "water_edge_drink"
 				elif state_id == "herd_graze":
-					# Shared leader pasture drift + herd cohesion + peer spacing + periodic grazing head-dip
-					var drift_cycle: int = (tick_val / 10) % 3
+					# Shared leader figure-8 pasture drift + follower spacing + grazing/resting sub-phases
+					var drift_cycle: int = (tick_val / 10) % 4
 					var leader_ang: float = float(tick_val) * 0.015 + float(abs(h_key.hash()) % 628) * 0.01
-					var drift_pt := home_pos + Vector3(cos(leader_ang) * minf(roam_r * 0.55, 7.5), 0.0, sin(leader_ang) * minf(roam_r * 0.55, 7.5))
+					var drift_r: float = minf(roam_r * 0.55, 7.5)
+					var drift_pt := home_pos + Vector3(cos(leader_ang) * drift_r, 0.0, sin(leader_ang * 2.0) * (drift_r * 0.58))
 					var role_idx_h: int = int(c.get("guild_role_index", 0))
-					var target_pt: Vector3 = drift_pt if role_idx_h == 0 else (herd_center * 0.62 + drift_pt * 0.38)
+					var leader_p: Vector3 = _scratch_herd_leader_pos.get(h_key, herd_center) as Vector3
+					var leader_v: Vector3 = _scratch_herd_leader_vel.get(h_key, Vector3.ZERO) as Vector3
+					var target_pt: Vector3 = drift_pt
+					if role_idx_h > 0:
+						# Staggered trailing-flank formation behind herd leader (natural spacing, zero clumping)
+						var form_ang: float = leader_ang + PI + (float(role_idx_h) - 1.5) * 0.85
+						var form_dist: float = 2.4 + float(role_idx_h % 3) * 0.9
+						var formation_pt := leader_p + Vector3(cos(form_ang) * form_dist, 0.0, sin(form_ang) * form_dist)
+						target_pt = formation_pt * 0.55 + herd_center * 0.25 + drift_pt * 0.20
 					var to_t := Vector3(target_pt.x - cur_pos.x, 0.0, target_pt.z - cur_pos.z)
 					var sep_push := Vector3.ZERO
 					var cid_self: String = str(c.get("id", ""))
@@ -5926,16 +5952,24 @@ func _enrich_guild_directive_for_living_world(
 						var pp_h: Vector3 = peer.get("world_pos", pn_h.position) as Vector3
 						var away_p := Vector3(cur_pos.x - pp_h.x, 0.0, cur_pos.z - pp_h.z)
 						var dp_len: float = away_p.length()
-						if dp_len > 0.01 and dp_len < 2.0:
-							sep_push += (away_p / dp_len) * (2.0 - dp_len) * 0.65
-					if drift_cycle == 0 and (to_t.length() > 1.6 or sep_push.length_squared() > 0.09):
-						var steer_h := (to_t.normalized() if to_t.length() > 0.25 else Vector3.ZERO) + sep_push
+						if dp_len > 0.01 and dp_len < 2.2:
+							sep_push += (away_p / dp_len) * (2.2 - dp_len) * 0.72
+					if drift_cycle == 0 and (to_t.length() > 1.5 or sep_push.length_squared() > 0.09):
+						var align_v := Vector3(leader_v.x, 0.0, leader_v.z) * (0.28 if role_idx_h > 0 else 0.0)
+						var steer_h := (to_t.normalized() if to_t.length() > 0.25 else Vector3.ZERO) + sep_push + align_v
 						var steer_dir: Vector3 = steer_h.normalized() if steer_h.length_squared() > 0.01 else Vector3.ZERO
 						d["state_id"] = "herd_leader_drift"
 						d["animation_clip"] = "walk"
 						d["desired_velocity"] = _vec3_to_arr(steer_dir * speed * 0.48)
 						d["move_target"] = _vec3_to_arr(target_pt)
 						d["signal_tag"] = "shared_leader_drift"
+					elif drift_cycle == 3 and ((role_idx_h + seed_v) % 3 == 0):
+						# Calm midday ruminate / chew rest sub-phase while peers graze & watch
+						d["state_id"] = "herd_rest"
+						d["animation_clip"] = "ruminate"
+						d["desired_velocity"] = [0.0, 0.0, 0.0]
+						d["move_target"] = _vec3_to_arr(cur_pos)
+						d["signal_tag"] = "herd_midday_rest"
 
 		"avian_flock_perch":
 			var prev_sc_a: float = float(c.get("scatter_timer_s", 0.0))
@@ -5943,8 +5977,17 @@ func _enrich_guild_directive_for_living_world(
 			if is_undead_or_bat_species(c) or _species_haystack(c).contains("owl"):
 				if is_nocturnal_window:
 					var dv_n: Vector3 = _vec3_from_variant(d.get("desired_velocity", Vector3.ZERO))
-					d["desired_velocity"] = _vec3_to_arr(dv_n * 1.22)
+					d["state_id"] = "nocturnal_flight_prowl"
+					d["animation_clip"] = "fly_flap"
+					d["desired_velocity"] = _vec3_to_arr(dv_n * 1.22 if dv_n.length_squared() > 0.04 else Vector3(cos(float(tick_val) * 0.08 + float(seed_v)), 0.0, sin(float(tick_val) * 0.08 + float(seed_v))) * speed * 1.15)
 					d["signal_tag"] = "nocturnal_flight_surge"
+				elif sim_hour >= 8.5 and sim_hour <= 16.5:
+					# Nocturnal bats & owls roost quietly during bright midday
+					var is_bat_sp: bool = _species_haystack(c).contains("bat")
+					d["state_id"] = "diurnal_roost_rest"
+					d["animation_clip"] = "hang" if is_bat_sp else "sleep"
+					d["desired_velocity"] = [0.0, 0.0, 0.0]
+					d["signal_tag"] = "nocturnal_day_roost"
 			elif is_predator_species(c):
 				# Raptors (hawk/eagle/falcon/griffin) circle overhead and swoop on small ground critters
 				var best_r_d2: float = 22.0 * 22.0
@@ -6004,6 +6047,7 @@ func _enrich_guild_directive_for_living_world(
 					d["desired_velocity"] = _vec3_to_arr(to_sh_b.normalized() * 3.2)
 					d["move_target"] = _vec3_to_arr(sh_b)
 				else:
+					c["sheltered_from_rain"] = true
 					d["state_id"] = "seek_shelter_rain"
 					d["animation_clip"] = "huddle"
 					d["desired_velocity"] = [0.0, 0.0, 0.0]
@@ -6182,6 +6226,12 @@ func _enrich_guild_directive_for_living_world(
 						d["move_target"] = _vec3_to_arr(pat_pt)
 						d["desired_velocity"] = _vec3_to_arr(to_pat.normalized() * speed * 0.82 if to_pat.length_squared() > 0.25 else Vector3.ZERO)
 						d["signal_tag"] = "nocturnal_patrol_surge"
+					elif state_id == "pack_patrol" and is_noct_sp and not is_undead_or_bat_species(c) and sim_hour >= 10.0 and sim_hour <= 15.0:
+						# Calm nocturnal wolves/panthers rest quietly in midday shade when no prey is nearby
+						d["state_id"] = "midday_den_rest"
+						d["animation_clip"] = "lie_down"
+						d["desired_velocity"] = [0.0, 0.0, 0.0]
+						d["signal_tag"] = "nocturnal_midday_den_rest"
 
 		"dog_companion_life":
 			if state_id == "treasure_point":
@@ -7175,7 +7225,14 @@ func _step_living_ecosystem_guilds_gdscript_fallback(
 					clip = "groom_stretch" if ((tick_val / 40) + role_idx) % 2 == 0 else "sunbathe"
 			"spider_web_ambush":
 				if not has_web:
-					var anchor: Vector3 = _vec3_from_variant(perches[0]) if not perches.is_empty() else (home + Vector3(0.8, 0.0, 0.8))
+					var anchor: Vector3 = home + Vector3(0.8, 0.0, 0.8)
+					var best_pd2: float = 25.0 * 25.0
+					for p_raw: Variant in perches:
+						var pp_s: Vector3 = _vec3_from_variant(p_raw)
+						var pd2: float = pp_s.distance_squared_to(home)
+						if pd2 < best_pd2:
+							best_pd2 = pd2
+							anchor = pp_s
 					if pos.distance_to(anchor) <= 1.0:
 						state_id = "weave_web"
 						clip = "web_weave"

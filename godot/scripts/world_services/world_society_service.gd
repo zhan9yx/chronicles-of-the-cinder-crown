@@ -7,6 +7,7 @@ extends "res://scripts/world_services/world_service_base.gd"
 
 const LivingSocietyV2 = preload("res://scripts/seed_living_society_v2.gd")
 const CapitalInteriorAndPatrol = preload("res://scripts/seed_capital_interior_and_patrol.gd")
+const NpcSchedule = preload("res://scripts/npc_population/npc_schedule.gd")
 const TRACK_B8_STATION_ECONOMY_PATH: String = "res://scripts/seed_station_craft_economy.gd"
 const TRACK_B9_SOCIETY_DIRECTOR_PATH: String = "res://scripts/seed_society_dialogue_director.gd"
 
@@ -352,6 +353,8 @@ func _build_population_anchors() -> Dictionary:
 		"ironthorn": Vector3(-950.0, 208.0, -5440.0),
 		"steppe_nomad": Vector3(-3200.0, 112.0, -2600.0),
 		"mistfen": Vector3(1580.0, 14.0, -515.0),
+		"village": Vector3(920.0, 22.0, 340.0),
+		"frontier_outpost": Vector3(-1640.0, 64.0, -1280.0),
 	}
 
 
@@ -1567,14 +1570,135 @@ func _fallback_town_crowd_solve(mode: String, alert_norm: String, members_norm: 
 				"on_duty_actor_ids": on_duty,
 			}
 		_:
+			# Form coherent merchant-customer & artisan social clusters around district anchors
+			var clusters: Array = []
 			var unassigned: Array = []
-			for mv: Variant in members_norm:
-				unassigned.append(str((mv as Dictionary).get("actor_id", "")))
+			if anchors_norm.is_empty():
+				for mv: Variant in members_norm:
+					unassigned.append(str((mv as Dictionary).get("actor_id", "")))
+				return {
+					"ok": true,
+					"clusters": clusters,
+					"unassigned_actor_ids": unassigned,
+				}
+			var by_anchor: Dictionary = {}
+			for idx_m: int in range(members_norm.size()):
+				var m: Dictionary = members_norm[idx_m] as Dictionary
+				var m_pos: Vector3 = _arr_to_vec3(m.get("pos", [0.0, 0.0, 0.0]))
+				var prof: String = str(m.get("profession", "townsfolk"))
+				var best_a: Dictionary = anchors_norm[0] as Dictionary
+				var best_score: float = 1e12
+				for av: Variant in anchors_norm:
+					var a: Dictionary = av as Dictionary
+					var akind: String = str(a.get("kind", "market_stall"))
+					var apos: Vector3 = _arr_to_vec3(a.get("pos", [0.0, 0.0, 0.0]))
+					var dist_s: float = m_pos.distance_to(apos)
+					# Profession-authentic anchor affinity (merchants -> stalls, artisans -> workshops, guards -> gates/plaza)
+					if prof == "merchant" and akind == "market_stall":
+						dist_s *= 0.45
+					elif prof in ["blacksmith", "alchemist", "cook", "woodcutter"] and akind == "shop_shutter":
+						dist_s *= 0.45
+					elif prof == "guard" and akind in ["gate_muster", "plaza_muster"]:
+						dist_s *= 0.50
+					elif prof in ["bard", "innkeeper"] and akind in ["bard_stage", "tavern_hearth"]:
+						dist_s *= 0.45
+					if dist_s < best_score:
+						best_score = dist_s
+						best_a = a
+				var aid_k: String = str(best_a.get("anchor_id", "anchor_0"))
+				if not by_anchor.has(aid_k):
+					by_anchor[aid_k] = {"anchor": best_a, "members": []}
+				(by_anchor[aid_k]["members"] as Array).append(m)
+			for ak: Variant in by_anchor.keys():
+				var bucket: Dictionary = by_anchor[ak] as Dictionary
+				var a_rec: Dictionary = bucket["anchor"] as Dictionary
+				var m_list: Array = bucket["members"] as Array
+				var a_pos: Vector3 = _arr_to_vec3(a_rec.get("pos", [0.0, 0.0, 0.0]))
+				var rad_c: float = maxf(1.4, float(a_rec.get("radius_m", 1.8)))
+				var cluster_members: Array = []
+				var n_m: int = m_list.size()
+				for slot_i: int in range(n_m):
+					var m_d: Dictionary = m_list[slot_i] as Dictionary
+					var ang_c: float = TAU * float(slot_i) / float(maxi(1, n_m))
+					var slot_pos: Vector3 = a_pos + Vector3(cos(ang_c) * rad_c, 0.0, sin(ang_c) * rad_c)
+					var prof_c: String = str(m_d.get("profession", "townsfolk"))
+					var act_hint: String = "talk_gesture"
+					if prof_c in ["blacksmith", "alchemist", "cook", "woodcutter"]:
+						act_hint = "smith_hammer" if prof_c == "blacksmith" else ("cook_stir" if prof_c == "cook" else "inspect_clue")
+					elif prof_c == "guard":
+						act_hint = "salute_guard"
+					elif prof_c == "courier":
+						act_hint = "carry_crate"
+					cluster_members.append({
+						"actor_id": str(m_d.get("actor_id", "")),
+						"profession": prof_c,
+						"role": "speaker" if slot_i == 0 else "listener",
+						"world_pos": _vec3_to_arr(slot_pos),
+						"facing_yaw_rad": atan2(a_pos.x - slot_pos.x, a_pos.z - slot_pos.z),
+						"activity_hint": act_hint,
+					})
+				clusters.append({
+					"cluster_id": "cluster_%s" % str(ak),
+					"anchor_id": str(ak),
+					"anchor_kind": str(a_rec.get("kind", "market_stall")),
+					"center_pos": _vec3_to_arr(a_pos),
+					"members": cluster_members,
+				})
 			return {
 				"ok": true,
-				"clusters": [],
+				"clusters": clusters,
 				"unassigned_actor_ids": unassigned,
 			}
+
+
+func build_settlement_social_anchors(settlement_id: String = "freeport") -> Array:
+	var clean: String = settlement_id.strip_edges().to_lower()
+	if clean.is_empty():
+		clean = "freeport"
+	var anchors_map: Dictionary = _build_population_anchors()
+	var center: Vector3 = anchors_map.get(clean, anchors_map.get("freeport", Vector3.ZERO)) as Vector3
+	return [
+		{"anchor_id": "%s_market_stall" % clean, "kind": "market_stall", "pos": center + Vector3(0.0, 0.0, 0.0), "radius_m": 2.4, "capacity": 16},
+		{"anchor_id": "%s_workshop_shutter" % clean, "kind": "shop_shutter", "pos": center + Vector3(14.0, 0.0, -8.0), "radius_m": 2.0, "capacity": 10},
+		{"anchor_id": "%s_tavern_hearth" % clean, "kind": "tavern_hearth", "pos": center + Vector3(-16.0, 0.0, 12.0), "radius_m": 2.6, "capacity": 18, "is_covered": true, "is_indoor": true},
+		{"anchor_id": "%s_rain_awning" % clean, "kind": "awning", "pos": center + Vector3(-6.0, 0.0, -10.0), "radius_m": 2.8, "capacity": 20, "is_covered": true, "is_indoor": false},
+		{"anchor_id": "%s_gate_muster" % clean, "kind": "gate_muster", "pos": center + Vector3(0.0, 0.0, 26.0), "radius_m": 3.0, "capacity": 12},
+	]
+
+
+func evaluate_settlement_living_routine(
+	settlement_id: String,
+	hour_f: float,
+	weather_id: String = "clear",
+	war_alert_id: String = "peace",
+	actors_override: Array = [],
+	tick_index: int = -1
+) -> Dictionary:
+	var clean: String = settlement_id.strip_edges().to_lower()
+	if clean.is_empty():
+		clean = "freeport"
+	var prof: Dictionary = NpcSchedule.resolve_settlement_schedule_profile(clean)
+	var shifted_h: float = fposmod(hour_f + float(prof.get("dawn_shift_h", 0.0)), 24.0)
+	var phase_id: String = _hour_to_social_phase(shifted_h)
+	var sub_phase: String = NpcSchedule.day_sub_phase_at(shifted_h)
+	var anchors: Array = build_settlement_social_anchors(clean)
+	var actors: Array = actors_override
+	if actors.is_empty():
+		var center: Vector3 = (anchors[0] as Dictionary).get("pos", Vector3.ZERO) as Vector3 if not anchors.is_empty() else Vector3.ZERO
+		actors = [
+			{"actor_id": "%s_merchant_01" % clean, "profession": "merchant", "pos": center + Vector3(1.5, 0.0, 0.5)},
+			{"actor_id": "%s_smith_01" % clean, "profession": "blacksmith", "pos": center + Vector3(12.0, 0.0, -7.0)},
+			{"actor_id": "%s_courier_01" % clean, "profession": "courier", "pos": center + Vector3(-4.0, 0.0, 6.0)},
+			{"actor_id": "%s_guard_01" % clean, "profession": "guard", "pos": center + Vector3(0.5, 0.0, 22.0), "is_on_duty": true},
+			{"actor_id": "%s_bard_01" % clean, "profession": "bard", "pos": center + Vector3(-14.0, 0.0, 11.0)},
+			{"actor_id": "%s_townsfolk_01" % clean, "profession": "townsfolk", "pos": center + Vector3(2.2, 0.0, -1.8)},
+		]
+	var snap: Dictionary = step_town_social_crowd(clean, phase_id, weather_id, war_alert_id, actors, anchors, tick_index)
+	snap["sub_phase"] = sub_phase
+	snap["day_period"] = NpcSchedule.day_period_name(shifted_h)
+	snap["settlement_tier"] = str(prof.get("tier", "capital"))
+	snap["lantern_plaza_active"] = bool(prof.get("lantern_plaza_active", true)) and (shifted_h >= NpcSchedule.DUSK_START_H or shifted_h < NpcSchedule.DAWN_START_H)
+	return snap
 
 
 func compute_corridor_caravan_convoy(
@@ -5968,8 +6092,13 @@ func step_society_schedules(delta: float) -> void:
 		var crowd_alert: String = "raid" if (not _active_camp_raid_pressures.is_empty() or _world_event_war_alert == "raid") else _world_event_war_alert
 		var crowd_actors: Array = _collect_live_town_crowd_actors()
 		var crowd_anchors: Array = _collect_live_town_crowd_anchors()
+		var active_settlement: String = _last_observed_district_id.strip_edges().to_lower()
+		if not NpcSchedule.SETTLEMENT_SCHEDULE_PROFILES.has(active_settlement):
+			active_settlement = "freeport"
+		if crowd_anchors.is_empty():
+			crowd_anchors = build_settlement_social_anchors(active_settlement)
 		if not crowd_actors.is_empty() and not crowd_anchors.is_empty():
-			step_town_social_crowd("freeport", crowd_phase, w_id, crowd_alert, crowd_actors, crowd_anchors, maxi(0, _last_tick))
+			step_town_social_crowd(active_settlement, crowd_phase, w_id, crowd_alert, crowd_actors, crowd_anchors, maxi(0, _last_tick))
 
 	_current_weather_id = w_id.strip_edges().to_lower()
 	_env_hazard_eval_accum += delta
