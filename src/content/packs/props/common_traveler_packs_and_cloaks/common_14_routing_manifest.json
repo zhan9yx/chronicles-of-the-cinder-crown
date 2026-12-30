@@ -1,0 +1,729 @@
+{
+  "schemaVersion": 1,
+  "waveId": "COMMON-14",
+  "queueId": "COMMON_EVERYDAY_GAMEPLAY_EXPANSION_QUEUE_V1",
+  "title": "Traveler Backpacks, Satchels & Worn Starter Cloaks (25 Rule #10 wearables & gear)",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "targetModule": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+  "targetDir": "src/content/packs/garments/common_14_traveler_packs_and_cloaks",
+  "trackedFilesModified": 0,
+  "zeroMatteVoxel": true,
+  "zeroThreeImports": true,
+  "rule10CohortsEnforced": true,
+  "rule11PureHumanAllowedRacesClamp": [
+    "human"
+  ],
+  "itemCount": 25,
+  "exactIdsVerified": true,
+  "items": [
+    {
+      "id": "com_bag_canvas_rucksack",
+      "name": "旧帆布旅行背包",
+      "nameEn": "Weathered Canvas Traveler Rucksack",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_canvas_rucksack.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_bag_canvas_rucksack.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_bag_leather_frame_pack",
+      "name": "木架皮卷背囊",
+      "nameEn": "Timber-Frame Leather Roll Pack",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_leather_frame_pack.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_bag_leather_frame_pack.jpg",
+      "materialKeys": [
+        "timber",
+        "fur",
+        "fabric",
+        "thatch",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_bag_herb_wicker_creel",
+      "name": "柳编采药背篓",
+      "nameEn": "Wicker Herb-Gatherer Back Creel",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_herb_wicker_creel.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_bag_herb_wicker_creel.jpg",
+      "materialKeys": [
+        "thatch",
+        "fabric",
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_bag_oilcloth_courier_satchel",
+      "name": "油布缝线信使挎包",
+      "nameEn": "Stitched Oilcloth Courier Satchel",
+      "category": "garment",
+      "hostSlot": "waist_ornament",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_oilcloth_courier_satchel.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_bag_oilcloth_courier_satchel.jpg",
+      "materialKeys": [
+        "glaze",
+        "fabric",
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_bag_child_linen_knapsack",
+      "name": "小号补丁儿童麻布袋",
+      "nameEn": "Small Patched Child Linen Knapsack",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_child_linen_knapsack.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_bag_child_linen_knapsack.jpg",
+      "materialKeys": [
+        "fabric",
+        "thatch",
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_bag_burlap_seed_pouch_belt",
+      "name": "双联粗麻腰袋",
+      "nameEn": "Twin Burlap Forager Belt Pouches",
+      "category": "garment",
+      "hostSlot": "waist_ornament",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_burlap_seed_pouch_belt.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_bag_burlap_seed_pouch_belt.jpg",
+      "materialKeys": [
+        "fur",
+        "iron",
+        "fabric",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_bag_peddler_box_pack",
+      "name": "背带松木货郎箱",
+      "nameEn": "Strapped Pine Peddler Sample Box",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_peddler_box_pack.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_bag_peddler_box_pack.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "brass",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_bag_rolled_blanket_sling",
+      "name": "斜挎粗毛毯卷",
+      "nameEn": "Twine-Tied Wool Blanket Sling",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_rolled_blanket_sling.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_bag_rolled_blanket_sling.jpg",
+      "materialKeys": [
+        "fabric",
+        "thatch",
+        "fur",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_bag_tattered_messenger_bag",
+      "name": "搭扣旧帆布斜包",
+      "nameEn": "Buckled Canvas Messenger Bag",
+      "category": "garment",
+      "hostSlot": "waist_ornament",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_bag_tattered_messenger_bag.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_bag_tattered_messenger_bag.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur",
+        "brass",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_clk_frayed_wool_cloak",
+      "name": "磨边灰毛旅人披风",
+      "nameEn": "Frayed Grey Wool Shoulder Cloak",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_frayed_wool_cloak.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_clk_frayed_wool_cloak.jpg",
+      "materialKeys": [
+        "fabric",
+        "iron",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_clk_patched_linen_cape",
+      "name": "补丁本白亚麻短斗篷",
+      "nameEn": "Patched Undyed Linen Travel Cape",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_patched_linen_cape.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_clk_patched_linen_cape.jpg",
+      "materialKeys": [
+        "fabric",
+        "timber",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_clk_shepherd_mud_poncho",
+      "name": "沾泥厚呢牧羊披毡",
+      "nameEn": "Mud-Hemmed Heavy Shepherd Poncho",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_shepherd_mud_poncho.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_clk_shepherd_mud_poncho.jpg",
+      "materialKeys": [
+        "fabric",
+        "soil",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_clk_burlap_rain_shawl",
+      "name": "兜帽蜡麻防雨披肩",
+      "nameEn": "Hooded Waxed-Burlap Rain Shawl",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_burlap_rain_shawl.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_clk_burlap_rain_shawl.jpg",
+      "materialKeys": [
+        "thatch",
+        "glaze",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_clk_child_patchwork_capelet",
+      "name": "儿童补丁羊毛小斗篷",
+      "nameEn": "Child Patched Wool Capelet",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_child_patchwork_capelet.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_clk_child_patchwork_capelet.jpg",
+      "materialKeys": [
+        "fabric",
+        "timber",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_clk_elder_knitted_shawl",
+      "name": "长者流苏针织披肩",
+      "nameEn": "Elder Fringed Knitted Shoulder Shawl",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_elder_knitted_shawl.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_clk_elder_knitted_shawl.jpg",
+      "materialKeys": [
+        "fabric",
+        "brass",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_clk_forest_moss_cape",
+      "name": "缝线松绿连帽披肩",
+      "nameEn": "Stitched Pine-Green Hooded Mantle",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_forest_moss_cape.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_clk_forest_moss_cape.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_clk_weathered_hide_drape",
+      "name": "熟皮边民肩披",
+      "nameEn": "Tanned Hide Frontier Shoulder Drape",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_weathered_hide_drape.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_clk_weathered_hide_drape.jpg",
+      "materialKeys": [
+        "fur",
+        "thatch",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_clk_road_scarf_muffler",
+      "name": "粗织手纺旅途围巾",
+      "nameEn": "Coarse Homespun Road Muffler Scarf",
+      "category": "garment",
+      "hostSlot": "face_accessory",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_clk_road_scarf_muffler.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_clk_road_scarf_muffler.jpg",
+      "materialKeys": [
+        "fabric",
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "child",
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_blt_hemp_rope_belt",
+      "name": "打结粗麻绳腰带",
+      "nameEn": "Knotted Coarse Hemp Rope Belt",
+      "category": "garment",
+      "hostSlot": "waist_ornament",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_blt_hemp_rope_belt.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_blt_hemp_rope_belt.jpg",
+      "materialKeys": [
+        "thatch",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_blt_patched_utility_belt",
+      "name": "补丁皮质工具腰带",
+      "nameEn": "Patched Leather Tool-Loop Belt",
+      "category": "garment",
+      "hostSlot": "waist_ornament",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_blt_patched_utility_belt.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_blt_patched_utility_belt.jpg",
+      "materialKeys": [
+        "fur",
+        "iron",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_hat_straw_sun_brim",
+      "name": "编织宽檐草帽",
+      "nameEn": "Woven Wide-Brim Straw Work Hat",
+      "category": "garment",
+      "hostSlot": "headwear_hat",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_hat_straw_sun_brim.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_hat_straw_sun_brim.jpg",
+      "materialKeys": [
+        "thatch",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child",
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_hat_wool_travel_hood",
+      "name": "亚麻里衬褐呢兜帽",
+      "nameEn": "Linen-Lined Brown Wool Cowl Hood",
+      "category": "garment",
+      "hostSlot": "headwear_hat",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_hat_wool_travel_hood.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_hat_wool_travel_hood.jpg",
+      "materialKeys": [
+        "fabric",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "com_prp_battered_brass_compass",
+      "name": "磕痕黄铜袖珍罗盘",
+      "nameEn": "Battered Pocket Brass Compass",
+      "category": "prop",
+      "hostSlot": null,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_prp_battered_brass_compass.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_prp_battered_brass_compass.jpg",
+      "materialKeys": [
+        "brass",
+        "plaster",
+        "iron",
+        "glass"
+      ],
+      "allowedAgeCohorts": null,
+      "allowedSexes": null,
+      "allowedRaces": null
+    },
+    {
+      "id": "com_prp_bedroll_pack_ground",
+      "name": "地面倚靠行囊铺盖",
+      "nameEn": "Resting Traveler Pack & Bedroll",
+      "category": "prop",
+      "hostSlot": null,
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_prp_bedroll_pack_ground.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_prp_bedroll_pack_ground.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur",
+        "thatch",
+        "metal"
+      ],
+      "allowedAgeCohorts": null,
+      "allowedSexes": null,
+      "allowedRaces": null
+    },
+    {
+      "id": "com_prp_walking_staff_crook",
+      "name": "旧梣木弯曲手杖",
+      "nameEn": "Worn Ash-Wood Walking Staff",
+      "category": "weapon_tool",
+      "hostSlot": null,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks/com_prp_walking_staff_crook.js",
+      "barrelModulePath": "src/content/packs/garments/common_14_traveler_packs_and_cloaks.js",
+      "contactSheet": "evidence/com_prp_walking_staff_crook.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "fur",
+        "thatch",
+        "iron"
+      ],
+      "allowedAgeCohorts": null,
+      "allowedSexes": null,
+      "allowedRaces": null
+    }
+  ]
+}

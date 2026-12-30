@@ -1,0 +1,1831 @@
+{
+  "schemaVersion": 1,
+  "waveId": "INT-D01",
+  "queueId": "INTERIOR_ASSETS_AND_MATERIALS_QUEUE_V2_WP_INT_2",
+  "title": "Floor Rugs, Woven Runners, Hide Carpets, Curtains, Pelmets & Wall Tapestries",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "targetModule": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+  "targetDir": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries",
+  "trackedFilesModified": 0,
+  "zeroMatteVoxel": true,
+  "zeroThreeImports": true,
+  "itemCount": 36,
+  "exactIdsVerified": true,
+  "items": [
+    {
+      "id": "int_d01_tavern_wool_hearth_rug_s",
+      "name": "酒馆暖炉羊毛小地毯",
+      "nameEn": "Tavern Hearth Wool Rug Small",
+      "displayNameZh": "酒馆暖炉羊毛小地毯",
+      "displayNameEn": "Tavern Hearth Wool Rug Small",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_tavern_wool_hearth_rug_s.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_tavern_wool_hearth_rug_s.jpg",
+      "materialKeys": [
+        "brass",
+        "fur",
+        "fabric"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.15,
+        "roomTypes": [
+          "tavern",
+          "inn_room",
+          "cottage"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "kingdom_morningstar",
+        "universal",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_tavern_wool_hearth_rug_m",
+      "name": "酒馆暖炉羊毛中地毯",
+      "nameEn": "Tavern Hearth Wool Rug Medium",
+      "displayNameZh": "酒馆暖炉羊毛中地毯",
+      "displayNameEn": "Tavern Hearth Wool Rug Medium",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_tavern_wool_hearth_rug_m.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_tavern_wool_hearth_rug_m.jpg",
+      "materialKeys": [
+        "brass",
+        "silk",
+        "fabric"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.2,
+        "roomTypes": [
+          "tavern",
+          "common_hall"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "kingdom_morningstar",
+        "universal",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_tavern_wool_hearth_rug_l",
+      "name": "酒馆长厅羊毛大地毯",
+      "nameEn": "Tavern Hall Wool Rug Grand",
+      "displayNameZh": "酒馆长厅羊毛大地毯",
+      "displayNameEn": "Tavern Hall Wool Rug Grand",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_tavern_wool_hearth_rug_l.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_tavern_wool_hearth_rug_l.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.25,
+        "roomTypes": [
+          "tavern",
+          "guild_hall"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "kingdom_morningstar",
+        "universal",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_noble_goldthread_carpet_m",
+      "name": "贵族金线锦毯中号",
+      "nameEn": "Noble Gold-Thread Carpet Medium",
+      "displayNameZh": "贵族金线锦毯中号",
+      "displayNameEn": "Noble Gold-Thread Carpet Medium",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_noble_goldthread_carpet_m.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_noble_goldthread_carpet_m.jpg",
+      "materialKeys": [
+        "silk",
+        "fabric",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.2,
+        "roomTypes": [
+          "parlor",
+          "manor_hall",
+          "study"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "kingdom_morningstar",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_noble_goldthread_carpet_l",
+      "name": "贵族金线宫廷大地毯",
+      "nameEn": "Noble Gold-Thread Palace Carpet Grand",
+      "displayNameZh": "贵族金线宫廷大地毯",
+      "displayNameEn": "Noble Gold-Thread Palace Carpet Grand",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_noble_goldthread_carpet_l.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_noble_goldthread_carpet_l.jpg",
+      "materialKeys": [
+        "silk",
+        "fabric",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.3,
+        "roomTypes": [
+          "manor_hall",
+          "throne_room",
+          "parlor"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "kingdom_morningstar",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_rustic_braided_oval_mat_s",
+      "name": "乡间编织椭圆地垫小号",
+      "nameEn": "Rustic Braided Oval Mat Small",
+      "displayNameZh": "乡间编织椭圆地垫小号",
+      "displayNameEn": "Rustic Braided Oval Mat Small",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_rustic_braided_oval_mat_s.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_rustic_braided_oval_mat_s.jpg",
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.1,
+        "roomTypes": [
+          "cottage",
+          "kitchen",
+          "bedroom"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "universal",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_rustic_braided_oval_mat_m",
+      "name": "乡间编织椭圆地毯中号",
+      "nameEn": "Rustic Braided Oval Rug Medium",
+      "displayNameZh": "乡间编织椭圆地毯中号",
+      "displayNameEn": "Rustic Braided Oval Rug Medium",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_rustic_braided_oval_mat_m.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_rustic_braided_oval_mat_m.jpg",
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.15,
+        "roomTypes": [
+          "cottage",
+          "inn_room"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "universal",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_wolf_pelt_hearth_rug",
+      "name": "灰狼毛皮炉前地毯",
+      "nameEn": "Grey Wolf Pelt Hearth Rug",
+      "displayNameZh": "灰狼毛皮炉前地毯",
+      "displayNameEn": "Grey Wolf Pelt Hearth Rug",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_wolf_pelt_hearth_rug.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_wolf_pelt_hearth_rug.jpg",
+      "materialKeys": [
+        "fur",
+        "fabric",
+        "stone",
+        "glaze"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.2,
+        "roomTypes": [
+          "tavern",
+          "lodge",
+          "cottage"
+        ],
+        "cultures": [
+          "frosthold",
+          "sunspire"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_bear_pelt_grand_rug",
+      "name": "棕熊整张毛皮大地毯",
+      "nameEn": "Brown Bear Pelt Grand Rug",
+      "displayNameZh": "棕熊整张毛皮大地毯",
+      "displayNameEn": "Brown Bear Pelt Grand Rug",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_bear_pelt_grand_rug.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_bear_pelt_grand_rug.jpg",
+      "materialKeys": [
+        "fur",
+        "fabric",
+        "stone",
+        "glaze"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.25,
+        "roomTypes": [
+          "lodge",
+          "guild_hall",
+          "manor_hall"
+        ],
+        "cultures": [
+          "frosthold"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "marches_ironthorn",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_yak_fur_nomad_rug",
+      "name": "高原牦牛毛编织地毯",
+      "nameEn": "Highland Yak Fur Nomad Rug",
+      "displayNameZh": "高原牦牛毛编织地毯",
+      "displayNameEn": "Highland Yak Fur Nomad Rug",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_yak_fur_nomad_rug.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_yak_fur_nomad_rug.jpg",
+      "materialKeys": [
+        "fur",
+        "fabric",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.2,
+        "roomTypes": [
+          "lodge",
+          "inn_room",
+          "cottage"
+        ],
+        "cultures": [
+          "sunspire",
+          "frosthold"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "neutral_steppe_nomad_khanate",
+        "marches_ironthorn",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_copperanvil_geom_runner_s",
+      "name": "铜砧几何纹窄廊毯",
+      "nameEn": "Copperanvil Geometric Runner Short",
+      "displayNameZh": "铜砧几何纹窄廊毯",
+      "displayNameEn": "Copperanvil Geometric Runner Short",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_copperanvil_geom_runner_s.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_copperanvil_geom_runner_s.jpg",
+      "materialKeys": [
+        "fabric",
+        "brass",
+        "forged_metal"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.1,
+        "roomTypes": [
+          "corridor",
+          "smithy_office",
+          "tavern"
+        ],
+        "cultures": [
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "commonwealth_copperanvil",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_copperanvil_geom_runner_l",
+      "name": "铜砧几何纹长廊毯",
+      "nameEn": "Copperanvil Geometric Runner Long",
+      "displayNameZh": "铜砧几何纹长廊毯",
+      "displayNameEn": "Copperanvil Geometric Runner Long",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_copperanvil_geom_runner_l.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_copperanvil_geom_runner_l.jpg",
+      "materialKeys": [
+        "fabric",
+        "brass",
+        "forged_metal"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.15,
+        "roomTypes": [
+          "corridor",
+          "guild_hall",
+          "manor_hall"
+        ],
+        "cultures": [
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "commonwealth_copperanvil",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_emerald_vine_silk_rug_m",
+      "name": "翡翠藤纹丝绸地毯中号",
+      "nameEn": "Emerald Vine Silk Rug Medium",
+      "displayNameZh": "翡翠藤纹丝绸地毯中号",
+      "displayNameEn": "Emerald Vine Silk Rug Medium",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_emerald_vine_silk_rug_m.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_emerald_vine_silk_rug_m.jpg",
+      "materialKeys": [
+        "silk",
+        "fabric"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.2,
+        "roomTypes": [
+          "parlor",
+          "study",
+          "sanctuary"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "concord_emerald_bough",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_emerald_vine_silk_rug_l",
+      "name": "翡翠藤纹丝绸大厅毯",
+      "nameEn": "Emerald Vine Silk Rug Grand",
+      "displayNameZh": "翡翠藤纹丝绸大厅毯",
+      "displayNameEn": "Emerald Vine Silk Rug Grand",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_emerald_vine_silk_rug_l.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_emerald_vine_silk_rug_l.jpg",
+      "materialKeys": [
+        "silk",
+        "fabric",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.25,
+        "roomTypes": [
+          "sanctuary",
+          "manor_hall",
+          "library"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "concord_emerald_bough",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_greyharbor_rope_nautical_mat",
+      "name": "灰港麻绳航海门垫",
+      "nameEn": "Greyharbor Coir Rope Nautical Mat",
+      "displayNameZh": "灰港麻绳航海门垫",
+      "displayNameEn": "Greyharbor Coir Rope Nautical Mat",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_greyharbor_rope_nautical_mat.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_greyharbor_rope_nautical_mat.jpg",
+      "materialKeys": [
+        "thatch",
+        "fabric",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.1,
+        "roomTypes": [
+          "harbor_inn",
+          "tavern",
+          "shop"
+        ],
+        "cultures": [
+          "freeport"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "kingdom_greyharbor_south",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_greyharbor_compass_carpet_m",
+      "name": "灰港罗盘纹羊毛毯",
+      "nameEn": "Greyharbor Compass Wool Carpet",
+      "displayNameZh": "灰港罗盘纹羊毛毯",
+      "displayNameEn": "Greyharbor Compass Wool Carpet",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_greyharbor_compass_carpet_m.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_greyharbor_compass_carpet_m.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.2,
+        "roomTypes": [
+          "captain_cabin",
+          "guild_hall",
+          "parlor"
+        ],
+        "cultures": [
+          "freeport"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "kingdom_greyharbor_south",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_crimson_stair_runner_strip",
+      "name": "绯红金边楼梯长毯",
+      "nameEn": "Crimson Gold-Trim Stair Runner",
+      "displayNameZh": "绯红金边楼梯长毯",
+      "displayNameEn": "Crimson Gold-Trim Stair Runner",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_crimson_stair_runner_strip.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_crimson_stair_runner_strip.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.05,
+        "roomTypes": [
+          "corridor",
+          "manor_hall",
+          "inn_hall"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "kingdom_morningstar",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_apothecary_botanical_woven_rug",
+      "name": "药师草本织纹圆地毯",
+      "nameEn": "Apothecary Botanical Round Rug",
+      "displayNameZh": "药师草本织纹圆地毯",
+      "displayNameEn": "Apothecary Botanical Round Rug",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_apothecary_botanical_woven_rug.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_apothecary_botanical_woven_rug.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk",
+        "foliage"
+      ],
+      "interiorPlacement": {
+        "mountType": "floor_rug",
+        "wallClearanceM": 0.15,
+        "roomTypes": [
+          "apothecary",
+          "study",
+          "cottage"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center",
+          "floor_hearth_apron"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "rug",
+        "concord_emerald_bough",
+        "neutral_mistfen_apothecary_coven",
+        "floor"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_tavern_plaid_window_curtain",
+      "name": "酒馆格纹双开窗帘",
+      "nameEn": "Tavern Plaid Window Curtains",
+      "displayNameZh": "酒馆格纹双开窗帘",
+      "displayNameEn": "Tavern Plaid Window Curtains",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_tavern_plaid_window_curtain.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_tavern_plaid_window_curtain.jpg",
+      "materialKeys": [
+        "fabric",
+        "timber",
+        "iron"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "tavern",
+          "inn_room"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "curtain",
+        "kingdom_morningstar",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_noble_crimson_velvet_drapes",
+      "name": "贵族绯红天鹅绒落地帘",
+      "nameEn": "Noble Crimson Velvet Drapes",
+      "displayNameZh": "贵族绯红天鹅绒落地帘",
+      "displayNameEn": "Noble Crimson Velvet Drapes",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_noble_crimson_velvet_drapes.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_noble_crimson_velvet_drapes.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.04,
+        "roomTypes": [
+          "parlor",
+          "manor_hall",
+          "bedroom"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "curtain",
+        "kingdom_morningstar",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_noble_emerald_velvet_drapes",
+      "name": "贵族祖母绿丝绒窗帘",
+      "nameEn": "Noble Emerald Velvet Drapes",
+      "displayNameZh": "贵族祖母绿丝绒窗帘",
+      "displayNameEn": "Noble Emerald Velvet Drapes",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_noble_emerald_velvet_drapes.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_noble_emerald_velvet_drapes.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk",
+        "timber",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.04,
+        "roomTypes": [
+          "parlor",
+          "study",
+          "library"
+        ],
+        "cultures": [
+          "morningstar",
+          "verdant"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "curtain",
+        "kingdom_morningstar",
+        "concord_emerald_bough",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_cottage_linen_half_curtain",
+      "name": "村舍亚麻半高窗帘",
+      "nameEn": "Cottage Linen Cafe Half-Curtain",
+      "displayNameZh": "村舍亚麻半高窗帘",
+      "displayNameEn": "Cottage Linen Cafe Half-Curtain",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_cottage_linen_half_curtain.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_cottage_linen_half_curtain.jpg",
+      "materialKeys": [
+        "fabric",
+        "timber",
+        "iron"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "cottage",
+          "kitchen",
+          "bakery"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "curtain",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_carved_oak_door_pelmet",
+      "name": "雕花橡木门楣帷幔",
+      "nameEn": "Carved Oak Door Pelmet Valance",
+      "displayNameZh": "雕花橡木门楣帷幔",
+      "displayNameEn": "Carved Oak Door Pelmet Valance",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_carved_oak_door_pelmet.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_carved_oak_door_pelmet.jpg",
+      "materialKeys": [
+        "timber",
+        "fabric",
+        "silk",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.05,
+        "roomTypes": [
+          "parlor",
+          "tavern",
+          "manor_hall"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "curtain",
+        "kingdom_morningstar",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_heavy_wool_draft_door_curtain",
+      "name": "防风厚羊毛门帘",
+      "nameEn": "Heavy Wool Draft Door Curtain",
+      "displayNameZh": "防风厚羊毛门帘",
+      "displayNameEn": "Heavy Wool Draft Door Curtain",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_heavy_wool_draft_door_curtain.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_heavy_wool_draft_door_curtain.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur",
+        "forged_metal"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.04,
+        "roomTypes": [
+          "tavern",
+          "lodge",
+          "cottage"
+        ],
+        "cultures": [
+          "frosthold",
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "curtain",
+        "marches_ironthorn",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_greyharbor_sailcloth_drapes",
+      "name": "灰港帆布蓝白窗帘",
+      "nameEn": "Greyharbor Sailcloth Window Drapes",
+      "displayNameZh": "灰港帆布蓝白窗帘",
+      "displayNameEn": "Greyharbor Sailcloth Window Drapes",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_greyharbor_sailcloth_drapes.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_greyharbor_sailcloth_drapes.jpg",
+      "materialKeys": [
+        "fabric",
+        "thatch",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "harbor_inn",
+          "shop",
+          "cottage"
+        ],
+        "cultures": [
+          "freeport"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "curtain",
+        "kingdom_greyharbor_south",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_copperanvil_bronze_rod_drape",
+      "name": "铜砧青铜杆厚绒帘",
+      "nameEn": "Copperanvil Bronze-Rod Heavy Drape",
+      "displayNameZh": "铜砧青铜杆厚绒帘",
+      "displayNameEn": "Copperanvil Bronze-Rod Heavy Drape",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_copperanvil_bronze_rod_drape.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_copperanvil_bronze_rod_drape.jpg",
+      "materialKeys": [
+        "fabric",
+        "brass",
+        "forged_metal"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.04,
+        "roomTypes": [
+          "guild_hall",
+          "study",
+          "manor_hall"
+        ],
+        "cultures": [
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "curtain",
+        "commonwealth_copperanvil",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_emerald_sheer_vine_curtain",
+      "name": "翡翠薄纱藤绣窗帘",
+      "nameEn": "Emerald Sheer Vine Embroidered Curtain",
+      "displayNameZh": "翡翠薄纱藤绣窗帘",
+      "displayNameEn": "Emerald Sheer Vine Embroidered Curtain",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_emerald_sheer_vine_curtain.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_emerald_sheer_vine_curtain.jpg",
+      "materialKeys": [
+        "silk",
+        "timber",
+        "foliage"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "sanctuary",
+          "parlor",
+          "bedroom"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "curtain",
+        "concord_emerald_bough",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_steppe_felt_arch_curtain",
+      "name": "草原彩毡门拱挂帘",
+      "nameEn": "Steppe Patterned Felt Arch Curtain",
+      "displayNameZh": "草原彩毡门拱挂帘",
+      "displayNameEn": "Steppe Patterned Felt Arch Curtain",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_steppe_felt_arch_curtain.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_steppe_felt_arch_curtain.jpg",
+      "materialKeys": [
+        "fabric",
+        "timber",
+        "brass",
+        "fur"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.04,
+        "roomTypes": [
+          "lodge",
+          "inn_room",
+          "shop"
+        ],
+        "cultures": [
+          "sunspire"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "curtain",
+        "neutral_steppe_nomad_khanate",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_morningstar_sun_tapestry_l",
+      "name": "晨星旭日纹大型挂毯",
+      "nameEn": "Morningstar Sunburst Grand Tapestry",
+      "displayNameZh": "晨星旭日纹大型挂毯",
+      "displayNameEn": "Morningstar Sunburst Grand Tapestry",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_morningstar_sun_tapestry_l.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_morningstar_sun_tapestry_l.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk",
+        "brass",
+        "timber"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "manor_hall",
+          "guild_hall",
+          "chapel"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "banner",
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "tapestry",
+        "kingdom_morningstar",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_greyharbor_kraken_tapestry",
+      "name": "灰港航海巨兽挂毯",
+      "nameEn": "Greyharbor Nautical Kraken Tapestry",
+      "displayNameZh": "灰港航海巨兽挂毯",
+      "displayNameEn": "Greyharbor Nautical Kraken Tapestry",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_greyharbor_kraken_tapestry.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_greyharbor_kraken_tapestry.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk",
+        "brass",
+        "timber"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "harbor_inn",
+          "guild_hall",
+          "captain_cabin"
+        ],
+        "cultures": [
+          "freeport"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "banner",
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "tapestry",
+        "kingdom_greyharbor_south",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_copperanvil_forge_tapestry",
+      "name": "铜砧锻炉齿轮纹挂毯",
+      "nameEn": "Copperanvil Forge Emblem Tapestry",
+      "displayNameZh": "铜砧锻炉齿轮纹挂毯",
+      "displayNameEn": "Copperanvil Forge Emblem Tapestry",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_copperanvil_forge_tapestry.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_copperanvil_forge_tapestry.jpg",
+      "materialKeys": [
+        "fabric",
+        "brass",
+        "forged_metal"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "guild_hall",
+          "smithy_office",
+          "tavern"
+        ],
+        "cultures": [
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "banner",
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "tapestry",
+        "commonwealth_copperanvil",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_ironthorn_wolf_banner_tapestry",
+      "name": "铁棘霜狼战旗挂毯",
+      "nameEn": "Ironthorn Frostwolf Banner Tapestry",
+      "displayNameZh": "铁棘霜狼战旗挂毯",
+      "displayNameEn": "Ironthorn Frostwolf Banner Tapestry",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_ironthorn_wolf_banner_tapestry.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_ironthorn_wolf_banner_tapestry.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur",
+        "iron",
+        "timber"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "lodge",
+          "barracks",
+          "guild_hall"
+        ],
+        "cultures": [
+          "frosthold"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "banner",
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "tapestry",
+        "marches_ironthorn",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_emerald_worldtree_tapestry",
+      "name": "翡翠世界树丝织挂毯",
+      "nameEn": "Emerald Worldtree Silk Tapestry",
+      "displayNameZh": "翡翠世界树丝织挂毯",
+      "displayNameEn": "Emerald Worldtree Silk Tapestry",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_emerald_worldtree_tapestry.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_emerald_worldtree_tapestry.jpg",
+      "materialKeys": [
+        "silk",
+        "fabric",
+        "timber"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "sanctuary",
+          "library",
+          "parlor"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "banner",
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "tapestry",
+        "concord_emerald_bough",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_steppe_horse_clan_tapestry",
+      "name": "草原骏马部族织锦挂毯",
+      "nameEn": "Steppe Horse-Clan Woven Tapestry",
+      "displayNameZh": "草原骏马部族织锦挂毯",
+      "displayNameEn": "Steppe Horse-Clan Woven Tapestry",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_steppe_horse_clan_tapestry.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_steppe_horse_clan_tapestry.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk",
+        "timber",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "lodge",
+          "tavern",
+          "shop"
+        ],
+        "cultures": [
+          "sunspire"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": "banner",
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "tapestry",
+        "neutral_steppe_nomad_khanate",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_tavern_harvest_festival_tapestry",
+      "name": "酒馆丰收庆典窄挂毯",
+      "nameEn": "Tavern Harvest Festival Wall Tapestry",
+      "displayNameZh": "酒馆丰收庆典窄挂毯",
+      "displayNameEn": "Tavern Harvest Festival Wall Tapestry",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_tavern_harvest_festival_tapestry.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_tavern_harvest_festival_tapestry.jpg",
+      "materialKeys": [
+        "fabric",
+        "thatch",
+        "timber",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "tavern",
+          "inn_room",
+          "kitchen"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": "banner",
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "tapestry",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d01_arcane_constellation_tapestry",
+      "name": "秘法星穹深蓝挂毯",
+      "nameEn": "Arcane Constellation Indigo Tapestry",
+      "displayNameZh": "秘法星穹深蓝挂毯",
+      "displayNameEn": "Arcane Constellation Indigo Tapestry",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries/int_d01_arcane_constellation_tapestry.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d01_rugs_curtains_tapestries.js",
+      "contactSheet": "evidence/int_d01_arcane_constellation_tapestry.jpg",
+      "materialKeys": [
+        "silk",
+        "fabric",
+        "brass",
+        "emissive_rune"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "study",
+          "library",
+          "apothecary"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "banner",
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "tapestry",
+        "neutral_astral_monastic_order",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    }
+  ]
+}

@@ -1,0 +1,622 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": 1,
+  "packId": "pack_wardrobe_v7_child_garments",
+  "packVersion": "1.0.0",
+  "domain": "wardrobe",
+  "modulePath": "./wardrobe/v7_child_garments/index.js",
+  "baseClassesUsed": [
+    "IsekaiRelicAndGuildArtifactBase"
+  ],
+  "cageId": "teardown_v7_option3",
+  "rigSchema": "voxel_v3_wearable",
+  "pureHumanOnly": true,
+  "entries": [
+    {
+      "id": "grm_univ_kid_apprentice_smock",
+      "name": "童装学徒粗布罩衫",
+      "nameEn": "Child Apprentice Work Smock",
+      "subKind": "garment",
+      "hostSlot": "torso",
+      "slot": "torso",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_baker_helper_apron",
+      "name": "童装帮厨小围裙",
+      "nameEn": "Child Kitchen Helper Apron",
+      "subKind": "garment",
+      "hostSlot": "outer",
+      "slot": "outer",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_canvas_flat_cap",
+      "name": "童装小报童鸭舌帽",
+      "nameEn": "Child Canvas Flat Cap",
+      "subKind": "garment",
+      "hostSlot": "headwear",
+      "slot": "headwear",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_canvas_school_bag",
+      "name": "童装斜挎小布包",
+      "nameEn": "Child Canvas Satchel Bag",
+      "subKind": "garment",
+      "hostSlot": "accessory",
+      "slot": "accessory",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_checkered_pinafore",
+      "name": "童装格纹背带裙",
+      "nameEn": "Child Checkered Pinafore",
+      "subKind": "garment",
+      "hostSlot": "outfit",
+      "slot": "outfit",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_cloth_sun_bonnet",
+      "name": "童装束带布遮阳帽",
+      "nameEn": "Child Cloth Sun Bonnet",
+      "subKind": "garment",
+      "hostSlot": "headwear",
+      "slot": "headwear",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_cloth_tie_shoes",
+      "name": "童装软布系带鞋",
+      "nameEn": "Child Cloth Tie Shoes",
+      "subKind": "garment",
+      "hostSlot": "footwear",
+      "slot": "footwear",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_cotton_nightshirt",
+      "name": "童装软棉居家衫",
+      "nameEn": "Child Soft Nightshirt",
+      "subKind": "garment",
+      "hostSlot": "torso",
+      "slot": "torso",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_embroidered_pinafore",
+      "name": "童装刺绣围裙连衣裙",
+      "nameEn": "Child Embroidered Pinafore Dress",
+      "subKind": "garment",
+      "hostSlot": "outfit",
+      "slot": "outfit",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_hooded_rain_cape",
+      "name": "童装兜帽防雨短披",
+      "nameEn": "Child Hooded Rain Cape",
+      "subKind": "garment",
+      "hostSlot": "cloak",
+      "slot": "cloak",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_lined_winter_booties",
+      "name": "童装毛边暖冬靴",
+      "nameEn": "Child Fur-Trim Winter Booties",
+      "subKind": "garment",
+      "hostSlot": "footwear",
+      "slot": "footwear",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_linen_play_tunic",
+      "name": "童装麻布日常短袍",
+      "nameEn": "Child Linen Play Tunic",
+      "subKind": "garment",
+      "hostSlot": "torso",
+      "slot": "torso",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric",
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_mary_jane_flats",
+      "name": "童装圆头搭扣鞋",
+      "nameEn": "Child Buckled Strap Flats",
+      "subKind": "garment",
+      "hostSlot": "footwear",
+      "slot": "footwear",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_patched_shorts",
+      "name": "童装补丁短裤",
+      "nameEn": "Child Patched Play Shorts",
+      "subKind": "garment",
+      "hostSlot": "legs",
+      "slot": "legs",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_patched_trousers",
+      "name": "童装耐磨补丁长裤",
+      "nameEn": "Child Patched Everyday Trousers",
+      "subKind": "garment",
+      "hostSlot": "legs",
+      "slot": "legs",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_pleated_skirt",
+      "name": "童装百褶素布裙",
+      "nameEn": "Child Pleated Cloth Skirt",
+      "subKind": "garment",
+      "hostSlot": "legs",
+      "slot": "legs",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_quilted_play_vest",
+      "name": "童装夹棉小马甲",
+      "nameEn": "Child Quilted Wool Vest",
+      "subKind": "garment",
+      "hostSlot": "outer",
+      "slot": "outer",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric",
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_sailor_collar_top",
+      "name": "童装方领短上衣",
+      "nameEn": "Child Harbor Collar Tunic",
+      "subKind": "garment",
+      "hostSlot": "torso",
+      "slot": "torso",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_short_rain_boots",
+      "name": "童装齐踝小短靴",
+      "nameEn": "Child Short Ankle Boots",
+      "subKind": "garment",
+      "hostSlot": "footwear",
+      "slot": "footwear",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_soft_knit_beanie",
+      "name": "童装绒球针织帽",
+      "nameEn": "Child Pom Knit Cap",
+      "subKind": "garment",
+      "hostSlot": "headwear",
+      "slot": "headwear",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_striped_knit_shirt",
+      "name": "童装条纹针织衫",
+      "nameEn": "Child Striped Knit Shirt",
+      "subKind": "garment",
+      "hostSlot": "torso",
+      "slot": "torso",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_suspenders_shorts",
+      "name": "童装背带短裤",
+      "nameEn": "Child Button Suspender Shorts",
+      "subKind": "garment",
+      "hostSlot": "legs",
+      "slot": "legs",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fabric",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_wool_winter_cape",
+      "name": "童装暖绒小斗篷",
+      "nameEn": "Child Warm Wool Capelet",
+      "subKind": "garment",
+      "hostSlot": "cloak",
+      "slot": "cloak",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.03125,
+      "materials": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_woven_summer_sandals",
+      "name": "童装轻便编绳凉鞋",
+      "nameEn": "Child Woven Cord Sandals",
+      "subKind": "garment",
+      "hostSlot": "footwear",
+      "slot": "footwear",
+      "mountSlot": "garment",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "timber",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    }
+  ]
+}

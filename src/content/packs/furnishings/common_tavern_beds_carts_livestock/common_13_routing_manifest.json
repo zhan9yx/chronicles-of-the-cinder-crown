@@ -1,0 +1,637 @@
+{
+  "schemaVersion": 1,
+  "waveId": "COMMON-13",
+  "queueId": "COMMON_EVERYDAY_GAMEPLAY_EXPANSION_QUEUE_V1",
+  "title": "Humble Tavern Straw Beds, Rustic Farm Carts & Livestock Pens / Troughs (25 pieces)",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "targetModule": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+  "targetDir": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock",
+  "trackedFilesModified": 0,
+  "zeroMatteVoxel": true,
+  "zeroThreeImports": true,
+  "itemCount": 25,
+  "exactIdsVerified": true,
+  "items": [
+    {
+      "id": "com_bed_tavern_straw_cot",
+      "name": "简陋松木旅店草垫床",
+      "nameEn": "Humble Pine Tavern Straw Cot",
+      "category": "furnishing",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_bed_tavern_straw_cot.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_bed_tavern_straw_cot.jpg",
+      "materialKeys": [
+        "timber",
+        "thatch",
+        "fabric",
+        "iron"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_bed_drover_double_bunk",
+      "name": "粗木双层车夫木床",
+      "nameEn": "Rough Timber Drover Bunk Bed",
+      "category": "furnishing",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_bed_drover_double_bunk.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_bed_drover_double_bunk.jpg",
+      "materialKeys": [
+        "timber",
+        "thatch",
+        "fabric",
+        "iron"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_bed_patched_wool_pallet",
+      "name": "补丁毛毯草垫地铺",
+      "nameEn": "Floor Straw Mattress & Patched Quilt",
+      "category": "furnishing",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_bed_patched_wool_pallet.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_bed_patched_wool_pallet.jpg",
+      "materialKeys": [
+        "thatch",
+        "fabric",
+        "fur"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_bed_creaking_rope_frame",
+      "name": "麻绳网绷农家木床",
+      "nameEn": "Woven Rope-Sprung Peasant Bedframe",
+      "category": "furnishing",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_bed_creaking_rope_frame.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_bed_creaking_rope_frame.jpg",
+      "materialKeys": [
+        "timber",
+        "thatch",
+        "fabric",
+        "iron"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_bed_child_trundle_cot",
+      "name": "松木矮脚童床",
+      "nameEn": "Compact Pine Child Trundle Cot",
+      "category": "furnishing",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_bed_child_trundle_cot.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_bed_child_trundle_cot.jpg",
+      "materialKeys": [
+        "timber",
+        "thatch",
+        "fabric",
+        "iron"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_bed_folded_straw_bedroll",
+      "name": "麻绳捆束草席卷",
+      "nameEn": "Twine-Bound Straw Camp Bedroll",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_bed_folded_straw_bedroll.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_bed_folded_straw_bedroll.jpg",
+      "materialKeys": [
+        "thatch",
+        "fabric",
+        "fur",
+        "brass"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_bed_inn_linen_chest_bench",
+      "name": "旧床尾布草木箱",
+      "nameEn": "Worn Foot-Of-Bed Linen Chest",
+      "category": "furnishing",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_bed_inn_linen_chest_bench.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_bed_inn_linen_chest_bench.jpg",
+      "materialKeys": [
+        "timber",
+        "iron",
+        "fabric",
+        "endgrain"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_crt_rustic_hay_wagon",
+      "name": "双轮乡间运草木车",
+      "nameEn": "Two-Wheel Rustic Hay Farm Cart",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_crt_rustic_hay_wagon.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_crt_rustic_hay_wagon.jpg",
+      "materialKeys": [
+        "timber",
+        "iron",
+        "endgrain",
+        "thatch"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_crt_plank_produce_barrow",
+      "name": "木辐菜蔬独轮车",
+      "nameEn": "Wooden-Spoke Produce Wheelbarrow",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_crt_plank_produce_barrow.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_crt_plank_produce_barrow.jpg",
+      "materialKeys": [
+        "timber",
+        "iron",
+        "fabric",
+        "endgrain"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_crt_slatted_livestock_cart",
+      "name": "木条栏牲畜运车",
+      "nameEn": "Slatted Pine Small-Stock Cart",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_crt_slatted_livestock_cart.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_crt_slatted_livestock_cart.jpg",
+      "materialKeys": [
+        "timber",
+        "iron",
+        "endgrain",
+        "thatch"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_crt_firewood_hand_sled",
+      "name": "木撬柴薪拉车",
+      "nameEn": "Curved-Runner Firewood Hauling Sled",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_crt_firewood_hand_sled.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_crt_firewood_hand_sled.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "iron",
+        "thatch"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_crt_milk_can_dolly_cart",
+      "name": "矮板运桶手推车",
+      "nameEn": "Low Platform Churn-Hauling Cart",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_crt_milk_can_dolly_cart.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_crt_milk_can_dolly_cart.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "iron"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_crt_broken_wagon_wheel_prop",
+      "name": "斜倚铁箍旧车轮",
+      "nameEn": "Leaning Iron-Rimmed Cart Wheel",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_crt_broken_wagon_wheel_prop.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_crt_broken_wagon_wheel_prop.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "iron",
+        "stone",
+        "foliage"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_pen_split_rail_panel_4m",
+      "name": "劈木牲口圈栏四米",
+      "nameEn": "Split-Rail Livestock Pen Fence 4m",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_pen_split_rail_panel_4m.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_pen_split_rail_panel_4m.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "thatch",
+        "iron",
+        "stone"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": {
+        "spanM": 4,
+        "joinRule": "left_post_mortise"
+      }
+    },
+    {
+      "id": "com_pen_split_rail_corner",
+      "name": "劈木圈栏转角撑柱",
+      "nameEn": "Split-Rail Pen Corner Brace Post",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_pen_split_rail_corner.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_pen_split_rail_corner.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "thatch",
+        "iron",
+        "stone"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": {
+        "spanM": 2,
+        "joinRule": "left_post_mortise"
+      }
+    },
+    {
+      "id": "com_pen_swinging_wood_gate_2m",
+      "name": "木栓牲口圈门二米",
+      "nameEn": "Latched Timber Livestock Pen Gate 2m",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_pen_swinging_wood_gate_2m.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_pen_swinging_wood_gate_2m.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "stone",
+        "iron"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": {
+        "spanM": 2,
+        "hollowClearance": true
+      }
+    },
+    {
+      "id": "com_pen_stone_water_trough_dry",
+      "name": "毛石饮水槽干壳",
+      "nameEn": "Hollowed Fieldstone Stock Trough Shell",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_pen_stone_water_trough_dry.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_pen_stone_water_trough_dry.jpg",
+      "materialKeys": [
+        "stone",
+        "ashlar",
+        "iron"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "well_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "long_trough",
+          "capacity_ml": 180000,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "well_water",
+          "rim_y": 0.625,
+          "min": [
+            -0.875,
+            0.1875,
+            -0.25
+          ],
+          "max": [
+            0.875,
+            0.625,
+            0.25
+          ]
+        }
+      ],
+      "modularKit": null
+    },
+    {
+      "id": "com_pen_plank_water_trough_dry",
+      "name": "沥青缝木槽干壳",
+      "nameEn": "Pitch-Caulked Plank Water Trough Shell",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_pen_plank_water_trough_dry.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_pen_plank_water_trough_dry.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "glaze",
+        "iron"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "well_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "long_trough",
+          "capacity_ml": 140000,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "well_water",
+          "rim_y": 0.625,
+          "min": [
+            -0.8125,
+            0.25,
+            -0.25
+          ],
+          "max": [
+            0.8125,
+            0.625,
+            0.25
+          ]
+        }
+      ],
+      "modularKit": null
+    },
+    {
+      "id": "com_pen_slatted_hay_manger",
+      "name": "人字木条喂草槽",
+      "nameEn": "V-Slatted Timber Hay Feed Manger",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_pen_slatted_hay_manger.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_pen_slatted_hay_manger.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "iron",
+        "thatch"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_pen_pig_slop_trough_dry",
+      "name": "铁箍低矮食槽干壳",
+      "nameEn": "Low Iron-Bound Hog Feed Trough Shell",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_pen_pig_slop_trough_dry.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_pen_pig_slop_trough_dry.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "iron"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "plain_oat_porridge",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "low_trough",
+          "capacity_ml": 65000,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "plain_oat_porridge",
+          "rim_y": 0.375,
+          "min": [
+            -0.625,
+            0.125,
+            -0.15625
+          ],
+          "max": [
+            0.625,
+            0.375,
+            0.15625
+          ]
+        }
+      ],
+      "modularKit": null
+    },
+    {
+      "id": "com_pen_chicken_coop_hutch",
+      "name": "人字木棚鸡舍",
+      "nameEn": "A-Frame Timber Chicken Coop Hutch",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_pen_chicken_coop_hutch.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_pen_chicken_coop_hutch.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "thatch",
+        "iron"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_pen_calf_tether_stanchion",
+      "name": "松木栓犊桩",
+      "nameEn": "Simple Pine Calf Tether Post",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_pen_calf_tether_stanchion.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_pen_calf_tether_stanchion.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "stone",
+        "iron",
+        "thatch"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_pen_salt_lick_block_stand",
+      "name": "有棚舔盐木架",
+      "nameEn": "Roofed Timber Salt-Lick Stand",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_pen_salt_lick_block_stand.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_pen_salt_lick_block_stand.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "tile",
+        "stone",
+        "ice"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_pen_mud_boot_scraper_bar",
+      "name": "铁片农院刮泥器",
+      "nameEn": "Iron-Blade Farmyard Boot Scraper",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_pen_mud_boot_scraper_bar.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_pen_mud_boot_scraper_bar.jpg",
+      "materialKeys": [
+        "stone",
+        "ashlar",
+        "iron",
+        "forged_metal",
+        "timber",
+        "thatch"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": [],
+      "modularKit": null
+    },
+    {
+      "id": "com_pen_feed_scoop_barrel_dry",
+      "name": "带舀斗干粮木桶",
+      "nameEn": "Grain Barrel With Wooden Feed Scoop",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock/com_pen_feed_scoop_barrel_dry.js",
+      "barrelModulePath": "src/content/packs/furnishings/common_13_tavern_beds_carts_livestock.js",
+      "contactSheet": "evidence/com_pen_feed_scoop_barrel_dry.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "iron",
+        "brass"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "grain_heap",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "barrel",
+          "capacity_ml": 110000,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "grain_heap",
+          "rim_y": 1,
+          "min": [
+            -0.28,
+            0.125,
+            -0.28
+          ],
+          "max": [
+            0.28,
+            1,
+            0.28
+          ]
+        }
+      ],
+      "modularKit": null
+    }
+  ]
+}

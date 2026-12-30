@@ -1,0 +1,1016 @@
+{
+  "waveId": "V7-PRESET-01",
+  "queueId": "V7_NPC_PRESETS_AND_AGE_COHORTS_QUEUE_V1",
+  "baseCommit": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "itemCount": 38,
+  "countsBySubKind": {
+    "hairstyle": 28,
+    "facial_hair": 10
+  },
+  "items": [
+    {
+      "id": "hair_univ_child_fluffy_bob",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "幼童蓬松短波波",
+      "displayNameEn": "Child Fluffy Rounded Bob",
+      "modulePath": "./hair_univ_child_fluffy_bob.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_child_messy_crop",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "幼童凌乱碎短发",
+      "displayNameEn": "Child Messy Touseled Crop",
+      "modulePath": "./hair_univ_child_messy_crop.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_child_sprout_pigtails",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "幼童翘芽小双辫",
+      "displayNameEn": "Child Sprout Twin Braids",
+      "modulePath": "./hair_univ_child_sprout_pigtails.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_child_bowl_fringe",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "幼童圆弧刘海发",
+      "displayNameEn": "Child Soft Bowl Fringe",
+      "modulePath": "./hair_univ_child_bowl_fringe.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_child_ribbon_halfbun",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "幼童绸带小半丸",
+      "displayNameEn": "Child Ribbon Half-Bun",
+      "modulePath": "./hair_univ_child_ribbon_halfbun.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_child_pageboy_tuck",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "幼童侍童内扣发",
+      "displayNameEn": "Child Pageboy Tucked Cut",
+      "modulePath": "./hair_univ_child_pageboy_tuck.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_layered_feathered_shag",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "层次羽剪中长发",
+      "displayNameEn": "Layered Feathered Shag",
+      "modulePath": "./hair_univ_layered_feathered_shag.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult"
+      ],
+      "allowedSexes": [
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_swept_archer_ponytail",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "游猎束带高马尾",
+      "displayNameEn": "Swept Archer Tail",
+      "modulePath": "./hair_univ_swept_archer_ponytail.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_woven_sailor_braid",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "水手单束长麻辫",
+      "displayNameEn": "Woven Mariner Braid",
+      "modulePath": "./hair_univ_woven_sailor_braid.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_merchant_parted_wave",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "行商偏分微卷发",
+      "displayNameEn": "Merchant Parted Wave",
+      "modulePath": "./hair_univ_merchant_parted_wave.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_apothecary_low_chignon",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "药师低盘木簪髻",
+      "displayNameEn": "Apothecary Low Chignon",
+      "modulePath": "./hair_univ_apothecary_low_chignon.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_artisan_kerchief_twists",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "工匠头巾束卷发",
+      "displayNameEn": "Artisan Twists with Band",
+      "modulePath": "./hair_univ_artisan_kerchief_twists.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_knight_swept_taper",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "护卫后梳渐层发",
+      "displayNameEn": "Sentinel Swept Taper",
+      "modulePath": "./hair_univ_knight_swept_taper.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_bard_ribbon_cascade",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "吟游丝带卷长发",
+      "displayNameEn": "Minstrel Ribbon Cascades",
+      "modulePath": "./hair_univ_bard_ribbon_cascade.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_smithy_tied_dreads",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "铁匠皮绳束脏辫",
+      "displayNameEn": "Smithy Corded Locs",
+      "modulePath": "./hair_univ_smithy_tied_dreads.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_scholar_parted_curtain",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "学者中分垂鬓发",
+      "displayNameEn": "Scholar Parted Curtain",
+      "modulePath": "./hair_univ_scholar_parted_curtain.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_baker_puff_bun",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "面点师高蓬圆髻",
+      "displayNameEn": "Baker High Puff Bun",
+      "modulePath": "./hair_univ_baker_puff_bun.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_scout_side_undercut_braid",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "斥候侧编狼尾发",
+      "displayNameEn": "Scout Side-Braid Shag",
+      "modulePath": "./hair_univ_scout_side_undercut_braid.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_scribe_sleek_halfknot",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "书记官半挽发结",
+      "displayNameEn": "Scribe Half-Knot",
+      "modulePath": "./hair_univ_scribe_sleek_halfknot.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_nomad_beaded_cornrows",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "游牧串珠贴头辫",
+      "displayNameEn": "Nomad Beaded Rows",
+      "modulePath": "./hair_univ_nomad_beaded_cornrows.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "brass",
+        "glaze"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_elder_high_forehead_sweep",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "长者高额后梳银发",
+      "displayNameEn": "Elder High-Brow Sweep",
+      "modulePath": "./hair_univ_elder_high_forehead_sweep.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_elder_soft_tonsure_fringe",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "长者疏顶柔环发",
+      "displayNameEn": "Elder Thinning Ring Fringe",
+      "modulePath": "./hair_univ_elder_soft_tonsure_fringe.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_elder_matron_braided_bun",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "祖母盘辫银发髻",
+      "displayNameEn": "Elder Matron Braided Bun",
+      "modulePath": "./hair_univ_elder_matron_braided_bun.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_elder_silver_side_bun",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "长者斜挽温婉髻",
+      "displayNameEn": "Elder Soft Side Bun",
+      "modulePath": "./hair_univ_elder_silver_side_bun.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_elder_sage_long_wave",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "贤者垂肩银波发",
+      "displayNameEn": "Elder Sage Long Wave",
+      "modulePath": "./hair_univ_elder_sage_long_wave.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_elder_tied_scholar_knot",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "老学士布巾发髻",
+      "displayNameEn": "Elder Scholar Wrapped Knot",
+      "modulePath": "./hair_univ_elder_tied_scholar_knot.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_elder_dwarf_banded_crest",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "老匠人箍环编髻",
+      "displayNameEn": "Elder Artisan Banded Braid",
+      "modulePath": "./hair_univ_elder_dwarf_banded_crest.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_elder_cropped_salt_pepper",
+      "category": "hair",
+      "subKind": "hairstyle",
+      "displayNameZh": "长者干练霜短发",
+      "displayNameEn": "Elder Cropped Silver Cut",
+      "modulePath": "./hair_univ_elder_cropped_salt_pepper.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_merchant_trim_mustache",
+      "category": "hair",
+      "subKind": "facial_hair",
+      "displayNameZh": "行商短修八字胡",
+      "displayNameEn": "Merchant Trimmed Mustache",
+      "modulePath": "./hair_univ_merchant_trim_mustache.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_elder_sage_fork_beard",
+      "category": "hair",
+      "subKind": "facial_hair",
+      "displayNameZh": "贤者垂胸双叉须",
+      "displayNameEn": "Elder Sage Forked Beard",
+      "modulePath": "./hair_univ_elder_sage_fork_beard.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_blacksmith_square_beard",
+      "category": "hair",
+      "subKind": "facial_hair",
+      "displayNameZh": "铁匠阔方络腮胡",
+      "displayNameEn": "Smithy Broad Square Beard",
+      "modulePath": "./hair_univ_blacksmith_square_beard.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_innkeeper_handlebar_stache",
+      "category": "hair",
+      "subKind": "facial_hair",
+      "displayNameZh": "酒保翘尖浓须",
+      "displayNameEn": "Innkeeper Handlebar Mustache",
+      "modulePath": "./hair_univ_innkeeper_handlebar_stache.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_scholar_pointed_chinbeard",
+      "category": "hair",
+      "subKind": "facial_hair",
+      "displayNameZh": "学者清瘦尖须",
+      "displayNameEn": "Scholar Pointed Chin Beard",
+      "modulePath": "./hair_univ_scholar_pointed_chinbeard.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_mariner_full_chinstrap",
+      "category": "hair",
+      "subKind": "facial_hair",
+      "displayNameZh": "老水手宽鬓连须",
+      "displayNameEn": "Mariner Full Chinstrap",
+      "modulePath": "./hair_univ_mariner_full_chinstrap.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_noble_walrus_mustache",
+      "category": "hair",
+      "subKind": "facial_hair",
+      "displayNameZh": "贵族垂覆厚胡",
+      "displayNameEn": "Noble Walrus Mustache",
+      "modulePath": "./hair_univ_noble_walrus_mustache.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_mason_braided_goatee",
+      "category": "hair",
+      "subKind": "facial_hair",
+      "displayNameZh": "石匠单辫山羊胡",
+      "displayNameEn": "Mason Braided Goatee",
+      "modulePath": "./hair_univ_mason_braided_goatee.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_elder_hermit_cloud_beard",
+      "category": "hair",
+      "subKind": "facial_hair",
+      "displayNameZh": "隐者蓬松长髯",
+      "displayNameEn": "Elder Hermit Full Beard",
+      "modulePath": "./hair_univ_elder_hermit_cloud_beard.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "hair_univ_farmer_rough_stubble_chops",
+      "category": "hair",
+      "subKind": "facial_hair",
+      "displayNameZh": "农夫粗犷鬓茬",
+      "displayNameEn": "Farmer Scruffy Sideburns",
+      "modulePath": "./hair_univ_farmer_rough_stubble_chops.js",
+      "targetStandard": "teardown_v7_option3",
+      "headCanvasGrid": "34x38x34",
+      "headPitchMeters": 0.0125,
+      "shadingStyle": "option_a_macro_ribbon_halo",
+      "materialKeys": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    }
+  ]
+}

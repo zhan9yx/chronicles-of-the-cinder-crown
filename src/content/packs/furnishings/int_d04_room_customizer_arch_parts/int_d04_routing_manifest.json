@@ -1,0 +1,1597 @@
+{
+  "schemaVersion": 1,
+  "waveId": "INT-D04",
+  "queueId": "INTERIOR_ASSETS_AND_MATERIALS_QUEUE_V2_WP_INT_2",
+  "title": "RoomCustomizer Architectural Interior Swappable Parts (Windows, Doors, Balustrades, Pilasters, Mantels, Arch Trim)",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "targetModule": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+  "targetDir": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts",
+  "trackedFilesModified": 0,
+  "zeroMatteVoxel": true,
+  "zeroThreeImports": true,
+  "itemCount": 34,
+  "exactIdsVerified": true,
+  "compositeSheets": [
+    "evidence/sheet1_int_d04.jpg",
+    "evidence/sheet2_int_d04.jpg",
+    "evidence/sheet3_int_d04.jpg",
+    "evidence/sheet4_int_d04.jpg"
+  ],
+  "items": [
+    {
+      "id": "int_d04_morningstar_leaded_window_frame",
+      "name": "晨星铅条菱格内凹窗框",
+      "nameEn": "Morningstar Leaded Diamond Recessed Window",
+      "displayNameZh": "晨星铅条菱格内凹窗框",
+      "displayNameEn": "Morningstar Leaded Diamond Recessed Window",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "window",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_morningstar_leaded_window_frame.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_morningstar_leaded_window_frame.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "parlor",
+          "tavern",
+          "manor_hall"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "window",
+        "surfaceSlots": [
+          "windowsill"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "window",
+        "morningstar",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_morningstar_arched_stained_window",
+      "name": "晨星尖拱彩绘玻璃内窗",
+      "nameEn": "Morningstar Arched Stained-Glass Window",
+      "displayNameZh": "晨星尖拱彩绘玻璃内窗",
+      "displayNameEn": "Morningstar Arched Stained-Glass Window",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "window",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_morningstar_arched_stained_window.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_morningstar_arched_stained_window.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "chapel",
+          "manor_hall",
+          "library"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": "window",
+        "surfaceSlots": [
+          "windowsill"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "window",
+        "morningstar",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_greyharbor_shuttered_casement_window",
+      "name": "灰港百叶木栓平开内窗",
+      "nameEn": "Greyharbor Shuttered Casement Window",
+      "displayNameZh": "灰港百叶木栓平开内窗",
+      "displayNameEn": "Greyharbor Shuttered Casement Window",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "window",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_greyharbor_shuttered_casement_window.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_greyharbor_shuttered_casement_window.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "harbor_inn",
+          "cottage",
+          "shop"
+        ],
+        "cultures": [
+          "freeport"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": "window",
+        "surfaceSlots": [
+          "windowsill"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "window",
+        "freeport",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_greyharbor_brass_porthole_window",
+      "name": "灰港黄铜圆舷窗内框",
+      "nameEn": "Greyharbor Brass Porthole Interior Window",
+      "displayNameZh": "灰港黄铜圆舷窗内框",
+      "displayNameEn": "Greyharbor Brass Porthole Interior Window",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "window",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_greyharbor_brass_porthole_window.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_greyharbor_brass_porthole_window.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "captain_cabin",
+          "harbor_inn",
+          "tavern"
+        ],
+        "cultures": [
+          "freeport"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "window",
+        "surfaceSlots": [
+          "windowsill",
+          "wall_opening"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "window",
+        "freeport",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_copperanvil_riveted_arch_window",
+      "name": "铜砧铆铁石拱内凹窗",
+      "nameEn": "Copperanvil Riveted Stone-Arch Window",
+      "displayNameZh": "铜砧铆铁石拱内凹窗",
+      "displayNameEn": "Copperanvil Riveted Stone-Arch Window",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "window",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_copperanvil_riveted_arch_window.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_copperanvil_riveted_arch_window.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "smithy",
+          "guild_hall",
+          "workshop"
+        ],
+        "cultures": [
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "window",
+        "surfaceSlots": [
+          "windowsill"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "window",
+        "ironvein",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_copperanvil_bronze_grille_window",
+      "name": "铜砧青铜格栅工坊内窗",
+      "nameEn": "Copperanvil Bronze Grille Workshop Window",
+      "displayNameZh": "铜砧青铜格栅工坊内窗",
+      "displayNameEn": "Copperanvil Bronze Grille Workshop Window",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "window",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_copperanvil_bronze_grille_window.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_copperanvil_bronze_grille_window.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "workshop",
+          "smithy",
+          "study"
+        ],
+        "cultures": [
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2
+        ],
+        "roomCustomizerKind": "window",
+        "surfaceSlots": [
+          "windowsill"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "window",
+        "ironvein",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_ironthorn_deep_timber_shutter_window",
+      "name": "铁棘厚木防寒内百叶窗",
+      "nameEn": "Ironthorn Heavy Timber Shuttered Window",
+      "displayNameZh": "铁棘厚木防寒内百叶窗",
+      "displayNameEn": "Ironthorn Heavy Timber Shuttered Window",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "window",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_ironthorn_deep_timber_shutter_window.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_ironthorn_deep_timber_shutter_window.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "lodge",
+          "tavern",
+          "cottage"
+        ],
+        "cultures": [
+          "frosthold"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": "window",
+        "surfaceSlots": [
+          "windowsill"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "window",
+        "frosthold",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_ironthorn_narrow_stone_lancet_window",
+      "name": "铁棘狭长石框堡垒内窗",
+      "nameEn": "Ironthorn Narrow Stone Lancet Window",
+      "displayNameZh": "铁棘狭长石框堡垒内窗",
+      "displayNameEn": "Ironthorn Narrow Stone Lancet Window",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "window",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_ironthorn_narrow_stone_lancet_window.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_ironthorn_narrow_stone_lancet_window.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "barracks",
+          "lodge",
+          "manor_hall"
+        ],
+        "cultures": [
+          "frosthold"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "window",
+        "surfaceSlots": [
+          "windowsill"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "window",
+        "frosthold",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_emerald_tracery_vine_window",
+      "name": "翡翠雕藤花窗内框",
+      "nameEn": "Emerald Carved-Vine Tracery Window",
+      "displayNameZh": "翡翠雕藤花窗内框",
+      "displayNameEn": "Emerald Carved-Vine Tracery Window",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "window",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_emerald_tracery_vine_window.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_emerald_tracery_vine_window.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "sanctuary",
+          "parlor",
+          "library"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "window",
+        "surfaceSlots": [
+          "windowsill"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "window",
+        "verdant",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_emerald_round_leaf_oculus_window",
+      "name": "翡翠圆叶天目花窗",
+      "nameEn": "Emerald Round Leaf Oculus Window",
+      "displayNameZh": "翡翠圆叶天目花窗",
+      "displayNameEn": "Emerald Round Leaf Oculus Window",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "window",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_emerald_round_leaf_oculus_window.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_emerald_round_leaf_oculus_window.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "sanctuary",
+          "apothecary",
+          "study"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "window",
+        "surfaceSlots": [
+          "windowsill",
+          "wall_opening"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "window",
+        "verdant",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_steppe_lattice_carved_window",
+      "name": "草原雕木菱格内窗",
+      "nameEn": "Steppe Carved Lattice Interior Window",
+      "displayNameZh": "草原雕木菱格内窗",
+      "displayNameEn": "Steppe Carved Lattice Interior Window",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "window",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_steppe_lattice_carved_window.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_steppe_lattice_carved_window.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "lodge",
+          "inn_room",
+          "shop"
+        ],
+        "cultures": [
+          "sunspire"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": "window",
+        "surfaceSlots": [
+          "windowsill"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "window",
+        "sunspire",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_cottage_louvered_interior_shutter_pair",
+      "name": "农舍双扇木质内百叶窗板",
+      "nameEn": "Cottage Louvered Interior Shutter Pair",
+      "displayNameZh": "农舍双扇木质内百叶窗板",
+      "displayNameEn": "Cottage Louvered Interior Shutter Pair",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "shutter",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_cottage_louvered_interior_shutter_pair.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_cottage_louvered_interior_shutter_pair.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "cottage",
+          "kitchen",
+          "inn_room"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": "shutter",
+        "surfaceSlots": [
+          "wall_opening"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "shutter",
+        "universal",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_morningstar_paneled_oak_door",
+      "name": "晨星六格雕板橡木内门",
+      "nameEn": "Morningstar Six-Panel Oak Interior Door",
+      "displayNameZh": "晨星六格雕板橡木内门",
+      "displayNameEn": "Morningstar Six-Panel Oak Interior Door",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "door",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_morningstar_paneled_oak_door.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_morningstar_paneled_oak_door.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "parlor",
+          "manor_hall",
+          "bedroom"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "door",
+        "surfaceSlots": [
+          "door_opening"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "door",
+        "morningstar",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_tavern_iron_studded_plank_door",
+      "name": "酒馆铁钉厚木板内门",
+      "nameEn": "Tavern Iron-Studded Plank Interior Door",
+      "displayNameZh": "酒馆铁钉厚木板内门",
+      "displayNameEn": "Tavern Iron-Studded Plank Interior Door",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "door",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_tavern_iron_studded_plank_door.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_tavern_iron_studded_plank_door.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "tavern",
+          "cellar",
+          "inn_room"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": "door",
+        "surfaceSlots": [
+          "door_opening"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "door",
+        "universal",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_copperanvil_brass_banded_door",
+      "name": "铜砧铜带铆钉厚重内门",
+      "nameEn": "Copperanvil Brass-Banded Heavy Door",
+      "displayNameZh": "铜砧铜带铆钉厚重内门",
+      "displayNameEn": "Copperanvil Brass-Banded Heavy Door",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "door",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_copperanvil_brass_banded_door.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_copperanvil_brass_banded_door.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "guild_hall",
+          "workshop",
+          "study"
+        ],
+        "cultures": [
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "door",
+        "surfaceSlots": [
+          "door_opening"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "door",
+        "ironvein",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_emerald_arch_carved_leaf_door",
+      "name": "翡翠拱顶雕叶木内门",
+      "nameEn": "Emerald Arched Carved-Leaf Interior Door",
+      "displayNameZh": "翡翠拱顶雕叶木内门",
+      "displayNameEn": "Emerald Arched Carved-Leaf Interior Door",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "door",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_emerald_arch_carved_leaf_door.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_emerald_arch_carved_leaf_door.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "sanctuary",
+          "library",
+          "parlor"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "door",
+        "surfaceSlots": [
+          "door_opening"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "door",
+        "verdant",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_ironthorn_braced_pine_lodge_door",
+      "name": "铁棘斜撑松木堡内门",
+      "nameEn": "Ironthorn Cross-Braced Pine Lodge Door",
+      "displayNameZh": "铁棘斜撑松木堡内门",
+      "displayNameEn": "Ironthorn Cross-Braced Pine Lodge Door",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "door",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_ironthorn_braced_pine_lodge_door.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_ironthorn_braced_pine_lodge_door.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "lodge",
+          "barracks",
+          "cottage"
+        ],
+        "cultures": [
+          "frosthold"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": "door",
+        "surfaceSlots": [
+          "door_opening"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "door",
+        "frosthold",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_greyharbor_half_glass_shop_door",
+      "name": "灰港半玻格子商铺内门",
+      "nameEn": "Greyharbor Half-Glazed Shop Interior Door",
+      "displayNameZh": "灰港半玻格子商铺内门",
+      "displayNameEn": "Greyharbor Half-Glazed Shop Interior Door",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "door",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_greyharbor_half_glass_shop_door.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_greyharbor_half_glass_shop_door.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "shop",
+          "harbor_inn",
+          "bakery"
+        ],
+        "cultures": [
+          "freeport"
+        ],
+        "wealthTiers": [
+          2
+        ],
+        "roomCustomizerKind": "door",
+        "surfaceSlots": [
+          "door_opening"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "door",
+        "freeport",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_turned_oak_loft_balustrade",
+      "name": "车木纺锤阁楼橡木栏杆",
+      "nameEn": "Turned-Oak Loft Balustrade Section",
+      "displayNameZh": "车木纺锤阁楼橡木栏杆",
+      "displayNameEn": "Turned-Oak Loft Balustrade Section",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "balustrade",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_turned_oak_loft_balustrade.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_turned_oak_loft_balustrade.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "tavern",
+          "inn_hall",
+          "parlor"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "railing",
+        "surfaceSlots": [
+          "loft_edge",
+          "floor_edge"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "balustrade",
+        "morningstar",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d04_rustic_timber_cross_loft_railing",
+      "name": "乡间原木交叉阁楼护栏",
+      "nameEn": "Rustic Cross-Braced Timber Loft Railing",
+      "displayNameZh": "乡间原木交叉阁楼护栏",
+      "displayNameEn": "Rustic Cross-Braced Timber Loft Railing",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "balustrade",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_rustic_timber_cross_loft_railing.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_rustic_timber_cross_loft_railing.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "cottage",
+          "tavern",
+          "lodge"
+        ],
+        "cultures": [
+          "universal",
+          "frosthold"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": "railing",
+        "surfaceSlots": [
+          "loft_edge",
+          "floor_edge"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "balustrade",
+        "universal",
+        "frosthold",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d04_forged_iron_scroll_balustrade",
+      "name": "锻铁卷草阁楼楼梯扶手",
+      "nameEn": "Forged-Iron Scrollwork Stair Balustrade",
+      "displayNameZh": "锻铁卷草阁楼楼梯扶手",
+      "displayNameEn": "Forged-Iron Scrollwork Stair Balustrade",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "balustrade",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_forged_iron_scroll_balustrade.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_forged_iron_scroll_balustrade.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "manor_hall",
+          "guild_hall",
+          "smithy"
+        ],
+        "cultures": [
+          "ironvein",
+          "morningstar"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "railing",
+        "surfaceSlots": [
+          "loft_edge",
+          "floor_edge"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "balustrade",
+        "ironvein",
+        "morningstar",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d04_carved_stone_gallery_balustrade",
+      "name": "石雕瓶柱回廊栏杆",
+      "nameEn": "Carved Stone Gallery Balustrade",
+      "displayNameZh": "石雕瓶柱回廊栏杆",
+      "displayNameEn": "Carved Stone Gallery Balustrade",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "balustrade",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_carved_stone_gallery_balustrade.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_carved_stone_gallery_balustrade.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "manor_hall",
+          "chapel",
+          "library"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": "railing",
+        "surfaceSlots": [
+          "loft_edge",
+          "floor_edge"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "balustrade",
+        "morningstar",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d04_emerald_interlaced_wood_railing",
+      "name": "翡翠交织木藤阁楼护栏",
+      "nameEn": "Emerald Interlaced-Vine Wood Railing",
+      "displayNameZh": "翡翠交织木藤阁楼护栏",
+      "displayNameEn": "Emerald Interlaced-Vine Wood Railing",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "balustrade",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_emerald_interlaced_wood_railing.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_emerald_interlaced_wood_railing.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "sanctuary",
+          "library",
+          "parlor"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "railing",
+        "surfaceSlots": [
+          "loft_edge",
+          "floor_edge"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "balustrade",
+        "verdant",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d04_nautical_rope_post_loft_railing",
+      "name": "灰港粗麻绳铜柱阁楼护栏",
+      "nameEn": "Greyharbor Rope-and-Post Loft Railing",
+      "displayNameZh": "灰港粗麻绳铜柱阁楼护栏",
+      "displayNameEn": "Greyharbor Rope-and-Post Loft Railing",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "balustrade",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_nautical_rope_post_loft_railing.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_nautical_rope_post_loft_railing.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "harbor_inn",
+          "tavern",
+          "captain_cabin"
+        ],
+        "cultures": [
+          "freeport"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": "railing",
+        "surfaceSlots": [
+          "loft_edge",
+          "floor_edge"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "balustrade",
+        "freeport",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d04_fluted_oak_wall_pilaster",
+      "name": "凹槽雕纹橡木壁柱",
+      "nameEn": "Fluted Oak Interior Wall Pilaster",
+      "displayNameZh": "凹槽雕纹橡木壁柱",
+      "displayNameEn": "Fluted Oak Interior Wall Pilaster",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "pilaster",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_fluted_oak_wall_pilaster.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_fluted_oak_wall_pilaster.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "parlor",
+          "manor_hall",
+          "library"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "pillar",
+        "surfaceSlots": [
+          "wall_column"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "pilaster",
+        "morningstar",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_carved_limestone_wall_pilaster",
+      "name": "石灰岩柱头室内壁柱",
+      "nameEn": "Carved Limestone Interior Wall Pilaster",
+      "displayNameZh": "石灰岩柱头室内壁柱",
+      "displayNameEn": "Carved Limestone Interior Wall Pilaster",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "pilaster",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_carved_limestone_wall_pilaster.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_carved_limestone_wall_pilaster.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "manor_hall",
+          "chapel",
+          "guild_hall"
+        ],
+        "cultures": [
+          "morningstar",
+          "ironvein"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": "pillar",
+        "surfaceSlots": [
+          "wall_column"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "pilaster",
+        "morningstar",
+        "ironvein",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_timber_corbel_post_pilaster",
+      "name": "牛腿木撑酒馆室内立柱",
+      "nameEn": "Timber Corbel-Bracket Interior Post",
+      "displayNameZh": "牛腿木撑酒馆室内立柱",
+      "displayNameEn": "Timber Corbel-Bracket Interior Post",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "pillar",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_timber_corbel_post_pilaster.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_timber_corbel_post_pilaster.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "tavern",
+          "cottage",
+          "lodge"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": "pillar",
+        "surfaceSlots": [
+          "wall_column"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "pillar",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d04_copperanvil_riveted_iron_pillar",
+      "name": "铜砧铆接铁柱与铜箍",
+      "nameEn": "Copperanvil Riveted Iron Interior Pillar",
+      "displayNameZh": "铜砧铆接铁柱与铜箍",
+      "displayNameEn": "Copperanvil Riveted Iron Interior Pillar",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "pillar",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_copperanvil_riveted_iron_pillar.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_copperanvil_riveted_iron_pillar.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "smithy",
+          "workshop",
+          "guild_hall"
+        ],
+        "cultures": [
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": "pillar",
+        "surfaceSlots": [
+          "wall_column"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "pillar",
+        "ironvein",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d04_carved_stone_noble_hearth_mantel",
+      "name": "精雕石质贵族壁炉架",
+      "nameEn": "Carved Stone Noble Hearth Mantel",
+      "displayNameZh": "精雕石质贵族壁炉架",
+      "displayNameEn": "Carved Stone Noble Hearth Mantel",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "hearth_mantel",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_carved_stone_noble_hearth_mantel.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_carved_stone_noble_hearth_mantel.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "parlor",
+          "manor_hall",
+          "study"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "mantel_shelf"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "hearth_mantel",
+        "morningstar",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_heavy_oak_beam_tavern_mantel",
+      "name": "厚橡木横梁酒馆壁炉架",
+      "nameEn": "Heavy Oak Beam Tavern Hearth Mantel",
+      "displayNameZh": "厚橡木横梁酒馆壁炉架",
+      "displayNameEn": "Heavy Oak Beam Tavern Hearth Mantel",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "hearth_mantel",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_heavy_oak_beam_tavern_mantel.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_heavy_oak_beam_tavern_mantel.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "tavern",
+          "cottage",
+          "lodge"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "mantel_shelf"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "hearth_mantel",
+        "universal",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_basalt_brass_foundry_hearth_mantel",
+      "name": "玄武岩黄铜镶边壁炉架",
+      "nameEn": "Basalt and Brass Foundry Hearth Mantel",
+      "displayNameZh": "玄武岩黄铜镶边壁炉架",
+      "displayNameEn": "Basalt and Brass Foundry Hearth Mantel",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "hearth_mantel",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_basalt_brass_foundry_hearth_mantel.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_basalt_brass_foundry_hearth_mantel.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "guild_hall",
+          "smithy_office",
+          "study"
+        ],
+        "cultures": [
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "mantel_shelf"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "hearth_mantel",
+        "ironvein",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_gothic_oak_arch_trim_header",
+      "name": "哥特尖拱橡木门楣饰条",
+      "nameEn": "Gothic Pointed-Arch Oak Trim Header",
+      "displayNameZh": "哥特尖拱橡木门楣饰条",
+      "displayNameEn": "Gothic Pointed-Arch Oak Trim Header",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "arch_header",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_gothic_oak_arch_trim_header.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_gothic_oak_arch_trim_header.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "manor_hall",
+          "library",
+          "chapel"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "arch_header"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "arch_header",
+        "morningstar",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_dressed_stone_arch_trim_header",
+      "name": "整石拱券室内门洞饰框",
+      "nameEn": "Dressed Stone Interior Arch Trim Header",
+      "displayNameZh": "整石拱券室内门洞饰框",
+      "displayNameEn": "Dressed Stone Interior Arch Trim Header",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "arch_header",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_dressed_stone_arch_trim_header.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_dressed_stone_arch_trim_header.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "tavern",
+          "cellar",
+          "guild_hall"
+        ],
+        "cultures": [
+          "universal",
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "arch_header"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "arch_header",
+        "universal",
+        "ironvein",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d04_emerald_bentwood_arch_header",
+      "name": "翡翠弯木枝蔓拱门饰框",
+      "nameEn": "Emerald Bentwood Vine Arch Header",
+      "displayNameZh": "翡翠弯木枝蔓拱门饰框",
+      "displayNameEn": "Emerald Bentwood Vine Arch Header",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "subFamily": "arch_header",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts/int_d04_emerald_bentwood_arch_header.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d04_room_customizer_arch_parts.js",
+      "contactSheet": "evidence/int_d04_emerald_bentwood_arch_header.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "sanctuary",
+          "parlor",
+          "apothecary"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "arch_header"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "room_customizer",
+        "arch_header",
+        "verdant",
+        "wall"
+      ]
+    }
+  ]
+}
