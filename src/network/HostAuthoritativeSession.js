@@ -533,6 +533,8 @@ export class HostAuthoritativeSession {
     this._pendingCommandResolvesAwaitingRevision = [];
     this._outboundStreamSeqByPeer = new Map();
     this._cachedWelcomePacketByPeer = new Map();
+    this._cachedReconnectBundleByPeer = new Map();
+    this._reconnectAttemptSeq = 0;
     this._expectedPeerStreamSeq = 1;
     this._inboundStreamHoldback = new Map();
     this._pendingJoinPromise = null;
@@ -1513,6 +1515,7 @@ export class HostAuthoritativeSession {
 
       this._zonePolicyByPeerId.set(targetGuestPeerId, fallbackHubPolicy);
       this._cachedWelcomePacketByPeer.delete(targetGuestPeerId);
+      this._cachedReconnectBundleByPeer.delete(targetGuestPeerId);
       const guestSnap = this._actorSnapshotsByPeerId.get(targetGuestPeerId);
       if (guestSnap) {
         this._ports.release(guestSnap.actorId, 'leave');
@@ -2642,6 +2645,7 @@ export class HostAuthoritativeSession {
     this._lastBroadcastAppearanceByPeer.clear();
     this._outboundStreamSeqByPeer.clear();
     this._cachedWelcomePacketByPeer.clear();
+    this._cachedReconnectBundleByPeer.clear();
     this._ackedCommandSeqByPeer = { [this._localPeerId]: 0 };
     this._serverRevision = 1;
     this._frameSeq = 0;
@@ -2877,6 +2881,7 @@ export class HostAuthoritativeSession {
     this._inboundStreamHoldback.clear();
     this._outboundStreamSeqByPeer.clear();
     this._cachedWelcomePacketByPeer.clear();
+    this._cachedReconnectBundleByPeer.clear();
 
     if (this._role === 'host') {
       for (const existingPeerId of this._peersById.keys()) {
@@ -6001,6 +6006,7 @@ export class HostAuthoritativeSession {
       syncFrame: welcomeSyncFrame,
     };
     this._cachedWelcomePacketByPeer.set(peerId, welcomePacket);
+    this._cachedReconnectBundleByPeer.delete(peerId);
 
     this.transport.send(welcomePacket, {
       channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
@@ -6051,6 +6057,7 @@ export class HostAuthoritativeSession {
       this._outboundStreamSeqByPeer.delete(peerId);
       this._cachedWelcomePacketByPeer.delete(peerId);
     }
+    this._cachedReconnectBundleByPeer.delete(peerId);
 
     this._serverRevision += 1;
     const ev = this._nextDomainEvent(
@@ -6092,6 +6099,7 @@ export class HostAuthoritativeSession {
     }
     this.transport.notifySessionPhase('SYNCING', 'syncing');
 
+    const reconnectRequestId = `reconn_${this._localPeerId}_${++this._reconnectAttemptSeq}_${createChallengeNonce('reconn')}`;
     const buildReq = () => ({
       wireType: WIRE_MESSAGE_TYPES.ROOM_RECONNECT_REQUEST,
       roomId: this._roomId,
@@ -6099,12 +6107,19 @@ export class HostAuthoritativeSession {
       actorId: this._localActorId,
       passportId: this._passportId,
       reconnectToken: this._reconnectToken,
+      reconnectRequestId,
       ...(this._hostEpochSynced && this._admission?.epoch ? { epoch: this._admission.epoch } : {}),
       lastAckedServerRevision: this._lastAckedServerRevision,
       lastAckedRegionRevisions: this.regionSubscriptionManager.getClientKnownRevisionsMap(),
       lastAckedTravelReceiptSeq: this._lastAckedTravelReceiptSeq,
       protocolCapabilities: this._effectiveClientProtocolCapabilities(),
     });
+
+    const rawLatencyMs = Number(this.transport?.impairment?.latencyMs ?? 0);
+    const rawJitterMs = Number(this.transport?.impairment?.jitterMs ?? 0);
+    const oneWayLatencyMs = Number.isFinite(rawLatencyMs) && rawLatencyMs > 0 ? rawLatencyMs : 0;
+    const jitterMs = Number.isFinite(rawJitterMs) && rawJitterMs > 0 ? rawJitterMs : 0;
+    const reconnectRetryMs = Math.max(450, Math.round((oneWayLatencyMs + jitterMs) * 3 + 200));
 
     if (this._pendingReconnectTimer) {
       clearInterval(this._pendingReconnectTimer);
@@ -6119,7 +6134,7 @@ export class HostAuthoritativeSession {
         channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
         targetPeerId: this._hostPeerId || '*',
       });
-    }, 220);
+    }, reconnectRetryMs);
 
     this.transport.send(buildReq(), {
       channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
@@ -6156,7 +6171,18 @@ export class HostAuthoritativeSession {
     const activeRegion = this.regionSubscriptionManager.getPeerActiveRegion(peerId);
     const kindField = readOwnDataField(pkt, 'kind');
     const catchupOnlyField = readOwnDataField(pkt, 'catchupOnly');
-    if (!kindField.valid || !catchupOnlyField.valid) {
+    const reqIdField = readOwnDataField(pkt, 'reconnectRequestId');
+    const rebuildField = readOwnDataField(pkt, 'rebuildWorldEffects');
+    const barrierField = readOwnDataField(pkt, 'snapshotBarrier');
+    const reqRegionsField = readOwnDataField(pkt, 'requestedRegions');
+    if (
+      !kindField.valid ||
+      !catchupOnlyField.valid ||
+      !reqIdField.valid ||
+      !rebuildField.valid ||
+      !barrierField.valid ||
+      !reqRegionsField.valid
+    ) {
       this.transport.send(
         {
           wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,
@@ -6174,6 +6200,45 @@ export class HostAuthoritativeSession {
     }
     const isStrictCatchup =
       kindField.value === 'catchup' || (kindField.value === undefined && catchupOnlyField.value === true);
+    const isStandardReconnectKind = kindField.value === undefined || kindField.value === 'reconnect';
+    const hasBarrierOverride = rebuildField.value === true || barrierField.value === true;
+    const reqId = isNonEmptyString(reqIdField.value) ? reqIdField.value.trim() : null;
+    const reqPassportId = isNonEmptyString(pkt.passportId) ? pkt.passportId.trim() : null;
+    const reqLastAckedRev = Number.isInteger(pkt.lastAckedServerRevision) ? pkt.lastAckedServerRevision : null;
+    const reqRegionsKey = Array.isArray(reqRegionsField.value)
+      ? reqRegionsField.value.map((r) => String(r)).join(',')
+      : (reqRegionsField.present ? '__non_array__' : '');
+    const currentEpoch = this._shouldEmitAdmissionEpoch() ? this._admission.epoch : undefined;
+    const cachedReconnect = reqId ? this._cachedReconnectBundleByPeer.get(peerId) : null;
+    if (
+      cachedReconnect &&
+      isStandardReconnectKind &&
+      !isStrictCatchup &&
+      !hasBarrierOverride &&
+      cachedReconnect.reconnectRequestId === reqId &&
+      cachedReconnect.epoch === currentEpoch &&
+      cachedReconnect.passportId === reqPassportId &&
+      cachedReconnect.lastAckedServerRevision === reqLastAckedRev &&
+      cachedReconnect.requestedRegionsKey === reqRegionsKey &&
+      !this._effects.isStaleEpochPacket(pkt) &&
+      peer.connected &&
+      (!this._admission ||
+        this._admission.isPeerAdmitted(peerId, {
+          roomId: this._roomId,
+          worldId: this._worldDescriptor.worldId,
+        }))
+    ) {
+      const effectiveCaps = this._effectiveHostCapabilities();
+      const bundleToSend =
+        cachedReconnect.packet.protocolCapabilities === effectiveCaps
+          ? cachedReconnect.packet
+          : { ...cachedReconnect.packet, protocolCapabilities: effectiveCaps };
+      this.transport.send(bundleToSend, {
+        channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+        targetPeerId: peerId,
+      });
+      return;
+    }
     const reconnInput = {
       packet: pkt,
       peerId,
@@ -6196,8 +6261,9 @@ export class HostAuthoritativeSession {
     if (!reconnPrep.ok || !reconnCommit?.ok) {
       const reason = !reconnPrep.ok ? reconnPrep.reason : reconnCommit.reason;
       const code = mapAdmissionRejectionCode(reason, !reconnPrep.ok ? reconnPrep.decisionCode : null);
-      if (reason === 'access_revoked' && peer.connected) {
-        peer.connected = false;
+      if (reason === 'access_revoked') {
+        if (peer.connected) peer.connected = false;
+        this._cachedReconnectBundleByPeer.delete(peerId);
       }
       this.transport.send(
         {
@@ -6314,27 +6380,38 @@ export class HostAuthoritativeSession {
     });
     const reconnectStreamSeq = this._nextOutboundPeerStreamSeq(peerId);
 
-    this.transport.send(
-      {
-        wireType: WIRE_MESSAGE_TYPES.ROOM_RECONNECT_BUNDLE,
-        roomId: this._roomId,
-        hostPeerId: this._localPeerId,
-        ...(this._shouldEmitAdmissionEpoch() ? { epoch: this._admission.epoch } : {}),
-        isReconnectBarrier: true,
-        peerStreamSeq: reconnectStreamSeq,
-        omitsFullDomainBundle: true,
-        protocolCapabilities: this._effectiveHostCapabilities(),
-        catchupEnvelope,
-        missedMutations,
-        ...(scopedPartyCheckpoint ? { scopedPartyCheckpoint } : {}),
-        missedTravelReceipts,
-        syncFrame: peerScopedFrame,
-      },
-      {
-        channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
-        targetPeerId: peerId,
-      }
-    );
+    const reconnectBundlePacket = {
+      wireType: WIRE_MESSAGE_TYPES.ROOM_RECONNECT_BUNDLE,
+      roomId: this._roomId,
+      hostPeerId: this._localPeerId,
+      ...(this._shouldEmitAdmissionEpoch() ? { epoch: this._admission.epoch } : {}),
+      isReconnectBarrier: true,
+      peerStreamSeq: reconnectStreamSeq,
+      omitsFullDomainBundle: true,
+      protocolCapabilities: this._effectiveHostCapabilities(),
+      catchupEnvelope,
+      missedMutations,
+      ...(scopedPartyCheckpoint ? { scopedPartyCheckpoint } : {}),
+      missedTravelReceipts,
+      syncFrame: peerScopedFrame,
+    };
+    if (reqId && isStandardReconnectKind && !isStrictCatchup && !hasBarrierOverride) {
+      this._cachedReconnectBundleByPeer.set(peerId, {
+        reconnectRequestId: reqId,
+        epoch: currentEpoch,
+        passportId: reqPassportId,
+        lastAckedServerRevision: reqLastAckedRev,
+        requestedRegionsKey: reqRegionsKey,
+        packet: reconnectBundlePacket,
+      });
+    } else {
+      this._cachedReconnectBundleByPeer.delete(peerId);
+    }
+
+    this.transport.send(reconnectBundlePacket, {
+      channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+      targetPeerId: peerId,
+    });
 
     this._broadcastSyncFrameFromHost(baseFrame, allPatches, reconnectMutations, peerId);
     const hostViewFrame = this._dualRealmEnforced

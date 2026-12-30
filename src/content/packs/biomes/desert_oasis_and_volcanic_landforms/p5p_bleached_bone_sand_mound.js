@@ -302,11 +302,11 @@ function sculptDesertThornScrub(g, bx, by, bz) {
             cy += (step % 2 === 0) ? dy : 0;
             setVox(g, cx, cy, cz, 'timber', PAL.scrubWood, 'wood');
             cx += dx;
-            setVox(g, cx, cy, cz, 'thatch', (step % 2 === 0) ? PAL.thornSage : PAL.thornDark, 'matte');
+            setVox(g, cx, cy, cz, 'thatch', (step % 2 === 0) ? PAL.thornSage : PAL.thornDark, 'foliage');
             cz += dz;
-            setVox(g, cx, cy, cz, 'thatch', PAL.thornSage, 'matte');
+            setVox(g, cx, cy, cz, 'thatch', PAL.thornSage, 'foliage');
             if (step >= len - 1) {
-                setVox(g, cx, cy + 1, cz, 'thatch', step === len ? PAL.desertBloom : PAL.thornSage, 'matte');
+                setVox(g, cx, cy + 1, cz, 'thatch', step === len ? PAL.desertBloom : PAL.thornSage, 'foliage');
             }
         }
     }
@@ -314,7 +314,7 @@ function sculptDesertThornScrub(g, bx, by, bz) {
 
 function sculptPhosphorCrystalCluster(g, bx, by, bz, tall = 10) {
     // Base amber-crystal root embedded solidly into sand
-    paintBox(g, bx - 2, by - 2, bz - 2, bx + 2, by + 1, bz + 2, 'glaze', PAL.amberCrystal, 'matte');
+    paintBox(g, bx - 2, by - 2, bz - 2, bx + 2, by + 1, bz + 2, 'glaze', PAL.amberCrystal, 'glaze');
     // Main tall glowing phosphor prism
     for (let dy = 0; dy <= tall; dy++) {
         const rad = dy >= tall - 2 ? 0 : 1;
@@ -354,7 +354,7 @@ function buildCaravanPennantGrid() {
     // Brass mounting collar rings on the right edge (X = 17..18, Y = 1..9, Z = 1..3)
     paintBox(g, 17, 1, cz - 1, 18, 2, cz + 1, 'metal', PAL.bronzeBright, 'metal');
     paintBox(g, 17, 8, cz - 1, 18, 9, cz + 1, 'metal', PAL.bronzeBright, 'metal');
-    paintBox(g, 17, 3, cz, 18, 7, cz, 'silk', PAL.pennantRust, 'matte');
+    paintBox(g, 17, 3, cz, 18, 7, cz, 'silk', PAL.pennantRust, 'silk');
 
     // Weathered crimson-rust swallowtail cloth streamer flowing west (X = 0..16)
     for (let x = 0; x <= 16; x++) {
@@ -369,9 +369,9 @@ function buildCaravanPennantGrid() {
             const hex = isGoldBorder
                 ? PAL.pennantGold
                 : (((x + y) % 4 === 0) ? PAL.pennantRust : PAL.pennantCrimson);
-            setVox(g, x, y, zWave, 'silk', hex, 'matte');
+            setVox(g, x, y, zWave, 'silk', hex, 'silk');
             // 6-connected overlap across wave step
-            setVox(g, x, y, cz, 'silk', hex, 'matte');
+            setVox(g, x, y, cz, 'silk', hex, 'silk');
         }
     }
 
@@ -403,7 +403,7 @@ function attachPennantChild(handle, nodeName, childGrid, worldPos, worldPivot, l
         return {
             ...b,
             positions: shiftedPos,
-            name: b.materialKey || b.name || 'matte',
+            name: b.materialKey || b.name || 'silk',
         };
     });
 
@@ -460,7 +460,7 @@ function buildBoneSandMoundGrid() {
                 } else {
                     hex = PAL.sandOchre;
                 }
-                setVox(g, x, y, z, 'plaster', hex, 'matte');
+                setVox(g, x, y, z, 'plaster', hex, 'sand');
             }
         }
     }

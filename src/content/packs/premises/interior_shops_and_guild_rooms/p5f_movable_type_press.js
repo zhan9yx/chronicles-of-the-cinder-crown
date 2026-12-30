@@ -202,12 +202,12 @@ function evalPaint(surface, hex, x, y, z) {
     return fn(x, y, z);
 }
 
-function setVox(g, x, y, z, surface, hex, mat = 'matte') {
+function setVox(g, x, y, z, surface, hex, mat = 'timber') {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     g.set(x, y, z, evalPaint(surface, hex, x, y, z), mat);
 }
 
-function paintBox(g, x0, y0, z0, x1, y1, z1, surface, hexOrFn, mat = 'matte') {
+function paintBox(g, x0, y0, z0, x1, y1, z1, surface, hexOrFn, mat = 'timber') {
     const lx0 = Math.max(0, Math.floor(Math.min(x0, x1)));
     const lx1 = Math.min(g.dimX - 1, Math.floor(Math.max(x0, x1)));
     const ly0 = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -421,7 +421,7 @@ function buildBasePressGrid() {
             return PAL.inkBlack;
         }
         return PAL.paperCream;
-    }, 'matte');
+    }, 'fabric');
 
     // 4. East Compositor Workbench, Sloped Lead-Type Case, Ink Roller & Drying Rack (X = 68..103)
     // Four sturdy oak bench legs & lower paper-stock storage shelf (Y = 5..46)
@@ -436,11 +436,11 @@ function buildBasePressGrid() {
 
     // Lower shelf stacked blank paper reams & crimson/leather bound folio books (Y = 17..30)
     paintBox(g, 72, 17, 16, 86, 28, 34, 'plaster', (x, y) =>
-        (y % 3 === 0 ? PAL.paperShade : PAL.paperCream), 'matte');
+        (y % 3 === 0 ? PAL.paperShade : PAL.paperCream), 'fabric');
     paintBox(g, 89, 17, 16, 100, 26, 36, 'timber', (x, y) =>
         (y % 4 === 0 ? PAL.crimsonRubric : PAL.leatherDark), 'wood');
     paintBox(g, 73, 17, 42, 98, 25, 60, 'plaster', (x, y) =>
-        (y % 3 === 0 ? PAL.paperShade : PAL.paperCream), 'matte');
+        (y % 3 === 0 ? PAL.paperShade : PAL.paperCream), 'fabric');
 
     // 4a. Tilted Multi-Compartment Lead-Type Case Box (X = 71..99, Z = 18..38, Y = 47..59)
     for (let z = 18; z <= 38; z++) {
@@ -480,7 +480,7 @@ function buildBasePressGrid() {
             return (z % 2 === 1 && x % 4 !== 0) ? PAL.inkBlack : PAL.paperCream;
         }
         return y % 2 === 0 ? PAL.paperShade : PAL.paperCream;
-    }, 'matte');
+    }, 'fabric');
 
     // 4c. Vertical Printed-Sheet Drying Rack on Rear-East Bench (X = 70..101, Z = 10..15, Y = 47..90)
     paintBox(g, 70, 47, 11, 72, 90, 14, 'timber', PAL.oakDeep, 'wood');
@@ -494,12 +494,12 @@ function buildBasePressGrid() {
             if (y === 83 && x >= px0 + 1 && x <= px1 - 1) return PAL.crimsonRubric;
             if (y <= 81 && y >= 76 && y % 2 === 0 && x > px0 && x < px1) return PAL.inkBlack;
             return PAL.paperCream;
-        }, 'matte');
+        }, 'fabric');
         paintBox(g, px0, 58, 11, px1, 69, 14, 'plaster', (x, y) => {
             if (y === 66 && x >= px0 + 1 && x <= px1 - 1) return PAL.crimsonRubric;
             if (y <= 64 && y >= 60 && y % 2 === 0 && x > px0 && x < px1) return PAL.inkBlack;
             return PAL.paperCream;
-        }, 'matte');
+        }, 'fabric');
     }
 
     // 5. Bookshop Warm-Glow Brass Oil Lamps (West Gantry Sconce + East Bench Desk Lamp)

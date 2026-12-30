@@ -1164,7 +1164,11 @@ async function buildRaceContext(raceId, profiles, bindFit, bodyCageLib) {
   const mod = await import(pathToFileURL(resolve(REPO_ROOT, profile.standaloneModulePath)).href);
   let grid = null;
   const isSteppe = raceId === bodyCageLib.DEFAULT_REFERENCE_RACE_ID;
+  // M3-01/M3-02/M3-03 operate strictly on 10 mm modular_v2 base bodies
+  // (default buildVisual switched to multi-pitch V7 Option-3 underlayer in e4f06a96,
+  // while indexAnatomyGrid silently accepts multi-pitch grids since dc05ceda).
   const handle = mod.ASSET_ENTRY.buildVisual({
+    ...(isSteppe ? { legacy10mm: true } : { styleVariant: 'modular_v2_base_body' }),
     outfitId: 'base_body',
     lod: 0,
     appearanceRecipe: { raceId, buildId: profile.defaultBuildId, heightScale: 1, hairstyleId: isSteppe ? null : '' },
@@ -1174,6 +1178,9 @@ async function buildRaceContext(raceId, profiles, bindFit, bodyCageLib) {
   });
   try {
     if (!grid) throw new Error(`standalone ${raceId} produced no anatomy grid`);
+    if (!Number.isFinite(grid.voxelSizeMeters) || Math.abs(grid.voxelSizeMeters - CELL_M) > 1e-9) {
+      throw new Error(`standalone ${raceId} expected 10 mm modular_v2 anatomy grid, got ${grid.voxelSizeMeters}`);
+    }
     const recipe = handle.contracts?.bodyProfile ?? handle.appearanceRecipe?.bodyProfile;
     const anatomy = bindFit.indexAnatomyGrid(grid, [Math.floor(grid.dimX / 2), 0, Math.floor(grid.dimZ / 2)]);
     const cage = bodyCageLib.buildExportBodyCage(recipe);

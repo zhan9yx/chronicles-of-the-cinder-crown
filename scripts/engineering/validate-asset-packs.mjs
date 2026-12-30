@@ -99,6 +99,21 @@ const FORBIDDEN_IMPORT_PREFIXES = [
 
 const FORBIDDEN_SMOOTH_SET = new Set(FORBIDDEN_SMOOTH_PRIMITIVES);
 
+// Thematic pack subdirectories that legitimately host packs classified under
+// a sibling canonical domain (for example, dungeon props under
+// `relics_artifacts/` declaring `domain: 'furnishings'`). Any other domain in
+// these directories still triggers PACK_DIRECTORY_DOMAIN_MISMATCH.
+const ALLOWED_DOMAINS_BY_DIRECTORY = Object.freeze({
+  biomes: Object.freeze(['biomes', 'flora']),
+  buildings_civic: Object.freeze(['buildings_civic', 'furnishings']),
+  buildings_rural: Object.freeze(['buildings_rural', 'furnishings']),
+  culinary_tableware: Object.freeze(['culinary_tableware', 'furnishings']),
+  fauna: Object.freeze(['fauna', 'pets']),
+  premises: Object.freeze(['premises', 'furnishings']),
+  relics_artifacts: Object.freeze(['relics_artifacts', 'furnishings']),
+  subterranean: Object.freeze(['subterranean', 'furnishings', 'settlement_layouts']),
+});
+
 function toPosix(p) {
   return p.split(path.sep).join('/');
 }
@@ -466,13 +481,17 @@ export async function validateAssetPacks(options = {}) {
     }
 
     // Verify pack lives under its matching domain subdirectory (`<domain>/...`)
+    // or an explicitly allowed canonical sibling domain mapping.
     const topDir = relFromPacks.split('/')[0];
-    if (ASSET_PACK_DOMAINS.includes(topDir) && topDir !== descriptor.domain) {
-      errors.push({
-        path: relFromPacks,
-        code: 'PACK_DIRECTORY_DOMAIN_MISMATCH',
-        message: `Pack in "${topDir}/" declares domain "${descriptor.domain}"`,
-      });
+    if (ASSET_PACK_DOMAINS.includes(topDir)) {
+      const allowedDomains = ALLOWED_DOMAINS_BY_DIRECTORY[topDir] ?? [topDir];
+      if (!allowedDomains.includes(descriptor.domain)) {
+        errors.push({
+          path: relFromPacks,
+          code: 'PACK_DIRECTORY_DOMAIN_MISMATCH',
+          message: `Pack in "${topDir}/" declares domain "${descriptor.domain}" (allowed: ${allowedDomains.join(', ')})`,
+        });
+      }
     }
 
     // Global uniqueness checks across all packs

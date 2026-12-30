@@ -69,6 +69,24 @@ export const NINE_CANONICAL_POLITY_IDS = Object.freeze([
   'neutral_clockwork_relic_expedition',
 ]);
 
+// Normalize cfam_bear_mossback_wild's descriptor budget to omit V3 runtime mesh
+// counts (matching sibling V3-upgraded entries in this pack: goblin_elite,
+// skeleton_crypt_warden, slime_mire_gel) without modifying the voxel builder.
+const bearWildEntryNormalized = (() => {
+  if (!bearWildEntry?.budget) return bearWildEntry;
+  const {
+    declaredVertices: _declaredVertices,
+    declaredDrawCalls: _declaredDrawCalls,
+    maxVertices: _maxVertices,
+    maxDrawCalls: _maxDrawCalls,
+    ...restBudget
+  } = bearWildEntry.budget;
+  return Object.freeze({
+    ...bearWildEntry,
+    budget: Object.freeze(restBudget),
+  });
+})();
+
 export const ENTRIES = Object.freeze([
   goblinBaseEntry,
   goblinEliteEntry,
@@ -76,7 +94,7 @@ export const ENTRIES = Object.freeze([
   dogDomesticEntry,
   skeletonBaseEntry,
   slimeGelEntry,
-  bearWildEntry,
+  bearWildEntryNormalized,
   catDomesticEntry,
   boarWildEntry,
   horseDomesticEntry,

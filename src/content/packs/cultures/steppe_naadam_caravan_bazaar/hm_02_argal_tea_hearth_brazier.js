@@ -168,12 +168,12 @@ function octDist(dx, dz) {
   return Math.max(ax, az, (ax + az) * 0.7071);
 }
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'stone') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'stone') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -202,13 +202,13 @@ function buildHearthTrayBase(g) {
       if (od >= 40.5) feltCol = PAL.feltCrimson;
       else if (od >= 37.5) feltCol = ((x + z) & 4) === 0 ? PAL.feltOchre : PAL.feltNavy;
       else if (od >= 35.0) feltCol = PAL.feltCrimson;
-      boxSafe(g, x, 0, z, x, 2, z, feltCol, 'matte');
+      boxSafe(g, x, 0, z, x, 2, z, feltCol, 'fabric');
 
       // Recessed slate hearth slab (r <= 29, y = 3..4)
       if (dist <= 29.0) {
         const isAshPan = dist <= 14.5;
         const slateCol = isAshPan ? PAL.ashBed : ((x >> 3) + (z >> 3)) % 2 === 0 ? PAL.slateDark : PAL.slateMid;
-        boxSafe(g, x, 3, z, x, 4, z, slateCol, 'matte');
+        boxSafe(g, x, 3, z, x, 4, z, slateCol, isAshPan ? 'soil' : 'stone');
       }
 
       // Riveted hammered-copper raised hearth tray rim (r = 28.0..31.2, y = 3..6)
@@ -279,8 +279,8 @@ function buildTulgaTripodBrazier(g) {
   for (let gx = CX - 11; gx <= CX + 11; gx += 4) {
     boxSafe(g, gx, 6, CZ - 11, gx + 1, 7, CZ + 11, PAL.ironDark, 'metal');
   }
-  boxSafe(g, CX - 6, 8, CZ - 5, CX + 5, 10, CZ + 4, PAL.argalDark, 'matte');
-  boxSafe(g, CX - 3, 10, CZ - 3, CX + 4, 11, CZ + 2, PAL.argalMid, 'matte');
+  boxSafe(g, CX - 6, 8, CZ - 5, CX + 5, 10, CZ + 4, PAL.argalDark, 'thatch');
+  boxSafe(g, CX - 3, 10, CZ - 3, CX + 4, 11, CZ + 2, PAL.argalMid, 'thatch');
 }
 
 /**
@@ -302,7 +302,7 @@ function buildMilkTeaCauldron(g) {
           // Simmering creamy salted milk-tea level inside cauldron at y = 33..34
           if (y === 33 || y === 34) {
             const col = dist < 5 ? PAL.milkTeaFoam : PAL.milkTea;
-            setSafe(g, x, y, z, col, 'matte');
+            setSafe(g, x, y, z, col, 'glaze');
           }
           continue;
         }
@@ -414,18 +414,18 @@ function buildArgalFuelBasket(g) {
           // Stacked sun-dried argal fuel cakes inside the basket
           if (y <= 16) {
             const col = ((x >> 1) + (y >> 1) + (z >> 1)) % 2 === 0 ? PAL.argalDark : PAL.argalMid;
-            setSafe(g, x, y, z, col, 'matte');
+            setSafe(g, x, y, z, col, 'thatch');
           }
           continue;
         }
         const weave = ((x + y + z) & 2) === 0 ? PAL.wickerLight : PAL.wickerDark;
-        setSafe(g, x, y, z, weave, 'matte');
+        setSafe(g, x, y, z, weave, 'timber');
       }
     }
   }
   // Mounded argal cakes peeking above basket rim
-  boxSafe(g, bx - 4, 17, bz - 4, bx + 4, 20, bz + 4, PAL.argalMid, 'matte');
-  boxSafe(g, bx - 2, 21, bz - 2, bx + 2, 21, bz + 2, PAL.argalDark, 'matte');
+  boxSafe(g, bx - 4, 17, bz - 4, bx + 4, 20, bz + 4, PAL.argalMid, 'thatch');
+  boxSafe(g, bx - 2, 21, bz - 2, bx + 2, 21, bz + 2, PAL.argalDark, 'thatch');
 
   // Forged-iron fire tongs leaning against the basket rim
   for (let s = 0; s <= 18; s++) {
@@ -441,14 +441,14 @@ function buildArgalFuelBasket(g) {
 function buildSideTeaTrayAndEwer(g) {
   // Low red-lacquered carved wooden steppe serving tray (x = 68..90, z = 58..80, y = 3..11)
   for (const [lx, lz] of [[70, 60], [87, 60], [70, 77], [87, 77]]) {
-    boxSafe(g, lx, 3, lz, lx + 2, 8, lz + 2, PAL.woodCarved, 'matte');
+    boxSafe(g, lx, 3, lz, lx + 2, 8, lz + 2, PAL.woodCarved, 'timber');
   }
-  boxSafe(g, 68, 9, 58, 90, 10, 80, PAL.lacquerRed, 'matte');
+  boxSafe(g, 68, 9, 58, 90, 10, 80, PAL.lacquerRed, 'timber');
   // Gilt-ochre carved border rim on the tray
-  boxSafe(g, 68, 11, 58, 90, 11, 59, PAL.feltOchre, 'matte');
-  boxSafe(g, 68, 11, 79, 90, 11, 80, PAL.feltOchre, 'matte');
-  boxSafe(g, 68, 11, 58, 69, 11, 80, PAL.feltOchre, 'matte');
-  boxSafe(g, 89, 11, 58, 90, 11, 80, PAL.feltOchre, 'matte');
+  boxSafe(g, 68, 11, 58, 90, 11, 59, PAL.feltOchre, 'timber');
+  boxSafe(g, 68, 11, 79, 90, 11, 80, PAL.feltOchre, 'timber');
+  boxSafe(g, 68, 11, 58, 69, 11, 80, PAL.feltOchre, 'timber');
+  boxSafe(g, 89, 11, 58, 90, 11, 80, PAL.feltOchre, 'timber');
 
   // Tall hammered-copper steppe milk-tea ewer (dombo) at (82, 66, y = 11..32)
   const ex = 82;
@@ -478,14 +478,14 @@ function buildSideTeaTrayAndEwer(g) {
     [83, 75],
   ];
   for (const [bx, bz] of bowls) {
-    boxSafe(g, bx - 2, 11, bz - 2, bx + 2, 13, bz + 2, PAL.lacquerRed, 'matte');
-    boxSafe(g, bx - 2, 14, bz - 2, bx + 2, 14, bz + 2, PAL.feltOchre, 'matte');
-    boxSafe(g, bx - 1, 14, bz - 1, bx + 1, 14, bz + 1, PAL.milkTea, 'matte');
+    boxSafe(g, bx - 2, 11, bz - 2, bx + 2, 13, bz + 2, PAL.lacquerRed, 'timber');
+    boxSafe(g, bx - 2, 14, bz - 2, bx + 2, 14, bz + 2, PAL.feltOchre, 'timber');
+    boxSafe(g, bx - 1, 14, bz - 1, bx + 1, 14, bz + 1, PAL.milkTea, 'glaze');
   }
 
   // Small plate of dried steppe cheese curds (aaruul)
   boxSafe(g, 77, 11, 69, 81, 11, 72, PAL.brassMid, 'metal');
-  boxSafe(g, 78, 12, 70, 80, 13, 71, PAL.curdIvory, 'matte');
+  boxSafe(g, 78, 12, 70, 80, 13, 71, PAL.curdIvory, 'plaster');
 }
 
 export function buildHm02ArgalTeaHearthBrazier(options = {}) {

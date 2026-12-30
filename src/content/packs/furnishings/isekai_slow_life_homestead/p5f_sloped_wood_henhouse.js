@@ -201,12 +201,12 @@ function evalPaint(surface, hex, x, y, z) {
     return fn(x, y, z);
 }
 
-function setVox(g, x, y, z, surface, hex, mat = 'matte') {
+function setVox(g, x, y, z, surface, hex, mat = 'timber') {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     g.set(x, y, z, evalPaint(surface, hex, x, y, z), mat);
 }
 
-function paintBox(g, x0, y0, z0, x1, y1, z1, surface, hexOrFn, mat = 'matte') {
+function paintBox(g, x0, y0, z0, x1, y1, z1, surface, hexOrFn, mat = 'timber') {
     const lx0 = Math.max(0, Math.floor(Math.min(x0, x1)));
     const lx1 = Math.min(g.dimX - 1, Math.floor(Math.max(x0, x1)));
     const ly0 = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -335,7 +335,7 @@ function buildBaseHenhouseGrid() {
         if (y === 0) return PAL.earthDark;
         if ((x * 13 + z * 17) % 19 === 0) return PAL.strawWarm;
         return ((x + z) % 5 === 0) ? PAL.earthDark : PAL.earthWarm;
-    }, 'matte');
+    }, 'soil');
     // Outer treated-cedar perimeter sill beams
     paintBox(g, 10, 0, 10, 80, 3, 13, 'timber', PAL.cedarDeep, 'wood');
     paintBox(g, 10, 0, 73, 80, 3, 76, 'timber', PAL.cedarDeep, 'wood');
@@ -403,7 +403,7 @@ function buildBaseHenhouseGrid() {
             for (let x = 17; x <= 35; x++) {
                 const r = Math.hypot(x - 26, z - 32);
                 if (r <= rad && (y <= 5 || r >= 5.2)) {
-                    setVox(g, x, y, z, 'thatch', (x + y + z) % 2 === 0 ? PAL.strawGold : PAL.strawWarm, 'matte');
+                    setVox(g, x, y, z, 'thatch', (x + y + z) % 2 === 0 ? PAL.strawGold : PAL.strawWarm, 'thatch');
                 }
             }
         }
@@ -416,8 +416,8 @@ function buildBaseHenhouseGrid() {
         [29, 6, 34, PAL.eggWhite],
     ];
     for (const [ex, ey, ez, col] of runEggs) {
-        paintBox(g, ex - 1, ey, ez - 1, ex + 1, ey + 1, ez + 1, 'plaster', col, 'matte');
-        setVox(g, ex, ey + 2, ez, 'plaster', col, 'matte');
+        paintBox(g, ex - 1, ey, ez - 1, ex + 1, ey + 1, ez + 1, 'plaster', col, 'plaster');
+        setVox(g, ex, ey + 2, ez, 'plaster', col, 'plaster');
     }
 
     // 3b. Wooden Grain Feed Trough in Front-East Run (X = 58..73, Z = 58..68, Y = 3..11)
@@ -428,8 +428,8 @@ function buildBaseHenhouseGrid() {
     paintBox(g, 72, 6, 59, 73, 10, 67, 'timber', PAL.pineMid, 'wood');
     // Heaped golden grain inside trough (pure hard-voxel)
     paintBox(g, 60, 6, 61, 71, 9, 65, 'thatch', (x, y, z) =>
-        ((x + z) % 2 === 0 ? PAL.grainGold : PAL.strawGold), 'matte');
-    paintBox(g, 62, 10, 62, 69, 10, 64, 'thatch', PAL.grainGold, 'matte');
+        ((x + z) % 2 === 0 ? PAL.grainGold : PAL.strawGold), 'thatch');
+    paintBox(g, 62, 10, 62, 69, 10, 64, 'thatch', PAL.grainGold, 'thatch');
 
     // 3c. Glazed Terracotta Water Bowl in Front-West Run (centered at X = 24, Z = 63, Y = 3..9)
     for (let y = 3; y <= 8; y++) {
@@ -483,7 +483,7 @@ function buildBaseHenhouseGrid() {
     paintBox(g, 52, 35, 58, 53, 50, 59, 'timber', PAL.cedarDeep, 'wood');
     paintBox(g, 37, 51, 58, 53, 53, 59, 'timber', PAL.cedarDeep, 'wood');
     // Interior straw bedding & roosting perch visible inside pop-hole
-    paintBox(g, 20, 35, 20, 70, 36, 54, 'thatch', PAL.strawWarm, 'matte');
+    paintBox(g, 20, 35, 20, 70, 36, 54, 'thatch', PAL.strawWarm, 'thatch');
     paintBox(g, 14, 44, 34, 76, 46, 36, 'timber', PAL.cedarDark, 'wood');
 
     // Front Horizontal-Cleated Wooden Climbing Ramp (X = 40..50, Z = 58..78, Y = 3..34)
@@ -528,12 +528,12 @@ function buildBaseHenhouseGrid() {
     // Center cubby divider wall
     paintBox(g, 79, 37, 34, 93, 47, 36, 'timber', PAL.cedarDark, 'wood');
     // Straw bedding & nestled eggs inside both nesting cubbies
-    paintBox(g, 79, 37, 26, 93, 39, 33, 'thatch', PAL.strawGold, 'matte');
-    paintBox(g, 79, 37, 37, 93, 39, 44, 'thatch', PAL.strawGold, 'matte');
-    paintBox(g, 84, 40, 29, 86, 41, 31, 'plaster', PAL.eggWhite, 'matte');
-    paintBox(g, 88, 40, 28, 90, 41, 30, 'plaster', PAL.eggBrown, 'matte');
-    paintBox(g, 85, 40, 39, 87, 41, 41, 'plaster', PAL.eggBrown, 'matte');
-    paintBox(g, 89, 40, 40, 91, 41, 42, 'plaster', PAL.eggWhite, 'matte');
+    paintBox(g, 79, 37, 26, 93, 39, 33, 'thatch', PAL.strawGold, 'thatch');
+    paintBox(g, 79, 37, 37, 93, 39, 44, 'thatch', PAL.strawGold, 'thatch');
+    paintBox(g, 84, 40, 29, 86, 41, 31, 'plaster', PAL.eggWhite, 'plaster');
+    paintBox(g, 88, 40, 28, 90, 41, 30, 'plaster', PAL.eggBrown, 'plaster');
+    paintBox(g, 85, 40, 39, 87, 41, 41, 'plaster', PAL.eggBrown, 'plaster');
+    paintBox(g, 89, 40, 40, 91, 41, 42, 'plaster', PAL.eggWhite, 'plaster');
     // Interior opening through east wall into nesting box
     clearBox(g, 76, 37, 26, 78, 46, 33);
     clearBox(g, 76, 37, 37, 78, 46, 44);

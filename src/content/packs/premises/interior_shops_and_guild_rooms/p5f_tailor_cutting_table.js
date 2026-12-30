@@ -263,7 +263,7 @@ function paintBox(g, x0, y0, z0, x1, y1, z1, surface, hexOrFn, materialKey = 'wo
     }
 }
 
-function paintCylZ(g, cx, cy, z0, z1, radius, surface, hexOrFn, materialKey = 'matte') {
+function paintCylZ(g, cx, cy, z0, z1, radius, surface, hexOrFn, materialKey = 'silk') {
     const isFn = typeof hexOrFn === 'function';
     const r = Math.ceil(radius);
     const r2 = radius * radius;
@@ -298,15 +298,15 @@ function paintSilkBoltZ(g, cx, cy, z0, z1, rx, ry, mainHex, hiHex) {
                         setVox(g, x, y, z, 'endgrain', PAL.boltCoreWood, 'wood');
                     } else {
                         const spiral = (Math.round(Math.sqrt(dx * dx + dy * dy) * 2) % 2 === 0);
-                        setVox(g, x, y, z, 'silk', spiral ? mainHex : hiHex, 'matte');
+                        setVox(g, x, y, z, 'silk', spiral ? mainHex : hiHex, 'silk');
                     }
                 } else if (isBand && nd >= 0.72) {
                     const bandHex = (z === 40 || z === 46) ? PAL.brassBright : PAL.boltPaperBand;
-                    const bandMat = (z === 40 || z === 46) ? 'metal' : 'matte';
+                    const bandMat = (z === 40 || z === 46) ? 'metal' : 'fabric';
                     setVox(g, x, y, z, bandMat === 'metal' ? 'metal' : 'plaster', bandHex, bandMat);
                 } else {
                     const sheen = (dy >= 2) ? hiHex : mainHex;
-                    setVox(g, x, y, z, 'silk', sheen, 'matte');
+                    setVox(g, x, y, z, 'silk', sheen, 'silk');
                 }
             }
         }
@@ -341,7 +341,7 @@ function buildUnwindRollerGrid() {
         const seam = (dy === 4 && dx >= -1 && dx <= 1) || (dx === 4 && dy >= -1 && dy <= 1);
         if (seam) return PAL.brocadeDeep;
         return (dy >= 2) ? PAL.brocadeBright : PAL.brocadeBlue;
-    }, 'matte');
+    }, 'silk');
 
     // 4. Front spoked brass hand-crank wheel (local Z = 67..68)
     for (let dx = -5; dx <= 5; dx++) {
@@ -589,23 +589,23 @@ function buildTailorCuttingTableGrid() {
                 isChalk = true;
             }
             if (isChalk) hex = PAL.chalkWhite;
-            setVox(g, x, 54, z, isChalk ? 'plaster' : 'silk', hex, 'matte');
+            setVox(g, x, 54, z, isChalk ? 'plaster' : 'silk', hex, isChalk ? 'plaster' : 'silk');
         }
     }
-    paintBox(g, 22, 52, 18, 22, 54, 65, 'silk', (x, y, z) => ((z === 18 || z === 65) ? PAL.brocadeGold : PAL.brocadeBlue), 'matte');
+    paintBox(g, 22, 52, 18, 22, 54, 65, 'silk', (x, y, z) => ((z === 18 || z === 65) ? PAL.brocadeGold : PAL.brocadeBlue), 'silk');
     for (let x = 25; x <= 34; x++) {
         for (let z = 54; z <= 64; z++) {
             if ((x - 25) + (64 - z) <= 9) {
-                setVox(g, x, 55, z, 'silk', PAL.brocadeBright, 'matte');
+                setVox(g, x, 55, z, 'silk', PAL.brocadeBright, 'silk');
             }
         }
     }
-    paintBox(g, 46, 55, 19, 62, 55, 28, 'plaster', PAL.patternCream, 'matte');
+    paintBox(g, 46, 55, 19, 62, 55, 28, 'plaster', PAL.patternCream, 'fabric');
     paintBox(g, 52, 56, 22, 56, 57, 25, 'metal', PAL.brassBright, 'metal');
     paintBox(g, 53, 58, 23, 55, 58, 24, 'metal', PAL.brassHighlight, 'metal');
     for (let dx = 0; dx <= 4; dx++) {
         for (let dz = 0; dz <= 4 - dx; dz++) {
-            setVox(g, 80 + dx, 55, 33 + dz, 'plaster', PAL.chalkWhite, 'matte');
+            setVox(g, 80 + dx, 55, 33 + dz, 'plaster', PAL.chalkWhite, 'plaster');
         }
     }
 
@@ -640,17 +640,17 @@ function buildTailorCuttingTableGrid() {
                 const nd = (dx * dx + dz * dz) / 16.5 + ((dy - 2.2) * (dy - 2.2)) / 9.5;
                 if (nd > 1.0) continue;
                 const onRib = (dx === 0 || dz === 0 || Math.abs(dx) === Math.abs(dz)) && (dx * dx + dz * dz >= 6);
-                setVox(g, pcx + dx, 54 + dy, pcz + dz, 'silk', onRib ? PAL.tomatoDark : PAL.tomatoRed, 'matte');
+                setVox(g, pcx + dx, 54 + dy, pcz + dz, 'silk', onRib ? PAL.tomatoDark : PAL.tomatoRed, 'silk');
             }
         }
     }
-    paintBox(g, pcx - 1, 59, pcz - 1, pcx + 1, 60, pcz + 1, 'silk', PAL.calyxGreen, 'matte');
-    setVox(g, pcx - 2, 59, pcz, 'silk', PAL.calyxGreen, 'matte');
-    setVox(g, pcx + 2, 59, pcz, 'silk', PAL.calyxGreen, 'matte');
-    setVox(g, pcx, 59, pcz - 2, 'silk', PAL.calyxGreen, 'matte');
-    setVox(g, pcx, 59, pcz + 2, 'silk', PAL.calyxGreen, 'matte');
-    paintBox(g, pcx + 4, 54, pcz + 2, pcx + 5, 55, pcz + 4, 'silk', PAL.tomatoRed, 'matte');
-    setVox(g, pcx + 4, 56, pcz + 3, 'silk', PAL.calyxGreen, 'matte');
+    paintBox(g, pcx - 1, 59, pcz - 1, pcx + 1, 60, pcz + 1, 'silk', PAL.calyxGreen, 'silk');
+    setVox(g, pcx - 2, 59, pcz, 'silk', PAL.calyxGreen, 'silk');
+    setVox(g, pcx + 2, 59, pcz, 'silk', PAL.calyxGreen, 'silk');
+    setVox(g, pcx, 59, pcz - 2, 'silk', PAL.calyxGreen, 'silk');
+    setVox(g, pcx, 59, pcz + 2, 'silk', PAL.calyxGreen, 'silk');
+    paintBox(g, pcx + 4, 54, pcz + 2, pcx + 5, 55, pcz + 4, 'silk', PAL.tomatoRed, 'silk');
+    setVox(g, pcx + 4, 56, pcz + 3, 'silk', PAL.calyxGreen, 'silk');
     const pinSpecs = [
         [-2, -2, -1, 0, PAL.chalkWhite],
         [2, -1, 1, 0, PAL.brassHighlight],
@@ -663,7 +663,7 @@ function buildTailorCuttingTableGrid() {
         setVox(g, pcx + ox, 59, pcz + oz, 'metal', PAL.steelEdge, 'metal');
         setVox(g, pcx + ox, 60, pcz + oz, 'metal', PAL.steelEdge, 'metal');
         setVox(g, pcx + ox + sx, 60, pcz + oz + sz, 'metal', PAL.steelEdge, 'metal');
-        setVox(g, pcx + ox + sx, 61, pcz + oz + sz, 'glaze', headHex, 'matte');
+        setVox(g, pcx + ox + sx, 61, pcz + oz + sz, 'glaze', headHex, 'glaze');
     }
 
     // 10. Boxwood Tailor's Yardstick / L-Square & Coiled Yellow Flexible Measuring Tape
@@ -678,12 +678,12 @@ function buildTailorCuttingTableGrid() {
             const d2 = dx * dx + dz * dz;
             if (d2 >= 6 && d2 <= 16) {
                 const tick = ((dx + dz) % 2 === 0);
-                setVox(g, 37 + dx, 54, 68 + dz, 'silk', tick ? PAL.tapeYellow : PAL.walnutDeep, 'matte');
-                setVox(g, 37 + dx, 55, 68 + dz, 'silk', PAL.tapeYellow, 'matte');
+                setVox(g, 37 + dx, 54, 68 + dz, 'silk', tick ? PAL.tapeYellow : PAL.walnutDeep, 'fabric');
+                setVox(g, 37 + dx, 55, 68 + dz, 'silk', PAL.tapeYellow, 'fabric');
             }
         }
     }
-    paintBox(g, 41, 54, 69, 49, 54, 70, 'silk', (x) => ((x % 2 === 0) ? PAL.tapeYellow : PAL.walnutDeep), 'matte');
+    paintBox(g, 41, 54, 69, 49, 54, 70, 'silk', (x) => ((x % 2 === 0) ? PAL.tapeYellow : PAL.walnutDeep), 'fabric');
     paintBox(g, 50, 54, 69, 51, 54, 70, 'metal', PAL.brassHighlight, 'metal');
 
     // 11. Multi-Tier Birch Thread Spool Rack (X = 95..113, Z = 14..26, Y = 54..70)
@@ -707,7 +707,7 @@ function buildTailorCuttingTableGrid() {
             const col = tier.colors[i];
             paintBox(g, sx, tier.y - 1, tier.z - 1, sx, tier.y + 1, tier.z + 1, 'timber', PAL.birchPale, 'wood');
             paintBox(g, sx + 2, tier.y - 1, tier.z - 1, sx + 2, tier.y + 1, tier.z + 1, 'timber', PAL.birchPale, 'wood');
-            paintBox(g, sx + 1, tier.y - 1, tier.z - 1, sx + 1, tier.y + 1, tier.z + 1, 'silk', col, 'matte');
+            paintBox(g, sx + 1, tier.y - 1, tier.z - 1, sx + 1, tier.y + 1, tier.z + 1, 'silk', col, 'silk');
         }
     }
 
@@ -760,7 +760,7 @@ function buildTailorCuttingTableGrid() {
                     } else if (isCornerRib) {
                         setVox(g, lcx + dx, y, lcz + dz, 'metal', PAL.brassDark, 'metal');
                     } else {
-                        setVox(g, lcx + dx, y, lcz + dz, 'glaze', (y >= 84) ? PAL.shadeGreen : PAL.shadeGreenHi, 'matte');
+                        setVox(g, lcx + dx, y, lcz + dz, 'glaze', (y >= 84) ? PAL.shadeGreen : PAL.shadeGreenHi, 'glaze');
                     }
                 }
             }

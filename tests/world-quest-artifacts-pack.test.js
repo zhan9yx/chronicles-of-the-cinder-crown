@@ -119,16 +119,20 @@ test('QUEST_ARTIFACT_LINKS maps all 6 relics to valid polity, faction arc, rarit
 
 test('PackLoader lazy loads and registers all 6 relics into a mock WorldContentRegistry', async () => {
   const registry = new PackRegistry();
-  registry.registerManifestEntry({
-    packId: packMod.PACK_ID,
-    domain: packMod.PACK_DOMAIN,
-    packVersion: packMod.PACK_VERSION,
-    modulePath: './relics_artifacts/world_quest_artifacts/index.js',
-    baseClassesUsed: [...packMod.PACK_BASE_CLASSES_USED],
-    polityIds: [...packMod.NINE_CANONICAL_POLITY_IDS],
-    enabled: true,
-    loader: async () => packMod,
-  });
+  assert.equal(registry.has(packMod.PACK_ID), true, 'pack_world_quest_artifacts must be registered in default manifest.json');
+  registry.registerManifestEntry(
+    {
+      packId: packMod.PACK_ID,
+      domain: packMod.PACK_DOMAIN,
+      packVersion: packMod.PACK_VERSION,
+      modulePath: './relics_artifacts/world_quest_artifacts/index.js',
+      baseClassesUsed: [...packMod.PACK_BASE_CLASSES_USED],
+      polityIds: [...packMod.NINE_CANONICAL_POLITY_IDS],
+      enabled: true,
+      loader: async () => packMod,
+    },
+    { override: true }
+  );
 
   const loader = new PackLoader({ registry });
   const record = await loader.loadPack(packMod.PACK_ID);

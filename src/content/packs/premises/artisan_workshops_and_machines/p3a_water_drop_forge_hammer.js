@@ -274,12 +274,12 @@ function hash2(x, z) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'stone') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'stone') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -295,35 +295,35 @@ function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
  */
 function buildWorkshopBaseAndTailrace(g) {
   // Continuous grounded stone foundation slab (y = 0..3)
-  boxSafe(g, 4, 0, 4, 123, 3, 91, PAL.stoneDark, 'matte');
+  boxSafe(g, 4, 0, 4, 123, 3, 91, PAL.stoneDark, 'ashlar');
   for (let bx = 4; bx <= 116; bx += 12) {
     for (let bz = 4; bz <= 84; bz += 12) {
       const h = hash2(bx, bz);
       const col = h < 0.35 ? PAL.stoneDark : h < 0.78 ? PAL.stoneMid : PAL.stoneLight;
-      boxSafe(g, bx, 4, bz, Math.min(123, bx + 10), 5, Math.min(91, bz + 10), col, 'matte');
+      boxSafe(g, bx, 4, bz, Math.min(123, bx + 10), 5, Math.min(91, bz + 10), col, 'ashlar');
     }
   }
 
   // Raised wet-stone tailrace channel walls framing the west waterwheel pit (y = 3..15)
-  boxSafe(g, 4, 3, 18, 5, TR_RIM_VY, 78, PAL.stoneMid, 'matte');
-  boxSafe(g, 18, 3, 18, 19, TR_RIM_VY, 78, PAL.stoneMid, 'matte');
-  boxSafe(g, 4, 3, 18, 19, TR_RIM_VY, 19, PAL.stoneMid, 'matte');
-  boxSafe(g, 4, 3, 77, 19, TR_RIM_VY, 78, PAL.stoneMid, 'matte');
+  boxSafe(g, 4, 3, 18, 5, TR_RIM_VY, 78, PAL.stoneMid, 'stone');
+  boxSafe(g, 18, 3, 18, 19, TR_RIM_VY, 78, PAL.stoneMid, 'stone');
+  boxSafe(g, 4, 3, 18, 19, TR_RIM_VY, 19, PAL.stoneMid, 'stone');
+  boxSafe(g, 4, 3, 77, 19, TR_RIM_VY, 78, PAL.stoneMid, 'stone');
   // Bevelled pale granite coping cap on tailrace walls (y = 14..15)
-  boxSafe(g, 4, TR_RIM_VY - 1, 18, 5, TR_RIM_VY, 78, PAL.granitePale, 'matte');
-  boxSafe(g, 18, TR_RIM_VY - 1, 18, 19, TR_RIM_VY, 78, PAL.granitePale, 'matte');
-  boxSafe(g, 4, TR_RIM_VY - 1, 18, 19, TR_RIM_VY, 19, PAL.granitePale, 'matte');
-  boxSafe(g, 4, TR_RIM_VY - 1, 77, 19, TR_RIM_VY, 78, PAL.granitePale, 'matte');
+  boxSafe(g, 4, TR_RIM_VY - 1, 18, 5, TR_RIM_VY, 78, PAL.granitePale, 'ashlar');
+  boxSafe(g, 18, TR_RIM_VY - 1, 18, 19, TR_RIM_VY, 78, PAL.granitePale, 'ashlar');
+  boxSafe(g, 4, TR_RIM_VY - 1, 18, 19, TR_RIM_VY, 19, PAL.granitePale, 'ashlar');
+  boxSafe(g, 4, TR_RIM_VY - 1, 77, 19, TR_RIM_VY, 78, PAL.granitePale, 'ashlar');
   // Mossy wet stone inner skirt along tailrace pit walls
-  boxSafe(g, 6, 2, 20, 17, 2, 76, PAL.stoneWet, 'matte');
+  boxSafe(g, 6, 2, 20, 17, 2, 76, PAL.stoneWet, 'stone');
   // Carve hollow sunken tailrace basin (y = 3..15)
   g.clearBox(6, TR_FLOOR_VY, 20, 17, TR_RIM_VY + 1, 76);
   // Small south discharge notch in tailrace coping
   g.clearBox(10, TR_RIM_VY - 1, 77, 13, TR_RIM_VY + 1, 79);
 
   // Bolted oak sole-timbers anchoring the camshaft & pivot trestle
-  boxSafe(g, 20, 4, 32, 88, 6, 38, PAL.oakDeep, 'matte');
-  boxSafe(g, 20, 4, 56, 88, 6, 62, PAL.oakDeep, 'matte');
+  boxSafe(g, 20, 4, 32, 88, 6, 38, PAL.oakDeep, 'timber');
+  boxSafe(g, 20, 4, 56, 88, 6, 62, PAL.oakDeep, 'timber');
 }
 
 /**
@@ -332,23 +332,23 @@ function buildWorkshopBaseAndTailrace(g) {
 function buildHeadraceFlumeChute(g) {
   // Twin grounded oak trestle bents at z = 8..10 and z = 18..20 (y = 4..53)
   for (const tz of [8, 18]) {
-    boxSafe(g, 5, 4, tz, 7, 53, tz + 2, PAL.oakDeep, 'matte');
-    boxSafe(g, 17, 4, tz, 19, 53, tz + 2, PAL.oakDeep, 'matte');
+    boxSafe(g, 5, 4, tz, 7, 53, tz + 2, PAL.oakDeep, 'timber');
+    boxSafe(g, 17, 4, tz, 19, 53, tz + 2, PAL.oakDeep, 'timber');
     // Cross-beam tie at y = 26..28 and top cap at y = 51..53
-    boxSafe(g, 5, 26, tz, 19, 28, tz + 2, PAL.oakMid, 'matte');
-    boxSafe(g, 5, 51, tz, 19, 53, tz + 2, PAL.oakWarm, 'matte');
+    boxSafe(g, 5, 26, tz, 19, 28, tz + 2, PAL.oakMid, 'timber');
+    boxSafe(g, 5, 51, tz, 19, 53, tz + 2, PAL.oakWarm, 'timber');
   }
   // Longitudinal side stringers connecting the two bents
-  boxSafe(g, 5, 26, 8, 7, 28, 20, PAL.oakMid, 'matte');
-  boxSafe(g, 17, 26, 8, 19, 28, 20, PAL.oakMid, 'matte');
+  boxSafe(g, 5, 26, 8, 7, 28, 20, PAL.oakMid, 'timber');
+  boxSafe(g, 17, 26, 8, 19, 28, 20, PAL.oakMid, 'timber');
 
   // Open-top iron-strapped timber headrace sluice chute (x = 7..17, z = 6..26, y = 53..60)
-  boxSafe(g, 7, 53, 6, 17, 60, 26, PAL.oakWet, 'matte');
-  boxSafe(g, 7, 54, 6, 17, 59, 26, PAL.oakMid, 'matte');
+  boxSafe(g, 7, 53, 6, 17, 60, 26, PAL.oakWet, 'timber');
+  boxSafe(g, 7, 54, 6, 17, 59, 26, PAL.oakMid, 'timber');
   // Hollow sluice channel opening cleanly at south lip z = 26
   g.clearBox(9, 55, 8, 15, 61, 27);
   // Wet slate sluice floor liner
-  boxSafe(g, 9, 54, 8, 15, 54, 26, PAL.stoneWet, 'matte');
+  boxSafe(g, 9, 54, 8, 15, 54, 26, PAL.stoneWet, 'stone');
   // Forged-iron reinforcing bands around sluice chute
   for (const sz of [10, 17, 24]) {
     boxSafe(g, 6, 53, sz, 18, 60, sz + 1, PAL.ironDark, 'metal');
@@ -364,7 +364,7 @@ function buildWaterwheelAndCamshaft(g) {
   const AZ = 47;
 
   // Heavy horizontal drive axle spanning waterwheel stub through cam-shaft drum (x = 6..48)
-  boxSafe(g, 6, AY - 2, AZ - 2, 48, AY + 2, AZ + 2, PAL.oakMid, 'matte');
+  boxSafe(g, 6, AY - 2, AZ - 2, 48, AY + 2, AZ + 2, PAL.oakMid, 'timber');
   boxSafe(g, 6, AY - 1, AZ - 1, 49, AY + 1, AZ + 1, PAL.ironMid, 'metal');
 
   // Side paddle waterwheel drive stub at x = 8..16, radius = 21
@@ -372,7 +372,7 @@ function buildWaterwheelAndCamshaft(g) {
     for (let z = AZ - 22; z <= AZ + 22; z++) {
       const d = Math.hypot(y - AY, z - AZ);
       if (d >= 16.5 && d <= 19.5) {
-        boxSafe(g, 9, y, z, 15, y, z, PAL.oakWet, 'matte');
+        boxSafe(g, 9, y, z, 15, y, z, PAL.oakWet, 'timber');
         if (d >= 18.8) {
           boxSafe(g, 9, y, z, 15, y, z, PAL.ironDark, 'metal');
         }
@@ -388,18 +388,18 @@ function buildWaterwheelAndCamshaft(g) {
       const py = Math.round(AY + sa * r);
       const pz = Math.round(AZ + ca * r);
       if (r <= 18) {
-        boxSafe(g, 11, py, pz, 13, py, pz, PAL.oakWarm, 'matte');
+        boxSafe(g, 11, py, pz, 13, py, pz, PAL.oakWarm, 'timber');
       } else {
         // Wide wet oak paddle bucket blade
-        boxSafe(g, 8, py - 1, pz - 1, 16, py + 1, pz + 1, r > 21 ? PAL.mossTint : PAL.oakMid, 'matte');
+        boxSafe(g, 8, py - 1, pz - 1, 16, py + 1, pz + 1, r > 21 ? PAL.mossTint : PAL.oakMid, 'timber');
       }
     }
   }
 
   // Twin oak bearing pedestals with brass pillow-block journals at x = 20 and x = 45
   for (const bx of [20, 45]) {
-    boxSafe(g, bx, 6, 36, bx + 4, AY - 3, 58, PAL.oakDeep, 'matte');
-    boxSafe(g, bx + 1, 6, 38, bx + 3, AY - 3, 56, PAL.oakMid, 'matte');
+    boxSafe(g, bx, 6, 36, bx + 4, AY - 3, 58, PAL.oakDeep, 'timber');
+    boxSafe(g, bx + 1, 6, 38, bx + 3, AY - 3, 56, PAL.oakMid, 'timber');
     boxSafe(g, bx, AY - 3, AZ - 4, bx + 4, AY + 4, AZ + 4, PAL.ironDark, 'metal');
     boxSafe(g, bx + 1, AY - 2, AZ - 3, bx + 3, AY + 3, AZ + 3, PAL.brassBearing, 'metal');
   }
@@ -410,7 +410,7 @@ function buildWaterwheelAndCamshaft(g) {
       const d = Math.hypot(y - AY, z - AZ);
       if (d <= 9.4) {
         const col = d > 8.2 ? PAL.oakLight : PAL.oakWarm;
-        boxSafe(g, 26, y, z, 43, y, z, col, 'matte');
+        boxSafe(g, 26, y, z, 43, y, z, col, 'timber');
       }
       // Three forged-iron drum hoop bands
       if (d >= 8.6 && d <= 10.1) {
@@ -439,26 +439,26 @@ function buildTripHammerAndAnvil(g) {
 
   // Heavy braced oak A-frame pivot trestle straddling the helve at x = 58..66
   for (const tz of [34, 56]) {
-    boxSafe(g, 58, 6, tz, 66, 48, tz + 4, PAL.oakDeep, 'matte');
-    boxSafe(g, 59, 6, tz + 1, 65, 47, tz + 3, PAL.oakMid, 'matte');
+    boxSafe(g, 58, 6, tz, 66, 48, tz + 4, PAL.oakDeep, 'timber');
+    boxSafe(g, 59, 6, tz + 1, 65, 47, tz + 3, PAL.oakMid, 'timber');
     // Diagonal timber knee braces fore and aft
     for (let s = 0; s <= 12; s++) {
-      boxSafe(g, 58 - s, 6 + s * 2, tz + 1, 60 - s, 8 + s * 2, tz + 3, PAL.oakWarm, 'matte');
-      boxSafe(g, 64 + s, 6 + s * 2, tz + 1, 66 + s, 8 + s * 2, tz + 3, PAL.oakWarm, 'matte');
+      boxSafe(g, 58 - s, 6 + s * 2, tz + 1, 60 - s, 8 + s * 2, tz + 3, PAL.oakWarm, 'timber');
+      boxSafe(g, 64 + s, 6 + s * 2, tz + 1, 66 + s, 8 + s * 2, tz + 3, PAL.oakWarm, 'timber');
     }
     // Forged-iron gusset straps & trunnion bearing collar
     boxSafe(g, 57, 33, tz - 1, 67, 39, tz + 5, PAL.ironDark, 'metal');
     boxSafe(g, 59, 34, tz, 65, 38, tz + 4, PAL.brassBearing, 'metal');
   }
   // Top timber tie-beam capping the pivot trestle (y = 48..52)
-  boxSafe(g, 57, 48, 33, 67, 52, 61, PAL.oakWarm, 'matte');
+  boxSafe(g, 57, 48, 33, 67, 52, 61, PAL.oakWarm, 'timber');
   boxSafe(g, 58, 52, 34, 66, 53, 60, PAL.ironMid, 'metal');
 
   // Transverse forged-iron pivot trunnion pin
   boxSafe(g, 61, 35, 32, 63, 37, 62, PAL.steelBright, 'metal');
 
   // Heavy oak helve hammer beam (x = 40..84, y = 35..41, z = 44..50)
-  boxSafe(g, 40, 35, PZ - 3, 84, 41, PZ + 3, PAL.oakLight, 'matte');
+  boxSafe(g, 40, 35, PZ - 3, 84, 41, PZ + 3, PAL.oakLight, 'timber');
   // Iron-shod tail cam-strike plate on left end (x = 39..46)
   boxSafe(g, 39, 34, PZ - 4, 46, 42, PZ + 4, PAL.ironMid, 'metal');
   // Central iron pivot collar around trunnion
@@ -473,8 +473,8 @@ function buildTripHammerAndAnvil(g) {
   boxSafe(g, 80, 50, PZ - 2, 83, 52, PZ + 2, PAL.ironRust, 'metal');
 
   // Iron-clad granite anvil block directly beneath hammer head (x = 73..90, z = 39..55, y = 6..25)
-  boxSafe(g, 73, 6, PZ - 8, 90, 21, PZ + 8, PAL.stoneMid, 'matte');
-  boxSafe(g, 74, 7, PZ - 7, 89, 20, PZ + 7, PAL.granitePale, 'matte');
+  boxSafe(g, 73, 6, PZ - 8, 90, 21, PZ + 8, PAL.stoneMid, 'stone');
+  boxSafe(g, 74, 7, PZ - 7, 89, 20, PZ + 7, PAL.granitePale, 'ashlar');
   // Heavy wrought-iron reinforcing bands around stone anvil block
   boxSafe(g, 72, 10, PZ - 9, 91, 12, PZ + 9, PAL.ironDark, 'metal');
   boxSafe(g, 72, 18, PZ - 9, 91, 20, PZ + 9, PAL.ironDark, 'metal');
@@ -490,7 +490,7 @@ function buildTripHammerAndAnvil(g) {
   boxSafe(g, 80, 26, PZ + 4, 83, 27, PZ + 10, PAL.ironDark, 'metal');
 
   // Front billet & forging tongs rack beside the anvil (x = 48..70, z = 68..84, y = 6..24)
-  boxSafe(g, 48, 6, 70, 70, 14, 82, PAL.oakMid, 'matte');
+  boxSafe(g, 48, 6, 70, 70, 14, 82, PAL.oakMid, 'timber');
   boxSafe(g, 50, 15, 72, 62, 18, 75, PAL.ironMid, 'metal');
   boxSafe(g, 50, 15, 77, 62, 18, 80, PAL.ironRust, 'metal');
   boxSafe(g, 52, 19, 74, 60, 21, 78, PAL.steelBright, 'metal');
@@ -501,19 +501,19 @@ function buildTripHammerAndAnvil(g) {
  */
 function buildReheatingHearthAndFlue(g) {
   // Brick hearth base & ash storage alcove (x = 94..122, z = 12..46, y = 6..24)
-  boxSafe(g, 94, 6, 12, 122, 24, 46, PAL.brickMid, 'matte');
+  boxSafe(g, 94, 6, 12, 122, 24, 46, PAL.brickMid, 'stone');
   g.clearBox(94, 6, 20, 112, 18, 38); // Lower fuel/coal storage bay
-  boxSafe(g, 98, 6, 22, 110, 11, 36, PAL.coalDark, 'matte'); // Raw unlit coal pile
+  boxSafe(g, 98, 6, 22, 110, 11, 36, PAL.coalDark, 'stone'); // Raw unlit coal pile
 
   // Stone hearth table lip (y = 24..25)
-  boxSafe(g, 92, 24, 10, 123, 25, 48, PAL.stoneLight, 'matte');
+  boxSafe(g, 92, 24, 10, 123, 25, 48, PAL.stoneLight, 'ashlar');
 
   // Upper brick firebox walls & arched forge mouth facing west toward anvil (x = 94..122, y = 26..52)
-  boxSafe(g, 94, 26, 12, 122, 52, 46, PAL.brickDeep, 'matte');
+  boxSafe(g, 94, 26, 12, 122, 52, 46, PAL.brickDeep, 'stone');
   // Hollow arched forge firebox opening on west face (x = 93..115, z = 20..36, y = 26..42)
   g.clearBox(93, 26, 20, 115, 42, 36);
   // Dark char grate rim under the coal mound
-  boxSafe(g, 96, 25, 20, 114, 25, 36, PAL.coalDark, 'matte');
+  boxSafe(g, 96, 25, 20, 114, 25, 36, PAL.coalDark, 'stone');
 
   // Thick glowing ember bed & leaping flames (`emissive_lamp`, >= 2x2x2 thick for LOD0 & LOD1)
   // 1) Broad glowing ember bed at y = 26..29 across the firebox floor
@@ -552,7 +552,7 @@ function buildReheatingHearthAndFlue(g) {
         else if (isCrown) col = y === 120 ? PAL.mortarPale : PAL.brickDeep;
         else if (y % 4 === 0) col = PAL.mortarPale;
         else col = y > 110 ? PAL.brickSoot : (x + y + z) % 3 === 0 ? PAL.brickWarm : PAL.brickMid;
-        setSafe(g, x, y, z, col, y >= 122 ? 'metal' : 'matte');
+        setSafe(g, x, y, z, col, y >= 122 ? 'metal' : 'stone');
       }
     }
   }
@@ -563,15 +563,15 @@ function buildReheatingHearthAndFlue(g) {
  */
 function buildDryQuenchTrough(g) {
   // Solid granite trough outer walls (x = 94..120, z = 56..84, y = 6..26)
-  boxSafe(g, 94, 6, 56, 120, Q_RIM_VY - 2, 84, PAL.stoneMid, 'matte');
+  boxSafe(g, 94, 6, 56, 120, Q_RIM_VY - 2, 84, PAL.stoneMid, 'stone');
   // Projecting bevelled stone coping lip (y = 25..26)
-  boxSafe(g, 93, Q_RIM_VY - 1, 55, 121, Q_RIM_VY, 85, PAL.granitePale, 'matte');
+  boxSafe(g, 93, Q_RIM_VY - 1, 55, 121, Q_RIM_VY, 85, PAL.granitePale, 'ashlar');
   // Iron tie-strap reinforcing the stone trough corners
   boxSafe(g, 93, 14, 55, 121, 15, 85, PAL.ironDark, 'metal');
   // Hollow recessed dry-stone cavity (x = 99..115, z = 61..79, y = 11..26)
   g.clearBox(99, Q_FLOOR_VY, 61, 115, Q_RIM_VY + 1, 79);
   // Damp slate trough floor at y = 10
-  boxSafe(g, 99, Q_FLOOR_VY - 1, 61, 115, Q_FLOOR_VY - 1, 79, PAL.stoneWet, 'matte');
+  boxSafe(g, 99, Q_FLOOR_VY - 1, 61, 115, Q_FLOOR_VY - 1, 79, PAL.stoneWet, 'stone');
   // Carved south overflow notch in coping
   g.clearBox(106, Q_RIM_VY - 2, 79, 108, Q_RIM_VY + 1, 86);
 

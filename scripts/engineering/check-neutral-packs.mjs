@@ -7,14 +7,17 @@
  * `docs/architecture_research/pack_three_allowlist.json`.
  *
  * Verifies:
- * 1. Exact 3 `category=namespace_or_geometry` `mastercraftPart1.js` files match
- *    the neutral geometry shim surface (`BufferGeometry`, `BufferAttribute`, etc.).
- * 2. Exact 103 `category=math_only` files use only neutral math classes.
- * 3. Never claims zero `three` source dependency while allowlisted files remain.
- * 4. Runs geometry-to-Primitive parity (winding, normals, groups, drawRange,
+ * 1. When `pack_three_allowlist.json` reaches `totalCount === 0`, scans all
+ *    pack JS files under `src/content/packs/` and strictly requires zero live
+ *    `three` imports and zero allowlist entries.
+ * 2. In non-zero legacy allowlist mode, requires exact match to the 3
+ *    `namespace_or_geometry` `mastercraftPart1.js` files, zero unallowlisted
+ *    `three` imports, zero stale allowlist entries, and never claims zero
+ *    `three` source dependency.
+ * 3. Runs geometry-to-Primitive parity (winding, normals, groups, drawRange,
  *    componentType, normalized, stride, localOrigin, dispose), quaternion Euler
  *    order & Matrix4 transform checks, and unknown-API rejection check.
- * 5. Emits deterministic fixture `rust/seed_core/fixtures/native/401b.json`.
+ * 4. Emits deterministic fixture `rust/seed_core/fixtures/native/401b.json`.
  */
 
 import crypto from 'node:crypto';
@@ -37,6 +40,7 @@ import {
   createNeutralThreeShim,
   inspectPackThreeSurface,
 } from '../export/lib/neutral-loader.mjs';
+import { scanPackThreeImports } from './check-no-new-pack-three.mjs';
 
 export const BASELINE_SHA = 'befe693d8189ef45479a8b4b3a014020cbc8e0f8';
 export const SCHEMA_VERSION_401B = 'neutral_geometry_check_v1';
@@ -223,6 +227,23 @@ export function runNeutralPacksCheck(repoRoot = DEFAULT_REPO_ROOT) {
     .map((f) => f.path)
     .sort();
 
+  const allowlistPaths = new Set(allowlist.files.map((f) => f.path));
+  const allowlistConsistent =
+    allowlist.totalCount === allowlist.files.length &&
+    allowlist.mathOnlyCount === mathOnlyEntries.length &&
+    allowlist.namespaceCount === namespaceEntries.length &&
+    allowlistPaths.size === allowlist.files.length;
+
+  const scan = scanPackThreeImports({ rootDir: repoRoot });
+  const unallowlistedViolations = scan.violations.filter((v) => !allowlistPaths.has(v.path));
+
+  const isZeroThreeAllowlist = allowlist.totalCount === 0 && allowlist.files.length === 0;
+  const zeroThreeVerified =
+    isZeroThreeAllowlist &&
+    allowlistConsistent &&
+    scan.violationCount === 0 &&
+    scan.staleAllowlistCount === 0;
+
   const expectedThree = [...THREE_MASTERCRAFT_GEOMETRY_PACKS].sort();
   const exactThreeMatch =
     namespaceEntries.length === expectedThree.length &&
@@ -232,6 +253,13 @@ export function runNeutralPacksCheck(repoRoot = DEFAULT_REPO_ROOT) {
     inspectPackThreeSurface(repoRoot, relPath)
   );
   const allMastercraftOk = mastercraftSurfaces.every((s) => s.ok);
+
+  const allowlistModeOk = isZeroThreeAllowlist
+    ? zeroThreeVerified
+    : exactThreeMatch &&
+      allMastercraftOk &&
+      unallowlistedViolations.length === 0 &&
+      scan.staleAllowlistCount === 0;
 
   const mathCheck = verifyQuaternionOrderAndTransform();
   const geomCheck = verifyNeutralGeometryAndUnknownApi();
@@ -243,12 +271,17 @@ export function runNeutralPacksCheck(repoRoot = DEFAULT_REPO_ROOT) {
     allowlist_total: allowlist.totalCount,
     allowlist_namespace_count: namespaceEntries.length,
     allowlist_math_only_count: mathOnlyEntries.length,
-    zero_three_source_claimed: false,
+    zero_three_source_claimed: zeroThreeVerified,
+    zero_three_verified: zeroThreeVerified,
     exact_three_mastercraft_match: exactThreeMatch,
+    allowlist_consistent: allowlistConsistent,
+    live_three_import_count: scan.violationCount,
+    unallowlisted_three_count: unallowlistedViolations.length,
+    stale_allowlist_count: scan.staleAllowlistCount,
     mastercraft_surfaces: mastercraftSurfaces,
     math_quaternion_check: mathCheck,
     geometry_and_unknown_api_check: geomCheck,
-    ok: exactThreeMatch && allMastercraftOk && mathCheck.ok && geomCheck.ok,
+    ok: allowlistConsistent && allowlistModeOk && mathCheck.ok && geomCheck.ok,
   };
 
   return {
@@ -273,7 +306,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
     console.log(JSON.stringify(report, null, 2));
   } else {
     console.log(
-      `check-neutral-packs: ok=${report.ok} mastercraft=${report.allowlist_namespace_count} mathOnly=${report.allowlist_math_only_count} sha256=${report.fixture_sha256}`
+      `check-neutral-packs: ok=${report.ok} zeroThree=${report.zero_three_verified} mastercraft=${report.allowlist_namespace_count} mathOnly=${report.allowlist_math_only_count} threeImports=${report.live_three_import_count} stale=${report.stale_allowlist_count} sha256=${report.fixture_sha256}`
     );
   }
   if (!report.ok) {

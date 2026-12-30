@@ -192,12 +192,12 @@ function evalPaint(surface, hex, x, y, z) {
     return fn(x, y, z);
 }
 
-function setVox(g, x, y, z, surface, hex, mat = 'matte') {
+function setVox(g, x, y, z, surface, hex, mat = 'timber') {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     g.set(x, y, z, evalPaint(surface, hex, x, y, z), mat);
 }
 
-function paintBox(g, x0, y0, z0, x1, y1, z1, surface, hexOrFn, mat = 'matte') {
+function paintBox(g, x0, y0, z0, x1, y1, z1, surface, hexOrFn, mat = 'timber') {
     const lx0 = Math.max(0, Math.floor(Math.min(x0, x1)));
     const lx1 = Math.min(g.dimX - 1, Math.floor(Math.max(x0, x1)));
     const ly0 = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -335,7 +335,7 @@ function buildSparringArmsGrid() {
     paintBox(g, 43, cy - 3, cz - 3, 56, cy + 3, cz + 3, 'fur', (x, y, z) => {
         if (x === 45 || x === 50 || x === 54) return PAL.hempRope;
         return ((x + y + z) % 4 === 0) ? PAL.leatherDark : PAL.leatherWarm;
-    }, 'matte');
+    }, 'fur');
     // Heavy forged iron counterbalance cap & brass studs at outer tip (X = 57..60)
     paintBox(g, 57, cy - 2, cz - 2, 60, cy + 2, cz + 2, 'metal', PAL.ironDeep, 'metal');
     setVox(g, 60, cy, cz, 'metal', PAL.brassBright, 'metal');
@@ -462,7 +462,7 @@ function buildBaseDummyGrid() {
                 }
 
                 if (isRope && r >= baseR - 0.5) {
-                    setVox(g, x, y, z, 'thatch', PAL.hempRope, 'matte');
+                    setVox(g, x, y, z, 'thatch', PAL.hempRope, 'thatch');
                     continue;
                 }
 
@@ -470,22 +470,22 @@ function buildBaseDummyGrid() {
                 if (dz > 7 && r >= baseR - 1.2) {
                     const tr = Math.hypot(dx, y - 68);
                     if (tr <= 2.3) {
-                        setVox(g, x, y, z, 'plaster', PAL.crimsonTarget, 'matte');
+                        setVox(g, x, y, z, 'plaster', PAL.crimsonTarget, 'plaster');
                         continue;
                     }
                     if (tr <= 4.4) {
-                        setVox(g, x, y, z, 'plaster', PAL.ivoryTarget, 'matte');
+                        setVox(g, x, y, z, 'plaster', PAL.ivoryTarget, 'plaster');
                         continue;
                     }
                     if (tr <= 6.4) {
-                        setVox(g, x, y, z, 'plaster', PAL.crimsonTarget, 'matte');
+                        setVox(g, x, y, z, 'plaster', PAL.crimsonTarget, 'plaster');
                         continue;
                     }
                 }
 
                 const reed = (x * 3 + z * 5) % 4;
                 const col = reed === 0 ? PAL.strawDark : (reed === 1 ? PAL.strawWarm : PAL.strawGold);
-                setVox(g, x, y, z, 'thatch', col, 'matte');
+                setVox(g, x, y, z, 'thatch', col, 'thatch');
             }
         }
     }
@@ -512,7 +512,7 @@ function buildBaseDummyGrid() {
         setVox(g, sx - 2, 45, 40, 'metal', PAL.brassBright, 'metal');
         setVox(g, sx + 3, 45, 40, 'metal', PAL.brassBright, 'metal');
         // Leather-wrapped sword grip (Y = 47..54)
-        paintBox(g, sx, 47, 40, sx + 1, 54, 41, 'fur', PAL.leatherDark, 'matte');
+        paintBox(g, sx, 47, 40, sx + 1, 54, 41, 'fur', PAL.leatherDark, 'fur');
         // Brass wheel pommel (Y = 55..57)
         paintBox(g, sx - 1, 55, 39, sx + 2, 57, 42, 'metal', PAL.brassBright, 'metal');
     }

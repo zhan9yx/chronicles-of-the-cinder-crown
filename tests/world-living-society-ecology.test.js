@@ -262,10 +262,29 @@ test('SeedNpcEcologyRuntime integrates Rust SeedNpcAgentNode and 13 biome ecolog
     assert.equal(atlasBelts.get(b.id), b.biome_id, `Biome belt ${b.id} biome_id mismatch`);
   }
 
-  // Verify BIOME_ECOLOGY_POOLS covers all 7 biome types with verified catalog creature/fauna/pet IDs
-  const poolBlock = extractConstBlock(ecoSrc, 'BIOME_ECOLOGY_POOLS', '{', '}');
-  const entryIds = [...poolBlock.matchAll(/"entry_id"\s*:\s*"([^"]+)"/g)].map(m => m[1]);
-  const uniqueEntries = new Set(entryIds);
+  // Verify seed_npc_ecology_runtime.gd loads biome ecology pools from SSOT ecology_spawn_pools.v1.json
+  assert.match(ecoSrc, /const ECOLOGY_SPAWN_POOLS_DATA_PATH:\s*String\s*=\s*"res:\/\/data\/worldgen\/ecology_spawn_pools\.v1\.json"/);
+  assert.match(ecoSrc, /static func get_ecology_spawn_pools_config\(\) -> Dictionary:/);
+  assert.match(ecoSrc, /FileAccess\.file_exists\(/);
+  assert.match(ecoSrc, /JSON\.parse_string\(/);
+  assert.match(ecoSrc, /static func get_ecology_spawn_pools\(\) -> Dictionary:/);
+  assert.match(ecoSrc, /func get_biome_ecology_pools\(\) -> Dictionary:/);
+  assert.ok(ecoSrc.includes('ECOLOGY_SPAWN_POOLS_DATA_PATH'), 'seed_npc_ecology_runtime.gd must reference ECOLOGY_SPAWN_POOLS_DATA_PATH');
+
+  // Verify SSOT parity between data/worldgen and godot/data/worldgen and validate all biome pools
+  const ecologyPools = readJson('data/worldgen/ecology_spawn_pools.v1.json');
+  const godotEcologyPools = readJson('godot/data/worldgen/ecology_spawn_pools.v1.json');
+  assert.deepEqual(godotEcologyPools, ecologyPools, 'godot/data/worldgen/ecology_spawn_pools.v1.json must mirror SSOT data/worldgen copy');
+
+  const pools = ecologyPools.pools || {};
+  const macroMap = ecologyPools.macro_biome_to_sub_biomes || {};
+  const uniqueEntries = new Set();
+  for (const [poolId, poolEntries] of Object.entries(pools)) {
+    assert.ok(Array.isArray(poolEntries) && poolEntries.length > 0, `Ecology pool ${poolId} must be a non-empty array`);
+    for (const entry of poolEntries) {
+      if (entry && entry.entry_id) uniqueEntries.add(entry.entry_id);
+    }
+  }
   assert.ok(uniqueEntries.size >= 80, `Expected >= 80 distinct catalog creatures across biome pools, got ${uniqueEntries.size}`);
   for (const eid of uniqueEntries) {
     const item = catalogById.get(eid);
@@ -273,7 +292,11 @@ test('SeedNpcEcologyRuntime integrates Rust SeedNpcAgentNode and 13 biome ecolog
     assert.ok(['creature', 'fauna', 'pet'].includes(item.category), `Entry ${eid} has non-creature category ${item.category}`);
   }
   for (const requiredBiome of ['coastal_bay', 'wildflower_meadow', 'whispering_forest', 'marsh_fen', 'terracotta_canyon', 'highland_steppe', 'alpine_snowpeak']) {
-    assert.ok(poolBlock.includes(`"${requiredBiome}":`), `BIOME_ECOLOGY_POOLS missing biome ${requiredBiome}`);
+    const subBiomes = macroMap[requiredBiome];
+    assert.ok(Array.isArray(subBiomes) && subBiomes.length > 0, `macro_biome_to_sub_biomes missing biome ${requiredBiome}`);
+    for (const subId of subBiomes) {
+      assert.ok(Array.isArray(pools[subId]) && pools[subId].length > 0, `Sub-biome pool ${subId} for ${requiredBiome} missing or empty`);
+    }
   }
   assert.ok(uniqueEntries.has('cfam_crow_base'), 'cfam_crow_base must be a first-class spawnable biome creature');
   assert.ok(uniqueEntries.has('cfam_wind_sprite_base'), 'cfam_wind_sprite_base must be a first-class spawnable biome creature');

@@ -196,9 +196,10 @@ test('2. Boot & Lifecycle Integration: WorldBootstrap and SeedWorldMain wire all
   ]) {
     assert.ok(bootstrapSrc.includes(token), `world_bootstrap.gd missing required Wave 2 wiring token: ${token}`);
   }
-  assert.ok(
-    bootstrapSrc.includes('init_v02_world_pack_sdk()\n\twire_wave1_world_subsystems()'),
-    'world_bootstrap.gd must invoke wire_wave1_world_subsystems() after world & prop dresser init'
+  assert.match(
+    bootstrapSrc,
+    /init_v02_world_pack_sdk\(\)\r?\n(?:\tvar\s+[A-Za-z_][A-Za-z0-9_]*:\s*Dictionary\s*=\s*start_boot_phase\(\)\r?\n)?\twire_wave1_world_subsystems\(\)/,
+    'world_bootstrap.gd must invoke wire_wave1_world_subsystems() immediately after init_v02_world_pack_sdk() (optionally wrapped in start_boot_phase())'
   );
 
   // SeedWorldMain fixes homeland spawn overwrite, wires LifePanels/party sync, and wires SeedLocalDetail 24-stamp wilderness lifecycle

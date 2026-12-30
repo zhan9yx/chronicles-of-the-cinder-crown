@@ -204,12 +204,12 @@ function samplePainted(col, x, y, z) {
   return fn ? fn(x, y, z) : col;
 }
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'ashlar') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, samplePainted(col, x, y, z), mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'ashlar') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -257,7 +257,8 @@ function buildSteppedPlinth(g) {
           if (ti <= 1 && Math.abs(dx) <= 4 && dz >= 30 && dz <= 39 && y === tier.y1) {
             col = PAL.stoneWet;
           }
-          g.set(x, y, z, samplePainted(col, x, y, z), 'matte');
+          const mat = (col === PAL.mossDeep || col === PAL.mossMid) ? 'foliage' : 'ashlar';
+          g.set(x, y, z, samplePainted(col, x, y, z), mat);
         }
       }
     }
@@ -314,7 +315,7 @@ function buildFlutedPedestal(g) {
         else if (y <= 16) col = PAL.mossDeep;
         else if (y % 4 === 0) col = PAL.stoneLight;
 
-        setSafe(g, x, y, z, col, 'matte');
+        setSafe(g, x, y, z, col, col === PAL.mossDeep ? 'foliage' : 'ashlar');
       }
     }
   }
@@ -365,7 +366,7 @@ function buildScallopedWaterBowl(g) {
           if (y <= 43) col = PAL.stoneDark;
         }
 
-        setSafe(g, x, y, z, col, 'matte');
+        setSafe(g, x, y, z, col, 'ashlar');
       }
     }
   }
@@ -385,36 +386,36 @@ function buildScallopedWaterBowl(g) {
 /**
  * 4. Sculpt a perched stone/ceramic dove ornament resting on the bowl rim.
  */
-function buildPerchedDove(g, cx, baseY, cz, dirX, dirZ, bodyCol, wingCol) {
+function buildPerchedDove(g, cx, baseY, cz, dirX, dirZ, bodyCol, wingCol, mat = 'ashlar') {
   // Plump rounded dove body oriented along (dirX, dirZ)
-  boxSafe(g, cx - 2, baseY, cz - 2, cx + 2, baseY + 4, cz + 2, bodyCol, 'matte');
-  boxSafe(g, cx - 3, baseY + 1, cz - 1, cx + 3, baseY + 3, cz + 1, wingCol, 'matte');
-  boxSafe(g, cx - 1, baseY + 1, cz - 3, cx + 1, baseY + 3, cz + 3, bodyCol, 'matte');
+  boxSafe(g, cx - 2, baseY, cz - 2, cx + 2, baseY + 4, cz + 2, bodyCol, mat);
+  boxSafe(g, cx - 3, baseY + 1, cz - 1, cx + 3, baseY + 3, cz + 1, wingCol, mat);
+  boxSafe(g, cx - 1, baseY + 1, cz - 3, cx + 1, baseY + 3, cz + 3, bodyCol, mat);
 
   // Raised chest & curved neck toward facing direction
   const hx = cx + dirX * 2;
   const hz = cz + dirZ * 2;
-  boxSafe(g, hx - 1, baseY + 4, hz - 1, hx + 1, baseY + 8, hz + 1, bodyCol, 'matte');
+  boxSafe(g, hx - 1, baseY + 4, hz - 1, hx + 1, baseY + 8, hz + 1, bodyCol, mat);
   // Head crown (reaches baseY + 12 = y 71 on primary dove)
-  boxSafe(g, hx - 1, baseY + 9, hz - 1, hx + 1, baseY + 11, hz + 1, bodyCol, 'matte');
-  setSafe(g, hx, baseY + 12, hz, bodyCol, 'matte');
+  boxSafe(g, hx - 1, baseY + 9, hz - 1, hx + 1, baseY + 11, hz + 1, bodyCol, mat);
+  setSafe(g, hx, baseY + 12, hz, bodyCol, mat);
 
   // Dark bead eyes & warm ochre beak
   if (dirX !== 0) {
-    setSafe(g, hx, baseY + 10, hz - 1, PAL.doveEye, 'matte');
-    setSafe(g, hx, baseY + 10, hz + 1, PAL.doveEye, 'matte');
-    boxSafe(g, hx + dirX * 2, baseY + 9, hz, hx + dirX * 3, baseY + 10, hz, PAL.doveBeak, 'matte');
+    setSafe(g, hx, baseY + 10, hz - 1, PAL.doveEye, mat);
+    setSafe(g, hx, baseY + 10, hz + 1, PAL.doveEye, mat);
+    boxSafe(g, hx + dirX * 2, baseY + 9, hz, hx + dirX * 3, baseY + 10, hz, PAL.doveBeak, mat);
   } else {
-    setSafe(g, hx - 1, baseY + 10, hz, PAL.doveEye, 'matte');
-    setSafe(g, hx + 1, baseY + 10, hz, PAL.doveEye, 'matte');
-    boxSafe(g, hx, baseY + 9, hz + dirZ * 2, hx, baseY + 10, hz + dirZ * 3, PAL.doveBeak, 'matte');
+    setSafe(g, hx - 1, baseY + 10, hz, PAL.doveEye, mat);
+    setSafe(g, hx + 1, baseY + 10, hz, PAL.doveEye, mat);
+    boxSafe(g, hx, baseY + 9, hz + dirZ * 2, hx, baseY + 10, hz + dirZ * 3, PAL.doveBeak, mat);
   }
 
   // Fanned tail feathers extending opposite the facing direction
   const tx = cx - dirX * 3;
   const tz = cz - dirZ * 3;
-  boxSafe(g, tx - 1, baseY + 1, tz - 1, tx + 1, baseY + 3, tz + 1, wingCol, 'matte');
-  boxSafe(g, tx - dirX * 2, baseY, tz - dirZ * 2, tx - dirX, baseY + 2, tz - dirZ, wingCol, 'matte');
+  boxSafe(g, tx - 1, baseY + 1, tz - 1, tx + 1, baseY + 3, tz + 1, wingCol, mat);
+  boxSafe(g, tx - dirX * 2, baseY, tz - dirZ * 2, tx - dirX, baseY + 2, tz - dirZ, wingCol, mat);
 }
 
 /**
@@ -424,20 +425,20 @@ function buildGrainCupAndMoss(g) {
   // Hand-thrown terracotta grain cup on the south-west Tier 2 plinth step (y = 11..18)
   const gx = 24;
   const gz = 62;
-  boxSafe(g, gx - 3, 11, gz - 3, gx + 3, 12, gz + 3, PAL.terracottaDark, 'matte');
-  boxSafe(g, gx - 4, 13, gz - 4, gx + 4, 16, gz + 4, PAL.terracottaMid, 'matte');
+  boxSafe(g, gx - 3, 11, gz - 3, gx + 3, 12, gz + 3, PAL.terracottaDark, 'tile');
+  boxSafe(g, gx - 4, 13, gz - 4, gx + 4, 16, gz + 4, PAL.terracottaMid, 'tile');
   // Hollow cup rim with mounded golden millet seeds inside
-  boxSafe(g, gx - 3, 16, gz - 3, gx + 3, 17, gz + 3, PAL.grainGold, 'matte');
-  boxSafe(g, gx - 2, 18, gz - 2, gx + 2, 18, gz + 2, PAL.grainBright, 'matte');
+  boxSafe(g, gx - 3, 16, gz - 3, gx + 3, 17, gz + 3, PAL.grainGold, 'thatch');
+  boxSafe(g, gx - 2, 18, gz - 2, gx + 2, 18, gz + 2, PAL.grainBright, 'thatch');
 
   // Tiny wooden grain scoop resting next to the terracotta cup
-  boxSafe(g, gx + 5, 11, gz + 1, gx + 9, 12, gz + 2, PAL.woodScoop, 'matte');
-  boxSafe(g, gx + 9, 11, gz, gx + 11, 12, gz + 3, PAL.woodScoop, 'matte');
-  setSafe(g, gx + 10, 13, gz + 1, PAL.grainBright, 'matte');
+  boxSafe(g, gx + 5, 11, gz + 1, gx + 9, 12, gz + 2, PAL.woodScoop, 'timber');
+  boxSafe(g, gx + 9, 11, gz, gx + 11, 12, gz + 3, PAL.woodScoop, 'timber');
+  setSafe(g, gx + 10, 13, gz + 1, PAL.grainBright, 'thatch');
 
   // Scattered millet grain specks on the limestone step
   for (const [sx, sz] of [[28, 67], [31, 65], [22, 68], [26, 70], [33, 62]]) {
-    setSafe(g, sx, 11, sz, PAL.grainBright, 'matte');
+    setSafe(g, sx, 11, sz, PAL.grainBright, 'thatch');
   }
 
   // Lush weathered moss cushions tucked at plinth corners & pedestal joints
@@ -449,8 +450,8 @@ function buildGrainCupAndMoss(g) {
     [58, 11, 26],
   ];
   for (const [mx, my, mz] of mossClusters) {
-    boxSafe(g, mx - 2, my, mz - 2, mx + 2, my + 1, mz + 2, PAL.mossDeep, 'matte');
-    boxSafe(g, mx - 1, my + 2, mz - 1, mx + 1, my + 2, mz + 1, PAL.mossBright, 'matte');
+    boxSafe(g, mx - 2, my, mz - 2, mx + 2, my + 1, mz + 2, PAL.mossDeep, 'foliage');
+    boxSafe(g, mx - 1, my + 2, mz - 1, mx + 1, my + 2, mz + 1, PAL.mossBright, 'foliage');
   }
 }
 
@@ -470,9 +471,9 @@ export function build(ctx = {}) {
   buildScallopedWaterBowl(g);
 
   // 4. Three perched ceramic & carved limestone dove ornaments around the rim
-  buildPerchedDove(g, CX - 20, RIM_VY + 1, CZ - 24, 1, 0, PAL.doveWhite, PAL.doveGrey); // NW white ceramic dove (top y = 71)
-  buildPerchedDove(g, CX + 22, RIM_VY + 1, CZ - 22, -1, 0, PAL.doveGrey, PAL.doveWing); // NE carved stone dove
-  buildPerchedDove(g, CX + 30, RIM_VY + 1, CZ + 8, -1, 0, PAL.doveBisque, PAL.doveGrey); // E warm bisque dove
+  buildPerchedDove(g, CX - 20, RIM_VY + 1, CZ - 24, 1, 0, PAL.doveWhite, PAL.doveGrey, 'glaze'); // NW white ceramic dove (top y = 71)
+  buildPerchedDove(g, CX + 22, RIM_VY + 1, CZ - 22, -1, 0, PAL.doveGrey, PAL.doveWing, 'ashlar'); // NE carved stone dove
+  buildPerchedDove(g, CX + 30, RIM_VY + 1, CZ + 8, -1, 0, PAL.doveBisque, PAL.doveGrey, 'tile'); // E warm bisque dove
 
   // 5. Terracotta grain cup, scattered millet seeds & weathered moss tufts
   buildGrainCupAndMoss(g);
