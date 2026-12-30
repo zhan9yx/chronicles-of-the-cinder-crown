@@ -247,8 +247,12 @@ const PRESET_IDS: Array[String] = CONDITION_PRESET_IDS
 
 const QUALITY_TIERS: Array[String] = SeedQualityProfile.QUALITY_TIERS
 
-## Physically grounded AgX lighting presets for all 6 independent conditions
-## plus backwards-compatible legacy golden-hour aliases.
+## Stylized luminous BotW x Teardown x Shadows of Doubt AgX lighting presets for all 6
+## independent conditions plus backwards-compatible legacy golden-hour aliases.
+## Keeps shadows bright, airy, and cerulean-tinted (100% readable facades, eaves, doorways,
+## and forest floors in broad daylight) while preserving highlight headroom & atmospheric contrast.
+const STYLIZED_LIGHTING_PROFILE_ID: String = "botw_teardown_luminous_v1"
+
 const PRESET_CONFIGS: Dictionary = {
 	"dawn_clear": {
 		"preset_id": "dawn_clear",
@@ -256,24 +260,24 @@ const PRESET_CONFIGS: Dictionary = {
 		"default_hour": 7.0,
 		"default_elevation_deg": 16.5,
 		"default_azimuth_deg": 106.0,
-		"sun_color": Color(1.0, 0.845, 0.645, 1.0),
-		"sun_energy": 2.58,
+		"sun_color": Color(1.0, 0.865, 0.675, 1.0),
+		"sun_energy": 2.72,
 		"sun_angular_distance_deg": 0.78,
-		"ambient_energy": 0.45,
-		"ambient_sky_contribution": 0.80,
-		"ambient_color": Color(0.32, 0.56, 0.90, 1.0),
-		"sky_top_color": Color(0.12, 0.35, 0.74, 1.0),
-		"sky_horizon_color": Color(0.96, 0.76, 0.58, 1.0),
-		"ground_bottom_color": Color(0.11, 0.12, 0.13, 1.0),
-		"ground_horizon_color": Color(0.45, 0.43, 0.42, 1.0),
-		"sky_energy_multiplier": 1.00,
+		"ambient_energy": 0.60,
+		"ambient_sky_contribution": 0.86,
+		"ambient_color": Color(0.44, 0.64, 0.96, 1.0),
+		"sky_top_color": Color(0.20, 0.46, 0.88, 1.0),
+		"sky_horizon_color": Color(1.0, 0.83, 0.67, 1.0),
+		"ground_bottom_color": Color(0.28, 0.28, 0.30, 1.0),
+		"ground_horizon_color": Color(0.62, 0.59, 0.58, 1.0),
+		"sky_energy_multiplier": 1.16,
 		"tonemap_exposure": 1.00,
-		"tonemap_white": 6.0,
+		"tonemap_white": 6.2,
 		"adjustment_brightness": 1.0,
-		"adjustment_contrast": 1.06,
-		"adjustment_saturation": 1.05,
-		"volumetric_fog_density": 0.0026,
-		"volumetric_fog_albedo": Color(0.90, 0.88, 0.90, 1.0),
+		"adjustment_contrast": 1.02,
+		"adjustment_saturation": 1.08,
+		"volumetric_fog_density": 0.0025,
+		"volumetric_fog_albedo": Color(0.95, 0.90, 0.92, 1.0),
 		"volumetric_fog_anisotropy": 0.70,
 		"god_ray_energy": 0.98,
 		"glow_bloom": 0.0,
@@ -298,30 +302,30 @@ const PRESET_CONFIGS: Dictionary = {
 		"default_hour": 12.5,
 		"default_elevation_deg": 56.0,
 		"default_azimuth_deg": 208.0,
-		"sun_color": Color(1.0, 0.954, 0.858, 1.0),
-		"sun_energy": 2.90,
+		"sun_color": Color(1.0, 0.958, 0.865, 1.0),
+		"sun_energy": 3.06,
 		"sun_angular_distance_deg": 0.55,
-		"ambient_energy": 0.50,
-		"ambient_sky_contribution": 0.84,
-		"ambient_color": Color(0.26, 0.55, 0.94, 1.0),
-		"sky_top_color": Color(0.09, 0.37, 0.85, 1.0),
-		"sky_horizon_color": Color(0.60, 0.80, 0.97, 1.0),
-		"ground_bottom_color": Color(0.14, 0.15, 0.12, 1.0),
-		"ground_horizon_color": Color(0.46, 0.51, 0.48, 1.0),
-		"sky_energy_multiplier": 1.06,
-		"tonemap_exposure": 0.98,
-		"tonemap_white": 6.0,
+		"ambient_energy": 0.66,
+		"ambient_sky_contribution": 0.90,
+		"ambient_color": Color(0.38, 0.66, 0.98, 1.0),
+		"sky_top_color": Color(0.17, 0.52, 0.95, 1.0),
+		"sky_horizon_color": Color(0.74, 0.89, 1.0, 1.0),
+		"ground_bottom_color": Color(0.32, 0.36, 0.34, 1.0),
+		"ground_horizon_color": Color(0.64, 0.70, 0.68, 1.0),
+		"sky_energy_multiplier": 1.24,
+		"tonemap_exposure": 1.00,
+		"tonemap_white": 6.4,
 		"adjustment_brightness": 1.0,
-		"adjustment_contrast": 1.08,
-		"adjustment_saturation": 1.06,
+		"adjustment_contrast": 1.02,
+		"adjustment_saturation": 1.09,
 		"volumetric_fog_density": 0.0019,
-		"volumetric_fog_albedo": Color(0.82, 0.89, 0.97, 1.0),
+		"volumetric_fog_albedo": Color(0.86, 0.92, 0.99, 1.0),
 		"volumetric_fog_anisotropy": 0.58,
-		"god_ray_energy": 0.80,
+		"god_ray_energy": 0.82,
 		"glow_bloom": 0.0,
 		"glow_hdr_threshold": 1.22,
 		"glow_intensity": 0.28,
-		"ssao_intensity_scale": 1.08,
+		"ssao_intensity_scale": 0.94,
 		"wetness_default": 0.0,
 		"roughness_bias": 0.0,
 		"specular_scale": 1.0,
@@ -340,30 +344,30 @@ const PRESET_CONFIGS: Dictionary = {
 		"default_hour": 13.5,
 		"default_elevation_deg": 38.0,
 		"default_azimuth_deg": 220.0,
-		"sun_color": Color(0.86, 0.91, 0.98, 1.0),
-		"sun_energy": 1.22,
+		"sun_color": Color(0.89, 0.94, 1.0, 1.0),
+		"sun_energy": 1.42,
 		"sun_angular_distance_deg": 2.2,
-		"ambient_energy": 0.68,
-		"ambient_sky_contribution": 0.88,
-		"ambient_color": Color(0.52, 0.61, 0.74, 1.0),
-		"sky_top_color": Color(0.40, 0.48, 0.58, 1.0),
-		"sky_horizon_color": Color(0.70, 0.76, 0.83, 1.0),
-		"ground_bottom_color": Color(0.16, 0.18, 0.20, 1.0),
-		"ground_horizon_color": Color(0.46, 0.50, 0.55, 1.0),
-		"sky_energy_multiplier": 1.06,
+		"ambient_energy": 0.80,
+		"ambient_sky_contribution": 0.90,
+		"ambient_color": Color(0.60, 0.70, 0.84, 1.0),
+		"sky_top_color": Color(0.49, 0.59, 0.72, 1.0),
+		"sky_horizon_color": Color(0.79, 0.85, 0.92, 1.0),
+		"ground_bottom_color": Color(0.32, 0.35, 0.38, 1.0),
+		"ground_horizon_color": Color(0.62, 0.67, 0.72, 1.0),
+		"sky_energy_multiplier": 1.22,
 		"tonemap_exposure": 1.01,
-		"tonemap_white": 5.5,
+		"tonemap_white": 5.8,
 		"adjustment_brightness": 1.0,
-		"adjustment_contrast": 1.07,
-		"adjustment_saturation": 0.98,
-		"volumetric_fog_density": 0.0032,
-		"volumetric_fog_albedo": Color(0.78, 0.83, 0.90, 1.0),
+		"adjustment_contrast": 1.02,
+		"adjustment_saturation": 1.01,
+		"volumetric_fog_density": 0.0030,
+		"volumetric_fog_albedo": Color(0.84, 0.89, 0.95, 1.0),
 		"volumetric_fog_anisotropy": 0.48,
 		"god_ray_energy": 0.50,
 		"glow_bloom": 0.0,
 		"glow_hdr_threshold": 1.20,
 		"glow_intensity": 0.28,
-		"ssao_intensity_scale": 1.20,
+		"ssao_intensity_scale": 1.12,
 		"wetness_default": 0.18,
 		"roughness_bias": -0.06,
 		"specular_scale": 1.08,
@@ -382,40 +386,40 @@ const PRESET_CONFIGS: Dictionary = {
 		"default_hour": 14.5,
 		"default_elevation_deg": 32.0,
 		"default_azimuth_deg": 228.0,
-		"sun_color": Color(0.74, 0.83, 0.95, 1.0),
-		"sun_energy": 0.86,
+		"sun_color": Color(0.79, 0.88, 0.99, 1.0),
+		"sun_energy": 0.96,
 		"sun_angular_distance_deg": 2.8,
-		"ambient_energy": 0.54,
-		"ambient_sky_contribution": 0.86,
-		"ambient_color": Color(0.38, 0.49, 0.66, 1.0),
-		"sky_top_color": Color(0.24, 0.31, 0.43, 1.0),
-		"sky_horizon_color": Color(0.50, 0.57, 0.67, 1.0),
-		"ground_bottom_color": Color(0.11, 0.13, 0.16, 1.0),
-		"ground_horizon_color": Color(0.34, 0.39, 0.46, 1.0),
-		"sky_energy_multiplier": 0.84,
+		"ambient_energy": 0.68,
+		"ambient_sky_contribution": 0.88,
+		"ambient_color": Color(0.49, 0.61, 0.79, 1.0),
+		"sky_top_color": Color(0.36, 0.46, 0.61, 1.0),
+		"sky_horizon_color": Color(0.64, 0.72, 0.82, 1.0),
+		"ground_bottom_color": Color(0.25, 0.29, 0.35, 1.0),
+		"ground_horizon_color": Color(0.52, 0.58, 0.67, 1.0),
+		"sky_energy_multiplier": 1.04,
 		"tonemap_exposure": 1.01,
-		"tonemap_white": 5.2,
+		"tonemap_white": 5.4,
 		"adjustment_brightness": 1.00,
-		"adjustment_contrast": 1.08,
-		"adjustment_saturation": 0.96,
-		"volumetric_fog_density": 0.0052,
-		"volumetric_fog_albedo": Color(0.66, 0.74, 0.84, 1.0),
+		"adjustment_contrast": 1.03,
+		"adjustment_saturation": 0.99,
+		"volumetric_fog_density": 0.0050,
+		"volumetric_fog_albedo": Color(0.76, 0.83, 0.91, 1.0),
 		"volumetric_fog_anisotropy": 0.44,
 		"god_ray_energy": 0.35,
 		"glow_bloom": 0.0,
 		"glow_hdr_threshold": 1.16,
 		"glow_intensity": 0.34,
-		"ssao_intensity_scale": 1.16,
+		"ssao_intensity_scale": 1.10,
 		"wetness_default": 0.85,
 		"roughness_bias": -0.28,
 		"specular_scale": 1.40,
-		"lantern_lift_multiplier": 0.90,
+		"lantern_lift_multiplier": 0.96,
 		"overcast_window_emissive_boost": OVERCAST_RAIN_WINDOW_EMISSIVE_BOOST,
 		"window_emissive_boost": OVERCAST_RAIN_WINDOW_EMISSIVE_BOOST,
-		"shopfront_emissive_boost": 0.86,
-		"lantern_emissive_boost": 0.74,
-		"fixture_light_power": 0.72,
-		"fixture_volumetric_energy": 0.88,
+		"shopfront_emissive_boost": 0.88,
+		"lantern_emissive_boost": 0.78,
+		"fixture_light_power": 0.74,
+		"fixture_volumetric_energy": 0.90,
 		"requires_no_dusk_masking": true,
 	},
 	"overcast_rain": {
@@ -424,40 +428,40 @@ const PRESET_CONFIGS: Dictionary = {
 		"default_hour": 14.0,
 		"default_elevation_deg": 33.0,
 		"default_azimuth_deg": 226.0,
-		"sun_color": Color(0.75, 0.84, 0.95, 1.0),
-		"sun_energy": 0.88,
+		"sun_color": Color(0.80, 0.89, 0.99, 1.0),
+		"sun_energy": 0.98,
 		"sun_angular_distance_deg": 2.7,
-		"ambient_energy": 0.56,
-		"ambient_sky_contribution": 0.86,
-		"ambient_color": Color(0.39, 0.50, 0.67, 1.0),
-		"sky_top_color": Color(0.25, 0.32, 0.44, 1.0),
-		"sky_horizon_color": Color(0.52, 0.59, 0.69, 1.0),
-		"ground_bottom_color": Color(0.11, 0.13, 0.16, 1.0),
-		"ground_horizon_color": Color(0.35, 0.40, 0.47, 1.0),
-		"sky_energy_multiplier": 0.86,
+		"ambient_energy": 0.70,
+		"ambient_sky_contribution": 0.88,
+		"ambient_color": Color(0.50, 0.62, 0.80, 1.0),
+		"sky_top_color": Color(0.37, 0.47, 0.62, 1.0),
+		"sky_horizon_color": Color(0.66, 0.74, 0.84, 1.0),
+		"ground_bottom_color": Color(0.26, 0.30, 0.36, 1.0),
+		"ground_horizon_color": Color(0.53, 0.59, 0.68, 1.0),
+		"sky_energy_multiplier": 1.06,
 		"tonemap_exposure": 1.01,
-		"tonemap_white": 5.2,
+		"tonemap_white": 5.4,
 		"adjustment_brightness": 1.00,
-		"adjustment_contrast": 1.08,
-		"adjustment_saturation": 0.96,
-		"volumetric_fog_density": 0.0050,
-		"volumetric_fog_albedo": Color(0.68, 0.75, 0.85, 1.0),
+		"adjustment_contrast": 1.03,
+		"adjustment_saturation": 0.99,
+		"volumetric_fog_density": 0.0048,
+		"volumetric_fog_albedo": Color(0.78, 0.84, 0.92, 1.0),
 		"volumetric_fog_anisotropy": 0.45,
 		"god_ray_energy": 0.36,
 		"glow_bloom": 0.0,
 		"glow_hdr_threshold": 1.16,
 		"glow_intensity": 0.34,
-		"ssao_intensity_scale": 1.18,
+		"ssao_intensity_scale": 1.12,
 		"wetness_default": 0.84,
 		"roughness_bias": -0.26,
 		"specular_scale": 1.36,
-		"lantern_lift_multiplier": 0.90,
+		"lantern_lift_multiplier": 0.96,
 		"overcast_window_emissive_boost": OVERCAST_RAIN_WINDOW_EMISSIVE_BOOST,
 		"window_emissive_boost": OVERCAST_RAIN_WINDOW_EMISSIVE_BOOST,
-		"shopfront_emissive_boost": 0.86,
-		"lantern_emissive_boost": 0.74,
-		"fixture_light_power": 0.72,
-		"fixture_volumetric_energy": 0.88,
+		"shopfront_emissive_boost": 0.88,
+		"lantern_emissive_boost": 0.78,
+		"fixture_light_power": 0.74,
+		"fixture_volumetric_energy": 0.90,
 		"requires_no_dusk_masking": true,
 	},
 	"dusk": {
@@ -466,40 +470,40 @@ const PRESET_CONFIGS: Dictionary = {
 		"default_hour": 17.85,
 		"default_elevation_deg": 14.0,
 		"default_azimuth_deg": 252.0,
-		"sun_color": Color(1.0, 0.760, 0.475, 1.0),
-		"sun_energy": 2.28,
+		"sun_color": Color(1.0, 0.775, 0.490, 1.0),
+		"sun_energy": 2.40,
 		"sun_angular_distance_deg": 0.92,
-		"ambient_energy": 0.38,
-		"ambient_sky_contribution": 0.76,
-		"ambient_color": Color(0.26, 0.36, 0.76, 1.0),
-		"sky_top_color": Color(0.11, 0.17, 0.48, 1.0),
-		"sky_horizon_color": Color(0.96, 0.60, 0.34, 1.0),
-		"ground_bottom_color": Color(0.09, 0.09, 0.12, 1.0),
-		"ground_horizon_color": Color(0.36, 0.28, 0.28, 1.0),
-		"sky_energy_multiplier": 0.86,
+		"ambient_energy": 0.50,
+		"ambient_sky_contribution": 0.82,
+		"ambient_color": Color(0.40, 0.50, 0.88, 1.0),
+		"sky_top_color": Color(0.20, 0.31, 0.66, 1.0),
+		"sky_horizon_color": Color(0.99, 0.68, 0.43, 1.0),
+		"ground_bottom_color": Color(0.25, 0.24, 0.29, 1.0),
+		"ground_horizon_color": Color(0.56, 0.48, 0.48, 1.0),
+		"sky_energy_multiplier": 1.06,
 		"tonemap_exposure": 1.02,
-		"tonemap_white": 5.8,
+		"tonemap_white": 6.0,
 		"adjustment_brightness": 1.0,
-		"adjustment_contrast": 1.08,
-		"adjustment_saturation": 1.07,
+		"adjustment_contrast": 1.04,
+		"adjustment_saturation": 1.08,
 		"volumetric_fog_density": 0.0026,
-		"volumetric_fog_albedo": Color(0.86, 0.79, 0.77, 1.0),
+		"volumetric_fog_albedo": Color(0.90, 0.82, 0.80, 1.0),
 		"volumetric_fog_anisotropy": 0.72,
 		"god_ray_energy": 1.0,
 		"glow_bloom": 0.0,
 		"glow_hdr_threshold": 1.15,
 		"glow_intensity": 0.35,
-		"ssao_intensity_scale": 1.0,
+		"ssao_intensity_scale": 0.96,
 		"wetness_default": 0.05,
 		"roughness_bias": 0.0,
 		"specular_scale": 1.0,
-		"lantern_lift_multiplier": 1.32,
+		"lantern_lift_multiplier": 1.35,
 		"overcast_window_emissive_boost": 0.0,
-		"window_emissive_boost": 0.82,
-		"shopfront_emissive_boost": 0.90,
-		"lantern_emissive_boost": 0.88,
-		"fixture_light_power": 0.78,
-		"fixture_volumetric_energy": 0.82,
+		"window_emissive_boost": 0.84,
+		"shopfront_emissive_boost": 0.92,
+		"lantern_emissive_boost": 0.90,
+		"fixture_light_power": 0.80,
+		"fixture_volumetric_energy": 0.84,
 		"requires_no_dusk_masking": false,
 	},
 	"night": {
@@ -508,40 +512,40 @@ const PRESET_CONFIGS: Dictionary = {
 		"default_hour": 22.5,
 		"default_elevation_deg": -32.0,
 		"default_azimuth_deg": 215.0,
-		"sun_color": Color(0.54, 0.68, 0.96, 1.0),
-		"sun_energy": 0.26,
+		"sun_color": Color(0.60, 0.74, 0.98, 1.0),
+		"sun_energy": 0.33,
 		"sun_angular_distance_deg": 0.70,
-		"ambient_energy": 0.17,
-		"ambient_sky_contribution": 0.60,
-		"ambient_color": Color(0.14, 0.22, 0.44, 1.0),
-		"sky_top_color": Color(0.022, 0.044, 0.115, 1.0),
-		"sky_horizon_color": Color(0.068, 0.112, 0.225, 1.0),
-		"ground_bottom_color": Color(0.032, 0.046, 0.085, 1.0),
-		"ground_horizon_color": Color(0.058, 0.088, 0.162, 1.0),
-		"sky_energy_multiplier": 0.44,
-		"tonemap_exposure": 1.00,
+		"ambient_energy": 0.195,
+		"ambient_sky_contribution": 0.68,
+		"ambient_color": Color(0.22, 0.32, 0.56, 1.0),
+		"sky_top_color": Color(0.042, 0.078, 0.185, 1.0),
+		"sky_horizon_color": Color(0.115, 0.180, 0.335, 1.0),
+		"ground_bottom_color": Color(0.078, 0.105, 0.175, 1.0),
+		"ground_horizon_color": Color(0.120, 0.165, 0.275, 1.0),
+		"sky_energy_multiplier": 0.56,
+		"tonemap_exposure": 1.01,
 		"tonemap_white": 5.0,
 		"adjustment_brightness": 1.00,
-		"adjustment_contrast": 1.09,
-		"adjustment_saturation": 1.04,
+		"adjustment_contrast": 1.04,
+		"adjustment_saturation": 1.06,
 		"volumetric_fog_density": 0.0024,
-		"volumetric_fog_albedo": Color(0.16, 0.24, 0.42, 1.0),
+		"volumetric_fog_albedo": Color(0.22, 0.31, 0.50, 1.0),
 		"volumetric_fog_anisotropy": 0.50,
-		"god_ray_energy": 0.38,
+		"god_ray_energy": 0.42,
 		"glow_bloom": 0.0,
 		"glow_hdr_threshold": 1.12,
 		"glow_intensity": 0.41,
-		"ssao_intensity_scale": 1.0,
+		"ssao_intensity_scale": 0.95,
 		"wetness_default": 0.24,
 		"roughness_bias": 0.0,
 		"specular_scale": 1.15,
-		"lantern_lift_multiplier": 2.35,
+		"lantern_lift_multiplier": 2.45,
 		"overcast_window_emissive_boost": 0.0,
-		"window_emissive_boost": 1.12,
-		"shopfront_emissive_boost": 1.18,
-		"lantern_emissive_boost": 1.22,
+		"window_emissive_boost": 1.16,
+		"shopfront_emissive_boost": 1.22,
+		"lantern_emissive_boost": 1.26,
 		"fixture_light_power": 1.0,
-		"fixture_volumetric_energy": 0.90,
+		"fixture_volumetric_energy": 0.92,
 		"requires_no_dusk_masking": false,
 	},
 	"wet_night": {
@@ -550,40 +554,40 @@ const PRESET_CONFIGS: Dictionary = {
 		"default_hour": 22.5,
 		"default_elevation_deg": -34.0,
 		"default_azimuth_deg": 215.0,
-		"sun_color": Color(0.50, 0.66, 0.94, 1.0),
-		"sun_energy": 0.24,
+		"sun_color": Color(0.58, 0.73, 0.98, 1.0),
+		"sun_energy": 0.31,
 		"sun_angular_distance_deg": 1.4,
-		"ambient_energy": 0.22,
-		"ambient_sky_contribution": 0.64,
-		"ambient_color": Color(0.16, 0.25, 0.44, 1.0),
-		"sky_top_color": Color(0.04, 0.075, 0.17, 1.0),
-		"sky_horizon_color": Color(0.12, 0.19, 0.33, 1.0),
-		"ground_bottom_color": Color(0.05, 0.07, 0.11, 1.0),
-		"ground_horizon_color": Color(0.10, 0.14, 0.22, 1.0),
-		"sky_energy_multiplier": 0.46,
-		"tonemap_exposure": 1.00,
+		"ambient_energy": 0.24,
+		"ambient_sky_contribution": 0.70,
+		"ambient_color": Color(0.24, 0.35, 0.56, 1.0),
+		"sky_top_color": Color(0.058, 0.102, 0.225, 1.0),
+		"sky_horizon_color": Color(0.155, 0.230, 0.375, 1.0),
+		"ground_bottom_color": Color(0.095, 0.125, 0.195, 1.0),
+		"ground_horizon_color": Color(0.155, 0.205, 0.310, 1.0),
+		"sky_energy_multiplier": 0.58,
+		"tonemap_exposure": 1.01,
 		"tonemap_white": 5.0,
-		"adjustment_brightness": 0.99,
-		"adjustment_contrast": 1.07,
-		"adjustment_saturation": 1.01,
+		"adjustment_brightness": 1.00,
+		"adjustment_contrast": 1.04,
+		"adjustment_saturation": 1.03,
 		"volumetric_fog_density": 0.0044,
-		"volumetric_fog_albedo": Color(0.22, 0.30, 0.46, 1.0),
+		"volumetric_fog_albedo": Color(0.28, 0.37, 0.54, 1.0),
 		"volumetric_fog_anisotropy": 0.56,
-		"god_ray_energy": 0.32,
+		"god_ray_energy": 0.36,
 		"glow_bloom": 0.0,
 		"glow_hdr_threshold": 1.12,
 		"glow_intensity": 0.41,
-		"ssao_intensity_scale": 1.10,
+		"ssao_intensity_scale": 1.04,
 		"wetness_default": 0.88,
 		"roughness_bias": -0.26,
 		"specular_scale": WET_NIGHT_SPECULAR_BALANCE,
-		"lantern_lift_multiplier": 2.05,
+		"lantern_lift_multiplier": 2.15,
 		"overcast_window_emissive_boost": 0.0,
-		"window_emissive_boost": 1.18,
-		"shopfront_emissive_boost": 1.28,
-		"lantern_emissive_boost": 1.32,
+		"window_emissive_boost": 1.22,
+		"shopfront_emissive_boost": 1.32,
+		"lantern_emissive_boost": 1.36,
 		"fixture_light_power": 1.0,
-		"fixture_volumetric_energy": 1.02,
+		"fixture_volumetric_energy": 1.04,
 		"requires_no_dusk_masking": false,
 	},
 	# Legacy aliases preserved for backwards-compatibility with v0.6 / v0.7 callers
@@ -598,19 +602,19 @@ const PRESET_CONFIGS: Dictionary = {
 		"sun_angular_distance_deg": 0.8,
 		"ambient_energy": 0.42,
 		"ambient_sky_contribution": 0.72,
-		"ambient_color": Color(0.42, 0.60, 0.86, 1.0),
-		"sky_top_color": Color(0.16, 0.36, 0.68, 1.0),
-		"sky_horizon_color": Color(0.96, 0.74, 0.56, 1.0),
-		"ground_bottom_color": Color(0.11, 0.11, 0.10, 1.0),
-		"ground_horizon_color": Color(0.44, 0.40, 0.36, 1.0),
-		"sky_energy_multiplier": 0.98,
+		"ambient_color": Color(0.48, 0.66, 0.94, 1.0),
+		"sky_top_color": Color(0.20, 0.44, 0.82, 1.0),
+		"sky_horizon_color": Color(0.98, 0.80, 0.62, 1.0),
+		"ground_bottom_color": Color(0.24, 0.24, 0.23, 1.0),
+		"ground_horizon_color": Color(0.56, 0.52, 0.48, 1.0),
+		"sky_energy_multiplier": 1.12,
 		"tonemap_exposure": 1.00,
 		"tonemap_white": 6.0,
 		"adjustment_brightness": 1.0,
 		"adjustment_contrast": 1.08,
 		"adjustment_saturation": 1.05,
 		"volumetric_fog_density": 0.0024,
-		"volumetric_fog_albedo": Color(0.86, 0.88, 0.92, 1.0),
+		"volumetric_fog_albedo": Color(0.90, 0.91, 0.94, 1.0),
 		"volumetric_fog_anisotropy": 0.70,
 		"god_ray_energy": 1.0,
 		"glow_bloom": 0.0,
@@ -628,30 +632,30 @@ const PRESET_CONFIGS: Dictionary = {
 		"default_hour": 11.5,
 		"default_elevation_deg": 46.0,
 		"default_azimuth_deg": DEFAULT_SUN_AZIMUTH_DEG,
-		"sun_color": Color(1.0, 0.950, 0.860, 1.0),
-		"sun_energy": 2.75,
+		"sun_color": Color(1.0, 0.955, 0.865, 1.0),
+		"sun_energy": 2.95,
 		"sun_angular_distance_deg": 0.60,
-		"ambient_energy": 0.47,
-		"ambient_sky_contribution": 0.80,
-		"ambient_color": Color(0.31, 0.56, 0.90, 1.0),
-		"sky_top_color": Color(0.12, 0.39, 0.82, 1.0),
-		"sky_horizon_color": Color(0.65, 0.81, 0.95, 1.0),
-		"ground_bottom_color": Color(0.14, 0.15, 0.12, 1.0),
-		"ground_horizon_color": Color(0.45, 0.50, 0.47, 1.0),
-		"sky_energy_multiplier": 1.02,
-		"tonemap_exposure": 0.99,
-		"tonemap_white": 6.0,
+		"ambient_energy": 0.62,
+		"ambient_sky_contribution": 0.88,
+		"ambient_color": Color(0.40, 0.67, 0.97, 1.0),
+		"sky_top_color": Color(0.18, 0.51, 0.93, 1.0),
+		"sky_horizon_color": Color(0.75, 0.89, 0.99, 1.0),
+		"ground_bottom_color": Color(0.31, 0.35, 0.33, 1.0),
+		"ground_horizon_color": Color(0.62, 0.68, 0.66, 1.0),
+		"sky_energy_multiplier": 1.20,
+		"tonemap_exposure": 1.00,
+		"tonemap_white": 6.3,
 		"adjustment_brightness": 1.0,
-		"adjustment_contrast": 1.07,
-		"adjustment_saturation": 1.05,
+		"adjustment_contrast": 1.02,
+		"adjustment_saturation": 1.08,
 		"volumetric_fog_density": 0.0020,
-		"volumetric_fog_albedo": Color(0.83, 0.89, 0.95, 1.0),
+		"volumetric_fog_albedo": Color(0.86, 0.92, 0.98, 1.0),
 		"volumetric_fog_anisotropy": 0.60,
 		"god_ray_energy": 0.85,
 		"glow_bloom": 0.0,
 		"glow_hdr_threshold": 1.15,
 		"glow_intensity": 0.35,
-		"ssao_intensity_scale": 1.0,
+		"ssao_intensity_scale": 0.94,
 		"wetness_default": 0.0,
 		"roughness_bias": 0.0,
 		"specular_scale": 1.0,
@@ -668,19 +672,19 @@ const PRESET_CONFIGS: Dictionary = {
 		"sun_angular_distance_deg": 0.8,
 		"ambient_energy": 0.42,
 		"ambient_sky_contribution": 0.72,
-		"ambient_color": Color(0.36, 0.56, 0.84, 1.0),
-		"sky_top_color": Color(0.13, 0.30, 0.62, 1.0),
-		"sky_horizon_color": Color(0.95, 0.69, 0.45, 1.0),
-		"ground_bottom_color": Color(0.11, 0.10, 0.09, 1.0),
-		"ground_horizon_color": Color(0.42, 0.35, 0.29, 1.0),
-		"sky_energy_multiplier": 0.95,
+		"ambient_color": Color(0.44, 0.62, 0.92, 1.0),
+		"sky_top_color": Color(0.18, 0.38, 0.76, 1.0),
+		"sky_horizon_color": Color(0.98, 0.74, 0.50, 1.0),
+		"ground_bottom_color": Color(0.24, 0.22, 0.21, 1.0),
+		"ground_horizon_color": Color(0.55, 0.47, 0.42, 1.0),
+		"sky_energy_multiplier": 1.08,
 		"tonemap_exposure": 1.01,
 		"tonemap_white": 6.0,
 		"adjustment_brightness": 1.0,
 		"adjustment_contrast": 1.08,
 		"adjustment_saturation": 1.05,
 		"volumetric_fog_density": 0.0024,
-		"volumetric_fog_albedo": Color(0.88, 0.85, 0.82, 1.0),
+		"volumetric_fog_albedo": Color(0.91, 0.87, 0.85, 1.0),
 		"volumetric_fog_anisotropy": 0.70,
 		"god_ray_energy": 1.0,
 		"glow_bloom": 0.0,
@@ -1235,8 +1239,8 @@ static func evaluate_ground_cloud_shadow(
 	var patch: float = smoothstep(threshold, minf(threshold + 0.34, 1.0), field01)
 	var day_gate: float = smoothstep(0.02, 0.22, sun_h)
 	var shadow_01: float = clampf(patch * day_gate * clampf(cover * 1.15, 0.0, 1.0), 0.0, 1.0)
-	var max_darkening: float = lerpf(0.14, 0.24, cover)
-	var strength: float = clampf(shadow_01 * max_darkening, 0.0, 0.24)
+	var max_darkening: float = lerpf(0.10, 0.18, cover)
+	var strength: float = clampf(shadow_01 * max_darkening, 0.0, 0.18)
 	return {
 		"shadow_01": snappedf(shadow_01, 0.0001),
 		"light_multiplier": snappedf(1.0 - strength, 0.0001),
@@ -1260,7 +1264,7 @@ static func build_sky_cloud_export_state(frame: Dictionary, overrides: Dictionar
 
 	var cloud_cover: float = clampf(float(overrides.get("cloud_cover", intent_d.get("cloud_cover", 0.38))), 0.0, 1.0)
 	var rain_intensity: float = clampf(float(overrides.get("rain_intensity", intent_d.get("rain_intensity", 0.0))), 0.0, 1.0)
-	var default_rain_dark: float = 0.90 if weather_id in ["storm", "ash_storm"] else (0.68 if weather_id == "ashfall" else (maxf(0.55, rain_intensity * 0.85) if weather_id == "rain" else (0.24 if weather_id == "overcast" else 0.0)))
+	var default_rain_dark: float = 0.88 if weather_id in ["storm", "ash_storm"] else (0.68 if weather_id == "ashfall" else (maxf(0.52, rain_intensity * 0.82) if weather_id == "rain" else (0.18 if weather_id == "overcast" else 0.0)))
 	var rain_darkening: float = clampf(float(overrides.get("rain_darkening", default_rain_dark)), 0.0, 1.0)
 
 	var solar_elev_rad: float = float(overrides.get("solar_elevation_rad", sun_d.get("solar_elevation_rad", compute_solar_elevation_rad_from_hour(float(frame.get("time_of_day_h", DEFAULT_HERO_TIME_OF_DAY_H))))))
@@ -1308,11 +1312,11 @@ static func build_sky_cloud_export_state(frame: Dictionary, overrides: Dictionar
 	elif weather_id in ["ashfall", "ash_storm"] or (anomalous_active and anomalous_mode == "ash_tempest"):
 		default_tint = Color(0.82, 0.64, 0.56, 1.0)
 	elif weather_id in ["rain", "storm"]:
-		default_tint = Color(0.76, 0.81, 0.88, 1.0)
+		default_tint = Color(0.82, 0.87, 0.94, 1.0)
 	elif is_night:
-		default_tint = Color(0.72, 0.82, 0.98, 1.0)
+		default_tint = Color(0.78, 0.87, 1.0, 1.0)
 	elif condition_id in ["dusk", "dawn_clear", "dawn_golden", "sundown_golden"]:
-		default_tint = Color(1.0, 0.90, 0.78, 1.0)
+		default_tint = Color(1.0, 0.92, 0.82, 1.0)
 	var cloud_tint: Color = _extract_color(overrides.get("cloud_tint", default_tint), default_tint)
 
 	var night_vis: float = smoothstep(0.04, 0.22, -sun_h)
@@ -1608,99 +1612,99 @@ static func resolve_lighting_frame(
 const SUB_BIOME_LIGHTING_MOODS: Dictionary = {
 	"birch_sunlit_grove": {
 		"fog_density_mult": 1.18,
-		"sky_tint": Color(0.78, 0.92, 0.88, 1.0),
+		"sky_tint": Color(0.82, 0.95, 0.92, 1.0),
 		"sky_tint_weight": 0.14,
-		"ambient_tint": Color(0.46, 0.68, 0.54, 1.0),
+		"ambient_tint": Color(0.54, 0.78, 0.64, 1.0),
 		"ambient_tint_weight": 0.16,
-		"under_canopy_dim": 0.88,
+		"under_canopy_dim": 0.94,
 	},
 	"ancient_dense_pinewood": {
 		"fog_density_mult": 1.32,
-		"sky_tint": Color(0.56, 0.68, 0.64, 1.0),
+		"sky_tint": Color(0.66, 0.80, 0.74, 1.0),
 		"sky_tint_weight": 0.18,
-		"ambient_tint": Color(0.24, 0.40, 0.30, 1.0),
-		"ambient_tint_weight": 0.28,
-		"under_canopy_dim": 0.62,
+		"ambient_tint": Color(0.38, 0.58, 0.46, 1.0),
+		"ambient_tint_weight": 0.24,
+		"under_canopy_dim": 0.82,
 	},
 	"mistfen_willow_mire": {
 		"fog_density_mult": 1.65,
-		"sky_tint": Color(0.64, 0.76, 0.72, 1.0),
+		"sky_tint": Color(0.72, 0.84, 0.80, 1.0),
 		"sky_tint_weight": 0.24,
-		"ambient_tint": Color(0.28, 0.44, 0.40, 1.0),
-		"ambient_tint_weight": 0.26,
-		"under_canopy_dim": 0.74,
+		"ambient_tint": Color(0.42, 0.60, 0.56, 1.0),
+		"ambient_tint_weight": 0.24,
+		"under_canopy_dim": 0.86,
 	},
 	"highland_windswept_larch": {
 		"fog_density_mult": 0.90,
-		"sky_tint": Color(0.76, 0.86, 0.98, 1.0),
+		"sky_tint": Color(0.80, 0.90, 1.0, 1.0),
 		"sky_tint_weight": 0.16,
-		"ambient_tint": Color(0.40, 0.54, 0.72, 1.0),
+		"ambient_tint": Color(0.50, 0.66, 0.84, 1.0),
 		"ambient_tint_weight": 0.16,
-		"under_canopy_dim": 0.86,
+		"under_canopy_dim": 0.92,
 	},
 	"alpine_frost_ridge": {
 		"fog_density_mult": 0.68,
-		"sky_tint": Color(0.68, 0.85, 1.0, 1.0),
+		"sky_tint": Color(0.70, 0.89, 1.0, 1.0),
 		"sky_tint_weight": 0.24,
-		"ambient_tint": Color(0.46, 0.68, 0.96, 1.0),
+		"ambient_tint": Color(0.54, 0.76, 1.0, 1.0),
 		"ambient_tint_weight": 0.22,
-		"under_canopy_dim": 0.94,
+		"under_canopy_dim": 0.97,
 	},
 	"cinder_charred_thicket": {
 		"fog_density_mult": 1.38,
-		"sky_tint": Color(0.76, 0.50, 0.36, 1.0),
+		"sky_tint": Color(0.80, 0.56, 0.42, 1.0),
 		"sky_tint_weight": 0.22,
-		"ambient_tint": Color(0.54, 0.34, 0.26, 1.0),
+		"ambient_tint": Color(0.60, 0.40, 0.32, 1.0),
 		"ambient_tint_weight": 0.22,
-		"under_canopy_dim": 0.82,
+		"under_canopy_dim": 0.88,
 	},
 	"coastal_saltmarsh_harbor": {
 		"fog_density_mult": 1.24,
-		"sky_tint": Color(0.74, 0.87, 0.96, 1.0),
+		"sky_tint": Color(0.78, 0.91, 0.99, 1.0),
 		"sky_tint_weight": 0.16,
-		"ambient_tint": Color(0.46, 0.64, 0.80, 1.0),
+		"ambient_tint": Color(0.54, 0.73, 0.90, 1.0),
 		"ambient_tint_weight": 0.15,
-		"under_canopy_dim": 0.94,
+		"under_canopy_dim": 0.96,
 	},
 	"steppe_windgrass_plateau": {
 		"fog_density_mult": 0.88,
-		"sky_tint": Color(0.88, 0.86, 0.76, 1.0),
+		"sky_tint": Color(0.92, 0.90, 0.80, 1.0),
 		"sky_tint_weight": 0.12,
-		"ambient_tint": Color(0.60, 0.58, 0.46, 1.0),
+		"ambient_tint": Color(0.68, 0.66, 0.56, 1.0),
 		"ambient_tint_weight": 0.10,
-		"under_canopy_dim": 0.98,
+		"under_canopy_dim": 0.99,
 	},
 	"amber_canyon_badlands": {
 		"fog_density_mult": 1.26,
-		"sky_tint": Color(0.95, 0.68, 0.42, 1.0),
+		"sky_tint": Color(0.98, 0.74, 0.48, 1.0),
 		"sky_tint_weight": 0.24,
-		"ambient_tint": Color(0.78, 0.52, 0.32, 1.0),
+		"ambient_tint": Color(0.82, 0.58, 0.38, 1.0),
 		"ambient_tint_weight": 0.22,
-		"under_canopy_dim": 0.96,
+		"under_canopy_dim": 0.98,
 	},
 	"dawncrest_alluvial_farmland": {
 		"fog_density_mult": 0.94,
-		"sky_tint": Color(0.96, 0.88, 0.72, 1.0),
-		"sky_tint_weight": 0.14,
-		"ambient_tint": Color(0.72, 0.62, 0.46, 1.0),
+		"sky_tint": Color(0.98, 0.92, 0.78, 1.0),
+		"sky_tint_weight": 0.16,
+		"ambient_tint": Color(0.78, 0.70, 0.56, 1.0),
 		"ambient_tint_weight": 0.10,
-		"under_canopy_dim": 0.96,
+		"under_canopy_dim": 0.98,
 	},
 	"underdark_mycelium_cavern": {
 		"fog_density_mult": 1.58,
-		"sky_tint": Color(0.16, 0.38, 0.52, 1.0),
+		"sky_tint": Color(0.22, 0.44, 0.58, 1.0),
 		"sky_tint_weight": 0.32,
-		"ambient_tint": Color(0.18, 0.44, 0.56, 1.0),
+		"ambient_tint": Color(0.24, 0.50, 0.62, 1.0),
 		"ambient_tint_weight": 0.32,
-		"under_canopy_dim": 0.48,
+		"under_canopy_dim": 0.60,
 	},
 	"deepwell_salt_karst_darkriver": {
 		"fog_density_mult": 1.45,
-		"sky_tint": Color(0.18, 0.30, 0.46, 1.0),
+		"sky_tint": Color(0.24, 0.36, 0.52, 1.0),
 		"sky_tint_weight": 0.28,
-		"ambient_tint": Color(0.20, 0.34, 0.50, 1.0),
+		"ambient_tint": Color(0.26, 0.40, 0.56, 1.0),
 		"ambient_tint_weight": 0.28,
-		"under_canopy_dim": 0.56,
+		"under_canopy_dim": 0.66,
 	},
 }
 
@@ -1771,19 +1775,19 @@ static func resolve_sub_biome_lighting_mood(biome_atmo: Dictionary) -> Dictionar
 		has_mood = true
 	elif biome_id in ["whispering_forest", "emerald_forest"] and (canopy_density >= 0.6 or canopy_norm == "forestinterior"):
 		fog_mult = 1.24
-		sky_tint = Color(0.58, 0.72, 0.66, 1.0)
+		sky_tint = Color(0.68, 0.82, 0.76, 1.0)
 		sky_w = 0.14
-		amb_tint = Color(0.24, 0.42, 0.30, 1.0)
-		amb_w = 0.24
-		canopy_dim = 0.68
+		amb_tint = Color(0.38, 0.58, 0.46, 1.0)
+		amb_w = 0.22
+		canopy_dim = 0.82
 		has_mood = true
 	elif biome_id in ["alpine_snowpeak", "highland_alpine", "frostgate"] or elev_m >= 120.0:
 		var alpine_t: float = clampf((elev_m - 90.0) / 140.0, 0.35 if biome_id in ["alpine_snowpeak", "highland_alpine", "frostgate"] else 0.0, 1.0)
 		if alpine_t > 0.01:
 			fog_mult = lerpf(1.0, 0.68, alpine_t)
-			sky_tint = Color(0.68, 0.85, 1.0, 1.0)
+			sky_tint = Color(0.70, 0.89, 1.0, 1.0)
 			sky_w = 0.24 * alpine_t
-			amb_tint = Color(0.46, 0.68, 0.96, 1.0)
+			amb_tint = Color(0.54, 0.76, 1.0, 1.0)
 			amb_w = 0.22 * alpine_t
 			has_mood = true
 	elif biome_id in ["red_mesa", "terracotta_canyon", "arid_desert"]:
@@ -1814,17 +1818,18 @@ static func resolve_sub_biome_lighting_mood(biome_atmo: Dictionary) -> Dictionar
 		has_mood = true
 
 	# Dense canopy shade & emerald/moss mist lift whenever canopy_density >= 0.6 or ForestInterior
+	# Keep dappled emerald foliage floors readable (never muddy charcoal).
 	if canopy_density >= 0.60 or canopy_norm == "forestinterior":
 		var dense_t: float = clampf((maxf(canopy_density, 0.62) - 0.50) / 0.42, 0.25, 1.0)
-		canopy_dim = minf(canopy_dim, lerpf(0.84, 0.58, dense_t))
-		var moss_mist := Color(0.24, 0.42, 0.30, 1.0)
+		canopy_dim = minf(canopy_dim, lerpf(0.92, 0.76, dense_t))
+		var moss_mist := Color(0.38, 0.58, 0.46, 1.0)
 		if amb_w <= 0.001:
 			amb_tint = moss_mist
-			amb_w = 0.26 * dense_t
+			amb_w = 0.22 * dense_t
 		else:
-			amb_tint = amb_tint.lerp(moss_mist, 0.45 * dense_t)
-			amb_w = maxf(amb_w, 0.24 * dense_t)
-		fog_mult = maxf(fog_mult, lerpf(1.08, 1.30, dense_t))
+			amb_tint = amb_tint.lerp(moss_mist, 0.40 * dense_t)
+			amb_w = maxf(amb_w, 0.20 * dense_t)
+		fog_mult = maxf(fog_mult, lerpf(1.08, 1.28, dense_t))
 		has_mood = true
 
 	# Respect explicit caller overrides in biome_atmo
@@ -2384,24 +2389,24 @@ static func resolve_all_conditions_frame(
 		else:
 			if condition_id == "rain":
 				var storm_w: float = clampf(0.35 + rain_intensity * 0.55 + (0.20 if weather_id == "storm" else 0.0), 0.0, 1.0)
-				sun_energy = lerpf(sun_energy, 0.62, storm_w * 0.45)
-				ambient_energy = lerpf(ambient_energy, 0.46, storm_w * 0.30)
-				effective_daylight = raw_daylight * lerpf(0.64, 0.46, storm_w)
+				sun_energy = lerpf(sun_energy, 0.72, storm_w * 0.40)
+				ambient_energy = lerpf(ambient_energy, 0.60, storm_w * 0.25)
+				effective_daylight = raw_daylight * lerpf(0.68, 0.50, storm_w)
 			elif condition_id == "overcast":
 				var overcast_w: float = clampf((cloud_cover - 0.55) / 0.45, 0.0, 1.0)
-				sun_energy = lerpf(sun_energy, 1.04, overcast_w * 0.35)
-				effective_daylight = raw_daylight * lerpf(0.82, 0.68, overcast_w)
+				sun_energy = lerpf(sun_energy, 1.18, overcast_w * 0.35)
+				effective_daylight = raw_daylight * lerpf(0.85, 0.72, overcast_w)
 				if weather_id == "snow":
 					var is_alpine_snow: bool = biome_sub_id == "alpine_frost_ridge" or biome_id in ["alpine_snowpeak", "highland_alpine", "frostgate"] or biome_altitude_m >= 120.0
 					if is_alpine_snow:
-						sky_top = sky_top.lerp(Color(0.50, 0.62, 0.78, 1.0), 0.38)
-						sky_horizon = sky_horizon.lerp(Color(0.86, 0.91, 0.97, 1.0), 0.56)
-						ambient_color = ambient_color.lerp(Color(0.58, 0.72, 0.92, 1.0), 0.36)
-						vf_albedo = Color(0.88, 0.92, 0.98, 1.0)
-						sky_energy_mult = maxf(sky_energy_mult, 1.08)
+						sky_top = sky_top.lerp(Color(0.56, 0.70, 0.88, 1.0), 0.38)
+						sky_horizon = sky_horizon.lerp(Color(0.88, 0.94, 0.99, 1.0), 0.56)
+						ambient_color = ambient_color.lerp(Color(0.64, 0.78, 0.96, 1.0), 0.36)
+						vf_albedo = Color(0.90, 0.94, 0.99, 1.0)
+						sky_energy_mult = maxf(sky_energy_mult, 1.22)
 					else:
-						sky_horizon = sky_horizon.lerp(Color(0.82, 0.87, 0.93, 1.0), 0.45)
-						vf_albedo = Color(0.84, 0.89, 0.94, 1.0)
+						sky_horizon = sky_horizon.lerp(Color(0.85, 0.90, 0.96, 1.0), 0.45)
+						vf_albedo = Color(0.86, 0.91, 0.96, 1.0)
 				elif weather_id == "valley_mist":
 					sky_horizon = sky_horizon.lerp(Color(0.76, 0.83, 0.90, 1.0), 0.38)
 					vf_albedo = Color(0.76, 0.84, 0.91, 1.0)
@@ -2484,8 +2489,8 @@ static func resolve_all_conditions_frame(
 		var night_vf_target: float = (0.0044 if is_wet_night_preset else 0.0024) * float(tier_profile["volumetric_fog_density_scale"]) * biome_fog_mult * altitude_clarity * interior_fog_damp
 		night_vf_target = clampf(night_vf_target, 0.0004 if is_indoors else VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
 
-		var twilight_top: float = 0.20 if tod_h < 12.0 else 0.148
-		var twilight_bot: float = -0.22 if tod_h < 12.0 else -0.32
+		var twilight_top: float = 0.215 if tod_h < 12.0 else 0.148
+		var twilight_bot: float = -0.28 if tod_h < 12.0 else -0.38
 		if is_night or (sun_height < twilight_top and not has_explicit_preset and not is_golden_dusk_protected and not is_overcast_dusk_hour):
 			var twilight: float = smoothstep(twilight_bot, twilight_top, sun_height)
 			if is_night and condition_id == "night" and (use_preset_hour or preset_id == "wet_night"):
@@ -2518,57 +2523,57 @@ static func resolve_all_conditions_frame(
 				lantern_lift = float(tw_day_cfg["lantern_lift_multiplier"])
 				if tw_is_rain:
 					var tw_storm_w: float = clampf(0.35 + rain_intensity * 0.55 + (0.20 if weather_id == "storm" else 0.0), 0.0, 1.0)
-					sun_energy = lerpf(sun_energy, 0.62, tw_storm_w * 0.45)
-					ambient_energy = lerpf(ambient_energy, 0.46, tw_storm_w * 0.30)
+					sun_energy = lerpf(sun_energy, 0.72, tw_storm_w * 0.40)
+					ambient_energy = lerpf(ambient_energy, 0.60, tw_storm_w * 0.25)
 				elif tw_is_overcast:
 					var tw_ov_w: float = clampf((cloud_cover - 0.55) / 0.45, 0.0, 1.0)
-					sun_energy = lerpf(sun_energy, 1.04, tw_ov_w * 0.35)
-			var night_sun_e: float = 0.28 if is_wet_night_preset else 0.26
-			var night_sun_c: Color = Color(0.56, 0.70, 0.96, 1.0) if is_wet_night_preset else Color(0.54, 0.68, 0.96, 1.0)
-			var night_amb_e: float = 0.22 if is_wet_night_preset else 0.17
-			var night_amb_c: Color = Color(0.18, 0.27, 0.48, 1.0) if is_wet_night_preset else Color(0.14, 0.22, 0.44, 1.0)
-			var night_sky_top: Color = Color(0.042, 0.078, 0.175, 1.0) if is_wet_night_preset else Color(0.022, 0.044, 0.115, 1.0)
-			var night_sky_hor: Color = Color(0.125, 0.195, 0.340, 1.0) if is_wet_night_preset else Color(0.068, 0.112, 0.225, 1.0)
-			var night_gnd_bot: Color = Color(0.052, 0.072, 0.115, 1.0) if is_wet_night_preset else Color(0.032, 0.046, 0.085, 1.0)
-			var night_gnd_hor: Color = Color(0.105, 0.145, 0.228, 1.0) if is_wet_night_preset else Color(0.058, 0.088, 0.162, 1.0)
-			var night_lantern_lift: float = 2.15 if is_wet_night_preset else 2.35
+					sun_energy = lerpf(sun_energy, 1.18, tw_ov_w * 0.35)
+			var night_sun_e: float = 0.31 if is_wet_night_preset else 0.33
+			var night_sun_c: Color = Color(0.58, 0.73, 0.98, 1.0) if is_wet_night_preset else Color(0.60, 0.74, 0.98, 1.0)
+			var night_amb_e: float = 0.24 if is_wet_night_preset else 0.195
+			var night_amb_c: Color = Color(0.24, 0.35, 0.56, 1.0) if is_wet_night_preset else Color(0.22, 0.32, 0.56, 1.0)
+			var night_sky_top: Color = Color(0.058, 0.102, 0.225, 1.0) if is_wet_night_preset else Color(0.042, 0.078, 0.185, 1.0)
+			var night_sky_hor: Color = Color(0.155, 0.230, 0.375, 1.0) if is_wet_night_preset else Color(0.115, 0.180, 0.335, 1.0)
+			var night_gnd_bot: Color = Color(0.095, 0.125, 0.195, 1.0) if is_wet_night_preset else Color(0.078, 0.105, 0.175, 1.0)
+			var night_gnd_hor: Color = Color(0.155, 0.205, 0.310, 1.0) if is_wet_night_preset else Color(0.120, 0.165, 0.275, 1.0)
+			var night_lantern_lift: float = 2.15 if is_wet_night_preset else 2.45
 			sun_energy = lerpf(night_sun_e, sun_energy, twilight)
 			sun_color = night_sun_c.lerp(sun_color, twilight)
 			ambient_energy = lerpf(night_amb_e, ambient_energy, twilight)
 			ambient_color = night_amb_c.lerp(ambient_color, twilight)
-			ambient_sky_contrib = lerpf(0.66 if is_wet_night_preset else 0.60, ambient_sky_contrib, twilight)
+			ambient_sky_contrib = lerpf(0.70 if is_wet_night_preset else 0.68, ambient_sky_contrib, twilight)
 			sky_top = night_sky_top.lerp(sky_top, twilight)
 			# Bounded-slope alpenglow linger curve (avoids sqrt(t) infinite derivative at t -> 0)
 			var horizon_twilight: float = clampf(twilight * (1.28 - 0.28 * twilight), 0.0, 1.0)
 			sky_horizon = night_sky_hor.lerp(sky_horizon, horizon_twilight)
 			ground_bottom = night_gnd_bot.lerp(ground_bottom, twilight)
 			ground_horizon = night_gnd_hor.lerp(ground_horizon, twilight)
-			sky_energy_mult = lerpf(0.50 if is_wet_night_preset else 0.44, sky_energy_mult, twilight)
-			exposure = lerpf(1.00, exposure, twilight)
+			sky_energy_mult = lerpf(0.58 if is_wet_night_preset else 0.56, sky_energy_mult, twilight)
+			exposure = lerpf(1.01, exposure, twilight)
 			tonemap_white = lerpf(5.0, tonemap_white, twilight)
-			adj_contrast = lerpf(1.07 if is_wet_night_preset else 1.09, adj_contrast, twilight)
-			adj_saturation = lerpf(1.01 if is_wet_night_preset else 1.04, adj_saturation, twilight)
+			adj_contrast = lerpf(1.04, adj_contrast, twilight)
+			adj_saturation = lerpf(1.03 if is_wet_night_preset else 1.06, adj_saturation, twilight)
 			base_vf_density = lerpf(night_vf_target, base_vf_density, twilight)
-			vf_albedo = (Color(0.24, 0.32, 0.48, 1.0) if is_wet_night_preset else Color(0.16, 0.24, 0.42, 1.0)).lerp(vf_albedo, twilight)
+			vf_albedo = (Color(0.28, 0.37, 0.54, 1.0) if is_wet_night_preset else Color(0.22, 0.31, 0.50, 1.0)).lerp(vf_albedo, twilight)
 			vf_anisotropy = lerpf(0.56 if is_wet_night_preset else 0.50, vf_anisotropy, twilight)
-			god_ray_energy = lerpf(0.32 if is_wet_night_preset else 0.38, god_ray_energy, twilight)
+			god_ray_energy = lerpf(0.36 if is_wet_night_preset else 0.42, god_ray_energy, twilight)
 			lantern_lift = lerpf(night_lantern_lift, lantern_lift, twilight)
 			effective_daylight = lerpf(0.02, maxf(effective_daylight, 0.02), twilight)
 		elif is_overcast_dusk_hour:
 			# Keep overcast/rain at 17:00..18:30 gently readable without ever boosting sun_energy above midday overcast/rain.
-			var ov_t: float = lerpf(0.76, 1.0, smoothstep(-0.05, 0.148, sun_height))
-			sun_energy = maxf(sun_energy * ov_t, 0.35)
-			ambient_energy = maxf(ambient_energy * lerpf(0.82, 1.0, ov_t), 0.28)
-			sky_energy_mult = maxf(sky_energy_mult * lerpf(0.82, 1.0, ov_t), 0.54)
+			var ov_t: float = lerpf(0.78, 1.0, smoothstep(-0.05, 0.148, sun_height))
+			sun_energy = maxf(sun_energy * ov_t, 0.42)
+			ambient_energy = maxf(ambient_energy * lerpf(0.84, 1.0, ov_t), 0.38)
+			sky_energy_mult = maxf(sky_energy_mult * lerpf(0.84, 1.0, ov_t), 0.66)
 			effective_daylight = maxf(effective_daylight, 0.28)
 		elif is_golden_dusk_protected:
 			# Preserve warm golden-hour readability across 17:00..18:30 & explicit dusk/sundown_golden presets
 			# (never crush dusk 17:45 down to dark midnight luminance, and match twilight=1.0 seamlessly at 18:30).
 			if sun_height < 0.148:
-				var dusk_t: float = lerpf(0.84, 1.0, smoothstep(-0.05, 0.148, sun_height))
-				sun_energy = maxf(sun_energy * dusk_t, 1.65)
-				ambient_energy = maxf(ambient_energy * lerpf(0.88, 1.0, dusk_t), 0.30)
-				sky_energy_mult = maxf(sky_energy_mult * lerpf(0.88, 1.0, dusk_t), 0.72)
+				var dusk_t: float = lerpf(0.86, 1.0, smoothstep(-0.05, 0.148, sun_height))
+				sun_energy = maxf(sun_energy * dusk_t, 1.72)
+				ambient_energy = maxf(ambient_energy * lerpf(0.90, 1.0, dusk_t), 0.42)
+				sky_energy_mult = maxf(sky_energy_mult * lerpf(0.90, 1.0, dusk_t), 0.86)
 			effective_daylight = maxf(effective_daylight, 0.42)
 	else:
 		# Opt 3 Rare Anomalous Event Overlay (strictly gated, bounded contrast)
@@ -2624,8 +2629,8 @@ static func resolve_all_conditions_frame(
 		var eff_amb_w: float = biome_amb_tint_w * lerpf(0.35, 1.0, clampf(effective_daylight * 2.2, 0.0, 1.0))
 		ambient_color = ambient_color.lerp(b_amb, eff_amb_w)
 	if bool(biome_mood["has_mood"]) and biome_canopy_dim < 0.999 and not anomalous_active:
-		sun_energy *= lerpf(1.0, biome_canopy_dim, 0.85)
-		ambient_energy *= lerpf(1.0, biome_canopy_dim, 0.55)
+		sun_energy *= lerpf(1.0, biome_canopy_dim, 0.72)
+		ambient_energy *= lerpf(1.0, biome_canopy_dim, 0.35)
 		vf_albedo = vf_albedo.lerp(biome_mood["ambient_tint"] as Color, clampf(biome_amb_tint_w * 0.50 * biome_night_scale, 0.0, 0.22))
 
 	# Apply InteriorExposure modulation cleanly (PEEPER P0.3 indoor exposure, SSAO, SSIL & 28m fog focus)
@@ -2657,8 +2662,8 @@ static func resolve_all_conditions_frame(
 	var vf_enabled: bool = bool(tier_profile["volumetric_fog_enabled"]) and allow_vol_fog_opt
 	var vf_length_m: float = float(tier_profile["volumetric_fog_length_m"]) if vf_enabled else 0.0
 	var vf_detail_spread: float = float(tier_profile["volumetric_fog_detail_spread"])
-	var vf_gi_inject: float = 0.40
-	var vf_ambient_inject: float = 0.15
+	var vf_gi_inject: float = 0.44
+	var vf_ambient_inject: float = 0.22
 	if is_indoors:
 		if vf_enabled:
 			vf_length_m = lerpf(vf_length_m, float(peeper.get("indoor_fog_length_m", 28.0)), enclosure_01)
@@ -2839,7 +2844,7 @@ static func resolve_all_conditions_frame(
 			"volumetric_fog_anisotropy": clampf(vf_anisotropy, 0.0, 0.85),
 			"volumetric_fog_gi_inject": vf_gi_inject,
 			"volumetric_fog_ambient_inject": vf_ambient_inject,
-			"volumetric_fog_sky_affect": 0.20,
+			"volumetric_fog_sky_affect": 0.16,
 			"volumetric_fog_temporal_reprojection_enabled": reproj_enabled,
 			"volumetric_fog_temporal_reprojection_amount": reproj_amount,
 		},
@@ -3558,6 +3563,74 @@ static func resolve_calibrated_frame(
 
 	frame["frame_signature"] = _compute_frame_signature(frame)
 	return frame
+
+
+static func _srgb_channel_to_linear(c: float) -> float:
+	var v: float = clampf(c, 0.0, 1.0)
+	if v <= 0.04045:
+		return v / 12.92
+	return pow((v + 0.055) / 1.055, 2.4)
+
+
+static func _color_linear_luma(c: Color) -> float:
+	return (
+		0.2126 * _srgb_channel_to_linear(c.r)
+		+ 0.7152 * _srgb_channel_to_linear(c.g)
+		+ 0.0722 * _srgb_channel_to_linear(c.b)
+	)
+
+
+## Evaluates stylized BotW x Teardown shadow readability for horizontal ground, vertical
+## shaded facades (north-facing walls/doorways), and under-eave alcoves using the shared
+## sky-hemisphere + ground-bounce irradiance model consumed by Godot Forward+ and CPU replay.
+static func evaluate_stylized_shadow_readability(frame: Dictionary) -> Dictionary:
+	var sun_d: Dictionary = frame.get("sun", {}) as Dictionary
+	var amb_d: Dictionary = frame.get("ambient", {}) as Dictionary
+	var sky_d: Dictionary = frame.get("sky", {}) as Dictionary
+	var tm_d: Dictionary = frame.get("tonemap", {}) as Dictionary
+	var sun_e: float = maxf(float(sun_d.get("energy", 0.0)), 0.0)
+	var sun_luma: float = _color_linear_luma(sun_d.get("color", Color.WHITE) as Color)
+	var amb_e: float = maxf(float(amb_d.get("energy", 0.0)), 0.0)
+	var sky_contrib: float = clampf(float(amb_d.get("sky_contribution", 0.85)), 0.0, 1.0)
+	var sky_mult: float = maxf(float(sky_d.get("energy_multiplier", 1.0)), 0.05)
+	var amb_col_luma: float = _color_linear_luma(amb_d.get("color", Color.WHITE) as Color)
+	var sky_top_luma: float = _color_linear_luma(sky_d.get("top_color", Color.BLACK) as Color)
+	var sky_hor_luma: float = _color_linear_luma(sky_d.get("horizon_color", Color.BLACK) as Color)
+	var gnd_bot_luma: float = _color_linear_luma(sky_d.get("ground_bottom_color", Color.BLACK) as Color)
+	var gnd_hor_luma: float = _color_linear_luma(sky_d.get("ground_horizon_color", Color.BLACK) as Color)
+	var upper_sky_luma: float = lerpf(sky_hor_luma, sky_top_luma, 0.55)
+	var lower_gnd_luma: float = lerpf(gnd_hor_luma, gnd_bot_luma, 0.45)
+
+	# Forward+ sky-scaled hemisphere diffuse irradiance (upper N.y=+1, vertical N.y=0, under-eave N.y=-0.6)
+	var hemi_up_irr: float = lerpf(amb_col_luma, upper_sky_luma * sky_mult, sky_contrib) * amb_e
+	var hemi_wall_sky: float = lerpf(gnd_hor_luma, upper_sky_luma, 0.5) * sky_mult
+	var hemi_wall_irr: float = lerpf(amb_col_luma, hemi_wall_sky, sky_contrib) * amb_e
+	var hemi_eave_sky: float = lerpf(lower_gnd_luma, upper_sky_luma, 0.2) * sky_mult
+	var hemi_eave_irr: float = lerpf(amb_col_luma, hemi_eave_sky, sky_contrib) * amb_e
+
+	# Direct sunlit irradiance on a sun-facing diffuse plane (scaled to match GGX/Lambert energy)
+	var direct_peak_irr: float = sun_e * sun_luma * 0.72
+	var wall_contrast_ratio: float = (direct_peak_irr + hemi_wall_irr) / maxf(hemi_wall_irr, 0.001)
+	var up_contrast_ratio: float = (direct_peak_irr + hemi_up_irr) / maxf(hemi_up_irr, 0.001)
+	var exposure_v: float = float(tm_d.get("exposure", 1.0))
+	var white_v: float = float(tm_d.get("white", 6.0))
+	# Pale limestone linear reflectance (0.478) peak HDR value before AgX white point
+	var pale_stone_peak_hdr: float = 0.478 * (direct_peak_irr + hemi_up_irr) * exposure_v
+
+	return {
+		"style_profile_id": STYLIZED_LIGHTING_PROFILE_ID,
+		"sun_to_ambient_ratio": snappedf(sun_e / maxf(amb_e, 0.001), 0.001),
+		"ambient_color_linear_luma": snappedf(amb_col_luma, 0.0001),
+		"sky_upper_linear_luma": snappedf(upper_sky_luma * sky_mult, 0.0001),
+		"ground_bounce_linear_luma": snappedf(gnd_hor_luma * sky_mult, 0.0001),
+		"shadow_up_irradiance": snappedf(hemi_up_irr, 0.0001),
+		"shadow_vertical_wall_irradiance": snappedf(hemi_wall_irr, 0.0001),
+		"shadow_under_eave_irradiance": snappedf(hemi_eave_irr, 0.0001),
+		"vertical_wall_lit_to_shadow_ratio": snappedf(wall_contrast_ratio, 0.001),
+		"horizontal_lit_to_shadow_ratio": snappedf(up_contrast_ratio, 0.001),
+		"pale_stone_peak_hdr": snappedf(pale_stone_peak_hdr, 0.0001),
+		"tonemap_white_headroom": snappedf(white_v - pale_stone_peak_hdr, 0.0001),
+	}
 
 
 static func evaluate_grey_card_response(frame: Dictionary, config: Dictionary = {}) -> Dictionary:
@@ -4434,11 +4507,11 @@ static func _native_frame_for_application(frame: Dictionary) -> Dictionary:
 	fog["fog_height"] = 24.0
 	fog["fog_height_density"] = lerpf(0.0015, 0.0035, air_moisture) * clampf(biome_fog_m, 0.65, 1.55) if fog_on else 0.0
 	fog["fog_light_color"] = fog_tint
-	fog["fog_light_energy"] = lerpf(lerpf(0.85, 0.94, overcast_w), 0.65, night_w)
-	fog["fog_aerial_perspective"] = 0.35 if anomalous else lerpf(0.72, 0.64, night_w)
-	var day_sun_scatter: float = lerpf(lerpf(0.30, 0.10, air_moisture), 0.34, low_sun_w)
+	fog["fog_light_energy"] = lerpf(lerpf(1.02, 1.00, overcast_w), 0.72, night_w)
+	fog["fog_aerial_perspective"] = 0.35 if anomalous else lerpf(0.76, 0.64, night_w)
+	var day_sun_scatter: float = lerpf(lerpf(0.36, 0.14, air_moisture), 0.40, low_sun_w)
 	fog["fog_sun_scatter"] = lerpf(day_sun_scatter, 0.08, night_w)
-	fog["fog_sky_affect"] = 0.12
+	fog["fog_sky_affect"] = 0.10
 	# Distance fog supplies background extinction. The froxel grid receives density from local FogVolumes.
 	fog["volumetric_fog_density"] = 0.0
 	fog["volumetric_fog_sky_affect"] = 0.0
@@ -4448,13 +4521,13 @@ static func _native_frame_for_application(frame: Dictionary) -> Dictionary:
 
 	sky["use_native_physical_sky"] = true
 	sky["use_physical_sky"] = true
-	# Keep PhysicalSkyMaterial turbidity bounded on overcast/rain so skylight stays crisp cool silver-slate (never burnt brown).
-	var max_turb: float = lerpf(lerpf(7.2, 5.2, overcast_w), 6.0, rain_w)
-	sky["turbidity"] = lerpf(3.2, max_turb, air_moisture)
-	sky["mie_coefficient"] = lerpf(0.0035, lerpf(0.011, 0.0095, clampf(overcast_w + rain_w, 0.0, 1.0)), air_moisture)
+	# Keep PhysicalSkyMaterial crisp luminous BotW azure in clear daylight and airy silver-slate on overcast/rain (zero grey smog or burnt brown).
+	var max_turb: float = lerpf(lerpf(5.8, 4.6, overcast_w), 5.4, rain_w)
+	sky["turbidity"] = lerpf(2.2, max_turb, air_moisture)
+	sky["mie_coefficient"] = lerpf(0.0028, lerpf(0.0095, 0.0085, clampf(overcast_w + rain_w, 0.0, 1.0)), air_moisture)
 	var sky_tint: Color = sky["top_color"] as Color
-	var base_rayleigh: Color = Color(0.30, 0.405, 0.60).lerp(Color(0.36, 0.46, 0.62), overcast_w).lerp(Color(0.28, 0.39, 0.56), rain_w)
-	sky["rayleigh_color"] = base_rayleigh.lerp(sky_tint.lightened(0.22), 0.32)
+	var base_rayleigh: Color = Color(0.24, 0.48, 0.86).lerp(Color(0.38, 0.50, 0.68), overcast_w).lerp(Color(0.30, 0.42, 0.60), rain_w)
+	sky["rayleigh_color"] = base_rayleigh.lerp(sky_tint.lightened(0.26), 0.38)
 	var tonemap: Dictionary = native["tonemap"] as Dictionary
 	tonemap["mode"] = get_preferred_tonemap_mode()
 	tonemap["mode_name"] = get_tonemap_mode_name(int(tonemap["mode"]))
