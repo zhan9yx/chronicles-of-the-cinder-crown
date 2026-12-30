@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "coordinateSpace": "gltf_local_meters",
-  "count": 386,
+  "count": 388,
   "entries": {
     "arc_wep_astral_orrery_scepter": {
       "id": "arc_wep_astral_orrery_scepter",
@@ -10070,6 +10070,92 @@
         -0.065,
         0.3725,
         0
+      ]
+    },
+    "com_prp_walking_staff_crook": {
+      "id": "com_prp_walking_staff_crook",
+      "label": "旧梣木弯曲手杖",
+      "pack_id": "pack_props_common_traveler_packs_and_cloaks",
+      "glb_path": "res://assets/catalog/com_prp_walking_staff_crook.glb",
+      "kind": "staff",
+      "combat_set": "staff_melee",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.75,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.56,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.4688,
+        0
+      ],
+      "bounds_min_m": [
+        -0.1562,
+        0,
+        -0.0625
+      ],
+      "bounds_max_m": [
+        0.1563,
+        1.4688,
+        0.0625
+      ]
+    },
+    "com_rep_hammer_tongs_bundle": {
+      "id": "com_rep_hammer_tongs_bundle",
+      "label": "麻绳捆锤钳修工具",
+      "pack_id": "pack_props_common_repair_kits_and_notice_boards",
+      "glb_path": "res://assets/catalog/com_rep_hammer_tongs_bundle.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.24,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.2813,
+        0
+      ],
+      "bounds_min_m": [
+        -0.3437,
+        0,
+        -0.1875
+      ],
+      "bounds_max_m": [
+        0.3438,
+        0.2813,
+        0.1875
       ]
     },
     "grm_cinder_pyromancy_ember_codex": {

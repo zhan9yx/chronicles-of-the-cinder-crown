@@ -1,0 +1,634 @@
+{
+  "schemaVersion": 1,
+  "waveId": "COMMON-12",
+  "queueId": "COMMON_EVERYDAY_GAMEPLAY_EXPANSION_QUEUE_V1",
+  "title": "Weapon Repair Kits, Whetstone Benches & Village Quest Notice Boards (25 pieces)",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "targetModule": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+  "targetDir": "src/content/packs/props/common_12_repair_kits_and_notice_boards",
+  "trackedFilesModified": 0,
+  "zeroMatteVoxel": true,
+  "zeroThreeImports": true,
+  "itemCount": 25,
+  "exactIdsVerified": true,
+  "items": [
+    {
+      "id": "com_rep_leather_repair_roll",
+      "name": "展开皮质兵器修护卷",
+      "nameEn": "Unrolled Leather Weapon Repair Kit",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_rep_leather_repair_roll.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_rep_leather_repair_roll.jpg",
+      "materialKeys": [
+        "fur",
+        "brass",
+        "iron",
+        "stone"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_rep_armor_patch_crate",
+      "name": "甲片铆钉修补木箱",
+      "nameEn": "Riveted Armor-Patch Repair Crate",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_rep_armor_patch_crate.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_rep_armor_patch_crate.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "iron",
+        "forged_metal",
+        "fur"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_rep_field_anvil_stump",
+      "name": "便携树桩小铁砧",
+      "nameEn": "Compact Camp Anvil-On-Stump Kit",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_rep_field_anvil_stump.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_rep_field_anvil_stump.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "iron",
+        "forged_metal"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_rep_treadle_grindstone_bench",
+      "name": "脚踏松木砂轮磨刀凳",
+      "nameEn": "Foot-Treadle Pine Grindstone Bench",
+      "category": "furnishing",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_rep_treadle_grindstone_bench.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_rep_treadle_grindstone_bench.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "stone",
+        "iron"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "quench_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "trough",
+          "capacity_ml": 4500,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "quench_water",
+          "rim_y": 0.75,
+          "min": [
+            0.375,
+            0.5625,
+            0.375
+          ],
+          "max": [
+            0.75,
+            0.75,
+            0.6875
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com_rep_crank_whetstone_stand",
+      "name": "手摇磨刀石架",
+      "nameEn": "Hand-Crank Stone Whetstone Stand",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_rep_crank_whetstone_stand.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_rep_crank_whetstone_stand.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "stone",
+        "iron"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "quench_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "basin",
+          "capacity_ml": 2800,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "quench_water",
+          "rim_y": 0.625,
+          "min": [
+            0.25,
+            0.4375,
+            0.3125
+          ],
+          "max": [
+            0.8125,
+            0.625,
+            0.6875
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com_rep_coarse_whetstone_tray",
+      "name": "粗石磨刀槽托盘",
+      "nameEn": "Oiled Slate Whetstone & Honing Tray",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_rep_coarse_whetstone_tray.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_rep_coarse_whetstone_tray.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "stone",
+        "ashlar",
+        "brass"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "quench_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "tray_basin",
+          "capacity_ml": 450,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "quench_water",
+          "rim_y": 0.125,
+          "min": [
+            0.09375,
+            0.03125,
+            0.09375
+          ],
+          "max": [
+            0.34375,
+            0.125,
+            0.34375
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com_rep_bowstring_wax_box",
+      "name": "弓弦上蜡修箭盒",
+      "nameEn": "Pine Bowstring Waxing & Fletch Box",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_rep_bowstring_wax_box.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_rep_bowstring_wax_box.jpg",
+      "materialKeys": [
+        "timber",
+        "brass",
+        "glaze",
+        "feather",
+        "fabric",
+        "thatch"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_rep_cobbler_repair_last",
+      "name": "铁鞋楦修靴架",
+      "nameEn": "Iron Shoe-Last & Awl Repair Stand",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_rep_cobbler_repair_last.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_rep_cobbler_repair_last.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "iron",
+        "fur",
+        "brass"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_rep_blade_oil_cloth_set",
+      "name": "擦刃油布与钢刷组",
+      "nameEn": "Honing Oil Rag & Wire Brush Set",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_rep_blade_oil_cloth_set.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_rep_blade_oil_cloth_set.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "fabric",
+        "glaze",
+        "iron"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_rep_hammer_tongs_bundle",
+      "name": "麻绳捆锤钳修工具",
+      "nameEn": "Twine-Tied Hammer & Tongs Bundle",
+      "category": "weapon_tool",
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_rep_hammer_tongs_bundle.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_rep_hammer_tongs_bundle.jpg",
+      "materialKeys": [
+        "timber",
+        "forged_metal",
+        "iron",
+        "thatch"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_rep_wood_glue_pot_bench",
+      "name": "木工台虎钳修补凳",
+      "nameEn": "Carpentry Repair Vice & Glue Bench",
+      "category": "furnishing",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_rep_wood_glue_pot_bench.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_rep_wood_glue_pot_bench.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "iron",
+        "brass",
+        "forged_metal"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "hide_wood_glue",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 4500,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "hide_wood_glue",
+          "rim_y": 0.9375,
+          "min": [
+            -0.75,
+            0.6875,
+            -0.25
+          ],
+          "max": [
+            -0.3125,
+            0.9375,
+            0.1875
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com_rep_shield_strap_buckles",
+      "name": "备皮盾带扣具盒",
+      "nameEn": "Spare Leather Shield-Strap Kit",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_rep_shield_strap_buckles.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_rep_shield_strap_buckles.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "fur",
+        "brass",
+        "iron",
+        "forged_metal"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_rep_tin_soldering_kit",
+      "name": "锡匠焊铁修补箱",
+      "nameEn": "Tinker Flux & Soldering Iron Box",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_rep_tin_soldering_kit.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_rep_tin_soldering_kit.jpg",
+      "materialKeys": [
+        "timber",
+        "iron",
+        "metal",
+        "brass",
+        "glaze",
+        "endgrain"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_qst_village_notice_board_roofed",
+      "name": "瓦棚村庄委托告示板",
+      "nameEn": "Shingled Village Quest Notice Board",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_qst_village_notice_board_roofed.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_qst_village_notice_board_roofed.jpg",
+      "materialKeys": [
+        "timber",
+        "stone",
+        "tile",
+        "fabric",
+        "iron",
+        "glaze"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_qst_simple_plank_notice_board",
+      "name": "粗木板村口招工牌",
+      "nameEn": "Rough Plank Village Job Board",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_qst_simple_plank_notice_board.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_qst_simple_plank_notice_board.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "fabric",
+        "thatch",
+        "iron"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_qst_wall_hung_quest_board",
+      "name": "壁挂旅店羊皮委托板",
+      "nameEn": "Wall-Hung Inn Quest Parchment Board",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_qst_wall_hung_quest_board.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_qst_wall_hung_quest_board.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "iron",
+        "fabric",
+        "brass",
+        "glaze"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_qst_roadside_bounty_post",
+      "name": "独柱路旁悬赏牌",
+      "nameEn": "Single-Post Roadside Bounty Board",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_qst_roadside_bounty_post.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_qst_roadside_bounty_post.jpg",
+      "materialKeys": [
+        "timber",
+        "stone",
+        "tile",
+        "fabric",
+        "iron",
+        "glaze"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_qst_guild_slate_chalkboard",
+      "name": "木框公会粉笔任务板",
+      "nameEn": "Timber-Framed Guild Job Chalkboard",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_qst_guild_slate_chalkboard.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_qst_guild_slate_chalkboard.jpg",
+      "materialKeys": [
+        "timber",
+        "stone",
+        "plaster",
+        "fabric",
+        "iron"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_qst_market_decree_lectern",
+      "name": "铁夹城镇公告讲台",
+      "nameEn": "Iron-Clipped Town Decree Lectern",
+      "category": "furnishing",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_qst_market_decree_lectern.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_qst_market_decree_lectern.jpg",
+      "materialKeys": [
+        "ashlar",
+        "timber",
+        "iron",
+        "fabric",
+        "glaze",
+        "endgrain"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_qst_wax_seal_message_board",
+      "name": "软木蜡封驿站信板",
+      "nameEn": "Cork & Wax-Seal Courier Board",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_qst_wax_seal_message_board.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_qst_wax_seal_message_board.jpg",
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "fabric",
+        "brass",
+        "glaze"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_qst_covered_crossroads_kiosk",
+      "name": "四柱十字路口布告亭",
+      "nameEn": "Four-Post Crossroads Notice Kiosk",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_qst_covered_crossroads_kiosk.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_qst_covered_crossroads_kiosk.jpg",
+      "materialKeys": [
+        "ashlar",
+        "stone",
+        "timber",
+        "tile",
+        "fabric",
+        "iron",
+        "brass",
+        "glaze"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_qst_harbor_manifest_board",
+      "name": "柏木码头船期布告板",
+      "nameEn": "Tarred-Oak Dock Manifest Board",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_qst_harbor_manifest_board.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_qst_harbor_manifest_board.jpg",
+      "materialKeys": [
+        "timber",
+        "glaze",
+        "iron",
+        "thatch",
+        "brass",
+        "fabric"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_qst_chalk_tally_slate_small",
+      "name": "麻绳挂式记账石板",
+      "nameEn": "Hanging Rope-Loop Tally Slate",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_qst_chalk_tally_slate_small.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_qst_chalk_tally_slate_small.jpg",
+      "materialKeys": [
+        "timber",
+        "stone",
+        "thatch",
+        "plaster",
+        "brass"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_qst_wooden_suggestion_box",
+      "name": "加锁村民诉愿投递箱",
+      "nameEn": "Padlocked Village Petition Drop-Box",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_qst_wooden_suggestion_box.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_qst_wooden_suggestion_box.jpg",
+      "materialKeys": [
+        "timber",
+        "stone",
+        "iron",
+        "brass",
+        "fabric",
+        "glaze"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    },
+    {
+      "id": "com_qst_lantern_capped_mile_board",
+      "name": "顶灯村庄路单牌柱",
+      "nameEn": "Lantern-Topped Village Waybill Post",
+      "category": "prop",
+      "voxelSizeMeters": 0.0625,
+      "modulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards/com_qst_lantern_capped_mile_board.js",
+      "barrelModulePath": "src/content/packs/props/common_12_repair_kits_and_notice_boards.js",
+      "contactSheet": "evidence/com_qst_lantern_capped_mile_board.jpg",
+      "materialKeys": [
+        "stone",
+        "timber",
+        "fabric",
+        "iron",
+        "glass",
+        "brass",
+        "glaze"
+      ],
+      "dryShell": false,
+      "dryShellOnly": false,
+      "defaultRecipe": null,
+      "fluidContainers": []
+    }
+  ]
+}

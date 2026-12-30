@@ -1,0 +1,1561 @@
+{
+  "schemaVersion": 1,
+  "waveId": "INT-D03",
+  "queueId": "INTERIOR_ASSETS_AND_MATERIALS_QUEUE_V2_WP_INT_2",
+  "title": "Cultural Chandeliers, Wall Sconces, Lanterns, Hearth Accessories & Cozy Seating / Accent Furniture",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "targetModule": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+  "targetDir": "src/content/packs/furnishings/int_d03_lighting_hearth_seating",
+  "trackedFilesModified": 0,
+  "zeroMatteVoxel": true,
+  "zeroThreeImports": true,
+  "zeroOpenAirBakedFlames": true,
+  "itemCount": 34,
+  "exactIdsVerified": true,
+  "compositeSheets": [
+    "evidence/sheet1_int_d03.jpg",
+    "evidence/sheet2_int_d03.jpg",
+    "evidence/sheet3_int_d03.jpg",
+    "evidence/sheet4_int_d03.jpg"
+  ],
+  "items": [
+    {
+      "id": "int_d03_iron_wheel_tavern_chandelier",
+      "name": "酒馆锻铁车轮蜡烛吊灯",
+      "nameEn": "Forged-Iron Wheel Tavern Chandelier",
+      "displayNameZh": "酒馆锻铁车轮蜡烛吊灯",
+      "displayNameEn": "Forged-Iron Wheel Tavern Chandelier",
+      "category": "furnishing",
+      "worldRole": "lighting",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_iron_wheel_tavern_chandelier.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_iron_wheel_tavern_chandelier.jpg",
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "tavern",
+          "guild_hall",
+          "dining_room"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "lighting",
+        "interior",
+        "chandelier",
+        "kingdom_morningstar",
+        "universal",
+        "ceiling"
+      ]
+    },
+    {
+      "id": "int_d03_copperanvil_foundry_cage_chandelier",
+      "name": "铜砧锻造铁笼齿轮吊灯",
+      "nameEn": "Copperanvil Foundry Cage Chandelier",
+      "displayNameZh": "铜砧锻造铁笼齿轮吊灯",
+      "displayNameEn": "Copperanvil Foundry Cage Chandelier",
+      "category": "furnishing",
+      "worldRole": "lighting",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_copperanvil_foundry_cage_chandelier.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_copperanvil_foundry_cage_chandelier.jpg",
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "smithy",
+          "guild_hall",
+          "workshop"
+        ],
+        "cultures": [
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "lighting",
+        "interior",
+        "chandelier",
+        "commonwealth_copperanvil",
+        "ceiling"
+      ]
+    },
+    {
+      "id": "int_d03_noble_brass_crystal_chandelier",
+      "name": "贵族黄铜水晶多臂吊灯",
+      "nameEn": "Noble Brass Crystal Grand Chandelier",
+      "displayNameZh": "贵族黄铜水晶多臂吊灯",
+      "displayNameEn": "Noble Brass Crystal Grand Chandelier",
+      "category": "furnishing",
+      "worldRole": "lighting",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_noble_brass_crystal_chandelier.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_noble_brass_crystal_chandelier.jpg",
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "manor_hall",
+          "parlor",
+          "ballroom"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "lighting",
+        "interior",
+        "chandelier",
+        "kingdom_morningstar",
+        "ceiling"
+      ]
+    },
+    {
+      "id": "int_d03_emerald_vine_moonlight_chandelier",
+      "name": "翡翠藤蔓月光晶石吊灯",
+      "nameEn": "Emerald Vine Moonlight Chandelier",
+      "displayNameZh": "翡翠藤蔓月光晶石吊灯",
+      "displayNameEn": "Emerald Vine Moonlight Chandelier",
+      "category": "furnishing",
+      "worldRole": "lighting",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_emerald_vine_moonlight_chandelier.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_emerald_vine_moonlight_chandelier.jpg",
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "sanctuary",
+          "parlor",
+          "library"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "lighting",
+        "interior",
+        "chandelier",
+        "concord_emerald_bough",
+        "ceiling"
+      ]
+    },
+    {
+      "id": "int_d03_ironthorn_antler_ring_chandelier",
+      "name": "铁棘鹿角环烛吊灯",
+      "nameEn": "Ironthorn Antler Ring Chandelier",
+      "displayNameZh": "铁棘鹿角环烛吊灯",
+      "displayNameEn": "Ironthorn Antler Ring Chandelier",
+      "category": "furnishing",
+      "worldRole": "lighting",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_ironthorn_antler_ring_chandelier.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_ironthorn_antler_ring_chandelier.jpg",
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "lodge",
+          "tavern",
+          "manor_hall"
+        ],
+        "cultures": [
+          "frosthold"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "lighting",
+        "interior",
+        "chandelier",
+        "marches_ironthorn",
+        "ceiling"
+      ]
+    },
+    {
+      "id": "int_d03_greyharbor_ship_lantern_chandelier",
+      "name": "灰港船灯铜环吊灯",
+      "nameEn": "Greyharbor Ship-Lantern Brass Chandelier",
+      "displayNameZh": "灰港船灯铜环吊灯",
+      "displayNameEn": "Greyharbor Ship-Lantern Brass Chandelier",
+      "category": "furnishing",
+      "worldRole": "lighting",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_greyharbor_ship_lantern_chandelier.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_greyharbor_ship_lantern_chandelier.jpg",
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "harbor_inn",
+          "captain_cabin",
+          "tavern"
+        ],
+        "cultures": [
+          "freeport"
+        ],
+        "wealthTiers": [
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "lighting",
+        "interior",
+        "chandelier",
+        "kingdom_greyharbor_south",
+        "ceiling"
+      ]
+    },
+    {
+      "id": "int_d03_wrought_iron_double_wall_sconce",
+      "name": "锻铁双烛壁灯",
+      "nameEn": "Wrought-Iron Double Candle Wall Sconce",
+      "displayNameZh": "锻铁双烛壁灯",
+      "displayNameEn": "Wrought-Iron Double Candle Wall Sconce",
+      "category": "furnishing",
+      "worldRole": "lighting",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_wrought_iron_double_wall_sconce.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_wrought_iron_double_wall_sconce.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.14,
+        "roomTypes": [
+          "tavern",
+          "corridor",
+          "cellar"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "lighting",
+        "interior",
+        "wall_sconce",
+        "universal",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d03_brass_mirror_back_wall_sconce",
+      "name": "黄铜反光镜面壁灯",
+      "nameEn": "Brass Reflector Wall Sconce",
+      "displayNameZh": "黄铜反光镜面壁灯",
+      "displayNameEn": "Brass Reflector Wall Sconce",
+      "category": "furnishing",
+      "worldRole": "lighting",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_brass_mirror_back_wall_sconce.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_brass_mirror_back_wall_sconce.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.14,
+        "roomTypes": [
+          "parlor",
+          "manor_hall",
+          "study"
+        ],
+        "cultures": [
+          "morningstar",
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "lighting",
+        "interior",
+        "wall_sconce",
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d03_emerald_leaf_glass_sconce",
+      "name": "翡翠叶纹彩玻壁灯",
+      "nameEn": "Emerald Leaf Stained-Glass Wall Sconce",
+      "displayNameZh": "翡翠叶纹彩玻壁灯",
+      "displayNameEn": "Emerald Leaf Stained-Glass Wall Sconce",
+      "category": "furnishing",
+      "worldRole": "lighting",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_emerald_leaf_glass_sconce.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_emerald_leaf_glass_sconce.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.14,
+        "roomTypes": [
+          "sanctuary",
+          "parlor",
+          "corridor"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "lighting",
+        "interior",
+        "wall_sconce",
+        "concord_emerald_bough",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d03_caged_oil_wall_lantern",
+      "name": "铁笼防风油灯壁挂灯",
+      "nameEn": "Caged Storm Oil Wall Lantern",
+      "displayNameZh": "铁笼防风油灯壁挂灯",
+      "displayNameEn": "Caged Storm Oil Wall Lantern",
+      "category": "furnishing",
+      "worldRole": "lighting",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_caged_oil_wall_lantern.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_caged_oil_wall_lantern.jpg",
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.16,
+        "roomTypes": [
+          "harbor_inn",
+          "smithy",
+          "corridor"
+        ],
+        "cultures": [
+          "freeport",
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "lighting",
+        "interior",
+        "wall_sconce",
+        "kingdom_greyharbor_south",
+        "universal",
+        "wall"
+      ]
+    },
+    {
+      "id": "int_d03_brass_three_arm_candelabra",
+      "name": "黄铜三臂桌台烛台",
+      "nameEn": "Brass Three-Arm Tabletop Candelabra",
+      "displayNameZh": "黄铜三臂桌台烛台",
+      "displayNameEn": "Brass Three-Arm Tabletop Candelabra",
+      "category": "furnishing",
+      "worldRole": "lighting",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_brass_three_arm_candelabra.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_brass_three_arm_candelabra.jpg",
+      "interiorPlacement": {
+        "mountType": "tabletop_clutter",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "parlor",
+          "dining_room",
+          "study"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "tabletop",
+          "countertop"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "lighting",
+        "interior",
+        "table_lamp",
+        "kingdom_morningstar",
+        "universal",
+        "table"
+      ]
+    },
+    {
+      "id": "int_d03_tallow_dripping_bottle_candle",
+      "name": "酒瓶滴蜡农舍台烛",
+      "nameEn": "Dripping Bottle Tallow Table Candle",
+      "displayNameZh": "酒瓶滴蜡农舍台烛",
+      "displayNameEn": "Dripping Bottle Tallow Table Candle",
+      "category": "furnishing",
+      "worldRole": "lighting",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_tallow_dripping_bottle_candle.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_tallow_dripping_bottle_candle.jpg",
+      "interiorPlacement": {
+        "mountType": "tabletop_clutter",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "tavern",
+          "cottage",
+          "inn_room"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "tabletop",
+          "countertop"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "lighting",
+        "interior",
+        "table_lamp",
+        "universal",
+        "table"
+      ]
+    },
+    {
+      "id": "int_d03_scholar_green_glass_desk_lamp",
+      "name": "学者绿玻黄铜油台灯",
+      "nameEn": "Scholar Green-Glass Brass Desk Lamp",
+      "displayNameZh": "学者绿玻黄铜油台灯",
+      "displayNameEn": "Scholar Green-Glass Brass Desk Lamp",
+      "category": "furnishing",
+      "worldRole": "lighting",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_scholar_green_glass_desk_lamp.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_scholar_green_glass_desk_lamp.jpg",
+      "interiorPlacement": {
+        "mountType": "tabletop_clutter",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "study",
+          "library",
+          "apothecary"
+        ],
+        "cultures": [
+          "ironvein",
+          "morningstar"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "tabletop",
+          "countertop"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "lighting",
+        "interior",
+        "table_lamp",
+        "commonwealth_copperanvil",
+        "kingdom_morningstar",
+        "table"
+      ]
+    },
+    {
+      "id": "int_d03_hearth_iron_tool_stand_set",
+      "name": "壁炉锻铁火钳拨火棍架",
+      "nameEn": "Hearth Forged-Iron Tool Stand Set",
+      "displayNameZh": "壁炉锻铁火钳拨火棍架",
+      "displayNameEn": "Hearth Forged-Iron Tool Stand Set",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_hearth_iron_tool_stand_set.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_hearth_iron_tool_stand_set.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.1,
+        "roomTypes": [
+          "tavern",
+          "cottage",
+          "parlor",
+          "manor_hall"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_hearth_apron",
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "hearth_accessory",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_hearth_split_firewood_basket",
+      "name": "壁炉劈柴藤编木柴筐",
+      "nameEn": "Hearth Wicker Split Firewood Basket",
+      "displayNameZh": "壁炉劈柴藤编木柴筐",
+      "displayNameEn": "Hearth Wicker Split Firewood Basket",
+      "category": "furnishing",
+      "worldRole": "storage",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_hearth_split_firewood_basket.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_hearth_split_firewood_basket.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.1,
+        "roomTypes": [
+          "tavern",
+          "cottage",
+          "lodge"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_hearth_apron",
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "storage",
+        "interior",
+        "hearth_accessory",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_hearth_leather_brass_bellows",
+      "name": "壁炉牛皮黄铜手风箱",
+      "nameEn": "Hearth Leather and Brass Bellows",
+      "displayNameZh": "壁炉牛皮黄铜手风箱",
+      "displayNameEn": "Hearth Leather and Brass Bellows",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_hearth_leather_brass_bellows.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_hearth_leather_brass_bellows.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.08,
+        "roomTypes": [
+          "tavern",
+          "cottage",
+          "smithy"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_hearth_apron",
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "hearth_accessory",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_hearth_filigree_spark_screen",
+      "name": "壁炉镂空铁艺防火屏",
+      "nameEn": "Hearth Filigree Iron Spark Screen",
+      "displayNameZh": "壁炉镂空铁艺防火屏",
+      "displayNameEn": "Hearth Filigree Iron Spark Screen",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_hearth_filigree_spark_screen.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_hearth_filigree_spark_screen.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.12,
+        "roomTypes": [
+          "parlor",
+          "manor_hall",
+          "study"
+        ],
+        "cultures": [
+          "morningstar",
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_hearth_apron",
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "hearth_accessory",
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_cast_iron_hearth_kettle_crane",
+      "name": "壁炉悬臂铸铁烧水壶",
+      "nameEn": "Cast-Iron Hearth Kettle and Crane",
+      "displayNameZh": "壁炉悬臂铸铁烧水壶",
+      "displayNameEn": "Cast-Iron Hearth Kettle and Crane",
+      "category": "furnishing",
+      "worldRole": "workstation",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_cast_iron_hearth_kettle_crane.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_cast_iron_hearth_kettle_crane.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.05,
+        "roomTypes": [
+          "cottage",
+          "kitchen",
+          "tavern"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_hearth_apron",
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "workstation",
+        "interior",
+        "hearth_accessory",
+        "universal",
+        "floor"
+      ],
+      "defaultRecipe": "hearth_boiling_water",
+      "fluidContainers": [
+        {
+          "id": "kettle_cavity",
+          "shape": "cylinder",
+          "closedShell": true,
+          "capacity_ml": 2400,
+          "initialMass": 0,
+          "initialVolumeLiters": 0
+        }
+      ]
+    },
+    {
+      "id": "int_d03_tavern_turned_oak_bar_stool",
+      "name": "酒馆车木高脚吧台凳",
+      "nameEn": "Tavern Turned-Oak Bar Stool",
+      "displayNameZh": "酒馆车木高脚吧台凳",
+      "displayNameEn": "Tavern Turned-Oak Bar Stool",
+      "category": "furnishing",
+      "worldRole": "seat",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_tavern_turned_oak_bar_stool.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_tavern_turned_oak_bar_stool.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.15,
+        "roomTypes": [
+          "tavern",
+          "harbor_inn"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "seat",
+        "interior",
+        "seating_furniture",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_cottage_three_leg_milking_stool",
+      "name": "农舍三足矮木凳",
+      "nameEn": "Cottage Three-Leg Wooden Stool",
+      "displayNameZh": "农舍三足矮木凳",
+      "displayNameEn": "Cottage Three-Leg Wooden Stool",
+      "category": "furnishing",
+      "worldRole": "seat",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_cottage_three_leg_milking_stool.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_cottage_three_leg_milking_stool.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.15,
+        "roomTypes": [
+          "cottage",
+          "kitchen",
+          "workshop"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "seat",
+        "interior",
+        "seating_furniture",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_noble_velvet_wingback_armchair",
+      "name": "贵族天鹅绒高背扶手椅",
+      "nameEn": "Noble Velvet Wingback Armchair",
+      "displayNameZh": "贵族天鹅绒高背扶手椅",
+      "displayNameEn": "Noble Velvet Wingback Armchair",
+      "category": "furnishing",
+      "worldRole": "seat",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_noble_velvet_wingback_armchair.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_noble_velvet_wingback_armchair.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.2,
+        "roomTypes": [
+          "parlor",
+          "study",
+          "manor_hall"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "seat",
+        "interior",
+        "seating_furniture",
+        "kingdom_morningstar",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_leather_tufted_club_armchair",
+      "name": "铆钉旧革扶手安乐椅",
+      "nameEn": "Tufted Worn-Leather Club Armchair",
+      "displayNameZh": "铆钉旧革扶手安乐椅",
+      "displayNameEn": "Tufted Worn-Leather Club Armchair",
+      "category": "furnishing",
+      "worldRole": "seat",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_leather_tufted_club_armchair.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_leather_tufted_club_armchair.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.2,
+        "roomTypes": [
+          "study",
+          "guild_hall",
+          "lodge"
+        ],
+        "cultures": [
+          "ironvein",
+          "frosthold"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "seat",
+        "interior",
+        "seating_furniture",
+        "commonwealth_copperanvil",
+        "marches_ironthorn",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_emerald_carved_reading_chair",
+      "name": "翡翠雕藤软垫阅读椅",
+      "nameEn": "Emerald Carved-Vine Reading Chair",
+      "displayNameZh": "翡翠雕藤软垫阅读椅",
+      "displayNameEn": "Emerald Carved-Vine Reading Chair",
+      "category": "furnishing",
+      "worldRole": "seat",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_emerald_carved_reading_chair.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_emerald_carved_reading_chair.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.2,
+        "roomTypes": [
+          "library",
+          "sanctuary",
+          "parlor"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "seat",
+        "interior",
+        "seating_furniture",
+        "concord_emerald_bough",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_cottage_oak_rocking_chair",
+      "name": "村舍橡木摇椅",
+      "nameEn": "Cottage Oak Rocking Chair",
+      "displayNameZh": "村舍橡木摇椅",
+      "displayNameEn": "Cottage Oak Rocking Chair",
+      "category": "furnishing",
+      "worldRole": "seat",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_cottage_oak_rocking_chair.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_cottage_oak_rocking_chair.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.25,
+        "roomTypes": [
+          "cottage",
+          "inn_room",
+          "lodge"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "seat",
+        "interior",
+        "seating_furniture",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_velvet_button_tufted_ottoman",
+      "name": "丝绒拉扣脚凳圆墩",
+      "nameEn": "Velvet Button-Tufted Footstool Ottoman",
+      "displayNameZh": "丝绒拉扣脚凳圆墩",
+      "displayNameEn": "Velvet Button-Tufted Footstool Ottoman",
+      "category": "furnishing",
+      "worldRole": "seat",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_velvet_button_tufted_ottoman.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_velvet_button_tufted_ottoman.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.15,
+        "roomTypes": [
+          "parlor",
+          "bedroom",
+          "manor_hall"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "seat",
+        "interior",
+        "seating_furniture",
+        "kingdom_morningstar",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_embroidered_folding_room_screen",
+      "name": "刺绣三折木框屏风",
+      "nameEn": "Embroidered Three-Panel Folding Screen",
+      "displayNameZh": "刺绣三折木框屏风",
+      "displayNameEn": "Embroidered Three-Panel Folding Screen",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_embroidered_folding_room_screen.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_embroidered_folding_room_screen.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.15,
+        "roomTypes": [
+          "bedroom",
+          "parlor",
+          "inn_room"
+        ],
+        "cultures": [
+          "morningstar",
+          "verdant"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "seating_furniture",
+        "kingdom_morningstar",
+        "concord_emerald_bough",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_lattice_timber_parlor_divider",
+      "name": "木格栅客厅隔断屏风",
+      "nameEn": "Lattice Timber Parlor Room Divider",
+      "displayNameZh": "木格栅客厅隔断屏风",
+      "displayNameEn": "Lattice Timber Parlor Room Divider",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_lattice_timber_parlor_divider.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_lattice_timber_parlor_divider.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.15,
+        "roomTypes": [
+          "tavern",
+          "parlor",
+          "shop"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "seating_furniture",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_corner_coat_cloak_stand_rack",
+      "name": "墙角挂衣披风立架",
+      "nameEn": "Corner Wooden Coat and Cloak Stand",
+      "displayNameZh": "墙角挂衣披风立架",
+      "displayNameEn": "Corner Wooden Coat and Cloak Stand",
+      "category": "furnishing",
+      "worldRole": "storage",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_corner_coat_cloak_stand_rack.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_corner_coat_cloak_stand_rack.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.15,
+        "roomTypes": [
+          "inn_hall",
+          "cottage",
+          "parlor",
+          "tavern"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "storage",
+        "interior",
+        "seating_furniture",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_gilt_standing_cheval_mirror",
+      "name": "镀金立式穿衣镜",
+      "nameEn": "Gilt Standing Cheval Hall Mirror",
+      "displayNameZh": "镀金立式穿衣镜",
+      "displayNameEn": "Gilt Standing Cheval Hall Mirror",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_gilt_standing_cheval_mirror.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_gilt_standing_cheval_mirror.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.15,
+        "roomTypes": [
+          "bedroom",
+          "parlor",
+          "shop"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "seating_furniture",
+        "kingdom_morningstar",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_oak_hall_mirror_console_table",
+      "name": "橡木玄关镜面边桌",
+      "nameEn": "Oak Hall Mirror and Console Table",
+      "displayNameZh": "橡木玄关镜面边桌",
+      "displayNameEn": "Oak Hall Mirror and Console Table",
+      "category": "furnishing",
+      "worldRole": "table",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_oak_hall_mirror_console_table.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_oak_hall_mirror_console_table.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.05,
+        "roomTypes": [
+          "inn_hall",
+          "manor_hall",
+          "parlor"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "table",
+        "interior",
+        "seating_furniture",
+        "kingdom_morningstar",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_round_clawfoot_side_end_table",
+      "name": "圆面兽足客厅边几",
+      "nameEn": "Round Clawfoot Side End-Table",
+      "displayNameZh": "圆面兽足客厅边几",
+      "displayNameEn": "Round Clawfoot Side End-Table",
+      "category": "furnishing",
+      "worldRole": "table",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_round_clawfoot_side_end_table.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_round_clawfoot_side_end_table.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.1,
+        "roomTypes": [
+          "parlor",
+          "study",
+          "bedroom"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "table",
+        "interior",
+        "seating_furniture",
+        "kingdom_morningstar",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_rustic_plank_bedside_nightstand",
+      "name": "乡间松木床头小柜",
+      "nameEn": "Rustic Pine Bedside Nightstand",
+      "displayNameZh": "乡间松木床头小柜",
+      "displayNameEn": "Rustic Pine Bedside Nightstand",
+      "category": "furnishing",
+      "worldRole": "storage",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_rustic_plank_bedside_nightstand.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_rustic_plank_bedside_nightstand.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.05,
+        "roomTypes": [
+          "bedroom",
+          "inn_room",
+          "cottage"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "storage",
+        "interior",
+        "seating_furniture",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_upholstered_hall_entry_bench",
+      "name": "玄关软垫储物长凳",
+      "nameEn": "Upholstered Entryway Storage Bench",
+      "displayNameZh": "玄关软垫储物长凳",
+      "displayNameEn": "Upholstered Entryway Storage Bench",
+      "category": "furnishing",
+      "worldRole": "seat",
+      "voxelPitchM": 0.0625,
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_upholstered_hall_entry_bench.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_upholstered_hall_entry_bench.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.05,
+        "roomTypes": [
+          "inn_hall",
+          "cottage",
+          "parlor"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "seat",
+        "interior",
+        "seating_furniture",
+        "universal",
+        "floor"
+      ]
+    },
+    {
+      "id": "int_d03_brass_umbrella_cane_stand",
+      "name": "黄铜伞筒手杖立桶",
+      "nameEn": "Brass Umbrella and Walking-Cane Stand",
+      "displayNameZh": "黄铜伞筒手杖立桶",
+      "displayNameEn": "Brass Umbrella and Walking-Cane Stand",
+      "category": "furnishing",
+      "worldRole": "storage",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "dryShell": true,
+      "dryShellOnly": true,
+      "modulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating/int_d03_brass_umbrella_cane_stand.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d03_lighting_hearth_seating.js",
+      "contactSheet": "evidence/int_d03_brass_umbrella_cane_stand.jpg",
+      "interiorPlacement": {
+        "mountType": "floor_flat",
+        "wallClearanceM": 0.1,
+        "roomTypes": [
+          "inn_hall",
+          "parlor",
+          "manor_hall"
+        ],
+        "cultures": [
+          "morningstar",
+          "freeport"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "floor_center"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "storage",
+        "interior",
+        "seating_furniture",
+        "kingdom_morningstar",
+        "kingdom_greyharbor_south",
+        "floor"
+      ]
+    }
+  ]
+}

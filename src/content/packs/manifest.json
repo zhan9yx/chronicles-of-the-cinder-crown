@@ -6523,6 +6523,178 @@
         "neutral_clockwork_relic_expedition"
       ],
       "enabled": true
+    },
+    {
+      "packId": "pack_props_common_empty_potion_bottles",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props/common_empty_potion_bottles/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_props_common_repair_kits_and_notice_boards",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props/common_repair_kits_and_notice_boards/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase",
+        "IsekaiRelicAndGuildArtifactBase",
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_furnishings_common_tavern_beds_carts_livestock",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./furnishings/common_tavern_beds_carts_livestock/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase",
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_props_common_traveler_packs_and_cloaks",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props/common_traveler_packs_and_cloaks/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase",
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_furnishings_int_d01_rugs_curtains_tapestries",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./furnishings/int_d01_rugs_curtains_tapestries/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_furnishings_int_d02_wall_art_shelves_hanging",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./furnishings/int_d02_wall_art_shelves_hanging/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_furnishings_int_d03_lighting_hearth_seating",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./furnishings/int_d03_lighting_hearth_seating/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_furnishings_int_d04_room_customizer_arch_parts",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./furnishings/int_d04_room_customizer_arch_parts/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
     }
   ]
 }

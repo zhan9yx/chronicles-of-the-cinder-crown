@@ -1,0 +1,777 @@
+{
+  "schemaVersion": 1,
+  "waveId": "V7-PRESET-04",
+  "queueId": "V7_NPC_PRESETS_AND_AGE_COHORTS_QUEUE_V1",
+  "title": "Elder Cohort Garments, Headwear & Accessories (24)",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "targetModule": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+  "targetDir": "src/content/packs/wardrobe/v7_elder_garments",
+  "trackedFilesModified": 0,
+  "zeroMatteVoxel": true,
+  "zeroThreeImports": true,
+  "rule10CohortsEnforced": true,
+  "strictCohortLock": [
+    "middle_aged",
+    "elder"
+  ],
+  "rule11PureHumanAllowedRacesClamp": [
+    "human"
+  ],
+  "itemCount": 24,
+  "exactIdsVerified": true,
+  "items": [
+    {
+      "id": "grm_univ_elder_quilted_wool_shawl",
+      "name": "长者夹棉羊毛披肩",
+      "nameEn": "Elder Quilted Wool Shawl",
+      "category": "garment",
+      "slot": "outer",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "drapedShoulders": true,
+        "broochClasp": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_quilted_wool_shawl.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_quilted_wool_shawl.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_fringed_hearth_shawl",
+      "name": "长者流苏暖绒披肩",
+      "nameEn": "Elder Fringed Hearth Shawl",
+      "category": "garment",
+      "slot": "outer",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "drapedShoulders": true,
+        "wovenBorder": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_fringed_hearth_shawl.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_fringed_hearth_shawl.jpg",
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_long_scholar_coat",
+      "name": "长者垂膝学者大衣",
+      "nameEn": "Elder Long Scholar Coat",
+      "category": "garment",
+      "slot": "outer",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "kneeLength": true,
+        "lapelCollar": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_long_scholar_coat.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_long_scholar_coat.jpg",
+      "materialKeys": [
+        "fabric",
+        "brass",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_artisan_wool_coat",
+      "name": "长者厚呢匠人长外套",
+      "nameEn": "Elder Craftsman Heavy Wool Coat",
+      "category": "garment",
+      "slot": "outer",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "kneeLength": true,
+        "deepPockets": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_artisan_wool_coat.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_artisan_wool_coat.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_layered_linen_robe",
+      "name": "长者叠领亚麻长袍",
+      "nameEn": "Elder Layered Linen Robe",
+      "category": "garment",
+      "slot": "outfit",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "ankleLength": true,
+        "wideSleeves": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_layered_linen_robe.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_layered_linen_robe.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_embroidered_house_robe",
+      "name": "长者暖绣居家袍",
+      "nameEn": "Elder Embroidered House Robe",
+      "category": "garment",
+      "slot": "outfit",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "ankleLength": true,
+        "softSash": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_embroidered_house_robe.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_embroidered_house_robe.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_buttoned_cardigan",
+      "name": "长者排扣针织开衫",
+      "nameEn": "Elder Buttoned Wool Cardigan",
+      "category": "garment",
+      "slot": "outer",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "hipLength": true,
+        "woodButtons": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_buttoned_cardigan.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_buttoned_cardigan.jpg",
+      "materialKeys": [
+        "fabric",
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_pleated_wool_waistcoat",
+      "name": "长者暖呢长马甲",
+      "nameEn": "Elder Tailored Wool Waistcoat",
+      "category": "garment",
+      "slot": "outer",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "pocketWatchChain": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_pleated_wool_waistcoat.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_pleated_wool_waistcoat.jpg",
+      "materialKeys": [
+        "fabric",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_matron_apron_dress",
+      "name": "祖母素纹围裙长裙",
+      "nameEn": "Elder Matron Apron Gown",
+      "category": "garment",
+      "slot": "outfit",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "ankleLength": true,
+        "broadWaistTie": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_matron_apron_dress.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_matron_apron_dress.jpg",
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_sage_travel_cloak",
+      "name": "贤者厚织长斗篷",
+      "nameEn": "Elder Sage Heavy Cloak",
+      "category": "garment",
+      "slot": "cloak",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "fullLength": true,
+        "wideHood": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_sage_travel_cloak.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_sage_travel_cloak.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_high_neck_tunic",
+      "name": "长者护颈棉麻衫",
+      "nameEn": "Elder High-Neck Linen Tunic",
+      "category": "garment",
+      "slot": "torso",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "softCollar": true,
+        "relaxedCut": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_high_neck_tunic.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_high_neck_tunic.jpg",
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_loose_flannel_trousers",
+      "name": "长者宽松暖绒长裤",
+      "nameEn": "Elder Relaxed Flannel Trousers",
+      "category": "garment",
+      "slot": "legs",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "relaxedCut": true,
+        "reinforcedKnee": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_loose_flannel_trousers.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_loose_flannel_trousers.jpg",
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_knitted_watch_cap",
+      "name": "长者厚织保暖绒帽",
+      "nameEn": "Elder Thick Knit Cap",
+      "category": "garment",
+      "slot": "headwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "cuffedRim": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_knitted_watch_cap.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_knitted_watch_cap.jpg",
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_folded_linen_kerchief",
+      "name": "长者素雅头巾",
+      "nameEn": "Elder Folded Linen Kerchief",
+      "category": "garment",
+      "slot": "headwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "tiedNape": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_folded_linen_kerchief.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_folded_linen_kerchief.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_felt_scholar_beret",
+      "name": "长者呢毡学者贝雷帽",
+      "nameEn": "Elder Felt Scholar Cap",
+      "category": "garment",
+      "slot": "headwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "softCrown": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_felt_scholar_beret.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_felt_scholar_beret.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_quilted_winter_hood",
+      "name": "长者棉衬防风头兜",
+      "nameEn": "Elder Quilted Winter Hood",
+      "category": "garment",
+      "slot": "headwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "neckWrap": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_quilted_winter_hood.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_quilted_winter_hood.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_knit_wrist_warmers",
+      "name": "长者露指保暖护腕",
+      "nameEn": "Elder Knit Wrist Warmers",
+      "category": "garment",
+      "slot": "accessory",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "fingerless": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_knit_wrist_warmers.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_knit_wrist_warmers.jpg",
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_woven_lap_scarf",
+      "name": "长者加厚长围巾",
+      "nameEn": "Elder Thick Woven Scarf",
+      "category": "garment",
+      "slot": "accessory",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "fringedEnds": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_woven_lap_scarf.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_woven_lap_scarf.jpg",
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_wide_support_shoes",
+      "name": "长者稳底宽楦皮鞋",
+      "nameEn": "Elder Wide-Sole Walking Shoes",
+      "category": "garment",
+      "slot": "footwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "wideSole": true,
+        "caneWalkingReady": true,
+        "bilateralSymmetric": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_wide_support_shoes.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_wide_support_shoes.jpg",
+      "materialKeys": [
+        "fur",
+        "fabric",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_fur_lined_slippers",
+      "name": "长者绒衬保暖便鞋",
+      "nameEn": "Elder Fur-Lined Indoor Shoes",
+      "category": "garment",
+      "slot": "footwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "cushionedSole": true,
+        "bilateralSymmetric": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_fur_lined_slippers.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_fur_lined_slippers.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_elder_soft_ankle_boots",
+      "name": "长者低跟护踝软靴",
+      "nameEn": "Elder Low-Heel Support Boots",
+      "category": "garment",
+      "slot": "footwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "ankleSupport": true,
+        "caneWalkingReady": true,
+        "bilateralSymmetric": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/grm_univ_elder_soft_ankle_boots.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/grm_univ_elder_soft_ankle_boots.jpg",
+      "materialKeys": [
+        "fur",
+        "fabric",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "prop_univ_elder_round_spectacles",
+      "name": "长者圆框黄铜眼镜",
+      "nameEn": "Elder Round Brass Spectacles",
+      "category": "prop",
+      "slot": "accessory",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "headFaceSocket": true,
+        "hideWithHelmet": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/prop_univ_elder_round_spectacles.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/prop_univ_elder_round_spectacles.jpg",
+      "materialKeys": [
+        "brass",
+        "glass"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "prop_univ_elder_halfmoon_readers",
+      "name": "长者半框老花镜",
+      "nameEn": "Elder Half-Moon Reading Glasses",
+      "category": "prop",
+      "slot": "accessory",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "noseBridgeRest": true,
+        "hideWithHelmet": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/prop_univ_elder_halfmoon_readers.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/prop_univ_elder_halfmoon_readers.jpg",
+      "materialKeys": [
+        "brass",
+        "glass"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "prop_univ_elder_carved_walking_cane",
+      "name": "长者雕木曲柄手杖",
+      "nameEn": "Elder Carved Walking Cane",
+      "category": "prop",
+      "slot": "accessory",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "gripRightSocket": true,
+        "ferruleTip": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_elder_garments/prop_univ_elder_carved_walking_cane.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_04_elder_garments.js",
+      "contactSheet": "evidence/prop_univ_elder_carved_walking_cane.jpg",
+      "materialKeys": [
+        "timber",
+        "brass",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    }
+  ]
+}

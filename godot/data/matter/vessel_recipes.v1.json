@@ -774,6 +774,196 @@
       "heap_bump_m": 0,
       "macro_buoyant_capable": false,
       "garnishes": []
+    },
+    "apple_cider": {
+      "id": "apple_cider",
+      "domain": "beverages_and_food",
+      "matter_id": "spiced_tea",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.78,
+      "temp_override_c": 14,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "ash_antidote": {
+      "id": "ash_antidote",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "poison_brew",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.72,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "beeswax_balm": {
+      "id": "beeswax_balm",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "melted_tallow_wax",
+      "surface_layer": "oil_sheen",
+      "surface_layer_strength": 0.42,
+      "default_fill_ratio": 0.74,
+      "heap_bump_m": 0.008,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "bitter_root_remedy": {
+      "id": "bitter_root_remedy",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "spiced_tea",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.76,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "clear_alchemy_spirit": {
+      "id": "clear_alchemy_spirit",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "clear_water",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.78,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "distilled_spring_water": {
+      "id": "distilled_spring_water",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "mineral_hot_spring",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.8,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "eye_wash_infusion": {
+      "id": "eye_wash_infusion",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "clear_water",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.74,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "hearth_boiling_water": {
+      "id": "hearth_boiling_water",
+      "domain": "cooking_and_forge",
+      "matter_id": "clear_water",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.76,
+      "temp_override_c": 96,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "herbal_stamina_brew": {
+      "id": "herbal_stamina_brew",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "honey",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.76,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "hide_wood_glue": {
+      "id": "hide_wood_glue",
+      "domain": "cooking_and_forge",
+      "matter_id": "honey",
+      "surface_layer": "oil_sheen",
+      "surface_layer_strength": 0.35,
+      "default_fill_ratio": 0.68,
+      "temp_override_c": 55,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "iron_tonic": {
+      "id": "iron_tonic",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "red_wine",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.74,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "lavender_tea": {
+      "id": "lavender_tea",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "mana_draught",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.76,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "oak_gall_ink": {
+      "id": "oak_gall_ink",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "squid_ink",
+      "surface_layer": "oil_sheen",
+      "surface_layer_strength": 0.25,
+      "default_fill_ratio": 0.72,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "red_healing_tonic": {
+      "id": "red_healing_tonic",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "healing_elixir",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.76,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "soothing_herb_salve": {
+      "id": "soothing_herb_salve",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "cooking_oil",
+      "surface_layer": "oil_sheen",
+      "surface_layer_strength": 0.45,
+      "default_fill_ratio": 0.72,
+      "heap_bump_m": 0.008,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "spiced_rum": {
+      "id": "spiced_rum",
+      "domain": "beverages_and_food",
+      "matter_id": "frothy_ale",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.78,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "vinegar_brine": {
+      "id": "vinegar_brine",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "brine",
+      "surface_layer": "none",
+      "surface_layer_strength": 0,
+      "default_fill_ratio": 0.76,
+      "heap_bump_m": 0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
     }
   }
 }

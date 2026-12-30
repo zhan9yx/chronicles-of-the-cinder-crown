@@ -1,0 +1,1833 @@
+{
+  "schemaVersion": 1,
+  "waveId": "INT-D02",
+  "queueId": "INTERIOR_ASSETS_AND_MATERIALS_QUEUE_V2_WP_INT_2",
+  "title": "Framed Wall Paintings, Maps, Heraldic Plaques, Tool Racks, Floating Shelves & Ceiling Hanging Decor",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "targetModule": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+  "targetDir": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging",
+  "trackedFilesModified": 0,
+  "zeroMatteVoxel": true,
+  "zeroThreeImports": true,
+  "itemCount": 36,
+  "exactIdsVerified": true,
+  "items": [
+    {
+      "id": "int_d02_oil_valley_landscape_frame",
+      "name": "金框山谷风景油画",
+      "nameEn": "Gilt-Framed Valley Landscape Oil Painting",
+      "displayNameZh": "金框山谷风景油画",
+      "displayNameEn": "Gilt-Framed Valley Landscape Oil Painting",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_oil_valley_landscape_frame.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_oil_valley_landscape_frame.jpg",
+      "materialKeys": [
+        "brass",
+        "timber",
+        "fabric"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.04,
+        "roomTypes": [
+          "parlor",
+          "manor_hall",
+          "inn_room"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "kingdom_morningstar",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_oil_harbor_sunset_frame",
+      "name": "海港落日镶框油画",
+      "nameEn": "Framed Harbor Sunset Oil Painting",
+      "displayNameZh": "海港落日镶框油画",
+      "displayNameEn": "Framed Harbor Sunset Oil Painting",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_oil_harbor_sunset_frame.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_oil_harbor_sunset_frame.jpg",
+      "materialKeys": [
+        "brass",
+        "timber",
+        "fabric"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.04,
+        "roomTypes": [
+          "harbor_inn",
+          "parlor",
+          "captain_cabin"
+        ],
+        "cultures": [
+          "freeport"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "kingdom_greyharbor_south",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_oil_still_life_fruit_frame",
+      "name": "餐室静物果篮油画",
+      "nameEn": "Dining Still-Life Fruit Oil Painting",
+      "displayNameZh": "餐室静物果篮油画",
+      "displayNameEn": "Dining Still-Life Fruit Oil Painting",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_oil_still_life_fruit_frame.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_oil_still_life_fruit_frame.jpg",
+      "materialKeys": [
+        "brass",
+        "timber",
+        "fabric"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.04,
+        "roomTypes": [
+          "tavern",
+          "dining_room",
+          "kitchen"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_oil_lord_founder_portrait",
+      "name": "领主先祖肖像油画",
+      "nameEn": "Lord Founder Portrait Painting",
+      "displayNameZh": "领主先祖肖像油画",
+      "displayNameEn": "Lord Founder Portrait Painting",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_oil_lord_founder_portrait.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_oil_lord_founder_portrait.jpg",
+      "materialKeys": [
+        "brass",
+        "timber",
+        "fabric"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.04,
+        "roomTypes": [
+          "manor_hall",
+          "study",
+          "library"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "kingdom_morningstar",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_oil_lady_noble_portrait",
+      "name": "贵族夫人肖像油画",
+      "nameEn": "Noble Lady Portrait Painting",
+      "displayNameZh": "贵族夫人肖像油画",
+      "displayNameEn": "Noble Lady Portrait Painting",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_oil_lady_noble_portrait.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_oil_lady_noble_portrait.jpg",
+      "materialKeys": [
+        "brass",
+        "silk",
+        "timber",
+        "fabric"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.04,
+        "roomTypes": [
+          "parlor",
+          "manor_hall",
+          "bedroom"
+        ],
+        "cultures": [
+          "morningstar"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "kingdom_morningstar",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_nautical_sea_chart_pinned",
+      "name": "钉墙航海海图卷轴",
+      "nameEn": "Pinned Nautical Sea Chart Board",
+      "displayNameZh": "钉墙航海海图卷轴",
+      "displayNameEn": "Pinned Nautical Sea Chart Board",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_nautical_sea_chart_pinned.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_nautical_sea_chart_pinned.jpg",
+      "materialKeys": [
+        "brass",
+        "iron",
+        "timber",
+        "fabric"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "harbor_inn",
+          "captain_cabin",
+          "study"
+        ],
+        "cultures": [
+          "freeport"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "kingdom_greyharbor_south",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_realm_campaign_map_framed",
+      "name": "装裱王国疆域舆图",
+      "nameEn": "Framed Realm Campaign Map",
+      "displayNameZh": "装裱王国疆域舆图",
+      "displayNameEn": "Framed Realm Campaign Map",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_realm_campaign_map_framed.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_realm_campaign_map_framed.jpg",
+      "materialKeys": [
+        "timber",
+        "fabric",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.04,
+        "roomTypes": [
+          "study",
+          "guild_hall",
+          "barracks"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "kingdom_morningstar",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_alchemy_botanical_chart_pair",
+      "name": "炼金草本双联挂图",
+      "nameEn": "Alchemy Botanical Wall Chart Pair",
+      "displayNameZh": "炼金草本双联挂图",
+      "displayNameEn": "Alchemy Botanical Wall Chart Pair",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_alchemy_botanical_chart_pair.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_alchemy_botanical_chart_pair.jpg",
+      "materialKeys": [
+        "timber",
+        "fabric",
+        "foliage",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "apothecary",
+          "study",
+          "library"
+        ],
+        "cultures": [
+          "verdant"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "concord_emerald_bough",
+        "neutral_mistfen_apothecary_coven",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_celestial_orrery_wall_diagram",
+      "name": "星象黄道铜框挂图",
+      "nameEn": "Celestial Orrery Brass-Framed Diagram",
+      "displayNameZh": "星象黄道铜框挂图",
+      "displayNameEn": "Celestial Orrery Brass-Framed Diagram",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_celestial_orrery_wall_diagram.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_celestial_orrery_wall_diagram.jpg",
+      "materialKeys": [
+        "brass",
+        "fabric",
+        "emissive_rune",
+        "timber"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.03,
+        "roomTypes": [
+          "study",
+          "library",
+          "sanctuary"
+        ],
+        "cultures": [
+          "morningstar",
+          "ironvein"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "neutral_astral_monastic_order",
+        "commonwealth_copperanvil",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_guild_crossed_swords_plaque",
+      "name": "公会交叉双剑纹章盾牌",
+      "nameEn": "Guild Crossed-Swords Heraldic Plaque",
+      "displayNameZh": "公会交叉双剑纹章盾牌",
+      "displayNameEn": "Guild Crossed-Swords Heraldic Plaque",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_guild_crossed_swords_plaque.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_guild_crossed_swords_plaque.jpg",
+      "materialKeys": [
+        "timber",
+        "forged_metal",
+        "brass",
+        "fabric"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.06,
+        "roomTypes": [
+          "guild_hall",
+          "tavern",
+          "barracks"
+        ],
+        "cultures": [
+          "morningstar",
+          "universal"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "kingdom_morningstar",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_ironthorn_antler_trophy_plaque",
+      "name": "铁棘鹿角狩猎盾牌",
+      "nameEn": "Ironthorn Stag Antler Trophy Plaque",
+      "displayNameZh": "铁棘鹿角狩猎盾牌",
+      "displayNameEn": "Ironthorn Stag Antler Trophy Plaque",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_ironthorn_antler_trophy_plaque.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_ironthorn_antler_trophy_plaque.jpg",
+      "materialKeys": [
+        "timber",
+        "ashlar",
+        "fur",
+        "iron"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.12,
+        "roomTypes": [
+          "lodge",
+          "tavern",
+          "manor_hall"
+        ],
+        "cultures": [
+          "frosthold"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "marches_ironthorn",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_copperanvil_gear_crest_plaque",
+      "name": "铜砧精工齿轮浮雕徽章",
+      "nameEn": "Copperanvil Gear Crest Wall Plaque",
+      "displayNameZh": "铜砧精工齿轮浮雕徽章",
+      "displayNameEn": "Copperanvil Gear Crest Wall Plaque",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_copperanvil_gear_crest_plaque.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_copperanvil_gear_crest_plaque.jpg",
+      "materialKeys": [
+        "stone",
+        "brass",
+        "forged_metal"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.06,
+        "roomTypes": [
+          "smithy",
+          "guild_hall",
+          "workshop"
+        ],
+        "cultures": [
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "commonwealth_copperanvil",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_tavern_chalk_menu_board",
+      "name": "酒馆粉笔今日菜单黑板",
+      "nameEn": "Tavern Chalk Daily Menu Board",
+      "displayNameZh": "酒馆粉笔今日菜单黑板",
+      "displayNameEn": "Tavern Chalk Daily Menu Board",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_tavern_chalk_menu_board.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_tavern_chalk_menu_board.jpg",
+      "materialKeys": [
+        "timber",
+        "stone",
+        "plaster",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.04,
+        "roomTypes": [
+          "tavern",
+          "bakery",
+          "shop"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": "signboard",
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_bounty_notice_pinboard",
+      "name": "冒险者悬赏公告软木板",
+      "nameEn": "Adventurer Bounty Notice Pinboard",
+      "displayNameZh": "冒险者悬赏公告软木板",
+      "displayNameEn": "Adventurer Bounty Notice Pinboard",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_bounty_notice_pinboard.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_bounty_notice_pinboard.jpg",
+      "materialKeys": [
+        "timber",
+        "thatch",
+        "fabric",
+        "iron"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.05,
+        "roomTypes": [
+          "tavern",
+          "guild_hall",
+          "shop"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": "signboard",
+        "surfaceSlots": [
+          "wall_upper",
+          "wall_mid"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_art_plaque",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_smithy_horseshoe_tong_rack",
+      "name": "铁匠铺马蹄铁与火钳挂架",
+      "nameEn": "Blacksmith Horseshoe and Tong Wall Rack",
+      "displayNameZh": "铁匠铺马蹄铁与火钳挂架",
+      "displayNameEn": "Blacksmith Horseshoe and Tong Wall Rack",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_smithy_horseshoe_tong_rack.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_smithy_horseshoe_tong_rack.jpg",
+      "materialKeys": [
+        "timber",
+        "forged_metal",
+        "iron"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.08,
+        "roomTypes": [
+          "smithy",
+          "workshop"
+        ],
+        "cultures": [
+          "ironvein",
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_rack_clock",
+        "commonwealth_copperanvil",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_smithy_hammer_chisel_pegboard",
+      "name": "铁匠锻锤凿具壁挂板",
+      "nameEn": "Blacksmith Hammer and Chisel Pegboard",
+      "displayNameZh": "铁匠锻锤凿具壁挂板",
+      "displayNameEn": "Blacksmith Hammer and Chisel Pegboard",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_smithy_hammer_chisel_pegboard.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_smithy_hammer_chisel_pegboard.jpg",
+      "materialKeys": [
+        "timber",
+        "forged_metal",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.07,
+        "roomTypes": [
+          "smithy",
+          "workshop"
+        ],
+        "cultures": [
+          "ironvein",
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_rack_clock",
+        "commonwealth_copperanvil",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_armory_horizontal_weapon_rack",
+      "name": "兵械库壁挂长剑短斧架",
+      "nameEn": "Armory Horizontal Wall Weapon Rack",
+      "displayNameZh": "兵械库壁挂长剑短斧架",
+      "displayNameEn": "Armory Horizontal Wall Weapon Rack",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_armory_horizontal_weapon_rack.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_armory_horizontal_weapon_rack.jpg",
+      "materialKeys": [
+        "timber",
+        "forged_metal",
+        "brass",
+        "fur"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.08,
+        "roomTypes": [
+          "barracks",
+          "guild_hall",
+          "smithy"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_rack_clock",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_carpenter_saw_plane_wall_rack",
+      "name": "木匠锯刨工具挂架",
+      "nameEn": "Carpenter Saw and Plane Wall Rack",
+      "displayNameZh": "木匠锯刨工具挂架",
+      "displayNameEn": "Carpenter Saw and Plane Wall Rack",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_carpenter_saw_plane_wall_rack.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_carpenter_saw_plane_wall_rack.jpg",
+      "materialKeys": [
+        "timber",
+        "iron",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.07,
+        "roomTypes": [
+          "workshop",
+          "cottage"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_rack_clock",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_key_cabinet_innkeeper_board",
+      "name": "旅店掌柜黄铜钥匙挂板",
+      "nameEn": "Innkeeper Brass Room-Key Board",
+      "displayNameZh": "旅店掌柜黄铜钥匙挂板",
+      "displayNameEn": "Innkeeper Brass Room-Key Board",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_key_cabinet_innkeeper_board.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_key_cabinet_innkeeper_board.jpg",
+      "materialKeys": [
+        "timber",
+        "brass",
+        "fabric"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.05,
+        "roomTypes": [
+          "tavern",
+          "inn_hall"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_rack_clock",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_wall_pendulum_clock_oak",
+      "name": "雕花橡木挂墙摆钟",
+      "nameEn": "Carved Oak Wall Pendulum Clock",
+      "displayNameZh": "雕花橡木挂墙摆钟",
+      "displayNameEn": "Carved Oak Wall Pendulum Clock",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_wall_pendulum_clock_oak.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_wall_pendulum_clock_oak.jpg",
+      "materialKeys": [
+        "timber",
+        "brass",
+        "glass",
+        "plaster"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.1,
+        "roomTypes": [
+          "parlor",
+          "study",
+          "tavern"
+        ],
+        "cultures": [
+          "morningstar",
+          "ironvein"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_rack_clock",
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_packed_potion_wall_shelf",
+      "name": "满载彩色药剂壁挂架",
+      "nameEn": "Packed Potion Phial Wall Shelf",
+      "displayNameZh": "满载彩色药剂壁挂架",
+      "displayNameEn": "Packed Potion Phial Wall Shelf",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_packed_potion_wall_shelf.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_packed_potion_wall_shelf.jpg",
+      "materialKeys": [
+        "timber",
+        "glass",
+        "brass",
+        "endgrain"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.18,
+        "roomTypes": [
+          "apothecary",
+          "study",
+          "shop"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_shelf",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_tavern_liquor_mug_shelf",
+      "name": "酒馆烈酒瓶与陶杯壁架",
+      "nameEn": "Tavern Liquor Bottle and Mug Shelf",
+      "displayNameZh": "酒馆烈酒瓶与陶杯壁架",
+      "displayNameEn": "Tavern Liquor Bottle and Mug Shelf",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_tavern_liquor_mug_shelf.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_tavern_liquor_mug_shelf.jpg",
+      "materialKeys": [
+        "timber",
+        "glass",
+        "glaze",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.2,
+        "roomTypes": [
+          "tavern",
+          "kitchen"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_shelf",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_kitchen_spice_jar_shelf",
+      "name": "厨房香料罐双层壁架",
+      "nameEn": "Kitchen Spice Jar Double Wall Shelf",
+      "displayNameZh": "厨房香料罐双层壁架",
+      "displayNameEn": "Kitchen Spice Jar Double Wall Shelf",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_kitchen_spice_jar_shelf.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_kitchen_spice_jar_shelf.jpg",
+      "materialKeys": [
+        "timber",
+        "glaze",
+        "fabric",
+        "iron"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.16,
+        "roomTypes": [
+          "kitchen",
+          "cottage",
+          "bakery"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_shelf",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_floating_bookshelf_tomes",
+      "name": "精装典籍浮空书架",
+      "nameEn": "Loaded Floating Tome Bookshelf",
+      "displayNameZh": "精装典籍浮空书架",
+      "displayNameEn": "Loaded Floating Tome Bookshelf",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_floating_bookshelf_tomes.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_floating_bookshelf_tomes.jpg",
+      "materialKeys": [
+        "timber",
+        "fabric",
+        "brass",
+        "stone"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.2,
+        "roomTypes": [
+          "study",
+          "library",
+          "parlor"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_shelf",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_ceramic_plate_display_rack",
+      "name": "彩绘瓷盘壁挂陈列架",
+      "nameEn": "Painted Ceramic Plate Display Rack",
+      "displayNameZh": "彩绘瓷盘壁挂陈列架",
+      "displayNameEn": "Painted Ceramic Plate Display Rack",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_ceramic_plate_display_rack.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_ceramic_plate_display_rack.jpg",
+      "materialKeys": [
+        "timber",
+        "glaze",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.14,
+        "roomTypes": [
+          "kitchen",
+          "dining_room",
+          "parlor"
+        ],
+        "cultures": [
+          "morningstar",
+          "freeport"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_shelf",
+        "kingdom_morningstar",
+        "kingdom_greyharbor_south",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_kitchen_hanging_pan_bar",
+      "name": "厨房铸铁锅勺壁挂横杆",
+      "nameEn": "Kitchen Hanging Pan and Ladle Bar",
+      "displayNameZh": "厨房铸铁锅勺壁挂横杆",
+      "displayNameEn": "Kitchen Hanging Pan and Ladle Bar",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_kitchen_hanging_pan_bar.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_kitchen_hanging_pan_bar.jpg",
+      "materialKeys": [
+        "forged_metal",
+        "brass",
+        "timber"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.12,
+        "roomTypes": [
+          "kitchen",
+          "tavern",
+          "cottage"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_shelf",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_tailor_dye_cloth_wall_rack",
+      "name": "裁缝染布匹壁挂长架",
+      "nameEn": "Tailor Dyed-Cloth Roll Wall Rack",
+      "displayNameZh": "裁缝染布匹壁挂长架",
+      "displayNameEn": "Tailor Dyed-Cloth Roll Wall Rack",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_tailor_dye_cloth_wall_rack.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_tailor_dye_cloth_wall_rack.jpg",
+      "materialKeys": [
+        "timber",
+        "fabric",
+        "silk",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.18,
+        "roomTypes": [
+          "shop",
+          "workshop"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_shelf",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_bakery_bread_peel_wall_rack",
+      "name": "烘焙坊木铲烤盘壁架",
+      "nameEn": "Bakery Bread Peel and Pan Wall Rack",
+      "displayNameZh": "烘焙坊木铲烤盘壁架",
+      "displayNameEn": "Bakery Bread Peel and Pan Wall Rack",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_bakery_bread_peel_wall_rack.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_bakery_bread_peel_wall_rack.jpg",
+      "materialKeys": [
+        "timber",
+        "forged_metal",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "wall_mounted",
+        "wallClearanceM": 0.12,
+        "roomTypes": [
+          "bakery",
+          "kitchen"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "wall_mid",
+          "wall_upper"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "wall_shelf",
+        "universal",
+        "wall"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_hanging_dried_herb_bundles",
+      "name": "梁下倒挂干草药束组",
+      "nameEn": "Ceiling Hanging Dried Herb Bundles",
+      "displayNameZh": "梁下倒挂干草药束组",
+      "displayNameEn": "Ceiling Hanging Dried Herb Bundles",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_hanging_dried_herb_bundles.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_hanging_dried_herb_bundles.jpg",
+      "materialKeys": [
+        "timber",
+        "foliage",
+        "thatch",
+        "iron"
+      ],
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "apothecary",
+          "kitchen",
+          "cottage"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "ceiling_hanging",
+        "universal",
+        "ceiling"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_hanging_cured_meats_sausage",
+      "name": "梁下熏火腿与香肠串",
+      "nameEn": "Ceiling Hanging Cured Hams and Sausages",
+      "displayNameZh": "梁下熏火腿与香肠串",
+      "displayNameEn": "Ceiling Hanging Cured Hams and Sausages",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_hanging_cured_meats_sausage.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_hanging_cured_meats_sausage.jpg",
+      "materialKeys": [
+        "timber",
+        "iron",
+        "fur",
+        "thatch"
+      ],
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "tavern",
+          "kitchen",
+          "cellar"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "ceiling_hanging",
+        "universal",
+        "ceiling"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_hanging_garlic_onion_braids",
+      "name": "梁下大蒜红葱编辫串",
+      "nameEn": "Ceiling Hanging Garlic and Onion Braids",
+      "displayNameZh": "梁下大蒜红葱编辫串",
+      "displayNameEn": "Ceiling Hanging Garlic and Onion Braids",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_hanging_garlic_onion_braids.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_hanging_garlic_onion_braids.jpg",
+      "materialKeys": [
+        "timber",
+        "thatch",
+        "plaster",
+        "fabric"
+      ],
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "kitchen",
+          "cottage",
+          "tavern"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "ceiling_hanging",
+        "universal",
+        "ceiling"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_suspended_copper_pot_rack",
+      "name": "吊顶红铜厨锅悬挂架",
+      "nameEn": "Suspended Copper Pot Ceiling Rack",
+      "displayNameZh": "吊顶红铜厨锅悬挂架",
+      "displayNameEn": "Suspended Copper Pot Ceiling Rack",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_suspended_copper_pot_rack.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_suspended_copper_pot_rack.jpg",
+      "materialKeys": [
+        "iron",
+        "brass",
+        "forged_metal"
+      ],
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "kitchen",
+          "tavern",
+          "manor_kitchen"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          2,
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "ceiling_hanging",
+        "universal",
+        "ceiling"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_hanging_dried_flower_garland",
+      "name": "梁下干花香草彩带花环",
+      "nameEn": "Ceiling Hanging Dried Flower Garland",
+      "displayNameZh": "梁下干花香草彩带花环",
+      "displayNameEn": "Ceiling Hanging Dried Flower Garland",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_hanging_dried_flower_garland.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_hanging_dried_flower_garland.jpg",
+      "materialKeys": [
+        "foliage",
+        "silk",
+        "timber"
+      ],
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "cottage",
+          "apothecary",
+          "parlor"
+        ],
+        "cultures": [
+          "verdant",
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "ceiling_hanging",
+        "concord_emerald_bough",
+        "universal",
+        "ceiling"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_hanging_nautical_glass_floats",
+      "name": "灰港渔网玻璃浮球吊饰",
+      "nameEn": "Greyharbor Netted Glass Float Hanging",
+      "displayNameZh": "灰港渔网玻璃浮球吊饰",
+      "displayNameEn": "Greyharbor Netted Glass Float Hanging",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_hanging_nautical_glass_floats.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_hanging_nautical_glass_floats.jpg",
+      "materialKeys": [
+        "glass",
+        "thatch",
+        "brass"
+      ],
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "harbor_inn",
+          "tavern",
+          "shop"
+        ],
+        "cultures": [
+          "freeport"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "ceiling_hanging",
+        "kingdom_greyharbor_south",
+        "ceiling"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_hanging_arcane_brass_astrolabe",
+      "name": "悬顶黄铜星盘秘法吊饰",
+      "nameEn": "Suspended Arcane Brass Astrolabe",
+      "displayNameZh": "悬顶黄铜星盘秘法吊饰",
+      "displayNameEn": "Suspended Arcane Brass Astrolabe",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_hanging_arcane_brass_astrolabe.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_hanging_arcane_brass_astrolabe.jpg",
+      "materialKeys": [
+        "brass",
+        "forged_metal",
+        "emissive_rune"
+      ],
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "study",
+          "library",
+          "sanctuary"
+        ],
+        "cultures": [
+          "morningstar",
+          "ironvein"
+        ],
+        "wealthTiers": [
+          3
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "ceiling_hanging",
+        "neutral_astral_monastic_order",
+        "commonwealth_copperanvil",
+        "ceiling"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "int_d02_hanging_tavern_pennant_string",
+      "name": "酒馆横梁彩旗串饰",
+      "nameEn": "Ceiling Tavern Pennant Bunting String",
+      "displayNameZh": "酒馆横梁彩旗串饰",
+      "displayNameEn": "Ceiling Tavern Pennant Bunting String",
+      "category": "furnishing",
+      "worldRole": "decoration",
+      "voxelPitchM": 0.03125,
+      "voxelSizeMeters": 0.03125,
+      "modulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging/int_d02_hanging_tavern_pennant_string.js",
+      "barrelModulePath": "src/content/packs/furnishings/int_d02_wall_art_shelves_hanging.js",
+      "contactSheet": "evidence/int_d02_hanging_tavern_pennant_string.jpg",
+      "materialKeys": [
+        "timber",
+        "thatch",
+        "fabric",
+        "silk"
+      ],
+      "interiorPlacement": {
+        "mountType": "ceiling_hanging",
+        "wallClearanceM": 0,
+        "roomTypes": [
+          "tavern",
+          "guild_hall",
+          "shop"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "wealthTiers": [
+          1,
+          2
+        ],
+        "roomCustomizerKind": null,
+        "surfaceSlots": [
+          "ceiling_beam"
+        ]
+      },
+      "worldTags": [
+        "furnishing",
+        "decoration",
+        "interior",
+        "ceiling_hanging",
+        "universal",
+        "ceiling"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    }
+  ]
+}

@@ -1,0 +1,961 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": 1,
+  "packId": "pack_races_classes_v7_face_presets",
+  "packVersion": "1.0.0",
+  "domain": "races_classes",
+  "modulePath": "./races_classes/v7_face_presets/index.js",
+  "baseClassesUsed": [
+    "IsekaiRelicAndGuildArtifactBase"
+  ],
+  "cageId": "teardown_v7_option3",
+  "rigSchema": "voxel_v3_wearable",
+  "pureHumanOnly": true,
+  "entries": [
+    {
+      "id": "race_univ_brow_adult_hawk_ridge",
+      "name": "成人锐利鹰峰眉",
+      "nameEn": "Adult Sharp Ridge Brow",
+      "subKind": "eyebrow",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eyebrow",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_brow_adult_merchant_even",
+      "name": "成人沉稳平直眉",
+      "nameEn": "Adult Calm Even Brow",
+      "subKind": "eyebrow",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eyebrow",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_brow_child_innocent_lift",
+      "name": "幼童微扬童眉",
+      "nameEn": "Child Bright Raised Brow",
+      "subKind": "eyebrow",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eyebrow",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_brow_child_soft_puff",
+      "name": "幼童浅柔短眉",
+      "nameEn": "Child Soft Short Brow",
+      "subKind": "eyebrow",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eyebrow",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_brow_elder_droop_kind",
+      "name": "长者慈祥下垂眉",
+      "nameEn": "Elder Kind Drooping Brow",
+      "subKind": "eyebrow",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eyebrow",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_brow_elder_sage_swept",
+      "name": "贤者长飞银眉",
+      "nameEn": "Elder Sage Swept Brow",
+      "subKind": "eyebrow",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eyebrow",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_brow_mature_tufted_thick",
+      "name": "中年浓密丰眉",
+      "nameEn": "Mature Tufted Thick Brow",
+      "subKind": "eyebrow",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eyebrow",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_brow_youth_clean_taper",
+      "name": "青年利落渐细眉",
+      "nameEn": "Youth Clean Taper Brow",
+      "subKind": "eyebrow",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eyebrow",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_eye_adult_hawk_focused",
+      "name": "成人凝神锐目",
+      "nameEn": "Adult Focused Hawk Eye",
+      "subKind": "eye_style",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eye_style",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "eye_cornea",
+        "eyelid_skin"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_eye_adult_pixel_calm",
+      "name": "成人像素沉静眼",
+      "nameEn": "Adult Pixel Calm Eye",
+      "subKind": "eye_style",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eye_style",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "eye_cornea",
+        "eyelid_skin"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_eye_child_pixel_spark",
+      "name": "幼童像素闪亮眼",
+      "nameEn": "Child Pixel Spark Eye",
+      "subKind": "eye_style",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eye_style",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "eye_cornea",
+        "eyelid_skin"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_eye_child_wide_bright",
+      "name": "幼童清澈圆亮眼",
+      "nameEn": "Child Bright Wide Eye",
+      "subKind": "eye_style",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eye_style",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "eye_cornea",
+        "eyelid_skin"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_eye_elder_gentle_crinkle",
+      "name": "长者慈和笑纹眼",
+      "nameEn": "Elder Gentle Crinkle Eye",
+      "subKind": "eye_style",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eye_style",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "eye_cornea",
+        "eyelid_skin"
+      ],
+      "allowedAgeCohorts": [
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_eye_elder_squint_wise",
+      "name": "长者睿智眯笑眼",
+      "nameEn": "Elder Wise Squint Eye",
+      "subKind": "eye_style",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eye_style",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "eyelid_skin",
+        "eye_cornea"
+      ],
+      "allowedAgeCohorts": [
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_eye_mature_deep_hooded",
+      "name": "中年沉毅微垂眼",
+      "nameEn": "Mature Hooded Calm Eye",
+      "subKind": "eye_style",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eye_style",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "eye_cornea",
+        "eyelid_skin"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_eye_youth_crescent_warm",
+      "name": "少年暖笑月牙眼",
+      "nameEn": "Youth Warm Crescent Eye",
+      "subKind": "eye_style",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "eye_style",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living",
+        "eye_cornea",
+        "eyelid_skin"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_face_adult_chiseled_cheek",
+      "name": "成人立颧菱颜",
+      "nameEn": "Adult Chiseled Cheekbone",
+      "subKind": "face_shape",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "face_shape",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_face_adult_warm_pear",
+      "name": "成人丰润梨颜",
+      "nameEn": "Adult Warm Rounded Jaw",
+      "subKind": "face_shape",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "face_shape",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_face_child_button_soft",
+      "name": "幼童小巧嫩颜",
+      "nameEn": "Child Soft Button Face",
+      "subKind": "face_shape",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "face_shape",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_face_child_round_full",
+      "name": "幼童圆润肉颊",
+      "nameEn": "Child Round Full Cheeks",
+      "subKind": "face_shape",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "face_shape",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_face_elder_gentle_hollow",
+      "name": "长者清癯慈颜",
+      "nameEn": "Elder Gentle Tapered Face",
+      "subKind": "face_shape",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "face_shape",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_face_elder_jolly_broad",
+      "name": "长者福态圆颌",
+      "nameEn": "Elder Jolly Broad Cheeks",
+      "subKind": "face_shape",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "face_shape",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_face_mature_weathered_jaw",
+      "name": "中年坚毅沧桑脸",
+      "nameEn": "Mature Weathered Jaw",
+      "subKind": "face_shape",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "face_shape",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_face_youth_fresh_oval",
+      "name": "少年清朗鹅蛋",
+      "nameEn": "Youth Fresh Oval",
+      "subKind": "face_shape",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "face_shape",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_mouth_adult_firm_set",
+      "name": "成人坚毅抿唇",
+      "nameEn": "Adult Firm Set Mouth",
+      "subKind": "mouth",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "mouth",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_mouth_adult_warm_poise",
+      "name": "成人端庄舒唇",
+      "nameEn": "Adult Warm Poised Mouth",
+      "subKind": "mouth",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "mouth",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_mouth_child_cheer_open",
+      "name": "幼童活泼小口",
+      "nameEn": "Child Cheerful Small Mouth",
+      "subKind": "mouth",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "mouth",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_mouth_child_small_smile",
+      "name": "幼童乖巧小弯唇",
+      "nameEn": "Child Small Bright Smile",
+      "subKind": "mouth",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "mouth",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_mouth_elder_kind_soft",
+      "name": "长者慈祥浅抿唇",
+      "nameEn": "Elder Kind Soft Mouth",
+      "subKind": "mouth",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "mouth",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_mouth_mature_smile_lines",
+      "name": "中年带纹爽笑唇",
+      "nameEn": "Mature Lined Warm Smile",
+      "subKind": "mouth",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "mouth",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_nose_adult_flat_bridge",
+      "name": "成人温厚平梁鼻",
+      "nameEn": "Adult Flat Bridge Nose",
+      "subKind": "nose",
+      "hostSlot": "face",
+      "slot": "face",
+      "mountSlot": "face",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_nose_adult_sculpted_straight",
+      "name": "成人匀称挺鼻",
+      "nameEn": "Adult Sculpted Straight Nose",
+      "subKind": "nose",
+      "hostSlot": "face",
+      "slot": "face",
+      "mountSlot": "face",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_nose_child_tiny_button",
+      "name": "幼童小巧圆点鼻",
+      "nameEn": "Child Tiny Button Nose",
+      "subKind": "nose",
+      "hostSlot": "face",
+      "slot": "face",
+      "mountSlot": "face",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_nose_elder_broad_gentle",
+      "name": "长者圆润宽鼻",
+      "nameEn": "Elder Broad Warm Nose",
+      "subKind": "nose",
+      "hostSlot": "face",
+      "slot": "face",
+      "mountSlot": "face",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_nose_mature_prominent_roman",
+      "name": "中年隆起鹰梁鼻",
+      "nameEn": "Mature Prominent Ridge Nose",
+      "subKind": "nose",
+      "hostSlot": "face",
+      "slot": "face",
+      "mountSlot": "face",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "race_univ_nose_youth_perky_slope",
+      "name": "少年俏挺小坡鼻",
+      "nameEn": "Youth Subtle Slope Nose",
+      "subKind": "nose",
+      "hostSlot": "face",
+      "slot": "face",
+      "mountSlot": "face",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "skin_living"
+      ],
+      "allowedAgeCohorts": [
+        "child",
+        "young_adult"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,749 @@
+{
+  "schemaVersion": 1,
+  "waveId": "V7-PRESET-03",
+  "queueId": "V7_NPC_PRESETS_AND_AGE_COHORTS_QUEUE_V1",
+  "title": "Child Cohort Everyday Garments & Footwear (24)",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "targetModule": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+  "targetDir": "src/content/packs/wardrobe/v7_child_garments",
+  "trackedFilesModified": 0,
+  "zeroMatteVoxel": true,
+  "zeroThreeImports": true,
+  "rule10CohortsEnforced": true,
+  "strictCohortLock": [
+    "child"
+  ],
+  "rule11PureHumanAllowedRacesClamp": [
+    "human"
+  ],
+  "itemCount": 24,
+  "exactIdsVerified": true,
+  "items": [
+    {
+      "id": "grm_univ_kid_linen_play_tunic",
+      "name": "童装麻布日常短袍",
+      "nameEn": "Child Linen Play Tunic",
+      "category": "garment",
+      "slot": "torso",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_short_torso",
+        "cuffStyle": "rolled_sleeve"
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_linen_play_tunic.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_linen_play_tunic.jpg",
+      "materialKeys": [
+        "fabric",
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_striped_knit_shirt",
+      "name": "童装条纹针织衫",
+      "nameEn": "Child Striped Knit Shirt",
+      "category": "garment",
+      "slot": "torso",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_short_torso",
+        "collarStyle": "round_rib"
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_striped_knit_shirt.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_striped_knit_shirt.jpg",
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_embroidered_pinafore",
+      "name": "童装刺绣围裙连衣裙",
+      "nameEn": "Child Embroidered Pinafore Dress",
+      "category": "garment",
+      "slot": "outfit",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_skirt_knee",
+        "bibStrap": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_embroidered_pinafore.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_embroidered_pinafore.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_checkered_pinafore",
+      "name": "童装格纹背带裙",
+      "nameEn": "Child Checkered Pinafore",
+      "category": "garment",
+      "slot": "outfit",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_skirt_knee",
+        "sidePocket": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_checkered_pinafore.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_checkered_pinafore.jpg",
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_patched_shorts",
+      "name": "童装补丁短裤",
+      "nameEn": "Child Patched Play Shorts",
+      "category": "garment",
+      "slot": "legs",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_above_knee",
+        "kneePatch": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_patched_shorts.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_patched_shorts.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_suspenders_shorts",
+      "name": "童装背带短裤",
+      "nameEn": "Child Button Suspender Shorts",
+      "category": "garment",
+      "slot": "legs",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_above_knee",
+        "suspenders": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_suspenders_shorts.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_suspenders_shorts.jpg",
+      "materialKeys": [
+        "fabric",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_patched_trousers",
+      "name": "童装耐磨补丁长裤",
+      "nameEn": "Child Patched Everyday Trousers",
+      "category": "garment",
+      "slot": "legs",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_full_leg",
+        "kneeReinforce": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_patched_trousers.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_patched_trousers.jpg",
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_apprentice_smock",
+      "name": "童装学徒粗布罩衫",
+      "nameEn": "Child Apprentice Work Smock",
+      "category": "garment",
+      "slot": "torso",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_mid_thigh",
+        "waistTie": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_apprentice_smock.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_apprentice_smock.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_baker_helper_apron",
+      "name": "童装帮厨小围裙",
+      "nameEn": "Child Kitchen Helper Apron",
+      "category": "garment",
+      "slot": "outer",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_apron",
+        "pocket": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_baker_helper_apron.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_baker_helper_apron.jpg",
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_hooded_rain_cape",
+      "name": "童装兜帽防雨短披",
+      "nameEn": "Child Hooded Rain Cape",
+      "category": "garment",
+      "slot": "cloak",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_short_cape",
+        "woodenToggle": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_hooded_rain_cape.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_hooded_rain_cape.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_wool_winter_cape",
+      "name": "童装暖绒小斗篷",
+      "nameEn": "Child Warm Wool Capelet",
+      "category": "garment",
+      "slot": "cloak",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_short_cape",
+        "furTrimCollar": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_wool_winter_cape.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_wool_winter_cape.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_quilted_play_vest",
+      "name": "童装夹棉小马甲",
+      "nameEn": "Child Quilted Wool Vest",
+      "category": "garment",
+      "slot": "outer",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_short_torso",
+        "toggleButtons": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_quilted_play_vest.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_quilted_play_vest.jpg",
+      "materialKeys": [
+        "fabric",
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_sailor_collar_top",
+      "name": "童装方领短上衣",
+      "nameEn": "Child Harbor Collar Tunic",
+      "category": "garment",
+      "slot": "torso",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_short_torso",
+        "tieScarf": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_sailor_collar_top.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_sailor_collar_top.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_pleated_skirt",
+      "name": "童装百褶素布裙",
+      "nameEn": "Child Pleated Cloth Skirt",
+      "category": "garment",
+      "slot": "legs",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_skirt_knee",
+        "softHem": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_pleated_skirt.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_pleated_skirt.jpg",
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_cotton_nightshirt",
+      "name": "童装软棉居家衫",
+      "nameEn": "Child Soft Nightshirt",
+      "category": "garment",
+      "slot": "torso",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_mid_thigh",
+        "cozyCuff": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_cotton_nightshirt.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_cotton_nightshirt.jpg",
+      "materialKeys": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_soft_knit_beanie",
+      "name": "童装绒球针织帽",
+      "nameEn": "Child Pom Knit Cap",
+      "category": "garment",
+      "slot": "headwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_head",
+        "pomTop": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_soft_knit_beanie.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_soft_knit_beanie.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_canvas_flat_cap",
+      "name": "童装小报童鸭舌帽",
+      "nameEn": "Child Canvas Flat Cap",
+      "category": "garment",
+      "slot": "headwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_head",
+        "shortBrim": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_canvas_flat_cap.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_canvas_flat_cap.jpg",
+      "materialKeys": [
+        "fabric",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_cloth_sun_bonnet",
+      "name": "童装束带布遮阳帽",
+      "nameEn": "Child Cloth Sun Bonnet",
+      "category": "garment",
+      "slot": "headwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.03125,
+      "fitSpec": {
+        "proportionClass": "child_head",
+        "chinTie": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_cloth_sun_bonnet.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_cloth_sun_bonnet.jpg",
+      "materialKeys": [
+        "fabric",
+        "silk"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_canvas_school_bag",
+      "name": "童装斜挎小布包",
+      "nameEn": "Child Canvas Satchel Bag",
+      "category": "garment",
+      "slot": "accessory",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "proportionClass": "child_hip_satchel",
+        "smallStrap": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_canvas_school_bag.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_canvas_school_bag.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_cloth_tie_shoes",
+      "name": "童装软布系带鞋",
+      "nameEn": "Child Cloth Tie Shoes",
+      "category": "garment",
+      "slot": "footwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "proportionClass": "child_foot_small",
+        "bilateralSymmetric": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_cloth_tie_shoes.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_cloth_tie_shoes.jpg",
+      "materialKeys": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_mary_jane_flats",
+      "name": "童装圆头搭扣鞋",
+      "nameEn": "Child Buckled Strap Flats",
+      "category": "garment",
+      "slot": "footwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "proportionClass": "child_foot_small",
+        "bilateralSymmetric": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_mary_jane_flats.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_mary_jane_flats.jpg",
+      "materialKeys": [
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "female"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_woven_summer_sandals",
+      "name": "童装轻便编绳凉鞋",
+      "nameEn": "Child Woven Cord Sandals",
+      "category": "garment",
+      "slot": "footwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "proportionClass": "child_foot_small",
+        "bilateralSymmetric": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_woven_summer_sandals.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_woven_summer_sandals.jpg",
+      "materialKeys": [
+        "fabric",
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_short_rain_boots",
+      "name": "童装齐踝小短靴",
+      "nameEn": "Child Short Ankle Boots",
+      "category": "garment",
+      "slot": "footwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "proportionClass": "child_foot_small",
+        "bilateralSymmetric": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_short_rain_boots.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_short_rain_boots.jpg",
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    },
+    {
+      "id": "grm_univ_kid_lined_winter_booties",
+      "name": "童装毛边暖冬靴",
+      "nameEn": "Child Fur-Trim Winter Booties",
+      "category": "garment",
+      "slot": "footwear",
+      "targetStandard": "teardown_v7_option3",
+      "voxelSizeMeters": 0.015625,
+      "fitSpec": {
+        "proportionClass": "child_foot_small",
+        "bilateralSymmetric": true
+      },
+      "modulePath": "src/content/packs/wardrobe/v7_child_garments/grm_univ_kid_lined_winter_booties.js",
+      "barrelModulePath": "src/content/packs/wardrobe/v7_preset_03_child_garments.js",
+      "contactSheet": "evidence/grm_univ_kid_lined_winter_booties.jpg",
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "child"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human"
+      ]
+    }
+  ]
+}
