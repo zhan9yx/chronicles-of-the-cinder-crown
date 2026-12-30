@@ -8,11 +8,20 @@ extends RefCounted
 const MIN_DOOR_CLEAR_WIDTH_M: float = 0.80
 const MIN_DOOR_CLEAR_HEIGHT_M: float = 1.90
 const MIN_DOOR_SWING_RADIUS_M: float = 1.25
+const MIN_ENTRANCE_LANE_CLEARANCE_M: float = 1.10
 const DEFAULT_WINDOW_LIGHT_CONE_DEPTH_M: float = 1.50
 const DEFAULT_WINDOW_SILL_Y_M: float = 0.95
 const MIN_HEARTH_RUG_SEPARATION_M: float = 0.65
 const CAMP_DETOUR_BUFFER_M: float = 18.0
 const RAID_INTERCEPT_RADIUS_M: float = 140.0
+
+const CULTURES_5: Array[String] = [
+	"greyharbor",
+	"copperanvil",
+	"emeraldbough",
+	"ironthorn",
+	"morningstar",
+]
 
 const ROOM_ARCHETYPES_14: Array[String] = [
 	"tavern_inn",
@@ -222,6 +231,140 @@ static func evaluate_capital_faction_event(capital_id: String, event_id: String,
 				"summary": str(ev.get("summary", "")),
 			}
 	return {"ok": false, "reason": "unknown_faction_event"}
+
+
+static func resolve_culture_for_capital(capital_id: String) -> String:
+	var clean: String = capital_id.strip_edges().to_lower()
+	if clean.contains("greyharbor") or clean.contains("freeport") or clean.contains("harbor"):
+		return "greyharbor"
+	if clean.contains("copperanvil") or clean.contains("ironvein"):
+		return "copperanvil"
+	if clean.contains("emeraldbough") or clean.contains("whitebirch") or clean.contains("silverwood"):
+		return "emeraldbough"
+	if clean.contains("ironthorn") or clean.contains("frostgate"):
+		return "ironthorn"
+	if clean.contains("morningstar") or clean.contains("dawncrest") or clean.contains("sunspire"):
+		return "morningstar"
+	var prof: Dictionary = get_capital_profile(clean)
+	if not prof.is_empty():
+		var sid: String = str(prof.get("short_id", ""))
+		if sid in CULTURES_5:
+			return sid
+	return "morningstar"
+
+
+## Audits entrance-to-interior walk-lane clearance (>= 1.1m clear doorway approach)
+## and grounded placement invariants (0 floating props across floor 0, sunken pit -1, and loft +1).
+static func audit_interior_passage_clearance(dress_info: Dictionary, shell_info: Dictionary) -> Dictionary:
+	var pg: Dictionary = shell_info.get("part_graph", {}) as Dictionary
+	var floor_elevs: Dictionary = {0: 0.0}
+	var floors_d: Dictionary = pg.get("floors", {}) as Dictionary
+	for slab_v: Variant in (floors_d.get("Measured", []) as Array):
+		if slab_v is Dictionary:
+			var sd: Dictionary = slab_v as Dictionary
+			floor_elevs[int(sd.get("floor_id", 0))] = float(sd.get("elevation_m", 0.0))
+
+	# Locate primary entrance door center
+	var dims: Vector3 = shell_info.get("dimensions_m", Vector3(10.0, 4.0, 8.0)) as Vector3
+	var door_x: float = 0.0
+	var door_z: float = dims.z * 0.5
+	var door_w: float = 1.375
+	for op_v: Variant in (pg.get("openings", []) as Array):
+		if not (op_v is Dictionary):
+			continue
+		var op: Dictionary = op_v as Dictionary
+		if bool(op.get("is_entrance", false)) or str(op.get("kind", "")) == "Door":
+			var ctr: Dictionary = op.get("center", {}) as Dictionary
+			door_x = float(ctr.get("x", 0.0))
+			door_z = float(ctr.get("z", dims.z * 0.5))
+			door_w = maxf(1.1, float(op.get("width_m", 1.375)))
+			break
+
+	var placements: Array = dress_info.get("placements", []) as Array
+	var floating_count: int = 0
+	var min_entry_lateral_gap: float = door_w
+	var entry_lane_blocked: int = 0
+
+	# Collect support floor footprints for Layer-3 tabletop/surface clutter verification
+	var floor_supports: Array[Dictionary] = []
+	var eave_h: float = float(shell_info.get("eave_height_m", dims.y))
+	var support_ids: Dictionary = {}
+	for pv0: Variant in placements:
+		if not (pv0 is Dictionary):
+			continue
+		var p0: Dictionary = pv0 as Dictionary
+		var l0: int = int(p0.get("layer_index", 1))
+		if l0 <= 2 and not bool(p0.get("is_wall_decor", false)) and not bool(p0.get("is_flat_rug", false)):
+			var pos0: Vector3 = p0.get("position", Vector3.ZERO) as Vector3
+			var pid0: String = str(p0.get("placement_id", ""))
+			if not pid0.is_empty():
+				support_ids[pid0] = true
+			floor_supports.append({
+				"floor_id": int(p0.get("floor_id", 0)),
+				"x": pos0.x,
+				"z": pos0.z,
+				"y": pos0.y,
+			})
+
+	for pv: Variant in placements:
+		if not (pv is Dictionary):
+			continue
+		var p: Dictionary = pv as Dictionary
+		var fid: int = int(p.get("floor_id", 0))
+		var slab_y: float = float(floor_elevs.get(fid, 0.0))
+		var pos: Vector3 = p.get("position", Vector3.ZERO) as Vector3
+		var lidx: int = int(p.get("layer_index", 1))
+		var layer_name: String = str(p.get("layer", ""))
+		var role_s: String = str(p.get("role", ""))
+		var is_wall: bool = bool(p.get("is_wall_decor", false)) or lidx == 4 or layer_name == "layer4_wall_decor" or role_s.begins_with("wall_")
+		var is_rug: bool = bool(p.get("is_flat_rug", false))
+
+		# Wall-mounted & ceiling fixtures must stay strictly within room vertical envelope
+		if is_wall or role_s == "ceiling_chandelier":
+			if pos.y < slab_y - 0.05 or pos.y > eave_h + 1.5:
+				floating_count += 1
+			continue
+
+		# Check grounding: Layer 1/2 furniture & rugs must sit flush on their floor slab;
+		# Layer 3 clutter may sit flush on slab OR on top of a real Layer 1/2 work surface / shelf port.
+		var dy: float = pos.y - slab_y
+		if lidx <= 2 or is_rug:
+			if dy < -0.06 or dy > 0.14:
+				floating_count += 1
+		else:
+			if dy < -0.06 or dy > 2.45:
+				floating_count += 1
+			elif dy > 0.16:
+				var parent_pid: String = str(p.get("parent_placement_id", ""))
+				var has_support: bool = (not parent_pid.is_empty() and support_ids.has(parent_pid))
+				if not has_support:
+					for sup: Dictionary in floor_supports:
+						if int(sup["floor_id"]) == fid:
+							var dist_xz: float = Vector2(pos.x - float(sup["x"]), pos.z - float(sup["z"])).length()
+							if dist_xz <= 1.85:
+								has_support = true
+								break
+				if not has_support:
+					floating_count += 1
+
+		# Check entrance threshold corridor clearance (1.10m clear lane directly inward from South doorway!)
+		if fid == 0 and lidx <= 2 and not is_rug:
+			if pos.z >= door_z - 1.55 and pos.z <= door_z + 0.15:
+				var lat_dist: float = absf(pos.x - door_x)
+				if lat_dist < MIN_ENTRANCE_LANE_CLEARANCE_M * 0.5:
+					entry_lane_blocked += 1
+				min_entry_lateral_gap = minf(min_entry_lateral_gap, lat_dist * 2.0)
+
+	var clear_w: float = maxf(0.0, min_entry_lateral_gap)
+	var solver_lane_ok: bool = bool(dress_info.get("lane_clearance_ok", true))
+	var entrance_ok: bool = (entry_lane_blocked == 0) and (clear_w >= MIN_ENTRANCE_LANE_CLEARANCE_M - 0.01) and solver_lane_ok
+	return {
+		"ok": floating_count == 0 and entrance_ok,
+		"floating_prop_count": floating_count,
+		"entrance_lane_blocked": entry_lane_blocked,
+		"entrance_clear_width_m": snappedf(clear_w, 0.01),
+		"entrance_lane_ok": entrance_ok,
+	}
 
 
 static func resolve_room_archetype(building_role: String, capital_id: String = "") -> String:
