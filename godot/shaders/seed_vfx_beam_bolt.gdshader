@@ -227,32 +227,36 @@ void fragment() {
 		ribbon_accent = fletch_shears;
 		end_taper = 1.0 - smoothstep(0.88, 1.0, along);
 	} else {
-		// 0 = Overlord / BG3 Arcane / Holy / Shadow Beam
+		// 0 = Volumetric-feel Tapered Spell Beam (hard-edged cel rim + laser core + counter-rotating helices + arcane ticks)
 		float twist = max(u_helix_twist, 1.5);
+		float beam_taper = mix(0.76, 1.0, smoothstep(0.0, 0.14, along)) * mix(1.0, 0.58, smoothstep(0.74, 1.0, along));
 		float pulse = 0.03 * sin(along * 18.0 - t * u_scroll_speed * 1.1);
-		float core_w = 0.18 + pulse;
-		float body_w = 0.68;
+		float core_w = (0.18 + pulse) * beam_taper;
+		float body_w = 0.68 * beam_taper;
 
 		// Blinding white-hot central laser core
 		float laser_core = 1.0 - smoothstep(core_w - ew * 0.6, core_w + ew * 0.6, across);
 
+		// Hard-edged cel rim band for crisp daylight & dark-interior readability
+		float cel_rim = smoothstep(body_w - 0.10, body_w - 0.04, across) * (1.0 - smoothstep(body_w + 0.01, body_w + 0.06, across));
+
 		// Two counter-rotating crisp helical energy ribbons wrapping the core
-		float h1_y = sin(along * twist * PI_VAL - t * u_scroll_speed * 0.68) * 0.62;
-		float h2_y = sin(along * twist * PI_VAL * 0.85 + t * u_scroll_speed * 0.52 + 1.5708) * 0.54;
-		float helix1 = 1.0 - smoothstep(0.075, 0.125, abs(signed_across - h1_y));
-		float helix2 = 1.0 - smoothstep(0.060, 0.110, abs(signed_across - h2_y));
+		float h1_y = sin(along * twist * PI_VAL - t * u_scroll_speed * 0.68) * 0.60 * beam_taper;
+		float h2_y = sin(along * twist * PI_VAL * 0.85 + t * u_scroll_speed * 0.52 + 1.5708) * 0.52 * beam_taper;
+		float helix1 = 1.0 - smoothstep(0.070, 0.120, abs(signed_across - h1_y));
+		float helix2 = 1.0 - smoothstep(0.056, 0.106, abs(signed_across - h2_y));
 
 		// Scrolling arcane tick pulses rushing along the beam
 		float tick_wave = smoothstep(0.86, 0.94, cos((along * u_noise_scale * 0.9 - t * u_scroll_speed * 0.55) * PI_VAL * 2.0));
-		float arcane_ticks = tick_wave * (1.0 - smoothstep(0.55, 0.78, across));
+		float arcane_ticks = tick_wave * (1.0 - smoothstep(0.55 * beam_taper, 0.78 * beam_taper, across));
 
 		float flow = value_noise(vec2(along * u_noise_scale - t * u_scroll_speed * 0.45, UV.y * 5.0));
 		float base_sheath = (1.0 - smoothstep(body_w - ew, body_w + ew, across)) * (0.48 + 0.32 * step(0.36, flow));
 
 		mask_extra = 1.0 - smoothstep(0.68, 1.0, u_progress);
-		core_mask = clamp(laser_core + max(helix1, helix2) * 0.55 + arcane_ticks * 0.65, 0.0, 1.0);
-		outer_mask = clamp(base_sheath + laser_core + helix1 * 0.95 + helix2 * 0.85 + arcane_ticks * 0.80, 0.0, 1.0);
-		ribbon_accent = clamp(max(helix1, helix2) + arcane_ticks * 0.75, 0.0, 1.0);
+		core_mask = clamp(laser_core + max(helix1, helix2) * 0.55 + arcane_ticks * 0.65 + cel_rim * 0.42, 0.0, 1.0);
+		outer_mask = clamp(base_sheath + laser_core + cel_rim * 0.92 + helix1 * 0.95 + helix2 * 0.85 + arcane_ticks * 0.80, 0.0, 1.0);
+		ribbon_accent = clamp(max(helix1, helix2) + arcane_ticks * 0.75 + cel_rim * 0.65, 0.0, 1.0);
 	}
 
 	bool grounded_thread = (u_vfx_tier <= 1 && !use_bio_palette);
@@ -306,10 +310,11 @@ void fragment() {
 			if (body_alpha <= 0.008) {
 				discard;
 			}
+			float hard_cel_band = smoothstep(0.58, 0.66, across) * (1.0 - smoothstep(0.76, 0.84, across));
 			vec3 col = mix(u_wake_color.rgb, u_body_color.rgb, clamp(smoothstep(0.24, 0.66, 1.0 - across) + ribbon_accent * 0.65, 0.0, 1.0));
-			col = mix(col, u_core_color.rgb, core_mask * 0.92);
+			col = mix(col, u_core_color.rgb, clamp(core_mask * 0.92 + hard_cel_band * 0.36, 0.0, 1.0));
 			ALBEDO = vec3(0.0);
-			EMISSION = col * max(0.90, u_emission_energy * tier_energy * (0.52 + 0.72 * core_mask + 0.22 * ribbon_accent)) * body_alpha;
+			EMISSION = col * max(0.90, u_emission_energy * tier_energy * (0.52 + 0.72 * core_mask + 0.22 * ribbon_accent + 0.25 * hard_cel_band)) * body_alpha;
 			ALPHA = body_alpha;
 		}
 	}

@@ -21,6 +21,12 @@ const SAMPLE_LIFETIME_S: float = 0.22
 const MIN_SAMPLE_DIST_SQ: float = 0.0004
 const TIP_SPARK_MIN_STEP_SQ: float = 0.0196
 
+const TIER_LABELS: Dictionary = {
+	1: "MUNDANE",
+	2: "MARTIAL",
+	3: "SPELL",
+}
+
 const WEAPON_STYLE_INDEX: Dictionary = {
 	"agile": 0,
 	"sao": 0,
@@ -93,17 +99,29 @@ func set_tip_spark_callback(cb: Callable) -> void:
 
 
 static func resolve_vfx_tier(meta: Dictionary, default_tier: int = 2) -> int:
+	var has_explicit: bool = meta.has("vfx_tier") or meta.has("tier")
+	if not has_explicit:
+		var mat_tok: String = str(meta.get("weapon_material", meta.get("impact_material", ""))).strip_edges().to_lower()
+		if mat_tok in ["wood", "plain_steel", "mundane", "iron"]:
+			return 1
 	var raw: Variant = meta.get("vfx_tier", meta.get("tier", default_tier))
 	if raw is int or raw is float:
-		return clampi(int(raw), 1, 3)
+		var iv: int = int(raw)
+		if iv <= 0:
+			return 1
+		return clampi(iv, 1, 3)
 	var tok: String = str(raw).strip_edges().to_lower()
-	if tok in ["grounded_basic", "grounded", "basic", "tier1", "tier_1", "1", "cantrip", "light"]:
+	if tok in ["mundane", "tier0", "tier_0", "0", "grounded_basic", "grounded", "basic", "tier1", "tier_1", "1", "cantrip", "light"]:
 		return 1
-	if tok in ["adventurer_skill", "adventurer", "skill", "tier2", "tier_2", "2", "standard"]:
+	if tok in ["martial", "status", "adventurer_skill", "adventurer", "skill", "tier2", "tier_2", "2", "standard"]:
 		return 2
-	if tok in ["epic_super_tier", "epic", "super", "super_tier", "ultimate", "tier3", "tier_3", "3", "grand"]:
+	if tok in ["spell", "epic_super_tier", "epic", "super", "super_tier", "ultimate", "tier3", "tier_3", "3", "grand"]:
 		return 3
 	return clampi(default_tier, 1, 3)
+
+
+static func resolve_vfx_tier_label(tier: int) -> String:
+	return str(TIER_LABELS.get(clampi(tier, 1, 3), "MARTIAL"))
 
 
 static func resolve_weapon_style_index(style_val: Variant) -> int:
@@ -184,6 +202,9 @@ func push_blade_sample(
 
 	var weapon_style_idx: int = resolve_weapon_style_index(style_meta.get("weapon_style", style_meta.get("style_id", 0)))
 	var vfx_tier: int = resolve_vfx_tier(style_meta, 2)
+	var weapon_material: String = str(style_meta.get("weapon_material", "steel")).strip_edges().to_lower()
+	if weapon_material.is_empty():
+		weapon_material = "steel"
 	var default_wake: Color = Color(0.10, 0.16, 0.24, 0.92)
 	var default_body: Color = Color(0.56, 0.80, 0.98, 0.96)
 	var default_edge: Color = Color(1.0, 0.98, 0.92, 1.0)
@@ -191,18 +212,26 @@ func push_blade_sample(
 	var default_spark_density: float = 0.65
 	var default_energy: float = 3.8 if weapon_style_idx == 1 else 3.6
 	if vfx_tier == 1:
-		# Grounded everyday steel swing: subtle translucent silver-grey wind streak, no neon HDR edge
-		default_wake = Color(0.46, 0.50, 0.56, 0.24)
-		default_body = Color(0.76, 0.80, 0.86, 0.32)
-		default_edge = Color(0.92, 0.94, 0.97, 0.45)
-		default_ink = Color(0.24, 0.27, 0.32, 0.35)
-		default_spark_density = 0.22
-		default_energy = 0.68
+		# Tier 0/1 MUNDANE: narrow low-alpha pale-silver/dust-grey or dry wood arc, NEVER neon
+		if weapon_material in ["wood", "club", "shield", "staff"]:
+			default_wake = Color(0.46, 0.41, 0.35, 0.18)
+			default_body = Color(0.68, 0.63, 0.54, 0.24)
+			default_edge = Color(0.80, 0.76, 0.68, 0.30)
+			default_ink = Color(0.28, 0.24, 0.20, 0.24)
+			default_spark_density = 0.0
+			default_energy = 0.48
+		else:
+			default_wake = Color(0.44, 0.48, 0.54, 0.20)
+			default_body = Color(0.74, 0.78, 0.84, 0.28)
+			default_edge = Color(0.90, 0.93, 0.96, 0.40)
+			default_ink = Color(0.24, 0.27, 0.32, 0.30)
+			default_spark_density = 0.14
+			default_energy = 0.60
 	elif weapon_style_idx == 1:
-		default_wake = Color(0.18, 0.05, 0.02, 0.95)
-		default_body = Color(0.98, 0.44, 0.10, 0.96)
-		default_edge = Color(1.0, 0.94, 0.62, 1.0)
-		default_ink = Color(0.10, 0.02, 0.01, 1.0)
+		default_wake = Color(0.22, 0.05, 0.04, 0.95)
+		default_body = Color(0.96, 0.42, 0.12, 0.96)
+		default_edge = Color(1.0, 0.92, 0.58, 1.0)
+		default_ink = Color(0.10, 0.02, 0.02, 1.0)
 		default_spark_density = 1.15
 	elif weapon_style_idx == 2:
 		default_wake = Color(0.08, 0.18, 0.34, 0.92)
@@ -230,10 +259,11 @@ func push_blade_sample(
 	em["raw_hilts"] = raw_hilts
 	em["raw_tips"] = raw_tips
 	em["raw_ages"] = raw_ages
-	em["lifetime"] = clampf(float(style_meta.get("lifetime_s", 0.16 if vfx_tier == 1 else SAMPLE_LIFETIME_S)), 0.08, 0.85)
+	em["lifetime"] = clampf(float(style_meta.get("lifetime_s", 0.15 if vfx_tier == 1 else SAMPLE_LIFETIME_S)), 0.08, 0.85)
 	em["idle_fade"] = 1.0
 	em["weapon_style"] = weapon_style_idx
 	em["vfx_tier"] = vfx_tier
+	em["weapon_material"] = weapon_material
 
 	var wake_col: Color = style_meta.get("wake_color", default_wake) as Color
 	var body_col: Color = style_meta.get("body_color", default_body) as Color
@@ -242,9 +272,19 @@ func push_blade_sample(
 	var spark_density: float = clampf(float(style_meta.get("spark_density", default_spark_density)), 0.0, 2.5)
 	var emission_energy: float = float(style_meta.get("emission_energy", default_energy))
 	if vfx_tier == 1:
-		wake_col.a = minf(wake_col.a, 0.30)
-		body_col.a = minf(body_col.a, 0.34)
-		emission_energy = minf(emission_energy, 0.85)
+		wake_col.a = minf(wake_col.a, 0.26)
+		body_col.a = minf(body_col.a, 0.32)
+		edge_col.a = minf(edge_col.a, 0.42)
+		emission_energy = minf(emission_energy, 0.75)
+		if weapon_material in ["wood", "club", "shield", "staff"]:
+			spark_density = 0.0
+	var width_ratio: float = 0.54 if vfx_tier == 1 else (0.96 if weapon_style_idx == 1 else (0.84 if weapon_style_idx == 3 else 0.92))
+	em["wake_color"] = wake_col
+	em["body_color"] = body_col
+	em["edge_color"] = edge_col
+	em["max_alpha"] = maxf(wake_col.a, body_col.a)
+	em["emission_energy"] = emission_energy
+	em["ribbon_width_ratio"] = width_ratio
 	_apply_style_uniforms(em["mat_wake"], wake_col, body_col, edge_col, emission_energy, ink_col, weapon_style_idx, spark_density, vfx_tier)
 	_apply_style_uniforms(em["mat_edge"], wake_col, body_col, edge_col, emission_energy * 1.35, ink_col, weapon_style_idx, spark_density, vfx_tier)
 
@@ -258,7 +298,8 @@ func push_blade_sample(
 		edge_visible = vfx_tier >= 2
 		if me != null and is_instance_valid(me):
 			me.visible = edge_visible
-		if tip_step_sq >= TIP_SPARK_MIN_STEP_SQ and spark_density > 0.05:
+		var spark_step_gate: float = TIP_SPARK_MIN_STEP_SQ * (2.25 if vfx_tier == 1 else 1.0)
+		if tip_step_sq >= spark_step_gate and spark_density > 0.05:
 			var cb: Callable = style_meta.get("spark_callback", _tip_spark_callback) as Callable
 			if cb.is_valid():
 				var tip_dir: Vector3 = (tip_pos - prev_tip).normalized()
@@ -273,8 +314,13 @@ func push_blade_sample(
 		"sample_count": count,
 		"deduped": false,
 		"weapon_style": weapon_style_idx,
+		"weapon_material": weapon_material,
 		"vfx_tier": vfx_tier,
+		"tier_label": resolve_vfx_tier_label(vfx_tier),
 		"edge_visible": edge_visible,
+		"max_alpha": maxf(wake_col.a, body_col.a),
+		"emission_energy": emission_energy,
+		"ribbon_width_ratio": width_ratio,
 	}
 
 
@@ -403,6 +449,29 @@ func get_active_rid_holder_count() -> int:
 	if _ribbon_shader != null:
 		count += 1
 	return count
+
+
+func get_emitter_visual_state(emitter_id: String) -> Dictionary:
+	for em: Dictionary in _emitters:
+		if bool(em.get("active", false)) and str(em.get("emitter_id", "")) == emitter_id:
+			var tier_v: int = int(em.get("vfx_tier", 2))
+			var me: MeshInstance3D = em.get("node_edge", null) as MeshInstance3D
+			return {
+				"ok": true,
+				"emitter_id": emitter_id,
+				"vfx_tier": tier_v,
+				"tier_label": resolve_vfx_tier_label(tier_v),
+				"weapon_style": int(em.get("weapon_style", 0)),
+				"weapon_material": str(em.get("weapon_material", "steel")),
+				"sample_count": int(em.get("sample_count", 0)),
+				"edge_visible": me != null and is_instance_valid(me) and me.visible,
+				"max_alpha": float(em.get("max_alpha", 0.0)),
+				"emission_energy": float(em.get("emission_energy", 0.0)),
+				"ribbon_width_ratio": float(em.get("ribbon_width_ratio", 0.92)),
+				"wake_color": em.get("wake_color", Color.WHITE),
+				"body_color": em.get("body_color", Color.WHITE),
+			}
+	return {"ok": false, "emitter_id": emitter_id}
 
 
 func get_stats() -> Dictionary:
@@ -644,7 +713,8 @@ func _rebuild_ribbon_vertices(em: Dictionary) -> void:
 	var inv_seg: float = 1.0 / float(RIBBON_SEGMENTS)
 
 	var weapon_style: int = int(em.get("weapon_style", 0))
-	var hilt_pull_base: float = 0.04 if weapon_style == 1 else (0.16 if weapon_style == 3 else 0.08)
+	var vfx_tier: int = int(em.get("vfx_tier", 2))
+	var hilt_pull_base: float = 0.46 if vfx_tier <= 1 else (0.04 if weapon_style == 1 else (0.16 if weapon_style == 3 else 0.08))
 
 	for s: int in range(RIBBON_SEGMENTS + 1):
 		var u: float = float(s) * inv_seg
@@ -657,11 +727,11 @@ func _rebuild_ribbon_vertices(em: Dictionary) -> void:
 		var i3: int = mini(max_idx, seg_i + 2)
 		var h_pt: Vector3 = _catmull_rom(raw_hilts[i0], raw_hilts[i1], raw_hilts[i2], raw_hilts[i3], local_t)
 		var t_pt: Vector3 = _catmull_rom(raw_tips[i0], raw_tips[i1], raw_tips[i2], raw_tips[i3], local_t)
-		# Crisp anime blade taper: tail pinches smoothly toward the outer tip edge, head bevels cleanly
+		# Crisp taper: Tier-1 MUNDANE narrows to a tight physical wind-edge near blade tip; Tier 2/3 sweeps full crescent
 		var tail_taper: float = pow(smoothstep(0.0, 0.30, u), 0.75)
 		var head_bevel: float = 1.0 - smoothstep(0.94, 1.0, u) * 0.10
-		var width_keep: float = clampf(tail_taper * head_bevel, 0.05, 1.0)
-		var inner_pull: float = clampf(1.0 - width_keep + hilt_pull_base * (1.0 - u), 0.0, 0.95)
+		var width_keep: float = clampf(tail_taper * head_bevel * (0.58 if vfx_tier <= 1 else 1.0), 0.05, 1.0)
+		var inner_pull: float = clampf(1.0 - width_keep + hilt_pull_base * (1.0 - u * (0.55 if vfx_tier <= 1 else 1.0)), 0.0, 0.95)
 		var tapered_hilt: Vector3 = h_pt.lerp(t_pt, inner_pull)
 		verts[s * 2] = tapered_hilt
 		verts[s * 2 + 1] = t_pt

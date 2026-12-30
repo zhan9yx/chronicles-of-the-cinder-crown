@@ -29,6 +29,7 @@ uniform float hex_grid_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float depth_softness : hint_range(0.0, 2.0) = 0.18;
 uniform float u_local_time = 0.0;
 uniform float time_offset = 0.0;
+uniform int vfx_tier = 2;
 
 const float PI_VAL = 3.14159265;
 const float TAU_VAL = 6.28318530;
@@ -164,9 +165,9 @@ void fragment() {
 		core_mix = clamp(razor_edge * 0.92 + lead_hot * 0.65 + sparks, 0.0, 1.0);
 		ink_mix = ink_band * (1.0 - razor_edge);
 	} else if (vfx_mode == 1) {
-		// Mode 1: Faceted Fresnel energy orb / beveled hex barrier dome / expanding nova dome
+		// Mode 1: Faceted Fresnel energy orb / beveled hex barrier dome / expanding multi-ring nova dome
 		float ndv = abs(dot(normalize(NORMAL), normalize(VIEW)));
-		float fresnel = pow(clamp(1.0 - ndv, 0.0, 1.0), fresnel_power);
+		float fresnel = pow(max(1.0 - ndv, 1e-4), fresnel_power);
 
 		vec2 flow_uv = UV * noise_scale + vec2(t * scroll_speed * 0.22, -t * scroll_speed * 0.16);
 		float plasma = fbm3(flow_uv);
@@ -177,14 +178,16 @@ void fragment() {
 			sweep_pulse = smoothstep(0.84, 0.96, cos(UV.y * 14.0 - t * 8.5 + plasma * 2.0));
 			hex_val = hex_lines * hex_grid_strength * (0.72 + 0.28 * sweep_pulse);
 		}
+		float shock_band = (vfx_tier >= 3) ? smoothstep(0.76, 0.88, cos((UV.y * 4.5 - progress * 5.0) * PI_VAL)) * (1.0 - progress * 0.4) : 0.0;
+		float cel_rim = smoothstep(0.56, 0.64, fresnel) * (1.0 - smoothstep(0.86, 0.94, fresnel));
 
 		float ew = clamp(erode_softness * 0.35, 0.025, 0.08);
 		float dissolve_thr = smoothstep(0.62, 1.0, progress);
 		float dissolve_mask = smoothstep(dissolve_thr - ew, dissolve_thr + ew, plasma + fresnel * 0.42);
 
-		float base_shell = mix(0.14, 0.96, fresnel) + hex_val * 0.92 + sweep_pulse * hex_grid_strength * 0.38;
+		float base_shell = mix(0.14, 0.96, fresnel) + hex_val * 0.92 + sweep_pulse * hex_grid_strength * 0.38 + shock_band * 0.36;
 		alpha_out = clamp(base_shell * dissolve_mask, 0.0, 1.0);
-		core_mix = clamp(smoothstep(0.48, 0.85, fresnel) * 0.85 + hex_val * 0.88 + sweep_pulse * 0.45, 0.0, 1.0);
+		core_mix = clamp(smoothstep(0.48, 0.85, fresnel) * 0.85 + cel_rim * 0.35 + hex_val * 0.88 + sweep_pulse * 0.45 + shock_band * 0.55, 0.0, 1.0);
 		ink_mix = (1.0 - fresnel) * (1.0 - hex_val) * 0.45;
 	} else if (vfx_mode == 2) {
 		// Mode 2: Helical arcane beam + stepped-voltage jagged lightning core
@@ -251,9 +254,9 @@ void fragment() {
 		float height_v = clamp(UV.y, 0.0, 1.0);
 
 		float ndv = abs(dot(normalize(NORMAL), normalize(VIEW)));
-		float rim = pow(clamp(1.0 - ndv, 0.0, 1.0), max(1.2, fresnel_power * 0.78));
+		float rim = pow(max(1.0 - ndv, 1e-4), max(1.2, fresnel_power * 0.78));
 
-		float flutes = pow(0.5 + 0.5 * cos((wrap_u * rune_spokes + t * spin_speed * 0.18) * TAU_VAL), 3.0);
+		float flutes = pow(max(0.5 + 0.5 * cos((wrap_u * rune_spokes + t * spin_speed * 0.18) * TAU_VAL), 1e-4), 3.0);
 		float helix_a = smoothstep(0.84, 0.95, sin((wrap_u * 3.0 + height_v * 2.2 - t * scroll_speed * 0.36) * TAU_VAL));
 		float helix_b = smoothstep(0.86, 0.96, sin((wrap_u * 2.0 - height_v * 1.8 + t * spin_speed * 0.30) * TAU_VAL));
 		float ribs = max(helix_a, helix_b * 0.8);
@@ -282,13 +285,15 @@ void fragment() {
 	vec3 ink_col = outer_color.rgb * 0.16;
 	vec3 final_rgb = mix(outer_color.rgb, core_color.rgb, clamp(core_mix, 0.0, 1.0));
 	final_rgb = mix(final_rgb, ink_col, clamp(ink_mix, 0.0, 0.9));
-	float final_alpha = clamp(alpha_out * mix(outer_color.a, core_color.a, core_mix) * life_fade * depth_fade, 0.0, 1.0);
+	float tier_alpha_cap = (vfx_tier <= 1) ? 0.38 : 1.0;
+	float tier_energy_scale = (vfx_tier <= 1) ? 0.42 : ((vfx_tier >= 3) ? 1.18 : 1.0);
+	float final_alpha = clamp(alpha_out * mix(outer_color.a, core_color.a, core_mix) * life_fade * depth_fade, 0.0, tier_alpha_cap);
 	if (final_alpha <= 0.003) {
 		discard;
 	}
 
 	float glow_factor = mix(0.62 + 0.58 * core_mix, 0.15, clamp(ink_mix, 0.0, 1.0));
 	ALBEDO = final_rgb;
-	EMISSION = final_rgb * emission_energy * glow_factor;
+	EMISSION = final_rgb * min(emission_energy * tier_energy_scale, (vfx_tier <= 1) ? 0.85 : 14.0) * glow_factor;
 	ALPHA = final_alpha;
 }

@@ -314,15 +314,15 @@ func _run_suite() -> void:
 
 	var player_coins: int = 450
 
-	# 2A. Forge Anvil (Blacksmithing): Iron Blade, Quenched Steel Edge, Copper Lantern, Reinforced Bucket
+	# 2A. Forge Anvil (Blacksmithing): 4 core forge recipes + 2 ammo recipes + field repair_kit
 	var forge_view: Dictionary = econ.open_station("forge_anvil", salvage_bag, player_coins, {"day": 1, "weather": "clear"})
 	var forge_ids := PackedStringArray()
 	for recipe: Dictionary in forge_view.get("recipes", []):
 		forge_ids.append(recipe.recipe_id)
 	forge_ids.sort()
 	_check(bool(forge_view.get("ok", false)) and forge_ids == PackedStringArray([
-		"copper_lantern", "iron_blade", "quenched_steel_edge", "quiver_arrows", "quiver_bolts", "reinforced_bucket"
-	]), "forge exposes the four original recipes and two ammunition recipes")
+		"copper_lantern", "iron_blade", "quenched_steel_edge", "quiver_arrows", "quiver_bolts", "reinforced_bucket", "repair_kit"
+	]), "forge exposes all 7 canonical SSOT forge recipes (got %s)" % str(forge_ids))
 
 	for forge_rec: String in ["iron_blade", "quenched_steel_edge", "copper_lantern", "reinforced_bucket"]:
 		var ores_needed: int = 2
@@ -342,9 +342,15 @@ func _run_suite() -> void:
 	var fail_craft: Dictionary = econ.execute_recipe("iron_blade", empty_inv, 100, runtime_node)
 	_check(not bool(fail_craft.get("ok", true)) and int(fail_craft.get("coins", 0)) == 100 and empty_inv.is_empty(), "insufficient ingredients rolled back atomically with 0 mutation")
 
-	# 2B. Alchemy Bench (Alchemy): Healing Draught, Frost-Resist Elixir, Ember Oil
+	# 2B. Alchemy Bench (Alchemy): 3 core elixirs + composable healing_draught_vial
 	var alch_view: Dictionary = econ.open_station("alchemy_bench", salvage_bag, player_coins, {"day": 1, "weather": "clear"})
-	_check(bool(alch_view.get("ok", false)) and (alch_view.get("recipes", []) as Array).size() == 3, "open_station(alchemy_bench) exposes all 3 Alchemy recipes")
+	var alch_ids := PackedStringArray()
+	for recipe: Dictionary in alch_view.get("recipes", []):
+		alch_ids.append(recipe.recipe_id)
+	alch_ids.sort()
+	_check(bool(alch_view.get("ok", false)) and alch_ids == PackedStringArray([
+		"ember_oil", "frost_resist_elixir", "healing_draught", "healing_draught_vial"
+	]), "open_station(alchemy_bench) exposes all 4 canonical SSOT Alchemy recipes (got %s)" % str(alch_ids))
 
 	for alch_rec: String in ["healing_draught", "frost_resist_elixir", "ember_oil"]:
 		var a_res: Dictionary = econ.execute_recipe(alch_rec, salvage_bag, player_coins, runtime_node)
@@ -352,9 +358,15 @@ func _run_suite() -> void:
 		_check(int(salvage_bag.get(alch_rec, 0)) >= 1, "inventory gained brewed %s" % alch_rec)
 		player_coins = int(a_res["coins"])
 
-	# 2C. Cooking Hearth (Cooking + Universal Food Buffs -> record_dining + apply_status)
+	# 2C. Cooking Hearth (Cooking + Universal Food Buffs + 3 composable vessel recipes)
 	var cook_view: Dictionary = econ.open_station("cooking_hearth", salvage_bag, player_coins, {"day": 1, "weather": "clear"})
-	_check(bool(cook_view.get("ok", false)) and (cook_view.get("recipes", []) as Array).size() == 3, "open_station(cooking_hearth) exposes all 3 Cooking Hearth dishes")
+	var cook_ids := PackedStringArray()
+	for recipe: Dictionary in cook_view.get("recipes", []):
+		cook_ids.append(recipe.recipe_id)
+	cook_ids.sort()
+	_check(bool(cook_view.get("ok", false)) and cook_ids == PackedStringArray([
+		"citrus_mint_infusion", "hearth_bread", "hearth_herb_stew", "hot_cocoa_foam_marshmallow", "venison_stew", "warm_spiced_broth"
+	]), "open_station(cooking_hearth) exposes all 6 canonical SSOT Cooking Hearth recipes (got %s)" % str(cook_ids))
 
 	var expected_buff_ids: Dictionary = {
 		"hearth_bread": "well_fed",

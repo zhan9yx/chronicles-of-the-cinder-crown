@@ -1890,6 +1890,8 @@ func _step_squad_role_tactics(
 					var heal_amt: float = snappedf(float(target_u["max_hp"]) * 0.22, 1.0)
 					target_u["hp"] = minf(float(target_u["max_hp"]), float(target_u["hp"]) + heal_amt)
 					_unit_state[best_ally_id] = target_u
+					if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("apply_creature_state_override"):
+						_npc_ecology.call("apply_creature_state_override", best_ally_id, {"hp": float(target_u["hp"])})
 					u["heal_cooldown_ms"] = 4500
 					u["heal_casts"] = int(u.get("heal_casts", 0)) + 1
 					squad_heals_out.append({
@@ -2370,6 +2372,7 @@ func _launch_projectile(
 		_vfx_pool.call("spawn_combat_actor", "bolt_streak" if is_bolt else "bow_trail", origin, forward.normalized(), {
 			"length": clampf(speed * 0.16, 4.0, 12.0),
 			"element": "martial",
+			"vfx_tier": 1,
 		})
 	return {
 		"ok": true, "action": "crossbow_fire" if is_bolt else "bow_release",
@@ -3012,8 +3015,11 @@ func perform_sword_combo(
 		if _vfx_pool != null and is_instance_valid(_vfx_pool):
 			if _vfx_pool.has_method("flash_target_hit"):
 				_vfx_pool.call("flash_target_hit", c_node, Color(1.0, 0.94, 0.72, 1.0), 0.09)
-			if _vfx_pool.has_method("spawn_combat_actor"):
-				_vfx_pool.call("spawn_combat_actor", "hitspark_star", c_pos + Vector3(0.0, 1.05, 0.0), dir_xz, {"element": "martial", "radius": 0.95 if is_finisher else 0.72})
+			var impact_tier: int = 2 if is_finisher else 1
+			if impact_tier == 1 and _vfx_pool.has_method("spawn_mundane_impact"):
+				_vfx_pool.call("spawn_mundane_impact", "flesh", c_pos + Vector3(0.0, 1.05, 0.0), -dir_xz, dir_xz, 0.85)
+			elif _vfx_pool.has_method("spawn_combat_actor"):
+				_vfx_pool.call("spawn_combat_actor", "hitspark_star", c_pos + Vector3(0.0, 1.05, 0.0), dir_xz, {"element": "martial", "vfx_tier": impact_tier, "radius": 0.95 if is_finisher else 0.72})
 		if reaction == "shatter":
 			_play_sfx("ice_shatter", c_node.position)
 			popups_emitted.append(_emit_directional_popup(pop_pos + Vector3(0.0, 0.45, 0.0), "SHATTER!", Vector3.UP, Color(0.62, 0.94, 1.0, 1.0), 1.45, true, player_node))
@@ -3331,10 +3337,11 @@ func _emit_spell_vfx(
 		return
 	var school_spec: Dictionary = SPELL_SCHOOL_SPECS.get(norm_elem, SPELL_SCHOOL_SPECS["arcane"]) as Dictionary
 	if _vfx_pool.has_method("spawn_combat_actor"):
-		# Stage 1: Cast rune sigil under caster
+		# Stage 1: Cast rune sigil under caster (Tier-3 SPELL hierarchy)
 		_vfx_pool.call("spawn_combat_actor", "spell_sigil", Vector3(origin.x, maxf(0.02, origin.y - 0.9), origin.z), forward, {
 			"element": vfx_school,
 			"radius": 1.15,
+			"vfx_tier": 3,
 		})
 		# Stage 2: Delivery 3D actor (orb / beam / lightning chain / cone / nova / pillar / zone)
 		var delivery_actor: String = _actor_kind_for_delivery(delivery, norm_elem)
@@ -3343,11 +3350,18 @@ func _emit_spell_vfx(
 			"target_pos": cast_point,
 			"radius": aoe_radius if delivery in ["nova", "zone", "heal_aura"] else 0.42,
 			"faceted": norm_elem == "frost",
+			"vfx_tier": 3,
 		}
 		if delivery_actor == "spell_lightning_chain" and chain_points.size() >= 2:
 			d_meta["chain_points"] = chain_points
 		var spawn_pos: Vector3 = cast_point if delivery in ["pillar", "zone"] else origin
 		_vfx_pool.call("spawn_combat_actor", delivery_actor, spawn_pos, forward, d_meta)
+		# Stage 4: Secondary ground scorch / frost-rim / spark-shower linger aftermath
+		_vfx_pool.call("spawn_combat_actor", "spell_aftermath", Vector3(cast_point.x, maxf(0.02, cast_point.y), cast_point.z), forward, {
+			"element": vfx_school,
+			"radius": maxf(1.25, aoe_radius * 0.65),
+			"vfx_tier": 3,
+		})
 
 	if _vfx_pool.has_method("spawn_styled_effect"):
 		# Stage 3: Styled GPUParticles3D detonation burst (custom ShaderMaterial, zero ParticleProcessMaterial)
@@ -3599,8 +3613,10 @@ func _resolve_spell_detonation(
 				_play_sfx("zap_crackle", c_node.position)
 				_play_sfx("hit_crit", c_node.position)
 				popups_emitted.append(_emit_directional_popup(pop_pos + Vector3(0.0, 0.5, 0.0), "ELECTRO CHAIN!", Vector3.UP, Color(0.76, 0.82, 1.0, 1.0), 1.45, true, player_node))
-				chain_aoe_targets = _apply_electro_chain_around(cid, c_node.position, snappedf(base_dmg * 0.70, 0.1), defeated_ids, loot_events)
-				for ch_id: String in chain_aoe_targets:
+				var chain_hits: Array[String] = _apply_electro_chain_around(cid, c_node.position, snappedf(base_dmg * 0.70, 0.1), defeated_ids, loot_events)
+				for ch_id: String in chain_hits:
+					if not chain_aoe_targets.has(ch_id):
+						chain_aoe_targets.append(ch_id)
 					var ch_n: Node3D = _get_creature_node(ch_id)
 					if ch_n != null:
 						chain_points.append(ch_n.position + Vector3(0.0, 1.0, 0.0))
