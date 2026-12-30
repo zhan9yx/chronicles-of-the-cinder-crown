@@ -39239,29 +39239,6 @@
       ]
     },
     {
-      "id": "w3c_ca_terrace_133",
-      "assetId": "c4_ca_furn_double_horn_mithril_anvil_station",
-      "district": "ironvein_mint_armory_terrace",
-      "clusterId": "clu_w3c_ca_plz_plaza_ironvein_mint_forecourt",
-      "propRole": "shopfront_display",
-      "posM": [
-        -4378.95,
-        136,
-        -1837.28
-      ],
-      "yawDeg": 134.25,
-      "footprintM": [
-        1.792,
-        0.896,
-        1.072
-      ],
-      "surfaceZone": "frontage",
-      "facingTargetXZ": [
-        -4370,
-        -1846
-      ]
-    },
-    {
       "id": "w3c_ca_terrace_134",
       "assetId": "c11_trp_weight_balance_scale_bench",
       "district": "ironvein_mint_armory_terrace",
@@ -39323,52 +39300,6 @@
         2.1,
         0.7,
         2.2
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        -4370,
-        -1846
-      ]
-    },
-    {
-      "id": "w3c_ca_terrace_137",
-      "assetId": "c4_ca_furn_double_horn_mithril_anvil_station",
-      "district": "ironvein_mint_armory_terrace",
-      "clusterId": "clu_w3c_ca_plz_plaza_ironvein_mint_forecourt",
-      "propRole": "shopfront_display",
-      "posM": [
-        -4377.08,
-        136,
-        -1832.55
-      ],
-      "yawDeg": 152.24,
-      "footprintM": [
-        1.792,
-        0.896,
-        1.072
-      ],
-      "surfaceZone": "frontage",
-      "facingTargetXZ": [
-        -4370,
-        -1846
-      ]
-    },
-    {
-      "id": "w3c_ca_terrace_138",
-      "assetId": "c11_trp_weight_balance_scale_bench",
-      "district": "ironvein_mint_armory_terrace",
-      "clusterId": "clu_w3c_ca_plz_plaza_ironvein_mint_forecourt",
-      "propRole": "market_stall",
-      "posM": [
-        -4383.63,
-        136,
-        -1839.27
-      ],
-      "yawDeg": 116.28,
-      "footprintM": [
-        1.288,
-        0.602,
-        1.4
       ],
       "surfaceZone": "plaza",
       "facingTargetXZ": [
@@ -40064,6 +39995,2996 @@
       "facingTargetXZ": [
         -4422.5,
         -1955
+      ]
+    },
+    {
+      "id": "w12_ca_gate_001",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_brass_hearth_entry_01",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4215.4,
+        126,
+        -1722
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4222,
+        -1722
+      ]
+    },
+    {
+      "id": "w12_ca_gate_002",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_brass_hearth_entry_01",
+      "propRole": "bench",
+      "posM": [
+        -4216.41,
+        126,
+        -1722
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4222,
+        -1722
+      ]
+    },
+    {
+      "id": "w12_ca_gate_003",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_brass_hearth_entry_01",
+      "propRole": "streetlamp",
+      "posM": [
+        -4217.31,
+        126,
+        -1722
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4222,
+        -1722
+      ]
+    },
+    {
+      "id": "w12_ca_forge_004",
+      "assetId": "c4_ca_furn_basalt_quenching_oil_trough",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_forge_quench_bay_02",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4342,
+        128,
+        -1721.36
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.712,
+        1.008,
+        1.152
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4342,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_forge_005",
+      "assetId": "c4_ca_furn_double_horn_mithril_anvil_station",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_forge_quench_bay_02",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4342,
+        128,
+        -1722.73
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.792,
+        0.896,
+        1.072
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4342,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_forge_006",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_forge_quench_bay_02",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4342,
+        128,
+        -1724.07
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4342,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_assay_007",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_ore_cart_siding_03",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4487,
+        128,
+        -1738.31
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -4487,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_assay_008",
+      "assetId": "c10_urb_twowheel_plank_handcart",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_ore_cart_siding_03",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4487,
+        128,
+        -1736.06
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.152,
+        1.602,
+        0.882
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4487,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_rail_009",
+      "assetId": "c8_str_flatbread_soup_stall",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_foundry_meal_stall_04",
+      "propRole": "market_stall",
+      "posM": [
+        -4216,
+        132,
+        -1860.87
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.38,
+        1.68,
+        2.56
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4216,
+        -1865.56
+      ]
+    },
+    {
+      "id": "w12_ca_rail_010",
+      "assetId": "c10_urb_clayjar_pickle_counter",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_foundry_meal_stall_04",
+      "propRole": "market_stall",
+      "posM": [
+        -4216,
+        132,
+        -1862.61
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.955,
+        0.969,
+        2.057
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4216,
+        -1865.56
+      ]
+    },
+    {
+      "id": "w12_ca_ale_011",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_ashlar_banner_terrace_05",
+      "propRole": "planter",
+      "posM": [
+        -4487,
+        136,
+        -1852.56
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4487,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_ale_012",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_ashlar_banner_terrace_05",
+      "propRole": "planter",
+      "posM": [
+        -4487,
+        136,
+        -1851.24
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4487,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_mint_013",
+      "assetId": "c10_urb_stepped_cap_notice_pillar",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_guild_notice_nook_06",
+      "propRole": "signpost",
+      "posM": [
+        -4360.69,
+        136,
+        -1846.3
+      ],
+      "yawDeg": -88.2,
+      "footprintM": [
+        1.026,
+        1.026,
+        2.484
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_mint_014",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_guild_notice_nook_06",
+      "propRole": "streetlamp",
+      "posM": [
+        -4360.84,
+        136,
+        -1845.11
+      ],
+      "yawDeg": -95.5,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_mint_015",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_guild_notice_nook_06",
+      "propRole": "bench",
+      "posM": [
+        -4361.03,
+        136,
+        -1843.62
+      ],
+      "yawDeg": -104.9,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_acro_016",
+      "assetId": "c10_urb_rainwater_copper_vat",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_cooling_vat_corner_07",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4422,
+        146,
+        -1961.63
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.197,
+        1.197,
+        1.113
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4422,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_acro_017",
+      "assetId": "fnd_edge_mason_cut_ashlar_blocks",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_cooling_vat_corner_07",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4422,
+        146,
+        -1960.19
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.85,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4422,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_assay_018",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_brazier_pair_flank_08",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4509.04,
+        128,
+        -1708.34
+      ],
+      "yawDeg": -177.5,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_assay_019",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_brazier_pair_flank_08",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4509.1,
+        128,
+        -1709.61
+      ],
+      "yawDeg": -177.5,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_rail_020",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_brass_hearth_entry_09",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4240,
+        131,
+        -1845
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4240,
+        -1840.1
+      ]
+    },
+    {
+      "id": "w12_ca_rail_021",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_brass_hearth_entry_09",
+      "propRole": "bench",
+      "posM": [
+        -4240,
+        131,
+        -1843.99
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4240,
+        -1840.1
+      ]
+    },
+    {
+      "id": "w12_ca_rail_022",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_brass_hearth_entry_09",
+      "propRole": "streetlamp",
+      "posM": [
+        -4240,
+        131,
+        -1843.09
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4240,
+        -1840.1
+      ]
+    },
+    {
+      "id": "w12_ca_ale_023",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_ore_cart_siding_10",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4537,
+        136,
+        -1837.39
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -4537,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_ale_024",
+      "assetId": "c10_urb_twowheel_plank_handcart",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_ore_cart_siding_10",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4537,
+        136,
+        -1839.64
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.152,
+        1.602,
+        0.882
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4537,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_acro_025",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_ashlar_banner_terrace_11",
+      "propRole": "planter",
+      "posM": [
+        -4417,
+        146,
+        -1948.44
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4417,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_acro_026",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_ashlar_banner_terrace_11",
+      "propRole": "planter",
+      "posM": [
+        -4417,
+        146,
+        -1949.76
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4417,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_gate_027",
+      "assetId": "c4_ca_furn_basalt_quenching_oil_trough",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_forge_quench_bay_12",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4230.64,
+        126,
+        -1697
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.712,
+        1.008,
+        1.152
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4222,
+        -1697
+      ]
+    },
+    {
+      "id": "w12_ca_gate_028",
+      "assetId": "c4_ca_furn_double_horn_mithril_anvil_station",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_forge_quench_bay_12",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4229.27,
+        126,
+        -1697
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.792,
+        0.896,
+        1.072
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4222,
+        -1697
+      ]
+    },
+    {
+      "id": "w12_ca_gate_029",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_forge_quench_bay_12",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4227.93,
+        126,
+        -1697
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4222,
+        -1697
+      ]
+    },
+    {
+      "id": "w12_ca_forge_030",
+      "assetId": "c8_str_flatbread_soup_stall",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_foundry_meal_stall_13",
+      "propRole": "market_stall",
+      "posM": [
+        -4362,
+        128,
+        -1723.61
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.38,
+        1.68,
+        2.56
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4362,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_forge_031",
+      "assetId": "c10_urb_clayjar_pickle_counter",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_foundry_meal_stall_13",
+      "propRole": "market_stall",
+      "posM": [
+        -4362,
+        128,
+        -1725.35
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.955,
+        0.969,
+        2.057
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4362,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_mint_032",
+      "assetId": "c10_urb_stepped_cap_notice_pillar",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_guild_notice_nook_14",
+      "propRole": "signpost",
+      "posM": [
+        -4417,
+        136,
+        -1852.9
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.026,
+        1.026,
+        2.484
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4417,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_mint_033",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_guild_notice_nook_14",
+      "propRole": "streetlamp",
+      "posM": [
+        -4417,
+        136,
+        -1851.7
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4417,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_mint_034",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_guild_notice_nook_14",
+      "propRole": "bench",
+      "posM": [
+        -4417,
+        136,
+        -1850.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4417,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_assay_035",
+      "assetId": "c10_urb_rainwater_copper_vat",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_cooling_vat_corner_15",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4487,
+        128,
+        -1723.66
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.197,
+        1.197,
+        1.113
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4487,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_assay_036",
+      "assetId": "fnd_edge_mason_cut_ashlar_blocks",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_cooling_vat_corner_15",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4487,
+        128,
+        -1725.11
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.6,
+        0.85,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4487,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_ale_037",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_brazier_pair_flank_16",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4547,
+        136,
+        -1839.31
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4547,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_ale_038",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_brazier_pair_flank_16",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4547,
+        136,
+        -1840.59
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4547,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_acro_039",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_brass_hearth_entry_17",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4437,
+        146,
+        -1963.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4437,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_acro_040",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_brass_hearth_entry_17",
+      "propRole": "bench",
+      "posM": [
+        -4437,
+        146,
+        -1962.49
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4437,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_acro_041",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_brass_hearth_entry_17",
+      "propRole": "streetlamp",
+      "posM": [
+        -4437,
+        146,
+        -1961.59
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4437,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_forge_042",
+      "assetId": "c4_ca_furn_basalt_quenching_oil_trough",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_forge_quench_bay_18",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4337,
+        128,
+        -1738.64
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.712,
+        1.008,
+        1.152
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4337,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_forge_043",
+      "assetId": "c4_ca_furn_double_horn_mithril_anvil_station",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_forge_quench_bay_18",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4337,
+        128,
+        -1737.27
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.792,
+        0.896,
+        1.072
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4337,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_forge_044",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_forge_quench_bay_18",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4337,
+        128,
+        -1735.93
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4337,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_rail_045",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_ore_cart_siding_19",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4216,
+        132,
+        -1845.45
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -4216,
+        -1840.44
+      ]
+    },
+    {
+      "id": "w12_ca_rail_046",
+      "assetId": "c10_urb_twowheel_plank_handcart",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_ore_cart_siding_19",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4216,
+        132,
+        -1843.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.152,
+        1.602,
+        0.882
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4216,
+        -1840.44
+      ]
+    },
+    {
+      "id": "w12_ca_gate_047",
+      "assetId": "c8_str_flatbread_soup_stall",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_foundry_meal_stall_20",
+      "propRole": "market_stall",
+      "posM": [
+        -4228.39,
+        126,
+        -1717
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.38,
+        1.68,
+        2.56
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4222,
+        -1717
+      ]
+    },
+    {
+      "id": "w12_ca_gate_048",
+      "assetId": "c10_urb_clayjar_pickle_counter",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_foundry_meal_stall_20",
+      "propRole": "market_stall",
+      "posM": [
+        -4226.65,
+        126,
+        -1717
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.955,
+        0.969,
+        2.057
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4222,
+        -1717
+      ]
+    },
+    {
+      "id": "w12_ca_mint_049",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_ashlar_banner_terrace_21",
+      "propRole": "planter",
+      "posM": [
+        -4407,
+        136,
+        -1852.56
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4407,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_mint_050",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_ashlar_banner_terrace_21",
+      "propRole": "planter",
+      "posM": [
+        -4407,
+        136,
+        -1851.24
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4407,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_assay_051",
+      "assetId": "c10_urb_stepped_cap_notice_pillar",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_guild_notice_nook_22",
+      "propRole": "signpost",
+      "posM": [
+        -4500.69,
+        128,
+        -1730.3
+      ],
+      "yawDeg": -88.2,
+      "footprintM": [
+        1.026,
+        1.026,
+        2.484
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_assay_052",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_guild_notice_nook_22",
+      "propRole": "streetlamp",
+      "posM": [
+        -4500.84,
+        128,
+        -1729.11
+      ],
+      "yawDeg": -95.5,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_assay_053",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_guild_notice_nook_22",
+      "propRole": "bench",
+      "posM": [
+        -4501.03,
+        128,
+        -1727.62
+      ],
+      "yawDeg": -104.9,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_ale_054",
+      "assetId": "c10_urb_rainwater_copper_vat",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_cooling_vat_corner_23",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4522,
+        136,
+        -1852.63
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.197,
+        1.197,
+        1.113
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4522,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_ale_055",
+      "assetId": "fnd_edge_mason_cut_ashlar_blocks",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_cooling_vat_corner_23",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4522,
+        136,
+        -1851.19
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.85,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4522,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_rail_056",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_brazier_pair_flank_24",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4209,
+        132,
+        -1854
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4204.32,
+        -1854
+      ]
+    },
+    {
+      "id": "w12_ca_rail_057",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_brazier_pair_flank_24",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4207.73,
+        132,
+        -1854
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4204.32,
+        -1854
+      ]
+    },
+    {
+      "id": "w12_ca_acro_058",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_brass_hearth_entry_25",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4412,
+        146,
+        -1961.9
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4412,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_acro_059",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_brass_hearth_entry_25",
+      "propRole": "bench",
+      "posM": [
+        -4412,
+        146,
+        -1960.89
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4412,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_acro_060",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_brass_hearth_entry_25",
+      "propRole": "streetlamp",
+      "posM": [
+        -4412,
+        146,
+        -1959.99
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4412,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_gate_061",
+      "assetId": "c4_ca_furn_basalt_quenching_oil_trough",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_forge_quench_bay_26",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4230.64,
+        126,
+        -1687
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.712,
+        1.008,
+        1.152
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4222,
+        -1687
+      ]
+    },
+    {
+      "id": "w12_ca_gate_062",
+      "assetId": "c4_ca_furn_double_horn_mithril_anvil_station",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_forge_quench_bay_26",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4229.27,
+        126,
+        -1687
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.792,
+        0.896,
+        1.072
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4222,
+        -1687
+      ]
+    },
+    {
+      "id": "w12_ca_gate_063",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_forge_quench_bay_26",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4227.93,
+        126,
+        -1687
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4222,
+        -1687
+      ]
+    },
+    {
+      "id": "w12_ca_forge_064",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_ore_cart_siding_27",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4382,
+        128,
+        -1721.69
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -4382,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_forge_065",
+      "assetId": "c10_urb_twowheel_plank_handcart",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_ore_cart_siding_27",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4382,
+        128,
+        -1723.94
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.152,
+        1.602,
+        0.882
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4382,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_mint_066",
+      "assetId": "c8_str_flatbread_soup_stall",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_foundry_meal_stall_28",
+      "propRole": "market_stall",
+      "posM": [
+        -4397,
+        136,
+        -1852.69
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.38,
+        1.68,
+        2.56
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4397,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_mint_067",
+      "assetId": "c10_urb_clayjar_pickle_counter",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_foundry_meal_stall_28",
+      "propRole": "market_stall",
+      "posM": [
+        -4397,
+        136,
+        -1850.95
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.955,
+        0.969,
+        2.057
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4397,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_ale_068",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_ashlar_banner_terrace_29",
+      "propRole": "planter",
+      "posM": [
+        -4487,
+        136,
+        -1839.44
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4487,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_ale_069",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_ashlar_banner_terrace_29",
+      "propRole": "planter",
+      "posM": [
+        -4487,
+        136,
+        -1840.76
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4487,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_assay_070",
+      "assetId": "c10_urb_stepped_cap_notice_pillar",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_guild_notice_nook_30",
+      "propRole": "signpost",
+      "posM": [
+        -4519.31,
+        128,
+        -1729.7
+      ],
+      "yawDeg": 91.8,
+      "footprintM": [
+        1.026,
+        1.026,
+        2.484
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_assay_071",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_guild_notice_nook_30",
+      "propRole": "streetlamp",
+      "posM": [
+        -4519.16,
+        128,
+        -1730.89
+      ],
+      "yawDeg": 84.5,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_assay_072",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_guild_notice_nook_30",
+      "propRole": "bench",
+      "posM": [
+        -4518.97,
+        128,
+        -1732.38
+      ],
+      "yawDeg": 75.1,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_rail_073",
+      "assetId": "c10_urb_rainwater_copper_vat",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_cooling_vat_corner_31",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4198.13,
+        132,
+        -1854
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.197,
+        1.197,
+        1.113
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4202.77,
+        -1854
+      ]
+    },
+    {
+      "id": "w12_ca_rail_074",
+      "assetId": "fnd_edge_mason_cut_ashlar_blocks",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_cooling_vat_corner_31",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4199.58,
+        132,
+        -1854
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.6,
+        0.85,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4202.77,
+        -1854
+      ]
+    },
+    {
+      "id": "w12_ca_forge_075",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_brazier_pair_flank_32",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4442,
+        128,
+        -1723.61
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4442,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_forge_076",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_brazier_pair_flank_32",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4442,
+        128,
+        -1724.89
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4442,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_mint_077",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_brass_hearth_entry_33",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4412,
+        136,
+        -1839.1
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4412,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_mint_078",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_brass_hearth_entry_33",
+      "propRole": "bench",
+      "posM": [
+        -4412,
+        136,
+        -1840.11
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4412,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_mint_079",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_brass_hearth_entry_33",
+      "propRole": "streetlamp",
+      "posM": [
+        -4412,
+        136,
+        -1841.01
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4412,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_acro_080",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_ore_cart_siding_34",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4407,
+        146,
+        -1946.39
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -4407,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_acro_081",
+      "assetId": "c10_urb_twowheel_plank_handcart",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_ore_cart_siding_34",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4407,
+        146,
+        -1948.64
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.152,
+        1.602,
+        0.882
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4407,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_gate_082",
+      "assetId": "c4_ca_furn_basalt_quenching_oil_trough",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_forge_quench_bay_35",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4230.64,
+        126,
+        -1667
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.712,
+        1.008,
+        1.152
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4222,
+        -1667
+      ]
+    },
+    {
+      "id": "w12_ca_gate_083",
+      "assetId": "c4_ca_furn_double_horn_mithril_anvil_station",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_forge_quench_bay_35",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4229.27,
+        126,
+        -1667
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.792,
+        0.896,
+        1.072
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4222,
+        -1667
+      ]
+    },
+    {
+      "id": "w12_ca_gate_084",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_forge_quench_bay_35",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4227.93,
+        126,
+        -1667
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4222,
+        -1667
+      ]
+    },
+    {
+      "id": "w12_ca_ale_085",
+      "assetId": "c8_str_flatbread_soup_stall",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_foundry_meal_stall_36",
+      "propRole": "market_stall",
+      "posM": [
+        -4477,
+        136,
+        -1852.69
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.38,
+        1.68,
+        2.56
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4477,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_ale_086",
+      "assetId": "c10_urb_clayjar_pickle_counter",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_foundry_meal_stall_36",
+      "propRole": "market_stall",
+      "posM": [
+        -4477,
+        136,
+        -1850.95
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.955,
+        0.969,
+        2.057
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4477,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_rail_087",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_ashlar_banner_terrace_37",
+      "propRole": "planter",
+      "posM": [
+        -4179.79,
+        132,
+        -1854
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4175.23,
+        -1854
+      ]
+    },
+    {
+      "id": "w12_ca_rail_088",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_ashlar_banner_terrace_37",
+      "propRole": "planter",
+      "posM": [
+        -4178.47,
+        132,
+        -1854
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4175.23,
+        -1854
+      ]
+    },
+    {
+      "id": "w12_ca_forge_089",
+      "assetId": "c10_urb_stepped_cap_notice_pillar",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_guild_notice_nook_38",
+      "propRole": "signpost",
+      "posM": [
+        -4352,
+        128,
+        -1738.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.026,
+        1.026,
+        2.484
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4352,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_forge_090",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_guild_notice_nook_38",
+      "propRole": "streetlamp",
+      "posM": [
+        -4352,
+        128,
+        -1737
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4352,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_forge_091",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_guild_notice_nook_38",
+      "propRole": "bench",
+      "posM": [
+        -4352,
+        128,
+        -1736.1
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4352,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_assay_092",
+      "assetId": "c10_urb_rainwater_copper_vat",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_cooling_vat_corner_39",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4472,
+        128,
+        -1736.33
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.197,
+        1.197,
+        1.113
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4472,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_assay_093",
+      "assetId": "fnd_edge_mason_cut_ashlar_blocks",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_cooling_vat_corner_39",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4472,
+        128,
+        -1734.89
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.85,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4472,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_acro_094",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_brazier_pair_flank_40",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4402,
+        146,
+        -1961.68
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4402,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_acro_095",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_brazier_pair_flank_40",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4402,
+        146,
+        -1960.41
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4402,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_mint_096",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_brass_hearth_entry_41",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4336,
+        136,
+        -1852.9
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4336,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_mint_097",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_brass_hearth_entry_41",
+      "propRole": "bench",
+      "posM": [
+        -4336,
+        136,
+        -1851.89
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4336,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_mint_098",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_brass_hearth_entry_41",
+      "propRole": "streetlamp",
+      "posM": [
+        -4336,
+        136,
+        -1850.99
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4336,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_gate_099",
+      "assetId": "c4_ca_furn_basalt_quenching_oil_trough",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_forge_quench_bay_42",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4238.54,
+        126,
+        -1722
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.712,
+        1.008,
+        1.152
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4222,
+        -1722
+      ]
+    },
+    {
+      "id": "w12_ca_gate_100",
+      "assetId": "c4_ca_furn_double_horn_mithril_anvil_station",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_forge_quench_bay_42",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4237.17,
+        126,
+        -1722
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.792,
+        0.896,
+        1.072
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4222,
+        -1722
+      ]
+    },
+    {
+      "id": "w12_ca_gate_101",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_forge_quench_bay_42",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4235.83,
+        126,
+        -1722
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4222,
+        -1722
+      ]
+    },
+    {
+      "id": "w12_ca_ale_102",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_ore_cart_siding_43",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4477,
+        136,
+        -1837.39
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -4477,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_ale_103",
+      "assetId": "c10_urb_twowheel_plank_handcart",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_ore_cart_siding_43",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4477,
+        136,
+        -1839.64
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.152,
+        1.602,
+        0.882
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4477,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_rail_104",
+      "assetId": "c8_str_flatbread_soup_stall",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_foundry_meal_stall_44",
+      "propRole": "market_stall",
+      "posM": [
+        -4240,
+        131,
+        -1809.57
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.38,
+        1.68,
+        2.56
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4240,
+        -1804.88
+      ]
+    },
+    {
+      "id": "w12_ca_rail_105",
+      "assetId": "c10_urb_clayjar_pickle_counter",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_foundry_meal_stall_44",
+      "propRole": "market_stall",
+      "posM": [
+        -4240,
+        131,
+        -1807.83
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.955,
+        0.969,
+        2.057
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4240,
+        -1804.88
+      ]
+    },
+    {
+      "id": "w12_ca_assay_106",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_ashlar_banner_terrace_45",
+      "propRole": "planter",
+      "posM": [
+        -4472,
+        128,
+        -1723.74
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4472,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_assay_107",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_ashlar_banner_terrace_45",
+      "propRole": "planter",
+      "posM": [
+        -4472,
+        128,
+        -1725.06
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4472,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_acro_108",
+      "assetId": "c10_urb_stepped_cap_notice_pillar",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_guild_notice_nook_46",
+      "propRole": "signpost",
+      "posM": [
+        -4360.69,
+        146,
+        -1955.3
+      ],
+      "yawDeg": -88.2,
+      "footprintM": [
+        1.026,
+        1.026,
+        2.484
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_acro_109",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_guild_notice_nook_46",
+      "propRole": "streetlamp",
+      "posM": [
+        -4360.84,
+        146,
+        -1954.11
+      ],
+      "yawDeg": -95.5,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_acro_110",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_guild_notice_nook_46",
+      "propRole": "bench",
+      "posM": [
+        -4361.03,
+        146,
+        -1952.62
+      ],
+      "yawDeg": -104.9,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_forge_111",
+      "assetId": "c10_urb_rainwater_copper_vat",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_cooling_vat_corner_47",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4352,
+        128,
+        -1722.06
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.197,
+        1.197,
+        1.113
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4352,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_forge_112",
+      "assetId": "fnd_edge_mason_cut_ashlar_blocks",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_cooling_vat_corner_47",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4352,
+        128,
+        -1723.51
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.6,
+        0.85,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4352,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_mint_113",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_brazier_pair_flank_48",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4316,
+        136,
+        -1852.68
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4316,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_mint_114",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_brazier_pair_flank_48",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4316,
+        136,
+        -1851.41
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4316,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_gate_115",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_brass_hearth_entry_49",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4214.7,
+        126,
+        -1712.81
+      ],
+      "yawDeg": -83.7,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4222,
+        -1712
+      ]
+    },
+    {
+      "id": "w12_ca_gate_116",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_brass_hearth_entry_49",
+      "propRole": "bench",
+      "posM": [
+        -4214.7,
+        126,
+        -1711.19
+      ],
+      "yawDeg": -96.3,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4222,
+        -1712
+      ]
+    },
+    {
+      "id": "w12_ca_gate_117",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_w12_ca_gate_brass_hearth_entry_49",
+      "propRole": "streetlamp",
+      "posM": [
+        -4213.64,
+        126,
+        -1712
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4222,
+        -1712
+      ]
+    },
+    {
+      "id": "w12_ca_ale_118",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_ore_cart_siding_50",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4462,
+        136,
+        -1837.39
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -4462,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_ale_119",
+      "assetId": "c10_urb_twowheel_plank_handcart",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_w12_ca_ale_ore_cart_siding_50",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4462,
+        136,
+        -1839.64
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.152,
+        1.602,
+        0.882
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -4462,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_rail_120",
+      "assetId": "c4_ca_furn_basalt_quenching_oil_trough",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_forge_quench_bay_51",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4240,
+        131,
+        -1823.78
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.712,
+        1.008,
+        1.152
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4240,
+        -1829.12
+      ]
+    },
+    {
+      "id": "w12_ca_rail_121",
+      "assetId": "c4_ca_furn_double_horn_mithril_anvil_station",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_forge_quench_bay_51",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4240,
+        131,
+        -1825.15
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.792,
+        0.896,
+        1.072
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4240,
+        -1829.12
+      ]
+    },
+    {
+      "id": "w12_ca_rail_122",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_w12_ca_rail_forge_quench_bay_51",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4240,
+        131,
+        -1826.49
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4240,
+        -1829.12
+      ]
+    },
+    {
+      "id": "w12_ca_assay_123",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_ashlar_banner_terrace_52",
+      "propRole": "planter",
+      "posM": [
+        -4457,
+        128,
+        -1736.26
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4457,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_assay_124",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_w12_ca_assay_ashlar_banner_terrace_52",
+      "propRole": "planter",
+      "posM": [
+        -4457,
+        128,
+        -1734.94
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4457,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_forge_125",
+      "assetId": "c10_urb_rainwater_copper_vat",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_cooling_vat_corner_53",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4327,
+        128,
+        -1722.06
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.197,
+        1.197,
+        1.113
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4327,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_forge_126",
+      "assetId": "fnd_edge_mason_cut_ashlar_blocks",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_w12_ca_forge_cooling_vat_corner_53",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4327,
+        128,
+        -1723.51
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.6,
+        0.85,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4327,
+        -1730
+      ]
+    },
+    {
+      "id": "w12_ca_acro_127",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_brazier_pair_flank_54",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4397,
+        146,
+        -1948.31
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4397,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_acro_128",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_w12_ca_acro_brazier_pair_flank_54",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4397,
+        146,
+        -1949.59
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4397,
+        -1955
+      ]
+    },
+    {
+      "id": "w12_ca_mint_129",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_brazier_pair_flank_55",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4306,
+        136,
+        -1839.31
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4306,
+        -1846
+      ]
+    },
+    {
+      "id": "w12_ca_mint_130",
+      "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_w12_ca_mint_brazier_pair_flank_55",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4306,
+        136,
+        -1840.59
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.6,
+        0.95,
+        0.95
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -4306,
+        -1846
       ]
     }
   ],

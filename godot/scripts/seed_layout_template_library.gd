@@ -456,7 +456,9 @@ static func _filter_excludes(candidates: Array[Dictionary], excluded: Dictionary
 		var tid: String = str(c.get("template_id", ""))
 		if not excluded.has(tid):
 			filtered.append(c)
-	return filtered if not filtered.is_empty() else candidates
+	if not filtered.is_empty():
+		return filtered
+	return candidates
 
 
 static func _sort_by_template_id(items: Array[Dictionary]) -> Array[Dictionary]:

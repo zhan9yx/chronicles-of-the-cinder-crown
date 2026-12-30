@@ -814,7 +814,11 @@ func pick_next_candidate(
 		else:
 			retry_list.append(rec)
 
-	var pool: Array[Dictionary] = fresh_list if not fresh_list.is_empty() else retry_list
+	var pool: Array[Dictionary] = []
+	if not fresh_list.is_empty():
+		pool.assign(fresh_list)
+	else:
+		pool.assign(retry_list)
 	if pool.is_empty():
 		if record_selection and budget_blocked_any:
 			_budget_deferred_picks += 1

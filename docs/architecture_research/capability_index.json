@@ -1672,7 +1672,7 @@
       "path": "godot/scripts/horizon.gd",
       "domain": "godot_script",
       "symbol": "Horizon",
-      "lines": 7856,
+      "lines": 7857,
       "summary": "4-Ring Continuous Distance-LOD Terrain Skirt & Mountain Horizon + Seat 409A View Cones. Unifies:",
       "keywords": [
         "active",
@@ -1904,7 +1904,7 @@
       "path": "godot/scripts/megacity_hlod.gd",
       "domain": "godot_script",
       "symbol": "MegacityHlod",
-      "lines": 3844,
+      "lines": 3852,
       "summary": "Megacity HLOD ring selector with bidirectional hysteresis, prewarm, double-buffered residency swap, occlusion culling, and entity-driven",
       "keywords": [
         "add",
@@ -3434,7 +3434,7 @@
       "path": "godot/scripts/seed_catalog_spawner_registry.gd",
       "domain": "godot_script",
       "symbol": "SeedCatalogSpawnerRegistry",
-      "lines": 4100,
+      "lines": 4104,
       "summary": "Data-Driven Full-Catalog World Spawner Registry (All 16 Asset Categories / 2,801 Assets). Loads Wave B Seat 1's `res://data/full_catalog_registry.json` when present and",
       "keywords": [
         "all",
@@ -4439,7 +4439,7 @@
       "path": "godot/scripts/seed_habitat_renderer.gd",
       "domain": "godot_script",
       "symbol": "SeedHabitatRenderer",
-      "lines": 5817,
+      "lines": 5821,
       "summary": "Batched Multi-Tier Hillside Forest & Ecology Renderer (v0.6.0, WP-060-F). Consumes deterministic v0.5.0/v0.6.0 habitat packets produced by",
       "keywords": [
         "band",
@@ -4473,7 +4473,7 @@
       "path": "godot/scripts/seed_hud.gd",
       "domain": "godot_script",
       "symbol": "SeedHud",
-      "lines": 4068,
+      "lines": 4076,
       "summary": "Freeport field HUD. Exploration leaves the center open for the world and the [E] prompt. Lock-on, turn order, dialogue and the log disclose their own detail.",
       "keywords": [
         "active",
@@ -4770,7 +4770,7 @@
       "path": "godot/scripts/seed_layout_template_library.gd",
       "domain": "godot_script",
       "symbol": "SeedLayoutTemplateLibrary",
-      "lines": 1222,
+      "lines": 1224,
       "summary": "Single authoritative multi-dimensional settlement and monster lair layout template library, deterministic anti-clone variant selector, and world-space",
       "keywords": [
         "all",
@@ -4987,7 +4987,7 @@
       "path": "godot/scripts/seed_micro_landscape_runtime.gd",
       "domain": "godot_script",
       "symbol": "SeedMicroLandscapeRuntime",
-      "lines": 5507,
+      "lines": 5510,
       "summary": "Procedural Micro-Landscape & Causal Scenic Diorama Runtime (WP-V02-B). Bridges Rust GDExtension `SeedMicroLandscapeNode` (`seed_core::micro_landscape`)",
       "keywords": [
         "bridges",
@@ -5225,7 +5225,7 @@
       "path": "godot/scripts/seed_npc_outfit_lod.gd",
       "domain": "godot_script",
       "symbol": "seed_npc_outfit_lod",
-      "lines": 145,
+      "lines": 149,
       "summary": "Use existing exported body LODs, native SurfaceTool batching for rigid clothing and ClothRig for cloth. Only transition work walks mounted nodes.",
       "keywords": [
         "band",
@@ -5394,7 +5394,7 @@
       "path": "godot/scripts/seed_prop_dresser.gd",
       "domain": "godot_script",
       "symbol": "SeedPropDresser",
-      "lines": 4678,
+      "lines": 5042,
       "summary": "Deterministic Godot 4.7 procedural furniture, prop & world-dressing runtime (`WP-PROP-03`). Consumes the Rust GDExtension solver (`SeedPropPlacementNode`), authoritative data files",
       "keywords": [
         "authoritative",
@@ -5462,7 +5462,7 @@
       "path": "godot/scripts/seed_refinement_scheduler.gd",
       "domain": "godot_script",
       "symbol": "SeedRefinementScheduler",
-      "lines": 1575,
+      "lines": 1579,
       "summary": "Explicit v0.7.0 Terrain Streaming & Refinement Scheduler (WP-070-D). Pure RefCounted controller (0 scene Nodes, 0 RID leaks) that coordinates:",
       "keywords": [
         "adaptive",
@@ -5530,7 +5530,7 @@
       "path": "godot/scripts/seed_regional_stream.gd",
       "domain": "godot_script",
       "symbol": "seed_regional_stream",
-      "lines": 11905,
+      "lines": 11911,
       "summary": "Stream the atlas and its planted countryside. Surveyed positions and bearing probes use world coordinates independently of graphics quality.",
       "keywords": [
         "assigned",
@@ -6660,7 +6660,7 @@
       "path": "godot/scripts/seed_water_domain_renderer.gd",
       "domain": "godot_script",
       "symbol": "SeedWaterDomainRenderer",
-      "lines": 5279,
+      "lines": 5283,
       "summary": "WP-060-Q: Harbor Bathymetry, Shoreline Foam, Tiered Reflections & Waterfall Domain Renderer. Replaces flat constant 8x8 harbor water fields with authoritative non-constant",
       "keywords": [
         "8x8",
@@ -6829,7 +6829,7 @@
       "path": "godot/scripts/seed_world_map.gd",
       "domain": "godot_script",
       "symbol": "seed_world_map",
-      "lines": 716,
+      "lines": 724,
       "summary": "Cartography over authored X/Z positions. The atlas and the city inset use the same world coordinates, with north at -Z.",
       "keywords": [
         "atlas",
@@ -7671,7 +7671,7 @@
       "path": "godot/scripts/terrain_services/terrain_scatter_library.gd",
       "domain": "godot_script",
       "symbol": "terrain_scatter_library",
-      "lines": 2274,
+      "lines": 2278,
       "summary": "terrain_scatter_library (terrain_scatter_library.gd)",
       "keywords": [
         "active",
@@ -8893,7 +8893,7 @@
       "path": "godot/scripts/world_services/world_expansion_catalog_service.gd",
       "domain": "godot_script",
       "symbol": "WorldExpansionCatalogService",
-      "lines": 1394,
+      "lines": 1402,
       "summary": "Data-driven multi-dimensional biome, flora, structure, fauna, and camp asset resolution service for procedural world generation.",
       "keywords": [
         "asset",
@@ -9097,7 +9097,7 @@
       "path": "godot/scripts/world_services/world_service_registry.gd",
       "domain": "godot_script",
       "symbol": "WorldServiceRegistry",
-      "lines": 422,
+      "lines": 426,
       "summary": "WorldServiceRegistry (world_service_registry.gd)",
       "keywords": [
         "activate",

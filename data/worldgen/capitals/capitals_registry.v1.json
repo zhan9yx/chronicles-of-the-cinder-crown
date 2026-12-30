@@ -129,7 +129,7 @@
       "authoredRoads": 14,
       "authoredPlazas": 3,
       "authoredBuildings": 313,
-      "authoredProps": 1117,
+      "authoredProps": 1231,
       "authoredCameras": 8
     },
     {
@@ -205,7 +205,7 @@
       "authoredRoads": 14,
       "authoredPlazas": 3,
       "authoredBuildings": 285,
-      "authoredProps": 1249,
+      "authoredProps": 1351,
       "authoredCameras": 8
     },
     {
@@ -279,7 +279,7 @@
       "authoredRoads": 14,
       "authoredPlazas": 3,
       "authoredBuildings": 354,
-      "authoredProps": 1489,
+      "authoredProps": 1616,
       "authoredCameras": 8
     },
     {
@@ -355,7 +355,7 @@
       "authoredRoads": 14,
       "authoredPlazas": 3,
       "authoredBuildings": 419,
-      "authoredProps": 2005,
+      "authoredProps": 2118,
       "authoredCameras": 8
     }
   ]

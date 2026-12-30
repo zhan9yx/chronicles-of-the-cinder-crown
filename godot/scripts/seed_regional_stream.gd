@@ -7256,8 +7256,14 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 		var rows_data: Array = sampled_paths[p_idx] as Array
 		var base_hw_p: float = spine_hws[p_idx] if p_idx < spine_hws.size() else 0.80
 		var is_country_lane: bool = base_hw_p >= 1.40
-		var cuts: Array[float] = lane_cuts if is_country_lane else fp_cuts
-		var y_offs: Array[float] = lane_y_offs if is_country_lane else fp_y_offs
+		var cuts: Array[float] = []
+		var y_offs: Array[float] = []
+		if is_country_lane:
+			cuts.assign(lane_cuts)
+			y_offs.assign(lane_y_offs)
+		else:
+			cuts.assign(fp_cuts)
+			y_offs.assign(fp_y_offs)
 		var phase: float = float(p_idx) * 1.37
 		var prev_valid: bool = false
 		var prev_support := PackedFloat32Array()

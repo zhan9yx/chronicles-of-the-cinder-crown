@@ -2429,6 +2429,272 @@ static func _resolve_loft_sub_archetype(parent_arch: String) -> String:
 			return "peasant_home"
 
 
+static func _distance_point_to_segment_xz(px: float, pz: float, ax: float, az: float, bx: float, bz: float) -> float:
+	var dx: float = bx - ax
+	var dz: float = bz - az
+	var len_sq: float = dx * dx + dz * dz
+	if len_sq <= 1e-8:
+		return Vector2(px - ax, pz - az).length()
+	var t: float = clampf(((px - ax) * dx + (pz - az) * dz) / len_sq, 0.0, 1.0)
+	var cx: float = ax + t * dx
+	var cz: float = az + t * dz
+	return Vector2(px - cx, pz - cz).length()
+
+
+static func _min_edge_distance_xz(px: float, pz: float, verts: Array) -> float:
+	var n: int = verts.size()
+	if n < 3:
+		return 10.0
+	var best: float = INF
+	for i: int in range(n):
+		var a: Dictionary = verts[i] as Dictionary
+		var b: Dictionary = verts[(i + 1) % n] as Dictionary
+		var d: float = _distance_point_to_segment_xz(
+			px, pz,
+			float(a.get("x", 0.0)), float(a.get("z", 0.0)),
+			float(b.get("x", 0.0)), float(b.get("z", 0.0))
+		)
+		if d < best:
+			best = d
+	return best
+
+
+static func _is_clear_of_obstacles_xz(px: float, pz: float, obs_list: Array[Dictionary], pad: float) -> bool:
+	for ob: Dictionary in obs_list:
+		if (
+			px >= float(ob.get("min_x", 0.0)) - pad
+			and px <= float(ob.get("max_x", 0.0)) + pad
+			and pz >= float(ob.get("min_z", 0.0)) - pad
+			and pz <= float(ob.get("max_z", 0.0)) + pad
+		):
+			return false
+	return true
+
+
+static func _cap_loft_clutter_share(placements: Array[Dictionary], max_loft_props: int) -> void:
+	var cap_n: int = maxi(4, max_loft_props)
+	var loft_count: int = 0
+	var removable: Array[int] = []
+	for i: int in range(placements.size()):
+		var p: Dictionary = placements[i]
+		if int(p.get("floor_id", 0)) == 1:
+			loft_count += 1
+			if int(p.get("layer_index", 1)) == 3 and not bool(p.get("is_interactive", false)):
+				removable.append(i)
+	if loft_count <= cap_n or removable.is_empty():
+		return
+	removable.sort_custom(func(a: int, b: int) -> bool:
+		var pa: int = int(placements[a].get("priority_rank", 200))
+		var pb: int = int(placements[b].get("priority_rank", 200))
+		if pa != pb:
+			return pa > pb
+		return str(placements[a].get("placement_id", "")) > str(placements[b].get("placement_id", ""))
+	)
+	var drop_set: Dictionary = {}
+	var to_drop: int = loft_count - cap_n
+	for idx: int in removable:
+		if drop_set.size() >= to_drop:
+			break
+		drop_set[idx] = true
+	if drop_set.is_empty():
+		return
+	var kept: Array[Dictionary] = []
+	for j: int in range(placements.size()):
+		if not drop_set.has(j):
+			kept.append(placements[j])
+	placements.clear()
+	for k: Dictionary in kept:
+		placements.append(k)
+
+
+func _polish_central_rug_and_sconce_clearance(
+	placements: Array[Dictionary],
+	prep: Dictionary,
+	_room_arch: String,
+	eave_h: float
+) -> void:
+	# 1. Raise wall-mounted sconces/lanterns clear of tall counter/shelf backings so brackets never graze tops.
+	var max_sconce_y: float = maxf(2.05, eave_h - 0.48)
+	for i: int in range(placements.size()):
+		var p: Dictionary = placements[i]
+		if not bool(p.get("is_wall_decor", false)):
+			continue
+		var role_s: String = str(p.get("role", "")).to_lower()
+		if role_s == "ceiling_chandelier":
+			continue
+		var eid_s: String = str(p.get("entry_id", "")).to_lower()
+		if not (role_s.contains("sconce") or eid_s.contains("sconce") or eid_s.contains("wall_lantern")):
+			continue
+		var fid: int = int(p.get("floor_id", 0))
+		var spos: Vector3 = p.get("position", Vector3.ZERO) as Vector3
+		var target_y: float = spos.y
+		for j: int in range(placements.size()):
+			var host: Dictionary = placements[j]
+			if int(host.get("floor_id", 0)) != fid or bool(host.get("is_wall_decor", false)) or bool(host.get("is_flat_rug", false)):
+				continue
+			if int(host.get("layer_index", 1)) > 2:
+				continue
+			var hrole: String = str(host.get("role", "")).to_lower()
+			var heid: String = str(host.get("entry_id", "")).to_lower()
+			var is_tall_counter: bool = (
+				hrole.contains("counter") or hrole.contains("bar") or hrole.contains("larder")
+				or hrole.contains("shelf") or hrole.contains("bookcase") or hrole.contains("cabinet")
+				or hrole.contains("hutch") or heid.contains("counter")
+			)
+			if not is_tall_counter:
+				continue
+			var hpos: Vector3 = host.get("position", Vector3.ZERO) as Vector3
+			var hsz: Vector3 = _get_entry_size_m(str(host.get("entry_id", ""))) * float(host.get("scale", 1.0))
+			var host_top_y: float = hpos.y + hsz.y
+			var clear_dist: float = maxf(1.05, maxf(hsz.x, hsz.z) * 0.5 + 0.45)
+			if host_top_y >= 0.85 and Vector2(spos.x - hpos.x, spos.z - hpos.z).length() <= clear_dist:
+				target_y = maxf(target_y, host_top_y + 0.45)
+		if target_y > spos.y:
+			spos.y = clampf(target_y, spos.y, maxf(spos.y, max_sconce_y))
+			p["position"] = spos
+			placements[i] = p
+
+	# 2. Give central rug focal furniture (chairs/chests/tables) a +0.25m clearance nudge when safely possible.
+	var has_pit: bool = bool(prep.get("has_sunken_pit", false))
+	var pit_bounds: Dictionary = prep.get("pit_bounds", {}) as Dictionary
+	var main_bounds: Dictionary = prep.get("main_bounds", {}) as Dictionary
+	var pg: Dictionary = prep.get("part_graph", {}) as Dictionary
+	var main_verts: Array = []
+	for r_v: Variant in (pg.get("rooms", []) as Array):
+		if r_v is Dictionary and int((r_v as Dictionary).get("floor_id", 0)) == 0:
+			main_verts = (r_v as Dictionary).get("vertices", []) as Array
+			break
+	var obs_all: Array = pg.get("obstacles", []) as Array
+	var min_gap_m: float = 0.25
+	var target_floors: Array[int] = []
+	if has_pit and not pit_bounds.is_empty():
+		target_floors.append(-1)
+	else:
+		target_floors.append(0)
+
+	for tf: int in target_floors:
+		var rug_rects: Array[Dictionary] = []
+		var solids: Array[int] = []
+		var floor_obs: Array[Dictionary] = []
+		for ob_v: Variant in obs_all:
+			if ob_v is Dictionary and int((ob_v as Dictionary).get("floor_id", 0)) == tf:
+				floor_obs.append(ob_v as Dictionary)
+		for idx: int in range(placements.size()):
+			var pd: Dictionary = placements[idx]
+			if int(pd.get("floor_id", 0)) != tf or bool(pd.get("is_wall_decor", false)):
+				continue
+			if bool(pd.get("is_flat_rug", false)):
+				var rpos: Vector3 = pd.get("position", Vector3.ZERO) as Vector3
+				var rsz: Vector3 = _get_entry_size_m(str(pd.get("entry_id", ""))) * float(pd.get("scale", 1.0))
+				rug_rects.append({
+					"min_x": rpos.x - maxf(rsz.x * 0.5, 0.9) - 0.55,
+					"max_x": rpos.x + maxf(rsz.x * 0.5, 0.9) + 0.55,
+					"min_z": rpos.z - maxf(rsz.z * 0.5, 0.9) - 0.55,
+					"max_z": rpos.z + maxf(rsz.z * 0.5, 0.9) + 0.55,
+					"cx": rpos.x,
+					"cz": rpos.z,
+				})
+			elif int(pd.get("layer_index", 1)) <= 2:
+				solids.append(idx)
+		if rug_rects.is_empty() or solids.size() < 2:
+			continue
+
+		var half_ext_by_idx: Dictionary = {}
+		for s_idx: int in solids:
+			var sd: Dictionary = placements[s_idx]
+			var ssz: Vector3 = _get_entry_size_m(str(sd.get("entry_id", ""))) * float(sd.get("scale", 1.0))
+			var yaw: float = float(sd.get("yaw_rad", 0.0))
+			var ca: float = absf(cos(yaw))
+			var sa: float = absf(sin(yaw))
+			var hx: float = (ssz.x * ca + ssz.z * sa) * 0.5
+			var hz: float = (ssz.x * sa + ssz.z * ca) * 0.5
+			half_ext_by_idx[s_idx] = Vector2(maxf(hx, 0.22), maxf(hz, 0.22))
+
+		for s_idx2: int in solids:
+			var mp: Dictionary = placements[s_idx2]
+			if int(mp.get("layer_index", 1)) != 2 or bool(mp.get("dry_fluid_container", false)):
+				continue
+			var mrole: String = str(mp.get("role", "")).to_lower()
+			var is_movable: bool = mrole.contains("seat") or mrole.contains("chair") or mrole.contains("bench") or mrole.contains("stool") or mrole.contains("chest")
+			if not is_movable:
+				continue
+			var mpos: Vector3 = mp.get("position", Vector3.ZERO) as Vector3
+			var matched_rug: Dictionary = {}
+			for rr: Dictionary in rug_rects:
+				if (
+					mpos.x >= float(rr["min_x"]) and mpos.x <= float(rr["max_x"])
+					and mpos.z >= float(rr["min_z"]) and mpos.z <= float(rr["max_z"])
+				):
+					matched_rug = rr
+					break
+			if matched_rug.is_empty():
+				continue
+			var mhe: Vector2 = half_ext_by_idx[s_idx2] as Vector2
+			var cur_min_sep: float = INF
+			var push_vec := Vector2.ZERO
+			for o_idx: int in solids:
+				if o_idx == s_idx2:
+					continue
+				var opos: Vector3 = placements[o_idx].get("position", Vector3.ZERO) as Vector3
+				var ohe: Vector2 = half_ext_by_idx[o_idx] as Vector2
+				var dx_g: float = maxf(0.0, absf(mpos.x - opos.x) - (mhe.x + ohe.x))
+				var dz_g: float = maxf(0.0, absf(mpos.z - opos.z) - (mhe.y + ohe.y))
+				var sep: float = sqrt(dx_g * dx_g + dz_g * dz_g)
+				if sep < cur_min_sep:
+					cur_min_sep = sep
+					var away := Vector2(mpos.x - opos.x, mpos.z - opos.z)
+					if away.length_squared() < 1e-4:
+						away = Vector2(mpos.x - float(matched_rug["cx"]), mpos.z - float(matched_rug["cz"]))
+					push_vec = away.normalized() if away.length_squared() >= 1e-4 else Vector2(1.0, 0.0)
+			if cur_min_sep >= min_gap_m or push_vec.length_squared() < 1e-4:
+				continue
+
+			for step_d: float in [0.25, 0.20, 0.15]:
+				var nx: float = mpos.x + push_vec.x * step_d
+				var nz: float = mpos.z + push_vec.y * step_d
+				var bounds_ok: bool = true
+				if tf == -1 and not pit_bounds.is_empty():
+					var p_pad_x: float = mhe.x + 0.28
+					var p_pad_z: float = mhe.y + 0.28
+					bounds_ok = (
+						nx >= float(pit_bounds["min_x"]) + p_pad_x
+						and nx <= float(pit_bounds["max_x"]) - p_pad_x
+						and nz >= float(pit_bounds["min_z"]) + p_pad_z
+						and nz <= float(pit_bounds["max_z"]) - p_pad_z
+					)
+				elif tf == 0:
+					if not main_verts.is_empty():
+						bounds_ok = _point_in_poly_xz(nx, nz, main_verts) and _min_edge_distance_xz(nx, nz, main_verts) >= maxf(mhe.x, mhe.y) + 0.22
+					if bounds_ok and not main_bounds.is_empty():
+						if absf(nx) < 0.95 + mhe.x and nz > float(main_bounds["max_z"]) - 1.95:
+							bounds_ok = false
+				if not bounds_ok:
+					continue
+				if not _is_clear_of_obstacles_xz(nx, nz, floor_obs, maxf(mhe.x, mhe.y) + 0.30):
+					continue
+				var new_min_sep: float = INF
+				for o_idx2: int in solids:
+					if o_idx2 == s_idx2:
+						continue
+					var opos2: Vector3 = placements[o_idx2].get("position", Vector3.ZERO) as Vector3
+					var ohe2: Vector2 = half_ext_by_idx[o_idx2] as Vector2
+					var dx2: float = maxf(0.0, absf(nx - opos2.x) - (mhe.x + ohe2.x))
+					var dz2: float = maxf(0.0, absf(nz - opos2.z) - (mhe.y + ohe2.y))
+					new_min_sep = minf(new_min_sep, sqrt(dx2 * dx2 + dz2 * dz2))
+				if new_min_sep > cur_min_sep + 0.04 and new_min_sep >= 0.08:
+					var delta_xz := Vector3(nx - mpos.x, 0.0, nz - mpos.z)
+					mp["position"] = Vector3(nx, mpos.y, nz)
+					placements[s_idx2] = mp
+					var moved_pid: String = str(mp.get("placement_id", ""))
+					if not moved_pid.is_empty():
+						for c_idx: int in range(placements.size()):
+							var ch: Dictionary = placements[c_idx]
+							if int(ch.get("layer_index", 1)) == 3 and str(ch.get("parent_placement_id", "")) == moved_pid:
+								ch["position"] = (ch.get("position", Vector3.ZERO) as Vector3) + delta_xz
+								placements[c_idx] = ch
+					break
+
+
 ## Enriches a SeedInteriorShellKit PartGraph so the Rust 4-layer solver natively handles:
 ##   - Architectural shell obstacles (hearth chimney, blacksmith forge + quench trough, stairs, pillars)
 ##   - Sunken pit (-0.5625m) split cleanly from floor-0 outer perimeter galleries (zero floating over pit!)
@@ -2544,49 +2810,99 @@ func prepare_shell_part_graph_for_solver(
 						"kind": "WorkSurface",
 					})
 
-	# Keep stair_loft_mezzanine landing_from strictly inside main_room polygon & cleanly clear of stair run!
+	# Keep stair_loft_mezzanine landing_from strictly inside main_room polygon & clear of obstacles even when colliders are absent!
 	var main_room_poly_verts: Array = (rooms[main_room_idx] as Dictionary).get("vertices", []) as Array if main_room_idx >= 0 else []
-	if has_stair_f0:
-		var clamped_stair_max_z: float = stair_f0_max_z - 0.06
-		var stair_obs_d: Dictionary = {
-			"id": "obs_loft_stair_run_f0",
-			"floor_id": 0,
-			"min_x": stair_f0_min_x,
-			"max_x": stair_f0_max_x,
-			"min_z": stair_f0_min_z,
-			"max_z": maxf(stair_f0_min_z + 0.25, clamped_stair_max_z),
-			"kind": "WorkSurface",
-		}
+	var has_loft_stair: bool = false
+	for st_chk: Variant in stairs:
+		if st_chk is Dictionary and str((st_chk as Dictionary).get("id", "")) == "stair_loft_mezzanine":
+			has_loft_stair = true
+			break
+	if has_stair_f0 or has_loft_stair:
+		var stair_obs_d: Dictionary = {}
+		if has_stair_f0:
+			var clamped_stair_max_z: float = stair_f0_max_z - 0.06
+			stair_obs_d = {
+				"id": "obs_loft_stair_run_f0",
+				"floor_id": 0,
+				"min_x": stair_f0_min_x,
+				"max_x": stair_f0_max_x,
+				"min_z": stair_f0_min_z,
+				"max_z": maxf(stair_f0_min_z + 0.25, clamped_stair_max_z),
+				"kind": "WorkSurface",
+			}
 		for st_raw: Variant in stairs:
 			if st_raw is Dictionary and str((st_raw as Dictionary).get("id", "")) == "stair_loft_mezzanine":
 				var st_d: Dictionary = st_raw as Dictionary
 				var lf: Dictionary = st_d.get("landing_from", {}) as Dictionary
-				var safe_z: float = minf(float(main_bounds["max_z"]) - 0.55, stair_f0_max_z + 0.55)
-				var cand_x: float = float(lf.get("x", (stair_f0_min_x + stair_f0_max_x) * 0.5))
+				var lt: Dictionary = st_d.get("landing_to", {}) as Dictionary
+				var st_w: float = maxf(1.0, float(st_d.get("width_m", 1.375)))
+				var ref_min_x: float = stair_f0_min_x if has_stair_f0 else (float(lf.get("x", float(main_bounds["max_x"]) - 0.72)) - st_w * 0.5 - 0.04)
+				var ref_max_x: float = stair_f0_max_x if has_stair_f0 else (ref_min_x + st_w + 0.08)
+				var ref_min_z: float = stair_f0_min_z if has_stair_f0 else (float(loft_bounds.get("max_z", lf.get("z", 0.0))) - 0.04)
+				var ref_max_z: float = stair_f0_max_z if has_stair_f0 else maxf(ref_min_z + 0.5, float(lf.get("z", ref_min_z + 1.0)) - 0.40)
+				var safe_z: float = minf(float(main_bounds["max_z"]) - 0.55, ref_max_z + 0.55)
+				var cand_x: float = float(lf.get("x", (ref_min_x + ref_max_x) * 0.5))
 				var cand_z: float = maxf(float(lf.get("z", safe_z)), safe_z)
-				if not main_room_poly_verts.is_empty() and not _point_in_poly_xz(cand_x, cand_z, main_room_poly_verts):
+				var needs_relocate: bool = (
+					(not main_room_poly_verts.is_empty() and (not _point_in_poly_xz(cand_x, cand_z, main_room_poly_verts) or _min_edge_distance_xz(cand_x, cand_z, main_room_poly_verts) < 0.25))
+					or not _is_clear_of_obstacles_xz(cand_x, cand_z, shell_obstacles_f0, 0.42)
+				)
+				if needs_relocate and not main_room_poly_verts.is_empty():
 					# Non-rectangular floorplan (e.g. TShape guild_hall where east wing ends before stair_f0_max_z):
-					# pull landing_from cleanly inside the east wing just west of the stair run & trim stair obstacle.
-					var wing_max_z: float = stair_f0_min_z + 1.20
+					# find the nearest east-wing south edge (minimum vz > ref_min_z) & pull landing_from cleanly inside!
+					var wing_max_z: float = INF
 					for v_raw: Variant in main_room_poly_verts:
 						if v_raw is Dictionary:
 							var vx: float = float((v_raw as Dictionary).get("x", 0.0))
 							var vz: float = float((v_raw as Dictionary).get("z", 0.0))
-							if vx >= stair_f0_min_x - 0.5 and vz > stair_f0_min_z:
+							if vx >= ref_min_x - 0.5 and vz > ref_min_z and vz < wing_max_z:
 								wing_max_z = vz
+					if not is_finite(wing_max_z):
+						wing_max_z = ref_min_z + 1.20
+					if has_stair_f0:
+						stair_obs_d["max_z"] = maxf(ref_min_z + 0.25, minf(float(stair_obs_d["max_z"]), wing_max_z - 0.05))
+					var obs_with_stair: Array[Dictionary] = []
+					for ob_f0: Dictionary in shell_obstacles_f0:
+						obs_with_stair.append(ob_f0)
+					if has_stair_f0:
+						obs_with_stair.append(stair_obs_d)
+					var nom_x: float = ref_min_x - 0.70
+					var z_lo: float = minf(ref_min_z + 0.35, wing_max_z - 0.45)
+					var z_hi: float = maxf(ref_min_z + 0.35, wing_max_z - 0.45)
+					var nom_z: float = clampf(wing_max_z - 0.65, z_lo, z_hi)
+					var chosen: bool = false
+					for dx_off: float in [0.0, -0.35, -0.75, -1.15, -1.60, 0.35]:
+						if chosen:
+							break
+						var tx: float = nom_x + dx_off
+						for dz_frac: float in [0.50, 0.35, 0.68, 0.20]:
+							var tz: float = lerpf(z_lo, z_hi, dz_frac)
+							if (
+								_point_in_poly_xz(tx, tz, main_room_poly_verts)
+								and _min_edge_distance_xz(tx, tz, main_room_poly_verts) >= 0.25
+								and _is_clear_of_obstacles_xz(tx, tz, obs_with_stair, 0.42)
+							):
+								cand_x = tx
+								cand_z = tz
+								chosen = true
 								break
-					stair_obs_d["max_z"] = maxf(stair_f0_min_z + 0.25, minf(float(stair_obs_d["max_z"]), wing_max_z - 0.05))
-					cand_x = stair_f0_min_x - 0.70
-					cand_z = clampf(wing_max_z - 0.65, stair_f0_min_z + 0.35, wing_max_z - 0.45)
+					if not chosen:
+						cand_x = nom_x
+						cand_z = nom_z
 					lf["x"] = cand_x
 				lf["z"] = cand_z
 				st_d["landing_from"] = lf
-				var lt: Dictionary = st_d.get("landing_to", {}) as Dictionary
 				if has_loft:
-					var safe_lz: float = maxf(float(loft_bounds["min_z"]) + 0.55, float(loft_bounds["max_z"]) - 0.72)
-					lt["z"] = minf(float(lt.get("z", safe_lz)), safe_lz)
+					var l_min_x: float = float(loft_bounds["min_x"]) + 0.55
+					var l_max_x: float = float(loft_bounds["max_x"]) - 0.55
+					var l_min_z: float = float(loft_bounds["min_z"]) + 0.55
+					var l_max_z: float = maxf(l_min_z, float(loft_bounds["max_z"]) - 0.72)
+					if l_max_x >= l_min_x:
+						lt["x"] = clampf(float(lt.get("x", l_max_x)), l_min_x, l_max_x)
+					lt["z"] = clampf(float(lt.get("z", l_max_z)), l_min_z, l_max_z)
 					st_d["landing_to"] = lt
-		shell_obstacles_f0.append(stair_obs_d)
+		if has_stair_f0:
+			shell_obstacles_f0.append(stair_obs_d)
 
 	var room_archetype_overrides: Dictionary = {}
 
@@ -2831,6 +3147,7 @@ func dress_interior_cell(spec: Dictionary, parent_root: Node3D) -> Dictionary:
 	var door_violations: int = 0
 	var obb_overlaps: int = 0
 	var all_nav_ok: bool = true
+	var nav_unreachable_targets: Array[String] = []
 	var dry_violations: int = 0
 
 	for r_v: Variant in rooms_arr:
@@ -2843,6 +3160,9 @@ func dress_interior_cell(spec: Dictionary, parent_root: Node3D) -> Dictionary:
 		dry_violations += int(inv.get("dry_fluid_violations", 0))
 		if not bool(inv.get("nav_reachable", true)):
 			all_nav_ok = false
+			var rid_fail: String = str(rdict.get("room_id", "unknown"))
+			for ut_v: Variant in (inv.get("unreachable_targets", []) as Array):
+				nav_unreachable_targets.append("%s:%s" % [rid_fail, str(ut_v)])
 		for p_v: Variant in (rdict.get("placements", []) as Array):
 			if p_v is Dictionary:
 				var p_copy: Dictionary = (p_v as Dictionary).duplicate(true)
@@ -2889,11 +3209,15 @@ func dress_interior_cell(spec: Dictionary, parent_root: Node3D) -> Dictionary:
 				"priority_rank": 360 + ci,
 			})
 
-	# Enforce WP-INT-2 density target [0.70, 1.20] props/m2 across all 14 archetypes (from 45m2 cottage to 143m2 bathhouse)
+	# Enforce WP-INT-2 density target [0.70, 1.20] props/m2 while capping loft share <= 35% and polishing spacing.
 	var min_target: int = int(ceil(gross_floor_m2 * 0.78))
 	var max_target: int = int(floor(gross_floor_m2 * 1.15))
+	var max_loft_props: int = maxi(4, int(floor(float(min_target) * 0.35)))
+	if bool(prep.get("has_loft", false)):
+		_cap_loft_clutter_share(all_placements, max_loft_props)
+	_polish_central_rug_and_sconce_clearance(all_placements, prep, room_arch, eave_h)
 	if all_placements.size() < min_target:
-		_supplement_dense_interior_clutter(all_placements, prep, room_arch, min_target, world_seed)
+		_supplement_dense_interior_clutter(all_placements, prep, room_arch, min_target, world_seed, eave_h, max_loft_props)
 	elif all_placements.size() > max_target:
 		_trim_excess_micro_clutter(all_placements, max_target)
 
@@ -2966,6 +3290,7 @@ func dress_interior_cell(spec: Dictionary, parent_root: Node3D) -> Dictionary:
 		"lane_clearance_ok": all_nav_ok and door_violations == 0,
 		"min_lane_m": 0.95 if all_nav_ok else 0.0,
 		"nav_reachable": all_nav_ok,
+		"nav_unreachable_targets": nav_unreachable_targets,
 		"invariants_passed": door_violations == 0 and obb_overlaps == 0 and dry_violations == 0 and all_nav_ok,
 		"npc_anchor_count": npc_anchors.size(),
 		"npc_anchors": npc_anchors,
@@ -2982,7 +3307,9 @@ func _supplement_dense_interior_clutter(
 	prep: Dictionary,
 	room_arch: String,
 	min_target: int,
-	world_seed: int
+	world_seed: int,
+	eave_h: float = 4.0,
+	max_loft_props: int = -1
 ) -> void:
 	var pools: Dictionary = _parsed_rules_cache.get("role_pools", {}) as Dictionary
 	var arch_map: Dictionary = _parsed_rules_cache.get("room_archetypes", {}) as Dictionary
@@ -3003,21 +3330,35 @@ func _supplement_dense_interior_clutter(
 	if small_cands.is_empty():
 		small_cands.append("pi_item_lantern_small")
 
-	# Track occupied 2D points per parent to prevent overlap
+	# Track occupied 2D points per parent to prevent overlap, and cap loft (floor_id == 1) share <= 35%.
+	var loft_cap: int = max_loft_props if max_loft_props >= 0 else maxi(4, int(floor(float(min_target) * 0.35)))
+	var cur_loft_props: int = 0
 	var occupied_by_parent: Dictionary = {}
 	for p: Dictionary in placements:
+		if int(p.get("floor_id", 0)) == 1:
+			cur_loft_props += 1
 		if int(p.get("layer_index", 1)) == 3:
 			var ppid: String = str(p.get("parent_placement_id", ""))
 			if not occupied_by_parent.has(ppid):
 				occupied_by_parent[ppid] = []
 			(occupied_by_parent[ppid] as Array).append(p.get("position", Vector3.ZERO) as Vector3)
 
-	var added: int = 0
+	# Prioritize ground floor (0), then sunken pit (-1), then capped loft (1) so loft never hogs clutter.
 	var base_count: int = placements.size()
-	for i: int in range(base_count):
+	var host_order: Array[int] = []
+	for fid_pref: int in [0, -1, 1]:
+		for hi: int in range(base_count):
+			if int(placements[hi].get("floor_id", 0)) == fid_pref:
+				host_order.append(hi)
+
+	var added: int = 0
+	for i: int in host_order:
 		if placements.size() >= min_target:
 			break
 		var host: Dictionary = placements[i]
+		var host_fid: int = int(host.get("floor_id", 0))
+		if host_fid == 1 and cur_loft_props >= loft_cap:
+			continue
 		var hl: int = int(host.get("layer_index", 1))
 		if hl > 2 or bool(host.get("is_flat_rug", false)) or bool(host.get("is_wall_decor", false)):
 			continue
@@ -3033,6 +3374,8 @@ func _supplement_dense_interior_clutter(
 		var occ_pts: Array = occupied_by_parent.get(host_pid, []) as Array
 		for s_idx: int in range(surfs.size()):
 			if placements.size() >= min_target:
+				break
+			if host_fid == 1 and cur_loft_props >= loft_cap:
 				break
 			var sd: Dictionary = surfs[s_idx] as Dictionary
 			var at_arr: Array = sd.get("at", [0.0, 0.8, 0.0]) as Array
@@ -3058,6 +3401,8 @@ func _supplement_dense_interior_clutter(
 			for oi: int in range(offsets.size()):
 				if placements.size() >= min_target:
 					break
+				if host_fid == 1 and cur_loft_props >= loft_cap:
+					break
 				var pick_idx: int = abs(world_seed + i * 31 + s_idx * 17 + oi * 7 + added) % small_cands.size()
 				var item_eid: String = small_cands[pick_idx]
 				var item_sz: Vector3 = _get_entry_size_m(item_eid)
@@ -3078,6 +3423,8 @@ func _supplement_dense_interior_clutter(
 				occ_pts.append(wpos)
 				occupied_by_parent[host_pid] = occ_pts
 				added += 1
+				if host_fid == 1:
+					cur_loft_props += 1
 				placements.append({
 					"placement_id": "%s:sup_%d" % [host_pid, added],
 					"entry_id": item_eid,
@@ -3090,7 +3437,7 @@ func _supplement_dense_interior_clutter(
 					"parent_placement_id": host_pid,
 					"atomic_port_id": str(sd.get("port_id", "surface_sup")),
 					"room_id": str(host.get("room_id", "main_room")),
-					"floor_id": int(host.get("floor_id", 0)),
+					"floor_id": host_fid,
 					"is_flat_rug": false,
 					"is_wall_decor": false,
 					"is_small_prop": true,
@@ -3101,9 +3448,16 @@ func _supplement_dense_interior_clutter(
 				})
 
 	# Second pass (if still below min_target on vast halls like 130m2 temple/bathhouse):
-	# mount high-wall sconces & framed art around upper perimeter walls (y = 2.05m, zero floor obstruction!)
+	# mount high-wall sconces & framed art cleanly above counter backings (zero floor obstruction!).
 	if placements.size() < min_target:
 		var mb: Dictionary = prep.get("main_bounds", {"min_x": -5.0, "max_x": 5.0, "min_z": -4.0, "max_z": 4.0}) as Dictionary
+		var pg_sup: Dictionary = prep.get("part_graph", {}) as Dictionary
+		var poly_verts: Array = []
+		if not bool(prep.get("has_sunken_pit", false)):
+			for rv: Variant in (pg_sup.get("rooms", []) as Array):
+				if rv is Dictionary and int((rv as Dictionary).get("floor_id", 0)) == 0:
+					poly_verts = (rv as Dictionary).get("vertices", []) as Array
+					break
 		var wall_cands: Array[String] = []
 		var l4: Dictionary = arch.get("layer4_decor", {}) as Dictionary
 		for wr_v: Variant in (l4.get("wall_hanging_roles", ["wall_decor_sconce_lamp", "wall_decor_frame"]) as Array):
@@ -3115,18 +3469,28 @@ func _supplement_dense_interior_clutter(
 		var x1: float = float(mb["max_x"]) - 0.14
 		var z0: float = float(mb["min_z"]) + 0.14
 		var z1: float = float(mb["max_z"]) - 0.14
+		var y_low: float = clampf(2.45, 1.95, maxf(1.95, eave_h - 0.48))
+		var y_high: float = clampf(2.85, y_low, maxf(y_low, eave_h - 0.48))
 		var wall_slots: Array[Dictionary] = []
-		for step_i: int in range(1, 7):
-			var frac: float = float(step_i) / 7.0
-			wall_slots.append({"pos": Vector3(lerpf(x0, x1, frac), 2.15, z0), "yaw": 0.0})
-			wall_slots.append({"pos": Vector3(x0, 2.15, lerpf(z0, z1, frac)), "yaw": PI * 0.5})
-			wall_slots.append({"pos": Vector3(x1, 2.15, lerpf(z0, z1, frac)), "yaw": -PI * 0.5})
-			wall_slots.append({"pos": Vector3(lerpf(x0, x1, frac), 2.75, z0), "yaw": 0.0})
+		for step_i: int in range(1, 9):
+			var frac: float = float(step_i) / 9.0
+			var north_pt := Vector3(lerpf(x0, x1, frac), y_low, z0)
+			var west_pt := Vector3(x0, y_low, lerpf(z0, z1, frac))
+			var east_pt := Vector3(x1, y_low, lerpf(z0, z1, frac))
+			wall_slots.append({"pos": north_pt, "yaw": 0.0})
+			if poly_verts.is_empty() or _point_in_poly_xz(west_pt.x, west_pt.z, poly_verts):
+				wall_slots.append({"pos": west_pt, "yaw": PI * 0.5})
+			if poly_verts.is_empty() or _point_in_poly_xz(east_pt.x, east_pt.z, poly_verts):
+				wall_slots.append({"pos": east_pt, "yaw": -PI * 0.5})
+			if eave_h >= 3.4:
+				wall_slots.append({"pos": Vector3(lerpf(x0, x1, frac), y_high, z0), "yaw": 0.0})
 		for wi: int in range(wall_slots.size()):
 			if placements.size() >= min_target:
 				break
 			var ws: Dictionary = wall_slots[wi]
 			var wpos2: Vector3 = ws["pos"] as Vector3
+			if absf(wpos2.x) < 1.15 and wpos2.z > z1 - 0.65:
+				continue
 			var weid: String = wall_cands[(world_seed + wi * 3) % wall_cands.size()]
 			var near_wall_decor: bool = false
 			for ep: Dictionary in placements:

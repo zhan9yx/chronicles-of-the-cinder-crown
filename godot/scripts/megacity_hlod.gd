@@ -765,7 +765,15 @@ func _apply_tier_to_entry(entry: Dictionary, tier: int) -> void:
 	_set_nodes_visible(imp_list, show_imp)
 	bnode.visible = show_lod0 or show_lod1 or show_lod2 or show_imp
 	if is_skyline and bnode.visible:
-		var active_group: Array[Node3D] = lod0_list if show_lod0 else (lod1_list if show_lod1 else (lod2_list if show_lod2 else imp_list))
+		var active_group: Array[Node3D] = []
+		if show_lod0:
+			active_group.assign(lod0_list)
+		elif show_lod1:
+			active_group.assign(lod1_list)
+		elif show_lod2:
+			active_group.assign(lod2_list)
+		else:
+			active_group.assign(imp_list)
 		for n3: Node3D in active_group:
 			if n3 != null and is_instance_valid(n3):
 				_ensure_protected_spire_meshes_visible(n3)

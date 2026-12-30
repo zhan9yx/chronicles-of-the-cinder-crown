@@ -17,11 +17,15 @@ const REDUCED_ANIM_STEP_S := 1.0 / 10.0
 
 
 static func presentation_slots(hero: bool) -> Array[String]:
-	return HERO_SLOTS if hero else REDUCED_SLOTS
+	if hero:
+		return HERO_SLOTS
+	return REDUCED_SLOTS
 
 
 static func presentation_slots_v7(hero: bool) -> Array[String]:
-	return V7_HERO_SLOTS_8 if hero else REDUCED_SLOTS
+	if hero:
+		return V7_HERO_SLOTS_8
+	return REDUCED_SLOTS
 
 
 static func band(distance: float) -> int:

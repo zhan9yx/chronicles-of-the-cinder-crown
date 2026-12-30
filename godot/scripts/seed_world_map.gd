@@ -528,7 +528,11 @@ func _set_routes_visible(enabled: bool) -> void:
 
 func _reset_layer() -> void:
 	var world_view: bool = _view == "world" and not _sites.is_empty()
-	var places: Array[Dictionary] = _sites if world_view else _districts
+	var places: Array[Dictionary] = []
+	if world_view:
+		places.assign(_sites)
+	else:
+		places.assign(_districts)
 	_sheet.bounds = _place_bounds(places)
 	if world_view:
 		var raw: Variant = _atlas.get("bounds", [])
@@ -555,7 +559,11 @@ func _reset_layer() -> void:
 
 func _refresh_pins() -> void:
 	var world_view: bool = _view == "world" and not _sites.is_empty()
-	var source: Array[Dictionary] = _sites if world_view else _districts
+	var source: Array[Dictionary] = []
+	if world_view:
+		source.assign(_sites)
+	else:
+		source.assign(_districts)
 	_shown_places.clear()
 	_place_picker.clear()
 	var prior: String = str(_selection.get("id", ""))

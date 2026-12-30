@@ -171,16 +171,32 @@ function normalizeBounds(raw, fallbackId) {
   return single ? Object.freeze([single]) : null;
 }
 
-function isFinitePositionObj(pos) {
-  if (!pos || typeof pos !== 'object') return false;
-  return (
+function readFinitePosition(pos) {
+  if (!pos || typeof pos !== 'object') return null;
+  if (Array.isArray(pos)) {
+    if (pos.length !== 3) return null;
+    const [x, y, z] = pos;
+    if (typeof x === 'number' && typeof y === 'number' && typeof z === 'number' &&
+        Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
+      return [x, y, z];
+    }
+    return null;
+  }
+  if (
     typeof pos.x === 'number' &&
     typeof pos.y === 'number' &&
     typeof pos.z === 'number' &&
     Number.isFinite(pos.x) &&
     Number.isFinite(pos.y) &&
     Number.isFinite(pos.z)
-  );
+  ) {
+    return [pos.x, pos.y, pos.z];
+  }
+  return null;
+}
+
+function isFinitePositionObj(pos) {
+  return readFinitePosition(pos) !== null;
 }
 
 /**
@@ -208,8 +224,9 @@ export function parentLocalBounds(target, id = 'part') {
     if (typeof obj.updateMatrix === 'function') obj.updateMatrix();
     if (obj.matrix && Array.isArray(obj.matrix.elements) && obj.matrix.elements.length === 16) {
       local.copy(obj.matrix);
-    } else if (isFinitePositionObj(obj.position)) {
-      local.makeTranslation(obj.position.x, obj.position.y, obj.position.z);
+    } else {
+      const p = readFinitePosition(obj.position);
+      if (p) local.makeTranslation(p[0], p[1], p[2]);
     }
     const mat = toParent.clone().multiply(local);
 
@@ -592,8 +609,8 @@ function compileArticulations(entryId, rawList, tree, blocked, boundsFor, state)
     }
 
     if (!pivot) {
-      const pos = lookup.target.position;
-      if (!isFinitePositionObj(pos)) {
+      const p = readFinitePosition(lookup.target.position);
+      if (!p) {
         gaps.push({
           scope: 'articulation',
           target: node,
@@ -603,7 +620,7 @@ function compileArticulations(entryId, rawList, tree, blocked, boundsFor, state)
         failedNodes.set(node, 'invalid_pivot');
         continue;
       }
-      pivot = [cleanZero(pos.x), cleanZero(pos.y), cleanZero(pos.z)];
+      pivot = [cleanZero(p[0]), cleanZero(p[1]), cleanZero(p[2])];
     }
 
     if (!slide && !isPivotNumericallySafe(pivot, 0, amount)) {
@@ -783,13 +800,13 @@ function compileKineticParts(entryId, rawList, tree, blocked, boundsFor, state) 
     }
 
     if (!pivot) {
-      const pos = lookup.target.position;
-      if (!isFinitePositionObj(pos)) {
+      const p = readFinitePosition(lookup.target.position);
+      if (!p) {
         gaps.push({ scope, target: node, reason: 'invalid_pivot', detail: `node ${node} lacks a finite default pivot position` });
         failedNodes.set(node, 'invalid_pivot');
         continue;
       }
-      pivot = [cleanZero(pos.x), cleanZero(pos.y), cleanZero(pos.z)];
+      pivot = [cleanZero(p[0]), cleanZero(p[1]), cleanZero(p[2])];
     }
 
     const travel = mode === 'actuator' ? (row.travel ?? 'rotate') : 'rotate';

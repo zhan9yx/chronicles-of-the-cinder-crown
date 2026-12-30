@@ -240,8 +240,10 @@ test('category spatial rules: 9 polities sit at y=0, 6 landmarks have bounds.min
 
   for (const pl of planners) {
     assert.equal(pl.category, 'complex');
-    assert.equal(pl.allowSubmergedBelowZero, true);
-    assert.ok(pl.bounds.min.y < 0);
+    assert.equal(pl.craftTier, 'v3_mastercraft');
+    assert.ok(pl.budgetVariant, `${pl.id} must retain v2_sculpted budgetVariant`);
+    assert.equal(pl.budgetVariant.allowSubmergedBelowZero, true);
+    assert.ok(pl.budgetVariant.bounds.min.y < 0);
     assert.ok(pl.buildingMeta.doorClearWidthM >= 1.6);
     assert.ok(pl.buildingMeta.floors.length >= 1);
   }
@@ -250,10 +252,14 @@ test('category spatial rules: 9 polities sit at y=0, 6 landmarks have bounds.min
     const inst = lm.createInstance();
     assert.ok(inst instanceof ArchitecturalBuildingBase);
     assert.equal(lm.category, 'building');
+    assert.equal(lm.craftTier, 'v3_mastercraft');
     assert.equal(lm.allowSubmergedBelowZero, true);
+    assert.ok(lm.bounds.min.y < 0, `Landmark ${lm.id} v3 bounds.min.y (${lm.bounds.min.y}) must be < 0m`);
+    assert.ok(lm.budgetVariant, `${lm.id} must retain v2_sculpted budgetVariant`);
+    assert.equal(lm.budgetVariant.allowSubmergedBelowZero, true);
     assert.ok(
-      lm.bounds.min.y <= -2.5,
-      `Landmark ${lm.id} bounds.min.y (${lm.bounds.min.y}) must be <= -2.5m`
+      lm.budgetVariant.bounds.min.y <= -2.5,
+      `Landmark ${lm.id} budgetVariant bounds.min.y (${lm.budgetVariant.bounds.min.y}) must be <= -2.5m`
     );
     assert.ok(
       lm.buildingMeta.doorClearWidthM >= 1.6,
@@ -266,7 +272,11 @@ test('category spatial rules: 9 polities sit at y=0, 6 landmarks have bounds.min
 });
 
 test('all 20 entries build greedy micro-voxel meshes within budgets across prosperity states and dispose with zero leaks', () => {
-  for (const entry of pack.entries) {
+  // Exercise every preserved v2_sculpted budgetVariant renderer, matching repo convention for Phase 2 upgraded packs.
+  for (const asset of pack.entries) {
+    assert.equal(asset.craftTier, 'v3_mastercraft', `${asset.id} top-level entry must report v3_mastercraft craftTier`);
+    assert.ok(asset.budgetVariant, `${asset.id} must expose v2_sculpted budgetVariant`);
+    const entry = asset.budgetVariant ?? asset;
     const catCap = ASSET_BUDGETS[entry.category];
     const scope = new ResourceScope(`scope_${entry.id}`);
 

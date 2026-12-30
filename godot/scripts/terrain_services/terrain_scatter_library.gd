@@ -633,7 +633,11 @@ static func extract_catalog_lod0_mesh(glb_path: String, asset_id: String = "") -
 	var lod0_items: Array[Dictionary] = []
 	var all_items: Array[Dictionary] = []
 	_collect_lod0_meshes_recursive(root_node, Transform3D.IDENTITY, lod0_items, all_items)
-	var chosen: Array[Dictionary] = lod0_items if not lod0_items.is_empty() else all_items
+	var chosen: Array[Dictionary] = []
+	if not lod0_items.is_empty():
+		chosen.assign(lod0_items)
+	else:
+		chosen.assign(all_items)
 
 	var extracted_mesh: Mesh = null
 	var extracted_mat: Material = null

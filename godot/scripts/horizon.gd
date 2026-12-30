@@ -3848,12 +3848,13 @@ void fragment() {
 	surf_col = mix(surf_col, crag_rock, rock_tint_w * 0.48);
 	surf_col *= mix(0.90, 1.10, macro_var);
 
-	// Slope-aware alpine snowpack driven by perturbed crag normals (breaks free of coarse triangle edges!)
+	// Slope-aware alpine snowpack driven by perturbed crag normals (breaks free of coarse triangle edges & strata benches!)
 	float north_aspect = clamp(-perturbed_wn.z, 0.0, 1.0);
-	float ridge_mod = (crag_coarse - 0.5) * 34.0 + (h_c - 0.5) * 26.0;
+	float ridge_mod = (crag_coarse - 0.5) * 44.0 + (crag_mid - 0.5) * 24.0 + (h_c - 0.5) * 22.0;
 	float eff_snowline = alpine_snowline_m - north_aspect * 30.0 + steep_w * 76.0 + ridge_mod;
+	float snow_slope_n = mix(perturbed_wn.y, wn.y, 0.45);
 	float alt_snow = smoothstep(eff_snowline - 24.0, eff_snowline + 44.0, v_world_pos.y)
-		* smoothstep(0.38, 0.72, perturbed_wn.y);
+		* smoothstep(0.38, 0.72, snow_slope_n);
 	float vert_snow = v_vert_color.a * smoothstep(0.28, 0.64, perturbed_wn.y);
 	float snow_mask = clamp(max(vert_snow, alt_snow), 0.0, 1.0);
 	// Smooth snow shading blends back toward geometric snow surface normal while cliffs keep crisp faceted normals
@@ -7551,7 +7552,7 @@ func _eval_macro_relief_delta_m(
 			var canyon_cut: float = (1.0 - _v5_smootherstep(0.15, 0.52, r_gully)) * 24.0
 			raw_lift = (caldera_wall + dike_crag - canyon_cut) * far_boost
 			strata_step_m = 3.6
-			bench_blend = 0.30
+			bench_blend = 0.18
 		"frostgate":
 			# Steep faceted glacial alpine horns, serrated cross-crag ribs, cirque bowls & dramatic
 			# northern/flanking cordillera rising cleanly above Frostgate's 228m bastion terraces.
@@ -7795,7 +7796,7 @@ func _apply_macro_relief_to_ring(
 				var syl_col: Color = Color(0.16, 0.42, 0.20, 0.0).lerp(Color(0.28, 0.52, 0.22, 0.0), patch_n)
 				gcol = Color(lerpf(gcol.r, syl_col.r, 0.62), lerpf(gcol.g, syl_col.g, 0.62), lerpf(gcol.b, syl_col.b, 0.62), gcol.a)
 			elif city_key == "ironvein":
-				var vol_col: Color = Color(0.20, 0.21, 0.24, 0.0).lerp(Color(0.36, 0.24, 0.18, 0.0), patch_n)
+				var vol_col: Color = Color(0.26, 0.25, 0.27, 0.0).lerp(Color(0.40, 0.29, 0.23, 0.0), patch_n)
 				gcol = Color(lerpf(gcol.r, vol_col.r, 0.52), lerpf(gcol.g, vol_col.g, 0.52), lerpf(gcol.b, vol_col.b, 0.52), 0.0)
 			elif city_key == "greyharbor":
 				if slope_grad >= 0.28:

@@ -206,7 +206,11 @@ func resolve_deterministic_order() -> Array[WorldServiceBase]:
 
 func get_ordered_service_ids() -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
-	var list: Array[WorldServiceBase] = _ordered_services if not _ordered_services.is_empty() else resolve_deterministic_order()
+	var list: Array[WorldServiceBase] = []
+	if not _ordered_services.is_empty():
+		list.assign(_ordered_services)
+	else:
+		list.assign(resolve_deterministic_order())
 	for svc: WorldServiceBase in list:
 		out.append(String(svc.get_service_id()))
 	return out

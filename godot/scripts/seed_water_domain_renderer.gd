@@ -2496,7 +2496,11 @@ static func _apply_lighting_sync_to_material(
 static func _track_mounted_material(mat: ShaderMaterial, is_river: bool) -> void:
 	if mat == null:
 		return
-	var target_arr: Array[WeakRef] = _mounted_river_material_refs if is_river else _mounted_water_material_refs
+	var target_arr: Array[WeakRef] = []
+	if is_river:
+		target_arr.assign(_mounted_river_material_refs)
+	else:
+		target_arr.assign(_mounted_water_material_refs)
 	var live: Array[WeakRef] = []
 	var found: bool = false
 	for wr: WeakRef in target_arr:

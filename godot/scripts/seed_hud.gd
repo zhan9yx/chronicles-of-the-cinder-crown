@@ -2871,7 +2871,11 @@ func _rebuild_party_rail_cards() -> void:
 	var compact: bool = _layout_viewport.x > 0.0 and (_layout_viewport.x < 1160.0 or _layout_viewport.y < 700.0)
 	var rail_w: float = 42.0 if compact else 48.0
 	var card_h: float = 42.0 if compact else 52.0
-	var roster: Array[Dictionary] = _party_roster if not _party_roster.is_empty() else PARTY_DEFAULT_ROSTER
+	var roster: Array[Dictionary] = []
+	if not _party_roster.is_empty():
+		roster.assign(_party_roster)
+	else:
+		roster.assign(PARTY_DEFAULT_ROSTER)
 	for i: int in range(roster.size()):
 		var mem: Dictionary = roster[i]
 		var is_leader: bool = (i == 0)
@@ -2945,7 +2949,11 @@ func _rebuild_init_ribbon_cards() -> void:
 		_init_ribbon_panel.remove_child(ch)
 		ch.free()
 
-	var roster: Array[Dictionary] = _party_roster if not _party_roster.is_empty() else PARTY_DEFAULT_ROSTER
+	var roster: Array[Dictionary] = []
+	if not _party_roster.is_empty():
+		roster.assign(_party_roster)
+	else:
+		roster.assign(PARTY_DEFAULT_ROSTER)
 	for i: int in range(roster.size()):
 		var mem: Dictionary = roster[i]
 		var card := PanelContainer.new()

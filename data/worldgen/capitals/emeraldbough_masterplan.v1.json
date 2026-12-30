@@ -9059,25 +9059,6 @@
       ]
     },
     {
-      "id": "prop_eb_lyric_planter_01",
-      "assetId": "c6_home_herb_wood_planter",
-      "district": "whitebirch_lyric_gardens",
-      "clusterId": "clu_eb_lyric_court",
-      "propRole": "planter",
-      "posM": [
-        4259.18,
-        60,
-        -2124.7
-      ],
-      "yawDeg": 0,
-      "footprintM": [
-        1.302,
-        0.756,
-        0.952
-      ],
-      "surfaceZone": "plaza"
-    },
-    {
       "id": "prop_eb_lyric_planter_02",
       "assetId": "c6_home_herb_wood_planter",
       "district": "whitebirch_lyric_gardens",
@@ -14645,25 +14626,6 @@
         4250,
         -2130
       ]
-    },
-    {
-      "id": "w2_emeraldbough_pl1_isl_0",
-      "assetId": "c8_fest_spring_tea_tasting_stall",
-      "district": "whitebirch_lyric_gardens",
-      "clusterId": "w2_plaza_island_1_market_0",
-      "propRole": "market_stall",
-      "posM": [
-        4258.94,
-        60,
-        -2126.75
-      ],
-      "yawDeg": -117.5,
-      "footprintM": [
-        2.023,
-        1.207,
-        2.04
-      ],
-      "surfaceZone": "plaza"
     },
     {
       "id": "w2_emeraldbough_pl1_isl_1",
@@ -32898,75 +32860,6 @@
       ]
     },
     {
-      "id": "w3c_eb_gardens_155",
-      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
-      "district": "whitebirch_lyric_gardens",
-      "clusterId": "clu_w3c_eb_plz_plaza_whitebirch_lyric_court",
-      "propRole": "gate_brazier",
-      "posM": [
-        4262.32,
-        60,
-        -2127.89
-      ],
-      "yawDeg": -99.72,
-      "footprintM": [
-        1.1,
-        1.1,
-        1.75
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        4250,
-        -2130
-      ]
-    },
-    {
-      "id": "w3c_eb_gardens_156",
-      "assetId": "c10_rdw_night_guide_stone_lantern",
-      "district": "whitebirch_lyric_gardens",
-      "clusterId": "clu_w3c_eb_plz_plaza_whitebirch_lyric_court",
-      "propRole": "streetlamp",
-      "posM": [
-        4262.04,
-        60,
-        -2126.28
-      ],
-      "yawDeg": -99.72,
-      "footprintM": [
-        0.875,
-        0.875,
-        1.875
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        4250,
-        -2130
-      ]
-    },
-    {
-      "id": "w3c_eb_gardens_157",
-      "assetId": "c10_urb_wicker_flower_basket",
-      "district": "whitebirch_lyric_gardens",
-      "clusterId": "clu_w3c_eb_plz_plaza_whitebirch_lyric_court",
-      "propRole": "planter",
-      "posM": [
-        4261.06,
-        60,
-        -2124.18
-      ],
-      "yawDeg": -117.75,
-      "footprintM": [
-        0.825,
-        0.57,
-        0.9
-      ],
-      "surfaceZone": "frontage",
-      "facingTargetXZ": [
-        4250,
-        -2130
-      ]
-    },
-    {
       "id": "w3c_eb_gardens_158",
       "assetId": "c10_urb_vine_wood_trellis",
       "district": "whitebirch_lyric_gardens",
@@ -33074,75 +32967,6 @@
         0.875,
         0.875,
         1.875
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        4250,
-        -2130
-      ]
-    },
-    {
-      "id": "w3c_eb_gardens_163",
-      "assetId": "c10_urb_wicker_flower_basket",
-      "district": "whitebirch_lyric_gardens",
-      "clusterId": "clu_w3c_eb_plz_plaza_whitebirch_lyric_court",
-      "propRole": "planter",
-      "posM": [
-        4261.21,
-        60,
-        -2135.53
-      ],
-      "yawDeg": -63.74,
-      "footprintM": [
-        0.825,
-        0.57,
-        0.9
-      ],
-      "surfaceZone": "frontage",
-      "facingTargetXZ": [
-        4250,
-        -2130
-      ]
-    },
-    {
-      "id": "w3c_eb_gardens_164",
-      "assetId": "c10_urb_vine_wood_trellis",
-      "district": "whitebirch_lyric_gardens",
-      "clusterId": "clu_w3c_eb_plz_plaza_whitebirch_lyric_court",
-      "propRole": "planter",
-      "posM": [
-        4264.98,
-        60,
-        -2127.43
-      ],
-      "yawDeg": -99.74,
-      "footprintM": [
-        1,
-        0.44,
-        1.92
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        4250,
-        -2130
-      ]
-    },
-    {
-      "id": "w3c_eb_gardens_165",
-      "assetId": "c10_bir_hydrangea_bloom_shrub",
-      "district": "whitebirch_lyric_gardens",
-      "clusterId": "clu_w3c_eb_plz_plaza_whitebirch_lyric_court",
-      "propRole": "planter",
-      "posM": [
-        4264.63,
-        60,
-        -2125.37
-      ],
-      "yawDeg": -99.74,
-      "footprintM": [
-        1.88,
-        1.66,
-        1.56
       ],
       "surfaceZone": "plaza",
       "facingTargetXZ": [
@@ -33281,29 +33105,6 @@
         1.88,
         1.66,
         1.56
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        4250,
-        -2130
-      ]
-    },
-    {
-      "id": "w3c_eb_gardens_172",
-      "assetId": "c6_home_patio_tea_table",
-      "district": "whitebirch_lyric_gardens",
-      "clusterId": "clu_w3c_eb_plz_plaza_whitebirch_lyric_court",
-      "propRole": "seating_table",
-      "posM": [
-        4265.04,
-        60,
-        -2132.18
-      ],
-      "yawDeg": -81.75,
-      "footprintM": [
-        1.84,
-        1.28,
-        1.1
       ],
       "surfaceZone": "plaza",
       "facingTargetXZ": [
@@ -33634,52 +33435,6 @@
       ]
     },
     {
-      "id": "w3c_eb_terrace_187",
-      "assetId": "fnd_edge_guild_banner_planter_pair",
-      "district": "whitebirch_silvermirror_terrace",
-      "clusterId": "clu_w3c_eb_rd_road_eb_silvermirror_parade_west",
-      "propRole": "planter",
-      "posM": [
-        4334,
-        68,
-        -2167.7
-      ],
-      "yawDeg": 180,
-      "footprintM": [
-        2.1,
-        0.7,
-        2.2
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        4334,
-        -2175
-      ]
-    },
-    {
-      "id": "w3c_eb_terrace_188",
-      "assetId": "c10_urb_bluestone_low_bollard",
-      "district": "whitebirch_silvermirror_terrace",
-      "clusterId": "clu_w3c_eb_rd_road_eb_silvermirror_parade_west",
-      "propRole": "bollard",
-      "posM": [
-        4336.01,
-        68,
-        -2167.7
-      ],
-      "yawDeg": 180,
-      "footprintM": [
-        0.625,
-        0.625,
-        1.125
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        4334,
-        -2175
-      ]
-    },
-    {
       "id": "w3c_eb_terrace_189",
       "assetId": "c10_urb_octagonal_water_basin",
       "district": "whitebirch_silvermirror_terrace",
@@ -33772,52 +33527,6 @@
       ]
     },
     {
-      "id": "w3c_eb_terrace_193",
-      "assetId": "fnd_edge_guild_banner_planter_pair",
-      "district": "whitebirch_silvermirror_terrace",
-      "clusterId": "clu_w3c_eb_rd_road_eb_silvermirror_parade_west",
-      "propRole": "planter",
-      "posM": [
-        4339.5,
-        68,
-        -2167.7
-      ],
-      "yawDeg": 180,
-      "footprintM": [
-        2.1,
-        0.7,
-        2.2
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        4339.5,
-        -2175
-      ]
-    },
-    {
-      "id": "w3c_eb_terrace_194",
-      "assetId": "c10_urb_bluestone_low_bollard",
-      "district": "whitebirch_silvermirror_terrace",
-      "clusterId": "clu_w3c_eb_rd_road_eb_silvermirror_parade_west",
-      "propRole": "bollard",
-      "posM": [
-        4341.51,
-        68,
-        -2167.7
-      ],
-      "yawDeg": 180,
-      "footprintM": [
-        0.625,
-        0.625,
-        1.125
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        4339.5,
-        -2175
-      ]
-    },
-    {
       "id": "w3c_eb_terrace_195",
       "assetId": "c10_urb_octagonal_water_basin",
       "district": "whitebirch_silvermirror_terrace",
@@ -33861,6 +33570,2651 @@
       "facingTargetXZ": [
         4361.5,
         -2175
+      ]
+    },
+    {
+      "id": "w12_eb_gate_001",
+      "assetId": "c10_run_spring_bamboo_water_basin",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_moonwell_lantern_court_01",
+      "propRole": "dry_fountain",
+      "posM": [
+        4248,
+        52,
+        -1872.01
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.88,
+        0.864,
+        1.008
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4248,
+        -1880
+      ]
+    },
+    {
+      "id": "w12_eb_gate_002",
+      "assetId": "c3_eb_furn_moonstone_lotus_hanging_lamp",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_moonwell_lantern_court_01",
+      "propRole": "streetlamp",
+      "posM": [
+        4248,
+        52,
+        -1873.11
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.68,
+        0.5,
+        1.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4248,
+        -1880
+      ]
+    },
+    {
+      "id": "w12_eb_gate_003",
+      "assetId": "c10_rdw_roadside_blessing_shrine",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_moonwell_lantern_court_01",
+      "propRole": "civic_statue",
+      "posM": [
+        4248,
+        52,
+        -1874.3
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.092,
+        1.036,
+        1.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4248,
+        -1880
+      ]
+    },
+    {
+      "id": "w12_eb_herb_004",
+      "assetId": "c8_fest_spring_tea_tasting_stall",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_blossom_tea_garden_02",
+      "propRole": "market_stall",
+      "posM": [
+        4318,
+        52,
+        -1943.75
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.023,
+        1.207,
+        2.04
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4318,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_herb_005",
+      "assetId": "c6_home_patio_tea_table",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_blossom_tea_garden_02",
+      "propRole": "seating_table",
+      "posM": [
+        4318,
+        52,
+        -1945.41
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.84,
+        1.28,
+        1.1
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4318,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_glade_006",
+      "assetId": "c10_rdw_free_herbal_tea_urn",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_tea_urn_shrine_03",
+      "propRole": "shopfront_display",
+      "posM": [
+        4257.81,
+        52,
+        -2038.91
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.34,
+        1.1,
+        2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4253.16,
+        -2038.91
+      ]
+    },
+    {
+      "id": "w12_eb_glade_007",
+      "assetId": "c10_rdw_night_guide_stone_lantern",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_tea_urn_shrine_03",
+      "propRole": "streetlamp",
+      "posM": [
+        4256.4,
+        52,
+        -2038.91
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.875,
+        0.875,
+        1.875
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4253.16,
+        -2038.91
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_008",
+      "assetId": "c10_urb_vine_wood_trellis",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_vine_trellis_promenade_04",
+      "propRole": "planter",
+      "posM": [
+        4409,
+        60,
+        -2031.67
+      ],
+      "yawDeg": -100.8,
+      "footprintM": [
+        1,
+        0.44,
+        1.92
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4402,
+        -2033
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_009",
+      "assetId": "c9_exh_vine_trellis_photo_arch",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_vine_trellis_promenade_04",
+      "propRole": "planter",
+      "posM": [
+        4409,
+        60,
+        -2033.71
+      ],
+      "yawDeg": -84.2,
+      "footprintM": [
+        2.24,
+        0.66,
+        2.96
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4402,
+        -2033
+      ]
+    },
+    {
+      "id": "w12_eb_cons_010",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_birch_blossom_grove_05",
+      "propRole": "planter",
+      "posM": [
+        4460,
+        60,
+        -2043.5
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4460,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_cons_011",
+      "assetId": "c10_bir_viburnum_white_bloom_shrub",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_birch_blossom_grove_05",
+      "propRole": "planter",
+      "posM": [
+        4460,
+        60,
+        -2045.74
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.935,
+        1.98,
+        1.575
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4460,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_012",
+      "assetId": "c10_urb_bamboo_redfruit_stand",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_botanical_stall_pair_06",
+      "propRole": "market_stall",
+      "posM": [
+        4324,
+        60,
+        -2098.9
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.649,
+        1.054,
+        1.921
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4324,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_013",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_botanical_stall_pair_06",
+      "propRole": "market_stall",
+      "posM": [
+        4324,
+        60,
+        -2100.34
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4324,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_silv_014",
+      "assetId": "c10_frm_herb_stonegrid_bed",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_herb_terrace_bed_07",
+      "propRole": "planter",
+      "posM": [
+        4427,
+        68,
+        -2182.79
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.072,
+        2.976,
+        1.656
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4427,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_silv_015",
+      "assetId": "c10_urb_wicker_flower_basket",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_herb_terrace_bed_07",
+      "propRole": "planter",
+      "posM": [
+        4427,
+        68,
+        -2180.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.57,
+        0.9
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4427,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_herb_016",
+      "assetId": "c10_urb_beam_paper_lantern_row",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_lantern_shrine_walk_08",
+      "propRole": "streetlamp",
+      "posM": [
+        4298,
+        52,
+        -1944.1
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.4,
+        0.6,
+        2.425
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4298,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_herb_017",
+      "assetId": "c10_urb_wicker_flower_basket",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_lantern_shrine_walk_08",
+      "propRole": "planter",
+      "posM": [
+        4298,
+        52,
+        -1945.11
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.825,
+        0.57,
+        0.9
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4298,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_glade_018",
+      "assetId": "c10_run_spring_bamboo_water_basin",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_moonwell_lantern_court_09",
+      "propRole": "dry_fountain",
+      "posM": [
+        4263.03,
+        52,
+        -2047.21
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.88,
+        0.864,
+        1.008
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4263.03,
+        -2052.4
+      ]
+    },
+    {
+      "id": "w12_eb_glade_019",
+      "assetId": "c3_eb_furn_moonstone_lotus_hanging_lamp",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_moonwell_lantern_court_09",
+      "propRole": "streetlamp",
+      "posM": [
+        4263.03,
+        52,
+        -2048.31
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.68,
+        0.5,
+        1.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4263.03,
+        -2052.4
+      ]
+    },
+    {
+      "id": "w12_eb_glade_020",
+      "assetId": "c10_rdw_roadside_blessing_shrine",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_moonwell_lantern_court_09",
+      "propRole": "civic_statue",
+      "posM": [
+        4263.03,
+        52,
+        -2049.5
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.092,
+        1.036,
+        1.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4263.03,
+        -2052.4
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_021",
+      "assetId": "c8_fest_spring_tea_tasting_stall",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_blossom_tea_garden_10",
+      "propRole": "market_stall",
+      "posM": [
+        4395.75,
+        60,
+        -2043
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.023,
+        1.207,
+        2.04
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4402,
+        -2043
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_022",
+      "assetId": "c6_home_patio_tea_table",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_blossom_tea_garden_10",
+      "propRole": "seating_table",
+      "posM": [
+        4397.41,
+        60,
+        -2043
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.84,
+        1.28,
+        1.1
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4402,
+        -2043
+      ]
+    },
+    {
+      "id": "w12_eb_cons_023",
+      "assetId": "c10_rdw_free_herbal_tea_urn",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_tea_urn_shrine_11",
+      "propRole": "shopfront_display",
+      "posM": [
+        4460,
+        60,
+        -2058.35
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.34,
+        1.1,
+        2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4460,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_cons_024",
+      "assetId": "c10_rdw_night_guide_stone_lantern",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_tea_urn_shrine_11",
+      "propRole": "streetlamp",
+      "posM": [
+        4460,
+        60,
+        -2056.94
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.875,
+        1.875
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4460,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_025",
+      "assetId": "c10_urb_vine_wood_trellis",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_vine_trellis_promenade_12",
+      "propRole": "planter",
+      "posM": [
+        4252.22,
+        60,
+        -2110.08
+      ],
+      "yawDeg": -173.6,
+      "footprintM": [
+        1,
+        0.44,
+        1.92
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4250,
+        -2130
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_026",
+      "assetId": "c9_exh_vine_trellis_photo_arch",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_vine_trellis_promenade_12",
+      "propRole": "planter",
+      "posM": [
+        4250.18,
+        60,
+        -2109.99
+      ],
+      "yawDeg": -179.5,
+      "footprintM": [
+        2.24,
+        0.66,
+        2.96
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4250,
+        -2130
+      ]
+    },
+    {
+      "id": "w12_eb_silv_027",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_birch_blossom_grove_13",
+      "propRole": "planter",
+      "posM": [
+        4427,
+        68,
+        -2166.5
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4427,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_silv_028",
+      "assetId": "c10_bir_viburnum_white_bloom_shrub",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_birch_blossom_grove_13",
+      "propRole": "planter",
+      "posM": [
+        4427,
+        68,
+        -2168.74
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.935,
+        1.98,
+        1.575
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4427,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_gate_029",
+      "assetId": "c10_urb_bamboo_redfruit_stand",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_botanical_stall_pair_14",
+      "propRole": "market_stall",
+      "posM": [
+        4243,
+        52,
+        -1895.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.649,
+        1.054,
+        1.921
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4243,
+        -1880
+      ]
+    },
+    {
+      "id": "w12_eb_gate_030",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_botanical_stall_pair_14",
+      "propRole": "market_stall",
+      "posM": [
+        4243,
+        52,
+        -1893.96
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4243,
+        -1880
+      ]
+    },
+    {
+      "id": "w12_eb_herb_031",
+      "assetId": "c10_frm_herb_stonegrid_bed",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_herb_terrace_bed_15",
+      "propRole": "planter",
+      "posM": [
+        4408,
+        52,
+        -1957.49
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.072,
+        2.976,
+        1.656
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4408,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_herb_032",
+      "assetId": "c10_urb_wicker_flower_basket",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_herb_terrace_bed_15",
+      "propRole": "planter",
+      "posM": [
+        4408,
+        52,
+        -1955.3
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.57,
+        0.9
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4408,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_033",
+      "assetId": "c10_urb_beam_paper_lantern_row",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_lantern_shrine_walk_16",
+      "propRole": "streetlamp",
+      "posM": [
+        4407.89,
+        60,
+        -2043
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.4,
+        0.6,
+        2.425
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4402,
+        -2043
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_034",
+      "assetId": "c10_urb_wicker_flower_basket",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_lantern_shrine_walk_16",
+      "propRole": "planter",
+      "posM": [
+        4406.89,
+        60,
+        -2043
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.825,
+        0.57,
+        0.9
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4402,
+        -2043
+      ]
+    },
+    {
+      "id": "w12_eb_cons_035",
+      "assetId": "c10_run_spring_bamboo_water_basin",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_moonwell_lantern_court_17",
+      "propRole": "dry_fountain",
+      "posM": [
+        4439.4,
+        60,
+        -2059.3
+      ],
+      "yawDeg": 4.7,
+      "footprintM": [
+        0.88,
+        0.864,
+        1.008
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4440,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_cons_036",
+      "assetId": "c3_eb_furn_moonstone_lotus_hanging_lamp",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_moonwell_lantern_court_17",
+      "propRole": "streetlamp",
+      "posM": [
+        4440.6,
+        60,
+        -2059.3
+      ],
+      "yawDeg": -4.7,
+      "footprintM": [
+        0.68,
+        0.5,
+        1.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4440,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_cons_037",
+      "assetId": "c10_rdw_roadside_blessing_shrine",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_moonwell_lantern_court_17",
+      "propRole": "civic_statue",
+      "posM": [
+        4440,
+        60,
+        -2060.67
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.092,
+        1.036,
+        1.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4440,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_038",
+      "assetId": "c8_fest_spring_tea_tasting_stall",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_blossom_tea_garden_18",
+      "propRole": "market_stall",
+      "posM": [
+        4324,
+        60,
+        -2111.25
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.023,
+        1.207,
+        2.04
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4324,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_039",
+      "assetId": "c6_home_patio_tea_table",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_blossom_tea_garden_18",
+      "propRole": "seating_table",
+      "posM": [
+        4324,
+        60,
+        -2109.59
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.84,
+        1.28,
+        1.1
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4324,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_silv_040",
+      "assetId": "c10_rdw_free_herbal_tea_urn",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_tea_urn_shrine_19",
+      "propRole": "shopfront_display",
+      "posM": [
+        4393.18,
+        68,
+        -2163.24
+      ],
+      "yawDeg": -174.3,
+      "footprintM": [
+        1.34,
+        1.1,
+        2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4392,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_silv_041",
+      "assetId": "c10_rdw_night_guide_stone_lantern",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_tea_urn_shrine_19",
+      "propRole": "streetlamp",
+      "posM": [
+        4391.65,
+        68,
+        -2163.17
+      ],
+      "yawDeg": 178.3,
+      "footprintM": [
+        0.875,
+        0.875,
+        1.875
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4392,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_gate_042",
+      "assetId": "c10_urb_vine_wood_trellis",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_vine_trellis_promenade_20",
+      "propRole": "planter",
+      "posM": [
+        4248,
+        52,
+        -1934.56
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1,
+        0.44,
+        1.92
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4248,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_gate_043",
+      "assetId": "c9_exh_vine_trellis_photo_arch",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_vine_trellis_promenade_20",
+      "propRole": "planter",
+      "posM": [
+        4248,
+        52,
+        -1935.53
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.24,
+        0.66,
+        2.96
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4248,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_glade_044",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_birch_blossom_grove_21",
+      "propRole": "planter",
+      "posM": [
+        4238.61,
+        52,
+        -2002
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4233.41,
+        -2002
+      ]
+    },
+    {
+      "id": "w12_eb_glade_045",
+      "assetId": "c10_bir_viburnum_white_bloom_shrub",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_birch_blossom_grove_21",
+      "propRole": "planter",
+      "posM": [
+        4236.37,
+        52,
+        -2002
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.935,
+        1.98,
+        1.575
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4233.41,
+        -2002
+      ]
+    },
+    {
+      "id": "w12_eb_herb_046",
+      "assetId": "c10_urb_bamboo_redfruit_stand",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_botanical_stall_pair_22",
+      "propRole": "market_stall",
+      "posM": [
+        4328,
+        52,
+        -1956.1
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.649,
+        1.054,
+        1.921
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4328,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_herb_047",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_botanical_stall_pair_22",
+      "propRole": "market_stall",
+      "posM": [
+        4328,
+        52,
+        -1954.66
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4328,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_048",
+      "assetId": "c10_frm_herb_stonegrid_bed",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_herb_terrace_bed_23",
+      "propRole": "planter",
+      "posM": [
+        4371.97,
+        60,
+        -2068
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        3.072,
+        2.976,
+        1.656
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4367.48,
+        -2068
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_049",
+      "assetId": "c10_urb_wicker_flower_basket",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_herb_terrace_bed_23",
+      "propRole": "planter",
+      "posM": [
+        4369.78,
+        60,
+        -2068
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.825,
+        0.57,
+        0.9
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4367.48,
+        -2068
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_050",
+      "assetId": "c10_urb_beam_paper_lantern_row",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_lantern_shrine_walk_24",
+      "propRole": "streetlamp",
+      "posM": [
+        4314,
+        60,
+        -2099.1
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.4,
+        0.6,
+        2.425
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4314,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_051",
+      "assetId": "c10_urb_wicker_flower_basket",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_lantern_shrine_walk_24",
+      "propRole": "planter",
+      "posM": [
+        4314,
+        60,
+        -2100.11
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.825,
+        0.57,
+        0.9
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4314,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_silv_052",
+      "assetId": "c10_run_spring_bamboo_water_basin",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_moonwell_lantern_court_25",
+      "propRole": "dry_fountain",
+      "posM": [
+        4389.87,
+        68,
+        -2193.62
+      ],
+      "yawDeg": 6.5,
+      "footprintM": [
+        0.88,
+        0.864,
+        1.008
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4392,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_silv_053",
+      "assetId": "c3_eb_furn_moonstone_lotus_hanging_lamp",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_moonwell_lantern_court_25",
+      "propRole": "streetlamp",
+      "posM": [
+        4391.06,
+        68,
+        -2193.68
+      ],
+      "yawDeg": 2.9,
+      "footprintM": [
+        0.68,
+        0.5,
+        1.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4392,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_silv_054",
+      "assetId": "c10_rdw_roadside_blessing_shrine",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_moonwell_lantern_court_25",
+      "propRole": "civic_statue",
+      "posM": [
+        4392.37,
+        68,
+        -2193.73
+      ],
+      "yawDeg": -1.1,
+      "footprintM": [
+        1.092,
+        1.036,
+        1.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4392,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_gate_055",
+      "assetId": "c8_fest_spring_tea_tasting_stall",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_blossom_tea_garden_26",
+      "propRole": "market_stall",
+      "posM": [
+        4216,
+        51,
+        -1972.58
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.023,
+        1.207,
+        2.04
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4216,
+        -1977.43
+      ]
+    },
+    {
+      "id": "w12_eb_gate_056",
+      "assetId": "c6_home_patio_tea_table",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_blossom_tea_garden_26",
+      "propRole": "seating_table",
+      "posM": [
+        4216,
+        51,
+        -1974.24
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.84,
+        1.28,
+        1.1
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4216,
+        -1977.43
+      ]
+    },
+    {
+      "id": "w12_eb_glade_057",
+      "assetId": "c10_rdw_free_herbal_tea_urn",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_tea_urn_shrine_27",
+      "propRole": "shopfront_display",
+      "posM": [
+        4255.57,
+        52,
+        -2027.47
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.34,
+        1.1,
+        2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4250.92,
+        -2027.47
+      ]
+    },
+    {
+      "id": "w12_eb_glade_058",
+      "assetId": "c10_rdw_night_guide_stone_lantern",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_tea_urn_shrine_27",
+      "propRole": "streetlamp",
+      "posM": [
+        4254.16,
+        52,
+        -2027.47
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.875,
+        0.875,
+        1.875
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4250.92,
+        -2027.47
+      ]
+    },
+    {
+      "id": "w12_eb_cons_059",
+      "assetId": "c10_urb_vine_wood_trellis",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_vine_trellis_promenade_28",
+      "propRole": "planter",
+      "posM": [
+        4485.76,
+        60,
+        -2033
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1,
+        0.44,
+        1.92
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4492,
+        -2033
+      ]
+    },
+    {
+      "id": "w12_eb_cons_060",
+      "assetId": "c9_exh_vine_trellis_photo_arch",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_vine_trellis_promenade_28",
+      "propRole": "planter",
+      "posM": [
+        4486.73,
+        60,
+        -2033
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.24,
+        0.66,
+        2.96
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4492,
+        -2033
+      ]
+    },
+    {
+      "id": "w12_eb_herb_061",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_birch_blossom_grove_29",
+      "propRole": "planter",
+      "posM": [
+        4418,
+        52,
+        -1958.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4418,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_herb_062",
+      "assetId": "c10_bir_viburnum_white_bloom_shrub",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_birch_blossom_grove_29",
+      "propRole": "planter",
+      "posM": [
+        4418,
+        52,
+        -1955.96
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.935,
+        1.98,
+        1.575
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4418,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_063",
+      "assetId": "c10_urb_bamboo_redfruit_stand",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_botanical_stall_pair_30",
+      "propRole": "market_stall",
+      "posM": [
+        4408.1,
+        60,
+        -2058
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.649,
+        1.054,
+        1.921
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4402,
+        -2058
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_064",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_botanical_stall_pair_30",
+      "propRole": "market_stall",
+      "posM": [
+        4406.66,
+        60,
+        -2058
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4402,
+        -2058
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_065",
+      "assetId": "c10_frm_herb_stonegrid_bed",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_herb_terrace_bed_31",
+      "propRole": "planter",
+      "posM": [
+        4314,
+        60,
+        -2112.49
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.072,
+        2.976,
+        1.656
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4314,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_066",
+      "assetId": "c10_urb_wicker_flower_basket",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_herb_terrace_bed_31",
+      "propRole": "planter",
+      "posM": [
+        4314,
+        60,
+        -2110.3
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.57,
+        0.9
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4314,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_gate_067",
+      "assetId": "c10_urb_beam_paper_lantern_row",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_lantern_shrine_walk_32",
+      "propRole": "streetlamp",
+      "posM": [
+        4216,
+        51,
+        -1961.06
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.4,
+        0.6,
+        2.425
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4216,
+        -1956.57
+      ]
+    },
+    {
+      "id": "w12_eb_gate_068",
+      "assetId": "c10_urb_wicker_flower_basket",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_lantern_shrine_walk_32",
+      "propRole": "planter",
+      "posM": [
+        4216,
+        51,
+        -1960.06
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.57,
+        0.9
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4216,
+        -1956.57
+      ]
+    },
+    {
+      "id": "w12_eb_glade_069",
+      "assetId": "c10_run_spring_bamboo_water_basin",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_moonwell_lantern_court_33",
+      "propRole": "dry_fountain",
+      "posM": [
+        4255.47,
+        52,
+        -2007.19
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.88,
+        0.864,
+        1.008
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4250.28,
+        -2007.19
+      ]
+    },
+    {
+      "id": "w12_eb_glade_070",
+      "assetId": "c3_eb_furn_moonstone_lotus_hanging_lamp",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_moonwell_lantern_court_33",
+      "propRole": "streetlamp",
+      "posM": [
+        4254.37,
+        52,
+        -2007.19
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.68,
+        0.5,
+        1.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4250.28,
+        -2007.19
+      ]
+    },
+    {
+      "id": "w12_eb_glade_071",
+      "assetId": "c10_rdw_roadside_blessing_shrine",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_moonwell_lantern_court_33",
+      "propRole": "civic_statue",
+      "posM": [
+        4253.18,
+        52,
+        -2007.19
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.092,
+        1.036,
+        1.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4250.28,
+        -2007.19
+      ]
+    },
+    {
+      "id": "w12_eb_cons_072",
+      "assetId": "c8_fest_spring_tea_tasting_stall",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_blossom_tea_garden_34",
+      "propRole": "market_stall",
+      "posM": [
+        4470,
+        60,
+        -2045.45
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.023,
+        1.207,
+        2.04
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4470,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_cons_073",
+      "assetId": "c6_home_patio_tea_table",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_blossom_tea_garden_34",
+      "propRole": "seating_table",
+      "posM": [
+        4470,
+        60,
+        -2047.11
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.84,
+        1.28,
+        1.1
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4470,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_silv_074",
+      "assetId": "c10_rdw_free_herbal_tea_urn",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_tea_urn_shrine_35",
+      "propRole": "shopfront_display",
+      "posM": [
+        4321,
+        68,
+        -2167.05
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.34,
+        1.1,
+        2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4321,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_silv_075",
+      "assetId": "c10_rdw_night_guide_stone_lantern",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_tea_urn_shrine_35",
+      "propRole": "streetlamp",
+      "posM": [
+        4321,
+        68,
+        -2168.46
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.875,
+        0.875,
+        1.875
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4321,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_herb_076",
+      "assetId": "c10_urb_vine_wood_trellis",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_vine_trellis_promenade_36",
+      "propRole": "planter",
+      "posM": [
+        4291.67,
+        52,
+        -1957
+      ],
+      "yawDeg": 10.8,
+      "footprintM": [
+        1,
+        0.44,
+        1.92
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4293,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_herb_077",
+      "assetId": "c9_exh_vine_trellis_photo_arch",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_vine_trellis_promenade_36",
+      "propRole": "planter",
+      "posM": [
+        4293.71,
+        52,
+        -1957
+      ],
+      "yawDeg": -5.8,
+      "footprintM": [
+        2.24,
+        0.66,
+        2.96
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4293,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_078",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_birch_blossom_grove_37",
+      "propRole": "planter",
+      "posM": [
+        4391.8,
+        60,
+        -2063
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4402,
+        -2063
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_079",
+      "assetId": "c10_bir_viburnum_white_bloom_shrub",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_birch_blossom_grove_37",
+      "propRole": "planter",
+      "posM": [
+        4394.04,
+        60,
+        -2063
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.935,
+        1.98,
+        1.575
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4402,
+        -2063
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_080",
+      "assetId": "c10_urb_bamboo_redfruit_stand",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_botanical_stall_pair_38",
+      "propRole": "market_stall",
+      "posM": [
+        4304,
+        60,
+        -2098.9
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.649,
+        1.054,
+        1.921
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4304,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_081",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_botanical_stall_pair_38",
+      "propRole": "market_stall",
+      "posM": [
+        4304,
+        60,
+        -2100.34
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4304,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_gate_082",
+      "assetId": "c10_frm_herb_stonegrid_bed",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_herb_terrace_bed_39",
+      "propRole": "planter",
+      "posM": [
+        4248,
+        52,
+        -1857.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.072,
+        2.976,
+        1.656
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4248,
+        -1853.01
+      ]
+    },
+    {
+      "id": "w12_eb_gate_083",
+      "assetId": "c10_urb_wicker_flower_basket",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_herb_terrace_bed_39",
+      "propRole": "planter",
+      "posM": [
+        4248,
+        52,
+        -1855.31
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.57,
+        0.9
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4248,
+        -1853.01
+      ]
+    },
+    {
+      "id": "w12_eb_cons_084",
+      "assetId": "c10_urb_beam_paper_lantern_row",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_lantern_shrine_walk_40",
+      "propRole": "streetlamp",
+      "posM": [
+        4480,
+        60,
+        -2045.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.4,
+        0.6,
+        2.425
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4480,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_cons_085",
+      "assetId": "c10_urb_wicker_flower_basket",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_lantern_shrine_walk_40",
+      "propRole": "planter",
+      "posM": [
+        4480,
+        60,
+        -2046.81
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.825,
+        0.57,
+        0.9
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4480,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_silv_086",
+      "assetId": "c10_run_spring_bamboo_water_basin",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_moonwell_lantern_court_41",
+      "propRole": "dry_fountain",
+      "posM": [
+        4365.4,
+        68,
+        -2169.3
+      ],
+      "yawDeg": 174,
+      "footprintM": [
+        0.88,
+        0.864,
+        1.008
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4366,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_silv_087",
+      "assetId": "c3_eb_furn_moonstone_lotus_hanging_lamp",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_moonwell_lantern_court_41",
+      "propRole": "streetlamp",
+      "posM": [
+        4366.6,
+        68,
+        -2169.3
+      ],
+      "yawDeg": -174,
+      "footprintM": [
+        0.68,
+        0.5,
+        1.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4366,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_silv_088",
+      "assetId": "c10_rdw_roadside_blessing_shrine",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_moonwell_lantern_court_41",
+      "propRole": "civic_statue",
+      "posM": [
+        4366,
+        68,
+        -2167.93
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.092,
+        1.036,
+        1.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4366,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_glade_089",
+      "assetId": "c8_fest_spring_tea_tasting_stall",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_blossom_tea_garden_42",
+      "propRole": "market_stall",
+      "posM": [
+        4307.56,
+        52,
+        -2047.55
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.023,
+        1.207,
+        2.04
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4307.56,
+        -2052.4
+      ]
+    },
+    {
+      "id": "w12_eb_glade_090",
+      "assetId": "c6_home_patio_tea_table",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_blossom_tea_garden_42",
+      "propRole": "seating_table",
+      "posM": [
+        4307.56,
+        52,
+        -2049.21
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.84,
+        1.28,
+        1.1
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4307.56,
+        -2052.4
+      ]
+    },
+    {
+      "id": "w12_eb_herb_091",
+      "assetId": "c10_rdw_free_herbal_tea_urn",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_tea_urn_shrine_43",
+      "propRole": "shopfront_display",
+      "posM": [
+        4333,
+        52,
+        -1943.95
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.34,
+        1.1,
+        2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4333,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_herb_092",
+      "assetId": "c10_rdw_night_guide_stone_lantern",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_tea_urn_shrine_43",
+      "propRole": "streetlamp",
+      "posM": [
+        4333,
+        52,
+        -1945.36
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.875,
+        0.875,
+        1.875
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4333,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_093",
+      "assetId": "c10_urb_vine_wood_trellis",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_vine_trellis_promenade_44",
+      "propRole": "planter",
+      "posM": [
+        4413.67,
+        60,
+        -2046.3
+      ],
+      "yawDeg": 166.9,
+      "footprintM": [
+        1,
+        0.44,
+        1.92
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4415,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_094",
+      "assetId": "c9_exh_vine_trellis_photo_arch",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_vine_trellis_promenade_44",
+      "propRole": "planter",
+      "posM": [
+        4415.71,
+        60,
+        -2046.3
+      ],
+      "yawDeg": -172.9,
+      "footprintM": [
+        2.24,
+        0.66,
+        2.96
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4415,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_095",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_birch_blossom_grove_45",
+      "propRole": "planter",
+      "posM": [
+        4289,
+        60,
+        -2096.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4289,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_096",
+      "assetId": "c10_bir_viburnum_white_bloom_shrub",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_birch_blossom_grove_45",
+      "propRole": "planter",
+      "posM": [
+        4289,
+        60,
+        -2099.04
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.935,
+        1.98,
+        1.575
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4289,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_gate_097",
+      "assetId": "c10_urb_bamboo_redfruit_stand",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_botanical_stall_pair_46",
+      "propRole": "market_stall",
+      "posM": [
+        4224.48,
+        51,
+        -1968
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.649,
+        1.054,
+        1.921
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4229.18,
+        -1968
+      ]
+    },
+    {
+      "id": "w12_eb_gate_098",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_botanical_stall_pair_46",
+      "propRole": "market_stall",
+      "posM": [
+        4225.92,
+        51,
+        -1968
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4229.18,
+        -1968
+      ]
+    },
+    {
+      "id": "w12_eb_cons_099",
+      "assetId": "c10_frm_herb_stonegrid_bed",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_herb_terrace_bed_47",
+      "propRole": "planter",
+      "posM": [
+        4510,
+        60,
+        -2059.79
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.072,
+        2.976,
+        1.656
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4510,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_cons_100",
+      "assetId": "c10_urb_wicker_flower_basket",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_herb_terrace_bed_47",
+      "propRole": "planter",
+      "posM": [
+        4510,
+        60,
+        -2057.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.57,
+        0.9
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4510,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_glade_101",
+      "assetId": "c10_urb_beam_paper_lantern_row",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_lantern_shrine_walk_48",
+      "propRole": "streetlamp",
+      "posM": [
+        4256.54,
+        52,
+        -2017.09
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.4,
+        0.6,
+        2.425
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4252.04,
+        -2017.09
+      ]
+    },
+    {
+      "id": "w12_eb_glade_102",
+      "assetId": "c10_urb_wicker_flower_basket",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_w12_eb_glade_lantern_shrine_walk_48",
+      "propRole": "planter",
+      "posM": [
+        4255.53,
+        52,
+        -2017.09
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.825,
+        0.57,
+        0.9
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4252.04,
+        -2017.09
+      ]
+    },
+    {
+      "id": "w12_eb_silv_103",
+      "assetId": "c10_run_spring_bamboo_water_basin",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_moonwell_lantern_court_49",
+      "propRole": "dry_fountain",
+      "posM": [
+        4417,
+        68,
+        -2183.49
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.88,
+        0.864,
+        1.008
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4417,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_silv_104",
+      "assetId": "c3_eb_furn_moonstone_lotus_hanging_lamp",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_moonwell_lantern_court_49",
+      "propRole": "streetlamp",
+      "posM": [
+        4417,
+        68,
+        -2182.39
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.68,
+        0.5,
+        1.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4417,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_silv_105",
+      "assetId": "c10_rdw_roadside_blessing_shrine",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_w12_eb_silv_moonwell_lantern_court_49",
+      "propRole": "civic_statue",
+      "posM": [
+        4417,
+        68,
+        -2181.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.092,
+        1.036,
+        1.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4417,
+        -2175
+      ]
+    },
+    {
+      "id": "w12_eb_herb_106",
+      "assetId": "c8_fest_spring_tea_tasting_stall",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_blossom_tea_garden_50",
+      "propRole": "market_stall",
+      "posM": [
+        4343,
+        52,
+        -1956.25
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.023,
+        1.207,
+        2.04
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4343,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_herb_107",
+      "assetId": "c6_home_patio_tea_table",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_w12_eb_herb_blossom_tea_garden_50",
+      "propRole": "seating_table",
+      "posM": [
+        4343,
+        52,
+        -1954.59
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.84,
+        1.28,
+        1.1
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4343,
+        -1950
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_108",
+      "assetId": "c10_urb_vine_wood_trellis",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_vine_trellis_promenade_51",
+      "propRole": "planter",
+      "posM": [
+        4387.1,
+        60,
+        -2031.67
+      ],
+      "yawDeg": 95.1,
+      "footprintM": [
+        1,
+        0.44,
+        1.92
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4402,
+        -2033
+      ]
+    },
+    {
+      "id": "w12_eb_brdg_109",
+      "assetId": "c9_exh_vine_trellis_photo_arch",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_w12_eb_brdg_vine_trellis_promenade_51",
+      "propRole": "planter",
+      "posM": [
+        4387.1,
+        60,
+        -2033.71
+      ],
+      "yawDeg": 87.3,
+      "footprintM": [
+        2.24,
+        0.66,
+        2.96
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4402,
+        -2033
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_110",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_birch_blossom_grove_52",
+      "propRole": "planter",
+      "posM": [
+        4279,
+        60,
+        -2096.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4279,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_lyric_111",
+      "assetId": "c10_bir_viburnum_white_bloom_shrub",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_w12_eb_lyric_birch_blossom_grove_52",
+      "propRole": "planter",
+      "posM": [
+        4279,
+        60,
+        -2099.04
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.935,
+        1.98,
+        1.575
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4279,
+        -2105
+      ]
+    },
+    {
+      "id": "w12_eb_gate_112",
+      "assetId": "c10_urb_bamboo_redfruit_stand",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_botanical_stall_pair_53",
+      "propRole": "market_stall",
+      "posM": [
+        4234,
+        52,
+        -1907.73
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.649,
+        1.054,
+        1.921
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4234,
+        -1912.43
+      ]
+    },
+    {
+      "id": "w12_eb_gate_113",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_w12_eb_gate_botanical_stall_pair_53",
+      "propRole": "market_stall",
+      "posM": [
+        4234,
+        52,
+        -1909.17
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4234,
+        -1912.43
+      ]
+    },
+    {
+      "id": "w12_eb_cons_114",
+      "assetId": "c10_urb_beam_paper_lantern_row",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_lantern_shrine_walk_54",
+      "propRole": "streetlamp",
+      "posM": [
+        4495,
+        60,
+        -2058.19
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.4,
+        0.6,
+        2.425
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4495,
+        -2052
+      ]
+    },
+    {
+      "id": "w12_eb_cons_115",
+      "assetId": "c10_urb_wicker_flower_basket",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_w12_eb_cons_lantern_shrine_walk_54",
+      "propRole": "planter",
+      "posM": [
+        4495,
+        60,
+        -2057.19
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.57,
+        0.9
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4495,
+        -2052
       ]
     }
   ],

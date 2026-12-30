@@ -260,7 +260,7 @@ function measureOccupied(g) {
   };
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'standard') {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'timber') {
   const ix0 = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const iy0 = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
   const iz0 = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
@@ -295,8 +295,8 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 function buildStaticBountyWicket(g, isLod1) {
   // 1. Dark Walnut & Riveted Iron-Plate Corner-Armored Counter Base (y = 0..46, x = 4..93, z = 4..41)
   // Grounded stepped plinth base (y = 0..4)
-  fillBox(g, 3, 0, 3, 94, 3, 42, P.walnutDark, 'standard');
-  fillBox(g, 4, 4, 4, 93, 46, 41, P.walnutMid, 'standard');
+  fillBox(g, 3, 0, 3, 94, 3, 42, P.walnutDark, 'timber');
+  fillBox(g, 4, 4, 4, 93, 46, 41, P.walnutMid, 'timber');
   // Four corner riveted iron-plate armor angles (y = 0..46)
   for (const [cx0, cx1] of [
     [3, 7],
@@ -322,9 +322,9 @@ function buildStaticBountyWicket(g, isLod1) {
     [35, 62],
     [66, 87],
   ]) {
-    fillBox(g, bx0, 8, 41, bx1, 42, 41, P.walnutDark, 'standard');
-    fillBox(g, bx0 + 2, 10, 41, bx1 - 2, 40, 41, P.walnutWarm, 'standard');
-    fillBox(g, bx0 + 4, 13, 41, bx1 - 4, 37, 41, P.walnutMid, 'standard');
+    fillBox(g, bx0, 8, 41, bx1, 42, 41, P.walnutDark, 'timber');
+    fillBox(g, bx0 + 2, 10, 41, bx1 - 2, 40, 41, P.walnutWarm, 'timber');
+    fillBox(g, bx0 + 4, 13, 41, bx1 - 4, 37, 41, P.walnutMid, 'timber');
   }
   // Vertical forged-iron divider straps between front bays
   fillBox(g, 32, 4, 40, 34, 46, 42, P.ironDark, 'metal');
@@ -344,7 +344,7 @@ function buildStaticBountyWicket(g, isLod1) {
       [19, 28],
       [30, 39],
     ]) {
-      fillBox(g, dx0, dy0, 4, dx1, dy1, 4, P.walnutWarm, 'standard');
+      fillBox(g, dx0, dy0, 4, dx1, dy1, 4, P.walnutWarm, 'timber');
       const my = Math.floor((dy0 + dy1) / 2);
       const mx = Math.floor((dx0 + dx1) / 2);
       fillBox(g, mx - 3, my, 3, mx + 3, my + 1, 3, P.brassBright, 'metal');
@@ -352,8 +352,8 @@ function buildStaticBountyWicket(g, isLod1) {
   }
 
   // 2. Thick Brass-Banded Walnut Countertop & Semicircular Coin-Pass Scoop Tray (y = 47..50)
-  fillBox(g, 2, 47, 2, 95, 49, 43, P.walnutDark, 'standard');
-  fillBox(g, 4, 50, 4, 93, 50, 41, P.walnutWarm, 'standard');
+  fillBox(g, 2, 47, 2, 95, 49, 43, P.walnutDark, 'timber');
+  fillBox(g, 4, 50, 4, 93, 50, 41, P.walnutWarm, 'timber');
   // Brass perimeter edging band around countertop
   fillBox(g, 2, 48, 2, 95, 50, 3, P.brassMid, 'metal');
   fillBox(g, 2, 48, 42, 95, 50, 43, P.brassMid, 'metal');
@@ -370,21 +370,21 @@ function buildStaticBountyWicket(g, isLod1) {
     [65, 68],
     [85, 89],
   ]) {
-    fillBox(g, px0, 51, 28, px1, 88, 33, P.walnutDark, 'standard');
+    fillBox(g, px0, 51, 28, px1, 88, 33, P.walnutDark, 'timber');
     fillBox(g, px0, 51, 29, px1, 53, 33, P.brassMid, 'metal');
     fillBox(g, px0, 86, 29, px1, 88, 33, P.brassBright, 'metal');
   }
   // Upper cornice header beam (y = 88..91)
-  fillBox(g, 6, 88, 27, 91, 90, 34, P.walnutMid, 'standard');
+  fillBox(g, 6, 88, 27, 91, 90, 34, P.walnutMid, 'timber');
   fillBox(g, 7, 91, 28, 90, 92, 33, P.brassMid, 'metal');
 
   // Central Guild Gilded Shield-Crest Wooden Plaque crowning the arch (x = 34..63, y = 92..99)
-  fillBox(g, 34, 92, 28, 63, 97, 33, P.walnutDark, 'standard');
+  fillBox(g, 34, 92, 28, 63, 97, 33, P.walnutDark, 'timber');
   fillBox(g, 38, 98, 29, 59, 99, 32, P.brassBright, 'metal');
   // Raised gilded guild shield crest on both front (+Z) & rear (-Z) faces of plaque
   for (const pz of [27, 34]) {
     fillBox(g, 45, 92, pz, 52, 97, pz, P.goldCoin, 'metal');
-    fillBox(g, 47, 93, pz, 50, 96, pz, P.crimsonWax, 'standard');
+    fillBox(g, 47, 93, pz, 50, 96, pz, P.crimsonWax, 'glaze');
     fillBox(g, 48, 94, pz, 49, 95, pz, P.goldHighlight, 'metal');
   }
 
@@ -421,22 +421,22 @@ function buildStaticBountyWicket(g, isLod1) {
 
   // 4. Countertop Guild Transaction Props (y = 51..64)
   // (a) Stacked Red-Wax-Sealed Parchment Bounty Scrolls & Wax Seal Stamp (clerk left: x = 13..26, z = 14..24)
-  fillBox(g, 13, 51, 14, 24, 52, 23, P.parchmentEdge, 'standard');
-  fillBox(g, 14, 53, 15, 25, 54, 24, P.parchment, 'standard');
-  fillBox(g, 19, 55, 19, 21, 55, 21, P.crimsonWax, 'standard'); // Bright red wax seal on top bounty!
+  fillBox(g, 13, 51, 14, 24, 52, 23, P.parchmentEdge, 'fabric');
+  fillBox(g, 14, 53, 15, 25, 54, 24, P.parchment, 'fabric');
+  fillBox(g, 19, 55, 19, 21, 55, 21, P.crimsonWax, 'glaze'); // Bright red wax seal on top bounty!
   // Turned mahogany-and-brass wax seal stamp standing beside stack
   fillBox(g, 26, 51, 16, 28, 52, 18, P.brassBright, 'metal');
-  fillBox(g, 27, 53, 17, 27, 56, 17, P.mahogany, 'standard');
+  fillBox(g, 27, 53, 17, 27, 56, 17, P.mahogany, 'timber');
 
   // (b) Walnut & Brass Counting Abacus on front-left ledge (x = 13..26, y = 51..57, z = 34..40)
-  fillBox(g, 13, 51, 35, 26, 52, 39, P.walnutDark, 'standard');
-  fillBox(g, 13, 53, 35, 14, 57, 39, P.walnutWarm, 'standard');
-  fillBox(g, 25, 53, 35, 26, 57, 39, P.walnutWarm, 'standard');
-  fillBox(g, 13, 57, 35, 26, 57, 39, P.walnutDark, 'standard');
+  fillBox(g, 13, 51, 35, 26, 52, 39, P.walnutDark, 'timber');
+  fillBox(g, 13, 53, 35, 14, 57, 39, P.walnutWarm, 'timber');
+  fillBox(g, 25, 53, 35, 26, 57, 39, P.walnutWarm, 'timber');
+  fillBox(g, 13, 57, 35, 26, 57, 39, P.walnutDark, 'timber');
   for (const ry of [53, 55]) {
     fillBox(g, 15, ry, 37, 24, ry, 37, P.brassMid, 'metal');
-    fillBox(g, 16, ry, 36, 18, ry, 38, P.beadAmber, 'standard');
-    fillBox(g, 21, ry, 36, 23, ry, 38, P.beadAmber, 'standard');
+    fillBox(g, 16, ry, 36, 18, ry, 38, P.beadAmber, 'glaze');
+    fillBox(g, 21, ry, 36, 23, ry, 38, P.beadAmber, 'glaze');
   }
 
   // (c) Miniature Brass Coin-Weighing Balance (clerk right: x = 70..82, y = 51..64, z = 15..23)
@@ -450,8 +450,8 @@ function buildStaticBountyWicket(g, isLod1) {
   fillBox(g, 70, 56, 18, 72, 57, 20, P.goldCoin, 'metal');
 
   // (d) Heavy Leather Coin Sack Overflowing with Gold Coins (front-right ledge: x = 70..83, z = 34..41)
-  fillBox(g, 71, 51, 35, 78, 56, 40, P.leatherSack, 'standard');
-  fillBox(g, 72, 57, 36, 77, 58, 39, P.hempCord, 'standard'); // Cinched neck cord
+  fillBox(g, 71, 51, 35, 78, 56, 40, P.leatherSack, 'fur');
+  fillBox(g, 72, 57, 36, 77, 58, 39, P.hempCord, 'thatch'); // Cinched neck cord
   fillBox(g, 72, 59, 36, 77, 60, 39, P.goldHighlight, 'metal'); // Overflowing gold coins!
   // Neat stacked gold sovereign piles beside sack
   fillBox(g, 80, 51, 35, 82, 55, 37, P.goldCoin, 'metal');

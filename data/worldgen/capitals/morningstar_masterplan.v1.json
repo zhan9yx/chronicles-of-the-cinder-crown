@@ -29128,52 +29128,6 @@
       ]
     },
     {
-      "id": "w3c_ms_promenade_119",
-      "assetId": "c10_urb_twinarm_iron_lamppost",
-      "district": "dawncrest_chancery_promenade",
-      "clusterId": "clu_w3c_ms_plz_plaza_dawncrest_chancery_court",
-      "propRole": "streetlamp",
-      "posM": [
-        4011.05,
-        22,
-        858.72
-      ],
-      "yawDeg": 134.25,
-      "footprintM": [
-        1.425,
-        0.575,
-        3.075
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        4020,
-        850
-      ]
-    },
-    {
-      "id": "w3c_ms_promenade_120",
-      "assetId": "c10_urb_octagonal_water_basin",
-      "district": "dawncrest_chancery_promenade",
-      "clusterId": "clu_w3c_ms_plz_plaza_dawncrest_chancery_court",
-      "propRole": "dry_fountain",
-      "posM": [
-        4006.37,
-        22,
-        856.73
-      ],
-      "yawDeg": 116.28,
-      "footprintM": [
-        1.998,
-        1.998,
-        1.584
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        4020,
-        850
-      ]
-    },
-    {
       "id": "w3c_ms_promenade_121",
       "assetId": "mc_urb_spiral_topiary_urn_pair",
       "district": "dawncrest_chancery_promenade",
@@ -29373,29 +29327,6 @@
         2.1,
         0.7,
         2.2
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        4005.4,
-        853.16
-      ]
-    },
-    {
-      "id": "w3c_ms_promenade_130",
-      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
-      "district": "dawncrest_chancery_promenade",
-      "clusterId": "clu_w3c_ms_bld_dawncrest_chancery_promenade",
-      "propRole": "gate_brazier",
-      "posM": [
-        4001.4,
-        22,
-        855.41
-      ],
-      "yawDeg": 90,
-      "footprintM": [
-        1.1,
-        1.1,
-        1.75
       ],
       "surfaceZone": "plaza",
       "facingTargetXZ": [
@@ -29651,29 +29582,6 @@
         2.484
       ],
       "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        3991.9,
-        891.08
-      ]
-    },
-    {
-      "id": "w3c_ms_promenade_142",
-      "assetId": "c5_qf_quest_guild_roofed_bounty_noticeboard",
-      "district": "dawncrest_chancery_promenade",
-      "clusterId": "clu_w3c_ms_bld_dawncrest_chancery_promenade",
-      "propRole": "signpost",
-      "posM": [
-        3987.9,
-        20,
-        888.78
-      ],
-      "yawDeg": 90,
-      "footprintM": [
-        2.266,
-        0.968,
-        2.706
-      ],
-      "surfaceZone": "sidewalk",
       "facingTargetXZ": [
         3991.9,
         891.08
@@ -32299,6 +32207,2720 @@
       "facingTargetXZ": [
         4043.93,
         693.99
+      ]
+    },
+    {
+      "id": "w12_ms_gate_001",
+      "assetId": "c10_urb_octagonal_water_basin",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_sunstone_fountain_court_01",
+      "propRole": "dry_fountain",
+      "posM": [
+        4012,
+        16,
+        1053.46
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.998,
+        1.998,
+        1.584
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4012,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_gate_002",
+      "assetId": "mc_civ_curved_plaza_bench_pair",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_sunstone_fountain_court_01",
+      "propRole": "bench",
+      "posM": [
+        4012,
+        16,
+        1050.59
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.3,
+        2.9,
+        1
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4012,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_003",
+      "assetId": "c10_urb_striped_market_awning",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_spice_silk_arcade_02",
+      "propRole": "striped_awning",
+      "posM": [
+        3972,
+        18,
+        933.68
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.82,
+        1.18,
+        2.14
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3972,
+        940
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_004",
+      "assetId": "c8_str_dawn_veggie_stalls",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_spice_silk_arcade_02",
+      "propRole": "market_stall",
+      "posM": [
+        3972,
+        18,
+        935.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.016,
+        1.026,
+        2.034
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3972,
+        940
+      ]
+    },
+    {
+      "id": "w12_ms_auct_005",
+      "assetId": "fnd_edge_tailor_fabric_bolt_stand",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_silk_bolt_frontage_03",
+      "propRole": "shopfront_display",
+      "posM": [
+        4011.12,
+        18,
+        982
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.3,
+        0.8,
+        1.7
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4020,
+        982
+      ]
+    },
+    {
+      "id": "w12_ms_auct_006",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_silk_bolt_frontage_03",
+      "propRole": "planter",
+      "posM": [
+        4013.01,
+        18,
+        982
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4020,
+        982
+      ]
+    },
+    {
+      "id": "w12_ms_chan_007",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_terracotta_pottery_stall_04",
+      "propRole": "market_stall",
+      "posM": [
+        4081.8,
+        22,
+        850
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4086.46,
+        850
+      ]
+    },
+    {
+      "id": "w12_ms_chan_008",
+      "assetId": "fnd_edge_potter_terracotta_amphora_group",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_terracotta_pottery_stall_04",
+      "propRole": "planter",
+      "posM": [
+        4083.16,
+        22,
+        850
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.8,
+        0.9,
+        1.25
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4086.46,
+        850
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_009",
+      "assetId": "c9_exh_stone_dove_water_basin",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_dove_bloom_garden_05",
+      "propRole": "dry_fountain",
+      "posM": [
+        3892,
+        26,
+        781.69
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.58,
+        1.58,
+        1.44
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3892,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_010",
+      "assetId": "u_sec_plaza_flowerbed_octagon_kerb",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_dove_bloom_garden_05",
+      "propRole": "planter",
+      "posM": [
+        3892,
+        26,
+        784.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.6,
+        2.6,
+        0.75
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        3892,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_conc_011",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_sunlit_cafe_parasol_06",
+      "propRole": "seating_table",
+      "posM": [
+        4098,
+        26,
+        784.39
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4098,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_conc_012",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_sunlit_cafe_parasol_06",
+      "propRole": "planter",
+      "posM": [
+        4098,
+        26,
+        785.74
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4098,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_013",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_heraldic_parvis_flank_07",
+      "propRole": "planter",
+      "posM": [
+        4017.07,
+        34,
+        690.91
+      ],
+      "yawDeg": 8.7,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_014",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_heraldic_parvis_flank_07",
+      "propRole": "streetlamp",
+      "posM": [
+        4019.3,
+        34,
+        690.81
+      ],
+      "yawDeg": 2.1,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_015",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_heraldic_parvis_flank_07",
+      "propRole": "bench",
+      "posM": [
+        4021.38,
+        34,
+        690.72
+      ],
+      "yawDeg": -4.1,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_gate_016",
+      "assetId": "c8_str_used_book_curio_stall",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_folio_curio_walk_08",
+      "propRole": "market_stall",
+      "posM": [
+        4002,
+        16,
+        1050.61
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.881,
+        0.798,
+        2.128
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4002,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_gate_017",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_folio_curio_walk_08",
+      "propRole": "planter",
+      "posM": [
+        4002,
+        16,
+        1049.59
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4002,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_018",
+      "assetId": "c10_urb_octagonal_water_basin",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_sunstone_fountain_court_09",
+      "propRole": "dry_fountain",
+      "posM": [
+        3941.54,
+        18,
+        902
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.998,
+        1.998,
+        1.584
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3950,
+        902
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_019",
+      "assetId": "mc_civ_curved_plaza_bench_pair",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_sunstone_fountain_court_09",
+      "propRole": "bench",
+      "posM": [
+        3944.41,
+        18,
+        902
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.3,
+        2.9,
+        1
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3950,
+        902
+      ]
+    },
+    {
+      "id": "w12_ms_auct_020",
+      "assetId": "c10_urb_striped_market_awning",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_spice_silk_arcade_10",
+      "propRole": "striped_awning",
+      "posM": [
+        4026.72,
+        18,
+        982
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.82,
+        1.18,
+        2.14
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        982
+      ]
+    },
+    {
+      "id": "w12_ms_auct_021",
+      "assetId": "c8_str_dawn_veggie_stalls",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_spice_silk_arcade_10",
+      "propRole": "market_stall",
+      "posM": [
+        4025.2,
+        18,
+        982
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.016,
+        1.026,
+        2.034
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        982
+      ]
+    },
+    {
+      "id": "w12_ms_chan_022",
+      "assetId": "fnd_edge_tailor_fabric_bolt_stand",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_silk_bolt_frontage_11",
+      "propRole": "shopfront_display",
+      "posM": [
+        4068.82,
+        22,
+        850
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.3,
+        0.8,
+        1.7
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4063.54,
+        850
+      ]
+    },
+    {
+      "id": "w12_ms_chan_023",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_silk_bolt_frontage_11",
+      "propRole": "planter",
+      "posM": [
+        4066.93,
+        22,
+        850
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4063.54,
+        850
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_024",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_terracotta_pottery_stall_12",
+      "propRole": "market_stall",
+      "posM": [
+        3937,
+        26,
+        795.86
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3937,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_025",
+      "assetId": "fnd_edge_potter_terracotta_amphora_group",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_terracotta_pottery_stall_12",
+      "propRole": "planter",
+      "posM": [
+        3937,
+        26,
+        794.5
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.8,
+        0.9,
+        1.25
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        3937,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_conc_026",
+      "assetId": "c9_exh_stone_dove_water_basin",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_dove_bloom_garden_13",
+      "propRole": "dry_fountain",
+      "posM": [
+        4108,
+        26,
+        798.31
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.58,
+        1.58,
+        1.44
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4108,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_conc_027",
+      "assetId": "u_sec_plaza_flowerbed_octagon_kerb",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_dove_bloom_garden_13",
+      "propRole": "planter",
+      "posM": [
+        4108,
+        26,
+        795.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.6,
+        2.6,
+        0.75
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4108,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_028",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_sunlit_cafe_parasol_14",
+      "propRole": "seating_table",
+      "posM": [
+        3918,
+        34,
+        704.39
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3918,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_029",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_sunlit_cafe_parasol_14",
+      "propRole": "planter",
+      "posM": [
+        3918,
+        34,
+        705.74
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        3918,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_gate_030",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_heraldic_parvis_flank_15",
+      "propRole": "planter",
+      "posM": [
+        3989.08,
+        16,
+        1039.8
+      ],
+      "yawDeg": -21.8,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3987,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_gate_031",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_heraldic_parvis_flank_15",
+      "propRole": "streetlamp",
+      "posM": [
+        3986.85,
+        16,
+        1039.8
+      ],
+      "yawDeg": 1.7,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3987,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_gate_032",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_heraldic_parvis_flank_15",
+      "propRole": "bench",
+      "posM": [
+        3984.77,
+        16,
+        1039.8
+      ],
+      "yawDeg": 23.2,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3987,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_033",
+      "assetId": "c8_str_used_book_curio_stall",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_folio_curio_walk_16",
+      "propRole": "market_stall",
+      "posM": [
+        3913.63,
+        18,
+        924.25
+      ],
+      "yawDeg": 5,
+      "footprintM": [
+        1.881,
+        0.798,
+        2.128
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        3915,
+        940
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_034",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_folio_curio_walk_16",
+      "propRole": "planter",
+      "posM": [
+        3915.45,
+        18,
+        924.17
+      ],
+      "yawDeg": -1.6,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        3915,
+        940
+      ]
+    },
+    {
+      "id": "w12_ms_auct_035",
+      "assetId": "c10_urb_octagonal_water_basin",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_sunstone_fountain_court_17",
+      "propRole": "dry_fountain",
+      "posM": [
+        4037.16,
+        18,
+        982
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.998,
+        1.998,
+        1.584
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        982
+      ]
+    },
+    {
+      "id": "w12_ms_auct_036",
+      "assetId": "mc_civ_curved_plaza_bench_pair",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_sunstone_fountain_court_17",
+      "propRole": "bench",
+      "posM": [
+        4034.29,
+        18,
+        982
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.3,
+        2.9,
+        1
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        982
+      ]
+    },
+    {
+      "id": "w12_ms_chan_037",
+      "assetId": "fnd_edge_tailor_fabric_bolt_stand",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_silk_bolt_frontage_18",
+      "propRole": "shopfront_display",
+      "posM": [
+        4067.1,
+        22,
+        874.02
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.3,
+        0.8,
+        1.7
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4067.1,
+        879.3
+      ]
+    },
+    {
+      "id": "w12_ms_chan_038",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_silk_bolt_frontage_18",
+      "propRole": "planter",
+      "posM": [
+        4067.1,
+        22,
+        875.91
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4067.1,
+        879.3
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_039",
+      "assetId": "c10_urb_striped_market_awning",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_spice_silk_arcade_19",
+      "propRole": "striped_awning",
+      "posM": [
+        3882,
+        26,
+        782.48
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.82,
+        1.18,
+        2.14
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3882,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_040",
+      "assetId": "c8_str_dawn_veggie_stalls",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_spice_silk_arcade_19",
+      "propRole": "market_stall",
+      "posM": [
+        3882,
+        26,
+        784
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.016,
+        1.026,
+        2.034
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3882,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_conc_041",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_terracotta_pottery_stall_20",
+      "propRole": "market_stall",
+      "posM": [
+        4108,
+        26,
+        782.54
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4108,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_conc_042",
+      "assetId": "fnd_edge_potter_terracotta_amphora_group",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_terracotta_pottery_stall_20",
+      "propRole": "planter",
+      "posM": [
+        4108,
+        26,
+        783.9
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        0.9,
+        1.25
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4108,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_043",
+      "assetId": "c9_exh_stone_dove_water_basin",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_dove_bloom_garden_21",
+      "propRole": "dry_fountain",
+      "posM": [
+        3928,
+        34,
+        701.69
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.58,
+        1.58,
+        1.44
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3928,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_044",
+      "assetId": "u_sec_plaza_flowerbed_octagon_kerb",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_dove_bloom_garden_21",
+      "propRole": "planter",
+      "posM": [
+        3928,
+        34,
+        704.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.6,
+        2.6,
+        0.75
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        3928,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_045",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_sunlit_cafe_parasol_22",
+      "propRole": "seating_table",
+      "posM": [
+        3916.48,
+        18,
+        958.15
+      ],
+      "yawDeg": -175.3,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3915,
+        940
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_046",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_sunlit_cafe_parasol_22",
+      "propRole": "planter",
+      "posM": [
+        3914.73,
+        18,
+        958.23
+      ],
+      "yawDeg": 179.2,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        3915,
+        940
+      ]
+    },
+    {
+      "id": "w12_ms_auct_047",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_heraldic_parvis_flank_23",
+      "propRole": "planter",
+      "posM": [
+        4012.98,
+        18,
+        972
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        972
+      ]
+    },
+    {
+      "id": "w12_ms_auct_048",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_heraldic_parvis_flank_23",
+      "propRole": "streetlamp",
+      "posM": [
+        4014.01,
+        18,
+        972
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        972
+      ]
+    },
+    {
+      "id": "w12_ms_auct_049",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_heraldic_parvis_flank_23",
+      "propRole": "bench",
+      "posM": [
+        4015.03,
+        18,
+        972
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        972
+      ]
+    },
+    {
+      "id": "w12_ms_chan_050",
+      "assetId": "c8_str_used_book_curio_stall",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_folio_curio_walk_24",
+      "propRole": "market_stall",
+      "posM": [
+        4076,
+        22,
+        859.02
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.881,
+        0.798,
+        2.128
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4076,
+        863.43
+      ]
+    },
+    {
+      "id": "w12_ms_chan_051",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_folio_curio_walk_24",
+      "propRole": "planter",
+      "posM": [
+        4076,
+        22,
+        860.04
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4076,
+        863.43
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_052",
+      "assetId": "c10_urb_octagonal_water_basin",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_sunstone_fountain_court_25",
+      "propRole": "dry_fountain",
+      "posM": [
+        3867,
+        26,
+        781.54
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.998,
+        1.998,
+        1.584
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3867,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_053",
+      "assetId": "mc_civ_curved_plaza_bench_pair",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_sunstone_fountain_court_25",
+      "propRole": "bench",
+      "posM": [
+        3867,
+        26,
+        784.41
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.3,
+        2.9,
+        1
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3867,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_conc_054",
+      "assetId": "c10_urb_striped_market_awning",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_spice_silk_arcade_26",
+      "propRole": "striped_awning",
+      "posM": [
+        4168,
+        26,
+        795.92
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.82,
+        1.18,
+        2.14
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4168,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_conc_055",
+      "assetId": "c8_str_dawn_veggie_stalls",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_spice_silk_arcade_26",
+      "propRole": "market_stall",
+      "posM": [
+        4168,
+        26,
+        794.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.016,
+        1.026,
+        2.034
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4168,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_gate_056",
+      "assetId": "fnd_edge_tailor_fabric_bolt_stand",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_silk_bolt_frontage_27",
+      "propRole": "shopfront_display",
+      "posM": [
+        3977,
+        16,
+        1036.92
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.3,
+        0.8,
+        1.7
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        3977,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_gate_057",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_silk_bolt_frontage_27",
+      "propRole": "planter",
+      "posM": [
+        3977,
+        16,
+        1038.81
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        3977,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_058",
+      "assetId": "c9_exh_stone_dove_water_basin",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_dove_bloom_garden_28",
+      "propRole": "dry_fountain",
+      "posM": [
+        4107,
+        34,
+        701.69
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.58,
+        1.58,
+        1.44
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4107,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_059",
+      "assetId": "u_sec_plaza_flowerbed_octagon_kerb",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_dove_bloom_garden_28",
+      "propRole": "planter",
+      "posM": [
+        4107,
+        34,
+        704.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.6,
+        2.6,
+        0.75
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        4107,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_060",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_terracotta_pottery_stall_29",
+      "propRole": "market_stall",
+      "posM": [
+        3962,
+        18,
+        933.74
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3962,
+        940
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_061",
+      "assetId": "fnd_edge_potter_terracotta_amphora_group",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_terracotta_pottery_stall_29",
+      "propRole": "planter",
+      "posM": [
+        3962,
+        18,
+        935.1
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        0.9,
+        1.25
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        3962,
+        940
+      ]
+    },
+    {
+      "id": "w12_ms_chan_062",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_sunlit_cafe_parasol_30",
+      "propRole": "seating_table",
+      "posM": [
+        4067.1,
+        22,
+        859.59
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4067.1,
+        855.18
+      ]
+    },
+    {
+      "id": "w12_ms_chan_063",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_sunlit_cafe_parasol_30",
+      "propRole": "planter",
+      "posM": [
+        4067.1,
+        22,
+        858.24
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4067.1,
+        855.18
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_064",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_heraldic_parvis_flank_31",
+      "propRole": "planter",
+      "posM": [
+        3897,
+        26,
+        797.82
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3897,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_065",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_heraldic_parvis_flank_31",
+      "propRole": "streetlamp",
+      "posM": [
+        3897,
+        26,
+        796.79
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3897,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_066",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_heraldic_parvis_flank_31",
+      "propRole": "bench",
+      "posM": [
+        3897,
+        26,
+        795.77
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3897,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_conc_067",
+      "assetId": "c8_str_used_book_curio_stall",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_folio_curio_walk_32",
+      "propRole": "market_stall",
+      "posM": [
+        4088,
+        26,
+        795.61
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.881,
+        0.798,
+        2.128
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4088,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_conc_068",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_folio_curio_walk_32",
+      "propRole": "planter",
+      "posM": [
+        4088,
+        26,
+        794.59
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4088,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_gate_069",
+      "assetId": "c10_urb_octagonal_water_basin",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_sunstone_fountain_court_33",
+      "propRole": "dry_fountain",
+      "posM": [
+        3967,
+        16,
+        1053.46
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.998,
+        1.998,
+        1.584
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3967,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_gate_070",
+      "assetId": "mc_civ_curved_plaza_bench_pair",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_sunstone_fountain_court_33",
+      "propRole": "bench",
+      "posM": [
+        3967,
+        16,
+        1050.59
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.3,
+        2.9,
+        1
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3967,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_auct_071",
+      "assetId": "c10_urb_striped_market_awning",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_spice_silk_arcade_34",
+      "propRole": "striped_awning",
+      "posM": [
+        4028.32,
+        18,
+        972
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.82,
+        1.18,
+        2.14
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        972
+      ]
+    },
+    {
+      "id": "w12_ms_auct_072",
+      "assetId": "c8_str_dawn_veggie_stalls",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_spice_silk_arcade_34",
+      "propRole": "market_stall",
+      "posM": [
+        4026.8,
+        18,
+        972
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.016,
+        1.026,
+        2.034
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        972
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_073",
+      "assetId": "c9_exh_stone_dove_water_basin",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_dove_bloom_garden_35",
+      "propRole": "dry_fountain",
+      "posM": [
+        3968,
+        34,
+        719.11
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.58,
+        1.58,
+        1.44
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3968,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_074",
+      "assetId": "u_sec_plaza_flowerbed_octagon_kerb",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_dove_bloom_garden_35",
+      "propRole": "planter",
+      "posM": [
+        3968,
+        34,
+        716.6
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.6,
+        2.6,
+        0.75
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        3968,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_075",
+      "assetId": "fnd_edge_tailor_fabric_bolt_stand",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_silk_bolt_frontage_36",
+      "propRole": "shopfront_display",
+      "posM": [
+        3958.08,
+        18,
+        902
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.3,
+        0.8,
+        1.7
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        3950,
+        902
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_076",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_silk_bolt_frontage_36",
+      "propRole": "planter",
+      "posM": [
+        3956.19,
+        18,
+        902
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        3950,
+        902
+      ]
+    },
+    {
+      "id": "w12_ms_chan_077",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_terracotta_pottery_stall_37",
+      "propRole": "market_stall",
+      "posM": [
+        4060.1,
+        22,
+        879.22
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4060.1,
+        883.88
+      ]
+    },
+    {
+      "id": "w12_ms_chan_078",
+      "assetId": "fnd_edge_potter_terracotta_amphora_group",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_terracotta_pottery_stall_37",
+      "propRole": "planter",
+      "posM": [
+        4060.1,
+        22,
+        880.58
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        0.9,
+        1.25
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4060.1,
+        883.88
+      ]
+    },
+    {
+      "id": "w12_ms_conc_079",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_sunlit_cafe_parasol_38",
+      "propRole": "seating_table",
+      "posM": [
+        4178,
+        26,
+        784.39
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4178,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_conc_080",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_sunlit_cafe_parasol_38",
+      "propRole": "planter",
+      "posM": [
+        4178,
+        26,
+        785.74
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4178,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_gate_081",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_heraldic_parvis_flank_39",
+      "propRole": "planter",
+      "posM": [
+        3959.08,
+        16,
+        1050.2
+      ],
+      "yawDeg": -158.2,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3957,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_gate_082",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_heraldic_parvis_flank_39",
+      "propRole": "streetlamp",
+      "posM": [
+        3956.85,
+        16,
+        1050.2
+      ],
+      "yawDeg": 178.3,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3957,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_gate_083",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_heraldic_parvis_flank_39",
+      "propRole": "bench",
+      "posM": [
+        3954.77,
+        16,
+        1050.2
+      ],
+      "yawDeg": 156.8,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3957,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_auct_084",
+      "assetId": "c8_str_used_book_curio_stall",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_folio_curio_walk_40",
+      "propRole": "market_stall",
+      "posM": [
+        4011.99,
+        18,
+        962
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.881,
+        0.798,
+        2.128
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4020,
+        962
+      ]
+    },
+    {
+      "id": "w12_ms_auct_085",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_folio_curio_walk_40",
+      "propRole": "planter",
+      "posM": [
+        4013.01,
+        18,
+        962
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4020,
+        962
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_086",
+      "assetId": "c10_urb_octagonal_water_basin",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_sunstone_fountain_court_41",
+      "propRole": "dry_fountain",
+      "posM": [
+        3852,
+        26,
+        781.54
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.998,
+        1.998,
+        1.584
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3852,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_087",
+      "assetId": "mc_civ_curved_plaza_bench_pair",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_sunstone_fountain_court_41",
+      "propRole": "bench",
+      "posM": [
+        3852,
+        26,
+        784.41
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.3,
+        2.9,
+        1
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3852,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_088",
+      "assetId": "c9_exh_stone_dove_water_basin",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_dove_bloom_garden_42",
+      "propRole": "dry_fountain",
+      "posM": [
+        3998,
+        34,
+        700.89
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.58,
+        1.58,
+        1.44
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3998,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_089",
+      "assetId": "u_sec_plaza_flowerbed_octagon_kerb",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_dove_bloom_garden_42",
+      "propRole": "planter",
+      "posM": [
+        3998,
+        34,
+        703.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.6,
+        2.6,
+        0.75
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        3998,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_090",
+      "assetId": "c10_urb_striped_market_awning",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_spice_silk_arcade_43",
+      "propRole": "striped_awning",
+      "posM": [
+        3972,
+        18,
+        955.82
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.82,
+        1.18,
+        2.14
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3972,
+        940
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_091",
+      "assetId": "c8_str_dawn_veggie_stalls",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_spice_silk_arcade_43",
+      "propRole": "market_stall",
+      "posM": [
+        3972,
+        18,
+        954.3
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.016,
+        1.026,
+        2.034
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3972,
+        940
+      ]
+    },
+    {
+      "id": "w12_ms_chan_092",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_terracotta_pottery_stall_44",
+      "propRole": "market_stall",
+      "posM": [
+        4043.8,
+        22,
+        862.44
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4039.14,
+        862.44
+      ]
+    },
+    {
+      "id": "w12_ms_chan_093",
+      "assetId": "fnd_edge_potter_terracotta_amphora_group",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_terracotta_pottery_stall_44",
+      "propRole": "planter",
+      "posM": [
+        4042.44,
+        22,
+        862.44
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.8,
+        0.9,
+        1.25
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4039.14,
+        862.44
+      ]
+    },
+    {
+      "id": "w12_ms_conc_094",
+      "assetId": "fnd_edge_tailor_fabric_bolt_stand",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_silk_bolt_frontage_45",
+      "propRole": "shopfront_display",
+      "posM": [
+        4088,
+        26,
+        779.92
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.3,
+        0.8,
+        1.7
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4088,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_conc_095",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_silk_bolt_frontage_45",
+      "propRole": "planter",
+      "posM": [
+        4088,
+        26,
+        781.81
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4088,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_auct_096",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_sunlit_cafe_parasol_46",
+      "propRole": "seating_table",
+      "posM": [
+        4028.01,
+        18,
+        962
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        962
+      ]
+    },
+    {
+      "id": "w12_ms_auct_097",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_sunlit_cafe_parasol_46",
+      "propRole": "planter",
+      "posM": [
+        4026.66,
+        18,
+        962
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4020,
+        962
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_098",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_heraldic_parvis_flank_47",
+      "propRole": "planter",
+      "posM": [
+        3844.08,
+        26,
+        784.8
+      ],
+      "yawDeg": -21.8,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3842,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_099",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_heraldic_parvis_flank_47",
+      "propRole": "streetlamp",
+      "posM": [
+        3841.85,
+        26,
+        784.8
+      ],
+      "yawDeg": 1.7,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3842,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_dipl_100",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "dawncrest_diplomatic_quarter",
+      "clusterId": "clu_w12_ms_dipl_heraldic_parvis_flank_47",
+      "propRole": "bench",
+      "posM": [
+        3839.77,
+        26,
+        784.8
+      ],
+      "yawDeg": 23.2,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3842,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_101",
+      "assetId": "c8_str_used_book_curio_stall",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_folio_curio_walk_48",
+      "propRole": "market_stall",
+      "posM": [
+        4021.53,
+        34,
+        719.1
+      ],
+      "yawDeg": -170.5,
+      "footprintM": [
+        1.881,
+        0.798,
+        2.128
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4020,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_102",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_folio_curio_walk_48",
+      "propRole": "planter",
+      "posM": [
+        4019.72,
+        34,
+        719.27
+      ],
+      "yawDeg": 178.3,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4020,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_gate_103",
+      "assetId": "c10_urb_striped_market_awning",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_spice_silk_arcade_49",
+      "propRole": "striped_awning",
+      "posM": [
+        4028,
+        16,
+        1039.08
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.82,
+        1.18,
+        2.14
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4028,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_gate_104",
+      "assetId": "c8_str_dawn_veggie_stalls",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_spice_silk_arcade_49",
+      "propRole": "market_stall",
+      "posM": [
+        4028,
+        16,
+        1040.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.016,
+        1.026,
+        2.034
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4028,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_105",
+      "assetId": "fnd_edge_tailor_fabric_bolt_stand",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_silk_bolt_frontage_50",
+      "propRole": "shopfront_display",
+      "posM": [
+        3934.02,
+        18,
+        907
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.3,
+        0.8,
+        1.7
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        3950,
+        907
+      ]
+    },
+    {
+      "id": "w12_ms_mkt_106",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "dawncrest_sunmeadow_market_ring",
+      "clusterId": "clu_w12_ms_mkt_silk_bolt_frontage_50",
+      "propRole": "planter",
+      "posM": [
+        3935.91,
+        18,
+        907
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        3950,
+        907
+      ]
+    },
+    {
+      "id": "w12_ms_chan_107",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_terracotta_pottery_stall_51",
+      "propRole": "market_stall",
+      "posM": [
+        4044.43,
+        22,
+        873.16
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4039.77,
+        873.16
+      ]
+    },
+    {
+      "id": "w12_ms_chan_108",
+      "assetId": "fnd_edge_potter_terracotta_amphora_group",
+      "district": "dawncrest_chancery_promenade",
+      "clusterId": "clu_w12_ms_chan_terracotta_pottery_stall_51",
+      "propRole": "planter",
+      "posM": [
+        4043.07,
+        22,
+        873.16
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.8,
+        0.9,
+        1.25
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        4039.77,
+        873.16
+      ]
+    },
+    {
+      "id": "w12_ms_conc_109",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_sunlit_cafe_parasol_52",
+      "propRole": "seating_table",
+      "posM": [
+        4112.33,
+        26,
+        804.7
+      ],
+      "yawDeg": 177.4,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4113,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_conc_110",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_knights_concord_terrace",
+      "clusterId": "clu_w12_ms_conc_sunlit_cafe_parasol_52",
+      "propRole": "planter",
+      "posM": [
+        4114.08,
+        26,
+        804.7
+      ],
+      "yawDeg": -175.8,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        4113,
+        790
+      ]
+    },
+    {
+      "id": "w12_ms_auct_111",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_heraldic_parvis_flank_53",
+      "propRole": "planter",
+      "posM": [
+        4026,
+        18,
+        954.08
+      ],
+      "yawDeg": -109.1,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        952
+      ]
+    },
+    {
+      "id": "w12_ms_auct_112",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_heraldic_parvis_flank_53",
+      "propRole": "streetlamp",
+      "posM": [
+        4026,
+        18,
+        951.85
+      ],
+      "yawDeg": -88.6,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        952
+      ]
+    },
+    {
+      "id": "w12_ms_auct_113",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "dawncrest_auction_promenade",
+      "clusterId": "clu_w12_ms_auct_heraldic_parvis_flank_53",
+      "propRole": "bench",
+      "posM": [
+        4026,
+        18,
+        949.77
+      ],
+      "yawDeg": -69.6,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4020,
+        952
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_114",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_sunlit_cafe_parasol_54",
+      "propRole": "seating_table",
+      "posM": [
+        3923,
+        34,
+        715.61
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        3923,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_sanc_115",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_w12_ms_sanc_sunlit_cafe_parasol_54",
+      "propRole": "planter",
+      "posM": [
+        3923,
+        34,
+        714.26
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        3923,
+        710
+      ]
+    },
+    {
+      "id": "w12_ms_gate_116",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_heraldic_parvis_flank_55",
+      "propRole": "planter",
+      "posM": [
+        4025.92,
+        16,
+        1050.2
+      ],
+      "yawDeg": 158.2,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4028,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_gate_117",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_heraldic_parvis_flank_55",
+      "propRole": "streetlamp",
+      "posM": [
+        4028.15,
+        16,
+        1050.2
+      ],
+      "yawDeg": -178.3,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4028,
+        1045
+      ]
+    },
+    {
+      "id": "w12_ms_gate_118",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_w12_ms_gate_heraldic_parvis_flank_55",
+      "propRole": "bench",
+      "posM": [
+        4030.23,
+        16,
+        1050.2
+      ],
+      "yawDeg": -156.8,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4028,
+        1045
       ]
     }
   ],

@@ -1992,7 +1992,11 @@ func _select_one_scored_excluding(
 		if not excluded_ids.has(str(e["id"])):
 			pool_fresh.append(item)
 
-	var active: Array[Dictionary] = pool_fresh if not pool_fresh.is_empty() else pool_all
+	var active: Array[Dictionary] = []
+	if not pool_fresh.is_empty():
+		active.assign(pool_fresh)
+	else:
+		active.assign(pool_all)
 	if active.is_empty():
 		return {}
 

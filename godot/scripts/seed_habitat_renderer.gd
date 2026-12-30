@@ -3557,7 +3557,11 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 	for phase_f: int in range(4):
 		if job != null and not (await job.checkpoint()):
 			return
-		var src_list: Array[Dictionary] = shrub_items if (phase_f == 2 or phase_f == 3) else primary_items
+		var src_list: Array[Dictionary] = []
+		if phase_f == 2 or phase_f == 3:
+			src_list.assign(shrub_items)
+		else:
+			src_list.assign(primary_items)
 		for item: Dictionary in src_list:
 			if int(item["desired"]) != LOD_0:
 				continue

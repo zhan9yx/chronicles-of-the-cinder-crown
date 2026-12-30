@@ -919,12 +919,20 @@ func select_camp_lair_and_props(
 		biome_nest = nest_pool[npicks[0]]
 
 	var trap_count: int = 1 if tier == LAIR_TIER_T1 else (2 if tier == LAIR_TIER_T2 else 3)
-	var trap_source: Array[String] = _camp_traps if not _camp_traps.is_empty() else FALLBACK_CAMP_TRAPS
+	var trap_source: Array[String] = []
+	if not _camp_traps.is_empty():
+		trap_source.assign(_camp_traps)
+	else:
+		trap_source.assign(FALLBACK_CAMP_TRAPS)
 	var matched_traps: Array[String] = _filter_ids_by_tokens(trap_source, [race_token, canonical_sb.split("_")[0]])
 	var traps: Array[String] = _pick_distinct_with_fill(matched_traps, trap_source, trap_count, mix ^ 0x51a7)
 
 	var prop_count: int = 3 if tier == LAIR_TIER_T1 else (4 if tier == LAIR_TIER_T2 else 5)
-	var prop_source: Array[String] = _camp_props if not _camp_props.is_empty() else FALLBACK_CAMP_PROPS
+	var prop_source: Array[String] = []
+	if not _camp_props.is_empty():
+		prop_source.assign(_camp_props)
+	else:
+		prop_source.assign(FALLBACK_CAMP_PROPS)
 	var matched_props: Array[String] = _filter_ids_by_tokens(prop_source, [race_token, "campfire", "cauldron", "drum", "horn", "spit", "totem", "loot"])
 	var camp_life_props: Array[String] = _pick_distinct_with_fill(matched_props, prop_source, prop_count, mix ^ 0x9e37)
 

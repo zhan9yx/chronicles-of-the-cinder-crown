@@ -50429,29 +50429,6 @@
       ]
     },
     {
-      "id": "w3c_it_ward_066",
-      "assetId": "c10_frm_split_firewood_stack",
-      "district": "frostgate_hunters_ward",
-      "clusterId": "clu_w3c_it_plz_plaza_frostgate_hunters_court",
-      "propRole": "cargo_crate",
-      "posM": [
-        -1079.66,
-        216,
-        -5537.66
-      ],
-      "yawDeg": 80.25,
-      "footprintM": [
-        2.25,
-        0.925,
-        1.175
-      ],
-      "surfaceZone": "frontage",
-      "facingTargetXZ": [
-        -1070,
-        -5536
-      ]
-    },
-    {
       "id": "w3c_it_ward_067",
       "assetId": "c4_it_furn_castiron_potbelly_coal_stove",
       "district": "frostgate_hunters_ward",
@@ -50567,52 +50544,6 @@
       ]
     },
     {
-      "id": "w3c_it_ward_072",
-      "assetId": "c10_alp_snow_redberry_shrub",
-      "district": "frostgate_hunters_ward",
-      "clusterId": "clu_w3c_it_plz_plaza_frostgate_hunters_court",
-      "propRole": "planter",
-      "posM": [
-        -1082.32,
-        216,
-        -5538.11
-      ],
-      "yawDeg": 80.28,
-      "footprintM": [
-        1.32,
-        1.056,
-        1.232
-      ],
-      "surfaceZone": "greenbelt",
-      "facingTargetXZ": [
-        -1070,
-        -5536
-      ]
-    },
-    {
-      "id": "w3c_it_ward_073",
-      "assetId": "c10_alp_red_moss_boulder_pile",
-      "district": "frostgate_hunters_ward",
-      "clusterId": "clu_w3c_it_plz_plaza_frostgate_hunters_court",
-      "propRole": "planter",
-      "posM": [
-        -1081.97,
-        216,
-        -5540.16
-      ],
-      "yawDeg": 80.28,
-      "footprintM": [
-        1.54,
-        1.34,
-        0.92
-      ],
-      "surfaceZone": "greenbelt",
-      "facingTargetXZ": [
-        -1070,
-        -5536
-      ]
-    },
-    {
       "id": "w3c_it_ward_074",
       "assetId": "c10_frm_split_firewood_stack",
       "district": "frostgate_hunters_ward",
@@ -50722,98 +50653,6 @@
         2.54
       ],
       "surfaceZone": "frontage",
-      "facingTargetXZ": [
-        -1070,
-        -5536
-      ]
-    },
-    {
-      "id": "w3c_it_ward_079",
-      "assetId": "c10_rdw_peddler_awning_pack_stall",
-      "district": "frostgate_hunters_ward",
-      "clusterId": "clu_w3c_it_plz_plaza_frostgate_hunters_court",
-      "propRole": "market_stall",
-      "posM": [
-        -1085.04,
-        216,
-        -5533.82
-      ],
-      "yawDeg": 98.25,
-      "footprintM": [
-        1.296,
-        0.656,
-        1.68
-      ],
-      "surfaceZone": "sidewalk",
-      "facingTargetXZ": [
-        -1070,
-        -5536
-      ]
-    },
-    {
-      "id": "w3c_it_ward_080",
-      "assetId": "c3_it_furn_ironbound_pine_feast_bench_table",
-      "district": "frostgate_hunters_ward",
-      "clusterId": "clu_w3c_it_plz_plaza_frostgate_hunters_court",
-      "propRole": "seating_table",
-      "posM": [
-        -1085.36,
-        216,
-        -5536.05
-      ],
-      "yawDeg": 98.25,
-      "footprintM": [
-        1.92,
-        1.28,
-        1.328
-      ],
-      "surfaceZone": "plaza",
-      "facingTargetXZ": [
-        -1070,
-        -5536
-      ]
-    },
-    {
-      "id": "w3c_it_ward_081",
-      "assetId": "c10_alp_snow_redberry_shrub",
-      "district": "frostgate_hunters_ward",
-      "clusterId": "clu_w3c_it_plz_plaza_frostgate_hunters_court",
-      "propRole": "planter",
-      "posM": [
-        -1084.98,
-        216,
-        -5538.57
-      ],
-      "yawDeg": 80.26,
-      "footprintM": [
-        1.32,
-        1.056,
-        1.232
-      ],
-      "surfaceZone": "greenbelt",
-      "facingTargetXZ": [
-        -1070,
-        -5536
-      ]
-    },
-    {
-      "id": "w3c_it_ward_082",
-      "assetId": "c10_alp_red_moss_boulder_pile",
-      "district": "frostgate_hunters_ward",
-      "clusterId": "clu_w3c_it_plz_plaza_frostgate_hunters_court",
-      "propRole": "planter",
-      "posM": [
-        -1084.63,
-        216,
-        -5540.62
-      ],
-      "yawDeg": 80.26,
-      "footprintM": [
-        1.54,
-        1.34,
-        0.92
-      ],
-      "surfaceZone": "greenbelt",
       "facingTargetXZ": [
         -1070,
         -5536
@@ -52266,6 +52105,2766 @@
       "facingTargetXZ": [
         -889.5,
         -5608
+      ]
+    },
+    {
+      "id": "w12_it_gate_001",
+      "assetId": "c10_rdw_mountain_windbreak_hearth",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_windbreak_hearth_circle_01",
+      "propRole": "gate_brazier",
+      "posM": [
+        -941.6,
+        208,
+        -5323
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.96,
+        0.768,
+        0.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -950,
+        -5323
+      ]
+    },
+    {
+      "id": "w12_it_gate_002",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_windbreak_hearth_circle_01",
+      "propRole": "bench",
+      "posM": [
+        -942.62,
+        208,
+        -5323
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -950,
+        -5323
+      ]
+    },
+    {
+      "id": "w12_it_gate_003",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_windbreak_hearth_circle_01",
+      "propRole": "streetlamp",
+      "posM": [
+        -943.52,
+        208,
+        -5323
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -950,
+        -5323
+      ]
+    },
+    {
+      "id": "w12_it_supp_004",
+      "assetId": "c4_it_furn_halberd_shield_armory_stand",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_garrison_armory_yard_02",
+      "propRole": "shopfront_display",
+      "posM": [
+        -957.08,
+        208,
+        -5333
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.296,
+        0.528,
+        1.712
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -950,
+        -5333
+      ]
+    },
+    {
+      "id": "w12_it_supp_005",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_garrison_armory_yard_02",
+      "propRole": "gate_brazier",
+      "posM": [
+        -955.99,
+        208,
+        -5333
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -950,
+        -5333
+      ]
+    },
+    {
+      "id": "w12_it_supp_006",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_garrison_armory_yard_02",
+      "propRole": "planter",
+      "posM": [
+        -954.8,
+        208,
+        -5333
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -950,
+        -5333
+      ]
+    },
+    {
+      "id": "w12_it_must_007",
+      "assetId": "c10_frm_split_firewood_stack",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_firewood_supply_depot_03",
+      "propRole": "cargo_crate",
+      "posM": [
+        -943.46,
+        208,
+        -5411
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.25,
+        0.925,
+        1.175
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -950,
+        -5411
+      ]
+    },
+    {
+      "id": "w12_it_must_008",
+      "assetId": "fnd_edge_stacked_firewood_eave_rack",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_firewood_supply_depot_03",
+      "propRole": "cargo_crate",
+      "posM": [
+        -944.67,
+        208,
+        -5411
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.8,
+        0.65,
+        1.3
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -950,
+        -5411
+      ]
+    },
+    {
+      "id": "w12_it_hunt_009",
+      "assetId": "c10_frm_stonepost_hitching_rail",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_stable_hitch_court_04",
+      "propRole": "bollard",
+      "posM": [
+        -1060,
+        216,
+        -5518.63
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.58,
+        0.69,
+        1.53
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -1060,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_hunt_010",
+      "assetId": "c6_home_hay_feeding_trough",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_stable_hitch_court_04",
+      "propRole": "shopfront_display",
+      "posM": [
+        -1060,
+        216,
+        -5517.44
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.616,
+        0.848,
+        1.328
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -1060,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_011",
+      "assetId": "c10_frm_domed_tall_haystack",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_hay_ration_store_05",
+      "propRole": "cargo_crate",
+      "posM": [
+        -820,
+        216,
+        -5518.61
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.568,
+        1.568,
+        2.624
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        -820,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_012",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_hay_ration_store_05",
+      "propRole": "barrel_cask",
+      "posM": [
+        -820,
+        216,
+        -5517.01
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -820,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_beac_013",
+      "assetId": "com_rep_field_anvil_stump",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_field_smithy_yard_06",
+      "propRole": "shopfront_display",
+      "posM": [
+        -1067,
+        228,
+        -5614.61
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1,
+        0.875,
+        0.9375
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -1067,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_beac_014",
+      "assetId": "mc_crf_blacksmith_quench_trough_dry",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_field_smithy_yard_06",
+      "propRole": "shopfront_display",
+      "posM": [
+        -1067,
+        228,
+        -5613.35
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.568,
+        0.8,
+        0.928
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -1067,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_015",
+      "assetId": "c8_str_nightlamp_hitching_post",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_frostpass_watch_post_07",
+      "propRole": "streetlamp",
+      "posM": [
+        -951.91,
+        228,
+        -5627.13
+      ],
+      "yawDeg": 5.7,
+      "footprintM": [
+        1.84,
+        0.92,
+        2.6
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -950,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_016",
+      "assetId": "fnd_edge_timber_planks_leaning_wall",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_frostpass_watch_post_07",
+      "propRole": "cargo_crate",
+      "posM": [
+        -949.72,
+        228,
+        -5627.23
+      ],
+      "yawDeg": -0.8,
+      "footprintM": [
+        1.7,
+        0.7,
+        1.5
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -950,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_must_017",
+      "assetId": "c8_war_defense_supply_wagon",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_supply_wagon_depot_08",
+      "propRole": "shopfront_display",
+      "posM": [
+        -933.74,
+        208,
+        -5411
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.5626,
+        2.7188,
+        1.9375
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -950,
+        -5411
+      ]
+    },
+    {
+      "id": "w12_it_must_018",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_supply_wagon_depot_08",
+      "propRole": "cargo_crate",
+      "posM": [
+        -936.07,
+        208,
+        -5411
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -950,
+        -5411
+      ]
+    },
+    {
+      "id": "w12_it_hunt_019",
+      "assetId": "c10_rdw_mountain_windbreak_hearth",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_windbreak_hearth_circle_09",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1069.19,
+        216,
+        -5517.92
+      ],
+      "yawDeg": -177.4,
+      "footprintM": [
+        0.96,
+        0.768,
+        0.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1070,
+        -5536
+      ]
+    },
+    {
+      "id": "w12_it_hunt_020",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_windbreak_hearth_circle_09",
+      "propRole": "bench",
+      "posM": [
+        -1069.24,
+        216,
+        -5518.94
+      ],
+      "yawDeg": -177.4,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1070,
+        -5536
+      ]
+    },
+    {
+      "id": "w12_it_hunt_021",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_windbreak_hearth_circle_09",
+      "propRole": "streetlamp",
+      "posM": [
+        -1069.28,
+        216,
+        -5519.84
+      ],
+      "yawDeg": -177.4,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1070,
+        -5536
+      ]
+    },
+    {
+      "id": "w12_it_barr_022",
+      "assetId": "c4_it_furn_halberd_shield_armory_stand",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_garrison_armory_yard_10",
+      "propRole": "shopfront_display",
+      "posM": [
+        -820,
+        216,
+        -5504.82
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.296,
+        0.528,
+        1.712
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -820,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_023",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_garrison_armory_yard_10",
+      "propRole": "gate_brazier",
+      "posM": [
+        -820,
+        216,
+        -5505.91
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -820,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_024",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_garrison_armory_yard_10",
+      "propRole": "planter",
+      "posM": [
+        -820,
+        216,
+        -5507.1
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -820,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_beac_025",
+      "assetId": "c10_frm_split_firewood_stack",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_firewood_supply_depot_11",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1042,
+        228,
+        -5616.13
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.25,
+        0.925,
+        1.175
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -1042,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_beac_026",
+      "assetId": "fnd_edge_stacked_firewood_eave_rack",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_firewood_supply_depot_11",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1042,
+        228,
+        -5614.93
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        0.65,
+        1.3
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -1042,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_027",
+      "assetId": "com_rep_field_anvil_stump",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_field_smithy_yard_12",
+      "propRole": "shopfront_display",
+      "posM": [
+        -982,
+        228,
+        -5614.61
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1,
+        0.875,
+        0.9375
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -982,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_028",
+      "assetId": "mc_crf_blacksmith_quench_trough_dry",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_field_smithy_yard_12",
+      "propRole": "shopfront_display",
+      "posM": [
+        -982,
+        228,
+        -5613.35
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.568,
+        0.8,
+        0.928
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -982,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_gate_029",
+      "assetId": "c10_frm_stonepost_hitching_rail",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_stable_hitch_court_13",
+      "propRole": "bollard",
+      "posM": [
+        -831.67,
+        208,
+        -5288
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.58,
+        0.69,
+        1.53
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -838,
+        -5288
+      ]
+    },
+    {
+      "id": "w12_it_gate_030",
+      "assetId": "c6_home_hay_feeding_trough",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_stable_hitch_court_13",
+      "propRole": "shopfront_display",
+      "posM": [
+        -832.85,
+        208,
+        -5288
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.616,
+        0.848,
+        1.328
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -838,
+        -5288
+      ]
+    },
+    {
+      "id": "w12_it_supp_031",
+      "assetId": "c10_frm_domed_tall_haystack",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_hay_ration_store_14",
+      "propRole": "cargo_crate",
+      "posM": [
+        -943.49,
+        208,
+        -5333
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.568,
+        1.568,
+        2.624
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        -950,
+        -5333
+      ]
+    },
+    {
+      "id": "w12_it_supp_032",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_hay_ration_store_14",
+      "propRole": "barrel_cask",
+      "posM": [
+        -945.09,
+        208,
+        -5333
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -950,
+        -5333
+      ]
+    },
+    {
+      "id": "w12_it_must_033",
+      "assetId": "c8_str_nightlamp_hitching_post",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_frostpass_watch_post_15",
+      "propRole": "streetlamp",
+      "posM": [
+        -982.16,
+        208,
+        -5453.59
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.84,
+        0.92,
+        2.6
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -986.72,
+        -5453.59
+      ]
+    },
+    {
+      "id": "w12_it_must_034",
+      "assetId": "fnd_edge_timber_planks_leaning_wall",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_frostpass_watch_post_15",
+      "propRole": "cargo_crate",
+      "posM": [
+        -983.39,
+        208,
+        -5453.59
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.7,
+        0.7,
+        1.5
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -986.72,
+        -5453.59
+      ]
+    },
+    {
+      "id": "w12_it_beac_035",
+      "assetId": "c10_rdw_mountain_windbreak_hearth",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_windbreak_hearth_circle_16",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1032,
+        228,
+        -5614.9
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.96,
+        0.768,
+        0.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1032,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_beac_036",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_windbreak_hearth_circle_16",
+      "propRole": "bench",
+      "posM": [
+        -1032,
+        228,
+        -5613.88
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1032,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_beac_037",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_windbreak_hearth_circle_16",
+      "propRole": "streetlamp",
+      "posM": [
+        -1032,
+        228,
+        -5612.98
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1032,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_038",
+      "assetId": "c4_it_furn_halberd_shield_armory_stand",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_garrison_armory_yard_17",
+      "propRole": "shopfront_display",
+      "posM": [
+        -982,
+        228,
+        -5600.82
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.296,
+        0.528,
+        1.712
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -982,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_039",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_garrison_armory_yard_17",
+      "propRole": "gate_brazier",
+      "posM": [
+        -982,
+        228,
+        -5601.91
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -982,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_040",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_garrison_armory_yard_17",
+      "propRole": "planter",
+      "posM": [
+        -982,
+        228,
+        -5603.1
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -982,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_gate_041",
+      "assetId": "c8_war_defense_supply_wagon",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_supply_wagon_depot_18",
+      "propRole": "shopfront_display",
+      "posM": [
+        -1036,
+        208,
+        -5274.89
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.5626,
+        2.7188,
+        1.9375
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -1036,
+        -5279.65
+      ]
+    },
+    {
+      "id": "w12_it_gate_042",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_supply_wagon_depot_18",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1036,
+        208,
+        -5277.22
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -1036,
+        -5279.65
+      ]
+    },
+    {
+      "id": "w12_it_supp_043",
+      "assetId": "c10_frm_split_firewood_stack",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_firewood_supply_depot_19",
+      "propRole": "cargo_crate",
+      "posM": [
+        -943.56,
+        208,
+        -5358
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.25,
+        0.925,
+        1.175
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -950,
+        -5358
+      ]
+    },
+    {
+      "id": "w12_it_supp_044",
+      "assetId": "fnd_edge_stacked_firewood_eave_rack",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_firewood_supply_depot_19",
+      "propRole": "cargo_crate",
+      "posM": [
+        -944.77,
+        208,
+        -5358
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.8,
+        0.65,
+        1.3
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -950,
+        -5358
+      ]
+    },
+    {
+      "id": "w12_it_hunt_045",
+      "assetId": "c10_frm_stonepost_hitching_rail",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_stable_hitch_court_20",
+      "propRole": "bollard",
+      "posM": [
+        -1075,
+        216,
+        -5505.37
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.58,
+        0.69,
+        1.53
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -1075,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_hunt_046",
+      "assetId": "c6_home_hay_feeding_trough",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_stable_hitch_court_20",
+      "propRole": "shopfront_display",
+      "posM": [
+        -1075,
+        216,
+        -5506.55
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.616,
+        0.848,
+        1.328
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -1075,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_047",
+      "assetId": "c10_frm_domed_tall_haystack",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_hay_ration_store_21",
+      "propRole": "cargo_crate",
+      "posM": [
+        -810,
+        216,
+        -5518.61
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.568,
+        1.568,
+        2.624
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        -810,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_048",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_hay_ration_store_21",
+      "propRole": "barrel_cask",
+      "posM": [
+        -810,
+        216,
+        -5517.01
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -810,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_must_049",
+      "assetId": "com_rep_field_anvil_stump",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_field_smithy_yard_22",
+      "propRole": "shopfront_display",
+      "posM": [
+        -933.89,
+        208,
+        -5421
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1,
+        0.875,
+        0.9375
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -950,
+        -5421
+      ]
+    },
+    {
+      "id": "w12_it_must_050",
+      "assetId": "mc_crf_blacksmith_quench_trough_dry",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_field_smithy_yard_22",
+      "propRole": "shopfront_display",
+      "posM": [
+        -935.15,
+        208,
+        -5421
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.568,
+        0.8,
+        0.928
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -950,
+        -5421
+      ]
+    },
+    {
+      "id": "w12_it_gate_051",
+      "assetId": "c8_str_nightlamp_hitching_post",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_frostpass_watch_post_23",
+      "propRole": "streetlamp",
+      "posM": [
+        -831.74,
+        208,
+        -5298
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.84,
+        0.92,
+        2.6
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -838,
+        -5298
+      ]
+    },
+    {
+      "id": "w12_it_gate_052",
+      "assetId": "fnd_edge_timber_planks_leaning_wall",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_frostpass_watch_post_23",
+      "propRole": "cargo_crate",
+      "posM": [
+        -832.97,
+        208,
+        -5298
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.7,
+        0.7,
+        1.5
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -838,
+        -5298
+      ]
+    },
+    {
+      "id": "w12_it_supp_053",
+      "assetId": "c8_war_defense_supply_wagon",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_supply_wagon_depot_24",
+      "propRole": "shopfront_display",
+      "posM": [
+        -941.74,
+        208,
+        -5368
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.5626,
+        2.7188,
+        1.9375
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -950,
+        -5368
+      ]
+    },
+    {
+      "id": "w12_it_supp_054",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_supply_wagon_depot_24",
+      "propRole": "cargo_crate",
+      "posM": [
+        -944.07,
+        208,
+        -5368
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -950,
+        -5368
+      ]
+    },
+    {
+      "id": "w12_it_hunt_055",
+      "assetId": "c10_rdw_mountain_windbreak_hearth",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_windbreak_hearth_circle_25",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1080,
+        216,
+        -5518.9
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.96,
+        0.768,
+        0.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1080,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_hunt_056",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_windbreak_hearth_circle_25",
+      "propRole": "bench",
+      "posM": [
+        -1080,
+        216,
+        -5517.88
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1080,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_hunt_057",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_windbreak_hearth_circle_25",
+      "propRole": "streetlamp",
+      "posM": [
+        -1080,
+        216,
+        -5516.98
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1080,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_058",
+      "assetId": "c4_it_furn_halberd_shield_armory_stand",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_garrison_armory_yard_26",
+      "propRole": "shopfront_display",
+      "posM": [
+        -810,
+        216,
+        -5503.22
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.296,
+        0.528,
+        1.712
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -810,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_059",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_garrison_armory_yard_26",
+      "propRole": "gate_brazier",
+      "posM": [
+        -810,
+        216,
+        -5504.31
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -810,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_060",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_garrison_armory_yard_26",
+      "propRole": "planter",
+      "posM": [
+        -810,
+        216,
+        -5505.5
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -810,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_beac_061",
+      "assetId": "c10_frm_split_firewood_stack",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_firewood_supply_depot_27",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1022,
+        228,
+        -5614.53
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.25,
+        0.925,
+        1.175
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -1022,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_beac_062",
+      "assetId": "fnd_edge_stacked_firewood_eave_rack",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_firewood_supply_depot_27",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1022,
+        228,
+        -5613.33
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        0.65,
+        1.3
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -1022,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_063",
+      "assetId": "com_rep_field_anvil_stump",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_field_smithy_yard_28",
+      "propRole": "shopfront_display",
+      "posM": [
+        -972,
+        228,
+        -5614.61
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1,
+        0.875,
+        0.9375
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -972,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_064",
+      "assetId": "mc_crf_blacksmith_quench_trough_dry",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_field_smithy_yard_28",
+      "propRole": "shopfront_display",
+      "posM": [
+        -972,
+        228,
+        -5613.35
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.568,
+        0.8,
+        0.928
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -972,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_must_065",
+      "assetId": "c10_frm_stonepost_hitching_rail",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_stable_hitch_court_29",
+      "propRole": "bollard",
+      "posM": [
+        -966.73,
+        208,
+        -5453.59
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.58,
+        0.69,
+        1.53
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -962.1,
+        -5453.59
+      ]
+    },
+    {
+      "id": "w12_it_must_066",
+      "assetId": "c6_home_hay_feeding_trough",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_stable_hitch_court_29",
+      "propRole": "shopfront_display",
+      "posM": [
+        -965.54,
+        208,
+        -5453.59
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.616,
+        0.848,
+        1.328
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -962.1,
+        -5453.59
+      ]
+    },
+    {
+      "id": "w12_it_gate_067",
+      "assetId": "c10_frm_domed_tall_haystack",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_hay_ration_store_30",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1068.31,
+        208,
+        -5288
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.568,
+        1.568,
+        2.624
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        -1062,
+        -5288
+      ]
+    },
+    {
+      "id": "w12_it_gate_068",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_hay_ration_store_30",
+      "propRole": "barrel_cask",
+      "posM": [
+        -1066.71,
+        208,
+        -5288
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -1062,
+        -5288
+      ]
+    },
+    {
+      "id": "w12_it_supp_069",
+      "assetId": "c8_str_nightlamp_hitching_post",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_frostpass_watch_post_31",
+      "propRole": "streetlamp",
+      "posM": [
+        -956.46,
+        208,
+        -5363
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.84,
+        0.92,
+        2.6
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -950,
+        -5363
+      ]
+    },
+    {
+      "id": "w12_it_supp_070",
+      "assetId": "fnd_edge_timber_planks_leaning_wall",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_frostpass_watch_post_31",
+      "propRole": "cargo_crate",
+      "posM": [
+        -955.23,
+        208,
+        -5363
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.7,
+        0.7,
+        1.5
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -950,
+        -5363
+      ]
+    },
+    {
+      "id": "w12_it_beac_071",
+      "assetId": "c10_rdw_mountain_windbreak_hearth",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_windbreak_hearth_circle_32",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1032,
+        228,
+        -5601.1
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.96,
+        0.768,
+        0.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1032,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_beac_072",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_windbreak_hearth_circle_32",
+      "propRole": "bench",
+      "posM": [
+        -1032,
+        228,
+        -5602.12
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1032,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_beac_073",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_windbreak_hearth_circle_32",
+      "propRole": "streetlamp",
+      "posM": [
+        -1032,
+        228,
+        -5603.02
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1032,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_074",
+      "assetId": "c4_it_furn_halberd_shield_armory_stand",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_garrison_armory_yard_33",
+      "propRole": "shopfront_display",
+      "posM": [
+        -894,
+        228,
+        -5615.18
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.296,
+        0.528,
+        1.712
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -894,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_075",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_garrison_armory_yard_33",
+      "propRole": "gate_brazier",
+      "posM": [
+        -894,
+        228,
+        -5614.09
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -894,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_076",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_garrison_armory_yard_33",
+      "propRole": "planter",
+      "posM": [
+        -894,
+        228,
+        -5612.9
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -894,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_hunt_077",
+      "assetId": "c8_war_defense_supply_wagon",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_supply_wagon_depot_34",
+      "propRole": "shopfront_display",
+      "posM": [
+        -1090,
+        216,
+        -5503.64
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.5626,
+        2.7188,
+        1.9375
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -1090,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_hunt_078",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_supply_wagon_depot_34",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1090,
+        216,
+        -5505.97
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -1090,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_079",
+      "assetId": "c10_frm_split_firewood_stack",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_firewood_supply_depot_35",
+      "propRole": "cargo_crate",
+      "posM": [
+        -800,
+        216,
+        -5518.53
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.25,
+        0.925,
+        1.175
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -800,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_080",
+      "assetId": "fnd_edge_stacked_firewood_eave_rack",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_firewood_supply_depot_35",
+      "propRole": "cargo_crate",
+      "posM": [
+        -800,
+        216,
+        -5517.33
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        0.65,
+        1.3
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -800,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_must_081",
+      "assetId": "c10_frm_stonepost_hitching_rail",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_stable_hitch_court_36",
+      "propRole": "bollard",
+      "posM": [
+        -981.71,
+        208,
+        -5441.53
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.58,
+        0.69,
+        1.53
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -986.34,
+        -5441.53
+      ]
+    },
+    {
+      "id": "w12_it_must_082",
+      "assetId": "c6_home_hay_feeding_trough",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_stable_hitch_court_36",
+      "propRole": "shopfront_display",
+      "posM": [
+        -982.89,
+        208,
+        -5441.53
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.616,
+        0.848,
+        1.328
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -986.34,
+        -5441.53
+      ]
+    },
+    {
+      "id": "w12_it_gate_083",
+      "assetId": "c10_frm_domed_tall_haystack",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_hay_ration_store_37",
+      "propRole": "cargo_crate",
+      "posM": [
+        -831.69,
+        208,
+        -5308
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.568,
+        1.568,
+        2.624
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        -838,
+        -5308
+      ]
+    },
+    {
+      "id": "w12_it_gate_084",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_hay_ration_store_37",
+      "propRole": "barrel_cask",
+      "posM": [
+        -833.29,
+        208,
+        -5308
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -838,
+        -5308
+      ]
+    },
+    {
+      "id": "w12_it_supp_085",
+      "assetId": "com_rep_field_anvil_stump",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_field_smithy_yard_38",
+      "propRole": "shopfront_display",
+      "posM": [
+        -956.51,
+        208,
+        -5373
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1,
+        0.875,
+        0.9375
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -950,
+        -5373
+      ]
+    },
+    {
+      "id": "w12_it_supp_086",
+      "assetId": "mc_crf_blacksmith_quench_trough_dry",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_field_smithy_yard_38",
+      "propRole": "shopfront_display",
+      "posM": [
+        -955.25,
+        208,
+        -5373
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.568,
+        0.8,
+        0.928
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -950,
+        -5373
+      ]
+    },
+    {
+      "id": "w12_it_hunt_087",
+      "assetId": "c8_str_nightlamp_hitching_post",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_frostpass_watch_post_39",
+      "propRole": "streetlamp",
+      "posM": [
+        -1090,
+        216,
+        -5518.56
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.84,
+        0.92,
+        2.6
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -1090,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_hunt_088",
+      "assetId": "fnd_edge_timber_planks_leaning_wall",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_frostpass_watch_post_39",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1090,
+        216,
+        -5517.33
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.7,
+        0.7,
+        1.5
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -1090,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_089",
+      "assetId": "c8_war_defense_supply_wagon",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_supply_wagon_depot_40",
+      "propRole": "shopfront_display",
+      "posM": [
+        -800,
+        216,
+        -5503.64
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.5626,
+        2.7188,
+        1.9375
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -800,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_090",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_supply_wagon_depot_40",
+      "propRole": "cargo_crate",
+      "posM": [
+        -800,
+        216,
+        -5505.97
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -800,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_beac_091",
+      "assetId": "c10_rdw_mountain_windbreak_hearth",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_windbreak_hearth_circle_41",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1022,
+        228,
+        -5601.1
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.96,
+        0.768,
+        0.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1022,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_beac_092",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_windbreak_hearth_circle_41",
+      "propRole": "bench",
+      "posM": [
+        -1022,
+        228,
+        -5602.12
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1022,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_beac_093",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_windbreak_hearth_circle_41",
+      "propRole": "streetlamp",
+      "posM": [
+        -1022,
+        228,
+        -5603.02
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1022,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_094",
+      "assetId": "c4_it_furn_halberd_shield_armory_stand",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_garrison_armory_yard_42",
+      "propRole": "shopfront_display",
+      "posM": [
+        -884,
+        228,
+        -5600.82
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.296,
+        0.528,
+        1.712
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -884,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_095",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_garrison_armory_yard_42",
+      "propRole": "gate_brazier",
+      "posM": [
+        -884,
+        228,
+        -5601.91
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -884,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_096",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_garrison_armory_yard_42",
+      "propRole": "planter",
+      "posM": [
+        -884,
+        228,
+        -5603.1
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -884,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_must_097",
+      "assetId": "c10_frm_split_firewood_stack",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_firewood_supply_depot_43",
+      "propRole": "cargo_crate",
+      "posM": [
+        -980.92,
+        208,
+        -5429.59
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.25,
+        0.925,
+        1.175
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -985.46,
+        -5429.59
+      ]
+    },
+    {
+      "id": "w12_it_must_098",
+      "assetId": "fnd_edge_stacked_firewood_eave_rack",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_firewood_supply_depot_43",
+      "propRole": "cargo_crate",
+      "posM": [
+        -982.13,
+        208,
+        -5429.59
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.8,
+        0.65,
+        1.3
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -985.46,
+        -5429.59
+      ]
+    },
+    {
+      "id": "w12_it_gate_099",
+      "assetId": "c10_frm_stonepost_hitching_rail",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_stable_hitch_court_44",
+      "propRole": "bollard",
+      "posM": [
+        -831.67,
+        208,
+        -5318
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.58,
+        0.69,
+        1.53
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -838,
+        -5318
+      ]
+    },
+    {
+      "id": "w12_it_gate_100",
+      "assetId": "c6_home_hay_feeding_trough",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_stable_hitch_court_44",
+      "propRole": "shopfront_display",
+      "posM": [
+        -832.85,
+        208,
+        -5318
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.616,
+        0.848,
+        1.328
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -838,
+        -5318
+      ]
+    },
+    {
+      "id": "w12_it_supp_101",
+      "assetId": "c10_frm_domed_tall_haystack",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_hay_ration_store_45",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1017,
+        208,
+        -5371.69
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.568,
+        1.568,
+        2.624
+      ],
+      "surfaceZone": "greenbelt",
+      "facingTargetXZ": [
+        -1017,
+        -5378
+      ]
+    },
+    {
+      "id": "w12_it_supp_102",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_hay_ration_store_45",
+      "propRole": "barrel_cask",
+      "posM": [
+        -1017,
+        208,
+        -5373.29
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -1017,
+        -5378
+      ]
+    },
+    {
+      "id": "w12_it_hunt_103",
+      "assetId": "com_rep_field_anvil_stump",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_field_smithy_yard_46",
+      "propRole": "shopfront_display",
+      "posM": [
+        -1100,
+        216,
+        -5505.39
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1,
+        0.875,
+        0.9375
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -1100,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_hunt_104",
+      "assetId": "mc_crf_blacksmith_quench_trough_dry",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_field_smithy_yard_46",
+      "propRole": "shopfront_display",
+      "posM": [
+        -1100,
+        216,
+        -5506.65
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.568,
+        0.8,
+        0.928
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -1100,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_105",
+      "assetId": "c8_str_nightlamp_hitching_post",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_frostpass_watch_post_47",
+      "propRole": "streetlamp",
+      "posM": [
+        -785,
+        216,
+        -5505.44
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.84,
+        0.92,
+        2.6
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -785,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_barr_106",
+      "assetId": "fnd_edge_timber_planks_leaning_wall",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_w12_it_barr_frostpass_watch_post_47",
+      "propRole": "cargo_crate",
+      "posM": [
+        -785,
+        216,
+        -5506.67
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.7,
+        0.7,
+        1.5
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -785,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_beac_107",
+      "assetId": "c10_rdw_mountain_windbreak_hearth",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_windbreak_hearth_circle_48",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1012,
+        228,
+        -5601.1
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.96,
+        0.768,
+        0.736
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1012,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_beac_108",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_windbreak_hearth_circle_48",
+      "propRole": "bench",
+      "posM": [
+        -1012,
+        228,
+        -5602.12
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1012,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_beac_109",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_w12_it_beac_windbreak_hearth_circle_48",
+      "propRole": "streetlamp",
+      "posM": [
+        -1012,
+        228,
+        -5603.02
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1012,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_110",
+      "assetId": "c4_it_furn_halberd_shield_armory_stand",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_garrison_armory_yard_49",
+      "propRole": "shopfront_display",
+      "posM": [
+        -864,
+        228,
+        -5600.82
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.296,
+        0.528,
+        1.712
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -864,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_111",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_garrison_armory_yard_49",
+      "propRole": "gate_brazier",
+      "posM": [
+        -864,
+        228,
+        -5601.91
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -864,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_citd_112",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_w12_it_citd_garrison_armory_yard_49",
+      "propRole": "planter",
+      "posM": [
+        -864,
+        228,
+        -5603.1
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -864,
+        -5608
+      ]
+    },
+    {
+      "id": "w12_it_must_113",
+      "assetId": "c8_war_defense_supply_wagon",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_supply_wagon_depot_50",
+      "propRole": "shopfront_display",
+      "posM": [
+        -966.86,
+        208,
+        -5429.59
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.5626,
+        2.7188,
+        1.9375
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -962.1,
+        -5429.59
+      ]
+    },
+    {
+      "id": "w12_it_must_114",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_w12_it_must_supply_wagon_depot_50",
+      "propRole": "cargo_crate",
+      "posM": [
+        -964.53,
+        208,
+        -5429.59
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -962.1,
+        -5429.59
+      ]
+    },
+    {
+      "id": "w12_it_gate_115",
+      "assetId": "c10_frm_split_firewood_stack",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_firewood_supply_depot_51",
+      "propRole": "cargo_crate",
+      "posM": [
+        -965.4,
+        208,
+        -5321.89
+      ],
+      "yawDeg": 94.1,
+      "footprintM": [
+        2.25,
+        0.925,
+        1.175
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -950,
+        -5323
+      ]
+    },
+    {
+      "id": "w12_it_gate_116",
+      "assetId": "fnd_edge_stacked_firewood_eave_rack",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_w12_it_gate_firewood_supply_depot_51",
+      "propRole": "cargo_crate",
+      "posM": [
+        -965.4,
+        208,
+        -5324.33
+      ],
+      "yawDeg": 85.1,
+      "footprintM": [
+        1.8,
+        0.65,
+        1.3
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -950,
+        -5323
+      ]
+    },
+    {
+      "id": "w12_it_supp_117",
+      "assetId": "c10_frm_stonepost_hitching_rail",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_stable_hitch_court_52",
+      "propRole": "bollard",
+      "posM": [
+        -1055.67,
+        208,
+        -5368
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.58,
+        0.69,
+        1.53
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -1062,
+        -5368
+      ]
+    },
+    {
+      "id": "w12_it_supp_118",
+      "assetId": "c6_home_hay_feeding_trough",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_w12_it_supp_stable_hitch_court_52",
+      "propRole": "shopfront_display",
+      "posM": [
+        -1056.85,
+        208,
+        -5368
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.616,
+        0.848,
+        1.328
+      ],
+      "surfaceZone": "shoulder",
+      "facingTargetXZ": [
+        -1062,
+        -5368
+      ]
+    },
+    {
+      "id": "w12_it_hunt_119",
+      "assetId": "c8_str_nightlamp_hitching_post",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_frostpass_watch_post_53",
+      "propRole": "streetlamp",
+      "posM": [
+        -1100,
+        216,
+        -5518.56
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.84,
+        0.92,
+        2.6
+      ],
+      "surfaceZone": "sidewalk",
+      "facingTargetXZ": [
+        -1100,
+        -5512
+      ]
+    },
+    {
+      "id": "w12_it_hunt_120",
+      "assetId": "fnd_edge_timber_planks_leaning_wall",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_w12_it_hunt_frostpass_watch_post_53",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1100,
+        216,
+        -5517.33
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.7,
+        0.7,
+        1.5
+      ],
+      "surfaceZone": "frontage",
+      "facingTargetXZ": [
+        -1100,
+        -5512
       ]
     }
   ],

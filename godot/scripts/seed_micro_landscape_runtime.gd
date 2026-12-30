@@ -1485,7 +1485,10 @@ func extract_catalog_lod0_mesh(glb_path: String, include_lower_lods: bool = fals
 	var groups: Dictionary = {-1: [], 0: [], 1: [], 2: []}
 	_collect_catalog_meshes(root_node, Transform3D.IDENTITY, -1, groups, include_lower_lods)
 	var chosen: Array[Dictionary] = []
-	chosen.assign(groups[0] if not (groups[0] as Array).is_empty() else groups[-1])
+	if not (groups[0] as Array).is_empty():
+		chosen.assign(groups[0])
+	else:
+		chosen.assign(groups[-1])
 	var result: Dictionary = _extract_catalog_mesh(chosen)
 	if include_lower_lods:
 		var lower_lods: Dictionary = {}
