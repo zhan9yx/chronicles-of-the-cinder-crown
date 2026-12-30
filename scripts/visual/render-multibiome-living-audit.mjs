@@ -35,7 +35,8 @@ import {
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const AUDIT_GD = 'res://tests/headless_delta3_multibiome_living_audit.gd';
-const DEFAULT_OUT_DIR = '/Users/yixuan.zhang/.gemini/antigravity/brain/d9b72b3c-9d6d-4266-981f-92a902c7d546/wave_delta_multibiome_audit';
+const DEFAULT_OUT_DIR =
+  process.env.DOD_AUDIT_OUT_DIR || path.join(os.tmpdir(), 'dod_wave_delta_multibiome_audit');
 
 const ALL_SHOTS = [
   '01_alpine_snowpeak_frostgate_settlement',

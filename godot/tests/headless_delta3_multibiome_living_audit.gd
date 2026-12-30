@@ -27,7 +27,6 @@ const WaterDomainRenderer = preload("res://scripts/seed_water_domain_renderer.gd
 const EcologyRuntimeScript = preload("res://scripts/seed_npc_ecology_runtime.gd")
 const NpcPopulationScript = preload("res://scripts/npc_population/npc_population_runtime.gd")
 const AssetHydratorScript = preload("res://scripts/seed_asset_hydrator.gd")
-const WildernessPlan = preload("res://scripts/seed_wilderness_composition.gd")
 
 const DEFAULT_WORLD_SEED: int = 20261221
 const QUALITY_TIER: String = "High"
@@ -702,10 +701,7 @@ func _run_wildlife_ecology_shot(world: Node3D, gen: Node) -> void:
 	_check(visible_creatures.size() >= 6, "Shot 05 verifies >= 6 live hydrated wildlife creatures visible in camera frustum", "got=%d list=%s" % [visible_creatures.size(), str(visible_creatures)])
 
 	# Clean teardown of wildlife stage
-	if eco.has_method("clear"):
-		eco.call("clear")
-	elif eco.has_method("cleanup"):
-		eco.call("cleanup")
+	eco.clear_actors()
 	hydrator.call("clear_cache")
 	world.remove_child(eco_stage)
 	eco_stage.free()
@@ -840,7 +836,7 @@ func _run_living_town_v7_npc_shot() -> void:
 	await process_frame
 
 	# Bake V7 ShaderMaterial palette uniforms (skin_living, hair, cloth_primary, etc.) onto vertex colors
-	# ONLY if needed? Wait — let's check first without mutating live materials so we audit the HONEST renderer output!
+	# ONLY if needed? Wait - let's check first without mutating live materials so we audit the HONEST renderer output!
 	# Eye-level + slight elevation street camera looking straight down Commercial Street past the live V7 crowd
 	var eye6 := Vector3(cam_x, 14.35, -375.4)
 	var tgt6 := Vector3(cam_x + 28.0, 13.6, -376.0)

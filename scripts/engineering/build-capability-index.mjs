@@ -281,7 +281,7 @@ function isTestOrToolGdPath(relPath, content) {
   }
   if (
     /^(test_|headless_|debug_|bench_|verify_|dump_|export_|capture_|diag_|probe_|inspect_|showcase_|tool_)/.test(base) ||
-    /(_test|_tests|_tool|_bench|_debug|_capture|_exporter|_generator|_probe)\.gd$/.test(base)
+    /(_test|_tests|_tool|_bench|_benchmark|_debug|_capture|_exporter|_generator|_probe|_witness|_audit)\.gd$/.test(base)
   ) {
     return true;
   }

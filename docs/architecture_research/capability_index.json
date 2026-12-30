@@ -10,9 +10,9 @@
       "js_core": 96
     },
     "godot_reachability": {
-      "LIVE": 277,
-      "TEST_OR_TOOL": 3,
-      "ORPHAN": 4
+      "LIVE": 278,
+      "TEST_OR_TOOL": 6,
+      "ORPHAN": 0
     }
   },
   "entries": [
@@ -571,7 +571,7 @@
       "path": "godot/scripts/city_lighting.gd",
       "domain": "godot_script",
       "symbol": "CityLighting",
-      "lines": 592,
+      "lines": 816,
       "summary": "Ticket 409B: Megacity lighting, platform GI backend selection, height-stratified aerial perspective (distance_haze.gdshader), and water reflection profile controller.",
       "keywords": [
         "aerial",
@@ -580,7 +580,6 @@
         "backends",
         "bridge",
         "city",
-        "compare",
         "controller",
         "distance",
         "fixture",
@@ -597,7 +596,8 @@
         "selection",
         "stratified",
         "ticket",
-        "water"
+        "water",
+        "zones"
       ],
       "reachability": "LIVE"
     },
@@ -2964,7 +2964,7 @@
         "suite",
         "trajectories"
       ],
-      "reachability": "ORPHAN"
+      "reachability": "TEST_OR_TOOL"
     },
     {
       "path": "godot/scripts/room_customizer.gd",
@@ -4308,7 +4308,7 @@
         "visual",
         "witness"
       ],
-      "reachability": "ORPHAN"
+      "reachability": "TEST_OR_TOOL"
     },
     {
       "path": "godot/scripts/seed_grand_flagship_halls.gd",
@@ -4594,7 +4594,7 @@
         "subtree",
         "world"
       ],
-      "reachability": "ORPHAN"
+      "reachability": "TEST_OR_TOOL"
     },
     {
       "path": "godot/scripts/seed_hydromill_slice_composer.gd",
@@ -5021,7 +5021,7 @@
       "path": "godot/scripts/seed_modular_span_assembler.gd",
       "domain": "godot_script",
       "symbol": "SeedModularSpanAssembler",
-      "lines": 4517,
+      "lines": 4549,
       "summary": "Reusable Godot 4.7 Modular Infrastructure Snap-Kit Assembler (WP-MOD-1). Snaps modular civil-works pieces across all 6 infrastructure families",
       "keywords": [
         "across",
@@ -5496,26 +5496,26 @@
       "path": "godot/scripts/seed_reflection_zones.gd",
       "domain": "godot_script",
       "symbol": "SeedReflectionZones",
-      "lines": 617,
+      "lines": 714,
       "summary": "M1-03 Zoned Native ReflectionProbe Manager. Uses Godot 4.7 built-in `ReflectionProbe` nodes placed cleanly for Harbor, Plaza,",
       "keywords": [
+        "active",
         "all",
         "built",
+        "capital",
         "city",
         "cleanly",
         "dirty",
-        "environment",
-        "force",
+        "enabled",
         "harbor",
         "manager",
-        "mark",
         "native",
         "nodes",
         "normalize",
-        "notify",
         "placed",
         "plaza",
         "probe",
+        "probes",
         "quality",
         "reflection",
         "register",
@@ -5524,13 +5524,13 @@
         "zoned",
         "zones"
       ],
-      "reachability": "ORPHAN"
+      "reachability": "LIVE"
     },
     {
       "path": "godot/scripts/seed_regional_stream.gd",
       "domain": "godot_script",
       "symbol": "seed_regional_stream",
-      "lines": 9492,
+      "lines": 10010,
       "summary": "Stream the atlas and its planted countryside. Surveyed positions and bearing probes use world coordinates independently of graphics quality.",
       "keywords": [
         "assigned",
@@ -5630,7 +5630,7 @@
       "path": "godot/scripts/seed_relief_tile_queue.gd",
       "domain": "godot_script",
       "symbol": "SeedReliefTileQueue",
-      "lines": 926,
+      "lines": 956,
       "summary": "Prioritized Tile Request Queue, Deduplication, Stale-Revision Filter, Per-Frame Commit Budgeter, and Bounded LRU Cache for v0.5.0 Relief Streaming (WP-050-Q).",
       "keywords": [
         "bounded",
@@ -5638,6 +5638,7 @@
         "cache",
         "commit",
         "deduplication",
+        "estimate",
         "filter",
         "frame",
         "inflight",
@@ -5649,12 +5650,11 @@
         "packet",
         "peek",
         "per",
-        "pop",
-        "prioritized",
         "queue",
         "relief",
         "resident",
         "revision",
+        "staging",
         "stale",
         "tile"
       ],
@@ -6264,7 +6264,7 @@
       "path": "godot/scripts/seed_terrain_streamer.gd",
       "domain": "godot_script",
       "symbol": "SeedTerrainStreamer",
-      "lines": 2487,
+      "lines": 2506,
       "summary": "Unified 5-Channel Multi-Noise Spline Terrain & 4-Ring Horizon Streamer (WP-V02-A). Thin composition root and backward-compatible public adapter. Cohesive runtime",
       "keywords": [
         "active",
@@ -6727,7 +6727,7 @@
       "path": "godot/scripts/seed_wilderness_composition.gd",
       "domain": "godot_script",
       "symbol": "seed_wilderness_composition",
-      "lines": 5124,
+      "lines": 5134,
       "summary": "seed_wilderness_composition (seed_wilderness_composition.gd)",
       "keywords": [
         "approaches",
@@ -6894,7 +6894,7 @@
       "path": "godot/scripts/seed_world_stream.gd",
       "domain": "godot_script",
       "symbol": "SeedWorldStream",
-      "lines": 7921,
+      "lines": 8723,
       "summary": "True-scale terraced capital world builder and HLOD streamer driven by Constructs:",
       "keywords": [
         "active",

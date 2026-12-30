@@ -519,8 +519,6 @@ func apply_light_profile(zone: String, weather: String, view: Dictionary) -> Dic
 	}
 
 	_last_profile = profile
-	if _reflection_zones != null and is_instance_valid(_reflection_zones):
-		sync_reflection_zones(profile)
 	return profile
 
 
