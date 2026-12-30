@@ -7859,6 +7859,7 @@ func _collect_postroad_turnouts_for_chunk(chunk: Dictionary) -> Dictionary:
 				"raw_out_n": out_n,
 				"side_sgn": side_sgn,
 				"loc_s": loc_s,
+				"owned_by_chunk": (loc_s >= 0.0 and loc_s < seg_len),
 				"half_road_w": maxf(float(td.get("half_road_w", hw)), hw),
 				"pad_half_along": maxf(float(td.get("pad_half_along", 5.4)), 4.2),
 				"pad_depth": maxf(float(td.get("pad_depth", 6.4)), 5.2),
@@ -7925,6 +7926,22 @@ static func _postroad_carriageway_shader_lat_01(abs_lat: float, in_turnout_mouth
 		var t_kb: float = (abs_lat - 0.76) / 0.24
 		return lerpf(0.36 if in_turnout_mouth else 0.50, 0.32 if in_turnout_mouth else 0.62, t_kb)
 	return 0.42 if in_turnout_mouth else 0.78
+
+
+static func _postroad_profile_min_y_offset(abs_lat: float) -> float:
+	# Preserves V6StreetReliefBuilder's true 3D crowned spine & sunken wagon wheel-rut relief
+	# relative to y_raw: crown (+0.116) > banks (+0.092) > shoulders (+0.072) > ruts (+0.052) > kerb apron (+0.048).
+	if abs_lat <= 0.07:
+		return 0.116
+	if abs_lat <= 0.21:
+		return 0.090
+	if abs_lat <= 0.36:
+		return 0.052
+	if abs_lat <= 0.56:
+		return 0.092
+	if abs_lat <= 0.88:
+		return 0.072
+	return 0.048
 
 
 func _upgrade_postroad_carriageway_and_turnouts_buffer(
@@ -8010,10 +8027,11 @@ func _upgrade_postroad_carriageway_and_turnouts_buffer(
 				buf.uv2[vi] = Vector2(float(StreetReliefBuilder.KIT_GRAVEL_SHOULDER), float(StreetReliefBuilder.KIT_SOIL))
 				buf.col[vi] = Color(0.86, 0.80, 0.69, 0.30) if in_mouth else Color(0.80, 0.75, 0.64, 0.32)
 
-			# Guarantee non-skirt carriageway vertices sit cleanly proud of 0.25m/0.5m voxel steps
+			# Preserve true 3D crown (+0.116m) & sunken wagon wheel-rut (+0.052m) cross-section while
+			# ensuring every non-skirt roadbed vertex sits safely proud of depressed terrain (y_raw - 0.04m).
 			var y_raw: float = _sample_raw_wilderness_terrain_y(wp.x, wp.z)
 			if wp.y >= y_raw - 0.08:
-				var min_proud_y: float = y_raw + (0.095 if abs_lat > 0.92 else (0.115 if abs_lat <= 0.46 else 0.125))
+				var min_proud_y: float = y_raw + _postroad_profile_min_y_offset(abs_lat)
 				if wp.y < min_proud_y:
 					wp.y = minf(min_proud_y, y_raw + 0.32)
 					buf.pos[vi] = wp
@@ -8027,10 +8045,11 @@ func _upgrade_postroad_carriageway_and_turnouts_buffer(
 	#    so zero green terrain bands ever peek through beside culvert stone cheek rims!
 	_emit_postroad_culvert_approach_aprons(buf, chunk, chunk_turnouts, hw, s_start, a_xz, f2, r2, sample_cb)
 
-	# 3. Emit seamless flared compacted-gravel driveway throats bridging the carriageway
-	#    through each opened curb/fence/swale gap onto the adjacent roadside turnout apron.
+	# 3. Emit seamless flared compacted-gravel driveway throats strictly for chunk-owned turnouts
+	#    (loc_s in [0, seg_len)) so turnouts near a chunk seam never duplicate throat meshes.
 	for td: Dictionary in chunk_turnouts:
-		_emit_postroad_turnout_throat(buf, td, hw, s_start, dir_f, dir_r, sample_cb)
+		if bool(td.get("owned_by_chunk", false)):
+			_emit_postroad_turnout_throat(buf, td, hw, s_start, dir_f, dir_r, sample_cb)
 
 
 func _emit_postroad_culvert_approach_aprons(
@@ -8130,15 +8149,15 @@ func _emit_postroad_turnout_throat(
 	var loc_s: float = float(td["loc_s"])
 	var pad_half_along: float = float(td["pad_half_along"])
 	var side_sgn: float = float(td["side_sgn"])
-	var out_v := Vector3(out2.x, 0.0, out2.y)
 
-	# 7x8 terrain-conforming flared gravel throat + outer pull-off apron spanning from carriageway
-	# shoulder (hw - 0.40m) across the opened curb/swale gap to hw + 6.0m. Outer apron rows sit at
-	# +0.105m (cleanly beneath RoadsideTurnoutAprons +0.145m when present -> zero z-fighting, while
-	# guaranteeing a continuous gravel pull-off under wayside furniture on sloped hillsides too!).
+	# 7x8 terrain-conforming flared gravel throat + outer pull-off apron sampled from unquantized
+	# _sample_raw_wilderness_terrain_y (identical reference plane to RoadsideTurnoutAprons!) with
+	# guaranteed >= 0.035m vertical clearance below RoadsideTurnoutAprons (+0.115..+0.145m) across
+	# the entire overlap (zero quantization Z-fighting!) while staying cleanly proud (+0.116m) of
+	# depressed terrain (y_raw - 0.04m) across the curb/swale gap and sloped hillsides.
 	var u_fracs: Array[float] = [-1.06, -0.96, -0.52, 0.0, 0.52, 0.96, 1.06]
 	var v_lats: Array[float] = [hw - 0.40, hw + 0.15, hw + 1.15, hw + 2.30, hw + 3.45, hw + 4.75, hw + 5.95, hw + 6.45]
-	var v_yoffs: Array[float] = [0.095, 0.125, 0.142, 0.138, 0.112, 0.105, 0.098, -0.180]
+	var v_yoffs: Array[float] = [0.072, 0.082, 0.080, 0.080, 0.078, 0.076, 0.074, -0.240]
 	var grid_p: Array = []
 	for vi: int in range(v_lats.size()):
 		var lat_m: float = v_lats[vi]
@@ -8147,9 +8166,9 @@ func _emit_postroad_turnout_throat(
 		for ui: int in range(u_fracs.size()):
 			var uf: float = u_fracs[ui]
 			var pt: Vector2 = road_ctr + tan2 * (uf * pad_half_along * flare) + out2 * lat_m
-			var gy: float = float(sample_cb.call(pt.x, pt.y))
+			var gy: float = _sample_raw_wilderness_terrain_y(pt.x, pt.y)
 			var is_flank_skirt: bool = (ui == 0 or ui == u_fracs.size() - 1)
-			var y_off: float = -0.22 if is_flank_skirt else v_yoffs[vi]
+			var y_off: float = -0.24 if is_flank_skirt else v_yoffs[vi]
 			row_p.append(Vector3(pt.x, gy + y_off, pt.y))
 		grid_p.append(row_p)
 
@@ -8197,9 +8216,6 @@ func _emit_postroad_turnout_throat(
 			StreetReliefBuilder.KIT_CURB_DRESSED_STONE, StreetReliefBuilder.KIT_ASHLAR_CEREMONIAL,
 			StreetReliefBuilder.ZONE_CURB, cheek_tint, 2.0, 0.030, 0.12
 		)
-	# Ensure side_sgn / out_v stay clean (avoid unused warnings)
-	if out_v.length_squared() < 0.0:
-		return
 
 
 func _has_existing_regional_prop_near(pt: Vector2, min_dist_m: float) -> bool:
@@ -8271,6 +8287,8 @@ func _mount_postroad_turnout_furniture(
 
 	for ti: int in range(chunk_turnouts.size()):
 		var td: Dictionary = chunk_turnouts[ti]
+		if not bool(td.get("owned_by_chunk", false)):
+			continue
 		var road_ctr: Vector2 = td["center_on_road"] as Vector2
 		var tan2: Vector2 = td["tangent"] as Vector2
 		var out2: Vector2 = td["out_n"] as Vector2
@@ -8345,6 +8363,7 @@ func _depress_intruding_postroad_terrain_chunks() -> Dictionary:
 		"total_verts_depressed": _depressed_postroad_chunk_verts,
 	}
 	if _postroad_chunks.is_empty():
+		_depressed_postroad_chunk_rids.clear()
 		return result
 	var par: Node = get_parent()
 	if par == null or not is_instance_valid(par):
@@ -8354,12 +8373,10 @@ func _depress_intruding_postroad_terrain_chunks() -> Dictionary:
 		return result
 
 	var seg_envs: Array[Dictionary] = []
-	var sig_parts: PackedStringArray = PackedStringArray()
 	for ckey_v: Variant in _postroad_chunks.keys():
 		var rec: Dictionary = _postroad_chunks[ckey_v] as Dictionary
 		if not rec.has("a_xz") or not rec.has("b_xz"):
 			continue
-		sig_parts.append(str(ckey_v))
 		var a2: Vector2 = rec["a_xz"] as Vector2
 		var b2: Vector2 = rec["b_xz"] as Vector2
 		var sv: Vector2 = b2 - a2
@@ -8372,6 +8389,7 @@ func _depress_intruding_postroad_terrain_chunks() -> Dictionary:
 		var turnouts: Array[Dictionary] = rec.get("turnouts", []) as Array[Dictionary]
 		var pad_bb: float = hw + 10.0
 		seg_envs.append({
+			"seg_key": "%s#%s" % [str(ckey_v), str(rec.get("turnout_sig", ""))],
 			"a": a2,
 			"f": f2,
 			"r": r2,
@@ -8385,15 +8403,16 @@ func _depress_intruding_postroad_terrain_chunks() -> Dictionary:
 		})
 	if seg_envs.is_empty():
 		return result
-	sig_parts.sort()
-	var active_sig: String = "|".join(sig_parts)
 
+	# Bounded lip-trim cap keeps visual terrain & Jolt CollisionShape3D aligned within <= 0.20m
+	var max_lip_trim_m: float = 0.20
 	var custom_mask: int = (
 		(7 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		| (7 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
 		| (7 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
 	)
 
+	var seen_mi_ids: Dictionary = {}
 	for ch: Node in chunks_root.get_children():
 		var mi: MeshInstance3D = ch.get_node_or_null("VoxelSurfaceMesh") as MeshInstance3D
 		if mi == null or not is_instance_valid(mi) or not (mi.mesh is ArrayMesh):
@@ -8401,10 +8420,8 @@ func _depress_intruding_postroad_terrain_chunks() -> Dictionary:
 		var amesh: ArrayMesh = mi.mesh as ArrayMesh
 		if amesh.get_surface_count() <= 0:
 			continue
-		var cache_key: String = "%d:%d:%s" % [mi.get_instance_id(), amesh.get_rid().get_id(), active_sig]
-		if _depressed_postroad_chunk_rids.has(cache_key):
-			continue
 
+		# 1. Fast per-chunk AABB filter FIRST so non-overlapping terrain chunks are skipped with zero cache bloat
 		var xf: Transform3D = mi.global_transform if mi.is_inside_tree() else mi.transform
 		var local_aabb: AABB = amesh.get_aabb()
 		var c_min: Vector3 = xf * local_aabb.position
@@ -8415,15 +8432,26 @@ func _depress_intruding_postroad_terrain_chunks() -> Dictionary:
 		var hi_z: float = maxf(c_min.z, c_max.z)
 
 		var active_segs: Array[Dictionary] = []
+		var overlap_keys: PackedStringArray = PackedStringArray()
 		for se: Dictionary in seg_envs:
 			if hi_x < float(se["min_x"]) or lo_x > float(se["max_x"]):
 				continue
 			if hi_z < float(se["min_z"]) or lo_z > float(se["max_z"]):
 				continue
 			active_segs.append(se)
+			overlap_keys.append(str(se["seg_key"]))
 
 		if active_segs.is_empty():
-			_depressed_postroad_chunk_rids[cache_key] = true
+			continue
+
+		# 2. Local per-terrain-chunk cache keyed strictly by (mi_id -> "mesh_rid:sorted_overlapping_seg_keys")
+		#    so distant postroad streaming never busts cache on unrelated terrain chunks!
+		var mi_id: int = mi.get_instance_id()
+		seen_mi_ids[mi_id] = true
+		overlap_keys.sort()
+		var overlap_sig: String = "|".join(overlap_keys)
+		var cur_token: String = "%d:%s" % [amesh.get_rid().get_id(), overlap_sig]
+		if str(_depressed_postroad_chunk_rids.get(mi_id, "")) == cur_token:
 			continue
 
 		var orig_fmt: int = amesh.surface_get_format(0)
@@ -8431,7 +8459,7 @@ func _depress_intruding_postroad_terrain_chunks() -> Dictionary:
 		var arrs: Array = amesh.surface_get_arrays(0)
 		var pos: PackedVector3Array = (arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
 		if pos.is_empty():
-			_depressed_postroad_chunk_rids[cache_key] = true
+			_depressed_postroad_chunk_rids[mi_id] = cur_token
 			continue
 
 		var xf_inv: Transform3D = xf.affine_inverse()
@@ -8465,15 +8493,15 @@ func _depress_intruding_postroad_terrain_chunks() -> Dictionary:
 				if not in_turnout and abs_d > feather_out:
 					continue
 				var y_raw: float = _sample_raw_wilderness_terrain_y(wp.x, wp.z)
-				if wp.y < y_raw - 0.60 or wp.y > y_raw + 0.85:
+				# Only trim protruding voxel step lips within immediate roadbed envelope (never pull cliffs down!)
+				if wp.y < y_raw - 0.30 or wp.y > y_raw + 0.28:
 					continue
 				var cap_y: float = wp.y
 				if abs_d <= hw + 0.14 or in_turnout:
-					# Strictly below sculpted carriageway & compacted-gravel turnout apron -> zero grass poke-through!
-					cap_y = y_raw - 0.04
+					cap_y = maxf(y_raw - 0.04, wp.y - max_lip_trim_m)
 				else:
 					var ft: float = clampf((abs_d - (hw + 0.14)) / maxf(feather_out - (hw + 0.14), 0.1), 0.0, 1.0)
-					cap_y = lerpf(y_raw - 0.04, wp.y, ft * ft)
+					cap_y = maxf(lerpf(y_raw - 0.04, wp.y, ft * ft), wp.y - max_lip_trim_m)
 				if cap_y < best_cap_y - 1e-4:
 					best_cap_y = cap_y
 					hit_any = true
@@ -8490,13 +8518,20 @@ func _depress_intruding_postroad_terrain_chunks() -> Dictionary:
 			if orig_mat != null:
 				new_mesh.surface_set_material(0, orig_mat)
 			mi.mesh = new_mesh
-			var new_key: String = "%d:%d:%s" % [mi.get_instance_id(), new_mesh.get_rid().get_id(), active_sig]
-			_depressed_postroad_chunk_rids[new_key] = true
+			_depressed_postroad_chunk_rids[mi_id] = "%d:%s" % [new_mesh.get_rid().get_id(), overlap_sig]
 			_depressed_postroad_chunk_verts += depressed_here
 			result["chunks_depressed"] = int(result["chunks_depressed"]) + 1
 			result["verts_depressed"] = int(result["verts_depressed"]) + depressed_here
 		else:
-			_depressed_postroad_chunk_rids[cache_key] = true
+			_depressed_postroad_chunk_rids[mi_id] = cur_token
+
+	# 3. Prune evicted / non-overlapping terrain chunk entries so cache stays strictly bounded
+	var prune_ids: Array = []
+	for cached_id: Variant in _depressed_postroad_chunk_rids.keys():
+		if not seen_mi_ids.has(cached_id):
+			prune_ids.append(cached_id)
+	for pid: Variant in prune_ids:
+		_depressed_postroad_chunk_rids.erase(pid)
 
 	result["total_verts_depressed"] = _depressed_postroad_chunk_verts
 	return result
