@@ -55,6 +55,8 @@ var _yaw := PackedFloat32Array()
 var _focus: Dictionary = {} # npc_id -> reason
 var _sim_nodes: Dictionary = {} # registry index -> Node3D
 var _dist := PackedFloat32Array()
+var _vis_dist := PackedFloat32Array()
+var _in_frustum := PackedByteArray()
 var _at := PackedVector3Array()
 var _next_sim := PackedByteArray()
 var _next_vis := PackedByteArray()
@@ -89,6 +91,10 @@ var _active_action_by_id: Dictionary = {} # live rigged npc_id -> active action 
 var _v7_impostor_mesh_upgraded: bool = false
 var _v7_crowd_blink_stage: Dictionary = {} # npc_id -> last Option-B blink stage (0..3)
 var _v7_hood_state_by_id: Dictionary = {} # npc_id -> bool rain hood drawn
+var _cam_override_active: bool = false
+var _cam_pos: Vector3 = Vector3.ZERO
+var _cam_forward: Vector3 = Vector3.ZERO
+var _cam_cos_half_fov: float = Tier.FRUSTUM_COS_HALF_FOV_DEFAULT
 
 
 func setup(world_seed: int, count: int = Registry.DEFAULT_COUNT, options: Dictionary = {}) -> bool:
@@ -119,6 +125,9 @@ func _install(built: Registry, options: Dictionary) -> void:
 	_disturb_state.resize(n)
 	_disturb_state.fill(DISTURB_NONE)
 	_dist.resize(n)
+	_vis_dist.resize(n)
+	_in_frustum.resize(n)
+	_in_frustum.fill(1)
 	_at.resize(n)
 	_impostor_pos.resize(n)
 	_impostor_yaw.resize(n)
@@ -170,6 +179,10 @@ func teardown() -> void:
 	_v7_crowd_blink_stage.clear()
 	_v7_hood_state_by_id.clear()
 	_v7_impostor_mesh_upgraded = false
+	_cam_override_active = false
+	_cam_pos = Vector3.ZERO
+	_cam_forward = Vector3.ZERO
+	_cam_cos_half_fov = Tier.FRUSTUM_COS_HALF_FOV_DEFAULT
 	_weather_id = "clear"
 	_is_wet = false
 	_disturbances.clear()
@@ -182,6 +195,8 @@ func teardown() -> void:
 	_indoors.resize(0)
 	_disturb_state.resize(0)
 	_dist.resize(0)
+	_vis_dist.resize(0)
+	_in_frustum.resize(0)
 	_hero_buf.clear()
 	_reduced_buf.clear()
 	_far_buf.clear()
@@ -225,6 +240,31 @@ func set_focus(npc_id: String, reason: String = "dialogue") -> bool:
 func clear_focus(npc_id: String) -> void:
 	if _focus.erase(npc_id):
 		_dirty = true
+
+
+## Explicitly supplies the active camera origin, forward direction, and horizontal
+## half-FOV cone for frustum-prioritized V7 rig allotment and close-range impostor floor.
+## When unset, `classify()` automatically reads `get_viewport().get_camera_3d()` if present.
+func set_camera_view(cam_pos: Vector3, cam_forward: Vector3, half_fov_deg: float = 75.0) -> void:
+	var fwd := Vector3(cam_forward.x, 0.0, cam_forward.z)
+	if fwd.length_squared() < 1e-6:
+		fwd = cam_forward
+	if fwd.length_squared() < 1e-6:
+		clear_camera_view()
+		return
+	_cam_override_active = true
+	_cam_pos = cam_pos
+	_cam_forward = fwd.normalized()
+	_cam_cos_half_fov = cos(deg_to_rad(clampf(half_fov_deg, 15.0, 120.0)))
+	_dirty = true
+
+
+func clear_camera_view() -> void:
+	_cam_override_active = false
+	_cam_pos = Vector3.ZERO
+	_cam_forward = Vector3.ZERO
+	_cam_cos_half_fov = Tier.FRUSTUM_COS_HALF_FOV_DEFAULT
+	_dirty = true
 
 
 func set_weather(weather_id: String) -> void:
@@ -607,6 +647,11 @@ func classify(player_pos: Vector3) -> void:
 	_far_buf.clear()
 	if _dist.size() != n:
 		_dist.resize(n)
+	if _vis_dist.size() != n:
+		_vis_dist.resize(n)
+	if _in_frustum.size() != n:
+		_in_frustum.resize(n)
+		_in_frustum.fill(1)
 	if _at.size() != n:
 		_at.resize(n)
 	if _next_sim.size() != n:
@@ -618,6 +663,50 @@ func classify(player_pos: Vector3) -> void:
 	if _disturb_state.size() != n:
 		_disturb_state.resize(n)
 		_disturb_state.fill(DISTURB_NONE)
+	var has_cam := false
+	var cam_origin := player_pos
+	var cam_fwd_x := 0.0
+	var cam_fwd_z := 0.0
+	var cam_cos := Tier.FRUSTUM_COS_HALF_FOV_DEFAULT
+	var cam_cos_sq := cam_cos * cam_cos
+	var cam_cos_pos := cam_cos >= 0.0
+	if _cam_override_active:
+		has_cam = true
+		cam_origin = _cam_pos
+		cam_fwd_x = _cam_forward.x
+		cam_fwd_z = _cam_forward.z
+		cam_cos = _cam_cos_half_fov
+		cam_cos_sq = cam_cos * cam_cos
+		cam_cos_pos = cam_cos >= 0.0
+	elif is_inside_tree():
+		var vp := get_viewport()
+		if vp != null:
+			var cam := vp.get_camera_3d()
+			if cam != null and is_instance_valid(cam):
+				var fwd := -cam.global_transform.basis.z
+				var flat_len_sq := fwd.x * fwd.x + fwd.z * fwd.z
+				if flat_len_sq > 1e-6:
+					var inv_len := 1.0 / sqrt(flat_len_sq)
+					has_cam = true
+					cam_origin = cam.global_position
+					cam_fwd_x = fwd.x * inv_len
+					cam_fwd_z = fwd.z * inv_len
+					var aspect := 16.0 / 9.0
+					var vr := vp.get_visible_rect().size
+					if vr.y > 1.0:
+						aspect = clampf(vr.x / vr.y, 1.0, 2.5)
+					var half_v := deg_to_rad(clampf(cam.fov * 0.5, 15.0, 75.0))
+					var half_h := maxf(atan(tan(half_v) * aspect) + deg_to_rad(10.0), deg_to_rad(68.0))
+					cam_cos = cos(minf(half_h, deg_to_rad(85.0)))
+					cam_cos_sq = cam_cos * cam_cos
+					cam_cos_pos = cam_cos >= 0.0
+	var px := player_pos.x
+	var py := player_pos.y
+	var pz := player_pos.z
+	var cam_ox := cam_origin.x
+	var cam_oy := cam_origin.y
+	var cam_oz := cam_origin.z
+	var cam_diff_origin := has_cam and (absf(cam_ox - px) + absf(cam_oy - py) + absf(cam_oz - pz) > 1e-3)
 	var has_focus := not _focus.is_empty()
 	var has_disturb := not _disturbances.is_empty()
 	if has_disturb:
@@ -730,9 +819,19 @@ func classify(player_pos: Vector3) -> void:
 			if d_st != DISTURB_NONE:
 				at = _disturbance_target_for(i, at)
 		_at[i] = at
-		var d_sq := at.distance_squared_to(player_pos)
-		if not focused and d_sq > max_active_sq:
-			_dist[i] = 1.0e6
+		var dx := at.x - px
+		var dy := at.y - py
+		var dz := at.z - pz
+		var d_sq := dx * dx + dy * dy + dz * dz
+		var vd_sq := d_sq
+		if cam_diff_origin:
+			var cdx := at.x - cam_ox
+			var cdy := at.y - cam_oy
+			var cdz := at.z - cam_oz
+			vd_sq = cdx * cdx + cdy * cdy + cdz * cdz
+		if not focused and d_sq > max_active_sq and vd_sq > max_active_sq:
+			_vis_dist[i] = 1.0e6
+			_in_frustum[i] = 0
 			_next_sim[i] = Tier.Sim.ABSTRACT
 			continue
 		var next := Tier.Sim.ABSTRACT
@@ -741,25 +840,51 @@ func classify(player_pos: Vector3) -> void:
 		elif d_sq <= (medium_out_sq if sim <= Tier.Sim.MEDIUM else medium_m_sq):
 			next = Tier.Sim.MEDIUM
 		_next_sim[i] = next
+		var in_view := true
+		if has_cam:
+			var vx := at.x - cam_ox
+			var vz := at.z - cam_oz
+			var flat_sq := vx * vx + vz * vz
+			if flat_sq > 0.25:
+				var dot := vx * cam_fwd_x + vz * cam_fwd_z
+				if cam_cos_pos:
+					in_view = dot >= 0.0 and dot * dot >= flat_sq * cam_cos_sq
+				else:
+					in_view = dot >= 0.0 or dot * dot <= flat_sq * cam_cos_sq
+		_in_frustum[i] = 1 if in_view else 0
 		var vis := _vis[i]
-		if focused or d_sq <= (hero_out_sq if vis == Tier.Vis.HERO_7SLOT else hero_m_sq):
-			_dist[i] = sqrt(d_sq)
+		if focused or vd_sq <= (hero_out_sq if vis == Tier.Vis.HERO_7SLOT else hero_m_sq):
+			_vis_dist[i] = sqrt(vd_sq)
 			if next == Tier.Sim.ABSTRACT:
 				_far_buf.append(i)
 			else:
 				_hero_buf.append(i)
-		elif d_sq <= (reduced_out_sq if vis <= Tier.Vis.REDUCED_OUTFIT else reduced_m_sq):
-			_dist[i] = sqrt(d_sq)
+		elif vd_sq <= (reduced_out_sq if vis <= Tier.Vis.REDUCED_OUTFIT else reduced_m_sq):
+			_vis_dist[i] = sqrt(vd_sq)
 			if next == Tier.Sim.ABSTRACT:
 				_far_buf.append(i)
 			else:
 				_reduced_buf.append(i)
-		elif d_sq <= (impostor_out_sq if vis <= Tier.Vis.IMPOSTOR_BATCH else impostor_m_sq):
-			_dist[i] = sqrt(d_sq)
+		elif vd_sq <= (impostor_out_sq if vis <= Tier.Vis.IMPOSTOR_BATCH else impostor_m_sq):
+			_vis_dist[i] = sqrt(vd_sq)
 			_far_buf.append(i)
 	_next_vis.fill(Tier.Vis.CULLED)
 	_reduced_buf.append_array(_allot(_hero_buf, Tier.Vis.HERO_7SLOT, int(_profile.hero_cap), hero_m, _next_vis))
 	_far_buf.append_array(_allot(_reduced_buf, Tier.Vis.REDUCED_OUTFIT, int(_profile.reduced_cap), reduced_m, _next_vis))
+	# Enforce minimum in-frustum impostor distance floor: never render crude impostors
+	# inside foreground <= impostor_min_front_m (14m at High) ahead of the camera.
+	var min_front_m := float(_profile.get("impostor_min_front_m", Tier.MIN_IMPOSTOR_FRONT_DISTANCE_M))
+	var enter_front_m := min_front_m + 1.0
+	var far_write := 0
+	for fk: int in _far_buf.size():
+		var fi := _far_buf[fk]
+		if _in_frustum[fi] == 1:
+			var f_floor := min_front_m if _vis[fi] == Tier.Vis.IMPOSTOR_BATCH else enter_front_m
+			if _vis_dist[fi] <= f_floor:
+				continue
+		_far_buf[far_write] = fi
+		far_write += 1
+	_far_buf.resize(far_write)
 	_allot(_far_buf, Tier.Vis.IMPOSTOR_BATCH, int(_profile.impostor_cap), impostor_m, _next_vis)
 	for i: int in n:
 		if _next_sim[i] != _sim[i]:
@@ -782,7 +907,8 @@ func _allot(candidates: Array[int], tier: int, cap: int, limit: float, out: Pack
 	keyed.resize(count)
 	var band_margin := Tier.margin(limit)
 	var has_focus := not _focus.is_empty()
-	var dists := _dist
+	var dists := _vis_dist
+	var frust := _in_frustum
 	var vis_arr := _vis
 	var ids := registry.ids
 	for k: int in count:
@@ -791,10 +917,12 @@ func _allot(candidates: Array[int], tier: int, cap: int, limit: float, out: Pack
 		var rank: float
 		if has_focus and _focus.has(ids[i]):
 			rank = -1.0e6 + d
-		elif vis_arr[i] <= tier:
-			rank = d - band_margin
 		else:
-			rank = d
+			var penalty := 0.0 if frust[i] == 1 else Tier.FRUSTUM_BEHIND_PENALTY_M
+			if vis_arr[i] <= tier:
+				rank = d + penalty - band_margin
+			else:
+				rank = d + penalty
 		keyed[k] = (int((rank + 2.0e6) * 1024.0) << 16) | i
 	keyed.sort()
 	var spill: Array[int] = []
@@ -1143,82 +1271,11 @@ func _upgrade_impostors_to_v7_silhouette() -> void:
 	_v7_impostor_mesh_upgraded = true
 
 
-## Proportional V7 Teardown multi-voxel silhouette (4W bilateral boots, 3x3 shins/arms,
-## 4x4 thighs, tapered 9W chest/pelvis, circular-chamfered neck, Option-3 curved head
-## + fuller hair crown) scaled to 1.0 unit stature so MultiMesh impostors match V7 rigs.
+## Proportional V7 Teardown multi-voxel silhouette delegated cleanly to
+## NpcImpostorBatch (SSOT: 1 MultiMeshInstance3D, 1 draw call, distinct
+## boots/legs/belt/torso/skin/hair shading zones).
 static func _build_v7_impostor_silhouette_mesh(existing_mat: Material = null) -> ArrayMesh:
-	# [center_norm, size_norm, shade_mul, uv_zone] matching V7 landmark ratios
-	# uv_zone: (0,0) legs/boots (darker dye), (1,0) torso/arms (primary dye), (0,1) neck/head (race tint)
-	const V7_SEGMENTS := [
-		# Bilateral 4W chunky boots + ankles
-		[Vector3(-0.055, 0.036, 0.014), Vector3(0.072, 0.072, 0.115), 0.72, Vector2(0.0, 0.0)],
-		[Vector3(0.055, 0.036, 0.014), Vector3(0.072, 0.072, 0.115), 0.72, Vector2(0.0, 0.0)],
-		# 3x3 shins
-		[Vector3(-0.055, 0.168, 0.0), Vector3(0.055, 0.198, 0.058), 0.80, Vector2(0.0, 0.0)],
-		[Vector3(0.055, 0.168, 0.0), Vector3(0.055, 0.198, 0.058), 0.80, Vector2(0.0, 0.0)],
-		# 4x4 thighs
-		[Vector3(-0.058, 0.370, 0.0), Vector3(0.074, 0.210, 0.076), 0.86, Vector2(0.0, 0.0)],
-		[Vector3(0.058, 0.370, 0.0), Vector3(0.074, 0.210, 0.076), 0.86, Vector2(0.0, 0.0)],
-		# Tapered 9W pelvis & waist & chest
-		[Vector3(0.0, 0.520, 0.0), Vector3(0.172, 0.100, 0.112), 0.90, Vector2(1.0, 0.0)],
-		[Vector3(0.0, 0.620, 0.0), Vector3(0.156, 0.110, 0.104), 0.94, Vector2(1.0, 0.0)],
-		[Vector3(0.0, 0.745, 0.0), Vector3(0.198, 0.155, 0.122), 1.00, Vector2(1.0, 0.0)],
-		# Bilateral shoulders, 3x3 arms & C-grip hands
-		[Vector3(-0.132, 0.790, 0.0), Vector3(0.068, 0.072, 0.068), 0.96, Vector2(1.0, 0.0)],
-		[Vector3(0.132, 0.790, 0.0), Vector3(0.068, 0.072, 0.068), 0.96, Vector2(1.0, 0.0)],
-		[Vector3(-0.145, 0.650, 0.008), Vector3(0.054, 0.220, 0.056), 0.88, Vector2(1.0, 0.0)],
-		[Vector3(0.145, 0.650, 0.008), Vector3(0.054, 0.220, 0.056), 0.88, Vector2(1.0, 0.0)],
-		[Vector3(-0.146, 0.515, 0.018), Vector3(0.044, 0.062, 0.052), 0.92, Vector2(0.0, 1.0)],
-		[Vector3(0.146, 0.515, 0.018), Vector3(0.044, 0.062, 0.052), 0.92, Vector2(0.0, 1.0)],
-		# Chamfered neck with warm sub-chin AO shade
-		[Vector3(0.0, 0.845, 0.002), Vector3(0.058, 0.050, 0.058), 0.82, Vector2(0.0, 1.0)],
-		# Option-3 1.25cm head envelope + fuller Option-A lateral/crown hair silhouette
-		[Vector3(0.0, 0.915, 0.008), Vector3(0.118, 0.122, 0.120), 0.98, Vector2(0.0, 1.0)],
-		[Vector3(0.0, 0.955, -0.006), Vector3(0.144, 0.088, 0.142), 0.78, Vector2(0.0, 1.0)],
-	]
-	const FACES := [
-		[Vector3(1, 0, 0), 0.90, [Vector3(1, -1, 1), Vector3(1, -1, -1), Vector3(1, 1, -1), Vector3(1, 1, 1)]],
-		[Vector3(-1, 0, 0), 0.84, [Vector3(-1, -1, -1), Vector3(-1, -1, 1), Vector3(-1, 1, 1), Vector3(-1, 1, -1)]],
-		[Vector3(0, 1, 0), 1.00, [Vector3(-1, 1, 1), Vector3(1, 1, 1), Vector3(1, 1, -1), Vector3(-1, 1, -1)]],
-		[Vector3(0, -1, 0), 0.74, [Vector3(-1, -1, -1), Vector3(1, -1, -1), Vector3(1, -1, 1), Vector3(-1, -1, 1)]],
-		[Vector3(0, 0, 1), 0.96, [Vector3(-1, -1, 1), Vector3(1, -1, 1), Vector3(1, 1, 1), Vector3(-1, 1, 1)]],
-		[Vector3(0, 0, -1), 0.80, [Vector3(1, -1, -1), Vector3(-1, -1, -1), Vector3(-1, 1, -1), Vector3(1, 1, -1)]],
-	]
-	var verts := PackedVector3Array()
-	var norms := PackedVector3Array()
-	var cols := PackedColorArray()
-	var uvs := PackedVector2Array()
-	for seg: Array in V7_SEGMENTS:
-		var c: Vector3 = seg[0]
-		var half: Vector3 = (seg[1] as Vector3) * 0.5
-		var shade_base: float = float(seg[2])
-		var uv_z: Vector2 = seg[3]
-		for f: Array in FACES:
-			var nrm: Vector3 = f[0]
-			var s: float = shade_base * float(f[1])
-			var col := Color(s, s, s, 1.0)
-			var q: Array = f[2]
-			var p0 := c + Vector3((q[0] as Vector3).x * half.x, (q[0] as Vector3).y * half.y, (q[0] as Vector3).z * half.z)
-			var p1 := c + Vector3((q[1] as Vector3).x * half.x, (q[1] as Vector3).y * half.y, (q[1] as Vector3).z * half.z)
-			var p2 := c + Vector3((q[2] as Vector3).x * half.x, (q[2] as Vector3).y * half.y, (q[2] as Vector3).z * half.z)
-			var p3 := c + Vector3((q[3] as Vector3).x * half.x, (q[3] as Vector3).y * half.y, (q[3] as Vector3).z * half.z)
-			verts.append(p0); verts.append(p1); verts.append(p2)
-			verts.append(p0); verts.append(p2); verts.append(p3)
-			for _k: int in range(6):
-				norms.append(nrm)
-				cols.append(col)
-				uvs.append(uv_z)
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_NORMAL] = norms
-	arr[Mesh.ARRAY_COLOR] = cols
-	arr[Mesh.ARRAY_TEX_UV] = uvs
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	if existing_mat != null:
-		mesh.surface_set_material(0, existing_mat)
-	return mesh
+	return Impostors.build_v7_silhouette_mesh(existing_mat)
 
 
 ## Face, hair, demographics and palette choices come from the canonical
@@ -1304,10 +1361,36 @@ func _race_tables() -> void:
 	var profiles: Dictionary = body.get("raceProfiles", {})
 	for r: int in registry.races.size():
 		var race: String = registry.races[r]
-		var hue := float(race.sha256_text().left(6).hex_to_int() % 360) / 360.0
-		_race_tint[r] = Color.from_hsv(hue, 0.35, 0.8)
+		_race_tint[r] = _natural_impostor_skin_tone(race)
 		var stature := float(profiles.get(race, {}).get("referenceBodyM", {}).get("stature", 1.72))
 		_race_stature[r] = clampf(stature, 0.9, 2.6)
+
+
+static func _natural_impostor_skin_tone(race_id: String) -> Color:
+	var rl := race_id.to_lower()
+	if rl.contains("drow") or rl.contains("duergar"):
+		return Color(0.42, 0.40, 0.48)
+	if rl.contains("orc"):
+		return Color(0.56, 0.64, 0.48)
+	if rl.contains("tiefling"):
+		return Color(0.74, 0.46, 0.40)
+	if rl.contains("dragonborn") or rl.contains("lizard"):
+		return Color(0.58, 0.62, 0.46)
+	if rl.contains("catfolk"):
+		return Color(0.78, 0.66, 0.50)
+	if rl.contains("aasimar"):
+		return Color(0.90, 0.78, 0.66)
+	if rl.contains("elf"):
+		return Color(0.88, 0.75, 0.63)
+	if rl.contains("dwarf") or rl.contains("gnome") or rl.contains("halfling"):
+		return Color(0.84, 0.67, 0.54)
+	# Warm natural human skin tone palette variation by race slug
+	var bucket := race_id.sha256_text().left(4).hex_to_int() % 4
+	match bucket:
+		0: return Color(0.87, 0.71, 0.58)
+		1: return Color(0.78, 0.60, 0.46)
+		2: return Color(0.66, 0.48, 0.36)
+		_: return Color(0.83, 0.66, 0.52)
 
 
 # --- Queries ----------------------------------------------------------------

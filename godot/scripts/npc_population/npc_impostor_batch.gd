@@ -1,29 +1,81 @@
 extends Node3D
 
-## VIS_IMPOSTOR_BATCH: one MultiMeshInstance3D draws every far visible resident
-## as a stylized voxel silhouette. Torso carries the culture dye, the head the
-## race tint, legs a darker dye, so each resident keeps its color signature.
+## VIS_IMPOSTOR_BATCH: one MultiMeshInstance3D draws every distant visible resident
+## as a proportional V7 Teardown multi-voxel silhouette with distinct color zones
+## (dark boots, darker trouser/skirt legs, belt/collar trim, culture primary torso
+## & tapered shoulders, natural race skin head/neck/hands, and contrasting fuller
+## hair crown/nape) — zero monolithic monochrome 6-box pillars, 1 draw call.
 const SHADER_CODE := """
 shader_type spatial;
 render_mode cull_back, specular_disabled;
 varying vec3 tint;
 void vertex() {
-	vec3 dye = COLOR.rgb;
-	tint = mix(mix(dye * 0.55, dye, UV.x), INSTANCE_CUSTOM.rgb, UV.y);
+	float shade = max(UV2.x, 0.65);
+	vec3 raw_dye = COLOR.rgb / shade;
+	vec3 skin = INSTANCE_CUSTOM.rgb;
+	vec3 base_col;
+	if (UV.y > 0.5) {
+		vec3 hair = mix(skin * 0.30, raw_dye * 0.38, 0.45) + vec3(0.03, 0.022, 0.016);
+		base_col = mix(skin, hair, UV.x);
+	} else if (UV.x < 0.16) {
+		base_col = mix(vec3(0.15, 0.11, 0.085), raw_dye * 0.28, 0.35);
+	} else if (UV.x < 0.50) {
+		base_col = raw_dye * 0.54 + vec3(0.035, 0.03, 0.025);
+	} else if (UV.x < 0.84) {
+		base_col = mix(raw_dye * 0.42, vec3(0.30, 0.22, 0.14), 0.55);
+	} else {
+		base_col = raw_dye;
+	}
+	tint = base_col * shade;
 }
 void fragment() {
 	ALBEDO = tint;
-	ROUGHNESS = 0.9;
+	ROUGHNESS = 0.88;
 }
 """
-## Box list in a 1 m tall frame: center, size, uv (x = torso, y = head).
-const VOXELS := [
-	[Vector3(-0.09, 0.22, 0.0), Vector3(0.14, 0.44, 0.16), Vector2(0, 0)],
-	[Vector3(0.09, 0.22, 0.0), Vector3(0.14, 0.44, 0.16), Vector2(0, 0)],
-	[Vector3(0.0, 0.6, 0.0), Vector3(0.36, 0.34, 0.2), Vector2(1, 0)],
-	[Vector3(-0.23, 0.58, 0.0), Vector3(0.09, 0.3, 0.1), Vector2(1, 0)],
-	[Vector3(0.23, 0.58, 0.0), Vector3(0.09, 0.3, 0.1), Vector2(1, 0)],
-	[Vector3(0.0, 0.87, 0.0), Vector3(0.2, 0.2, 0.2), Vector2(0, 1)],
+## Proportional 20-segment V7 Teardown voxel silhouette in a 1 m tall frame:
+## [center_norm, size_norm, shade_mul, uv_zone]
+## uv_zone:
+##   (0.00, 0.0) boots/footwear   (0.33, 0.0) legs/trousers
+##   (0.66, 0.0) belt/collar trim (1.00, 0.0) torso/shoulders/arms
+##   (0.00, 1.0) neck/face/hands  (1.00, 1.0) hair crown/nape
+const V7_SEGMENTS := [
+	# Bilateral 4W chunky boots + ankles
+	[Vector3(-0.056, 0.036, 0.014), Vector3(0.074, 0.072, 0.118), 0.78, Vector2(0.00, 0.0)],
+	[Vector3(0.056, 0.036, 0.014), Vector3(0.074, 0.072, 0.118), 0.78, Vector2(0.00, 0.0)],
+	# 3x3 shins (continuous contact into boots — zero air gap)
+	[Vector3(-0.056, 0.172, 0.0), Vector3(0.056, 0.204, 0.060), 0.84, Vector2(0.33, 0.0)],
+	[Vector3(0.056, 0.172, 0.0), Vector3(0.056, 0.204, 0.060), 0.84, Vector2(0.33, 0.0)],
+	# 4x4 thighs
+	[Vector3(-0.058, 0.372, 0.0), Vector3(0.076, 0.212, 0.078), 0.90, Vector2(0.33, 0.0)],
+	[Vector3(0.058, 0.372, 0.0), Vector3(0.076, 0.212, 0.078), 0.90, Vector2(0.33, 0.0)],
+	# Pelvis & distinct waist belt trim
+	[Vector3(0.0, 0.515, 0.0), Vector3(0.180, 0.096, 0.114), 0.90, Vector2(0.33, 0.0)],
+	[Vector3(0.0, 0.576, 0.0), Vector3(0.184, 0.038, 0.118), 0.92, Vector2(0.66, 0.0)],
+	# Tapered 9W waist, chest & collar trim
+	[Vector3(0.0, 0.635, 0.0), Vector3(0.164, 0.096, 0.106), 0.95, Vector2(1.00, 0.0)],
+	[Vector3(0.0, 0.745, 0.0), Vector3(0.208, 0.148, 0.124), 1.00, Vector2(1.00, 0.0)],
+	[Vector3(0.0, 0.822, 0.002), Vector3(0.118, 0.026, 0.094), 0.90, Vector2(0.66, 0.0)],
+	# Bilateral tapered shoulders, 3x3 arms & C-grip hands
+	[Vector3(-0.136, 0.786, 0.0), Vector3(0.070, 0.070, 0.070), 0.96, Vector2(1.00, 0.0)],
+	[Vector3(0.136, 0.786, 0.0), Vector3(0.070, 0.070, 0.070), 0.96, Vector2(1.00, 0.0)],
+	[Vector3(-0.146, 0.648, 0.008), Vector3(0.054, 0.218, 0.056), 0.89, Vector2(1.00, 0.0)],
+	[Vector3(0.146, 0.648, 0.008), Vector3(0.054, 0.218, 0.056), 0.89, Vector2(1.00, 0.0)],
+	[Vector3(-0.147, 0.514, 0.018), Vector3(0.044, 0.062, 0.052), 0.93, Vector2(0.00, 1.0)],
+	[Vector3(0.147, 0.514, 0.018), Vector3(0.044, 0.062, 0.052), 0.93, Vector2(0.00, 1.0)],
+	# Chamfered neck + Option-3 1.25cm head envelope + contrasting Option-A hair crown & nape
+	[Vector3(0.0, 0.848, 0.002), Vector3(0.058, 0.048, 0.058), 0.84, Vector2(0.00, 1.0)],
+	[Vector3(0.0, 0.916, 0.008), Vector3(0.120, 0.122, 0.120), 0.98, Vector2(0.00, 1.0)],
+	[Vector3(0.0, 0.960, -0.004), Vector3(0.144, 0.076, 0.142), 0.86, Vector2(1.00, 1.0)],
+	[Vector3(0.0, 0.908, -0.052), Vector3(0.132, 0.088, 0.044), 0.80, Vector2(1.00, 1.0)],
+]
+const V7_FACES := [
+	[Vector3(1, 0, 0), 0.92, [Vector3(1, -1, 1), Vector3(1, -1, -1), Vector3(1, 1, -1), Vector3(1, 1, 1)]],
+	[Vector3(-1, 0, 0), 0.86, [Vector3(-1, -1, -1), Vector3(-1, -1, 1), Vector3(-1, 1, 1), Vector3(-1, 1, -1)]],
+	[Vector3(0, 1, 0), 1.00, [Vector3(-1, 1, 1), Vector3(1, 1, 1), Vector3(1, 1, -1), Vector3(-1, 1, -1)]],
+	[Vector3(0, -1, 0), 0.78, [Vector3(-1, -1, -1), Vector3(1, -1, -1), Vector3(1, -1, 1), Vector3(-1, -1, 1)]],
+	[Vector3(0, 0, 1), 0.96, [Vector3(-1, -1, 1), Vector3(1, -1, 1), Vector3(1, 1, 1), Vector3(-1, 1, 1)]],
+	[Vector3(0, 0, -1), 0.82, [Vector3(1, -1, -1), Vector3(-1, -1, -1), Vector3(-1, 1, -1), Vector3(1, 1, -1)]],
 ]
 const FLOATS_PER_INSTANCE := 20
 const AABB_SAFETY_MARGIN_M := 2.0
@@ -249,28 +301,52 @@ func teardown() -> void:
 
 
 func _build_mesh() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tool.set_color(Color.WHITE)
-	for voxel: Array in VOXELS:
-		var c: Vector3 = voxel[0]
-		var h: Vector3 = voxel[1] * 0.5
-		tool.set_uv(voxel[2])
-		for axis: int in 3:
-			for side: float in [-1.0, 1.0]:
-				var n := Vector3.ZERO
-				n[axis] = side
-				var u := Vector3.ZERO
-				u[(axis + 1) % 3] = 1.0
-				var v := n.cross(u)
-				tool.set_normal(n)
-				var corners := [c + (n - u - v) * h, c + (n + u - v) * h, c + (n + u + v) * h, c + (n - u + v) * h]
-				for k: int in [0, 2, 1, 0, 3, 2]:
-					tool.add_vertex(corners[k])
-	var mesh := tool.commit()
-	var material := ShaderMaterial.new()
-	var shader := Shader.new()
-	shader.code = SHADER_CODE
-	material.shader = shader
-	mesh.surface_set_material(0, material)
+	return build_v7_silhouette_mesh()
+
+
+static func build_v7_silhouette_mesh(existing_mat: Material = null) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	for seg: Array in V7_SEGMENTS:
+		var c: Vector3 = seg[0]
+		var half: Vector3 = (seg[1] as Vector3) * 0.5
+		var shade_base: float = float(seg[2])
+		var uv_z: Vector2 = seg[3]
+		for f: Array in V7_FACES:
+			var nrm: Vector3 = f[0]
+			var s: float = maxf(shade_base * float(f[1]), 0.65)
+			var col := Color(s, s, s, 1.0)
+			var shade_uv := Vector2(s, 0.0)
+			var q: Array = f[2]
+			var p0 := c + Vector3((q[0] as Vector3).x * half.x, (q[0] as Vector3).y * half.y, (q[0] as Vector3).z * half.z)
+			var p1 := c + Vector3((q[1] as Vector3).x * half.x, (q[1] as Vector3).y * half.y, (q[1] as Vector3).z * half.z)
+			var p2 := c + Vector3((q[2] as Vector3).x * half.x, (q[2] as Vector3).y * half.y, (q[2] as Vector3).z * half.z)
+			var p3 := c + Vector3((q[3] as Vector3).x * half.x, (q[3] as Vector3).y * half.y, (q[3] as Vector3).z * half.z)
+			verts.append(p0); verts.append(p1); verts.append(p2)
+			verts.append(p0); verts.append(p2); verts.append(p3)
+			for _k: int in range(6):
+				norms.append(nrm)
+				cols.append(col)
+				uvs.append(uv_z)
+				uv2s.append(shade_uv)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_TEX_UV2] = uv2s
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	if existing_mat != null:
+		mesh.surface_set_material(0, existing_mat)
+	else:
+		var material := ShaderMaterial.new()
+		var shader := Shader.new()
+		shader.code = SHADER_CODE
+		material.shader = shader
+		mesh.surface_set_material(0, material)
 	return mesh
