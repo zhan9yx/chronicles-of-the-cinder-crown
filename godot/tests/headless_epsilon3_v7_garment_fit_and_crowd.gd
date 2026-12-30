@@ -273,12 +273,16 @@ func _test_garment_leg_continuity() -> void:
 		"sex": "female",
 	})
 	_check(bool(spawned.get("ok", false)), "NpcAppearancePresenter projected named V7 NPC cleanly")
-	var missing_wep: Dictionary = presenter._resolve_armory_weapon_mesh("arc_wep_astral_orrery_scepter", "mage", "main_hand")
-	_check(str(missing_wep.get("source", "")) == "headless_fallback",
+	var missing_wep: Dictionary = presenter._resolve_armory_weapon_mesh("nonexistent_missing_armory_glb_xyz", "", "main_hand")
+	var missing_node: Variant = missing_wep.get("node", null)
+	if missing_node is Node and is_instance_valid(missing_node):
+		(missing_node as Node).free()
+	_check(not bool(missing_wep.get("ok", false)) and str(missing_wep.get("source", "")) == "headless_fallback",
 		"Missing catalog armory GLB falls back cleanly without ResourceLoader error", str(missing_wep.get("source", "")))
 	var sample_wep: Dictionary = presenter._resolve_armory_weapon_mesh("c2_wep_copperanvil_runic_warhammer", "blacksmith", "main_hand")
-	if bool(sample_wep.get("ok", false)) and sample_wep.get("node") is Node3D:
-		(sample_wep["node"] as Node3D).free()
+	var sample_node: Variant = sample_wep.get("node", null)
+	if sample_node is Node and is_instance_valid(sample_node):
+		(sample_node as Node).free()
 	_check(bool(sample_wep.get("ok", false)) and str(sample_wep.get("source", "")) == "armory_glb",
 		"Existing m1_samples armory GLB loads cleanly via GLTFDocument without .godot/imported",
 		str(sample_wep.get("source", "")))

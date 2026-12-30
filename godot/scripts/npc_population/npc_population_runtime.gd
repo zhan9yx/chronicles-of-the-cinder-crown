@@ -27,6 +27,8 @@ const DEFAULT_HOURS_PER_SECOND := 1.0 / 60.0
 const STEER_SPEED_MPS := 3.0
 const SNAP_DISTANCE_M := 8.0
 const FACE_PLAYER_M := 7.5
+const MAX_AUTO_CAMERA_OFFSET_M := 40.0
+const MAX_AUTO_CAMERA_OFFSET_SQ := MAX_AUTO_CAMERA_OFFSET_M * MAX_AUTO_CAMERA_OFFSET_M
 const APPEARANCE_CACHE := 128
 const FOCUS_REASONS: Array[String] = ["dialogue", "combat", "quest", "script"]
 const DISTURB_NONE := 0
@@ -677,7 +679,7 @@ func classify(player_pos: Vector3) -> void:
 		var vp := get_viewport()
 		if vp != null:
 			var cam := vp.get_camera_3d()
-			if cam != null and is_instance_valid(cam):
+			if cam != null and is_instance_valid(cam) and cam.global_position.distance_squared_to(player_pos) <= MAX_AUTO_CAMERA_OFFSET_SQ:
 				var fwd := -cam.global_transform.basis.z
 				var flat_len_sq := fwd.x * fwd.x + fwd.z * fwd.z
 				if flat_len_sq > 1e-6:

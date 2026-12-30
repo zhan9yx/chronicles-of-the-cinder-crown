@@ -82,6 +82,10 @@ pub const DEFAULT_MAX_ROOT_EMBED_M: f64 = 0.20;
 /// Minimum elevation in meters for winter snow-laden alpine conifer species (`y >= 140.0 m`).
 pub const SNOW_TREE_MIN_ELEVATION_M: f64 = 140.0;
 
+/// Minimum elevation in meters above sea level before coastal canopy trees and saplings
+/// establish inland of intertidal sand flats, beaches, and low saltpan dunes.
+pub const COASTAL_CANOPY_MIN_ELEVATION_M: f64 = 5.0;
+
 /// Returns `true` if a catalog flora ID represents a winter/snow/rime/frost conifer species.
 pub fn is_snow_laden_species(entry_id: &str) -> bool {
     let low = entry_id.to_ascii_lowercase();
@@ -90,6 +94,14 @@ pub fn is_snow_laden_species(entry_id: &str) -> bool {
         || low.contains("frost")
         || low.contains("winter")
         || low.contains("icicle")
+}
+
+/// Returns `true` if a catalog flora ID is a broad temperate oak disallowed on coastal dunes/saltpans.
+pub fn is_coastal_excluded_oak(entry_id: &str) -> bool {
+    matches!(
+        entry_id,
+        "c1_flora_summer_canopy_white_oak" | "c10_bir_tiered_canopy_ancient_oak"
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -335,7 +347,13 @@ pub fn resolve_habitat_sub_biome(
         if b.contains("birch") || b.contains("silverwood") || b.contains("whispering_forest") || b.contains("forest") {
             return HabitatSubBiome::BirchSunlitGrove;
         }
-        if b.contains("coastal") || b.contains("harbor") || b.contains("saltmarsh") {
+        if b.contains("coastal")
+            || b.contains("harbor")
+            || b.contains("saltmarsh")
+            || b.contains("saltpan")
+            || b.contains("beach")
+            || b.contains("dune")
+        {
             return HabitatSubBiome::CoastalSaltmarshHarbor;
         }
         if b.contains("steppe") || b.contains("prairie") || b.contains("windgrass") {
@@ -458,7 +476,7 @@ const TREE_POOL_COASTAL_HEADLAND: &[&str] = &[
     "c10_cst_mangrove_stilted_grove",
     "c10_cst_windbent_coastal_palm",
     "c10_alp_twin_trunk_black_pine",
-    "c1_flora_summer_canopy_white_oak",
+    "eco_can_scots_pine_windswept_crown",
     "c9_har_oldvine_blood_orange",
     "c7_life_crisp_red_apple_tree",
 ];
@@ -2070,12 +2088,27 @@ fn sample_single_habitat_layer(
             };
             let placed_y_q = hit.y_q.saturating_sub(embed_q);
             let placed_y = placed_y_q.to_meters();
-            // Hard altitude gate: winter snow-laden species ONLY spawn at alpine altitude y >= 140 m.
+            // Hard altitude & coastal ecology gates:
+            // - Winter snow-laden species ONLY spawn at alpine altitude y >= 140 m.
+            // - Broad temperate white/ancient oaks NEVER spawn on coastal_bay / saltpan dunes.
+            let is_coastal_ctx = sub_biome_final == HabitatSubBiome::CoastalSaltmarshHarbor
+                || atlas_inf_final.belt_id == "coastal_bay";
+            if is_coastal_ctx
+                && matches!(layer, HabitatLayer::CanopyTree | HabitatLayer::Sapling)
+                && hit.y_m() <= COASTAL_CANOPY_MIN_ELEVATION_M
+            {
+                continue;
+            }
             let final_entry_id: &str = if hit.y_m() < SNOW_TREE_MIN_ELEVATION_M
                 && is_snow_laden_species(&cand.entry_id)
             {
                 TREE_POOL_PINE_HIGHLAND
                     [(cand.instance_id as usize) % TREE_POOL_PINE_HIGHLAND.len()]
+            } else if is_coastal_ctx
+                && matches!(layer, HabitatLayer::CanopyTree | HabitatLayer::Sapling)
+                && is_coastal_excluded_oak(&cand.entry_id)
+            {
+                "c10_alp_cliff_welcome_pine"
             } else {
                 cand.entry_id.as_ref()
             };
@@ -2560,7 +2593,12 @@ fn compute_macro_spawn_probability(
     match layer {
         HabitatLayer::CanopyTree => {
             let max_elev = if zone_opt.is_some() { 158.0 } else { prof.max_canopy_elev_m };
-            if elev <= 0.4 || elev >= max_elev {
+            let is_coastal_ctx = sub_biome == HabitatSubBiome::CoastalSaltmarshHarbor
+                || atlas_inf.belt_id == "coastal_bay";
+            if elev <= 0.4
+                || elev >= max_elev
+                || (is_coastal_ctx && elev <= COASTAL_CANOPY_MIN_ELEVATION_M)
+            {
                 return 0.0;
             }
             if slope_deg > f64::from(CANOPY_MAX_SLOPE_DEG)
@@ -2603,7 +2641,12 @@ fn compute_macro_spawn_probability(
         }
         HabitatLayer::Sapling => {
             let max_elev = if zone_opt.is_some() { 152.0 } else { prof.max_canopy_elev_m - 6.0 };
-            if elev <= 0.5 || elev >= max_elev {
+            let is_coastal_ctx = sub_biome == HabitatSubBiome::CoastalSaltmarshHarbor
+                || atlas_inf.belt_id == "coastal_bay";
+            if elev <= 0.5
+                || elev >= max_elev
+                || (is_coastal_ctx && elev <= COASTAL_CANOPY_MIN_ELEVATION_M)
+            {
                 return 0.0;
             }
             if slope_deg > 36.0
@@ -2810,18 +2853,26 @@ fn select_species_entry_id<'a>(
     asset_metrics: &HabitatAssetMetricsCatalog,
     scale: f32,
 ) -> Option<Cow<'a, str>> {
+    let sub_biome = resolve_habitat_sub_biome(wx, wz, macro_sample, zone_opt);
+    let is_coastal_ctx = sub_biome == HabitatSubBiome::CoastalSaltmarshHarbor
+        || crate::world_gen::atlas::influence(wx, wz).belt_id == "coastal_bay";
+
     // 1. Honor authored v0.5/v0.6 HabitatZoneSpec pools strictly when provided.
     if let Some(zone) = zone_opt {
         let season = zone.season_id.as_deref();
         let garden = is_garden_zone(zone);
         match layer {
             HabitatLayer::CanopyTree | HabitatLayer::Sapling if !zone.species_pool.is_empty() => {
+                if is_coastal_ctx && macro_sample.elevation <= COASTAL_CANOPY_MIN_ELEVATION_M {
+                    return None;
+                }
                 let valid: Vec<&str> = zone
                     .species_pool
                     .iter()
                     .map(String::as_str)
                     .filter(|id| {
                         asset_metrics.is_altitude_compatible(id, macro_sample.elevation)
+                            && (!is_coastal_ctx || !is_coastal_excluded_oak(id))
                             && season.map_or(true, |s| asset_metrics.is_season_compatible(id, s))
                     })
                     .collect();
@@ -2894,8 +2945,13 @@ fn select_species_entry_id<'a>(
     }
 
     // 2. Full 12-SubBiome cohesive verified catalog pools.
-    let sub_biome = resolve_habitat_sub_biome(wx, wz, macro_sample, zone_opt);
     let is_alpine_snow = macro_sample.elevation >= SNOW_TREE_MIN_ELEVATION_M;
+    if is_coastal_ctx
+        && matches!(layer, HabitatLayer::CanopyTree | HabitatLayer::Sapling)
+        && macro_sample.elevation <= COASTAL_CANOPY_MIN_ELEVATION_M
+    {
+        return None;
+    }
     let pool: &[&str] = match layer {
         HabitatLayer::CanopyTree => match sub_biome {
             HabitatSubBiome::AlpineFrostRidge => {
@@ -3214,7 +3270,11 @@ pub(crate) fn passes_grounded_ecology_filter_for_sub_biome(
     let max_canopy_y = sub_biome_wild_profile(sub_biome).max_canopy_elev_m.max(158.0);
     match layer {
         HabitatLayer::CanopyTree => {
-            if ground_y_m <= WATER_FREEBOARD_MARGIN_M || ground_y_m >= max_canopy_y {
+            if ground_y_m <= WATER_FREEBOARD_MARGIN_M
+                || ground_y_m >= max_canopy_y
+                || (sub_biome == HabitatSubBiome::CoastalSaltmarshHarbor
+                    && ground_y_m <= COASTAL_CANOPY_MIN_ELEVATION_M)
+            {
                 return false;
             }
             if slope_deg > CANOPY_MAX_SLOPE_DEG {
@@ -3238,7 +3298,12 @@ pub(crate) fn passes_grounded_ecology_filter_for_sub_biome(
             soil_depth_m >= 0.14
         }
         HabitatLayer::Sapling => {
-            if ground_y_m <= 0.4 || ground_y_m >= max_canopy_y || slope_deg > 36.0 {
+            if ground_y_m <= 0.4
+                || ground_y_m >= max_canopy_y
+                || (sub_biome == HabitatSubBiome::CoastalSaltmarshHarbor
+                    && ground_y_m <= COASTAL_CANOPY_MIN_ELEVATION_M)
+                || slope_deg > 36.0
+            {
                 return false;
             }
             if macro_sample.boundary_mode == BoundaryMode::NaturalCliff && cliff_mask >= 0.65 {
@@ -3249,6 +3314,7 @@ pub(crate) fn passes_grounded_ecology_filter_for_sub_biome(
                     material,
                     ReliefMaterialId::SCREE
                         | ReliefMaterialId::WET_ROCK
+                        | ReliefMaterialId::SAND
                         | ReliefMaterialId::SNOW
                         | ReliefMaterialId::ICE
                 )
@@ -3991,5 +4057,102 @@ mod w2_04_tests {
             "sea level y=0.15m must produce 0 instances, got {}",
             sea_tile.instances.len()
         );
+    }
+
+    #[test]
+    fn qa1_coastal_saltpan_dunes_ban_white_oak_and_low_canopy() {
+        assert!(
+            !TREE_POOL_COASTAL_HEADLAND.contains(&"c1_flora_summer_canopy_white_oak"),
+            "TREE_POOL_COASTAL_HEADLAND must never contain c1_flora_summer_canopy_white_oak"
+        );
+        assert!(
+            !TREE_POOL_COASTAL_HEADLAND.contains(&"c10_bir_tiered_canopy_ancient_oak"),
+            "TREE_POOL_COASTAL_HEADLAND must never contain c10_bir_tiered_canopy_ancient_oak"
+        );
+
+        let seed = 2026_1221_u64;
+        let cx = 1200.0_f64;
+        let cz = 1400.0_f64;
+        let tx0 = (cx / 32.0).floor() as i32;
+        let tz0 = (cz / 32.0).floor() as i32;
+
+        // Low coastal saltpan dune (y = 2.7 m): ZERO canopy trees or saplings, and zero white oak
+        // under both wild default sampling and an authored zone attempting to force white oak.
+        let mut forced_zone_plan = empty_wild_plan();
+        forced_zone_plan.habitat_zones.push(HabitatZoneSpec {
+            id: "qa1_coastal_saltpan_probe".to_string(),
+            polygon_xz: vec![
+                [cx - 128.0, cz - 128.0],
+                [cx + 128.0, cz - 128.0],
+                [cx + 128.0, cz + 128.0],
+                [cx - 128.0, cz + 128.0],
+            ],
+            biome: "coastal_bay".to_string(),
+            species_pool: vec!["c1_flora_summer_canopy_white_oak".to_string()],
+            canopy_target_01: 0.75,
+            density_scale: 1.0,
+            exclude_trees: false,
+            ..Default::default()
+        });
+
+        for mat in [ReliefMaterialId::SAND, ReliefMaterialId::GRASS_MEADOW] {
+            let m = UniformWildMacro {
+                elev_m: 2.7,
+                wetness: 0.52,
+                lithology: LithologyId::CoastalCliff,
+            };
+            let s = UniformWildSurface {
+                elev_m: 2.7,
+                material: mat,
+            };
+            for plan in [empty_wild_plan(), forced_zone_plan.clone()] {
+                for dz in 0..3 {
+                    for dx in 0..3 {
+                        let tile = sample_habitat(tx0 + dx, tz0 + dz, 32.0, &s, &m, &plan, seed);
+                        for inst in &tile.instances {
+                            assert!(
+                                !is_coastal_excluded_oak(&inst.entry_id),
+                                "coastal saltpan y=2.7m emitted banned oak {}",
+                                inst.entry_id
+                            );
+                            assert!(
+                                !matches!(inst.layer, HabitatLayer::CanopyTree | HabitatLayer::Sapling),
+                                "coastal saltpan y=2.7m must suppress canopy/sapling, got {:?} {}",
+                                inst.layer,
+                                inst.entry_id
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        // Elevated coastal headland (y = 8.0 m): coastal conifers/palms/mangroves allowed, zero white oaks.
+        let m_head = UniformWildMacro {
+            elev_m: 8.0,
+            wetness: 0.52,
+            lithology: LithologyId::CoastalCliff,
+        };
+        let s_head = UniformWildSurface {
+            elev_m: 8.0,
+            material: ReliefMaterialId::GRASS_MEADOW,
+        };
+        let mut headland_trees = 0usize;
+        for dz in 0..3 {
+            for dx in 0..3 {
+                let tile = sample_habitat(tx0 + dx, tz0 + dz, 32.0, &s_head, &m_head, &empty_wild_plan(), seed);
+                for inst in &tile.instances {
+                    assert!(
+                        !is_coastal_excluded_oak(&inst.entry_id),
+                        "coastal headland y=8.0m emitted banned oak {}",
+                        inst.entry_id
+                    );
+                    if inst.layer == HabitatLayer::CanopyTree {
+                        headland_trees += 1;
+                    }
+                }
+            }
+        }
+        assert!(headland_trees >= 8, "coastal headland y=8.0m should retain hardy coastal trees, got {headland_trees}");
     }
 }

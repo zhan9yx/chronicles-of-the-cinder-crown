@@ -1672,7 +1672,7 @@
       "path": "godot/scripts/horizon.gd",
       "domain": "godot_script",
       "symbol": "Horizon",
-      "lines": 7776,
+      "lines": 7780,
       "summary": "4-Ring Continuous Distance-LOD Terrain Skirt & Mountain Horizon + Seat 409A View Cones. Unifies:",
       "keywords": [
         "active",
@@ -2140,7 +2140,7 @@
       "path": "godot/scripts/npc_population/npc_population_runtime.gd",
       "domain": "godot_script",
       "symbol": "npc_population_runtime",
-      "lines": 1660,
+      "lines": 1662,
       "summary": "M3-05 crowd runtime: 3 simulation tiers x 4 presentation tiers over a deterministic seeded roster of 1,000+ residents.",
       "keywords": [
         "active",
@@ -3833,7 +3833,7 @@
       "path": "godot/scripts/seed_ecotone_stream.gd",
       "domain": "godot_script",
       "symbol": "seed_ecotone_stream",
-      "lines": 2894,
+      "lines": 2923,
       "summary": "seed_ecotone_stream (seed_ecotone_stream.gd)",
       "keywords": [
         "active",
@@ -4081,17 +4081,17 @@
       "path": "godot/scripts/seed_flora_policy.gd",
       "domain": "godot_script",
       "symbol": "SeedFloraPolicy",
-      "lines": 377,
+      "lines": 479,
       "summary": "Pure, stateless biome- and zone-aware flora admission and domain ownership policy. Reads ALL canonical species groups, biome rules, clump radii, spatial domain owners,",
       "keywords": [
         "admission",
         "admit",
-        "admitted",
         "all",
         "aware",
         "biome",
         "canonical",
         "clump",
+        "coastal",
         "domain",
         "flora",
         "group",
@@ -4987,7 +4987,7 @@
       "path": "godot/scripts/seed_micro_landscape_runtime.gd",
       "domain": "godot_script",
       "symbol": "SeedMicroLandscapeRuntime",
-      "lines": 4893,
+      "lines": 5348,
       "summary": "Procedural Micro-Landscape & Causal Scenic Diorama Runtime (WP-V02-B). Bridges Rust GDExtension `SeedMicroLandscapeNode` (`seed_core::micro_landscape`)",
       "keywords": [
         "bridges",
@@ -5191,7 +5191,7 @@
       "path": "godot/scripts/seed_npc_ecology_runtime.gd",
       "domain": "godot_script",
       "symbol": "SeedNpcEcologyRuntime",
-      "lines": 8790,
+      "lines": 8797,
       "summary": "SeedNpcEcologyRuntime (seed_npc_ecology_runtime.gd)",
       "keywords": [
         "agent",
@@ -5530,7 +5530,7 @@
       "path": "godot/scripts/seed_regional_stream.gd",
       "domain": "godot_script",
       "symbol": "seed_regional_stream",
-      "lines": 11301,
+      "lines": 11645,
       "summary": "Stream the atlas and its planted countryside. Surveyed positions and bearing probes use world coordinates independently of graphics quality.",
       "keywords": [
         "assigned",
@@ -6727,7 +6727,7 @@
       "path": "godot/scripts/seed_wilderness_composition.gd",
       "domain": "godot_script",
       "symbol": "seed_wilderness_composition",
-      "lines": 5349,
+      "lines": 5398,
       "summary": "seed_wilderness_composition (seed_wilderness_composition.gd)",
       "keywords": [
         "approaches",
@@ -7671,7 +7671,7 @@
       "path": "godot/scripts/terrain_services/terrain_scatter_library.gd",
       "domain": "godot_script",
       "symbol": "terrain_scatter_library",
-      "lines": 2261,
+      "lines": 2266,
       "summary": "terrain_scatter_library (terrain_scatter_library.gd)",
       "keywords": [
         "active",
@@ -9753,7 +9753,7 @@
       "path": "godot/shaders/seed_terrain_triplanar_pbr.gdshader",
       "domain": "godot_shader",
       "symbol": "seed_terrain_triplanar_pbr",
-      "lines": 2862,
+      "lines": 2885,
       "summary": "seed_terrain_triplanar_pbr (seed_terrain_triplanar_pbr.gdshader)",
       "keywords": [
         "aerial",
@@ -12919,7 +12919,7 @@
       "path": "rust/seed_core/src/micro_landscape.rs",
       "domain": "rust_core",
       "symbol": "ScenicBiomeDioramaSpec",
-      "lines": 3530,
+      "lines": 3583,
       "summary": "Deterministic Procedural Micro-Landscape & Causal Scenic Diorama World-Gen Engine. Bridges Doc 14 (`LandformRecipe` 1:1 world-scale terrain stamps + real catalog prop anchors +",
       "keywords": [
         "anchor",
@@ -14518,7 +14518,7 @@
       "path": "rust/seed_core/src/relief/habitat.rs",
       "domain": "rust_core",
       "symbol": "HabitatSubBiome",
-      "lines": 3996,
+      "lines": 4159,
       "summary": "Deterministic v0.5.0 multi-tier hillside forest & ecology habitat sampler (`WP-050-H`). Resolves both v0.4 scatter defects:",
       "keywords": [
         "aabb",

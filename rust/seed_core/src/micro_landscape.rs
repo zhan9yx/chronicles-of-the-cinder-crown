@@ -107,6 +107,23 @@ pub const REAL_CATALOG_DIORAMA_IDS: &[&str] = &[
     "c10_cst_whitesand_conch_bank",
     "c10_cst_swaying_seareed_clump",
     "c10_cst_dune_marram_tuft",
+    // Temperate forest canopy & understory assets framing forest_sunken_stone_gate
+    "c10_bir_broadleaf_wood_fern_clump",
+    "c10_bir_fiddlehead_plume_fern",
+    "c10_bir_bluebell_meadow_tuft",
+    "c10_bir_forest_floor_moss_boulder",
+    "c10_bir_mossy_fallen_birch_log",
+    "c10_bir_hazelnut_broadleaf_shrub",
+    "c10_bir_woodshade_honeysuckle_bush",
+    "c10_bir_fungi_rotting_wood_stump",
+    "c10_bir_mossy_old_beech_tree",
+    "c10_bir_tiered_canopy_ancient_oak",
+    "c10_bir_buttress_giant_whitebirch",
+    "c10_bir_twin_trunk_silverbirch",
+    "c10_bir_vine_draped_ancient_elm",
+    "c10_bir_towering_silver_poplar",
+    "c10_bir_verdant_tulip_poplar",
+    "c10_bir_whitebirch_sapling_thicket",
 ];
 
 /// Pure-data specification for a world-integrated sculpted biome micro-diorama template.
@@ -1120,10 +1137,26 @@ pub fn canonical_biome_diorama_catalog() -> Vec<ScenicBiomeDioramaSpec> {
                 "c9_clu_snuffed_stone_lanterns".to_string(),
                 "c5_bio_roadside_moss_cairn_wayshrine".to_string(),
                 "c8_lnd_boulder_windbreak_hollow".to_string(),
+                "c10_bir_broadleaf_wood_fern_clump".to_string(),
+                "c10_bir_fiddlehead_plume_fern".to_string(),
+                "c10_bir_bluebell_meadow_tuft".to_string(),
+                "c10_bir_forest_floor_moss_boulder".to_string(),
+                "c10_bir_mossy_fallen_birch_log".to_string(),
+                "c10_bir_hazelnut_broadleaf_shrub".to_string(),
+                "c10_bir_woodshade_honeysuckle_bush".to_string(),
+                "c10_bir_fungi_rotting_wood_stump".to_string(),
+                "c10_bir_mossy_old_beech_tree".to_string(),
+                "c10_bir_tiered_canopy_ancient_oak".to_string(),
+                "c10_bir_buttress_giant_whitebirch".to_string(),
+                "c10_bir_twin_trunk_silverbirch".to_string(),
+                "c10_bir_vine_draped_ancient_elm".to_string(),
+                "c10_bir_towering_silver_poplar".to_string(),
+                "c10_bir_verdant_tulip_poplar".to_string(),
+                "c10_bir_whitebirch_sapling_thicket".to_string(),
             ],
             host_biomes: vec!["whispering_forest".to_string(), "wildflower_meadow".to_string()],
-            pad_radius_m: 5.4,
-            outer_radius_m: 10.6,
+            pad_radius_m: 4.8,
+            outer_radius_m: 11.2,
             roadside_affinity: false,
             coastal_only: false,
         },
@@ -3343,6 +3376,26 @@ mod tests {
             assert!(
                 specs.iter().any(|s| s.host_biomes.iter().any(|b| b == bio)),
                 "biome {bio} must have at least one curated sculpted micro-diorama template"
+            );
+        }
+
+        let gate = specs
+            .iter()
+            .find(|s| s.id == "forest_sunken_stone_gate")
+            .expect("forest_sunken_stone_gate spec present");
+        let canopy_count = gate
+            .companion_asset_ids
+            .iter()
+            .filter(|id| id.starts_with("c10_bir_"))
+            .count();
+        assert!(
+            canopy_count >= 12,
+            "forest_sunken_stone_gate must include rich c10_bir canopy and understory ring (got {canopy_count})"
+        );
+        for cid in &gate.companion_asset_ids {
+            assert!(
+                REAL_CATALOG_DIORAMA_IDS.contains(&cid.as_str()),
+                "companion asset {cid} must be listed in REAL_CATALOG_DIORAMA_IDS"
             );
         }
     }

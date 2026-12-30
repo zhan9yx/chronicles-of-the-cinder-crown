@@ -28,6 +28,7 @@ const SeedArmoryScript = preload("res://scripts/seed_armory.gd")
 const SeedFpGripScript = preload("res://scripts/seed_fp_grip.gd")
 const BIOME_RULES_DATA_PATH: String = "res://data/full_catalog_biome_rules.json"
 const ECOLOGY_SPAWN_POOLS_DATA_PATH: String = "res://data/worldgen/ecology_spawn_pools.v1.json"
+const MIN_GLB_HEADER_BYTES: int = 20
 
 const ALL_ECOLOGY_GUILDS: Array[String] = [
 	"fish_school_flock",
@@ -3181,13 +3182,19 @@ func _instantiate_armory_weapon_node(profile: Dictionary, secondary: bool = fals
 	var tip_v: Vector3 = SeedFpGripScript.vec3(tip_raw, Vector3.ZERO) if (tip_raw is Array and (tip_raw as Array).size() >= 3) else Vector3.ZERO
 	var loaded_node: Node3D = null
 	var source_tag: String = "headless_stub"
-	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
-		var res: Resource = ResourceLoader.load(glb_path)
-		if res is PackedScene:
-			var inst: Node = (res as PackedScene).instantiate()
-			if inst is Node3D:
-				loaded_node = inst as Node3D
-				source_tag = "armory_glb"
+	if not glb_path.is_empty() and FileAccess.file_exists(glb_path):
+		var raw_bytes: PackedByteArray = FileAccess.get_file_as_bytes(glb_path)
+		if raw_bytes.size() >= MIN_GLB_HEADER_BYTES:
+			var doc := GLTFDocument.new()
+			var state := GLTFState.new()
+			var base_dir: String = ProjectSettings.globalize_path(glb_path.get_base_dir())
+			if doc.append_from_buffer(raw_bytes, base_dir, state) == OK:
+				var generated: Node = doc.generate_scene(state)
+				if generated is Node3D:
+					loaded_node = generated as Node3D
+					source_tag = "armory_glb"
+				elif generated != null:
+					generated.free()
 	if loaded_node == null:
 		loaded_node = Node3D.new()
 		loaded_node.set_meta("headless_stub", true)

@@ -21,6 +21,66 @@ const _LIVING_CANOPY_LAYERS: PackedStringArray = [
 	"default",
 ]
 
+const _COASTAL_EXCLUDED_OAKS: PackedStringArray = [
+	"c1_flora_summer_canopy_white_oak",
+	"c10_bir_tiered_canopy_ancient_oak",
+]
+
+const _COASTAL_ZONES: PackedStringArray = [
+	"coastal_bay",
+	"coastal_harbor",
+	"coastal_saltmarsh_harbor",
+	"coastal_saltpan",
+	"coastal_beach",
+	"saltpan",
+	"saltmarsh",
+	"beach",
+	"dune",
+]
+
+const _WILD_ECOLOGY_LAYERS: PackedStringArray = [
+	"",
+	"canopy",
+	"habitat_canopy",
+	"understory",
+	"shrub",
+	"groundcover",
+	"grass",
+	"agrarian",
+	"lithic",
+	"local_detail",
+	"wilderness",
+	"default",
+]
+
+const _WILD_EXCLUDED_URBAN_FARM_PROPS: PackedStringArray = [
+	"c6_home_lush_tea_ridge",
+	"c9_har_violet_vanilla_orchid",
+	"c5_flr_wisteria_vine_pergola_trellis",
+	"c6_home_herb_wood_planter",
+	"c6_home_wisteria_grape_trellis",
+	"c9_exh_stepped_bloom_planter",
+	"c9_exh_vine_trellis_photo_arch",
+	"c10_urb_stone_step_planter_pair",
+	"c10_urb_vine_wood_trellis",
+	"c8_str_wallbase_planter_steps",
+	"fnd_edge_apothecary_herb_planter_trough",
+	"fnd_edge_guild_banner_planter_pair",
+	"u_sec_planter_low_ashlar_hedgebox",
+	"c10_frm_cucumber_bamboo_trellis",
+	"c10_frm_grape_timber_pergola",
+	"c1_flora_trellis_wine_grape_vine",
+	"c7_life_purple_pea_trellis",
+	"c7_life_ripe_tomato_trellis",
+]
+
+const _CULTIVATED_GARDEN_ZONES: PackedStringArray = [
+	"urban_garden",
+	"urban_park",
+	"courtyard_garden",
+	"homestead_garden",
+]
+
 
 static func _array_contains_str(arr: Variant, target: String) -> bool:
 	if not (arr is Array):
@@ -121,13 +181,48 @@ static func road_verge_config() -> Dictionary:
 	return {}
 
 
+static func is_coastal_context(biome: StringName, zone: StringName) -> bool:
+	var norm_bio: String = _normalize_biome(biome)
+	if norm_bio == "coastal_bay":
+		return true
+	var zn: String = String(zone).strip_edges().to_lower()
+	return zn in _COASTAL_ZONES
+
+
+static func is_coastal_only_landform(species: StringName) -> bool:
+	return String(species).strip_edges().to_lower().begins_with("lf_det_coastal_")
+
+
+static func is_wild_excluded_urban_farm_prop(species: StringName) -> bool:
+	var sp: String = String(species).strip_edges()
+	return sp in _WILD_EXCLUDED_URBAN_FARM_PROPS
+
+
 static func admit(species: StringName, biome: StringName, zone: StringName, layer: StringName) -> bool:
 	var sp: String = String(species).strip_edges()
 	if sp.is_empty():
 		return false
 	var bio: String = String(biome).strip_edges().to_lower()
+	var norm_bio: String = _normalize_biome(biome)
 	var zn: String = String(zone).strip_edges().to_lower()
 	var lyr: String = String(layer).strip_edges().to_lower()
+
+	# Coastal-only rock/berm/cliff landforms must never leak into terracotta_canyon
+	# or other non-coastal inland biomes.
+	if is_coastal_only_landform(species):
+		if (not norm_bio.is_empty() or not zn.is_empty()) and not is_coastal_context(biome, zone):
+			return false
+
+	# Urban planter boxes and cultivated farm trellises must never scatter into
+	# wild meadow, forest, or wilderness ecology layers.
+	if is_wild_excluded_urban_farm_prop(species):
+		if lyr in _WILD_ECOLOGY_LAYERS and not (zn in _CULTIVATED_GARDEN_ZONES):
+			return false
+
+	# Broad temperate white/ancient oaks cannot survive coastal saltpans, beaches,
+	# or windswept coastal_bay dunes.
+	if sp in _COASTAL_EXCLUDED_OAKS and is_coastal_context(biome, zone):
+		return false
 
 	var flora_cfg: Dictionary = WorldgenConfig.get_section("flora")
 	var groups: Dictionary = flora_cfg.get("species_groups", {}) as Dictionary
@@ -181,6 +276,13 @@ static func native_fallback_species(biome: StringName, zone: StringName, layer: 
 			return "eco_can_cattail_sedge_reed_clump"
 		return "c10_bir_broadleaf_wood_fern_clump"
 
+	if lyr == "lithic" or lyr == "local_detail":
+		if norm_bio == "terracotta_canyon":
+			return "c10_dsv_wind_honeycomb_tafoni"
+		if is_coastal_context(biome, zone):
+			return "lf_det_coastal_driftwood_tide_line_boulders"
+		return "c10_alp_red_moss_boulder_pile"
+
 	if _is_volcanic_biome(bio, rules):
 		var volc_snags: PackedStringArray = species_group(&"volcanic_charred_snags")
 		if not volc_snags.is_empty():
@@ -195,7 +297,7 @@ static func native_fallback_species(biome: StringName, zone: StringName, layer: 
 
 	if norm_bio == "terracotta_canyon":
 		return "c10_dsv_twisted_golden_poplar"
-	if norm_bio == "coastal_bay":
+	if is_coastal_context(biome, zone):
 		return "c10_alp_cliff_welcome_pine"
 	if norm_bio == "marsh_fen":
 		return "c10_bir_waterside_weeping_willow"

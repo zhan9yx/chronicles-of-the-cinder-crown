@@ -74,7 +74,7 @@ const REGIONAL_SCENIC_DIORAMA_TEMPLATES: Dictionary = {
 		"display_name_zh": "林间半沉古石门",
 		"biomes": ["whispering_forest", "wildflower_meadow"],
 		"pad_radius_m": 4.8,
-		"outer_radius_m": 10.4,
+		"outer_radius_m": 11.2,
 		"palette": "forest_moss_stone",
 		"roadside_affinity": false,
 		"coastal_only": false,
@@ -85,11 +85,30 @@ const REGIONAL_SCENIC_DIORAMA_TEMPLATES: Dictionary = {
 			{"id": "bamboo_basin", "asset_id": "c10_run_spring_bamboo_water_basin", "offset": Vector2(-3.1, 3.8), "yaw": 0.45, "scale": 1.15, "embed_m": 0.06, "half_w": 0.9},
 			{"id": "prayer_cairn", "asset_id": "c10_run_traveler_prayer_cairn", "offset": Vector2(5.0, -2.4), "yaw": -0.85, "scale": 1.15, "embed_m": 0.06, "half_w": 0.9},
 			{"id": "moss_cairn", "asset_id": "c5_bio_roadside_moss_cairn_wayshrine", "offset": Vector2(6.6, -0.6), "yaw": -0.65, "scale": 0.95, "embed_m": 0.08, "half_w": 1.6},
-			{"id": "fern_west", "asset_id": "c10_bir_broadleaf_wood_fern_clump", "offset": Vector2(-3.4, 1.4), "yaw": 0.3, "scale": 0.95, "embed_m": 0.08, "half_w": 1.0},
-			{"id": "fern_east", "asset_id": "c10_bir_broadleaf_wood_fern_clump", "offset": Vector2(3.2, -2.0), "yaw": 2.1, "scale": 0.92, "embed_m": 0.08, "half_w": 1.0},
-			{"id": "bluebell_rim", "asset_id": "c10_bir_bluebell_meadow_tuft", "offset": Vector2(1.2, 4.2), "yaw": 1.2, "scale": 0.96, "embed_m": 0.06, "half_w": 1.0},
-			{"id": "backdrop_beech", "asset_id": "c10_bir_mossy_old_beech_tree", "offset": Vector2(-8.4, -7.2), "yaw": 0.8, "scale": 0.96, "embed_m": 0.12, "half_w": 2.2},
-			{"id": "backdrop_oak", "asset_id": "c10_bir_tiered_canopy_ancient_oak", "offset": Vector2(8.4, -6.8), "yaw": -0.7, "scale": 0.94, "embed_m": 0.12, "half_w": 2.2},
+			{"id": "fern_west", "asset_id": "c10_bir_broadleaf_wood_fern_clump", "offset": Vector2(-3.4, 1.4), "yaw": 0.3, "scale": 0.95, "embed_m": 0.08, "half_w": 0.85},
+			{"id": "fern_east", "asset_id": "c10_bir_broadleaf_wood_fern_clump", "offset": Vector2(3.2, -2.0), "yaw": 2.1, "scale": 0.92, "embed_m": 0.08, "half_w": 0.85},
+			{"id": "fern_plume_nw", "asset_id": "c10_bir_fiddlehead_plume_fern", "offset": Vector2(-4.4, -3.6), "yaw": 1.7, "scale": 1.08, "embed_m": 0.08, "half_w": 0.8},
+			{"id": "fern_plume_ne", "asset_id": "c10_bir_fiddlehead_plume_fern", "offset": Vector2(3.8, -4.6), "yaw": -0.6, "scale": 1.04, "embed_m": 0.08, "half_w": 0.8},
+			{"id": "fern_back_w", "asset_id": "c10_bir_broadleaf_wood_fern_clump", "offset": Vector2(-6.4, -5.8), "yaw": 2.5, "scale": 1.12, "embed_m": 0.08, "half_w": 0.85},
+			{"id": "bluebell_rim", "asset_id": "c10_bir_bluebell_meadow_tuft", "offset": Vector2(1.2, 4.2), "yaw": 1.2, "scale": 0.96, "embed_m": 0.06, "half_w": 0.85},
+			{"id": "moss_boulder_w", "asset_id": "c10_bir_forest_floor_moss_boulder", "offset": Vector2(-5.4, 2.2), "yaw": 0.9, "scale": 1.05, "embed_m": 0.10, "half_w": 1.1},
+			{"id": "moss_boulder_e", "asset_id": "c10_bir_forest_floor_moss_boulder", "offset": Vector2(6.8, 2.4), "yaw": -1.1, "scale": 0.98, "embed_m": 0.10, "half_w": 1.05},
+			{"id": "fallen_birch_log", "asset_id": "c10_bir_mossy_fallen_birch_log", "offset": Vector2(-7.4, 1.8), "yaw": 0.62, "scale": 1.05, "embed_m": 0.09, "half_w": 1.1},
+			{"id": "shrub_hazel_w", "asset_id": "c10_bir_hazelnut_broadleaf_shrub", "offset": Vector2(-7.8, -4.4), "yaw": 0.4, "scale": 1.05, "embed_m": 0.09, "half_w": 1.0},
+			{"id": "shrub_honeysuckle_e", "asset_id": "c10_bir_woodshade_honeysuckle_bush", "offset": Vector2(8.0, -3.6), "yaw": -0.8, "scale": 1.06, "embed_m": 0.09, "half_w": 1.0},
+			{"id": "fungi_stump_e", "asset_id": "c10_bir_fungi_rotting_wood_stump", "offset": Vector2(5.8, -5.2), "yaw": 1.2, "scale": 1.0, "embed_m": 0.09, "half_w": 0.9},
+			# Temperate forest canopy crescent (7m-16m flanks & rear; keeps +Z hero sightline clear)
+			{"id": "backdrop_beech", "asset_id": "c10_bir_mossy_old_beech_tree", "offset": Vector2(-8.2, -7.0), "yaw": 0.8, "scale": 1.42, "embed_m": 0.12, "half_w": 1.2},
+			{"id": "backdrop_oak", "asset_id": "c10_bir_tiered_canopy_ancient_oak", "offset": Vector2(8.0, -6.6), "yaw": -0.7, "scale": 1.48, "embed_m": 0.12, "half_w": 1.25},
+			{"id": "canopy_birch_nw", "asset_id": "c10_bir_buttress_giant_whitebirch", "offset": Vector2(-10.8, -2.4), "yaw": 1.1, "scale": 1.38, "embed_m": 0.12, "half_w": 1.25},
+			{"id": "canopy_birch_ne", "asset_id": "c10_bir_twin_trunk_silverbirch", "offset": Vector2(10.6, -1.8), "yaw": -0.9, "scale": 1.34, "embed_m": 0.12, "half_w": 1.2},
+			{"id": "canopy_elm_n", "asset_id": "c10_bir_vine_draped_ancient_elm", "offset": Vector2(-2.6, -10.4), "yaw": 0.4, "scale": 1.55, "embed_m": 0.12, "half_w": 1.3},
+			{"id": "canopy_poplar_n", "asset_id": "c10_bir_towering_silver_poplar", "offset": Vector2(3.6, -11.2), "yaw": 2.2, "scale": 1.50, "embed_m": 0.12, "half_w": 1.25},
+			{"id": "canopy_tulip_w", "asset_id": "c10_bir_verdant_tulip_poplar", "offset": Vector2(-9.6, 2.8), "yaw": 0.7, "scale": 1.28, "embed_m": 0.12, "half_w": 1.2},
+			{"id": "canopy_oak_e", "asset_id": "c10_bir_tiered_canopy_ancient_oak", "offset": Vector2(11.4, 3.0), "yaw": -1.4, "scale": 1.32, "embed_m": 0.12, "half_w": 1.25},
+			{"id": "canopy_sapling_back_w", "asset_id": "c10_bir_whitebirch_sapling_thicket", "offset": Vector2(-12.8, -8.8), "yaw": 1.9, "scale": 1.35, "embed_m": 0.12, "half_w": 1.2},
+			{"id": "canopy_poplar_back_e", "asset_id": "c10_bir_towering_silver_poplar", "offset": Vector2(12.2, -9.2), "yaw": -0.5, "scale": 1.58, "embed_m": 0.12, "half_w": 1.25},
+			{"id": "canopy_elm_deep_c", "asset_id": "c10_bir_vine_draped_ancient_elm", "offset": Vector2(0.8, -14.8), "yaw": 2.6, "scale": 1.62, "embed_m": 0.12, "half_w": 1.3},
 		],
 		"interactable": {"anchor_id": "sunken_gate_shrine", "kind": "shrine", "label_zh": "半沉古石门碑", "hint_zh": "[E] 查探藤蔓石门铭文", "offset": Vector2(0.4, 3.6)},
 	},
@@ -4024,9 +4043,9 @@ func _attach_conformal_diorama_apron(
 				# Recessed retaining cradle: stays tucked cleanly below live V5 terrain on flat spots
 				# while forming a grounded natural stone/earth retaining lip if a downhill slope dips
 				# beneath the hero footprint.
-				var pad_w: float = 1.0 - smoothstep(clamped_pad * 0.58, organic_r * 0.94, dist)
-				var outer_tuck: float = smoothstep(clamped_pad * 0.45, organic_r, dist) * 0.44
-				raw_local_y = lerpf(g_rel - 0.14, -0.05, pad_w) - outer_tuck
+				var pad_w: float = 1.0 - smoothstep(clamped_pad * 0.80, organic_r * 0.96, dist)
+				var outer_tuck: float = smoothstep(clamped_pad * 0.86, organic_r, dist) * 0.36
+				raw_local_y = lerpf(g_rel - 0.12, -0.05, pad_w) - outer_tuck
 				raw_local_y = minf(raw_local_y, maxf(g_rel - 0.04, -0.05))
 			else:
 				var pad_w_s: float = 1.0 - smoothstep(clamped_pad * 0.72, organic_r * 0.90, dist)
@@ -4160,6 +4179,8 @@ func _sample_apron_local_y(apron_info: Dictionary, lx: float, lz: float) -> Dict
 	if grid_n <= 0:
 		return {"inside": false, "local_y": 0.0}
 	var outer_r: float = float(apron_info.get("outer_r", 10.0))
+	if lx < -outer_r or lx > outer_r or lz < -outer_r or lz > outer_r:
+		return {"inside": false, "local_y": 0.0}
 	var step_m: float = float(apron_info.get("step_m", 1.0))
 	var pad_stride: int = int(apron_info.get("pad_stride", grid_n + 2))
 	var ix: int = clampi(int(floor((lx + outer_r) / step_m)), 0, grid_n - 1)
@@ -4172,12 +4193,164 @@ func _sample_apron_local_y(apron_info: Dictionary, lx: float, lz: float) -> Dict
 	return {"inside": false, "local_y": 0.0}
 
 
+func _sample_plinth_pad_local_y(pad: Dictionary, lx: float, lz: float) -> Dictionary:
+	if pad.is_empty():
+		return {"inside": false, "local_y": 0.0}
+	var c_xz: Vector2 = pad.get("center_xz", Vector2.ZERO) as Vector2
+	var pyaw: float = float(pad.get("local_yaw", 0.0))
+	var hx: float = float(pad.get("half_x", 0.0))
+	var hz: float = float(pad.get("half_z", 0.0))
+	var dx: float = lx - c_xz.x
+	var dz: float = lz - c_xz.y
+	var cy: float = cos(pyaw)
+	var sy: float = sin(pyaw)
+	# Inverse of Basis(Vector3.UP, pyaw) * Vector3(u, 0, v)
+	var u: float = dx * cy - dz * sy
+	var v: float = dx * sy + dz * cy
+	if absf(u) <= hx + 0.001 and absf(v) <= hz + 0.001:
+		return {"inside": true, "local_y": float(pad.get("top_local_y", 0.0))}
+	return {"inside": false, "local_y": 0.0}
+
+
+func _rotate_local_xz(off: Vector2, yaw_rad: float) -> Vector2:
+	var cy: float = cos(yaw_rad)
+	var sy: float = sin(yaw_rad)
+	return Vector2(off.x * cy + off.y * sy, -off.x * sy + off.y * cy)
+
+
+func _push_oriented_tier_box(
+	pos: PackedVector3Array,
+	nrm: PackedVector3Array,
+	col: PackedColorArray,
+	indices: PackedInt32Array,
+	col_faces: PackedVector3Array,
+	enable_collision: bool,
+	center_xz: Vector2,
+	yaw_rad: float,
+	hx: float,
+	hz: float,
+	y_top: float,
+	y_bot: float,
+	top_col: Color,
+	lip_col: Color,
+	foot_col: Color
+) -> void:
+	if y_top <= y_bot + 0.01 or hx <= 0.05 or hz <= 0.05:
+		return
+	var basis_y := Basis(Vector3.UP, yaw_rad)
+	var origin := Vector3(center_xz.x, 0.0, center_xz.y)
+	var p_nw_t: Vector3 = origin + basis_y * Vector3(-hx, y_top, -hz)
+	var p_ne_t: Vector3 = origin + basis_y * Vector3(hx, y_top, -hz)
+	var p_se_t: Vector3 = origin + basis_y * Vector3(hx, y_top, hz)
+	var p_sw_t: Vector3 = origin + basis_y * Vector3(-hx, y_top, hz)
+	var p_nw_b: Vector3 = origin + basis_y * Vector3(-hx, y_bot, -hz)
+	var p_ne_b: Vector3 = origin + basis_y * Vector3(hx, y_bot, -hz)
+	var p_se_b: Vector3 = origin + basis_y * Vector3(hx, y_bot, hz)
+	var p_sw_b: Vector3 = origin + basis_y * Vector3(-hx, y_bot, hz)
+	var n_l: Vector3 = basis_y * Vector3.LEFT
+	var n_r: Vector3 = basis_y * Vector3.RIGHT
+	var n_f: Vector3 = basis_y * Vector3.FORWARD
+	var n_b: Vector3 = basis_y * Vector3.BACK
+
+	# Verified CW outward winding matching _attach_conformal_diorama_apron
+	_push_stamp_quad(pos, nrm, col, indices, col_faces, enable_collision, p_nw_t, p_ne_t, p_se_t, p_sw_t, Vector3.UP, top_col, top_col, top_col, top_col)
+	_push_stamp_quad(pos, nrm, col, indices, col_faces, enable_collision, p_nw_t, p_sw_t, p_sw_b, p_nw_b, n_l, lip_col, lip_col, foot_col, foot_col)
+	_push_stamp_quad(pos, nrm, col, indices, col_faces, enable_collision, p_se_t, p_ne_t, p_ne_b, p_se_b, n_r, lip_col, lip_col, foot_col, foot_col)
+	_push_stamp_quad(pos, nrm, col, indices, col_faces, enable_collision, p_ne_t, p_nw_t, p_nw_b, p_ne_b, n_f, lip_col, lip_col, foot_col, foot_col)
+	_push_stamp_quad(pos, nrm, col, indices, col_faces, enable_collision, p_sw_t, p_se_t, p_se_b, p_sw_b, n_b, lip_col, lip_col, foot_col, foot_col)
+
+
+## Batch all per-prop conformal 3-tier micro-voxel retaining plinth aprons for a diorama
+## into a single MeshInstance3D (+ optional Jolt StaticBody3D collider) using `_shared_terrain_mat`.
+func _attach_prop_plinth_aprons_mesh(
+	parent: Node3D,
+	diorama_id: String,
+	palette_key: String,
+	biome_id: String,
+	plinth_pads: Array[Dictionary],
+	enable_collision: bool
+) -> void:
+	if plinth_pads.is_empty():
+		return
+	var pos := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	var col := PackedColorArray()
+	var indices := PackedInt32Array()
+	var col_faces := PackedVector3Array()
+
+	for pad: Dictionary in plinth_pads:
+		var c_xz: Vector2 = pad.get("center_xz", Vector2.ZERO) as Vector2
+		var pyaw: float = float(pad.get("local_yaw", 0.0))
+		var hx: float = float(pad.get("half_x", 1.0))
+		var hz: float = float(pad.get("half_z", 1.0))
+		var y_top: float = float(pad.get("top_local_y", 0.0))
+		var y_bot: float = float(pad.get("skirt_bottom_local_y", y_top - 0.85))
+		var drop_m: float = maxf(0.45, y_top - y_bot)
+		var step1_raw: float = clampf(drop_m * 0.34, 0.14, 0.36)
+		var step1_q: float = maxf(0.125, roundf(step1_raw * 8.0) * 0.125)
+		var tier1_y: float = y_top - minf(step1_q, drop_m * 0.42)
+		var step2_raw: float = clampf(drop_m * 0.68, step1_q + 0.14, maxf(step1_q + 0.14, drop_m - 0.25))
+		var step2_q: float = maxf(step1_q + 0.125, roundf(step2_raw * 8.0) * 0.125)
+		var tier2_y: float = y_top - minf(step2_q, drop_m * 0.78)
+
+		var top_c: Color = _biome_apron_colors(palette_key, biome_id, y_top, 0.16, false)
+		var mid_c: Color = _biome_apron_colors(palette_key, biome_id, tier1_y, 0.48, false)
+		var outer_c: Color = _biome_apron_colors(palette_key, biome_id, tier2_y, 0.82, false)
+		var riser_c: Color = _biome_apron_colors(palette_key, biome_id, tier1_y - 0.25, 0.65, true)
+		var lip0: Color = top_c.lerp(riser_c, 0.46)
+		var lip1: Color = mid_c.lerp(riser_c, 0.56)
+		var lip2: Color = outer_c.lerp(riser_c, 0.64)
+		var foot0: Color = riser_c.darkened(0.08)
+		var foot1: Color = riser_c.darkened(0.14)
+		var foot2: Color = riser_c.darkened(0.22)
+
+		_push_oriented_tier_box(pos, nrm, col, indices, col_faces, enable_collision, c_xz, pyaw, hx, hz, y_top, tier1_y, top_c, lip0, foot0)
+		_push_oriented_tier_box(pos, nrm, col, indices, col_faces, enable_collision, c_xz, pyaw, hx + 0.36, hz + 0.36, tier1_y, tier2_y, mid_c, lip1, foot1)
+		_push_oriented_tier_box(pos, nrm, col, indices, col_faces, enable_collision, c_xz, pyaw, hx + 0.78, hz + 0.78, tier2_y, y_bot, outer_c, lip2, foot2)
+
+	if indices.is_empty():
+		return
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_NORMAL] = nrm
+	arrays[Mesh.ARRAY_COLOR] = col
+	arrays[Mesh.ARRAY_INDEX] = indices
+
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, _shared_terrain_mat)
+
+	var mi := MeshInstance3D.new()
+	mi.name = "PropPlinthAprons_%s" % diorama_id
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.visibility_range_end = _budget_vis_end_m
+	mi.visibility_range_end_margin = 24.0
+	parent.add_child(mi)
+	_sculpted_mesh_count += 1
+
+	if enable_collision and not col_faces.is_empty():
+		var body := StaticBody3D.new()
+		body.name = "PropPlinthApronsCollider"
+		var cshape := CollisionShape3D.new()
+		var concave := ConcavePolygonShape3D.new()
+		concave.backface_collision = true
+		concave.set_faces(col_faces)
+		cshape.shape = concave
+		body.add_child(cshape)
+		parent.add_child(body)
+
+
 func _compute_grounded_local_y(
 	dio_xform: Transform3D,
 	apron_info: Dictionary,
 	local_xz: Vector2,
 	half_w: float,
-	embed_m: float
+	embed_m: float,
+	local_yaw: float = 0.0,
+	out_plinth_pads: Array[Dictionary] = [],
+	build_plinth: bool = false
 ) -> Dictionary:
 	var base_w: Vector3 = dio_xform * Vector3(local_xz.x, 0.0, local_xz.y)
 	var center_g: Dictionary = _sample_live_ground_at(base_w.x, base_w.z, dio_xform.origin.y)
@@ -4186,29 +4359,105 @@ func _compute_grounded_local_y(
 	if bool(ap.get("inside", false)):
 		surf_y = maxf(surf_y, dio_xform.origin.y + float(ap["local_y"]))
 
-	# Check 4 footprint corners so props on gentle slopes never expose a floating edge.
-	var min_corner_y: float = surf_y
+	# Check 4 yaw-rotated footprint corners against real live terrain + diorama center apron.
 	var probe_r: float = clampf(half_w * 0.45, 0.4, 2.4)
-	for off: Vector2 in [
-		Vector2(probe_r, probe_r),
-		Vector2(-probe_r, probe_r),
-		Vector2(probe_r, -probe_r),
-		Vector2(-probe_r, -probe_r),
-	]:
-		var cw: Vector3 = dio_xform * Vector3(local_xz.x + off.x, 0.0, local_xz.y + off.y)
+	var corner_offs: Array[Vector2] = [
+		_rotate_local_xz(Vector2(probe_r, probe_r), local_yaw),
+		_rotate_local_xz(Vector2(-probe_r, probe_r), local_yaw),
+		_rotate_local_xz(Vector2(probe_r, -probe_r), local_yaw),
+		_rotate_local_xz(Vector2(-probe_r, -probe_r), local_yaw),
+	]
+	var min_corner_y: float = surf_y
+	var min_raw_terrain_y: float = float(center_g.get("y_m", dio_xform.origin.y))
+	var corner_support_ys: PackedFloat32Array = PackedFloat32Array()
+	corner_support_ys.resize(corner_offs.size())
+
+	for ci: int in range(corner_offs.size()):
+		var off: Vector2 = corner_offs[ci]
+		var clx: float = local_xz.x + off.x
+		var clz: float = local_xz.y + off.y
+		var cw: Vector3 = dio_xform * Vector3(clx, 0.0, clz)
 		var cg: Dictionary = _sample_live_ground_at(cw.x, cw.z, surf_y)
-		var cy: float = float(cg.get("y_m", surf_y))
-		var cap: Dictionary = _sample_apron_local_y(apron_info, local_xz.x + off.x, local_xz.y + off.y)
+		var raw_cy: float = float(cg.get("y_m", surf_y))
+		min_raw_terrain_y = minf(min_raw_terrain_y, raw_cy)
+		var cy: float = raw_cy
+		var cap: Dictionary = _sample_apron_local_y(apron_info, clx, clz)
 		if bool(cap.get("inside", false)):
 			cy = maxf(cy, dio_xform.origin.y + float(cap["local_y"]))
+		corner_support_ys[ci] = cy
 		min_corner_y = minf(min_corner_y, cy)
 
-	# Embed cleanly so ALL 4 footprint corners penetrate live terrain with zero air gap
-	# while staying strictly within the <= 0.15m grounding tolerance against live surface.
+	# Embed cleanly into live surface while staying strictly within <= 0.15m center grounding delta.
 	var target_embed: float = clampf(embed_m, 0.04, 0.11)
 	var placed_world_y: float = clampf(min_corner_y - 0.03, surf_y - 0.14, surf_y - target_embed)
 	var grounding_delta_m: float = absf(placed_world_y - surf_y)
-	var corner_gap_m: float = maxf(0.0, placed_world_y - min_corner_y)
+	var raw_corner_gap_m: float = maxf(0.0, placed_world_y - min_corner_y)
+	var corner_gap_m: float = raw_corner_gap_m
+	var plinth_built: bool = false
+
+	# Build a real biome-matched 3-tier stepped conformal plinth apron beneath any prop whose
+	# downhill corners (or wide visual footprint edges) would overhang empty air on sloped terrain.
+	if build_plinth:
+		var outer_edge_drop: float = 0.0
+		var deck_half: float = clampf(maxf(probe_r, half_w * 0.88) + 0.30, 0.85, 4.2)
+		if raw_corner_gap_m <= 0.04 and half_w >= 1.2:
+			var edge_r: float = clampf(half_w * 0.82, probe_r, 3.6)
+			for e_off: Vector2 in [
+				Vector2(edge_r, edge_r),
+				Vector2(-edge_r, edge_r),
+				Vector2(edge_r, -edge_r),
+				Vector2(-edge_r, -edge_r),
+			]:
+				var erot: Vector2 = _rotate_local_xz(e_off, local_yaw)
+				var ew: Vector3 = dio_xform * Vector3(local_xz.x + erot.x, 0.0, local_xz.y + erot.y)
+				var ey: float = _sample_live_ground_y_fast(ew.x, ew.z, surf_y)
+				min_raw_terrain_y = minf(min_raw_terrain_y, ey)
+				var eap: Dictionary = _sample_apron_local_y(apron_info, local_xz.x + erot.x, local_xz.y + erot.y)
+				if bool(eap.get("inside", false)):
+					ey = maxf(ey, dio_xform.origin.y + float(eap["local_y"]))
+				outer_edge_drop = maxf(outer_edge_drop, placed_world_y - ey)
+
+		if raw_corner_gap_m > 0.04 or outer_edge_drop > 0.12:
+			var skirt_r: float = deck_half + 0.78
+			var min_skirt_y: float = min_raw_terrain_y
+			for s_off: Vector2 in [
+				Vector2(skirt_r, skirt_r),
+				Vector2(-skirt_r, skirt_r),
+				Vector2(skirt_r, -skirt_r),
+				Vector2(-skirt_r, -skirt_r),
+			]:
+				var srot: Vector2 = _rotate_local_xz(s_off, local_yaw)
+				var sw: Vector3 = dio_xform * Vector3(local_xz.x + srot.x, 0.0, local_xz.y + srot.y)
+				min_skirt_y = minf(min_skirt_y, _sample_live_ground_y_fast(sw.x, sw.z, min_raw_terrain_y))
+
+			# Deck sits flush 1cm beneath the prop base (still <= surf_y - 0.03m, never raising surf_y).
+			var deck_world_y: float = placed_world_y + 0.01
+			var skirt_bottom_world_y: float = min_skirt_y - 0.45
+			var pad_rec: Dictionary = {
+				"center_xz": local_xz,
+				"local_yaw": local_yaw,
+				"half_x": deck_half,
+				"half_z": deck_half,
+				"top_local_y": deck_world_y - dio_xform.origin.y,
+				"skirt_bottom_local_y": skirt_bottom_world_y - dio_xform.origin.y,
+				"top_world_y": deck_world_y,
+				"skirt_bottom_world_y": skirt_bottom_world_y,
+			}
+			out_plinth_pads.append(pad_rec)
+			plinth_built = true
+
+			# Re-evaluate physical corner support height using the real oriented plinth deck bounds.
+			var min_supported_y: float = surf_y
+			for ci2: int in range(corner_offs.size()):
+				var off2: Vector2 = corner_offs[ci2]
+				var sup_y: float = corner_support_ys[ci2]
+				var p_ap: Dictionary = _sample_plinth_pad_local_y(pad_rec, local_xz.x + off2.x, local_xz.y + off2.y)
+				if bool(p_ap.get("inside", false)):
+					sup_y = maxf(sup_y, dio_xform.origin.y + float(p_ap["local_y"]))
+				min_supported_y = minf(min_supported_y, sup_y)
+			min_corner_y = min_supported_y
+			corner_gap_m = maxf(0.0, placed_world_y - min_supported_y)
+
 	return {
 		"local_y": placed_world_y - dio_xform.origin.y,
 		"world_y": placed_world_y,
@@ -4216,6 +4465,171 @@ func _compute_grounded_local_y(
 		"min_corner_y": min_corner_y,
 		"grounding_delta_m": grounding_delta_m,
 		"corner_gap_m": corner_gap_m,
+		"raw_corner_gap_m": raw_corner_gap_m,
+		"plinth_built": plinth_built,
+	}
+
+
+func _probe_boot_diorama_site(
+	did: String,
+	archetype: String,
+	target_xz: Vector2,
+	hint_y: float,
+	outer_r: float,
+	pad_r: float
+) -> Dictionary:
+	var is_coastal: bool = (archetype == "coastal_sea_arch_cove")
+	var is_crag: bool = (archetype == "bandit_watch_crag")
+	var max_relief_pass1: float = 7.5 if is_crag else (5.5 if is_coastal else 5.2)
+
+	var found: bool = false
+	var best_xz: Vector2 = target_xz
+	var best_g: Dictionary = {}
+	var best_rel: Dictionary = {}
+	var best_score: float = -1.0e9
+	var seed_ang: float = float(posmod(did.hash(), 360)) * PI / 180.0
+
+	# Pass 1: Expanded deterministic spiral (15 rings x 12 angles out to 630m).
+	# Pure-2D exclusion check runs before live V5 terrain queries so boot stays snappy.
+	var live_probes: int = 0
+	for ring_i: int in range(1, 16):
+		var rad_probe: float = float(ring_i) * 42.0
+		for ang_i: int in range(12):
+			var ang: float = seed_ang + float(ang_i) * (TAU / 12.0) + float(ring_i) * 0.37
+			var cand := target_xz + Vector2(cos(ang), sin(ang)) * rad_probe
+			var ex_c: Dictionary = _point_exclusion_status(cand, outer_r, false, did)
+			if not bool(ex_c.get("clear", false)):
+				continue
+			if live_probes >= 96:
+				break
+			live_probes += 1
+			var gc: Dictionary = _sample_live_ground_at(cand.x, cand.y, hint_y)
+			if not bool(gc.get("ok", false)) or bool(gc.get("is_underwater", true)):
+				continue
+			var gy: float = float(gc["y_m"])
+			var rc: Dictionary = _sample_local_relief(cand.x, cand.y, pad_r, gy)
+			var rel_m: float = float(rc["relief_m"])
+			if int(rc["underwater_hits"]) > 0 or rel_m > max_relief_pass1:
+				continue
+			var sc: float = 100.0 - rel_m * 14.0 - rad_probe * 0.06
+			if is_coastal:
+				if gy >= 0.5 and gy <= 14.0:
+					sc += 60.0 - absf(gy - 4.5) * 2.5
+					if str(gc.get("biome_id", "")) == "coastal_bay":
+						sc += 18.0
+				elif gy > 24.0:
+					sc -= 35.0
+			if sc > best_score:
+				best_score = sc
+				best_xz = cand
+				best_g = gc
+				best_rel = rc
+				found = true
+		if live_probes >= 96:
+			break
+		if found:
+			var b_gy: float = float(best_g.get("y_m", 99.0))
+			var b_rel: float = float(best_rel.get("relief_m", 99.0))
+			if is_coastal:
+				if b_gy >= 0.5 and b_gy <= 14.0 and b_rel <= 2.8:
+					break
+			elif b_rel <= 2.6 and rad_probe <= 252.0:
+				break
+
+	# Pass 2: Coastal shoreline elevation-band flank sweep outside Pilot Port's 720m urban mask
+	# so coastal_sea_arch_cove resolves cleanly to dry 0.5m..14.0m scenic beach coves.
+	var need_coastal_sweep: bool = is_coastal and (
+		not found
+		or float(best_g.get("y_m", 99.0)) < 0.5
+		or float(best_g.get("y_m", 99.0)) > 14.0
+		or float(best_rel.get("relief_m", 99.0)) > 5.0
+	)
+	if need_coastal_sweep:
+		var side_first: float = 1.0 if target_xz.x >= 0.0 else -1.0
+		var coastal_probes: int = 0
+		var coastal_done: bool = false
+		var xs: Array[float] = [840.0, 980.0, 1120.0, 1260.0, 1400.0, 1560.0, 1720.0, 1880.0, 2040.0]
+		var zs: Array[float] = [-280.0, -160.0, -40.0, 80.0, 200.0, 320.0, 440.0, 560.0]
+		for side: float in [side_first, -side_first]:
+			for ax: float in xs:
+				for cz: float in zs:
+					var cand_c := Vector2(side * ax, cz)
+					var ex_cc: Dictionary = _point_exclusion_status(cand_c, outer_r, false, did)
+					if not bool(ex_cc.get("clear", false)):
+						continue
+					if coastal_probes >= 96:
+						coastal_done = true
+						break
+					coastal_probes += 1
+					var gc2: Dictionary = _sample_live_ground_at(cand_c.x, cand_c.y, 6.0)
+					if not bool(gc2.get("ok", false)) or bool(gc2.get("is_underwater", true)):
+						continue
+					var gy2: float = float(gc2["y_m"])
+					if gy2 < 0.5 or gy2 > 22.0:
+						continue
+					var rc2: Dictionary = _sample_local_relief(cand_c.x, cand_c.y, pad_r, gy2)
+					var rel2: float = float(rc2["relief_m"])
+					if int(rc2["underwater_hits"]) > 0 or rel2 > 7.0:
+						continue
+					var dist_c: float = cand_c.distance_to(target_xz)
+					var sc2: float = 110.0 - rel2 * 15.0 - dist_c * 0.015
+					if gy2 <= 14.0:
+						sc2 += 62.0 - absf(gy2 - 4.5) * 2.5
+					if str(gc2.get("biome_id", "")) == "coastal_bay":
+						sc2 += 20.0
+					if sc2 > best_score:
+						best_score = sc2
+						best_xz = cand_c
+						best_g = gc2
+						best_rel = rc2
+						found = true
+					if gy2 <= 14.0 and rel2 <= 2.6:
+						coastal_done = true
+						break
+				if coastal_done:
+					break
+			if coastal_done:
+				break
+
+	# Pass 3: Wide wilderness fallback spiral (680m..1220m, strictly honoring all exclusions & water checks).
+	if not found:
+		var max_relief_pass3: float = 11.0 if is_crag else 8.5
+		var wide_probes: int = 0
+		var wide_radii: Array[float] = [680.0, 800.0, 920.0, 1060.0, 1220.0]
+		for wr_i: int in range(wide_radii.size()):
+			var w_rad: float = wide_radii[wr_i]
+			for ang_i2: int in range(16):
+				var ang2: float = seed_ang + float(ang_i2) * (TAU / 16.0) + float(wr_i) * 0.29
+				var cand_w := target_xz + Vector2(cos(ang2), sin(ang2)) * w_rad
+				var ex_w: Dictionary = _point_exclusion_status(cand_w, outer_r, false, did)
+				if not bool(ex_w.get("clear", false)):
+					continue
+				if wide_probes >= 64:
+					break
+				wide_probes += 1
+				var gcw: Dictionary = _sample_live_ground_at(cand_w.x, cand_w.y, hint_y)
+				if not bool(gcw.get("ok", false)) or bool(gcw.get("is_underwater", true)):
+					continue
+				var gyw: float = float(gcw["y_m"])
+				var rcw: Dictionary = _sample_local_relief(cand_w.x, cand_w.y, pad_r, gyw)
+				var relw: float = float(rcw["relief_m"])
+				if int(rcw["underwater_hits"]) > 0 or relw > max_relief_pass3:
+					continue
+				var scw: float = 80.0 - relw * 10.0 - w_rad * 0.03
+				if scw > best_score:
+					best_score = scw
+					best_xz = cand_w
+					best_g = gcw
+					best_rel = rcw
+					found = true
+			if wide_probes >= 64 or (found and float(best_rel.get("relief_m", 99.0)) <= 4.5):
+				break
+
+	return {
+		"valid": found,
+		"xz": best_xz,
+		"ground": best_g,
+		"relief": best_rel,
 	}
 
 
@@ -4241,40 +4655,17 @@ func _apply_live_grounding_to_boot_dioramas() -> void:
 		var g_here: Dictionary = _sample_live_ground_at(target_xz.x, target_xz.y, cur_pos.y)
 		var rel_here: Dictionary = _sample_local_relief(target_xz.x, target_xz.y, pad_r, float(g_here["y_m"]))
 		var ex_here: Dictionary = _point_exclusion_status(target_xz, outer_r, false, did)
-		var valid_here: bool = bool(ex_here.get("clear", false)) and not bool(g_here.get("is_underwater", true)) and float(rel_here["relief_m"]) <= 4.6 and int(rel_here["underwater_hits"]) == 0
+		var valid_here: bool = bool(g_here.get("ok", false)) and bool(ex_here.get("clear", false)) and not bool(g_here.get("is_underwater", true)) and float(rel_here["relief_m"]) <= 4.6 and int(rel_here["underwater_hits"]) == 0
 
 		# If legacy v0.2 coordinates landed underwater, on a cliff, or inside an atlas road/town/lair,
 		# deterministically relocate onto the nearest clean, dry, gently sloped scenic ground.
 		if not valid_here:
-			var best_xz: Vector2 = target_xz
-			var best_g: Dictionary = g_here
-			var best_score: float = -1.0e9
-			var seed_ang: float = float(posmod(did.hash(), 360)) * PI / 180.0
-			for ring_i: int in range(1, 7):
-				var rad_probe: float = float(ring_i) * 42.0
-				for ang_i: int in range(8):
-					var ang: float = seed_ang + float(ang_i) * (TAU / 8.0) + float(ring_i) * 0.37
-					var cand := target_xz + Vector2(cos(ang), sin(ang)) * rad_probe
-					var ex_c: Dictionary = _point_exclusion_status(cand, outer_r, false, did)
-					if not bool(ex_c.get("clear", false)):
-						continue
-					var gc: Dictionary = _sample_live_ground_at(cand.x, cand.y, cur_pos.y)
-					if bool(gc.get("is_underwater", true)):
-						continue
-					var rc: Dictionary = _sample_local_relief(cand.x, cand.y, pad_r, float(gc["y_m"]))
-					if int(rc["underwater_hits"]) > 0 or float(rc["relief_m"]) > 5.0:
-						continue
-					var sc: float = 100.0 - float(rc["relief_m"]) * 12.0 - rad_probe * 0.12
-					if sc > best_score:
-						best_score = sc
-						best_xz = cand
-						best_g = gc
-						rel_here = rc
-						valid_here = true
-				if valid_here and best_score > 45.0:
-					break
-			target_xz = best_xz
-			g_here = best_g
+			var probe_res: Dictionary = _probe_boot_diorama_site(did, archetype, target_xz, cur_pos.y, outer_r, pad_r)
+			if bool(probe_res.get("valid", false)):
+				target_xz = probe_res["xz"] as Vector2
+				g_here = probe_res["ground"] as Dictionary
+				rel_here = probe_res["relief"] as Dictionary
+				valid_here = true
 
 		var live_y: float = float(g_here.get("y_m", cur_pos.y))
 		var live_pad_y: float = lerpf(live_y, float(rel_here.get("min_y", live_y)), 0.35) + 0.04
@@ -4289,9 +4680,14 @@ func _apply_live_grounding_to_boot_dioramas() -> void:
 		d["live_grounded"] = valid_here
 		d["grounding_fallback"] = not valid_here
 
-		# Remove old flat-plane TerrainStampMesh / TerrainStampCollider and replace with conformal apron.
+		# Remove old flat-plane TerrainStampMesh / TerrainStampCollider / PropPlinthAprons and rebuild conformal geometry.
 		for child: Node in dio_node.get_children():
-			if child.name.begins_with("TerrainStampMesh_") or child.name == "TerrainStampCollider":
+			if (
+				child.name.begins_with("TerrainStampMesh_")
+				or child.name == "TerrainStampCollider"
+				or child.name.begins_with("PropPlinthAprons_")
+				or child.name == "PropPlinthApronsCollider"
+			):
 				dio_node.remove_child(child)
 				child.free()
 
@@ -4308,24 +4704,45 @@ func _apply_live_grounding_to_boot_dioramas() -> void:
 			_live_enable_collision
 		)
 
-		# Re-ground every child prop anchor and interactable fixture to the exact live surface.
+		# Re-ground every child prop anchor and interactable fixture to the exact live surface,
+		# emitting batched conformal stepped plinth aprons wherever sloped corners would overhang.
+		var plinth_pads: Array[Dictionary] = []
 		var max_delta_m: float = 0.0
 		var max_corner_gap_m: float = 0.0
+		var max_raw_corner_gap_m: float = 0.0
 		for child: Node in dio_node.get_children():
 			if not (child is Node3D):
 				continue
 			var cn: Node3D = child as Node3D
 			if cn.has_meta("diorama_prop_anchor") or cn.name.begins_with("Interact_"):
 				var lp: Vector3 = cn.position
-				var gres: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, Vector2(lp.x, lp.z), 1.6, 0.06)
+				var prop_half_w: float = 2.4 if cn.has_meta("diorama_prop_anchor") else 0.7
+				var gres: Dictionary = _compute_grounded_local_y(
+					dio_node.transform,
+					apron_info,
+					Vector2(lp.x, lp.z),
+					prop_half_w,
+					0.06,
+					cn.rotation.y,
+					plinth_pads,
+					true
+				)
 				cn.position = Vector3(lp.x, float(gres["local_y"]), lp.z)
+				cn.set_meta("grounding_delta_m", float(gres["grounding_delta_m"]))
+				cn.set_meta("corner_gap_m", float(gres["corner_gap_m"]))
+				cn.set_meta("raw_corner_gap_m", float(gres["raw_corner_gap_m"]))
 				max_delta_m = maxf(max_delta_m, float(gres["grounding_delta_m"]))
 				max_corner_gap_m = maxf(max_corner_gap_m, float(gres["corner_gap_m"]))
+				max_raw_corner_gap_m = maxf(max_raw_corner_gap_m, float(gres["raw_corner_gap_m"]))
 			elif cn.name == "ArchetypeSculptedFeatures":
 				# Hide legacy coarse procedural prism fallbacks when live terrain & sculpted catalog GLBs are active.
 				cn.visible = false
+		_attach_prop_plinth_aprons_mesh(dio_node, did, "", live_biome, plinth_pads, _live_enable_collision)
 		d["max_grounding_delta_m"] = max_delta_m
 		d["max_corner_gap_m"] = max_corner_gap_m
+		d["max_raw_corner_gap_m"] = max_raw_corner_gap_m
+		d["plinth_pads"] = plinth_pads
+		d["has_prop_plinths"] = not plinth_pads.is_empty()
 
 		# Sync interactables & ecology zone world positions after live grounding.
 		for rec: Dictionary in _interactables:
@@ -4539,21 +4956,26 @@ func _try_spawn_regional_diorama_in_sector(sec: Vector2i) -> Dictionary:
 		var relief_m: float = float(rel["relief_m"])
 		if relief_m > 3.2:
 			continue
+		var rel_outer: Dictionary = _sample_local_relief(pt.x, pt.y, outer_r * 0.85, gy)
+		var outer_relief_m: float = float(rel_outer["relief_m"])
+		if outer_relief_m > 6.5:
+			continue
 
-		var score: float = 100.0 - relief_m * 24.0
+		var score: float = 100.0 - relief_m * 32.0 - outer_relief_m * 16.0
 		if bool(tmpl.get("roadside_affinity", false)) and near_road:
 			score += 28.0
 
 		var sea_dir := Vector2.ZERO
 		if bio == "coastal_bay":
-			# Strongly prefer true low-elevation sandy beach / tidal dunes right beside ocean water!
+			# Strongly prefer true low-elevation sandy beach / tidal dunes right beside ocean water
+			# while still rewarding flatter outer footprints over steep dune drop-offs.
 			if gy >= 1.2 and gy <= 11.5:
-				score += 55.0 - absf(gy - 4.8) * 3.5
+				score += 50.0 - absf(gy - 4.8) * 3.0
 				for sd: Vector2 in [Vector2(0.0, 1.0), Vector2(0.7, 0.7), Vector2(-0.7, 0.7), Vector2(1.0, 0.0), Vector2(-1.0, 0.0), Vector2(0.0, -1.0)]:
 					var wy75: float = _sample_live_ground_y_fast(pt.x + sd.x * 75.0, pt.y + sd.y * 75.0, 4.0)
 					var wy135: float = _sample_live_ground_y_fast(pt.x + sd.x * 135.0, pt.y + sd.y * 135.0, 4.0)
 					if wy75 <= 0.6 or wy135 <= 0.2:
-						score += 48.0
+						score += 42.0
 						sea_dir = sd
 						break
 			elif gy > 18.0:
@@ -4638,10 +5060,12 @@ func _hydrate_regional_diorama(
 	)
 
 	var hydrated_props: Array[Dictionary] = []
+	var plinth_pads: Array[Dictionary] = []
 	var max_grounding_delta_m: float = 0.0
 	var max_corner_gap_m: float = 0.0
+	var max_raw_corner_gap_m: float = 0.0
 
-	# 2. Hero sculpted micro-diorama GLB seated flush on the leveled pad
+	# 2. Hero sculpted micro-diorama GLB seated flush on the leveled pad (or conformal plinth on slopes)
 	var hero_spec: Dictionary = tmpl.get("hero", {}) as Dictionary
 	var hero_asset: String = _resolve_preferred_diorama_asset(
 		str(hero_spec.get("asset_id", "")),
@@ -4649,8 +5073,9 @@ func _hydrate_regional_diorama(
 	)
 	var hero_scale: float = float(hero_spec.get("scale", 1.0))
 	var hero_embed: float = float(hero_spec.get("embed_m", 0.05))
+	var hero_half_w: float = clampf(2.6 * hero_scale, 1.8, 3.6)
 	if not hero_asset.is_empty():
-		var hero_g: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, Vector2.ZERO, 2.6, hero_embed)
+		var hero_g: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, Vector2.ZERO, hero_half_w, hero_embed, 0.0, plinth_pads, true)
 		var hero_xf := Transform3D(Basis.IDENTITY, Vector3(0.0, float(hero_g["local_y"]), 0.0))
 		var hres: Dictionary = _live_hydrator.call("hydrate_asset", hero_asset, dio_node, hero_xf, {
 			"node_name": "Hero_%s" % hero_asset,
@@ -4662,12 +5087,14 @@ func _hydrate_regional_diorama(
 		_diorama_glb_prop_count += 1
 		max_grounding_delta_m = maxf(max_grounding_delta_m, float(hero_g["grounding_delta_m"]))
 		max_corner_gap_m = maxf(max_corner_gap_m, float(hero_g["corner_gap_m"]))
+		max_raw_corner_gap_m = maxf(max_raw_corner_gap_m, float(hero_g["raw_corner_gap_m"]))
 		var hnode: Node3D = hres.get("node", null) as Node3D
 		if hnode != null and is_instance_valid(hnode):
 			hnode.set_meta("diorama_id", did)
 			hnode.set_meta("diorama_role", "hero")
 			hnode.set_meta("grounding_delta_m", float(hero_g["grounding_delta_m"]))
 			hnode.set_meta("corner_gap_m", float(hero_g["corner_gap_m"]))
+			hnode.set_meta("raw_corner_gap_m", float(hero_g["raw_corner_gap_m"]))
 			_apply_diorama_node_visibility(hnode, true)
 		hydrated_props.append({
 			"anchor_id": "hero",
@@ -4676,6 +5103,8 @@ func _hydrate_regional_diorama(
 			"hydrated_from": h_src,
 			"grounding_delta_m": float(hero_g["grounding_delta_m"]),
 			"corner_gap_m": float(hero_g["corner_gap_m"]),
+			"raw_corner_gap_m": float(hero_g["raw_corner_gap_m"]),
+			"plinth_built": bool(hero_g["plinth_built"]),
 			"ok": bool(hres.get("ok", false)),
 		})
 
@@ -4699,7 +5128,7 @@ func _hydrate_regional_diorama(
 		var cg_probe: Dictionary = _sample_live_ground_at(cw_probe.x, cw_probe.z, world_pos.y)
 		if bool(cg_probe.get("is_underwater", false)):
 			continue
-		var comp_g: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, off, chalf_w, cembed)
+		var comp_g: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, off, chalf_w, cembed, cyaw, plinth_pads, true)
 		var comp_xf := Transform3D(Basis(Vector3.UP, cyaw), Vector3(off.x, float(comp_g["local_y"]), off.y))
 		var cres: Dictionary = _live_hydrator.call("hydrate_asset", comp_asset, dio_node, comp_xf, {
 			"node_name": "%s_%s" % [cid, comp_asset],
@@ -4711,12 +5140,14 @@ func _hydrate_regional_diorama(
 		_diorama_glb_prop_count += 1
 		max_grounding_delta_m = maxf(max_grounding_delta_m, float(comp_g["grounding_delta_m"]))
 		max_corner_gap_m = maxf(max_corner_gap_m, float(comp_g["corner_gap_m"]))
+		max_raw_corner_gap_m = maxf(max_raw_corner_gap_m, float(comp_g["raw_corner_gap_m"]))
 		var cnode: Node3D = cres.get("node", null) as Node3D
 		if cnode != null and is_instance_valid(cnode):
 			cnode.set_meta("diorama_id", did)
 			cnode.set_meta("diorama_role", "companion")
 			cnode.set_meta("grounding_delta_m", float(comp_g["grounding_delta_m"]))
 			cnode.set_meta("corner_gap_m", float(comp_g["corner_gap_m"]))
+			cnode.set_meta("raw_corner_gap_m", float(comp_g["raw_corner_gap_m"]))
 			_apply_diorama_node_visibility(cnode, true)
 		hydrated_props.append({
 			"anchor_id": cid,
@@ -4725,6 +5156,8 @@ func _hydrate_regional_diorama(
 			"hydrated_from": c_src,
 			"grounding_delta_m": float(comp_g["grounding_delta_m"]),
 			"corner_gap_m": float(comp_g["corner_gap_m"]),
+			"raw_corner_gap_m": float(comp_g["raw_corner_gap_m"]),
+			"plinth_built": bool(comp_g["plinth_built"]),
 			"ok": bool(cres.get("ok", false)),
 		})
 
@@ -4732,9 +5165,10 @@ func _hydrate_regional_diorama(
 	var ia_spec: Dictionary = tmpl.get("interactable", {}) as Dictionary
 	if not ia_spec.is_empty():
 		var ioff: Vector2 = ia_spec.get("offset", Vector2(0.0, 3.2)) as Vector2
-		var ig: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, ioff, 0.7, 0.04)
+		var ig: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, ioff, 0.7, 0.04, 0.0, plinth_pads, true)
 		max_grounding_delta_m = maxf(max_grounding_delta_m, float(ig["grounding_delta_m"]))
 		max_corner_gap_m = maxf(max_corner_gap_m, float(ig["corner_gap_m"]))
+		max_raw_corner_gap_m = maxf(max_raw_corner_gap_m, float(ig["raw_corner_gap_m"]))
 		_attach_interactable_fixture(dio_node, did, archetype, {
 			"anchor_id": str(ia_spec.get("anchor_id", "shrine")),
 			"kind": str(ia_spec.get("kind", "shrine")),
@@ -4744,6 +5178,9 @@ func _hydrate_regional_diorama(
 			"radius_m": 2.8,
 			"default_state": "lit" if str(ia_spec.get("kind", "")) == "campfire" else "pristine",
 		}, _live_enable_collision)
+
+	# 5. Batch all sloped-prop conformal stepped plinth aprons into one MeshInstance3D + Jolt collider.
+	_attach_prop_plinth_aprons_mesh(dio_node, did, palette_key, biome_id, plinth_pads, _live_enable_collision)
 
 	_ecology_spawn_zones.append({
 		"diorama_id": did,
@@ -4772,6 +5209,9 @@ func _hydrate_regional_diorama(
 		"local_relief_m": float(relief_info.get("relief_m", 0.0)),
 		"max_grounding_delta_m": max_grounding_delta_m,
 		"max_corner_gap_m": max_corner_gap_m,
+		"max_raw_corner_gap_m": max_raw_corner_gap_m,
+		"plinth_pads": plinth_pads,
+		"has_prop_plinths": not plinth_pads.is_empty(),
 		"hydrated_props": hydrated_props,
 		"terrain_stamp": {
 			"inner_radius_m": pad_r,
@@ -4835,6 +5275,8 @@ func audit_live_diorama_grounding_and_clearances() -> Dictionary:
 	var all_d: Array[Dictionary] = get_dioramas()
 	var max_delta_m: float = 0.0
 	var max_corner_gap_m: float = 0.0
+	var max_raw_corner_gap_m: float = 0.0
+	var total_plinth_pads: int = 0
 	var corner_gap_violations: Array[String] = []
 	var fallback_grounding_dioramas: Array[String] = []
 	var overlap_violations: Array[String] = []
@@ -4856,6 +5298,17 @@ func audit_live_diorama_grounding_and_clearances() -> Dictionary:
 		max_delta_m = maxf(max_delta_m, d_delta)
 		var d_gap: float = float(d.get("max_corner_gap_m", 0.0))
 		max_corner_gap_m = maxf(max_corner_gap_m, d_gap)
+		var d_raw_gap: float = float(d.get("max_raw_corner_gap_m", d_gap))
+		max_raw_corner_gap_m = maxf(max_raw_corner_gap_m, d_raw_gap)
+		var pads: Array = d.get("plinth_pads", []) as Array
+		total_plinth_pads += pads.size()
+		if bool(d.get("has_prop_plinths", false)) or not pads.is_empty():
+			var dnode: Node3D = _diorama_nodes.get(did, null) as Node3D
+			if dnode == null and _dioramas_root != null and is_instance_valid(_dioramas_root):
+				dnode = _dioramas_root.get_node_or_null("Diorama_%s" % did) as Node3D
+			var plinth_mi: MeshInstance3D = dnode.get_node_or_null("PropPlinthAprons_%s" % did) as MeshInstance3D if (dnode != null and is_instance_valid(dnode)) else null
+			if plinth_mi == null or not plinth_mi.visible or plinth_mi.mesh == null or plinth_mi.mesh.get_surface_count() == 0:
+				corner_gap_violations.append("%s:missing_plinth_mesh" % did)
 		if d_gap > 0.25 and not bool(d.get("allow_cliff_overhang", false)):
 			corner_gap_violations.append("%s:gap=%.3f" % [did, d_gap])
 		if bool(d.get("grounding_fallback", false)):
@@ -4882,6 +5335,8 @@ func audit_live_diorama_grounding_and_clearances() -> Dictionary:
 		"boot_dioramas": _dioramas.size(),
 		"max_grounding_delta_m": max_delta_m,
 		"max_corner_gap_m": max_corner_gap_m,
+		"max_raw_corner_gap_m": max_raw_corner_gap_m,
+		"total_plinth_pads": total_plinth_pads,
 		"corner_gap_violations": corner_gap_violations,
 		"fallback_grounding_dioramas": fallback_grounding_dioramas,
 		"overlap_violations": overlap_violations,

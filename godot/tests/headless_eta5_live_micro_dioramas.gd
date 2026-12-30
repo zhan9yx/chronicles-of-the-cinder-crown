@@ -206,39 +206,149 @@ func _set_world_daylight(world: Node3D, focus_pos: Vector3, hour_f: float) -> vo
 		world.call("_sync_v5_aerial_atmosphere", true)
 
 
-func _collect_nearby_foliage_obstacles(world: Node3D, center: Vector3, max_radius_m: float) -> Array[Vector4]:
-	var out: Array[Vector4] = []
-	var hab: Node = world.find_child("SeedHabitatRenderer", true, false)
-	if hab == null or not is_instance_valid(hab):
-		return out
+const CANOPY_CLEARANCE_MARGIN_M: float = 2.5
+
+
+static func _is_canopy_tree_token(raw_name: String) -> bool:
+	var low: String = raw_name.to_lower()
+	for tok: String in ["oak", "pine", "birch", "willow", "palm", "maple", "spruce", "fir", "elm", "beech", "poplar", "larch", "apple", "cherry", "mangrove", "ginkgo", "locust"]:
+		if low.contains(tok):
+			return true
+	return false
+
+
+static func _point_distance_to_aabb(p: Vector3, box: AABB) -> float:
+	var lo: Vector3 = box.position
+	var hi: Vector3 = box.end
+	if box.has_point(p):
+		var dx: float = minf(p.x - lo.x, hi.x - p.x)
+		var dy: float = minf(p.y - lo.y, hi.y - p.y)
+		var dz: float = minf(p.z - lo.z, hi.z - p.z)
+		return -minf(dx, minf(dy, dz))
+	var q := Vector3(
+		clampf(p.x, lo.x, hi.x),
+		clampf(p.y, lo.y, hi.y),
+		clampf(p.z, lo.z, hi.z)
+	)
+	return p.distance_to(q)
+
+
+static func _segment_intersects_aabb_range(a: Vector3, b: Vector3, box: AABB, t_min_lim: float, t_max_lim: float) -> bool:
+	var d: Vector3 = b - a
+	var t_lo: float = t_min_lim
+	var t_hi: float = t_max_lim
+	for axis: int in range(3):
+		var orig: float = a[axis]
+		var dir: float = d[axis]
+		var b_lo: float = box.position[axis]
+		var b_hi: float = box.end[axis]
+		if absf(dir) < 1.0e-6:
+			if orig < b_lo or orig > b_hi:
+				return false
+		else:
+			var inv_d: float = 1.0 / dir
+			var t1: float = (b_lo - orig) * inv_d
+			var t2: float = (b_hi - orig) * inv_d
+			if t1 > t2:
+				var tmp: float = t1
+				t1 = t2
+				t2 = tmp
+			t_lo = maxf(t_lo, t1)
+			t_hi = minf(t_hi, t2)
+			if t_lo > t_hi:
+				return false
+	return t_hi >= t_min_lim and t_lo <= t_max_lim
+
+
+static func _min_canopy_clearance(eye: Vector3, aabbs: Array[AABB]) -> float:
+	var best: float = 999.0
+	for box: AABB in aabbs:
+		best = minf(best, _point_distance_to_aabb(eye, box))
+	return best
+
+
+static func _aabb_within_xz_radius(box: AABB, center: Vector3, r2: float) -> bool:
+	var cx: float = clampf(center.x, box.position.x, box.end.x)
+	var cz: float = clampf(center.z, box.position.z, box.end.z)
+	var dx: float = cx - center.x
+	var dz: float = cz - center.z
+	return dx * dx + dz * dz <= r2
+
+
+func _append_multimesh_aabbs(mmi: MultiMeshInstance3D, center: Vector3, r2: float, out: Array[AABB]) -> void:
+	var mm: MultiMesh = mmi.multimesh
+	if mm == null or mm.mesh == null:
+		return
+	var m_aabb: AABB = mm.mesh.get_aabb()
+	if m_aabb.size.length_squared() <= 1.0e-6:
+		return
+	var xf_root: Transform3D = mmi.global_transform
+	var meta_xfs: Array = []
+	if mmi.has_meta("instance_transforms"):
+		var raw_meta: Variant = mmi.get_meta("instance_transforms")
+		if raw_meta is Array and not (raw_meta as Array).is_empty():
+			meta_xfs = raw_meta as Array
+	var base_cnt: int = meta_xfs.size() if not meta_xfs.is_empty() else mm.instance_count
+	var cnt: int = mini(base_cnt, mm.visible_instance_count) if mm.visible_instance_count >= 0 else base_cnt
+	for idx: int in range(cnt):
+		var local_xf: Transform3D = (meta_xfs[idx] as Transform3D) if not meta_xfs.is_empty() else mm.get_instance_transform(idx)
+		var world_aabb: AABB = (xf_root * local_xf) * m_aabb
+		if _aabb_within_xz_radius(world_aabb, center, r2):
+			out.append(world_aabb)
+
+
+func _collect_nearby_canopy_aabbs(world: Node3D, center: Vector3, max_radius_m: float) -> Array[AABB]:
+	var out: Array[AABB] = []
 	var r2: float = max_radius_m * max_radius_m
-	var stack: Array[Node] = [hab]
-	while not stack.is_empty():
-		var cur: Node = stack.pop_back()
-		if cur is MultiMeshInstance3D:
-			var mmi: MultiMeshInstance3D = cur as MultiMeshInstance3D
-			var layer: int = int(mmi.get_meta("habitat_layer", -1))
-			# Only canopy/subcanopy/tall trees & large shrubs (layers 0, 1) can block elevated camera LOS.
-			if layer == 0 or layer == 1:
-				var mm: MultiMesh = mmi.multimesh
-				if mm != null and mm.mesh != null:
-					var m_aabb: AABB = mm.mesh.get_aabb()
-					var base_rad: float = maxf(maxf(m_aabb.size.x, m_aabb.size.z) * 0.45, 2.2)
-					var xf_root: Transform3D = mmi.global_transform
-					var cnt: int = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
-					for idx: int in range(cnt):
-						var inst_xf: Transform3D = xf_root * mm.get_instance_transform(idx)
-						var p: Vector3 = inst_xf.origin
-						var dx: float = p.x - center.x
-						var dz: float = p.z - center.z
-						if dx * dx + dz * dz <= r2:
-							var sc: Vector3 = inst_xf.basis.get_scale().abs()
-							var rad: float = base_rad * maxf(sc.x, sc.z)
-							var top_y: float = p.y + m_aabb.end.y * sc.y
-							if top_y >= center.y + 1.8:
-								out.append(Vector4(p.x, p.y, p.z, clampf(rad, 2.0, 7.5)))
-		for ch: Node in cur.get_children():
-			stack.append(ch)
+
+	# 1. Exact transformed L0/L1 habitat MultiMeshInstance3D AABBs (canopy trees & saplings).
+	var hab: Node = world.find_child("SeedHabitatRenderer", true, false)
+	if hab != null and is_instance_valid(hab):
+		var stack: Array[Node] = [hab]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			if cur is MultiMeshInstance3D:
+				var mmi: MultiMeshInstance3D = cur as MultiMeshInstance3D
+				var layer: int = int(mmi.get_meta("habitat_layer", -1))
+				if layer == 0 or layer == 1:
+					_append_multimesh_aabbs(mmi, center, r2, out)
+			for ch: Node in cur.get_children():
+				stack.append(ch)
+
+	# 2. Exact transformed regional Ecotone canopy tree MultiMeshInstance3D AABBs.
+	var eco: Node = world.find_child("Ecotone", true, false)
+	if eco != null and is_instance_valid(eco):
+		var eco_stack: Array[Node] = [eco]
+		while not eco_stack.is_empty():
+			var cur_e: Node = eco_stack.pop_back()
+			if cur_e is MultiMeshInstance3D:
+				var e_mmi: MultiMeshInstance3D = cur_e as MultiMeshInstance3D
+				var eco_lyr: String = str(e_mmi.get_meta("ecology_layer", "")).to_lower()
+				var reg_role: String = str(e_mmi.get_meta("regional_role", "")).to_lower()
+				if eco_lyr == "canopy" or reg_role == "tree" or _is_canopy_tree_token(str(e_mmi.name)):
+					_append_multimesh_aabbs(e_mmi, center, r2, out)
+			for ch_e: Node in cur_e.get_children():
+				eco_stack.append(ch_e)
+
+	# 3. Canopy tree MeshInstances placed directly under ScenicMicroLandscapes.
+	var dio_root: Node = world.find_child("ScenicMicroLandscapes", true, false)
+	if dio_root != null and is_instance_valid(dio_root):
+		var dio_stack: Array[Node] = [dio_root]
+		while not dio_stack.is_empty():
+			var cur_d: Node = dio_stack.pop_back()
+			if cur_d is MeshInstance3D:
+				var mi: MeshInstance3D = cur_d as MeshInstance3D
+				if mi.mesh != null:
+					var aid: String = str(mi.get_meta("asset_id", ""))
+					var p_aid: String = str(mi.get_parent().get_meta("asset_id", "")) if mi.get_parent() != null else ""
+					var p_name: String = str(mi.get_parent().name) if mi.get_parent() != null else ""
+					if _is_canopy_tree_token(aid) or _is_canopy_tree_token(p_aid) or _is_canopy_tree_token(p_name):
+						var world_aabb_d: AABB = mi.global_transform * mi.mesh.get_aabb()
+						if world_aabb_d.size.y >= 2.2 and _aabb_within_xz_radius(world_aabb_d, center, r2):
+							out.append(world_aabb_d)
+			for ch_d: Node in cur_d.get_children():
+				dio_stack.append(ch_d)
+
 	return out
 
 
@@ -264,82 +374,102 @@ func _find_clean_diorama_camera(
 	var yaw: float = float(diorama.get("yaw", 0.0))
 	var center_xz := Vector2(wp.x, wp.z)
 
-	# Prewarm local habitat tiles so tree-canopy obstacles are inspected honestly before picking camera azimuth!
+	# Prewarm local habitat tiles so tree-canopy AABBs are inspected honestly before picking camera azimuth.
 	_prewarm_habitat_around(world, wp + Vector3(0.0, 2.0, 0.0))
-	var trees: Array[Vector4] = _collect_nearby_foliage_obstacles(world, wp, cam_dist_m + 10.0)
+	var canopy_aabbs: Array[AABB] = _collect_nearby_canopy_aabbs(world, wp, cam_dist_m * 1.45 + 12.0)
 
 	var front_dir := Vector2(sin(yaw), cos(yaw)).normalized()
 	var base_az: float = atan2(front_dir.y, front_dir.x)
 	var cand_offsets_deg: Array[float] = [
-		0.0, 22.5, -22.5, 45.0, -45.0, 67.5, -67.5, 90.0, -90.0,
-		112.5, -112.5, 135.0, -135.0, 157.5, -157.5, 180.0,
+		0.0, 15.0, -15.0, 30.0, -30.0, 45.0, -45.0, 60.0, -60.0,
+		75.0, -75.0, 90.0, -90.0, 105.0, -105.0, 120.0, -120.0,
+		135.0, -135.0, 150.0, -150.0, 165.0, -165.0, 180.0,
 	]
 
 	var best_eye := Vector3(wp.x + front_dir.x * cam_dist_m, wp.y + cam_elev_m, wp.z + front_dir.y * cam_dist_m)
 	var best_score: float = -1.0e9
+	var best_clearance: float = _min_canopy_clearance(best_eye, canopy_aabbs)
+	var found_clear: bool = false
 	var target := Vector3(wp.x, wp.y + 1.80, wp.z)
 
-	for dist_scale: float in [1.0, 0.86]:
-		var eff_dist: float = cam_dist_m * dist_scale
-		for idx: int in range(cand_offsets_deg.size()):
-			var az: float = base_az + deg_to_rad(cand_offsets_deg[idx])
-			var dir2 := Vector2(cos(az), sin(az))
-			var ex: float = center_xz.x + dir2.x * eff_dist
-			var ez: float = center_xz.y + dir2.y * eff_dist
-			var g_eye: Dictionary = _sample_live_ground(world, gen, ex, ez, wp.y)
-			var eye_g_y: float = float(g_eye["height_m"])
-			if eye_g_y <= 0.4:
-				continue
-			var cand_eye_y: float = maxf(wp.y + cam_elev_m, eye_g_y + 2.8)
-			var cand_eye := Vector3(ex, cand_eye_y, ez)
+	for strict_sightline: bool in [true, false]:
+		if found_clear:
+			break
+		for elev_boost: float in [0.0, 2.2, 4.0]:
+			for dist_scale: float in [1.0, 0.86, 0.72, 1.15, 1.35]:
+				var eff_dist: float = cam_dist_m * dist_scale
+				for idx: int in range(cand_offsets_deg.size()):
+					var az: float = base_az + deg_to_rad(cand_offsets_deg[idx])
+					var dir2 := Vector2(cos(az), sin(az))
+					var ex: float = center_xz.x + dir2.x * eff_dist
+					var ez: float = center_xz.y + dir2.y * eff_dist
+					var g_eye: Dictionary = _sample_live_ground(world, gen, ex, ez, wp.y)
+					var eye_g_y: float = float(g_eye["height_m"])
+					if eye_g_y <= 0.4:
+						continue
+					var cand_eye_y: float = maxf(wp.y + cam_elev_m + elev_boost, eye_g_y + 2.8)
+					var cand_eye := Vector3(ex, cand_eye_y, ez)
 
-			# Terrain sightline clearance
-			var min_clear: float = 999.0
-			for frac: float in [0.25, 0.50, 0.75]:
-				var mx: float = lerpf(ex, center_xz.x, frac)
-				var mz: float = lerpf(ez, center_xz.y, frac)
-				var mg_y: float = float(_sample_live_ground(world, gen, mx, mz, wp.y)["height_m"])
-				var ray_y: float = lerpf(cand_eye_y, target.y, frac)
-				min_clear = minf(min_clear, ray_y - mg_y)
+					# Hard reject ANY camera eye inside or within 2.5m of an exact transformed L0/L1 canopy AABB.
+					var inside_or_near: bool = false
+					var min_aabb_clear: float = 999.0
+					var sightline_penalty: float = 0.0
+					for box: AABB in canopy_aabbs:
+						var padded: AABB = box.grow(CANOPY_CLEARANCE_MARGIN_M)
+						if padded.has_point(cand_eye):
+							inside_or_near = true
+							break
+						var d_box: float = _point_distance_to_aabb(cand_eye, box)
+						min_aabb_clear = minf(min_aabb_clear, d_box)
+						var sight_box: AABB = box.grow(0.35)
+						if _segment_intersects_aabb_range(cand_eye, target, sight_box, 0.0, 0.45):
+							inside_or_near = true
+							break
+						if _segment_intersects_aabb_range(cand_eye, target, sight_box, 0.45, 0.86):
+							if strict_sightline:
+								inside_or_near = true
+								break
+							sightline_penalty += 240.0
+					if inside_or_near:
+						continue
 
-			# Penalize any habitat tree canopy near camera lens or intruding into the foreground sightline cone!
-			var seg: Vector2 = center_xz - Vector2(ex, ez)
-			var seg_len2: float = maxf(seg.length_squared(), 1.0)
-			var tree_penalty: float = 0.0
-			for tr: Vector4 in trees:
-				var tp := Vector2(tr.x, tr.z)
-				var trad: float = tr.w
-				var d_cam: float = tp.distance_to(Vector2(ex, ez))
-				if d_cam < trad + 3.2:
-					tree_penalty += 380.0
-					continue
-				var t_proj: float = clampf((tp - Vector2(ex, ez)).dot(seg) / seg_len2, 0.0, 1.0)
-				if t_proj > 0.0 and t_proj < 0.88:
-					var closest: Vector2 = Vector2(ex, ez) + seg * t_proj
-					var perp_d: float = tp.distance_to(closest)
-					if perp_d < trad + 1.8:
-						tree_penalty += 220.0 * (1.0 - t_proj * 0.4)
+					# Terrain sightline clearance
+					var min_clear: float = 999.0
+					for frac: float in [0.25, 0.50, 0.75]:
+						var mx: float = lerpf(ex, center_xz.x, frac)
+						var mz: float = lerpf(ez, center_xz.y, frac)
+						var mg_y: float = float(_sample_live_ground(world, gen, mx, mz, wp.y)["height_m"])
+						var ray_y: float = lerpf(cand_eye_y, target.y, frac)
+						min_clear = minf(min_clear, ray_y - mg_y)
 
-			# Coastal ocean backdrop bonus: look across the diorama out over open water (y <= 0.4m)!
-			var backdrop_bonus: float = 0.0
-			if prefer_ocean_backdrop:
-				var look2: Vector2 = (-dir2).normalized()
-				var y_b1: float = float(_sample_live_ground(world, gen, center_xz.x + look2.x * 75.0, center_xz.y + look2.y * 75.0, wp.y)["height_m"])
-				var y_b2: float = float(_sample_live_ground(world, gen, center_xz.x + look2.x * 150.0, center_xz.y + look2.y * 150.0, wp.y)["height_m"])
-				if y_b1 <= 0.8 or y_b2 <= 0.2:
-					backdrop_bonus += 140.0
-				elif y_b2 < wp.y - 2.0:
-					backdrop_bonus += 45.0
+					# Coastal ocean backdrop bonus: look across the diorama out over open water (y <= 0.4m)
+					var backdrop_bonus: float = 0.0
+					if prefer_ocean_backdrop:
+						var look2: Vector2 = (-dir2).normalized()
+						var y_b1: float = float(_sample_live_ground(world, gen, center_xz.x + look2.x * 75.0, center_xz.y + look2.y * 75.0, wp.y)["height_m"])
+						var y_b2: float = float(_sample_live_ground(world, gen, center_xz.x + look2.x * 150.0, center_xz.y + look2.y * 150.0, wp.y)["height_m"])
+						if y_b1 <= 0.8 or y_b2 <= 0.2:
+							backdrop_bonus += 140.0
+						elif y_b2 < wp.y - 2.0:
+							backdrop_bonus += 45.0
 
-			var front_bonus: float = maxf(0.0, 16.0 - absf(cand_offsets_deg[idx]) * 0.22)
-			var score: float = minf(min_clear, 8.0) * 6.0 + front_bonus + backdrop_bonus - tree_penalty - absf(eye_g_y - wp.y) * 0.75
-			if dist_scale < 0.95:
-				score -= 4.0
-			if score > best_score:
-				best_score = score
-				best_eye = cand_eye
+					var front_bonus: float = maxf(0.0, 16.0 - absf(cand_offsets_deg[idx]) * 0.14)
+					var dist_penalty: float = absf(dist_scale - 1.0) * 14.0
+					var elev_penalty: float = elev_boost * 6.0
+					var score: float = minf(min_clear, 8.0) * 6.0 + minf(min_aabb_clear, 8.0) * 2.5 + front_bonus + backdrop_bonus - sightline_penalty - dist_penalty - elev_penalty - absf(eye_g_y - wp.y) * 0.75
+					if not found_clear or score > best_score:
+						found_clear = true
+						best_score = score
+						best_eye = cand_eye
+						best_clearance = min_aabb_clear
 
-	return {"eye": best_eye, "target": target}
+	return {
+		"eye": best_eye,
+		"target": target,
+		"min_canopy_clearance_m": best_clearance,
+		"canopy_aabbs_checked": canopy_aabbs.size(),
+		"found_clear": found_clear,
+	}
 
 
 func _locate_live_diorama_for_shot(ml: Node3D, shot: Dictionary) -> Dictionary:
@@ -528,7 +658,14 @@ func _run() -> void:
 			}
 
 			if export_mode:
+				var stream_focus := wp + Vector3(0.0, 2.0, 0.0)
 				_set_world_daylight(world, wp + Vector3(0.0, 3.0, 0.0), float(shot["hour_f"]))
+				# Stream & prewarm regional Ecotone and L0/L1 habitat tiles BEFORE choosing camera azimuth
+				# so exact transformed canopy AABBs are evaluated truthfully.
+				_pump_regional_stream_at(world, stream_focus)
+				ml.call("set_habitat_focus_position", stream_focus)
+				_prewarm_habitat_around(world, stream_focus)
+
 				var cam_info: Dictionary = _find_clean_diorama_camera(
 					world,
 					gen,
@@ -539,13 +676,19 @@ func _run() -> void:
 				)
 				var eye: Vector3 = cam_info["eye"] as Vector3
 				var target: Vector3 = cam_info["target"] as Vector3
-				var stream_focus := wp + Vector3(0.0, 2.0, 0.0)
+				var min_canopy_clear_m: float = float(cam_info.get("min_canopy_clearance_m", 999.0))
+				var canopy_aabbs_checked: int = int(cam_info.get("canopy_aabbs_checked", 0))
+				var found_clear: bool = bool(cam_info.get("found_clear", false))
 				var shot_dir: String = _out_dir.path_join(shot_id)
 				DirAccess.make_dir_recursive_absolute(shot_dir)
 
+				var post_clear_state := {"min_canopy_clearance_m": min_canopy_clear_m, "canopy_aabbs_checked": canopy_aabbs_checked}
 				var after_cb := func() -> Dictionary:
 					_pump_regional_stream_at(world, stream_focus)
 					ml.call("set_habitat_focus_position", stream_focus)
+					var post_aabbs: Array[AABB] = _collect_nearby_canopy_aabbs(world, wp, float(shot["cam_dist_m"]) * 1.45 + 12.0)
+					post_clear_state["canopy_aabbs_checked"] = post_aabbs.size()
+					post_clear_state["min_canopy_clearance_m"] = _min_canopy_clearance(eye, post_aabbs)
 					return {"ok": true}
 
 				var exp_res: Dictionary = Exporter.export_camera_snapshot(world, shot_id, QUALITY_TIER, _world_seed, shot_dir, {
@@ -566,6 +709,10 @@ func _run() -> void:
 					"expected_horizon_rings": 3,
 					"require_exported_horizon_meshes": true,
 				})
+				var post_min_clear_m: float = float(post_clear_state["min_canopy_clearance_m"])
+				_check(found_clear and post_min_clear_m >= CANOPY_CLEARANCE_MARGIN_M, "%s camera eye clears all L0/L1 canopy AABBs by >= 2.5m" % shot_id, "found_clear=%s min_clearance=%.2fm checked=%d eye=%s" % [str(found_clear), post_min_clear_m, int(post_clear_state["canopy_aabbs_checked"]), str(eye)])
+				rec["min_canopy_clearance_m"] = post_min_clear_m
+				rec["canopy_aabbs_checked"] = int(post_clear_state["canopy_aabbs_checked"])
 				var exp_ok: bool = bool(exp_res.get("ok", false))
 				_check(exp_ok, "%s exported live world snapshot cleanly" % shot_id, str(exp_res.get("error", "")))
 

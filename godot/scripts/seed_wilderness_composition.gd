@@ -812,11 +812,37 @@ static func resolve_scale_matched_building(
 			# MarketTown / FortifiedTown: keep within max_h while favoring cultural halls/watchhouses
 			match role:
 				"watch":
-					candidates = ["c7_town_defense_watchtower_t1", "c7_town_guild_t1", "c8_str_nightwatch_booth"]
+					candidates = (
+						["c6_guild_caravan_customs_hall", "c1_rural_copperanvil_kiln_t_stonehouse", "c7_town_defense_watchtower_t1"]
+						if biome == "terracotta_canyon"
+						else ["c7_town_defense_watchtower_t1", "c7_town_guild_t1", "c8_str_nightwatch_booth"]
+					)
 				"farmhouse":
 					candidates = ["c7_town_granary_t1", "c6_guild_homestead_timber_granary"]
+				"civic":
+					candidates = (
+						["c1_prem_royal_road_coaching_inn_yard", "c4_sk_bld_caravan_camel_wool_exchange", "c6_homeland_dwarf_copperfurnace_smithy"]
+						if biome == "terracotta_canyon"
+						else ["c7_town_guild_t1", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"]
+					)
+				"market", "trade":
+					candidates = (
+						["c4_sk_prem_feltweaver_saddle_yurt_shop", "c6_homeland_dwarf_ore_market_stall", "c6_homeland_dwarf_copperfurnace_smithy", "c8_shop_redbrick_hearth_bakery"]
+						if biome == "terracotta_canyon"
+						else ["c7_town_guild_t1", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"]
+					)
+				"stable":
+					candidates = (
+						["c1_rural_steppe_birch_felt_relay_corral", "c6_homeland_human_postroad_stable"]
+						if biome == "terracotta_canyon"
+						else ["c6_homeland_human_postroad_stable", "c1_rural_steppe_birch_felt_relay_corral"]
+					)
 				_:
-					candidates = ["c7_town_guild_t1", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"]
+					candidates = (
+						["c6_homeland_orc_hide_yurt_lodge", "c1_rural_copperanvil_kiln_t_stonehouse", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"]
+						if biome == "terracotta_canyon"
+						else ["c7_town_guild_t1", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"]
+					)
 
 	var pref_styles: Array[String] = preferred_style_families_for_biome(biome)
 	var pref_comp_roles: Array[String] = preferred_compound_roles_for_slot(role)
@@ -1643,6 +1669,19 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 		var town_scale_spec: Dictionary = settlement_scale_spec(town_tier_sn, biome)
 		var town_max_h: float = float(town_scale_spec.get("max_building_height_m", 12.5))
 		var arid_or_volcanic: bool = town_topology in ["volcanic_foundry_yard", "canyon_caravanserai_court"]
+		var is_canyon_oasis: bool = (town_topology == "canyon_caravanserai_court" or biome == "terracotta_canyon")
+		var canyon_warm_by_role: Dictionary = {
+			"civic": ["c1_prem_royal_road_coaching_inn_yard", "c4_sk_bld_caravan_camel_wool_exchange"],
+			"market": ["c4_sk_prem_feltweaver_saddle_yurt_shop", "c6_homeland_dwarf_ore_market_stall"],
+			"trade": ["c6_homeland_dwarf_copperfurnace_smithy", "c8_shop_redbrick_hearth_bakery", "c4_sk_bld_caravan_camel_wool_exchange"],
+			"housing": ["c6_homeland_orc_hide_yurt_lodge", "c1_rural_copperanvil_kiln_t_stonehouse", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_homeb_halfling_thatch_jam_kitchen", "c1_rural_shanty_thatch_lean_to_hovel"],
+			"watch": ["c6_guild_caravan_customs_hall", "c1_rural_copperanvil_kiln_t_stonehouse"],
+			"stable": ["c1_rural_steppe_birch_felt_relay_corral", "c6_homeland_human_postroad_stable"],
+		}
+		var cool_northern_roof_tokens: Array[String] = [
+			"greystone", "slate", "veinsilver", "stone_vault", "heavy_armor",
+			"basalt_dwelling", "renewed_stone_watchtower", "rowhouse_t2", "watchtower_t1",
+		]
 		for bi: int in range(building_slots.size()):
 			var slot: Dictionary = building_slots[bi]
 			var slot_role: String = str(slot["role"])
@@ -1663,6 +1702,16 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 				raw_entry = roster_pick
 			if LayoutTemplateLibrary.is_asset_forbidden_for_culture(raw_entry, biome, town_culture_raw):
 				raw_entry = roster_pick
+			if is_canyon_oasis:
+				var is_cool_northern: bool = false
+				var low_e: String = raw_entry.to_lower()
+				for tok: String in cool_northern_roof_tokens:
+					if low_e.contains(tok):
+						is_cool_northern = true
+						break
+				if is_cool_northern:
+					var warm_pool: Array = canyon_warm_by_role.get(slot_role, canyon_warm_by_role["housing"]) as Array
+					raw_entry = str(warm_pool[posmod(bi + abs(site_id.hash()), warm_pool.size())])
 			var b_entry: String = resolve_scale_matched_building(raw_entry, slot_role, town_tier_sn, biome)
 			var lp: Vector2 = slot["pos"] as Vector2
 			var blot := _lot(b_entry, lp.x, lp.y, float(slot["yaw"]), slot_role)

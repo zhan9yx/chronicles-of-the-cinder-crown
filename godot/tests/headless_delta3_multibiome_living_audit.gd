@@ -32,6 +32,32 @@ const DEFAULT_WORLD_SEED: int = 20261221
 const QUALITY_TIER: String = "High"
 const WORLD_ATLAS_PATH: String = "res://data/world_atlas_v1.json"
 
+const WILDLIFE_CAM_RADIUS_M: float = 14.5
+const WILDLIFE_CAM_BASE_AZ_DEG: float = 90.0
+const WILDLIFE_CAM_MIN_ELEV_ABOVE_ANCHOR_M: float = 3.3
+const WILDLIFE_CAM_MIN_EYE_CLEARANCE_M: float = 2.9
+const WILDLIFE_CAM_NEAR_STEP_MAX_M: float = 0.75
+const WILDLIFE_CAM_LATERAL_SPREAD: float = 0.36
+const WILDLIFE_CAM_LOWER_RAY_SLOPE: float = 0.20
+const WILDLIFE_CAM_ACCEPT_LOW_CLEARANCE_M: float = 0.35
+const WILDLIFE_TGT_DX_M: float = 0.8
+const WILDLIFE_TGT_DY_M: float = 1.4
+const WILDLIFE_TGT_DZ_M: float = -1.5
+const WILDLIFE_CAM_SAMPLE_DISTANCES_M: Array[float] = [2.0, 3.5, 5.0, 6.5, 8.0]
+const WILDLIFE_CAM_LATERAL_LANES: Array[float] = [-1.0, 0.0, 1.0]
+const WILDLIFE_CAM_AZ_OFFSETS_DEG: Array[float] = [0.0, -18.0, 18.0, -36.0, 36.0, 180.0, 162.0, -162.0, -60.0, 60.0, 120.0, -120.0]
+const WILDLIFE_CAM_ELEV_BOOSTS_M: Array[float] = [0.0, 0.7, 1.3]
+
+const STREET_CAM_FOV_DEG: float = 58.0
+const STREET_CAM_NEAR_M: float = 0.1
+const STREET_CAM_FAR_M: float = 4200.0
+const STREET_CAM_EYE_Y_M: float = 14.35
+const STREET_CAM_EYE_Z_M: float = -375.4
+const STREET_CAM_TGT_DX_M: float = 28.0
+const STREET_CAM_TGT_Y_M: float = 13.6
+const STREET_CAM_TGT_Z_M: float = -376.0
+const STREET_DIR_EPS_SQ: float = 1e-8
+
 const ALL_SHOTS: Array[String] = [
 	"01_alpine_snowpeak_frostgate_settlement",
 	"02_volcanic_basalt_badlands_outpost",
@@ -663,11 +689,76 @@ func _run_wildlife_ecology_shot(world: Node3D, gen: Node) -> void:
 				if anim != null and is_instance_valid(anim) and anim.has_method("step_visuals"):
 					anim.call("step_visuals", 1.0 / 30.0)
 
-	# Low eye-level wildlife photography framing across the clearing toward the distant mountain horizon
-	var cam_eye_xz := Vector2(cx5 + 0.6, cz5 + 14.0)
-	var cam_eye_g: float = float(_sample_live_ground(world, gen, cam_eye_xz.x, cam_eye_xz.y, by5)["height_m"])
-	var eye5 := Vector3(cam_eye_xz.x, maxf(cam_eye_g + 2.4, by5 + 2.5), cam_eye_xz.y)
-	var tgt5 := Vector3(cx5 + 0.8, by5 + 1.4, cz5 - 1.5)
+	# Probe deterministic azimuths and elevations around the clearing so near-field (2m..8m)
+	# 1m voxel terrain steps never jut into the lower foreground directly ahead of the lens.
+	var wildlife_tgt_center := Vector3(cx5 + WILDLIFE_TGT_DX_M, by5 + WILDLIFE_TGT_DY_M, cz5 + WILDLIFE_TGT_DZ_M)
+	var eye5 := Vector3(cx5 + 0.6, by5 + WILDLIFE_CAM_MIN_ELEV_ABOVE_ANCHOR_M, cz5 + WILDLIFE_CAM_RADIUS_M)
+	var tgt5 := wildlife_tgt_center
+	var best_cam_score: float = -1.0e9
+	var best_az_deg: float = WILDLIFE_CAM_BASE_AZ_DEG
+	var best_near_step: float = 0.0
+	var best_low_clearance: float = 0.0
+	var found_clean_cam: bool = false
+	for az_off_deg: float in WILDLIFE_CAM_AZ_OFFSETS_DEG:
+		var cand_az_deg: float = WILDLIFE_CAM_BASE_AZ_DEG + az_off_deg
+		var cand_az_rad: float = deg_to_rad(cand_az_deg)
+		var out_dir2 := Vector2(cos(cand_az_rad), sin(cand_az_rad))
+		var ex: float = wildlife_tgt_center.x + out_dir2.x * WILDLIFE_CAM_RADIUS_M
+		var ez: float = wildlife_tgt_center.z + out_dir2.y * WILDLIFE_CAM_RADIUS_M
+		var cam_eye_g: float = float(_sample_live_ground(world, gen, ex, ez, by5)["height_m"])
+		var fwd2 := -out_dir2
+		var right2 := Vector2(-fwd2.y, fwd2.x)
+		var near_max_step: float = 0.0
+		var near_max_rise: float = 0.0
+		var sampled_ground: Array[Dictionary] = []
+		for lat_sign: float in WILDLIFE_CAM_LATERAL_LANES:
+			var prev_h: float = cam_eye_g
+			for d_m: float in WILDLIFE_CAM_SAMPLE_DISTANCES_M:
+				var sx: float = ex + fwd2.x * d_m + right2.x * (lat_sign * d_m * WILDLIFE_CAM_LATERAL_SPREAD)
+				var sz: float = ez + fwd2.y * d_m + right2.y * (lat_sign * d_m * WILDLIFE_CAM_LATERAL_SPREAD)
+				var sh: float = float(_sample_live_ground(world, gen, sx, sz, by5)["height_m"])
+				near_max_step = maxf(near_max_step, absf(sh - prev_h))
+				near_max_rise = maxf(near_max_rise, sh - minf(cam_eye_g, by5))
+				prev_h = sh
+				sampled_ground.append({"d": d_m, "h": sh})
+		var base_eye_y: float = maxf(cam_eye_g + WILDLIFE_CAM_MIN_EYE_CLEARANCE_M, by5 + WILDLIFE_CAM_MIN_ELEV_ABOVE_ANCHOR_M)
+		var side_axis_penalty_deg: float = minf(absf(az_off_deg), absf(absf(az_off_deg) - 180.0))
+		for elev_boost: float in WILDLIFE_CAM_ELEV_BOOSTS_M:
+			var cand_eye_y: float = base_eye_y + elev_boost
+			var min_ray_clear: float = 1.0e9
+			var min_low_clear: float = 1.0e9
+			for sg: Dictionary in sampled_ground:
+				var d_m: float = float(sg["d"])
+				var sh: float = float(sg["h"])
+				var t_ray: float = clampf(d_m / WILDLIFE_CAM_RADIUS_M, 0.0, 1.0)
+				var ray_y: float = lerpf(cand_eye_y, tgt5.y, t_ray)
+				var low_ray_y: float = ray_y - d_m * WILDLIFE_CAM_LOWER_RAY_SLOPE
+				min_ray_clear = minf(min_ray_clear, ray_y - sh)
+				min_low_clear = minf(min_low_clear, low_ray_y - sh)
+			var score: float = min_low_clear * 1.5 + min_ray_clear
+			if near_max_step >= WILDLIFE_CAM_NEAR_STEP_MAX_M:
+				score -= 25.0 + (near_max_step - WILDLIFE_CAM_NEAR_STEP_MAX_M) * 12.0
+			if near_max_rise >= WILDLIFE_CAM_NEAR_STEP_MAX_M:
+				score -= 18.0 + (near_max_rise - WILDLIFE_CAM_NEAR_STEP_MAX_M) * 10.0
+			score -= absf(cam_eye_g - by5) * 2.5
+			score -= elev_boost * 1.1
+			score -= side_axis_penalty_deg * 0.015
+			if score > best_cam_score:
+				best_cam_score = score
+				eye5 = Vector3(ex, cand_eye_y, ez)
+				best_az_deg = cand_az_deg
+				best_near_step = near_max_step
+				best_low_clearance = min_low_clear
+			if (
+				elev_boost == 0.0
+				and near_max_step < WILDLIFE_CAM_NEAR_STEP_MAX_M
+				and near_max_rise < WILDLIFE_CAM_NEAR_STEP_MAX_M
+				and min_low_clear >= WILDLIFE_CAM_ACCEPT_LOW_CLEARANCE_M
+			):
+				found_clean_cam = true
+				break
+		if found_clean_cam:
+			break
 
 	var exp5: Dictionary = await _export_live_world_shot(
 		world,
@@ -681,6 +772,9 @@ func _run_wildlife_ecology_shot(world: Node3D, gen: Node) -> void:
 			"herd_spawned": spawn_state["herd"],
 			"predators_spawned": spawn_state["pred"],
 			"spawned_ids": spawn_state["ids"],
+			"wildlife_cam_az_deg": best_az_deg,
+			"wildlife_near_max_step_m": best_near_step,
+			"wildlife_min_low_clearance_m": best_low_clearance,
 		},
 		spawn_after_settle
 	)
@@ -738,6 +832,28 @@ func _run_living_town_v7_npc_shot() -> void:
 	var street_x: float = -34.0 + (_seed_unit("street_x") - 0.5) * 40.0
 	var cam_x: float = street_x + 1.5
 	var street_focus := Vector3(cam_x + 14.0, 12.0, -376.0)
+	var eye6 := Vector3(cam_x, STREET_CAM_EYE_Y_M, STREET_CAM_EYE_Z_M)
+	var tgt6 := Vector3(cam_x + STREET_CAM_TGT_DX_M, STREET_CAM_TGT_Y_M, STREET_CAM_TGT_Z_M)
+	var cam_fwd6_raw: Vector3 = tgt6 - eye6
+	var cam_fwd6: Vector3 = cam_fwd6_raw.normalized() if cam_fwd6_raw.length_squared() > STREET_DIR_EPS_SQ else Vector3.RIGHT
+
+	# Disable existing masterplan cameras and mount our street audit camera BEFORE classify/step
+	# so both viewport detection and explicit set_camera_view target the live street corridor.
+	var prev_cams: Array[Camera3D] = []
+	for ec_v: Node in scene_root.find_children("*", "Camera3D", true, false):
+		var ec: Camera3D = ec_v as Camera3D
+		if ec != null and ec.current:
+			prev_cams.append(ec)
+			ec.current = false
+	var cam := Camera3D.new()
+	cam.name = "Delta3StreetNpcCamera"
+	cam.fov = STREET_CAM_FOV_DEG
+	cam.near = STREET_CAM_NEAR_M
+	cam.far = STREET_CAM_FAR_M
+	scene_root.add_child(cam)
+	cam.global_position = eye6
+	cam.look_at(tgt6, Vector3.UP)
+	cam.current = true
 
 	var pop: Node3D = NpcPopulationScript.new() as Node3D
 	pop.name = "Delta3LivingStreetNpcPop"
@@ -763,7 +879,8 @@ func _run_living_town_v7_npc_shot() -> void:
 	}))
 	_check(pop_ok, "NpcPopulationRuntime initialized 1,000 capital residents")
 
-	# Classify & step crowd at noon right at street_focus so foreground pedestrians are full V7 Option-3 AvatarRigs!
+	# Explicitly bind camera view, then classify & step crowd at noon right at street_focus so foreground pedestrians are full V7 Option-3 AvatarRigs!
+	pop.call("set_camera_view", eye6, cam_fwd6, STREET_CAM_FOV_DEG)
 	pop.call("classify", street_focus)
 	for _f: int in range(18):
 		pop.call("step", 1.0 / 30.0, street_focus)
@@ -835,30 +952,7 @@ func _run_living_town_v7_npc_shot() -> void:
 	await process_frame
 	await process_frame
 
-	# Bake V7 ShaderMaterial palette uniforms (skin_living, hair, cloth_primary, etc.) onto vertex colors
-	# ONLY if needed? Wait - let's check first without mutating live materials so we audit the HONEST renderer output!
-	# Eye-level + slight elevation street camera looking straight down Commercial Street past the live V7 crowd
-	var eye6 := Vector3(cam_x, 14.35, -375.4)
-	var tgt6 := Vector3(cam_x + 28.0, 13.6, -376.0)
-
-	# Disable existing masterplan cameras and mount our audit camera
-	var prev_cams: Array[Camera3D] = []
-	for ec_v: Node in scene_root.find_children("*", "Camera3D", true, false):
-		var ec: Camera3D = ec_v as Camera3D
-		if ec != null and ec.current:
-			prev_cams.append(ec)
-			ec.current = false
-	var cam := Camera3D.new()
-	cam.name = "Delta3StreetNpcCamera"
-	cam.fov = 58.0
-	cam.near = 0.1
-	cam.far = 4200.0
-	scene_root.add_child(cam)
-	cam.global_position = eye6
-	cam.look_at(tgt6, Vector3.UP)
-	cam.current = true
-	await process_frame
-
+	# Street audit camera is already mounted at eye6 looking toward tgt6.
 	var hz: Node = scene_root.get_node_or_null("MasterplanHorizon")
 	if hz != null and hz.has_method("rebuild_relief_rings_atomic"):
 		hz.call("rebuild_relief_rings_atomic", eye6)
@@ -875,8 +969,8 @@ func _run_living_town_v7_npc_shot() -> void:
 		"cam_pos": eye6,
 		"look_at_pos": tgt6,
 		"stream_focus_pos": eye6,
-		"fov_deg": 58.0,
-		"far_m": 4200.0,
+		"fov_deg": STREET_CAM_FOV_DEG,
+		"far_m": STREET_CAM_FAR_M,
 		"skip_hud": true,
 		"enable_frustum_culling": true,
 	})
@@ -934,6 +1028,7 @@ func _run_living_town_v7_npc_shot() -> void:
 		])
 
 	# Clean teardown of NpcPopulationRuntime + MasterplanHydrator
+	pop.call("clear_camera_view")
 	pop.call("teardown")
 	scene_root.remove_child(pop)
 	pop.free()

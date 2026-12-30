@@ -147,7 +147,6 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 	"tree_coastal": [
 		"c10_alp_cliff_welcome_pine",
 		"c10_bir_waterside_weeping_willow",
-		"c1_flora_summer_canopy_white_oak",
 		"c10_cst_windbent_coastal_palm",
 		"c10_cst_mangrove_stilted_grove",
 		"eco_can_scots_pine_windswept_crown",
@@ -261,10 +260,8 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 	],
 	"boulder_coastal": [
 		"lf_det_coastal_driftwood_tide_line_boulders",
-		"lf_det_coastal_intertidal_barnacle_bench",
-		"lf_det_coastal_salt_pitted_honeycomb_rock",
-		"lf_det_coastal_shingle_storm_berm_ridge",
 		"c10_cst_whitesand_conch_bank",
+		"c10_alp_red_moss_boulder_pile",
 	],
 	"outcrop": [
 		"c10_alp_wind_eroded_shale_outcrop",
@@ -273,7 +270,6 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_dsv_basalt_hex_column_cluster",
 		"lf_det_erosion_dry_gully_check_ledge",
 		"lf_det_volcanic_obsidian_dyke_outcrop",
-		"lf_det_coastal_sea_stack_pillar_base",
 		"lf_det_karst_dry_sinkhole_rim_rock",
 		"lf_det_karst_fluted_rillenkarren_slab",
 		"c10_dsv_wind_honeycomb_tafoni",
@@ -466,10 +462,9 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"lf_det_hydrothermal_banded_geyserite_apron",
 	],
 	"micro_prop_coastal": [
-		"lf_det_coastal_shingle_storm_berm_ridge",
 		"c11_mhb_trk_reef_crab_shellmiddens",
-		"lf_det_coastal_intertidal_barnacle_bench",
 		"lf_det_coastal_driftwood_tide_line_boulders",
+		"c10_cst_whitesand_conch_bank",
 	],
 	"micro_prop_subterranean": [
 		"c1_flora_azure_spore_parasol_fungus",
@@ -864,6 +859,16 @@ static func _policy_context_for_pool(pool_key: String) -> Dictionary:
 			return {"biome": &"marsh_fen", "zone": &"evergreen_temperate", "layer": &"groundcover"}
 		"grass_tuft":
 			return {"biome": &"wildflower_meadow", "zone": &"evergreen_temperate", "layer": &"groundcover"}
+		"boulder_coastal", "micro_prop_coastal":
+			return {"biome": &"coastal_bay", "zone": &"evergreen_temperate", "layer": &"lithic"}
+		"outcrop_desert", "micro_prop_arid":
+			return {"biome": &"terracotta_canyon", "zone": &"evergreen_temperate", "layer": &"lithic"}
+		"boulder_volcanic", "outcrop_volcanic", "micro_prop_volcanic":
+			return {"biome": &"basalt_gorge", "zone": &"evergreen_temperate", "layer": &"lithic"}
+		"boulder_alpine", "micro_prop_alpine":
+			return {"biome": &"alpine_snowpeak", "zone": &"alpine_conifer", "layer": &"lithic"}
+		"boulder_subterranean", "outcrop_subterranean", "micro_prop_subterranean":
+			return {"biome": &"whispering_forest", "zone": &"evergreen_temperate", "layer": &"lithic"}
 		_:
 			return {"biome": &"wildflower_meadow", "zone": &"evergreen_temperate", "layer": &"lithic"}
 

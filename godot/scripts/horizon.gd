@@ -30,6 +30,7 @@ const V5_DEFAULT_ERROR_THRESHOLD_PX: float = 1.85
 const V5_RING3_FAR_CLIP_MARGIN_M: float = 50.0
 const V5_ANCHOR_STALE_TOLERANCE_M: float = 64.0
 const V5_MAX_SEAM_DELTA_M: float = 0.0001
+const NORMAL_EPS_SQ: float = 1e-10
 const V5_RING_SPECS: Array[Dictionary] = [
 	{
 		"ring_index": 1,
@@ -1578,7 +1579,7 @@ func sync_from_lighting_frame(
 	var sun_dir: Vector3 = _v5_parse_vec3(sun_d.get("direction", _last_sun_dir))
 	if not sun_dir.is_finite() or sun_dir.length_squared() <= 1e-6:
 		sun_dir = _last_sun_dir
-	sun_dir = sun_dir.normalized()
+	sun_dir = sun_dir.normalized() if sun_dir.is_finite() and sun_dir.length_squared() > NORMAL_EPS_SQ else Vector3.UP
 	_last_sun_dir = sun_dir
 	var day: float = clampf(float(metrics_d.get("daylight_factor", 0.78)), 0.0, 1.0)
 	var sky_hor: Color = sky_d.get("horizon_color", Color(0.95, 0.69, 0.45, 1.0)) as Color
@@ -6371,9 +6372,12 @@ func _apply_v07_hard_edge_strata_normals(
 			out_pos.append(p0)
 			out_pos.append(p1)
 			out_pos.append(p2)
-			out_nrm.append(n0.lerp(fn, facet_blend).normalized())
-			out_nrm.append(n1.lerp(fn, facet_blend).normalized())
-			out_nrm.append(n2.lerp(fn, facet_blend).normalized())
+			var sn0: Vector3 = n0.lerp(fn, facet_blend)
+			var sn1: Vector3 = n1.lerp(fn, facet_blend)
+			var sn2: Vector3 = n2.lerp(fn, facet_blend)
+			out_nrm.append(sn0.normalized() if sn0.length_squared() > NORMAL_EPS_SQ else fn)
+			out_nrm.append(sn1.normalized() if sn1.length_squared() > NORMAL_EPS_SQ else fn)
+			out_nrm.append(sn2.normalized() if sn2.length_squared() > NORMAL_EPS_SQ else fn)
 			out_col.append(c0)
 			out_col.append(c1)
 			out_col.append(c2)

@@ -2607,6 +2607,7 @@ inline void alpha1UnifySteepHillsideStrataCpu(
     bool is_v2_attribs,
     float cam_dist,
     float shared_fold_3d,
+    float gentle_riser_w,
     float& out_steep_w,
     float& out_steep_riser_w,
     V& io_albedo,
@@ -2623,6 +2624,9 @@ inline void alpha1UnifySteepHillsideStrataCpu(
     if (!is_nat_kit) return;
 
     float eff_slope = (is_v2_attribs && macro_slope >= 0.985f) ? 0.0f : sat(macro_slope);
+    bool is_riser_face_early = (wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold);
+    // Preserve gentle-slope contour-dash suppression on micro-step risers (never overwrite back to dark cliff strata!)
+    if (is_riser_face_early && gentle_riser_w >= 0.99f) return;
     // Continuous rock fraction across V1/V2 pri/sec triangle boundaries (eliminates 03 UL square green/grey seams)
     float rock_frac = 0.0f;
     if (pri_layer == 2 || pri_layer == 3) {
@@ -2647,7 +2651,8 @@ inline void alpha1UnifySteepHillsideStrataCpu(
 
     float rock_kit_w = smoothstepF(0.18f, 0.58f, rock_frac + (n3 - 0.5f) * 0.22f);
     float slope_rock_w = smoothstepF(0.36f, 0.56f, eff_slope + (n3 - 0.5f) * 0.22f);
-    float steep_w = sat(max(rock_kit_w, slope_rock_w));
+    float riser_strata_damp = is_riser_face_early ? (1.0f - gentle_riser_w) : 1.0f;
+    float steep_w = sat(max(rock_kit_w, slope_rock_w) * riser_strata_damp);
     if (steep_w <= 0.01f) return;
     out_steep_w = steep_w;
 
@@ -2685,7 +2690,8 @@ inline void alpha1UnifySteepHillsideStrataCpu(
 
     V strata_col = mixV(rock_dark, rock_mid, smoothstepF(0.18f, 0.72f, band_mix));
     strata_col = mixV(strata_col, rock_warm, smoothstepF(0.52f, 0.88f, fine_3d * 0.65f + (1.0f - band_mix) * 0.35f) * 0.48f);
-    float bed_crease = smoothstepF(0.84f, 0.96f, bed_phase) * (1.0f - smoothstepF(0.96f, 1.0f, bed_phase));
+    float cliff_strata_gate = smoothstepF(0.28f, 0.46f, eff_slope);
+    float bed_crease = smoothstepF(0.84f, 0.96f, bed_phase) * (1.0f - smoothstepF(0.96f, 1.0f, bed_phase)) * cliff_strata_gate;
     strata_col = strata_col * mixF(1.0f, 0.86f, bed_crease * 0.65f);
 
     // 1:1 with GLSL alpine_snowline_m = 178.0 -> [160.0, 200.0]
@@ -2902,25 +2908,30 @@ void evaluateSurfaceArrayV2(
     float riser_n3 = shared_fold_3d;
     bool is_soft_natural_riser = (pri_layer == 0 || pri_layer == 1 || pri_layer == 4 || pri_layer == 5);
     float riser_rock_frac = (sec_layer == 2 || sec_layer == 3) ? sat(eff_blend) : 0.0f;
-    bool can_gentle_riser = is_step_riser && is_soft_natural_riser
-        && (eff_macro_slope < 0.72f) && (riser_rock_frac < 0.79f)
-        && !(world_pos.y <= 5.5f && terrain_wetness >= 0.85f);
+    float wet_bank_cut = (world_pos.y <= 5.5f) ? smoothstepF(0.55f, 0.85f, terrain_wetness) : 0.0f;
+    float dry_hill_gate = 1.0f - wet_bank_cut;
+    bool can_gentle_riser = is_step_riser && is_natural_riser_kit
+        && (eff_macro_slope < 0.72f) && (dry_hill_gate > 0.01f);
     if (can_gentle_riser && cam_dist < 65.0f && riser_micro_lod > 0.001f) {
         float riser_fine_3d = groundNoise(world_pos.x * 0.115f - world_pos.y * 0.042f - 7.3f,
                                           world_pos.z * 0.115f + world_pos.y * 0.037f + 18.9f);
         riser_n3 = mixF(shared_fold_3d, shared_fold_3d * 0.65f + riser_fine_3d * 0.35f, riser_micro_lod);
     }
-    float riser_rock_clear = 1.0f - smoothstepF(0.28f, 0.68f, riser_rock_frac + (riser_n3 - 0.5f) * 0.20f);
-    bool is_gentle_veg_riser = can_gentle_riser
-        && (riser_rock_clear > 0.01f)
-        && (eff_macro_slope + (riser_n3 - 0.5f) * 0.22f < 0.60f)
-        && !(world_pos.y <= 5.5f && terrain_wetness >= 0.72f);
-    if (is_gentle_veg_riser) {
+    // 1:1 with GLSL alpha1_suppress_gentle_slope_contour_dashes:
+    // Soft kits drape across gentle/moderate slopes; ALL natural non-masonry kits (including volcanic basalt/scoria/ash,
+    // terracotta sandstone, snow/frost, scree, rock, steppe loam) suppress parallel micro-step slash-bars on gentle slopes
+    // via 1.0 - smoothstepF(0.28f, 0.46f, eff_macro_slope), strictly preserving steep stratified cliffs >= 0.46!
+    float gentle_all_nat_gate = 1.0f - smoothstepF(0.28f, 0.46f, eff_macro_slope);
+    float soft_gentle_gate = 0.0f;
+    if (is_soft_natural_riser && riser_rock_frac < 0.79f) {
+        float riser_rock_clear = 1.0f - smoothstepF(0.28f, 0.68f, riser_rock_frac + (riser_n3 - 0.5f) * 0.20f);
         float slope_gate = 1.0f - smoothstepF(0.38f, 0.60f, eff_macro_slope + (riser_n3 - 0.5f) * 0.22f);
-        float wet_bank_cut = (world_pos.y <= 5.5f) ? smoothstepF(0.55f, 0.85f, terrain_wetness) : 0.0f;
-        float dry_hill_gate = 1.0f - wet_bank_cut;
-        float gentle_w = sat(slope_gate * dry_hill_gate * riser_rock_clear);
+        soft_gentle_gate = slope_gate * riser_rock_clear;
+    }
+    float gentle_w = can_gentle_riser ? sat(max(soft_gentle_gate, gentle_all_nat_gate) * dry_hill_gate) : 0.0f;
+    if (gentle_w > 0.01f) {
         out_step_smooth_w = gentle_w;
+        bool is_volc_r = (lith_id == 1);
         V up_n = (V{wn.x * 0.06f, 0.998f, wn.z * 0.06f}).unit();
         V draped_alb = albedo;
         V draped_wn = up_n;
@@ -2932,18 +2943,23 @@ void evaluateSurfaceArrayV2(
         sampleNaturalLayer(pack, cfg, world_pos, up_n, inv_tile, pri_layer, lod_fade,
                            ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy, draped_alb, draped_wn, draped_ormh);
         draped_alb = draped_alb * lin_tint;
-        alpha1ApplyStochasticGroundCraftCpu(
-            world_pos, up_n, pri_layer, sec_layer, eff_blend, lith_id,
-            terrain_wetness, cfg.wetness_global, cam_dist,
-            draped_alb, draped_wn, draped_rough, draped_spec, draped_cc, draped_ao
-        );
+        if (pri_layer <= 5) {
+            alpha1ApplyStochasticGroundCraftCpu(
+                world_pos, up_n, pri_layer, sec_layer, eff_blend, lith_id,
+                terrain_wetness, cfg.wetness_global, cam_dist,
+                draped_alb, draped_wn, draped_rough, draped_spec, draped_cc, draped_ao
+            );
+        }
         albedo = mixV(albedo, draped_alb, gentle_w * 0.98f);
-        V sky_bevel_n = mixV(wn, up_n, 0.98f).unit();
-        final_wn = mixV(final_wn, sky_bevel_n, gentle_w * 0.98f).unit();
-        rough_out = mixF(rough_out, mixF(draped_rough, 0.89f, 0.45f), gentle_w);
-        specular = mixF(specular, min(draped_spec, 0.24f), gentle_w);
+        V gentle_bevel_n = mixV(wn, up_n, 0.98f).unit();
+        final_wn = mixV(final_wn, gentle_bevel_n, gentle_w * 0.98f).unit();
+        if (!is_volc_r) {
+            rough_out = mixF(rough_out, mixF(draped_rough, 0.89f, 0.45f), gentle_w);
+            specular = mixF(specular, min(draped_spec, 0.24f), gentle_w);
+        }
         clearcoat = mixF(clearcoat, draped_cc, gentle_w);
-        comb_ormh.x = mixF(comb_ormh.x, max(draped_ao, 0.97f), gentle_w);
+        float target_ao = max(comb_ormh.x, max(draped_ao, mixF(0.86f, 0.98f, gentle_w)));
+        comb_ormh.x = mixF(comb_ormh.x, target_ao, smoothstepF(0.0f, 0.25f, gentle_w));
     } else if (is_step_riser) {
         // Lowland wet bank cut or steep rocky face fallback (steep hillsides are unified below across BOTH treads and risers)
         float horiz_c = (fabsf(wn.x) >= fabsf(wn.z)) ? world_pos.z : world_pos.x;
@@ -3005,7 +3021,7 @@ void evaluateSurfaceArrayV2(
             }
             alpha1UnifySteepHillsideStrataCpu(
                 world_pos, wn, pri_layer, sec_layer, eff_blend, lith_id, macro_slope,
-                terrain_wetness, cfg.wetness_global, is_v2_attribs, cam_dist, shared_fold_3d,
+                terrain_wetness, cfg.wetness_global, is_v2_attribs, cam_dist, shared_fold_3d, out_step_smooth_w,
                 out_steep_rock_w, out_steep_hill_riser_w,
                 albedo, final_wn, rough_out, specular, clearcoat, comb_ormh.x
             );
@@ -4955,7 +4971,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
         // cascade texel normal bias (ShadowCascade::visibility applies step * 0.75f along geom_n)
         // — strictly ZERO multi-meter lifts and ZERO artificial ss_ao floors!
         float ndotl_sun = sat(N.dot(cfg.sun_dir));
-        float shadow_n_blend = max(surf.step_smooth_w * 0.80f, surf.steep_hill_riser_w * 0.75f);
+        float shadow_n_blend = max(surf.step_smooth_w * 0.96f, surf.steep_hill_riser_w * 0.75f);
         V shadow_geom_n = (shadow_n_blend > 0.01f) ? mixV(geom_n, N, shadow_n_blend).unit() : geom_n;
         float geom_ndotl = sat(shadow_geom_n.dot(cfg.sun_dir));
         float shadow_vis = 1.0f;
@@ -5034,9 +5050,11 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
         // (matches Godot Forward+ sky/meadow bounce so shadowed 0.25m risers read as warm shaded earth, never ink black!)
         if ((tri.mat_flags & (FLAG_SURFACE_ARRAY_V2 | FLAG_SURFACE_ARRAY_V1_TERRAIN))
             && wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold
+            && surf.step_smooth_w < 0.99f
             && cfg.daylight_factor > 0.05f && cfg.sun_energy > 0.1f) {
+            float riser_bounce_gate = 1.0f - surf.step_smooth_w;
             float bounce_vis = clamp(0.50f + 0.50f * combined_ao, 0.40f, 1.0f);
-            V meadow_bounce_irr = cfg.sun_color_lin * V{0.86f, 0.90f, 0.74f} * (cfg.sun_energy * 0.19f * cfg.daylight_factor * bounce_vis);
+            V meadow_bounce_irr = cfg.sun_color_lin * V{0.86f, 0.90f, 0.74f} * (cfg.sun_energy * 0.19f * cfg.daylight_factor * bounce_vis * riser_bounce_gate);
             amb_diff = amb_diff + (V{1.0f, 1.0f, 1.0f} - F_env) * (1.0f - surf.metallic) * surf.albedo * meadow_bounce_irr;
         }
         V amb_spec = F_env * refl_env * (0.45f + 0.55f * combined_ao) * (1.0f - 0.55f * surf.roughness);
