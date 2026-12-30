@@ -270,14 +270,31 @@ func _run_suite() -> void:
 	var wolf_flank_st: Dictionary = loop.get_unit_state("wolf_flank_01")
 	_check(saw_flank and float(wolf_flank_st.get("flank_angle_deg", 0.0)) >= 85.0, "Assassin wolf_flank_01 maneuvered to flanking angle (%.1f deg)" % float(wolf_flank_st.get("flank_angle_deg", 0.0)))
 
-	# Damage lizard_stalker_01 with a sword slash so boar_healer_01 triggers squad heal!
+	# Damage wounded camp raiders with a sword slash so boar_healer_01 triages & heals the lowest-HP-ratio squadmate!
 	var liz_pos_now: Vector3 = (ecology.get_creature_by_id("lizard_stalker_01")["node"] as Node3D).position
 	loop.perform_sword_combo(liz_pos_now + Vector3(0.0, 0.0, 2.0), Vector3(0.0, 0.0, -1.0), null, 1)
-	var liz_hp_after_hit: float = float(loop.get_unit_state("lizard_stalker_01")["hp"])
+	var squad_hp_before_heal: Dictionary = {}
+	var expected_triage_id: String = ""
+	var lowest_triage_ratio: float = 0.78
+	for sq_mid: String in ["goblin_cmd_01", "wolf_flank_01", "lizard_stalker_01", "boar_healer_01", "goblin_ranger_01", "goblin_mage_01"]:
+		var sq_u: Dictionary = loop.get_unit_state(sq_mid)
+		if bool(sq_u.get("alive", false)):
+			var sq_hp: float = float(sq_u["hp"])
+			squad_hp_before_heal[sq_mid] = sq_hp
+			var sq_ratio: float = sq_hp / maxf(1.0, float(sq_u["max_hp"]))
+			if sq_ratio < lowest_triage_ratio:
+				lowest_triage_ratio = sq_ratio
+				expected_triage_id = sq_mid
 	var heal_step: Dictionary = loop.step_ecology_and_combat(0.08, {"player_pos": camp_player_pos, "player_forward": camp_player_fwd})
 	var heals: Array = heal_step.get("squad_heals", []) as Array
 	_check(not heals.is_empty() and int(loop.get_unit_state("boar_healer_01").get("heal_casts", 0)) >= 1, "Healer boar_healer_01 healed wounded squadmate in combat")
-	_check(float(loop.get_unit_state("lizard_stalker_01")["hp"]) > liz_hp_after_hit, "Squadmate HP increased after Healer cast")
+	var healed_id: String = str((heals[0] as Dictionary).get("target_id", "")) if not heals.is_empty() else ""
+	var healed_hp_after: float = float(loop.get_unit_state(healed_id).get("hp", 0.0)) if not healed_id.is_empty() else 0.0
+	var healed_hp_before: float = float(squad_hp_before_heal.get(healed_id, 9999.0))
+	_check(
+		not healed_id.is_empty() and healed_id == expected_triage_id and healed_hp_after > healed_hp_before,
+		"Squadmate HP increased after Healer cast (triage=%s expected=%s hp %.1f -> %.1f)" % [healed_id, expected_triage_id, healed_hp_before, healed_hp_after]
+	)
 
 	# Defeat Commander goblin_cmd_01 -> verify Commander Aura drops off squadmates!
 	for _kill_cmd: int in range(8):

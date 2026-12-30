@@ -34,6 +34,19 @@ const MM_MODE_ACID_FIZZ: int = 5
 const MM_MODE_ORBIT_HALO: int = 6
 const MM_MODE_SINKING_MIST: int = 7
 
+const TIER_LABELS: Dictionary = {
+	1: "MUNDANE",
+	2: "MARTIAL",
+	3: "SPELL",
+}
+
+const MUNDANE_IMPACT_MATERIALS: Array[String] = [
+	"steel",
+	"wood",
+	"flesh",
+	"stone",
+]
+
 const ACTOR_KINDS: Array[String] = [
 	"slash_arc",
 	"heavy_cleave",
@@ -272,17 +285,67 @@ static func resolve_school_palette(school_token: String) -> Dictionary:
 
 
 static func resolve_vfx_tier(meta: Dictionary, default_tier: int = 2) -> int:
+	var has_explicit: bool = meta.has("vfx_tier") or meta.has("tier")
+	if not has_explicit:
+		var mat_tok: String = str(meta.get("impact_material", meta.get("weapon_material", ""))).strip_edges().to_lower()
+		if mat_tok in ["wood", "plain_steel", "mundane", "flesh", "stone"]:
+			return 1
 	var raw: Variant = meta.get("vfx_tier", meta.get("tier", default_tier))
 	if raw is int or raw is float:
-		return clampi(int(raw), 1, 3)
+		var iv: int = int(raw)
+		if iv <= 0:
+			return 1
+		return clampi(iv, 1, 3)
 	var tok: String = str(raw).strip_edges().to_lower()
-	if tok in ["grounded_basic", "grounded", "basic", "tier1", "tier_1", "1", "cantrip", "light"]:
+	if tok in ["mundane", "tier0", "tier_0", "0", "grounded_basic", "grounded", "basic", "tier1", "tier_1", "1", "cantrip", "light"]:
 		return 1
-	if tok in ["adventurer_skill", "adventurer", "skill", "tier2", "tier_2", "2", "standard"]:
+	if tok in ["martial", "status", "adventurer_skill", "adventurer", "skill", "tier2", "tier_2", "2", "standard"]:
 		return 2
-	if tok in ["epic_super_tier", "epic", "super", "super_tier", "ultimate", "tier3", "tier_3", "3", "grand"]:
+	if tok in ["spell", "epic_super_tier", "epic", "super", "super_tier", "ultimate", "tier3", "tier_3", "3", "grand"]:
 		return 3
 	return clampi(default_tier, 1, 3)
+
+
+static func resolve_vfx_tier_label(tier: int) -> String:
+	return str(TIER_LABELS.get(clampi(tier, 1, 3), "MARTIAL"))
+
+
+static func get_tier_visual_profile(tier: int, material_kind: String = "steel") -> Dictionary:
+	var eff: int = clampi(tier, 1, 3)
+	var mat_n: String = material_kind.strip_edges().to_lower()
+	if eff == 1:
+		var is_wood: bool = mat_n in ["wood", "club", "shield", "staff"]
+		return {
+			"vfx_tier": 1,
+			"tier_label": "MUNDANE",
+			"max_alpha": 0.28 if is_wood else 0.34,
+			"max_emission_energy": 0.60 if is_wood else 0.85,
+			"allow_hdr_core": false,
+			"allow_explosion_light": false,
+			"max_flash_energy": 1.25,
+			"palette_tone": "dry_wood_dust" if is_wood else "pale_silver_steel",
+		}
+	if eff == 2:
+		return {
+			"vfx_tier": 2,
+			"tier_label": "MARTIAL",
+			"max_alpha": 0.96,
+			"max_emission_energy": 5.4,
+			"allow_hdr_core": true,
+			"allow_explosion_light": true,
+			"max_flash_energy": 5.2,
+			"palette_tone": "honed_steel_amber_crimson",
+		}
+	return {
+		"vfx_tier": 3,
+		"tier_label": "SPELL",
+		"max_alpha": 1.0,
+		"max_emission_energy": 8.0,
+		"allow_hdr_core": true,
+		"allow_explosion_light": true,
+		"max_flash_energy": 6.8,
+		"palette_tone": "epic_school_hdr",
+	}
 
 
 func initialize(capacity: int = -1) -> void:
@@ -854,36 +917,58 @@ func spawn_status_particles(
 				Vector2(0.75, 1.45),
 				scale_base
 			)
-		"frost_mist", "chilled", "frozen", "frostbitten":
+		"frost_mist", "frost", "chilled", "frozen", "frostbitten", "frost_shards":
 			var sink_spd: float = clampf(float(params.get("sink_speed", -0.62)), -2.4, -0.12)
-			total += _spawn_status_bank_batch(
-				3,
-				safe_orig + Vector3(0.0, 0.22, 0.0),
-				eff_count,
-				MM_MODE_SINKING_MIST,
-				Color(0.78, 0.94, 1.0, opacity),
-				Color(0.56, 0.84, 0.98, 0.0),
-				0.34,
-				Vector2(0.72, 1.38),
-				scale_base,
-				sink_spd,
-				-0.25,
-				0.28,
-				2.4
-			)
-		"bleeding":
+			var has_dt: bool = params.has("delta_t_c")
+			var dt_c: float = float(params.get("delta_t_c", -25.0))
+			var emit_mist: bool = (norm == "frost_mist") or (not has_dt) or (dt_c <= -8.0)
+			var emit_shards: bool = (norm in ["frost", "frozen", "frostbitten", "frost_shards"]) or bool(params.get("emit_shards", false))
+			if emit_mist:
+				total += _spawn_status_bank_batch(
+					3,
+					safe_orig + Vector3(0.0, 0.22, 0.0),
+					eff_count,
+					MM_MODE_SINKING_MIST,
+					Color(0.78, 0.94, 1.0, opacity),
+					Color(0.56, 0.84, 0.98, 0.0),
+					0.34,
+					Vector2(0.72, 1.38),
+					scale_base,
+					sink_spd,
+					-0.25,
+					0.28,
+					2.4
+				)
+			if emit_shards:
+				var shard_n: int = clampi(int(params.get("shard_count", maxi(3, int(round(float(eff_count) * 0.65))))), 2, 12)
+				total += _spawn_status_bank_batch(
+					1,
+					safe_orig + Vector3(0.0, 0.82, 0.0),
+					shard_n,
+					MM_MODE_FLUTTER_SNOW,
+					Color(0.84, 0.97, 1.0, clampf(opacity + 0.08, 0.2, 1.0)),
+					Color(0.42, 0.86, 1.0, 0.0),
+					0.42,
+					Vector2(0.55, 1.15),
+					clampf(scale_base * 0.88, 0.05, 0.14),
+					-0.18,
+					0.0,
+					0.32,
+					3.2
+				)
+		"bleed", "bleeding":
 			total += _spawn_flek_batch(
 				safe_orig + Vector3(0.0, 0.95, 0.0),
 				eff_count,
 				MM_MODE_BALLISTIC,
-				Color(0.84, 0.09, 0.12, opacity),
-				Color(0.46, 0.04, 0.06, 0.0),
-				0.28,
+				Color(0.86, 0.07, 0.11, opacity),
+				Color(0.44, 0.03, 0.05, 0.0),
+				0.26,
 				Vector2(0.32, 0.68),
-				minf(scale_base, 0.075),
-				1.8,
+				minf(scale_base, 0.072),
+				1.9,
 				-9.8,
-				Vector3(0.0, -0.4, 0.0)
+				Vector3(0.0, -0.45, 0.0)
 			)
 		"grievous_wound":
 			var haze_n: int = maxi(2, eff_count - 2)
@@ -913,17 +998,32 @@ func spawn_status_particles(
 				-9.6,
 				Vector3.DOWN
 			)
-		"shocked", "electric_arc":
+		"shock", "shocked", "electric_arc":
+			var arc_sparks: int = maxi(2, int(round(float(eff_count) * 0.65)))
+			var arc_fleks: int = maxi(2, eff_count - arc_sparks)
 			total += spawn_shards(
 				"diamond_spark",
 				safe_orig + Vector3(0.0, 1.0, 0.0),
-				eff_count,
+				arc_sparks,
 				Vector3.UP,
-				Color(0.58, 0.90, 1.0, opacity),
-				Vector2(3.6, 8.4),
-				Vector2(0.12, 0.28),
-				minf(scale_base, 0.09),
-				-4.5
+				Color(0.52, 0.92, 1.0, opacity),
+				Vector2(3.8, 8.8),
+				Vector2(0.11, 0.24),
+				minf(scale_base, 0.085),
+				-4.2
+			)
+			total += _spawn_flek_batch(
+				safe_orig + Vector3(0.0, 0.96, 0.0),
+				arc_fleks,
+				MM_MODE_BALLISTIC,
+				Color(0.76, 0.96, 1.0, opacity),
+				Color(0.46, 0.58, 1.0, 0.0),
+				0.34,
+				Vector2(0.14, 0.30),
+				0.052,
+				3.8,
+				-3.0,
+				Vector3.UP
 			)
 			var flick_s: float = float(params.get("flicker_hz", 12.0))
 			if flick_s > 0.0:
@@ -944,11 +1044,13 @@ func spawn_status_particles(
 				0.46,
 				3.4
 			)
-		"stunned":
+		"stun", "stunned":
+			var star_n: int = maxi(3, int(round(float(eff_count) * 0.6)))
+			var ring_n: int = maxi(2, eff_count - star_n)
 			total += _spawn_status_bank_batch(
 				2,
 				safe_orig + Vector3(0.0, 1.82, 0.0),
-				eff_count,
+				star_n,
 				MM_MODE_ORBIT_HALO,
 				Color(1.0, 0.88, 0.34, opacity),
 				Color(1.0, 0.64, 0.16, 0.0),
@@ -960,7 +1062,22 @@ func spawn_status_particles(
 				0.38,
 				6.2
 			)
-		"poisoned", "envenomed":
+			total += _spawn_status_bank_batch(
+				4,
+				safe_orig + Vector3(0.0, 1.76, 0.0),
+				ring_n,
+				MM_MODE_ORBIT_HALO,
+				Color(1.0, 0.95, 0.64, opacity * 0.88),
+				Color(0.95, 0.72, 0.24, 0.0),
+				0.44,
+				Vector2(0.72, 1.22),
+				0.048,
+				0.0,
+				0.0,
+				0.44,
+				-4.8
+			)
+		"poison", "poisoned", "envenomed":
 			total += _spawn_flek_batch(
 				safe_orig + Vector3(0.0, 0.55, 0.0),
 				eff_count,
@@ -974,7 +1091,7 @@ func spawn_status_particles(
 				0.0,
 				Vector3.UP
 			)
-		"burning", "hearth_flame", "flame_aura":
+		"burn", "burning", "hearth_flame", "flame_aura":
 			var is_hearth: bool = (norm == "hearth_flame")
 			var ember_n: int = maxi(3, int(round(float(eff_count) * 0.65)))
 			var smoke_n: int = maxi(1, eff_count - ember_n)
@@ -1012,6 +1129,20 @@ func spawn_status_particles(
 					0.24,
 					flick_hz
 				)
+		"wet", "soaked", "water_droplets", "water_drip":
+			total += _spawn_flek_batch(
+				safe_orig + Vector3(0.0, 0.92, 0.0),
+				eff_count,
+				MM_MODE_BALLISTIC,
+				Color(0.58, 0.88, 1.0, clampf(opacity * 0.90, 0.25, 0.92)),
+				Color(0.76, 0.95, 1.0, 0.0),
+				0.34,
+				Vector2(0.32, 0.64),
+				clampf(minf(scale_base, 0.062), 0.042, 0.068),
+				0.95,
+				-9.2,
+				Vector3(0.0, -0.85, 0.0)
+			)
 		"oiled":
 			total += _spawn_flek_batch(
 				safe_orig + Vector3(0.0, 0.80, 0.0),
@@ -1248,6 +1379,74 @@ func _spawn_flek_batch(
 	return spawned
 
 
+## Tier 0/1 MUNDANE tactile physical impact burst (zero neon, zero flash light blowout,
+## strictly pooled micro-voxel MultiMesh banks): steel-on-steel sparks, dry wood splinters,
+## subtle flesh impact ring/flecks, or stone chips.
+func spawn_mundane_impact(
+	impact_material: String,
+	world_pos: Vector3,
+	normal: Vector3 = Vector3.UP,
+	hit_dir: Vector3 = Vector3.FORWARD,
+	intensity: float = 1.0
+) -> Dictionary:
+	if not _initialized:
+		initialize()
+	var mat_key: String = impact_material.strip_edges().to_lower()
+	if mat_key in ["metal", "armor", "iron", "blade", "parry"]:
+		mat_key = "steel"
+	elif mat_key in ["club", "shield", "crate", "timber", "plank"]:
+		mat_key = "wood"
+	elif mat_key in ["leather", "cloth", "organic", "meat"]:
+		mat_key = "flesh"
+	elif mat_key in ["rock", "masonry", "ore", "wall"]:
+		mat_key = "stone"
+	elif not MUNDANE_IMPACT_MATERIALS.has(mat_key):
+		mat_key = "steel"
+
+	var safe_pos: Vector3 = world_pos if world_pos.is_finite() else Vector3.ZERO
+	var safe_n: Vector3 = normal.normalized() if (normal.is_finite() and normal.length_squared() > 1e-6) else Vector3.UP
+	var safe_dir: Vector3 = hit_dir.normalized() if (hit_dir.is_finite() and hit_dir.length_squared() > 1e-6) else Vector3.FORWARD
+	var bounce_dir: Vector3 = (safe_n * 0.65 - safe_dir * 0.35 + Vector3.UP * 0.25).normalized()
+	var eff_int: float = clampf(intensity, 0.35, 1.5)
+	var spawned_particles: int = 0
+	var actor_res: Dictionary = {}
+
+	match mat_key:
+		"steel":
+			var spark_n: int = clampi(int(round(6.0 * eff_int)), 4, 9)
+			spawned_particles += spawn_shards("diamond_spark", safe_pos, spark_n, bounce_dir, Color(0.95, 0.93, 0.84, 0.92), Vector2(3.6, 7.6), Vector2(0.10, 0.22), 0.056, -10.5)
+			spawned_particles += _spawn_flek_batch(safe_pos, 3, MM_MODE_BALLISTIC, Color(0.84, 0.87, 0.92, 0.72), Color(0.56, 0.60, 0.68, 0.0), 0.16, Vector2(0.14, 0.28), 0.042, 3.2, -11.0, bounce_dir)
+		"wood":
+			var chip_n: int = clampi(int(round(5.0 * eff_int)), 3, 8)
+			var dust_n: int = clampi(int(round(5.0 * eff_int)), 3, 8)
+			spawned_particles += spawn_shards("chamfered_debris", safe_pos, chip_n, bounce_dir, Color(0.56, 0.42, 0.26, 0.92), Vector2(1.8, 4.4), Vector2(0.24, 0.52), 0.068, -13.0)
+			spawned_particles += _spawn_flek_batch(safe_pos, dust_n, MM_MODE_SMOKE_PLUME, Color(0.66, 0.58, 0.46, 0.58), Color(0.52, 0.46, 0.36, 0.0), 0.24, Vector2(0.28, 0.58), 0.088, 0.85, 0.15, bounce_dir)
+		"stone":
+			var rock_n: int = clampi(int(round(6.0 * eff_int)), 4, 9)
+			spawned_particles += spawn_shards("chamfered_debris", safe_pos, rock_n, bounce_dir, Color(0.58, 0.58, 0.56, 0.94), Vector2(2.2, 5.2), Vector2(0.24, 0.55), 0.072, -14.0)
+			spawned_particles += _spawn_flek_batch(safe_pos, 4, MM_MODE_SMOKE_PLUME, Color(0.72, 0.72, 0.70, 0.52), Color(0.56, 0.56, 0.54, 0.0), 0.26, Vector2(0.28, 0.56), 0.092, 0.75, 0.12, bounce_dir)
+		_:
+			# Subtle tactile flesh/leather hit: muted crimson/dust micro-flecks + compact restrained impact ring
+			spawned_particles += _spawn_flek_batch(safe_pos, clampi(int(round(4.0 * eff_int)), 3, 7), MM_MODE_BALLISTIC, Color(0.74, 0.12, 0.15, 0.84), Color(0.42, 0.05, 0.07, 0.0), 0.18, Vector2(0.22, 0.48), 0.052, 2.4, -10.5, bounce_dir)
+			spawned_particles += _spawn_flek_batch(safe_pos, 3, MM_MODE_SMOKE_PLUME, Color(0.68, 0.62, 0.56, 0.42), Color(0.50, 0.45, 0.40, 0.0), 0.20, Vector2(0.22, 0.42), 0.072, 0.55, 0.08, bounce_dir)
+			actor_res = _spawn_single_actor("hitspark_star", safe_pos, bounce_dir, {
+				"vfx_tier": 1,
+				"impact_material": "flesh",
+				"radius": 0.48 * eff_int,
+				"element": "martial",
+			})
+
+	return {
+		"ok": spawned_particles > 0,
+		"vfx_tier": 1,
+		"tier_label": "MUNDANE",
+		"impact_material": mat_key,
+		"particles_spawned": spawned_particles,
+		"flash_energy": 0.0,
+		"actor_slot_id": int(actor_res.get("slot_id", -1)),
+	}
+
+
 ## High-level 4-phase spell choreography scheduler (zero-GC pre-allocated queue).
 ## Supports vfx_tier = 1 (grounded_basic cantrip) | 2 (adventurer_skill) | 3 (epic_super_tier),
 ## plus creature biological schools ("venom", "silk").
@@ -1351,7 +1550,9 @@ func spawn_spell_choreography(
 		"choreography_id": _choreo_seq,
 		"school": norm_school,
 		"vfx_tier": vfx_tier,
+		"tier_label": resolve_vfx_tier_label(vfx_tier),
 		"phases_scheduled": queued,
+		"phase_labels": ["telegraph", "cast_glyph", "travel", "detonation_linger"],
 		"phase1_actor": phase1_kind,
 		"delivery_actor": delivery_kind,
 		"detonation_actor": detonation_kind,
@@ -1528,6 +1729,24 @@ func get_active_rid_holder_count() -> int:
 		if sh != null:
 			count += 1
 	return count
+
+
+func get_budget_report() -> Dictionary:
+	return {
+		"ok": true,
+		"particle_process_materials": 0,
+		"actor_pool_capacity": _slots.size(),
+		"multimesh_bank_count": _mm_banks.size(),
+		"multimesh_bank_capacity": MULTIMESH_BANK_CAPACITY,
+		"total_micro_voxel_capacity": _mm_banks.size() * MULTIMESH_BANK_CAPACITY,
+		"multimesh_draw_calls": _mm_banks.size(),
+		"flash_light_capacity": _flash_lights.size(),
+		"choreography_queue_capacity": _choreo_queue.size(),
+		"active_actors": _active_count,
+		"active_shards": _active_shard_count,
+		"active_lights": _active_light_count,
+		"active_choreographies": _active_choreo_count,
+	}
 
 
 func get_actor_stats() -> Dictionary:
@@ -2568,7 +2787,8 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 	var palette: Dictionary = resolve_school_palette(school_token)
 	var norm_school: String = str(SCHOOL_ALIASES.get(school_token.strip_edges().to_lower(), default_school))
 	var vfx_tier: int = resolve_vfx_tier(style_meta, 2)
-	var is_martial_kind: bool = kind in ["slash_arc", "heavy_cleave", "overhead_slam", "thrust_lance", "dual_flurry_x", "bow_trail", "bolt_streak"]
+	var impact_material: String = str(style_meta.get("impact_material", style_meta.get("weapon_material", "steel"))).strip_edges().to_lower()
+	var is_martial_kind: bool = kind in ["slash_arc", "heavy_cleave", "overhead_slam", "thrust_lance", "dual_flurry_x", "bow_trail", "bolt_streak", "hitspark_star", "shield_bash", "parry_dome"]
 
 	var shadow_col: Color = palette["shadow"] as Color
 	var outer_col: Color = style_meta.get("outer_color", palette["outer"]) as Color
@@ -2799,61 +3019,99 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 				spawn_elemental_particle_swarm("martial", safe_pos + safe_fwd * 0.8, 8, 1, safe_fwd)
 
 		"parry_dome":
-			# Curved directional faceted hex barrier buckler + golden 4-point cross-star flash + expanding shock ring
-			duration = 0.38
-			mesh_key = "parry_buckler"
-			_configure_sigil_mat(smat, 0, 2, shadow_col, core_col, emission_energy * 1.15, 1.8, Color(1.0, 0.90, 0.40, 1.0), 0.0, 1.35)
-			scale_from = Vector3(radius * 0.72, radius * 0.72, radius * 0.72)
-			scale_to = Vector3(radius * 1.18, radius * 1.18, radius * 0.98)
-			# Golden 4-point cross-star flash
-			mc.mesh = _mesh_templates["hitspark_star"] as ArrayMesh
-			_configure_beam_mat(smat_c, 1, 2, outer_col, outer_col, Color(1.0, 0.99, 0.82, 1.0), 6.2, 6.0)
-			has_core = true
-			core_offset = safe_fwd * 0.14
-			core_scale_from = Vector3(radius * 1.18, radius * 1.18, radius * 0.4)
-			core_scale_to = Vector3(radius * 0.22, radius * 0.22, radius * 0.2)
-			# Expanding shock ring around parry point
-			ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
-			_configure_sigil_mat(smat_s, 0, 4, outer_col, core_col, 4.8, 0.0, accent_col, 0.0, 1.2)
-			has_sub = true
-			sub_pos = safe_pos
-			sub_basis = base_basis * Basis(Vector3.RIGHT, PI * 0.5)
-			sub_scale_from = Vector3(radius * 0.35, 1.0, radius * 0.35)
-			sub_scale_to = Vector3(radius * 1.88, 1.0, radius * 1.88)
-			spawn_shards("diamond_spark", safe_pos, 14, safe_fwd, Color(1.0, 0.90, 0.38, 1.0), Vector2(4.2, 9.6), Vector2(0.18, 0.36), 0.14, -7.0)
-			emit_flash_light = true
-			flash_energy = 5.2
-			flash_radius = 7.2
+			# Curved directional faceted hex barrier buckler + cross-star flash + expanding shock ring
+			if vfx_tier == 1:
+				duration = 0.24
+				mesh_key = "parry_buckler"
+				var steel_rim := Color(0.88, 0.90, 0.94, 0.42)
+				_configure_sigil_mat(smat, 0, 2, Color(0.42, 0.46, 0.52, 0.28), steel_rim, 0.85, 1.1, Color(0.95, 0.92, 0.80, 0.45), 0.0, 0.85, 1)
+				scale_from = Vector3(radius * 0.55, radius * 0.55, radius * 0.55)
+				scale_to = Vector3(radius * 0.92, radius * 0.92, radius * 0.82)
+				spawn_shards("diamond_spark", safe_pos, 8, safe_fwd, Color(0.96, 0.93, 0.82, 0.95), Vector2(3.8, 8.2), Vector2(0.12, 0.24), 0.068, -9.5)
+				emit_flash_light = false
+			else:
+				duration = 0.38
+				mesh_key = "parry_buckler"
+				_configure_sigil_mat(smat, 0, 2, shadow_col, core_col, emission_energy * 1.15, 1.8, Color(1.0, 0.90, 0.40, 1.0), 0.0, 1.35, vfx_tier)
+				scale_from = Vector3(radius * 0.72, radius * 0.72, radius * 0.72)
+				scale_to = Vector3(radius * 1.18, radius * 1.18, radius * 0.98)
+				# Golden 4-point cross-star flash
+				mc.mesh = _mesh_templates["hitspark_star"] as ArrayMesh
+				_configure_beam_mat(smat_c, 1, 2, outer_col, outer_col, Color(1.0, 0.99, 0.82, 1.0), 6.2, 6.0, 10.0, 0.0, 0.0, vfx_tier)
+				has_core = true
+				core_offset = safe_fwd * 0.14
+				core_scale_from = Vector3(radius * 1.18, radius * 1.18, radius * 0.4)
+				core_scale_to = Vector3(radius * 0.22, radius * 0.22, radius * 0.2)
+				# Expanding shock ring around parry point
+				ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+				_configure_sigil_mat(smat_s, 0, 4, outer_col, core_col, 4.8, 0.0, accent_col, 0.0, 1.2, vfx_tier)
+				has_sub = true
+				sub_pos = safe_pos
+				sub_basis = base_basis * Basis(Vector3.RIGHT, PI * 0.5)
+				sub_scale_from = Vector3(radius * 0.35, 1.0, radius * 0.35)
+				sub_scale_to = Vector3(radius * 1.88, 1.0, radius * 1.88)
+				spawn_shards("diamond_spark", safe_pos, 14, safe_fwd, Color(1.0, 0.90, 0.38, 1.0), Vector2(4.2, 9.6), Vector2(0.18, 0.36), 0.14, -7.0)
+				emit_flash_light = true
+				flash_energy = 5.2
+				flash_radius = 7.2
 
 		"hitspark_star":
-			duration = 0.11
-			mesh_key = "hitspark_star"
-			_configure_beam_mat(smat, 1, 2, outer_col, outer_col, core_col, 6.4, 8.0)
-			scale_from = Vector3(radius * 1.35, radius * 0.42, radius * 0.42)
-			scale_to = Vector3(radius * 2.15, radius * 0.14, radius * 0.14)
-			spawn_shards("diamond_spark", safe_pos, 8, safe_fwd, core_col, Vector2(3.6, 8.4), Vector2(0.10, 0.22), 0.11, -8.0)
-			emit_flash_light = true
-			flash_energy = 3.2
-			flash_radius = 4.2
+			if vfx_tier == 1:
+				duration = 0.09
+				mesh_key = "hitspark_star"
+				var m_core := Color(0.88, 0.90, 0.94, 0.44) if impact_material != "flesh" else Color(0.82, 0.24, 0.24, 0.40)
+				_configure_beam_mat(smat, 0, 2, Color(0.52, 0.56, 0.62, 0.28), m_core, m_core, 0.72, 6.0, 8.0, 0.0, 0.0, 1)
+				scale_from = Vector3(radius * 0.75, radius * 0.24, radius * 0.24)
+				scale_to = Vector3(radius * 1.18, radius * 0.09, radius * 0.09)
+				if impact_material in ["wood", "club", "shield"]:
+					spawn_shards("chamfered_debris", safe_pos, 5, safe_fwd, Color(0.56, 0.42, 0.26, 0.92), Vector2(1.8, 4.4), Vector2(0.20, 0.44), 0.064, -12.5)
+				elif impact_material in ["flesh", "leather"]:
+					_spawn_flek_batch(safe_pos, 4, MM_MODE_BALLISTIC, Color(0.74, 0.12, 0.15, 0.82), Color(0.40, 0.04, 0.06, 0.0), 0.16, Vector2(0.18, 0.40), 0.048, 2.2, -10.0, safe_fwd)
+				else:
+					spawn_shards("diamond_spark", safe_pos, 5, safe_fwd, Color(0.95, 0.93, 0.84, 0.92), Vector2(3.2, 6.8), Vector2(0.09, 0.18), 0.058, -9.5)
+				emit_flash_light = false
+			else:
+				duration = 0.11
+				mesh_key = "hitspark_star"
+				_configure_beam_mat(smat, 1, 2, outer_col, outer_col, core_col, 6.4, 8.0, 10.0, 0.0, 0.0, vfx_tier)
+				scale_from = Vector3(radius * 1.35, radius * 0.42, radius * 0.42)
+				scale_to = Vector3(radius * 2.15, radius * 0.14, radius * 0.14)
+				spawn_shards("diamond_spark", safe_pos, 8, safe_fwd, core_col, Vector2(3.6, 8.4), Vector2(0.10, 0.22), 0.11, -8.0)
+				emit_flash_light = true
+				flash_energy = 3.2
+				flash_radius = 4.2
 
 		"shield_bash":
-			duration = 0.28
-			if not style_meta.has("outer_color") and norm_school == "martial":
-				outer_col = Color(0.96, 0.78, 0.28, 0.96)
-			mesh_key = "parry_buckler"
-			_configure_sigil_mat(smat, 0, 2, shadow_col, outer_col.lerp(core_col, 0.6), emission_energy, 1.4, accent_col, 0.0, 1.2)
-			scale_from = Vector3(radius * 0.85, radius * 0.85, radius * 0.85)
-			scale_to = Vector3(radius * 1.35, radius * 1.18, radius * 1.25)
-			moves_pos = true
-			end_pos = safe_pos + safe_fwd * (0.95 * scale_mult)
-			ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
-			_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy, 0.0, accent_col, 0.0, 1.1)
-			has_sub = true
-			sub_pos = safe_pos + safe_fwd * 0.4
-			sub_drift = safe_fwd * 0.9
-			sub_basis = base_basis * Basis(Vector3.RIGHT, PI * 0.5)
-			sub_scale_from = Vector3(radius * 0.45, 1.0, radius * 0.45)
-			sub_scale_to = Vector3(radius * 1.48, 1.0, radius * 1.48)
+			if vfx_tier == 1:
+				duration = 0.22
+				mesh_key = "parry_buckler"
+				var dust_col := Color(0.68, 0.62, 0.52, 0.34)
+				_configure_sigil_mat(smat, 0, 2, Color(0.42, 0.38, 0.32, 0.26), dust_col, 0.65, 0.8, dust_col, 0.0, 0.75, 1)
+				scale_from = Vector3(radius * 0.68, radius * 0.68, radius * 0.68)
+				scale_to = Vector3(radius * 1.05, radius * 0.95, radius * 0.98)
+				moves_pos = true
+				end_pos = safe_pos + safe_fwd * (0.72 * scale_mult)
+				spawn_shards("chamfered_debris", safe_pos + safe_fwd * 0.35, 5, safe_fwd + Vector3.UP * 0.3, Color(0.56, 0.43, 0.28, 0.92), Vector2(1.8, 4.2), Vector2(0.22, 0.46), 0.068, -12.5)
+				_spawn_flek_batch(safe_pos + safe_fwd * 0.35, 5, MM_MODE_SMOKE_PLUME, Color(0.66, 0.58, 0.48, 0.55), Color(0.50, 0.44, 0.36, 0.0), 0.28, Vector2(0.24, 0.52), 0.09, 0.85, 0.15, safe_fwd)
+				emit_flash_light = false
+			else:
+				duration = 0.28
+				if not style_meta.has("outer_color") and norm_school == "martial":
+					outer_col = Color(0.96, 0.78, 0.28, 0.96)
+				mesh_key = "parry_buckler"
+				_configure_sigil_mat(smat, 0, 2, shadow_col, outer_col.lerp(core_col, 0.6), emission_energy, 1.4, accent_col, 0.0, 1.2, vfx_tier)
+				scale_from = Vector3(radius * 0.85, radius * 0.85, radius * 0.85)
+				scale_to = Vector3(radius * 1.35, radius * 1.18, radius * 1.25)
+				moves_pos = true
+				end_pos = safe_pos + safe_fwd * (0.95 * scale_mult)
+				ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+				_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy, 0.0, accent_col, 0.0, 1.1, vfx_tier)
+				has_sub = true
+				sub_pos = safe_pos + safe_fwd * 0.4
+				sub_drift = safe_fwd * 0.9
+				sub_basis = base_basis * Basis(Vector3.RIGHT, PI * 0.5)
+				sub_scale_from = Vector3(radius * 0.45, 1.0, radius * 0.45)
+				sub_scale_to = Vector3(radius * 1.48, 1.0, radius * 1.48)
 
 		"bow_trail":
 			duration = 0.20 if vfx_tier == 1 else 0.24
@@ -3438,13 +3696,23 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 			core_scale_to = Vector3(heal_r * 0.90, 1.0, heal_r * 0.90)
 			core_spin_rps = -0.52
 			ms.mesh = _mesh_templates["rune_cylinder_wall"] as ArrayMesh
-			_configure_sigil_mat(smat_s, 0, 9, outer_col, gold_accent, emission_energy * 0.92, 1.8, core_col, 3.0, 1.2)
+			_configure_sigil_mat(smat_s, 0, 9, outer_col, gold_accent, emission_energy * 0.92, 1.8, core_col, 3.0, 1.2, vfx_tier)
 			has_sub = true
 			sub_pos = safe_pos + Vector3(0.0, 0.04, 0.0)
 			sub_drift = Vector3(0.0, 0.35 * scale_mult, 0.0)
 			sub_scale_from = Vector3(heal_r * 0.65, heal_r * 0.55, heal_r * 0.65)
 			sub_scale_to = Vector3(heal_r * 1.08, heal_r * 1.45, heal_r * 1.08)
 			sub_spin_rps = 0.45
+			if vfx_tier >= 3:
+				ms2.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+				_configure_sigil_mat(smat_s2, 0, 9, shadow_col, gold_accent, emission_energy * 1.05, -2.4, core_col, 2.0, 1.3, vfx_tier)
+				has_sub2 = true
+				sub2_pos = safe_pos + Vector3(0.0, 0.72 * scale_mult, 0.0)
+				sub2_drift = Vector3(0.0, 0.24 * scale_mult, 0.0)
+				sub2_basis = base_basis
+				sub2_scale_from = Vector3(heal_r * 0.36, 1.0, heal_r * 0.36)
+				sub2_scale_to = Vector3(heal_r * 0.86, 1.0, heal_r * 0.86)
+				sub2_spin_rps = -0.68
 			spawn_rising_motes(safe_pos + Vector3(0.0, 0.10, 0.0), 16, heal_r * 0.85, gold_accent.lerp(outer_col, 0.45), Vector2(0.75, 1.45), 0.095, 1.35)
 			emit_flash_light = true
 			flash_energy = 3.4
@@ -3469,14 +3737,17 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 				_configure_volume_mat(smat_s, 0, shadow_col, outer_col, core_col, emission_energy * 0.75)
 				spawn_smoke_plume(safe_pos + Vector3(0.0, 0.14, 0.0), 8, aft_r * 0.55, Color(0.12, 0.11, 0.12, 0.84), Color(1.0, 0.42, 0.08, 0.90), 1.45, Vector2(0.70, 1.35), 0.22 * scale_mult)
 				spawn_rising_motes(safe_pos + Vector3(0.0, 0.10, 0.0), 8, aft_r * 0.6, core_col, Vector2(0.75, 1.4), 0.075, 1.15)
+				spawn_shards("diamond_spark", safe_pos + Vector3(0.0, 0.18, 0.0), 8, Vector3.UP, Color(1.0, 0.76, 0.22, 0.96), Vector2(1.8, 4.4), Vector2(0.32, 0.65), 0.085, -5.5)
 			elif norm_school == "frost":
 				ms.mesh = _mesh_templates["frost_rime_cluster"] as ArrayMesh
 				_configure_volume_mat(smat_s, 5, shadow_col, outer_col, core_col, emission_energy * 0.70)
 				spawn_rising_motes(safe_pos + Vector3(0.0, 0.12, 0.0), 8, aft_r * 0.6, core_col, Vector2(0.65, 1.25), 0.08, 0.75)
+				spawn_shards("faceted_shard", safe_pos + Vector3(0.0, 0.22, 0.0), 6, Vector3.UP, Color(0.78, 0.96, 1.0, 0.94), Vector2(1.6, 3.8), Vector2(0.35, 0.72), 0.09, -8.5)
 			elif norm_school == "lightning":
 				ms.mesh = _mesh_templates["lightning_vitrified_scar"] as ArrayMesh
-				_configure_beam_mat(smat_s, 0, 1, shadow_col, accent_col, core_col, emission_energy * 0.75, 5.0, 9.0, 0.8, 0.0)
+				_configure_beam_mat(smat_s, 0, 1, shadow_col, accent_col, core_col, emission_energy * 0.75, 5.0, 9.0, 0.8, 0.0, vfx_tier)
 				spawn_rising_motes(safe_pos + Vector3(0.0, 0.15, 0.0), 8, aft_r * 0.5, core_col, Vector2(0.45, 0.95), 0.075, 1.2)
+				spawn_shards("diamond_spark", safe_pos + Vector3(0.0, 0.18, 0.0), 10, Vector3.UP, Color(0.66, 0.92, 1.0, 0.98), Vector2(2.8, 6.4), Vector2(0.18, 0.38), 0.09, -6.5)
 			elif norm_school == "shadow":
 				ms.mesh = _mesh_templates["shadow_ash_patch"] as ArrayMesh
 				_configure_volume_mat(smat_s, 4, Color(0.043, 0.012, 0.078, 0.98), outer_col, core_col, emission_energy * 0.82)
@@ -3789,6 +4060,8 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 		"mesh_key": mesh_key,
 		"school": norm_school,
 		"vfx_tier": vfx_tier,
+		"tier_label": resolve_vfx_tier_label(vfx_tier),
+		"impact_material": impact_material,
 		"has_core": has_core,
 		"has_sub": has_sub,
 		"has_sub2": has_sub2,

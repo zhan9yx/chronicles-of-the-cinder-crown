@@ -18,6 +18,26 @@ const SURFACE_PULSE_INTERVAL_S: float = 0.28
 const MAX_SURFACE_VFX_CUES_PER_STEP: int = 24
 const MAX_TRACKED_SURFACE_CELLS: int = 96
 
+const STATUS_AILMENT_ALIASES: Dictionary = {
+	"bleed": "bleeding",
+	"bleeding": "bleeding",
+	"shock": "shocked",
+	"shocked": "shocked",
+	"burn": "burning",
+	"burning": "burning",
+	"frost": "frozen",
+	"frozen": "frozen",
+	"chilled": "chilled",
+	"frostbitten": "frostbitten",
+	"poison": "poisoned",
+	"poisoned": "poisoned",
+	"envenomed": "envenomed",
+	"stun": "stunned",
+	"stunned": "stunned",
+	"wet": "wet",
+	"soaked": "soaked",
+}
+
 var _schemas_loaded: bool = false
 var _status_schema: Dictionary = {}
 var _reactions_schema: Dictionary = {}
@@ -96,6 +116,8 @@ func resolve_visual_plan(
 		var tok: String = str(t_raw).strip_edges().to_lower()
 		if not tok.is_empty():
 			tag_set[tok] = true
+			if STATUS_AILMENT_ALIASES.has(tok):
+				tag_set[str(STATUS_AILMENT_ALIASES[tok])] = true
 
 	var is_burning: bool = tag_set.has("burning")
 	if not is_burning and clean_temp >= 45.0:
@@ -180,6 +202,42 @@ func resolve_visual_plan(
 		# Exclusive thermal props (food bowls, hearths, dry ice blocks) commit their highest-priority rule cleanly.
 		if is_exclusive_prop:
 			break
+
+	# Living-actor status ailment craft enrichment (respecting ambient-relative thermal ΔT):
+	# - wet/soaked living actors drip micro-voxel water beads (or steam when hot ΔT >= 25C)
+	# - frozen/frostbitten/chilled living actors carry crystalline hex shard & ΔT context
+	if norm_arch == "living_actor":
+		var has_frost_tag: bool = tag_set.has("frozen") or tag_set.has("frostbitten") or tag_set.has("chilled")
+		if has_frost_tag:
+			for ci: int in range(merged_cues.size()):
+				var cdict: Dictionary = merged_cues[ci] as Dictionary
+				if str(cdict.get("cue_id", "")).strip_edges().to_lower() in ["frost_mist", "frozen", "chilled", "frostbitten"]:
+					cdict["delta_t_c"] = snappedf(delta_t_c, 0.01)
+					cdict["emit_shards"] = true
+					cdict["shard_count"] = 5 if tag_set.has("frozen") else 3
+					merged_cues[ci] = cdict
+		var has_wet_tag: bool = tag_set.has("wet") or tag_set.has("soaked")
+		if has_wet_tag and not tag_set.has("burning") and not tag_set.has("frozen"):
+			if clean_temp >= 45.0 and delta_t_c >= 25.0:
+				if not seen_cues.has("steam_wisp"):
+					seen_cues["steam_wisp"] = true
+					merged_cues.append({
+						"cue_id": "steam_wisp",
+						"count": 4 if delta_t_c >= 50.0 else 2,
+						"intensity": clampf(delta_t_c / 80.0, 0.30, 0.95),
+						"opacity": clampf(0.34 + delta_t_c / 140.0, 0.32, 0.85),
+						"rise_speed": 0.72,
+						"scale_base": 0.10,
+					})
+			elif not seen_cues.has("water_droplets"):
+				seen_cues["water_droplets"] = true
+				merged_cues.append({
+					"cue_id": "water_droplets",
+					"count": 7 if tag_set.has("soaked") else 5,
+					"intensity": clampf(maxf(clean_wet, 0.65), 0.55, 1.0),
+					"opacity": 0.86,
+					"scale_base": 0.056,
+				})
 
 	return {
 		"ok": true,
@@ -325,6 +383,45 @@ func present_entity_state(
 
 	plan["particles_emitted"] = spawned
 	return plan
+
+
+## Convenience presentation helper for the 7 canonical combat status ailments
+## (bleed, shock, burn, frost, poison, stun, wet) respecting ambient-relative thermal ΔT.
+func present_status_ailment(
+	entity_id: String,
+	ailment_id: String,
+	world_pos: Vector3,
+	vfx_host: Node,
+	ambient_temp_c: float = 18.0,
+	entity_temp_c: float = 20.0,
+	target_node: Node3D = null,
+	delta: float = PULSE_INTERVAL_S
+) -> Dictionary:
+	var norm: String = str(STATUS_AILMENT_ALIASES.get(ailment_id.strip_edges().to_lower(), ailment_id.strip_edges().to_lower()))
+	var eff_temp: float = entity_temp_c
+	var eff_wet: float = 0.0
+	if norm == "burning" and eff_temp < 220.0:
+		eff_temp = 260.0
+	elif norm in ["frozen", "frostbitten", "chilled"] and eff_temp > 2.0:
+		eff_temp = -6.0 if norm == "frozen" else 0.0
+	elif norm == "wet":
+		eff_wet = 0.55
+	elif norm == "soaked":
+		eff_wet = 0.90
+	return present_entity_state(
+		entity_id,
+		world_pos,
+		target_node,
+		[norm],
+		"organic_flesh",
+		"living_actor",
+		eff_temp,
+		ambient_temp_c,
+		eff_wet,
+		1.0,
+		vfx_host,
+		delta
+	)
 
 
 ## Cross-spine synergy bridge (WP-MATTER <-> WP-STATUS-CHEMISTRY):

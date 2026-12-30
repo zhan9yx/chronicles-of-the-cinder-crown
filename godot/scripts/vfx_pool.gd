@@ -460,6 +460,46 @@ func spawn_elemental_particle_swarm(
 	return int(_combat_vfx_actors.call("spawn_elemental_particle_swarm", school_token, origin, count, tier, dir))
 
 
+func spawn_mundane_impact(
+	impact_material: String,
+	world_pos: Vector3,
+	normal: Vector3 = Vector3.UP,
+	hit_dir: Vector3 = Vector3.FORWARD,
+	intensity: float = 1.0
+) -> Dictionary:
+	_ensure_initialized()
+	_ensure_combat_vfx_actors()
+	if _combat_vfx_actors == null or not is_instance_valid(_combat_vfx_actors):
+		return {"ok": false, "reason": "combat_vfx_actors_unavailable"}
+	return _combat_vfx_actors.call("spawn_mundane_impact", impact_material, world_pos, normal, hit_dir, intensity) as Dictionary
+
+
+func get_blade_ribbon_state(emitter_id: String) -> Dictionary:
+	if _combat_blade_ribbon == null or not is_instance_valid(_combat_blade_ribbon):
+		return {"ok": false, "emitter_id": emitter_id}
+	return _combat_blade_ribbon.call("get_emitter_visual_state", emitter_id) as Dictionary
+
+
+func get_vfx_budget_report() -> Dictionary:
+	var actor_budget: Dictionary = {}
+	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors) and _combat_vfx_actors.has_method("get_budget_report"):
+		actor_budget = _combat_vfx_actors.call("get_budget_report") as Dictionary
+	var particle_process_materials: int = 0
+	for rec_v: Variant in _slot_records.values():
+		if rec_v is Dictionary:
+			var p_val: Variant = (rec_v as Dictionary).get("node", null)
+			if p_val is GPUParticles3D and is_instance_valid(p_val):
+				if (p_val as GPUParticles3D).process_material is ParticleProcessMaterial:
+					particle_process_materials += 1
+	return {
+		"ok": true,
+		"particle_process_materials": particle_process_materials,
+		"quality_tier": quality_tier,
+		"max_total_slots": max_total_slots,
+		"combat_actors_budget": actor_budget,
+	}
+
+
 func has_active_actors() -> bool:
 	var active_actors: bool = _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors) and _combat_vfx_actors.has_method("has_active_actors") and bool(_combat_vfx_actors.call("has_active_actors"))
 	var active_trails: bool = _combat_blade_ribbon != null and is_instance_valid(_combat_blade_ribbon) and _combat_blade_ribbon.has_method("has_active_trails") and bool(_combat_blade_ribbon.call("has_active_trails"))
@@ -946,8 +986,11 @@ func _ensure_combat_blade_ribbon() -> void:
 func _on_blade_tip_spark(tip_pos: Vector3, tip_dir: Vector3, edge_col: Color, weapon_style: int) -> void:
 	if _is_shut_down or _combat_vfx_actors == null or not is_instance_valid(_combat_vfx_actors):
 		return
-	var spark_count: int = 3 if weapon_style == 1 else 2
-	var spark_scale: float = 0.10 if weapon_style == 1 else 0.075
+	var is_mundane: bool = edge_col.a <= 0.50
+	var spark_count: int = 1 if is_mundane else (3 if weapon_style == 1 else 2)
+	var spark_scale: float = 0.045 if is_mundane else (0.10 if weapon_style == 1 else 0.075)
+	var speed_rng: Vector2 = Vector2(1.8, 3.6) if is_mundane else Vector2(2.4, 5.8)
+	var life_rng: Vector2 = Vector2(0.08, 0.14) if is_mundane else Vector2(0.10, 0.22)
 	_combat_vfx_actors.call(
 		"spawn_shards",
 		"diamond_spark",
@@ -955,8 +998,8 @@ func _on_blade_tip_spark(tip_pos: Vector3, tip_dir: Vector3, edge_col: Color, we
 		spark_count,
 		tip_dir,
 		edge_col,
-		Vector2(2.4, 5.8),
-		Vector2(0.10, 0.22),
+		speed_rng,
+		life_rng,
 		spark_scale,
 		-8.0
 	)
