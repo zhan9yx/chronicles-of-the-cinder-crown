@@ -27,6 +27,11 @@ const HIGH_FRAME_P95_TARGET_MS: float = 16.67
 const HIGH_STEADY_P99_TARGET_MS: float = 22.0
 const HIGH_CPU_PROCESS_P95_TARGET_MS: float = 10.0
 
+## Apple Silicon TBDR (M5 Pro / Metal 4) 60 FPS headroom targets (< 14.5 ms P95 on Retina MetalFX-scaled High).
+const MACOS_APPLE_SILICON_HIGH_FRAME_P95_TARGET_MS: float = 14.5
+const MACOS_APPLE_SILICON_HIGH_STEADY_P99_TARGET_MS: float = 18.5
+const MACOS_APPLE_SILICON_HIGH_CPU_PROCESS_P95_TARGET_MS: float = 8.0
+
 ## Preserved geometry caps referenced by the M4-02 RTX 4060 1080p High baseline.
 const HIGH_SURFACE_PATCH_TRIANGLE_CAP: int = 56000
 const HIGH_HORIZON_TRIANGLE_BASELINE: int = 120000
@@ -60,6 +65,86 @@ const HIGH_PASS_BUDGET_MS: Dictionary = {
 	"reflections_atmosphere": 1.5,
 	"aa_tonemapping_ui": 1.6,
 	"headroom_margin": 3.17,
+}
+
+## Authoritative Apple Silicon TBDR (M5 Pro / Metal 4) Retina High 60 FPS pass-budget breakdown.
+## Active passes sum = 11.40 ms (< 14.5 ms P95 target) + 5.27 ms headroom = 16.67 ms.
+const MACOS_APPLE_SILICON_HIGH_PASS_BUDGET_MS: Dictionary = {
+	"main_scene_depth": 3.8,
+	"shadows_local_lights": 1.8,
+	"gi_ssao_ssil": 1.8,
+	"water_transparency_particles": 1.4,
+	"reflections_atmosphere": 1.4,
+	"aa_tonemapping_ui": 1.2,
+	"headroom_margin": 5.27,
+}
+
+## Explicit 4-tier Apple Silicon TBDR (Metal 4) pass budgets (used when platform_profile == macos_apple_silicon).
+const MACOS_APPLE_SILICON_TIER_PASS_BUDGETS: Dictionary = {
+	"Low": {
+		"frame_p95_target_ms": 12.0,
+		"steady_p99_target_ms": 16.0,
+		"cpu_process_p95_target_ms": 6.5,
+		"refinement_cpu_budget_ms": 1.25,
+		"surface_patch_triangle_cap": 6000,
+		"max_spikes_33ms_per_1000": 1,
+		"max_spikes_50ms_per_1000": 0,
+		"passes_ms": {
+			"main_scene_depth": 2.6,
+			"shadows_local_lights": 0.9,
+			"gi_ssao_ssil": 0.6,
+			"water_transparency_particles": 0.8,
+			"reflections_atmosphere": 0.7,
+			"aa_tonemapping_ui": 0.8,
+			"headroom_margin": 10.27,
+		},
+	},
+	"Medium": {
+		"frame_p95_target_ms": 13.5,
+		"steady_p99_target_ms": 17.5,
+		"cpu_process_p95_target_ms": 7.5,
+		"refinement_cpu_budget_ms": 1.5,
+		"surface_patch_triangle_cap": 22000,
+		"max_spikes_33ms_per_1000": 2,
+		"max_spikes_50ms_per_1000": 0,
+		"passes_ms": {
+			"main_scene_depth": 3.2,
+			"shadows_local_lights": 1.4,
+			"gi_ssao_ssil": 1.3,
+			"water_transparency_particles": 1.1,
+			"reflections_atmosphere": 1.1,
+			"aa_tonemapping_ui": 1.0,
+			"headroom_margin": 7.57,
+		},
+	},
+	"High": {
+		"frame_p95_target_ms": MACOS_APPLE_SILICON_HIGH_FRAME_P95_TARGET_MS,
+		"steady_p99_target_ms": MACOS_APPLE_SILICON_HIGH_STEADY_P99_TARGET_MS,
+		"cpu_process_p95_target_ms": MACOS_APPLE_SILICON_HIGH_CPU_PROCESS_P95_TARGET_MS,
+		"refinement_cpu_budget_ms": 1.8,
+		"surface_patch_triangle_cap": HIGH_SURFACE_PATCH_TRIANGLE_CAP,
+		"max_spikes_33ms_per_1000": 3,
+		"max_spikes_50ms_per_1000": 0,
+		"passes_ms": MACOS_APPLE_SILICON_HIGH_PASS_BUDGET_MS,
+	},
+	"Ultra": {
+		"frame_p95_target_ms": 20.0,
+		"steady_p99_target_ms": 25.0,
+		"cpu_process_p95_target_ms": 10.0,
+		"refinement_cpu_budget_ms": 2.2,
+		"surface_patch_triangle_cap": HIGH_SURFACE_PATCH_TRIANGLE_CAP,
+		"max_spikes_33ms_per_1000": 6,
+		"max_spikes_50ms_per_1000": 1,
+		"passes_ms": {
+			"main_scene_depth": 4.8,
+			"shadows_local_lights": 2.4,
+			"gi_ssao_ssil": 3.0,
+			"water_transparency_particles": 1.9,
+			"reflections_atmosphere": 1.9,
+			"aa_tonemapping_ui": 1.6,
+			"headroom_margin": 4.4,
+		},
+	},
 }
 
 ## Explicit 4-tier GPU pass-budget & CPU frame-budget targets aligned with SeedQualityProfile.
@@ -166,8 +251,11 @@ static func get_quality_tiers() -> Array[String]:
 ## (single authoritative source of rendering/lighting/geometry truth) with M4-02 pass budgets.
 static func get_tier_budget(raw_tier: String, options: Dictionary = {}) -> Dictionary:
 	var norm: String = normalize_tier(raw_tier)
+	var platform_profile: String = QualityProfileScript.normalize_platform_profile(str(options.get("platform_profile", "")))
 	var qp: Dictionary = QualityProfileScript.get_profile(norm, options)
-	var tb: Dictionary = (TIER_PASS_BUDGETS[norm] as Dictionary).duplicate(true)
+	var is_macos_silicon: bool = (platform_profile == QualityProfileScript.PLATFORM_PROFILE_MACOS_APPLE_SILICON)
+	var budget_table: Dictionary = MACOS_APPLE_SILICON_TIER_PASS_BUDGETS if is_macos_silicon else TIER_PASS_BUDGETS
+	var tb: Dictionary = (budget_table[norm] as Dictionary).duplicate(true)
 	var passes: Dictionary = (tb["passes_ms"] as Dictionary).duplicate(true)
 
 	var active_sum: float = 0.0
@@ -183,10 +271,12 @@ static func get_tier_budget(raw_tier: String, options: Dictionary = {}) -> Dicti
 		"schema_version": MODEL_SCHEMA_VERSION,
 		"quality_profile_schema": str(qp.get("schema_version", QualityProfileScript.SCHEMA_VERSION)),
 		"timing_separation_policy": TIMING_SEPARATION_POLICY,
+		"platform_profile": platform_profile,
+		"gpu_architecture": str(qp.get("gpu_architecture", "tbdr_unified_memory" if is_macos_silicon else "desktop_imr_discrete")),
 		"quality_tier": norm,
 		"quality_tier_key": norm.to_lower(),
 		"hardware_target": str(qp.get("hardware_target", QualityProfileScript.HARDWARE_BASELINE)),
-		"target_resolution": TARGET_RESOLUTION,
+		"target_resolution": "1787x1161_internal_3024x1964_retina_ui" if is_macos_silicon else TARGET_RESOLUTION,
 		"target_fps": TARGET_FPS,
 		"frame_p95_target_ms": float(tb["frame_p95_target_ms"]),
 		"steady_p99_target_ms": float(tb["steady_p99_target_ms"]),
@@ -209,18 +299,25 @@ static func get_tier_budget(raw_tier: String, options: Dictionary = {}) -> Dicti
 		"max_draw_calls_budget": int(qp.get("max_draw_calls_budget", 1500)),
 		"soft_shadow_draw_call_target": int(qp.get("soft_shadow_draw_call_target", 1200)),
 		"camera_far_m": float(qp.get("camera_far_m", 4000.0)),
-		"directional_shadow_size": int(qp.get("directional_shadow_size", 4096)),
-		"directional_shadow_splits": int(qp.get("directional_shadow_splits", 4)),
+		"directional_shadow_size": int(qp.get("directional_shadow_size", 2048)),
+		"directional_shadow_splits": int(qp.get("directional_shadow_splits", 2)),
 		"ssao_enabled": bool(qp.get("ssao_enabled", true)),
-		"ssil_enabled": bool(qp.get("ssil_enabled", true)),
+		"ssil_enabled": bool(qp.get("ssil_enabled", false)),
 		"sdfgi_enabled": bool(qp.get("sdfgi_enabled", false)),
 		"ssr_enabled": bool(qp.get("ssr_enabled", true)),
+		"ssr_max_steps": int(qp.get("ssr_max_steps", 28)),
 		"volumetric_fog_enabled": bool(qp.get("volumetric_fog_enabled", true)),
 		"aa_mode": str(qp.get("aa_mode", "taa")),
 		"scaling_3d_scale": float(qp.get("scaling_3d_scale", 1.0)),
 		"scaling_3d_mode_name": str(qp.get("scaling_3d_mode_name", "BILINEAR")),
 		"double_temporal_aa": bool(qp.get("double_temporal_aa", false)),
 	}
+
+
+static func get_macos_apple_silicon_tier_budget(raw_tier: String = TARGET_TIER, options: Dictionary = {}) -> Dictionary:
+	var merged: Dictionary = options.duplicate(true)
+	merged["platform_profile"] = QualityProfileScript.PLATFORM_PROFILE_MACOS_APPLE_SILICON
+	return get_tier_budget(raw_tier, merged)
 
 
 static func get_all_tier_budgets(options: Dictionary = {}) -> Dictionary:
@@ -528,6 +625,7 @@ static func evaluate_frame_budgets(
 	return {
 		"schema_version": MODEL_SCHEMA_VERSION,
 		"quality_tier": str(budget["quality_tier"]),
+		"platform_profile": str(budget.get("platform_profile", QualityProfileScript.PLATFORM_PROFILE_DEFAULT)),
 		"timing_separation_policy": TIMING_SEPARATION_POLICY,
 		"cpu_gpu_summed": false,
 		"pass_verdict": pass_verdict,

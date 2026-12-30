@@ -455,6 +455,39 @@ func _build_receipt(
 	var device_profile: Dictionary = TelemetryCollectorScript.collect_device_profile(device_overrides)
 	var vp: Viewport = _resolve_viewport(settings)
 	var resolution_info: Dictionary = TelemetryCollectorScript.collect_resolution_and_scaling(tier, vp, settings)
+	var platform_profile: String = QualityProfileScript.normalize_platform_profile(str(settings.get("platform_profile", "")))
+	if platform_profile == QualityProfileScript.PLATFORM_PROFILE_MACOS_APPLE_SILICON:
+		var vp_res: Array = resolution_info.get("viewport_resolution", [1920, 1080]) as Array
+		var vp_sz := Vector2i(int(vp_res[0]), int(vp_res[1]))
+		var scale_in: float = float(resolution_info.get("scaling_3d_scale", 1.0))
+		var use_synthetic_vp_size: bool = settings.has("viewport_width") or settings.has("viewport_height") or vp == null
+		if not settings.has("scaling_3d_scale") and use_synthetic_vp_size:
+			var rplan: Dictionary = QualityProfileScript.compute_retina_3d_scaling_plan(vp_sz, tier, {
+				"platform_profile": platform_profile,
+				"force_native": bool(settings.get("force_native", false)),
+			})
+			scale_in = float(rplan["scaling_3d_scale"])
+		var mac_aa: Dictionary = QualityProfileScript.resolve_aa_contract(tier, scale_in, {
+			"platform_profile": platform_profile,
+		})
+		var eff_scale: float = float(mac_aa["scaling_3d_scale"])
+		var int_w: int = maxi(1, int(round(float(vp_sz.x) * eff_scale)))
+		var int_h: int = maxi(1, int(round(float(vp_sz.y) * eff_scale)))
+		resolution_info["internal_resolution"] = [int_w, int_h]
+		resolution_info["scaling_3d_scale"] = snappedf(eff_scale, 0.001)
+		if not settings.has("scaling_mode"):
+			resolution_info["scaling_mode"] = str(mac_aa["scaling_3d_mode_name"])
+		resolution_info["is_native_resolution"] = bool(mac_aa["is_native_resolution"])
+		resolution_info["aa_mode"] = str(mac_aa["aa_mode"])
+		resolution_info["use_taa"] = bool(mac_aa["use_taa"])
+		resolution_info["fsr2_enabled"] = bool(mac_aa["fsr2_enabled"])
+		resolution_info["metalfx_enabled"] = bool(mac_aa["metalfx_enabled"])
+		resolution_info["msaa_3d"] = int(mac_aa["msaa_3d"])
+		resolution_info["double_temporal_aa"] = bool(mac_aa["double_temporal_aa"])
+		resolution_info["ui_2d_native_retina"] = true
+		var vp_px: int = maxi(1, vp_sz.x * vp_sz.y)
+		var eff_px: int = maxi(1, int_w * int_h)
+		resolution_info["pixel_fill_reduction_ratio"] = snappedf(float(vp_px) / float(eff_px), 0.01)
 
 	var metric_keys: Array[String] = [
 		"frame_ms",
@@ -507,6 +540,7 @@ func _build_receipt(
 		"cpu_process_stats": cpu_process_stats,
 		"hardware_gpu_verified": gpu_verified_flag,
 		"scaling_3d_scale": float(resolution_info["scaling_3d_scale"]),
+		"platform_profile": platform_profile,
 	}
 	var budget_eval: Dictionary = PassBudgetModelScript.evaluate_frame_budgets(
 		tier,
@@ -518,6 +552,21 @@ func _build_receipt(
 		eval_opts
 	)
 	var tier_budget: Dictionary = PassBudgetModelScript.get_tier_budget(tier, eval_opts)
+
+	var vp_res_arr: Array = resolution_info.get("viewport_resolution", [1920, 1080]) as Array
+	var macos_metal_diag: Dictionary = {}
+	if str(device_profile.get("platform_class", "")) == "macos_metal" or platform_profile == QualityProfileScript.PLATFORM_PROFILE_MACOS_APPLE_SILICON:
+		var mfx_spatial: int = QualityProfileScript.get_metalfx_spatial_scaling_mode()
+		macos_metal_diag = {
+			"native_metal_driver": str(ProjectSettings.get_setting("rendering/rendering_device/driver.macos", "")) == "metal",
+			"metalfx_spatial_available": mfx_spatial != int(Viewport.SCALING_3D_MODE_BILINEAR),
+			"platform_profile_active": platform_profile,
+			"recommended_retina_plan": QualityProfileScript.compute_retina_3d_scaling_plan(
+				Vector2i(int(vp_res_arr[0]), int(vp_res_arr[1])),
+				tier,
+				{"platform_profile": QualityProfileScript.PLATFORM_PROFILE_MACOS_APPLE_SILICON}
+			),
+		}
 
 	var drop_count: int = 0
 	for s: Dictionary in active_samples:
@@ -573,10 +622,12 @@ func _build_receipt(
 		"receipt_schema": RECEIPT_SCHEMA_VERSION,
 		"captured_at_utc": Time.get_datetime_string_from_system(true, true),
 		"quality_tier": tier,
+		"platform_profile": platform_profile,
 		"quality_profile_schema": QualityProfileScript.SCHEMA_VERSION,
 		"timing_separation_policy": PassBudgetModelScript.TIMING_SEPARATION_POLICY,
 		"device": device_profile,
 		"resolution": resolution_info,
+		"macos_metal_diagnostics": macos_metal_diag,
 		"cpu": {
 			"frame_ms": cpu_frame_stats.duplicate(true),
 			"process_ms": cpu_process_stats.duplicate(true),

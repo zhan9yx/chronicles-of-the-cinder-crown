@@ -24,12 +24,16 @@ const REQUIRED_EXTENSION_CLASSES: Array[String] = ["SeedRuntimeNode", "SeedSaveN
 const HIDPI_3D_CAP_MAX_HEIGHT_PX: int = 1080
 const HIDPI_3D_CAP_MIN_SCALE: float = 0.5
 const HIDPI_3D_CAP_MAX_SCALE: float = 1.0
+const QualityProfileScript = preload("res://scripts/seed_quality_profile.gd")
+const PerfCaptureScript = preload("res://scripts/perf_capture.gd")
+const TelemetryCollectorScript = preload("res://scripts/performance/perf_telemetry_collector.gd")
 
 @export var force_auto_boot: bool = false
 
 var boot_mode: String = "uninitialized"
 var paused: bool = false
 var active_quality_tier: String = "High"
+var active_platform_profile: String = "default"
 
 var _mounted_game: Node = null
 var _mounted_city: Node = null
@@ -46,10 +50,24 @@ var _hidpi_3d_cap_enabled: bool = false
 var _hidpi_3d_cap_applied_scale: float = 1.0
 var _hidpi_3d_cap_applied_mode: int = int(Viewport.SCALING_3D_MODE_BILINEAR)
 var _hidpi_3d_cap_last_vp_size: Vector2i = Vector2i.ZERO
+var _hidpi_3d_cap_fill_reduction: float = 1.0
 var _visual_tour_scaling_bypass: bool = false
 var _active_visual_tour_profile: String = ""
 var _viewport_size_signal_connected: bool = false
 var _connected_viewport: Viewport = null
+var _perf_overlay_requested: bool = false
+var _native_retina_requested: bool = false
+var _macos_tbdr_applied: bool = false
+var _macos_tbdr_state: Dictionary = {}
+var _benchmark_requested: bool = false
+var _benchmark_target_frames: int = 120
+var _benchmark_warmup_frames: int = 30
+var _benchmark_out_path: String = ""
+var _benchmark_quit_on_done: bool = false
+var _benchmark_capture: Node = null
+var _benchmark_frames_collected: int = 0
+var _benchmark_device_profile: Dictionary = {}
+var _last_benchmark_receipt: Dictionary = {}
 
 
 func _ready() -> void:
@@ -58,6 +76,17 @@ func _ready() -> void:
 	var requested_tier: String = str(cli.get("quality", ""))
 	if not requested_tier.is_empty():
 		active_quality_tier = _normalize_tier(requested_tier)
+	var requested_platform: String = str(cli.get("platform_profile", "")).strip_edges()
+	if not requested_platform.is_empty():
+		active_platform_profile = QualityProfileScript.normalize_platform_profile(requested_platform)
+	else:
+		active_platform_profile = QualityProfileScript.detect_host_platform_profile()
+	_perf_overlay_requested = bool(cli.get("perf_overlay", false))
+	_native_retina_requested = bool(cli.get("native_retina", false))
+	_benchmark_requested = bool(cli.get("benchmark", false))
+	_benchmark_target_frames = maxi(10, int(cli.get("benchmark_frames", 120)))
+	_benchmark_out_path = str(cli.get("benchmark_out", "")).strip_edges()
+	_benchmark_quit_on_done = bool(cli.get("benchmark_quit", false))
 
 	if bool(cli.get("no_auto_boot", false)):
 		return
@@ -68,8 +97,15 @@ func _ready() -> void:
 		return
 
 	var boot_opts: Dictionary = {
-		"quick_play": bool(cli.get("quick_play", false)),
+		"quick_play": bool(cli.get("quick_play", false)) or _benchmark_requested,
 		"quality": active_quality_tier,
+		"platform_profile": active_platform_profile,
+		"perf_overlay": _perf_overlay_requested,
+		"native_retina": _native_retina_requested,
+		"benchmark": _benchmark_requested,
+		"benchmark_frames": _benchmark_target_frames,
+		"benchmark_out": _benchmark_out_path,
+		"benchmark_quit": _benchmark_quit_on_done,
 	}
 	var requested_tour: String = str(cli.get("visual_tour", "")).strip_edges()
 	if not requested_tour.is_empty():
@@ -85,7 +121,7 @@ func _ready() -> void:
 	boot_interactive(boot_opts)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var delegated_world: Node = _get_delegated_visual_tour_world()
 	if delegated_world != null:
 		var w_step: Dictionary = delegated_world.call("poll_visual_tour_v7") as Dictionary
@@ -94,17 +130,21 @@ func _process(_delta: float) -> void:
 				w_step["receipt"] = delegated_world.call("get_visual_tour_v7_receipt")
 			_finish_visual_tour(w_step)
 		return
-	if _visual_capture == null or not _visual_capture.is_active():
-		set_process(false)
+	if _visual_capture != null and _visual_capture.is_active():
+		var step: Dictionary = _visual_capture.poll_capture()
+		if bool(step.get("done", false)):
+			_finish_visual_tour(step)
 		return
-	var step: Dictionary = _visual_capture.poll_capture()
-	if bool(step.get("done", false)):
-		_finish_visual_tour(step)
+	if _benchmark_capture != null and is_instance_valid(_benchmark_capture):
+		_step_live_benchmark(delta)
+		return
+	set_process(false)
 
 
 func _exit_tree() -> void:
 	_disconnect_viewport_resize_signal()
 	cancel_visual_tour()
+	cancel_live_benchmark()
 	_detach_and_free_live_controls(true)
 	_disconnect_launch_menu_signals()
 	_disconnect_world_signals()
@@ -139,6 +179,13 @@ func parse_launch_args_from(arg_lists: Array) -> Dictionary:
 	var visual_tour_conditions: Array[String] = []
 	var visual_tour_commit: String = ""
 	var visual_tour_build_hash: String = ""
+	var platform_profile: String = ""
+	var perf_overlay: bool = false
+	var native_retina: bool = false
+	var benchmark: bool = false
+	var benchmark_frames: int = 120
+	var benchmark_out: String = ""
+	var benchmark_quit: bool = false
 
 	for raw_list: Variant in arg_lists:
 		var args: PackedStringArray = PackedStringArray()
@@ -198,12 +245,46 @@ func parse_launch_args_from(arg_lists: Array) -> Dictionary:
 				visual_tour_build_hash = args[i + 1].strip_edges()
 			elif tok.begins_with("--build-hash="):
 				visual_tour_build_hash = tok.substr("--build-hash=".length()).strip_edges()
+			elif tok == "--platform-profile" and i + 1 < args.size():
+				platform_profile = args[i + 1].strip_edges()
+			elif tok.begins_with("--platform-profile="):
+				platform_profile = tok.substr("--platform-profile=".length()).strip_edges()
+			elif tok == "--perf-overlay":
+				perf_overlay = true
+			elif tok.begins_with("--perf-overlay="):
+				var pval: String = tok.substr("--perf-overlay=".length()).strip_edges().to_lower()
+				perf_overlay = (pval == "1" or pval == "true" or pval == "yes")
+			elif tok == "--native-retina":
+				native_retina = true
+			elif tok == "--benchmark":
+				benchmark = true
+			elif tok.begins_with("--benchmark="):
+				benchmark = true
+				var bval: String = tok.substr("--benchmark=".length()).strip_edges()
+				if bval.is_valid_int():
+					benchmark_frames = maxi(10, int(bval))
+			elif tok == "--benchmark-out" and i + 1 < args.size():
+				benchmark_out = args[i + 1].strip_edges()
+			elif tok.begins_with("--benchmark-out="):
+				benchmark_out = tok.substr("--benchmark-out=".length()).strip_edges()
+			elif tok == "--benchmark-quit":
+				benchmark_quit = true
+			elif tok.begins_with("--benchmark-quit="):
+				var bqv: String = tok.substr("--benchmark-quit=".length()).strip_edges().to_lower()
+				benchmark_quit = (bqv == "1" or bqv == "true" or bqv == "yes")
 
 	return {
 		"no_auto_boot": no_auto_boot,
 		"auto_boot": auto_boot,
 		"quick_play": quick_play,
 		"quality": quality,
+		"platform_profile": platform_profile,
+		"perf_overlay": perf_overlay,
+		"native_retina": native_retina,
+		"benchmark": benchmark,
+		"benchmark_frames": benchmark_frames,
+		"benchmark_out": benchmark_out,
+		"benchmark_quit": benchmark_quit,
 		"visual_tour": visual_tour,
 		"visual_tour_profile": visual_tour_profile,
 		"visual_tour_out": visual_tour_out,
@@ -318,11 +399,15 @@ func boot_sequence(save_dir: String = "") -> Dictionary:
 	if av != null and av.has_method("get_options"):
 		access_opts = av.call("get_options")
 
+	if active_platform_profile == QualityProfileScript.PLATFORM_PROFILE_DEFAULT:
+		active_platform_profile = QualityProfileScript.detect_host_platform_profile()
+
 	var report: Dictionary = {
 		"ok": true,
 		"entry_scene": "res://scenes/desktop_main.tscn",
 		"preflight": preflight,
 		"platform": platform,
+		"platform_profile": active_platform_profile,
 		"save_repair": repair,
 		"cloud_status": cloud_status,
 		"quality_plan": quality_plan,
@@ -340,12 +425,17 @@ func get_boot_report() -> Dictionary:
 	report["boot_mode"] = boot_mode
 	report["paused"] = paused
 	report["quality_tier"] = active_quality_tier
+	report["platform_profile"] = active_platform_profile
 	report["interactive_booted"] = _interactive_booted
 	report["launch_menu_mounted"] = (_mounted_launch_menu != null and is_instance_valid(_mounted_launch_menu))
 	report["seed_world_mounted"] = (_mounted_world != null and is_instance_valid(_mounted_world))
 	report["live_controls_attached"] = (_live_controls != null and is_instance_valid(_live_controls))
 	report["legacy_game_mounted"] = (_mounted_game != null and is_instance_valid(_mounted_game))
 	report["capital_slice_mounted"] = (_mounted_city != null and is_instance_valid(_mounted_city))
+	report["perf_overlay_requested"] = _perf_overlay_requested
+	report["benchmark_active"] = (_benchmark_capture != null and is_instance_valid(_benchmark_capture))
+	report["macos_tbdr_applied"] = _macos_tbdr_applied
+	report["macos_tbdr_profile"] = _macos_tbdr_state.duplicate(true)
 	var tour_st: Dictionary = get_visual_tour_status()
 	report["visual_tour_active"] = bool(tour_st.get("active", false))
 	report["visual_tour_status"] = str(tour_st.get("status", "idle"))
@@ -358,6 +448,23 @@ func get_boot_report() -> Dictionary:
 func boot_interactive(opts: Dictionary = {}) -> Dictionary:
 	if opts.has("quality"):
 		active_quality_tier = _normalize_tier(str(opts["quality"]))
+	if opts.has("platform_profile") and not str(opts["platform_profile"]).strip_edges().is_empty():
+		active_platform_profile = QualityProfileScript.normalize_platform_profile(str(opts["platform_profile"]))
+	elif active_platform_profile == QualityProfileScript.PLATFORM_PROFILE_DEFAULT:
+		active_platform_profile = QualityProfileScript.detect_host_platform_profile()
+	if opts.has("perf_overlay"):
+		_perf_overlay_requested = bool(opts["perf_overlay"])
+	if opts.has("native_retina"):
+		_native_retina_requested = bool(opts["native_retina"])
+	if opts.has("benchmark"):
+		_benchmark_requested = bool(opts["benchmark"])
+	if opts.has("benchmark_frames"):
+		_benchmark_target_frames = maxi(10, int(opts["benchmark_frames"]))
+	if opts.has("benchmark_out"):
+		_benchmark_out_path = str(opts["benchmark_out"]).strip_edges()
+	if opts.has("benchmark_quit"):
+		_benchmark_quit_on_done = bool(opts["benchmark_quit"])
+
 	var boot_rep: Dictionary = boot_sequence(str(opts.get("save_dir", "")))
 	_interactive_booted = true
 
@@ -370,7 +477,10 @@ func boot_interactive(opts: Dictionary = {}) -> Dictionary:
 	_active_visual_tour_profile = requested_profile
 	_visual_tour_scaling_bypass = _resolve_visual_tour_scaling_bypass(requested_tour, requested_profile)
 	_connect_viewport_resize_signal()
-	apply_hidpi_3d_resolution_cap()
+	if active_platform_profile == QualityProfileScript.PLATFORM_PROFILE_MACOS_APPLE_SILICON:
+		apply_macos_apple_silicon_profile()
+	else:
+		apply_hidpi_3d_resolution_cap()
 	if not requested_tour.is_empty():
 		var cfg_path: String = _resolve_visual_tour_config_path(requested_tour)
 		var tour_cfg: Dictionary = SeedNativeVisualCapture.load_tour_config(cfg_path)
@@ -415,14 +525,22 @@ func boot_interactive(opts: Dictionary = {}) -> Dictionary:
 			"visual_tour": tour_res,
 		}
 
-	if bool(opts.get("quick_play", false)):
+	if bool(opts.get("quick_play", false)) or _benchmark_requested:
 		var world_res: Dictionary = mount_seed_world({
 			"quality_tier": active_quality_tier,
 			"load_save": bool(opts.get("load_save", false)),
+			"perf_overlay": _perf_overlay_requested,
 		})
+		if _benchmark_requested and bool(world_res.get("ok", false)):
+			start_live_benchmark({
+				"frames": _benchmark_target_frames,
+				"warmup": _benchmark_warmup_frames,
+				"output_path": _benchmark_out_path,
+				"quit_on_complete": _benchmark_quit_on_done,
+			})
 		return {
 			"ok": bool(world_res.get("ok", false)),
-			"mode": "quick_play",
+			"mode": "benchmark" if _benchmark_requested else "quick_play",
 			"boot": boot_rep,
 			"world": world_res,
 		}
@@ -523,18 +641,25 @@ func mount_seed_world(opts: Dictionary = {}) -> Dictionary:
 		var mount_profile: String = str(opts.get("visual_tour_profile", _active_visual_tour_profile)).strip_edges().to_lower()
 		_visual_tour_scaling_bypass = (mount_profile != "default_player_scaling")
 	_connect_viewport_resize_signal()
-	apply_hidpi_3d_resolution_cap()
+	if active_platform_profile == QualityProfileScript.PLATFORM_PROFILE_MACOS_APPLE_SILICON:
+		apply_macos_apple_silicon_profile()
+	else:
+		apply_hidpi_3d_resolution_cap()
 	_attach_live_controls_for_world(inst, is_visual_tour_mount)
+	if (_perf_overlay_requested or bool(opts.get("perf_overlay", false))) and not is_visual_tour_mount:
+		_apply_perf_overlay_to_world(inst, true)
 	return {
 		"ok": true,
 		"scene": SEED_WORLD_SCENE_PATH,
 		"quality_tier": active_quality_tier,
+		"platform_profile": active_platform_profile,
 		"scaling_3d_scale": get_scaling_3d_scale(),
 	}
 
 
 func unmount_seed_world(immediate: bool = false) -> void:
 	cancel_visual_tour()
+	cancel_live_benchmark()
 	_detach_and_free_live_controls(immediate)
 	_disconnect_world_signals()
 	var world: Node = _mounted_world
@@ -604,6 +729,8 @@ func set_quality_tier(tier: String) -> String:
 		_mounted_world.call("set_quality_tier", active_quality_tier)
 	if active_quality_tier != "Ultra":
 		apply_hidpi_3d_resolution_cap()
+	if active_platform_profile == QualityProfileScript.PLATFORM_PROFILE_MACOS_APPLE_SILICON:
+		apply_macos_apple_silicon_profile()
 	if _live_controls != null and is_instance_valid(_live_controls):
 		_live_controls.sync_quality_tier(active_quality_tier)
 	return active_quality_tier
@@ -666,6 +793,7 @@ func shutdown_clean() -> Dictionary:
 	_visual_tour_scaling_bypass = false
 	_active_visual_tour_profile = ""
 	cancel_visual_tour()
+	cancel_live_benchmark()
 	unmount_seed_world(true)
 	unmount_launch_menu(true)
 
@@ -689,6 +817,8 @@ func shutdown_clean() -> Dictionary:
 
 	paused = false
 	_interactive_booted = false
+	_macos_tbdr_applied = false
+	_macos_tbdr_state.clear()
 	_restore_native_3d_scaling()
 	boot_mode = "shutdown_complete"
 	return {"ok": true, "boot_mode": boot_mode}
@@ -790,45 +920,83 @@ func _on_world_quality_changed(tier: String) -> void:
 	var qp: Node = get_node_or_null("QualityPolicy")
 	if qp != null and qp.has_method("select"):
 		qp.call("select", {"p95_frame_ms": 14.0}, _detect_gpu_backend(), _policy_tier_name(active_quality_tier))
-	apply_hidpi_3d_resolution_cap()
+	if active_platform_profile == QualityProfileScript.PLATFORM_PROFILE_MACOS_APPLE_SILICON:
+		apply_macos_apple_silicon_profile()
+	else:
+		apply_hidpi_3d_resolution_cap()
 	if _live_controls != null and is_instance_valid(_live_controls):
 		_live_controls.sync_quality_tier(active_quality_tier)
 
 
 # ============================================================================
-# WP-PERF-F: Windows / Desktop HiDPI 3D Backbuffer 1080p Cap (2D UI Native)
+# WP-PERF-F + ETA-2: Desktop & macOS Apple Silicon Retina 3D Scaling (2D UI Native)
 # ============================================================================
 
 static func compute_hidpi_3d_scaling_plan(
 	viewport_size: Vector2i,
 	quality_tier: String,
-	visual_tour_active: bool = false
+	visual_tour_active: bool = false,
+	platform_profile: String = "",
+	force_native: bool = false
 ) -> Dictionary:
-	var vp_w: int = maxi(viewport_size.x, 0)
-	var vp_h: int = maxi(viewport_size.y, 0)
-	var norm_tier: String = quality_tier.strip_edges().to_lower()
-	var is_ultra: bool = (norm_tier == "ultra")
-	var should_cap: bool = (not visual_tour_active) and (not is_ultra) and (vp_h > HIDPI_3D_CAP_MAX_HEIGHT_PX)
-	var scale_val: float = 1.0
-	var mode_val: Viewport.Scaling3DMode = Viewport.SCALING_3D_MODE_BILINEAR
-	var mode_name: String = "bilinear"
-	if should_cap:
-		scale_val = clampf(float(HIDPI_3D_CAP_MAX_HEIGHT_PX) / float(vp_h), HIDPI_3D_CAP_MIN_SCALE, HIDPI_3D_CAP_MAX_SCALE)
-		mode_val = Viewport.SCALING_3D_MODE_FSR2
-		mode_name = "fsr2"
-	var eff_w: int = int(round(float(vp_w) * scale_val))
-	var eff_h: int = int(round(float(vp_h) * scale_val))
-	return {
-		"cap_active": should_cap,
-		"cap_max_height_px": HIDPI_3D_CAP_MAX_HEIGHT_PX,
-		"quality_tier": "Ultra" if is_ultra else quality_tier,
-		"visual_tour_bypass": visual_tour_active,
-		"viewport_size": [vp_w, vp_h],
-		"effective_3d_size": [eff_w, eff_h],
-		"scaling_3d_mode": int(mode_val),
-		"scaling_3d_mode_name": mode_name,
-		"scaling_3d_scale": snappedf(scale_val, 0.0001),
+	var opts: Dictionary = {
+		"visual_tour_active": visual_tour_active,
+		"force_native": force_native,
 	}
+	if not platform_profile.strip_edges().is_empty():
+		opts["platform_profile"] = platform_profile
+	return QualityProfileScript.compute_retina_3d_scaling_plan(viewport_size, quality_tier, opts)
+
+
+func apply_macos_apple_silicon_profile(
+	viewport_override: Viewport = null,
+	size_override: Vector2i = Vector2i.ZERO
+) -> Dictionary:
+	var profile: Dictionary = QualityProfileScript.get_macos_apple_silicon_profile(active_quality_tier)
+	var froxels: Array = profile.get("volumetric_fog_froxels", [64, 64, 64]) as Array
+	var vf_sz: int = int(froxels[0]) if froxels.size() >= 1 else 64
+	var vf_dp: int = int(froxels[2]) if froxels.size() >= 3 else vf_sz
+	RenderingServer.environment_set_volumetric_fog_volume_size(vf_sz, vf_dp)
+	RenderingServer.environment_set_ssao_quality(
+		RenderingServer.ENV_SSAO_QUALITY_MEDIUM,
+		bool(profile.get("ssao_half_size", true)),
+		0.5,
+		2,
+		50.0,
+		260.0
+	)
+	RenderingServer.environment_set_ssil_quality(
+		RenderingServer.ENV_SSIL_QUALITY_MEDIUM,
+		bool(profile.get("ssil_half_size", true)),
+		0.5,
+		4,
+		50.0,
+		260.0
+	)
+	RenderingServer.directional_shadow_atlas_set_size(
+		int(profile.get("directional_shadow_size", 2048)),
+		bool(profile.get("directional_atlas_16_bits", true))
+	)
+	var vp_summary: Dictionary = apply_hidpi_3d_resolution_cap(viewport_override, size_override)
+	_macos_tbdr_applied = true
+	_macos_tbdr_state = {
+		"platform_profile": QualityProfileScript.PLATFORM_PROFILE_MACOS_APPLE_SILICON,
+		"quality_tier": active_quality_tier,
+		"graphics_api_preferred": "metal",
+		"directional_shadow_size": int(profile.get("directional_shadow_size", 2048)),
+		"directional_shadow_splits": int(profile.get("directional_shadow_splits", 2)),
+		"ssao_half_size": bool(profile.get("ssao_half_size", true)),
+		"ssil_enabled": bool(profile.get("ssil_enabled", false)),
+		"volumetric_fog_froxels": [vf_sz, vf_sz, vf_dp],
+		"ssr_enabled": bool(profile.get("ssr_enabled", true)),
+		"ssr_max_steps": int(profile.get("ssr_max_steps", 20)),
+		"aniso_level": int(profile.get("aniso_level", 8)),
+		"max_active_shadow_lights": int(profile.get("max_active_shadow_lights", 2)),
+		"msaa_3d": int(profile.get("msaa_3d", 0)),
+		"shader_pipeline_cache_prewarm": bool(profile.get("shader_pipeline_cache_prewarm", true)),
+		"viewport_scaling": vp_summary,
+	}
+	return _macos_tbdr_state.duplicate(true)
 
 
 func apply_hidpi_3d_resolution_cap(
@@ -850,7 +1018,16 @@ func apply_hidpi_3d_resolution_cap(
 		bool(get_visual_tour_status().get("active", false))
 		and _active_visual_tour_profile != "default_player_scaling"
 	)
-	var plan: Dictionary = compute_hidpi_3d_scaling_plan(vp_size, active_quality_tier, tour_active)
+	var eff_platform: String = active_platform_profile
+	if eff_platform == QualityProfileScript.PLATFORM_PROFILE_DEFAULT:
+		eff_platform = QualityProfileScript.detect_host_platform_profile()
+	var plan: Dictionary = compute_hidpi_3d_scaling_plan(
+		vp_size,
+		active_quality_tier,
+		tour_active,
+		eff_platform,
+		_native_retina_requested
+	)
 	var want_mode: Viewport.Scaling3DMode = int(plan["scaling_3d_mode"]) as Viewport.Scaling3DMode
 	var want_scale: float = float(plan["scaling_3d_scale"])
 
@@ -858,16 +1035,30 @@ func apply_hidpi_3d_resolution_cap(
 	_hidpi_3d_cap_applied_scale = want_scale
 	_hidpi_3d_cap_applied_mode = int(want_mode)
 	_hidpi_3d_cap_last_vp_size = vp_size
+	_hidpi_3d_cap_fill_reduction = float(plan.get("pixel_fill_reduction_ratio", 1.0))
 
 	if vp != null and is_instance_valid(vp):
-		if want_mode == Viewport.SCALING_3D_MODE_FSR2 and vp.msaa_3d != Viewport.MSAA_DISABLED:
+		var is_scaled_mode: bool = int(want_mode) != int(Viewport.SCALING_3D_MODE_BILINEAR)
+		var is_macos_silicon: bool = (eff_platform == QualityProfileScript.PLATFORM_PROFILE_MACOS_APPLE_SILICON)
+		if (is_scaled_mode or is_macos_silicon) and vp.msaa_3d != Viewport.MSAA_DISABLED:
 			vp.msaa_3d = Viewport.MSAA_DISABLED
+		if QualityProfileScript.is_temporal_scaling_mode(int(want_mode)):
+			if vp.use_taa:
+				vp.use_taa = false
+			if vp.screen_space_aa != Viewport.SCREEN_SPACE_AA_DISABLED:
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		elif is_scaled_mode and int(want_mode) == QualityProfileScript.get_metalfx_spatial_scaling_mode():
+			var aa_c: Dictionary = QualityProfileScript.resolve_aa_contract(active_quality_tier, want_scale, {
+				"platform_profile": eff_platform,
+			})
+			vp.use_taa = bool(aa_c["use_taa"])
+			vp.screen_space_aa = int(aa_c["screen_space_aa"]) as Viewport.ScreenSpaceAA
 		if vp.scaling_3d_mode != want_mode:
 			vp.scaling_3d_mode = want_mode
 		if absf(vp.scaling_3d_scale - want_scale) > 0.0005:
 			vp.scaling_3d_scale = want_scale
 
-	return get_viewport_3d_scaling_summary()
+	return get_viewport_3d_scaling_summary(vp)
 
 
 func get_scaling_3d_scale() -> float:
@@ -877,11 +1068,11 @@ func get_scaling_3d_scale() -> float:
 	return _hidpi_3d_cap_applied_scale
 
 
-func get_viewport_3d_scaling_summary() -> Dictionary:
-	var vp: Viewport = get_viewport() if is_inside_tree() else null
+func get_viewport_3d_scaling_summary(viewport_override: Viewport = null) -> Dictionary:
+	var vp: Viewport = viewport_override if (viewport_override != null and is_instance_valid(viewport_override)) else (get_viewport() if is_inside_tree() else null)
 	var live_scale: float = vp.scaling_3d_scale if (vp != null and is_instance_valid(vp)) else _hidpi_3d_cap_applied_scale
 	var live_mode: int = int(vp.scaling_3d_mode) if (vp != null and is_instance_valid(vp)) else _hidpi_3d_cap_applied_mode
-	var mode_name: String = "fsr2" if live_mode == int(Viewport.SCALING_3D_MODE_FSR2) else ("fsr" if live_mode == int(Viewport.SCALING_3D_MODE_FSR) else "bilinear")
+	var mode_name: String = QualityProfileScript.get_scaling_mode_name(live_mode).to_lower()
 	var vp_w: int = _hidpi_3d_cap_last_vp_size.x
 	var vp_h: int = _hidpi_3d_cap_last_vp_size.y
 	if (vp_w <= 0 or vp_h <= 0) and vp != null and is_instance_valid(vp):
@@ -891,16 +1082,24 @@ func get_viewport_3d_scaling_summary() -> Dictionary:
 		elif vp is SubViewport:
 			vp_w = (vp as SubViewport).size.x
 			vp_h = (vp as SubViewport).size.y
+	var eff_w: int = int(round(float(vp_w) * live_scale))
+	var eff_h: int = int(round(float(vp_h) * live_scale))
+	var fill_ratio: float = (float(vp_w * vp_h) / float(maxi(1, eff_w * eff_h))) if (vp_w > 0 and vp_h > 0) else _hidpi_3d_cap_fill_reduction
 	return {
 		"cap_active": _hidpi_3d_cap_enabled,
 		"cap_max_height_px": HIDPI_3D_CAP_MAX_HEIGHT_PX,
+		"platform_profile": active_platform_profile,
 		"quality_tier": active_quality_tier,
 		"visual_tour_bypass": _visual_tour_scaling_bypass,
+		"ui_2d_native_retina": true,
 		"viewport_size": [vp_w, vp_h],
-		"effective_3d_size": [int(round(float(vp_w) * live_scale)), int(round(float(vp_h) * live_scale))],
+		"effective_3d_size": [eff_w, eff_h],
+		"pixel_fill_reduction_ratio": snappedf(fill_ratio, 0.01),
 		"scaling_3d_mode": live_mode,
 		"scaling_3d_mode_name": mode_name,
 		"scaling_3d_scale": snappedf(live_scale, 0.0001),
+		"msaa_3d": int(vp.msaa_3d) if (vp != null and is_instance_valid(vp)) else 0,
+		"use_taa": bool(vp.use_taa) if (vp != null and is_instance_valid(vp)) else false,
 	}
 
 
@@ -909,12 +1108,121 @@ func _restore_native_3d_scaling() -> void:
 	_hidpi_3d_cap_applied_scale = 1.0
 	_hidpi_3d_cap_applied_mode = int(Viewport.SCALING_3D_MODE_BILINEAR)
 	_hidpi_3d_cap_last_vp_size = Vector2i.ZERO
+	_hidpi_3d_cap_fill_reduction = 1.0
 	var vp: Viewport = get_viewport() if is_inside_tree() else null
 	if vp != null and is_instance_valid(vp):
 		if vp.scaling_3d_mode != Viewport.SCALING_3D_MODE_BILINEAR:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		if absf(vp.scaling_3d_scale - 1.0) > 0.0005:
 			vp.scaling_3d_scale = 1.0
+
+
+func _apply_perf_overlay_to_world(world_inst: Node, enabled: bool) -> bool:
+	if world_inst == null or not is_instance_valid(world_inst):
+		return false
+	if world_inst.has_method("get_presentation_service"):
+		var pres: Variant = world_inst.call("get_presentation_service")
+		if pres != null and pres.has_method("set_perf_debug_overlay_enabled"):
+			return bool(pres.call("set_perf_debug_overlay_enabled", enabled))
+	return false
+
+
+func start_live_benchmark(opts: Dictionary = {}) -> Dictionary:
+	cancel_live_benchmark()
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	_benchmark_target_frames = maxi(10, int(opts.get("frames", _benchmark_target_frames)))
+	_benchmark_warmup_frames = maxi(0, int(opts.get("warmup", _benchmark_warmup_frames)))
+	_benchmark_out_path = str(opts.get("output_path", _benchmark_out_path)).strip_edges()
+	_benchmark_quit_on_done = bool(opts.get("quit_on_complete", _benchmark_quit_on_done))
+	_benchmark_frames_collected = 0
+	_benchmark_device_profile = TelemetryCollectorScript.collect_device_profile()
+
+	if vp != null and is_instance_valid(vp) and bool(_benchmark_device_profile.get("hardware_gpu_timing_capable", false)):
+		var vp_rid: RID = vp.get_viewport_rid()
+		if vp_rid.is_valid() and RenderingServer.has_method("viewport_set_measure_render_time"):
+			RenderingServer.call("viewport_set_measure_render_time", vp_rid, true)
+
+	var pc: Node = PerfCaptureScript.new() as Node
+	pc.name = "LiveBenchmarkPerfCapture"
+	add_child(pc)
+	pc.call("begin_session", {
+		"scene": SEED_WORLD_SCENE_PATH,
+		"route": "local_macos_playable_benchmark" if active_platform_profile == QualityProfileScript.PLATFORM_PROFILE_MACOS_APPLE_SILICON else "local_desktop_benchmark",
+		"quality_tier": active_quality_tier,
+		"platform_profile": active_platform_profile,
+		"warmup": _benchmark_warmup_frames,
+		"scene_root": _mounted_world,
+		"viewport": vp,
+		"host_measured": not bool(_benchmark_device_profile.get("is_headless", true)),
+		"gpu_timestamps_available": bool(_benchmark_device_profile.get("hardware_gpu_timing_capable", false)),
+	})
+	_benchmark_capture = pc
+	set_process(true)
+	return {
+		"ok": true,
+		"frames": _benchmark_target_frames,
+		"warmup": _benchmark_warmup_frames,
+		"platform_profile": active_platform_profile,
+		"quality_tier": active_quality_tier,
+	}
+
+
+func cancel_live_benchmark() -> void:
+	var pc: Node = _benchmark_capture
+	_benchmark_capture = null
+	_benchmark_frames_collected = 0
+	if pc != null and is_instance_valid(pc):
+		if pc.has_method("cleanup"):
+			pc.call("cleanup")
+		if pc.get_parent() != null:
+			pc.get_parent().remove_child(pc)
+		pc.free()
+
+
+func get_last_benchmark_receipt() -> Dictionary:
+	return _last_benchmark_receipt.duplicate(true)
+
+
+func _step_live_benchmark(delta: float) -> void:
+	if _benchmark_capture == null or not is_instance_valid(_benchmark_capture):
+		set_process(false)
+		return
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	var gpu_ms: Variant = TelemetryCollectorScript.probe_native_gpu_frame_ms(vp, _benchmark_device_profile)
+	var proc_ms: float = float(Performance.get_monitor(Performance.TIME_PROCESS)) * 1000.0
+	var sim_ms: float = float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+	_benchmark_capture.call("record_frame", {
+		"cpu_frame_ms": maxf(delta * 1000.0, 0.01),
+		"process_ms": proc_ms,
+		"sim_ms": sim_ms,
+		"gpu_frame_ms": gpu_ms,
+	})
+	_benchmark_frames_collected += 1
+	if _benchmark_frames_collected >= _benchmark_warmup_frames + _benchmark_target_frames:
+		var receipt: Dictionary = _benchmark_capture.call("finish_session", {
+			"platform_profile": active_platform_profile,
+		}) as Dictionary
+		_last_benchmark_receipt = receipt.duplicate(true)
+		if not _benchmark_out_path.is_empty():
+			_benchmark_capture.call("export_receipt_json", _benchmark_out_path, receipt, true)
+		var cpu_p95: Variant = ((receipt.get("cpu", {}) as Dictionary).get("frame_ms", {}) as Dictionary).get("p95", null)
+		var gpu_p95: Variant = ((receipt.get("gpu", {}) as Dictionary).get("frame_ms", {}) as Dictionary).get("p95", null)
+		var res_info: Dictionary = receipt.get("resolution", {}) as Dictionary
+		print("[Benchmark] profile=%s tier=%s mode=%s internal=%s cpu_p95=%s gpu_p95=%s verdict=%s" % [
+			active_platform_profile,
+			active_quality_tier,
+			str(res_info.get("scaling_mode", "BILINEAR")),
+			str(res_info.get("internal_resolution", [])),
+			str(cpu_p95),
+			str(gpu_p95),
+			str(receipt.get("pass_verdict", "unknown")),
+		])
+		var should_quit: bool = _benchmark_quit_on_done
+		cancel_live_benchmark()
+		if _visual_capture == null and _get_delegated_visual_tour_world() == null:
+			set_process(false)
+		if should_quit and get_tree() != null:
+			call_deferred("_quit_after_visual_tour", 0)
 
 
 func _connect_viewport_resize_signal() -> void:
