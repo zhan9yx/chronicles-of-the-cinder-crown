@@ -31,6 +31,8 @@ const ROLE_BEAM: int = 6
 const ROLE_HEARTH: int = 7
 const ROLE_WINDOW_GLASS: int = 8
 const ROLE_RUG: int = 9
+const ROLE_SCONCE_GLOW: int = 10
+const ROLE_EMBER: int = 11
 
 var _material_binding = null
 var _topology_registry = null
@@ -307,10 +309,19 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 	var plan: Dictionary = _topology_registry.resolve_build_plan(archetype_or_topology, overrides)
 	var topo_id: String = str(plan["topologyId"])
 	var roof_id: String = str(plan["roofProfileId"])
+	var arch_id: String = str(plan.get("archetypeId", ""))
+	var raw_culture: String = str(overrides.get("culture", plan.get("culture", ""))).strip_edges().to_lower()
+	var culture_id: String = InteriorMaterialBindingScript.resolve_culture_id(raw_culture) if not raw_culture.is_empty() else ""
+	var culture_profile: Dictionary = InteriorMaterialBindingScript.get_culture_profile(culture_id) if not culture_id.is_empty() else {}
+	var arch_craft: Dictionary = InteriorMaterialBindingScript.get_archetype_craft_profile(arch_id)
+	var time_of_day_h: float = float(overrides.get("time_of_day_h", 14.5))
+	var tod_state: Dictionary = InteriorMaterialBindingScript.evaluate_time_of_day_lighting(time_of_day_h)
 	var topo_spec: Dictionary = plan["topology"] as Dictionary
 	var roof_spec: Dictionary = plan["roofProfile"] as Dictionary
 	var dims: Dictionary = plan["dimensionsM"] as Dictionary
 	var mat_kits: Dictionary = plan["materials"] as Dictionary
+	if not culture_id.is_empty() and not (overrides.has("materials") and overrides["materials"] is Dictionary):
+		mat_kits = InteriorMaterialBindingScript.resolve_cultural_materials(arch_id, culture_id, mat_kits)
 
 	var W: float = _snap(float(dims.get("width", 10.0)))
 	var D: float = _snap(float(dims.get("depth", 8.0)))
@@ -404,10 +415,17 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 		var rug_y: float = float(pit_info.get("pit_floor_y", 0.0)) + 0.012 if has_sunken_pit else 0.012
 		var rug_w: float = minf(W * 0.36, 3.5)
 		var rug_d: float = minf(D * 0.32, 2.75)
+		var rt_arr: Array = mat_kits.get("rugTint", [1.0, 1.0, 1.0]) as Array
+		var rug_col := Color(
+			float(rt_arr[0]) if rt_arr.size() >= 1 else 1.0,
+			float(rt_arr[1]) if rt_arr.size() >= 2 else 1.0,
+			float(rt_arr[2]) if rt_arr.size() >= 3 else 1.0,
+			1.0
+		)
 		mesh_builder.add_box(
 			Vector3(-rug_w * 0.5, rug_y - 0.01, -rug_d * 0.5 + 0.45),
 			Vector3(rug_w * 0.5, rug_y + 0.015, rug_d * 0.5 + 0.45),
-			int(layers["rug"]), ROLE_RUG, Color(1.0, 1.0, 1.0, 1.0), 0.72, 0.96, 2
+			int(layers["rug"]), ROLE_RUG, rug_col, 0.72, 0.96, 2
 		)
 
 	if bool(overrides.get("include_architectural_props", false)):
@@ -420,14 +438,29 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 		float(wt_arr[1]) if wt_arr.size() >= 2 else 1.0,
 		float(wt_arr[2]) if wt_arr.size() >= 3 else 1.0
 	)
+	var cult_light: Dictionary = culture_profile.get("lighting", {}) as Dictionary
+	var base_hearth_warmth: float = float(cult_light.get("hearthWarmthStrength", 0.28)) if hearth_kind != "none" else 0.08
+	var hearth_tint_col := Color(1.10, 0.87, 0.64)
+	if cult_light.has("hearthColorRgb") and (cult_light["hearthColorRgb"] as Array).size() >= 3:
+		var hc: Array = cult_light["hearthColorRgb"] as Array
+		hearth_tint_col = Color(
+			lerpf(1.04, float(hc[0]) * 1.12, 0.6),
+			lerpf(0.92, float(hc[1]) * 1.25, 0.6),
+			lerpf(0.76, float(hc[2]) * 1.55, 0.6)
+		)
 	var shell_mat: ShaderMaterial = _material_binding.create_interior_material({
 		"tile_m": 4.0,
-		"normal_strength": 1.22,
+		"normal_strength": 1.24,
 		"crevice_ao_strength": 0.75,
 		"corner_ao_strength": 0.88,
 		"wall_tint": wall_tint_col,
 		"hearth_world_pos": hearth_pos,
-		"hearth_warmth_strength": 0.28 if hearth_kind != "none" else 0.06,
+		"hearth_warmth_strength": clampf(base_hearth_warmth * float(tod_state.get("hearth_warmth_mul", 1.0)), 0.04, 0.48),
+		"hearth_tint": hearth_tint_col,
+		"window_bounce_tint": tod_state.get("window_bounce_color", Color(0.84, 0.92, 1.0)),
+		"window_bounce_strength": float(tod_state.get("window_bounce_strength", 0.14)),
+		"practical_emissive_scale": float(tod_state.get("sconce_energy_mul", 1.0)),
+		"room_eave_height_m": H_eave,
 	})
 
 	var shell_mi := MeshInstance3D.new()
@@ -439,15 +472,27 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 	shell_mi.set_meta("use_interior_array", true)
 	shell_mi.set_meta("interior_topology_id", topo_id)
 	shell_mi.set_meta("interior_roof_profile_id", roof_id)
+	shell_mi.set_meta("base_hearth_warmth_strength", base_hearth_warmth)
+	if not culture_id.is_empty():
+		shell_mi.set_meta("interior_culture_id", culture_id)
 	root.add_child(shell_mi)
 
+	var lighting_mood: String = str(plan.get("lightingMood", "warm_hearth_cool_window"))
+	var glass_mat: ShaderMaterial = null
 	if glass_builder.verts.size() >= 3:
-		var glass_mat: ShaderMaterial = _material_binding.create_interior_material({
+		var base_sky_glow: Color = _sky_glow_for_mood(lighting_mood, culture_profile)
+		var tod_win_col: Color = tod_state.get("window_color", Color(0.84, 0.93, 1.0)) as Color
+		var effective_glass_glow := Color(
+			clampf(base_sky_glow.r * tod_win_col.r * 1.12, 0.15, 1.0),
+			clampf(base_sky_glow.g * tod_win_col.g * 1.06, 0.18, 1.0),
+			clampf(base_sky_glow.b * tod_win_col.b * 1.04, 0.22, 1.0)
+		)
+		glass_mat = _material_binding.create_interior_material({
 			"tile_m": 2.0,
 			"normal_strength": 1.15,
-			"window_sky_glow": _sky_glow_for_mood(str(plan.get("lightingMood", "warm_hearth_cool_window"))),
+			"window_sky_glow": effective_glass_glow,
+			"window_glass_emission": float(tod_state.get("window_glass_emission", 1.55)),
 		})
-		glass_mat.set_shader_parameter("window_glass_emission", 1.55)
 		var glass_mi := MeshInstance3D.new()
 		glass_mi.name = "InteriorLeadedGlassMesh"
 		glass_mi.mesh = glass_builder.build_array_mesh()
@@ -455,11 +500,11 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 		glass_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		glass_mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		glass_mi.set_meta("use_interior_array", true)
+		glass_mi.set_meta("base_sky_glow", base_sky_glow)
 		root.add_child(glass_mi)
 
 	var quality_tier: String = SeedQualityProfile.normalize_quality_tier(str(overrides.get("quality_tier", "High")))
 	var is_indoors: bool = bool(overrides.get("is_indoors", true))
-	var lighting_mood: String = str(plan.get("lightingMood", "warm_hearth_cool_window"))
 	var peeper: Dictionary = SeedWorldgenConfig.get_section("lighting_peeper")
 	var perf: Dictionary = SeedWorldgenConfig.get_section("perf_guardrails")
 	var tier_ov_map: Dictionary = peeper.get("tier_overrides", {}) as Dictionary if (peeper.get("tier_overrides", null) is Dictionary) else {}
@@ -476,19 +521,27 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 			shafts_node.set_meta("hidden_for_volumetric_fog", true)
 		root.add_child(shafts_node)
 
-	# 9. Build PEEPER P0.3/P0.4 cool window SpotLight3D + warm hearth/chandelier OmniLight3D nodes
-	#    with RTX 4060 hearth shadow caster cap (<= perf_guardrails.indoor_max_shadow_hearths)
+	# 9. Build warm/cool practical interior lighting strictly capped at <= 2 active shadow casters per room
+	#    (RTX 4060 budget!) with localized non-shadow sconce/lantern bounce pools + time-of-day response.
 	var light_build: Dictionary = _build_interior_lights_with_stats(
-		root, light_specs, lighting_mood, W, D, H_eave, hearth_pos, quality_tier, is_indoors, peeper, perf
+		root, light_specs, lighting_mood, W, D, H_eave, hearth_pos, quality_tier, is_indoors, peeper, perf,
+		culture_profile, arch_craft, tod_state
 	)
 	var light_nodes: Array[Light3D] = light_build["lights"] as Array[Light3D]
 	var shadow_hearth_count: int = int(light_build["shadow_hearth_count"])
+	var shadow_spot_count: int = int(light_build.get("shadow_spot_count", 0))
+	var total_shadow_lights: int = int(light_build.get("total_shadow_lights", shadow_hearth_count + shadow_spot_count))
 	var max_shadow_hearths: int = int(light_build["max_shadow_hearths"])
+	var practical_sconce_count: int = int(light_build.get("practical_sconce_count", 0))
 
 	# 9b. PEEPER P0.3: Room-bounded VoxelGI (High/Ultra only), box-projected ReflectionProbe, & local FogVolume (Medium+)
 	var voxel_gi_node: VoxelGI = _build_interior_voxel_gi(root, W, H_ridge, D, quality_tier, peeper) if want_voxelgi else null
 	var refl_probe_node: ReflectionProbe = _build_interior_reflection_probe(root, W, H_ridge, D, quality_tier)
-	var fog_volume_node: FogVolume = _build_interior_fog_volume(root, W, H_ridge, D, lighting_mood) if want_volfog else null
+	var fog_volume_node: FogVolume = _build_interior_fog_volume(root, W, H_ridge, D, lighting_mood, float(tod_state.get("fog_density_mul", 1.0))) if want_volfog else null
+
+	root.set_meta("interior_culture_id", culture_id)
+	root.set_meta("interior_lighting_mood", lighting_mood)
+	root.set_meta("interior_time_of_day_h", time_of_day_h)
 
 	# 10. Build Jolt StaticBody3D colliders
 	var body := StaticBody3D.new()
@@ -538,7 +591,12 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 		},
 		"light_count": light_nodes.size(),
 		"shadow_hearth_count": shadow_hearth_count,
+		"shadow_spot_count": shadow_spot_count,
+		"total_shadow_lights": total_shadow_lights,
 		"max_shadow_hearths": max_shadow_hearths,
+		"practical_sconce_count": practical_sconce_count,
+		"culture_id": culture_id,
+		"time_of_day_h": time_of_day_h,
 		"quality_tier": quality_tier,
 		"voxel_gi": voxel_gi_node,
 		"reflection_probe": refl_probe_node,
@@ -992,8 +1050,10 @@ func _build_perimeter_walls_5layer(
 		if cursor < edge_len - 0.05:
 			_emit_5layer_wall_span(mb, a, tang2, in_n2, cursor, edge_len, 0.0, H_eave, edge_len, layers)
 
-		# Rhythmic vertical wall pilasters every ~2.75m (strictly clear of openings)
+		# Rhythmic vertical wall pilasters every ~2.75m (strictly clear of openings) + diegetic wall sconce brackets
 		var bay_count: int = maxi(1, int(floor(edge_len / 2.75)))
+		var sconce_y: float = clampf(H_eave * 0.56, 2.0, minf(2.45, H_eave - 0.85))
+		var sconce_iron_l: int = _material_binding.resolve_kit_layer("int_forge_riveted_cast_iron", 20)
 		for bi: int in range(1, bay_count):
 			var ps: float = edge_len * (float(bi) / float(bay_count))
 			var blocked: bool = false
@@ -1003,6 +1063,12 @@ func _build_perimeter_walls_5layer(
 					break
 			if not blocked:
 				_emit_oriented_prism(mb, a, tang2, in_n2, ps - 0.125, ps + 0.125, 0.0, H_eave, 0.0, 0.125, beam_layer, ROLE_BEAM, 0.56, 0.88)
+				if bi == 1 and edge_len >= 4.5 and side_tag != "south":
+					# Wall-mounted forged-iron sconce bracket + glowing warm lantern pane (y >= 2.0m, 0 extra draw calls)
+					_emit_oriented_prism(mb, a, tang2, in_n2, ps - 0.046875, ps + 0.046875, sconce_y - 0.15625, sconce_y + 0.15625, 0.125, 0.171875, sconce_iron_l, ROLE_BEAM, 0.65, 0.90)
+					_emit_oriented_prism(mb, a, tang2, in_n2, ps - 0.03125, ps + 0.03125, sconce_y - 0.0625, sconce_y, 0.171875, 0.3125, sconce_iron_l, ROLE_BEAM, 0.68, 0.92)
+					_emit_oriented_prism(mb, a, tang2, in_n2, ps - 0.0625, ps + 0.0625, sconce_y, sconce_y + 0.15625, 0.203125, 0.328125, int(layers["glass"]), ROLE_SCONCE_GLOW, 1.0, 1.0)
+					_emit_oriented_prism(mb, a, tang2, in_n2, ps - 0.078125, ps + 0.078125, sconce_y + 0.15625, sconce_y + 0.203125, 0.1875, 0.34375, sconce_iron_l, ROLE_BEAM, 0.70, 0.94)
 
 		# Perimeter wall collider (outer solid boundary)
 		var wall_mid := Vector3(mid2.x - in_n2.x * (WALL_THICKNESS_M * 0.5), H_eave * 0.5, mid2.y - in_n2.y * (WALL_THICKNESS_M * 0.5))
@@ -1054,11 +1120,17 @@ func _emit_5layer_wall_span(
 	if b1 > b0 + 0.01:
 		_emit_oriented_prism(mb, edge_a, tang2, in_n2, s0, s1, b0, b1, -WALL_THICKNESS_M, 0.0625, int(layers["trim"]), ROLE_BASEBOARD, 0.44, 0.78)
 
-	# 2. Wainscot / stone dado zone
+	# 2. Wainscot / stone dado zone + crisp vertical stile ribs on solid spans (zero Z-fighting!)
 	var w0: float = maxf(y_lo, BASEBOARD_H_M)
 	var w1: float = minf(y_hi, WAINSCOT_TOP_M)
 	if w1 > w0 + 0.01:
 		_emit_oriented_prism(mb, edge_a, tang2, in_n2, s0, s1, w0, w1, -WALL_THICKNESS_M, 0.03125, int(layers["wainscot"]), ROLE_WAINSCOT, 0.64, 0.88)
+		var w_span_len: float = s1 - s0
+		if w_span_len >= 1.25 and (w1 - w0) >= 0.45:
+			var stile_n: int = clampi(int(floor(w_span_len / 0.875)), 1, 8)
+			for si: int in range(1, stile_n):
+				var ss: float = s0 + w_span_len * (float(si) / float(stile_n))
+				_emit_oriented_prism(mb, edge_a, tang2, in_n2, ss - 0.03125, ss + 0.03125, w0 + 0.015625, w1 - 0.015625, 0.03125, 0.046875, int(layers["trim"]), ROLE_WAINSCOT, 0.58, 0.88)
 
 	# 3. Chair / dado rail molding
 	var r0: float = maxf(y_lo, WAINSCOT_TOP_M)
@@ -1126,8 +1198,11 @@ func _emit_recessed_window(
 	_emit_oriented_prism(mb, edge_a, tang2, in_n2, s0 - 0.0625, s0 + 0.0625, y0, y1, -WALL_THICKNESS_M, 0.0625, trim_l, ROLE_BASEBOARD, 0.62, 0.88)
 	_emit_oriented_prism(mb, edge_a, tang2, in_n2, s1 - 0.0625, s1 + 0.0625, y0, y1, -WALL_THICKNESS_M, 0.0625, trim_l, ROLE_BASEBOARD, 0.62, 0.88)
 
-	# Thick projecting interior window sill (+0.125m shelf for candles/pots!)
+	# Thick projecting interior window sill (+0.125m shelf for candles/pots!) + twin carved sill corbels
 	_emit_oriented_prism(mb, edge_a, tang2, in_n2, s0 - 0.125, s1 + 0.125, y0 - 0.0625, y0 + 0.0625, -WALL_THICKNESS_M, 0.125, trim_l, ROLE_BASEBOARD, 0.72, 0.96)
+	if y0 >= 0.45 and w_span >= 0.75:
+		_emit_oriented_prism(mb, edge_a, tang2, in_n2, s0 - 0.0625, s0 + 0.0625, y0 - 0.21875, y0 - 0.0625, 0.03125, 0.109375, beam_l, ROLE_BASEBOARD, 0.56, 0.88)
+		_emit_oriented_prism(mb, edge_a, tang2, in_n2, s1 - 0.0625, s1 + 0.0625, y0 - 0.21875, y0 - 0.0625, 0.03125, 0.109375, beam_l, ROLE_BASEBOARD, 0.56, 0.88)
 
 	# Deep lintel OR stepped voxel stone arch header (aligned with 12_alchemy!)
 	if is_arched:
@@ -1356,8 +1431,13 @@ func _build_loft_mezzanine(
 	var deck_x1: float = hw
 	var deck_t: float = 0.25
 
-	# 2F walkable loft slab + underside timber joists
+	# 2F walkable loft slab + underside structural timber joists
 	mb.add_box(Vector3(deck_x0, deck_y - deck_t, deck_z0), Vector3(deck_x1, deck_y, deck_z1), floor_l, ROLE_FLOOR, Color(1, 1, 1, 1), 0.52, 0.96)
+	var joist_span: float = deck_x1 - deck_x0
+	var joist_n: int = clampi(int(round(joist_span / 1.125)), 2, 10)
+	for ji: int in range(1, joist_n):
+		var jx: float = deck_x0 + joist_span * (float(ji) / float(joist_n))
+		mb.add_box(Vector3(jx - 0.0625, deck_y - deck_t - 0.125, deck_z0 + 0.0625), Vector3(jx + 0.0625, deck_y - deck_t, deck_z1 - 0.25), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.52, 0.86)
 	colliders.append({
 		"name": "LoftMezzanineDeck",
 		"center": Vector3((deck_x0 + deck_x1) * 0.5, deck_y - deck_t * 0.5, (deck_z0 + deck_z1) * 0.5),
@@ -1430,10 +1510,23 @@ func _build_loft_mezzanine(
 			"tag": "loft_stair_tread",
 		})
 
-	# Diagonal timber stair stringer & sloped handrail + newel post!
+	# Diagonal timber stair stringer, sloped handrail, intermediate balusters & carved top/bottom newel posts!
 	mb.add_strut(Vector3(st_x0, 0.0, st_z_bot), Vector3(st_x0, deck_y - 0.125, st_z_top), 0.1875, beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.68)
 	mb.add_strut(Vector3(st_x0, rail_h, st_z_bot), Vector3(st_x0, deck_y + rail_h, st_z_top), 0.09375, trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.78)
+	# Bottom newel post + carved finial cap
 	mb.add_box(Vector3(st_x0 - 0.09375, 0.0, st_z_bot - 0.09375), Vector3(st_x0 + 0.09375, rail_h + 0.125, st_z_bot + 0.09375), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.62, 0.94)
+	mb.add_box(Vector3(st_x0 - 0.109375, rail_h + 0.125, st_z_bot - 0.109375), Vector3(st_x0 + 0.109375, rail_h + 0.1875, st_z_bot + 0.109375), trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.72, 0.96)
+	# Top landing newel post + finial cap connecting cleanly into balcony rail
+	mb.add_box(Vector3(st_x0 - 0.09375, deck_y, st_z_top - 0.125), Vector3(st_x0 + 0.09375, deck_y + rail_h + 0.125, st_z_top + 0.0625), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.64, 0.94)
+	mb.add_box(Vector3(st_x0 - 0.109375, deck_y + rail_h + 0.125, st_z_top - 0.140625), Vector3(st_x0 + 0.109375, deck_y + rail_h + 0.1875, st_z_top + 0.078125), trim_l, ROLE_BASEBOARD, Color(1, 1, 1, 1), 0.74, 0.96)
+	# Intermediate vertical stair balusters rising from stringer to handrail (every other tread for crisp silhouette)
+	var bal_stride: int = maxi(1, int(ceil(float(step_n) / 7.0)))
+	for bsi: int in range(1, step_n, bal_stride):
+		var frac: float = float(bsi) / float(step_n)
+		var bz_b: float = lerpf(st_z_bot, st_z_top, frac)
+		var by_bot: float = lerpf(0.0625, deck_y - 0.0625, frac)
+		var by_top: float = lerpf(rail_h, deck_y + rail_h, frac) - 0.03125
+		mb.add_box(Vector3(st_x0 - 0.03125, by_bot, bz_b - 0.03125), Vector3(st_x0 + 0.03125, by_top, bz_b + 0.03125), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.66, 0.92)
 
 	stair_links.append({
 		"id": "stair_loft_mezzanine",
@@ -1493,8 +1586,15 @@ func _build_roof_profile(
 				# 45-degree diagonal knee braces on BOTH left and right walls (matching 09_tavern!)
 				mb.add_strut(Vector3(-hw + 0.0625, H_eave - bd - brace_span, bz), Vector3(-hw + brace_span, H_eave - bd + 0.0625, bz), 0.1875, beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.68)
 				mb.add_strut(Vector3(hw - 0.0625, H_eave - bd - brace_span, bz), Vector3(hw - brace_span, H_eave - bd + 0.0625, bz), 0.1875, beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.68)
-			# Longitudinal purlin / spine beam
+			# Longitudinal purlin / spine beam + crisp recessed secondary ceiling rafters!
 			mb.add_box(Vector3(-0.15625, H_eave - bd * 0.72, -hd), Vector3(0.15625, H_eave, hd), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.62, 0.88)
+			var rafter_sp: float = maxf(0.875, float(params.get("rafterSpacingM", 1.125)))
+			var n_rafters: int = clampi(int(round(W / rafter_sp)), 3, 12)
+			for rfi: int in range(1, n_rafters):
+				var rx: float = -hw + W * (float(rfi) / float(n_rafters))
+				if absf(rx) < 0.35:
+					continue
+				mb.add_box(Vector3(rx - 0.046875, H_eave - 0.125, -hd), Vector3(rx + 0.046875, H_eave, hd), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.56, 0.84)
 
 		"pitched_aframe_truss":
 			# Exposed A-Frame pitched timber roof trusses + sloped dark plank roof decks + gable end triangles!
@@ -1545,7 +1645,7 @@ func _build_roof_profile(
 			var purlin_y: float = (H_eave + ridge_y) * 0.5
 			mb.add_box(Vector3(-hw * 0.5 - 0.125, purlin_y - 0.25, -hd), Vector3(-hw * 0.5 + 0.125, purlin_y, hd), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.62, 0.90)
 			mb.add_box(Vector3(hw * 0.5 - 0.125, purlin_y - 0.25, -hd), Vector3(hw * 0.5 + 0.125, purlin_y, hd), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.62, 0.90)
-			# Exposed A-Frame trusses (tie-beam + sloping rafters + king post + collar struts!)
+			# Exposed A-Frame trusses (tie-beam + sloping rafters + king post + collar struts + intermediate purlin-rafters!)
 			for ti: int in range(1, n_truss - 1):
 				var tz: float = -hd + D * (float(ti) / float(n_truss - 1))
 				mb.add_box(Vector3(-hw, H_eave - 0.25, tz - 0.125), Vector3(hw, H_eave, tz + 0.125), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.58, 0.90)
@@ -1555,6 +1655,11 @@ func _build_roof_profile(
 				# Diagonal queen struts from king post base to mid-rafters
 				mb.add_strut(Vector3(0.0, H_eave + 0.125, tz), Vector3(-hw * 0.45, purlin_y - 0.0625, tz), 0.15625, beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.70)
 				mb.add_strut(Vector3(0.0, H_eave + 0.125, tz), Vector3(hw * 0.45, purlin_y - 0.0625, tz), 0.15625, beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.70)
+			# Intermediate sloped ceiling rafters tucked between A-frame trusses
+			for ti_mid: int in range(0, n_truss - 1):
+				var tz_mid: float = -hd + D * ((float(ti_mid) + 0.5) / float(n_truss - 1))
+				mb.add_strut(Vector3(-hw + 0.0625, H_eave + 0.03125, tz_mid), Vector3(0.0, ridge_y - 0.0625, tz_mid), 0.109375, beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.62)
+				mb.add_strut(Vector3(hw - 0.0625, H_eave + 0.03125, tz_mid), Vector3(0.0, ridge_y - 0.0625, tz_mid), 0.109375, beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.62)
 
 		"ribbed_stone_barrel_vault":
 			# Curved segmented stone barrel vault + heavy protruding transverse stone arch ribs!
@@ -1626,6 +1731,13 @@ func _build_roof_profile(
 			for iz: int in range(nz + 1):
 				var bz2: float = -hd + D * (float(iz) / float(nz))
 				mb.add_box(Vector3(-hw, H_eave, bz2 - bw2 * 0.5), Vector3(hw, H_eave + recess, bz2 + bw2 * 0.5), trim_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.62, 0.92)
+			# Carved center rosette bosses inside each coffer bay
+			if bool(params.get("rosetteAccent", true)):
+				for rix: int in range(nx):
+					var rcx: float = -hw + W * ((float(rix) + 0.5) / float(nx))
+					for riz: int in range(nz):
+						var rcz: float = -hd + D * ((float(riz) + 0.5) / float(nz))
+						mb.add_box(Vector3(rcx - 0.15625, H_eave + recess - 0.078125, rcz - 0.15625), Vector3(rcx + 0.15625, H_eave + recess, rcz + 0.15625), trim_l, ROLE_CROWN, Color(1, 1, 1, 1), 0.68, 0.94)
 
 		"oculus_skylight_dome":
 			# Stepped octagonal/tiered dome rising to a glowing open oculus skylight!
@@ -1694,10 +1806,13 @@ func _build_focal_hearth(
 	if hearth_kind == "blacksmith_forge":
 		# Massive stone & riveted cast-iron twin-hood forge (NEVER a tavern fireplace!)
 		mb.add_box(Vector3(cx - 1.375, base_y, cz - 0.5625), Vector3(cx + 1.375, base_y + 0.9375, cz + 0.625), h_fire, ROLE_HEARTH, Color(1, 1, 1, 1), 0.52, 0.88)
-		# Recessed glowing coal bed trough (hot ember vertex tint)
-		mb.add_box(Vector3(cx - 0.75, base_y + 0.875, cz - 0.25), Vector3(cx + 0.75, base_y + 1.03125, cz + 0.375), h_fire, ROLE_HEARTH, Color(1.85, 0.72, 0.20, 1.0), 1.0, 1.0)
-		# Heavy riveted cast-iron tapered forge chimney hood (3 stepped tiers rising into barrel vault!)
+		# Raised stone hearth kerb along forge front edge
+		mb.add_box(Vector3(cx - 1.4375, base_y, cz + 0.625), Vector3(cx + 1.4375, base_y + 0.125, cz + 0.78125), h_fire, ROLE_HEARTH, Color(1, 1, 1, 1), 0.56, 0.90)
+		# Recessed glowing coal bed trough (real emissive ROLE_EMBER!)
+		mb.add_box(Vector3(cx - 0.75, base_y + 0.875, cz - 0.25), Vector3(cx + 0.75, base_y + 1.03125, cz + 0.375), h_fire, ROLE_EMBER, Color(1.0, 0.85, 0.65, 1.0), 1.0, 1.0)
+		# Heavy riveted cast-iron tapered forge chimney hood (3 stepped tiers + forged iron collar bands!)
 		mb.add_box(Vector3(cx - 1.4375, base_y + 1.75, cz - 0.5625), Vector3(cx + 1.4375, base_y + 2.1875, cz + 0.6875), iron_l, ROLE_HEARTH, Color(1, 1, 1, 1), 0.60, 0.92)
+		mb.add_box(Vector3(cx - 1.50, base_y + 1.75, cz + 0.6875), Vector3(cx + 1.50, base_y + 1.875, cz + 0.75), iron_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.64, 0.94)
 		mb.add_box(Vector3(cx - 1.0625, base_y + 2.1875, cz - 0.5625), Vector3(cx + 1.0625, base_y + 2.8125, cz + 0.4375), iron_l, ROLE_HEARTH, Color(1, 1, 1, 1), 0.62, 0.92)
 		mb.add_box(Vector3(cx - 0.6875, base_y + 2.8125, cz - 0.5625), Vector3(cx + 0.6875, H_ridge, cz + 0.25), iron_l, ROLE_HEARTH, Color(1, 1, 1, 1), 0.64, 0.92)
 		# Iron hood corner support stanchions
@@ -1731,17 +1846,30 @@ func _build_focal_hearth(
 
 	else:
 		# Stepped red-brick / stone tavern or noble chimney breast (aligned with 09_tavern!)
-		# Stone hearth apron slab
+		# Stone hearth apron slab + raised front fender curb
 		mb.add_box(Vector3(cx - 1.50, base_y, cz - 0.5625), Vector3(cx + 1.50, base_y + 0.125, cz + 0.875), h_fire, ROLE_HEARTH, Color(1, 1, 1, 1), 0.58, 0.92)
+		mb.add_box(Vector3(cx - 1.50, base_y + 0.125, cz + 0.78125), Vector3(cx + 1.50, base_y + 0.203125, cz + 0.875), h_brick, ROLE_HEARTH, Color(1, 1, 1, 1), 0.62, 0.94)
 		# Left & right brick cheek piers
 		mb.add_box(Vector3(cx - 1.375, base_y + 0.125, cz - 0.5625), Vector3(cx - 0.6875, base_y + 1.625, cz + 0.5625), h_brick, ROLE_HEARTH, Color(1, 1, 1, 1), 0.54, 0.90)
 		mb.add_box(Vector3(cx + 0.6875, base_y + 0.125, cz - 0.5625), Vector3(cx + 1.375, base_y + 1.625, cz + 0.5625), h_brick, ROLE_HEARTH, Color(1, 1, 1, 1), 0.54, 0.90)
 		# Deep soot-darkened firebrick firebox back & stepped firebox arch
 		mb.add_box(Vector3(cx - 0.6875, base_y + 0.125, cz - 0.5625), Vector3(cx + 0.6875, base_y + 1.625, cz - 0.25), h_fire, ROLE_HEARTH, Color(1, 1, 1, 1), 0.42, 0.72)
-		# Glowing hearth ember bed
-		mb.add_box(Vector3(cx - 0.50, base_y + 0.125, cz - 0.1875), Vector3(cx + 0.50, base_y + 0.3125, cz + 0.25), h_fire, ROLE_HEARTH, Color(1.55, 0.68, 0.24, 1.0), 1.0, 1.0)
-		# Heavy carved oak mantel shelf projecting proudly!
+		# Glowing hearth ember bed (real emissive ROLE_EMBER!) + iron andirons + stacked split firewood logs
+		mb.add_box(Vector3(cx - 0.50, base_y + 0.125, cz - 0.1875), Vector3(cx + 0.50, base_y + 0.28125, cz + 0.25), h_fire, ROLE_EMBER, Color(1.0, 0.86, 0.68, 1.0), 1.0, 1.0)
+		mb.add_box(Vector3(cx - 0.46875, base_y + 0.125, cz + 0.25), Vector3(cx - 0.375, base_y + 0.46875, cz + 0.34375), iron_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.55, 0.88)
+		mb.add_box(Vector3(cx + 0.375, base_y + 0.125, cz + 0.25), Vector3(cx + 0.46875, base_y + 0.46875, cz + 0.34375), iron_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.55, 0.88)
+		mb.add_box(Vector3(cx - 0.4375, base_y + 0.28125, cz - 0.0625), Vector3(cx + 0.4375, base_y + 0.4375, cz + 0.09375), beam_l, ROLE_BEAM, Color(0.52, 0.36, 0.26, 1.0), 0.45, 0.80)
+		mb.add_strut(Vector3(cx - 0.3125, base_y + 0.3125, cz + 0.15625), Vector3(cx + 0.28125, base_y + 0.53125, cz - 0.03125), 0.125, beam_l, ROLE_BEAM, Color(0.56, 0.38, 0.26, 1.0), 0.52)
+		# Heavy carved oak mantel shelf projecting proudly + twin carved mantel corbels!
 		mb.add_box(Vector3(cx - 1.50, base_y + 1.625, cz - 0.5625), Vector3(cx + 1.50, base_y + 1.875, cz + 0.75), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.62, 0.94)
+		mb.add_box(Vector3(cx - 1.25, base_y + 1.375, cz + 0.5625), Vector3(cx - 1.00, base_y + 1.625, cz + 0.71875), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.56, 0.90)
+		mb.add_box(Vector3(cx + 1.00, base_y + 1.375, cz + 0.5625), Vector3(cx + 1.25, base_y + 1.625, cz + 0.71875), beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.56, 0.90)
+		# Pair of storytelling brass/iron mantel candlesticks with glowing warm flames!
+		for mx_sign: float in [-1.0, 1.0]:
+			var mx: float = cx + mx_sign * 1.125
+			mb.add_box(Vector3(mx - 0.0625, base_y + 1.875, cz + 0.50), Vector3(mx + 0.0625, base_y + 1.9375, cz + 0.625), iron_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.72, 0.95)
+			mb.add_box(Vector3(mx - 0.03125, base_y + 1.9375, cz + 0.53125), Vector3(mx + 0.03125, base_y + 2.125, cz + 0.59375), int(layers["wall"]), ROLE_UPPER_WALL, Color(1.0, 0.95, 0.84, 1.0), 0.85, 0.98)
+			mb.add_box(Vector3(mx - 0.0234375, base_y + 2.125, cz + 0.5390625), Vector3(mx + 0.0234375, base_y + 2.203125, cz + 0.5859375), int(layers["glass"]), ROLE_SCONCE_GLOW, Color(1.0, 0.88, 0.62, 1.0), 1.0, 1.0)
 		# Stepped brick chimney breast tapering upward into ceiling!
 		mb.add_box(Vector3(cx - 1.1875, base_y + 1.875, cz - 0.5625), Vector3(cx + 1.1875, base_y + 2.50, cz + 0.4375), h_brick, ROLE_HEARTH, Color(1, 1, 1, 1), 0.60, 0.92)
 		mb.add_box(Vector3(cx - 0.875, base_y + 2.50, cz - 0.5625), Vector3(cx + 0.875, H_ridge, cz + 0.25), h_brick, ROLE_HEARTH, Color(1, 1, 1, 1), 0.62, 0.92)
@@ -1808,18 +1936,25 @@ func _build_architectural_vignette_props(
 		mb.add_box(Vector3(-W * 0.5 + 0.0625, 2.375, -2.5625), Vector3(-W * 0.5 + 0.75, 2.50, -0.4375), timber_beam_l, ROLE_BEAM, Color(1, 1, 1, 1), 0.68, 0.94)
 
 
-func _sky_glow_for_mood(mood: String) -> Color:
+func _sky_glow_for_mood(mood: String, culture_profile: Dictionary = {}) -> Color:
+	var base_col := Color(0.82, 0.92, 1.0)
 	match mood:
 		"forge_ember_vault":
-			return Color(0.68, 0.82, 0.98)
+			base_col = Color(0.68, 0.82, 0.98)
 		"crisp_daylight_parlor":
-			return Color(0.92, 0.96, 1.0)
+			base_col = Color(0.92, 0.96, 1.0)
 		"alchemy_sunbeam_moody":
-			return Color(0.84, 0.94, 1.0)
+			base_col = Color(0.84, 0.94, 1.0)
 		"sacred_oculus_shaft":
-			return Color(0.94, 0.96, 1.0)
-		_:
-			return Color(0.82, 0.92, 1.0)
+			base_col = Color(0.94, 0.96, 1.0)
+		"cellar_lantern_dim":
+			base_col = Color(0.66, 0.78, 0.96)
+	var cult_light: Dictionary = culture_profile.get("lighting", {}) as Dictionary
+	var wt: Array = cult_light.get("windowTintRgb", []) as Array
+	if wt.size() >= 3:
+		var c_tint := Color(float(wt[0]), float(wt[1]), float(wt[2]))
+		return base_col.lerp(c_tint, 0.45)
+	return base_col
 
 
 ## Lightweight angled volumetric sunbeam shaft geometry (zero GPU particle process materials).
@@ -1949,25 +2084,30 @@ func _build_interior_reflection_probe(
 func _build_interior_fog_volume(
 	root: Node3D,
 	W: float, H_ridge: float, D: float,
-	mood: String
+	mood: String,
+	density_mul: float = 1.0
 ) -> FogVolume:
 	var fv := FogVolume.new()
 	fv.name = "InteriorFogVolume"
 	fv.position = Vector3(0.0, H_ridge * 0.5, 0.0)
 	fv.size = Vector3(W, H_ridge, D)
 	fv.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	var base_density: float = _interior_fog_density_for_mood(mood)
 	var fm := FogMaterial.new()
-	fm.density = _interior_fog_density_for_mood(mood)
+	fm.density = clampf(base_density * density_mul, 0.008, 0.045)
 	fm.albedo = Color(0.95, 0.88, 0.78, 1.0)
 	fm.edge_fade = 0.25
 	fv.material = fm
+	fv.set_meta("base_fog_density", base_density)
 	root.add_child(fv)
 	return fv
 
 
-## Teardown-grade dramatic lighting: cool directional skylight SpotLight3D through windows
-## contrasting tight warm hearth/forge OmniLight3D pools, strictly obeying PEEPER P0.3/P0.4
-## shadow crispness and RTX 4060 `indoor_max_shadow_hearths` cap (<= 2 active per interior, 0 outdoors).
+## Teardown / Shadows-of-Doubt warm/cool practical interior lighting:
+##   - Warm practical pools (2350..2850K) around hearths, forges, wall sconces & desk lanterns
+##   - Cool/golden/moonlight sky spill from recessed windows responding dynamically to time-of-day
+##   - STRICT unified shadow-caster cap: <= 2 active shadow-casting lights per room (RTX 4060 friendly!)
+##   - Lightweight non-shadow fill pools for cozy architectural bounce in dark corners & lofts.
 func _build_interior_lights(
 	root: Node3D,
 	light_specs: Array[Dictionary],
@@ -1994,14 +2134,50 @@ func _build_interior_lights_with_stats(
 	quality_tier: String,
 	is_indoors: bool,
 	peeper: Dictionary,
-	perf: Dictionary
+	perf: Dictionary,
+	culture_profile: Dictionary = {},
+	arch_craft: Dictionary = {},
+	tod_state: Dictionary = {}
 ) -> Dictionary:
 	var lights_out: Array[Light3D] = []
 	var shadow_spots: int = 0
 	var shadow_hearths: int = 0
+	var practical_sconce_count: int = 0
 	var max_shadow_hearths: int = maxi(0, int(perf.get("indoor_max_shadow_hearths", 2)))
 	var allow_indoor_shadows: bool = is_indoors and quality_tier != "Low"
-	var sky_col: Color = _sky_glow_for_mood(mood)
+	var max_total_shadows: int = mini(2, max_shadow_hearths) if allow_indoor_shadows else 0
+
+	# Pre-count windows & hearths so the unified <= 2 shadow budget prioritizes 1 hearth + 1 hero window
+	var n_spots: int = 0
+	var n_hearths: int = 0
+	for ls_cnt: Dictionary in light_specs:
+		var lt: String = str(ls_cnt.get("type", ""))
+		if lt == "window_spot" or lt == "oculus_spot":
+			n_spots += 1
+		elif lt == "hearth_fire" or lt == "forge_fire":
+			n_hearths += 1
+	var hearth_shadow_budget: int = 0
+	var spot_shadow_budget: int = 0
+	if max_total_shadows > 0:
+		if n_hearths > 0 and n_spots > 0:
+			hearth_shadow_budget = mini(1, max_total_shadows)
+			spot_shadow_budget = maxi(0, max_total_shadows - hearth_shadow_budget)
+		elif n_hearths > 0:
+			hearth_shadow_budget = mini(max_shadow_hearths, max_total_shadows)
+		else:
+			spot_shadow_budget = max_total_shadows
+
+	var sky_col: Color = _sky_glow_for_mood(mood, culture_profile)
+	var tod_win_col: Color = tod_state.get("window_color", Color(0.88, 0.94, 1.0)) as Color
+	var tod_win_mul: float = float(tod_state.get("window_energy_mul", 1.0))
+	var tod_hearth_mul: float = float(tod_state.get("hearth_energy_mul", 1.0))
+	var tod_sconce_mul: float = float(tod_state.get("sconce_energy_mul", 1.0))
+	var tod_chand_mul: float = float(tod_state.get("chandelier_energy_mul", 1.0))
+
+	var cult_light: Dictionary = culture_profile.get("lighting", {}) as Dictionary
+	var sconce_energy_scale: float = float(cult_light.get("sconceEnergyScale", 1.0))
+	var hearth_kelvin: float = float(arch_craft.get("hearthKelvin", cult_light.get("hearthKelvin", 2550.0)))
+	var sconce_kelvin: float = float(arch_craft.get("sconceKelvin", cult_light.get("sconceKelvin", 2720.0)))
 
 	var hearth_bias: float = float(peeper.get("hearth_shadow_bias", 0.02))
 	var hearth_nbias: float = float(peeper.get("hearth_shadow_normal_bias", 0.45))
@@ -2014,7 +2190,7 @@ func _build_interior_lights_with_stats(
 	var spot_vol_fog: float = float(peeper.get("window_spot_volumetric_fog_energy", 2.6))
 
 	var chand_base_energy: float = float(peeper.get("chandelier_fill_energy", 1.15))
-	var chand_atten: float = float(peeper.get("chandelier_attenuation", 1.85))
+	var chand_atten: float = maxf(1.85, float(peeper.get("chandelier_attenuation", 1.85)))
 	var chand_range_scale: float = float(peeper.get("chandelier_range_scale", 0.62))
 
 	for i: int in range(light_specs.size()):
@@ -2029,17 +2205,26 @@ func _build_interior_lights_with_stats(
 			var dir: Vector3 = (ltgt - lpos).normalized()
 			var up_v: Vector3 = Vector3.FORWARD if absf(dir.y) > 0.95 else Vector3.UP
 			spot.basis = Basis.looking_at(dir, up_v)
-			spot.light_color = sky_col
-			spot.light_energy = 5.4 if mood == "crisp_daylight_parlor" else (4.2 if mood == "warm_hearth_cool_window" else 3.8)
+			var base_spot_energy: float = 5.0 if mood == "crisp_daylight_parlor" else (4.1 if mood == "warm_hearth_cool_window" else 3.7)
+			spot.light_color = Color(
+				clampf(sky_col.r * tod_win_col.r * 1.08, 0.20, 1.0),
+				clampf(sky_col.g * tod_win_col.g * 1.04, 0.24, 1.0),
+				clampf(sky_col.b * tod_win_col.b * 1.02, 0.28, 1.0)
+			)
+			spot.light_energy = snappedf(base_spot_energy * tod_win_mul, 0.01)
 			spot.spot_range = 12.0
 			spot.spot_angle = 44.0 if ltype == "window_spot" else 52.0
-			spot.spot_attenuation = 1.15
-			spot.light_volumetric_fog_energy = spot_vol_fog
+			spot.spot_attenuation = 1.18
+			spot.light_volumetric_fog_energy = spot_vol_fog * clampf(tod_win_mul, 0.35, 1.25)
 			spot.light_bake_mode = Light3D.BAKE_DYNAMIC
-			spot.shadow_enabled = allow_indoor_shadows and (shadow_spots < 2)
+			spot.shadow_enabled = allow_indoor_shadows and (shadow_spots < spot_shadow_budget)
 			spot.shadow_bias = spot_bias
 			spot.shadow_normal_bias = spot_nbias
 			spot.shadow_blur = spot_blur
+			spot.set_meta("light_role", "window_spot")
+			spot.set_meta("base_energy", base_spot_energy)
+			spot.set_meta("base_color", sky_col)
+			spot.set_meta("base_vol_fog", spot_vol_fog)
 			if spot.shadow_enabled:
 				shadow_spots += 1
 			root.add_child(spot)
@@ -2048,10 +2233,12 @@ func _build_interior_lights_with_stats(
 			var omni := OmniLight3D.new()
 			omni.name = "InteriorHearthLight_%d" % i
 			omni.position = (ls["pos"] as Vector3) + Vector3(0.0, 0.25, 0.28)
-			omni.light_color = Color(1.0, 0.44, 0.14) if ltype == "forge_fire" else Color(1.0, 0.56, 0.20)
-			omni.light_energy = 6.8 if ltype == "forge_fire" else 5.8
-			omni.omni_range = 9.5
-			omni.omni_attenuation = 1.45
+			var base_h_col: Color = InteriorMaterialBindingScript.kelvin_to_rgb(2360.0 if ltype == "forge_fire" else hearth_kelvin)
+			var base_h_energy: float = 6.8 if ltype == "forge_fire" else 5.8
+			omni.light_color = base_h_col
+			omni.light_energy = snappedf(base_h_energy * tod_hearth_mul, 0.01)
+			omni.omni_range = 9.8
+			omni.omni_attenuation = 1.42
 			omni.light_volumetric_fog_energy = hearth_vol_fog
 			omni.light_bake_mode = Light3D.BAKE_DYNAMIC
 			omni.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
@@ -2059,28 +2246,162 @@ func _build_interior_lights_with_stats(
 			omni.shadow_normal_bias = hearth_nbias
 			omni.shadow_blur = hearth_blur
 			omni.shadow_opacity = 1.0
-			omni.shadow_enabled = allow_indoor_shadows and (shadow_hearths < max_shadow_hearths)
+			omni.shadow_enabled = allow_indoor_shadows and (shadow_hearths < hearth_shadow_budget)
+			omni.set_meta("light_role", "hearth_fire")
+			omni.set_meta("kelvin", 2360.0 if ltype == "forge_fire" else hearth_kelvin)
+			omni.set_meta("base_energy", base_h_energy)
+			omni.set_meta("base_color", base_h_col)
 			if omni.shadow_enabled:
 				shadow_hearths += 1
 			root.add_child(omni)
 			lights_out.append(omni)
 
+	# Localized non-shadow warm practical pools (wall sconces, desk lanterns, anvil ember bounce, loft lamps)
+	# Gives Shadows-of-Doubt / Teardown cozy warm pockets in dark corners at zero shadow-map cost!
+	var accent_pools: Array = arch_craft.get("accentPools", []) as Array
+	for pi: int in range(mini(accent_pools.size(), 2)):
+		var ap_raw: Variant = accent_pools[pi]
+		if not (ap_raw is Dictionary):
+			continue
+		var ap: Dictionary = ap_raw as Dictionary
+		var pr: Array = ap.get("posRatio", [0.25, 0.45, 0.15]) as Array
+		var px: float = clampf(float(pr[0]) if pr.size() >= 1 else 0.25, -0.44, 0.44) * W
+		var py: float = clampf((float(pr[1]) if pr.size() >= 2 else 0.45) * H_eave, 1.05, H_eave - 0.55)
+		var pz: float = clampf(float(pr[2]) if pr.size() >= 3 else 0.15, -0.44, 0.44) * D
+		var p_kelvin: float = clampf(float(ap.get("kelvin", sconce_kelvin)), 2350.0, 2900.0)
+		var p_col: Color = InteriorMaterialBindingScript.kelvin_to_rgb(p_kelvin)
+		var p_base_e: float = float(ap.get("energy", 1.65)) * sconce_energy_scale
+		var p_range: float = clampf(float(ap.get("rangeM", 5.8)), 3.8, 7.8)
+		var sconce := OmniLight3D.new()
+		sconce.name = "InteriorPracticalPool_%s" % str(ap.get("id", "sconce_%d" % pi)).validate_node_name()
+		sconce.position = Vector3(px, py, pz)
+		sconce.light_color = p_col
+		sconce.light_energy = snappedf(p_base_e * tod_sconce_mul, 0.01)
+		sconce.omni_range = p_range
+		sconce.omni_attenuation = 1.88
+		sconce.light_volumetric_fog_energy = 0.65
+		sconce.light_bake_mode = Light3D.BAKE_DYNAMIC
+		sconce.shadow_enabled = false
+		sconce.set_meta("light_role", "practical_sconce")
+		sconce.set_meta("kelvin", p_kelvin)
+		sconce.set_meta("base_energy", p_base_e)
+		sconce.set_meta("base_color", p_col)
+		root.add_child(sconce)
+		lights_out.append(sconce)
+		practical_sconce_count += 1
+
 	# Warm overhead chandelier / central lantern fill (PEEPER P0.3 carved pools so corners stay moody!)
 	var chand := OmniLight3D.new()
 	chand.name = "InteriorChandelierWarm"
 	chand.position = Vector3(0.0, H_eave - 0.95, 0.5)
-	chand.light_color = Color(1.0, 0.80, 0.50) if mood != "forge_ember_vault" else Color(1.0, 0.62, 0.30)
-	chand.light_energy = snappedf(chand_base_energy * (1.18 if mood == "crisp_daylight_parlor" else (0.85 if mood == "forge_ember_vault" else 1.0)), 0.01)
+	var chand_kelvin: float = 2520.0 if mood == "forge_ember_vault" else clampf(sconce_kelvin, 2550.0, 2850.0)
+	var chand_col: Color = InteriorMaterialBindingScript.kelvin_to_rgb(chand_kelvin)
+	var chand_base_e: float = chand_base_energy * (1.14 if mood == "crisp_daylight_parlor" else (0.88 if mood == "forge_ember_vault" else 1.0))
+	chand.light_color = chand_col
+	chand.light_energy = snappedf(clampf(chand_base_e * tod_chand_mul, 0.65, 1.48), 0.01)
 	chand.omni_range = maxf(W, D) * chand_range_scale
 	chand.omni_attenuation = chand_atten
 	chand.light_bake_mode = Light3D.BAKE_DYNAMIC
 	chand.shadow_enabled = false
+	chand.set_meta("light_role", "chandelier")
+	chand.set_meta("kelvin", chand_kelvin)
+	chand.set_meta("base_energy", chand_base_e)
+	chand.set_meta("base_color", chand_col)
 	root.add_child(chand)
 	lights_out.append(chand)
 	return {
 		"lights": lights_out,
 		"shadow_hearth_count": shadow_hearths,
+		"shadow_spot_count": shadow_spots,
+		"total_shadow_lights": shadow_hearths + shadow_spots,
 		"max_shadow_hearths": max_shadow_hearths,
+		"practical_sconce_count": practical_sconce_count,
+	}
+
+
+## Dynamic < 0.1 ms time-of-day response for an active interior shell:
+## shifts window shafts (noon crisp -> golden dusk -> cool blue moonlight),
+## boosts cozy amber hearth/sconce contrast at night, and updates shader uniforms & FogVolume.
+static func apply_time_of_day_to_shell(shell_root: Node3D, hour_f: float) -> Dictionary:
+	if shell_root == null or not is_instance_valid(shell_root):
+		return {"ok": false, "reason": "null_shell_root"}
+	var tod: Dictionary = InteriorMaterialBindingScript.evaluate_time_of_day_lighting(hour_f)
+	var win_col: Color = tod.get("window_color", Color(0.84, 0.93, 1.0)) as Color
+	var win_mul: float = float(tod.get("window_energy_mul", 1.0))
+	var glass_em: float = float(tod.get("window_glass_emission", 1.5))
+	var hearth_mul: float = float(tod.get("hearth_energy_mul", 1.0))
+	var sconce_mul: float = float(tod.get("sconce_energy_mul", 1.0))
+	var chand_mul: float = float(tod.get("chandelier_energy_mul", 1.0))
+	var warmth_mul: float = float(tod.get("hearth_warmth_mul", 1.0))
+	var fog_mul: float = float(tod.get("fog_density_mul", 1.0))
+
+	var lights_updated: int = 0
+	var active_shadows: int = 0
+	for ch: Node in shell_root.get_children():
+		if ch is Light3D:
+			var l: Light3D = ch as Light3D
+			if l.shadow_enabled:
+				active_shadows += 1
+			var role: String = str(l.get_meta("light_role", ""))
+			var base_e: float = float(l.get_meta("base_energy", l.light_energy))
+			var base_c: Color = l.get_meta("base_color", l.light_color) as Color
+			if role == "window_spot":
+				l.light_energy = snappedf(base_e * win_mul, 0.01)
+				l.light_color = Color(
+					clampf(base_c.r * win_col.r * 1.08, 0.20, 1.0),
+					clampf(base_c.g * win_col.g * 1.04, 0.24, 1.0),
+					clampf(base_c.b * win_col.b * 1.02, 0.28, 1.0)
+				)
+				var base_vf: float = float(l.get_meta("base_vol_fog", 2.6))
+				l.light_volumetric_fog_energy = base_vf * clampf(win_mul, 0.35, 1.25)
+				lights_updated += 1
+			elif role == "hearth_fire":
+				l.light_energy = snappedf(base_e * hearth_mul, 0.01)
+				lights_updated += 1
+			elif role == "practical_sconce":
+				l.light_energy = snappedf(base_e * sconce_mul, 0.01)
+				lights_updated += 1
+			elif role == "chandelier":
+				l.light_energy = snappedf(clampf(base_e * chand_mul, 0.65, 1.48), 0.01)
+				lights_updated += 1
+		elif ch is FogVolume:
+			var fv: FogVolume = ch as FogVolume
+			if fv.material is FogMaterial:
+				var base_d: float = float(fv.get_meta("base_fog_density", 0.022))
+				(fv.material as FogMaterial).density = clampf(base_d * fog_mul, 0.008, 0.045)
+
+	var shell_mi: MeshInstance3D = shell_root.get_node_or_null("InteriorShellMesh") as MeshInstance3D
+	if shell_mi != null and shell_mi.material_override is ShaderMaterial:
+		var smat: ShaderMaterial = shell_mi.material_override as ShaderMaterial
+		var base_w: float = float(shell_mi.get_meta("base_hearth_warmth_strength", 0.26))
+		smat.set_shader_parameter("hearth_warmth_strength", clampf(base_w * warmth_mul, 0.04, 0.48))
+		smat.set_shader_parameter("window_bounce_tint", tod.get("window_bounce_color", Color(0.84, 0.92, 1.0)))
+		smat.set_shader_parameter("window_bounce_strength", float(tod.get("window_bounce_strength", 0.14)))
+		smat.set_shader_parameter("practical_emissive_scale", sconce_mul)
+
+	var glass_mi: MeshInstance3D = shell_root.get_node_or_null("InteriorLeadedGlassMesh") as MeshInstance3D
+	if glass_mi != null and glass_mi.material_override is ShaderMaterial:
+		var gmat: ShaderMaterial = glass_mi.material_override as ShaderMaterial
+		var base_sg: Color = glass_mi.get_meta("base_sky_glow", Color(0.82, 0.92, 1.0)) as Color
+		gmat.set_shader_parameter("window_sky_glow", Color(
+			clampf(base_sg.r * win_col.r * 1.12, 0.15, 1.0),
+			clampf(base_sg.g * win_col.g * 1.06, 0.18, 1.0),
+			clampf(base_sg.b * win_col.b * 1.04, 0.22, 1.0)
+		))
+		gmat.set_shader_parameter("window_glass_emission", glass_em)
+
+	shell_root.set_meta("interior_time_of_day_h", fposmod(hour_f, 24.0))
+	return {
+		"ok": true,
+		"hour": float(tod["hour"]),
+		"label": str(tod["label"]),
+		"lights_updated": lights_updated,
+		"active_shadow_lights": active_shadows,
+		"window_energy_mul": snappedf(win_mul, 0.001),
+		"window_glass_emission": snappedf(glass_em, 0.001),
+		"hearth_energy_mul": snappedf(hearth_mul, 0.001),
+		"sconce_energy_mul": snappedf(sconce_mul, 0.001),
+		"ambient_scale_mul": snappedf(float(tod.get("ambient_scale_mul", 1.0)), 0.001),
 	}
 
 

@@ -1,0 +1,615 @@
+{
+  "schemaVersion": 1,
+  "contractId": "seed_interior_craft_profiles_v1",
+  "pbrCalibration": {
+    "mattePlasterRoughnessRange": [0.85, 0.92],
+    "oiledPlankRoughnessRange": [0.48, 0.65],
+    "stoneHearthRoughnessRange": [0.78, 0.88],
+    "glazedTileBrassRoughnessRange": [0.22, 0.38],
+    "maxActiveShadowLightsPerRoom": 2,
+    "minEntranceToStationLaneM": 1.1
+  },
+  "cultures": {
+    "greyharbor": {
+      "id": "greyharbor",
+      "displayNameEn": "Greyharbor Maritime",
+      "aliases": [
+        "freeport",
+        "kingdom_greyharbor_south",
+        "capital_greyharbor",
+        "pelagic",
+        "coastal",
+        "harbor"
+      ],
+      "wallTint": [0.97, 0.99, 1.02],
+      "rugTint": [0.92, 0.96, 1.02],
+      "materialPreferences": {
+        "woodFloorKit": "int_floor_oak_wide_planks",
+        "plasterWallKit": "int_wall_aged_lime_plaster",
+        "boardingWallKit": "int_wall_cedar_vertical_boarding",
+        "wainscotKit": "int_wainscot_oak_paneled_dado",
+        "stoneWallKit": "int_wall_dressed_ashlar_interior",
+        "beamKit": "int_timber_structural_beam_oak",
+        "trimKit": "int_trim_carved_molding_walnut"
+      },
+      "lighting": {
+        "hearthKelvin": 2650,
+        "hearthColorRgb": [1.0, 0.62, 0.28],
+        "sconceKelvin": 2750,
+        "sconceColorRgb": [1.0, 0.72, 0.38],
+        "windowTintRgb": [0.82, 0.92, 1.0],
+        "hearthWarmthStrength": 0.26,
+        "sconceEnergyScale": 1.04
+      }
+    },
+    "copperanvil": {
+      "id": "copperanvil",
+      "displayNameEn": "Copperanvil Ironvein",
+      "aliases": [
+        "ironvein",
+        "capital_copperanvil_ironvein",
+        "commonwealth_copperanvil",
+        "canyon",
+        "foundry"
+      ],
+      "wallTint": [1.03, 0.96, 0.90],
+      "rugTint": [1.04, 0.92, 0.84],
+      "materialPreferences": {
+        "woodFloorKit": "int_floor_oak_wide_planks",
+        "plasterWallKit": "int_wall_smoked_hearth_brick",
+        "boardingWallKit": "int_wall_rough_stone_masonry",
+        "wainscotKit": "int_wainscot_stone_sockle_base",
+        "stoneWallKit": "int_wall_rough_stone_masonry",
+        "beamKit": "int_timber_structural_beam_oak",
+        "trimKit": "int_forge_riveted_cast_iron"
+      },
+      "lighting": {
+        "hearthKelvin": 2400,
+        "hearthColorRgb": [1.0, 0.48, 0.16],
+        "sconceKelvin": 2550,
+        "sconceColorRgb": [1.0, 0.58, 0.24],
+        "windowTintRgb": [0.94, 0.86, 0.78],
+        "hearthWarmthStrength": 0.34,
+        "sconceEnergyScale": 1.12
+      }
+    },
+    "emeraldbough": {
+      "id": "emeraldbough",
+      "displayNameEn": "Emeraldbough Whitebirch",
+      "aliases": [
+        "whitebirch",
+        "capital_emeraldbough_whitebirch",
+        "silverwood",
+        "forest",
+        "herbarium"
+      ],
+      "wallTint": [0.95, 1.02, 0.95],
+      "rugTint": [0.90, 1.02, 0.92],
+      "materialPreferences": {
+        "woodFloorKit": "int_floor_pine_rustic_boards",
+        "plasterWallKit": "int_wall_aged_lime_plaster",
+        "boardingWallKit": "int_wall_cedar_vertical_boarding",
+        "wainscotKit": "int_wainscot_oak_paneled_dado",
+        "stoneWallKit": "int_wall_dressed_ashlar_interior",
+        "beamKit": "int_timber_structural_beam_oak",
+        "trimKit": "int_trim_carved_molding_walnut"
+      },
+      "lighting": {
+        "hearthKelvin": 2700,
+        "hearthColorRgb": [1.0, 0.66, 0.30],
+        "sconceKelvin": 2820,
+        "sconceColorRgb": [1.0, 0.76, 0.42],
+        "windowTintRgb": [0.88, 0.97, 0.86],
+        "hearthWarmthStrength": 0.25,
+        "sconceEnergyScale": 1.0
+      }
+    },
+    "ironthorn": {
+      "id": "ironthorn",
+      "displayNameEn": "Ironthorn Frostgate",
+      "aliases": [
+        "frostgate",
+        "capital_ironthorn_frostgate",
+        "alpine",
+        "northern",
+        "garrison"
+      ],
+      "wallTint": [0.94, 0.96, 1.01],
+      "rugTint": [1.02, 0.90, 0.88],
+      "materialPreferences": {
+        "woodFloorKit": "int_floor_pine_rustic_boards",
+        "plasterWallKit": "int_wall_rough_stone_masonry",
+        "boardingWallKit": "int_wall_cedar_vertical_boarding",
+        "wainscotKit": "int_wainscot_stone_sockle_base",
+        "stoneWallKit": "int_wall_rough_stone_masonry",
+        "beamKit": "int_timber_structural_beam_oak",
+        "trimKit": "int_timber_structural_beam_oak"
+      },
+      "lighting": {
+        "hearthKelvin": 2450,
+        "hearthColorRgb": [1.0, 0.52, 0.18],
+        "sconceKelvin": 2600,
+        "sconceColorRgb": [1.0, 0.62, 0.28],
+        "windowTintRgb": [0.74, 0.88, 1.0],
+        "hearthWarmthStrength": 0.32,
+        "sconceEnergyScale": 1.1
+      }
+    },
+    "morningstar": {
+      "id": "morningstar",
+      "displayNameEn": "Morningstar Dawncrest",
+      "aliases": [
+        "dawncrest",
+        "capital_morningstar_dawncrest",
+        "sunspire",
+        "meadow",
+        "imperial"
+      ],
+      "wallTint": [1.03, 0.99, 0.94],
+      "rugTint": [1.04, 0.96, 0.90],
+      "materialPreferences": {
+        "woodFloorKit": "int_floor_walnut_herringbone",
+        "plasterWallKit": "int_wall_aged_lime_plaster",
+        "boardingWallKit": "int_wall_damask_brocade_wallpaper",
+        "wainscotKit": "int_wainscot_oak_paneled_dado",
+        "stoneWallKit": "int_wall_dressed_ashlar_interior",
+        "beamKit": "int_trim_carved_molding_walnut",
+        "trimKit": "int_trim_carved_molding_walnut"
+      },
+      "lighting": {
+        "hearthKelvin": 2700,
+        "hearthColorRgb": [1.0, 0.65, 0.30],
+        "sconceKelvin": 2850,
+        "sconceColorRgb": [1.0, 0.78, 0.44],
+        "windowTintRgb": [0.98, 0.94, 0.86],
+        "hearthWarmthStrength": 0.26,
+        "sconceEnergyScale": 1.02
+      }
+    }
+  },
+  "extraTopologies": [
+    {
+      "id": "SplitLevelStairHall",
+      "displayNameEn": "Split-Level Stair Gallery",
+      "displayNameZh": "错层阶梯厅",
+      "footprintKind": "sunken_pit",
+      "defaultDimensionsM": {
+        "width": 11.5,
+        "depth": 9.5,
+        "eaveHeight": 5.0,
+        "ridgeHeight": 6.0
+      },
+      "defaultRoofProfile": "PitchedAFrameTruss",
+      "supportedRoofProfiles": [
+        "ExposedBeamDeck",
+        "PitchedAFrameTruss",
+        "RibbedStoneBarrelVault",
+        "CofferedNobleCeiling",
+        "OculusSkylightDome"
+      ],
+      "sunkenPit": {
+        "insetXRatio": 0.24,
+        "insetZRatio": 0.24,
+        "depthM": -0.5625,
+        "stepCount": 3,
+        "stepEntrySides": ["south"],
+        "lowParapet": true
+      },
+      "mezzanine": {
+        "floorElevationM": 2.625,
+        "depthRatio": 0.34,
+        "side": "north",
+        "stairCorner": "ne",
+        "stairWidthM": 1.375,
+        "railingHeightM": 1.0
+      },
+      "zones": [
+        {
+          "zoneId": "split_gallery_main",
+          "floorId": 0,
+          "kind": "perimeter_walkway",
+          "elevationM": 0.0,
+          "ceilingHeightM": 5.0,
+          "polygonNorm": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]
+        },
+        {
+          "zoneId": "sunken_hearth_pit",
+          "floorId": -1,
+          "kind": "sunken_pit",
+          "elevationM": -0.5625,
+          "ceilingHeightM": 5.5625,
+          "polygonNorm": [[-0.26, -0.26], [0.26, -0.26], [0.26, 0.26], [-0.26, 0.26]]
+        },
+        {
+          "zoneId": "upper_loft_gallery",
+          "floorId": 1,
+          "kind": "loft_mezzanine",
+          "elevationM": 2.625,
+          "ceilingHeightM": 2.375,
+          "polygonNorm": [[-0.5, -0.5], [0.5, -0.5], [0.5, -0.16], [-0.5, -0.16]]
+        }
+      ],
+      "openings": [
+        { "id": "entry_south", "kind": "door", "wallSide": "south", "offsetAlongWall": 0.0, "widthM": 1.5, "heightM": 2.375, "sillY": 0.0, "floorId": 0, "infill": "open", "isEntrance": true },
+        { "id": "win_west_1", "kind": "arched_window", "wallSide": "west", "offsetAlongWall": 0.12, "widthM": 1.5, "heightM": 1.75, "sillY": 1.0, "floorId": 0, "infill": "glass", "sunbeam": true },
+        { "id": "win_east_upper", "kind": "window", "wallSide": "east", "offsetAlongWall": -0.28, "widthM": 1.25, "heightM": 1.25, "sillY": 3.375, "floorId": 1, "infill": "glass", "sunbeam": true },
+        { "id": "hearth_north", "kind": "hearth_recess", "wallSide": "north", "offsetAlongWall": -0.25, "widthM": 2.5, "heightM": 2.0, "sillY": 0.0, "floorId": 0 }
+      ],
+      "intraCellBudget": { "maxFloors": 2.5, "maxProps": 150, "maxDrawCalls": 22 }
+    },
+    {
+      "id": "CourtyardCloisterHall",
+      "displayNameEn": "Courtyard Cloister Gallery",
+      "displayNameZh": "中庭回廊厅",
+      "footprintKind": "polygon",
+      "defaultDimensionsM": {
+        "width": 12.0,
+        "depth": 10.0,
+        "eaveHeight": 4.5,
+        "ridgeHeight": 6.25
+      },
+      "defaultRoofProfile": "OculusSkylightDome",
+      "supportedRoofProfiles": [
+        "ExposedBeamDeck",
+        "PitchedAFrameTruss",
+        "RibbedStoneBarrelVault",
+        "CofferedNobleCeiling",
+        "OculusSkylightDome"
+      ],
+      "zones": [
+        {
+          "zoneId": "cloister_gallery",
+          "floorId": 0,
+          "kind": "colonnade_hall",
+          "elevationM": 0.0,
+          "ceilingHeightM": 4.5,
+          "polygonNorm": [
+            [-0.36, -0.5], [0.36, -0.5],
+            [0.5, -0.32], [0.5, 0.32],
+            [0.36, 0.5], [-0.36, 0.5],
+            [-0.5, 0.32], [-0.5, -0.32]
+          ]
+        }
+      ],
+      "openings": [
+        { "id": "entry_south", "kind": "door", "wallSide": "south", "offsetAlongWall": 0.0, "widthM": 1.625, "heightM": 2.5, "sillY": 0.0, "floorId": 0, "infill": "open", "isEntrance": true },
+        { "id": "win_west_1", "kind": "arched_window", "wallSide": "west", "offsetAlongWall": 0.0, "widthM": 1.625, "heightM": 2.0, "sillY": 1.0625, "floorId": 0, "infill": "glass", "sunbeam": true },
+        { "id": "win_east_1", "kind": "arched_window", "wallSide": "east", "offsetAlongWall": 0.0, "widthM": 1.625, "heightM": 2.0, "sillY": 1.0625, "floorId": 0, "infill": "glass", "sunbeam": true },
+        { "id": "hearth_north", "kind": "hearth_recess", "wallSide": "north", "offsetAlongWall": 0.0, "widthM": 2.5, "heightM": 2.0, "sillY": 0.0, "floorId": 0 }
+      ],
+      "intraCellBudget": { "maxFloors": 2.0, "maxProps": 140, "maxDrawCalls": 22 }
+    }
+  ],
+  "timeOfDayCurves": [
+    {
+      "hour": 0.0,
+      "label": "midnight",
+      "windowColorRgb": [0.46, 0.62, 0.96],
+      "windowEnergyMul": 0.26,
+      "windowGlassEmission": 0.42,
+      "windowBounceRgb": [0.42, 0.56, 0.88],
+      "windowBounceStrength": 0.08,
+      "hearthEnergyMul": 1.24,
+      "sconceEnergyMul": 1.32,
+      "chandelierEnergyMul": 1.18,
+      "hearthWarmthMul": 1.30,
+      "fogDensityMul": 1.15,
+      "ambientScaleMul": 0.72
+    },
+    {
+      "hour": 5.0,
+      "label": "pre_dawn",
+      "windowColorRgb": [0.54, 0.66, 0.94],
+      "windowEnergyMul": 0.34,
+      "windowGlassEmission": 0.56,
+      "windowBounceRgb": [0.52, 0.64, 0.88],
+      "windowBounceStrength": 0.10,
+      "hearthEnergyMul": 1.18,
+      "sconceEnergyMul": 1.22,
+      "chandelierEnergyMul": 1.12,
+      "hearthWarmthMul": 1.22,
+      "fogDensityMul": 1.10,
+      "ambientScaleMul": 0.78
+    },
+    {
+      "hour": 7.5,
+      "label": "morning_gold",
+      "windowColorRgb": [1.0, 0.86, 0.68],
+      "windowEnergyMul": 0.92,
+      "windowGlassEmission": 1.38,
+      "windowBounceRgb": [0.96, 0.86, 0.72],
+      "windowBounceStrength": 0.14,
+      "hearthEnergyMul": 0.96,
+      "sconceEnergyMul": 0.90,
+      "chandelierEnergyMul": 0.95,
+      "hearthWarmthMul": 0.98,
+      "fogDensityMul": 1.02,
+      "ambientScaleMul": 0.96
+    },
+    {
+      "hour": 12.5,
+      "label": "noon_daylight",
+      "windowColorRgb": [0.84, 0.93, 1.0],
+      "windowEnergyMul": 1.16,
+      "windowGlassEmission": 1.65,
+      "windowBounceRgb": [0.76, 0.88, 1.0],
+      "windowBounceStrength": 0.18,
+      "hearthEnergyMul": 0.86,
+      "sconceEnergyMul": 0.78,
+      "chandelierEnergyMul": 0.90,
+      "hearthWarmthMul": 0.92,
+      "fogDensityMul": 0.92,
+      "ambientScaleMul": 1.06
+    },
+    {
+      "hour": 15.5,
+      "label": "afternoon_warm",
+      "windowColorRgb": [0.96, 0.92, 0.84],
+      "windowEnergyMul": 1.06,
+      "windowGlassEmission": 1.52,
+      "windowBounceRgb": [0.90, 0.88, 0.82],
+      "windowBounceStrength": 0.16,
+      "hearthEnergyMul": 0.96,
+      "sconceEnergyMul": 0.92,
+      "chandelierEnergyMul": 0.96,
+      "hearthWarmthMul": 1.00,
+      "fogDensityMul": 0.98,
+      "ambientScaleMul": 1.0
+    },
+    {
+      "hour": 18.0,
+      "label": "golden_dusk",
+      "windowColorRgb": [1.0, 0.76, 0.50],
+      "windowEnergyMul": 0.94,
+      "windowGlassEmission": 1.36,
+      "windowBounceRgb": [0.98, 0.76, 0.54],
+      "windowBounceStrength": 0.16,
+      "hearthEnergyMul": 1.10,
+      "sconceEnergyMul": 1.12,
+      "chandelierEnergyMul": 1.06,
+      "hearthWarmthMul": 1.14,
+      "fogDensityMul": 1.08,
+      "ambientScaleMul": 0.90
+    },
+    {
+      "hour": 20.5,
+      "label": "nightfall",
+      "windowColorRgb": [0.50, 0.65, 0.96],
+      "windowEnergyMul": 0.32,
+      "windowGlassEmission": 0.48,
+      "windowBounceRgb": [0.46, 0.60, 0.90],
+      "windowBounceStrength": 0.09,
+      "hearthEnergyMul": 1.22,
+      "sconceEnergyMul": 1.28,
+      "chandelierEnergyMul": 1.16,
+      "hearthWarmthMul": 1.26,
+      "fogDensityMul": 1.14,
+      "ambientScaleMul": 0.76
+    },
+    {
+      "hour": 24.0,
+      "label": "midnight_wrap",
+      "windowColorRgb": [0.46, 0.62, 0.96],
+      "windowEnergyMul": 0.26,
+      "windowGlassEmission": 0.42,
+      "windowBounceRgb": [0.42, 0.56, 0.88],
+      "windowBounceStrength": 0.08,
+      "hearthEnergyMul": 1.24,
+      "sconceEnergyMul": 1.32,
+      "chandelierEnergyMul": 1.18,
+      "hearthWarmthMul": 1.30,
+      "fogDensityMul": 1.15,
+      "ambientScaleMul": 0.72
+    }
+  ],
+  "archetypeCraft": {
+    "tavern_inn": {
+      "hearthKelvin": 2500,
+      "sconceKelvin": 2650,
+      "sconceEnergy": 1.75,
+      "sconceRangeM": 6.2,
+      "accentPools": [
+        { "id": "stair_loft_sconce", "posRatio": [0.34, 0.56, 0.10], "energy": 1.85, "rangeM": 6.5, "kelvin": 2650 },
+        { "id": "bar_counter_lantern", "posRatio": [-0.34, 0.34, 0.22], "energy": 1.45, "rangeM": 5.5, "kelvin": 2700 }
+      ],
+      "preserveArchetypeFloor": false,
+      "preserveArchetypeWall": false,
+      "hasHearthLogs": true,
+      "hasMantelCandles": true,
+      "wainscotStileSpacingM": 0.875
+    },
+    "blacksmith_forge": {
+      "hearthKelvin": 2350,
+      "sconceKelvin": 2500,
+      "sconceEnergy": 1.85,
+      "sconceRangeM": 6.0,
+      "accentPools": [
+        { "id": "east_rack_brazier", "posRatio": [0.30, 0.42, 0.20], "energy": 1.95, "rangeM": 6.4, "kelvin": 2500 },
+        { "id": "anvil_ember_bounce", "posRatio": [-0.14, 0.28, -0.05], "energy": 1.50, "rangeM": 5.2, "kelvin": 2380 }
+      ],
+      "preserveArchetypeFloor": true,
+      "preserveArchetypeWall": true,
+      "hasHearthLogs": false,
+      "hasMantelCandles": false,
+      "wainscotStileSpacingM": 1.0
+    },
+    "alchemist_apothecary": {
+      "hearthKelvin": 2550,
+      "sconceKelvin": 2750,
+      "sconceEnergy": 1.65,
+      "sconceRangeM": 5.8,
+      "accentPools": [
+        { "id": "alembic_desk_lamp", "posRatio": [0.26, 0.40, 0.18], "energy": 1.70, "rangeM": 5.6, "kelvin": 2780 },
+        { "id": "herb_shelf_sconce", "posRatio": [-0.28, 0.52, -0.18], "energy": 1.35, "rangeM": 5.0, "kelvin": 2650 }
+      ],
+      "preserveArchetypeFloor": true,
+      "preserveArchetypeWall": false,
+      "hasHearthLogs": true,
+      "hasMantelCandles": true,
+      "wainscotStileSpacingM": 0.875
+    },
+    "library_study": {
+      "hearthKelvin": 2600,
+      "sconceKelvin": 2800,
+      "sconceEnergy": 1.60,
+      "sconceRangeM": 6.0,
+      "accentPools": [
+        { "id": "loft_reading_lamp", "posRatio": [0.0, 0.68, -0.26], "energy": 1.75, "rangeM": 6.0, "kelvin": 2820 },
+        { "id": "desk_green_lamp", "posRatio": [0.28, 0.32, 0.22], "energy": 1.45, "rangeM": 5.2, "kelvin": 2750 }
+      ],
+      "preserveArchetypeFloor": false,
+      "preserveArchetypeWall": false,
+      "hasHearthLogs": true,
+      "hasMantelCandles": true,
+      "wainscotStileSpacingM": 0.875
+    },
+    "noble_hall": {
+      "hearthKelvin": 2650,
+      "sconceKelvin": 2850,
+      "sconceEnergy": 1.70,
+      "sconceRangeM": 6.8,
+      "accentPools": [
+        { "id": "east_transept_sconce", "posRatio": [0.34, 0.48, -0.22], "energy": 1.65, "rangeM": 6.4, "kelvin": 2850 },
+        { "id": "west_transept_sconce", "posRatio": [-0.34, 0.48, -0.22], "energy": 1.65, "rangeM": 6.4, "kelvin": 2850 }
+      ],
+      "preserveArchetypeFloor": true,
+      "preserveArchetypeWall": false,
+      "hasHearthLogs": true,
+      "hasMantelCandles": true,
+      "wainscotStileSpacingM": 0.875
+    },
+    "peasant_home": {
+      "hearthKelvin": 2480,
+      "sconceKelvin": 2620,
+      "sconceEnergy": 1.45,
+      "sconceRangeM": 5.2,
+      "accentPools": [
+        { "id": "table_tallow_candle", "posRatio": [0.22, 0.38, 0.16], "energy": 1.35, "rangeM": 4.8, "kelvin": 2600 }
+      ],
+      "preserveArchetypeFloor": false,
+      "preserveArchetypeWall": false,
+      "hasHearthLogs": true,
+      "hasMantelCandles": true,
+      "wainscotStileSpacingM": 0.875
+    },
+    "kitchen_bakery": {
+      "hearthKelvin": 2450,
+      "sconceKelvin": 2700,
+      "sconceEnergy": 1.65,
+      "sconceRangeM": 5.6,
+      "accentPools": [
+        { "id": "prep_table_lantern", "posRatio": [0.28, 0.44, 0.18], "energy": 1.65, "rangeM": 5.6, "kelvin": 2720 }
+      ],
+      "preserveArchetypeFloor": true,
+      "preserveArchetypeWall": false,
+      "hasHearthLogs": true,
+      "hasMantelCandles": false,
+      "wainscotStileSpacingM": 0.875
+    },
+    "shop_market_interior": {
+      "hearthKelvin": 2650,
+      "sconceKelvin": 2820,
+      "sconceEnergy": 1.75,
+      "sconceRangeM": 6.0,
+      "accentPools": [
+        { "id": "display_wall_sconce", "posRatio": [0.30, 0.52, 0.18], "energy": 1.80, "rangeM": 6.0, "kelvin": 2800 },
+        { "id": "counter_ledger_lamp", "posRatio": [-0.08, 0.36, 0.08], "energy": 1.40, "rangeM": 5.0, "kelvin": 2750 }
+      ],
+      "preserveArchetypeFloor": false,
+      "preserveArchetypeWall": false,
+      "hasHearthLogs": true,
+      "hasMantelCandles": true,
+      "wainscotStileSpacingM": 0.875
+    },
+    "temple_shrine": {
+      "hearthKelvin": 2600,
+      "sconceKelvin": 2750,
+      "sconceEnergy": 1.65,
+      "sconceRangeM": 6.8,
+      "accentPools": [
+        { "id": "altar_candle_bank", "posRatio": [0.0, 0.30, -0.26], "energy": 2.05, "rangeM": 6.8, "kelvin": 2620 },
+        { "id": "colonnade_brazier_east", "posRatio": [0.28, 0.42, 0.18], "energy": 1.35, "rangeM": 5.8, "kelvin": 2700 }
+      ],
+      "preserveArchetypeFloor": true,
+      "preserveArchetypeWall": true,
+      "hasHearthLogs": false,
+      "hasMantelCandles": false,
+      "wainscotStileSpacingM": 1.0
+    },
+    "guardhouse_barracks": {
+      "hearthKelvin": 2500,
+      "sconceKelvin": 2620,
+      "sconceEnergy": 1.75,
+      "sconceRangeM": 6.0,
+      "accentPools": [
+        { "id": "watch_desk_lantern", "posRatio": [0.28, 0.46, 0.20], "energy": 1.80, "rangeM": 6.0, "kelvin": 2620 },
+        { "id": "weapon_wall_torch", "posRatio": [-0.30, 0.56, 0.16], "energy": 1.50, "rangeM": 5.5, "kelvin": 2520 }
+      ],
+      "preserveArchetypeFloor": true,
+      "preserveArchetypeWall": true,
+      "hasHearthLogs": true,
+      "hasMantelCandles": false,
+      "wainscotStileSpacingM": 1.0
+    },
+    "warehouse_cellar": {
+      "hearthKelvin": 2500,
+      "sconceKelvin": 2600,
+      "sconceEnergy": 1.80,
+      "sconceRangeM": 6.4,
+      "accentPools": [
+        { "id": "cellar_lantern_north", "posRatio": [-0.22, 0.56, -0.22], "energy": 2.00, "rangeM": 6.8, "kelvin": 2580 },
+        { "id": "cellar_lantern_east", "posRatio": [0.28, 0.52, 0.20], "energy": 1.80, "rangeM": 6.4, "kelvin": 2620 }
+      ],
+      "preserveArchetypeFloor": true,
+      "preserveArchetypeWall": true,
+      "hasHearthLogs": false,
+      "hasMantelCandles": false,
+      "wainscotStileSpacingM": 1.0
+    },
+    "bathhouse_courtyard": {
+      "hearthKelvin": 2700,
+      "sconceKelvin": 2820,
+      "sconceEnergy": 1.65,
+      "sconceRangeM": 6.8,
+      "accentPools": [
+        { "id": "steam_brazier_north", "posRatio": [0.0, 0.36, -0.32], "energy": 1.85, "rangeM": 6.8, "kelvin": 2680 },
+        { "id": "mosaic_wall_sconce", "posRatio": [0.34, 0.48, 0.18], "energy": 1.45, "rangeM": 6.0, "kelvin": 2800 }
+      ],
+      "preserveArchetypeFloor": true,
+      "preserveArchetypeWall": true,
+      "hasHearthLogs": false,
+      "hasMantelCandles": false,
+      "wainscotStileSpacingM": 1.0
+    },
+    "guild_hall": {
+      "hearthKelvin": 2550,
+      "sconceKelvin": 2720,
+      "sconceEnergy": 1.80,
+      "sconceRangeM": 7.0,
+      "accentPools": [
+        { "id": "quest_board_sconce", "posRatio": [0.34, 0.48, 0.10], "energy": 1.85, "rangeM": 6.8, "kelvin": 2700 },
+        { "id": "loft_balcony_lantern", "posRatio": [-0.18, 0.70, -0.26], "energy": 1.55, "rangeM": 6.2, "kelvin": 2750 }
+      ],
+      "preserveArchetypeFloor": false,
+      "preserveArchetypeWall": false,
+      "hasHearthLogs": true,
+      "hasMantelCandles": true,
+      "wainscotStileSpacingM": 0.875
+    },
+    "harbor_customs_dock": {
+      "hearthKelvin": 2580,
+      "sconceKelvin": 2740,
+      "sconceEnergy": 1.70,
+      "sconceRangeM": 6.0,
+      "accentPools": [
+        { "id": "ledger_desk_lantern", "posRatio": [0.26, 0.40, 0.16], "energy": 1.70, "rangeM": 5.8, "kelvin": 2720 },
+        { "id": "loft_chart_lamp", "posRatio": [-0.12, 0.72, -0.26], "energy": 1.45, "rangeM": 5.4, "kelvin": 2760 }
+      ],
+      "preserveArchetypeFloor": false,
+      "preserveArchetypeWall": false,
+      "hasHearthLogs": true,
+      "hasMantelCandles": true,
+      "wainscotStileSpacingM": 0.875
+    }
+  }
+}

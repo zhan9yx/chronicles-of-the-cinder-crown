@@ -42,6 +42,21 @@ const ROLE_BEAM: int = 6
 const ROLE_HEARTH: int = 7
 const ROLE_WINDOW_GLASS: int = 8
 const ROLE_RUG: int = 9
+const ROLE_SCONCE_GLOW: int = 10
+const ROLE_EMBER: int = 11
+
+const CRAFT_PROFILES_RES_PATH: String = "res://data/interiors/interior_craft_profiles.v1.json"
+const CRAFT_PROFILES_REL_PATH: String = "../data/interiors/interior_craft_profiles.v1.json"
+const CANONICAL_CULTURES: Array[String] = [
+	"greyharbor",
+	"copperanvil",
+	"emeraldbough",
+	"ironthorn",
+	"morningstar",
+]
+
+static var _craft_profiles_cache: Dictionary = {}
+static var _craft_profiles_loaded: bool = false
 
 const KIT_NAMES: Array[String] = [
 	"int_floor_oak_wide_planks",              # 0
@@ -609,10 +624,230 @@ func apply_to_material(mat: ShaderMaterial, opts: Dictionary = {}) -> void:
 		mat.set_shader_parameter("wall_tint", opts["wall_tint"])
 	if opts.has("hearth_world_pos") and opts["hearth_world_pos"] is Vector3:
 		mat.set_shader_parameter("hearth_world_pos", opts["hearth_world_pos"])
+	if opts.has("hearth_warmth_radius"):
+		mat.set_shader_parameter("hearth_warmth_radius", float(opts["hearth_warmth_radius"]))
 	if opts.has("hearth_warmth_strength"):
 		mat.set_shader_parameter("hearth_warmth_strength", float(opts["hearth_warmth_strength"]))
+	if opts.has("hearth_tint") and opts["hearth_tint"] is Color:
+		mat.set_shader_parameter("hearth_tint", opts["hearth_tint"])
 	if opts.has("window_sky_glow") and opts["window_sky_glow"] is Color:
 		mat.set_shader_parameter("window_sky_glow", opts["window_sky_glow"])
+	if opts.has("window_glass_emission"):
+		mat.set_shader_parameter("window_glass_emission", float(opts["window_glass_emission"]))
+	if opts.has("window_bounce_tint") and opts["window_bounce_tint"] is Color:
+		mat.set_shader_parameter("window_bounce_tint", opts["window_bounce_tint"])
+	if opts.has("window_bounce_strength"):
+		mat.set_shader_parameter("window_bounce_strength", float(opts["window_bounce_strength"]))
+	if opts.has("practical_emissive_scale"):
+		mat.set_shader_parameter("practical_emissive_scale", float(opts["practical_emissive_scale"]))
+	if opts.has("room_eave_height_m"):
+		mat.set_shader_parameter("room_eave_height_m", float(opts["room_eave_height_m"]))
+
+
+## Loads & caches `interior_craft_profiles.v1.json` (mirrored byte-identically under `data/interiors/` & `godot/data/interiors/`).
+static func get_craft_profiles() -> Dictionary:
+	if _craft_profiles_loaded:
+		return _craft_profiles_cache
+	_craft_profiles_loaded = true
+	var candidates: Array[String] = [
+		ProjectSettings.globalize_path(CRAFT_PROFILES_RES_PATH),
+		ProjectSettings.globalize_path("res://").path_join(CRAFT_PROFILES_REL_PATH),
+	]
+	for p: String in candidates:
+		if FileAccess.file_exists(p):
+			var raw: String = FileAccess.get_file_as_string(p)
+			var parsed: Variant = JSON.parse_string(raw)
+			if parsed is Dictionary:
+				_craft_profiles_cache = parsed as Dictionary
+				return _craft_profiles_cache
+	_craft_profiles_cache = {}
+	return _craft_profiles_cache
+
+
+static func list_culture_ids() -> Array[String]:
+	return CANONICAL_CULTURES.duplicate()
+
+
+static func resolve_culture_id(raw_culture: String) -> String:
+	var key: String = raw_culture.strip_edges().to_lower()
+	if key.is_empty():
+		return "morningstar"
+	var cfg: Dictionary = get_craft_profiles()
+	var cultures: Dictionary = cfg.get("cultures", {}) as Dictionary
+	if cultures.has(key):
+		return key
+	for ck_v: Variant in cultures.keys():
+		var ck: String = str(ck_v)
+		var cdict: Dictionary = cultures[ck_v] as Dictionary
+		for a_v: Variant in (cdict.get("aliases", []) as Array):
+			var alias_s: String = str(a_v).strip_edges().to_lower()
+			if not alias_s.is_empty() and (key == alias_s or key.contains(alias_s)):
+				return ck
+	for c_id: String in CANONICAL_CULTURES:
+		if key.contains(c_id):
+			return c_id
+	return "morningstar"
+
+
+static func get_culture_profile(raw_culture: String) -> Dictionary:
+	var cid: String = resolve_culture_id(raw_culture)
+	var cfg: Dictionary = get_craft_profiles()
+	var cultures: Dictionary = cfg.get("cultures", {}) as Dictionary
+	if cultures.has(cid):
+		return (cultures[cid] as Dictionary).duplicate(true)
+	return {"id": cid, "wallTint": [1.0, 1.0, 1.0], "lighting": {}}
+
+
+static func get_archetype_craft_profile(archetype_id: String) -> Dictionary:
+	var cfg: Dictionary = get_craft_profiles()
+	var amap: Dictionary = cfg.get("archetypeCraft", {}) as Dictionary
+	var clean_id: String = archetype_id.strip_edges().to_lower()
+	if amap.has(clean_id):
+		return (amap[clean_id] as Dictionary).duplicate(true)
+	return {}
+
+
+## Harmonizes an archetype's base material kits & wallTint with the active cultural style
+## across all 5 cultures without breaking specialized archetype floors/hearths.
+static func resolve_cultural_materials(
+	archetype_id: String,
+	raw_culture: String,
+	base_materials: Dictionary
+) -> Dictionary:
+	var out: Dictionary = base_materials.duplicate(true)
+	var clean_cult: String = raw_culture.strip_edges().to_lower()
+	if clean_cult.is_empty():
+		return out
+	var cprof: Dictionary = get_culture_profile(clean_cult)
+	var prefs: Dictionary = cprof.get("materialPreferences", {}) as Dictionary
+	var acraft: Dictionary = get_archetype_craft_profile(archetype_id)
+	var preserve_floor: bool = bool(acraft.get("preserveArchetypeFloor", false))
+	var preserve_wall: bool = bool(acraft.get("preserveArchetypeWall", false))
+
+	var base_floor: String = str(out.get("floor", ""))
+	if not preserve_floor and not prefs.is_empty():
+		if base_floor in ["int_floor_oak_wide_planks", "int_floor_pine_rustic_boards", "int_floor_walnut_herringbone"]:
+			var cult_floor: String = str(prefs.get("woodFloorKit", base_floor))
+			if not cult_floor.is_empty():
+				out["floor"] = cult_floor
+
+	var base_wall: String = str(out.get("wall", ""))
+	if not preserve_wall and not prefs.is_empty():
+		if base_wall == "int_wall_aged_lime_plaster" and prefs.has("plasterWallKit"):
+			out["wall"] = str(prefs["plasterWallKit"])
+		elif base_wall == "int_wall_cedar_vertical_boarding" and prefs.has("boardingWallKit"):
+			out["wall"] = str(prefs["boardingWallKit"])
+		elif base_wall == "int_wall_rough_stone_masonry" and prefs.has("stoneWallKit"):
+			out["wall"] = str(prefs["stoneWallKit"])
+
+	if not preserve_wall and prefs.has("wainscotKit"):
+		var base_wain: String = str(out.get("wainscot", ""))
+		if base_wain in ["int_wainscot_oak_paneled_dado", "int_wainscot_stone_sockle_base"]:
+			out["wainscot"] = str(prefs["wainscotKit"])
+
+	if prefs.has("trimKit"):
+		var base_trim: String = str(out.get("trim", ""))
+		if base_trim in ["int_trim_carved_molding_walnut", "int_timber_structural_beam_oak", "int_forge_riveted_cast_iron"]:
+			if archetype_id != "blacksmith_forge" and archetype_id != "temple_shrine" and archetype_id != "bathhouse_courtyard":
+				out["trim"] = str(prefs["trimKit"])
+
+	# Blend archetype wallTint softly with cultural wallTint (60% archetype, 40% culture)
+	var base_wt: Array = out.get("wallTint", [1.0, 1.0, 1.0]) as Array
+	var cult_wt: Array = cprof.get("wallTint", [1.0, 1.0, 1.0]) as Array
+	var br: float = float(base_wt[0]) if base_wt.size() >= 1 else 1.0
+	var bg: float = float(base_wt[1]) if base_wt.size() >= 2 else 1.0
+	var bb: float = float(base_wt[2]) if base_wt.size() >= 3 else 1.0
+	var cr: float = float(cult_wt[0]) if cult_wt.size() >= 1 else 1.0
+	var cg: float = float(cult_wt[1]) if cult_wt.size() >= 2 else 1.0
+	var cb: float = float(cult_wt[2]) if cult_wt.size() >= 3 else 1.0
+	out["wallTint"] = [
+		snappedf(clampf(lerpf(br, br * cr, 0.65), 0.72, 1.12), 0.001),
+		snappedf(clampf(lerpf(bg, bg * cg, 0.65), 0.72, 1.12), 0.001),
+		snappedf(clampf(lerpf(bb, bb * cb, 0.65), 0.72, 1.12), 0.001),
+	]
+	out["rugTint"] = cprof.get("rugTint", [1.0, 1.0, 1.0])
+	out["cultureId"] = str(cprof.get("id", "morningstar"))
+	return out
+
+
+## Evaluates continuous time-of-day interior lighting multipliers for any hour in [0.0, 24.0).
+static func evaluate_time_of_day_lighting(hour_f: float) -> Dictionary:
+	var h: float = fposmod(hour_f, 24.0)
+	var cfg: Dictionary = get_craft_profiles()
+	var keys: Array = cfg.get("timeOfDayCurves", []) as Array
+	if keys.is_empty():
+		return {
+			"hour": h,
+			"label": "default_day",
+			"window_color": Color(0.84, 0.93, 1.0),
+			"window_energy_mul": 1.0,
+			"window_glass_emission": 1.5,
+			"window_bounce_color": Color(0.82, 0.90, 1.0),
+			"window_bounce_strength": 0.14,
+			"hearth_energy_mul": 1.0,
+			"sconce_energy_mul": 1.0,
+			"chandelier_energy_mul": 1.0,
+			"hearth_warmth_mul": 1.0,
+			"fog_density_mul": 1.0,
+			"ambient_scale_mul": 1.0,
+		}
+	var a: Dictionary = keys[0] as Dictionary
+	var b: Dictionary = keys[keys.size() - 1] as Dictionary
+	for i: int in range(keys.size() - 1):
+		var k0: Dictionary = keys[i] as Dictionary
+		var k1: Dictionary = keys[i + 1] as Dictionary
+		if h >= float(k0.get("hour", 0.0)) and h <= float(k1.get("hour", 24.0)):
+			a = k0
+			b = k1
+			break
+	var h0: float = float(a.get("hour", 0.0))
+	var h1: float = float(b.get("hour", 24.0))
+	var t: float = clampf((h - h0) / maxf(h1 - h0, 0.001), 0.0, 1.0)
+	# Smoothstep for organic dawn/dusk/night transitions
+	var ts: float = t * t * (3.0 - 2.0 * t)
+	var wc0: Array = a.get("windowColorRgb", [0.84, 0.93, 1.0]) as Array
+	var wc1: Array = b.get("windowColorRgb", [0.84, 0.93, 1.0]) as Array
+	var wb0: Array = a.get("windowBounceRgb", [0.82, 0.90, 1.0]) as Array
+	var wb1: Array = b.get("windowBounceRgb", [0.82, 0.90, 1.0]) as Array
+	return {
+		"hour": snappedf(h, 0.01),
+		"label": str(a.get("label", "day")) if ts < 0.5 else str(b.get("label", "day")),
+		"window_color": Color(
+			lerpf(float(wc0[0]), float(wc1[0]), ts),
+			lerpf(float(wc0[1]), float(wc1[1]), ts),
+			lerpf(float(wc0[2]), float(wc1[2]), ts)
+		),
+		"window_energy_mul": lerpf(float(a.get("windowEnergyMul", 1.0)), float(b.get("windowEnergyMul", 1.0)), ts),
+		"window_glass_emission": lerpf(float(a.get("windowGlassEmission", 1.5)), float(b.get("windowGlassEmission", 1.5)), ts),
+		"window_bounce_color": Color(
+			lerpf(float(wb0[0]), float(wb1[0]), ts),
+			lerpf(float(wb0[1]), float(wb1[1]), ts),
+			lerpf(float(wb0[2]), float(wb1[2]), ts)
+		),
+		"window_bounce_strength": lerpf(float(a.get("windowBounceStrength", 0.14)), float(b.get("windowBounceStrength", 0.14)), ts),
+		"hearth_energy_mul": lerpf(float(a.get("hearthEnergyMul", 1.0)), float(b.get("hearthEnergyMul", 1.0)), ts),
+		"sconce_energy_mul": lerpf(float(a.get("sconceEnergyMul", 1.0)), float(b.get("sconceEnergyMul", 1.0)), ts),
+		"chandelier_energy_mul": lerpf(float(a.get("chandelierEnergyMul", 1.0)), float(b.get("chandelierEnergyMul", 1.0)), ts),
+		"hearth_warmth_mul": lerpf(float(a.get("hearthWarmthMul", 1.0)), float(b.get("hearthWarmthMul", 1.0)), ts),
+		"fog_density_mul": lerpf(float(a.get("fogDensityMul", 1.0)), float(b.get("fogDensityMul", 1.0)), ts),
+		"ambient_scale_mul": lerpf(float(a.get("ambientScaleMul", 1.0)), float(b.get("ambientScaleMul", 1.0)), ts),
+	}
+
+
+## Approximate physical warm blackbody RGB tint for practical interior Kelvin temperatures (2200..6500K).
+static func kelvin_to_rgb(kelvin: float) -> Color:
+	var k: float = clampf(kelvin, 2000.0, 9500.0)
+	if k <= 2450.0:
+		var t0: float = clampf((k - 2000.0) / 450.0, 0.0, 1.0)
+		return Color(1.0, lerpf(0.38, 0.52, t0), lerpf(0.08, 0.18, t0))
+	if k <= 3000.0:
+		var t1: float = clampf((k - 2450.0) / 550.0, 0.0, 1.0)
+		return Color(1.0, lerpf(0.52, 0.78, t1), lerpf(0.18, 0.46, t1))
+	if k <= 5500.0:
+		var t2: float = clampf((k - 3000.0) / 2500.0, 0.0, 1.0)
+		return Color(1.0, lerpf(0.78, 0.96, t2), lerpf(0.46, 0.92, t2))
+	var t3: float = clampf((k - 5500.0) / 4000.0, 0.0, 1.0)
+	return Color(lerpf(1.0, 0.74, t3), lerpf(0.96, 0.86, t3), 1.0)
 
 
 ## < 0.1 ms RoomCustomizer surface hot-swap (zero mesh rebuild, zero physics rebuild).

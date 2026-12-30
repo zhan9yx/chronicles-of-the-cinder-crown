@@ -32,6 +32,7 @@ const PREWARM_TRIGGER_RADIUS_M: float = 16.0
 const DEFAULT_RETURN_OFFSET_M: float = 1.45
 
 const ShellKitScript = preload("res://scripts/seed_interior_shell_kit.gd")
+const MaterialBindingScript = preload("res://scripts/seed_interior_material_binding.gd")
 const CapitalInteriorScript = preload("res://scripts/seed_capital_interior_and_patrol.gd")
 const PropDresserScript = preload("res://scripts/seed_prop_dresser.gd")
 const RoomCustomizerScript = preload("res://scripts/room_customizer.gd")
@@ -85,6 +86,7 @@ var _saved_return_transform: Transform3D = Transform3D.IDENTITY
 var _has_saved_return: bool = false
 var _last_acoustic_result: Dictionary = {}
 var _last_lighting_profile: Dictionary = {}
+var _active_time_of_day_h: float = 14.5
 
 
 func _ready() -> void:
@@ -323,6 +325,9 @@ func get_active_cell_info() -> Dictionary:
 		"multimesh_batch_count": int(_active_cell.get("multimesh_batch_count", 0)),
 		"sunken_pit_prop_count": int(_active_cell.get("sunken_pit_prop_count", 0)),
 		"loft_prop_count": int(_active_cell.get("loft_prop_count", 0)),
+		"total_shadow_lights": int(_active_cell.get("total_shadow_lights", 0)),
+		"practical_sconce_count": int(_active_cell.get("practical_sconce_count", 0)),
+		"time_of_day_h": float(_active_cell.get("time_of_day_h", _active_time_of_day_h)),
 		"sub_portals": get_active_sub_portals(),
 		"shell_material": _active_cell.get("shell_material", null),
 		"root": _active_cell.get("root", null),
@@ -356,9 +361,10 @@ func register_door_portal(spec: Dictionary) -> Dictionary:
 		region_id = "overworld"
 	var raw_arch: String = str(spec.get("room_archetype", spec.get("archetype", spec.get("role", "shop_market_interior"))))
 	var room_arch: String = CapitalInteriorScript.resolve_room_archetype(raw_arch, region_id)
-	var culture: String = str(spec.get("culture", "morningstar")).strip_edges().to_lower()
-	if culture.is_empty():
-		culture = "morningstar"
+	var raw_culture: String = str(spec.get("culture", "")).strip_edges().to_lower()
+	if raw_culture.is_empty():
+		raw_culture = CapitalInteriorScript.resolve_culture_for_capital(str(spec.get("capital_id", region_id)))
+	var culture: String = MaterialBindingScript.resolve_culture_id(raw_culture)
 	var label_zh: String = str(spec.get("label_zh", bid))
 	var door_xf_raw: Variant = spec.get("exterior_door_transform", Transform3D.IDENTITY)
 	var door_xf: Transform3D = door_xf_raw as Transform3D if (door_xf_raw is Transform3D) else Transform3D.IDENTITY
@@ -712,6 +718,84 @@ func return_to_parent_cell(player_node: Node3D = null, opts: Dictionary = {}) ->
 	return build_res
 
 
+## Live `< 0.1 ms` dynamic time-of-day interior lighting update (noon shafts -> golden dusk -> cozy night hearth).
+func apply_time_of_day(hour_f: float) -> Dictionary:
+	_active_time_of_day_h = fposmod(hour_f, 24.0)
+	if _active_cell.is_empty():
+		return {"ok": true, "inside_building": false, "hour": _active_time_of_day_h}
+	var shell_root: Node3D = _active_cell.get("shell_root", null) as Node3D
+	var res: Dictionary = ShellKitScript.apply_time_of_day_to_shell(shell_root, _active_time_of_day_h)
+	_active_cell["time_of_day_h"] = _active_time_of_day_h
+	if _lighting_frame != null and _lighting_profile_active:
+		var peeper_cfg: Dictionary = SeedWorldgenConfig.get_section("lighting_peeper")
+		var amb_scale: float = float(res.get("ambient_scale_mul", 1.0))
+		var indoor_amb_mul: float = clampf(float(peeper_cfg.get("indoor_ambient_scale", 0.18)) * amb_scale, 0.10, 0.24)
+		var cell_origin: Vector3 = _active_cell.get("cell_origin", Vector3.ZERO) as Vector3
+		_lighting_frame.request_profile(INTERIOR_LIGHTING_PROFILE_OWNER, {
+			"fog_density_mul": 0.35,
+			"fog_height_offset_m": cell_origin.y,
+			"ambient_mul": indoor_amb_mul,
+			"exposure_bias": 0.04,
+			"is_indoors": true,
+			"enclosure_01": 1.0,
+		})
+	res["inside_building"] = true
+	return res
+
+
+## Audits the active interior cell for passage clearance (>= 1.1m entrance lane),
+## 0 floating props, 0 overlaps, 0 door obstructions, and <= 2 active shadow-casting lights.
+func audit_active_cell_craft() -> Dictionary:
+	if _active_cell.is_empty():
+		return {"ok": false, "reason": "not_inside_building"}
+	var shell_info: Dictionary = _active_cell.get("shell_info", {}) as Dictionary
+	var dress_info: Dictionary = _active_cell.get("dress_info", {}) as Dictionary
+	var shell_root: Node3D = _active_cell.get("shell_root", null) as Node3D
+	var active_shadows: int = 0
+	var practical_warm_lights: int = 0
+	if shell_root != null and is_instance_valid(shell_root):
+		for ch: Node in shell_root.get_children():
+			if ch is Light3D:
+				var l: Light3D = ch as Light3D
+				if l.shadow_enabled:
+					active_shadows += 1
+				var lrole: String = str(l.get_meta("light_role", ""))
+				if lrole in ["hearth_fire", "practical_sconce", "chandelier"]:
+					practical_warm_lights += 1
+	var passage: Dictionary = CapitalInteriorScript.audit_interior_passage_clearance(dress_info, shell_info)
+	var missing_n: int = int(_active_cell.get("missing_glb_count", 0))
+	var obb_n: int = int(_active_cell.get("obb_overlap_count", 0))
+	var door_n: int = int(_active_cell.get("door_obstructed_count", 0))
+	var float_n: int = int(passage.get("floating_prop_count", 0))
+	var lane_ok: bool = bool(passage.get("entrance_lane_ok", false))
+	var ok_all: bool = (
+		active_shadows <= 2
+		and practical_warm_lights >= 2
+		and missing_n == 0
+		and obb_n == 0
+		and door_n == 0
+		and float_n == 0
+		and lane_ok
+	)
+	return {
+		"ok": ok_all,
+		"building_id": str(_active_cell.get("building_id", "")),
+		"room_archetype": str(_active_cell.get("room_archetype", "")),
+		"culture": str(_active_cell.get("culture", "")),
+		"active_shadow_lights": active_shadows,
+		"practical_warm_lights": practical_warm_lights,
+		"missing_glb_count": missing_n,
+		"obb_overlap_count": obb_n,
+		"door_obstructed_count": door_n,
+		"floating_prop_count": float_n,
+		"entrance_clear_width_m": float(passage.get("entrance_clear_width_m", 0.0)),
+		"entrance_lane_ok": lane_ok,
+		"density_props_per_m2": float(_active_cell.get("density_props_per_m2", 0.0)),
+		"furnished_count": int(_active_cell.get("furnished_count", 0)),
+		"layer_counts": (_active_cell.get("layer_counts", {}) as Dictionary).duplicate(true),
+	}
+
+
 ## Live `< 0.1 ms` RoomCustomizer surface swap (`wallpaper`, `flooring`, `wainscot`, `ceiling`)
 ## on the currently active instanced interior cell, persisted immediately in RoomStream!
 func swap_active_surface(
@@ -804,6 +888,11 @@ func _mount_cell_internal(
 		shell_opts["include_architectural_props"] = false
 	if not shell_opts.has("quality_tier"):
 		shell_opts["quality_tier"] = "High"
+	var resolved_culture: String = MaterialBindingScript.resolve_culture_id(str(shell_opts.get("culture", culture)))
+	shell_opts["culture"] = resolved_culture
+	var active_hour_h: float = float(shell_opts.get("time_of_day_h", _active_time_of_day_h))
+	shell_opts["time_of_day_h"] = active_hour_h
+	_active_time_of_day_h = fposmod(active_hour_h, 24.0)
 	shell_opts["is_indoors"] = true
 	var shell_info: Dictionary = _shell_kit.build_interior_shell(room_arch, shell_opts)
 	if not bool(shell_info.get("ok", false)):
@@ -912,10 +1001,15 @@ func _mount_cell_internal(
 
 	# 9. Route indoor exposure/ambient/fog through sole Environment writer `SeedLightingFrame.request_profile`
 	var peeper_cfg: Dictionary = SeedWorldgenConfig.get_section("lighting_peeper")
-	var indoor_amb_mul: float = float(peeper_cfg.get("indoor_ambient_scale", 0.18))
+	var tod_env: Dictionary = MaterialBindingScript.evaluate_time_of_day_lighting(_active_time_of_day_h)
+	var indoor_amb_mul: float = clampf(
+		float(peeper_cfg.get("indoor_ambient_scale", 0.18)) * float(tod_env.get("ambient_scale_mul", 1.0)),
+		0.10,
+		0.24
+	)
 	if _lighting_frame != null:
 		_lighting_frame.request_profile(INTERIOR_LIGHTING_PROFILE_OWNER, {
-			"fog_density_mul": 0.35,
+			"fog_density_mul": 0.35 * float(tod_env.get("fog_density_mul", 1.0)),
 			"fog_height_offset_m": cell_origin.y,
 			"ambient_mul": indoor_amb_mul,
 			"exposure_bias": 0.04,
@@ -984,6 +1078,10 @@ func _mount_cell_internal(
 		"collider_count": int(collider_stats.get("total", shell_info.get("collider_count", 0))),
 		"light_count": int(shell_info.get("light_count", 0)),
 		"shadow_hearth_count": int(shell_info.get("shadow_hearth_count", 0)),
+		"shadow_spot_count": int(shell_info.get("shadow_spot_count", 0)),
+		"total_shadow_lights": int(shell_info.get("total_shadow_lights", 0)),
+		"practical_sconce_count": int(shell_info.get("practical_sconce_count", 0)),
+		"time_of_day_h": _active_time_of_day_h,
 		"voxel_gi": shell_info.get("voxel_gi", null),
 		"reflection_probe": shell_info.get("reflection_probe", null),
 		"fog_volume": shell_info.get("fog_volume", null),
@@ -1002,7 +1100,7 @@ func _mount_cell_internal(
 		"cell_id": cell_id,
 		"stack_depth": stack_depth,
 		"room_archetype": room_arch,
-		"culture": culture,
+		"culture": resolved_culture,
 		"cell_origin": cell_origin,
 		"interior_spawn_transform": spawn_xf,
 		"exit_portal_pos": cell_origin + exit_local,
@@ -1027,6 +1125,10 @@ func _mount_cell_internal(
 		"collider_count": int(_active_cell["collider_count"]),
 		"light_count": int(_active_cell["light_count"]),
 		"shadow_hearth_count": int(_active_cell["shadow_hearth_count"]),
+		"shadow_spot_count": int(_active_cell["shadow_spot_count"]),
+		"total_shadow_lights": int(_active_cell["total_shadow_lights"]),
+		"practical_sconce_count": int(_active_cell["practical_sconce_count"]),
+		"time_of_day_h": _active_time_of_day_h,
 		"has_voxel_gi": _active_cell.get("voxel_gi", null) != null,
 		"has_reflection_probe": _active_cell.get("reflection_probe", null) != null,
 		"has_fog_volume": _active_cell.get("fog_volume", null) != null,
@@ -1331,6 +1433,7 @@ func capture_state(player_node: Node3D = null) -> Dictionary:
 		"active_cell_id": str(_active_cell.get("cell_id", "")),
 		"active_room_archetype": str(_active_cell.get("room_archetype", "")),
 		"active_culture": str(_active_cell.get("culture", "morningstar")),
+		"active_time_of_day_h": _active_time_of_day_h,
 		"active_label_zh": str(_active_cell.get("label_zh", "")),
 		"active_seed": int(_active_cell.get("seed", 20261221)),
 		"active_overrides": (_active_cell.get("overrides", {}) as Dictionary).duplicate(true),
@@ -1403,6 +1506,8 @@ func restore_state(snapshot: Dictionary, player_node: Node3D = null) -> Dictiona
 	if active_sub.is_empty():
 		active_sub = "main"
 
+	if snapshot.has("active_time_of_day_h"):
+		_active_time_of_day_h = fposmod(float(snapshot.get("active_time_of_day_h", 14.5)), 24.0)
 	if not active_bid.is_empty() and _registered_portals.has(active_bid):
 		var rec: Dictionary = _registered_portals[active_bid] as Dictionary
 		var has_pxf: bool = (snapshot.get("active_player_transform", null) is Dictionary) and not (snapshot["active_player_transform"] as Dictionary).is_empty()

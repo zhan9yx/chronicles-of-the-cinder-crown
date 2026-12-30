@@ -11,6 +11,8 @@ extends RefCounted
 ##   - Add new room archetypes via `register_archetype(id, spec)`
 
 const DEFAULT_TOPOLOGIES_REL_PATH: String = "../data/worldgen/interior_topologies.v1.json"
+const CRAFT_PROFILES_RES_PATH: String = "res://data/interiors/interior_craft_profiles.v1.json"
+const CRAFT_PROFILES_REL_PATH: String = "../data/interiors/interior_craft_profiles.v1.json"
 const VOXEL_MODULUS_M: float = 0.0625
 
 var _topologies: Dictionary = {}
@@ -78,7 +80,29 @@ func load_default_catalog(json_path_override: String = "") -> bool:
 
 	_loaded_path = target
 	_last_error = ""
+	_load_extra_craft_topologies()
 	return _topologies.size() >= 6 and _roof_profiles.size() >= 5 and _archetypes.size() >= 14
+
+
+func _load_extra_craft_topologies() -> void:
+	var candidates: Array[String] = [
+		ProjectSettings.globalize_path(CRAFT_PROFILES_RES_PATH),
+		ProjectSettings.globalize_path("res://").path_join(CRAFT_PROFILES_REL_PATH),
+	]
+	for path_s: String in candidates:
+		if not FileAccess.file_exists(path_s):
+			continue
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path_s))
+		if not (parsed is Dictionary):
+			return
+		var extras: Array = (parsed as Dictionary).get("extraTopologies", []) as Array
+		for raw_t: Variant in extras:
+			if raw_t is Dictionary:
+				var td: Dictionary = raw_t as Dictionary
+				var tid: String = str(td.get("id", "")).strip_edges()
+				if not tid.is_empty() and not _topologies.has(tid):
+					register_topology(tid, td)
+		return
 
 
 ## Register a new declarative floorplan topology at runtime (e.g., custom 7th+ topology).
@@ -275,6 +299,7 @@ func resolve_build_plan(archetype_or_topology: String, overrides: Dictionary = {
 		"topologyId": topo_id,
 		"secondaryTopologyId": secondary_topo_id,
 		"roofProfileId": roof_id,
+		"culture": str(overrides.get("culture", "")).strip_edges().to_lower(),
 		"topology": topo_spec,
 		"secondaryTopology": sec_spec,
 		"roofProfile": roof_spec,
