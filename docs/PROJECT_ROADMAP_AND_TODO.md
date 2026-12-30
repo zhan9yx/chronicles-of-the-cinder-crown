@@ -75,6 +75,14 @@ For permanent engineering rules, see [`CLAUDE.md`](../CLAUDE.md). For orchestrat
   - **`ORCH-ALPHA-5` (24h Living Towns, Schedules & V7 Crowd Diversity)**: 24h resident schedules, rain shelter & pooled-rig hood reset, disturbance flee hysteresis, 100% unique plaza V7 outfits, and live combat/fire disturbance wiring via `WorldSocietyService.notify_world_disturbance` (`headless_alpha5_living_towns_and_schedules.gd`).
   - **`ORCH-ALPHA-6` (Single-Spine BotW Chemistry & BG3 x MMO Progression Contract)**: Consolidated BotW environmental chemistry (fire front, frost freeze, shock conduction, thermal updrafts) onto `SeedDestructionFireRuntime` + Rust `chemistry/fire_front/surface_state` + live `cast_ice_spell -> apply_frost_stimulus` wiring + thin vessel-fire bridge, and consolidated the extensible BG3 x MMO contract onto `SeedRpgProgressionV2` (`headless_alpha6_botw_chemistry_and_contract.gd`).
   - **Mechanical Anti-Duplication Capability Index & Reachability Ratchet**: Added `scripts/engineering/build-capability-index.mjs` (`--write`, `--check`, `--query`) generating deterministic `docs/architecture_research/capability_index.json` + `capability_index_orphan_baseline.json` and wired directly into `npm run eng:ssot-governance -- --strict` (`0` new `ORPHAN` `.gd` scripts).
+- **Autonomous Cloud Repo Continuation Waves `C1..C6` + Mac Round-1 Render QA Remediation (`C4-QA1`)**:
+  - **`Wave C1` (`d37ec840`)**: `ORCH-EPSILON-3` & `ORCH-ETA-5` merged & hardened (`npc_impostor_batch.gd` CW winding, `diorama_clearings` hook).
+  - **`Wave C2` (`742b0f4a`)**: 9 broken nature sidecars repaired (`--strict-materials` 9/9, `3,575/3,575` tags/semantics) & 5 scatter pools restored.
+  - **`Wave C3` (`814f4240`)**: `168` settlement layouts, `36` 9-faction lairs synced to Rust `catalog.rs`, `sunstone_steppe` observatory ban, `lair_hearth_` unbind, +765 props across 4 non-Greyharbor capitals.
+  - **`Wave C4` (`7a63b812`)**: `bake-catalog.mjs` Tier-1 scope (`m1-world-coverage` 5/5), `headless_spine_lighting_craft` (130/130 Mac-verified), `wp_terrain_streamer_check` 8-biome, 147/147 Rust test binaries audited (1,107 pass, 1 platform-`libm` bisected to `a9e914d6`), 4 Showcase Gen 61 `descriptorMetrics.json` restamped.
+  - **`Wave C4-QA1` (`8af0d792`)**: All 6 P0 + 5 P1 Mac Round-1 Render QA defects remediated (`ad619b52`).
+  - **`Wave C5` (`29fc8708`)**: 147 pure-human `V7-PRESET-01..04` + `COMMON-14` wired (`allowed_races: ["human"]`), Rust `repair_equipment` end-to-end sync + 9/9 `status.rs` tests + 63 vessel recipes + UI monospace cleanup, 60 modular snap-kits (294 pieces, 28/28 SSOT mirrors) + `bld_univ_slim_stone_bridge_pier` wired, + `P1-6` fallback parity.
+  - **`Wave C6`**: `profession_overlays`, `stat_profiles` (`SeedRpgProgressionV2` contract hooks), and 9-faction `hostile_mob_profiles` (`creature_bespoke` non-V7 enforced) populated & wired; legacy semantics/capital-registry/biome-rules drift reconciled.
 
 ---
 
@@ -85,12 +93,12 @@ For permanent engineering rules, see [`CLAUDE.md`](../CLAUDE.md). For orchestrat
 - [x] **`COMMON-01` / `COMMON-03` Catalog & GLB Registration + Showcase Gen 59**: Registered +60 `COMMON-01` and `COMMON-03` everyday/starter items (333 packs / 4,150 live assets / 3,134 Tier-1 catalog / 354 armory), incrementally baked all 60 desktop GLBs, and published Showcase Gen 59 (`origin/gh-pages@459953c4`).
 - [x] **`CR-01..04` Showcase Compare & Saddle Strip**: Staged all 60/60 rebuilt `CR-01..04` creatures in Showcase `?compare60=1` with 19/19 bare-back decoupled mount saddle guards (`https://zhan9yx.github.io/chronicles-of-the-cinder-crown/asset-viewer.html?compare60=1`).
 - [ ] **Incoming RTX 4060 Real-GPU Re-Test & Benchmark Sign-Off**: Pull post-`WP-RTX4060-1..6` `main` on Windows 11 + RTX 4060 and verify 12-camera native 1080p High acceptance (`exact_rgb0_pct < 1%`, `stream_timed_out=false`, CPU/GPU `<= 16.67 ms`, Commit `<= 6.5 GB`, VRAM `<= 4.5 GB`, 0 crashes, `6/6` perf gates PASS).
-- [ ] **Cloud Whiteboard Harvest (Remaining Active Waves)**: Harvest, validate, and integrate upcoming cloud whiteboard batches across `MAT-G01` garnishes, `COMMON-02/04..10` everyday/starter items, `MOD-*` modular snap-kits, and `I6`/`INT`/`TER`/`EXT`/`FLR`/`FAC` architecture streams into canonical catalog pools, runtime packs, and vessel recipes.
+- [ ] **Cloud Whiteboard Harvest (Remaining Active Waves)**: Harvest, validate, and integrate upcoming cloud whiteboard batches across `MAT-G01` garnishes, `COMMON-02/04..10` everyday/starter items, remaining `MOD-*` modular snap-kits, and `I6`/`INT`/`TER`/`EXT`/`FLR`/`FAC` architecture streams into canonical catalog pools, runtime packs, and vessel recipes (`Wave C5` landed `V7-PRESET-01..04`, `COMMON-14`, 60 modular snap-kits / 294 pieces, and 63 vessel recipes).
 
 ### Next Gameplay & World Life Extensions (Hooked onto Live Spines)
 
-- [ ] **NPC Profession Overlays & Stat Profiles**: Populate gameplay equipment overlays and stat tables on top of the reserved `profession_overlays` and `stat_profiles` slots in `data/characters/npc_demographic_rules.v1.json` and `NpcPopulationRegistry`.
-- [ ] **Hostile Humanoid & Monster Variants**: Wire the reserved `hostile_mob_profiles` slot into camp/lair encounters (`CampLair` enclosures + `SeedNpcEcologyRuntime` collective camp AI).
+- [x] **NPC Profession Overlays & Stat Profiles (`Wave C6`)**: Populated gameplay equipment overlays and stat tables on top of `profession_overlays` and `stat_profiles` (`SeedRpgProgressionV2` contract hooks) in `data/characters/npc_demographic_rules.v1.json` and `NpcPopulationRegistry`.
+- [x] **Hostile Humanoid & Monster Variants (`Wave C6`)**: Wired 9-faction `hostile_mob_profiles` (`creature_bespoke` non-V7 enforced) into camp/lair encounters (`CampLair` enclosures + `SeedNpcEcologyRuntime` collective camp AI).
 
 ---
 
@@ -98,9 +106,9 @@ For permanent engineering rules, see [`CLAUDE.md`](../CLAUDE.md). For orchestrat
 
 Migrated from the archived `docs/NEXT_ASTRA_REVIEW_TODO.md` Wave 4 carry-over (Core JS ownership per `CLAUDE.md` Section 1):
 
-- [ ] **Family Catalog Registration (`crow`, `wind_sprite`)**: Add `crow` (`cfam_crow_base`) and `wind_sprite` (`cfam_wind_sprite_base`) cards to `ExpansionFamilies` / `src/ai/ecology/FamilyCatalog.js` (including `speciesId`, ecology, and look tables), then remove them from `FAMILY_CARDS_PENDING_ASTRA` and `PENDING_FAMILY_IDS` in `tests/turn21-expansion-*.test.js`.
-- [ ] **`Compound` Pupil Shape Decision**: Decide whether to promote `pupilShape: 'Compound'` (used on 20 arthropod species / 40 Option B eye sockets) as the 5th canonical pupil shape across `PUPIL_SHAPES`, Skill 11 Section 4.3, and Godot `facial_channels.gd`.
-- [ ] **Humanoid `attack_scale_overflow` Normalization**: Fix upright biped lunge normalization for 18 humanoid/hero bodies (`c2_rc_race_*`, `hero_body_*`) in `CreatureActions.js` and `check-motion-quality` (`kin.lungeFrac * L` relative to upright torso length).
+- [x] **Family Catalog Registration (`crow`, `wind_sprite`)**: Already registered in `src/ai/ecology/families/ExpansionFamilies.js` (`crow` L530, `wind_sprite` L1309) with `PENDING_FAMILY_IDS = Object.freeze([])` in `tests/turn21-expansion-admission.test.js:74` and no `FAMILY_CARDS_PENDING_ASTRA` entries remaining in `src/` or `tests/`. Audited with `node --test tests/turn21-expansion-*.test.js` (`30/33` PASS: `ecology` 10/10, `looks` 10/10 incl. `crow`/`wind_sprite`, `oral-rework` 4/4; both `cfam_crow_base` and `cfam_wind_sprite_base` clean in Test 7). Follow-up note: 3 unrelated pre-existing `tests/turn21-expansion-admission.test.js` failures remain (Test 1 descriptor reference-equality mismatch, Test 6 stale hardcoded `121` vs live `348` packs, Test 7 `cfam_harpy_elite`).
+- [ ] **`Compound` Pupil Shape Decision**: Open product/spec decision (read-only audit, unchanged). Runtime code already implements `Compound` as the 5th shape (ID `4`) in `src/dev/showcase/turn24/turn24CueSpecs.js:16-22` (+ `turn24StabilizerAndEyes.js`) and `godot/scripts/facial_channels.gd:25-39` (`normalize_pupil_shape` maps `"compound"`/`"ommatidia"` -> `"Compound"`). `src/avatar/raceFacialExpressionData.js:348-353` stays on 4 snake_case humanoid shapes (`round_voxel`, `vertical_slit`, `amber_horizontal`, `luminous_solid`). Canonical docs still specify 4 shapes (`docs/voxel_v3_skills/11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md:714,729` and `docs/voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md:107`); updating those specs awaits explicit approval.
+- [x] **Humanoid `attack_scale_overflow` Normalization**: Already resolved via upright biped `lungeRefM = Math.max(lengthM, 0.45 * heightM)` (`archetype === 'biped' && heightM / lengthM > 1.8`) in `src/core/creature_motion/CreatureActions.js:1843-1849` and `scripts/engineering/check-motion-quality.mjs:884-888`. Verified: `check-motion-quality.mjs --self-check` (`6/6` PASS), `--entry hero_body_{petite_088,standard_100,stout_114}` (`3/3` clean, `0` issues, `maxAttackLungeFrac: 0`), `c2_rc_race_*` (17/17 skipped at LOD0/LOD1 as Wave 7 modular preview bodies), and `node --test tests/seed-w500a.test.js` (`5/5` PASS: all 18 humanoid IDs pass modular 25-bone bind checks and articulated W500A rig `attack_scale_overflow == 0`, quadruped `deer` metric unchanged).
 
 ---
 
@@ -109,7 +117,7 @@ Migrated from the archived `docs/NEXT_ASTRA_REVIEW_TODO.md` Wave 4 carry-over (C
 Tracked transparently for upcoming worldcraft passes:
 
 - [ ] **Acropolis Outer Terrace Fine Dressing**: Further enrich micro-props and courtyard gardens around the newly mounted oriented walled compounds on Greyharbor's outer terraces.
-- [ ] **Slim Stone-Only Mid-Stream Bridge Pier**: Author a dedicated slim stone-only mid-stream pier GLB for steel truss bridges (replacing the wide green-moss flange on `c10_run_ancient_aqueduct_pier`) and add extra foreground bridgehead verge shrubs and rocks.
+- [x] **Slim Stone-Only Mid-Stream Bridge Pier (`Wave C5`)**: Wired dedicated `bld_univ_slim_stone_bridge_pier` (`2x4x5.25m`, `world_glb` baked) across `data/worldgen/modular_snap_kits.v1.json`, `data/worldgen/span_catalog.v1.json`, `godot/scripts/seed_modular_span_assembler.gd:30`, `scripts/engineering/measure-span-catalog.mjs`, and `godot/tests/headless_modular_span_assembler.gd:305,310` (`29fc8708`). Optional extra foreground bridgehead verge shrubs and rocks remain polish.
 - [ ] **Deferred Legacy Creature Rework**: Rework `CR-05..06` (28 legacy dragons and whales).
 - [ ] **Global Literary Renaming & Terminology Unification**: Replace all provisional game, city, region, and asset display names through the single display-name dictionary.
 
@@ -132,14 +140,14 @@ Active and queued asset production streams managed via Google Drive `BOARD_STATE
 
 Run before integrating any stage or cross-engine milestone into `main`:
 
-- [x] `npm run eng:ssot-governance -- --strict` (27/27 mirror parity, 0 `ParticleProcessMaterial`, `S1-S11 == 0`, capability index fresh + `0` new `ORPHAN` `.gd` scripts, hygiene)
+- [x] `npm run eng:ssot-governance -- --strict` (28/28 mirror parity, 0 `ParticleProcessMaterial`, `S1-S11 == 0`, capability index fresh + `0` new `ORPHAN` `.gd` scripts, hygiene)
 - [x] `node scripts/engineering/check-worldgen-spines.mjs --strict` (`total_violations=0`, 12/12 self-tests)
-- [x] `npm run eng:world-tags -- --strict` (3134/3134 reviewed, `watchtowerGuardOk=true`, 0 errors)
-- [x] `node scripts/engineering/check-world-semantics.mjs --strict` (3134 scanned, 0 violations)
+- [x] `npm run eng:world-tags -- --strict` (3,575/3,575 reviewed, `watchtowerGuardOk=true`, 0 errors)
+- [x] `node scripts/engineering/check-world-semantics.mjs --strict` (3,575/3,575 scanned, 0 violations)
 - [x] `node scripts/engineering/check-copy-and-ip.mjs --strict` (0 errors)
 - [x] `node scripts/engineering/check-capital-masterplan.mjs` (0 errors, 0 warnings)
 - [x] Live SceneTree census via `godot --headless` running `headless_spine_census.gd` (`orphan_delta=0`)
 - [x] Headless solo boot and frame-budget gate via `godot --headless` running `headless_boot_perf_budget.gd` (`orphan_delta=0`)
-- [x] `cargo build --release -p seed_gdext && cargo test --workspace` (0 failed, 0 errors)
+- [x] `cargo build --release -p seed_gdext && cargo test --workspace` (Wave C4 audited 147/147 Rust test binaries: 1,107 pass, 1 platform-`libm` diff bisected to `a9e914d6`)
 - [x] Closed-loop independent Visual QA subagent review across randomized multi-location viewpoints (5 capitals + procedural towns/villages + merged horizon verification on `04`/`07`/`08`)
 - [ ] RTX 4060 desktop capture verification (1080p/1440p 60+ FPS, VRAM within 8 GB budget, native GPU desktop pass)

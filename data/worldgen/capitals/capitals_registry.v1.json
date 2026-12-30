@@ -52,8 +52,8 @@
       "authoredDistricts": 8,
       "authoredRoads": 15,
       "authoredPlazas": 3,
-      "authoredBuildings": 118,
-      "authoredProps": 220,
+      "authoredBuildings": 1214,
+      "authoredProps": 3699,
       "authoredCameras": 8
     },
     {
@@ -128,8 +128,8 @@
       "authoredDistricts": 7,
       "authoredRoads": 14,
       "authoredPlazas": 3,
-      "authoredBuildings": 73,
-      "authoredProps": 182,
+      "authoredBuildings": 313,
+      "authoredProps": 1117,
       "authoredCameras": 8
     },
     {
@@ -204,8 +204,8 @@
       "authoredDistricts": 7,
       "authoredRoads": 14,
       "authoredPlazas": 3,
-      "authoredBuildings": 67,
-      "authoredProps": 239,
+      "authoredBuildings": 285,
+      "authoredProps": 1249,
       "authoredCameras": 8
     },
     {
@@ -278,8 +278,8 @@
       "authoredDistricts": 7,
       "authoredRoads": 14,
       "authoredPlazas": 3,
-      "authoredBuildings": 71,
-      "authoredProps": 185,
+      "authoredBuildings": 354,
+      "authoredProps": 1489,
       "authoredCameras": 8
     },
     {
@@ -354,8 +354,8 @@
       "authoredDistricts": 7,
       "authoredRoads": 14,
       "authoredPlazas": 3,
-      "authoredBuildings": 68,
-      "authoredProps": 201,
+      "authoredBuildings": 419,
+      "authoredProps": 2005,
       "authoredCameras": 8
     }
   ]

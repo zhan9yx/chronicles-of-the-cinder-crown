@@ -159,6 +159,8 @@ var head_scale_permille := PackedInt32Array()
 var posture_stoop_deg := PackedFloat32Array()
 var profession_slot := PackedStringArray()
 var stat_profile_slot := PackedStringArray()
+var profession_overlay_id := PackedStringArray()
+var stat_profile_hook := PackedStringArray()
 var hostile_variant_slot := PackedStringArray()
 var rig_assembly_route := PackedStringArray()
 var v7_human_rig_eligible := PackedByteArray()
@@ -180,6 +182,11 @@ var _lip_palettes: Array = []
 var _v7_presets_loaded := false
 var _v7_presets_by_pool: Dictionary = {}
 var _v7_preset_index: Dictionary = {}
+var _profiles_loaded := false
+var _profession_overlays: Dictionary = {}
+var _stat_profiles: Dictionary = {}
+var _hostile_mob_profiles: Dictionary = {}
+var _hostile_mob_by_ecology_faction: Dictionary = {}
 
 
 static func _roll(key: String, modulo: int) -> int:
@@ -465,6 +472,122 @@ func get_v7_preset_counts() -> Dictionary:
 	return counts
 
 
+func _ensure_profiles_loaded() -> void:
+	if _profiles_loaded:
+		return
+	if demographic_rules.is_empty():
+		demographic_rules = _read_json(DEMOGRAPHIC_RULES_PATH)
+	_profession_overlays.clear()
+	_stat_profiles.clear()
+	_hostile_mob_profiles.clear()
+	_hostile_mob_by_ecology_faction.clear()
+	var raw_ov: Variant = demographic_rules.get("profession_overlays", {})
+	if raw_ov is Dictionary:
+		for rk_v: Variant in (raw_ov as Dictionary).keys():
+			var rk: String = str(rk_v).strip_edges().to_lower()
+			var entry_v: Variant = (raw_ov as Dictionary)[rk_v]
+			if not rk.is_empty() and entry_v is Dictionary:
+				_profession_overlays[rk] = (entry_v as Dictionary).duplicate(true)
+	var raw_sp: Variant = demographic_rules.get("stat_profiles", {})
+	if raw_sp is Dictionary:
+		for sk_v: Variant in (raw_sp as Dictionary).keys():
+			var sk: String = str(sk_v).strip_edges().to_lower()
+			var entry_v: Variant = (raw_sp as Dictionary)[sk_v]
+			if not sk.is_empty() and entry_v is Dictionary:
+				_stat_profiles[sk] = (entry_v as Dictionary).duplicate(true)
+	var raw_hp: Variant = demographic_rules.get("hostile_mob_profiles", {})
+	if raw_hp is Dictionary:
+		for fk_v: Variant in (raw_hp as Dictionary).keys():
+			var fk: String = str(fk_v).strip_edges().to_lower()
+			var entry_v: Variant = (raw_hp as Dictionary)[fk_v]
+			if not fk.is_empty() and entry_v is Dictionary:
+				var copy: Dictionary = (entry_v as Dictionary).duplicate(true)
+				_hostile_mob_profiles[fk] = copy
+				var eco_id: String = str(copy.get("ecology_faction_id", "")).strip_edges().to_lower()
+				if not eco_id.is_empty():
+					_hostile_mob_by_ecology_faction[eco_id] = fk
+	_profiles_loaded = true
+
+
+## Returns a deep-copied profession overlay gated by age cohort and race.
+## For non-human races, `common_traveler_wearable_ids` (pure-human COMMON-14) are stripped.
+func get_profession_overlay(
+	role_id: String,
+	race_id: String = "",
+	age_cohort_id: String = ""
+) -> Dictionary:
+	_ensure_profiles_loaded()
+	var clean_role: String = role_id.strip_edges().to_lower()
+	if clean_role.is_empty() or not _profession_overlays.has(clean_role):
+		return {}
+	var entry: Dictionary = (_profession_overlays[clean_role] as Dictionary).duplicate(true)
+	var clean_cohort: String = age_cohort_id.strip_edges().to_lower()
+	if not clean_cohort.is_empty():
+		var allowed_cohorts: Array = entry.get("allowed_age_cohorts", []) as Array
+		if not allowed_cohorts.is_empty() and not allowed_cohorts.has(clean_cohort):
+			return {}
+	var clean_race: String = race_id.strip_edges()
+	if not clean_race.is_empty() and not is_pure_human_race(clean_race):
+		entry["common_traveler_wearable_ids"] = []
+		entry["wearables_stripped_for_non_human"] = true
+	elif not clean_race.is_empty() and not clean_cohort.is_empty():
+		var filtered: Array[String] = []
+		for wid_v: Variant in (entry.get("common_traveler_wearable_ids", []) as Array):
+			var wid: String = str(wid_v).strip_edges()
+			if wid.is_empty():
+				continue
+			if is_v7_preset_allowed(wid, clean_race, "male", clean_cohort) or is_v7_preset_allowed(wid, clean_race, "female", clean_cohort):
+				filtered.append(wid)
+		entry["common_traveler_wearable_ids"] = filtered
+		entry["wearables_stripped_for_non_human"] = false
+	return entry
+
+
+## Returns an extensible SeedRpgProgressionV2 stat profile contract descriptor.
+func get_stat_profile(role_id: String) -> Dictionary:
+	_ensure_profiles_loaded()
+	var clean_role: String = role_id.strip_edges().to_lower()
+	if clean_role.is_empty():
+		return {}
+	if _stat_profiles.has(clean_role):
+		return (_stat_profiles[clean_role] as Dictionary).duplicate(true)
+	if _profession_overlays.has(clean_role):
+		var sp_id: String = str((_profession_overlays[clean_role] as Dictionary).get("stat_profile_id", "")).strip_edges().to_lower()
+		if not sp_id.is_empty() and _stat_profiles.has(sp_id):
+			return (_stat_profiles[sp_id] as Dictionary).duplicate(true)
+	return {}
+
+
+## Returns a deep-copied hostile mob faction profile keyed by lair faction_id or ecology alias.
+func get_hostile_mob_profile(faction_id: String) -> Dictionary:
+	_ensure_profiles_loaded()
+	var clean: String = faction_id.strip_edges().to_lower()
+	if clean.is_empty():
+		return {}
+	var resolved_key: String = ""
+	if _hostile_mob_profiles.has(clean):
+		resolved_key = clean
+	elif _hostile_mob_by_ecology_faction.has(clean):
+		resolved_key = str(_hostile_mob_by_ecology_faction[clean])
+	if resolved_key.is_empty() or not _hostile_mob_profiles.has(resolved_key):
+		return {}
+	var out: Dictionary = (_hostile_mob_profiles[resolved_key] as Dictionary).duplicate(true)
+	if resolved_key != "bandit_hideout":
+		out["rig_domain"] = "creature_bespoke"
+		out["allow_v7_human_rig"] = false
+		out["allowed_races"] = []
+	return out
+
+
+func list_hostile_mob_factions() -> Array[String]:
+	_ensure_profiles_loaded()
+	var out: Array[String] = []
+	for k_v: Variant in _hostile_mob_profiles.keys():
+		out.append(str(k_v))
+	out.sort()
+	return out
+
+
 func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dictionary = {}) -> bool:
 	_gen_slot_opts_cache.clear()
 	_gen_role_match_cache.clear()
@@ -518,11 +641,15 @@ func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dic
 	var sex_rules_map: Dictionary = demographic_rules.get("sex_rules", {}) as Dictionary
 	var age_cohorts_map: Dictionary = demographic_rules.get("age_cohorts", {}) as Dictionary
 	var profession_overlays: Dictionary = demographic_rules.get("profession_overlays", {}) as Dictionary
+	var stat_profiles: Dictionary = demographic_rules.get("stat_profiles", {}) as Dictionary
 	var hostile_profiles: Dictionary = demographic_rules.get("hostile_mob_profiles", {}) as Dictionary
 	var requested_hostile: String = str(options.get("hostile_variant_id", "")).strip_edges()
 	# Never route bespoke demihuman/beastkin/monstrous hostile species through V7 town crowd assembly.
-	if not requested_hostile.is_empty() and is_bespoke_demihuman_or_monster_race(requested_hostile):
-		requested_hostile = ""
+	if not requested_hostile.is_empty():
+		var req_hp: Dictionary = get_hostile_mob_profile(requested_hostile)
+		var blocked_by_ssot: bool = (not req_hp.is_empty()) and (not bool(req_hp.get("allow_v7_human_rig", false)) or str(req_hp.get("rig_domain", "")) == "creature_bespoke")
+		if blocked_by_ssot or is_bespoke_demihuman_or_monster_race(requested_hostile):
+			requested_hostile = ""
 
 	# Optional explicit allowedRaces / strict_v7_human_only demographic boundary filter.
 	var strict_v7_human_only: bool = bool(options.get("strict_v7_human_only", false))
@@ -620,12 +747,19 @@ func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dic
 		var iris_v := _pick_iris_palette(rng, parent_race, cohort_rule)
 
 		var prof_v: String = "youth" if cohort_v == "child" else str(pool.role)
+		var ov_id_v: String = ""
 		var stat_v: String = ""
+		var stat_hook_v: String = ""
 		if profession_overlays.has(prof_v) and profession_overlays[prof_v] is Dictionary:
-			stat_v = str((profession_overlays[prof_v] as Dictionary).get("stat_profile_id", ""))
+			var ov_d: Dictionary = profession_overlays[prof_v] as Dictionary
+			ov_id_v = prof_v
+			stat_v = str(ov_d.get("stat_profile_id", ""))
+		if not stat_v.is_empty() and stat_profiles.has(stat_v) and stat_profiles[stat_v] is Dictionary:
+			stat_hook_v = str((stat_profiles[stat_v] as Dictionary).get("scaling_hook", ""))
 		var hostile_v: String = ""
 		if not requested_hostile.is_empty() and cohort_v != "child":
-			if hostile_profiles.is_empty() or hostile_profiles.has(requested_hostile):
+			var allow_hostile_for_race: bool = (requested_hostile != "bandit_hideout") or is_pure_human_race(race)
+			if allow_hostile_for_race and (hostile_profiles.is_empty() or hostile_profiles.has(requested_hostile)):
 				hostile_v = requested_hostile
 
 		ids[i] = id
@@ -666,6 +800,8 @@ func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dic
 		posture_stoop_deg[i] = stoop_deg
 		profession_slot[i] = prof_v
 		stat_profile_slot[i] = stat_v
+		profession_overlay_id[i] = ov_id_v
+		stat_profile_hook[i] = stat_hook_v
 		hostile_variant_slot[i] = hostile_v
 		rig_assembly_route[i] = rig_route_v
 		v7_human_rig_eligible[i] = 1 if is_v7_rig else 0
@@ -797,6 +933,14 @@ func stat_profile_slot_of(i: int) -> String:
 	return stat_profile_slot[i]
 
 
+func profession_overlay_id_of(i: int) -> String:
+	return profession_overlay_id[i] if (i >= 0 and i < profession_overlay_id.size()) else ""
+
+
+func stat_profile_hook_of(i: int) -> String:
+	return stat_profile_hook[i] if (i >= 0 and i < stat_profile_hook.size()) else ""
+
+
 func hostile_variant_slot_of(i: int) -> String:
 	return hostile_variant_slot[i]
 
@@ -886,6 +1030,8 @@ func identity_of(i: int) -> Dictionary:
 		"skin_palette_id": skin_palette_id[i],
 		"profession_slot": profession_slot[i],
 		"stat_profile_slot": stat_profile_slot[i],
+		"profession_overlay_id": profession_overlay_id_of(i),
+		"stat_profile_hook": stat_profile_hook_of(i),
 		"hostile_variant_slot": hostile_variant_slot[i],
 		"rig_assembly_route": rig_assembly_route[i],
 		"v7_human_rig_eligible": v7_human_rig_eligible[i] == 1,
@@ -1015,6 +1161,8 @@ func _resize(n: int) -> void:
 	posture_stoop_deg.resize(n)
 	profession_slot.resize(n)
 	stat_profile_slot.resize(n)
+	profession_overlay_id.resize(n)
+	stat_profile_hook.resize(n)
 	hostile_variant_slot.resize(n)
 	rig_assembly_route.resize(n)
 	v7_human_rig_eligible.resize(n)
@@ -1031,6 +1179,8 @@ func _load_catalogs() -> void:
 	demographic_rules = _read_json(DEMOGRAPHIC_RULES_PATH)
 	_v7_presets_loaded = false
 	_ensure_v7_presets_loaded()
+	_profiles_loaded = false
+	_ensure_profiles_loaded()
 	var bake := _read_json(Wardrobe.BAKE_PATH)
 	var known: Array = (bake.get("races", {}) as Dictionary).keys()
 	known.sort()

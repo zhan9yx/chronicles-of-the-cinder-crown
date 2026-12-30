@@ -28,6 +28,7 @@ const SeedArmoryScript = preload("res://scripts/seed_armory.gd")
 const SeedFpGripScript = preload("res://scripts/seed_fp_grip.gd")
 const BIOME_RULES_DATA_PATH: String = "res://data/full_catalog_biome_rules.json"
 const ECOLOGY_SPAWN_POOLS_DATA_PATH: String = "res://data/worldgen/ecology_spawn_pools.v1.json"
+const NPC_DEMOGRAPHIC_RULES_DATA_PATH: String = "res://data/characters/npc_demographic_rules.v1.json"
 const MIN_GLB_HEADER_BYTES: int = 20
 
 const ALL_ECOLOGY_GUILDS: Array[String] = [
@@ -1152,6 +1153,9 @@ static var _danger_tier_weights_cache: Dictionary = {}
 static var _ecology_spawn_pools_loaded: bool = false
 static var _ecology_spawn_pools_doc: Dictionary = {}
 static var _ecology_macro_pools_cache: Dictionary = {}
+static var _hostile_mob_profiles_loaded: bool = false
+static var _hostile_mob_profiles_cache: Dictionary = {}
+static var _hostile_mob_ecology_index: Dictionary = {}
 
 
 static func clear_static_cache() -> void:
@@ -1160,6 +1164,9 @@ static func clear_static_cache() -> void:
 	_ecology_spawn_pools_loaded = false
 	_ecology_spawn_pools_doc.clear()
 	_ecology_macro_pools_cache.clear()
+	_hostile_mob_profiles_loaded = false
+	_hostile_mob_profiles_cache.clear()
+	_hostile_mob_ecology_index.clear()
 
 
 ## All 13 continental biome belts from world_atlas_v1.json plus coastal Freeport bay.
@@ -2503,6 +2510,67 @@ static func get_ecology_tuning() -> Dictionary:
 	return {}
 
 
+static func get_hostile_mob_profiles() -> Dictionary:
+	if not _hostile_mob_profiles_loaded:
+		_hostile_mob_profiles_loaded = true
+		_hostile_mob_profiles_cache.clear()
+		_hostile_mob_ecology_index.clear()
+		var candidates: Array[String] = [
+			NPC_DEMOGRAPHIC_RULES_DATA_PATH,
+			"res://../data/characters/npc_demographic_rules.v1.json",
+		]
+		for p: String in candidates:
+			if FileAccess.file_exists(p):
+				var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
+				if parsed is Dictionary and (parsed as Dictionary).get("hostile_mob_profiles") is Dictionary:
+					var raw_map: Dictionary = (parsed as Dictionary)["hostile_mob_profiles"] as Dictionary
+					for fk_v: Variant in raw_map.keys():
+						var fk: String = str(fk_v).strip_edges().to_lower()
+						var entry_v: Variant = raw_map[fk_v]
+						if not fk.is_empty() and entry_v is Dictionary:
+							var copy: Dictionary = (entry_v as Dictionary).duplicate(true)
+							_hostile_mob_profiles_cache[fk] = copy
+							var eco_id: String = str(copy.get("ecology_faction_id", "")).strip_edges().to_lower()
+							if not eco_id.is_empty():
+								_hostile_mob_ecology_index[eco_id] = fk
+					break
+	return _hostile_mob_profiles_cache.duplicate(true)
+
+
+static func list_hostile_mob_profile_ids() -> Array[String]:
+	var all_profs: Dictionary = get_hostile_mob_profiles()
+	var out: Array[String] = []
+	for k_v: Variant in all_profs.keys():
+		out.append(str(k_v))
+	out.sort()
+	return out
+
+
+## Resolves the authoritative SSOT hostile mob profile for any lair or ecology faction ID.
+## Strictly fails closed to `creature_bespoke` / `allow_v7_human_rig=false` for all non-human factions.
+static func get_hostile_mob_profile_for_faction(faction_id: String) -> Dictionary:
+	if not _hostile_mob_profiles_loaded:
+		get_hostile_mob_profiles()
+	var clean: String = faction_id.strip_edges().to_lower()
+	var resolved_key: String = ""
+	if _hostile_mob_profiles_cache.has(clean):
+		resolved_key = clean
+	elif _hostile_mob_ecology_index.has(clean):
+		resolved_key = str(_hostile_mob_ecology_index[clean])
+	else:
+		var eco_norm: String = normalize_hostile_faction_id(clean)
+		if _hostile_mob_ecology_index.has(eco_norm):
+			resolved_key = str(_hostile_mob_ecology_index[eco_norm])
+	if resolved_key.is_empty() or not _hostile_mob_profiles_cache.has(resolved_key):
+		return {}
+	var out: Dictionary = (_hostile_mob_profiles_cache[resolved_key] as Dictionary).duplicate(true)
+	if resolved_key != "bandit_hideout":
+		out["rig_domain"] = "creature_bespoke"
+		out["allow_v7_human_rig"] = false
+		out["allowed_races"] = []
+	return out
+
+
 static func get_quality_tier_cap(quality_tier: String) -> int:
 	var tuning: Dictionary = get_ecology_tuning()
 	var caps_v: Variant = tuning.get("quality_tier_caps", {})
@@ -3323,7 +3391,9 @@ func spawn_camp_roster_member(
 		wp_req = str(wp_res.get("weapon_id", ""))
 	if cs_req.is_empty():
 		cs_req = str(wp_res.get("combat_set", ""))
-	var off_req: String = str(wp_res.get("offhand_weapon_id", "")) if cs_req == "sword_shield" else ""
+	var off_req: String = str(member_spec.get("offhand_weapon_id", ""))
+	if off_req.is_empty() and cs_req == "sword_shield":
+		off_req = str(wp_res.get("offhand_weapon_id", ""))
 	var anchor_pos: Vector3 = _vec3_from_variant(member_spec.get("anchor_pos", camp_meta.get("center", Vector3.ZERO)))
 	var camp_domain: String = str(camp_meta.get("habitat_domain", "land")).strip_edges().to_lower()
 	anchor_pos = resolve_habitat_position(anchor_pos, {"habitat_domain": camp_domain, "archetype": str(cat_info.get("archetype", "biped"))}, true)
@@ -3333,6 +3403,12 @@ func spawn_camp_roster_member(
 	var camp_sub_biome_id: String = str(camp_meta.get("sub_biome_id", resolve_sub_biome_for_id(camp_biome_id)))
 	var camp_respawn_cd: float = float(camp_meta.get("respawn_cooldown_s", get_ecology_tuning().get("default_respawn_cooldown_s", 90.0)))
 	var faction_norm: String = normalize_hostile_faction_id(str(camp_meta.get("faction_id", camp_meta.get("faction", fam_id))), fam_id)
+	var ssot_mob_prof: Dictionary = get_hostile_mob_profile_for_faction(str(camp_meta.get("hostile_mob_profile_id", faction_norm)))
+	var ssot_profile_id: String = str(ssot_mob_prof.get("faction_id", ""))
+	var ssot_rig_domain: String = str(ssot_mob_prof.get("rig_domain", "creature_bespoke"))
+	var ssot_allow_v7: bool = bool(ssot_mob_prof.get("allow_v7_human_rig", false)) and ssot_profile_id == "bandit_hideout"
+	if not ssot_allow_v7:
+		ssot_rig_domain = "creature_bespoke"
 	var lair_role_norm: String = _normalize_lair_garrison_role(str(member_spec.get("lair_role", camp_role)))
 	var lair_center_v: Vector3 = _vec3_from_variant(camp_meta.get("lair_center", camp_meta.get("center", anchor_pos)))
 	var hearth_pos_v: Vector3 = _vec3_from_variant(camp_meta.get("hearth_pos", camp_meta.get("campfire_pos", lair_center_v)))
@@ -3359,6 +3435,10 @@ func spawn_camp_roster_member(
 		"camp_id": camp_id,
 		"lair_id": camp_id,
 		"faction_id": faction_norm,
+		"hostile_mob_profile_id": ssot_profile_id,
+		"rig_domain": ssot_rig_domain,
+		"allow_v7_human_rig": ssot_allow_v7,
+		"progression_contract": str(ssot_mob_prof.get("progression_contract", "SeedRpgProgressionV2")),
 		"lair_center": lair_center_v,
 		"hearth_pos": hearth_pos_v,
 		"lair_role": lair_role_norm,
@@ -3503,6 +3583,10 @@ func bind_monster_lair(
 	var raw_fac: String = str(lair_meta.get("faction_id", lair_meta.get("lair_faction_id", lair_meta.get("faction", "goblins"))))
 	var faction_id: String = normalize_hostile_faction_id(raw_fac, str(lair_meta.get("species_id", "")))
 	var profile: Dictionary = HOSTILE_FACTION_PROFILES.get(faction_id, HOSTILE_FACTION_PROFILES["goblins"]) as Dictionary
+	var ssot_mob_prof: Dictionary = get_hostile_mob_profile_for_faction(raw_fac if not raw_fac.strip_edges().is_empty() else faction_id)
+	var ssot_profile_id: String = str(ssot_mob_prof.get("faction_id", str(profile.get("template_faction_id", raw_fac))))
+	var ssot_allow_v7: bool = bool(ssot_mob_prof.get("allow_v7_human_rig", false)) and ssot_profile_id == "bandit_hideout"
+	var ssot_rig_domain: String = str(ssot_mob_prof.get("rig_domain", "creature_bespoke")) if ssot_allow_v7 else "creature_bespoke"
 	var lair_center: Vector3 = _vec3_from_variant(lair_meta.get("lair_center", lair_meta.get("center", Vector3.ZERO)))
 	var footprint_r: float = maxf(12.0, float(lair_meta.get("footprint_radius_m", 18.0)))
 	var alarm_r: float = maxf(24.0, float(lair_meta.get("alarm_radius_m", 38.0)))
@@ -3538,6 +3622,13 @@ func bind_monster_lair(
 		"camp_id": lair_id,
 		"lair_id": lair_id,
 		"faction_id": faction_id,
+		"hostile_mob_profile_id": ssot_profile_id,
+		"rig_domain": ssot_rig_domain,
+		"allow_v7_human_rig": ssot_allow_v7,
+		"camp_behavior_profile": str(ssot_mob_prof.get("camp_behavior_profile", str(profile.get("behavior_mode", "pack_swarm_skittish")))),
+		"alarm_horn_enabled": bool(ssot_mob_prof.get("alarm_horn_enabled", true)),
+		"night_activity_bias": str(ssot_mob_prof.get("night_activity_bias", "diurnal")),
+		"progression_contract": str(ssot_mob_prof.get("progression_contract", "SeedRpgProgressionV2")),
 		"template_faction_id": str(profile.get("template_faction_id", raw_fac)),
 		"behavior_mode": str(profile.get("behavior_mode", "pack_swarm_skittish")),
 		"nocturnal_mode": str(profile.get("nocturnal_mode", "diurnal_camp")),
@@ -3579,12 +3670,30 @@ func bind_monster_lair(
 		var roster_in: Array = []
 		if lair_meta.get("roster", null) is Array and not (lair_meta["roster"] as Array).is_empty():
 			roster_in = lair_meta["roster"] as Array
-		else:
+		elif ssot_mob_prof.get("squad_roles", null) is Array and not (ssot_mob_prof["squad_roles"] as Array).is_empty():
+			for sr_v: Variant in (ssot_mob_prof["squad_roles"] as Array):
+				if sr_v is Dictionary:
+					var sr: Dictionary = sr_v as Dictionary
+					var sp_tok_s: String = str(sr.get("species_token", ""))
+					if not sp_tok_s.is_empty() and CAMP_SPECIES_TO_CATALOG.has(sp_tok_s):
+						var w_list: Array = sr.get("weapon_ids", []) as Array
+						roster_in.append({
+							"species": sp_tok_s,
+							"role": str(sr.get("role", "raider")),
+							"lair_role": str(sr.get("lair_role", "patrol")),
+							"tier": "T2" if bool(sr.get("is_commander", false)) else "T1",
+							"rank_id": "elite" if bool(sr.get("is_commander", false)) else "normal",
+							"weapon_id": str(w_list[0]) if not w_list.is_empty() else "",
+							"offhand_weapon_id": str(w_list[1]) if w_list.size() > 1 else "",
+							"is_commander": bool(sr.get("is_commander", false)),
+						})
+		if roster_in.is_empty():
 			roster_in = profile.get("default_roster", []) as Array
 		var camp_spawn_meta: Dictionary = lair_meta.duplicate(true)
 		camp_spawn_meta["camp_id"] = lair_id
 		camp_spawn_meta["lair_id"] = lair_id
 		camp_spawn_meta["faction_id"] = faction_id
+		camp_spawn_meta["hostile_mob_profile_id"] = ssot_profile_id
 		camp_spawn_meta["center"] = lair_center
 		camp_spawn_meta["lair_center"] = lair_center
 		camp_spawn_meta["hearth_pos"] = hearth_pos
@@ -3626,6 +3735,9 @@ func bind_monster_lair(
 		"ok": true,
 		"lair_id": lair_id,
 		"faction_id": faction_id,
+		"hostile_mob_profile_id": ssot_profile_id,
+		"rig_domain": ssot_rig_domain,
+		"allow_v7_human_rig": ssot_allow_v7,
 		"member_ids": spawned_ids,
 		"member_count": spawned_ids.size(),
 		"patrol_route_count": patrol_route.size(),
@@ -5250,9 +5362,15 @@ func step_collective_camp_coordination(
 					nearby_ids.append(other_id)
 					nearby_dists[other_id] = od
 
+		var ssot_camp_prof: Dictionary = get_hostile_mob_profile_for_faction(str(meta.get("hostile_mob_profile_id", meta.get("faction_id", camp_species))))
 		_scratch_camp_payload.clear()
 		_scratch_camp_payload["camp_id"] = camp_id
 		_scratch_camp_payload["camp_species_id"] = camp_species
+		_scratch_camp_payload["hostile_mob_profile_id"] = str(ssot_camp_prof.get("faction_id", meta.get("hostile_mob_profile_id", "")))
+		_scratch_camp_payload["camp_behavior_profile"] = str(ssot_camp_prof.get("camp_behavior_profile", meta.get("camp_behavior_profile", "")))
+		_scratch_camp_payload["alarm_horn_enabled"] = bool(ssot_camp_prof.get("alarm_horn_enabled", meta.get("alarm_horn_enabled", true)))
+		_scratch_camp_payload["night_activity_bias"] = str(ssot_camp_prof.get("night_activity_bias", meta.get("night_activity_bias", "diurnal")))
+		_scratch_camp_payload["rig_domain"] = str(ssot_camp_prof.get("rig_domain", meta.get("rig_domain", "creature_bespoke")))
 		_scratch_camp_payload["lair_tier"] = lair_tier
 		_scratch_camp_payload["camp_state"] = camp_state
 		_scratch_camp_payload["members"] = _scratch_camp_members

@@ -4043,7 +4043,2016 @@
       }
     ]
   },
-  "profession_overlays": {},
-  "stat_profiles": {},
-  "hostile_mob_profiles": {}
+  "profession_overlays": {
+    "blacksmith": {
+      "role_id": "blacksmith",
+      "display_name": "Blacksmith",
+      "canonical_profession_id": "smithing",
+      "stat_profile_id": "blacksmith",
+      "work_garment_tags": [
+        "apron",
+        "forgecoat",
+        "heavy_gloves",
+        "leather_girdle"
+      ],
+      "prop_socket_hints": [
+        "belt_tool",
+        "back_pack",
+        "offhand_tongs"
+      ],
+      "armory_tool_ids": [
+        "c2_wep_tool_blast_furnace_smith_hammer",
+        "c5_wt_tool_forgesmith_tongs_crosspeen_set",
+        "tl_dwf_copperanvil_runic_tongs",
+        "wpn_univ_crude_blacksmith_hammer"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_blt_patched_utility_belt",
+        "com_bag_leather_frame_pack"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "smith": {
+      "role_id": "smith",
+      "display_name": "Smith",
+      "canonical_profession_id": "smithing",
+      "stat_profile_id": "smith",
+      "work_garment_tags": [
+        "apron",
+        "forgecoat",
+        "heavy_gloves",
+        "leather_girdle"
+      ],
+      "prop_socket_hints": [
+        "belt_tool",
+        "offhand_tongs"
+      ],
+      "armory_tool_ids": [
+        "c2_wep_tool_blast_furnace_smith_hammer",
+        "wpn_univ_blacksmith_flat_tongs",
+        "c5_wt_tool_forgesmith_tongs_crosspeen_set"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_blt_patched_utility_belt"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "merchant": {
+      "role_id": "merchant",
+      "display_name": "Merchant",
+      "canonical_profession_id": "tailoring",
+      "stat_profile_id": "merchant",
+      "work_garment_tags": [
+        "doublet",
+        "brocade",
+        "coin_sash",
+        "travel_cloak"
+      ],
+      "prop_socket_hints": [
+        "offhand_ledger",
+        "back_pack",
+        "belt_pouch"
+      ],
+      "armory_tool_ids": [
+        "wpn_univ_simple_walking_cane",
+        "c2_wep_tool_brocade_loom_shuttle_shears"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_bag_peddler_box_pack",
+        "com_bag_tattered_messenger_bag",
+        "com_prp_battered_brass_compass"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "guard": {
+      "role_id": "guard",
+      "display_name": "Town Guard",
+      "canonical_profession_id": "",
+      "stat_profile_id": "guard",
+      "work_garment_tags": [
+        "pauldron",
+        "brigandine",
+        "watch_capelet",
+        "gauntlets"
+      ],
+      "prop_socket_hints": [
+        "mainhand_weapon",
+        "offhand_shield",
+        "belt_lantern"
+      ],
+      "armory_tool_ids": [
+        "c2_wep_morningstar_fluted_longsword",
+        "wpn_univ_iron_band_round_shield",
+        "wpn_univ_militia_billhook_pole",
+        "off_morningstar_dawn_storm_lantern"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_clk_frayed_wool_cloak",
+        "com_blt_patched_utility_belt"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "tavern_keeper": {
+      "role_id": "tavern_keeper",
+      "display_name": "Tavern Keeper",
+      "canonical_profession_id": "cooking",
+      "stat_profile_id": "tavern_keeper",
+      "work_garment_tags": [
+        "apron",
+        "vest",
+        "rolled_sleeves",
+        "waist_cloth"
+      ],
+      "prop_socket_hints": [
+        "belt_towel",
+        "offhand_ladle"
+      ],
+      "armory_tool_ids": [
+        "tl_tvn_master_cook_copper_ladle",
+        "c2_wep_tool_dungeon_chef_butcher_cleaver",
+        "wpn_univ_kitchen_paring_knife"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_blt_hemp_rope_belt",
+        "com_bag_tattered_messenger_bag"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "herbalist": {
+      "role_id": "herbalist",
+      "display_name": "Herbalist",
+      "canonical_profession_id": "herbalism",
+      "stat_profile_id": "herbalist",
+      "work_garment_tags": [
+        "linen_tunic",
+        "herb_satchel",
+        "shawl",
+        "soft_boots"
+      ],
+      "prop_socket_hints": [
+        "back_pack",
+        "belt_tool",
+        "belt_pouch"
+      ],
+      "armory_tool_ids": [
+        "tl_mir_mistfen_herbal_sickle",
+        "c5_wt_tool_apothecary_brass_herb_shears",
+        "c2_wep_tool_mistfen_jade_pestle_alembic"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_bag_herb_wicker_creel",
+        "com_clk_forest_moss_cape",
+        "com_bag_burlap_seed_pouch_belt"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "alchemist": {
+      "role_id": "alchemist",
+      "display_name": "Alchemist",
+      "canonical_profession_id": "alchemy",
+      "stat_profile_id": "alchemist",
+      "work_garment_tags": [
+        "apron",
+        "vial_bandolier",
+        "coat",
+        "hood"
+      ],
+      "prop_socket_hints": [
+        "belt_vials",
+        "offhand_censer",
+        "belt_pouch"
+      ],
+      "armory_tool_ids": [
+        "c2_wep_tool_mistfen_jade_pestle_alembic",
+        "c4_mf_wep_jade_pestle_censer_wand",
+        "c5_wt_tool_apothecary_brass_herb_shears"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_bag_tattered_messenger_bag",
+        "com_blt_hemp_rope_belt"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "scholar": {
+      "role_id": "scholar",
+      "display_name": "Scholar",
+      "canonical_profession_id": "",
+      "stat_profile_id": "scholar",
+      "work_garment_tags": [
+        "lapel_robe",
+        "mantle",
+        "sash",
+        "cap"
+      ],
+      "prop_socket_hints": [
+        "offhand_ledger",
+        "offhand_orb",
+        "belt_scrollcase"
+      ],
+      "armory_tool_ids": [
+        "tl_ast_scholar_brass_dividers",
+        "grm_frostpeak_cryomancy_rime_tome",
+        "off_silver_spire_astral_armillary_orb"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_bag_tattered_messenger_bag",
+        "com_prp_battered_brass_compass"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "fisher": {
+      "role_id": "fisher",
+      "display_name": "Fisher",
+      "canonical_profession_id": "fishing",
+      "stat_profile_id": "fisher",
+      "work_garment_tags": [
+        "oilskin",
+        "hemp_smock",
+        "rope_belt",
+        "straw_hat"
+      ],
+      "prop_socket_hints": [
+        "mainhand_rod",
+        "back_pack",
+        "belt_knife"
+      ],
+      "armory_tool_ids": [
+        "c2_wep_tool_pelagic_bamboo_angler_rod",
+        "c3_gh_wep_whalebone_boarding_harpoon",
+        "wpn_univ_kitchen_paring_knife"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_hat_straw_sun_brim",
+        "com_clk_burlap_rain_shawl",
+        "com_blt_hemp_rope_belt"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "harbor": {
+      "role_id": "harbor",
+      "display_name": "Harbor Hand",
+      "canonical_profession_id": "fishing",
+      "stat_profile_id": "harbor",
+      "work_garment_tags": [
+        "sailor",
+        "oilskin",
+        "cap",
+        "rope_belt"
+      ],
+      "prop_socket_hints": [
+        "belt_tool",
+        "back_pack",
+        "offhand_lantern"
+      ],
+      "armory_tool_ids": [
+        "c3_gh_wep_whalebone_boarding_harpoon",
+        "c2_wep_tool_pelagic_bamboo_angler_rod",
+        "off_morningstar_dawn_storm_lantern"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_clk_burlap_rain_shawl",
+        "com_blt_hemp_rope_belt",
+        "com_bag_canvas_rucksack"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "miner": {
+      "role_id": "miner",
+      "display_name": "Miner",
+      "canonical_profession_id": "mining",
+      "stat_profile_id": "miner",
+      "work_garment_tags": [
+        "heavy_tunic",
+        "leather_apron",
+        "belt_lamp",
+        "boots"
+      ],
+      "prop_socket_hints": [
+        "mainhand_pick",
+        "offhand_lantern",
+        "back_pack"
+      ],
+      "armory_tool_ids": [
+        "c2_wep_tool_mithril_tip_mining_pickaxe",
+        "c5_wt_tool_prospector_compass_geode_pick",
+        "tl_udk_deepwell_crystal_pickaxe",
+        "off_copperanvil_deepdelve_miners_lamp"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_bag_leather_frame_pack",
+        "com_blt_patched_utility_belt"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "carpenter": {
+      "role_id": "carpenter",
+      "display_name": "Carpenter",
+      "canonical_profession_id": "carpentry",
+      "stat_profile_id": "carpenter",
+      "work_garment_tags": [
+        "canvas_apron",
+        "work_shirt",
+        "tool_belt",
+        "boots"
+      ],
+      "prop_socket_hints": [
+        "belt_tool",
+        "mainhand_hammer",
+        "offhand_saw"
+      ],
+      "armory_tool_ids": [
+        "c5_wt_tool_joiner_tension_frame_saw",
+        "wpn_univ_plain_carpenter_hammer",
+        "wpn_univ_bow_frame_handsaw",
+        "wpn_univ_wood_chisel_plain"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_blt_patched_utility_belt",
+        "com_bag_canvas_rucksack"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "farmer": {
+      "role_id": "farmer",
+      "display_name": "Farmer",
+      "canonical_profession_id": "farming",
+      "stat_profile_id": "farmer",
+      "work_garment_tags": [
+        "linen_tunic",
+        "overalls",
+        "straw_hat",
+        "mud_boots"
+      ],
+      "prop_socket_hints": [
+        "mainhand_tool",
+        "belt_pouch",
+        "back_pack"
+      ],
+      "armory_tool_ids": [
+        "wpn_univ_iron_garden_hoe",
+        "wpn_univ_iron_pitchfork_tine",
+        "wpn_univ_curved_hand_sickle",
+        "wpn_univ_iron_round_shovel"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_hat_straw_sun_brim",
+        "com_bag_burlap_seed_pouch_belt",
+        "com_clk_shepherd_mud_poncho"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "baker": {
+      "role_id": "baker",
+      "display_name": "Baker",
+      "canonical_profession_id": "baking",
+      "stat_profile_id": "baker",
+      "work_garment_tags": [
+        "flour_apron",
+        "linen_shirt",
+        "cloth_cap",
+        "soft_boots"
+      ],
+      "prop_socket_hints": [
+        "mainhand_peel",
+        "belt_cloth"
+      ],
+      "armory_tool_ids": [
+        "c5_wt_tool_baker_carved_oak_oven_peel",
+        "wpn_univ_kitchen_paring_knife",
+        "wpn_univ_twig_straw_broom"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_blt_hemp_rope_belt",
+        "com_bag_burlap_seed_pouch_belt"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "healer": {
+      "role_id": "healer",
+      "display_name": "Healer",
+      "canonical_profession_id": "alchemy",
+      "stat_profile_id": "healer",
+      "work_garment_tags": [
+        "linen_mantle",
+        "herb_sash",
+        "shawl",
+        "soft_boots"
+      ],
+      "prop_socket_hints": [
+        "offhand_censer",
+        "belt_pouch",
+        "back_pack"
+      ],
+      "armory_tool_ids": [
+        "off_sunken_bell_plague_censer",
+        "c5_wt_tool_apothecary_brass_herb_shears",
+        "off_emeraldbough_spirit_bloom_totem"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_bag_herb_wicker_creel",
+        "com_clk_patched_linen_cape"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "courier": {
+      "role_id": "courier",
+      "display_name": "Courier",
+      "canonical_profession_id": "",
+      "stat_profile_id": "courier",
+      "work_garment_tags": [
+        "travel_cloak",
+        "hood",
+        "riding_boots",
+        "satchel_strap"
+      ],
+      "prop_socket_hints": [
+        "belt_satchel",
+        "back_pack",
+        "offhand_compass"
+      ],
+      "armory_tool_ids": [
+        "wpn_univ_simple_walking_cane",
+        "wpn_univ_plain_iron_dirk"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_bag_oilcloth_courier_satchel",
+        "com_bag_rolled_blanket_sling",
+        "com_hat_wool_travel_hood",
+        "com_prp_battered_brass_compass"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "scribe": {
+      "role_id": "scribe",
+      "display_name": "Scribe",
+      "canonical_profession_id": "music",
+      "stat_profile_id": "scribe",
+      "work_garment_tags": [
+        "scholar_coat",
+        "vest",
+        "ink_apron",
+        "cap"
+      ],
+      "prop_socket_hints": [
+        "offhand_ledger",
+        "belt_scrollcase",
+        "belt_tool"
+      ],
+      "armory_tool_ids": [
+        "tl_ast_scholar_brass_dividers",
+        "c5_wt_tool_clockmaker_archimedes_hand_drill",
+        "grm_frostpeak_cryomancy_rime_tome"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_bag_tattered_messenger_bag",
+        "com_clk_patched_linen_cape"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "hunter": {
+      "role_id": "hunter",
+      "display_name": "Hunter",
+      "canonical_profession_id": "hunting",
+      "stat_profile_id": "hunter",
+      "work_garment_tags": [
+        "hood",
+        "hide_cape",
+        "hunting_tunic",
+        "boots"
+      ],
+      "prop_socket_hints": [
+        "back_bow",
+        "belt_knife",
+        "back_pack"
+      ],
+      "armory_tool_ids": [
+        "wpn_univ_crooked_yew_shortbow",
+        "c2_wep_emeraldbough_heartwood_longbow",
+        "c9_wpn_woodshadow_twin_huntknife",
+        "wpn_univ_rustic_boar_spear"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_clk_forest_moss_cape",
+        "com_bag_rolled_blanket_sling",
+        "com_prp_walking_staff_crook"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "ranger": {
+      "role_id": "ranger",
+      "display_name": "Ranger",
+      "canonical_profession_id": "hunting",
+      "stat_profile_id": "ranger",
+      "work_garment_tags": [
+        "cloak",
+        "hood",
+        "riding_tunic",
+        "bracers"
+      ],
+      "prop_socket_hints": [
+        "back_bow",
+        "belt_knife",
+        "back_pack"
+      ],
+      "armory_tool_ids": [
+        "c2_wep_emeraldbough_heartwood_longbow",
+        "wpn_univ_worn_hunting_crossbow",
+        "wpn_univ_rustic_boar_spear"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_clk_forest_moss_cape",
+        "com_bag_canvas_rucksack",
+        "com_prp_battered_brass_compass"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "scout": {
+      "role_id": "scout",
+      "display_name": "Scout",
+      "canonical_profession_id": "hunting",
+      "stat_profile_id": "scout",
+      "work_garment_tags": [
+        "jerkin",
+        "hood",
+        "cloak",
+        "light_boots"
+      ],
+      "prop_socket_hints": [
+        "belt_knife",
+        "back_pack",
+        "offhand_compass"
+      ],
+      "armory_tool_ids": [
+        "wpn_univ_plain_iron_dirk",
+        "wpn_univ_crooked_yew_shortbow",
+        "c8_art_brass_coiled_hunt_horn"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_clk_forest_moss_cape",
+        "com_bag_oilcloth_courier_satchel",
+        "com_prp_battered_brass_compass"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "falconer": {
+      "role_id": "falconer",
+      "display_name": "Falconer",
+      "canonical_profession_id": "hunting",
+      "stat_profile_id": "falconer",
+      "work_garment_tags": [
+        "halfcape",
+        "leather_gauntlet",
+        "riding_tunic",
+        "hat"
+      ],
+      "prop_socket_hints": [
+        "offhand_perch",
+        "belt_pouch",
+        "back_pack"
+      ],
+      "armory_tool_ids": [
+        "c8_art_brass_coiled_hunt_horn",
+        "wpn_univ_plain_iron_dirk",
+        "wpn_univ_crooked_yew_shortbow"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_clk_weathered_hide_drape",
+        "com_prp_battered_brass_compass"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "dockworker": {
+      "role_id": "dockworker",
+      "display_name": "Dockworker",
+      "canonical_profession_id": "",
+      "stat_profile_id": "dockworker",
+      "work_garment_tags": [
+        "canvas_vest",
+        "hemp_shirt",
+        "rope_belt",
+        "work_boots"
+      ],
+      "prop_socket_hints": [
+        "belt_tool",
+        "back_pack"
+      ],
+      "armory_tool_ids": [
+        "wpn_univ_plain_woodcutter_hatchet",
+        "wpn_univ_bent_iron_crowbar",
+        "wpn_univ_stiff_bristle_push_broom"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_blt_hemp_rope_belt",
+        "com_bag_canvas_rucksack"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "civilian": {
+      "role_id": "civilian",
+      "display_name": "Townsfolk",
+      "canonical_profession_id": "",
+      "stat_profile_id": "civilian",
+      "work_garment_tags": [
+        "linen_tunic",
+        "vest",
+        "wool_shawl",
+        "soft_boots"
+      ],
+      "prop_socket_hints": [
+        "belt_pouch",
+        "back_pack"
+      ],
+      "armory_tool_ids": [
+        "wpn_univ_simple_walking_cane",
+        "wpn_univ_twig_straw_broom"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_hat_straw_sun_brim",
+        "com_clk_road_scarf_muffler"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "child",
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "youth": {
+      "role_id": "youth",
+      "display_name": "Village Youth",
+      "canonical_profession_id": "",
+      "stat_profile_id": "youth",
+      "work_garment_tags": [
+        "linen_tunic",
+        "smock",
+        "soft_cap",
+        "play_boots"
+      ],
+      "prop_socket_hints": [
+        "back_pack"
+      ],
+      "armory_tool_ids": [
+        "wpn_univ_rough_wood_stick"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_bag_child_linen_knapsack",
+        "com_clk_child_patchwork_capelet",
+        "com_hat_straw_sun_brim",
+        "com_clk_road_scarf_muffler"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "child"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    },
+    "chancellor": {
+      "role_id": "chancellor",
+      "display_name": "Chancellor",
+      "canonical_profession_id": "",
+      "stat_profile_id": "chancellor",
+      "work_garment_tags": [
+        "chancellor",
+        "regalia",
+        "mantle",
+        "doublet"
+      ],
+      "prop_socket_hints": [
+        "offhand_ledger",
+        "mainhand_weapon",
+        "belt_scrollcase"
+      ],
+      "armory_tool_ids": [
+        "c9_wpn_dawn_giltridge_longsword",
+        "wpn_univ_simple_walking_cane",
+        "off_morningstar_dawn_storm_lantern"
+      ],
+      "common_traveler_wearable_ids": [
+        "com_bag_tattered_messenger_bag",
+        "com_prp_battered_brass_compass"
+      ],
+      "pure_human_only": true,
+      "allowed_age_cohorts": [
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "progression_contract": "SeedRpgProgressionV2"
+    }
+  },
+  "stat_profiles": {
+    "blacksmith": {
+      "stat_profile_id": "blacksmith",
+      "role_id": "blacksmith",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "forge_artisan",
+      "rank_tier": "artisan",
+      "primary_attribute_tags": [
+        "brawn",
+        "craft"
+      ],
+      "attribute_bias_tags": [
+        "brawn",
+        "craft",
+        "ward"
+      ],
+      "combat_readiness": "militia",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "defensive",
+      "social_disposition": "cooperative"
+    },
+    "smith": {
+      "stat_profile_id": "smith",
+      "role_id": "smith",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "forge_artisan",
+      "rank_tier": "artisan",
+      "primary_attribute_tags": [
+        "brawn",
+        "craft"
+      ],
+      "attribute_bias_tags": [
+        "brawn",
+        "craft",
+        "ward"
+      ],
+      "combat_readiness": "militia",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "defensive",
+      "social_disposition": "cooperative"
+    },
+    "merchant": {
+      "stat_profile_id": "merchant",
+      "role_id": "merchant",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "trade_broker",
+      "rank_tier": "artisan",
+      "primary_attribute_tags": [
+        "social",
+        "lore"
+      ],
+      "attribute_bias_tags": [
+        "social",
+        "lore",
+        "agility"
+      ],
+      "combat_readiness": "non_combatant",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "cautious",
+      "social_disposition": "pragmatic"
+    },
+    "guard": {
+      "stat_profile_id": "guard",
+      "role_id": "guard",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "settlement_warden",
+      "rank_tier": "warden",
+      "primary_attribute_tags": [
+        "brawn",
+        "ward"
+      ],
+      "attribute_bias_tags": [
+        "brawn",
+        "ward",
+        "agility"
+      ],
+      "combat_readiness": "guard",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "patrol_ready",
+      "social_disposition": "dutiful"
+    },
+    "tavern_keeper": {
+      "stat_profile_id": "tavern_keeper",
+      "role_id": "tavern_keeper",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "hearth_host",
+      "rank_tier": "artisan",
+      "primary_attribute_tags": [
+        "social",
+        "craft"
+      ],
+      "attribute_bias_tags": [
+        "social",
+        "craft",
+        "brawn"
+      ],
+      "combat_readiness": "militia",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "defensive",
+      "social_disposition": "trusting"
+    },
+    "herbalist": {
+      "stat_profile_id": "herbalist",
+      "role_id": "herbalist",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "flora_tender",
+      "rank_tier": "artisan",
+      "primary_attribute_tags": [
+        "lore",
+        "craft"
+      ],
+      "attribute_bias_tags": [
+        "lore",
+        "craft",
+        "agility"
+      ],
+      "combat_readiness": "non_combatant",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "cautious",
+      "social_disposition": "cooperative"
+    },
+    "alchemist": {
+      "stat_profile_id": "alchemist",
+      "role_id": "alchemist",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "reagent_specialist",
+      "rank_tier": "artisan",
+      "primary_attribute_tags": [
+        "lore",
+        "craft"
+      ],
+      "attribute_bias_tags": [
+        "lore",
+        "craft",
+        "ward"
+      ],
+      "combat_readiness": "specialist",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "cautious",
+      "social_disposition": "scholarly"
+    },
+    "scholar": {
+      "stat_profile_id": "scholar",
+      "role_id": "scholar",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "archive_savant",
+      "rank_tier": "artisan",
+      "primary_attribute_tags": [
+        "lore",
+        "social"
+      ],
+      "attribute_bias_tags": [
+        "lore",
+        "social",
+        "ward"
+      ],
+      "combat_readiness": "non_combatant",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "evasive",
+      "social_disposition": "scholarly"
+    },
+    "fisher": {
+      "stat_profile_id": "fisher",
+      "role_id": "fisher",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "tide_gatherer",
+      "rank_tier": "civilian",
+      "primary_attribute_tags": [
+        "agility",
+        "craft"
+      ],
+      "attribute_bias_tags": [
+        "agility",
+        "craft",
+        "brawn"
+      ],
+      "combat_readiness": "non_combatant",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "cautious",
+      "social_disposition": "pragmatic"
+    },
+    "harbor": {
+      "stat_profile_id": "harbor",
+      "role_id": "harbor",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "deck_laborer",
+      "rank_tier": "civilian",
+      "primary_attribute_tags": [
+        "brawn",
+        "agility"
+      ],
+      "attribute_bias_tags": [
+        "brawn",
+        "agility",
+        "craft"
+      ],
+      "combat_readiness": "militia",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "defensive",
+      "social_disposition": "pragmatic"
+    },
+    "miner": {
+      "stat_profile_id": "miner",
+      "role_id": "miner",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "stone_delver",
+      "rank_tier": "artisan",
+      "primary_attribute_tags": [
+        "brawn",
+        "craft"
+      ],
+      "attribute_bias_tags": [
+        "brawn",
+        "craft",
+        "ward"
+      ],
+      "combat_readiness": "militia",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "defensive",
+      "social_disposition": "guarded"
+    },
+    "carpenter": {
+      "stat_profile_id": "carpenter",
+      "role_id": "carpenter",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "timber_wright",
+      "rank_tier": "artisan",
+      "primary_attribute_tags": [
+        "craft",
+        "brawn"
+      ],
+      "attribute_bias_tags": [
+        "craft",
+        "brawn",
+        "agility"
+      ],
+      "combat_readiness": "militia",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "defensive",
+      "social_disposition": "cooperative"
+    },
+    "farmer": {
+      "stat_profile_id": "farmer",
+      "role_id": "farmer",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "field_steward",
+      "rank_tier": "civilian",
+      "primary_attribute_tags": [
+        "brawn",
+        "craft"
+      ],
+      "attribute_bias_tags": [
+        "brawn",
+        "craft",
+        "social"
+      ],
+      "combat_readiness": "non_combatant",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "cautious",
+      "social_disposition": "trusting"
+    },
+    "baker": {
+      "stat_profile_id": "baker",
+      "role_id": "baker",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "hearth_artisan",
+      "rank_tier": "artisan",
+      "primary_attribute_tags": [
+        "craft",
+        "social"
+      ],
+      "attribute_bias_tags": [
+        "craft",
+        "social",
+        "brawn"
+      ],
+      "combat_readiness": "non_combatant",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "evasive",
+      "social_disposition": "trusting"
+    },
+    "healer": {
+      "stat_profile_id": "healer",
+      "role_id": "healer",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "ward_medic",
+      "rank_tier": "artisan",
+      "primary_attribute_tags": [
+        "lore",
+        "ward"
+      ],
+      "attribute_bias_tags": [
+        "lore",
+        "ward",
+        "social"
+      ],
+      "combat_readiness": "specialist",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "cautious",
+      "social_disposition": "cooperative"
+    },
+    "courier": {
+      "stat_profile_id": "courier",
+      "role_id": "courier",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "road_runner",
+      "rank_tier": "civilian",
+      "primary_attribute_tags": [
+        "agility",
+        "social"
+      ],
+      "attribute_bias_tags": [
+        "agility",
+        "social",
+        "ward"
+      ],
+      "combat_readiness": "non_combatant",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "evasive",
+      "social_disposition": "pragmatic"
+    },
+    "scribe": {
+      "stat_profile_id": "scribe",
+      "role_id": "scribe",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "ledger_keeper",
+      "rank_tier": "artisan",
+      "primary_attribute_tags": [
+        "lore",
+        "craft"
+      ],
+      "attribute_bias_tags": [
+        "lore",
+        "craft",
+        "social"
+      ],
+      "combat_readiness": "non_combatant",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "evasive",
+      "social_disposition": "scholarly"
+    },
+    "hunter": {
+      "stat_profile_id": "hunter",
+      "role_id": "hunter",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "wild_tracker",
+      "rank_tier": "warden",
+      "primary_attribute_tags": [
+        "agility",
+        "craft"
+      ],
+      "attribute_bias_tags": [
+        "agility",
+        "craft",
+        "brawn"
+      ],
+      "combat_readiness": "specialist",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "patrol_ready",
+      "social_disposition": "guarded"
+    },
+    "ranger": {
+      "stat_profile_id": "ranger",
+      "role_id": "ranger",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "frontier_warden",
+      "rank_tier": "veteran",
+      "primary_attribute_tags": [
+        "agility",
+        "ward"
+      ],
+      "attribute_bias_tags": [
+        "agility",
+        "ward",
+        "lore"
+      ],
+      "combat_readiness": "specialist",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "frontline",
+      "social_disposition": "dutiful"
+    },
+    "scout": {
+      "stat_profile_id": "scout",
+      "role_id": "scout",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "path_recon",
+      "rank_tier": "warden",
+      "primary_attribute_tags": [
+        "agility",
+        "lore"
+      ],
+      "attribute_bias_tags": [
+        "agility",
+        "lore",
+        "ward"
+      ],
+      "combat_readiness": "specialist",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "patrol_ready",
+      "social_disposition": "guarded"
+    },
+    "falconer": {
+      "stat_profile_id": "falconer",
+      "role_id": "falconer",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "sky_handler",
+      "rank_tier": "warden",
+      "primary_attribute_tags": [
+        "agility",
+        "social"
+      ],
+      "attribute_bias_tags": [
+        "agility",
+        "social",
+        "craft"
+      ],
+      "combat_readiness": "specialist",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "patrol_ready",
+      "social_disposition": "cooperative"
+    },
+    "dockworker": {
+      "stat_profile_id": "dockworker",
+      "role_id": "dockworker",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "cargo_hauler",
+      "rank_tier": "civilian",
+      "primary_attribute_tags": [
+        "brawn",
+        "craft"
+      ],
+      "attribute_bias_tags": [
+        "brawn",
+        "craft",
+        "social"
+      ],
+      "combat_readiness": "militia",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "defensive",
+      "social_disposition": "pragmatic"
+    },
+    "civilian": {
+      "stat_profile_id": "civilian",
+      "role_id": "civilian",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "hearth_citizen",
+      "rank_tier": "civilian",
+      "primary_attribute_tags": [
+        "social",
+        "craft"
+      ],
+      "attribute_bias_tags": [
+        "social",
+        "craft",
+        "agility"
+      ],
+      "combat_readiness": "non_combatant",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "evasive",
+      "social_disposition": "trusting"
+    },
+    "youth": {
+      "stat_profile_id": "youth",
+      "role_id": "youth",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "town_youth",
+      "rank_tier": "civilian",
+      "primary_attribute_tags": [
+        "agility",
+        "social"
+      ],
+      "attribute_bias_tags": [
+        "agility",
+        "social",
+        "lore"
+      ],
+      "combat_readiness": "non_combatant",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "evasive",
+      "social_disposition": "trusting"
+    },
+    "chancellor": {
+      "stat_profile_id": "chancellor",
+      "role_id": "chancellor",
+      "progression_contract": "SeedRpgProgressionV2",
+      "archetype_key": "high_steward",
+      "rank_tier": "veteran",
+      "primary_attribute_tags": [
+        "social",
+        "lore"
+      ],
+      "attribute_bias_tags": [
+        "social",
+        "lore",
+        "ward"
+      ],
+      "combat_readiness": "guard",
+      "scaling_hook": "SeedRpgProgressionV2.resolve_actor_scaling_hook",
+      "ecology_alert_tier": "defensive",
+      "social_disposition": "dutiful"
+    }
+  },
+  "hostile_mob_profiles": {
+    "goblin_warren_camp": {
+      "faction_id": "goblin_warren_camp",
+      "ecology_faction_id": "goblins",
+      "display_name": "Goblin Warren Camp",
+      "rig_domain": "creature_bespoke",
+      "allow_v7_human_rig": false,
+      "allowed_races": [],
+      "preferred_biomes": [
+        "temperate_woodland",
+        "sunstone_steppe",
+        "volcanic_forge"
+      ],
+      "camp_behavior_profile": "ambush_pack",
+      "alarm_horn_enabled": true,
+      "night_activity_bias": "diurnal",
+      "progression_contract": "SeedRpgProgressionV2",
+      "creature_asset_ids": [
+        "cfam_goblin_camp_scavenger",
+        "cfam_goblin_elite_hierarchy"
+      ],
+      "prop_overlay_ids": [
+        "c11_trp_campfire_trivet_march_pot",
+        "mc_wild_explorer_canvas_tent",
+        "mc_lit_camp_stake_oil_lantern",
+        "c6_enc_stolen_tax_chest"
+      ],
+      "weapon_ids": [
+        "mra_goblin_t1_jagged_shiv",
+        "mra_goblin_t2_rust_choppa",
+        "mra_goblin_t3_skull_shaman_staff"
+      ],
+      "squad_roles": [
+        {
+          "role": "lookout",
+          "species_token": "goblin_lookout",
+          "lair_role": "sentry",
+          "creature_asset_id": "cfam_goblin_camp_scavenger",
+          "weapon_ids": [
+            "mra_goblin_t1_jagged_shiv"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "chief",
+          "species_token": "goblin_scrap_chief",
+          "lair_role": "hearth",
+          "creature_asset_id": "cfam_goblin_elite_hierarchy",
+          "weapon_ids": [
+            "mra_goblin_t2_rust_choppa"
+          ],
+          "is_commander": true
+        },
+        {
+          "role": "scavenger",
+          "species_token": "goblin_scavenger",
+          "lair_role": "patrol",
+          "creature_asset_id": "cfam_goblin_camp_scavenger",
+          "weapon_ids": [
+            "mra_goblin_t2_rust_choppa"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "fire_bomber",
+          "species_token": "goblin_bomber",
+          "lair_role": "patrol",
+          "creature_asset_id": "cfam_goblin_elite_hierarchy",
+          "weapon_ids": [
+            "mra_goblin_t3_skull_shaman_staff"
+          ],
+          "is_commander": false
+        }
+      ]
+    },
+    "orc_warband_fort": {
+      "faction_id": "orc_warband_fort",
+      "ecology_faction_id": "orcs",
+      "display_name": "Orc Warband Fort",
+      "rig_domain": "creature_bespoke",
+      "allow_v7_human_rig": false,
+      "allowed_races": [],
+      "preferred_biomes": [
+        "sunstone_steppe",
+        "alpine_highland",
+        "volcanic_forge"
+      ],
+      "camp_behavior_profile": "patrol_warband",
+      "alarm_horn_enabled": true,
+      "night_activity_bias": "diurnal",
+      "progression_contract": "SeedRpgProgressionV2",
+      "creature_asset_ids": [
+        "cfam_orc_camp_raider",
+        "cfam_orc_warband_hierarchy"
+      ],
+      "prop_overlay_ids": [
+        "mc_wild_bandit_hide_leanto",
+        "mc_wild_wooden_watchtower_post",
+        "mc_wild_campfire_log_ring_kit",
+        "c11_trp_portable_whetstone_forge"
+      ],
+      "weapon_ids": [
+        "mra_orc_t1_notched_cleaver",
+        "mra_orc_t2_ironjaw_battleaxe",
+        "mra_orc_t3_redfang_warchief_greataxe",
+        "mra_goblin_t3_skull_shaman_staff"
+      ],
+      "squad_roles": [
+        {
+          "role": "drummer",
+          "species_token": "orc_drummer",
+          "lair_role": "sentry",
+          "creature_asset_id": "cfam_orc_warband_hierarchy",
+          "weapon_ids": [
+            "mra_orc_t1_notched_cleaver"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "chief",
+          "species_token": "orc_warchief",
+          "lair_role": "hearth",
+          "creature_asset_id": "cfam_orc_warband_hierarchy",
+          "weapon_ids": [
+            "mra_orc_t3_redfang_warchief_greataxe"
+          ],
+          "is_commander": true
+        },
+        {
+          "role": "grunt",
+          "species_token": "orc_raider",
+          "lair_role": "patrol",
+          "creature_asset_id": "cfam_orc_camp_raider",
+          "weapon_ids": [
+            "mra_orc_t2_ironjaw_battleaxe"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "shaman",
+          "species_token": "orc_shaman",
+          "lair_role": "hearth",
+          "creature_asset_id": "cfam_orc_warband_hierarchy",
+          "weapon_ids": [
+            "mra_goblin_t3_skull_shaman_staff"
+          ],
+          "is_commander": false
+        }
+      ]
+    },
+    "bandit_hideout": {
+      "faction_id": "bandit_hideout",
+      "ecology_faction_id": "bandits_cultists",
+      "display_name": "Bandit Hideout",
+      "rig_domain": "v7_human",
+      "allow_v7_human_rig": true,
+      "allowed_races": [
+        "human"
+      ],
+      "preferred_biomes": [
+        "temperate_woodland",
+        "sunstone_steppe",
+        "alpine_highland",
+        "maritime_coast"
+      ],
+      "camp_behavior_profile": "ambush_raiders",
+      "alarm_horn_enabled": true,
+      "night_activity_bias": "crepuscular",
+      "progression_contract": "SeedRpgProgressionV2",
+      "creature_asset_ids": [
+        "cfam_bandit_base",
+        "cfam_bandit_elite"
+      ],
+      "prop_overlay_ids": [
+        "c10_run_castle_turret_ruin",
+        "mc_wild_campfire_log_ring_kit",
+        "mc_wild_bandit_hide_leanto",
+        "mc_lit_camp_stake_oil_lantern"
+      ],
+      "weapon_ids": [
+        "mra_pirate_t1_boarding_cutlass",
+        "mra_pirate_t2_barnacle_buckler",
+        "rga_blacksail_boarding_greataxe",
+        "c9_wpn_dawn_giltridge_longsword",
+        "mra_cult_t3_cracked_crown_censer_staff"
+      ],
+      "squad_roles": [
+        {
+          "role": "lookout",
+          "species_token": "bandit_lookout",
+          "lair_role": "sentry",
+          "creature_asset_id": "cfam_bandit_base",
+          "weapon_ids": [
+            "mra_pirate_t1_boarding_cutlass"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "chief",
+          "species_token": "bandit_captain",
+          "lair_role": "hearth",
+          "creature_asset_id": "cfam_bandit_elite",
+          "weapon_ids": [
+            "c9_wpn_dawn_giltridge_longsword"
+          ],
+          "is_commander": true
+        },
+        {
+          "role": "ambusher",
+          "species_token": "bandit_ambusher",
+          "lair_role": "patrol",
+          "creature_asset_id": "cfam_bandit_base",
+          "weapon_ids": [
+            "mra_pirate_t1_boarding_cutlass",
+            "mra_pirate_t2_barnacle_buckler"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "shaman",
+          "species_token": "cultist_pyromancer",
+          "lair_role": "hearth",
+          "creature_asset_id": "cfam_bandit_elite",
+          "weapon_ids": [
+            "mra_cult_t3_cracked_crown_censer_staff"
+          ],
+          "is_commander": false
+        }
+      ]
+    },
+    "kobold_mine_burrow": {
+      "faction_id": "kobold_mine_burrow",
+      "ecology_faction_id": "kobolds",
+      "display_name": "Kobold Mine Burrow",
+      "rig_domain": "creature_bespoke",
+      "allow_v7_human_rig": false,
+      "allowed_races": [],
+      "preferred_biomes": [
+        "volcanic_forge",
+        "subterranean_delve",
+        "sunstone_steppe"
+      ],
+      "camp_behavior_profile": "trap_burrow_swarm",
+      "alarm_horn_enabled": true,
+      "night_activity_bias": "nocturnal",
+      "progression_contract": "SeedRpgProgressionV2",
+      "creature_asset_ids": [
+        "cfam_kobold_tunnel_scout",
+        "cfam_kobold_warren_hierarchy"
+      ],
+      "prop_overlay_ids": [
+        "c6_enc_collapsed_mine",
+        "c11_veh_dwarven_armored_orecart",
+        "c11_trp_campfire_trivet_march_pot",
+        "c8_lnd_half_buried_bronze_bell"
+      ],
+      "weapon_ids": [
+        "mra_kobold_t1_mining_pick_spear",
+        "mra_kobold_t2_candle_fuse_crossbow",
+        "mra_kobold_t3_geode_sapper_maul",
+        "mra_cult_t3_cracked_crown_censer_staff"
+      ],
+      "squad_roles": [
+        {
+          "role": "lookout",
+          "species_token": "kobold_scout",
+          "lair_role": "sentry",
+          "creature_asset_id": "cfam_kobold_tunnel_scout",
+          "weapon_ids": [
+            "mra_kobold_t1_mining_pick_spear"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "chief",
+          "species_token": "kobold_overseer",
+          "lair_role": "hearth",
+          "creature_asset_id": "cfam_kobold_warren_hierarchy",
+          "weapon_ids": [
+            "mra_kobold_t3_geode_sapper_maul"
+          ],
+          "is_commander": true
+        },
+        {
+          "role": "sapper",
+          "species_token": "kobold_sapper",
+          "lair_role": "patrol",
+          "creature_asset_id": "cfam_kobold_warren_hierarchy",
+          "weapon_ids": [
+            "mra_kobold_t2_candle_fuse_crossbow"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "shaman",
+          "species_token": "kobold_shaman",
+          "lair_role": "hearth",
+          "creature_asset_id": "cfam_kobold_warren_hierarchy",
+          "weapon_ids": [
+            "mra_cult_t3_cracked_crown_censer_staff"
+          ],
+          "is_commander": false
+        }
+      ]
+    },
+    "lizardfolk_marsh_camp": {
+      "faction_id": "lizardfolk_marsh_camp",
+      "ecology_faction_id": "lizardfolk",
+      "display_name": "Lizardfolk Marsh Camp",
+      "rig_domain": "creature_bespoke",
+      "allow_v7_human_rig": false,
+      "allowed_races": [],
+      "preferred_biomes": [
+        "mistfen_marsh",
+        "maritime_coast"
+      ],
+      "camp_behavior_profile": "wetland_ambush",
+      "alarm_horn_enabled": true,
+      "night_activity_bias": "diurnal",
+      "progression_contract": "SeedRpgProgressionV2",
+      "creature_asset_ids": [
+        "cfam_lizardfolk_marsh_stalker",
+        "cfam_lizardfolk_marsh_hierarchy"
+      ],
+      "prop_overlay_ids": [
+        "c8_lnd_vine_hermit_grotto",
+        "c11_trp_campfire_trivet_march_pot",
+        "c6_enc_fog_guide_lantern",
+        "c9_clu_triple_locked_iron_chest"
+      ],
+      "weapon_ids": [
+        "mra_lizardfolk_t1_reed_bone_harpoon",
+        "mra_lizardfolk_t2_obsidian_macuahuitl",
+        "c11_mhg_crestlizard_venom_katana",
+        "rga_mistfen_willow_druid_staff"
+      ],
+      "squad_roles": [
+        {
+          "role": "ambusher",
+          "species_token": "lizardfolk_stalker",
+          "lair_role": "sentry",
+          "creature_asset_id": "cfam_lizardfolk_marsh_stalker",
+          "weapon_ids": [
+            "mra_lizardfolk_t1_reed_bone_harpoon"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "chief",
+          "species_token": "lizardfolk_chief",
+          "lair_role": "hearth",
+          "creature_asset_id": "cfam_lizardfolk_marsh_hierarchy",
+          "weapon_ids": [
+            "c11_mhg_crestlizard_venom_katana"
+          ],
+          "is_commander": true
+        },
+        {
+          "role": "scout",
+          "species_token": "lizardfolk_skirmisher",
+          "lair_role": "patrol",
+          "creature_asset_id": "cfam_lizardfolk_marsh_stalker",
+          "weapon_ids": [
+            "mra_lizardfolk_t2_obsidian_macuahuitl"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "shaman",
+          "species_token": "lizardfolk_shaman",
+          "lair_role": "hearth",
+          "creature_asset_id": "cfam_lizardfolk_marsh_hierarchy",
+          "weapon_ids": [
+            "rga_mistfen_willow_druid_staff"
+          ],
+          "is_commander": false
+        }
+      ]
+    },
+    "spider_webbed_hollow": {
+      "faction_id": "spider_webbed_hollow",
+      "ecology_faction_id": "giant_spiders_insects",
+      "display_name": "Spider Webbed Hollow",
+      "rig_domain": "creature_bespoke",
+      "allow_v7_human_rig": false,
+      "allowed_races": [],
+      "preferred_biomes": [
+        "temperate_woodland",
+        "mistfen_marsh",
+        "subterranean_delve"
+      ],
+      "camp_behavior_profile": "swarm_brood",
+      "alarm_horn_enabled": false,
+      "night_activity_bias": "nocturnal",
+      "progression_contract": "SeedRpgProgressionV2",
+      "creature_asset_ids": [
+        "cfam_spider_cave_weaver",
+        "c11_mhb_mon_biolume_venomsilk_spider",
+        "c11_mhb_mon_mistwood_mimic_mantis",
+        "c11_mhb_mon_crystalback_burrow_beetle"
+      ],
+      "prop_overlay_ids": [
+        "c11_mhb_trk_venomsilk_cocoon_hollow",
+        "c5_flr_hollow_fallen_log_bracket_fungi",
+        "drop_silk_spool_cocoon",
+        "c6_enc_stolen_tax_chest"
+      ],
+      "weapon_ids": [],
+      "squad_roles": [
+        {
+          "role": "ambusher",
+          "species_token": "venomsilk_spider",
+          "lair_role": "sentry",
+          "creature_asset_id": "cfam_spider_cave_weaver",
+          "weapon_ids": [],
+          "is_commander": false
+        },
+        {
+          "role": "den_mother",
+          "species_token": "brood_widow",
+          "lair_role": "hearth",
+          "creature_asset_id": "cfam_spider_cave_weaver",
+          "weapon_ids": [],
+          "is_commander": true
+        },
+        {
+          "role": "scout",
+          "species_token": "giant_mantis_stalker",
+          "lair_role": "patrol",
+          "creature_asset_id": "c11_mhb_mon_mistwood_mimic_mantis",
+          "weapon_ids": [],
+          "is_commander": false
+        },
+        {
+          "role": "grunt",
+          "species_token": "giant_beetle_brute",
+          "lair_role": "patrol",
+          "creature_asset_id": "c11_mhb_mon_crystalback_burrow_beetle",
+          "weapon_ids": [],
+          "is_commander": false
+        }
+      ]
+    },
+    "undead_crypt_barrow": {
+      "faction_id": "undead_crypt_barrow",
+      "ecology_faction_id": "undead",
+      "display_name": "Undead Crypt Barrow",
+      "rig_domain": "creature_bespoke",
+      "allow_v7_human_rig": false,
+      "allowed_races": [],
+      "preferred_biomes": [
+        "alpine_highland",
+        "temperate_woodland",
+        "subterranean_delve"
+      ],
+      "camp_behavior_profile": "sentinel_crypt",
+      "alarm_horn_enabled": true,
+      "night_activity_bias": "nocturnal",
+      "progression_contract": "SeedRpgProgressionV2",
+      "creature_asset_ids": [
+        "cfam_skeleton_crypt_warden",
+        "cfam_zombie_crypt_shambler",
+        "cfam_ghoul_base",
+        "cfam_ghost_base"
+      ],
+      "prop_overlay_ids": [
+        "c8_lnd_broken_pillar_altar_knoll",
+        "c9_clu_bell_hung_withered_altar",
+        "c10_run_stone_hand_brazier",
+        "c9_clu_triple_locked_iron_chest"
+      ],
+      "weapon_ids": [
+        "mra_skeleton_t1_corroded_gladius",
+        "mra_skeleton_t2_bellbronze_halberd",
+        "mra_skeleton_t3_crypt_warden_greatsword"
+      ],
+      "squad_roles": [
+        {
+          "role": "sentry",
+          "species_token": "skeleton_sentry",
+          "lair_role": "sentry",
+          "creature_asset_id": "cfam_skeleton_crypt_warden",
+          "weapon_ids": [
+            "mra_skeleton_t1_corroded_gladius"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "chief",
+          "species_token": "skeleton_crypt_lord",
+          "lair_role": "hearth",
+          "creature_asset_id": "cfam_skeleton_crypt_warden",
+          "weapon_ids": [
+            "mra_skeleton_t3_crypt_warden_greatsword"
+          ],
+          "is_commander": true
+        },
+        {
+          "role": "grunt",
+          "species_token": "zombie_shambler",
+          "lair_role": "patrol",
+          "creature_asset_id": "cfam_zombie_crypt_shambler",
+          "weapon_ids": [
+            "mra_skeleton_t1_corroded_gladius"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "scout",
+          "species_token": "crypt_ghoul",
+          "lair_role": "patrol",
+          "creature_asset_id": "cfam_ghoul_base",
+          "weapon_ids": [
+            "mra_skeleton_t2_bellbronze_halberd"
+          ],
+          "is_commander": false
+        }
+      ]
+    },
+    "wild_beast_den": {
+      "faction_id": "wild_beast_den",
+      "ecology_faction_id": "gnolls",
+      "display_name": "Wild Beast Den",
+      "rig_domain": "creature_bespoke",
+      "allow_v7_human_rig": false,
+      "allowed_races": [],
+      "preferred_biomes": [
+        "alpine_highland",
+        "temperate_woodland",
+        "mistfen_marsh"
+      ],
+      "camp_behavior_profile": "nocturnal_stalker",
+      "alarm_horn_enabled": false,
+      "night_activity_bias": "crepuscular",
+      "progression_contract": "SeedRpgProgressionV2",
+      "creature_asset_ids": [
+        "cfam_werewolf_base",
+        "cfam_werewolf_elite",
+        "cfam_wolf_grey_pack",
+        "cfam_bear_mossback_wild"
+      ],
+      "prop_overlay_ids": [
+        "c8_lnd_boulder_windbreak_hollow",
+        "c6_enc_clear_beast_den",
+        "c8_lnd_snowridge_wayfinder_cairn",
+        "c10_dsv_bleached_bone_sand_mound"
+      ],
+      "weapon_ids": [
+        "mra_boarfolk_t1_tusk_club",
+        "mra_orc_t1_notched_cleaver",
+        "mra_boarfolk_t3_ironbound_boar_spear"
+      ],
+      "squad_roles": [
+        {
+          "role": "lookout",
+          "species_token": "gnoll_lookout",
+          "lair_role": "sentry",
+          "creature_asset_id": "cfam_werewolf_base",
+          "weapon_ids": [
+            "mra_boarfolk_t1_tusk_club"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "alpha",
+          "species_token": "gnoll_pack_alpha",
+          "lair_role": "hearth",
+          "creature_asset_id": "cfam_werewolf_elite",
+          "weapon_ids": [
+            "mra_boarfolk_t3_ironbound_boar_spear"
+          ],
+          "is_commander": true
+        },
+        {
+          "role": "scout",
+          "species_token": "gnoll_hunter",
+          "lair_role": "patrol",
+          "creature_asset_id": "cfam_werewolf_base",
+          "weapon_ids": [
+            "mra_orc_t1_notched_cleaver"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "ambusher",
+          "species_token": "gnoll_hunter",
+          "lair_role": "patrol",
+          "creature_asset_id": "cfam_werewolf_base",
+          "weapon_ids": [
+            "mra_orc_t1_notched_cleaver"
+          ],
+          "is_commander": false
+        }
+      ]
+    },
+    "ancient_ruin_outpost": {
+      "faction_id": "ancient_ruin_outpost",
+      "ecology_faction_id": "trolls_ogres",
+      "display_name": "Ancient Ruin Outpost",
+      "rig_domain": "creature_bespoke",
+      "allow_v7_human_rig": false,
+      "allowed_races": [],
+      "preferred_biomes": [
+        "sunstone_steppe",
+        "temperate_woodland",
+        "subterranean_delve"
+      ],
+      "camp_behavior_profile": "patrol_warband",
+      "alarm_horn_enabled": true,
+      "night_activity_bias": "diurnal",
+      "progression_contract": "SeedRpgProgressionV2",
+      "creature_asset_ids": [
+        "cfam_troll_base",
+        "cfam_troll_elite",
+        "cfam_ogre_crag_brute",
+        "c4_ca_mon_steam_slag_furnace_golem",
+        "c9_dws_mon_verdigris_ironeater_golem"
+      ],
+      "prop_overlay_ids": [
+        "c10_run_mossy_sacred_altar",
+        "c10_run_half_collapsed_cloister",
+        "c10_run_winged_lion_guardian",
+        "c9_clu_triple_locked_iron_chest"
+      ],
+      "weapon_ids": [
+        "c11_mhg_mossbear_paw_greatmaul",
+        "mra_ogre_t2_ironbanded_tree_maul",
+        "mra_troll_t3_mammoth_rib_greatclub"
+      ],
+      "squad_roles": [
+        {
+          "role": "sentry",
+          "species_token": "crag_troll",
+          "lair_role": "sentry",
+          "creature_asset_id": "cfam_troll_base",
+          "weapon_ids": [
+            "c11_mhg_mossbear_paw_greatmaul"
+          ],
+          "is_commander": false
+        },
+        {
+          "role": "chief",
+          "species_token": "slag_troll_chief",
+          "lair_role": "hearth",
+          "creature_asset_id": "cfam_troll_elite",
+          "weapon_ids": [
+            "mra_troll_t3_mammoth_rib_greatclub"
+          ],
+          "is_commander": true
+        },
+        {
+          "role": "grunt",
+          "species_token": "ogre_brute",
+          "lair_role": "patrol",
+          "creature_asset_id": "cfam_ogre_crag_brute",
+          "weapon_ids": [
+            "mra_ogre_t2_ironbanded_tree_maul"
+          ],
+          "is_commander": false
+        }
+      ]
+    }
+  }
 }

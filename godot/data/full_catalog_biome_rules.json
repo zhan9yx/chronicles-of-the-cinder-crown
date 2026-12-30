@@ -5480,7 +5480,6 @@
           "c10_bir_fiddlehead_plume_fern",
           "c10_bir_leaf_litter_seedpod_mat",
           "c1_flora_moonlight_orchid_clump",
-          "c9_har_violet_vanilla_orchid",
           "mc_node_luminous_herb_cluster",
           "eco_can_woodland_fern_moss_mound"
         ],
@@ -6671,7 +6670,6 @@
           "c1_flora_golden_wheat_ridge_row",
           "c1_flora_highland_barley_sheaf_patch",
           "c5_flr_farmland_sunflower_pumpkin_ridge",
-          "c6_home_lush_tea_ridge",
           "c6_home_pumpkin_veggie_bed"
         ],
         "layer4_deadwood_lithic": [

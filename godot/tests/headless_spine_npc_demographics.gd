@@ -79,6 +79,7 @@ func _run() -> void:
 	var node_start := _nodes()
 
 	var rules := _verify_ssot_rules()
+	_verify_wave_c6_profiles(rules)
 	_verify_v7_pure_human_presets(rules)
 	_verify_settlement_registries(rules)
 	_verify_presenter_fallback_and_scaling(rules)
@@ -109,10 +110,78 @@ func _verify_ssot_rules() -> Dictionary:
 	for arch: String in ARCHETYPES:
 		_check(archetypes.has(arch), "settlement archetype defined: %s" % arch)
 
-	_check(godot_rules.has("profession_overlays") and godot_rules["profession_overlays"] is Dictionary and (godot_rules["profession_overlays"] as Dictionary).is_empty(), "future hook profession_overlays present and empty for Wave C6")
-	_check(godot_rules.has("stat_profiles") and godot_rules["stat_profiles"] is Dictionary and (godot_rules["stat_profiles"] as Dictionary).is_empty(), "future hook stat_profiles present and empty for Wave C6")
-	_check(godot_rules.has("hostile_mob_profiles") and godot_rules["hostile_mob_profiles"] is Dictionary and (godot_rules["hostile_mob_profiles"] as Dictionary).is_empty(), "future hook hostile_mob_profiles present and empty for Wave C6")
+	var prof_ov: Dictionary = godot_rules.get("profession_overlays", {}) as Dictionary
+	var stat_p: Dictionary = godot_rules.get("stat_profiles", {}) as Dictionary
+	var host_p: Dictionary = godot_rules.get("hostile_mob_profiles", {}) as Dictionary
+	_check(godot_rules.has("profession_overlays") and godot_rules["profession_overlays"] is Dictionary and prof_ov.size() >= 16, "Wave C6 profession_overlays populated (>= 16 roles)", str(prof_ov.size()))
+	_check(godot_rules.has("stat_profiles") and godot_rules["stat_profiles"] is Dictionary and stat_p.size() >= prof_ov.size(), "Wave C6 stat_profiles populated matching overlays", str(stat_p.size()))
+	_check(godot_rules.has("hostile_mob_profiles") and godot_rules["hostile_mob_profiles"] is Dictionary and host_p.size() == 9, "Wave C6 hostile_mob_profiles populated (9/9 lair factions)", str(host_p.size()))
 	return godot_rules
+
+
+func _verify_wave_c6_profiles(rules: Dictionary) -> void:
+	var prof_ov: Dictionary = rules.get("profession_overlays", {}) as Dictionary
+	var stat_p: Dictionary = rules.get("stat_profiles", {}) as Dictionary
+	var host_p: Dictionary = rules.get("hostile_mob_profiles", {}) as Dictionary
+	var lair_doc := _load_json("res://../data/worldgen/monster_lair_templates.v1.json")
+	if lair_doc.is_empty():
+		lair_doc = _load_json("res://data/worldgen/monster_lair_templates.v1.json")
+	var banned_balance_keys: Array[String] = [
+		"xp", "xp_table", "level_curve", "skill_tree", "class_tree",
+		"base_hp", "hp", "atk", "def", "damage", "formula", "mana", "stamina",
+	]
+	var bad_stat_entries := 0
+	for sk_v: Variant in stat_p.keys():
+		var sd: Dictionary = stat_p[sk_v] as Dictionary
+		if str(sd.get("progression_contract", "")) != "SeedRpgProgressionV2":
+			bad_stat_entries += 1
+		if str(sd.get("scaling_hook", "")).is_empty():
+			bad_stat_entries += 1
+		for bk: String in banned_balance_keys:
+			if sd.has(bk):
+				bad_stat_entries += 1
+		for field_k: Variant in sd.keys():
+			var fv: Variant = sd[field_k]
+			if fv is int or fv is float:
+				bad_stat_entries += 1
+	_check(bad_stat_entries == 0, "stat_profiles use SeedRpgProgressionV2 contract with zero hardcoded XP/balance numbers", str(bad_stat_entries))
+
+	var lair_factions: Array = lair_doc.get("factions", []) as Array
+	var missing_lair_factions := 0
+	for lf_v: Variant in lair_factions:
+		if lf_v is Dictionary:
+			var lfid: String = str((lf_v as Dictionary).get("faction_id", ""))
+			if not host_p.has(lfid):
+				missing_lair_factions += 1
+	_check(lair_factions.size() == 9 and missing_lair_factions == 0, "hostile_mob_profiles covers 9/9 monster_lair_templates factions", "factions=%d missing=%d" % [lair_factions.size(), missing_lair_factions])
+
+	var bad_non_v7 := 0
+	for hk_v: Variant in host_p.keys():
+		var hk: String = str(hk_v)
+		var hd: Dictionary = host_p[hk_v] as Dictionary
+		if hk == "bandit_hideout":
+			if str(hd.get("rig_domain", "")) != "v7_human" or not bool(hd.get("allow_v7_human_rig", false)):
+				bad_non_v7 += 1
+		else:
+			if str(hd.get("rig_domain", "")) != "creature_bespoke" or bool(hd.get("allow_v7_human_rig", true)):
+				bad_non_v7 += 1
+	_check(bad_non_v7 == 0, "zero non-human hostile factions permit V7 human rig", str(bad_non_v7))
+
+	var reg := Registry.new()
+	var smith_hum: Dictionary = reg.get_profession_overlay("blacksmith", "human", "adult")
+	var smith_elf: Dictionary = reg.get_profession_overlay("blacksmith", "c2_rc_race_wood_elf", "adult")
+	var guard_child: Dictionary = reg.get_profession_overlay("guard", "human", "child")
+	var smith_stat: Dictionary = reg.get_stat_profile("blacksmith")
+	_check(not smith_hum.is_empty() and not (smith_hum.get("common_traveler_wearable_ids", []) as Array).is_empty(), "registry returns pure-human blacksmith overlay with COMMON-14 wearables")
+	_check(not smith_elf.is_empty() and (smith_elf.get("common_traveler_wearable_ids", []) as Array).is_empty() and bool(smith_elf.get("wearables_stripped_for_non_human", false)), "registry strips COMMON-14 wearables from non-human blacksmith")
+	_check(guard_child.is_empty(), "registry gates child cohort out of guard profession overlay")
+	_check(str(smith_stat.get("progression_contract", "")) == "SeedRpgProgressionV2" and not str(smith_stat.get("scaling_hook", "")).is_empty(), "registry returns SeedRpgProgressionV2 stat profile hook")
+	_check(reg.list_hostile_mob_factions().size() == 9, "registry lists all 9 hostile mob factions")
+	var gob_prof: Dictionary = reg.get_hostile_mob_profile("goblin_warren_camp")
+	_check(str(gob_prof.get("rig_domain", "")) == "creature_bespoke" and not bool(gob_prof.get("allow_v7_human_rig", true)), "registry hostile goblin profile enforces creature_bespoke")
+	_check(reg.generate(WORLD, 64, {"hostile_variant_id": "goblin_warren_camp"}) and reg.hostile_variant_slot_of(0).is_empty(), "registry strips non-V7 hostile_variant_id from V7 town crowd")
+	_check(not reg.profession_overlay_id_of(0).is_empty() and not reg.stat_profile_hook_of(0).is_empty(), "registry attaches profession_overlay_id and stat_profile_hook to residents")
+	_summary_lines.append("WAVE-C6-PROFILES overlays=%d stats=%d hostile=%d bad_non_v7=%d" % [prof_ov.size(), stat_p.size(), host_p.size(), bad_non_v7])
 
 
 func _verify_v7_pure_human_presets(rules: Dictionary) -> void:
@@ -326,6 +395,8 @@ func _verify_settlement_registries(rules: Dictionary) -> void:
 			and reg.hair_palette_id.size() == COUNT
 			and reg.beard_id.size() == COUNT
 			and reg.profession_slot.size() == COUNT
+			and reg.profession_overlay_id.size() == COUNT
+			and reg.stat_profile_hook.size() == COUNT
 			and reg.hostile_variant_slot.size() == COUNT,
 			"%s all demographic & Option-3 facial SoA arrays sized to 1,000" % arch
 		)
@@ -372,7 +443,8 @@ func _verify_settlement_registries(rules: Dictionary) -> void:
 					or reg.eyebrow_id[i].is_empty() or reg.eye_shape_id[i].is_empty() \
 					or reg.nose_style_id[i].is_empty() or reg.mouth_style_id[i].is_empty() \
 					or reg.lip_palette_id[i].is_empty() or reg.skin_palette_id[i].is_empty() \
-					or reg.iris_palette_id[i].is_empty() or reg.profession_slot[i].is_empty():
+					or reg.iris_palette_id[i].is_empty() or reg.profession_slot[i].is_empty() \
+					or reg.profession_overlay_id[i].is_empty() or reg.stat_profile_hook[i].is_empty():
 				empty_facial_channels += 1
 
 			var loadout := reg.loadout_of(i)

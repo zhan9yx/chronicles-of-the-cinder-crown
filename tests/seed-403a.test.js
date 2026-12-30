@@ -98,6 +98,8 @@ test('403A: interrupted bake resume, corrupt cache self-healing, failure rollbac
       depHashes: g1.depHashes,
       semanticTableDigest,
     });
+    const g1CachedFiles = fs.readdirSync(cacheDir).sort();
+    assert.equal(g1CachedFiles.length, 4);
     const liveBefore = readRootIndex(publishRoot);
     assert.equal(liveBefore.manifestDigest, baseline.rootIndexDigest);
 
@@ -138,9 +140,8 @@ test('403A: interrupted bake resume, corrupt cache self-healing, failure rollbac
     assert.ok(cleaned.removedOrphans.length >= 1);
     assert.equal(readRootIndex(publishRoot).manifestDigest, liveBefore.manifestDigest);
 
-    // Corrupt cache file -> auto-evicted and re-baked with identical digest
-    const cachedFiles = fs.readdirSync(cacheDir).sort();
-    fs.writeFileSync(path.join(cacheDir, cachedFiles[0]), 'CORRUPTED_BYTES', 'utf8');
+    // Corrupt a g1 cache file -> auto-evicted and re-baked with identical digest
+    fs.writeFileSync(path.join(cacheDir, g1CachedFiles[0]), 'CORRUPTED_BYTES', 'utf8');
     const healed = bake(g1.assets, 'linux-x64', 'warm', false, {
       cacheDir,
       publishRoot,

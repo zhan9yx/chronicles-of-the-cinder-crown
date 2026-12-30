@@ -282,6 +282,7 @@ const SECONDARY_TOWNS_CONFIG_PATH := "res://data/regional_towns/secondary_towns_
 const FULL_CATALOG_REGISTRY_PATH := "res://data/full_catalog_registry.json"
 const WORLD_ASSET_POOL_PATH := "res://data/world_asset_pool_v1.json"
 const URBAN_BLOCK_TEMPLATES_PATH := "res://data/worldgen/urban_block_templates.v1.json"
+const NPC_DEMOGRAPHIC_RULES_PATH := "res://data/characters/npc_demographic_rules.v1.json"
 const SETTLEMENT_TIER_RANK: Dictionary = {
 	"camp_lair": 0,
 	"hamlet": 1,
@@ -298,6 +299,39 @@ static var _world_tags_loaded: bool = false
 static var _world_tags_cache: Dictionary = {}
 static var _block_templates_loaded: bool = false
 static var _block_templates_cache: Dictionary = {}
+static var _hostile_mob_profiles_loaded: bool = false
+static var _hostile_mob_profiles_cache: Dictionary = {}
+
+
+static func _ensure_hostile_mob_profiles_cache() -> void:
+	if _hostile_mob_profiles_loaded:
+		return
+	_hostile_mob_profiles_loaded = true
+	_hostile_mob_profiles_cache = {}
+	for path: String in [NPC_DEMOGRAPHIC_RULES_PATH, "res://../data/characters/npc_demographic_rules.v1.json"]:
+		if FileAccess.file_exists(path):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if parsed is Dictionary and (parsed as Dictionary).get("hostile_mob_profiles") is Dictionary:
+				var raw_map: Dictionary = (parsed as Dictionary)["hostile_mob_profiles"] as Dictionary
+				for fk_v: Variant in raw_map.keys():
+					var fk: String = str(fk_v).strip_edges().to_lower()
+					var ev: Variant = raw_map[fk_v]
+					if not fk.is_empty() and ev is Dictionary:
+						_hostile_mob_profiles_cache[fk] = (ev as Dictionary).duplicate(true)
+				break
+
+
+static func get_hostile_mob_profile(faction_id: String) -> Dictionary:
+	_ensure_hostile_mob_profiles_cache()
+	var clean: String = faction_id.strip_edges().to_lower()
+	if not _hostile_mob_profiles_cache.has(clean):
+		return {}
+	var out: Dictionary = (_hostile_mob_profiles_cache[clean] as Dictionary).duplicate(true)
+	if clean != "bandit_hideout":
+		out["rig_domain"] = "creature_bespoke"
+		out["allow_v7_human_rig"] = false
+		out["allowed_races"] = []
+	return out
 
 
 static func load_block_templates() -> Dictionary:
@@ -1221,11 +1255,22 @@ static func build_lair_layout_plan(
 	var entrance_dir_xz: Vector2 = Vector2(sin(yaw_rad), cos(yaw_rad)).normalized()
 	var clearing_radius_m: float = clampf(ring_r + 2.5, 16.0, 26.0)
 
+	var mob_prof: Dictionary = get_hostile_mob_profile(resolved_faction)
+	var mob_allow_v7: bool = bool(mob_prof.get("allow_v7_human_rig", false)) and resolved_faction == "bandit_hideout"
+	var mob_rig_domain: String = str(mob_prof.get("rig_domain", "creature_bespoke")) if mob_allow_v7 else "creature_bespoke"
+	var mob_squad_roles: Array = (mob_prof.get("squad_roles", []) as Array).duplicate(true) if mob_prof.get("squad_roles", null) is Array else []
 	return {
 		"ok": bool(variant_inst.get("ok", false)) and not lots.is_empty(),
 		"template_id": lair_variant_id,
 		"lair_variant_id": lair_variant_id,
 		"lair_faction_id": resolved_faction,
+		"hostile_mob_profile_id": str(mob_prof.get("faction_id", resolved_faction)),
+		"rig_domain": mob_rig_domain,
+		"allow_v7_human_rig": mob_allow_v7,
+		"hostile_squad_roles": mob_squad_roles,
+		"camp_behavior_profile": str(mob_prof.get("camp_behavior_profile", "")),
+		"alarm_horn_enabled": bool(mob_prof.get("alarm_horn_enabled", true)),
+		"night_activity_bias": str(mob_prof.get("night_activity_bias", "diurnal")),
 		"lair_layout_archetype": str(variant_inst.get("layout_archetype", "")),
 		"scale_spec": settlement_scale_spec(&"camp_lair", biome),
 		"center": center,
@@ -1289,6 +1334,13 @@ static func camp_lair_plan(
 		"template_id": str(lair_plan.get("lair_variant_id", "monster_lair_camp_template")) if not faction_id.strip_edges().is_empty() else "monster_lair_camp_template",
 		"lair_variant_id": str(lair_plan.get("lair_variant_id", "")),
 		"lair_faction_id": str(lair_plan.get("lair_faction_id", faction_id)),
+		"hostile_mob_profile_id": str(lair_plan.get("hostile_mob_profile_id", faction_id)),
+		"rig_domain": str(lair_plan.get("rig_domain", "creature_bespoke")),
+		"allow_v7_human_rig": bool(lair_plan.get("allow_v7_human_rig", false)),
+		"hostile_squad_roles": (lair_plan.get("hostile_squad_roles", []) as Array).duplicate(true),
+		"camp_behavior_profile": str(lair_plan.get("camp_behavior_profile", "")),
+		"alarm_horn_enabled": bool(lair_plan.get("alarm_horn_enabled", true)),
+		"night_activity_bias": str(lair_plan.get("night_activity_bias", "diurnal")),
 		"lair_layout_archetype": str(lair_plan.get("lair_layout_archetype", "")),
 		"scale_spec": stamped.get("scale_spec", settlement_scale_spec(&"camp_lair", biome)),
 		"center": center,
@@ -3570,6 +3622,13 @@ static func monster_camp(
 		"faction": str(tmpl.get("faction", "goblin_raiders")),
 		"lair_variant_id": lair_variant_id,
 		"lair_faction_id": str(lair_plan.get("lair_faction_id", lair_faction_id)),
+		"hostile_mob_profile_id": str(lair_plan.get("hostile_mob_profile_id", lair_faction_id)),
+		"rig_domain": str(lair_plan.get("rig_domain", "creature_bespoke")),
+		"allow_v7_human_rig": bool(lair_plan.get("allow_v7_human_rig", false)),
+		"hostile_squad_roles": (lair_plan.get("hostile_squad_roles", []) as Array).duplicate(true),
+		"camp_behavior_profile": str(lair_plan.get("camp_behavior_profile", "")),
+		"alarm_horn_enabled": bool(lair_plan.get("alarm_horn_enabled", true)),
+		"night_activity_bias": str(lair_plan.get("night_activity_bias", "diurnal")),
 		"lair_layout_archetype": str(lair_plan.get("lair_layout_archetype", "")),
 		"biome_id": biome,
 		"lair_tier": lair_tier,
@@ -4866,6 +4925,8 @@ static func compact_boot_caches() -> void:
 	_catalog_bounds_cache.clear()
 	_world_tags_cache.clear()
 	_block_templates_cache.clear()
+	_hostile_mob_profiles_loaded = false
+	_hostile_mob_profiles_cache.clear()
 	_sub_biome_4layer_rules_cache.clear()
 	LayoutTemplateLibrary.release()
 
