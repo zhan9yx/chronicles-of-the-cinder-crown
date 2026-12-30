@@ -1599,7 +1599,7 @@ func _apply_atmosphere_state(
 		_environment = _world_env.environment
 
 	var resolved_frame: Dictionary = apply_res.get("frame", {}) as Dictionary
-	var vol_albedo: Color = Color(0.86, 0.88, 0.92, 1.0)
+	var vol_albedo: Color = Color(0.88, 0.93, 0.98, 1.0)
 	if not resolved_frame.is_empty():
 		_last_lighting_frame = resolved_frame.duplicate(true)
 		day_phase01 = float(resolved_frame.get("day_phase01", day_phase01))
@@ -1749,7 +1749,7 @@ func _apply_lantern_lift() -> void:
 			_lantern_lift_light.light_energy = 1.35 * (_lantern_lift_multiplier - 0.55)
 			_lantern_lift_light.light_color = Color(1.0, 0.76, 0.44, 1.0) if _anomalous_mode != AnomalousEventMode.ARCANE_DUSK else Color(1.0, 0.82, 0.56, 1.0)
 		else:
-			_lantern_lift_light.light_energy = lerpf(0.65, 0.0, _daylight_factor)
+			_lantern_lift_light.light_energy = lerpf(0.78, 0.0, _daylight_factor)
 
 
 func _configure_precipitation_particles() -> void:
@@ -1913,13 +1913,13 @@ func _resolve_effective_cloud_cover() -> float:
 
 func _compute_rain_darkening(weather_id: String) -> float:
 	if weather_id in ["storm", "ash_storm"]:
-		return 0.90
+		return 0.88
 	if weather_id == "ashfall":
 		return 0.68
 	if weather_id == "rain":
-		return 0.55
+		return 0.52
 	if weather_id == "overcast":
-		return 0.24
+		return 0.18
 	return 0.0
 
 

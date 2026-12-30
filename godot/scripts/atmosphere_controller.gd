@@ -423,7 +423,7 @@ func apply_frame(frame: Dictionary, quality_tier: String = "") -> Dictionary:
 	_last_wind_vec = wind_vec
 	_last_cloud_cover_01 = cloud_cover_01
 	_last_wetness_01 = precip_total
-	_last_fog_bias = clampf(precip_total * 0.45 + cloud_cover_01 * 0.25, 0.0, 0.6)
+	_last_fog_bias = clampf(precip_total * 0.42 + cloud_cover_01 * 0.20, 0.0, 0.55)
 	_last_temperature_c = temperature_c
 	_last_is_indoors = is_indoors
 	_measured_optics = {
@@ -574,8 +574,8 @@ func get_sky_cloud_export_state() -> Dictionary:
 	var weather_id: String = _weather_mode_to_id(current_weather)
 	var rain_dark: float = clampf(rain_flux / 14.0, 0.0, 1.0)
 	if rain_dark <= 0.001:
-		var ov_dark: float = smoothstep(0.46, 0.78, _last_cloud_cover_01) * 0.24
-		rain_dark = 0.90 if weather_id == "ash_storm" else (0.55 if weather_id == "rain" else (maxf(0.24, ov_dark) if weather_id == "overcast" else ov_dark))
+		var ov_dark: float = smoothstep(0.46, 0.78, _last_cloud_cover_01) * 0.18
+		rain_dark = 0.88 if weather_id == "ash_storm" else (0.52 if weather_id == "rain" else (maxf(0.18, ov_dark) if weather_id == "overcast" else ov_dark))
 	var overrides: Dictionary = {
 		"weather_id": weather_id,
 		"cloud_cover": _last_cloud_cover_01,
