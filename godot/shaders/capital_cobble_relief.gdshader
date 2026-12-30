@@ -380,14 +380,33 @@ void alpha1_eval_rural_road_microvoxel(
 	inout float io_clearcoat,
 	inout float io_ao
 ) {
-	// Organic lateral meander breaks up razor-straight road edges & tracks
-	float meander = (alpha1_road_rot_noise(wpos.xz * 0.095, vec2(4.2, -9.1)) - 0.5) * 0.16
-		+ (alpha1_road_rot_noise(wpos.xz * 0.28, vec2(-11.3, 3.7)) - 0.5) * 0.07;
+	// Ultra-cheap 1-tap macro breakup beyond 65m; multi-octave meanders, crown, pebbles & meadow craft strictly < 65m
+	float far_var = value_noise_2d(wpos.xz * 0.095 + vec2(4.2, -9.1));
+	float meander = (far_var - 0.5) * 0.14;
+	float macro_soil = far_var;
+	float wear_along = far_var;
+	float damp_pocket = smoothstep(0.46, 0.84, far_var);
+	float crown_patch = far_var;
+	float crown_vox = 0.5;
+	float verge_macro = far_var;
+	float verge_meso = far_var;
+	float verge_vox = 0.5;
+	if (cam_dist < 65.0 && micro_lod > 0.001) {
+		float near_meander = (alpha1_road_rot_noise(wpos.xz * 0.095, vec2(4.2, -9.1)) - 0.5) * 0.16
+			+ (alpha1_road_rot_noise(wpos.xz * 0.28, vec2(-11.3, 3.7)) - 0.5) * 0.07;
+		meander = mix(meander, near_meander, micro_lod);
+		macro_soil = mix(macro_soil, alpha1_road_rot_noise(wpos.xz * 0.085, vec2(17.1, 29.4)), micro_lod);
+		wear_along = mix(wear_along, alpha1_road_rot_noise(wpos.xz * 0.18, vec2(-6.1, 13.4)), micro_lod);
+		damp_pocket = mix(damp_pocket, smoothstep(0.44, 0.82, alpha1_road_rot_noise(wpos.xz * 0.14, vec2(-14.2, 7.8))), micro_lod);
+		float near_crown = alpha1_road_rot_noise(wpos.xz * 0.26, vec2(19.7, -8.3)) * 0.65
+			+ alpha1_road_rot_noise(wpos.xz * 0.78, vec2(-3.4, 5.1)) * 0.35;
+		crown_patch = mix(crown_patch, near_crown, micro_lod);
+		crown_vox = mix(0.5, hash21(floor(wpos.xz * 8.0) + vec2(41.3, 9.7)), micro_lod);
+		verge_macro = mix(verge_macro, alpha1_road_rot_noise(wpos.xz * 0.17, vec2(7.3, 15.1)), micro_lod);
+		verge_meso = mix(verge_meso, alpha1_road_rot_noise(wpos.xz * 0.58, vec2(-9.4, -4.6)), micro_lod);
+		verge_vox = mix(0.5, hash21(floor(wpos.xz * 8.0) + vec2(29.1, 13.7)), micro_lod);
+	}
 	float lat_w = clamp(lat_01 + meander * smoothstep(0.06, 0.32, lat_01), 0.0, 1.35);
-
-	float macro_soil = alpha1_road_rot_noise(wpos.xz * 0.085, vec2(17.1, 29.4));
-	float wear_along = alpha1_road_rot_noise(wpos.xz * 0.18, vec2(-6.1, 13.4));
-	float damp_pocket = smoothstep(0.44, 0.82, alpha1_road_rot_noise(wpos.xz * 0.14, vec2(-14.2, 7.8)));
 
 	// 1. Twin compacted wheel ruts symmetrically placed at lat_w ~ 0.38
 	float rut_profile = (1.0 - smoothstep(0.05, 0.20, abs(lat_w - 0.38)))
@@ -395,17 +414,11 @@ void alpha1_eval_rural_road_microvoxel(
 	float rut_mask = clamp(rut_profile * mix(0.58, 1.0, wear_along) * max(wheel_rut_strength, 0.55), 0.0, 1.0);
 
 	// 2. Central grassy/weedy crown strip in organic broken patches
-	float crown_patch = alpha1_road_rot_noise(wpos.xz * 0.26, vec2(19.7, -8.3)) * 0.65
-		+ alpha1_road_rot_noise(wpos.xz * 0.78, vec2(-3.4, 5.1)) * 0.35;
-	float crown_vox = hash21(floor(wpos.xz * 8.0) + vec2(41.3, 9.7));
 	float crown_grass = (1.0 - smoothstep(0.06, 0.24, lat_w))
 		* smoothstep(0.36, 0.74, crown_patch + (crown_vox - 0.5) * 0.20)
 		* (1.0 - town_cobble_mix);
 
 	// 3. Noisy micro-voxel feathered organic grass-soil verges (replaces razor-straight edges)
-	float verge_macro = alpha1_road_rot_noise(wpos.xz * 0.17, vec2(7.3, 15.1));
-	float verge_meso = alpha1_road_rot_noise(wpos.xz * 0.58, vec2(-9.4, -4.6));
-	float verge_vox = hash21(floor(wpos.xz * 8.0) + vec2(29.1, 13.7));
 	float verge_coord = lat_01 + (verge_macro - 0.5) * 0.32 + (verge_meso - 0.5) * 0.18 + (verge_vox - 0.5) * 0.12;
 	float verge_grass = smoothstep(0.54, 0.84, verge_coord) * (1.0 - town_cobble_mix);
 	float grass_intrude = clamp(max(crown_grass * 0.82, verge_grass), 0.0, 1.0);
@@ -464,9 +477,13 @@ void alpha1_eval_rural_road_microvoxel(
 	// Organic meadow grass/clover tufts on central crown & feathered road verges
 	if (grass_intrude > 0.01) {
 		vec3 reg_fol = seed_regional_foliage_tint_linear(regional_style_preset);
-		vec3 verge_turf = seed_gnd_eval_natural_meadow_craft(
-			wpos, wn, wetness_in, cam_dist, reg_fol, regional_harmony_strength
-		) * geo_macro;
+		vec3 verge_turf = reg_fol * geo_macro;
+		if (cam_dist < 65.0 && micro_lod > 0.001) {
+			vec3 near_turf = seed_gnd_eval_natural_meadow_craft(
+				wpos, wn, wetness_in, cam_dist, reg_fol, regional_harmony_strength
+			) * geo_macro;
+			verge_turf = mix(verge_turf, near_turf, micro_lod);
+		}
 		verge_turf *= mix(vec3(0.84, 1.02, 0.78), vec3(1.12, 1.06, 0.80), verge_macro);
 		road_col = mix(road_col, verge_turf, grass_intrude);
 		road_rough = mix(road_rough, mix(0.84, 0.95, verge_vox), grass_intrude);

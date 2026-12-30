@@ -2181,7 +2181,6 @@ inline void alpha1ApplyStochasticGroundCraftCpu(
 
 inline void alpha1ApplyRuralTrackMicrovoxelCpu(
     V world_pos,
-    V wn,
     float lat_01,
     float town_cobble_mix,
     float terrain_wetness,
@@ -2319,7 +2318,8 @@ void evaluateSurfaceArrayV2(
     SurfaceEval& out,
     V2 tag_uv = V2{0.0f, 0.0f},
     float macro_slope = 0.0f,
-    int lith_id = 0
+    int lith_id = 0,
+    bool is_capital_tag_uv = false
 ) {
     float tile_m = max(cfg.tile_m, 1.0f);
     float inv_tile = 1.0f / tile_m;
@@ -2443,11 +2443,11 @@ void evaluateSurfaceArrayV2(
     V final_wn = comb_wn;
 
     // Stepped micro-voxel vertical riser strata on natural terrain steps (`wn.y < kGroundVerticalRiserNormalYThreshold`):
-    // Preserve crisp stratified cliffs on rock/scree/steep slopes/wet riverbanks, while draping
-    // continuous tufted meadow grass over gentle dry vegetated hillside 0.25m risers to eliminate
-    // faint parallel horizontal contour dashes across rolling green hills!
+    // Guard cave ceilings & downward overhangs (wn.y < -0.001f) while smoothing 0.25m vertical risers (wn.y >= -0.001f)
+    // on gentle dry vegetated hillsides to eliminate faint parallel contour dashes!
     bool is_natural_riser_kit = (pri_layer <= 5 || pri_layer == seed_worldgen_tuning::kGroundRiserKitRootLoam);
-    bool is_step_riser = (zone_id == ZONE_NATURAL && is_natural_riser_kit && wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold);
+    bool is_step_riser = (zone_id == ZONE_NATURAL && is_natural_riser_kit
+        && wn.y >= -0.001f && wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold);
     bool is_gentle_veg_riser = is_step_riser
         && (pri_layer == 0 || pri_layer == 4)
         && !((sec_layer == 2 || sec_layer == 3) && eff_blend > 0.32f)
@@ -2461,13 +2461,17 @@ void evaluateSurfaceArrayV2(
         V draped_alb = albedo;
         V draped_wn = up_n;
         V4 draped_ormh = comb_ormh;
+        float draped_rough = rough_out;
+        float draped_spec = specular;
+        float draped_cc = clearcoat;
+        float draped_ao = comb_ormh.x;
         sampleNaturalLayer(pack, cfg, world_pos, up_n, inv_tile, pri_layer, lod_fade,
                            ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy, draped_alb, draped_wn, draped_ormh);
         draped_alb = draped_alb * lin_tint;
         alpha1ApplyStochasticGroundCraftCpu(
             world_pos, up_n, pri_layer, sec_layer, eff_blend, lith_id,
             terrain_wetness, cfg.wetness_global, cam_dist,
-            draped_alb, draped_wn, rough_out, specular, clearcoat, comb_ormh.x
+            draped_alb, draped_wn, draped_rough, draped_spec, draped_cc, draped_ao
         );
         float step_phase = (world_pos.y * 4.0f) - floorf(world_pos.y * 4.0f);
         float subtle_root = (1.0f - smoothstepF(0.0f, 0.24f, step_phase)) * 0.14f;
@@ -2475,9 +2479,10 @@ void evaluateSurfaceArrayV2(
         albedo = mixV(albedo, draped_alb, gentle_w * 0.94f);
         V sky_bevel_n = mixV(wn, (wn * 0.34f + V{0.0f, 0.94f, 0.0f}).unit(), 0.84f).unit();
         final_wn = mixV(final_wn, sky_bevel_n, gentle_w * 0.90f).unit();
-        rough_out = mixF(rough_out, 0.88f, gentle_w * 0.72f);
-        specular = mixF(specular, min(specular, 0.26f), gentle_w);
-        comb_ormh.x = max(comb_ormh.x, mixF(0.86f, 0.95f, gentle_w));
+        rough_out = mixF(rough_out, mixF(draped_rough, 0.88f, 0.45f), gentle_w);
+        specular = mixF(specular, min(draped_spec, 0.26f), gentle_w);
+        clearcoat = mixF(clearcoat, draped_cc, gentle_w);
+        comb_ormh.x = mixF(comb_ormh.x, max(draped_ao, 0.94f), gentle_w);
     } else if (is_step_riser) {
         float horiz_c = (fabsf(wn.x) >= fabsf(wn.z)) ? world_pos.z : world_pos.x;
         float rcx = floorf(horiz_c * 16.0f);
@@ -2516,23 +2521,27 @@ void evaluateSurfaceArrayV2(
     }
 
     // ORCH-ALPHA-1: Rural dirt/gravel track micro-voxel craft OR stochastic natural biome breakup
-    int tag_mat_id = int(floorf(tag_uv.x + 0.5f));
+    // Only interpret tag_uv.x == 7 as rural mat_id when is_capital_tag_uv is explicitly true (V1 Capital meshes),
+    // preventing false cart ruts on V2 natural terrain meshes whose planar uv.x happens to cross [6.5, 7.5].
+    int tag_mat_id = is_capital_tag_uv ? int(floorf(tag_uv.x + 0.5f)) : 0;
     bool is_rural_track = (wn.y >= 0.45f) && (
         pri_layer == 20 || pri_layer == 21 || pri_layer == 22
         || sec_layer == 20 || sec_layer == 21 || sec_layer == 22
         || zone_id == ZONE_TRAIL || zone_id == ZONE_SHOULDER
-        || (tag_mat_id == 7 && (pri_layer <= 5 || sec_layer <= 5))
+        || (is_capital_tag_uv && tag_mat_id == 7 && (pri_layer <= 5 || sec_layer <= 5))
     );
     if (is_rural_track) {
         float half_w_cpu = (zone_id == ZONE_TRAIL) ? 1.45f : ((grade_id >= 3) ? 2.40f : 3.20f);
+        bool has_graded_road_uv = (is_capital_tag_uv && tag_mat_id == 7)
+            || (tag_uv.x >= 6.5f && tag_uv.x <= 7.5f && tag_uv.y >= 0.10f && tag_uv.y <= 0.42f);
         float rural_lat_01 = road_uv_valid
             ? clamp(fabsf(road_sd.y) / half_w_cpu, 0.0f, 1.25f)
-            : ((tag_mat_id == 7)
+            : (has_graded_road_uv
                 ? clamp((0.38f - sat(tag_uv.y)) / 0.24f, 0.0f, 1.25f)
                 : clamp(fabsf(tag_uv.x * 2.0f - 1.0f), 0.0f, 1.25f));
         float town_cob_mix = (sec_layer >= 6 && sec_layer <= 15) ? sat(col4_lin.w) : 0.0f;
         alpha1ApplyRuralTrackMicrovoxelCpu(
-            world_pos, wn, rural_lat_01, town_cob_mix, terrain_wetness, cfg.wetness_global, cam_dist,
+            world_pos, rural_lat_01, town_cob_mix, terrain_wetness, cfg.wetness_global, cam_dist,
             albedo, final_wn, rough_out, specular, clearcoat, comb_ormh.x
         );
     } else if (zone_id == ZONE_NATURAL && pri_layer <= 5 && !is_step_riser) {
@@ -4268,7 +4277,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
             evaluateSurfaceArrayV2(
                 pack, cfg, water_grid, world_pos, dp_dx, dp_dy, wn, cam_dist,
                 road_sd, drsd_dx, drsd_dy, zone_id, grade_id, pri_k, sec_k,
-                col4, terrain_wet, surf, tag_uv_v2, sat(c0.z), lith_id_v2
+                col4, terrain_wet, surf, tag_uv_v2, sat(c0.z), lith_id_v2, false
             );
         } else if (tri.mat_flags & FLAG_SURFACE_ARRAY_V1_TERRAIN) {
             int pri_k = 0, sec_k = 0;
@@ -4282,7 +4291,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
             // Steep vertical cliff/rock/bank risers keep crisp strata, while gentle dry meadow risers
             // stay meadow/duff so evaluateSurfaceArrayV2 drapes continuous hillside grass cleanly.
             bool is_vertical_step_riser = (!steep_retaining_wall)
-                && (wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold)
+                && (wn.y >= -0.001f && wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold)
                 && (pri_k <= 5)
                 && ((pri_k == 2 || pri_k == 3) || sat(c0.z) >= 0.42f || sat(c0.y) >= 0.55f);
             if (steep_retaining_wall) {
@@ -4371,7 +4380,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
             evaluateSurfaceArrayV2(
                 pack, cfg, water_grid, world_pos, dp_dx, dp_dy, wn, cam_dist,
                 V2{0.0f, 0.0f}, V2{0.0f, 0.0f}, V2{0.0f, 0.0f},
-                cap_zone, 0, cap_kit, cap_kit, v1_col, sat(c0.y), surf, tag_uv
+                cap_zone, 0, cap_kit, cap_kit, v1_col, sat(c0.y), surf, tag_uv, 0.0f, 0, true
             );
             if (is_vertical_masonry && mat_id != 10 && mat_id != 7) {
                 V warm_mul = (mat_id == 9 || role >= 0.45f) ? V{1.24f, 1.20f, 1.12f} : V{1.18f, 1.14f, 1.06f};

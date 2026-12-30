@@ -128,7 +128,16 @@ func _verify_terrain_and_road_shaders() -> void:
 		_check(t_clean.contains("alpha1_suppress_gentle_slope_contour_dashes("), "terrain shader suppresses gentle-slope contour dashes while preserving steep cliffs")
 		_check(t_clean.contains("alpha1_eval_rural_track_microvoxel("), "terrain shader upgrades rural footpaths/tracks with micro-voxel craft")
 		_check(t_clean.contains("wn.y < 0.72"), "terrain shader preserves steep vertical cliff strata threshold (wn.y < 0.72)")
+		_check(t_clean.contains("wn.y < -0.001 || wn.y >= riser_thresh"), "terrain shader guards cave ceilings & downward overhangs from grass draping")
 		_check(t_clean.contains("0.58") and t_clean.contains("0.96"), "terrain shader spans wide PBR roughness contrast (0.58..0.96)")
+		var t_breakup_idx: int = t_clean.find("void alpha1_eval_stochastic_biome_breakup(")
+		var t_breakup_gate: int = t_clean.find("if (cam_dist < 65.0 && micro_lod > 0.001)", t_breakup_idx)
+		var t_breakup_rot: int = t_clean.find("alpha1_rot_grad_noise(", t_breakup_idx)
+		_check(t_breakup_gate > t_breakup_idx and t_breakup_rot > t_breakup_gate, "terrain stochastic breakup gates alpha1_rot_grad_noise strictly inside cam_dist < 65m")
+		var t_track_idx: int = t_clean.find("void alpha1_eval_rural_track_microvoxel(")
+		var t_track_gate: int = t_clean.find("if (cam_dist < 65.0 && micro_lod > 0.001)", t_track_idx)
+		var t_track_rot: int = t_clean.find("alpha1_rot_grad_noise(", t_track_idx)
+		_check(t_track_gate > t_track_idx and t_track_rot > t_track_gate, "terrain rural track craft gates alpha1_rot_grad_noise strictly inside cam_dist < 65m")
 
 	var c_sh: Shader = ResourceLoader.load(COBBLE_SHADER_PATH) as Shader
 	_check(c_sh != null and c_sh.get_rid().is_valid() and not c_sh.code.is_empty(), "capital_cobble_relief.gdshader compiles cleanly with valid RID")
@@ -141,6 +150,10 @@ func _verify_terrain_and_road_shaders() -> void:
 		_check(c_clean.contains("alpha1_eval_rural_road_microvoxel("), "cobble shader upgrades rural dirt/gravel tracks with micro-voxel craft")
 		_check(c_clean.contains("rut_mask") and c_clean.contains("crown_grass") and c_clean.contains("cobble_hit") and c_clean.contains("pebble_hit") and c_clean.contains("verge_grass"), "cobble shader implements twin ruts, grassy crown, embedded cobbles/pebbles & feathered verges")
 		_check(c_clean.contains("max(rough, 0.62)") and c_clean.contains("min(spec, 0.36)") and c_clean.contains("min(clearcoat_val, 0.08)"), "cobble shader preserves dry-quay anti-blowout clamps (rough>=0.62, spec<=0.36, clearcoat<=0.08)")
+		var c_road_idx: int = c_clean.find("void alpha1_eval_rural_road_microvoxel(")
+		var c_road_gate: int = c_clean.find("if (cam_dist < 65.0 && micro_lod > 0.001)", c_road_idx)
+		var c_road_rot: int = c_clean.find("alpha1_road_rot_noise(", c_road_idx)
+		_check(c_road_gate > c_road_idx and c_road_rot > c_road_gate, "cobble rural road craft gates alpha1_road_rot_noise strictly inside cam_dist < 65m")
 
 
 func _verify_round4_cpu_parity() -> void:
@@ -153,6 +166,8 @@ func _verify_round4_cpu_parity() -> void:
 	_check(src.contains("alpha1ApplyStochasticGroundCraftCpu("), "round4-cpu.cpp mirrors multi-biome stochastic ground grit & wide roughness")
 	_check(src.contains("alpha1ApplyRuralTrackMicrovoxelCpu("), "round4-cpu.cpp mirrors rural track wheel ruts, grassy crown, pebbles & feathered verges")
 	_check(src.contains("is_gentle_veg_riser"), "round4-cpu.cpp mirrors gentle grassy hillside contour-dash suppression")
+	_check(src.contains("wn.y >= -0.001f"), "round4-cpu.cpp guards cave ceilings & downward overhangs from riser draping")
+	_check(src.contains("bool is_capital_tag_uv"), "round4-cpu.cpp gates tag_mat_id == 7 strictly behind explicit is_capital_tag_uv flag")
 	_check(src.contains("clamp(rough_out, 0.05f, 0.96f)"), "round4-cpu.cpp preserves wide 0.58..0.96 PBR roughness range")
 
 
@@ -207,6 +222,7 @@ func _verify_live_clustered_scatter_and_rtx4060_budgets() -> void:
 	var shadow_violations: int = 0
 	var vis_range_violations: int = 0
 	var mask_intrusions: int = 0
+	var max_chunk_batches: int = 0
 	var meadow_points: Array[Vector2] = []
 	var has_wildflowers: bool = false
 	var has_shrubs: bool = false
@@ -247,9 +263,11 @@ func _verify_live_clustered_scatter_and_rtx4060_budgets() -> void:
 		_check(total_n >= int(bp["min_total"]),
 			"Biome '%s' spawns lush clustered scatter >= %d (got %d)" % [str(bp["name"]), int(bp["min_total"]), total_n])
 
+		var chunk_mmi_count: int = 0
 		for ch: Node in chunk.get_children():
 			if not (ch is MultiMeshInstance3D):
 				continue
+			chunk_mmi_count += 1
 			var mmi: MultiMeshInstance3D = ch as MultiMeshInstance3D
 			var nlow: String = mmi.name.to_lower()
 			var vis_end: float = mmi.visibility_range_end
@@ -286,6 +304,10 @@ func _verify_live_clustered_scatter_and_rtx4060_budgets() -> void:
 						mask_intrusions += 1
 					if str(bp["name"]) == "Meadow":
 						meadow_points.append(Vector2(p_loc.x, p_loc.z))
+
+		max_chunk_batches = maxi(max_chunk_batches, chunk_mmi_count)
+		_check(chunk_mmi_count <= SCATTER_LIB_SCRIPT.MAX_SCATTER_BATCHES_PER_CHUNK,
+			"Biome '%s' per-chunk scatter MultiMesh batches <= %d (got %d)" % [str(bp["name"]), SCATTER_LIB_SCRIPT.MAX_SCATTER_BATCHES_PER_CHUNK, chunk_mmi_count])
 
 	_check(has_wildflowers and has_shrubs and has_boulders,
 		"Wilderness scatter layers include wildflowers(%s), shrubs(%s), and boulders(%s)" % [str(has_wildflowers), str(has_shrubs), str(has_boulders)])

@@ -13,6 +13,9 @@ const FloraPolicy = preload("res://scripts/seed_flora_policy.gd")
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
 const DEFAULT_CATALOG_DIR: String = "res://assets/catalog"
 const BIOME_RULES_PATH: String = "res://data/full_catalog_biome_rules.json"
+const MAX_VARIANTS_PER_CHUNK_POOL: int = 2
+const MAX_VARIANTS_PER_CHUNK_DENSE_POOL: int = 3
+const MAX_SCATTER_BATCHES_PER_CHUNK: int = 16
 
 const CANONICAL_SUB_BIOMES: Array[String] = [
 	"birch_sunlit_grove",
@@ -1420,6 +1423,7 @@ func build_chunk_scatter(
 								)
 								_append_bucket(wildflower_buckets, wf_key, {"xform": wf_xf, "color": FALLBACK.tuft_color(biome).lightened(0.08)})
 
+	var chunk_hash: int = (int(floor(origin_x)) * 73856093) ^ (int(floor(origin_z)) * 19349663) ^ seed_lo
 	var total_count: int = 0
 	for bkey_v: Variant in boulder_buckets.keys():
 		var bkey: String = str(bkey_v)
@@ -1427,42 +1431,42 @@ func build_chunk_scatter(
 		for it_v: Variant in (boulder_buckets[bkey] as Array):
 			b_items.append(it_v as Dictionary)
 		var b_name: String = "ScatterBoulders" if bkey == "boulder" else "ScatterBoulders_%s" % bkey
-		total_count += _attach_pool_or_fallback_scatter(chunk_node, b_name, bkey, b_items)
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, b_name, bkey, b_items, chunk_hash, MAX_VARIANTS_PER_CHUNK_POOL)
 	for okey_v: Variant in outcrop_buckets.keys():
 		var okey: String = str(okey_v)
 		var o_items: Array[Dictionary] = []
 		for it_v: Variant in (outcrop_buckets[okey] as Array):
 			o_items.append(it_v as Dictionary)
 		var o_name: String = "ScatterOutcrops" if okey == "outcrop" else "ScatterOutcrops_%s" % okey
-		total_count += _attach_pool_or_fallback_scatter(chunk_node, o_name, okey, o_items)
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, o_name, okey, o_items, chunk_hash, MAX_VARIANTS_PER_CHUNK_POOL)
 	for tmb_v: Variant in timber_buckets.keys():
 		var tmb_k: String = str(tmb_v)
 		var tmb_items: Array[Dictionary] = []
 		for it_v: Variant in (timber_buckets[tmb_k] as Array):
 			tmb_items.append(it_v as Dictionary)
-		total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterOutcrops_%s" % tmb_k, tmb_k, tmb_items)
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterOutcrops_%s" % tmb_k, tmb_k, tmb_items, chunk_hash, 1)
 	for gkey_v: Variant in tuft_buckets.keys():
 		var gkey: String = str(gkey_v)
 		var g_items: Array[Dictionary] = []
 		for it_v: Variant in (tuft_buckets[gkey] as Array):
 			g_items.append(it_v as Dictionary)
 		var g_name: String = "ScatterGrassTufts" if gkey == "grass_tuft" else "ScatterGrassTufts_%s" % gkey
-		total_count += _attach_pool_or_fallback_scatter(chunk_node, g_name, gkey, g_items)
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, g_name, gkey, g_items, chunk_hash, MAX_VARIANTS_PER_CHUNK_DENSE_POOL)
 	for wkey_v: Variant in wildflower_buckets.keys():
 		var wkey: String = str(wkey_v)
 		var w_items: Array[Dictionary] = []
 		for it_v: Variant in (wildflower_buckets[wkey] as Array):
 			w_items.append(it_v as Dictionary)
 		var w_name: String = "ScatterWildflowers" if wkey == "wildflower" else "ScatterWildflowers_%s" % wkey
-		total_count += _attach_pool_or_fallback_scatter(chunk_node, w_name, wkey, w_items)
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, w_name, wkey, w_items, chunk_hash, MAX_VARIANTS_PER_CHUNK_POOL)
 	for skey_v: Variant in shrub_buckets.keys():
 		var skey: String = str(skey_v)
 		var s_items: Array[Dictionary] = []
 		for it_v: Variant in (shrub_buckets[skey] as Array):
 			s_items.append(it_v as Dictionary)
 		var s_name: String = "ScatterShrubs" if skey == "shrub" else "ScatterShrubs_%s" % skey
-		total_count += _attach_pool_or_fallback_scatter(chunk_node, s_name, skey, s_items)
-	total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterOreVeins", "ore_vein", ores)
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, s_name, skey, s_items, chunk_hash, MAX_VARIANTS_PER_CHUNK_POOL)
+	total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterOreVeins", "ore_vein", ores, chunk_hash, 1)
 
 	for tkey_v: Variant in tree_buckets.keys():
 		var tkey: String = str(tkey_v)
@@ -1471,7 +1475,7 @@ func build_chunk_scatter(
 		for it_v: Variant in items_raw:
 			items.append(it_v as Dictionary)
 		if bool(_catalog_uses_direct_mesh.get(tkey, false)):
-			total_count += _attach_pool_or_fallback_scatter(chunk_node, "Scatter_%s" % tkey, tkey, items)
+			total_count += _attach_pool_or_fallback_scatter(chunk_node, "Scatter_%s" % tkey, tkey, items, chunk_hash, MAX_VARIANTS_PER_CHUNK_DENSE_POOL)
 		else:
 			var trunk_items: Array[Dictionary] = []
 			for it: Dictionary in items:
@@ -1486,29 +1490,42 @@ func _attach_pool_or_fallback_scatter(
 	parent_node: Node3D,
 	base_name: String,
 	pool_key: String,
-	items: Array[Dictionary]
+	items: Array[Dictionary],
+	chunk_hash: int = 0,
+	max_variants: int = MAX_VARIANTS_PER_CHUNK_POOL
 ) -> int:
 	if items.is_empty():
 		return 0
 	if bool(_catalog_uses_direct_mesh.get(pool_key, false)) and _catalog_pool_variants.has(pool_key):
 		var vkeys: Array = _catalog_pool_variants[pool_key] as Array
-		if vkeys.size() == 1:
+		var total_v: int = vkeys.size()
+		if total_v == 1:
 			return _attach_scatter_multimesh(parent_node, base_name, str(vkeys[0]), items, false)
+		# Cap active MultiMesh draw batches per chunk pool while deterministically rotating
+		# through the full catalog species pool across neighboring chunks (prevents 1-instance draw explosion).
+		var eff_cap: int = 1 if items.size() <= 3 else (2 if items.size() < 16 else maxi(1, max_variants))
+		var active_count: int = mini(total_v, eff_cap)
+		var start_idx: int = posmod(chunk_hash ^ pool_key.hash(), total_v)
+		if active_count == 1:
+			return _attach_scatter_multimesh(parent_node, base_name, str(vkeys[start_idx]), items, false)
+		var chosen_vkeys: Array[String] = []
+		for ci: int in range(active_count):
+			chosen_vkeys.append(str(vkeys[(start_idx + ci) % total_v]))
 		var buckets: Array = []
-		for _bi: int in range(vkeys.size()):
+		for _bi: int in range(active_count):
 			buckets.append([])
 		for idx: int in range(items.size()):
-			var bidx: int = idx % vkeys.size()
+			var bidx: int = idx % active_count
 			(buckets[bidx] as Array).append(items[idx])
 		var sum_n: int = 0
-		for bi: int in range(vkeys.size()):
+		for bi: int in range(active_count):
 			var sub_raw: Array = buckets[bi] as Array
 			if sub_raw.is_empty():
 				continue
 			var sub_items: Array[Dictionary] = []
 			for s_v: Variant in sub_raw:
 				sub_items.append(s_v as Dictionary)
-			sum_n += _attach_scatter_multimesh(parent_node, "%s_V%d" % [base_name, bi], str(vkeys[bi]), sub_items, false)
+			sum_n += _attach_scatter_multimesh(parent_node, "%s_V%d" % [base_name, bi], chosen_vkeys[bi], sub_items, false)
 		return sum_n
 	return _attach_scatter_multimesh(parent_node, base_name, pool_key, items, true)
 
