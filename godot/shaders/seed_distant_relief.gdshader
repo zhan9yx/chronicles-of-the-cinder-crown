@@ -145,6 +145,9 @@ void fragment() {
 	float spur = 1.0 - abs(2.0 * field(fold / vec2(37.0, 68.0)) - 1.0);
 	float gully = field(fold / vec2(13.0, 24.0) + 4.2 * spur);
 	float fine = field((q + vec2(gully, spur) * 4.0) / 5.0);
+	// Lean cross-cutting crag fracture ribs & wind-swept snow drift streaks for alpine/coastal cliffs.
+	float crag_fracture = 1.0 - abs(2.0 * field(vec2(fold.y, -fold.x) / vec2(23.0, 54.0) + vec2(3.1, -7.4)) - 1.0);
+	float wind_streak = field(vec2(world_p.x * 0.011 + world_p.z * 0.019, world_p.y * 0.028) + vec2(spur * 1.4, gully * 0.9));
 	float detail = 1.0 - smoothstep(1.7, 7.5, length(fwidth(world_p)));
 
 	// Detect vertex-encoded biome cues (post roads, golden steppe, deep forest, volcanic apron).
@@ -223,12 +226,14 @@ void fragment() {
 	float wood_mask = clamp(veg_weight * piedmont_band * (1.0 - w_basalt * 0.78) * (1.0 - road_cue * 0.95), 0.0, 1.0);
 	float canopy_relief = wood_mask * canopy_density * (3.05 * crown_dapple + 1.65 * stand_mid);
 
-	// Combined angular crag facets + stepped strata benches + lush lumpy woodland canopy relief field.
+	// Combined angular crag facets + cross-cutting cliff ribs + stepped strata benches + woodland canopy relief.
+	float rock_slope_mask = 1.0 - smoothstep(0.50, 0.88, geom_n.y);
 	float relief = 7.4 * spur * spur
 		+ 2.35 * gully
-		+ 1.15 * micro_bench * steep_strata
-		+ 0.52 * detail * fine
-		+ 0.42 * strata_step_height * steep_strata * clamp(strata_contrast, 0.0, 1.5)
+		+ 2.45 * crag_fracture * crag_fracture * rock_slope_mask
+		+ 1.25 * micro_bench * steep_strata
+		+ 0.55 * detail * fine
+		+ 0.52 * strata_step_height * steep_strata * clamp(strata_contrast, 0.0, 1.5)
 		+ canopy_relief;
 
 	vec3 dx = dFdx(world_p);
@@ -237,8 +242,8 @@ void fragment() {
 	vec3 r2 = cross(geom_n, dx);
 	float det = dot(dx, r1);
 	vec3 grad = (r1 * dFdx(relief) + r2 * dFdy(relief)) * sign(det) / max(abs(det), 0.00001);
-	grad /= max(1.0, length(grad) * 1.45);
-	float normal_gain = max(0.24 + 0.84 * steep_strata, wood_mask * canopy_density * 0.76);
+	grad /= max(1.0, length(grad) * 1.38);
+	float normal_gain = max(0.28 + 0.90 * max(steep_strata, rock_slope_mask * 0.72), wood_mask * canopy_density * 0.76);
 	vec3 n = normalize(geom_n - grad * crag_normal_strength * normal_gain);
 
 	// Distinct 7-family geological linear-space rock palettes.
@@ -270,15 +275,26 @@ void fragment() {
 	vec3 travertine_warm = vec3(0.465, 0.405, 0.285);
 	vec3 limestone_rock = mix(karst_pale, travertine_warm, smoothstep(0.32, 0.78, vert_wet) * 0.55);
 
-	// 4. Glacial & Impact: frost-blue glacial bedrock + dark slate/granite fractures + breccia scree.
-	vec3 glacial_rock = mix(vec3(0.088, 0.110, 0.152), vec3(0.225, 0.258, 0.312), clamp(spur * 0.68 + band_id_tone * 0.32, 0.0, 1.0));
-	vec3 shale_rock = mix(vec3(0.088, 0.098, 0.118), vec3(0.185, 0.198, 0.222), clamp(spur * 0.55 + band_id_tone * 0.45, 0.0, 1.0));
-	vec3 scree_rock = mix(vec3(0.145, 0.132, 0.118), vec3(0.258, 0.238, 0.208), clamp(gully * 0.6 + fine * 0.4, 0.0, 1.0));
+	// 4. Glacial & Alpine: dark slate/basalt cliff bands + craggy granite ribs + sunlit pale scree chutes.
+	float alpine_band = clamp(crag_fracture * 0.55 + band_id_tone * 0.45, 0.0, 1.0);
+	vec3 glacial_dark = vec3(0.052, 0.068, 0.098);
+	vec3 glacial_mid = vec3(0.145, 0.172, 0.215);
+	vec3 glacial_light = vec3(0.275, 0.305, 0.352);
+	vec3 glacial_rock = mix(glacial_dark, glacial_mid, smoothstep(0.18, 0.62, alpine_band));
+	glacial_rock = mix(glacial_rock, glacial_light, smoothstep(0.60, 0.92, spur * 0.62 + crag_fracture * 0.38));
+	float scree_fan = smoothstep(0.38, 0.78, gully * 0.62 + wind_streak * 0.38) * smoothstep(0.42, 0.78, geom_n.y);
+	vec3 shale_rock = mix(vec3(0.058, 0.066, 0.084), vec3(0.195, 0.208, 0.232), clamp(spur * 0.48 + alpine_band * 0.52, 0.0, 1.0));
+	vec3 scree_rock = mix(vec3(0.135, 0.125, 0.114), vec3(0.285, 0.268, 0.242), clamp(gully * 0.55 + wind_streak * 0.45, 0.0, 1.0));
+	glacial_rock = mix(glacial_rock, scree_rock, scree_fan * 0.42);
+	shale_rock = mix(shale_rock, scree_rock, scree_fan * 0.32);
 
-	// 5. Coastal cliffs: dark wave-cut basalt/granite with pale salt-weathered upper shelves.
+	// 5. Coastal cliffs: dark wave-cut basalt/granite + stratified rock ledges + clinging coastal grass shelves.
 	float splash_zone = 1.0 - smoothstep(1.5, 9.5, world_p.y);
-	vec3 coastal_rock = mix(vec3(0.165, 0.162, 0.148), vec3(0.285, 0.272, 0.240), clamp(spur * 0.5 + band_id_tone * 0.5, 0.0, 1.0));
-	coastal_rock = mix(coastal_rock, vec3(0.068, 0.072, 0.078), splash_zone * 0.65);
+	vec3 coastal_rock = mix(vec3(0.115, 0.120, 0.122), vec3(0.305, 0.288, 0.248), clamp(crag_fracture * 0.42 + band_id_tone * 0.58, 0.0, 1.0));
+	coastal_rock = mix(coastal_rock, vec3(0.058, 0.064, 0.072), splash_zone * 0.68);
+	float coastal_grass_shelf = smoothstep(0.56, 0.80, geom_n.y) * smoothstep(10.0, 34.0, world_p.y) * smoothstep(0.28, 0.72, bed_phase);
+	vec3 coastal_turf = mix(vec3(0.048, 0.098, 0.036), vec3(0.112, 0.142, 0.048), crown_dapple);
+	coastal_rock = mix(coastal_rock, coastal_turf, coastal_grass_shelf * 0.52);
 
 	vec3 lith_rock = volcanic_rock * w_basalt
 		+ sandstone_rock * w_sandstone
@@ -371,22 +387,26 @@ void fragment() {
 	vec3 beach_col = mix(vec3(0.22, 0.19, 0.13), vec3(0.36, 0.31, 0.22), gully);
 	surface = mix(surface, beach_col, beach_mask * 0.65);
 
-	// Aspect- and lithology-aware snowdrifts (glacial/alpine peaks get frost-blue snowdrifts;
-	// volcanic basalt peaks resist ALL snow whitewash so charcoal/scoria summits stay bold & dark!).
+	// Aspect-, wind-drift-, and lithology-aware snowdrifts (glacial/alpine peaks get wind-swept snow streaks
+	// with dark protruding granite/slate cliff ribs; volcanic basalt peaks resist ALL snow whitewash!).
 	vec3 sun_n = (length(seed_sun_dir) > 1e-4) ? normalize(seed_sun_dir) : vec3(0.0, 1.0, 0.0);
 	float exposure = max(0.0, dot(n, sun_n)) * smoothstep(0.0, 0.42, sun_n.y);
 	float volcanic_snow_resist = w_basalt * 650.0 + w_sandstone * 95.0;
-	float line = alpine_snowline_m + volcanic_snow_resist + 72.0 * steep_strata + 24.0 * exposure
-		+ 48.0 * (basin - 0.5) + 30.0 * (gully - 0.5) - 18.0 * spur;
-	float snow_from_alt = smoothstep(line - 24.0, line + 62.0, world_p.y);
+	float drift_offset = (wind_streak - 0.5) * 44.0 - (crag_fracture - 0.5) * 26.0;
+	float line = alpine_snowline_m + volcanic_snow_resist + 74.0 * steep_strata + 24.0 * exposure
+		+ 44.0 * (basin - 0.5) + 26.0 * (gully - 0.5) - 18.0 * spur + drift_offset;
+	float snow_from_alt = smoothstep(line - 26.0, line + 58.0, world_p.y);
 	float vert_snow = v_col.a * (1.0 - w_basalt * 0.99) * (1.0 - w_sandstone * 0.75);
-	float snow = max(vert_snow * 0.72, snow_from_alt)
-		* smoothstep(0.36, 0.78, n.y + (gully - 0.5) * 0.20)
+	float wind_scour = smoothstep(0.32, 0.78, n.y + (wind_streak - 0.46) * 0.26 + (gully - 0.5) * 0.14);
+	float crag_breakout = 1.0 - smoothstep(0.58, 0.90, crag_fracture) * steep_strata * 0.55;
+	float snow = max(vert_snow * 0.76, snow_from_alt)
+		* wind_scour
+		* crag_breakout
 		* (1.0 - w_basalt * 0.99);
 	snow = clamp(snow, 0.0, 1.0);
 
 	// Micro-crag tonal modulation without baking AO into ALBEDO.
-	float crag_tonal = 0.84 + 0.16 * gully + 0.14 * spur + 0.08 * (fine - 0.5) * detail;
+	float crag_tonal = 0.80 + 0.15 * gully + 0.14 * spur + 0.10 * crag_fracture * rock_slope_mask + 0.08 * (fine - 0.5) * detail;
 	surface *= crag_tonal;
 
 	vec3 snow_albedo = mix(vec3(0.62, 0.71, 0.82), vec3(0.76, 0.81, 0.86), clamp(0.45 + 0.55 * exposure, 0.0, 1.0));

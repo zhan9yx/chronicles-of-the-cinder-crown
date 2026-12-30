@@ -2307,7 +2307,7 @@ static func _place_terrace_wall(
 		var seg_v: Vector2 = p1 - p0
 		var seg_l: float = seg_v.length() + 0.8
 		var yaw: float = atan2(seg_v.y, seg_v.x)
-		var skirt: float = 11.0
+		var skirt: float = 42.0 if float(ctx.get("base_y", 0.0)) >= 120.0 else 22.0
 		_add_box(arch_buf, Vector3(mid.x, gy - skirt, mid.y), seg_l, skirt + use_h, thickness, yaw, col_wall, col_wall, 0.64, true)
 		_add_box(roof_buf, Vector3(mid.x, gy + use_h - 0.1, mid.y), seg_l + 0.2, 0.65, thickness + 0.45, yaw, col_coping, col_coping.lightened(0.08), 0.82, true)
 		if crenellated:
@@ -2380,20 +2380,27 @@ static func _place_mesa_or_crag(
 		_add_tapered_prism(cliff_buf, sp_l, rx * 0.58, rz * 0.52, rx * 0.30, rz * 0.26, skirt + use_h * 0.44, 6, yaw - 0.48, col_base.darkened(0.05), col_mid.lerp(col_turf, 0.38), true, 0.72)
 		_add_pyramid_cap(cliff_buf, Vector3(sp_l.x, gy + use_h * 0.42, sp_l.z), rx * 0.32, rz * 0.28, use_h * 0.14, 6, yaw - 0.48, col_turf, col_turf_sun, Vector3(-rx * 0.05, 0.0, 0.0))
 	elif style == "alpine_crag":
-		# Jagged faceted obsidian-slate base + sharp frost-snow alpine horn peaks + flanking buttresses
+		# Deeply-grounded, snow-mantled alpine ridge outcrops hugging steep mountain slopes
+		# (deep 64m skirt & recessed seating so ZERO floating rock slabs appear on steep alpine faces!)
 		var cy: float = cos(yaw)
 		var sy: float = sin(yaw)
-		var h0: float = skirt + use_h * 0.42
-		_add_tapered_prism(cliff_buf, Vector3(wx, gy - skirt, wz), rx * 1.15, rz * 1.15, rx * 0.74, rz * 0.70, h0, 6, yaw, col_base.darkened(0.18), col_base, true, 0.62)
-		var y1: float = gy - skirt + h0 - 1.0
-		_add_tapered_prism(cliff_buf, Vector3(wx, y1, wz), rx * 0.72, rz * 0.68, rx * 0.42, rz * 0.40, use_h * 0.30, 6, yaw + 0.32, col_mid.darkened(0.10), col_mid, true, 0.74)
-		var y2: float = y1 + use_h * 0.28
-		_add_pyramid_cap(cliff_buf, Vector3(wx, y2, wz), rx * 0.46, rz * 0.44, use_h * 0.36, 6, yaw + 0.45, col_mid.lightened(0.10), col_top, Vector3(rng.randf_range(-rx * 0.18, rx * 0.18), 0.0, rng.randf_range(-rz * 0.18, rz * 0.18)))
-		# Asymmetric flanking shoulder crags
-		var sh_off: Vector3 = _xf_pt(Vector3(wx, gy - skirt + use_h * 0.20, wz), rx * 0.48, 0.0, rz * 0.22, cy, sy)
-		_add_pyramid_cap(cliff_buf, sh_off, rx * 0.46, rz * 0.42, use_h * 0.56, 5, yaw + 1.1, col_base, col_top.darkened(0.06))
-		var sh_off2: Vector3 = _xf_pt(Vector3(wx, gy - skirt + use_h * 0.12, wz), -rx * 0.46, 0.0, -rz * 0.20, cy, sy)
-		_add_pyramid_cap(cliff_buf, sh_off2, rx * 0.42, rz * 0.38, use_h * 0.46, 5, yaw - 0.9, col_base.darkened(0.06), col_mid.lightened(0.08))
+		var alp_gy: float = gy - 8.0
+		var alp_skirt: float = 64.0
+		var col_snow_ledge: Color = col_mid.lerp(col_top, 0.68)
+		var h0: float = alp_skirt + use_h * 0.44
+		_add_tapered_prism(cliff_buf, Vector3(wx, alp_gy - alp_skirt, wz), rx * 1.24, rz * 1.08, rx * 0.84, rz * 0.72, h0, 8, yaw, col_base.darkened(0.08), col_mid, true, 0.68)
+		var y1: float = alp_gy - alp_skirt + h0 - 1.2
+		var ridge_off: Vector3 = _xf_pt(Vector3(wx, y1, wz), -rx * 0.12, 0.0, rz * 0.06, cy, sy)
+		_add_tapered_prism(cliff_buf, ridge_off, rx * 0.78, rz * 0.66, rx * 0.48, rz * 0.38, use_h * 0.30, 8, yaw + 0.28, col_mid, col_snow_ledge, true, 0.78)
+		var y2: float = y1 + use_h * 0.27
+		_add_pyramid_cap(cliff_buf, Vector3(ridge_off.x, y2, ridge_off.z), rx * 0.50, rz * 0.40, use_h * 0.22, 8, yaw + 0.42, col_snow_ledge, col_top, Vector3(rng.randf_range(-rx * 0.14, rx * 0.14), 0.0, rng.randf_range(-rz * 0.14, rz * 0.14)))
+		# Asymmetric flanking rocky ridge shoulders merging naturally into the alpine hillside
+		var sh_off: Vector3 = _xf_pt(Vector3(wx, alp_gy - alp_skirt, wz), rx * 0.56, 0.0, rz * 0.20, cy, sy)
+		_add_tapered_prism(cliff_buf, sh_off, rx * 0.64, rz * 0.52, rx * 0.36, rz * 0.30, alp_skirt + use_h * 0.50, 7, yaw + 0.75, col_base, col_mid.lightened(0.12), true, 0.72)
+		_add_pyramid_cap(cliff_buf, Vector3(sh_off.x, alp_gy + use_h * 0.48, sh_off.z), rx * 0.38, rz * 0.32, use_h * 0.22, 7, yaw + 0.75, col_snow_ledge, col_top)
+		var sh_off2: Vector3 = _xf_pt(Vector3(wx, alp_gy - alp_skirt, wz), -rx * 0.54, 0.0, -rz * 0.18, cy, sy)
+		_add_tapered_prism(cliff_buf, sh_off2, rx * 0.58, rz * 0.48, rx * 0.32, rz * 0.28, alp_skirt + use_h * 0.42, 7, yaw - 0.68, col_base.darkened(0.06), col_mid.lightened(0.08), true, 0.72)
+		_add_pyramid_cap(cliff_buf, Vector3(sh_off2.x, alp_gy + use_h * 0.40, sh_off2.z), rx * 0.34, rz * 0.30, use_h * 0.18, 7, yaw - 0.68, col_snow_ledge, col_top)
 	elif style == "volcanic_caldera":
 		# Sharp jagged charcoal-basalt caldera spire + twin shoulder fins + restrained molten fissure vein
 		var cy: float = cos(yaw)
@@ -3178,13 +3185,13 @@ static func _populate_frostgate_backdrop(ctx: Dictionary) -> void:
 	for ls: Array in lodge_specs:
 		_place_villa(ctx, float(ls[0]), float(ls[1]), float(ls[2]), float(ls[3]), float(ls[4]), float(ls[5]), col_slate_wall.lightened(0.08), col_slate_trim, col_snow_lodge, col_win_dark, col_beacon, false, 0.60)
 
-	# D. 14 Faceted Obsidian-Slate & Frost-Blue Alpine Crag Spires framing the outer ring
+	# D. 14 Faceted Obsidian-Slate & Frost-Blue Alpine Crag Ridge Buttresses framing the outer ring
 	for k: int in range(14):
 		var ang: float = (float(k) / 14.0) * TAU + 0.18
-		var dist: float = 490.0 + rng.randf_range(40.0, 190.0)
+		var dist: float = 510.0 + rng.randf_range(40.0, 210.0)
 		var cx: float = -950.0 + cos(ang) * dist
 		var cz: float = -5440.0 + sin(ang) * dist
-		_place_mesa_or_crag(ctx, cx, cz, rng.randf_range(54.0, 82.0), rng.randf_range(48.0, 74.0), rng.randf_range(58.0, 108.0), rng.randf_range(0.0, TAU), "alpine_crag", col_crag_bot, col_crag_mid, col_crag_snow)
+		_place_mesa_or_crag(ctx, cx, cz, rng.randf_range(40.0, 62.0), rng.randf_range(34.0, 54.0), rng.randf_range(22.0, 38.0), rng.randf_range(0.0, TAU), "alpine_crag", col_crag_bot, col_crag_mid, col_crag_snow)
 
 	# E. 330+ Snow-Laden Subalpine Spruce Ridges blanketing all surrounding slopes
 	var spr_cols: Array[Color] = [

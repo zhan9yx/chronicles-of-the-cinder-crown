@@ -1879,13 +1879,42 @@ func _ensure_horizon_materials() -> void:
 			_water_material = wsm
 
 
+static func _normalize_rust_capital_masks(capital_rects: Array) -> Array:
+	var out: Array = []
+	for r_v: Variant in capital_rects:
+		if not (r_v is Dictionary):
+			continue
+		var d: Dictionary = (r_v as Dictionary).duplicate(true)
+		var has_min: bool = d.has("min_x") or d.has("x_min")
+		if not has_min and d.has("x0") and d.has("x1") and d.has("z0") and d.has("z1"):
+			var x0: float = float(d["x0"])
+			var x1: float = float(d["x1"])
+			var z0: float = float(d["z0"])
+			var z1: float = float(d["z1"])
+			# Keep Greyharbor's single outer bounding box un-flattened so Rust preserves
+			# the authored 8-terrace pilot grading (y=0..152m) instead of flattening to y=12m.
+			var is_gh_outer_bbox: bool = (
+				x0 <= -700.0 and x1 >= 600.0 and z0 <= -1300.0 and z1 >= 0.0
+				and (x1 - x0) >= 1100.0 and (z1 - z0) >= 1100.0
+			)
+			if is_gh_outer_bbox:
+				continue
+			d["min_x"] = minf(x0, x1)
+			d["max_x"] = maxf(x0, x1)
+			d["min_z"] = minf(z0, z1)
+			d["max_z"] = maxf(z0, z1)
+		out.append(d)
+	return out
+
+
 func _bind_world_gen_node(shared_node: Node, capital_rects: Array) -> void:
+	var rust_masks: Array = _normalize_rust_capital_masks(capital_rects)
 	if shared_node != null and is_instance_valid(shared_node) and shared_node.has_method("build_horizon_ring_mesh"):
 		_world_gen_node = shared_node
 		_owns_world_gen_node = false
 		_rust_active = true
-		if not capital_rects.is_empty() and _world_gen_node.has_method("set_capital_masks"):
-			_world_gen_node.call("set_capital_masks", capital_rects)
+		if not rust_masks.is_empty() and _world_gen_node.has_method("set_capital_masks"):
+			_world_gen_node.call("set_capital_masks", rust_masks)
 		return
 
 	if ClassDB.class_exists(&"SeedWorldGenNode"):
@@ -1898,7 +1927,7 @@ func _bind_world_gen_node(shared_node: Node, capital_rects: Array) -> void:
 			if _world_gen_node.has_method("configure"):
 				_world_gen_node.call("configure", _world_seed, 0, -520, 720)
 			if _world_gen_node.has_method("set_capital_masks"):
-				_world_gen_node.call("set_capital_masks", capital_rects)
+				_world_gen_node.call("set_capital_masks", rust_masks)
 			_rust_active = _world_gen_node.has_method("build_horizon_ring_mesh")
 
 
@@ -2473,6 +2502,14 @@ func configure_relief_v5(
 	world_gen_node: Node = null,
 	options: Dictionary = {}
 ) -> Dictionary:
+	var preserve_owned_wg: bool = (
+		world_gen_node != null
+		and world_gen_node == _world_gen_node
+		and _owns_world_gen_node
+		and is_instance_valid(world_gen_node)
+	)
+	if preserve_owned_wg:
+		_owns_world_gen_node = false
 	detach_from_world()
 
 	_relief_v5_enabled = true
@@ -2501,7 +2538,7 @@ func configure_relief_v5(
 	_v5_rust_horizon_used = false
 	if world_gen_node != null and is_instance_valid(world_gen_node):
 		_world_gen_node = world_gen_node
-		_owns_world_gen_node = false
+		_owns_world_gen_node = preserve_owned_wg
 		_v5_rust_horizon_available = _world_gen_node.has_method("build_relief_horizon")
 		_rust_active = _world_gen_node.has_method("build_horizon_ring_mesh") or _v5_rust_horizon_available
 		if _world_gen_node.has_method("sample_relief_terrain_r6") and _world_gen_node.has_method("get_relief_revision_v5"):
@@ -2569,7 +2606,90 @@ func configure_relief_v5(
 ## (0 blank-frame flashes, 0 orphan node leaks, strictly <= 120,000 visible horizon tris).
 ## On any ring failure, retains the previous valid ring set unchanged, marks `ready = false`
 ## with a non-empty `failure_reason`, and NEVER overwrites `_committed_anchor` / `_last_camera_pos`.
+func _rebuild_attached_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.0) -> Dictionary:
+	_commit_generation += 1
+	var attempt_gen: int = _commit_generation
+	if not camera_pos.is_finite():
+		var bad_telem: Dictionary = {}
+		for sp_b: Dictionary in RING_SPECS:
+			var r_b: int = int(sp_b["ring_index"])
+			bad_telem[r_b] = _make_ring_telemetry(r_b, V5_MAX_TOTAL_TRIANGLES / 3, 0, "non_finite_camera_pos", attempt_gen, camera_pos)
+		_last_commit_ready = false
+		_last_failure_reason = "non_finite_camera_pos"
+		_last_attempt_telemetry = bad_telem
+		return _build_atomic_failure_result(attempt_gen, camera_pos, "non_finite_camera_pos", bad_telem)
+
+	var eff_r0: float = _last_ring0_outer_m if ring0_outer_m <= 0.0 else clampf(ring0_outer_m, 96.0, 384.0)
+	_requested_anchor = camera_pos
+	_has_requested_anchor = true
+	_last_camera_pos = camera_pos
+	_last_ring0_outer_m = eff_r0
+
+	var t0: int = Time.get_ticks_usec()
+	_reset_v07_layer_stats()
+	var attempt_telem: Dictionary = {}
+	var fail_reason: String = ""
+	for spec: Dictionary in RING_SPECS:
+		var ridx: int = int(spec["ring_index"])
+		var eff_inner: float = eff_r0 if ridx == 1 else float(spec["inner_m"])
+		_rebuild_ring(spec, camera_pos, eff_inner)
+		var rec_r: Dictionary = _rings.get(ridx, {}) as Dictionary
+		var rtris: int = int(rec_r.get("triangle_count", 0))
+		var rfail: String = "" if rtris > 0 else ("empty_ring_%d" % ridx)
+		if not rfail.is_empty() and fail_reason.is_empty():
+			fail_reason = rfail
+		var a_xz: Vector2 = rec_r.get("anchor_xz", Vector2(camera_pos.x, camera_pos.z)) as Vector2
+		attempt_telem[ridx] = _make_ring_telemetry(
+			ridx,
+			V5_MAX_TOTAL_TRIANGLES / 3,
+			rtris,
+			rfail,
+			attempt_gen,
+			camera_pos,
+			a_xz,
+			0.0,
+			false,
+			"legacy_rust" if _rust_active else "legacy_fallback"
+		)
+
+	_finalize_v07_layer_stats()
+	_mount_capital_backdrop(camera_pos)
+
+	var build_ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
+	_last_attempt_telemetry = attempt_telem.duplicate(true)
+	if fail_reason.is_empty() and _rings.size() == 3:
+		_committed_generation = attempt_gen
+		_committed_anchor = camera_pos
+		_has_committed_rings = true
+		_last_commit_ready = true
+		_last_failure_reason = ""
+		_ring_telemetry = attempt_telem.duplicate(true)
+		_v5_swap_count += 1
+	else:
+		if fail_reason.is_empty():
+			fail_reason = "incomplete_attached_ring_set"
+		_last_commit_ready = false
+		_last_failure_reason = fail_reason
+
+	var stats: Dictionary = get_ring_stats()
+	var ok_now: bool = _last_commit_ready and _rings.size() == 3 and int(stats["total_triangles"]) > 0
+	stats["ok"] = ok_now
+	stats["ready"] = ok_now
+	stats["failure_reason"] = _last_failure_reason
+	stats["mode"] = "attached_4ring"
+	stats["rebuilt_rings"] = [1, 2, 3]
+	stats["camera_pos"] = camera_pos
+	stats["build_ms"] = build_ms
+	stats["physics_activated"] = false
+	return stats
+
+
 func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.0) -> Dictionary:
+	# Preserve live multi-biome Rust + capital macro-relief mode when already mounted via
+	# `attach_to_world(...)` (prevents capital/exporter recenter calls from freeing `_world_gen_node`
+	# and falling back to Greyharbor-only GDScript quadtree spines across all 5 capitals).
+	if _attached and not _relief_v5_enabled and _horizon_root != null and is_instance_valid(_horizon_root):
+		return _rebuild_attached_rings_atomic(camera_pos, ring0_outer_m)
 	if not _relief_v5_enabled:
 		configure_relief_v5({}, _world_gen_node, {})
 	if _horizon_root == null or not is_instance_valid(_horizon_root):
@@ -4814,8 +4934,11 @@ func _build_v5_ring_quadtree(
 	# Binary max-heap of candidate splittable cell indices
 	var heap: PackedInt32Array = PackedInt32Array()
 
-	# Active leaf budget reserving headroom for 2:1 fan triangles + skirts (~2.6 tris/leaf avg)
-	var max_leaves: int = maxi(400, int(floor(float(ring_tri_cap) / 2.65)))
+	# Active leaf budget reserving full headroom for 2:1 edge-midpoint fans + all boundary skirts
+	# BEFORE subdivision so the emission loop never truncates `final_leaves` mid-ring and punches
+	# rectangular slits/holes through mountain flanks!
+	var surface_cap_est: float = float(ring_tri_cap) * 0.74
+	var max_leaves: int = maxi(400, int(floor(surface_cap_est / 2.75)))
 	var active_leaves: int = 0
 	var root_span_units: int = 1 << max_level
 
@@ -5097,15 +5220,15 @@ func _build_v5_ring_quadtree(
 			estimated_skirt_edges += 1
 		if not sf_w and not _has_neighbor_same_or_coarser(leaf_lookup, slvl, scx - 1, scz):
 			estimated_skirt_edges += 1
-	var min_skirt_reserve_indices: int = int(ceil(float(ring_tri_cap) * 0.16)) * 3
+	var min_skirt_reserve_indices: int = int(ceil(float(ring_tri_cap) * 0.14)) * 3
 	var skirt_reserve_indices: int = mini(
 		maxi(min_skirt_reserve_indices, estimated_skirt_edges * 6),
-		int(floor(float(max_tri_indices) * 0.40))
+		int(floor(float(max_tri_indices) * 0.32))
 	)
 	var surface_tri_budget_indices: int = maxi(600, max_tri_indices - skirt_reserve_indices)
 
 	for cid: int in final_leaves:
-		if indices.size() + 24 > surface_tri_budget_indices:
+		if indices.size() + 24 > max_tri_indices:
 			break
 		var lvl: int = c_lvl[cid]
 		var unit: int = 1 << (max_level - lvl)
@@ -5128,19 +5251,36 @@ func _build_v5_ring_quadtree(
 		min_y = minf(min_y, minf(minf(y00, y10), minf(y11, y01)))
 		max_y = maxf(max_y, maxf(maxf(y00, y10), maxf(y11, y01)))
 
-		# Detect finer neighbors on each of the 4 edges (N=-Z, E=+X, S=+Z, W=-X)
-		var fine_n: bool = false
-		var fine_e: bool = false
-		var fine_s: bool = false
-		var fine_w: bool = false
+		# Detect finer neighbors on each half of the 4 edges (N=-Z, E=+X, S=+Z, W=-X)
+		# so partial fine neighbors at stepped cutout/hole corners still close their exposed half-edge!
+		var fine_n0: bool = false
+		var fine_n1: bool = false
+		var fine_e0: bool = false
+		var fine_e1: bool = false
+		var fine_s0: bool = false
+		var fine_s1: bool = false
+		var fine_w0: bool = false
+		var fine_w1: bool = false
 		if lvl < max_level and unit >= 2:
 			var flvl: int = lvl + 1
 			var fx0: int = cx_cell * 2
 			var fz0: int = cz_cell * 2
-			fine_n = leaf_lookup.has(_pack_quad_key(flvl, fx0, fz0 - 1)) or leaf_lookup.has(_pack_quad_key(flvl, fx0 + 1, fz0 - 1))
-			fine_s = leaf_lookup.has(_pack_quad_key(flvl, fx0, fz0 + 2)) or leaf_lookup.has(_pack_quad_key(flvl, fx0 + 1, fz0 + 2))
-			fine_w = leaf_lookup.has(_pack_quad_key(flvl, fx0 - 1, fz0)) or leaf_lookup.has(_pack_quad_key(flvl, fx0 - 1, fz0 + 1))
-			fine_e = leaf_lookup.has(_pack_quad_key(flvl, fx0 + 2, fz0)) or leaf_lookup.has(_pack_quad_key(flvl, fx0 + 2, fz0 + 1))
+			fine_n0 = leaf_lookup.has(_pack_quad_key(flvl, fx0, fz0 - 1))
+			fine_n1 = leaf_lookup.has(_pack_quad_key(flvl, fx0 + 1, fz0 - 1))
+			fine_s0 = leaf_lookup.has(_pack_quad_key(flvl, fx0, fz0 + 2))
+			fine_s1 = leaf_lookup.has(_pack_quad_key(flvl, fx0 + 1, fz0 + 2))
+			fine_w0 = leaf_lookup.has(_pack_quad_key(flvl, fx0 - 1, fz0))
+			fine_w1 = leaf_lookup.has(_pack_quad_key(flvl, fx0 - 1, fz0 + 1))
+			fine_e0 = leaf_lookup.has(_pack_quad_key(flvl, fx0 + 2, fz0))
+			fine_e1 = leaf_lookup.has(_pack_quad_key(flvl, fx0 + 2, fz0 + 1))
+		var fine_n: bool = fine_n0 or fine_n1
+		var fine_e: bool = fine_e0 or fine_e1
+		var fine_s: bool = fine_s0 or fine_s1
+		var fine_w: bool = fine_w0 or fine_w1
+		var vm_n: int = -1
+		var vm_e: int = -1
+		var vm_s: int = -1
+		var vm_w: int = -1
 
 		if not (fine_n or fine_e or fine_s or fine_w):
 			# Standard 2-triangle quad (Godot CW front face pointing +Y)
@@ -5158,39 +5298,83 @@ func _build_v5_ring_quadtree(
 			var ring_v: PackedInt32Array = PackedInt32Array()
 			ring_v.append(v00)
 			if fine_n:
-				ring_v.append(_ensure_v5_terrain_vert(gxm, gz0, ax, az, min_step, eff_inner_m, overlap_m, ridx, h_cache, lith_cache, vert_map, positions, normals, colors, vert_liths))
+				vm_n = _ensure_v5_terrain_vert(gxm, gz0, ax, az, min_step, eff_inner_m, overlap_m, ridx, h_cache, lith_cache, vert_map, positions, normals, colors, vert_liths)
+				ring_v.append(vm_n)
 			ring_v.append(v10)
 			if fine_e:
-				ring_v.append(_ensure_v5_terrain_vert(gx1, gzm, ax, az, min_step, eff_inner_m, overlap_m, ridx, h_cache, lith_cache, vert_map, positions, normals, colors, vert_liths))
+				vm_e = _ensure_v5_terrain_vert(gx1, gzm, ax, az, min_step, eff_inner_m, overlap_m, ridx, h_cache, lith_cache, vert_map, positions, normals, colors, vert_liths)
+				ring_v.append(vm_e)
 			ring_v.append(v11)
 			if fine_s:
-				ring_v.append(_ensure_v5_terrain_vert(gxm, gz1, ax, az, min_step, eff_inner_m, overlap_m, ridx, h_cache, lith_cache, vert_map, positions, normals, colors, vert_liths))
+				vm_s = _ensure_v5_terrain_vert(gxm, gz1, ax, az, min_step, eff_inner_m, overlap_m, ridx, h_cache, lith_cache, vert_map, positions, normals, colors, vert_liths)
+				ring_v.append(vm_s)
 			ring_v.append(v01)
 			if fine_w:
-				ring_v.append(_ensure_v5_terrain_vert(gx0, gzm, ax, az, min_step, eff_inner_m, overlap_m, ridx, h_cache, lith_cache, vert_map, positions, normals, colors, vert_liths))
+				vm_w = _ensure_v5_terrain_vert(gx0, gzm, ax, az, min_step, eff_inner_m, overlap_m, ridx, h_cache, lith_cache, vert_map, positions, normals, colors, vert_liths)
+				ring_v.append(vm_w)
 			var rn: int = ring_v.size()
 			for ri: int in range(rn):
 				indices.append(vc)
 				indices.append(ring_v[ri])
 				indices.append(ring_v[(ri + 1) % rn])
 
-		# Record exposed ring-boundary / city-cutout edges for deferred skirt emission
-		if not fine_n and not _has_neighbor_same_or_coarser(leaf_lookup, lvl, cx_cell, cz_cell - 1):
-			skirt_va.append(v00)
-			skirt_vb.append(v10)
-			skirt_nrm.append(Vector3(0.0, 0.0, -1.0))
-		if not fine_e and not _has_neighbor_same_or_coarser(leaf_lookup, lvl, cx_cell + 1, cz_cell):
-			skirt_va.append(v10)
-			skirt_vb.append(v11)
-			skirt_nrm.append(Vector3(1.0, 0.0, 0.0))
-		if not fine_s and not _has_neighbor_same_or_coarser(leaf_lookup, lvl, cx_cell, cz_cell + 1):
-			skirt_va.append(v11)
-			skirt_vb.append(v01)
-			skirt_nrm.append(Vector3(0.0, 0.0, 1.0))
-		if not fine_w and not _has_neighbor_same_or_coarser(leaf_lookup, lvl, cx_cell - 1, cz_cell):
-			skirt_va.append(v01)
-			skirt_vb.append(v00)
-			skirt_nrm.append(Vector3(-1.0, 0.0, 0.0))
+		# Record exposed ring-boundary / city-cutout edges (including partial half-edges) for deferred skirt emission
+		if not fine_n:
+			if not _has_neighbor_same_or_coarser(leaf_lookup, lvl, cx_cell, cz_cell - 1):
+				skirt_va.append(v00)
+				skirt_vb.append(v10)
+				skirt_nrm.append(Vector3(0.0, 0.0, -1.0))
+		else:
+			if not fine_n0 and vm_n >= 0:
+				skirt_va.append(v00)
+				skirt_vb.append(vm_n)
+				skirt_nrm.append(Vector3(0.0, 0.0, -1.0))
+			if not fine_n1 and vm_n >= 0:
+				skirt_va.append(vm_n)
+				skirt_vb.append(v10)
+				skirt_nrm.append(Vector3(0.0, 0.0, -1.0))
+		if not fine_e:
+			if not _has_neighbor_same_or_coarser(leaf_lookup, lvl, cx_cell + 1, cz_cell):
+				skirt_va.append(v10)
+				skirt_vb.append(v11)
+				skirt_nrm.append(Vector3(1.0, 0.0, 0.0))
+		else:
+			if not fine_e0 and vm_e >= 0:
+				skirt_va.append(v10)
+				skirt_vb.append(vm_e)
+				skirt_nrm.append(Vector3(1.0, 0.0, 0.0))
+			if not fine_e1 and vm_e >= 0:
+				skirt_va.append(vm_e)
+				skirt_vb.append(v11)
+				skirt_nrm.append(Vector3(1.0, 0.0, 0.0))
+		if not fine_s:
+			if not _has_neighbor_same_or_coarser(leaf_lookup, lvl, cx_cell, cz_cell + 1):
+				skirt_va.append(v11)
+				skirt_vb.append(v01)
+				skirt_nrm.append(Vector3(0.0, 0.0, 1.0))
+		else:
+			if not fine_s1 and vm_s >= 0:
+				skirt_va.append(v11)
+				skirt_vb.append(vm_s)
+				skirt_nrm.append(Vector3(0.0, 0.0, 1.0))
+			if not fine_s0 and vm_s >= 0:
+				skirt_va.append(vm_s)
+				skirt_vb.append(v01)
+				skirt_nrm.append(Vector3(0.0, 0.0, 1.0))
+		if not fine_w:
+			if not _has_neighbor_same_or_coarser(leaf_lookup, lvl, cx_cell - 1, cz_cell):
+				skirt_va.append(v01)
+				skirt_vb.append(v00)
+				skirt_nrm.append(Vector3(-1.0, 0.0, 0.0))
+		else:
+			if not fine_w1 and vm_w >= 0:
+				skirt_va.append(v01)
+				skirt_vb.append(vm_w)
+				skirt_nrm.append(Vector3(-1.0, 0.0, 0.0))
+			if not fine_w0 and vm_w >= 0:
+				skirt_va.append(vm_w)
+				skirt_vb.append(v00)
+				skirt_nrm.append(Vector3(-1.0, 0.0, 0.0))
 
 		# Emit continuous bay/sea horizon water sheet wherever seabed dips below sea level (ZERO baked fog!)
 		if minf(minf(y00, y10), minf(y11, y01)) < 1.2:
@@ -5708,8 +5892,8 @@ func _append_v5_skirt_quad(
 	var base: int = positions.size()
 	positions.append(pa)
 	positions.append(pb)
-	positions.append(Vector3(pb.x, minf(pb.y - drop_m, -12.0), pb.z))
-	positions.append(Vector3(pa.x, minf(pa.y - drop_m, -12.0), pa.z))
+	positions.append(Vector3(pb.x, pb.y - drop_m, pb.z))
+	positions.append(Vector3(pa.x, pa.y - drop_m, pa.z))
 	normals.append(n_dir)
 	normals.append(n_dir)
 	normals.append(n_dir)
@@ -7313,20 +7497,33 @@ func _eval_macro_relief_delta_m(
 			strata_step_m = 3.6
 			bench_blend = 0.30
 		"frostgate":
-			# Steep faceted glacial alpine horns, cirque bowls & sharp snow-crested ridges
-			var horn: float = pow(maxf(r_macro * 0.62 + r_spur * 0.38, 0.0), 1.35) * 68.0
-			var cirque_bowl: float = (1.0 - _v5_smootherstep(0.22, 0.68, r_gully)) * 26.0
-			raw_lift = (horn - cirque_bowl) * far_boost
-			strata_step_m = 3.8
-			bench_blend = 0.28
+			# Steep faceted glacial alpine horns, serrated cross-crag ribs, cirque bowls & dramatic
+			# northern/flanking cordillera rising cleanly above Frostgate's 228m bastion terraces.
+			var r_crag: float = _v5_directional_ridged(wx, wz, -0.48, 0.88, 128.0, _world_seed + 419)
+			var r_spires: float = _v5_ridged(wx + 310.0, wz - 190.0, 320.0, _world_seed + 487, 3)
+			var horn: float = pow(maxf(r_macro * 0.52 + r_spur * 0.30 + r_crag * 0.18, 0.0), 1.28) * 92.0
+			var serrate_rib: float = pow(r_crag, 1.48) * 32.0 + pow(r_spires, 1.40) * 34.0
+			var cirque_bowl: float = (1.0 - _v5_smootherstep(0.18, 0.64, r_gully)) * 30.0
+			# Dramatic alpine massif backdrop ringing Frostgate beyond the outer bastion walls
+			var fg_dist: float = Vector2(wx - (-950.0), wz - (-5440.0)).length()
+			var fg_north_w: float = _v5_smootherstep(-5520.0, -6100.0, wz)
+			var fg_ring_w: float = _v5_smootherstep(420.0, 920.0, fg_dist)
+			var massif_lift: float = (72.0 + 135.0 * fg_north_w) * fg_ring_w * (0.48 + 0.52 * r_spires)
+			raw_lift = (horn + serrate_rib - cirque_bowl) * far_boost + massif_lift
+			strata_step_m = 3.4
+			bench_blend = 0.34
 		"greyharbor":
-			# Stratified coastal sea-cliff headlands & flanking East/West ridges; strictly preserves Citadel saddle!
+			# Stratified coastal sea-cliff headlands, flanking East/West ridges & iconic far-northern
+			# snow-capped alpine cordillera; strictly preserves Citadel saddle!
 			var saddle_m: float = _v5_citadel_saddle_mask(wx, wz)
-			var flank_boost: float = 1.28 if is_gh_coastal_flank else 1.0
-			var headland: float = (pow(r_macro, 1.18) * 38.0 + r_spur * 18.0 - (1.0 - r_gully) * 13.0) * far_boost * flank_boost
-			raw_lift = headland * (1.0 - saddle_m)
+			var r_cliff_rib: float = _v5_directional_ridged(wx, wz, -0.62, 0.78, 140.0, _world_seed + 463)
+			var flank_boost: float = 1.38 if is_gh_coastal_flank else 1.0
+			var headland: float = (pow(r_macro, 1.15) * 44.0 + r_spur * 20.0 + r_cliff_rib * 16.0 - (1.0 - r_gully) * 14.0) * far_boost * flank_boost
+			var north_cordillera_w: float = _v5_smootherstep(-1650.0, -2550.0, wz) * (1.0 - _v5_smootherstep(1600.0, 3200.0, absf(wx + 420.0)))
+			var north_peaks: float = north_cordillera_w * (135.0 + 220.0 * pow(r_macro * 0.65 + r_cliff_rib * 0.35, 1.15))
+			raw_lift = (headland + north_peaks) * (1.0 - saddle_m)
 			strata_step_m = 2.8 if is_gh_coastal_flank else 3.0
-			bench_blend = 0.44 if is_gh_coastal_flank else 0.38
+			bench_blend = 0.48 if is_gh_coastal_flank else 0.38
 		_:
 			# Procedural wilderness: sharp ridged-multifractal alpine/foothill relief + terrace benching
 			var wild_ridge: float = pow(r_macro * 0.64 + r_spur * 0.36, 1.25) * 46.0
@@ -7405,11 +7602,24 @@ func _apply_macro_relief_to_ring(
 	var min_y: float = INF
 	var max_y: float = -INF
 
-	# 1. Sculpt vertex elevations with deterministic world-space macro geological relief
-	#    CRITICAL: Use `_last_ring0_outer_m` (NOT per-ring `eff_inner_m`) so Ring 1, Ring 2,
-	#    Ring 3, and `sample_horizon_surface_height()` share 100% BIT-IDENTICAL heights!
+	# 1. Sculpt vertex elevations with deterministic world-space macro geological relief.
+	#    CRITICAL:
+	#    - Use `_last_ring0_outer_m` (NOT per-ring `eff_inner_m`) so Ring 1, Ring 2,
+	#      Ring 3, and `sample_horizon_surface_height()` share 100% BIT-IDENTICAL heights!
+	#    - Detect vertical boundary skirt vertices (`absf(normals_in[vi].y) < 0.05`) and shift them
+	#      by the EXACT SAME `surface_dy` as their top edge so skirts preserve exact `skirt_drop`
+	#      and NEVER stretch into 150m-312m vertical slab walls!
 	var r0_fade_inner_m: float = _last_ring0_outer_m if _last_ring0_outer_m > 0.0 else eff_inner_m
+	var is_skirt_vert: PackedByteArray = PackedByteArray()
+	is_skirt_vert.resize(n_verts)
+	var surface_dy_by_xz: Dictionary = {}
+	var surface_y_by_xz: Dictionary = {}
 	for vi: int in range(n_verts):
+		var n_in: Vector3 = normals_in[vi] if vi < normals_in.size() else Vector3.UP
+		if absf(n_in.y) < 0.05:
+			is_skirt_vert[vi] = 1
+			continue
+		is_skirt_vert[vi] = 0
 		var p: Vector3 = positions[vi]
 		var wx: float = ax + p.x
 		var wz: float = az + p.z
@@ -7417,12 +7627,30 @@ func _apply_macro_relief_to_ring(
 		if absf(dy) > 1e-5:
 			p.y += dy
 			positions[vi] = p
+		var xz_k: int = _pack_vert_key(int(round(p.x * 2.0)), int(round(p.z * 2.0)))
+		surface_dy_by_xz[xz_k] = dy
+		surface_y_by_xz[xz_k] = p.y
 		if p.y < min_y:
 			min_y = p.y
 		if p.y > max_y:
 			max_y = p.y
 
-	# 2. Recompute crisp area-weighted terrain normals from sculpted geometry
+	for vi: int in range(n_verts):
+		if is_skirt_vert[vi] == 0:
+			continue
+		var p_s: Vector3 = positions[vi]
+		var xz_ks: int = _pack_vert_key(int(round(p_s.x * 2.0)), int(round(p_s.z * 2.0)))
+		var s_dy: float = float(surface_dy_by_xz.get(xz_ks, 0.0))
+		if absf(s_dy) > 1e-5:
+			p_s.y += s_dy
+			positions[vi] = p_s
+		if p_s.y < min_y:
+			min_y = p_s.y
+		if p_s.y > max_y:
+			max_y = p_s.y
+
+	# 2. Recompute crisp area-weighted terrain normals from sculpted surface geometry
+	#    (keep vertical skirt triangles strictly isolated from surface vertex normals)
 	var normals: PackedVector3Array = PackedVector3Array()
 	normals.resize(n_verts)
 	var ti: int = 0
@@ -7432,6 +7660,9 @@ func _apply_macro_relief_to_ring(
 		var i1: int = indices_in[ti + 1]
 		var i2: int = indices_in[ti + 2]
 		if i0 < n_verts and i1 < n_verts and i2 < n_verts:
+			if is_skirt_vert[i0] == 1 and is_skirt_vert[i1] == 1 and is_skirt_vert[i2] == 1:
+				ti += 3
+				continue
 			var p0: Vector3 = positions[i0]
 			var p1: Vector3 = positions[i1]
 			var p2: Vector3 = positions[i2]
@@ -7452,24 +7683,31 @@ func _apply_macro_relief_to_ring(
 
 	# 3. Populate geological sRGB COLOR (RGB tint, A = snow mask) + CUSTOM0 + CUSTOM1
 	for vi: int in range(n_verts):
-		var n_acc: Vector3 = normals[vi]
-		var nrm: Vector3 = n_acc.normalized() if n_acc.length_squared() > 1e-8 else (normals_in[vi] if vi < normals_in.size() else Vector3.UP)
-		if nrm.y < 0.0:
-			nrm = -nrm
+		var skirt_flag: bool = (is_skirt_vert[vi] == 1)
+		var nrm: Vector3
+		if skirt_flag:
+			nrm = normals_in[vi].normalized() if (vi < normals_in.size() and normals_in[vi].length_squared() > 1e-8) else Vector3(1.0, 0.0, 0.0)
+		else:
+			var n_acc: Vector3 = normals[vi]
+			nrm = n_acc.normalized() if n_acc.length_squared() > 1e-8 else (normals_in[vi] if vi < normals_in.size() else Vector3.UP)
+			if nrm.y < 0.0:
+				nrm = -nrm
 		normals[vi] = nrm
 
 		var vp: Vector3 = positions[vi]
 		var wx: float = ax + vp.x
 		var wz: float = az + vp.z
-		var wy: float = vp.y
-		var slope_grad: float = sqrt(nrm.x * nrm.x + nrm.z * nrm.z) / maxf(nrm.y, 0.08)
+		var xz_kv: int = _pack_vert_key(int(round(vp.x * 2.0)), int(round(vp.z * 2.0)))
+		var wy: float = float(surface_y_by_xz.get(xz_kv, vp.y)) if skirt_flag else vp.y
+		var slope_grad: float = 0.85 if skirt_flag else (sqrt(nrm.x * nrm.x + nrm.z * nrm.z) / maxf(nrm.y, 0.08))
 		var orig_c: Color = colors_in[vi] if vi < colors_in.size() else Color(0.32, 0.44, 0.28, 0.0)
 		var lith_id: int = _resolve_macro_lithology(wx, wy, wz, slope_grad, orig_c, city_key)
 
-		var gcol: Color = _compute_v5_geological_color(wx, wy, wz, nrm, lith_id, slope_grad)
-		# Capital-region palette refinement (eliminates any flat khaki wash!)
+		var gcol: Color = _compute_v5_geological_color(wx, wy, wz, Vector3(0.0, 0.65, 0.76) if skirt_flag else nrm, lith_id, slope_grad)
+		# Capital-region palette refinement (eliminates any flat khaki/grey clay wash!)
+		var patch_n: float = _v5_vnoise(wx, wz, 120.0, _world_seed + 547) * 0.5 + 0.5
+		var band_n: float = _v5_directional_ridged(wx, wz, 0.72, -0.69, 95.0, _world_seed + 677)
 		if wy >= 4.0 and gcol.a < 0.35:
-			var patch_n: float = _v5_vnoise(wx, wz, 120.0, _world_seed + 547) * 0.5 + 0.5
 			if city_key == "dawncrest" and slope_grad < 0.38:
 				var med_col: Color = Color(0.24, 0.42, 0.20, 0.0).lerp(Color(0.36, 0.46, 0.22, 0.0), patch_n)
 				gcol = Color(lerpf(gcol.r, med_col.r, 0.55), lerpf(gcol.g, med_col.g, 0.55), lerpf(gcol.b, med_col.b, 0.55), gcol.a)
@@ -7479,10 +7717,31 @@ func _apply_macro_relief_to_ring(
 			elif city_key == "ironvein":
 				var vol_col: Color = Color(0.20, 0.21, 0.24, 0.0).lerp(Color(0.36, 0.24, 0.18, 0.0), patch_n)
 				gcol = Color(lerpf(gcol.r, vol_col.r, 0.52), lerpf(gcol.g, vol_col.g, 0.52), lerpf(gcol.b, vol_col.b, 0.52), 0.0)
-			elif city_key == "frostgate" and wy >= 85.0:
-				var frost_snow: float = _v5_smootherstep(95.0, 175.0, wy) * _v5_smootherstep(0.42, 0.72, nrm.y)
-				gcol = gcol.lerp(Color(0.90, 0.94, 0.98, frost_snow), frost_snow * 0.80)
-				gcol.a = maxf(gcol.a, frost_snow)
+			elif city_key == "greyharbor":
+				if slope_grad >= 0.28:
+					# Stratified dark basalt lower cliff -> warm coastal granite/limestone ribs -> lichen shelves
+					var cliff_dark: Color = Color(0.24, 0.27, 0.30, 0.0)
+					var cliff_buff: Color = Color(0.49, 0.46, 0.40, 0.0)
+					var cliff_col: Color = cliff_dark.lerp(cliff_buff, clampf(band_n * 0.62 + patch_n * 0.38, 0.0, 1.0))
+					gcol = Color(lerpf(gcol.r, cliff_col.r, 0.58), lerpf(gcol.g, cliff_col.g, 0.58), lerpf(gcol.b, cliff_col.b, 0.58), gcol.a)
+				elif wy < 145.0:
+					var turf_col: Color = Color(0.20, 0.38, 0.23, 0.0).lerp(Color(0.32, 0.44, 0.26, 0.0), patch_n)
+					gcol = Color(lerpf(gcol.r, turf_col.r, 0.42), lerpf(gcol.g, turf_col.g, 0.42), lerpf(gcol.b, turf_col.b, 0.42), gcol.a)
+		if city_key == "frostgate" and wy >= 85.0:
+			# Crisp alpine granite/obsidian cliff ribs contrasting with wind-swept snowfields & scree chutes
+			var wind_n: float = _v5_vnoise(wx * 1.3 + wz * 0.7, wy * 2.2, 130.0, _world_seed + 733) * 0.5 + 0.5
+			var rib_n: float = _v5_directional_ridged(wx, wz, -0.45, 0.89, 82.0, _world_seed + 811)
+			var cliff_slate: Color = Color(0.16, 0.20, 0.26, 0.0).lerp(Color(0.42, 0.46, 0.53, 0.0), clampf(band_n * 0.55 + rib_n * 0.45, 0.0, 1.0))
+			var scree_col: Color = Color(0.34, 0.37, 0.42, 0.0).lerp(Color(0.54, 0.56, 0.60, 0.0), patch_n)
+			var alpine_rock: Color = cliff_slate.lerp(scree_col, clampf((1.0 - _v5_smootherstep(0.32, 0.68, slope_grad)) * 0.58, 0.0, 1.0))
+			# Steep rock faces & crag ribs break boldly out of wind-swept alpine snowdrifts
+			var crag_expose: float = _v5_smootherstep(0.28, 0.62, slope_grad) * (0.45 + 0.55 * rib_n)
+			var frost_snow: float = _v5_smootherstep(125.0, 235.0, wy + (wind_n - 0.5) * 64.0) * _v5_smootherstep(0.52, 0.84, (0.65 if skirt_flag else nrm.y) + (wind_n - 0.5) * 0.20) * (1.0 - crag_expose * 0.78)
+			gcol = alpine_rock.lerp(Color(0.88, 0.93, 0.98, frost_snow), frost_snow * 0.86)
+			gcol.a = clampf(frost_snow, 0.0, 1.0)
+		if skirt_flag:
+			var skirt_shade: float = 0.78 if (vp.y < wy - 2.0) else 0.86
+			gcol = Color(gcol.r * skirt_shade, gcol.g * skirt_shade, gcol.b * skirt_shade, gcol.a)
 		colors[vi] = gcol
 
 		var wet_v: float = clampf(1.0 - _v5_smootherstep(0.0, 10.0, wy), 0.0, 1.0)
