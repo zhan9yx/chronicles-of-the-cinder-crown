@@ -172,12 +172,13 @@ export const RENDER_DOMAIN_POLICIES = deepFreeze({
     ],
     maxTriangles: 256,
     maxVertices: 512,
-    maxDrawCalls: 16,
+    // 14 base eye/brow/mouth overlays + 2 Option-A closedLash + 1 batched CheekBlushPair = 17 draw calls (+1 headroom).
+    maxDrawCalls: 18,
     maxTransparentPasses: 6,
     forbidCssBlur: true,
     requiresDisposalTracking: true,
     description:
-      'Lightweight independent facial expression overlays: eyes, irises, eyelids, brows, catchlights, and mouths.',
+      'Lightweight independent facial expression overlays: eyes, irises, eyelids, lashes, brows, catchlights, mouths, and cheek blush.',
   },
   [RENDER_DOMAINS.SPELL_VFX]: {
     domain: RENDER_DOMAINS.SPELL_VFX,

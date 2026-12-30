@@ -2269,13 +2269,22 @@ function mapPackChannelTokenToCanonical(token) {
   return 'silk_boutique_shop';
 }
 
+function _resolveCanonicalFashionSlot(entry, fallback = null) {
+  if (!entry || typeof entry !== 'object') return fallback;
+  if (entry.slot && FASHION_SLOTS_7[entry.slot]) return entry.slot;
+  if (entry.garmentMeta?.slot && FASHION_SLOTS_7[entry.garmentMeta.slot]) {
+    return entry.garmentMeta.slot;
+  }
+  return entry.slot || entry.garmentMeta?.slot || fallback;
+}
+
 export function registerFashionGarment(blueprint, options = {}) {
   if (!blueprint || typeof blueprint !== 'object') {
     throw new Error('[registerFashionGarment] Blueprint object is required');
   }
   const id = String(blueprint.id || '').trim();
   if (!id) throw new Error('[registerFashionGarment] Garment `id` is required');
-  const resolvedSlot = blueprint.slot || blueprint.garmentMeta?.slot;
+  const resolvedSlot = _resolveCanonicalFashionSlot(blueprint);
   if (!FASHION_SLOTS_7[resolvedSlot]) {
     throw new Error(`[registerFashionGarment] Invalid slot "${resolvedSlot}" on "${id}"`);
   }
@@ -3307,7 +3316,7 @@ export function equipHybridGarmentOnRig3D(heroRootOrRig, entryOrDescriptor, dyeO
     throw new Error('[equipHybridGarmentOnRig3D] Expected a valid garment descriptor or Round C6 entry');
   }
 
-  const slotId = entry.slot || entry.garmentMeta?.slot || 'cloak_backpiece';
+  const slotId = _resolveCanonicalFashionSlot(entry, 'cloak_backpiece');
   const garmentId = entry.garmentId || entry.id || `${slotId}_hybrid`;
   const colors = _resolveHybridDyePair(entry, dyeOverrides);
 
@@ -3651,7 +3660,7 @@ export function mountOutfitOnHeroicRig3D(heroRootOrRig, slotLoadoutMap = {}, opt
     }
 
     if (!bp) continue;
-    const bpSlot = bp.slot || bp.garmentMeta?.slot;
+    const bpSlot = _resolveCanonicalFashionSlot(bp);
     if (bpSlot !== slotId) continue;
 
     const hasHybridHints = Boolean(bp.hybridRenderHints && typeof bp.hybridRenderHints === 'object');
@@ -3713,6 +3722,7 @@ export function mountOutfitOnHeroicRig3D(heroRootOrRig, slotLoadoutMap = {}, opt
       const canReuseInPlace =
         prevRec &&
         prevRec.garmentId === nextReq.garmentId &&
+        prevRec.hybridRenderHints === nextReq.entry.hybridRenderHints &&
         Array.isArray(prevRec.attachments) &&
         prevRec.attachments.every((a) => a && !a.disposed && a.mesh?.parent !== null);
 

@@ -32,7 +32,7 @@ test('I6-1: src/main.js and TitleDioramaStage.js pass node --check, DAG 0-cycle 
   const scanOut = execFileSync(
     process.execPath,
     [path.join(REPO_ROOT, 'scripts/engineering/scan-modules.mjs'), '--no-write', '--json'],
-    { encoding: 'utf8' }
+    { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }
   );
   const scan = JSON.parse(scanOut);
   assert.equal(

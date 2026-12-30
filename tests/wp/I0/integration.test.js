@@ -715,7 +715,7 @@ test('package.json defines required Wave 0 engineering scripts without altering 
     assert.equal(typeof pkg.scripts?.[name], 'string', `Missing npm script: ${name}`);
     assert.ok(pkg.scripts[name].length > 0);
   }
-  assert.equal(pkg.scripts.build, 'vite build');
+  assert.match(pkg.scripts.build, /\bvite(?:\.js)?\s+build\b/);
   assert.ok(pkg.dependencies?.three, 'three dependency must remain intact');
   assert.ok(pkg.devDependencies?.vite, 'vite devDependency must remain intact');
 

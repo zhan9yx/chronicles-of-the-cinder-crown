@@ -2003,6 +2003,13 @@ export class HundredFloorDeepwellService {
     return this._gameSeconds;
   }
 
+  _derivePublicDelverTag(passportId) {
+    const hash = computeDeterministicHash128(
+      `cinder:deepwell_delver_tag:v1|w=${this.worldId}|p=${passportId}`
+    );
+    return `dlv_${hash.slice(0, 12)}`;
+  }
+
   /**
    * Descends into the Deepwell via Grand Freeport's primary counterweight hoist
    * (`c9_fpt_deepwell_collar_plaza` + `c9_fpt_counterweight_winch_tower` + `c11_veh_deepwell_vertical_hoistpod`).
@@ -2047,8 +2054,7 @@ export class HundredFloorDeepwellService {
     const floorRec = this._floors.get(targetFloor);
     const patch = this.regionDeltaStore.appendOperation(floorRec.regionKey, {
       kind: 'custom.deepwell.floor.reached',
-      entityId: `hoist_arrival:${passportId}:f${padFloor3(targetFloor)}`,
-      passportId,
+      entityId: `hoist_arrival:${this._derivePublicDelverTag(passportId)}:f${padFloor3(targetFloor)}`,
       gameSeconds: this._nextGameSeconds(20),
       payload: {
         eventType: 'deepwell.hoist.descended',
@@ -2135,8 +2141,7 @@ export class HundredFloorDeepwellService {
     const ops = [
       {
         kind: 'custom.deepwell.floor.reached',
-        entityId: `delver_progress:${passportId}:f${padFloor3(targetFloor)}`,
-        passportId,
+        entityId: `delver_progress:${this._derivePublicDelverTag(passportId)}:f${padFloor3(targetFloor)}`,
         gameSeconds: this._nextGameSeconds(30),
         payload: {
           eventType: 'deepwell.floor.reached',
@@ -2154,7 +2159,6 @@ export class HundredFloorDeepwellService {
       ops.push({
         kind: 'custom.deepwell.relay_camp.unlocked',
         entityId: floorRec.relayCamp.campId,
-        passportId,
         gameSeconds: this._nextGameSeconds(5),
         payload: {
           eventType: 'deepwell.relay_camp.unlocked',
@@ -2233,7 +2237,6 @@ export class HundredFloorDeepwellService {
     const surfacePatch = this.regionDeltaStore.appendOperation(surfaceKey, {
       kind: 'custom.deepwell.shaft.unlocked',
       entityId: shaft.shaftId,
-      passportId,
       gameSeconds: gameSec,
       payload: {
         eventType: 'deepwell.shaft.unlocked',
@@ -2250,7 +2253,6 @@ export class HundredFloorDeepwellService {
     const floorPatch = this.regionDeltaStore.appendOperation(floorRec.regionKey, {
       kind: 'custom.deepwell.shaft.unlocked',
       entityId: shaft.shaftId,
-      passportId,
       gameSeconds: gameSec,
       payload: {
         eventType: 'deepwell.shaft.unlocked',
@@ -2324,8 +2326,7 @@ export class HundredFloorDeepwellService {
     const floorRec = this._floors.get(shaft.connectFloor);
     const patch = this.regionDeltaStore.appendOperation(floorRec.regionKey, {
       kind: 'custom.deepwell.floor.reached',
-      entityId: `shaft_descent:${shaft.shaftId}:${passportId}`,
-      passportId,
+      entityId: `shaft_descent:${shaft.shaftId}:${this._derivePublicDelverTag(passportId)}`,
       gameSeconds: this._nextGameSeconds(18),
       payload: {
         eventType: 'deepwell.side_shaft.descended',
@@ -2393,8 +2394,7 @@ export class HundredFloorDeepwellService {
 
     const surfacePatch = this.regionDeltaStore.appendOperation(this._buildSurfaceCollarRegionKey(), {
       kind: 'custom.deepwell.camp.extracted',
-      entityId: `shaft_ascent:${shaft.shaftId}:${passportId}`,
-      passportId,
+      entityId: `shaft_ascent:${shaft.shaftId}:${this._derivePublicDelverTag(passportId)}`,
       gameSeconds: this._nextGameSeconds(18),
       payload: {
         eventType: 'deepwell.side_shaft.ascended',
@@ -2459,7 +2459,6 @@ export class HundredFloorDeepwellService {
     const patch = this.regionDeltaStore.appendOperation(floorRec.regionKey, {
       kind: 'custom.deepwell.mechanism.resolved',
       entityId: `mech:${padFloor3(floorNumber)}:${mechanismAssetId}`,
-      passportId,
       gameSeconds: this._nextGameSeconds(14),
       payload: {
         eventType: 'deepwell.mechanism.resolved',
@@ -2519,7 +2518,6 @@ export class HundredFloorDeepwellService {
       {
         kind: 'custom.deepwell.relay_camp.unlocked',
         entityId: floorRec.relayCamp.campId,
-        passportId,
         gameSeconds: this._nextGameSeconds(25),
         payload: {
           eventType: 'deepwell.relay_camp.rested',
@@ -2547,8 +2545,7 @@ export class HundredFloorDeepwellService {
 
       ops.push({
         kind: 'custom.deepwell.camp.extracted',
-        entityId: `extract:${floorRec.relayCamp.campId}:${passportId}`,
-        passportId,
+        entityId: `extract:${floorRec.relayCamp.campId}:${this._derivePublicDelverTag(passportId)}`,
         gameSeconds: this._nextGameSeconds(15),
         payload: {
           eventType: 'deepwell.relay_camp.extracted',
@@ -2641,7 +2638,6 @@ export class HundredFloorDeepwellService {
     const ops = requestedMechs.map((mId) => ({
       kind: 'custom.deepwell.arena_mechanism.activated',
       entityId: `${boss.bossId}:${mId}`,
-      passportId,
       gameSeconds: this._nextGameSeconds(8),
       payload: {
         eventType: 'deepwell.arena_mechanism.activated',
@@ -2655,7 +2651,6 @@ export class HundredFloorDeepwellService {
     ops.push({
       kind: 'boss.defeated',
       entityId: boss.bossId,
-      passportId,
       gameSeconds: this._nextGameSeconds(25),
       payload: {
         eventType: 'deepwell.guardian_boss.defeated',
@@ -2664,7 +2659,7 @@ export class HundredFloorDeepwellService {
         bossId: boss.bossId,
         bossNameZh: boss.nameZh,
         activatedArenaMechanismIds: [...requestedMechs],
-        participantPassportIds,
+        participantCount: participantPassportIds.length,
       },
     });
 
@@ -2796,7 +2791,6 @@ export class HundredFloorDeepwellService {
       {
         kind: 'encounter.revealed',
         entityId: secretSpec.secretFloorId,
-        passportId,
         gameSeconds: this._nextGameSeconds(16),
         payload: {
           eventType: 'deepwell.secret_floor.revealed',
@@ -2986,7 +2980,6 @@ export class HundredFloorDeepwellService {
       {
         kind: 'boss.defeated',
         entityId: secretSpec.secretBossAssetId,
-        passportId: designatedWinnerPassportId,
         gameSeconds: this._nextGameSeconds(30),
         payload: {
           eventType: 'deepwell.secret_boss.defeated',
@@ -2995,7 +2988,7 @@ export class HundredFloorDeepwellService {
           anchorFloor: secretSpec.anchorFloor,
           secretBossAssetId: secretSpec.secretBossAssetId,
           breakableRelicAssetId: secretSpec.breakableRelicAssetId,
-          participantPassportIds,
+          participantCount: participantPassportIds.length,
           primaryUniqueAvailableInWorld: isPrimaryInWorldPool,
           grantedRewardId,
           mintedUniqueEntityCount,
@@ -3007,15 +3000,13 @@ export class HundredFloorDeepwellService {
       ops.push({
         kind: 'unique.reward.claimed',
         entityId: grantedRewardId,
-        passportId: designatedWinnerPassportId,
         gameSeconds: this._nextGameSeconds(2),
         payload: {
           eventType: 'deepwell.world_unique.claimed',
           deepwellId: this.deepwellId,
           secretFloorId: secretSpec.secretFloorId,
           rewardDefinitionId: grantedRewardId,
-          winnerPassportId: designatedWinnerPassportId,
-          witnessPassportIds: participantPassportIds,
+          witnessCount: participantPassportIds.length,
         },
       });
     }

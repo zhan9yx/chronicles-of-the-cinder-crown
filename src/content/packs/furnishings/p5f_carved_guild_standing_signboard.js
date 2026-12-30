@@ -209,12 +209,12 @@ function evalPaint(surface, hex, x, y, z) {
     return fn(x, y, z);
 }
 
-function setVox(g, x, y, z, surface, hex, mat = 'matte') {
+function setVox(g, x, y, z, surface, hex, mat = 'timber') {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     g.set(x, y, z, evalPaint(surface, hex, x, y, z), mat);
 }
 
-function paintBox(g, x0, y0, z0, x1, y1, z1, surface, hexOrFn, mat = 'matte') {
+function paintBox(g, x0, y0, z0, x1, y1, z1, surface, hexOrFn, mat = 'timber') {
     const lx0 = Math.max(0, Math.floor(Math.min(x0, x1)));
     const lx1 = Math.min(g.dimX - 1, Math.floor(Math.max(x0, x1)));
     const ly0 = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -261,7 +261,7 @@ function attachTopPivotedKineticChild(parentHandle, nodeName, childGrid, worldPo
         return {
             ...b,
             positions: shiftedPos,
-            name: b.materialKey || b.name || 'matte',
+            name: b.materialKey || b.name || 'timber',
         };
     });
 

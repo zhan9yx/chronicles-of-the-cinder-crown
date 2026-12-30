@@ -1372,21 +1372,32 @@ export class FacialExpressionRig {
     this.mouthInnerMesh.visible = false;
     this.mouthGroup.add(this.mouthInnerMesh);
 
-    // 4. Subtle Cheek Blush Group (expression-driven warm glow)
+    // 4. Subtle Cheek Blush Group (single 2-instance InstancedMesh reusing quadGeo: 1 geo, 1 draw call, 1 transparent pass)
     this.blushGroup = new THREE.Group();
     this.blushGroup.name = 'FacialCheekBlush';
     this.root.add(this.blushGroup);
+    const blushX = p.eyeSpacingX * 1.15;
     const blushY = (p.eyeY + p.mouthY) * 0.52;
-    this.leftBlush = new THREE.Mesh(quadGeo, this._materials.cheekBlush);
-    this.leftBlush.name = 'CheekBlush_L';
-    this.leftBlush.position.set(-p.eyeSpacingX * 1.15, blushY, p.faceFrontZ + 0.001);
-    this.leftBlush.scale.set(p.eyeWidth * 0.72, p.eyeHeight * 0.45, 1);
-    this.blushGroup.add(this.leftBlush);
-    this.rightBlush = new THREE.Mesh(quadGeo, this._materials.cheekBlush);
-    this.rightBlush.name = 'CheekBlush_R';
-    this.rightBlush.position.set(p.eyeSpacingX * 1.15, blushY, p.faceFrontZ + 0.001);
-    this.rightBlush.scale.set(p.eyeWidth * 0.72, p.eyeHeight * 0.45, 1);
-    this.blushGroup.add(this.rightBlush);
+    const blushZ = p.faceFrontZ + 0.001;
+    const blushW = p.eyeWidth * 0.72;
+    const blushH = p.eyeHeight * 0.45;
+    this.blushMesh = new THREE.InstancedMesh(quadGeo, this._materials.cheekBlush, 2);
+    this.blushMesh.name = 'CheekBlushPair';
+    const blushMat = new THREE.Matrix4();
+    const blushQuat = new THREE.Quaternion();
+    const blushScale = new THREE.Vector3(blushW, blushH, 1);
+    blushMat.compose(new THREE.Vector3(-blushX, blushY, blushZ), blushQuat, blushScale);
+    this.blushMesh.setMatrixAt(0, blushMat);
+    blushMat.compose(new THREE.Vector3(blushX, blushY, blushZ), blushQuat, blushScale);
+    this.blushMesh.setMatrixAt(1, blushMat);
+    this.blushMesh.instanceMatrix.needsUpdate = true;
+    this.blushMesh.computeBoundingSphere();
+    this._registry.onDispose(() => {
+      if (this.blushMesh && typeof this.blushMesh.dispose === 'function') {
+        this.blushMesh.dispose();
+      }
+    });
+    this.blushGroup.add(this.blushMesh);
   }
 
   /**
@@ -1553,7 +1564,10 @@ export class FacialExpressionRig {
     const alpha = 1.0 - Math.exp(-this._blendRate * safeDt);
     const targetPose = this._computeTargetPose();
     for (const key of Object.keys(this._currentPose)) {
-      this._currentPose[key] = lerp(this._currentPose[key], targetPose[key], alpha);
+      const nextVal = targetPose[key];
+      if (Number.isFinite(nextVal)) {
+        this._currentPose[key] = lerp(this._currentPose[key], nextVal, alpha);
+      }
     }
 
     // Smooth gaze interpolation (active on NEAR LOD)

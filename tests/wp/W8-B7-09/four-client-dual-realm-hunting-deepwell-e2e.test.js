@@ -263,7 +263,9 @@ function bridgeDomainPatchToHostSession(hostSession, patch, defaultActorId) {
       kind: op.kind,
       entityId: op.entityId,
       actorId: op.actorId || defaultActorId || null,
-      passportId: op.passportId || null,
+      ...(typeof op.passportId === 'string' && op.passportId.length > 0
+        ? { passportId: op.passportId }
+        : {}),
       gameSeconds: op.gameSeconds ?? 0,
       payload: op.payload || {},
     });
@@ -994,7 +996,6 @@ test('W8-B7-09 4-Client Cross-Module E2E: L0 Shared Freeport -> Private Outer Wo
         kind: 'custom.deepwell.shaft.unlocked',
         entityId: sideShaftF4.shaftId,
         actorId: actorIds[0],
-        passportId: peer1Passport.passportId,
         gameSeconds: 215,
         payload: {
           deepwellId: expectedDeepwellId,
@@ -1047,7 +1048,6 @@ test('W8-B7-09 4-Client Cross-Module E2E: L0 Shared Freeport -> Private Outer Wo
         kind: 'boss.defeated',
         entityId: boss10Victory.bossId,
         actorId: actorIds[0],
-        passportId: peer1Passport.passportId,
         gameSeconds: 260,
         payload: {
           deepwellId: expectedDeepwellId,
@@ -1068,7 +1068,6 @@ test('W8-B7-09 4-Client Cross-Module E2E: L0 Shared Freeport -> Private Outer Wo
       kind: 'world.flag.set',
       entityId: 'flag_deepwell_f010_relay_camp_unlocked',
       actorId: actorIds[0],
-      passportId: peer1Passport.passportId,
       gameSeconds: 270,
       payload: { flagId: 'deepwell_f010_relay_camp_unlocked', value: true },
     });
@@ -1099,7 +1098,6 @@ test('W8-B7-09 4-Client Cross-Module E2E: L0 Shared Freeport -> Private Outer Wo
       kind: 'encounter.revealed',
       entityId: t4Opportunity.opportunityId,
       actorId: actorIds[0],
-      passportId: peer1Passport.passportId,
       gameSeconds: 290,
       payload: {
         templateId: selectedTemplate.templateId,
@@ -1124,7 +1122,6 @@ test('W8-B7-09 4-Client Cross-Module E2E: L0 Shared Freeport -> Private Outer Wo
         kind: regOp.kind,
         entityId: regOp.entityId,
         actorId: actorIds[0],
-        passportId: peer1Passport.passportId,
         gameSeconds: 300,
         payload: regOp.payload || {},
       });
@@ -1133,7 +1130,6 @@ test('W8-B7-09 4-Client Cross-Module E2E: L0 Shared Freeport -> Private Outer Wo
       kind: 'encounter.resolved',
       entityId: t4Opportunity.opportunityId,
       actorId: actorIds[0],
-      passportId: peer1Passport.passportId,
       gameSeconds: 305,
       payload: {
         templateId: selectedTemplate.templateId,
@@ -1168,6 +1164,7 @@ test('W8-B7-09 4-Client Cross-Module E2E: L0 Shared Freeport -> Private Outer Wo
       sourceQuestName: selectedTemplate.nameZh,
       sourceLocationName: worldName,
       acquiredGameDay: 18,
+      deterministicInstanceSeed: `w8_b7_09_c9_t4_${canonicalEncId}`,
     });
 
     assert.equal(uniqueGrantRes.ok, true);
@@ -1250,7 +1247,6 @@ test('W8-B7-09 4-Client Cross-Module E2E: L0 Shared Freeport -> Private Outer Wo
       kind: 'unique.reward.claimed',
       entityId: selectedRewardDef.rewardId,
       actorId: actorIds[0],
-      passportId: peer1Passport.passportId,
       gameSeconds: 310,
       payload: {
         rewardDefinitionId: selectedRewardDef.rewardId,

@@ -654,7 +654,11 @@ test('W6-B7.2 CreatorWizardView Step 4 Birthplace & Start Mode Selector: 3 modes
 
     modal.querySelector('[data-cc-wiz-homeland="southbay_freeport"]').click();
     assert.equal(hud.campaignDraft.character.birthMode, 'custom_homeland');
-    assert.equal(hud.campaignDraft.character.homelandId, 'southbay_freeport');
+    assert.equal(hud.campaignDraft.character.homelandId, 'homeland_southbay_freeport');
+    assert.equal(
+      modal.querySelector('[data-cc-wiz-homeland="southbay_freeport"]').getAttribute('aria-pressed'),
+      'true'
+    );
     assert.match(
       modal.querySelector('[data-cc-wiz-birthplace-preview="1"]').textContent,
       /南湾.*商港/
@@ -673,7 +677,7 @@ test('W6-B7.2 CreatorWizardView Step 4 Birthplace & Start Mode Selector: 3 modes
 
     hud.setCharacterCreationWizardStep(4);
     assert.equal(hud.campaignDraft.character.birthMode, 'custom_homeland');
-    assert.equal(hud.campaignDraft.character.homelandId, 'southbay_freeport');
+    assert.equal(hud.campaignDraft.character.homelandId, 'homeland_southbay_freeport');
     assert.equal(hud.campaignDraft.character.name, '陆潮生');
 
     // Switch to random_anywhere, verify preview, then switch back to custom_homeland (underland_gate) and submit
@@ -692,7 +696,7 @@ test('W6-B7.2 CreatorWizardView Step 4 Birthplace & Start Mode Selector: 3 modes
     assert.equal(submittedPayload.character.name, '陆潮生');
     assert.equal(submittedPayload.character.raceId, 'dwarf');
     assert.equal(submittedPayload.character.birthMode, 'custom_homeland');
-    assert.equal(submittedPayload.character.homelandId, 'underland_gate');
+    assert.equal(submittedPayload.character.homelandId, 'homeland_underlands_gate');
 
     // Downstream CampaignFactory compatibility check
     const created = CampaignFactory.create(submittedPayload);

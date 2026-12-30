@@ -700,14 +700,34 @@ export class RouteCPackAdapter {
     }
 
     const promise = (async () => {
-      if (packId === ROUTE_C_C7_PACK_IDS.RACE_FACIAL_EXPRESSIONS && !this._packLoader) {
-        const { getRuntimeRaceFacialExpressionPack } = await import('../../avatar/raceFacialExpressionData.js');
-        if (this._disposed) {
-          throw new Error(`[RouteCPackAdapter] Adapter disposed while loading "${packId}"`);
+      if (packId === ROUTE_C_C7_PACK_IDS.RACE_FACIAL_EXPRESSIONS) {
+        const loadRuntimeFaces = async () => {
+          const { getRuntimeRaceFacialExpressionPack } = await import('../../avatar/raceFacialExpressionData.js');
+          if (this._disposed) {
+            throw new Error(`[RouteCPackAdapter] Adapter disposed while loading "${packId}"`);
+          }
+          const unwrapped = unwrapPackObject(getRuntimeRaceFacialExpressionPack(), packId);
+          this._packCache.set(packId, unwrapped);
+          return unwrapped;
+        };
+        if (!this._packLoader) {
+          return loadRuntimeFaces();
         }
-        const unwrapped = unwrapPackObject(getRuntimeRaceFacialExpressionPack(), packId);
-        this._packCache.set(packId, unwrapped);
-        return unwrapped;
+        const loader = await this._ensurePackLoader();
+        try {
+          const loadedRecord = await loader.loadPack(packId);
+          if (this._disposed) {
+            throw new Error(`[RouteCPackAdapter] Adapter disposed while loading "${packId}"`);
+          }
+          const unwrapped = unwrapPackObject(loadedRecord, packId);
+          this._packCache.set(packId, unwrapped);
+          return unwrapped;
+        } catch (err) {
+          if (err?.code === 'UNKNOWN_PACK') {
+            return loadRuntimeFaces();
+          }
+          throw err;
+        }
       }
       const loader = await this._ensurePackLoader();
       const loadedRecord = await loader.loadPack(packId);
@@ -1085,17 +1105,25 @@ export class RouteCPackAdapter {
       const neutralPose = table[EXPRESSION_STATES.NEUTRAL];
       const targetPose = table[this._expression] || neutralPose;
       const w = clamp(safeFinite(this._targetIntensity, 1.0), 0.0, 1.0);
+      const browYOffset = neutralPose.browYOffset + (targetPose.browYOffset - neutralPose.browYOffset) * w;
+      const browTiltRad = neutralPose.browTiltRad + (targetPose.browTiltRad - neutralPose.browTiltRad) * w;
+      const cheekBase = neutralPose.cheekFlushIntensity ?? 0.14;
+      const cheekTarget = targetPose.cheekFlushIntensity ?? cheekBase;
       return {
         upperLidClose: neutralPose.upperLidClose + (targetPose.upperLidClose - neutralPose.upperLidClose) * w,
         lowerLidRaise: neutralPose.lowerLidRaise + (targetPose.lowerLidRaise - neutralPose.lowerLidRaise) * w,
-        browYOffset: neutralPose.browYOffset + (targetPose.browYOffset - neutralPose.browYOffset) * w,
-        browTiltRad: neutralPose.browTiltRad + (targetPose.browTiltRad - neutralPose.browTiltRad) * w,
+        browYOffset,
+        browYOffsetR: browYOffset,
+        browTiltRad,
+        browTiltRadR: browTiltRad,
         irisScaleMul: neutralPose.irisScaleMul + (targetPose.irisScaleMul - neutralPose.irisScaleMul) * w,
         mouthWidthScale: neutralPose.mouthWidthScale + (targetPose.mouthWidthScale - neutralPose.mouthWidthScale) * w,
         mouthHeightScale: neutralPose.mouthHeightScale + (targetPose.mouthHeightScale - neutralPose.mouthHeightScale) * w,
         mouthYOffset: neutralPose.mouthYOffset + (targetPose.mouthYOffset - neutralPose.mouthYOffset) * w,
         mouthCornerLift: neutralPose.mouthCornerLift + (targetPose.mouthCornerLift - neutralPose.mouthCornerLift) * w,
         mouthOpenAmount: neutralPose.mouthOpenAmount + (targetPose.mouthOpenAmount - neutralPose.mouthOpenAmount) * w,
+        mouthAsymRoll: this._expression === EXPRESSION_STATES.INJURED ? -0.10 * w : 0.0,
+        cheekBlushOpacity: clamp(cheekBase + (cheekTarget - cheekBase) * w, 0.0, 0.75),
       };
     };
 

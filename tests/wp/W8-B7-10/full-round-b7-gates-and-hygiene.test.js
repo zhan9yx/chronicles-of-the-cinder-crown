@@ -115,7 +115,7 @@ test('T(W8-B7-10)-1: 13 forbidden zones have 0 modifications and all Round B7 de
   }
 });
 
-test('T(W8-B7-10)-2: Frozen contract lock (26/26 SHA-256 files) and 100 Track C lazy asset packs pass validation', () => {
+test('T(W8-B7-10)-2: Frozen contract lock (26/26 SHA-256 files) and all live Track C lazy asset packs pass validation', () => {
   assert.equal(CONTRACT_VERSION, 1);
 
   const contractOut = execFileSync(
@@ -126,10 +126,29 @@ test('T(W8-B7-10)-2: Frozen contract lock (26/26 SHA-256 files) and 100 Track C 
   assert.match(contractOut, /\[check-contracts\] PASS/);
   assert.match(contractOut, /26\/26 locked files verified/);
 
+  const manifestPath = path.join(REPO_ROOT, 'src/content/packs/manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  assert.equal(Array.isArray(manifest.packs), true, 'manifest.packs must be an array');
+  assert.ok(
+    manifest.packs.length >= 100,
+    `Expected at least 100 lazy packs in manifest.json, got ${manifest.packs.length}`
+  );
+
   const registry = createPackRegistry();
   const meta = registry.getManifestMeta();
   assert.equal(meta.contractVersion, 1);
-  assert.equal(meta.packCount, 100, `Expected 100 registered lazy packs, got ${meta.packCount}`);
+  assert.equal(
+    meta.packCount,
+    manifest.packs.length,
+    `Expected ${manifest.packs.length} registered lazy packs matching manifest.json, got ${meta.packCount}`
+  );
+  for (const pack of manifest.packs) {
+    assert.equal(
+      registry.has(pack.packId),
+      true,
+      `Pack "${pack.packId}" from manifest.json must be registered in PackRegistry`
+    );
+  }
 });
 
 test('T(W8-B7-10)-3: Static module dependency graph has 0 static circular SCCs and 0 unresolved imports', () => {

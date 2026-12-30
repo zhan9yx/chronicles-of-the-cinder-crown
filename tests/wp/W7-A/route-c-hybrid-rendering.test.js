@@ -450,47 +450,72 @@ test('W7-A.5 SoftClothAttachment3D: 120-frame sprint + gusting wind + dt spikes 
 
 test('W7-A.6 SoftClothAttachment3D: ingests real hybridRenderHints from pack_c6_route_c_cloaks_hair_expressions', () => {
   assert.equal(ROUTE_C_ENTRIES.length, 36);
-  const softEntries = ROUTE_C_ENTRIES.filter(
+  // Post Wave-9C/10C/15A/15B/15C/17B modular v2 upgrades, rigid/skinned garments intentionally
+  // drop top-level hybridRenderHints.softClothZones while dynamic cloaks/packs retain them
+  // (9 active entries / 10 zones) and pre-migration variants live on entry.budgetVariant (28 / 32).
+  const activeSoftEntries = ROUTE_C_ENTRIES.filter(
     (e) => Array.isArray(e.hybridRenderHints?.softClothZones) && e.hybridRenderHints.softClothZones.length > 0
   );
-  assert.ok(softEntries.length >= 20, `Expected >= 20 soft-cloth entries in C6 pack, got ${softEntries.length}`);
-
-  let totalAttachmentsBuilt = 0;
-  for (const entry of softEntries) {
-    const attachments = createSoftClothAttachmentsForEntry(entry);
-    assert.equal(attachments.length, entry.hybridRenderHints.softClothZones.length);
-
-    for (let i = 0; i < attachments.length; i += 1) {
-      const att = attachments[i];
-      const zone = entry.hybridRenderHints.softClothZones[i];
-      totalAttachmentsBuilt += 1;
-
-      assert.equal(att.clothZone, zone.zoneId);
-      assert.equal(att.anchorBone, zone.anchorBoneId);
-      assert.equal(att.spec.stiffness, zone.stiffness);
-      assert.equal(att.spec.windScale, zone.windResponse);
-
-      // Step 15 frames and validate domain budget + stability + anti-clipping
-      for (let f = 0; f < 15; f += 1) {
-        att.update(1 / 60, {
-          windVec: { x: 5.0, y: 0.0, z: 6.0 },
-          characterVelocity: { x: 0.0, y: 0.0, z: 4.5 },
-        });
-      }
-      assert.equal(att.countNonFiniteValues(), 0, `NaN in C6 entry ${entry.id}/${zone.zoneId}`);
-      assert.ok(
-        att.measureMinCapsuleClearance() >= -1e-4,
-        `Capsule clipping in C6 entry ${entry.id}/${zone.zoneId}`
+  assert.equal(activeSoftEntries.length, 9, `Expected 9 active soft-cloth entries in C6 pack, got ${activeSoftEntries.length}`);
+  for (const e of ROUTE_C_ENTRIES) {
+    const hasActiveZones = Array.isArray(e.hybridRenderHints?.softClothZones) && e.hybridRenderHints.softClothZones.length > 0;
+    if (!hasActiveZones && e.id !== 'c6_rc_pack_march_bedroll') {
+      assert.notEqual(
+        e.hasDynamicCloth,
+        true,
+        `Dynamic-cloth entry ${e.id} unexpectedly missing top-level softClothZones`
       );
-      const domRes = validateMeshByRenderDomain(att.mesh, RENDER_DOMAINS.SOFT_CLOTH);
-      assert.equal(domRes.ok, true, `Domain validation failed for ${entry.id}: ${JSON.stringify(domRes.errors)}`);
-
-      att.dispose();
-      assert.equal(att.disposed, true);
     }
   }
 
-  assert.ok(totalAttachmentsBuilt >= 25, `Expected >= 25 total C6 cloth zones built, got ${totalAttachmentsBuilt}`);
+  const legacySoftEntries = ROUTE_C_ENTRIES.map((e) => e.budgetVariant || e).filter(
+    (e) => Array.isArray(e.hybridRenderHints?.softClothZones) && e.hybridRenderHints.softClothZones.length > 0
+  );
+  assert.ok(legacySoftEntries.length >= 20, `Expected >= 20 legacy soft-cloth entries in C6 budgetVariants, got ${legacySoftEntries.length}`);
+
+  const validateEntries = (entries, label) => {
+    let built = 0;
+    for (const entry of entries) {
+      const attachments = createSoftClothAttachmentsForEntry(entry);
+      assert.equal(attachments.length, entry.hybridRenderHints.softClothZones.length);
+
+      for (let i = 0; i < attachments.length; i += 1) {
+        const att = attachments[i];
+        const zone = entry.hybridRenderHints.softClothZones[i];
+        built += 1;
+
+        assert.equal(att.clothZone, zone.zoneId);
+        assert.equal(att.anchorBone, zone.anchorBoneId);
+        assert.equal(att.spec.stiffness, zone.stiffness);
+        assert.equal(att.spec.windScale, zone.windResponse);
+
+        // Step 15 frames and validate domain budget + stability + anti-clipping
+        for (let f = 0; f < 15; f += 1) {
+          att.update(1 / 60, {
+            windVec: { x: 5.0, y: 0.0, z: 6.0 },
+            characterVelocity: { x: 0.0, y: 0.0, z: 4.5 },
+          });
+        }
+        assert.equal(att.countNonFiniteValues(), 0, `NaN in C6 ${label} entry ${entry.id}/${zone.zoneId}`);
+        assert.ok(
+          att.measureMinCapsuleClearance() >= -1e-4,
+          `Capsule clipping in C6 ${label} entry ${entry.id}/${zone.zoneId}`
+        );
+        const domRes = validateMeshByRenderDomain(att.mesh, RENDER_DOMAINS.SOFT_CLOTH);
+        assert.equal(domRes.ok, true, `Domain validation failed for ${label} ${entry.id}: ${JSON.stringify(domRes.errors)}`);
+
+        att.dispose();
+        assert.equal(att.disposed, true);
+      }
+    }
+    return built;
+  };
+
+  const activeZonesBuilt = validateEntries(activeSoftEntries, 'active');
+  assert.equal(activeZonesBuilt, 10, `Expected 10 active C6 cloth zones built, got ${activeZonesBuilt}`);
+
+  const legacyZonesBuilt = validateEntries(legacySoftEntries, 'budgetVariant');
+  assert.ok(legacyZonesBuilt >= 25, `Expected >= 25 total C6 budgetVariant cloth zones built, got ${legacyZonesBuilt}`);
 });
 
 /* ============================================================================

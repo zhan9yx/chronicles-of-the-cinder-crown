@@ -226,7 +226,7 @@ test('I3-1: Syntax check, DAG scan (0 cycles, 0 ShowcaseManifest leaks), all 7 a
     assert.equal(chk.status, 0, `node --check failed on ${relPath}: ${chk.stderr}`);
   }
 
-  const scan = scanModules(REPO_ROOT);
+  const scan = scanModules({ root: REPO_ROOT });
   assert.equal(
     scan.summary.circularStaticSccCount,
     0,

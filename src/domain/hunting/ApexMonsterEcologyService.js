@@ -1187,7 +1187,6 @@ export class ApexMonsterEcologyService {
       deltaPatch = this.regionDeltaStore.appendOperation(hunt.regionKey, {
         kind: ECOLOGY_REGION_OP_KINDS.CLUE_INSPECTED,
         entityId: clue.clueId,
-        passportId,
         ...(params.actorId ? { actorId: params.actorId } : {}),
         gameSeconds,
         payload: {
@@ -1389,7 +1388,6 @@ export class ApexMonsterEcologyService {
         kind: ECOLOGY_REGION_OP_KINDS.PART_BROKEN,
         entityId: `${hunt.huntInstanceId}:${partSlot}`,
         ...(actorId ? { actorId } : {}),
-        ...(passportId ? { passportId } : {}),
         gameSeconds,
         payload: {
           ecologyEvent: 'ecology.beast.part_broken',
@@ -1436,7 +1434,6 @@ export class ApexMonsterEcologyService {
         kind: ECOLOGY_REGION_OP_KINDS.MIGRATED,
         entityId: hunt.huntInstanceId,
         ...(actorId ? { actorId } : {}),
-        ...(passportId ? { passportId } : {}),
         gameSeconds,
         payload: {
           ecologyEvent: 'ecology.beast.migrated',
@@ -1473,7 +1470,6 @@ export class ApexMonsterEcologyService {
           kind: ECOLOGY_REGION_OP_KINDS.DEFEATED,
           entityId: hunt.huntInstanceId,
           ...(actorId ? { actorId } : {}),
-          ...(passportId ? { passportId } : {}),
           gameSeconds,
           payload: {
             ecologyEvent: 'ecology.beast.defeated',
@@ -1488,7 +1484,6 @@ export class ApexMonsterEcologyService {
           kind: 'boss.defeated',
           entityId: hunt.huntInstanceId,
           ...(actorId ? { actorId } : {}),
-          ...(passportId ? { passportId } : {}),
           gameSeconds,
           payload: {
             monsterId: hunt.monsterId,
@@ -1665,8 +1660,7 @@ export class ApexMonsterEcologyService {
 
     const deltaPatch = this.regionDeltaStore.appendOperation(node.regionKey, {
       kind: ECOLOGY_REGION_OP_KINDS.CARVED,
-      entityId: `${node.carveNodeId}:${passportId}`,
-      passportId,
+      entityId: `${node.carveNodeId}:${receipt.carveReceiptId}`,
       ...(actorId ? { actorId } : {}),
       gameSeconds,
       payload: {

@@ -301,14 +301,17 @@ test('I7-C7.3 Real cape, skirt, scarf, and hair parts from pack_c7_route_c_soft_
   const adapter = createRouteCPackAdapter({ packLoader });
 
   try {
+    // Wave-9C/15B upgraded hair/skirt/scarf entries intentionally dropped top-level softClothZones
+    // (using RouteCPackAdapter's single-ribbon fallback from hybridRenderHints), while dynamic
+    // capes such as c7_cloth_cape_goldtassel_ceremonial retain multi-zone softClothZones.
     const sampleParts = [
       { id: 'c7_cloth_cape_goldtassel_ceremonial', expectedKind: CLOTH_ZONE_KINDS.CAPE, expectedAnchor: 'cape.root', minZones: 2 },
       { id: 'c7_cloth_cloak_shadowweave_night', expectedKind: CLOTH_ZONE_KINDS.CAPE, expectedAnchor: 'cape.root', minZones: 1 },
-      { id: 'c7_cloth_tail_twin_slit_robe', expectedKind: CLOTH_ZONE_KINDS.SKIRT, expectedAnchor: 'pelvis', minZones: 2 },
+      { id: 'c7_cloth_tail_twin_slit_robe', expectedKind: CLOTH_ZONE_KINDS.SKIRT, expectedAnchor: 'pelvis', minZones: 1 },
       { id: 'c7_cloth_hem_pleated_battle_skirt', expectedKind: CLOTH_ZONE_KINDS.SKIRT, expectedAnchor: 'pelvis', minZones: 1 },
       { id: 'c7_cloth_scarf_long_wool', expectedKind: CLOTH_ZONE_KINDS.SCARF, expectedAnchor: 'neck', minZones: 1 },
-      { id: 'c7_cloth_hair_shoulder_twin_braids', expectedKind: CLOTH_ZONE_KINDS.HAIR, expectedAnchor: 'head', minZones: 2 },
-      { id: 'c7_cloth_hair_choppy_bangs_long', expectedKind: CLOTH_ZONE_KINDS.HAIR, expectedAnchor: 'head', minZones: 2 },
+      { id: 'c7_cloth_hair_shoulder_twin_braids', expectedKind: CLOTH_ZONE_KINDS.HAIR, expectedAnchor: 'head', minZones: 1 },
+      { id: 'c7_cloth_hair_choppy_bangs_long', expectedKind: CLOTH_ZONE_KINDS.HAIR, expectedAnchor: 'head', minZones: 1 },
     ];
 
     for (const item of sampleParts) {

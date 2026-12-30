@@ -292,7 +292,9 @@ test('I7-Char.4 Equipping real Round C6 cloak & face mask attaches softClothAtta
   const ponytailHair = findC6Entry('c6_rc_hair_high_ponytail');
   const slitRobeSkirt = findC6Entry('c6_rc_hem_slit_robe_skirt');
 
-  // Equip real Round C6 cloak + upper half-mask + hair cluster + robe skirt via mountOutfitOnHeroicRig3D
+  // Equip top-level Round C6 entries: ashCloak retains softClothZones, while Wave-9C upgraded
+  // ponytailHair (top-level slot "hair", canonical garmentMeta.slot "headwear_hat") and slitRobeSkirt
+  // intentionally dropped top-level softClothZones for rigid/skinned v2 geometry.
   mountOutfitOnHeroicRig3D(actor, {
     cloak_backpiece: {
       entry: ashCloak,
@@ -302,6 +304,25 @@ test('I7-Char.4 Equipping real Round C6 cloak & face mask attaches softClothAtta
     face_accessory: halfWoodMask,
     headwear_hat: ponytailHair,
     lower_outfit: slitRobeSkirt,
+  });
+  assert.equal(rig.softClothAttachments.length, 1);
+  assert.equal(rig.softClothAttachmentsBySlot.cloak_backpiece[0].clothZone, 'cloak_tail_hem');
+  assert.equal(rig.softClothAttachmentsBySlot.headwear_hat, undefined);
+  assert.equal(rig.softClothAttachmentsBySlot.lower_outfit, undefined);
+  assert.equal(actor.userData.mountedFashionBySlot.headwear_hat?.garmentId, 'c6_rc_hair_high_ponytail');
+  assert.equal(actor.userData.mountedFashionBySlot.lower_outfit?.garmentId, 'c6_rc_hem_slit_robe_skirt');
+
+  // Re-equip with preserved pre-Wave-9C budgetVariants for ponytailHair & slitRobeSkirt to keep
+  // full 3-pivot (capePivot, headPivot, torsoMesh) soft-cloth simulation & disposal coverage.
+  mountOutfitOnHeroicRig3D(actor, {
+    cloak_backpiece: {
+      entry: ashCloak,
+      primaryDyeId: 'dye_woad_indigo',
+      accentDyeId: 'dye_marigold_warm_yellow',
+    },
+    face_accessory: halfWoodMask,
+    headwear_hat: ponytailHair.budgetVariant,
+    lower_outfit: slitRobeSkirt.budgetVariant,
   });
 
   // Verify softClothAttachments built & mounted on exact matching pivots

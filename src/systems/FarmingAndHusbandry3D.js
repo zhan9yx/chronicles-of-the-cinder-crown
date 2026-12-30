@@ -12885,56 +12885,74 @@ export function buildC7CropStage3DMesh(c7FloraId, growthStage = 'seedling', shar
     return group;
   }
 
-  const handle = entry.buildVisual({ growthStage: stageId });
-  const geomData = handle?.object3D?.geometryData;
-  if (geomData && geomData.positions && geomData.positions.length > 0) {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(geomData.positions), 3));
-    if (geomData.normals && geomData.normals.length === geomData.positions.length) {
-      geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(geomData.normals), 3));
-    }
-    if (geomData.colors && geomData.colors.length === geomData.positions.length) {
-      geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geomData.colors), 3));
-    }
-    if (geomData.indices && geomData.indices.length > 0) {
-      geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(geomData.indices), 1));
-    }
-    geometry.computeBoundingBox();
+  const handle = entry.buildVisual({ growthStage: stageId, contractBudget: true });
+  try {
+    const rawBuffers = Array.isArray(handle?.object3D?.buffers) && handle.object3D.buffers.length > 0
+      ? handle.object3D.buffers.filter((buf) => buf && buf.positions && buf.positions.length > 0)
+      : (handle?.object3D?.geometryData?.positions?.length > 0
+          ? [handle.object3D.geometryData]
+          : []);
 
     const matKey = 'c7_vertex_color_matte';
-    if (!sharedMats[matKey]) {
+    if (rawBuffers.length > 0 && !sharedMats[matKey]) {
       sharedMats[matKey] = new THREE.MeshStandardMaterial({
         vertexColors: true,
         roughness: 0.86,
         metalness: 0.04,
       });
     }
-    const mesh = new THREE.Mesh(geometry, sharedMats[matKey]);
-    mesh.name = `${entry.id}_${stageId}_mesh`;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.userData = {
+
+    let hydratedVertices = 0;
+    let hydratedQuads = 0;
+    for (let i = 0; i < rawBuffers.length; i += 1) {
+      const geomData = rawBuffers[i];
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(geomData.positions), 3));
+      if (geomData.normals && geomData.normals.length === geomData.positions.length) {
+        geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(geomData.normals), 3));
+      }
+      if (geomData.colors && geomData.colors.length === geomData.positions.length) {
+        geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geomData.colors), 3));
+      }
+      if (geomData.indices && geomData.indices.length > 0) {
+        geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(geomData.indices), 1));
+      }
+      geometry.computeBoundingBox();
+
+      const mesh = new THREE.Mesh(geometry, sharedMats[matKey]);
+      mesh.name = rawBuffers.length === 1
+        ? `${entry.id}_${stageId}_mesh`
+        : `${entry.id}_${stageId}_mesh_${i}`;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData = {
+        c7FloraId: entry.id,
+        growthStage: stageId,
+        isOrchardTree: Boolean(entry.cropGrowthMeta?.isOrchardTree),
+      };
+      group.add(mesh);
+      hydratedVertices += Number(geomData.vertexCount || geomData.positions.length / 3);
+      hydratedQuads += Number(geomData.quadCount || 0);
+    }
+
+    group.userData = {
       c7FloraId: entry.id,
+      cropNameZh: entry.name,
       growthStage: stageId,
+      growthStageLabelZh: C7_GROWTH_STAGE_LABELS_ZH[stageId],
       isOrchardTree: Boolean(entry.cropGrowthMeta?.isOrchardTree),
+      heightMeters: Number(
+        handle?.stats?.heightMeters ||
+          (handle?.bounds ? handle.bounds.max.y - handle.bounds.min.y : 0)
+      ),
+      vertexCount: Number(handle?.stats?.vertexCount || hydratedVertices),
+      quadCount: Number(handle?.stats?.quadCount || hydratedQuads),
+      drawCalls: Number(handle?.stats?.drawCalls || Math.max(1, rawBuffers.length)),
     };
-    group.add(mesh);
-  }
-
-  group.userData = {
-    c7FloraId: entry.id,
-    cropNameZh: entry.name,
-    growthStage: stageId,
-    growthStageLabelZh: C7_GROWTH_STAGE_LABELS_ZH[stageId],
-    isOrchardTree: Boolean(entry.cropGrowthMeta?.isOrchardTree),
-    heightMeters: Number(handle?.stats?.heightMeters || 0),
-    vertexCount: Number(handle?.stats?.vertexCount || 0),
-    quadCount: Number(handle?.stats?.quadCount || 0),
-    drawCalls: Number(handle?.stats?.drawCalls || 1),
-  };
-
-  if (typeof handle?.dispose === 'function') {
-    handle.dispose();
+  } finally {
+    if (typeof handle?.dispose === 'function') {
+      handle.dispose();
+    }
   }
   return group;
 }
