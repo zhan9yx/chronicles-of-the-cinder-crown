@@ -53,11 +53,11 @@ test('content_manifest.v1.json matches live game completion ledger under --stric
   assert.deepEqual(cliReport.counts, report.counts);
 });
 
-test('check-world-semantics.mjs passes strictly with zero violations across all 3,335 assets', () => {
+test('check-world-semantics.mjs passes strictly with zero violations across all 3,575 assets', () => {
   const report = runNodeJson('scripts/engineering/check-world-semantics.mjs', ['--strict', '--json']);
   assert.equal(report.ok, true);
   assert.equal(report.strict, true);
-  assert.equal(report.totalScanned, 3335);
+  assert.equal(report.totalScanned, 3575);
   assert.equal(report.affectedAssetCount, 0);
   assert.equal(report.errorAssetCount, 0);
   assert.equal(report.violationCount, 0);

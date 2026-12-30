@@ -5017,7 +5017,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
         }
 
         float hemi_t = sat(N.y * 0.5f + 0.5f);
-        V sky_irr = mixV(cfg.ground_horizon_lin, mixV(cfg.sky_horizon_lin, cfg.sky_top_lin, 0.55f), hemi_t);
+        V sky_irr = mixV(cfg.ground_horizon_lin, mixV(cfg.sky_horizon_lin, cfg.sky_top_lin, 0.55f), hemi_t) * cfg.sky_energy;
         V env_diff_light = mixV(cfg.ambient_color_lin, sky_irr, cfg.ambient_sky_contrib) * (cfg.ambient_energy * 0.95f);
         V Rdir = Vdir * (-1.0f) + N * (2.0f * N.dot(Vdir));
         V refl_sharp = sampleSkyDomeLinear(cfg, Rdir);

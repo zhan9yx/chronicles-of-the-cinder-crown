@@ -1380,7 +1380,12 @@ pub fn sample_surface_with_config(
     let outer_biome_active = atlas_inf.envelope() > 0.0 || y_f32 >= cfg.alpine_snowline_m;
     let atlas_bw = atlas_inf.belt_biome_weights();
     let atlas_canyon_w = atlas_bw[MultiBiomeId::TerracottaCanyon.code() as usize] as f32;
-    let atlas_basalt_w = atlas_bw[MultiBiomeId::BasaltGorge.code() as usize] as f32;
+    let is_volcanic_zone = crate::settlements::placement::is_volcanic_basalt_gorge_zone(sx, sz);
+    let atlas_basalt_w = if is_volcanic_zone {
+        (atlas_bw[MultiBiomeId::BasaltGorge.code() as usize] as f32).max(1.0)
+    } else {
+        atlas_bw[MultiBiomeId::BasaltGorge.code() as usize] as f32
+    };
     let atlas_marsh_w = atlas_bw[MultiBiomeId::MarshFen.code() as usize] as f32;
     let atlas_alpine_w = atlas_bw[MultiBiomeId::AlpineSnowpeak.code() as usize] as f32;
 
@@ -1400,7 +1405,7 @@ pub fn sample_surface_with_config(
             ReliefMaterialId::SNOW | ReliefMaterialId::ICE | ReliefMaterialId::SAND
         )
     {
-        if atlas_basalt_w >= 0.35 {
+        if is_volcanic_zone || atlas_basalt_w >= 0.35 {
             lithology = LithologyId::Basalt;
         } else if atlas_canyon_w >= 0.35 {
             lithology = LithologyId::Sandstone;
@@ -1450,14 +1455,14 @@ pub fn sample_surface_with_config(
     };
     let arid_ambient_scale = if outer_biome_active
         && !is_masonry
+        && (is_volcanic_zone || lithology == LithologyId::Basalt || atlas_basalt_w >= 0.35)
+    {
+        0.48
+    } else if outer_biome_active
+        && !is_masonry
         && (lithology == LithologyId::Sandstone || atlas_canyon_w >= 0.35)
     {
         0.38
-    } else if outer_biome_active
-        && !is_masonry
-        && (lithology == LithologyId::Basalt || atlas_basalt_w >= 0.35)
-    {
-        0.48
     } else {
         1.0
     };

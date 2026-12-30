@@ -356,9 +356,9 @@ fn score_post(p: &TerrainProbe) -> Option<f64> {
 ///
 /// Pure function of `(x, z)` so tile-local halo resolution reproduces the global
 /// solution bit-for-bit without mutating the byte-frozen `world_atlas_v1.json`.
-pub fn is_volcanic_basalt_gorge_zone(x: f64, z: f64) -> bool {
+pub(crate) fn is_volcanic_basalt_gorge_zone(x: f64, z: f64) -> bool {
     let inf = crate::world_gen::atlas::influence(x, z);
-    if inf.envelope() < 0.99 || !inf.site_id.is_empty() {
+    if inf.envelope() < 0.99 || !inf.site_id.is_empty() || inf.belt_id == "red_mesa" {
         return false;
     }
     if inf.belt_id == "copper_uplands" {

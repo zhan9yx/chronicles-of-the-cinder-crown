@@ -91,12 +91,12 @@ fn ids_of(index: &WorldAssetIndex, q: &SlotQuery<'_>) -> Vec<String> {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn real_catalog_indexes_all_3335_entries_with_registry_traits() {
+fn real_catalog_indexes_all_3575_entries_with_registry_traits() {
     let index = real_index();
-    assert_eq!(index.len(), 3335);
+    assert_eq!(index.len(), 3575);
     assert!(index.has_registry_traits());
     let rows = registry_rows();
-    assert_eq!(rows.len(), 3335);
+    assert_eq!(rows.len(), 3575);
     let mut packs = BTreeMap::<String, usize>::new();
     for row in &rows {
         let id = row["id"].as_str().unwrap();
@@ -119,6 +119,14 @@ fn real_catalog_indexes_all_3335_entries_with_registry_traits() {
         ("pack_props_common_camp_lighting_gear", 25),
         ("pack_furnishings_common_humble_furniture", 30),
         ("pack_props_common_street_yard_clutter", 26),
+        ("pack_furnishings_common_tavern_beds_carts_livestock", 25),
+        ("pack_furnishings_int_d01_rugs_curtains_tapestries", 36),
+        ("pack_furnishings_int_d02_wall_art_shelves_hanging", 36),
+        ("pack_furnishings_int_d03_lighting_hearth_seating", 34),
+        ("pack_furnishings_int_d04_room_customizer_arch_parts", 34),
+        ("pack_props_common_empty_potion_bottles", 25),
+        ("pack_props_common_repair_kits_and_notice_boards", 25),
+        ("pack_props_common_traveler_packs_and_cloaks", 25),
     ] {
         assert_eq!(packs.get(pack).copied(), Some(count), "{pack}");
     }
@@ -669,11 +677,11 @@ fn coverage_ledger_audits_the_full_catalog_funnel() {
     let index = real_index();
     let mut ledger = index.coverage_ledger();
     let totals = ledger.totals();
-    assert_eq!(totals.registered, 3335);
-    assert_eq!(totals.reviewed, 3335);
-    // 3,110 world meshes with a GLB path plus every data route except
+    assert_eq!(totals.registered, 3575);
+    assert_eq!(totals.reviewed, 3575);
+    // 3,350 world meshes with a GLB path plus every data route except
     // calibration bodies (3).
-    assert_eq!(totals.compiled, 3335 - 3);
+    assert_eq!(totals.compiled, 3575 - 3);
     assert_eq!(totals.runtime_resolvable, 0);
     let rows = registry_rows();
     let live: BTreeSet<String> = rows
@@ -705,7 +713,7 @@ fn coverage_ledger_audits_the_full_catalog_funnel() {
     let by_category = ledger.category_counts();
     assert_eq!(
         by_category.values().map(|c| c.registered).sum::<usize>(),
-        3335
+        3575
     );
     for counts in by_category.values() {
         let funnel: Vec<_> = CoverageStage::ALL.iter().map(|s| counts.get(*s)).collect();

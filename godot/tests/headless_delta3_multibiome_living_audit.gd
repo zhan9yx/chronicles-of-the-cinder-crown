@@ -295,7 +295,7 @@ func _locate_basalt_settlement(gen: Node) -> Dictionary:
 					if Vector2(bx, bz).distance_to(Vector2(0.0, -520.0)) < 1600.0:
 						continue
 					var bio: String = str(it.get("biome_id", ""))
-					if is_instance_valid(gen) and gen.has_method("sample_world_atlas"):
+					if bio != "basalt_gorge" and is_instance_valid(gen) and gen.has_method("sample_world_atlas"):
 						var a: Dictionary = gen.call("sample_world_atlas", _world_seed, bx, bz) as Dictionary
 						var live_bio: String = str(a.get("biome_id", ""))
 						if not live_bio.is_empty():
