@@ -1612,6 +1612,8 @@ func _stream_relief_around_core(
 	var staged_count: int = 0
 	if _v5_queue.get_inflight_count() > 0 or _v5_queue.has_unpolled_pruned_inflight():
 		var poll_limit: int = STREAM_BUDGET.POLL_BATCH if interactive_mode else 48
+		if not _v5_queue.has_unpolled_pruned_inflight() and budget_ms <= 2.0:
+			poll_limit = mini(poll_limit, STREAM_BUDGET.POLL_BATCH)
 		var polled_v: Variant = _v5_world_gen_node.call("poll_relief_tiles", poll_limit)
 		if polled_v is Array:
 			var polled: Array = polled_v
@@ -1646,23 +1648,26 @@ func _stream_relief_around_core(
 				var job_urgent: bool = bool(sjob.get("urgent", false))
 				var job_tx: int = int(sjob.get("tile_x", 0))
 				var job_tz: int = int(sjob.get("tile_z", 0))
-				var est_slice_ms: float = TERRAIN_COLLISION_SERVICE.estimate_staging_step_ms(sjob)
-				if _v5_queue.should_continue_commit(frame_t0_usec, budget_ms, commit_work_units, job_urgent, est_slice_ms):
+				var stage_name: String = str(sjob.get("stage", "finalize"))
+				var fallback_slice_ms: float = 0.08 if stage_name == "finalize" else TERRAIN_COLLISION_SERVICE.estimate_staging_step_ms(sjob)
+				var est_slice_ms: float = _v5_queue.estimate_staging_step_ms(stage_name, fallback_slice_ms)
+				if _v5_queue.should_continue_commit(frame_t0_usec, budget_ms, commit_work_units, job_urgent, est_slice_ms, true):
 					var step_t0_usec: int = Time.get_ticks_usec()
 					var step_out: Dictionary = _resident_store.step_staging_job(self, best_sk)
 					if bool(step_out.get("advanced", false)):
 						commit_work_units += 1
 						advanced_any = true
 						_readiness_tracker.invalidate()
-						_v5_queue.record_tile_install_ms(float(Time.get_ticks_usec() - step_t0_usec) / 1000.0)
+						_v5_queue.record_staging_step_ms(stage_name, float(Time.get_ticks_usec() - step_t0_usec) / 1000.0)
 						if bool(step_out.get("finalized", false)):
 							committed_this_call += 1
 							_resident_store.async_commits += 1
 							_requeue_border_neighbors_if_stitch_stale(job_tx, job_tz, focus_tile, qcfg)
 						continue
 
+		var effective_slice_tris: int = V5_COLLIDER_SLICE_THRESHOLD_TRIS if interactive_mode else maxi(V5_COLLIDER_SLICE_THRESHOLD_TRIS, 1600)
 		var staged_rec: Dictionary = _v5_queue.pop_next_budgeted_ready_packet(
-			focus_tile, frame_t0_usec, budget_ms, commit_work_units, V5_COLLIDER_SLICE_THRESHOLD_TRIS
+			focus_tile, frame_t0_usec, budget_ms, commit_work_units, effective_slice_tris
 		)
 		if staged_rec.is_empty():
 			break
@@ -1678,7 +1683,7 @@ func _stream_relief_around_core(
 		var nl_sig: String = str(staged_rec.get("neighbor_sig", "1,1,1,1"))
 		var col_v: Variant = pkt.get("collider_tris", null)
 		var col_tris: int = (col_v as PackedVector3Array).size() / 3 if (col_v is PackedVector3Array) else 0
-		if col_tris > V5_COLLIDER_SLICE_THRESHOLD_TRIS:
+		if col_tris > effective_slice_tris:
 			if _resident_store.begin_staging_tile(self, pkt, nl_sig, bool(staged_rec.get("urgent", false))):
 				commit_work_units += 1
 				advanced_any = true
@@ -1720,9 +1725,14 @@ func _stream_relief_around_core(
 
 	if _v5_ring_request_cursor < _v5_ring_offsets.size() and _v5_queue.get_queued_count() < _v5_inflight_limit * 2:
 		var desired_reqs: Array[Dictionary] = []
+		var pipeline_dry: bool = (
+			_v5_queue.get_queued_count() == 0
+			and _v5_queue.get_inflight_count() == 0
+			and _v5_queue.peek_ready_count() == 0
+		)
 		var end: int = mini(_v5_ring_offsets.size(), _v5_ring_request_cursor + STREAM_BUDGET.REQUEST_BATCH)
 		while _v5_ring_request_cursor < end:
-			if not desired_reqs.is_empty() and STREAM_BUDGET.elapsed_ms(frame_t0_usec) >= budget_ms * 0.80:
+			if not desired_reqs.is_empty() and not (pipeline_dry and desired_reqs.size() < _v5_inflight_limit) and STREAM_BUDGET.elapsed_ms(frame_t0_usec) >= budget_ms * 0.80:
 				break
 			var offset: Vector3i = _v5_ring_offsets[_v5_ring_request_cursor]
 			_v5_ring_request_cursor += 1
@@ -1731,11 +1741,18 @@ func _stream_relief_around_core(
 			_v5_queue.touch_resident(tx, tz, _lru_tick)
 			if _refinement_ctrl.has_current_refinement(tx, tz, _resident_store, _v5_revision, _quality_tier):
 				continue
+			var req_lod: int = _compute_v5_target_lod(tx, tz, focus_tile, qcfg)
+			var req_nl: Array[int] = _compute_v5_neighbor_lods(tx, tz, focus_tile, qcfg)
+			if pipeline_dry:
+				var req_eff_nl: Array[int] = RELIEF_TILE_QUEUE_SCRIPT.effective_neighbor_lods(req_lod, req_nl)
+				var req_nl_sig: String = RELIEF_TILE_QUEUE_SCRIPT.neighbor_lods_signature(req_eff_nl)
+				if _v5_queue.is_resident_matching(tx, tz, req_lod, _v5_revision, req_nl_sig):
+					continue
 			desired_reqs.append({
 				"tile_x": tx,
 				"tile_z": tz,
-				"lod": _compute_v5_target_lod(tx, tz, focus_tile, qcfg),
-				"neighbor_lods": _compute_v5_neighbor_lods(tx, tz, focus_tile, qcfg),
+				"lod": req_lod,
+				"neighbor_lods": req_nl,
 				"urgent": offset.z <= 2,
 			})
 		enqueued_local = _v5_queue.enqueue_requests(desired_reqs, focus_tile, _v5_last_heading_xz)
@@ -2444,6 +2461,8 @@ func request_visual_focus(camera: Transform3D, fov_y: float, viewport_size: Vect
 		_v5_queue.prune_pending_outside(_last_center_chunk, outer_r + 1, _v5_destination_key)
 		if not _resident_store.staging_tiles.is_empty():
 			_resident_store.prune_distant_staging_jobs(_last_center_chunk, keep_r, _v5_destination_key, _v5_queue, _refinement_ctrl.scheduler)
+		_v5_enqueued_ring_valid = false
+		_v5_ring_request_cursor = _v5_ring_offsets.size()
 	var fwd_xz := Vector2(cam_fwd.x, cam_fwd.z)
 	if fwd_xz.length_squared() > 1e-4:
 		_v5_last_heading_xz = fwd_xz.normalized()

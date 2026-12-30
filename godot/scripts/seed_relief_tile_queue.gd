@@ -48,6 +48,7 @@ var _last_commit_ms: float = 0.0
 var _p95_commit_ms: float = 0.0
 var _p95_commit_dirty: bool = false
 var _ema_tile_commit_ms: float = 0.45
+var _ema_staging_stage_ms: Dictionary = {}
 
 
 func configure(options: Dictionary = {}) -> void:
@@ -85,6 +86,7 @@ func clear() -> void:
 	_p95_commit_ms = 0.0
 	_p95_commit_dirty = false
 	_ema_tile_commit_ms = 0.45
+	_ema_staging_stage_ms.clear()
 
 
 # ------------------------------------------------------------------------------
@@ -606,7 +608,11 @@ func pop_next_budgeted_ready_packet(
 	var rec: Dictionary = _ready_by_tile[best_key]
 	var urgent: bool = _ready_packet_is_urgent(rec, focus_tile)
 	var estimated_ms: float = _estimate_ready_packet_ms(rec, slice_threshold_tris)
-	if completed_units > 0 and not should_continue_commit(frame_start_usec, budget_ms, completed_units, urgent, estimated_ms):
+	var pkt: Dictionary = rec["packet"]
+	var col_v: Variant = pkt.get("collider_tris", null)
+	var col_tris: int = (col_v as PackedVector3Array).size() / 3 if (col_v is PackedVector3Array) else 0
+	var trust_heavy_collider: bool = col_tris > 800 and col_tris <= slice_threshold_tris
+	if completed_units > 0 and not should_continue_commit(frame_start_usec, budget_ms, completed_units, urgent, estimated_ms, trust_heavy_collider):
 		return {}
 	_ready_by_tile.erase(best_key)
 	return rec
@@ -668,7 +674,8 @@ func should_continue_commit(
 	max_commit_ms: float,
 	committed_this_frame: int,
 	next_is_urgent: bool = false,
-	estimated_next_ms: float = -1.0
+	estimated_next_ms: float = -1.0,
+	trust_estimate: bool = false
 ) -> bool:
 	if committed_this_frame <= 0:
 		# Unconditional forward-progress guarantee: ALWAYS allow committing at least 1
@@ -677,12 +684,35 @@ func should_continue_commit(
 		return true
 	var budget_ms: float = maxf(max_commit_ms, 0.25)
 	var elapsed_ms: float = float(Time.get_ticks_usec() - frame_start_usec) / 1000.0
-	if elapsed_ms >= budget_ms * 0.70:
+	var throttled_budget: bool = budget_ms <= 1.5
+	var safety_ratio: float = (0.85 if next_is_urgent else 0.78) if throttled_budget else (0.70 if next_is_urgent else 0.62)
+	var safety_budget: float = budget_ms * safety_ratio
+	if elapsed_ms >= safety_budget:
 		return false
-	var measured_est_ms: float = maxf(_ema_tile_commit_ms * 1.15, 0.10)
-	var est_ms: float = minf(estimated_next_ms, measured_est_ms) if estimated_next_ms >= 0.0 else measured_est_ms
-	var safety_budget: float = budget_ms * (0.70 if next_is_urgent else 0.62)
+	var measured_est_ms: float = maxf(_ema_tile_commit_ms * (1.10 if throttled_budget else 1.15), 0.08)
+	var est_ms: float = measured_est_ms
+	if estimated_next_ms >= 0.0:
+		est_ms = maxf(estimated_next_ms, 0.05) if trust_estimate else minf(estimated_next_ms, measured_est_ms)
 	return (elapsed_ms + est_ms) <= safety_budget
+
+
+func estimate_staging_step_ms(stage_name: String, fallback_ms: float) -> float:
+	if _ema_staging_stage_ms.has(stage_name):
+		return maxf(float(_ema_staging_stage_ms[stage_name]) * 1.05, 0.05)
+	if stage_name == "finalize":
+		return 0.08
+	if stage_name == "partition":
+		return minf(fallback_ms, 0.42)
+	return maxf(fallback_ms, 0.08)
+
+
+func record_staging_step_ms(stage_name: String, step_ms: float) -> void:
+	if step_ms < 0.0 or is_nan(step_ms) or is_inf(step_ms):
+		return
+	if _ema_staging_stage_ms.has(stage_name):
+		_ema_staging_stage_ms[stage_name] = lerpf(float(_ema_staging_stage_ms[stage_name]), step_ms, 0.30)
+	else:
+		_ema_staging_stage_ms[stage_name] = step_ms
 
 
 func record_tile_install_ms(tile_ms: float) -> void:
