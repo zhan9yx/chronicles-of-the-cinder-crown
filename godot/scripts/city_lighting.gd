@@ -8,6 +8,7 @@ extends Node
 
 const MAX_HAZE_OPACITY_HARD_LIMIT: float = 0.715
 const DISTANCE_HAZE_SHADER_PATH: String = "res://shaders/distance_haze.gdshader"
+const REFLECTION_ZONES_SCRIPT := preload("res://scripts/seed_reflection_zones.gd")
 const FIXTURE_TWILIGHT_START_DEG := 7.0
 const FIXTURE_TWILIGHT_END_DEG := -8.0
 
@@ -195,6 +196,18 @@ const WEATHER_PROFILES: Dictionary = {
 }
 
 var _last_profile: Dictionary = {}
+var _reflection_zones: SeedReflectionZones = null
+var _owns_reflection_zones: bool = false
+var _reflection_sim_time_s: float = 0.0
+
+
+func _exit_tree() -> void:
+	_teardown_reflection_zones(true, false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_teardown_reflection_zones(false, true)
 
 
 static func fixture_power(sun_elevation_deg: float) -> float:
@@ -335,9 +348,11 @@ func compare_gi_backends(platform: String, tier: String) -> Dictionary:
 		"selected_primary": selected_primary,
 		"selected_fallback": selected_fallback,
 		"probe_policy": {
-			"reflection_probe_enabled": true,
+			"reflection_probe_enabled": tier_idx >= 1,
 			"light_probe_enabled": true,
-			"water_wall_and_sky_capture": true,
+			"water_wall_and_sky_capture": tier_idx >= 1,
+			"update_mode": "UPDATE_ONCE",
+			"max_active_probes": 0 if tier_idx == 0 else (4 if tier_idx == 1 else (6 if tier_idx == 2 else 8)),
 		},
 		"gameplay_invariant": true,
 	}
@@ -459,6 +474,18 @@ func apply_light_profile(zone: String, weather: String, view: Dictionary) -> Dic
 		"global_mirror_glaze_prevented": true,
 	}
 
+	var refl_tier: String = SeedReflectionZones.normalize_tier(tier)
+	var refl_enabled: bool = refl_tier != "Low"
+	var refl_tier_policy: Dictionary = SeedReflectionZones.TIER_POLICY[refl_tier] as Dictionary
+	var reflection_zone_policy: Dictionary = {
+		"enabled": refl_enabled,
+		"quality_tier": refl_tier,
+		"update_mode": "UPDATE_ONCE",
+		"max_active_probes": 0 if not refl_enabled else int(refl_tier_policy["max_active_probes"]),
+		"enable_shadows": refl_enabled and bool(refl_tier_policy["enable_shadows"]),
+		"zone_archetype": _zone_to_reflection_kind(z_key, interior_ratio),
+	}
+
 	var profile: Dictionary = {
 		"zone": z_key,
 		"zone_name": str(z_prof["name"]),
@@ -487,10 +514,13 @@ func apply_light_profile(zone: String, weather: String, view: Dictionary) -> Dic
 		"haze_params": haze_params,
 		"water_reflection": water_reflection,
 		"surface_wetness_policy": surface_wetness_policy,
+		"reflection_zone_policy": reflection_zone_policy,
 		"landmark_2500m_check": evaluate_haze_at_distance(haze_params, 2500.0, 184.0, true),
 	}
 
 	_last_profile = profile
+	if _reflection_zones != null and is_instance_valid(_reflection_zones):
+		sync_reflection_zones(profile)
 	return profile
 
 
@@ -526,7 +556,9 @@ func apply_to_scene(
 	sun_light: DirectionalLight3D,
 	haze_material: ShaderMaterial,
 	profile: Dictionary,
-	world_env: WorldEnvironment = null
+	world_env: WorldEnvironment = null,
+	reflection_parent: Node = null,
+	sim_time_s: float = -1.0
 ) -> Dictionary:
 	var light_res: Dictionary = {"applied": false}
 	if sun_light != null and profile.has("sun") and profile.has("shadow_config"):
@@ -579,13 +611,207 @@ func apply_to_scene(
 					haze_material.set_shader_parameter(key, hp[key])
 		shader_applied = true
 
+	var mount_target: Node = reflection_parent if (reflection_parent != null and is_instance_valid(reflection_parent)) else self
+	var reflection_res: Dictionary = sync_reflection_zones(profile, sim_time_s, Vector3.INF, mount_target)
+
 	return {
 		"light": light_res,
 		"haze_shader_applied": shader_applied,
 		"haze_suppressed_for_native_fog": haze_suppressed_for_native_fog,
 		"double_fog_prevented": (not native_fog_owns_extinction) or haze_suppressed_for_native_fog,
+		"reflection_zones": reflection_res,
 	}
 
 
 func get_last_profile() -> Dictionary:
 	return _last_profile
+
+
+func ensure_reflection_zones(
+	mount_parent: Node = null,
+	anchor_origin: Vector3 = Vector3.ZERO,
+	quality_tier: String = ""
+) -> SeedReflectionZones:
+	var target_parent: Node = mount_parent if (mount_parent != null and is_instance_valid(mount_parent)) else self
+	var resolved_tier: String = SeedReflectionZones.normalize_tier(
+		quality_tier if not quality_tier.strip_edges().is_empty() else str(_last_profile.get("quality_tier", "High"))
+	)
+	if _reflection_zones == null or not is_instance_valid(_reflection_zones):
+		var existing: Node = target_parent.get_node_or_null("CityReflectionZones")
+		if existing is SeedReflectionZones:
+			_reflection_zones = existing as SeedReflectionZones
+			_owns_reflection_zones = false
+		else:
+			_reflection_zones = REFLECTION_ZONES_SCRIPT.new() as SeedReflectionZones
+			_reflection_zones.name = "CityReflectionZones"
+			target_parent.add_child(_reflection_zones)
+			_owns_reflection_zones = true
+	var allow_probes: bool = resolved_tier != "Low"
+	_reflection_zones.set_quality_tier(resolved_tier)
+	_reflection_zones.set_probes_enabled(allow_probes)
+	if allow_probes and int(_reflection_zones.get_stats()["registered_zones"]) == 0:
+		_reflection_zones.register_capital_zones(anchor_origin)
+	return _reflection_zones
+
+
+func sync_reflection_zones(
+	profile: Dictionary,
+	sim_time_s: float = -1.0,
+	viewer_pos: Vector3 = Vector3.INF,
+	mount_parent: Node = null,
+	anchor_origin: Vector3 = Vector3.ZERO
+) -> Dictionary:
+	var tier_str: String = str(profile.get("quality_tier", _last_profile.get("quality_tier", "High")))
+	var norm_tier: String = SeedReflectionZones.normalize_tier(tier_str)
+	var allow_probes: bool = norm_tier != "Low"
+	var zones: SeedReflectionZones = ensure_reflection_zones(mount_parent, anchor_origin, norm_tier)
+	zones.set_quality_tier(norm_tier)
+	zones.set_probes_enabled(allow_probes)
+	if allow_probes and int(zones.get_stats()["registered_zones"]) == 0:
+		zones.register_capital_zones(anchor_origin)
+
+	if sim_time_s >= 0.0 and is_finite(sim_time_s):
+		_reflection_sim_time_s = sim_time_s
+	var resolved_viewer: Vector3 = viewer_pos if viewer_pos.is_finite() else _zone_default_anchor(str(profile.get("zone", "A")), anchor_origin)
+	var telemetry: Dictionary = _profile_to_reflection_telemetry(profile)
+	var notify_res: Dictionary = zones.notify_environment_state(_reflection_sim_time_s, telemetry, resolved_viewer)
+	var stats: Dictionary = zones.get_stats()
+	return {
+		"mounted": true,
+		"probes_enabled": allow_probes,
+		"quality_tier": norm_tier,
+		"active_probes": int(stats["active_probes"]),
+		"registered_zones": int(stats["registered_zones"]),
+		"effective_max_active_probes": int(stats["effective_max_active_probes"]),
+		"all_update_once": bool(stats["all_update_once"]),
+		"rebaked_this_tick": int(notify_res["rebaked_this_tick"]),
+		"pending_rebakes": int(notify_res["pending_rebakes"]),
+		"total_rebakes": int(notify_res["total_rebakes"]),
+	}
+
+
+func get_reflection_zones() -> SeedReflectionZones:
+	if _reflection_zones != null and is_instance_valid(_reflection_zones):
+		return _reflection_zones
+	return null
+
+
+func get_reflection_zones_stats() -> Dictionary:
+	if _reflection_zones != null and is_instance_valid(_reflection_zones):
+		return _reflection_zones.get_stats()
+	return {
+		"quality_tier": "Low",
+		"probes_enabled": false,
+		"max_active_probes": 0,
+		"effective_max_active_probes": 0,
+		"registered_zones": 0,
+		"active_probes": 0,
+		"all_update_once": true,
+		"total_rebakes": 0,
+		"pending_rebakes": 0,
+	}
+
+
+func shutdown_reflection_zones() -> Dictionary:
+	return _teardown_reflection_zones(false, false)
+
+
+func _teardown_reflection_zones(from_exit_tree: bool, from_predelete: bool) -> Dictionary:
+	if _reflection_zones != null and is_instance_valid(_reflection_zones):
+		_reflection_zones.shutdown()
+		if _owns_reflection_zones:
+			var p: Node = _reflection_zones.get_parent()
+			if p == null:
+				if not _reflection_zones.is_queued_for_deletion():
+					_reflection_zones.free()
+			elif p == self:
+				if not from_exit_tree and not from_predelete:
+					p.remove_child(_reflection_zones)
+					if not _reflection_zones.is_queued_for_deletion():
+						_reflection_zones.free()
+			elif not p.is_ancestor_of(self):
+				if is_instance_valid(p):
+					p.remove_child(_reflection_zones)
+				if not _reflection_zones.is_queued_for_deletion():
+					_reflection_zones.free()
+	_reflection_zones = null
+	_owns_reflection_zones = false
+	_reflection_sim_time_s = 0.0
+	return {
+		"shutdown_complete": true,
+		"remaining_probes": 0,
+	}
+
+
+static func _zone_to_reflection_kind(z_key: String, interior_ratio: float) -> String:
+	if interior_ratio >= 0.5:
+		return SeedReflectionZones.KIND_INTERIOR
+	match z_key:
+		"A":
+			return SeedReflectionZones.KIND_HARBOR
+		"C":
+			return SeedReflectionZones.KIND_CANAL
+		_:
+			return SeedReflectionZones.KIND_PLAZA
+
+
+static func _zone_default_anchor(zone: String, anchor_origin: Vector3) -> Vector3:
+	match normalize_zone(zone):
+		"A":
+			return anchor_origin + Vector3(0.0, 12.0, -90.0)
+		"B":
+			return anchor_origin + Vector3(48.0, 18.0, -424.0)
+		"C":
+			return anchor_origin + Vector3(-56.0, 10.0, -18.0)
+		"F":
+			return anchor_origin + Vector3(344.0, 148.0, -1120.0)
+		_:
+			return anchor_origin + Vector3(48.0, 18.0, -424.0)
+
+
+static func _profile_to_reflection_telemetry(profile: Dictionary) -> Dictionary:
+	var w_key: String = normalize_weather(str(profile.get("weather", "clear")))
+	var wet_policy: Dictionary = profile.get("surface_wetness_policy", {}) as Dictionary
+	var wetness_01: float = float(wet_policy.get("wetness_01", 0.0))
+	var day_phase01: float = 0.5
+	var condition_id: String = "noon_clear"
+	var overcast_01: float = 0.10
+	var daylight_factor: float = 1.0
+	match w_key:
+		"overcast":
+			condition_id = "overcast"
+			overcast_01 = 0.72
+			daylight_factor = 0.68
+		"rain":
+			day_phase01 = 0.55
+			condition_id = "rain"
+			overcast_01 = 0.88
+			daylight_factor = 0.45
+		"mist":
+			day_phase01 = 0.35
+			condition_id = "mist"
+			overcast_01 = 0.64
+			daylight_factor = 0.74
+		"storm":
+			day_phase01 = 0.58
+			condition_id = "storm"
+			overcast_01 = 0.96
+			daylight_factor = 0.32
+		"dusk":
+			day_phase01 = 0.75
+			condition_id = "dusk"
+			overcast_01 = 0.28
+			daylight_factor = 0.42
+		"night":
+			day_phase01 = 0.95
+			condition_id = "night"
+			overcast_01 = 0.22
+			daylight_factor = 0.12
+	return {
+		"day_phase01": day_phase01,
+		"everyday_weather": w_key,
+		"condition_id": condition_id,
+		"wetness_01": wetness_01,
+		"sky_overcast_01": overcast_01,
+		"daylight_factor": daylight_factor,
+	}

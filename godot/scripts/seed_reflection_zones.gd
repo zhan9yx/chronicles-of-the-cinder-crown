@@ -117,6 +117,7 @@ const TIER_POLICY := {
 var _zones: Dictionary = {}
 var _tier := "High"
 var _policy: Dictionary = TIER_POLICY.High
+var _probes_enabled: bool = true
 var _last_sim_time_s: float = -1000.0
 var _last_condition_id: String = "noon_clear"
 var _last_weather_id: String = "clear"
@@ -188,6 +189,31 @@ func set_quality_tier(tier: String) -> Dictionary:
 
 func get_quality_tier() -> String:
 	return _tier
+
+
+func set_probes_enabled(enabled: bool) -> Dictionary:
+	_probes_enabled = enabled
+	_apply_active_probe_budget(Vector3.ZERO)
+	return {
+		"probes_enabled": _probes_enabled,
+		"quality_tier": _tier,
+		"active_probes": get_active_probe_count(),
+	}
+
+
+func is_probes_enabled() -> bool:
+	return _probes_enabled
+
+
+func get_active_probe_count() -> int:
+	if not _probes_enabled:
+		return 0
+	var count: int = 0
+	for rec: Dictionary in _zones.values():
+		var probe: ReflectionProbe = rec.get("probe")
+		if probe != null and is_instance_valid(probe) and probe.visible:
+			count += 1
+	return count
 
 
 func register_zone(
@@ -302,6 +328,59 @@ func register_default_city_zones(anchor_origin: Vector3 = Vector3.ZERO) -> Dicti
 	}
 
 
+## Registers bounded native UPDATE_ONCE ReflectionProbe zones anchored to the
+## capital layout (Harbor Bay, Port Market Plaza, Merchant Canal, Acropolis
+## Civic Plaza, and Cathedral/Market Interior).
+func register_capital_zones(anchor_origin: Vector3 = Vector3.ZERO) -> Dictionary:
+	var harbor := register_zone(
+		"harbor_basin",
+		KIND_HARBOR,
+		anchor_origin + Vector3(0.0, 12.0, -90.0),
+		Vector3(150.0, 34.0, 120.0)
+	)
+	var market_plaza := register_zone(
+		"port_market_plaza",
+		KIND_PLAZA,
+		anchor_origin + Vector3(48.0, 18.0, -424.0),
+		Vector3(76.0, 24.0, 76.0)
+	)
+	var canal := register_zone(
+		"merchant_canal",
+		KIND_CANAL,
+		anchor_origin + Vector3(-56.0, 10.0, -18.0),
+		Vector3(34.0, 18.0, 96.0)
+	)
+	var acropolis_plaza := register_zone(
+		"civic_plaza",
+		KIND_PLAZA,
+		anchor_origin + Vector3(344.0, 148.0, -1120.0),
+		Vector3(84.0, 28.0, 84.0)
+	)
+	var cathedral_interior := register_zone(
+		"cathedral_market_interior",
+		KIND_INTERIOR,
+		anchor_origin + Vector3(216.0, 18.0, -384.0),
+		Vector3(28.0, 12.0, 28.0)
+	)
+	return {
+		"ok": (
+			harbor != null
+			and market_plaza != null
+			and canal != null
+			and acropolis_plaza != null
+			and cathedral_interior != null
+		),
+		"registered_count": _zones.size(),
+		"zone_ids": [
+			"harbor_basin",
+			"port_market_plaza",
+			"merchant_canal",
+			"civic_plaza",
+			"cathedral_market_interior",
+		],
+	}
+
+
 func unregister_zone(zone_id: String) -> bool:
 	if not _zones.has(zone_id):
 		return false
@@ -392,6 +471,15 @@ func notify_environment_state(
 
 	var ref_pos: Vector3 = viewer_pos if viewer_pos.is_finite() else Vector3.ZERO
 	_apply_active_probe_budget(ref_pos)
+	if not _probes_enabled:
+		return {
+			"probes_enabled": false,
+			"rebaked_this_tick": 0,
+			"rebaked_zone_ids": [],
+			"pending_rebakes": 0,
+			"total_rebakes": _total_rebakes,
+			"all_update_once": _all_probes_update_once(),
+		}
 
 	var min_interval: float = float(_policy["min_rebake_interval_s"])
 	var max_per_tick: int = int(_policy["max_rebakes_per_tick"])
@@ -436,6 +524,7 @@ func notify_environment_state(
 			pending_count += 1
 
 	return {
+		"probes_enabled": true,
 		"rebaked_this_tick": rebaked_ids.size(),
 		"rebaked_zone_ids": rebaked_ids,
 		"pending_rebakes": pending_count,
@@ -477,7 +566,9 @@ func get_stats() -> Dictionary:
 		})
 	return {
 		"quality_tier": _tier,
+		"probes_enabled": _probes_enabled,
 		"max_active_probes": int(_policy["max_active_probes"]),
+		"effective_max_active_probes": 0 if not _probes_enabled else int(_policy["max_active_probes"]),
 		"min_rebake_interval_s": float(_policy["min_rebake_interval_s"]),
 		"max_rebakes_per_tick": int(_policy["max_rebakes_per_tick"]),
 		"registered_zones": _zones.size(),
@@ -576,6 +667,12 @@ func _apply_probe_intensity(rec: Dictionary) -> void:
 
 
 func _apply_active_probe_budget(viewer_pos: Vector3) -> void:
+	if not _probes_enabled:
+		for rec: Dictionary in _zones.values():
+			var probe: ReflectionProbe = rec.get("probe")
+			if probe != null and is_instance_valid(probe):
+				probe.visible = false
+		return
 	var max_active: int = int(_policy["max_active_probes"])
 	if _zones.size() <= max_active:
 		for rec: Dictionary in _zones.values():
