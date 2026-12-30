@@ -420,7 +420,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "solo_outpost_shrine_maritime_coast_guild_waystation_relay_pavilion",
@@ -683,7 +684,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "solo_outpost_shrine_maritime_coast_guild_overlook_cairn_sanctum",
@@ -946,7 +948,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "solo_outpost_shrine_sunstone_steppe_order_roadside_shrine_enclosure",
@@ -1229,7 +1232,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "solo_outpost_shrine_sunstone_steppe_order_waystation_relay_pavilion",
@@ -1492,7 +1496,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "solo_outpost_shrine_sunstone_steppe_order_overlook_cairn_sanctum",
@@ -1755,7 +1760,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "solo_outpost_shrine_temperate_woodland_sylvan_roadside_shrine_enclosure",
@@ -2038,7 +2044,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "solo_outpost_shrine_temperate_woodland_sylvan_waystation_relay_pavilion",
@@ -2301,7 +2308,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "solo_outpost_shrine_temperate_woodland_sylvan_overlook_cairn_sanctum",
@@ -2564,7 +2572,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "solo_outpost_shrine_volcanic_forge_foundry_roadside_shrine_enclosure",
@@ -2847,7 +2856,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "solo_outpost_shrine_volcanic_forge_foundry_waystation_relay_pavilion",
@@ -3110,7 +3120,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "solo_outpost_shrine_volcanic_forge_foundry_overlook_cairn_sanctum",
@@ -3373,7 +3384,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "solo_outpost_shrine_alpine_highland_warden_roadside_shrine_enclosure",
@@ -3656,7 +3668,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "solo_outpost_shrine_alpine_highland_warden_waystation_relay_pavilion",
@@ -3919,7 +3932,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "solo_outpost_shrine_alpine_highland_warden_overlook_cairn_sanctum",
@@ -4182,7 +4196,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "solo_outpost_shrine_temperate_woodland_frontier_roadside_shrine_enclosure",
@@ -4466,7 +4481,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "solo_outpost_shrine_temperate_woodland_frontier_waystation_relay_pavilion",
@@ -4730,7 +4746,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "solo_outpost_shrine_temperate_woodland_frontier_overlook_cairn_sanctum",
@@ -4994,7 +5011,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "solo_outpost_shrine_mistfen_marsh_rural_roadside_shrine_enclosure",
@@ -5278,7 +5296,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "solo_outpost_shrine_mistfen_marsh_rural_waystation_relay_pavilion",
@@ -5542,7 +5561,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "solo_outpost_shrine_mistfen_marsh_rural_overlook_cairn_sanctum",
@@ -5806,7 +5826,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "solo_outpost_shrine_subterranean_delve_foundry_roadside_shrine_enclosure",
@@ -6090,7 +6111,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "solo_outpost_shrine_subterranean_delve_foundry_waystation_relay_pavilion",
@@ -6354,7 +6376,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "solo_outpost_shrine_subterranean_delve_foundry_overlook_cairn_sanctum",
@@ -6618,7 +6641,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "hamlet_maritime_coast_guild_linear_postroad_ribbon",
@@ -6923,7 +6947,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "hamlet_maritime_coast_guild_forked_crossroads_green",
@@ -7210,7 +7235,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "hamlet_maritime_coast_guild_terraced_hillside_farmstead",
@@ -7495,7 +7521,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "hamlet_sunstone_steppe_order_linear_postroad_ribbon",
@@ -7800,7 +7827,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "hamlet_sunstone_steppe_order_forked_crossroads_green",
@@ -8087,7 +8115,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "hamlet_sunstone_steppe_order_terraced_hillside_farmstead",
@@ -8372,7 +8401,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "hamlet_temperate_woodland_sylvan_linear_postroad_ribbon",
@@ -8677,7 +8707,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "hamlet_temperate_woodland_sylvan_forked_crossroads_green",
@@ -8964,7 +8995,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "hamlet_temperate_woodland_sylvan_terraced_hillside_farmstead",
@@ -9249,7 +9281,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "hamlet_volcanic_forge_foundry_linear_postroad_ribbon",
@@ -9554,7 +9587,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "hamlet_volcanic_forge_foundry_forked_crossroads_green",
@@ -9841,7 +9875,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "hamlet_volcanic_forge_foundry_terraced_hillside_farmstead",
@@ -10126,7 +10161,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "hamlet_alpine_highland_warden_linear_postroad_ribbon",
@@ -10431,7 +10467,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "hamlet_alpine_highland_warden_forked_crossroads_green",
@@ -10718,7 +10755,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "hamlet_alpine_highland_warden_terraced_hillside_farmstead",
@@ -11003,7 +11041,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "hamlet_temperate_woodland_frontier_linear_postroad_ribbon",
@@ -11309,7 +11348,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "hamlet_temperate_woodland_frontier_forked_crossroads_green",
@@ -11597,7 +11637,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "hamlet_temperate_woodland_frontier_terraced_hillside_farmstead",
@@ -11883,7 +11924,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "hamlet_mistfen_marsh_rural_linear_postroad_ribbon",
@@ -12189,7 +12231,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "hamlet_mistfen_marsh_rural_forked_crossroads_green",
@@ -12477,7 +12520,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "hamlet_mistfen_marsh_rural_terraced_hillside_farmstead",
@@ -12763,7 +12807,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "hamlet_subterranean_delve_foundry_linear_postroad_ribbon",
@@ -13069,7 +13114,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "hamlet_subterranean_delve_foundry_forked_crossroads_green",
@@ -13357,7 +13403,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "hamlet_subterranean_delve_foundry_terraced_hillside_farmstead",
@@ -13643,7 +13690,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "village_maritime_coast_guild_riverside_mill_cluster",
@@ -13958,7 +14006,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "village_maritime_coast_guild_crossroads_well_green",
@@ -14273,7 +14322,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "village_maritime_coast_guild_walled_frontier_stockade",
@@ -14588,7 +14638,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "village_sunstone_steppe_order_riverside_mill_cluster",
@@ -14903,7 +14954,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "village_sunstone_steppe_order_crossroads_well_green",
@@ -15218,7 +15270,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "village_sunstone_steppe_order_walled_frontier_stockade",
@@ -15533,7 +15586,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "village_temperate_woodland_sylvan_riverside_mill_cluster",
@@ -15848,7 +15902,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "village_temperate_woodland_sylvan_crossroads_well_green",
@@ -16163,7 +16218,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "village_temperate_woodland_sylvan_walled_frontier_stockade",
@@ -16478,7 +16534,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "village_volcanic_forge_foundry_riverside_mill_cluster",
@@ -16793,7 +16850,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "village_volcanic_forge_foundry_crossroads_well_green",
@@ -17108,7 +17166,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "village_volcanic_forge_foundry_walled_frontier_stockade",
@@ -17423,7 +17482,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "village_alpine_highland_warden_riverside_mill_cluster",
@@ -17738,7 +17798,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "village_alpine_highland_warden_crossroads_well_green",
@@ -18053,7 +18114,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "village_alpine_highland_warden_walled_frontier_stockade",
@@ -18368,7 +18430,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "village_temperate_woodland_frontier_riverside_mill_cluster",
@@ -18684,7 +18747,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "village_temperate_woodland_frontier_crossroads_well_green",
@@ -19000,7 +19064,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "village_temperate_woodland_frontier_walled_frontier_stockade",
@@ -19316,7 +19381,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "village_mistfen_marsh_rural_riverside_mill_cluster",
@@ -19632,7 +19698,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "village_mistfen_marsh_rural_crossroads_well_green",
@@ -19948,7 +20015,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "village_mistfen_marsh_rural_walled_frontier_stockade",
@@ -20264,7 +20332,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "village_subterranean_delve_foundry_riverside_mill_cluster",
@@ -20580,7 +20649,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "village_subterranean_delve_foundry_crossroads_well_green",
@@ -20896,7 +20966,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "village_subterranean_delve_foundry_walled_frontier_stockade",
@@ -21212,7 +21283,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "market_town_maritime_coast_guild_colonnaded_square",
@@ -21571,7 +21643,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "market_town_maritime_coast_guild_dual_street_bazaar",
@@ -21864,7 +21937,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "market_town_maritime_coast_guild_harbor_fishmarket_quay",
@@ -22157,7 +22231,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "market_town_sunstone_steppe_order_colonnaded_square",
@@ -22516,7 +22591,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "market_town_sunstone_steppe_order_dual_street_bazaar",
@@ -22809,7 +22885,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "market_town_sunstone_steppe_order_craft_guild_court",
@@ -23102,7 +23179,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "market_town_temperate_woodland_sylvan_colonnaded_square",
@@ -23461,7 +23539,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "market_town_temperate_woodland_sylvan_dual_street_bazaar",
@@ -23754,7 +23833,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "market_town_temperate_woodland_sylvan_craft_guild_court",
@@ -24047,7 +24127,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "market_town_volcanic_forge_foundry_colonnaded_square",
@@ -24406,7 +24487,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "market_town_volcanic_forge_foundry_dual_street_bazaar",
@@ -24699,7 +24781,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "market_town_volcanic_forge_foundry_craft_guild_court",
@@ -24992,7 +25075,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "market_town_alpine_highland_warden_colonnaded_square",
@@ -25351,7 +25435,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "market_town_alpine_highland_warden_dual_street_bazaar",
@@ -25644,7 +25729,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "market_town_alpine_highland_warden_craft_guild_court",
@@ -25937,7 +26023,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "market_town_temperate_woodland_frontier_colonnaded_square",
@@ -26297,7 +26384,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "market_town_temperate_woodland_frontier_dual_street_bazaar",
@@ -26591,7 +26679,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "market_town_temperate_woodland_frontier_craft_guild_court",
@@ -26885,7 +26974,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "market_town_mistfen_marsh_rural_colonnaded_square",
@@ -27245,7 +27335,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "market_town_mistfen_marsh_rural_dual_street_bazaar",
@@ -27539,7 +27630,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "market_town_mistfen_marsh_rural_harbor_fishmarket_quay",
@@ -27833,7 +27925,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "market_town_subterranean_delve_foundry_colonnaded_square",
@@ -28193,7 +28286,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "market_town_subterranean_delve_foundry_dual_street_bazaar",
@@ -28487,7 +28581,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "market_town_subterranean_delve_foundry_craft_guild_court",
@@ -28781,7 +28876,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "fortified_town_maritime_coast_guild_u_court_rowhouse_a",
@@ -29118,7 +29214,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "fortified_town_maritime_coast_guild_o_cloister_garden_b",
@@ -29499,7 +29596,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "fortified_town_maritime_coast_guild_citadel_bailey_compound",
@@ -29836,7 +29934,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "fortified_town_sunstone_steppe_order_u_court_rowhouse_a",
@@ -29890,9 +29989,9 @@
         {
           "slot_id": "anchor_manor",
           "slot_role": "anchor",
-          "asset_id": "mc_cathedral_rotunda_sanctum",
+          "asset_id": "c1_civic_royal_coaching_exchange_stables",
           "fallback_asset_ids": [
-            "mc_imperial_library_observatory"
+            "c7_town_market_arcade_t3"
           ],
           "local_pos_xz": [
             0,
@@ -29912,9 +30011,9 @@
         {
           "slot_id": "wing_west_rowhouse",
           "slot_role": "wing",
-          "asset_id": "c3_ms_bld_abbey_meadery_cloister",
+          "asset_id": "c4_sk_bld_caravan_camel_wool_exchange",
           "fallback_asset_ids": [
-            "c9_cap_dc_sun_crown_chancery"
+            "c6_guild_stabled_waystation_inn"
           ],
           "local_pos_xz": [
             -20,
@@ -29934,9 +30033,9 @@
         {
           "slot_id": "wing_east_rowhouse",
           "slot_role": "wing",
-          "asset_id": "c9_cap_dc_sun_crown_chancery",
+          "asset_id": "c3_sk_bld_falconer_relay_horse_station",
           "fallback_asset_ids": [
-            "c3_sk_bld_golden_horn_council_pavilion"
+            "c8_str_coach_relay_post"
           ],
           "local_pos_xz": [
             20,
@@ -30173,7 +30272,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "fortified_town_sunstone_steppe_order_o_cloister_garden_b",
@@ -30227,9 +30327,9 @@
         {
           "slot_id": "anchor_cloister_hall",
           "slot_role": "anchor",
-          "asset_id": "mc_imperial_library_observatory",
+          "asset_id": "c7_town_market_arcade_t3",
           "fallback_asset_ids": [
-            "c3_as_bld_alabaster_zenith_observatory"
+            "c1_civic_royal_coaching_exchange_stables"
           ],
           "local_pos_xz": [
             0,
@@ -30249,9 +30349,9 @@
         {
           "slot_id": "wing_west_chapter",
           "slot_role": "wing",
-          "asset_id": "c3_sk_bld_golden_horn_council_pavilion",
+          "asset_id": "c4_sk_bld_caravan_camel_wool_exchange",
           "fallback_asset_ids": [
-            "c9_cap_dc_sun_crown_chancery"
+            "c6_guild_stabled_waystation_inn"
           ],
           "local_pos_xz": [
             -22,
@@ -30271,9 +30371,9 @@
         {
           "slot_id": "wing_east_chapter",
           "slot_role": "wing",
-          "asset_id": "c4_as_bld_celestial_sundial_scriptorium",
+          "asset_id": "c3_sk_bld_falconer_relay_horse_station",
           "fallback_asset_ids": [
-            "c9_cap_dc_sun_crown_chancery"
+            "c4_sk_prem_feltweaver_saddle_yurt_shop"
           ],
           "local_pos_xz": [
             22,
@@ -30554,7 +30654,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "fortified_town_sunstone_steppe_order_citadel_bailey_compound",
@@ -30608,9 +30709,9 @@
         {
           "slot_id": "anchor_keep_hall",
           "slot_role": "anchor",
-          "asset_id": "c3_as_bld_alabaster_zenith_observatory",
+          "asset_id": "c6_guild_beast_tamer_paddock",
           "fallback_asset_ids": [
-            "mc_cathedral_rotunda_sanctum"
+            "c1_civic_royal_coaching_exchange_stables"
           ],
           "local_pos_xz": [
             0,
@@ -30630,9 +30731,9 @@
         {
           "slot_id": "wing_west_barracks",
           "slot_role": "wing",
-          "asset_id": "c3_ms_bld_abbey_meadery_cloister",
+          "asset_id": "c4_sk_bld_caravan_camel_wool_exchange",
           "fallback_asset_ids": [
-            "c3_sk_bld_golden_horn_council_pavilion"
+            "c8_str_coach_relay_post"
           ],
           "local_pos_xz": [
             -21.5,
@@ -30652,9 +30753,9 @@
         {
           "slot_id": "wing_east_armory",
           "slot_role": "wing",
-          "asset_id": "c3_sk_bld_golden_horn_council_pavilion",
+          "asset_id": "c3_sk_bld_falconer_relay_horse_station",
           "fallback_asset_ids": [
-            "c4_as_bld_celestial_sundial_scriptorium"
+            "c6_guild_stabled_waystation_inn"
           ],
           "local_pos_xz": [
             21.5,
@@ -30891,7 +30992,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "fortified_town_temperate_woodland_sylvan_u_court_rowhouse_a",
@@ -31228,7 +31330,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "fortified_town_temperate_woodland_sylvan_o_cloister_garden_b",
@@ -31609,7 +31712,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "fortified_town_temperate_woodland_sylvan_citadel_bailey_compound",
@@ -31946,7 +32050,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "fortified_town_volcanic_forge_foundry_u_court_rowhouse_a",
@@ -32283,7 +32388,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "fortified_town_volcanic_forge_foundry_o_cloister_garden_b",
@@ -32664,7 +32770,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "fortified_town_volcanic_forge_foundry_citadel_bailey_compound",
@@ -32718,9 +32825,9 @@
         {
           "slot_id": "anchor_keep_hall",
           "slot_role": "anchor",
-          "asset_id": "c4_cw_bld_grand_brass_orrery_rotunda",
+          "asset_id": "c1_civic_copperanvil_blast_mint_armory",
           "fallback_asset_ids": [
-            "c9_cap_iv_redanvil_prime_forge"
+            "c9_cap_iv_stone_vault_alehall"
           ],
           "local_pos_xz": [
             0,
@@ -33001,7 +33108,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "fortified_town_alpine_highland_warden_u_court_rowhouse_a",
@@ -33338,7 +33446,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "fortified_town_alpine_highland_warden_o_cloister_garden_b",
@@ -33719,7 +33828,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "fortified_town_alpine_highland_warden_citadel_bailey_compound",
@@ -34048,7 +34158,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "fortified_town_temperate_woodland_frontier_u_court_rowhouse_a",
@@ -34386,7 +34497,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "fortified_town_temperate_woodland_frontier_o_cloister_garden_b",
@@ -34768,7 +34880,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "fortified_town_temperate_woodland_frontier_citadel_bailey_compound",
@@ -35106,7 +35219,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "fortified_town_mistfen_marsh_rural_u_court_rowhouse_a",
@@ -35444,7 +35558,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "fortified_town_mistfen_marsh_rural_o_cloister_garden_b",
@@ -35826,7 +35941,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "fortified_town_mistfen_marsh_rural_citadel_bailey_compound",
@@ -36164,7 +36280,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "fortified_town_subterranean_delve_foundry_u_court_rowhouse_a",
@@ -36502,7 +36619,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "fortified_town_subterranean_delve_foundry_o_cloister_garden_b",
@@ -36884,7 +37002,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "fortified_town_subterranean_delve_foundry_citadel_bailey_compound",
@@ -37222,7 +37341,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "capital_district_maritime_coast_guild_stepped_terrace_duplex_c",
@@ -37515,7 +37635,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "capital_district_maritime_coast_guild_canal_wharf_courtyard_d",
@@ -37808,7 +37929,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "capital_district_maritime_coast_guild_grand_sanctuary_precinct",
@@ -38101,7 +38223,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "capital_district_sunstone_steppe_order_stepped_terrace_duplex_c",
@@ -38394,7 +38517,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "capital_district_sunstone_steppe_order_canal_wharf_courtyard_d",
@@ -38687,7 +38811,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "capital_district_sunstone_steppe_order_grand_sanctuary_precinct",
@@ -38980,7 +39105,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "canyon_caravanserai_court"
     },
     {
       "template_id": "capital_district_temperate_woodland_sylvan_stepped_terrace_duplex_c",
@@ -39273,7 +39399,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "capital_district_temperate_woodland_sylvan_canal_wharf_courtyard_d",
@@ -39566,7 +39693,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "capital_district_temperate_woodland_sylvan_grand_sanctuary_precinct",
@@ -39859,7 +39987,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "capital_district_volcanic_forge_foundry_stepped_terrace_duplex_c",
@@ -40152,7 +40281,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "capital_district_volcanic_forge_foundry_canal_wharf_courtyard_d",
@@ -40445,7 +40575,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "capital_district_volcanic_forge_foundry_grand_sanctuary_precinct",
@@ -40738,7 +40869,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "capital_district_alpine_highland_warden_stepped_terrace_duplex_c",
@@ -41031,7 +41163,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "capital_district_alpine_highland_warden_canal_wharf_courtyard_d",
@@ -41129,9 +41262,9 @@
         {
           "slot_id": "wing_east_wharf",
           "slot_role": "wing",
-          "asset_id": "c9_cap_dc_knights_concord_keep",
+          "asset_id": "c9_cap_fg_thickwall_supply_armory",
           "fallback_asset_ids": [
-            "c9_cap_fg_thickwall_supply_armory"
+            "c9_cap_fg_heated_stone_stables"
           ],
           "local_pos_xz": [
             24,
@@ -41141,10 +41274,10 @@
           "yaw_deg": -90,
           "scale": 1,
           "footprint_xz_m": [
-            15.94,
-            12.34
+            12.31,
+            9.44
           ],
-          "height_m": 15.23,
+          "height_m": 11.75,
           "story_band": "3_story",
           "clearance_m": 0.35
         },
@@ -41324,7 +41457,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "capital_district_alpine_highland_warden_grand_sanctuary_precinct",
@@ -41617,7 +41751,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "alpine_bastion_crossroads"
     },
     {
       "template_id": "capital_district_temperate_woodland_frontier_stepped_terrace_duplex_c",
@@ -41911,7 +42046,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "capital_district_temperate_woodland_frontier_canal_wharf_courtyard_d",
@@ -42205,7 +42341,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "capital_district_temperate_woodland_frontier_grand_sanctuary_precinct",
@@ -42499,7 +42636,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "temperate_crossroad_green"
     },
     {
       "template_id": "capital_district_mistfen_marsh_rural_stepped_terrace_duplex_c",
@@ -42793,7 +42931,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "capital_district_mistfen_marsh_rural_canal_wharf_courtyard_d",
@@ -43087,7 +43226,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "capital_district_mistfen_marsh_rural_grand_sanctuary_precinct",
@@ -43381,7 +43521,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "wetland_boardwalk_spine"
     },
     {
       "template_id": "capital_district_subterranean_delve_foundry_stepped_terrace_duplex_c",
@@ -43675,7 +43816,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "capital_district_subterranean_delve_foundry_canal_wharf_courtyard_d",
@@ -43969,7 +44111,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     },
     {
       "template_id": "capital_district_subterranean_delve_foundry_grand_sanctuary_precinct",
@@ -44263,7 +44406,8 @@
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
-      ]
+      ],
+      "plaza_topology": "volcanic_foundry_yard"
     }
   ]
 }
