@@ -58,6 +58,18 @@ const HORIZON_SILHOUETTE_MIN_PARTS: int = 3
 const HORIZON_SILHOUETTE_MAX_PARTS: int = 5
 const SKYLINE_PROTECTED_HORIZON_M: float = 2600.0
 const STREAM_EVAL_MOVE_THRESHOLD_SQ: float = 1.0
+const TELEPORT_WARMUP_DIST_M: float = 120.0
+const WARMUP_FRAMES_ON_TELEPORT: int = 4
+const WARMUP_COMMIT_BUDGET_MULTIPLIER: float = 2.5
+const MIN_COMMITS_PER_FRAME: int = 8
+const CAMERA_FACING_DOT_THRESHOLD: float = 0.15
+
+const QUALITY_COMMIT_BUDGET_MS: Dictionary = {
+	"Low": 1.5,
+	"Medium": 2.0,
+	"High": 2.5,
+	"Ultra": 3.5,
+}
 
 const QUALITY_HORIZON_MAX_M: Dictionary = {
 	"Low": 650.0,
@@ -134,6 +146,19 @@ var _last_draw_call_breakdown: Dictionary = {}
 var _switch_history: Array[Dictionary] = []
 var _terraces_ref: Array = []
 
+# Frame-budgeted commit pacing & camera-facing priority state (ORCH-GAMMA-4)
+var _commit_budget_override_ms: float = -1.0
+var _effective_commit_budget_ms: float = 2.5
+var _warmup_frames_remaining: int = 0
+var _pending_commit_queue: Array[Dictionary] = []
+var _last_commit_order: Array[Dictionary] = []
+var _last_frame_committed: int = 0
+var _budget_deferred_frames: int = 0
+var _last_update_ms: float = 0.0
+var _peak_update_ms: float = 0.0
+var _explicit_camera_forward: Vector3 = Vector3.ZERO
+var _last_camera_forward: Vector3 = Vector3.ZERO
+
 
 func _exit_tree() -> void:
 	detach_and_clear()
@@ -157,6 +182,9 @@ func detach_world_stream() -> void:
 	_last_eval_building_count = -1
 	_last_eval_prop_count = -1
 	_last_eval_multimesh_count = -1
+	_pending_commit_queue.clear()
+	_last_commit_order.clear()
+	_last_frame_committed = 0
 	mark_dirty()
 
 
@@ -205,6 +233,17 @@ func detach_and_clear() -> void:
 	_last_draw_call_breakdown.clear()
 	_switch_history.clear()
 	_terraces_ref.clear()
+	_commit_budget_override_ms = -1.0
+	_effective_commit_budget_ms = float(QUALITY_COMMIT_BUDGET_MS.get(_quality_tier, 2.5))
+	_warmup_frames_remaining = 0
+	_pending_commit_queue.clear()
+	_last_commit_order.clear()
+	_last_frame_committed = 0
+	_budget_deferred_frames = 0
+	_last_update_ms = 0.0
+	_peak_update_ms = 0.0
+	_explicit_camera_forward = Vector3.ZERO
+	_last_camera_forward = Vector3.ZERO
 
 
 func attach_to_world(
@@ -277,6 +316,41 @@ func set_quality_tier(quality_tier: String) -> String:
 	if _attached and _initialized_pass:
 		update_streaming(_last_camera_pos, _quality_tier, 0.0, false, _quality_tier != prev_tier)
 	return _quality_tier
+
+
+func set_commit_budget_ms(budget_ms: float) -> float:
+	if budget_ms <= 0.0:
+		_commit_budget_override_ms = -1.0
+	else:
+		_commit_budget_override_ms = clampf(budget_ms, 0.1, 32.0)
+	_effective_commit_budget_ms = get_commit_budget_ms()
+	return _effective_commit_budget_ms
+
+
+func get_commit_budget_ms() -> float:
+	if _commit_budget_override_ms > 0.0:
+		return _commit_budget_override_ms
+	return float(QUALITY_COMMIT_BUDGET_MS.get(_quality_tier, 2.5))
+
+
+func set_camera_forward(forward: Vector3) -> void:
+	if forward.is_finite() and forward.length_squared() > 1e-6:
+		var flat := Vector3(forward.x, 0.0, forward.z)
+		_explicit_camera_forward = flat.normalized() if flat.length_squared() > 1e-6 else forward.normalized()
+	else:
+		_explicit_camera_forward = Vector3.ZERO
+
+
+func trigger_warmup(frames: int = WARMUP_FRAMES_ON_TELEPORT) -> void:
+	_warmup_frames_remaining = maxi(_warmup_frames_remaining, maxi(0, frames))
+
+
+func get_ready_to_commit_count() -> int:
+	return _pending_commit_queue.size()
+
+
+func get_last_commit_order() -> Array[Dictionary]:
+	return _last_commit_order.duplicate(true)
 
 
 func is_zone_active(zone_id: String) -> bool:
@@ -413,6 +487,14 @@ func get_metrics() -> Dictionary:
 		"adjacent_radius_m": ADJACENT_RADIUS_M,
 		"hysteresis_band_m": HYSTERESIS_BAND_M,
 		"horizon_max_m": _horizon_max_m,
+		"ready_to_commit": _pending_commit_queue.size(),
+		"committed_last_frame": _last_frame_committed,
+		"budget_deferred_frames": _budget_deferred_frames,
+		"commit_budget_ms": snappedf(_effective_commit_budget_ms, 0.01),
+		"last_update_ms": snappedf(_last_update_ms, 0.001),
+		"peak_update_ms": snappedf(_peak_update_ms, 0.001),
+		"warmup_active": _warmup_frames_remaining > 0,
+		"camera_facing_prioritized": _last_camera_forward.length_squared() > 0.01,
 		"zone_states": zone_states_out,
 	}
 
@@ -466,11 +548,13 @@ func update_streaming(
 	quality_tier: String = "",
 	delta: float = 0.0,
 	include_report: bool = true,
-	force: bool = false
+	force: bool = false,
+	camera_forward: Vector3 = Vector3.ZERO
 ) -> Dictionary:
 	if not _attached or _world_stream == null or not is_instance_valid(_world_stream):
 		return get_metrics() if include_report else {}
 
+	var frame_t0_usec: int = Time.get_ticks_usec()
 	var clean_tier: String = quality_tier.strip_edges()
 	var tier_changed: bool = _tier_just_changed
 	if not clean_tier.is_empty() and clean_tier != _quality_tier:
@@ -485,7 +569,7 @@ func update_streaming(
 	var b_count: int = _building_records.size()
 	var p_count: int = _prop_records.size()
 	var m_count: int = _multimesh_records.size()
-	var need_eval: bool = (
+	var need_spatial_eval: bool = (
 		force
 		or not _initialized_pass
 		or _streaming_dirty
@@ -498,91 +582,404 @@ func update_streaming(
 		or not _last_eval_camera_pos.is_finite()
 		or camera_pos.distance_squared_to(_last_eval_camera_pos) >= STREAM_EVAL_MOVE_THRESHOLD_SQ
 	)
-	if not need_eval:
+	if not need_spatial_eval and _pending_commit_queue.is_empty():
+		_last_frame_committed = 0
+		_last_update_ms = float(Time.get_ticks_usec() - frame_t0_usec) / 1000.0
 		return get_metrics() if include_report else {}
 
+	var was_initialized: bool = _initialized_pass
 	var step_travel_xz: float = 0.0
-	if _initialized_pass:
-		step_travel_xz = Vector2(
+	var travel_vec_xz := Vector3.ZERO
+	if was_initialized:
+		travel_vec_xz = Vector3(
 			camera_pos.x - _last_camera_pos.x,
+			0.0,
 			camera_pos.z - _last_camera_pos.z
-		).length()
-	_last_camera_pos = camera_pos
-	_last_eval_camera_pos = camera_pos
-	_last_eval_tier = _quality_tier
-	_last_eval_dirty_version = _dirty_version
-	_last_eval_building_count = b_count
-	_last_eval_prop_count = p_count
-	_last_eval_multimesh_count = m_count
-	_streaming_dirty = false
+		)
+		step_travel_xz = travel_vec_xz.length()
+	if not was_initialized or step_travel_xz >= TELEPORT_WARMUP_DIST_M:
+		_warmup_frames_remaining = maxi(_warmup_frames_remaining, WARMUP_FRAMES_ON_TELEPORT)
 
-	# 1. Evaluate hysteresis-buffered residency across all 7 zones
-	_active_zones.clear()
-	_adjacent_zones.clear()
-	_horizon_zones.clear()
-	_dormant_zones.clear()
+	var cam_fwd: Vector3 = _resolve_camera_forward(camera_forward, travel_vec_xz, step_travel_xz)
+	_last_camera_forward = cam_fwd
+	var has_cam_fwd: bool = cam_fwd.length_squared() > 0.01
 
+	if need_spatial_eval:
+		_last_camera_pos = camera_pos
+		_last_eval_camera_pos = camera_pos
+		_last_eval_tier = _quality_tier
+		_last_eval_dirty_version = _dirty_version
+		_last_eval_building_count = b_count
+		_last_eval_prop_count = p_count
+		_last_eval_multimesh_count = m_count
+		_streaming_dirty = false
+
+		# 1. Evaluate hysteresis-buffered residency across all 7 zones (always immediate, <0.05ms)
+		_active_zones.clear()
+		_adjacent_zones.clear()
+		_horizon_zones.clear()
+		_dormant_zones.clear()
+
+		for zid: String in ALL_ZONE_IDS:
+			if not _zones.has(zid):
+				continue
+			var z: Dictionary = _zones[zid] as Dictionary
+			var dist_m: float = _distance_to_zone_bounds(camera_pos, z)
+			z["distance_m"] = dist_m
+			z["path_travel_since_switch_m"] = float(z.get("path_travel_since_switch_m", 0.0)) + step_travel_xz
+
+			var prev_res: int = int(z.get("residency", -1))
+			var next_res: int = _evaluate_zone_residency_with_hysteresis(prev_res, dist_m)
+
+			if not was_initialized or prev_res < 0:
+				z["residency"] = next_res
+				z["last_switch_time_s"] = -1000.0
+				z["last_switch_dir"] = 0
+				z["last_switch_pos"] = camera_pos
+				z["path_travel_since_switch_m"] = 9999.0
+			elif next_res != prev_res:
+				var new_dir: int = 1 if next_res > prev_res else -1
+				var prev_dir: int = int(z.get("last_switch_dir", 0))
+				var path_travel_m: float = float(z.get("path_travel_since_switch_m", 0.0))
+
+				# Boundary thrashing = reversing residency direction on the same zone without
+				# traveling at least the 35m hysteresis band distance since the prior switch.
+				# User-initiated quality tier changes alter _horizon_max_m and are NOT spatial thrashing.
+				if not tier_changed and prev_dir != 0 and new_dir == -prev_dir and path_travel_m < HYSTERESIS_BAND_M - 0.5:
+					_thrash_count += 1
+
+				z["residency"] = next_res
+				z["last_switch_time_s"] = _sim_clock_s
+				z["last_switch_dir"] = 0 if tier_changed else new_dir
+				z["last_switch_pos"] = camera_pos
+				z["path_travel_since_switch_m"] = 0.0
+				z["switch_count"] = int(z.get("switch_count", 0)) + 1
+				_stream_switches += 1
+				_switch_history.append({
+					"zone_id": zid,
+					"from": RESIDENCY_NAMES[prev_res],
+					"to": RESIDENCY_NAMES[next_res],
+					"distance_m": snappedf(dist_m, 0.1),
+					"time_s": snappedf(_sim_clock_s, 0.01),
+				})
+
+			match int(z["residency"]):
+				RESIDENCY_ACTIVE:
+					_active_zones.append(zid)
+				RESIDENCY_ADJACENT:
+					_adjacent_zones.append(zid)
+				RESIDENCY_HORIZON:
+					_horizon_zones.append(zid)
+				_:
+					_dormant_zones.append(zid)
+
+		_primary_zone = resolve_zone_for_position(camera_pos)
+		_initialized_pass = true
+
+		# 2. Compute desired building/prop states (squared-distance fast path, zero sqrt)
+		#    Monumental/skyline landmarks commit immediately; non-monumental state deltas
+		#    enter the camera-facing priority queue (pruning any stale pre-teleport work!).
+		_pending_commit_queue.clear()
+		var active_r_sq: float = ACTIVE_RADIUS_M * ACTIVE_RADIUS_M
+		var active_exit_m: float = ACTIVE_RADIUS_M + HYSTERESIS_BAND_M
+		var active_exit_sq: float = active_exit_m * active_exit_m
+		var adj_r_sq: float = ADJACENT_RADIUS_M * ADJACENT_RADIUS_M
+		var adj_exit_m: float = ADJACENT_RADIUS_M + HYSTERESIS_BAND_M
+		var adj_exit_sq: float = adj_exit_m * adj_exit_m
+		var horizon_max_sq: float = _horizon_max_m * _horizon_max_m
+		var horizon_exit_m: float = _horizon_max_m + HYSTERESIS_BAND_M
+		var horizon_exit_sq: float = horizon_exit_m * horizon_exit_m
+		var skyline_limit_m: float = maxf(horizon_exit_m, SKYLINE_PROTECTED_HORIZON_M)
+		var skyline_limit_sq: float = skyline_limit_m * skyline_limit_m
+		var prop_vis_radius_m: float = _prop_visibility_radius_for_tier(_quality_tier)
+		var prop_vis_r_sq: float = prop_vis_radius_m * prop_vis_radius_m
+
+		for bi: int in range(b_count):
+			var rec: Dictionary = _building_records[bi]
+			var bnode_ref: Variant = rec["node"]
+			if not is_instance_valid(bnode_ref):
+				continue
+			var z: Dictionary = rec["zone"]
+			var z_res: int = int(z.get("residency", RESIDENCY_HORIZON))
+			var is_mon: bool = rec["is_monumental"]
+			var is_skyline: bool = rec["is_skyline_protected"]
+			var bpos: Vector3 = rec["pos"]
+			var dist_sq: float = camera_pos.distance_squared_to(bpos)
+
+			var target_lod: int = -1
+			var enable_col: bool = false
+			var silhouette_only: bool = false
+
+			match z_res:
+				RESIDENCY_ACTIVE:
+					if dist_sq <= active_r_sq:
+						target_lod = 0
+						enable_col = true
+					elif dist_sq <= adj_r_sq:
+						target_lod = 1
+						silhouette_only = true
+						enable_col = dist_sq <= active_exit_sq
+					elif (is_mon and dist_sq <= horizon_exit_sq) or (is_skyline and dist_sq <= skyline_limit_sq):
+						target_lod = 2
+						silhouette_only = true
+						enable_col = false
+					else:
+						target_lod = -1
+						enable_col = false
+				RESIDENCY_ADJACENT:
+					if dist_sq <= adj_exit_sq:
+						target_lod = 1
+						silhouette_only = dist_sq > active_r_sq
+						enable_col = dist_sq <= active_exit_sq
+					elif (is_mon and dist_sq <= horizon_exit_sq) or (is_skyline and dist_sq <= skyline_limit_sq):
+						target_lod = 2
+						silhouette_only = true
+						enable_col = false
+					else:
+						target_lod = -1
+						enable_col = false
+				RESIDENCY_HORIZON:
+					if (is_mon and dist_sq <= horizon_exit_sq) or (is_skyline and dist_sq <= skyline_limit_sq):
+						target_lod = 2
+						silhouette_only = true
+					else:
+						target_lod = -1
+					enable_col = false
+				_:
+					if (is_mon and dist_sq <= horizon_max_sq) or (is_skyline and dist_sq <= skyline_limit_sq):
+						target_lod = 2
+						silhouette_only = true
+					else:
+						target_lod = -1
+					enable_col = false
+
+			rec["desired_tier"] = target_lod
+			rec["desired_silhouette"] = silhouette_only
+			rec["desired_col"] = enable_col
+
+			if is_mon or is_skyline:
+				_commit_building_record(rec)
+			else:
+				var want_col_i: int = 1 if enable_col else 0
+				if (
+					int(rec["applied_desired_tier"]) != target_lod
+					or bool(rec["silhouette_only"]) != silhouette_only
+					or int(rec["colliders_enabled"]) != want_col_i
+				):
+					var is_facing: bool = _is_position_camera_facing(camera_pos, bpos, cam_fwd, has_cam_fwd)
+					var is_promote: bool = target_lod >= 0
+					var prio_band: int = _classify_commit_priority(is_promote, dist_sq <= active_r_sq, is_facing)
+					_pending_commit_queue.append({
+						"kind": 0,
+						"idx": bi,
+						"band": prio_band,
+						"dist_sq": dist_sq,
+						"facing": is_facing,
+						"promote": is_promote,
+					})
+
+		for pi: int in range(p_count):
+			var prec: Dictionary = _prop_records[pi]
+			var pnode_ref: Variant = prec["node"]
+			if not is_instance_valid(pnode_ref):
+				continue
+			var z: Dictionary = prec["zone"]
+			var z_res: int = int(z.get("residency", RESIDENCY_HORIZON))
+			var is_border: bool = prec["is_border_transition"]
+			var ppos: Vector3 = prec["pos"]
+			var dist_sq: float = camera_pos.distance_squared_to(ppos)
+
+			var want_vis: bool = false
+			var want_col: bool = false
+
+			match z_res:
+				RESIDENCY_ACTIVE:
+					want_vis = (dist_sq <= prop_vis_r_sq) or (is_border and dist_sq <= adj_r_sq)
+					want_col = dist_sq <= active_exit_sq
+				RESIDENCY_ADJACENT:
+					want_vis = is_border and dist_sq <= adj_exit_sq
+					want_col = false
+				_:
+					want_vis = false
+					want_col = false
+
+			prec["desired_vis"] = want_vis
+			prec["desired_col"] = want_col
+
+			var want_vis_i: int = 1 if want_vis else 0
+			var want_col_i: int = 1 if want_col else 0
+			if (
+				int(prec["visible_state"]) != want_vis_i
+				or int(prec["colliders_enabled"]) != want_col_i
+				or (want_vis and bool(prec["has_explicit_lods"]) and not bool(prec["lod_enforced"]))
+			):
+				var is_facing: bool = _is_position_camera_facing(camera_pos, ppos, cam_fwd, has_cam_fwd)
+				var prio_band: int = _classify_commit_priority(want_vis, dist_sq <= active_r_sq, is_facing)
+				_pending_commit_queue.append({
+					"kind": 1,
+					"idx": pi,
+					"band": prio_band,
+					"dist_sq": dist_sq,
+					"facing": is_facing,
+					"promote": want_vis,
+				})
+
+		if _pending_commit_queue.size() > 1:
+			_pending_commit_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				var ba: int = int(a["band"])
+				var bb: int = int(b["band"])
+				if ba != bb:
+					return ba < bb
+				return float(a["dist_sq"]) < float(b["dist_sq"])
+			)
+
+	# 3. Drain pending commits within strict wall-clock frame budget (with forward-progress floor)
+	var base_budget_ms: float = get_commit_budget_ms()
+	var is_warmup: bool = _warmup_frames_remaining > 0
+	_effective_commit_budget_ms = base_budget_ms * (WARMUP_COMMIT_BUDGET_MULTIPLIER if is_warmup else 1.0)
+	var flush_all: bool = force or not was_initialized or tier_changed or delta <= 0.0
+	var budget_usec: int = int(_effective_commit_budget_ms * 1000.0)
+	var committed_now: int = 0
+	var q_size: int = _pending_commit_queue.size()
+	_last_commit_order.clear()
+
+	if q_size > 0:
+		var q_cursor: int = 0
+		while q_cursor < q_size:
+			if not flush_all and committed_now >= MIN_COMMITS_PER_FRAME:
+				if (Time.get_ticks_usec() - frame_t0_usec) >= budget_usec:
+					break
+			var item: Dictionary = _pending_commit_queue[q_cursor]
+			var kind: int = int(item["kind"])
+			var rec_idx: int = int(item["idx"])
+			if kind == 0:
+				if rec_idx >= 0 and rec_idx < b_count:
+					_commit_building_record(_building_records[rec_idx])
+			else:
+				if rec_idx >= 0 and rec_idx < p_count:
+					_commit_prop_record(_prop_records[rec_idx])
+			if _last_commit_order.size() < 64:
+				_last_commit_order.append({
+					"kind": "building" if kind == 0 else "prop",
+					"idx": rec_idx,
+					"band": int(item["band"]),
+					"dist_m": snappedf(sqrt(float(item["dist_sq"])), 0.1),
+					"facing": bool(item["facing"]),
+					"promote": bool(item["promote"]),
+				})
+			q_cursor += 1
+			committed_now += 1
+
+		if q_cursor >= q_size:
+			_pending_commit_queue.clear()
+		else:
+			_pending_commit_queue = _pending_commit_queue.slice(q_cursor)
+			_budget_deferred_frames += 1
+
+	_last_frame_committed = committed_now
+	if _warmup_frames_remaining > 0 and not flush_all:
+		_warmup_frames_remaining -= 1
+
+	# 4. Apply zone residency to MultiMesh batches & tally crisp telemetry from applied state
+	_refresh_multimeshes_and_metrics()
+
+	var elapsed_ms: float = float(Time.get_ticks_usec() - frame_t0_usec) / 1000.0
+	_last_update_ms = elapsed_ms
+	if elapsed_ms > _peak_update_ms:
+		_peak_update_ms = elapsed_ms
+
+	return get_metrics() if include_report else {}
+
+
+func _resolve_camera_forward(explicit_arg: Vector3, travel_vec_xz: Vector3, step_travel_xz: float) -> Vector3:
+	if explicit_arg.is_finite() and explicit_arg.length_squared() > 1e-6:
+		var flat_arg := Vector3(explicit_arg.x, 0.0, explicit_arg.z)
+		return flat_arg.normalized() if flat_arg.length_squared() > 1e-6 else explicit_arg.normalized()
+	if _explicit_camera_forward.length_squared() > 0.01:
+		return _explicit_camera_forward
+	if is_inside_tree():
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			var cam: Camera3D = vp.get_camera_3d()
+			if cam != null and is_instance_valid(cam):
+				var cf: Vector3 = -cam.global_transform.basis.z
+				var flat_cf := Vector3(cf.x, 0.0, cf.z)
+				if flat_cf.length_squared() > 1e-6:
+					return flat_cf.normalized()
+	if step_travel_xz > 0.25:
+		return travel_vec_xz / step_travel_xz
+	return _last_camera_forward
+
+
+static func _is_position_camera_facing(
+	camera_pos: Vector3,
+	target_pos: Vector3,
+	cam_fwd: Vector3,
+	has_cam_fwd: bool
+) -> bool:
+	if not has_cam_fwd:
+		return true
+	var dx: float = target_pos.x - camera_pos.x
+	var dz: float = target_pos.z - camera_pos.z
+	var d2: float = dx * dx + dz * dz
+	if d2 <= 25.0:
+		return true
+	var dot_val: float = (dx * cam_fwd.x + dz * cam_fwd.z) / sqrt(d2)
+	return dot_val >= CAMERA_FACING_DOT_THRESHOLD
+
+
+static func _classify_commit_priority(is_promote: bool, is_near: bool, is_facing: bool) -> int:
+	if is_promote and is_near and is_facing:
+		return 0
+	if is_promote and is_near:
+		return 1
+	if not is_promote:
+		return 2
+	if is_facing:
+		return 3
+	return 4
+
+
+func _commit_building_record(rec: Dictionary) -> void:
+	var bnode_ref: Variant = rec["node"]
+	if not is_instance_valid(bnode_ref):
+		return
+	var bnode: Node3D = bnode_ref
+	var target_lod: int = int(rec["desired_tier"])
+	var silhouette_only: bool = bool(rec["desired_silhouette"])
+	var enable_col: bool = bool(rec["desired_col"])
+	var chosen_tier: int = _apply_single_lod_to_record(rec, bnode, target_lod, silhouette_only)
+	rec["applied_desired_tier"] = target_lod
+	rec["applied_cols"] = _set_record_colliders_enabled(rec, enable_col)
+	rec["applied_dc"] = _estimate_building_draw_calls(rec, chosen_tier, silhouette_only) if chosen_tier >= 0 else 0
+
+
+func _commit_prop_record(prec: Dictionary) -> void:
+	var pnode_ref: Variant = prec["node"]
+	if not is_instance_valid(pnode_ref):
+		return
+	var pnode: Node3D = pnode_ref
+	var want_vis: bool = bool(prec["desired_vis"])
+	var want_col: bool = bool(prec["desired_col"])
+	if pnode.visible != want_vis:
+		pnode.visible = want_vis
+	prec["visible_state"] = 1 if want_vis else 0
+	if want_vis and bool(prec["has_explicit_lods"]) and not bool(prec["lod_enforced"]):
+		_ensure_single_lod_on_node(prec, pnode)
+		prec["lod_enforced"] = true
+	prec["applied_cols"] = _set_record_colliders_enabled(prec, want_col)
+
+
+func _refresh_multimeshes_and_metrics() -> void:
 	for zid: String in ALL_ZONE_IDS:
 		if not _zones.has(zid):
 			continue
 		var z: Dictionary = _zones[zid] as Dictionary
-		var dist_m: float = _distance_to_zone_bounds(camera_pos, z)
-		z["distance_m"] = dist_m
 		z["buildings_visible"] = 0
 		z["props_visible"] = 0
 		z["colliders_active"] = 0
 		z["monumental_visible"] = 0
-		z["path_travel_since_switch_m"] = float(z.get("path_travel_since_switch_m", 0.0)) + step_travel_xz
 
-		var prev_res: int = int(z.get("residency", -1))
-		var next_res: int = _evaluate_zone_residency_with_hysteresis(prev_res, dist_m)
-
-		if not _initialized_pass or prev_res < 0:
-			z["residency"] = next_res
-			z["last_switch_time_s"] = -1000.0
-			z["last_switch_dir"] = 0
-			z["last_switch_pos"] = camera_pos
-			z["path_travel_since_switch_m"] = 9999.0
-		elif next_res != prev_res:
-			var new_dir: int = 1 if next_res > prev_res else -1
-			var prev_dir: int = int(z.get("last_switch_dir", 0))
-			var path_travel_m: float = float(z.get("path_travel_since_switch_m", 0.0))
-
-			# Boundary thrashing = reversing residency direction on the same zone without
-			# traveling at least the 35m hysteresis band distance since the prior switch.
-			# User-initiated quality tier changes alter _horizon_max_m and are NOT spatial thrashing.
-			if not tier_changed and prev_dir != 0 and new_dir == -prev_dir and path_travel_m < HYSTERESIS_BAND_M - 0.5:
-				_thrash_count += 1
-
-			z["residency"] = next_res
-			z["last_switch_time_s"] = _sim_clock_s
-			z["last_switch_dir"] = 0 if tier_changed else new_dir
-			z["last_switch_pos"] = camera_pos
-			z["path_travel_since_switch_m"] = 0.0
-			z["switch_count"] = int(z.get("switch_count", 0)) + 1
-			_stream_switches += 1
-			_switch_history.append({
-				"zone_id": zid,
-				"from": RESIDENCY_NAMES[prev_res],
-				"to": RESIDENCY_NAMES[next_res],
-				"distance_m": snappedf(dist_m, 0.1),
-				"time_s": snappedf(_sim_clock_s, 0.01),
-			})
-
-		match int(z["residency"]):
-			RESIDENCY_ACTIVE:
-				_active_zones.append(zid)
-			RESIDENCY_ADJACENT:
-				_adjacent_zones.append(zid)
-			RESIDENCY_HORIZON:
-				_horizon_zones.append(zid)
-			_:
-				_dormant_zones.append(zid)
-
-	_primary_zone = resolve_zone_for_position(camera_pos)
-	_initialized_pass = true
-
-	# 2. Apply single-LOD visibility & collider residency to all indexed buildings
 	var vis_buildings: int = 0
 	var vis_monumental: int = 0
 	var vis_skyline_protected: int = 0
@@ -591,127 +988,34 @@ func update_streaming(
 	var dc_buildings: int = 0
 	var dc_props: int = 0
 	var dc_multimesh: int = 0
-	var skyline_limit_m: float = maxf(_horizon_max_m + HYSTERESIS_BAND_M, SKYLINE_PROTECTED_HORIZON_M)
 
 	for rec: Dictionary in _building_records:
-		var bnode_ref: Variant = rec["node"]
-		if not is_instance_valid(bnode_ref):
-			continue
-		var bnode: Node3D = bnode_ref
 		var z: Dictionary = rec["zone"]
-		var z_res: int = int(z.get("residency", RESIDENCY_HORIZON))
-		var is_mon: bool = rec["is_monumental"]
-		var is_skyline: bool = rec["is_skyline_protected"]
-		var bpos: Vector3 = rec["pos"]
-		var dist_3d: float = camera_pos.distance_to(bpos)
-
-		var target_lod: int = -1
-		var enable_col: bool = false
-		var silhouette_only: bool = false
-
-		match z_res:
-			RESIDENCY_ACTIVE:
-				if dist_3d <= ACTIVE_RADIUS_M:
-					target_lod = 0
-					enable_col = true
-				elif dist_3d <= ADJACENT_RADIUS_M:
-					target_lod = 1
-					silhouette_only = true
-					enable_col = dist_3d <= ACTIVE_RADIUS_M + HYSTERESIS_BAND_M
-				elif (is_mon and dist_3d <= _horizon_max_m + HYSTERESIS_BAND_M) or (is_skyline and dist_3d <= skyline_limit_m):
-					target_lod = 2
-					silhouette_only = true
-					enable_col = false
-				else:
-					target_lod = -1
-					enable_col = false
-			RESIDENCY_ADJACENT:
-				# Seamless mid-detail residency + real silhouettes across the 180..360m adjacent buffer.
-				if dist_3d <= ADJACENT_RADIUS_M + HYSTERESIS_BAND_M:
-					target_lod = 1
-					silhouette_only = dist_3d > ACTIVE_RADIUS_M
-					enable_col = dist_3d <= ACTIVE_RADIUS_M + HYSTERESIS_BAND_M
-				elif (is_mon and dist_3d <= _horizon_max_m + HYSTERESIS_BAND_M) or (is_skyline and dist_3d <= skyline_limit_m):
-					target_lod = 2
-					silhouette_only = true
-					enable_col = false
-				else:
-					target_lod = -1
-					enable_col = false
-			RESIDENCY_HORIZON:
-				if (is_mon and dist_3d <= _horizon_max_m + HYSTERESIS_BAND_M) or (is_skyline and dist_3d <= skyline_limit_m):
-					target_lod = 2
-					silhouette_only = true
-				else:
-					target_lod = -1
-				enable_col = false
-			_:
-				if (is_mon and dist_3d <= _horizon_max_m) or (is_skyline and dist_3d <= skyline_limit_m):
-					target_lod = 2
-					silhouette_only = true
-				else:
-					target_lod = -1
-				enable_col = false
-
-		var chosen_tier: int = _apply_single_lod_to_record(rec, bnode, target_lod, silhouette_only)
-		var cols_enabled_now: int = _set_record_colliders_enabled(rec, enable_col)
-		active_cols += cols_enabled_now
-
+		var chosen_tier: int = int(rec["active_tier"])
+		var cols_now: int = int(rec["applied_cols"])
+		active_cols += cols_now
 		if chosen_tier >= 0:
 			vis_buildings += 1
-			if is_mon:
+			if rec["is_monumental"]:
 				vis_monumental += 1
 				z["monumental_visible"] = int(z.get("monumental_visible", 0)) + 1
-			if is_skyline:
+			if rec["is_skyline_protected"]:
 				vis_skyline_protected += 1
 			z["buildings_visible"] = int(z.get("buildings_visible", 0)) + 1
-			dc_buildings += _estimate_building_draw_calls(rec, chosen_tier, silhouette_only)
-		z["colliders_active"] = int(z.get("colliders_active", 0)) + cols_enabled_now
+			dc_buildings += int(rec["applied_dc"])
+		z["colliders_active"] = int(z.get("colliders_active", 0)) + cols_now
 
-	# 3. Apply residency to interactive street props, slice props, flora & border fixtures
 	var vis_props: int = 0
-	var prop_vis_radius_m: float = _prop_visibility_radius_for_tier(_quality_tier)
-
 	for prec: Dictionary in _prop_records:
-		var pnode_ref: Variant = prec["node"]
-		if not is_instance_valid(pnode_ref):
-			continue
-		var pnode: Node3D = pnode_ref
 		var z: Dictionary = prec["zone"]
-		var z_res: int = int(z.get("residency", RESIDENCY_HORIZON))
-		var is_border: bool = prec["is_border_transition"]
-		var ppos: Vector3 = prec["pos"]
-		var dist_3d: float = camera_pos.distance_to(ppos)
-
-		var want_vis: bool = false
-		var want_col: bool = false
-
-		match z_res:
-			RESIDENCY_ACTIVE:
-				want_vis = (dist_3d <= prop_vis_radius_m) or (is_border and dist_3d <= ADJACENT_RADIUS_M)
-				want_col = dist_3d <= ACTIVE_RADIUS_M + HYSTERESIS_BAND_M
-			RESIDENCY_ADJACENT:
-				# Border transition props (trees, stone lanterns, arches, harbor cranes/bollards) stay visible!
-				want_vis = is_border and dist_3d <= ADJACENT_RADIUS_M + HYSTERESIS_BAND_M
-				want_col = false
-			_:
-				want_vis = false
-				want_col = false
-
-		if pnode.visible != want_vis:
-			pnode.visible = want_vis
-		if want_vis:
-			_ensure_single_lod_on_node(prec, pnode)
-		var pcols: int = _set_record_colliders_enabled(prec, want_col)
+		var pcols: int = int(prec["applied_cols"])
 		active_cols += pcols
 		z["colliders_active"] = int(z.get("colliders_active", 0)) + pcols
-
-		if want_vis:
+		if int(prec["visible_state"]) == 1:
 			vis_props += 1
 			z["props_visible"] = int(z.get("props_visible", 0)) + 1
-			dc_props += int(prec.get("draw_calls", 1))
+			dc_props += int(prec["draw_calls"])
 
-	# 4. Apply zone residency to MultiMesh batches (zone-tagged border batches + shared dresser batches)
 	var active_fraction: float = _active_zone_fraction()
 	for mrec: Dictionary in _multimesh_records:
 		var mmi_ref: Variant = mrec["node"]
@@ -722,13 +1026,9 @@ func update_streaming(
 		var inst_cnt: int = mrec["instance_count"]
 		var is_border_mm: bool = mrec["is_border_transition"]
 
-		var want_vis: bool = true
 		if not z.is_empty():
 			var z_res: int = int(z.get("residency", RESIDENCY_HORIZON))
-			if is_border_mm:
-				want_vis = (z_res == RESIDENCY_ACTIVE or z_res == RESIDENCY_ADJACENT)
-			else:
-				want_vis = (z_res == RESIDENCY_ACTIVE)
+			var want_vis: bool = (z_res == RESIDENCY_ACTIVE or z_res == RESIDENCY_ADJACENT) if is_border_mm else (z_res == RESIDENCY_ACTIVE)
 			if mmi.visible != want_vis:
 				mmi.visible = want_vis
 			if want_vis:
@@ -736,12 +1036,10 @@ func update_streaming(
 				z["props_visible"] = int(z.get("props_visible", 0)) + inst_cnt
 				dc_multimesh += 1
 		else:
-			# Shared whole-city MultiMesh batch (managed by Godot visibility_range_end per tier)
 			if mmi.visible:
 				vis_props += mini(inst_cnt, roundi(float(inst_cnt) * active_fraction))
 				dc_multimesh += 1
 
-	# 5. Count active animated decorative fixtures in ACTIVE zones
 	var active_fix: int = 0
 	for zid: String in _fixture_zone_map:
 		if is_zone_active(zid):
@@ -761,8 +1059,6 @@ func update_streaming(
 	_last_draw_call_breakdown["multimeshes"] = dc_multimesh
 	if _current_draw_calls > _peak_draw_calls:
 		_peak_draw_calls = _current_draw_calls
-
-	return get_metrics() if include_report else {}
 
 
 # ============================================================================
@@ -1095,12 +1391,19 @@ func _register_building_node(bnode: Node3D, is_monumental: bool, zone_override: 
 		"lod2": lod_map[2],
 		"has_explicit_lods": has_explicit_lods,
 		"colliders": colliders,
+		"colliders_enabled": -1,
+		"applied_cols": 0,
 		"dc_by_tier": dc_by_tier,
 		"fallback_dc": fallback_dc,
 		"detail_by_tier": detail_meshes_by_tier,
 		"fallback_detail": fallback_detail,
 		"active_tier": -2,
+		"applied_desired_tier": -2,
 		"silhouette_only": false,
+		"applied_dc": 0,
+		"desired_tier": -2,
+		"desired_silhouette": false,
+		"desired_col": false,
 	})
 	if _zones.has(zid):
 		var z: Dictionary = _zones[zid] as Dictionary
@@ -1142,6 +1445,12 @@ func _register_prop_node(pnode: Node3D, zone_override: String = "", is_border_tr
 		"lod2": lod_map[2],
 		"has_explicit_lods": has_explicit_lods,
 		"colliders": colliders,
+		"colliders_enabled": -1,
+		"applied_cols": 0,
+		"visible_state": -1,
+		"lod_enforced": false,
+		"desired_vis": false,
+		"desired_col": false,
 		"draw_calls": dc,
 	})
 	if _zones.has(zid):
@@ -1225,13 +1534,16 @@ func _apply_single_lod_to_record(rec: Dictionary, bnode: Node3D, desired_tier: i
 	var has_explicit: bool = rec["has_explicit_lods"]
 	if not has_explicit:
 		var vis: bool = desired_tier >= 0
+		var next_tier: int = 0 if vis else -1
+		if int(rec["active_tier"]) == next_tier and bool(rec["silhouette_only"]) == silhouette_only and bnode.visible == vis:
+			return next_tier
 		if bnode.visible != vis:
 			bnode.visible = vis
 		if vis:
 			_apply_detail_mesh_cull(rec["fallback_detail"], silhouette_only)
-		rec["active_tier"] = desired_tier if vis else -1
+		rec["active_tier"] = next_tier
 		rec["silhouette_only"] = silhouette_only
-		return 0 if vis else -1
+		return next_tier
 
 	var lod0: Array = rec["lod0"] as Array
 	var lod1: Array = rec["lod1"] as Array
@@ -1260,11 +1572,15 @@ func _apply_single_lod_to_record(rec: Dictionary, bnode: Node3D, desired_tier: i
 		elif not lod0.is_empty():
 			chosen = 0
 
+	var want_root_vis: bool = chosen >= 0
+	if int(rec["active_tier"]) == chosen and bool(rec["silhouette_only"]) == silhouette_only and bnode.visible == want_root_vis:
+		return chosen
+
 	_set_group_visible(lod0, chosen == 0)
 	_set_group_visible(lod1, chosen == 1)
 	_set_group_visible(lod2, chosen == 2)
-	if bnode.visible != (chosen >= 0):
-		bnode.visible = (chosen >= 0)
+	if bnode.visible != want_root_vis:
+		bnode.visible = want_root_vis
 	if chosen >= 0:
 		var detail_map: Dictionary = rec["detail_by_tier"]
 		_apply_detail_mesh_cull(detail_map[chosen], silhouette_only)
@@ -1303,6 +1619,9 @@ func _collect_collision_shapes(node: Node, out_shapes: Array[CollisionShape3D]) 
 
 
 func _set_record_colliders_enabled(rec: Dictionary, enable_col: bool) -> int:
+	var want_state: int = 1 if enable_col else 0
+	if int(rec.get("colliders_enabled", -1)) == want_state:
+		return int(rec.get("applied_cols", 0)) if enable_col else 0
 	var cols: Array[CollisionShape3D] = rec["colliders"]
 	var enabled_count: int = 0
 	for col_ref: Variant in cols:
@@ -1313,6 +1632,8 @@ func _set_record_colliders_enabled(rec: Dictionary, enable_col: bool) -> int:
 			cs.disabled = not enable_col
 		if enable_col:
 			enabled_count += 1
+	rec["colliders_enabled"] = want_state
+	rec["applied_cols"] = enabled_count
 	return enabled_count
 
 
