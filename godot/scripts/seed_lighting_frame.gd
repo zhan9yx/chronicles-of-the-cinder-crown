@@ -1856,6 +1856,14 @@ static func resolve_sub_biome_lighting_mood(biome_atmo: Dictionary) -> Dictionar
 	}
 
 
+static func _compute_steady_rain_weight(intent_d: Dictionary) -> float:
+	if intent_d.has("native_rain_weight"):
+		return clampf(float(intent_d["native_rain_weight"]), 0.0, 1.0)
+	var rv: float = clampf(float(intent_d.get("rain_intensity", 0.0)), 0.0, 1.0)
+	var wid: String = str(intent_d.get("weather_id", ""))
+	return clampf(maxf(rv, 0.75 if wid in ["rain", "storm"] else 0.0), 0.0, 1.0)
+
+
 ## Interpolates two fully resolved lighting frames with C1 smoothstep continuity
 ## across weather transitions (clear <-> overcast <-> rain <-> storm <-> snow <-> valley_mist).
 static func _interpolate_resolved_frames(
@@ -1866,7 +1874,16 @@ static func _interpolate_resolved_frames(
 ) -> Dictionary:
 	var t: float = smoothstep(0.0, 1.0, clampf(raw_t, 0.0, 1.0))
 	if t <= 0.0005:
-		return frame_a
+		var out_a: Dictionary = frame_a.duplicate(true)
+		var int_oa: Dictionary = out_a.get("intent", {}) as Dictionary
+		if live_intent_overrides.has("weather_blend") and live_intent_overrides["weather_blend"] is Dictionary:
+			int_oa["weather_blend"] = (live_intent_overrides["weather_blend"] as Dictionary).duplicate(true)
+		if live_intent_overrides.has("native_rain_weight"):
+			int_oa["native_rain_weight"] = clampf(float(live_intent_overrides["native_rain_weight"]), 0.0, 1.0)
+		elif not int_oa.has("native_rain_weight"):
+			int_oa["native_rain_weight"] = _compute_steady_rain_weight(int_oa)
+		out_a["intent"] = int_oa
+		return out_a
 	if t >= 0.9995:
 		return frame_b
 
@@ -1945,10 +1962,16 @@ static func _interpolate_resolved_frames(
 	var int_a: Dictionary = frame_a["intent"] as Dictionary
 	var int_b: Dictionary = frame_b["intent"] as Dictionary
 	var int_o: Dictionary = out["intent"] as Dictionary
+	if live_intent_overrides.has("weather_id"):
+		int_o["weather_id"] = str(live_intent_overrides["weather_id"])
 	int_o["cloud_cover"] = float(live_intent_overrides.get("cloud_cover", lerpf(float(int_a["cloud_cover"]), float(int_b["cloud_cover"]), t)))
 	int_o["wetness"] = float(live_intent_overrides.get("wetness", lerpf(float(int_a["wetness"]), float(int_b["wetness"]), t)))
 	int_o["rain_intensity"] = float(live_intent_overrides.get("rain_intensity", lerpf(float(int_a["rain_intensity"]), float(int_b["rain_intensity"]), t)))
 	int_o["fog_bias"] = float(live_intent_overrides.get("fog_bias", lerpf(float(int_a["fog_bias"]), float(int_b["fog_bias"]), t)))
+	if live_intent_overrides.has("native_rain_weight"):
+		int_o["native_rain_weight"] = clampf(float(live_intent_overrides["native_rain_weight"]), 0.0, 1.0)
+	else:
+		int_o["native_rain_weight"] = clampf(lerpf(_compute_steady_rain_weight(int_a), _compute_steady_rain_weight(int_b), t), 0.0, 1.0)
 	if live_intent_overrides.has("weather_blend") and live_intent_overrides["weather_blend"] is Dictionary:
 		int_o["weather_blend"] = (live_intent_overrides["weather_blend"] as Dictionary).duplicate(true)
 
@@ -2008,7 +2031,35 @@ static func resolve_all_conditions_frame(
 		var wb_to: String = normalize_weather_id(wb.get("to_weather_id", weather_state.get("weather_id", "clear")))
 		var wb_t: float = clampf(float(wb.get("blend_01", 1.0)), 0.0, 1.0)
 		var wb_anom: bool = bool(weather_state.get("anomalous_active", false)) and normalize_anomalous_mode(weather_state.get("anomalous_mode", "none")) != "none"
-		if wb_from != wb_to and wb_t > 0.001 and wb_t < 0.999 and not wb_anom:
+		var has_from_snap: bool = false
+		var snap_f: Dictionary = {}
+		if wb.has("from_frame_snapshot") and wb["from_frame_snapshot"] is Dictionary:
+			var cand_snap: Dictionary = wb["from_frame_snapshot"] as Dictionary
+			var snap_valid_shape: bool = (
+				cand_snap.has("sun")
+				and cand_snap.has("ambient")
+				and cand_snap.has("sky")
+				and cand_snap.has("tonemap")
+				and cand_snap.has("fog")
+				and cand_snap.has("glow")
+				and cand_snap.has("post_fx")
+				and cand_snap.has("emissive")
+				and cand_snap.has("intent")
+				and cand_snap.has("calibration")
+				and cand_snap.has("metrics")
+			)
+			if snap_valid_shape:
+				var snap_clock_ok: bool = true
+				if clock_state.has("time_of_day_h"):
+					var cur_tod_chk: float = fposmod(float(clock_state["time_of_day_h"]), 24.0)
+					var snap_tod_chk: float = fposmod(float(cand_snap.get("time_of_day_h", cur_tod_chk)), 24.0)
+					var dt_tod_chk: float = absf(cur_tod_chk - snap_tod_chk)
+					dt_tod_chk = minf(dt_tod_chk, 24.0 - dt_tod_chk)
+					snap_clock_ok = dt_tod_chk <= 0.25
+				if snap_clock_ok:
+					has_from_snap = true
+					snap_f = cand_snap
+		if (wb_from != wb_to or has_from_snap) and wb_t < 0.9995 and not wb_anom:
 			var ws_a: Dictionary = weather_state.duplicate(true)
 			var ws_b: Dictionary = weather_state.duplicate(true)
 			ws_a.erase("weather_blend")
@@ -2039,10 +2090,12 @@ static func resolve_all_conditions_frame(
 			opts_clean.erase("preset")
 			opts_clean.erase("condition_id")
 			opts_clean.erase("condition")
-			var frame_a: Dictionary = resolve_all_conditions_frame(quality_tier, clock_state, ws_a, biome_atmo, interior_exposure, opts_clean)
+			var frame_a: Dictionary = snap_f.duplicate(true) if has_from_snap else resolve_all_conditions_frame(quality_tier, clock_state, ws_a, biome_atmo, interior_exposure, opts_clean)
 			var frame_b: Dictionary = resolve_all_conditions_frame(quality_tier, clock_state, ws_b, biome_atmo, interior_exposure, opts_clean)
+			var wb_clean: Dictionary = wb.duplicate(true)
+			wb_clean.erase("from_frame_snapshot")
 			var live_ov: Dictionary = {
-				"weather_blend": wb.duplicate(true),
+				"weather_blend": wb_clean,
 			}
 			for lk: String in ["cloud_cover", "wetness", "rain_intensity", "fog_bias"]:
 				if weather_state.has(lk):
@@ -2098,8 +2151,10 @@ static func resolve_all_conditions_frame(
 			var f_dry: Dictionary = resolve_all_conditions_frame(quality_tier, clock_state, ws_dry, biome_atmo, interior_exposure, opts_no_rec)
 			var f_rain: Dictionary = resolve_all_conditions_frame(quality_tier, clock_state, ws_rain, biome_atmo, interior_exposure, opts_no_rec)
 			return _interpolate_resolved_frames(f_dry, f_rain, (raw_rain_auto - 0.04) / 0.41, {
+				"weather_id": raw_w_auto,
 				"cloud_cover": raw_cc_auto,
 				"rain_intensity": raw_rain_auto,
+				"native_rain_weight": raw_rain_auto,
 			})
 		if raw_w_auto == "clear" and raw_rain_auto <= 0.04 and raw_cc_auto > 0.46 and raw_cc_auto < 0.72:
 			var ws_clr: Dictionary = weather_state.duplicate(true)
@@ -2112,8 +2167,10 @@ static func resolve_all_conditions_frame(
 			var f_clr: Dictionary = resolve_all_conditions_frame(quality_tier, clock_state, ws_clr, biome_atmo, interior_exposure, opts_no_rec2)
 			var f_ov: Dictionary = resolve_all_conditions_frame(quality_tier, clock_state, ws_ov, biome_atmo, interior_exposure, opts_no_rec2)
 			return _interpolate_resolved_frames(f_clr, f_ov, (raw_cc_auto - 0.46) / 0.26, {
+				"weather_id": raw_w_auto,
 				"cloud_cover": raw_cc_auto,
 				"rain_intensity": raw_rain_auto,
+				"native_rain_weight": raw_rain_auto,
 			})
 
 	var lookup_clock: Dictionary = clock_state.duplicate(true)
@@ -2434,10 +2491,13 @@ static func resolve_all_conditions_frame(
 			if is_night and condition_id == "night" and (use_preset_hour or preset_id == "wet_night"):
 				twilight = 0.0
 			twilight_blend_used = twilight
-			# In clock-driven clear twilight, anchor the bright endpoint to dawn_clear (<12h) or dusk (>=12h)
+			# In clock-driven twilight (clear, overcast, or rain), anchor the bright endpoint to the matching daytime weather
 			# so crossing the 5.2h / 19.5h condition_id label boundary never causes a preset step-jump.
-			if twilight > 0.001 and not has_explicit_preset and not use_preset_hour and not is_overcast_or_rain and condition_id == "night":
-				var tw_day_cfg: Dictionary = (PRESET_CONFIGS["dawn_clear"] if tod_h < 12.0 else PRESET_CONFIGS["dusk"]) as Dictionary
+			if twilight > 0.001 and not has_explicit_preset and not use_preset_hour and condition_id == "night":
+				var tw_is_rain: bool = weather_id in ["rain", "storm"] or rain_intensity >= 0.25
+				var tw_is_overcast: bool = (not tw_is_rain) and (weather_id in ["overcast", "snow", "valley_mist", "ashfall", "ash_storm"] or cloud_cover >= 0.62)
+				var tw_day_key: String = "rain" if tw_is_rain else ("overcast" if tw_is_overcast else ("dawn_clear" if tod_h < 12.0 else "dusk"))
+				var tw_day_cfg: Dictionary = PRESET_CONFIGS[tw_day_key] as Dictionary
 				sun_energy = float(tw_day_cfg["sun_energy"])
 				sun_color = tw_day_cfg["sun_color"] as Color
 				ambient_energy = float(tw_day_cfg["ambient_energy"])
@@ -2456,6 +2516,13 @@ static func resolve_all_conditions_frame(
 				vf_anisotropy = float(tw_day_cfg["volumetric_fog_anisotropy"])
 				god_ray_energy = float(tw_day_cfg["god_ray_energy"])
 				lantern_lift = float(tw_day_cfg["lantern_lift_multiplier"])
+				if tw_is_rain:
+					var tw_storm_w: float = clampf(0.35 + rain_intensity * 0.55 + (0.20 if weather_id == "storm" else 0.0), 0.0, 1.0)
+					sun_energy = lerpf(sun_energy, 0.62, tw_storm_w * 0.45)
+					ambient_energy = lerpf(ambient_energy, 0.46, tw_storm_w * 0.30)
+				elif tw_is_overcast:
+					var tw_ov_w: float = clampf((cloud_cover - 0.55) / 0.45, 0.0, 1.0)
+					sun_energy = lerpf(sun_energy, 1.04, tw_ov_w * 0.35)
 			var night_sun_e: float = 0.28 if is_wet_night_preset else 0.26
 			var night_sun_c: Color = Color(0.56, 0.70, 0.96, 1.0) if is_wet_night_preset else Color(0.54, 0.68, 0.96, 1.0)
 			var night_amb_e: float = 0.22 if is_wet_night_preset else 0.17
@@ -2611,7 +2678,7 @@ static func resolve_all_conditions_frame(
 		glow_dark_t = 1.0 - twilight_blend_used
 	elif is_night:
 		glow_dark_t = 1.0
-	elif tod_h >= 14.75 and tod_h <= 17.25 and not is_overcast_or_rain:
+	elif tod_h >= 14.75 and tod_h <= 17.25:
 		glow_dark_t = smoothstep(14.75, 17.25, tod_h)
 	elif tod_h > 17.25 or tod_h < 4.5:
 		glow_dark_t = 1.0
@@ -2670,9 +2737,13 @@ static func resolve_all_conditions_frame(
 		for em_k: String in ["overcast_window_emissive_boost", "window_emissive_boost", "shopfront_emissive_boost", "lantern_emissive_boost", "fixture_light_power", "fixture_volumetric_energy", "lantern_lift_multiplier"]:
 			emissive_profile[em_k] = snappedf(lerpf(float(em_a_cfg.get(em_k, 0.0)), float(em_b_cfg.get(em_k, 0.0)), clock_blend_emissive_t), 0.001)
 	elif twilight_blend_used < 0.999 and not has_explicit_preset and not use_preset_hour:
+		var em_day_cfg: Dictionary = emissive_profile
+		if condition_id == "night" and twilight_blend_used > 0.001:
+			var em_day_key: String = "overcast_rain" if is_rainy_wet else ("overcast" if (weather_id in ["overcast", "snow", "valley_mist", "ashfall", "ash_storm"] or cloud_cover >= 0.62) else ("dawn_clear" if tod_h < 12.0 else "dusk"))
+			em_day_cfg = get_all_weather_emissive_profile(em_day_key, {"cloud_cover": cloud_cover, "rain_intensity": rain_intensity})
 		var em_night_cfg: Dictionary = get_all_weather_emissive_profile("wet_night" if is_rainy_wet else "night", {"cloud_cover": cloud_cover, "rain_intensity": rain_intensity})
-		for em_k2: String in ["window_emissive_boost", "shopfront_emissive_boost", "lantern_emissive_boost", "fixture_light_power", "fixture_volumetric_energy", "lantern_lift_multiplier"]:
-			emissive_profile[em_k2] = snappedf(lerpf(float(em_night_cfg.get(em_k2, 0.0)), float(emissive_profile.get(em_k2, 0.0)), twilight_blend_used), 0.001)
+		for em_k2: String in ["overcast_window_emissive_boost", "window_emissive_boost", "shopfront_emissive_boost", "lantern_emissive_boost", "fixture_light_power", "fixture_volumetric_energy", "lantern_lift_multiplier"]:
+			emissive_profile[em_k2] = snappedf(lerpf(float(em_night_cfg.get(em_k2, 0.0)), float(em_day_cfg.get(em_k2, 0.0)), twilight_blend_used), 0.001)
 	var overcast_win_boost: float = float(emissive_profile.get("overcast_window_emissive_boost", 0.0))
 
 	var tonemap_mode: int = get_preferred_tonemap_mode()
@@ -4327,7 +4398,19 @@ static func _native_frame_for_application(frame: Dictionary) -> Dictionary:
 	var solar_elev_v: float = float(sun.get("solar_elevation_rad", 0.35))
 	var sun_h_v: float = sin(solar_elev_v)
 	var night_w: float = 1.0 - smoothstep(0.02, 0.32, daylight_v)
-	var rain_w: float = clampf(maxf(rain_v, 0.75 if str(intent.get("weather_id", "")) in ["rain", "storm"] else 0.0), 0.0, 1.0)
+	var rain_w: float = 0.0
+	if intent.has("native_rain_weight"):
+		rain_w = clampf(float(intent["native_rain_weight"]), 0.0, 1.0)
+	elif intent.has("weather_blend") and intent["weather_blend"] is Dictionary:
+		var wb_n: Dictionary = intent["weather_blend"] as Dictionary
+		var wb_from_n: String = str(wb_n.get("from_weather_id", "clear"))
+		var wb_to_n: String = str(wb_n.get("to_weather_id", str(intent.get("weather_id", "clear"))))
+		var wb_t_n: float = smoothstep(0.0, 1.0, clampf(float(wb_n.get("blend_01", 1.0)), 0.0, 1.0))
+		var from_rw_n: float = clampf(maxf(float(wb_n.get("from_rain_intensity", 0.0)), 0.75 if wb_from_n in ["rain", "storm"] else 0.0), 0.0, 1.0)
+		var to_rw_n: float = clampf(maxf(float(wb_n.get("to_rain_intensity", rain_v)), 0.75 if wb_to_n in ["rain", "storm"] else 0.0), 0.0, 1.0)
+		rain_w = clampf(lerpf(from_rw_n, to_rw_n, wb_t_n), 0.0, 1.0)
+	else:
+		rain_w = clampf(maxf(rain_v, 0.75 if str(intent.get("weather_id", "")) in ["rain", "storm"] else 0.0), 0.0, 1.0)
 	var overcast_w: float = clampf(smoothstep(0.46, 0.78, cloud_cov) * (1.0 - 0.65 * rain_w), 0.0, 1.0)
 	var low_sun_w: float = smoothstep(-0.04, 0.05, sun_h_v) * (1.0 - smoothstep(0.18, 0.48, sun_h_v)) * (1.0 - 0.65 * clampf(overcast_w + rain_w, 0.0, 1.0))
 

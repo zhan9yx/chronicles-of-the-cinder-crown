@@ -312,8 +312,10 @@ func sync_from_lighting_frame(frame: Dictionary, sky_state: Dictionary = {}, dt_
 		var wb_from: String = str(wb_d.get("from_weather_id", "")).strip_edges().to_lower()
 		var wb_to: String = str(wb_d.get("to_weather_id", "")).strip_edges().to_lower()
 		var wb_t: float = clampf(float(wb_d.get("blend_01", 1.0)), 0.0, 1.0)
-		snow_blend = lerpf(1.0 if wb_from == "snow" else 0.0, 1.0 if wb_to == "snow" else 0.0, wb_t)
-		ash_blend = lerpf(1.0 if wb_from in ["ashfall", "ash_storm"] else 0.0, 1.0 if wb_to in ["ashfall", "ash_storm"] else 0.0, wb_t)
+		var from_snow: float = clampf(float(wb_d.get("from_snow_blend", 1.0 if wb_from == "snow" else 0.0)), 0.0, 1.0)
+		var from_ash: float = clampf(float(wb_d.get("from_ash_blend", 1.0 if wb_from in ["ashfall", "ash_storm"] else 0.0)), 0.0, 1.0)
+		snow_blend = lerpf(from_snow, 1.0 if wb_to == "snow" else 0.0, wb_t)
+		ash_blend = lerpf(from_ash, 1.0 if wb_to in ["ashfall", "ash_storm"] else 0.0, wb_t)
 
 	# Map SeedLightingFrame cloud_cover [0..1] into lively, organically eroded SunshineClouds2 coverage
 	var mapped_coverage: float = clampf(lerpf(0.30, 0.94, cloud_cover), 0.0, 0.96)

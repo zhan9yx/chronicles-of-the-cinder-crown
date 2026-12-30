@@ -233,14 +233,28 @@ func _phase_2_continuous_24h_sweep() -> void:
 	_check(max_exp_step <= 0.015, "24h 15m tonemap_exposure smooth (max <= 0.015)", "max=%.4f" % max_exp_step)
 	_check(max_glow_step <= 0.06, "24h 15m glow_intensity smooth (max <= 0.06)", "max=%.4f" % max_glow_step)
 
-	# Explicitly verify critical hour boundaries (6.0h, 8.2h, 9.25h, 15.5h, 17.5h, 18.5h, 20.5h) have ZERO step jumps across +/- 0.05h
-	for b_h: float in [6.0, 8.2, 9.25, 15.5, 17.5, 18.5, 20.5]:
+	# Explicitly verify critical hour boundaries (6.0h, 8.2h, 9.25h, 15.5h, 17.5h, 18.5h, 19.5h, 20.5h) have ZERO step jumps across +/- 0.05h
+	for b_h: float in [6.0, 8.2, 9.25, 15.5, 17.5, 18.5, 19.5, 20.5]:
 		var f_lo: Dictionary = SeedLightingFrame.resolve_lighting_frame("High", {"time_of_day_h": b_h - 0.05}, {"weather_id": "clear", "cloud_cover": 0.36})
 		var f_hi: Dictionary = SeedLightingFrame.resolve_lighting_frame("High", {"time_of_day_h": b_h + 0.05}, {"weather_id": "clear", "cloud_cover": 0.36})
 		var d_se: float = absf(float((f_hi["sun"] as Dictionary)["energy"]) - float((f_lo["sun"] as Dictionary)["energy"]))
 		var d_hl: float = absf(_luma((f_hi["sky"] as Dictionary)["horizon_color"] as Color) - _luma((f_lo["sky"] as Dictionary)["horizon_color"] as Color))
 		var d_vf: float = absf(float((f_hi["fog"] as Dictionary)["volumetric_fog_density"]) - float((f_lo["fog"] as Dictionary)["volumetric_fog_density"]))
-		_check(d_se <= 0.25 and d_hl <= 0.07 and d_vf <= 0.0002, "Hour boundary %.2fh +/- 3m has zero step jump" % b_h, "d_se=%.3f d_hl=%.4f d_vf=%.6f" % [d_se, d_hl, d_vf])
+		var d_em: float = absf(float((f_hi["emissive"] as Dictionary)["window_emissive_boost"]) - float((f_lo["emissive"] as Dictionary)["window_emissive_boost"]))
+		_check(d_se <= 0.25 and d_hl <= 0.07 and d_vf <= 0.0002 and d_em <= 0.12, "Hour boundary %.2fh +/- 3m has zero step jump" % b_h, "d_se=%.3f d_hl=%.4f d_vf=%.6f d_em=%.3f" % [d_se, d_hl, d_vf, d_em])
+
+	# Verify overcast/rain clock boundaries at 17.25h (glow_dark_t) and 19.50h (twilight endpoint) have ZERO step jump
+	for inc_w: String in ["overcast", "rain"]:
+		var inc_state: Dictionary = {"weather_id": inc_w, "cloud_cover": 0.85 if inc_w == "rain" else 0.72, "rain_intensity": 0.75 if inc_w == "rain" else 0.0}
+		var f_17_lo: Dictionary = SeedLightingFrame.resolve_lighting_frame("High", {"time_of_day_h": 17.20}, inc_state)
+		var f_17_hi: Dictionary = SeedLightingFrame.resolve_lighting_frame("High", {"time_of_day_h": 17.30}, inc_state)
+		var d_glow_17: float = absf(float((f_17_hi["glow"] as Dictionary)["intensity"]) - float((f_17_lo["glow"] as Dictionary)["intensity"]))
+		_check(d_glow_17 <= 0.02, "%s 17.25h glow_intensity boundary smooth (<= 0.02)" % inc_w, "d_glow=%.4f" % d_glow_17)
+		var f_19_lo: Dictionary = SeedLightingFrame.resolve_lighting_frame("High", {"time_of_day_h": 19.45}, inc_state)
+		var f_19_hi: Dictionary = SeedLightingFrame.resolve_lighting_frame("High", {"time_of_day_h": 19.55}, inc_state)
+		var d_se_19: float = absf(float((f_19_hi["sun"] as Dictionary)["energy"]) - float((f_19_lo["sun"] as Dictionary)["energy"]))
+		var d_em_19: float = absf(float((f_19_hi["emissive"] as Dictionary)["window_emissive_boost"]) - float((f_19_lo["emissive"] as Dictionary)["window_emissive_boost"]))
+		_check(d_se_19 <= 0.12 and d_em_19 <= 0.12, "%s 19.50h twilight boundary smooth" % inc_w, "d_se=%.3f d_em=%.3f" % [d_se_19, d_em_19])
 
 	# Verify noon anti-blowout + rich shadows + night/dusk emissive contrast
 	var f_noon: Dictionary = SeedLightingFrame.resolve_lighting_frame("High", {"time_of_day_h": 12.5}, {"weather_id": "clear", "cloud_cover": 0.38})
@@ -304,8 +318,9 @@ func _phase_3_weather_transitions_and_clouds() -> void:
 	var bridge: SeedSunshineCloudsBridge = weather.get_sunshine_clouds_bridge()
 	_check(bridge != null, "SunshineCloudsBridge wired on SeedAtmosphereWeatherV2")
 
-	# Exercise silky multi-parameter weather chain: clear -> overcast -> rain -> storm -> clear -> snow -> clear
-	var chain: Array[String] = ["overcast", "rain", "storm", "clear", "snow", "clear"]
+	# Exercise silky multi-parameter weather chain: clear -> overcast -> rain -> storm -> rain -> clear -> snow -> clear
+	# Track prev_* CONTINUOUSLY across every transition boundary (never reset inside loop!) so Frame-1 snaps are caught!
+	var chain: Array[String] = ["overcast", "rain", "storm", "rain", "clear", "snow", "clear"]
 	var tick: int = 500
 	var max_tr_sun_step: float = 0.0
 	var max_tr_hor_step: float = 0.0
@@ -313,14 +328,20 @@ func _phase_3_weather_transitions_and_clouds() -> void:
 	var max_tr_cc_step: float = 0.0
 	var max_tr_bridge_amb_step: float = 0.0
 
+	var init_f: Dictionary = weather.get_last_lighting_frame()
+	var prev_se: float = float((init_f["sun"] as Dictionary)["energy"])
+	var prev_hl: float = _luma((init_f["sky"] as Dictionary)["horizon_color"] as Color)
+	var prev_nf: float = wenv.environment.fog_density
+	var prev_cc: float = float(weather.get_sky_cloud_export_state()["cloud_cover"])
+	var prev_bamb: Color = bridge.get_last_sync_state().get("cloud_ambient_color", Color.WHITE) as Color
+	var min_storm_to_rain_puddle: float = 1.0
+	var prev_w_label: String = "clear"
+
 	for target_w: String in chain:
 		var tr_start: Dictionary = weather.transition_weather_to(target_w, 4.0)
 		_check(bool(tr_start.get("active", false)), "Started smooth transition to '%s'" % target_w)
-		var prev_se: float = -1.0
-		var prev_hl: float = -1.0
-		var prev_nf: float = -1.0
-		var prev_cc: float = -1.0
-		var prev_bamb: Color = Color(-1.0, -1.0, -1.0, 1.0)
+		var is_storm_to_rain: bool = (prev_w_label == "storm" and target_w == "rain")
+		var puddle_before_storm_to_rain: float = float(weather.get_weather_state().get("puddle_fill_01", 0.0))
 		for sub: int in range(20):
 			tick += 1
 			SeedLightingFrame.begin_tick(tick)
@@ -334,49 +355,126 @@ func _phase_3_weather_transitions_and_clouds() -> void:
 			var bsync: Dictionary = bridge.get_last_sync_state()
 			var bamb: Color = bsync.get("cloud_ambient_color", Color.WHITE) as Color
 			_check(float(bsync.get("atmospheric_density", 1.0)) == 0.0 and float(bsync.get("fog_effect_ground", 1.0)) == 0.0 and float(bsync.get("use_environment_fog", 1.0)) == 0.0, "Zero double fog during transition to %s" % target_w)
-			if prev_se >= 0.0:
-				max_tr_sun_step = maxf(max_tr_sun_step, absf(se - prev_se))
-				max_tr_hor_step = maxf(max_tr_hor_step, absf(hl - prev_hl))
-				max_tr_nf_step = maxf(max_tr_nf_step, absf(nf - prev_nf))
-				max_tr_cc_step = maxf(max_tr_cc_step, absf(cc - prev_cc))
-				max_tr_bridge_amb_step = maxf(max_tr_bridge_amb_step, _color_dist(bamb, prev_bamb))
+			max_tr_sun_step = maxf(max_tr_sun_step, absf(se - prev_se))
+			max_tr_hor_step = maxf(max_tr_hor_step, absf(hl - prev_hl))
+			max_tr_nf_step = maxf(max_tr_nf_step, absf(nf - prev_nf))
+			max_tr_cc_step = maxf(max_tr_cc_step, absf(cc - prev_cc))
+			max_tr_bridge_amb_step = maxf(max_tr_bridge_amb_step, _color_dist(bamb, prev_bamb))
+			if is_storm_to_rain:
+				var pf_now: float = float(weather.get_weather_state().get("puddle_fill_01", 0.0))
+				min_storm_to_rain_puddle = minf(min_storm_to_rain_puddle, pf_now)
 			prev_se = se
 			prev_hl = hl
 			prev_nf = nf
 			prev_cc = cc
 			prev_bamb = bamb
+		if is_storm_to_rain:
+			_check(min_storm_to_rain_puddle >= minf(puddle_before_storm_to_rain, 0.72) - 0.02, "storm -> rain puddles never dip toward zero", "before=%.3f min=%.3f" % [puddle_before_storm_to_rain, min_storm_to_rain_puddle])
 		var tr_end: Dictionary = weather.get_weather_transition_state()
 		_check(not bool(tr_end.get("active", true)), "Transition to '%s' settled cleanly" % target_w)
 		_check(weather.get_active_weather_id() == target_w, "Active weather reached '%s'" % target_w, "got=%s" % weather.get_active_weather_id())
+		prev_w_label = target_w
 
-	_check(max_tr_sun_step <= 0.42, "Weather transitions keep sun_energy smooth (max <= 0.42)", "max=%.3f" % max_tr_sun_step)
-	_check(max_tr_hor_step <= 0.09, "Weather transitions keep sky horizon luma smooth (max <= 0.09)", "max=%.4f" % max_tr_hor_step)
-	_check(max_tr_nf_step <= 0.00012, "Weather transitions keep native fog_density smooth (max <= 0.00012)", "max=%.6f" % max_tr_nf_step)
-	_check(max_tr_cc_step <= 0.10, "Weather transitions keep cloud_cover smooth (max <= 0.10)", "max=%.4f" % max_tr_cc_step)
+	_check(max_tr_sun_step <= 0.42, "Weather transitions keep sun_energy smooth across Frame-1 boundaries (max <= 0.42)", "max=%.3f" % max_tr_sun_step)
+	_check(max_tr_hor_step <= 0.09, "Weather transitions keep sky horizon luma smooth across Frame-1 boundaries (max <= 0.09)", "max=%.4f" % max_tr_hor_step)
+	_check(max_tr_nf_step <= 0.00012, "Weather transitions keep native fog_density smooth across Frame-1 boundaries (max <= 0.00012)", "max=%.6f" % max_tr_nf_step)
+	_check(max_tr_cc_step <= 0.10, "Weather transitions keep cloud_cover smooth across Frame-1 boundaries (max <= 0.10)", "max=%.4f" % max_tr_cc_step)
 	_check(max_tr_bridge_amb_step <= 0.14, "SunshineCloudsBridge ambient color has ZERO binary overcast snap (max <= 0.14)", "max=%.4f" % max_tr_bridge_amb_step)
 
-	# Continuous cloud_cover sweep across 0.62 threshold & rain_intensity sweep across 0.25 threshold (zero hard snap)
+	# Mid-transition retargeting continuity test:
+	# 1) clear -> storm (halfway) -> reverse back to clear (zero snapback on retarget frame!)
+	# 2) clear -> storm (halfway) -> retarget to overcast (zero snapback on retarget frame!)
+	for retarget_target: String in ["clear", "overcast"]:
+		tick += 1
+		SeedLightingFrame.begin_tick(tick)
+		weather.set_everyday_weather("clear")
+		weather.transition_weather_to("storm", 4.0)
+		for half_i: int in range(10):
+			tick += 1
+			SeedLightingFrame.begin_tick(tick)
+			weather.step_atmosphere(0.2)
+		var pre_f: Dictionary = weather.get_last_lighting_frame()
+		var pre_se: float = float((pre_f["sun"] as Dictionary)["energy"])
+		var pre_nf: float = wenv.environment.fog_density
+		var pre_sc: Dictionary = weather.get_sky_cloud_export_state()
+		var pre_cc: float = float(pre_sc["cloud_cover"])
+		var pre_rd: float = float(pre_sc["rain_darkening"])
+		var pre_ws: float = float(weather.get_weather_state().get("wind_speed_mps", 0.0))
+
+		var rt_state: Dictionary = weather.transition_weather_to(retarget_target, 4.0)
+		_check(bool(rt_state.get("active", false)), "Mid-flight retarget clear->storm->%s activated" % retarget_target)
+		var max_rt_se: float = 0.0
+		var max_rt_nf: float = 0.0
+		var max_rt_cc: float = 0.0
+		var max_rt_rd: float = 0.0
+		var max_rt_ws: float = 0.0
+		var r_prev_se: float = pre_se
+		var r_prev_nf: float = pre_nf
+		var r_prev_cc: float = pre_cc
+		var r_prev_rd: float = pre_rd
+		var r_prev_ws: float = pre_ws
+		for rt_sub: int in range(20):
+			tick += 1
+			SeedLightingFrame.begin_tick(tick)
+			weather.step_atmosphere(0.2)
+			var rf: Dictionary = weather.get_last_lighting_frame()
+			var rse: float = float((rf["sun"] as Dictionary)["energy"])
+			var rnf: float = wenv.environment.fog_density
+			var rsc: Dictionary = weather.get_sky_cloud_export_state()
+			var rcc: float = float(rsc["cloud_cover"])
+			var rrd: float = float(rsc["rain_darkening"])
+			var rws: float = float(weather.get_weather_state().get("wind_speed_mps", 0.0))
+			max_rt_se = maxf(max_rt_se, absf(rse - r_prev_se))
+			max_rt_nf = maxf(max_rt_nf, absf(rnf - r_prev_nf))
+			max_rt_cc = maxf(max_rt_cc, absf(rcc - r_prev_cc))
+			max_rt_rd = maxf(max_rt_rd, absf(rrd - r_prev_rd))
+			max_rt_ws = maxf(max_rt_ws, absf(rws - r_prev_ws))
+			r_prev_se = rse
+			r_prev_nf = rnf
+			r_prev_cc = rcc
+			r_prev_rd = rrd
+			r_prev_ws = rws
+		_check(max_rt_se <= 0.35 and max_rt_nf <= 0.00010 and max_rt_cc <= 0.08 and max_rt_rd <= 0.12 and max_rt_ws <= 1.8, "Mid-flight retarget clear->storm->%s has ZERO snapback" % retarget_target, "se=%.3f nf=%.6f cc=%.4f rd=%.4f ws=%.2f" % [max_rt_se, max_rt_nf, max_rt_cc, max_rt_rd, max_rt_ws])
+		_check(weather.get_active_weather_id() == retarget_target, "Mid-flight retarget settled on '%s'" % retarget_target, "got=%s" % weather.get_active_weather_id())
+
+	# Continuous cloud_cover sweep across 0.62 threshold & rain_intensity sweep across 0.04/0.25/0.45 thresholds (including native fog_density!)
 	var max_cc_auto_jump: float = 0.0
+	var max_cc_nf_jump: float = 0.0
 	var prev_cc_se: float = -1.0
+	var prev_cc_nf: float = -1.0
 	for ci: int in range(26):
+		tick += 1
+		SeedLightingFrame.begin_tick(tick)
 		var cc_v: float = 0.34 + float(ci) * 0.02
 		var fc: Dictionary = SeedLightingFrame.resolve_lighting_frame("High", {"time_of_day_h": 13.0}, {"weather_id": "clear", "cloud_cover": cc_v})
+		SeedLightingFrame.apply_lighting_frame(fc, sun, wenv, world)
 		var se_c: float = float((fc["sun"] as Dictionary)["energy"])
+		var nf_c: float = wenv.environment.fog_density
 		if prev_cc_se >= 0.0:
 			max_cc_auto_jump = maxf(max_cc_auto_jump, absf(se_c - prev_cc_se))
+			max_cc_nf_jump = maxf(max_cc_nf_jump, absf(nf_c - prev_cc_nf))
 		prev_cc_se = se_c
-	_check(max_cc_auto_jump <= 0.35, "Continuous cloud_cover sweep across 0.62 has zero hard snap (max <= 0.35)", "max=%.3f" % max_cc_auto_jump)
+		prev_cc_nf = nf_c
+	_check(max_cc_auto_jump <= 0.35 and max_cc_nf_jump <= 0.00005, "Continuous cloud_cover sweep across 0.62 has zero sun/fog snap", "se=%.3f nf=%.6f" % [max_cc_auto_jump, max_cc_nf_jump])
 
 	var max_rn_auto_jump: float = 0.0
+	var max_rn_nf_jump: float = 0.0
 	var prev_rn_se: float = -1.0
+	var prev_rn_nf: float = -1.0
 	for ri: int in range(21):
+		tick += 1
+		SeedLightingFrame.begin_tick(tick)
 		var rn_v: float = float(ri) * 0.04
 		var fr: Dictionary = SeedLightingFrame.resolve_lighting_frame("High", {"time_of_day_h": 13.5}, {"weather_id": "overcast", "cloud_cover": 0.78, "rain_intensity": rn_v})
+		SeedLightingFrame.apply_lighting_frame(fr, sun, wenv, world)
 		var se_r: float = float((fr["sun"] as Dictionary)["energy"])
+		var nf_r: float = wenv.environment.fog_density
 		if prev_rn_se >= 0.0:
 			max_rn_auto_jump = maxf(max_rn_auto_jump, absf(se_r - prev_rn_se))
+			max_rn_nf_jump = maxf(max_rn_nf_jump, absf(nf_r - prev_rn_nf))
 		prev_rn_se = se_r
-	_check(max_rn_auto_jump <= 0.12, "Continuous rain_intensity sweep across 0.25 has zero hard snap (max <= 0.12)", "max=%.3f" % max_rn_auto_jump)
+		prev_rn_nf = nf_r
+	_check(max_rn_auto_jump <= 0.12 and max_rn_nf_jump <= 0.00005, "Continuous rain_intensity sweep across 0.04/0.25/0.45 has zero sun/fog snap", "se=%.3f nf=%.6f" % [max_rn_auto_jump, max_rn_nf_jump])
 
 	# Verify golden-hour bridge optics lift anisotropy & golden_hour_blend cleanly
 	tick += 1
