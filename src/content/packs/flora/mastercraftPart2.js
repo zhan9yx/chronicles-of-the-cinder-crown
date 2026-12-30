@@ -1541,7 +1541,7 @@ export const PART2_FLORA_V3_SPECS = Object.freeze({
   c5_flr_wisteria_vine_pergola_trellis: {
     vs: 0.025,
     build: buildWisteriaVinePergolaTrellis,
-    span: [72, 75, 48],
+    span: [72, 79, 49],
   },
   c5_flr_farmland_sunflower_pumpkin_ridge: {
     vs: 0.022,
@@ -1749,7 +1749,7 @@ function _upgradeAtFwEntry(entry, cfg) {
 }
 
 const _AT_FW_DELEGATES = Object.freeze({
-  c5_flr_hollow_fallen_log_bracket_fungi: Object.freeze({ mod: _atFwMod0, vs: 0.04, span: Object.freeze([152, 65, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -3.04, y: 0, z: -1.76 }), max: Object.freeze({ x: 3.04, y: 2.6, z: 1.76 }) }), oneArg: true }),
+  c5_flr_hollow_fallen_log_bracket_fungi: Object.freeze({ mod: _atFwMod0, vs: 0.04, span: Object.freeze([154, 65, 87]), bounds: Object.freeze({ min: Object.freeze({ x: -3.08, y: 0, z: -1.74 }), max: Object.freeze({ x: 3.08, y: 2.6, z: 1.74 }) }), oneArg: true }),
   c5_flr_mossy_buttress_ancient_stump: Object.freeze({ mod: _atFwMod1, vs: 0.04, span: Object.freeze([97, 73, 97]), bounds: Object.freeze({ min: Object.freeze({ x: -1.94, y: 0, z: -1.94 }), max: Object.freeze({ x: 1.94, y: 2.92, z: 1.94 }) }), oneArg: true }),
   c5_flr_pond_lotus_leaf_bloom_patch: Object.freeze({ mod: _atFwMod2, vs: 0.04, span: Object.freeze([109, 56, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -2.18, y: 0, z: -2 }), max: Object.freeze({ x: 2.18, y: 2.24, z: 2 }) }), oneArg: true, waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "shallow_lotus_pond_basin", outlineXZ: Object.freeze([Object.freeze([-0.7935, -1.62]), Object.freeze([0.7135, -1.62]), Object.freeze([1.78, -0.6472]), Object.freeze([1.78, 0.7272]), Object.freeze([0.7135, 1.7]), Object.freeze([-0.7935, 1.7]), Object.freeze([-1.86, 0.7272]), Object.freeze([-1.86, -0.6472])]), bottomY: 0.16, levelY: 0.42, rimY: 0.56, waveM: 0.016 })]), flows: Object.freeze([]) }) }),
   c5_flr_streamside_cattail_reed_bed: Object.freeze({ mod: _atFwMod3, vs: 0.04, span: Object.freeze([100, 92, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -2, y: 0, z: -1.6 }), max: Object.freeze({ x: 2, y: 3.68, z: 1.6 }) }), oneArg: true }),

@@ -1373,7 +1373,7 @@ const PART1_FLORA_V3_SPECS = Object.freeze({
   c1_flora_dawn_briar_rose_bush: {
     vs: 0.019,
     build: buildDawnBriarRoseBush,
-    span: [57, 54, 51],
+    span: [53, 53, 49],
   },
   c1_flora_frostspine_edelweiss_tuft: {
     vs: 0.018,
@@ -1613,7 +1613,7 @@ function _upgradeAtFwEntry(entry, cfg) {
 }
 
 const _AT_FW_DELEGATES = Object.freeze({
-  c1_flora_autumn_crimson_maple_tree: Object.freeze({ mod: _atFwMod0, vs: 0.045, span: Object.freeze([139, 138, 118]), bounds: Object.freeze({ min: Object.freeze({ x: -3.1275, y: 0, z: -2.655 }), max: Object.freeze({ x: 3.1275, y: 6.21, z: 2.655 }) }), oneArg: true }),
+  c1_flora_autumn_crimson_maple_tree: Object.freeze({ mod: _atFwMod0, vs: 0.045, span: Object.freeze([129, 146, 117]), bounds: Object.freeze({ min: Object.freeze({ x: -2.9025, y: 0, z: -2.6325 }), max: Object.freeze({ x: 2.9025, y: 6.57, z: 2.6325 }) }), oneArg: true }),
 });
 
 export function upgradeC1FloraPart1Entry(entry) {

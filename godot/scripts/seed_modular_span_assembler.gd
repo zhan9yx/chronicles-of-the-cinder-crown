@@ -1316,7 +1316,7 @@ static func assemble_span(
 		return _make_error_result(errors)
 
 	var parsed_geom: Dictionary = _parse_curve_or_points(geom_input, closed_loop)
-	var waypoints: Array[Vector3] = parsed_geom["points"] as Array[Vector3]
+	var waypoints: Array[Vector3] = _to_vec3_array(parsed_geom.get("points", []))
 	var input_curve: Curve3D = parsed_geom["curve"] as Curve3D
 	if waypoints.size() < 2 and input_curve == null:
 		errors.append("assemble_span requires at least 2 points or a valid Curve3D")
@@ -1333,8 +1333,8 @@ static func assemble_span(
 		corner_angle_deg,
 		kit
 	)
-	var segments: Array[Dictionary] = topology["segments"] as Array[Dictionary]
-	var corners: Array[Dictionary] = topology["corners"] as Array[Dictionary]
+	var segments: Array[Dictionary] = _to_dict_array(topology.get("segments", []))
+	var corners: Array[Dictionary] = _to_dict_array(topology.get("corners", []))
 	var target_total_len: float = float(topology["target_length_m"])
 
 	# Place all structural modules across corners and smooth runs
@@ -1407,9 +1407,9 @@ static func assemble_span(
 
 	# 3. Extract & deduplicate pier_down sockets and build variable-height grounded pier stacks
 	var pier_result: Dictionary = _build_grounded_piers(placements, kit, sampler)
-	var pier_placements: Array[Dictionary] = pier_result["placements"] as Array[Dictionary]
-	var pier_colliders: Array[Dictionary] = pier_result["colliders"] as Array[Dictionary]
-	var pier_records: Array[Dictionary] = pier_result["records"] as Array[Dictionary]
+	var pier_placements: Array[Dictionary] = _to_dict_array(pier_result.get("placements", []))
+	var pier_colliders: Array[Dictionary] = _to_dict_array(pier_result.get("colliders", []))
+	var pier_records: Array[Dictionary] = _to_dict_array(pier_result.get("records", []))
 	var max_pier_gap_m: float = float(pier_result["max_pier_gap_m"])
 	var pier_shaft_count: int = int(pier_result["pier_shaft_count"])
 
@@ -1427,9 +1427,9 @@ static func assemble_span(
 	var render_stats: Dictionary = _emit_batched_visuals(root, all_visual_placements, hydrator, opts)
 	var phys_stats: Dictionary = _emit_unified_physics_and_metadata(root, placements, pier_colliders, family)
 
-	var footprints: Array[Dictionary] = phys_stats["footprints"] as Array[Dictionary]
-	var nav_links: Array[Dictionary] = phys_stats["nav_links"] as Array[Dictionary]
-	var hollow_clearances: Array[Dictionary] = phys_stats["hollow_clearances"] as Array[Dictionary]
+	var footprints: Array[Dictionary] = _to_dict_array(phys_stats.get("footprints", []))
+	var nav_links: Array[Dictionary] = _to_dict_array(phys_stats.get("nav_links", []))
+	var hollow_clearances: Array[Dictionary] = _to_dict_array(phys_stats.get("hollow_clearances", []))
 	var blocked_clearances: int = int(phys_stats["blocked_clearances"])
 	var collider_count: int = int(phys_stats["collider_count"])
 	for pe: Variant in (phys_stats["errors"] as Array):
@@ -1925,7 +1925,7 @@ static func _assemble_smooth_segment(
 	errors: Array[String]
 ) -> void:
 	var curve: Curve3D = seg["curve"] as Curve3D
-	var pts: Array[Vector3] = seg["points"] as Array[Vector3]
+	var pts: Array[Vector3] = _to_vec3_array(seg.get("points", []))
 	var seg_len: float = float(seg["length_m"])
 	var start_c_idx: int = int(seg["start_corner_idx"])
 	var end_c_idx: int = int(seg["end_corner_idx"])
@@ -2501,13 +2501,14 @@ static func _emit_batched_visuals(
 		var piece: Dictionary = pl["piece"] as Dictionary
 		var key: String = str(piece.get("_entry_id", piece.get("role", "piece")))
 		if not groups.has(key):
+			var init_xforms: Array[Transform3D] = []
 			groups[key] = {
 				"piece": piece,
 				"role": str(piece.get("role", pl.get("role", ""))),
-				"xforms": [] as Array[Transform3D],
+				"xforms": init_xforms,
 			}
 		var vx: Transform3D = pl.get("visual_xform", pl["xform"]) as Transform3D
-		(groups[key]["xforms"] as Array[Transform3D]).append(vx)
+		(groups[key]["xforms"] as Array).append(vx)
 
 	var style_hint: String = str(opts.get("surface_style_hint", ""))
 	var multimesh_count: int = 0
@@ -2522,7 +2523,7 @@ static func _emit_batched_visuals(
 		var grp: Dictionary = groups[key] as Dictionary
 		var piece: Dictionary = grp["piece"] as Dictionary
 		var role: String = str(grp["role"])
-		var xforms: Array[Transform3D] = grp["xforms"] as Array[Transform3D]
+		var xforms: Array[Transform3D] = _to_xform_array(grp.get("xforms", []))
 		if xforms.is_empty():
 			continue
 
@@ -4036,9 +4037,37 @@ static func plan_bays(length_m: float, culture: StringName, cls: StringName) -> 
 	}
 
 
+static func _to_dict_array(raw: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if raw is Array:
+		for item: Variant in (raw as Array):
+			if item is Dictionary:
+				out.append(item as Dictionary)
+	return out
+
+
+static func _to_vec3_array(raw: Variant) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if raw is Array:
+		for item: Variant in (raw as Array):
+			if item is Vector3:
+				out.append(item as Vector3)
+	return out
+
+
+static func _to_xform_array(raw: Variant) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	if raw is Array:
+		for item: Variant in (raw as Array):
+			if item is Transform3D:
+				out.append(item as Transform3D)
+	return out
+
+
 static func _extract_catalog_glb_parts(hydrator: Object, glb_id: String, fallback_id: String = "") -> Dictionary:
+	var empty_parts: Array[Dictionary] = []
 	if hydrator == null or not hydrator.has_method("extract_multimesh_parts"):
-		return {"ok": false, "glb_id": glb_id, "parts": [], "aabb": AABB()}
+		return {"ok": false, "glb_id": glb_id, "parts": empty_parts, "aabb": AABB()}
 	var try_ids: Array[String] = []
 	if not glb_id.is_empty():
 		try_ids.append(glb_id)
@@ -4047,7 +4076,10 @@ static func _extract_catalog_glb_parts(hydrator: Object, glb_id: String, fallbac
 	for cid: String in try_ids:
 		if hydrator.has_method("has_formal_asset") and not bool(hydrator.call("has_formal_asset", cid)):
 			continue
-		var extracted: Dictionary = hydrator.call("extract_multimesh_parts", cid) as Dictionary
+		var extracted_v: Variant = hydrator.call("extract_multimesh_parts", cid)
+		if not (extracted_v is Dictionary):
+			continue
+		var extracted: Dictionary = extracted_v as Dictionary
 		var raw_parts: Variant = extracted.get("parts", [])
 		if not bool(extracted.get("ok", false)) or not (raw_parts is Array) or (raw_parts as Array).is_empty():
 			continue
@@ -4066,7 +4098,7 @@ static func _extract_catalog_glb_parts(hydrator: Object, glb_id: String, fallbac
 			valid_parts.append(rp)
 		if not valid_parts.is_empty():
 			return {"ok": true, "glb_id": cid, "parts": valid_parts, "aabb": combined}
-	return {"ok": false, "glb_id": glb_id, "parts": [], "aabb": AABB()}
+	return {"ok": false, "glb_id": glb_id, "parts": empty_parts, "aabb": AABB()}
 
 
 static func _emit_catalog_multimesh_batch(
@@ -4185,7 +4217,7 @@ static func assemble(req: Dictionary) -> Node3D:
 	var errors: Array[String] = []
 	var span_ext: Dictionary = _extract_catalog_glb_parts(hydrator, chosen_glb_id, fallback_id)
 	var resolved_glb_id: String = str(span_ext.get("glb_id", chosen_glb_id))
-	var span_parts: Array[Dictionary] = span_ext.get("parts", []) as Array[Dictionary]
+	var span_parts: Array[Dictionary] = _to_dict_array(span_ext.get("parts", []))
 	var span_aabb: AABB = span_ext.get("aabb", AABB()) as AABB
 	if not bool(span_ext.get("ok", false)) or span_parts.is_empty():
 		errors.append("Failed to extract catalog bridge GLB '%s' (fallback '%s')" % [chosen_glb_id, fallback_id])
@@ -4259,7 +4291,7 @@ static func assemble(req: Dictionary) -> Node3D:
 	# 2. Deep-gorge stacked sculpted catalog pier supports at every interior joint & abutment
 	var pier_ext: Dictionary = _extract_catalog_glb_parts(hydrator, pier_support_id, "c10_run_ancient_aqueduct_pier")
 	var resolved_pier_id: String = str(pier_ext.get("glb_id", pier_support_id))
-	var pier_parts: Array[Dictionary] = pier_ext.get("parts", []) as Array[Dictionary]
+	var pier_parts: Array[Dictionary] = _to_dict_array(pier_ext.get("parts", []))
 	var pier_aabb: AABB = pier_ext.get("aabb", AABB()) as AABB
 	var pier_rec_cat: Dictionary = _find_catalog_record("pier_supports", resolved_pier_id)
 	var pier_h: float = float(pier_rec_cat.get("native_height_m", 4.45))
@@ -4372,7 +4404,7 @@ static func assemble(req: Dictionary) -> Node3D:
 	var bridgehead_lantern_count: int = 0
 	var wing_ext: Dictionary = _extract_catalog_glb_parts(hydrator, abutment_wing_id, "sw_conn_sloped_ramp_parapet_stone")
 	var resolved_wing_id: String = str(wing_ext.get("glb_id", abutment_wing_id))
-	var wing_parts: Array[Dictionary] = wing_ext.get("parts", []) as Array[Dictionary]
+	var wing_parts: Array[Dictionary] = _to_dict_array(wing_ext.get("parts", []))
 	var wing_aabb: AABB = wing_ext.get("aabb", AABB()) as AABB
 	if not wing_parts.is_empty() and (visual_draw_calls + wing_parts.size() <= max_draw_calls):
 		var w_swap: bool = wing_aabb.size.z > wing_aabb.size.x if wing_aabb.has_volume() else false
@@ -4420,7 +4452,7 @@ static func assemble(req: Dictionary) -> Node3D:
 
 	var lantern_ext: Dictionary = _extract_catalog_glb_parts(hydrator, lantern_id, "mc_lit_bridge_parapet_stone_lamp")
 	var resolved_lantern_id: String = str(lantern_ext.get("glb_id", lantern_id))
-	var lantern_parts: Array[Dictionary] = lantern_ext.get("parts", []) as Array[Dictionary]
+	var lantern_parts: Array[Dictionary] = _to_dict_array(lantern_ext.get("parts", []))
 	var lantern_aabb: AABB = lantern_ext.get("aabb", AABB()) as AABB
 	if not lantern_parts.is_empty() and (visual_draw_calls + lantern_parts.size() <= max_draw_calls):
 		var l_min_y: float = lantern_aabb.position.y if lantern_aabb.has_volume() else 0.0

@@ -132,9 +132,9 @@
         "packId": "pack_c10_alpine_snow_and_highland_flora",
         "sourceTag": "icicle_fir",
         "previewBoundsM": [
-          4.5,
+          3.3,
           4.9,
-          4.4
+          3.05
         ],
         "rationale": "Scatter individual old fir snags below the snowline."
       },
@@ -151,9 +151,9 @@
         "packId": "pack_c10_alpine_snow_and_highland_flora",
         "sourceTag": "lightning_pine",
         "previewBoundsM": [
-          5.15,
+          4.15,
           5.3,
-          4.1
+          2.4
         ],
         "rationale": "Anchor a lightning-struck pine on an exposed ridge."
       },
@@ -590,9 +590,9 @@
         "packId": "pack_c10_coastal_saltmarsh_and_reefs",
         "sourceTag": "saltpan",
         "previewBoundsM": [
-          6.35,
-          1.55,
-          5.65
+          7.5,
+          1.5,
+          7.15
         ],
         "rationale": "Fit stepped evaporation cells into the coastal works."
       },
@@ -1140,8 +1140,8 @@
         "packId": "pack_c10_ancient_ruins_and_shrines",
         "sourceTag": "minecart_track",
         "previewBoundsM": [
-          4,
-          1.55,
+          4.05,
+          1.65,
           4.1
         ],
         "rationale": "Align a broken rail segment with a collapsed adit."
@@ -1322,7 +1322,7 @@
         "sourceTag": "sunken_gate",
         "previewBoundsM": [
           5.25,
-          3.6,
+          3.4,
           5.2
         ],
         "rationale": "Set the gate threshold below the marsh edge."
@@ -3388,9 +3388,9 @@
         "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
         "sourceTag": "wind_springpad",
         "previewBoundsM": [
-          6.6,
+          6.55,
           2.35,
-          4.4
+          4.7
         ],
         "rationale": "Anchor the jump pad to a broken bridge endpoint."
       },
@@ -4340,7 +4340,7 @@
         "sourceTag": "camphor",
         "previewBoundsM": [
           6.8,
-          8.05,
+          8.2,
           6.7
         ],
         "rationale": "Keep the hollow trunk large enough for a single shelter."
@@ -4803,8 +4803,8 @@
         "packId": "pack_c9_rare_encounter_clue_sites",
         "sourceTag": "orchard",
         "previewBoundsM": [
-          5.3,
-          5.35,
+          5.25,
+          4.95,
           5.25
         ],
         "rationale": "Space fragrant fruit trees within the abandoned orchard."
@@ -4966,7 +4966,7 @@
         "sourceTag": "coach_wreck",
         "previewBoundsM": [
           4.6,
-          2.1,
+          2,
           4.6
         ],
         "rationale": "Place the overturned coach beside its lost cargo."

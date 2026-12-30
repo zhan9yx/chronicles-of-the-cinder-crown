@@ -1698,17 +1698,17 @@ export const PART2_RURAL_MEASURED_SPANS = Object.freeze({
   ],
   "c10_frm_cabbage_garden_ridge": [
     136,
-    67,
+    69,
     108
   ],
   "c10_frm_pumpkin_vine_mound": [
-    136,
-    67,
-    110
+    130,
+    44,
+    101
   ],
   "c10_frm_grape_timber_pergola": [
     134,
-    101,
+    104,
     108
   ],
   "c10_frm_sunflower_ridge_border": [
