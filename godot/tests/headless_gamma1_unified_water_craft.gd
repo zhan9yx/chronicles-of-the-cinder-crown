@@ -188,6 +188,11 @@ func _phase_1_shader_hygiene_and_unified_uniforms() -> void:
 		var clean: String = _strip_c_comments(sh.code)
 		_expect(fog_write_re.search(clean) == null, "ZERO FOG = writes in %s" % spath)
 		_expect(not clean.contains("inverse(MODEL_MATRIX)"), "ZERO inverse(MODEL_MATRIX) in %s" % spath)
+		_expect(clean.contains("caustic_max_distance_m : hint_range(36.0, 64.0)"), "%s enforces smoothstep-safe caustic_max_distance_m hint_range(36.0, 64.0)" % spath.get_file())
+		if spath == WATER_FAST_SHADER_PATH:
+			_expect(clean.contains("smoothstep(24.0, max(min(caustic_max_distance_m * 0.75, 48.0), 26.0)"), "seed_water_surface_fast.gdshader guards smoothstep edge1 > edge0")
+		else:
+			_expect(clean.contains("smoothstep(34.0, max(min(caustic_max_distance_m, 64.0), 36.0)"), "%s guards smoothstep edge1 > edge0" % spath.get_file())
 
 		var pow_args: Array[String] = _extract_pow_first_args(clean)
 		pow_counts[spath.get_file()] = pow_args.size()
@@ -247,7 +252,7 @@ func _phase_2_capital_water_bodies_and_quay_craft() -> void:
 		{
 			"id": "Dawncrest_DawnwaterRiver",
 			"kind": &"river",
-			"shore_style": "river_bank",
+			"shore_style": "trimmed_river_bank",
 			"expect_masonry": false,
 			"expected_shader": RIVER_SHADER_PATH,
 			"x0": -48.0, "x1": 48.0, "z0": -20.0, "z1": 20.0,

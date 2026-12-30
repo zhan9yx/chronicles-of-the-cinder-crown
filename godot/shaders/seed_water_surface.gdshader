@@ -102,7 +102,7 @@ uniform vec3 meniscus_color : source_color = vec3(0.86, 0.96, 1.0);
 uniform float subsurface_scatter_strength : hint_range(0.0, 1.5) = 0.58;
 uniform float weather_overcast_01 : hint_range(0.0, 1.0) = 0.0;
 uniform float rain_ripple_intensity : hint_range(0.0, 1.0) = 0.0;
-uniform float caustic_max_distance_m : hint_range(16.0, 96.0) = 64.0;
+uniform float caustic_max_distance_m : hint_range(36.0, 64.0) = 64.0;
 
 // Unified SeedLightingFrame sun, sky gradient, city silhouette reflection & night safety
 uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
@@ -618,7 +618,7 @@ void fragment() {
 	seed_eval_water_waves_gpu(v_world_pos, sim_time, world_v, base_roughness_alpha0, nyquist_slope, nyquist_alpha);
 	float detail = 1.0 - smoothstep(45.0, 155.0, view_distance);
 	// RTX 4060 < 65m close caustic & Voronoi seabed detail discipline (smooth fadeout)
-	float caustic_detail = 1.0 - smoothstep(34.0, min(caustic_max_distance_m, 64.0), view_distance);
+	float caustic_detail = 1.0 - smoothstep(34.0, max(min(caustic_max_distance_m, 64.0), 36.0), view_distance);
 	float overcast_w = clamp(weather_overcast_01, 0.0, 1.0);
 	vec3 world_n = normalize(v_world_normal);
 	if (!FRONT_FACING) {

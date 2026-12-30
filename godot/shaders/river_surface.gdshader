@@ -122,7 +122,7 @@ uniform float nyquist_wave_strength : hint_range(0.0, 2.0) = 0.85;
 uniform float subsurface_scatter_strength : hint_range(0.0, 1.5) = 0.52;
 uniform float weather_overcast_01 : hint_range(0.0, 1.0) = 0.0;
 uniform float rain_ripple_intensity : hint_range(0.0, 1.0) = 0.0;
-uniform float caustic_max_distance_m : hint_range(16.0, 96.0) = 64.0;
+uniform float caustic_max_distance_m : hint_range(36.0, 64.0) = 64.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -304,7 +304,7 @@ vec3 eval_shallow_riverbed_and_caustics(
 	out float out_caustic_intensity
 ) {
 	out_caustic_intensity = 0.0;
-	float detail_w = 1.0 - smoothstep(34.0, min(caustic_max_distance_m, 64.0), view_dist);
+	float detail_w = 1.0 - smoothstep(34.0, max(min(caustic_max_distance_m, 64.0), 36.0), view_dist);
 	if (detail_w <= 0.005) {
 		return vec3(0.36, 0.31, 0.22) * mix(0.22, 1.0, day) * mix(1.0, 0.58, shadow_ao);
 	}

@@ -104,7 +104,7 @@ uniform vec3 meniscus_color : source_color = vec3(0.86, 0.96, 1.0);
 uniform float subsurface_scatter_strength : hint_range(0.0, 1.5) = 0.56;
 uniform float weather_overcast_01 : hint_range(0.0, 1.0) = 0.0;
 uniform float rain_ripple_intensity : hint_range(0.0, 1.0) = 0.0;
-uniform float caustic_max_distance_m : hint_range(16.0, 96.0) = 64.0;
+uniform float caustic_max_distance_m : hint_range(36.0, 64.0) = 64.0;
 
 // Unified SeedLightingFrame sun, sky gradient, city silhouette reflection & night safety
 uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
@@ -403,7 +403,7 @@ void fragment() {
 	float shallow_bed_w = (1.0 - smoothstep(0.12, 1.40, optical_depth)) * 0.52;
 	vec3 bed_sand = vec3(0.42, 0.37, 0.27) * mix(0.20, 1.0, day) * mix(1.0, 0.60, shore_ao) * beer_tr;
 	vec3 absorbed_water = mix(volume_tint, bed_sand, shallow_bed_w);
-	float fast_caustic_dist = 1.0 - smoothstep(24.0, min(caustic_max_distance_m * 0.75, 48.0), view_distance);
+	float fast_caustic_dist = 1.0 - smoothstep(24.0, max(min(caustic_max_distance_m * 0.75, 48.0), 26.0), view_distance);
 	if (fast_caustic_dist > 0.01 && optical_depth < 2.4 && day > 0.01 && caustic_strength > 0.01) {
 		float c_wave = abs(sin(v_world_pos.x * 1.4 + eff_time * 0.7) * cos(v_world_pos.z * 1.3 - eff_time * 0.6));
 		float c_fade = smoothstep(0.02, 0.16, optical_depth) * (1.0 - smoothstep(0.75, 2.4, optical_depth)) * fast_caustic_dist * day * smoothstep(0.04, 0.25, sun_elev) * (1.0 - overcast_w * 0.72) * (1.0 - shore_ao * 0.72);

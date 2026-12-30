@@ -2457,7 +2457,7 @@ static func _apply_lighting_sync_to_material(
 	var wind_spd: float = float(sync.get("wind_speed_mps", 4.0))
 	var overcast_01: float = clampf(float(sync.get("weather_overcast_01", 0.0)), 0.0, 1.0)
 	var rain_01: float = clampf(float(sync.get("rain_ripple_intensity", 0.0)), 0.0, 1.0)
-	var caustic_max_d: float = clampf(float(sync.get("caustic_max_distance_m", WaterLighting.CAUSTIC_DETAIL_MAX_M)), 16.0, WaterLighting.CAUSTIC_DETAIL_MAX_M)
+	var caustic_max_d: float = clampf(float(sync.get("caustic_max_distance_m", WaterLighting.CAUSTIC_DETAIL_MAX_M)), WaterLighting.CAUSTIC_DETAIL_NEAR_M + 2.0, WaterLighting.CAUSTIC_DETAIL_MAX_M)
 	var glint_cap: float = 0.0 if is_night else lerpf(1.15, 0.24, overcast_01)
 	var legacy_sun_readback: bool = not bool(sync.get("native_atmosphere", false))
 	var sun_dir: Vector3 = sync.get("sun_direction", Vector3(0.35, 0.80, 0.48).normalized()) as Vector3
@@ -4651,6 +4651,7 @@ static func mount_body(parent: Node3D, body: Dictionary) -> Node3D:
 	var shore_foam_w: float = maxf(float(cfg_prof.get("shore_foam_distance_m", 1.6)), 0.35)
 	var default_max_depth: float = maxf(float(cfg_prof.get("max_absorption_depth_m", 4.5)) * 0.72, 0.65)
 	var min_depth_m: float = 0.02
+	var shore_tokens: PackedStringArray = shore_style.replace("-", "_").split("_", false)
 	var masonry_shore: bool = (
 		shore_style.contains("quay")
 		or shore_style.contains("masonry")
@@ -4658,8 +4659,8 @@ static func mount_body(parent: Node3D, body: Dictionary) -> Node3D:
 		or shore_style.contains("pier")
 		or shore_style.contains("stone")
 		or shore_style.contains("canal")
-		or shore_style.contains("rim")
 		or shore_style.contains("dock")
+		or shore_tokens.has("rim")
 	)
 	if bound_shader_path != RIVER_SURFACE_SHADER_PATH:
 		mat.set_shader_parameter("shore_meniscus_strength", 0.84 if masonry_shore else 0.72)
