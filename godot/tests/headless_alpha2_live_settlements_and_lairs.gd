@@ -25,6 +25,8 @@ const Stream = preload("res://scripts/seed_regional_stream.gd")
 const Plan = preload("res://scripts/seed_wilderness_composition.gd")
 const LayoutLib = preload("res://scripts/seed_layout_template_library.gd")
 const FixturePool = preload("res://scripts/seed_fixture_lighting.gd")
+const EcologyRuntime = preload("res://scripts/seed_npc_ecology_runtime.gd")
+const CombatEcologyLoop = preload("res://scripts/seed_combat_ecology_loop.gd")
 
 const TEST_SEED: int = 20261230
 
@@ -150,6 +152,9 @@ func _run() -> void:
 	var canon_b: PackedByteArray = _read_bytes(repo_root.path_join("data/worldgen/settlement_layout_variants.v1.json"))
 	var mirror_b: PackedByteArray = _read_bytes(godot_dir.path_join("data/worldgen/settlement_layout_variants.v1.json"))
 	_check(canon_b.size() > 1024 and canon_b == mirror_b, "settlement_layout_variants.v1.json mirror is byte-identical")
+	var lair_canon_b: PackedByteArray = _read_bytes(repo_root.path_join("data/worldgen/monster_lair_templates.v1.json"))
+	var lair_mirror_b: PackedByteArray = _read_bytes(godot_dir.path_join("data/worldgen/monster_lair_templates.v1.json"))
+	_check(lair_canon_b.size() > 1024 and lair_canon_b == lair_mirror_b, "monster_lair_templates.v1.json mirror is byte-identical")
 
 	var lizardfolk_in_friendly: int = 0
 	for tpl: Dictionary in LayoutLib.list_settlement_variants():
@@ -434,6 +439,67 @@ func _run() -> void:
 	_drain_stream(stream)
 	_check(adj_lair_ids[0] != adj_lair_ids[1] and adj_lair_ids[1] != adj_lair_ids[2] and adj_lair_ids[0] != adj_lair_ids[2],
 		"zero adjacent clone repeats across 3 neighboring goblin lairs (%s)" % str(adj_lair_ids))
+
+	# Verify 9-faction template catalog expanded to 36 (4 distinct variants per faction)
+	var all_lair_tpls: Array[Dictionary] = LayoutLib.list_lair_variants()
+	_check(all_lair_tpls.size() == 36, "monster lair template catalog has 36 templates (got %d)" % all_lair_tpls.size())
+	for fac: String in ALL_9_LAIR_FACTIONS:
+		var fac_tpls: Array[Dictionary] = LayoutLib.list_lair_variants(fac, "")
+		var archs_seen: Dictionary = {}
+		for ftpl: Dictionary in fac_tpls:
+			archs_seen[str(ftpl.get("variant_archetype", ""))] = true
+		_check(fac_tpls.size() == 4 and archs_seen.size() == 4,
+			"faction %s has 4 distinct lair variants (got %d / %d)" % [fac, fac_tpls.size(), archs_seen.size()])
+
+	# Verify lair_hearth_<id> campfire registration & unbind cleanup (loop + direct ecology paths)
+	var lair_bind_world := Node3D.new()
+	lair_bind_world.name = "Alpha2LairBindWorld"
+	root.add_child(lair_bind_world)
+	var eco_rt: Node3D = EcologyRuntime.new()
+	eco_rt.name = "SeedNpcEcologyRuntime"
+	lair_bind_world.add_child(eco_rt)
+	var combat_loop: Node3D = CombatEcologyLoop.new()
+	var loop_attach: Dictionary = combat_loop.call("attach_to_world", lair_bind_world, eco_rt, null, null, null) as Dictionary
+	_check(bool(loop_attach.get("ok", false)), "combat ecology loop attached for lair hearth cleanup check")
+	var base_campfires: int = int((combat_loop.call("get_diagnostics") as Dictionary).get("campfire_count", -1))
+	var bind_res: Dictionary = combat_loop.call("bind_monster_lair", {
+		"lair_id": "alpha2_hearth_loop_test",
+		"faction_id": "goblin_warren_camp",
+		"lair_center": Vector3(0.0, 44.0, 0.0),
+		"hearth_pos": Vector3(2.0, 44.0, 1.0),
+		"spawn_garrison": false,
+	}, hydrator) as Dictionary
+	var after_bind_campfires: int = int((combat_loop.call("get_diagnostics") as Dictionary).get("campfire_count", -1))
+	_check(bool(bind_res.get("ok", false)) and after_bind_campfires == base_campfires + 1,
+		"bind_monster_lair registers lair_hearth_<id> (base=%d after=%d)" % [base_campfires, after_bind_campfires])
+	var unbind_res: Dictionary = combat_loop.call("unbind_monster_lair", "alpha2_hearth_loop_test") as Dictionary
+	var after_unbind_campfires: int = int((combat_loop.call("get_diagnostics") as Dictionary).get("campfire_count", -1))
+	_check(bool(unbind_res.get("ok", false)) and bool(unbind_res.get("hearth_removed", false)) and bool(unbind_res.get("ecology_unbound", false)) and after_unbind_campfires == base_campfires,
+		"unbind_monster_lair removes lair_hearth_<id> cleanly (res=%s count=%d)" % [str(unbind_res), after_unbind_campfires])
+	var repeat_unbind_res: Dictionary = combat_loop.call("unbind_monster_lair", "alpha2_hearth_loop_test") as Dictionary
+	_check(not bool(repeat_unbind_res.get("ok", true)) and not bool(repeat_unbind_res.get("hearth_removed", true)),
+		"repeat unbind_monster_lair returns clean no-op")
+	var bind_direct_res: Dictionary = combat_loop.call("bind_monster_lair", {
+		"lair_id": "alpha2_hearth_direct_test",
+		"faction_id": "orc_warband_fort",
+		"lair_center": Vector3(40.0, 44.0, 0.0),
+		"hearth_pos": Vector3(42.0, 44.0, 1.0),
+		"spawn_garrison": false,
+	}, hydrator) as Dictionary
+	_check(bool(bind_direct_res.get("ok", false)) and int((combat_loop.call("get_diagnostics") as Dictionary).get("campfire_count", -1)) == base_campfires + 1,
+		"bind_monster_lair registered second lair hearth for direct ecology unbind test")
+	var direct_ok: bool = bool(eco_rt.call("unbind_monster_lair", "alpha2_hearth_direct_test", false))
+	var after_direct_campfires: int = int((combat_loop.call("get_diagnostics") as Dictionary).get("campfire_count", -1))
+	_check(direct_ok and after_direct_campfires == base_campfires,
+		"direct ecology unbind_monster_lair triggers lair_hearth_<id> cleanup (count=%d base=%d)" % [after_direct_campfires, base_campfires])
+	_check(not bool(combat_loop.call("unregister_campfire", "missing_campfire_id")),
+		"unregister_campfire returns false for unknown id")
+	combat_loop.call("register_campfire", "alpha2_standalone_hearth", Vector3(5.0, 44.0, 5.0), true)
+	_check(bool(combat_loop.call("unregister_campfire", "alpha2_standalone_hearth")) and int((combat_loop.call("get_diagnostics") as Dictionary).get("campfire_count", -1)) == base_campfires,
+		"unregister_campfire removes standalone campfire cleanly")
+	combat_loop.call("detach_and_cleanup")
+	eco_rt.call("clear_actors")
+	lair_bind_world.free()
 
 	stream.free()
 	await process_frame

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "config_id": "monster_lair_templates_v1",
-  "description": "Authoritative multi-zone hostile monster lair and bandit camp layout templates spanning 9 distinct wild and monster factions with 3 spatial variants per faction.",
+  "description": "Authoritative multi-zone hostile monster lair and bandit camp layout templates spanning 9 distinct wild and monster factions with 4 spatial variants per faction.",
   "factions": [
     {
       "faction_id": "goblin_warren_camp",
@@ -20110,6 +20110,6062 @@
             0.82
           ],
           "height_m": 1.4,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        }
+      ]
+    },
+    {
+      "template_id": "goblin_warren_ridge_ambush_culvert",
+      "faction_id": "goblin_warren_camp",
+      "variant_archetype": "ridge_ambush_culvert",
+      "lair_tier": "T2_camp",
+      "region_biomes": [
+        "alpine_highland",
+        "sunstone_steppe",
+        "temperate_woodland"
+      ],
+      "danger_rating": 2,
+      "footprint_radius_m": 21,
+      "max_height_m": 6.5,
+      "max_stories": 1,
+      "adjacent_no_repeat": true,
+      "terrain_slope_limits": {
+        "min_deg": 2,
+        "max_deg": 22,
+        "max_cliff_step_m": 2.2,
+        "water_clearance_m": 1.5
+      },
+      "zones": {
+        "central_den": {
+          "center_local_xz": [
+            0,
+            0
+          ],
+          "radius_m": 6.5,
+          "focal_kind": "culvert_ambush_hearth"
+        },
+        "perimeter_arcs": [
+          {
+            "arc_id": "ridge_stakes_nw",
+            "kind": "sharpened_stake_ring",
+            "start_deg": 195,
+            "end_deg": 315,
+            "radius_m": 15.5,
+            "segment_count": 5
+          },
+          {
+            "arc_id": "chevaux_wings_se",
+            "kind": "iron_spike_chevaux",
+            "start_deg": 30,
+            "end_deg": 140,
+            "radius_m": 14.5,
+            "segment_count": 4
+          }
+        ]
+      },
+      "patrol_anchors": [
+        {
+          "anchor_id": "culvert_lookout_s",
+          "role": "lookout",
+          "local_pos_xz": [
+            0,
+            11.5
+          ],
+          "look_yaw_deg": 0,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "ridge_flanker_w",
+          "role": "ambusher",
+          "local_pos_xz": [
+            -10.5,
+            2.5
+          ],
+          "look_yaw_deg": 105,
+          "patrol_radius_m": 5
+        },
+        {
+          "anchor_id": "ridge_flanker_e",
+          "role": "ambusher",
+          "local_pos_xz": [
+            10.5,
+            2.5
+          ],
+          "look_yaw_deg": -105,
+          "patrol_radius_m": 5
+        },
+        {
+          "anchor_id": "hearth_horn_keeper",
+          "role": "horn_blower",
+          "local_pos_xz": [
+            2.5,
+            -6.5
+          ],
+          "look_yaw_deg": 15,
+          "patrol_radius_m": 4
+        }
+      ],
+      "loot_and_clue_sockets": [
+        {
+          "socket_id": "loot_ambush_chest",
+          "kind": "loot_chest",
+          "local_pos_xz": [
+            -5.5,
+            -7.5
+          ],
+          "asset_id": "c6_enc_stolen_tax_chest"
+        },
+        {
+          "socket_id": "clue_signpost_s",
+          "kind": "clue",
+          "local_pos_xz": [
+            4.8,
+            12.2
+          ],
+          "asset_id": "c9_clu_arrow_riddled_signpost"
+        },
+        {
+          "socket_id": "clue_culvert_trapdoor",
+          "kind": "clue",
+          "local_pos_xz": [
+            6.8,
+            -5.8
+          ],
+          "asset_id": "c9_clu_dry_riverbed_trapdoor"
+        }
+      ],
+      "slots": [
+        {
+          "slot_id": "hearth_cauldron",
+          "slot_role": "central_den",
+          "asset_id": "c11_trp_campfire_trivet_march_pot",
+          "fallback_asset_ids": [
+            "c9_clu_warm_unattended_hearth"
+          ],
+          "local_pos_xz": [
+            0,
+            -2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.4376,
+            1.3126
+          ],
+          "height_m": 1.9375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "culvert_choke_s",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_wooden_footbridge_culvert",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            0,
+            8.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            4.32,
+            1.48
+          ],
+          "height_m": 1.56,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bait_hay_wain_e",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_hay_wain_roadside_cart",
+          "fallback_asset_ids": [
+            "c11_trp_expedition_two_wheel_cart"
+          ],
+          "local_pos_xz": [
+            7.2,
+            5.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 118,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.1562,
+            1.4062
+          ],
+          "height_m": 1.75,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "goblin_leanto_w",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_bandit_hide_leanto",
+          "fallback_asset_ids": [
+            "mc_wild_explorer_canvas_tent"
+          ],
+          "local_pos_xz": [
+            -7.5,
+            -1.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 72,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.1,
+            2.12
+          ],
+          "height_m": 1.98,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "goblin_tent_n",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_explorer_canvas_tent",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_hide_leanto"
+          ],
+          "local_pos_xz": [
+            -0.5,
+            -9.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 185,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.34,
+            3.66
+          ],
+          "height_m": 2.3,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "smuggler_cache_e",
+          "slot_role": "central_den",
+          "asset_id": "c6_enc_smuggler_camp",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_hide_leanto"
+          ],
+          "local_pos_xz": [
+            7.8,
+            -1.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 255,
+          "scale": 1,
+          "footprint_xz_m": [
+            2,
+            1.5
+          ],
+          "height_m": 1.56,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "boiling_pot_w",
+          "slot_role": "patrol_post",
+          "asset_id": "c9_clu_boiling_alchemy_cauldron",
+          "fallback_asset_ids": [
+            "c10_frm_split_firewood_stack"
+          ],
+          "local_pos_xz": [
+            -3.6,
+            -0.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 40,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.58,
+            1.58
+          ],
+          "height_m": 1.46,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "firewood_stack_e",
+          "slot_role": "patrol_post",
+          "asset_id": "c10_frm_split_firewood_stack",
+          "fallback_asset_ids": [
+            "c8_war_ordnance_crate_stack"
+          ],
+          "local_pos_xz": [
+            3.8,
+            -1.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 295,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.25,
+            0.925
+          ],
+          "height_m": 1.175,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ale_barrels_sw",
+          "slot_role": "patrol_post",
+          "asset_id": "c6_enc_spilled_ale_barrels",
+          "fallback_asset_ids": [
+            "mc_loot_supply_barrel_stash"
+          ],
+          "local_pos_xz": [
+            -5.8,
+            4.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 140,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.92,
+            1.46
+          ],
+          "height_m": 1.12,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "whetstone_forge_ne",
+          "slot_role": "patrol_post",
+          "asset_id": "c11_trp_portable_whetstone_forge",
+          "fallback_asset_ids": [
+            "c8_war_ordnance_crate_stack"
+          ],
+          "local_pos_xz": [
+            4.2,
+            -6.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 215,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.904,
+            0.488
+          ],
+          "height_m": 0.776,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "loot_tax_chest",
+          "slot_role": "loot_chest",
+          "asset_id": "c6_enc_stolen_tax_chest",
+          "fallback_asset_ids": [
+            "c9_clu_triple_locked_iron_chest"
+          ],
+          "local_pos_xz": [
+            -5.5,
+            -7.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 35,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.816,
+            0.48
+          ],
+          "height_m": 0.516,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_signpost",
+          "slot_role": "clue_socket",
+          "asset_id": "c9_clu_arrow_riddled_signpost",
+          "fallback_asset_ids": [
+            "c9_clu_letter_tube_old_post"
+          ],
+          "local_pos_xz": [
+            4.8,
+            12.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 345,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.5,
+            1.1876
+          ],
+          "height_m": 2.5313,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_trapdoor",
+          "slot_role": "clue_socket",
+          "asset_id": "c9_clu_dry_riverbed_trapdoor",
+          "fallback_asset_ids": [
+            "mc_loot_bandit_ironbound_chest"
+          ],
+          "local_pos_xz": [
+            6.8,
+            -5.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 20,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.475,
+            1.475
+          ],
+          "height_m": 0.55,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "totem_lantern_nw",
+          "slot_role": "totem_marker",
+          "asset_id": "mc_lit_wilderness_trail_cairn_lantern",
+          "fallback_asset_ids": [
+            "mc_lit_camp_stake_oil_lantern"
+          ],
+          "local_pos_xz": [
+            -3.8,
+            7.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 15,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.775,
+            0.675
+          ],
+          "height_m": 1.45,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "totem_lantern_ne",
+          "slot_role": "totem_marker",
+          "asset_id": "mc_lit_camp_stake_oil_lantern",
+          "fallback_asset_ids": [
+            "mc_lit_plaza_tripod_iron_brazier"
+          ],
+          "local_pos_xz": [
+            3.6,
+            7.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 340,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.675,
+            0.425
+          ],
+          "height_m": 1.6,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ridge_cairn_n",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_run_traveler_prayer_cairn",
+          "fallback_asset_ids": [
+            "mc_lit_wilderness_trail_cairn_lantern"
+          ],
+          "local_pos_xz": [
+            6.5,
+            -10.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 190,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.88,
+            0.74
+          ],
+          "height_m": 1.42,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ordnance_crates_nw",
+          "slot_role": "patrol_post",
+          "asset_id": "c8_war_ordnance_crate_stack",
+          "fallback_asset_ids": [
+            "c10_urb_roped_cargo_crate_pile"
+          ],
+          "local_pos_xz": [
+            -10.2,
+            -6.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 60,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.04,
+            1.56
+          ],
+          "height_m": 1.38,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "cart_stash_w",
+          "slot_role": "patrol_post",
+          "asset_id": "c11_trp_expedition_two_wheel_cart",
+          "fallback_asset_ids": [
+            "c10_urb_twowheel_plank_handcart"
+          ],
+          "local_pos_xz": [
+            -11,
+            6.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 150,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.8438,
+            2.625
+          ],
+          "height_m": 1.5625,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stake_nw_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_frm_sharpened_stake_palisade",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            -4.01,
+            -14.97
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 195,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.675,
+            0.775
+          ],
+          "height_m": 1.675,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stake_nw_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_frm_sharpened_stake_palisade",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            -10.96,
+            -10.96
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 225,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.675,
+            0.775
+          ],
+          "height_m": 1.675,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stake_nw_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_frm_sharpened_stake_palisade",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            -14.97,
+            -4.01
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 255,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.675,
+            0.775
+          ],
+          "height_m": 1.675,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stake_nw_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_frm_sharpened_stake_palisade",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            -14.97,
+            4.01
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 285,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.675,
+            0.775
+          ],
+          "height_m": 1.675,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stake_nw_5",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_frm_sharpened_stake_palisade",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            -10.96,
+            10.96
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 315,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.675,
+            0.775
+          ],
+          "height_m": 1.675,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "chevaux_se_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_war_iron_spike_chevaux",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            8.93,
+            11.43
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 30,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.952,
+            1.176
+          ],
+          "height_m": 1.416,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "chevaux_se_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_war_iron_spike_chevaux",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            13.31,
+            5.74
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 66.67,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.952,
+            1.176
+          ],
+          "height_m": 1.416,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "chevaux_se_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_war_iron_spike_chevaux",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            14.11,
+            -3.34
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 103.33,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.952,
+            1.176
+          ],
+          "height_m": 1.416,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "chevaux_se_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_war_iron_spike_chevaux",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            9.32,
+            -11.11
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 140,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.952,
+            1.176
+          ],
+          "height_m": 1.416,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        }
+      ]
+    },
+    {
+      "template_id": "orc_warband_siege_stockade_yard",
+      "faction_id": "orc_warband_fort",
+      "variant_archetype": "siege_stockade_yard",
+      "lair_tier": "T2_camp",
+      "region_biomes": [
+        "alpine_highland",
+        "volcanic_forge",
+        "sunstone_steppe"
+      ],
+      "danger_rating": 3,
+      "footprint_radius_m": 25,
+      "max_height_m": 6.5,
+      "max_stories": 1,
+      "adjacent_no_repeat": true,
+      "terrain_slope_limits": {
+        "min_deg": 0,
+        "max_deg": 16,
+        "max_cliff_step_m": 1.8,
+        "water_clearance_m": 2
+      },
+      "zones": {
+        "central_den": {
+          "center_local_xz": [
+            0,
+            0
+          ],
+          "radius_m": 7.5,
+          "focal_kind": "siege_staging_yard"
+        },
+        "perimeter_arcs": [
+          {
+            "arc_id": "stockade_wall_north",
+            "kind": "timber_palisade_crescent",
+            "start_deg": 190,
+            "end_deg": 350,
+            "radius_m": 18.5,
+            "segment_count": 6
+          },
+          {
+            "arc_id": "bonespike_inner_south",
+            "kind": "bonespike_corral",
+            "start_deg": 30,
+            "end_deg": 150,
+            "radius_m": 15,
+            "segment_count": 4
+          }
+        ]
+      },
+      "patrol_anchors": [
+        {
+          "anchor_id": "gate_warden_s",
+          "role": "gate_guard",
+          "local_pos_xz": [
+            0,
+            17.5
+          ],
+          "look_yaw_deg": 0,
+          "patrol_radius_m": 5
+        },
+        {
+          "anchor_id": "hoist_overseer_e",
+          "role": "sentry",
+          "local_pos_xz": [
+            9.5,
+            -2.5
+          ],
+          "look_yaw_deg": -75,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "wagon_quartermaster_w",
+          "role": "patrol",
+          "local_pos_xz": [
+            -10,
+            2.5
+          ],
+          "look_yaw_deg": 100,
+          "patrol_radius_m": 5
+        },
+        {
+          "anchor_id": "stockade_drummer_n",
+          "role": "drummer",
+          "local_pos_xz": [
+            0.5,
+            -9.5
+          ],
+          "look_yaw_deg": 0,
+          "patrol_radius_m": 4.5
+        }
+      ],
+      "loot_and_clue_sockets": [
+        {
+          "socket_id": "loot_war_chest",
+          "kind": "loot_chest",
+          "local_pos_xz": [
+            -6.5,
+            -9.2
+          ],
+          "asset_id": "mc_loot_bandit_ironbound_chest"
+        },
+        {
+          "socket_id": "clue_snapped_banner",
+          "kind": "clue",
+          "local_pos_xz": [
+            7.8,
+            9.8
+          ],
+          "asset_id": "c9_clu_snapped_banner_camp"
+        },
+        {
+          "socket_id": "clue_horn_totem",
+          "kind": "clue",
+          "local_pos_xz": [
+            -4.2,
+            12.2
+          ],
+          "asset_id": "c6_homeland_orc_horn_totem_post"
+        }
+      ],
+      "slots": [
+        {
+          "slot_id": "central_log_fire",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_campfire_log_ring_kit",
+          "fallback_asset_ids": [
+            "mc_lit_plaza_tripod_iron_brazier"
+          ],
+          "local_pos_xz": [
+            0,
+            0
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.7,
+            3.64
+          ],
+          "height_m": 1.8,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "warlord_pavilion_n",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_heraldic_field_pavilion_tent",
+          "fallback_asset_ids": [
+            "mc_wild_explorer_canvas_tent"
+          ],
+          "local_pos_xz": [
+            0,
+            -11.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 180,
+          "scale": 1,
+          "footprint_xz_m": [
+            4.4688,
+            4.4688
+          ],
+          "height_m": 4.4063,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "siege_hoist_e",
+          "slot_role": "central_den",
+          "asset_id": "c8_war_wall_repair_hoist_frame",
+          "fallback_asset_ids": [
+            "c8_war_ordnance_crate_stack"
+          ],
+          "local_pos_xz": [
+            8.8,
+            -3.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 260,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.464,
+            2.464
+          ],
+          "height_m": 3.552,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "supply_wagon_w",
+          "slot_role": "patrol_post",
+          "asset_id": "c8_war_defense_supply_wagon",
+          "fallback_asset_ids": [
+            "c11_trp_expedition_two_wheel_cart"
+          ],
+          "local_pos_xz": [
+            -9.5,
+            1.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 85,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.5626,
+            2.7188
+          ],
+          "height_m": 1.9375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "supply_wagon_nw",
+          "slot_role": "patrol_post",
+          "asset_id": "c8_war_defense_supply_wagon",
+          "fallback_asset_ids": [
+            "c11_trp_expedition_two_wheel_cart"
+          ],
+          "local_pos_xz": [
+            -9.2,
+            -6.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 130,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.5626,
+            2.7188
+          ],
+          "height_m": 1.9375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "hide_leanto_ne",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_bandit_hide_leanto",
+          "fallback_asset_ids": [
+            "mc_wild_stacked_cordwood_shelter"
+          ],
+          "local_pos_xz": [
+            9.8,
+            -10.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 225,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.1,
+            2.12
+          ],
+          "height_m": 1.98,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "cordwood_shelter_sw",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_stacked_cordwood_shelter",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_hide_leanto"
+          ],
+          "local_pos_xz": [
+            -9,
+            8.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 45,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.6562,
+            1.1876
+          ],
+          "height_m": 1.8438,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ordnance_stack_se",
+          "slot_role": "patrol_post",
+          "asset_id": "c8_war_ordnance_crate_stack",
+          "fallback_asset_ids": [
+            "c6_enc_spilled_ale_barrels"
+          ],
+          "local_pos_xz": [
+            8.5,
+            3.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 300,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.04,
+            1.56
+          ],
+          "height_m": 1.38,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "brazier_pair_w",
+          "slot_role": "totem_marker",
+          "asset_id": "c8_war_purifying_brazier_array",
+          "fallback_asset_ids": [
+            "mc_lit_plaza_tripod_iron_brazier"
+          ],
+          "local_pos_xz": [
+            -4.8,
+            4
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 25,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.31,
+            2.31
+          ],
+          "height_m": 1.848,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "brazier_pair_e",
+          "slot_role": "totem_marker",
+          "asset_id": "c8_war_purifying_brazier_array",
+          "fallback_asset_ids": [
+            "mc_lit_plaza_tripod_iron_brazier"
+          ],
+          "local_pos_xz": [
+            4.8,
+            4
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 335,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.31,
+            2.31
+          ],
+          "height_m": 1.848,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "skull_plinth_n",
+          "slot_role": "totem_marker",
+          "asset_id": "c9_exh_behemoth_skull_plinth",
+          "fallback_asset_ids": [
+            "c10_dsv_bleached_bone_sand_mound"
+          ],
+          "local_pos_xz": [
+            4.8,
+            -6.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 200,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.9,
+            1.8
+          ],
+          "height_m": 0.9,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "whetstone_e",
+          "slot_role": "patrol_post",
+          "asset_id": "c11_trp_portable_whetstone_forge",
+          "fallback_asset_ids": [
+            "c8_war_ordnance_crate_stack"
+          ],
+          "local_pos_xz": [
+            4.6,
+            -1
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 270,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.904,
+            0.488
+          ],
+          "height_m": 0.776,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "firewood_w",
+          "slot_role": "patrol_post",
+          "asset_id": "c10_frm_split_firewood_stack",
+          "fallback_asset_ids": [
+            "mc_loot_supply_barrel_stash"
+          ],
+          "local_pos_xz": [
+            -4.8,
+            -2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 90,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.25,
+            0.925
+          ],
+          "height_m": 1.175,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "loot_war_chest",
+          "slot_role": "loot_chest",
+          "asset_id": "mc_loot_bandit_ironbound_chest",
+          "fallback_asset_ids": [
+            "c9_clu_triple_locked_iron_chest"
+          ],
+          "local_pos_xz": [
+            -6.5,
+            -9.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 40,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.97,
+            0.55
+          ],
+          "height_m": 0.6,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_banner",
+          "slot_role": "clue_socket",
+          "asset_id": "c9_clu_snapped_banner_camp",
+          "fallback_asset_ids": [
+            "c10_dsv_bleached_bone_sand_mound"
+          ],
+          "local_pos_xz": [
+            7.8,
+            9.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 320,
+          "scale": 1,
+          "footprint_xz_m": [
+            6.35,
+            6.2
+          ],
+          "height_m": 3.05,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_horn_totem",
+          "slot_role": "clue_socket",
+          "asset_id": "c6_homeland_orc_horn_totem_post",
+          "fallback_asset_ids": [
+            "c9_exh_behemoth_skull_plinth"
+          ],
+          "local_pos_xz": [
+            -4.2,
+            12.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 10,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.6675,
+            0.3975
+          ],
+          "height_m": 1.155,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "palisade_gate_s",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "mc_wild_timber_palisade_gate",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            0,
+            18
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            4.96,
+            2.08
+          ],
+          "height_m": 4.52,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stockade_n_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "mc_wild_timber_palisade_wall",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            -3.21,
+            -18.22
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 190,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.2,
+            1.36
+          ],
+          "height_m": 3.16,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stockade_n_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "mc_wild_timber_palisade_wall",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            -12.38,
+            -13.75
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 222,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.2,
+            1.36
+          ],
+          "height_m": 3.16,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stockade_n_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "mc_wild_timber_palisade_wall",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            -17.78,
+            -5.1
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 254,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.2,
+            1.36
+          ],
+          "height_m": 3.16,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stockade_n_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "mc_wild_timber_palisade_wall",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            -17.78,
+            5.1
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 286,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.2,
+            1.36
+          ],
+          "height_m": 3.16,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stockade_n_5",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "mc_wild_timber_palisade_wall",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            -12.38,
+            13.75
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 318,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.2,
+            1.36
+          ],
+          "height_m": 3.16,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stockade_n_6",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "mc_wild_timber_palisade_wall",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            -5.72,
+            17.59
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 350,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.2,
+            1.36
+          ],
+          "height_m": 3.16,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bonespike_s_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_dwb_mech_bonespike_corral_palisade",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            13.49,
+            6.56
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 40,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.36,
+            1.02
+          ],
+          "height_m": 1.38,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bonespike_s_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_dwb_mech_bonespike_corral_palisade",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            14.49,
+            3.88
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 75,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.36,
+            1.02
+          ],
+          "height_m": 1.38,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bonespike_s_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_dwb_mech_bonespike_corral_palisade",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            14.1,
+            -5.13
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 110,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.36,
+            1.02
+          ],
+          "height_m": 1.38,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bonespike_s_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_dwb_mech_bonespike_corral_palisade",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            6.8,
+            -13.37
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 145,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.36,
+            1.02
+          ],
+          "height_m": 1.38,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        }
+      ]
+    },
+    {
+      "template_id": "bandit_hideout_smuggler_culvert_toll",
+      "faction_id": "bandit_hideout",
+      "variant_archetype": "smuggler_culvert_toll",
+      "lair_tier": "T2_camp",
+      "region_biomes": [
+        "maritime_coast",
+        "mistfen_marsh",
+        "temperate_woodland"
+      ],
+      "danger_rating": 3,
+      "footprint_radius_m": 21,
+      "max_height_m": 6.5,
+      "max_stories": 1,
+      "adjacent_no_repeat": true,
+      "terrain_slope_limits": {
+        "min_deg": 0,
+        "max_deg": 14,
+        "max_cliff_step_m": 1.6,
+        "water_clearance_m": 1
+      },
+      "zones": {
+        "central_den": {
+          "center_local_xz": [
+            0,
+            0
+          ],
+          "radius_m": 6.5,
+          "focal_kind": "toll_culvert_checkpoint"
+        },
+        "perimeter_arcs": [
+          {
+            "arc_id": "spike_barricade_west",
+            "kind": "bandit_barricade_arc",
+            "start_deg": 210,
+            "end_deg": 315,
+            "radius_m": 15,
+            "segment_count": 4
+          },
+          {
+            "arc_id": "chevaux_checkpoint_east",
+            "kind": "iron_spike_chevaux",
+            "start_deg": 35,
+            "end_deg": 135,
+            "radius_m": 14.5,
+            "segment_count": 4
+          }
+        ]
+      },
+      "patrol_anchors": [
+        {
+          "anchor_id": "toll_bridge_sentry",
+          "role": "gate_guard",
+          "local_pos_xz": [
+            0,
+            12.5
+          ],
+          "look_yaw_deg": 0,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "wagon_ambusher_w",
+          "role": "ambusher",
+          "local_pos_xz": [
+            -9.8,
+            3
+          ],
+          "look_yaw_deg": 100,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "stash_guard_e",
+          "role": "lookout",
+          "local_pos_xz": [
+            9.8,
+            -4.5
+          ],
+          "look_yaw_deg": -70,
+          "patrol_radius_m": 4
+        },
+        {
+          "anchor_id": "lantern_spotter_n",
+          "role": "sentry",
+          "local_pos_xz": [
+            -1.5,
+            -9.8
+          ],
+          "look_yaw_deg": 180,
+          "patrol_radius_m": 4.5
+        }
+      ],
+      "loot_and_clue_sockets": [
+        {
+          "socket_id": "loot_toll_chest",
+          "kind": "loot_chest",
+          "local_pos_xz": [
+            5.5,
+            -6.5
+          ],
+          "asset_id": "c6_enc_stolen_tax_chest"
+        },
+        {
+          "socket_id": "clue_bridge_satchel",
+          "kind": "clue",
+          "local_pos_xz": [
+            -12.42,
+            1.24
+          ],
+          "asset_id": "c9_clu_severed_bridge_satchel"
+        },
+        {
+          "socket_id": "clue_riverbed_stash",
+          "kind": "clue",
+          "local_pos_xz": [
+            7.8,
+            -1
+          ],
+          "asset_id": "c9_clu_dry_riverbed_trapdoor"
+        }
+      ],
+      "slots": [
+        {
+          "slot_id": "central_hearth",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_campfire_log_ring_kit",
+          "fallback_asset_ids": [
+            "c11_trp_campfire_trivet_march_pot"
+          ],
+          "local_pos_xz": [
+            0,
+            -1.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.7,
+            3.64
+          ],
+          "height_m": 1.8,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "culvert_bridge_s",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_wooden_footbridge_culvert",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            0,
+            9
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            4.32,
+            1.48
+          ],
+          "height_m": 1.56,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "notice_board_lamp_s",
+          "slot_role": "totem_marker",
+          "asset_id": "mc_wild_crossroads_notice_board_lamp",
+          "fallback_asset_ids": [
+            "c9_clu_arrow_riddled_signpost"
+          ],
+          "local_pos_xz": [
+            -4.2,
+            8.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 20,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.7812,
+            0.875
+          ],
+          "height_m": 2.625,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "hay_wain_block_w",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_hay_wain_roadside_cart",
+          "fallback_asset_ids": [
+            "c6_enc_broken_axle_wagon"
+          ],
+          "local_pos_xz": [
+            -7.6,
+            3
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 70,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.1562,
+            1.4062
+          ],
+          "height_m": 1.75,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "canvas_tent_nw",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_explorer_canvas_tent",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_hide_leanto"
+          ],
+          "local_pos_xz": [
+            -7,
+            -6.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 135,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.34,
+            3.66
+          ],
+          "height_m": 2.3,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "hide_leanto_ne",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_bandit_hide_leanto",
+          "fallback_asset_ids": [
+            "mc_wild_explorer_canvas_tent"
+          ],
+          "local_pos_xz": [
+            1.5,
+            -10.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 185,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.1,
+            2.12
+          ],
+          "height_m": 1.98,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "smuggler_camp_e",
+          "slot_role": "central_den",
+          "asset_id": "c6_enc_smuggler_camp",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_hide_leanto"
+          ],
+          "local_pos_xz": [
+            8.2,
+            3.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 290,
+          "scale": 1,
+          "footprint_xz_m": [
+            2,
+            1.5
+          ],
+          "height_m": 1.56,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "field_cot_w",
+          "slot_role": "patrol_post",
+          "asset_id": "c11_trp_wounded_rest_field_cot",
+          "fallback_asset_ids": [
+            "c10_frm_split_firewood_stack"
+          ],
+          "local_pos_xz": [
+            -3.5,
+            -5.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 45,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.752,
+            0.96
+          ],
+          "height_m": 0.624,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ale_barrels_e",
+          "slot_role": "patrol_post",
+          "asset_id": "c6_enc_spilled_ale_barrels",
+          "fallback_asset_ids": [
+            "mc_loot_supply_barrel_stash"
+          ],
+          "local_pos_xz": [
+            4.5,
+            2.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 240,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.92,
+            1.46
+          ],
+          "height_m": 1.12,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "supply_stash_e",
+          "slot_role": "patrol_post",
+          "asset_id": "mc_loot_supply_barrel_stash",
+          "fallback_asset_ids": [
+            "c10_urb_roped_cargo_crate_pile"
+          ],
+          "local_pos_xz": [
+            4.8,
+            -2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 280,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.816,
+            0.6
+          ],
+          "height_m": 0.864,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "firewood_nw",
+          "slot_role": "patrol_post",
+          "asset_id": "c10_frm_split_firewood_stack",
+          "fallback_asset_ids": [
+            "c6_enc_spilled_ale_barrels"
+          ],
+          "local_pos_xz": [
+            -4.2,
+            -0.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 85,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.25,
+            0.925
+          ],
+          "height_m": 1.175,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "lantern_stake_se",
+          "slot_role": "totem_marker",
+          "asset_id": "mc_lit_camp_stake_oil_lantern",
+          "fallback_asset_ids": [
+            "mc_lit_wilderness_trail_cairn_lantern"
+          ],
+          "local_pos_xz": [
+            4,
+            8.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 335,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.675,
+            0.425
+          ],
+          "height_m": 1.6,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "fire_bowl_ne",
+          "slot_role": "totem_marker",
+          "asset_id": "mc_lit_gatehouse_stone_fire_bowl",
+          "fallback_asset_ids": [
+            "mc_lit_plaza_tripod_iron_brazier"
+          ],
+          "local_pos_xz": [
+            7.5,
+            -9.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 220,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.1,
+            1.1
+          ],
+          "height_m": 1.75,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "loot_tax_chest",
+          "slot_role": "loot_chest",
+          "asset_id": "c6_enc_stolen_tax_chest",
+          "fallback_asset_ids": [
+            "mc_loot_bandit_ironbound_chest"
+          ],
+          "local_pos_xz": [
+            5.5,
+            -6.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 315,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.816,
+            0.48
+          ],
+          "height_m": 0.516,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_satchel_sw",
+          "slot_role": "clue_socket",
+          "asset_id": "c9_clu_severed_bridge_satchel",
+          "fallback_asset_ids": [
+            "c11_sty_mud_torn_greysail_banner"
+          ],
+          "local_pos_xz": [
+            -12.42,
+            1.24
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 30,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.25,
+            5.25
+          ],
+          "height_m": 2.65,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_trapdoor_e",
+          "slot_role": "clue_socket",
+          "asset_id": "c9_clu_dry_riverbed_trapdoor",
+          "fallback_asset_ids": [
+            "mc_loot_bandit_ironbound_chest"
+          ],
+          "local_pos_xz": [
+            7.8,
+            -1
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.475,
+            1.475
+          ],
+          "height_m": 0.55,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "cargo_pile_ne",
+          "slot_role": "patrol_post",
+          "asset_id": "c10_urb_roped_cargo_crate_pile",
+          "fallback_asset_ids": [
+            "c8_war_ordnance_crate_stack"
+          ],
+          "local_pos_xz": [
+            10.2,
+            -6.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 245,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.472,
+            1.104
+          ],
+          "height_m": 1.168,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "barricade_w_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "mc_wild_bandit_spike_barricade",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            -7.5,
+            -12.99
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 210,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.7,
+            1.4
+          ],
+          "height_m": 1.325,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "barricade_w_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "mc_wild_bandit_spike_barricade",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            -13.59,
+            -6.34
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 245,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.7,
+            1.4
+          ],
+          "height_m": 1.325,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "barricade_w_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "mc_wild_bandit_spike_barricade",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            -12.43,
+            8.4
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 280,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.7,
+            1.4
+          ],
+          "height_m": 1.325,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "barricade_w_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "mc_wild_bandit_spike_barricade",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            -9.03,
+            11.99
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 315,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.7,
+            1.4
+          ],
+          "height_m": 1.325,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "chevaux_e_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_war_iron_spike_chevaux",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            8.32,
+            11.88
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 35,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.952,
+            1.176
+          ],
+          "height_m": 1.416,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "chevaux_e_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_war_iron_spike_chevaux",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            13.48,
+            5.35
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 68.33,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.952,
+            1.176
+          ],
+          "height_m": 1.416,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "chevaux_e_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_war_iron_spike_chevaux",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            14.2,
+            -2.93
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 101.67,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.952,
+            1.176
+          ],
+          "height_m": 1.416,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "chevaux_e_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_war_iron_spike_chevaux",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            10.25,
+            -10.25
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 135,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.952,
+            1.176
+          ],
+          "height_m": 1.416,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        }
+      ]
+    },
+    {
+      "template_id": "kobold_mine_catwalk_trap_shaft",
+      "faction_id": "kobold_mine_burrow",
+      "variant_archetype": "catwalk_trap_shaft",
+      "lair_tier": "T2_camp",
+      "region_biomes": [
+        "volcanic_forge",
+        "subterranean_delve",
+        "alpine_highland"
+      ],
+      "danger_rating": 3,
+      "footprint_radius_m": 22,
+      "max_height_m": 6.5,
+      "max_stories": 1,
+      "adjacent_no_repeat": true,
+      "terrain_slope_limits": {
+        "min_deg": 2,
+        "max_deg": 24,
+        "max_cliff_step_m": 2.5,
+        "water_clearance_m": 2
+      },
+      "zones": {
+        "central_den": {
+          "center_local_xz": [
+            0,
+            0
+          ],
+          "radius_m": 7,
+          "focal_kind": "catwalk_trap_shafthead"
+        },
+        "perimeter_arcs": [
+          {
+            "arc_id": "dart_pillar_south",
+            "kind": "dart_trap_arc",
+            "start_deg": 315,
+            "end_deg": 405,
+            "radius_m": 14.5,
+            "segment_count": 4
+          },
+          {
+            "arc_id": "stake_barricade_north",
+            "kind": "stake_and_ore_wall",
+            "start_deg": 130,
+            "end_deg": 230,
+            "radius_m": 16,
+            "segment_count": 4
+          }
+        ]
+      },
+      "patrol_anchors": [
+        {
+          "anchor_id": "shafthead_lookout",
+          "role": "lookout",
+          "local_pos_xz": [
+            0,
+            -8.5
+          ],
+          "look_yaw_deg": 180,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "catwalk_sniper_e",
+          "role": "ambusher",
+          "local_pos_xz": [
+            9.2,
+            -1.5
+          ],
+          "look_yaw_deg": -90,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "cart_sapper_w",
+          "role": "patrol",
+          "local_pos_xz": [
+            -9,
+            2.5
+          ],
+          "look_yaw_deg": 80,
+          "patrol_radius_m": 5
+        },
+        {
+          "anchor_id": "hoard_keeper_s",
+          "role": "sentry",
+          "local_pos_xz": [
+            0.5,
+            11.5
+          ],
+          "look_yaw_deg": 0,
+          "patrol_radius_m": 4
+        }
+      ],
+      "loot_and_clue_sockets": [
+        {
+          "socket_id": "loot_ore_chest",
+          "kind": "loot_chest",
+          "local_pos_xz": [
+            -5.2,
+            -6.2
+          ],
+          "asset_id": "mc_loot_bandit_ironbound_chest"
+        },
+        {
+          "socket_id": "clue_fissure_stele",
+          "kind": "clue",
+          "local_pos_xz": [
+            9.5,
+            8.8
+          ],
+          "asset_id": "c9_clu_glowing_fissure_stele"
+        },
+        {
+          "socket_id": "clue_minecart_track",
+          "kind": "clue",
+          "local_pos_xz": [
+            -8.5,
+            8.5
+          ],
+          "asset_id": "c10_run_abandoned_minecart_track"
+        }
+      ],
+      "slots": [
+        {
+          "slot_id": "collapsed_shaft_n",
+          "slot_role": "central_den",
+          "asset_id": "c6_enc_collapsed_mine",
+          "fallback_asset_ids": [
+            "c8_dwb_mech_cog_lift_platform"
+          ],
+          "local_pos_xz": [
+            0,
+            -3.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 180,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.808,
+            1.776
+          ],
+          "height_m": 2.04,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "cliff_catwalk_e",
+          "slot_role": "central_den",
+          "asset_id": "c10_udk_ruin_cliff_plank_catwalk",
+          "fallback_asset_ids": [
+            "c8_dwb_mech_cog_lift_platform"
+          ],
+          "local_pos_xz": [
+            8.6,
+            -1.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 265,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.3,
+            5.25
+          ],
+          "height_m": 3.55,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "cog_lift_w",
+          "slot_role": "central_den",
+          "asset_id": "c8_dwb_mech_cog_lift_platform",
+          "fallback_asset_ids": [
+            "c9_clu_cliff_recessed_lift_cage"
+          ],
+          "local_pos_xz": [
+            -8.2,
+            -2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 90,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.752,
+            2.56
+          ],
+          "height_m": 3.136,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "armored_orecart_c",
+          "slot_role": "central_den",
+          "asset_id": "c11_veh_dwarven_armored_orecart",
+          "fallback_asset_ids": [
+            "c11_trp_expedition_two_wheel_cart"
+          ],
+          "local_pos_xz": [
+            0,
+            2.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 10,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.152,
+            2.064
+          ],
+          "height_m": 1.2,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "abyss_trapbridge_s",
+          "slot_role": "patrol_post",
+          "asset_id": "c11_trp_flip_abyss_trapbridge",
+          "fallback_asset_ids": [
+            "c11_trp_alcove_spike_wall"
+          ],
+          "local_pos_xz": [
+            0,
+            7.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.56,
+            0.84
+          ],
+          "height_m": 0.876,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "hearth_trivet_sw",
+          "slot_role": "central_den",
+          "asset_id": "c11_trp_campfire_trivet_march_pot",
+          "fallback_asset_ids": [
+            "c9_clu_warm_unattended_hearth"
+          ],
+          "local_pos_xz": [
+            -4.2,
+            2.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 45,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.4376,
+            1.3126
+          ],
+          "height_m": 1.9375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "whetstone_se",
+          "slot_role": "patrol_post",
+          "asset_id": "c11_trp_portable_whetstone_forge",
+          "fallback_asset_ids": [
+            "c8_war_ordnance_crate_stack"
+          ],
+          "local_pos_xz": [
+            4,
+            3.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 315,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.904,
+            0.488
+          ],
+          "height_m": 0.776,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "alcove_spike_sw",
+          "slot_role": "patrol_post",
+          "asset_id": "c11_trp_alcove_spike_wall",
+          "fallback_asset_ids": [
+            "c11_trp_dart_bore_bluestone_pillar"
+          ],
+          "local_pos_xz": [
+            -3.5,
+            7.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 25,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.164,
+            0.984
+          ],
+          "height_m": 1.248,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "boulder_chute_se",
+          "slot_role": "patrol_post",
+          "asset_id": "c11_trp_boulder_chute_ramp",
+          "fallback_asset_ids": [
+            "c11_trp_alcove_spike_wall"
+          ],
+          "local_pos_xz": [
+            3.8,
+            7.4
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 335,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.288,
+            1.526
+          ],
+          "height_m": 1.372,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "iron_ore_vein_ne",
+          "slot_role": "totem_marker",
+          "asset_id": "mc_node_iron_ore_vein",
+          "fallback_asset_ids": [
+            "mc_node_ember_crystal_cluster"
+          ],
+          "local_pos_xz": [
+            4.8,
+            -7.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 210,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.65,
+            1.25
+          ],
+          "height_m": 1.25,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ember_crystal_nw",
+          "slot_role": "totem_marker",
+          "asset_id": "mc_node_ember_crystal_cluster",
+          "fallback_asset_ids": [
+            "mc_node_iron_ore_vein"
+          ],
+          "local_pos_xz": [
+            -4.8,
+            -10
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 140,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.6,
+            1.46
+          ],
+          "height_m": 1.98,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "boundary_cairn_s",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_alp_dwarven_boundary_cairn",
+          "fallback_asset_ids": [
+            "mc_lit_wilderness_trail_cairn_lantern"
+          ],
+          "local_pos_xz": [
+            4.2,
+            11.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.024,
+            1.024
+          ],
+          "height_m": 1.584,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "drow_waylamp_ne",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_udk_ruin_drow_wrought_waylamp",
+          "fallback_asset_ids": [
+            "mc_lit_camp_stake_oil_lantern"
+          ],
+          "local_pos_xz": [
+            10.5,
+            -8.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 230,
+          "scale": 1,
+          "footprint_xz_m": [
+            4.05,
+            4.15
+          ],
+          "height_m": 4.75,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ordnance_crates_w",
+          "slot_role": "patrol_post",
+          "asset_id": "c8_war_ordnance_crate_stack",
+          "fallback_asset_ids": [
+            "c10_frm_split_firewood_stack"
+          ],
+          "local_pos_xz": [
+            -10.5,
+            3.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 100,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.04,
+            1.56
+          ],
+          "height_m": 1.38,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "loot_ore_chest",
+          "slot_role": "loot_chest",
+          "asset_id": "mc_loot_bandit_ironbound_chest",
+          "fallback_asset_ids": [
+            "c9_clu_triple_locked_iron_chest"
+          ],
+          "local_pos_xz": [
+            -5.2,
+            -6.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 30,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.97,
+            0.55
+          ],
+          "height_m": 0.6,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_fissure_stele",
+          "slot_role": "clue_socket",
+          "asset_id": "c9_clu_glowing_fissure_stele",
+          "fallback_asset_ids": [
+            "c8_lnd_half_buried_bronze_bell"
+          ],
+          "local_pos_xz": [
+            9.5,
+            8.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 315,
+          "scale": 1,
+          "footprint_xz_m": [
+            4.3,
+            4.15
+          ],
+          "height_m": 5.25,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_minecart_track",
+          "slot_role": "clue_socket",
+          "asset_id": "c10_run_abandoned_minecart_track",
+          "fallback_asset_ids": [
+            "c6_enc_collapsed_mine"
+          ],
+          "local_pos_xz": [
+            -8.5,
+            8.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 45,
+          "scale": 1,
+          "footprint_xz_m": [
+            4.05,
+            4.1
+          ],
+          "height_m": 1.65,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bronze_bell_n",
+          "slot_role": "totem_marker",
+          "asset_id": "c8_lnd_half_buried_bronze_bell",
+          "fallback_asset_ids": [
+            "mc_lit_camp_stake_oil_lantern"
+          ],
+          "local_pos_xz": [
+            0.2,
+            -10.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 180,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.106,
+            2.106
+          ],
+          "height_m": 1.742,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "dart_s_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c11_trp_dart_bore_bluestone_pillar",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            -10.47,
+            10.47
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 315,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.536,
+            0.632
+          ],
+          "height_m": 0.968,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "dart_s_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c11_trp_dart_bore_bluestone_pillar",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            -3.83,
+            14.3
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 345,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.536,
+            0.632
+          ],
+          "height_m": 0.968,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "dart_s_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c11_trp_dart_bore_bluestone_pillar",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            3.83,
+            14.3
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 15,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.536,
+            0.632
+          ],
+          "height_m": 0.968,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "dart_s_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c11_trp_dart_bore_bluestone_pillar",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            12.96,
+            7.17
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 45,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.536,
+            0.632
+          ],
+          "height_m": 0.968,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stake_n_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_frm_sharpened_stake_palisade",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            9.62,
+            -12.78
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 135,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.675,
+            0.775
+          ],
+          "height_m": 1.675,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stake_n_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_frm_sharpened_stake_palisade",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            4.14,
+            -15.45
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 165,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.675,
+            0.775
+          ],
+          "height_m": 1.675,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stake_n_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_frm_sharpened_stake_palisade",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            -4.14,
+            -15.45
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 195,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.675,
+            0.775
+          ],
+          "height_m": 1.675,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stake_n_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_frm_sharpened_stake_palisade",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_spike_barricade"
+          ],
+          "local_pos_xz": [
+            -11.31,
+            -11.31
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 225,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.675,
+            0.775
+          ],
+          "height_m": 1.675,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        }
+      ]
+    },
+    {
+      "template_id": "lizardfolk_marsh_tidal_altar_shoal",
+      "faction_id": "lizardfolk_marsh_camp",
+      "variant_archetype": "tidal_altar_shoal",
+      "lair_tier": "T2_camp",
+      "region_biomes": [
+        "mistfen_marsh",
+        "maritime_coast"
+      ],
+      "danger_rating": 3,
+      "footprint_radius_m": 22,
+      "max_height_m": 6.5,
+      "max_stories": 1,
+      "adjacent_no_repeat": true,
+      "terrain_slope_limits": {
+        "min_deg": 0,
+        "max_deg": 10,
+        "max_cliff_step_m": 1.2,
+        "water_clearance_m": 0.5
+      },
+      "zones": {
+        "central_den": {
+          "center_local_xz": [
+            0,
+            0
+          ],
+          "radius_m": 7,
+          "focal_kind": "tidal_egg_altar_shoal"
+        },
+        "perimeter_arcs": [
+          {
+            "arc_id": "reed_screen_west",
+            "kind": "marsh_reed_palisade",
+            "start_deg": 205,
+            "end_deg": 320,
+            "radius_m": 16,
+            "segment_count": 4
+          },
+          {
+            "arc_id": "bonespike_east",
+            "kind": "bonespike_corral",
+            "start_deg": 40,
+            "end_deg": 145,
+            "radius_m": 15,
+            "segment_count": 4
+          }
+        ]
+      },
+      "patrol_anchors": [
+        {
+          "anchor_id": "shoal_sentinel_s",
+          "role": "sentry",
+          "local_pos_xz": [
+            0,
+            12.2
+          ],
+          "look_yaw_deg": 0,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "ferry_skirmisher_e",
+          "role": "ambusher",
+          "local_pos_xz": [
+            9.5,
+            2
+          ],
+          "look_yaw_deg": -85,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "egg_warden_c",
+          "role": "captain",
+          "local_pos_xz": [
+            -1.5,
+            -6.5
+          ],
+          "look_yaw_deg": 180,
+          "patrol_radius_m": 3.5
+        },
+        {
+          "anchor_id": "reed_ambusher_w",
+          "role": "ambusher",
+          "local_pos_xz": [
+            -9.8,
+            -2.5
+          ],
+          "look_yaw_deg": 110,
+          "patrol_radius_m": 5
+        }
+      ],
+      "loot_and_clue_sockets": [
+        {
+          "socket_id": "loot_reliquary",
+          "kind": "loot_chest",
+          "local_pos_xz": [
+            4.8,
+            -6.8
+          ],
+          "asset_id": "c9_clu_triple_locked_iron_chest"
+        },
+        {
+          "socket_id": "clue_serpent_slough",
+          "kind": "clue",
+          "local_pos_xz": [
+            -7.5,
+            8.2
+          ],
+          "asset_id": "c9_clu_translucent_serpent_slough"
+        },
+        {
+          "socket_id": "clue_bronze_sluice",
+          "kind": "clue",
+          "local_pos_xz": [
+            8.8,
+            -8.5
+          ],
+          "asset_id": "c9_clu_submerged_bronze_sluice"
+        }
+      ],
+      "slots": [
+        {
+          "slot_id": "shoal_island_c",
+          "slot_role": "central_den",
+          "asset_id": "c8_lnd_reed_stranded_shoal",
+          "fallback_asset_ids": [
+            "c8_lnd_vine_hermit_grotto"
+          ],
+          "local_pos_xz": [
+            0,
+            0
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 15,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.25,
+            5.25
+          ],
+          "height_m": 2.6,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ferry_steps_s",
+          "slot_role": "central_den",
+          "asset_id": "c10_udk_ruin_bluestone_ferry_steps",
+          "fallback_asset_ids": [
+            "c8_lnd_reed_stranded_shoal"
+          ],
+          "local_pos_xz": [
+            0,
+            8.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.15,
+            5.2
+          ],
+          "height_m": 2.35,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "mirror_pool_nw",
+          "slot_role": "central_den",
+          "asset_id": "c10_udk_ruin_mirror_still_pool",
+          "fallback_asset_ids": [
+            "c10_run_spring_bamboo_water_basin"
+          ],
+          "local_pos_xz": [
+            -7.2,
+            -4.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 30,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.95,
+            2.9
+          ],
+          "height_m": 1.85,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "shell_midden_ne",
+          "slot_role": "patrol_post",
+          "asset_id": "c11_mhb_trk_reef_crab_shellmiddens",
+          "fallback_asset_ids": [
+            "c10_dsv_bleached_bone_sand_mound"
+          ],
+          "local_pos_xz": [
+            7.4,
+            1.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 260,
+          "scale": 1,
+          "footprint_xz_m": [
+            3,
+            2.8
+          ],
+          "height_m": 1.1,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "hermit_grotto_n",
+          "slot_role": "central_den",
+          "asset_id": "c8_lnd_vine_hermit_grotto",
+          "fallback_asset_ids": [
+            "c8_lnd_woodland_hunter_lean_to"
+          ],
+          "local_pos_xz": [
+            0.2,
+            -9.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 180,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.15,
+            5.2
+          ],
+          "height_m": 3.65,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "egg_altar_w",
+          "slot_role": "totem_marker",
+          "asset_id": "c9_clu_steaming_unhatched_egg",
+          "fallback_asset_ids": [
+            "c9_clu_salt_crusted_totem_pile"
+          ],
+          "local_pos_xz": [
+            -4.5,
+            2.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 60,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.4688,
+            1.4688
+          ],
+          "height_m": 1.5313,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "fish_rack_e",
+          "slot_role": "patrol_post",
+          "asset_id": "mc_hrb_hanging_fish_drying_rack",
+          "fallback_asset_ids": [
+            "c10_frm_split_firewood_stack"
+          ],
+          "local_pos_xz": [
+            5.5,
+            6.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 315,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.36,
+            0.94
+          ],
+          "height_m": 1.98,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "hearth_pot_e",
+          "slot_role": "central_den",
+          "asset_id": "c11_trp_campfire_trivet_march_pot",
+          "fallback_asset_ids": [
+            "c9_clu_warm_unattended_hearth"
+          ],
+          "local_pos_xz": [
+            5.2,
+            -2.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 240,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.4376,
+            1.3126
+          ],
+          "height_m": 1.9375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "salt_totem_ne",
+          "slot_role": "totem_marker",
+          "asset_id": "c9_clu_salt_crusted_totem_pile",
+          "fallback_asset_ids": [
+            "c9_exh_behemoth_skull_plinth"
+          ],
+          "local_pos_xz": [
+            9.2,
+            -3.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 270,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.25,
+            1.0312
+          ],
+          "height_m": 2.2188,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "fog_lantern_sw",
+          "slot_role": "totem_marker",
+          "asset_id": "c6_enc_fog_guide_lantern",
+          "fallback_asset_ids": [
+            "mc_lit_camp_stake_oil_lantern"
+          ],
+          "local_pos_xz": [
+            -4.5,
+            6.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 25,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.72,
+            0.58
+          ],
+          "height_m": 2.1,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "fog_lantern_se",
+          "slot_role": "totem_marker",
+          "asset_id": "c6_enc_fog_guide_lantern",
+          "fallback_asset_ids": [
+            "mc_lit_camp_stake_oil_lantern"
+          ],
+          "local_pos_xz": [
+            4.5,
+            10.6
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 340,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.72,
+            0.58
+          ],
+          "height_m": 2.1,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bamboo_basin_w",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_run_spring_bamboo_water_basin",
+          "fallback_asset_ids": [
+            "c9_clu_salt_crusted_totem_pile"
+          ],
+          "local_pos_xz": [
+            -4.8,
+            -8.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 140,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.88,
+            0.864
+          ],
+          "height_m": 1.008,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "loot_iron_chest",
+          "slot_role": "loot_chest",
+          "asset_id": "c9_clu_triple_locked_iron_chest",
+          "fallback_asset_ids": [
+            "mc_loot_supply_barrel_stash"
+          ],
+          "local_pos_xz": [
+            4.8,
+            -6.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 225,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.756,
+            0.48
+          ],
+          "height_m": 0.528,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_slough_sw",
+          "slot_role": "clue_socket",
+          "asset_id": "c9_clu_translucent_serpent_slough",
+          "fallback_asset_ids": [
+            "c10_dsv_bleached_bone_sand_mound"
+          ],
+          "local_pos_xz": [
+            -7.5,
+            8.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 40,
+          "scale": 1,
+          "footprint_xz_m": [
+            4.25,
+            3.25
+          ],
+          "height_m": 1.9,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_sluice_ne",
+          "slot_role": "clue_socket",
+          "asset_id": "c9_clu_submerged_bronze_sluice",
+          "fallback_asset_ids": [
+            "c10_udk_ruin_dugout_mooring_post"
+          ],
+          "local_pos_xz": [
+            8.8,
+            -8.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 220,
+          "scale": 1,
+          "footprint_xz_m": [
+            4.48,
+            3.92
+          ],
+          "height_m": 2.73,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "cattail_clump_nw",
+          "slot_role": "patrol_post",
+          "asset_id": "eco_can_cattail_sedge_reed_clump",
+          "fallback_asset_ids": [
+            "c5_flr_streamside_cattail_reed_bed"
+          ],
+          "local_pos_xz": [
+            -10.8,
+            2.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 85,
+          "scale": 1,
+          "footprint_xz_m": [
+            2,
+            2.125
+          ],
+          "height_m": 2.9375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "skull_plinth_n",
+          "slot_role": "totem_marker",
+          "asset_id": "c9_exh_behemoth_skull_plinth",
+          "fallback_asset_ids": [
+            "c10_dsv_bleached_bone_sand_mound"
+          ],
+          "local_pos_xz": [
+            -5.2,
+            -11.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 160,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.9,
+            1.8
+          ],
+          "height_m": 0.9,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "reed_w_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "eco_can_cattail_sedge_reed_clump",
+          "fallback_asset_ids": [
+            "c5_flr_streamside_cattail_reed_bed"
+          ],
+          "local_pos_xz": [
+            -8,
+            -13.86
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 210,
+          "scale": 1,
+          "footprint_xz_m": [
+            2,
+            2.125
+          ],
+          "height_m": 2.9375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "reed_w_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "eco_can_cattail_sedge_reed_clump",
+          "fallback_asset_ids": [
+            "c5_flr_streamside_cattail_reed_bed"
+          ],
+          "local_pos_xz": [
+            -14.69,
+            -6.34
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 246.67,
+          "scale": 1,
+          "footprint_xz_m": [
+            2,
+            2.125
+          ],
+          "height_m": 2.9375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "reed_w_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "eco_can_cattail_sedge_reed_clump",
+          "fallback_asset_ids": [
+            "c5_flr_streamside_cattail_reed_bed"
+          ],
+          "local_pos_xz": [
+            -15.57,
+            3.69
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 283.33,
+          "scale": 1,
+          "footprint_xz_m": [
+            2,
+            2.125
+          ],
+          "height_m": 2.9375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "reed_w_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "eco_can_cattail_sedge_reed_clump",
+          "fallback_asset_ids": [
+            "c5_flr_streamside_cattail_reed_bed"
+          ],
+          "local_pos_xz": [
+            -10.28,
+            12.26
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 320,
+          "scale": 1,
+          "footprint_xz_m": [
+            2,
+            2.125
+          ],
+          "height_m": 2.9375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bonespike_e_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_dwb_mech_bonespike_corral_palisade",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            9.64,
+            11.49
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 40,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.36,
+            1.02
+          ],
+          "height_m": 1.38,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bonespike_e_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_dwb_mech_bonespike_corral_palisade",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            14.37,
+            4.3
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 73.33,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.36,
+            1.02
+          ],
+          "height_m": 1.38,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bonespike_e_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_dwb_mech_bonespike_corral_palisade",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            14.37,
+            -4.3
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 106.67,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.36,
+            1.02
+          ],
+          "height_m": 1.38,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bonespike_e_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_dwb_mech_bonespike_corral_palisade",
+          "fallback_asset_ids": [
+            "c10_frm_sharpened_stake_palisade"
+          ],
+          "local_pos_xz": [
+            7.94,
+            -12.72
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 140,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.36,
+            1.02
+          ],
+          "height_m": 1.38,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        }
+      ]
+    },
+    {
+      "template_id": "spider_webbed_fissure_vent_brood",
+      "faction_id": "spider_webbed_hollow",
+      "variant_archetype": "fissure_vent_brood",
+      "lair_tier": "T2_camp",
+      "region_biomes": [
+        "subterranean_delve",
+        "volcanic_forge",
+        "mistfen_marsh"
+      ],
+      "danger_rating": 3,
+      "footprint_radius_m": 21,
+      "max_height_m": 6.5,
+      "max_stories": 1,
+      "adjacent_no_repeat": true,
+      "terrain_slope_limits": {
+        "min_deg": 1,
+        "max_deg": 20,
+        "max_cliff_step_m": 2.2,
+        "water_clearance_m": 1.5
+      },
+      "zones": {
+        "central_den": {
+          "center_local_xz": [
+            0,
+            0
+          ],
+          "radius_m": 6.5,
+          "focal_kind": "fissure_vent_brood_nest"
+        },
+        "perimeter_arcs": [
+          {
+            "arc_id": "spore_snare_north",
+            "kind": "spore_canopy_snare",
+            "start_deg": 145,
+            "end_deg": 225,
+            "radius_m": 15.5,
+            "segment_count": 3
+          },
+          {
+            "arc_id": "ivy_deadfall_south",
+            "kind": "webbed_deadfall_snare",
+            "start_deg": 30,
+            "end_deg": 130,
+            "radius_m": 14.5,
+            "segment_count": 4
+          }
+        ]
+      },
+      "patrol_anchors": [
+        {
+          "anchor_id": "vent_lurker_c",
+          "role": "ambusher",
+          "local_pos_xz": [
+            0.5,
+            5.2
+          ],
+          "look_yaw_deg": 0,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "cocoon_weaver_n",
+          "role": "captain",
+          "local_pos_xz": [
+            -1.5,
+            -7.8
+          ],
+          "look_yaw_deg": 180,
+          "patrol_radius_m": 4
+        },
+        {
+          "anchor_id": "spore_ambusher_w",
+          "role": "ambusher",
+          "local_pos_xz": [
+            -9.8,
+            0.5
+          ],
+          "look_yaw_deg": 90,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "brood_sentry_e",
+          "role": "sentry",
+          "local_pos_xz": [
+            9.5,
+            1.5
+          ],
+          "look_yaw_deg": -90,
+          "patrol_radius_m": 4.5
+        }
+      ],
+      "loot_and_clue_sockets": [
+        {
+          "socket_id": "loot_wayfarer_chest",
+          "kind": "loot_chest",
+          "local_pos_xz": [
+            4.17,
+            4.83
+          ],
+          "asset_id": "mc_loot_wooden_wayfarer_chest"
+        },
+        {
+          "socket_id": "clue_spider_track",
+          "kind": "clue",
+          "local_pos_xz": [
+            -5.5,
+            8.8
+          ],
+          "asset_id": "c6_mhe_track_silversilk_spider"
+        },
+        {
+          "socket_id": "clue_fungus_bones",
+          "kind": "clue",
+          "local_pos_xz": [
+            8.8,
+            -6.5
+          ],
+          "asset_id": "c9_clu_blue_fungus_bone_mound"
+        }
+      ],
+      "slots": [
+        {
+          "slot_id": "cold_vent_fount_c",
+          "slot_role": "central_den",
+          "asset_id": "c10_udk_ruin_vent_cold_fount",
+          "fallback_asset_ids": [
+            "c9_clu_warm_unattended_hearth"
+          ],
+          "local_pos_xz": [
+            0,
+            0
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.7,
+            2.7
+          ],
+          "height_m": 1.75,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "cocoon_hollow_n",
+          "slot_role": "central_den",
+          "asset_id": "c11_mhb_trk_venomsilk_cocoon_hollow",
+          "fallback_asset_ids": [
+            "c8_lnd_vine_hermit_grotto"
+          ],
+          "local_pos_xz": [
+            0,
+            -7.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 180,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.2,
+            5.1
+          ],
+          "height_m": 4.25,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "hollow_log_w",
+          "slot_role": "central_den",
+          "asset_id": "c5_flr_hollow_fallen_log_bracket_fungi",
+          "fallback_asset_ids": [
+            "c10_bir_ivy_wrapped_tree_stump"
+          ],
+          "local_pos_xz": [
+            -8.2,
+            -1
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 78,
+          "scale": 1,
+          "footprint_xz_m": [
+            6.16,
+            3.48
+          ],
+          "height_m": 2.6,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "glowstone_stele_e",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_udk_ruin_glowstone_waystele",
+          "fallback_asset_ids": [
+            "c9_clu_claw_charred_great_trunk"
+          ],
+          "local_pos_xz": [
+            8.6,
+            2.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 260,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.5,
+            5.45
+          ],
+          "height_m": 6.45,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "egg_sac_sw",
+          "slot_role": "totem_marker",
+          "asset_id": "c9_clu_steaming_unhatched_egg",
+          "fallback_asset_ids": [
+            "drop_silk_spool_cocoon"
+          ],
+          "local_pos_xz": [
+            -4.2,
+            3.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 40,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.4688,
+            1.4688
+          ],
+          "height_m": 1.5313,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "egg_sac_se",
+          "slot_role": "totem_marker",
+          "asset_id": "c9_clu_steaming_unhatched_egg",
+          "fallback_asset_ids": [
+            "drop_silk_spool_cocoon"
+          ],
+          "local_pos_xz": [
+            3.8,
+            -3.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 215,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.4688,
+            1.4688
+          ],
+          "height_m": 1.5313,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "silk_spool_s",
+          "slot_role": "totem_marker",
+          "asset_id": "drop_silk_spool_cocoon",
+          "fallback_asset_ids": [
+            "c6_mhe_track_silversilk_spider"
+          ],
+          "local_pos_xz": [
+            -1.5,
+            4.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.232,
+            0.208
+          ],
+          "height_m": 0.216,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bone_mound_sw",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_dsv_bleached_bone_sand_mound",
+          "fallback_asset_ids": [
+            "c9_exh_behemoth_skull_plinth"
+          ],
+          "local_pos_xz": [
+            -4.2,
+            -3.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 130,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.632,
+            1.248
+          ],
+          "height_m": 1.392,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "crow_deadtree_nw",
+          "slot_role": "totem_marker",
+          "asset_id": "c8_lnd_deadtree_crow_roost",
+          "fallback_asset_ids": [
+            "c10_bir_ivy_wrapped_tree_stump"
+          ],
+          "local_pos_xz": [
+            -7.6,
+            -9.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 145,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.24,
+            0.9
+          ],
+          "height_m": 2.06,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "sprout_stump_s",
+          "slot_role": "patrol_post",
+          "asset_id": "eco_can_hollow_stump_sprout_cluster",
+          "fallback_asset_ids": [
+            "c10_bir_ivy_wrapped_tree_stump"
+          ],
+          "local_pos_xz": [
+            1.5,
+            8.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 15,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.9376,
+            3.0626
+          ],
+          "height_m": 3,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "crate_victim_w",
+          "slot_role": "patrol_post",
+          "asset_id": "c10_urb_roped_cargo_crate_pile",
+          "fallback_asset_ids": [
+            "mc_loot_supply_barrel_stash"
+          ],
+          "local_pos_xz": [
+            -8.5,
+            5.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 110,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.472,
+            1.104
+          ],
+          "height_m": 1.168,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "loot_wayfarer_chest",
+          "slot_role": "loot_chest",
+          "asset_id": "mc_loot_wooden_wayfarer_chest",
+          "fallback_asset_ids": [
+            "c6_enc_stolen_tax_chest"
+          ],
+          "local_pos_xz": [
+            4.17,
+            4.83
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 315,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.9,
+            0.528
+          ],
+          "height_m": 0.696,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_spider_track",
+          "slot_role": "clue_socket",
+          "asset_id": "c6_mhe_track_silversilk_spider",
+          "fallback_asset_ids": [
+            "drop_silk_spool_cocoon"
+          ],
+          "local_pos_xz": [
+            -5.5,
+            8.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 30,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.38,
+            1.34
+          ],
+          "height_m": 0.94,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_fungus_bones",
+          "slot_role": "clue_socket",
+          "asset_id": "c9_clu_blue_fungus_bone_mound",
+          "fallback_asset_ids": [
+            "c10_dsv_bleached_bone_sand_mound"
+          ],
+          "local_pos_xz": [
+            8.8,
+            -6.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 240,
+          "scale": 1,
+          "footprint_xz_m": [
+            6.65,
+            6.05
+          ],
+          "height_m": 3.8,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "skull_plinth_se",
+          "slot_role": "totem_marker",
+          "asset_id": "c9_exh_behemoth_skull_plinth",
+          "fallback_asset_ids": [
+            "c10_dsv_bleached_bone_sand_mound"
+          ],
+          "local_pos_xz": [
+            5.2,
+            8.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 330,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.9,
+            1.8
+          ],
+          "height_m": 0.9,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "spore_n_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_udk_fungi_hanging_spore_vine",
+          "fallback_asset_ids": [
+            "c10_bir_ivy_wrapped_tree_stump"
+          ],
+          "local_pos_xz": [
+            5.03,
+            -14.66
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 145,
+          "scale": 1,
+          "footprint_xz_m": [
+            6.85,
+            5.45
+          ],
+          "height_m": 6.45,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "spore_n_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_udk_fungi_hanging_spore_vine",
+          "fallback_asset_ids": [
+            "c10_bir_ivy_wrapped_tree_stump"
+          ],
+          "local_pos_xz": [
+            -3.49,
+            -15.1
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 185,
+          "scale": 1,
+          "footprint_xz_m": [
+            6.85,
+            5.45
+          ],
+          "height_m": 6.45,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "spore_n_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_udk_fungi_hanging_spore_vine",
+          "fallback_asset_ids": [
+            "c10_bir_ivy_wrapped_tree_stump"
+          ],
+          "local_pos_xz": [
+            -13.56,
+            -7.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 225,
+          "scale": 1,
+          "footprint_xz_m": [
+            6.85,
+            5.45
+          ],
+          "height_m": 6.45,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ivy_s_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_bir_ivy_wrapped_tree_stump",
+          "fallback_asset_ids": [
+            "eco_can_hollow_stump_sprout_cluster"
+          ],
+          "local_pos_xz": [
+            8.32,
+            11.88
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 35,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.205,
+            2.205
+          ],
+          "height_m": 2.07,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ivy_s_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_bir_ivy_wrapped_tree_stump",
+          "fallback_asset_ids": [
+            "eco_can_hollow_stump_sprout_cluster"
+          ],
+          "local_pos_xz": [
+            13.14,
+            6.13
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 65,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.205,
+            2.205
+          ],
+          "height_m": 2.07,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ivy_s_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_bir_ivy_wrapped_tree_stump",
+          "fallback_asset_ids": [
+            "eco_can_hollow_stump_sprout_cluster"
+          ],
+          "local_pos_xz": [
+            14.44,
+            -1.26
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 95,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.205,
+            2.205
+          ],
+          "height_m": 2.07,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ivy_s_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_bir_ivy_wrapped_tree_stump",
+          "fallback_asset_ids": [
+            "eco_can_hollow_stump_sprout_cluster"
+          ],
+          "local_pos_xz": [
+            13.72,
+            -4.71
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 125,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.205,
+            2.205
+          ],
+          "height_m": 2.07,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        }
+      ]
+    },
+    {
+      "template_id": "undead_crypt_rift_ossuary_court",
+      "faction_id": "undead_crypt_barrow",
+      "variant_archetype": "rift_ossuary_court",
+      "lair_tier": "T3_stronghold",
+      "region_biomes": [
+        "subterranean_delve",
+        "alpine_highland",
+        "volcanic_forge"
+      ],
+      "danger_rating": 4,
+      "footprint_radius_m": 24,
+      "max_height_m": 6.5,
+      "max_stories": 1,
+      "adjacent_no_repeat": true,
+      "terrain_slope_limits": {
+        "min_deg": 0,
+        "max_deg": 14,
+        "max_cliff_step_m": 1.8,
+        "water_clearance_m": 2
+      },
+      "zones": {
+        "central_den": {
+          "center_local_xz": [
+            0,
+            0
+          ],
+          "radius_m": 7.5,
+          "focal_kind": "calamity_rift_ossuary"
+        },
+        "perimeter_arcs": [
+          {
+            "arc_id": "megalith_ring_north",
+            "kind": "granite_megalith_circle",
+            "start_deg": 145,
+            "end_deg": 235,
+            "radius_m": 17.5,
+            "segment_count": 5
+          },
+          {
+            "arc_id": "broken_parapet_sides",
+            "kind": "broken_parapet_enclosure",
+            "start_deg": 35,
+            "end_deg": 135,
+            "radius_m": 16.5,
+            "segment_count": 4
+          }
+        ]
+      },
+      "patrol_anchors": [
+        {
+          "anchor_id": "gate_revenant_s",
+          "role": "gate_guard",
+          "local_pos_xz": [
+            0,
+            14.5
+          ],
+          "look_yaw_deg": 0,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "rift_acolyte_c",
+          "role": "captain",
+          "local_pos_xz": [
+            0,
+            -7.2
+          ],
+          "look_yaw_deg": 180,
+          "patrol_radius_m": 4
+        },
+        {
+          "anchor_id": "parapet_archer_w",
+          "role": "sentry",
+          "local_pos_xz": [
+            -10.5,
+            2.5
+          ],
+          "look_yaw_deg": 95,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "altar_champion_e",
+          "role": "patrol",
+          "local_pos_xz": [
+            10.5,
+            -2.5
+          ],
+          "look_yaw_deg": -85,
+          "patrol_radius_m": 4.5
+        }
+      ],
+      "loot_and_clue_sockets": [
+        {
+          "socket_id": "loot_deepwell_reliquary",
+          "kind": "loot_chest",
+          "local_pos_xz": [
+            4.5,
+            -6.5
+          ],
+          "asset_id": "mc_loot_runic_deepwell_reliquary"
+        },
+        {
+          "socket_id": "clue_battlefield_stele",
+          "kind": "clue",
+          "local_pos_xz": [
+            -8.5,
+            8.2
+          ],
+          "asset_id": "c8_lnd_battlefield_stele_grove"
+        },
+        {
+          "socket_id": "clue_vault_door",
+          "kind": "clue",
+          "local_pos_xz": [
+            -9.2,
+            -8.5
+          ],
+          "asset_id": "c9_clu_chained_vine_vault_door"
+        }
+      ],
+      "slots": [
+        {
+          "slot_id": "altar_knoll_c",
+          "slot_role": "central_den",
+          "asset_id": "c8_lnd_broken_pillar_altar_knoll",
+          "fallback_asset_ids": [
+            "mc_wild_ruined_archway_frame"
+          ],
+          "local_pos_xz": [
+            0,
+            0
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.15,
+            5.15
+          ],
+          "height_m": 2.75,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "sunken_gate_s",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_run_half_sunken_stone_gate",
+          "fallback_asset_ids": [
+            "mc_wild_ruined_archway_frame"
+          ],
+          "local_pos_xz": [
+            0,
+            12.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.25,
+            5.2
+          ],
+          "height_m": 3.4,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "blade_altar_n",
+          "slot_role": "central_den",
+          "asset_id": "c11_trp_astral_alignment_blade_altar",
+          "fallback_asset_ids": [
+            "c9_exh_behemoth_skull_plinth"
+          ],
+          "local_pos_xz": [
+            0,
+            -6.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 180,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.375,
+            0.825
+          ],
+          "height_m": 1.25,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "rift_stele_nw",
+          "slot_role": "totem_marker",
+          "asset_id": "c8_war_calamity_rift_stele",
+          "fallback_asset_ids": [
+            "c10_run_stone_hand_brazier"
+          ],
+          "local_pos_xz": [
+            -5.8,
+            -4.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 130,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.425,
+            1.225
+          ],
+          "height_m": 2.475,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "shadow_sundial_ne",
+          "slot_role": "patrol_post",
+          "asset_id": "c11_trp_shadow_cast_sundial_slab",
+          "fallback_asset_ids": [
+            "c9_exh_behemoth_skull_plinth"
+          ],
+          "local_pos_xz": [
+            5.8,
+            -3.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 230,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.26,
+            1.02
+          ],
+          "height_m": 1.3,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "brazier_array_e",
+          "slot_role": "central_den",
+          "asset_id": "c8_war_purifying_brazier_array",
+          "fallback_asset_ids": [
+            "mc_lit_plaza_tripod_iron_brazier"
+          ],
+          "local_pos_xz": [
+            8.2,
+            2.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 270,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.31,
+            2.31
+          ],
+          "height_m": 1.848,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bone_mound_sw",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_dsv_bleached_bone_sand_mound",
+          "fallback_asset_ids": [
+            "c9_exh_behemoth_skull_plinth"
+          ],
+          "local_pos_xz": [
+            -5.2,
+            4.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 40,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.632,
+            1.248
+          ],
+          "height_m": 1.392,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bone_mound_se",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_dsv_bleached_bone_sand_mound",
+          "fallback_asset_ids": [
+            "c9_exh_behemoth_skull_plinth"
+          ],
+          "local_pos_xz": [
+            5.5,
+            5.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 320,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.632,
+            1.248
+          ],
+          "height_m": 1.392,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "hand_brazier_sw",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_run_stone_hand_brazier",
+          "fallback_asset_ids": [
+            "mc_lit_plaza_tripod_iron_brazier"
+          ],
+          "local_pos_xz": [
+            -4.2,
+            9.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 15,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.06,
+            1.06
+          ],
+          "height_m": 1.56,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "hand_brazier_se",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_run_stone_hand_brazier",
+          "fallback_asset_ids": [
+            "mc_lit_plaza_tripod_iron_brazier"
+          ],
+          "local_pos_xz": [
+            4.2,
+            9.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 345,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.06,
+            1.06
+          ],
+          "height_m": 1.56,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "snuffed_lanterns_e",
+          "slot_role": "patrol_post",
+          "asset_id": "c9_clu_snuffed_stone_lanterns",
+          "fallback_asset_ids": [
+            "c10_run_stone_hand_brazier"
+          ],
+          "local_pos_xz": [
+            10.5,
+            -8.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 225,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.25,
+            5.25
+          ],
+          "height_m": 4.35,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "skull_plinth_w",
+          "slot_role": "totem_marker",
+          "asset_id": "c9_exh_behemoth_skull_plinth",
+          "fallback_asset_ids": [
+            "c10_dsv_bleached_bone_sand_mound"
+          ],
+          "local_pos_xz": [
+            -9.5,
+            -1.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 90,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.9,
+            1.8
+          ],
+          "height_m": 0.9,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "armory_stand_w",
+          "slot_role": "patrol_post",
+          "asset_id": "c4_it_furn_halberd_shield_armory_stand",
+          "fallback_asset_ids": [
+            "c5_furn_heraldic_tapestry_polearm_rack"
+          ],
+          "local_pos_xz": [
+            -6.8,
+            1.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 85,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.296,
+            0.528
+          ],
+          "height_m": 1.712,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "loot_reliquary",
+          "slot_role": "loot_chest",
+          "asset_id": "mc_loot_runic_deepwell_reliquary",
+          "fallback_asset_ids": [
+            "c9_clu_triple_locked_iron_chest"
+          ],
+          "local_pos_xz": [
+            4.5,
+            -6.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 215,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.948,
+            0.66
+          ],
+          "height_m": 0.924,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_stele_grove",
+          "slot_role": "clue_socket",
+          "asset_id": "c8_lnd_battlefield_stele_grove",
+          "fallback_asset_ids": [
+            "c10_run_weathered_saint_statue"
+          ],
+          "local_pos_xz": [
+            -8.5,
+            8.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 35,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.38,
+            2.38
+          ],
+          "height_m": 2.1,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_vault_door",
+          "slot_role": "clue_socket",
+          "asset_id": "c9_clu_chained_vine_vault_door",
+          "fallback_asset_ids": [
+            "mc_wild_ruined_archway_frame"
+          ],
+          "local_pos_xz": [
+            -9.2,
+            -8.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 140,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.8,
+            2.75
+          ],
+          "height_m": 3.75,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "saint_statue_ne",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_run_weathered_saint_statue",
+          "fallback_asset_ids": [
+            "c8_war_calamity_rift_stele"
+          ],
+          "local_pos_xz": [
+            3.5,
+            -11
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 195,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.05,
+            1.11
+          ],
+          "height_m": 2.01,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "megalith_n_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_alp_snowclad_granite_megalith",
+          "fallback_asset_ids": [
+            "c10_rdw_broken_ancient_parapet"
+          ],
+          "local_pos_xz": [
+            10.04,
+            -14.34
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 145,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.18,
+            1.02
+          ],
+          "height_m": 2.68,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "megalith_n_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_alp_snowclad_granite_megalith",
+          "fallback_asset_ids": [
+            "c10_rdw_broken_ancient_parapet"
+          ],
+          "local_pos_xz": [
+            3.79,
+            -17.09
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 167.5,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.18,
+            1.02
+          ],
+          "height_m": 2.68,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "megalith_n_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_alp_snowclad_granite_megalith",
+          "fallback_asset_ids": [
+            "c10_rdw_broken_ancient_parapet"
+          ],
+          "local_pos_xz": [
+            -3.04,
+            -17.23
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 190,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.18,
+            1.02
+          ],
+          "height_m": 2.68,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "megalith_n_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_alp_snowclad_granite_megalith",
+          "fallback_asset_ids": [
+            "c10_rdw_broken_ancient_parapet"
+          ],
+          "local_pos_xz": [
+            -9.4,
+            -14.76
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 212.5,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.18,
+            1.02
+          ],
+          "height_m": 2.68,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "megalith_n_5",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_alp_snowclad_granite_megalith",
+          "fallback_asset_ids": [
+            "c10_rdw_broken_ancient_parapet"
+          ],
+          "local_pos_xz": [
+            -14.34,
+            -10.04
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 235,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.18,
+            1.02
+          ],
+          "height_m": 2.68,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "parapet_s_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_rdw_broken_ancient_parapet",
+          "fallback_asset_ids": [
+            "c10_alp_snowclad_granite_megalith"
+          ],
+          "local_pos_xz": [
+            9.46,
+            13.52
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 35,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.5,
+            0.9688
+          ],
+          "height_m": 1.375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "parapet_s_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_rdw_broken_ancient_parapet",
+          "fallback_asset_ids": [
+            "c10_alp_snowclad_granite_megalith"
+          ],
+          "local_pos_xz": [
+            15.33,
+            6.09
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 68.33,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.5,
+            0.9688
+          ],
+          "height_m": 1.375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "parapet_s_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_rdw_broken_ancient_parapet",
+          "fallback_asset_ids": [
+            "c10_alp_snowclad_granite_megalith"
+          ],
+          "local_pos_xz": [
+            16.16,
+            -3.34
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 101.67,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.5,
+            0.9688
+          ],
+          "height_m": 1.375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "parapet_s_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_rdw_broken_ancient_parapet",
+          "fallback_asset_ids": [
+            "c10_alp_snowclad_granite_megalith"
+          ],
+          "local_pos_xz": [
+            5.9,
+            -15.41
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 135,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.5,
+            0.9688
+          ],
+          "height_m": 1.375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        }
+      ]
+    },
+    {
+      "template_id": "wild_beast_hot_mud_ridge_den",
+      "faction_id": "wild_beast_den",
+      "variant_archetype": "hot_mud_ridge_den",
+      "lair_tier": "T2_camp",
+      "region_biomes": [
+        "volcanic_forge",
+        "alpine_highland",
+        "temperate_woodland"
+      ],
+      "danger_rating": 3,
+      "footprint_radius_m": 21,
+      "max_height_m": 6.5,
+      "max_stories": 1,
+      "adjacent_no_repeat": true,
+      "terrain_slope_limits": {
+        "min_deg": 1,
+        "max_deg": 20,
+        "max_cliff_step_m": 2,
+        "water_clearance_m": 1.5
+      },
+      "zones": {
+        "central_den": {
+          "center_local_xz": [
+            0,
+            0
+          ],
+          "radius_m": 7,
+          "focal_kind": "geothermal_mud_pot_den"
+        },
+        "perimeter_arcs": [
+          {
+            "arc_id": "boulder_windbreak_north",
+            "kind": "granite_boulder_cover",
+            "start_deg": 140,
+            "end_deg": 230,
+            "radius_m": 15.5,
+            "segment_count": 4
+          },
+          {
+            "arc_id": "bramble_ridge_south",
+            "kind": "dense_bramble_hedge",
+            "start_deg": 35,
+            "end_deg": 135,
+            "radius_m": 14.5,
+            "segment_count": 4
+          }
+        ]
+      },
+      "patrol_anchors": [
+        {
+          "anchor_id": "alpha_windbreak_n",
+          "role": "alpha",
+          "local_pos_xz": [
+            -1.5,
+            -7.8
+          ],
+          "look_yaw_deg": 180,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "mud_pot_sentinel_c",
+          "role": "sentry",
+          "local_pos_xz": [
+            5.8,
+            1.5
+          ],
+          "look_yaw_deg": -75,
+          "patrol_radius_m": 4
+        },
+        {
+          "anchor_id": "ridge_prowler_w",
+          "role": "patrol",
+          "local_pos_xz": [
+            -9.2,
+            2.5
+          ],
+          "look_yaw_deg": 95,
+          "patrol_radius_m": 5
+        },
+        {
+          "anchor_id": "approach_stalker_s",
+          "role": "ambusher",
+          "local_pos_xz": [
+            0.5,
+            11.2
+          ],
+          "look_yaw_deg": 0,
+          "patrol_radius_m": 4.5
+        }
+      ],
+      "loot_and_clue_sockets": [
+        {
+          "socket_id": "loot_lost_chest",
+          "kind": "loot_chest",
+          "local_pos_xz": [
+            6.8,
+            -5.2
+          ],
+          "asset_id": "mc_loot_wooden_wayfarer_chest"
+        },
+        {
+          "socket_id": "clue_mudtracks",
+          "kind": "clue",
+          "local_pos_xz": [
+            -4.5,
+            8.2
+          ],
+          "asset_id": "c11_mhb_trk_splitwood_boar_mudtracks"
+        },
+        {
+          "socket_id": "clue_bone_mound",
+          "kind": "clue",
+          "local_pos_xz": [
+            -6.5,
+            -6.2
+          ],
+          "asset_id": "c10_dsv_bleached_bone_sand_mound"
+        }
+      ],
+      "slots": [
+        {
+          "slot_id": "mud_pot_c",
+          "slot_role": "central_den",
+          "asset_id": "c10_dsv_bubbling_ash_mud_pot",
+          "fallback_asset_ids": [
+            "c6_enc_clear_beast_den"
+          ],
+          "local_pos_xz": [
+            0,
+            0
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.8,
+            5.6
+          ],
+          "height_m": 2,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "windbreak_hollow_n",
+          "slot_role": "central_den",
+          "asset_id": "c8_lnd_boulder_windbreak_hollow",
+          "fallback_asset_ids": [
+            "mc_wild_granite_boulder_cluster_mossy"
+          ],
+          "local_pos_xz": [
+            -0.5,
+            -8.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 185,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.15,
+            5.25
+          ],
+          "height_m": 3.05,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "beast_den_bed_w",
+          "slot_role": "central_den",
+          "asset_id": "c6_enc_clear_beast_den",
+          "fallback_asset_ids": [
+            "c10_bir_mossy_fallen_birch_log"
+          ],
+          "local_pos_xz": [
+            -6.8,
+            0.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 85,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.89,
+            1.59
+          ],
+          "height_m": 0.96,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "hollow_log_e",
+          "slot_role": "central_den",
+          "asset_id": "c5_flr_hollow_fallen_log_bracket_fungi",
+          "fallback_asset_ids": [
+            "c10_bir_mossy_fallen_birch_log"
+          ],
+          "local_pos_xz": [
+            7.8,
+            2.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 265,
+          "scale": 1,
+          "footprint_xz_m": [
+            6.16,
+            3.48
+          ],
+          "height_m": 2.6,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clawed_trunk_sw",
+          "slot_role": "totem_marker",
+          "asset_id": "c9_clu_claw_charred_great_trunk",
+          "fallback_asset_ids": [
+            "c5_flr_mossy_buttress_ancient_stump"
+          ],
+          "local_pos_xz": [
+            -5.8,
+            5.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 40,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.45,
+            3.45
+          ],
+          "height_m": 3.4,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "juniper_se",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_alp_creeping_alpine_juniper",
+          "fallback_asset_ids": [
+            "c10_bir_blueberry_fruiting_bush"
+          ],
+          "local_pos_xz": [
+            5.05,
+            8.59
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 315,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.95,
+            3.15
+          ],
+          "height_m": 2.1,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "skull_plinth_nw",
+          "slot_role": "totem_marker",
+          "asset_id": "c9_exh_behemoth_skull_plinth",
+          "fallback_asset_ids": [
+            "c10_dsv_bleached_bone_sand_mound"
+          ],
+          "local_pos_xz": [
+            -4.8,
+            -4.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 135,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.9,
+            1.8
+          ],
+          "height_m": 0.9,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "birch_log_s",
+          "slot_role": "patrol_post",
+          "asset_id": "c10_bir_mossy_fallen_birch_log",
+          "fallback_asset_ids": [
+            "c10_bir_forest_floor_moss_boulder"
+          ],
+          "local_pos_xz": [
+            -0.25,
+            7.54
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 12,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.565,
+            1.665
+          ],
+          "height_m": 1.17,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "fungi_stump_ne",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_bir_fungi_rotting_wood_stump",
+          "fallback_asset_ids": [
+            "c5_flr_mossy_buttress_ancient_stump"
+          ],
+          "local_pos_xz": [
+            4.8,
+            -8.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 205,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.845,
+            1.845
+          ],
+          "height_m": 1.935,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "berry_bush_w",
+          "slot_role": "patrol_post",
+          "asset_id": "c10_bir_blueberry_fruiting_bush",
+          "fallback_asset_ids": [
+            "c10_dsv_cliff_draped_bramble_bush"
+          ],
+          "local_pos_xz": [
+            -9.8,
+            -3.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 105,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.634,
+            1.52
+          ],
+          "height_m": 1.425,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "wayfinder_cairn_s",
+          "slot_role": "patrol_post",
+          "asset_id": "c8_lnd_snowridge_wayfinder_cairn",
+          "fallback_asset_ids": [
+            "c10_alp_snowclad_granite_megalith"
+          ],
+          "local_pos_xz": [
+            2.68,
+            11.08
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 345,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.328,
+            1.28
+          ],
+          "height_m": 1.984,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "broken_wagon_e",
+          "slot_role": "patrol_post",
+          "asset_id": "c6_enc_broken_axle_wagon",
+          "fallback_asset_ids": [
+            "c11_trp_expedition_two_wheel_cart"
+          ],
+          "local_pos_xz": [
+            10.09,
+            -3.64
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 280,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.04,
+            3.39
+          ],
+          "height_m": 1.86,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "loot_wayfarer_chest",
+          "slot_role": "loot_chest",
+          "asset_id": "mc_loot_wooden_wayfarer_chest",
+          "fallback_asset_ids": [
+            "c6_enc_stolen_tax_chest"
+          ],
+          "local_pos_xz": [
+            6.8,
+            -5.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 230,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.9,
+            0.528
+          ],
+          "height_m": 0.696,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_mudtracks_sw",
+          "slot_role": "clue_socket",
+          "asset_id": "c11_mhb_trk_splitwood_boar_mudtracks",
+          "fallback_asset_ids": [
+            "c10_dsv_bleached_bone_sand_mound"
+          ],
+          "local_pos_xz": [
+            -4.5,
+            8.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 20,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.72,
+            0.6
+          ],
+          "height_m": 0.39,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_bones_nw",
+          "slot_role": "clue_socket",
+          "asset_id": "c10_dsv_bleached_bone_sand_mound",
+          "fallback_asset_ids": [
+            "c9_exh_behemoth_skull_plinth"
+          ],
+          "local_pos_xz": [
+            -6.5,
+            -6.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 145,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.632,
+            1.248
+          ],
+          "height_m": 1.392,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "boulder_cluster_sw",
+          "slot_role": "totem_marker",
+          "asset_id": "mc_wild_granite_boulder_cluster_mossy",
+          "fallback_asset_ids": [
+            "c10_bir_forest_floor_moss_boulder"
+          ],
+          "local_pos_xz": [
+            -10.93,
+            3.62
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 55,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.25,
+            2.45
+          ],
+          "height_m": 1.75,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "boulder_n_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_bir_forest_floor_moss_boulder",
+          "fallback_asset_ids": [
+            "c10_alp_snowclad_granite_megalith"
+          ],
+          "local_pos_xz": [
+            9.96,
+            -11.87
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 140,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.205,
+            2.115
+          ],
+          "height_m": 1.125,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "boulder_n_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_bir_forest_floor_moss_boulder",
+          "fallback_asset_ids": [
+            "c10_alp_snowclad_granite_megalith"
+          ],
+          "local_pos_xz": [
+            2.69,
+            -15.26
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 170,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.205,
+            2.115
+          ],
+          "height_m": 1.125,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "boulder_n_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_bir_forest_floor_moss_boulder",
+          "fallback_asset_ids": [
+            "c10_alp_snowclad_granite_megalith"
+          ],
+          "local_pos_xz": [
+            -5.3,
+            -14.57
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 200,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.205,
+            2.115
+          ],
+          "height_m": 1.125,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "boulder_n_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_bir_forest_floor_moss_boulder",
+          "fallback_asset_ids": [
+            "c10_alp_snowclad_granite_megalith"
+          ],
+          "local_pos_xz": [
+            -11.87,
+            -9.96
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 230,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.205,
+            2.115
+          ],
+          "height_m": 1.125,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bramble_s_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_dsv_cliff_draped_bramble_bush",
+          "fallback_asset_ids": [
+            "c10_bir_blueberry_fruiting_bush"
+          ],
+          "local_pos_xz": [
+            8.32,
+            11.88
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 35,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.98,
+            1.665
+          ],
+          "height_m": 1.26,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bramble_s_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_dsv_cliff_draped_bramble_bush",
+          "fallback_asset_ids": [
+            "c10_bir_blueberry_fruiting_bush"
+          ],
+          "local_pos_xz": [
+            13.48,
+            5.35
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 68.33,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.98,
+            1.665
+          ],
+          "height_m": 1.26,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bramble_s_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_dsv_cliff_draped_bramble_bush",
+          "fallback_asset_ids": [
+            "c10_bir_blueberry_fruiting_bush"
+          ],
+          "local_pos_xz": [
+            14.2,
+            -2.93
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 101.67,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.98,
+            1.665
+          ],
+          "height_m": 1.26,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "bramble_s_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_dsv_cliff_draped_bramble_bush",
+          "fallback_asset_ids": [
+            "c10_bir_blueberry_fruiting_bush"
+          ],
+          "local_pos_xz": [
+            11.58,
+            -8.72
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 135,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.98,
+            1.665
+          ],
+          "height_m": 1.26,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        }
+      ]
+    },
+    {
+      "template_id": "ancient_ruin_ferry_sundial_sanctum",
+      "faction_id": "ancient_ruin_outpost",
+      "variant_archetype": "ferry_sundial_sanctum",
+      "lair_tier": "T3_stronghold",
+      "region_biomes": [
+        "maritime_coast",
+        "sunstone_steppe",
+        "subterranean_delve"
+      ],
+      "danger_rating": 4,
+      "footprint_radius_m": 24,
+      "max_height_m": 6.5,
+      "max_stories": 1,
+      "adjacent_no_repeat": true,
+      "terrain_slope_limits": {
+        "min_deg": 0,
+        "max_deg": 15,
+        "max_cliff_step_m": 1.8,
+        "water_clearance_m": 0.8
+      },
+      "zones": {
+        "central_den": {
+          "center_local_xz": [
+            0,
+            0
+          ],
+          "radius_m": 7.5,
+          "focal_kind": "ferry_sundial_sanctum"
+        },
+        "perimeter_arcs": [
+          {
+            "arc_id": "star_ward_north",
+            "kind": "sundial_and_ward_plinth_circle",
+            "start_deg": 145,
+            "end_deg": 225,
+            "radius_m": 17.5,
+            "segment_count": 3
+          },
+          {
+            "arc_id": "broken_parapet_south",
+            "kind": "broken_parapet_enclosure",
+            "start_deg": 35,
+            "end_deg": 135,
+            "radius_m": 16.5,
+            "segment_count": 4
+          }
+        ]
+      },
+      "patrol_anchors": [
+        {
+          "anchor_id": "ferry_construct_s",
+          "role": "gate_guard",
+          "local_pos_xz": [
+            0,
+            14.2
+          ],
+          "look_yaw_deg": 0,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "sundial_watcher_w",
+          "role": "sentry",
+          "local_pos_xz": [
+            -9.8,
+            -1.5
+          ],
+          "look_yaw_deg": 90,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "plinth_sentinel_e",
+          "role": "sentry",
+          "local_pos_xz": [
+            9.8,
+            -1.5
+          ],
+          "look_yaw_deg": -90,
+          "patrol_radius_m": 4.5
+        },
+        {
+          "anchor_id": "sanctum_guardian_n",
+          "role": "captain",
+          "local_pos_xz": [
+            0,
+            -9.8
+          ],
+          "look_yaw_deg": 180,
+          "patrol_radius_m": 4
+        }
+      ],
+      "loot_and_clue_sockets": [
+        {
+          "socket_id": "loot_reliquary_ne",
+          "kind": "loot_chest",
+          "local_pos_xz": [
+            4.8,
+            -5.8
+          ],
+          "asset_id": "mc_loot_runic_deepwell_reliquary"
+        },
+        {
+          "socket_id": "clue_twin_sundial",
+          "kind": "clue",
+          "local_pos_xz": [
+            -5.8,
+            -5.5
+          ],
+          "asset_id": "c9_clu_twin_shadow_sundial"
+        },
+        {
+          "socket_id": "clue_lodestone_array",
+          "kind": "clue",
+          "local_pos_xz": [
+            9.8,
+            6.5
+          ],
+          "asset_id": "c9_clu_lodestone_hover_array"
+        }
+      ],
+      "slots": [
+        {
+          "slot_id": "giant_sundial_c",
+          "slot_role": "central_den",
+          "asset_id": "c10_run_giant_sundial_monolith_arc",
+          "fallback_asset_ids": [
+            "c10_run_mossy_sacred_altar"
+          ],
+          "local_pos_xz": [
+            0,
+            0
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.45,
+            5.45
+          ],
+          "height_m": 4.5,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ferry_steps_s",
+          "slot_role": "central_den",
+          "asset_id": "c10_udk_ruin_bluestone_ferry_steps",
+          "fallback_asset_ids": [
+            "mc_wild_ruined_archway_frame"
+          ],
+          "local_pos_xz": [
+            0,
+            9.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 0,
+          "scale": 1,
+          "footprint_xz_m": [
+            5.15,
+            5.2
+          ],
+          "height_m": 2.35,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "mirror_pool_w",
+          "slot_role": "central_den",
+          "asset_id": "c10_udk_ruin_mirror_still_pool",
+          "fallback_asset_ids": [
+            "c9_clu_star_engraved_stone_dial"
+          ],
+          "local_pos_xz": [
+            -8.2,
+            1.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 90,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.95,
+            2.9
+          ],
+          "height_m": 1.85,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "relief_wall_n",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_run_weathered_relief_wall",
+          "fallback_asset_ids": [
+            "mc_wild_ruined_archway_frame"
+          ],
+          "local_pos_xz": [
+            0,
+            -9.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 180,
+          "scale": 1,
+          "footprint_xz_m": [
+            7.55,
+            3.65
+          ],
+          "height_m": 5.15,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "blade_altar_e",
+          "slot_role": "central_den",
+          "asset_id": "c11_trp_astral_alignment_blade_altar",
+          "fallback_asset_ids": [
+            "c9_clu_star_engraved_stone_dial"
+          ],
+          "local_pos_xz": [
+            6.8,
+            0.2
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 270,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.375,
+            0.825
+          ],
+          "height_m": 1.25,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "fruit_altar_sw",
+          "slot_role": "patrol_post",
+          "asset_id": "c10_run_bluestone_fruit_altar",
+          "fallback_asset_ids": [
+            "c9_clu_star_engraved_stone_dial"
+          ],
+          "local_pos_xz": [
+            -5.2,
+            6.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 35,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.2,
+            0.6
+          ],
+          "height_m": 1,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "windward_stele_se",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_run_crossroad_windward_stele",
+          "fallback_asset_ids": [
+            "c8_lnd_battlefield_stele_grove"
+          ],
+          "local_pos_xz": [
+            5.5,
+            6.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 325,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.06,
+            0.86
+          ],
+          "height_m": 1.96,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "stone_dial_e",
+          "slot_role": "patrol_post",
+          "asset_id": "c9_clu_star_engraved_stone_dial",
+          "fallback_asset_ids": [
+            "c10_run_stone_hand_brazier"
+          ],
+          "local_pos_xz": [
+            8.8,
+            -3.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 250,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.225,
+            1.225
+          ],
+          "height_m": 1.325,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "hand_brazier_sw",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_run_stone_hand_brazier",
+          "fallback_asset_ids": [
+            "mc_lit_plaza_tripod_iron_brazier"
+          ],
+          "local_pos_xz": [
+            -4.2,
+            10.6
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 15,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.06,
+            1.06
+          ],
+          "height_m": 1.56,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "hand_brazier_se",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_run_stone_hand_brazier",
+          "fallback_asset_ids": [
+            "mc_lit_plaza_tripod_iron_brazier"
+          ],
+          "local_pos_xz": [
+            4.2,
+            10.6
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 345,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.06,
+            1.06
+          ],
+          "height_m": 1.56,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "aether_crystal_w",
+          "slot_role": "central_den",
+          "asset_id": "c6_lab_aether_master_crystal",
+          "fallback_asset_ids": [
+            "c10_run_stone_hand_brazier"
+          ],
+          "local_pos_xz": [
+            -7.5,
+            -2.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 110,
+          "scale": 1,
+          "footprint_xz_m": [
+            1.875,
+            1.875
+          ],
+          "height_m": 3.675,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "brazier_array_ne",
+          "slot_role": "totem_marker",
+          "asset_id": "c8_war_purifying_brazier_array",
+          "fallback_asset_ids": [
+            "mc_lit_plaza_tripod_iron_brazier"
+          ],
+          "local_pos_xz": [
+            7.5,
+            -8.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 220,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.31,
+            2.31
+          ],
+          "height_m": 1.848,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "loot_reliquary_ne",
+          "slot_role": "loot_chest",
+          "asset_id": "mc_loot_runic_deepwell_reliquary",
+          "fallback_asset_ids": [
+            "c9_clu_triple_locked_iron_chest"
+          ],
+          "local_pos_xz": [
+            4.8,
+            -5.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 225,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.948,
+            0.66
+          ],
+          "height_m": 0.924,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_twin_sundial",
+          "slot_role": "clue_socket",
+          "asset_id": "c9_clu_twin_shadow_sundial",
+          "fallback_asset_ids": [
+            "c9_clu_star_engraved_stone_dial"
+          ],
+          "local_pos_xz": [
+            -5.8,
+            -5.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 135,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.225,
+            2.225
+          ],
+          "height_m": 2.875,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "clue_lodestone_array",
+          "slot_role": "clue_socket",
+          "asset_id": "c9_clu_lodestone_hover_array",
+          "fallback_asset_ids": [
+            "c8_dwb_mech_star_ward_plinth"
+          ],
+          "local_pos_xz": [
+            9.8,
+            6.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 315,
+          "scale": 1,
+          "footprint_xz_m": [
+            4.05,
+            4.05
+          ],
+          "height_m": 3.35,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "prayer_cairn_nw",
+          "slot_role": "totem_marker",
+          "asset_id": "c10_run_traveler_prayer_cairn",
+          "fallback_asset_ids": [
+            "c10_run_stone_hand_brazier"
+          ],
+          "local_pos_xz": [
+            -9.8,
+            -6.8
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 145,
+          "scale": 1,
+          "footprint_xz_m": [
+            0.88,
+            0.74
+          ],
+          "height_m": 1.42,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ward_n_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_dwb_mech_star_ward_plinth",
+          "fallback_asset_ids": [
+            "c10_run_ancient_aqueduct_pier"
+          ],
+          "local_pos_xz": [
+            10.21,
+            -14.58
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 145,
+          "scale": 1,
+          "footprint_xz_m": [
+            4.45,
+            4.45
+          ],
+          "height_m": 4.8,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ward_n_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_dwb_mech_star_ward_plinth",
+          "fallback_asset_ids": [
+            "c10_run_ancient_aqueduct_pier"
+          ],
+          "local_pos_xz": [
+            -1.55,
+            -17.73
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 185,
+          "scale": 1,
+          "footprint_xz_m": [
+            4.45,
+            4.45
+          ],
+          "height_m": 4.8,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "ward_n_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c8_dwb_mech_star_ward_plinth",
+          "fallback_asset_ids": [
+            "c10_run_ancient_aqueduct_pier"
+          ],
+          "local_pos_xz": [
+            -12.59,
+            -12.59
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 225,
+          "scale": 1,
+          "footprint_xz_m": [
+            4.45,
+            4.45
+          ],
+          "height_m": 4.8,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "parapet_s_1",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_rdw_broken_ancient_parapet",
+          "fallback_asset_ids": [
+            "c10_alp_snowclad_granite_megalith"
+          ],
+          "local_pos_xz": [
+            9.46,
+            13.52
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 35,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.5,
+            0.9688
+          ],
+          "height_m": 1.375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "parapet_s_2",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_rdw_broken_ancient_parapet",
+          "fallback_asset_ids": [
+            "c10_alp_snowclad_granite_megalith"
+          ],
+          "local_pos_xz": [
+            15.33,
+            6.09
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 68.33,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.5,
+            0.9688
+          ],
+          "height_m": 1.375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "parapet_s_3",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_rdw_broken_ancient_parapet",
+          "fallback_asset_ids": [
+            "c10_alp_snowclad_granite_megalith"
+          ],
+          "local_pos_xz": [
+            16.16,
+            -3.34
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 101.67,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.5,
+            0.9688
+          ],
+          "height_m": 1.375,
+          "story_band": "prop_only",
+          "clearance_m": 0.35
+        },
+        {
+          "slot_id": "parapet_s_4",
+          "slot_role": "perimeter_fortification",
+          "asset_id": "c10_rdw_broken_ancient_parapet",
+          "fallback_asset_ids": [
+            "c10_alp_snowclad_granite_megalith"
+          ],
+          "local_pos_xz": [
+            13.18,
+            -9.93
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 135,
+          "scale": 1,
+          "footprint_xz_m": [
+            2.5,
+            0.9688
+          ],
+          "height_m": 1.375,
           "story_band": "prop_only",
           "clearance_m": 0.35
         }

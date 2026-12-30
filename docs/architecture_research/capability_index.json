@@ -3601,7 +3601,7 @@
       "path": "godot/scripts/seed_combat_ecology_loop.gd",
       "domain": "godot_script",
       "symbol": "SeedCombatEcologyLoop",
-      "lines": 6706,
+      "lines": 6744,
       "summary": "V04-COMBAT-ECOLOGY: Live Wilds Combat, Emergent BOTW-Style Creature Ecology, Orthogonal Rank x Role + Commander Squad AI, Elemental Synergies, Loot-to-Workshop",
       "keywords": [
         "action",
@@ -4770,7 +4770,7 @@
       "path": "godot/scripts/seed_layout_template_library.gd",
       "domain": "godot_script",
       "symbol": "SeedLayoutTemplateLibrary",
-      "lines": 1220,
+      "lines": 1222,
       "summary": "Single authoritative multi-dimensional settlement and monster lair layout template library, deterministic anti-clone variant selector, and world-space",
       "keywords": [
         "all",
@@ -5191,7 +5191,7 @@
       "path": "godot/scripts/seed_npc_ecology_runtime.gd",
       "domain": "godot_script",
       "symbol": "SeedNpcEcologyRuntime",
-      "lines": 8788,
+      "lines": 8790,
       "summary": "SeedNpcEcologyRuntime (seed_npc_ecology_runtime.gd)",
       "keywords": [
         "agent",
@@ -15922,7 +15922,7 @@
       "path": "rust/seed_core/src/settlements/catalog.rs",
       "domain": "rust_core",
       "symbol": "DistrictSpec",
-      "lines": 1281,
+      "lines": 1318,
       "summary": "Frozen identities of the 5 capital cities and 9 anchored towns. Coordinates are never duplicated here: every fixed settlement resolves its center,",
       "keywords": [
         "anchored",

@@ -4,6 +4,7 @@ extends Node3D
 signal ecology_vfx_event(event: Dictionary)
 signal spider_web_anchored(web_info: Dictionary)
 signal web_snare_triggered(snare_info: Dictionary)
+signal monster_lair_unbound(lair_id: String, despawn_members: bool)
 
 ## Living Voxel NPC & Option B Creature Ecology Runtime for the True-Scale Capital
 ## and Outer Wilderness.
@@ -3719,6 +3720,7 @@ func unbind_monster_lair(lair_id: String, despawn_members: bool = false) -> bool
 				mnode.set_meta("camp_role", "")
 	_camp_runtime_meta.erase(lid)
 	_spatial_scratch_dirty = true
+	monster_lair_unbound.emit(lid, despawn_members)
 	return true
 
 

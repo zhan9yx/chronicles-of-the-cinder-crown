@@ -1009,9 +1009,11 @@ func attach_to_world(
 		_hud.call("register_world_pack_content", "v04_wilds_combat_loot", typed_recipes, empty_quests)
 
 	_attached = true
-	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_signal("web_snare_triggered"):
-		if not _npc_ecology.is_connected("web_snare_triggered", Callable(self, "_on_ecology_web_snare_triggered")):
+	if _npc_ecology != null and is_instance_valid(_npc_ecology):
+		if _npc_ecology.has_signal("web_snare_triggered") and not _npc_ecology.is_connected("web_snare_triggered", Callable(self, "_on_ecology_web_snare_triggered")):
 			_npc_ecology.connect("web_snare_triggered", Callable(self, "_on_ecology_web_snare_triggered"))
+		if _npc_ecology.has_signal("monster_lair_unbound") and not _npc_ecology.is_connected("monster_lair_unbound", Callable(self, "_on_ecology_monster_lair_unbound")):
+			_npc_ecology.connect("monster_lair_unbound", Callable(self, "_on_ecology_monster_lair_unbound"))
 	sync_from_ecology_runtime()
 	_sync_inventory_to_world_and_hud()
 
@@ -1033,9 +1035,11 @@ func bind_vfx_pool(pool: Node3D) -> void:
 
 
 func detach_and_cleanup() -> void:
-	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_signal("web_snare_triggered"):
-		if _npc_ecology.is_connected("web_snare_triggered", Callable(self, "_on_ecology_web_snare_triggered")):
+	if _npc_ecology != null and is_instance_valid(_npc_ecology):
+		if _npc_ecology.has_signal("web_snare_triggered") and _npc_ecology.is_connected("web_snare_triggered", Callable(self, "_on_ecology_web_snare_triggered")):
 			_npc_ecology.disconnect("web_snare_triggered", Callable(self, "_on_ecology_web_snare_triggered"))
+		if _npc_ecology.has_signal("monster_lair_unbound") and _npc_ecology.is_connected("monster_lair_unbound", Callable(self, "_on_ecology_monster_lair_unbound")):
+			_npc_ecology.disconnect("monster_lair_unbound", Callable(self, "_on_ecology_monster_lair_unbound"))
 	if _hud != null and is_instance_valid(_hud) and _hud.has_method("unregister_world_pack_content"):
 		_hud.call("unregister_world_pack_content", "v04_wilds_combat_loot")
 	_unit_state.clear()
@@ -1103,6 +1107,13 @@ func register_campfire(campfire_id: String, world_pos: Vector3, lit: bool = true
 	}
 
 
+func unregister_campfire(campfire_id: String) -> bool:
+	var cid: String = campfire_id.strip_edges()
+	if cid.is_empty():
+		return false
+	return _campfires.erase(cid)
+
+
 func bind_monster_lair(
 	lair_meta: Dictionary,
 	hydrator: SeedAssetHydrator = null
@@ -1123,6 +1134,27 @@ func bind_monster_lair(
 		sq["faction_id"] = fac
 		_squads[lid] = sq
 	return res
+
+
+func unbind_monster_lair(lair_id: String, despawn_members: bool = false) -> Dictionary:
+	var lid: String = lair_id.strip_edges()
+	if lid.is_empty():
+		return {
+			"ok": false,
+			"lair_id": "",
+			"hearth_removed": false,
+			"ecology_unbound": false,
+		}
+	var hearth_removed: bool = unregister_campfire("lair_hearth_%s" % lid)
+	var ecology_unbound: bool = false
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("unbind_monster_lair"):
+		ecology_unbound = bool(_npc_ecology.call("unbind_monster_lair", lid, despawn_members))
+	return {
+		"ok": hearth_removed or ecology_unbound,
+		"lair_id": lid,
+		"hearth_removed": hearth_removed,
+		"ecology_unbound": ecology_unbound,
+	}
 
 
 func sync_from_ecology_runtime() -> int:
@@ -4734,6 +4766,12 @@ func _on_ecology_web_snare_triggered(snare_info: Dictionary) -> void:
 		var dur_ms: int = int(round(float(snare_info.get("duration_s", 3.0)) * 1000.0))
 		tu["status_timer_ms"] = maxi(int(tu.get("status_timer_ms", 0)), dur_ms)
 		_unit_state[tid] = tu
+
+
+func _on_ecology_monster_lair_unbound(lair_id: String, _despawn_members: bool = false) -> void:
+	var lid: String = lair_id.strip_edges()
+	if not lid.is_empty():
+		unregister_campfire("lair_hearth_%s" % lid)
 
 
 func import_snapshot(data: Dictionary) -> bool:

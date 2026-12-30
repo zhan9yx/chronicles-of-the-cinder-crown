@@ -22,6 +22,13 @@ const FORBIDDEN_OBSERVATORY_IDS: Array[String] = [
 	"c1_civic_astral_orrery_alchemical_spire",
 	"c3_sk_bld_golden_horn_council_pavilion",
 	"mc_cathedral_rotunda_sanctum",
+	"mc17_twin_belfry_observatory_spire",
+	"c9_cap_dc_sundial_obelisk_fountain",
+]
+const SUNSTONE_FORBIDDEN_SPIRES: Array[String] = [
+	"mc17_twin_belfry_observatory_spire",
+	"c1_civic_astral_orrery_alchemical_spire",
+	"c9_cap_dc_sundial_obelisk_fountain",
 ]
 
 var _checks: int = 0
@@ -90,6 +97,7 @@ func _run() -> void:
 	var templates: Array = variants_doc.get("templates", []) as Array
 	var missing_topo_tpls: int = 0
 	var bad_obs_tpls: Array[String] = []
+	var bad_sunstone_spires: Array[String] = []
 	var seen_tpl_topologies: Dictionary = {}
 	for tv: Variant in templates:
 		if not (tv is Dictionary):
@@ -101,17 +109,30 @@ func _run() -> void:
 			missing_topo_tpls += 1
 		else:
 			seen_tpl_topologies[ptopo] = true
-		var bio: String = str(td.get("region_biome", ""))
+		var bio: String = str(td.get("primary_biome", td.get("region_biome", "")))
 		var cul: String = str(td.get("faction_culture", ""))
+		var is_sunstone: bool = LayoutLib.normalize_region_biome(bio) == "sunstone_steppe" or LayoutLib.normalize_faction_culture(cul) == "sunstone_order"
 		for sv: Variant in (td.get("slots", []) as Array):
 			if not (sv is Dictionary):
 				continue
-			var aid: String = str((sv as Dictionary).get("asset_id", ""))
+			var sd: Dictionary = sv as Dictionary
+			var aid: String = str(sd.get("asset_id", ""))
 			if LayoutLib.is_asset_forbidden_for_culture(aid, bio, cul):
 				bad_obs_tpls.append("%s:%s" % [tid, aid])
+			if is_sunstone:
+				var slot_ids: Array[String] = [aid]
+				var fbs_v: Variant = sd.get("fallback_asset_ids", [])
+				if fbs_v is Array:
+					for fb_v: Variant in (fbs_v as Array):
+						slot_ids.append(str(fb_v))
+				for cid: String in slot_ids:
+					var low_id: String = cid.strip_edges().to_lower()
+					if SUNSTONE_FORBIDDEN_SPIRES.has(low_id) or low_id.contains("observatory") or low_id.contains("orrery") or low_id.contains("armillary") or low_id.contains("sundial") or low_id.begins_with("c9_cap_dc_"):
+						bad_sunstone_spires.append("%s:%s" % [tid, cid])
 	_check(missing_topo_tpls == 0, "All layout variant templates declare plaza_topology", "missing=%d" % missing_topo_tpls)
 	_check(seen_tpl_topologies.size() >= 5, "Layout variants span >= 5 distinct plaza topologies", str(seen_tpl_topologies.keys()))
 	_check(bad_obs_tpls.is_empty(), "Zero misplaced observatory/cathedral slots in non-Dawncrest templates", str(bad_obs_tpls))
+	_check(bad_sunstone_spires.is_empty(), "Zero observatory/orrery/Dawncrest-sundial spires in sunstone_steppe templates", str(bad_sunstone_spires))
 
 	# 2. Stream all 5 biome/culture regional town archetypes live through SeedRegionalStream
 	var atlas: Dictionary = _load_json("res://data/world_atlas_v1.json")

@@ -392,12 +392,14 @@ static func is_asset_forbidden_for_culture(
 		or aid == "c1_civic_astral_orrery_alchemical_spire"
 		or aid == "c3_sk_bld_golden_horn_council_pavilion"
 		or aid == "mc_cathedral_rotunda_sanctum"
+		or aid == "mc17_twin_belfry_observatory_spire"
+		or aid == "c9_cap_dc_sundial_obelisk_fountain"
 		or aid.begins_with("c9_cap_dc_")
 		or aid.begins_with("c1_civic_morningstar_")
 		or (aid.contains("armillary") or aid.contains("orrery"))
 	)
 	if is_dawncrest_observatory_or_marble:
-		if norm_c in ["volcanic_foundry", "alpine_warden", "sylvan_conclave", "frontier_rural", "maritime_guild"]:
+		if norm_c in ["volcanic_foundry", "alpine_warden", "sylvan_conclave", "frontier_rural", "maritime_guild", "sunstone_order"]:
 			return true
 		if norm_b in ["volcanic_forge", "alpine_highland", "mistfen_marsh", "subterranean_delve", "sunstone_steppe"]:
 			return true

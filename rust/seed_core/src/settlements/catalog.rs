@@ -668,7 +668,7 @@ const fn pool_spec(
 }
 
 /// Complete 48-cell `(6 scale_tiers x 8 regional/cultural tracks)` settlement layout
-/// pool catalog totaling 144 distinct concrete variants synchronized with
+/// pool catalog totaling 168 distinct concrete variants synchronized with
 /// `data/worldgen/settlement_layout_variants.v1.json`.
 const SETTLEMENT_LAYOUT_POOLS: [SettlementLayoutPoolSpec; 48] = [
     // --- solo_outpost_shrine (<= 8.5m, 1 story) ---
@@ -763,21 +763,25 @@ const SETTLEMENT_LAYOUT_POOLS: [SettlementLayoutPoolSpec; 48] = [
         "village_sunstone_steppe_order_riverside_mill_cluster",
         "village_sunstone_steppe_order_crossroads_well_green",
         "village_sunstone_steppe_order_walled_frontier_stockade",
+        "village_sunstone_steppe_order_oasis_caravan_laager",
     ]),
     pool_spec("village", "temperate_woodland", "sylvan_conclave", 105, 2, &[
         "village_temperate_woodland_sylvan_riverside_mill_cluster",
         "village_temperate_woodland_sylvan_crossroads_well_green",
         "village_temperate_woodland_sylvan_walled_frontier_stockade",
+        "village_temperate_woodland_sylvan_canopy_amphitheater_glade",
     ]),
     pool_spec("village", "volcanic_forge", "volcanic_foundry", 105, 2, &[
         "village_volcanic_forge_foundry_riverside_mill_cluster",
         "village_volcanic_forge_foundry_crossroads_well_green",
         "village_volcanic_forge_foundry_walled_frontier_stockade",
+        "village_volcanic_forge_foundry_slag_terrace_spur",
     ]),
     pool_spec("village", "alpine_highland", "alpine_warden", 105, 2, &[
         "village_alpine_highland_warden_riverside_mill_cluster",
         "village_alpine_highland_warden_crossroads_well_green",
         "village_alpine_highland_warden_walled_frontier_stockade",
+        "village_alpine_highland_warden_switchback_hearth_hamlet",
     ]),
     pool_spec("village", "temperate_woodland", "frontier_rural", 105, 2, &[
         "village_temperate_woodland_frontier_riverside_mill_cluster",
@@ -788,11 +792,13 @@ const SETTLEMENT_LAYOUT_POOLS: [SettlementLayoutPoolSpec; 48] = [
         "village_mistfen_marsh_rural_riverside_mill_cluster",
         "village_mistfen_marsh_rural_crossroads_well_green",
         "village_mistfen_marsh_rural_walled_frontier_stockade",
+        "village_mistfen_marsh_rural_reed_channel_stilt_row",
     ]),
     pool_spec("village", "subterranean_delve", "volcanic_foundry", 105, 2, &[
         "village_subterranean_delve_foundry_riverside_mill_cluster",
         "village_subterranean_delve_foundry_crossroads_well_green",
         "village_subterranean_delve_foundry_walled_frontier_stockade",
+        "village_subterranean_delve_foundry_geode_switch_terrace",
     ]),
     // --- market_town (<= 12.5m, 2 stories) ---
     pool_spec("market_town", "maritime_coast", "maritime_guild", 125, 2, &[
@@ -804,21 +810,25 @@ const SETTLEMENT_LAYOUT_POOLS: [SettlementLayoutPoolSpec; 48] = [
         "market_town_sunstone_steppe_order_colonnaded_square",
         "market_town_sunstone_steppe_order_dual_street_bazaar",
         "market_town_sunstone_steppe_order_craft_guild_court",
+        "market_town_sunstone_steppe_order_canyon_caravan_caravanserai",
     ]),
     pool_spec("market_town", "temperate_woodland", "sylvan_conclave", 125, 2, &[
         "market_town_temperate_woodland_sylvan_colonnaded_square",
         "market_town_temperate_woodland_sylvan_dual_street_bazaar",
         "market_town_temperate_woodland_sylvan_craft_guild_court",
+        "market_town_temperate_woodland_sylvan_bough_bridge_lantern_fair",
     ]),
     pool_spec("market_town", "volcanic_forge", "volcanic_foundry", 125, 2, &[
         "market_town_volcanic_forge_foundry_colonnaded_square",
         "market_town_volcanic_forge_foundry_dual_street_bazaar",
         "market_town_volcanic_forge_foundry_craft_guild_court",
+        "market_town_volcanic_forge_foundry_terraced_forge_bridge_market",
     ]),
     pool_spec("market_town", "alpine_highland", "alpine_warden", 125, 2, &[
         "market_town_alpine_highland_warden_colonnaded_square",
         "market_town_alpine_highland_warden_dual_street_bazaar",
         "market_town_alpine_highland_warden_craft_guild_court",
+        "market_town_alpine_highland_warden_switchback_timber_exchange",
     ]),
     pool_spec("market_town", "temperate_woodland", "frontier_rural", 125, 2, &[
         "market_town_temperate_woodland_frontier_colonnaded_square",
@@ -829,11 +839,13 @@ const SETTLEMENT_LAYOUT_POOLS: [SettlementLayoutPoolSpec; 48] = [
         "market_town_mistfen_marsh_rural_colonnaded_square",
         "market_town_mistfen_marsh_rural_dual_street_bazaar",
         "market_town_mistfen_marsh_rural_harbor_fishmarket_quay",
+        "market_town_mistfen_marsh_rural_raised_fen_boardwalk_trade_wharf",
     ]),
     pool_spec("market_town", "subterranean_delve", "volcanic_foundry", 125, 2, &[
         "market_town_subterranean_delve_foundry_colonnaded_square",
         "market_town_subterranean_delve_foundry_dual_street_bazaar",
         "market_town_subterranean_delve_foundry_craft_guild_court",
+        "market_town_subterranean_delve_foundry_underdark_fungal_bridge_bazaar",
     ]),
     // --- fortified_town (<= 15.0m, 3 stories) ---
     pool_spec("fortified_town", "maritime_coast", "maritime_guild", 150, 3, &[
@@ -845,21 +857,25 @@ const SETTLEMENT_LAYOUT_POOLS: [SettlementLayoutPoolSpec; 48] = [
         "fortified_town_sunstone_steppe_order_u_court_rowhouse_a",
         "fortified_town_sunstone_steppe_order_o_cloister_garden_b",
         "fortified_town_sunstone_steppe_order_citadel_bailey_compound",
+        "fortified_town_sunstone_steppe_order_canyon_relay_bastion_court",
     ]),
     pool_spec("fortified_town", "temperate_woodland", "sylvan_conclave", 150, 3, &[
         "fortified_town_temperate_woodland_sylvan_u_court_rowhouse_a",
         "fortified_town_temperate_woodland_sylvan_o_cloister_garden_b",
         "fortified_town_temperate_woodland_sylvan_citadel_bailey_compound",
+        "fortified_town_temperate_woodland_sylvan_canopy_watch_rampart_ring",
     ]),
     pool_spec("fortified_town", "volcanic_forge", "volcanic_foundry", 150, 3, &[
         "fortified_town_volcanic_forge_foundry_u_court_rowhouse_a",
         "fortified_town_volcanic_forge_foundry_o_cloister_garden_b",
         "fortified_town_volcanic_forge_foundry_citadel_bailey_compound",
+        "fortified_town_volcanic_forge_foundry_twin_causeway_foundry_keep",
     ]),
     pool_spec("fortified_town", "alpine_highland", "alpine_warden", 150, 3, &[
         "fortified_town_alpine_highland_warden_u_court_rowhouse_a",
         "fortified_town_alpine_highland_warden_o_cloister_garden_b",
         "fortified_town_alpine_highland_warden_citadel_bailey_compound",
+        "fortified_town_alpine_highland_warden_glacial_gatehouse_muster_court",
     ]),
     pool_spec("fortified_town", "temperate_woodland", "frontier_rural", 150, 3, &[
         "fortified_town_temperate_woodland_frontier_u_court_rowhouse_a",
@@ -870,11 +886,13 @@ const SETTLEMENT_LAYOUT_POOLS: [SettlementLayoutPoolSpec; 48] = [
         "fortified_town_mistfen_marsh_rural_u_court_rowhouse_a",
         "fortified_town_mistfen_marsh_rural_o_cloister_garden_b",
         "fortified_town_mistfen_marsh_rural_citadel_bailey_compound",
+        "fortified_town_mistfen_marsh_rural_wetland_beacon_causeway_bailey",
     ]),
     pool_spec("fortified_town", "subterranean_delve", "volcanic_foundry", 150, 3, &[
         "fortified_town_subterranean_delve_foundry_u_court_rowhouse_a",
         "fortified_town_subterranean_delve_foundry_o_cloister_garden_b",
         "fortified_town_subterranean_delve_foundry_citadel_bailey_compound",
+        "fortified_town_subterranean_delve_foundry_crystal_ward_chasm_gate",
     ]),
     // --- capital_district (<= 48.0m, 5 stories) ---
     pool_spec("capital_district", "maritime_coast", "maritime_guild", 480, 5, &[
@@ -886,21 +904,25 @@ const SETTLEMENT_LAYOUT_POOLS: [SettlementLayoutPoolSpec; 48] = [
         "capital_district_sunstone_steppe_order_stepped_terrace_duplex_c",
         "capital_district_sunstone_steppe_order_canal_wharf_courtyard_d",
         "capital_district_sunstone_steppe_order_grand_sanctuary_precinct",
+        "capital_district_sunstone_steppe_order_stepped_colonnade_bazaar_forum",
     ]),
     pool_spec("capital_district", "temperate_woodland", "sylvan_conclave", 480, 5, &[
         "capital_district_temperate_woodland_sylvan_stepped_terrace_duplex_c",
         "capital_district_temperate_woodland_sylvan_canal_wharf_courtyard_d",
         "capital_district_temperate_woodland_sylvan_grand_sanctuary_precinct",
+        "capital_district_temperate_woodland_sylvan_rootwoven_conclave_terrace",
     ]),
     pool_spec("capital_district", "volcanic_forge", "volcanic_foundry", 480, 5, &[
         "capital_district_volcanic_forge_foundry_stepped_terrace_duplex_c",
         "capital_district_volcanic_forge_foundry_canal_wharf_courtyard_d",
         "capital_district_volcanic_forge_foundry_grand_sanctuary_precinct",
+        "capital_district_volcanic_forge_foundry_iron_viaduct_foundry_forum",
     ]),
     pool_spec("capital_district", "alpine_highland", "alpine_warden", 480, 5, &[
         "capital_district_alpine_highland_warden_stepped_terrace_duplex_c",
         "capital_district_alpine_highland_warden_canal_wharf_courtyard_d",
         "capital_district_alpine_highland_warden_grand_sanctuary_precinct",
+        "capital_district_alpine_highland_warden_ironthorn_citadel_rampart_plaza",
     ]),
     pool_spec("capital_district", "temperate_woodland", "frontier_rural", 480, 5, &[
         "capital_district_temperate_woodland_frontier_stepped_terrace_duplex_c",
@@ -911,15 +933,17 @@ const SETTLEMENT_LAYOUT_POOLS: [SettlementLayoutPoolSpec; 48] = [
         "capital_district_mistfen_marsh_rural_stepped_terrace_duplex_c",
         "capital_district_mistfen_marsh_rural_canal_wharf_courtyard_d",
         "capital_district_mistfen_marsh_rural_grand_sanctuary_precinct",
+        "capital_district_mistfen_marsh_rural_wetland_conservatory_canal_ward",
     ]),
     pool_spec("capital_district", "subterranean_delve", "volcanic_foundry", 480, 5, &[
         "capital_district_subterranean_delve_foundry_stepped_terrace_duplex_c",
         "capital_district_subterranean_delve_foundry_canal_wharf_courtyard_d",
         "capital_district_subterranean_delve_foundry_grand_sanctuary_precinct",
+        "capital_district_subterranean_delve_foundry_abyss_vault_bridge_sanctum",
     ]),
 ];
 
-/// Complete 9 hostile / monster / wild faction blueprints totaling 27 multi-zone
+/// Complete 9 hostile / monster / wild faction blueprints totaling 36 multi-zone
 /// lair layouts synchronized with `data/worldgen/monster_lair_templates.v1.json`.
 const LAIR_FACTIONS: [LairFactionBlueprint; 9] = [
     LairFactionBlueprint {
@@ -932,6 +956,7 @@ const LAIR_FACTIONS: [LairFactionBlueprint; 9] = [
             "goblin_warren_scavenger_scrap_ring",
             "goblin_warren_cave_mouth_palisade",
             "goblin_warren_roadside_toll_ambush",
+            "goblin_warren_ridge_ambush_culvert",
         ],
     },
     LairFactionBlueprint {
@@ -944,6 +969,7 @@ const LAIR_FACTIONS: [LairFactionBlueprint; 9] = [
             "orc_warband_spiked_longhouse_bailey",
             "orc_warband_war_pit_arena_ring",
             "orc_warband_canyon_blockade",
+            "orc_warband_siege_stockade_yard",
         ],
     },
     LairFactionBlueprint {
@@ -956,6 +982,7 @@ const LAIR_FACTIONS: [LairFactionBlueprint; 9] = [
             "bandit_hideout_ruined_tower_camp",
             "bandit_hideout_forest_supply_wagon_clearing",
             "bandit_hideout_cliffside_watchpost",
+            "bandit_hideout_smuggler_culvert_toll",
         ],
     },
     LairFactionBlueprint {
@@ -968,6 +995,7 @@ const LAIR_FACTIONS: [LairFactionBlueprint; 9] = [
             "kobold_mine_timbered_shafthead_camp",
             "kobold_mine_ore_cart_rail_warren",
             "kobold_mine_geode_hoard_adit",
+            "kobold_mine_catwalk_trap_shaft",
         ],
     },
     LairFactionBlueprint {
@@ -980,6 +1008,7 @@ const LAIR_FACTIONS: [LairFactionBlueprint; 9] = [
             "lizardfolk_marsh_stilt_hut_reed_ring",
             "lizardfolk_marsh_sunken_stone_totem_island",
             "lizardfolk_marsh_dugout_smokehouse_jetty",
+            "lizardfolk_marsh_tidal_altar_shoal",
         ],
     },
     LairFactionBlueprint {
@@ -992,6 +1021,7 @@ const LAIR_FACTIONS: [LairFactionBlueprint; 9] = [
             "spider_webbed_forest_canopy_snare_glade",
             "spider_webbed_ruined_arch_cocoon_den",
             "spider_webbed_fungal_cavern_brood_hollow",
+            "spider_webbed_fissure_vent_brood",
         ],
     },
     LairFactionBlueprint {
@@ -1004,6 +1034,7 @@ const LAIR_FACTIONS: [LairFactionBlueprint; 9] = [
             "undead_crypt_megalithic_tomb_ring",
             "undead_crypt_ruined_chapel_graveyard",
             "undead_crypt_sunken_ossuary",
+            "undead_crypt_rift_ossuary_court",
         ],
     },
     LairFactionBlueprint {
@@ -1016,6 +1047,7 @@ const LAIR_FACTIONS: [LairFactionBlueprint; 9] = [
             "wild_beast_wolf_rocky_hollow",
             "wild_beast_bear_timber_cave_mouth",
             "wild_beast_boar_bramble_wallow",
+            "wild_beast_hot_mud_ridge_den",
         ],
     },
     LairFactionBlueprint {
@@ -1028,16 +1060,17 @@ const LAIR_FACTIONS: [LairFactionBlueprint; 9] = [
             "ancient_ruin_broken_aqueduct_shrine",
             "ancient_ruin_overgrown_watchtower",
             "ancient_ruin_collapsed_arcane_circle",
+            "ancient_ruin_ferry_sundial_sanctum",
         ],
     },
 ];
 
-/// All 48 multi-dimensional settlement layout pools (144 concrete variant IDs).
+/// All 48 multi-dimensional settlement layout pools (168 concrete variant IDs).
 pub fn settlement_layout_pools() -> &'static [SettlementLayoutPoolSpec; 48] {
     &SETTLEMENT_LAYOUT_POOLS
 }
 
-/// All 9 hostile / monster / wild faction blueprints (27 concrete lair variant IDs).
+/// All 9 hostile / monster / wild faction blueprints (36 concrete lair variant IDs).
 pub fn lair_faction_blueprints() -> &'static [LairFactionBlueprint; 9] {
     &LAIR_FACTIONS
 }
@@ -1272,9 +1305,13 @@ mod layout_taxonomy_tests {
             let a = select_lair_variant_id(fac.lair_faction, 777, &[]).expect("first lair");
             let b = select_lair_variant_id(fac.lair_faction, 777, &[a]).expect("second lair");
             let c = select_lair_variant_id(fac.lair_faction, 777, &[a, b]).expect("third lair");
+            let d = select_lair_variant_id(fac.lair_faction, 777, &[a, b, c]).expect("fourth lair");
             assert_ne!(a, b);
             assert_ne!(b, c);
             assert_ne!(a, c);
+            assert_ne!(a, d);
+            assert_ne!(b, d);
+            assert_ne!(c, d);
         }
     }
 }
