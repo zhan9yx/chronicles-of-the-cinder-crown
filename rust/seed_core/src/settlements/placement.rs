@@ -68,6 +68,33 @@ pub const fn fixed_clearance_m(fixed: SettlementTier, tier: SettlementTier) -> f
     }
 }
 
+/// Authoritative minimum center-to-highway clearance padding for a procedural settlement.
+/// Keeps post stations tightly alongside trunks while keeping village built cores and
+/// camps clear of highway carriageways.
+pub const fn road_clearance_m(tier: SettlementTier, radius_m: f64) -> f64 {
+    match tier {
+        SettlementTier::PostStation => radius_m + 4.0,
+        _ => radius_m * 0.6 + 12.0,
+    }
+}
+
+/// Authoritative minimum center-to-center separation between any two settlements
+/// (guaranteed non-overlapping across capitals, towns, villages, post stations, and camps).
+pub fn min_center_separation_m(
+    a_tier: SettlementTier,
+    a_radius_m: f64,
+    b_tier: SettlementTier,
+    b_radius_m: f64,
+) -> f64 {
+    let base_sum = a_radius_m.max(0.0) + b_radius_m.max(0.0);
+    match (a_tier.is_fixed(), b_tier.is_fixed()) {
+        (true, true) => base_sum,
+        (true, false) => base_sum + fixed_clearance_m(a_tier, b_tier),
+        (false, true) => base_sum + fixed_clearance_m(b_tier, a_tier),
+        (false, false) => base_sum.max(spacing_m(a_tier, b_tier)),
+    }
+}
+
 /// One feasible procedural siting decision (before or after acceptance).
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ProceduralCandidate {
@@ -217,11 +244,7 @@ fn common_ok(
             return false;
         }
     }
-    let road_pad = if tier == SettlementTier::PostStation {
-        r + 4.0
-    } else {
-        r * 0.6 + 12.0
-    };
+    let road_pad = road_clearance_m(tier, r);
     if let Some((road, d)) = chart.nearest_road(x, z, road_pad + 20.0) {
         if d < road.width_m * 0.5 + road_pad {
             return false;
@@ -237,23 +260,29 @@ pub fn hamlet_archetype_for_probe(
     p: &TerrainProbe,
     economy: ResourceKind,
 ) -> HamletArchetype {
+    if p.biome == MultiBiomeId::BasaltGorge {
+        return HamletArchetype::VolcanicSlagSettlement;
+    }
+    if p.biome == MultiBiomeId::MarshFen {
+        return HamletArchetype::MistfenStiltVillage;
+    }
     if p.coastal || economy == ResourceKind::Fish || p.biome == MultiBiomeId::CoastalBay {
         return HamletArchetype::CoastalFishingVillage;
     }
-    if p.biome == MultiBiomeId::AlpineSnowpeak
-        || p.biome == MultiBiomeId::BasaltGorge
-        || p.height_m >= 210.0
-    {
+    if p.biome == MultiBiomeId::AlpineSnowpeak || p.height_m >= 210.0 {
         return HamletArchetype::AlpineOutpost;
     }
     if p.biome == MultiBiomeId::TerracottaCanyon || (p.humidity < 0.25 && p.temperature_c > 18.0) {
         return HamletArchetype::OasisCaravanserai;
     }
-    if p.near_water || p.river_distance_m <= 420.0 || p.biome == MultiBiomeId::MarshFen {
-        return HamletArchetype::RiverMillVillage;
-    }
     if p.biome == MultiBiomeId::WhisperingForest || economy == ResourceKind::Timber {
         return HamletArchetype::ForestClearingHamlet;
+    }
+    if p.near_water || p.river_distance_m <= 420.0 {
+        return HamletArchetype::RiverMillVillage;
+    }
+    if p.biome == MultiBiomeId::HighlandSteppe {
+        return HamletArchetype::SteppeHearthSettlement;
     }
     if tier == SettlementTier::PostStation || p.road_distance_m <= 650.0 {
         return HamletArchetype::TimberCrossroads;

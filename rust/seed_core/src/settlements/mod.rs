@@ -39,18 +39,20 @@ pub use catalog::{
     QuestAnchorSpec, TownBlueprint, TownIdentity, TransportRole,
 };
 pub use layout::{
-    procedural_layout, procedural_layout_on_terrain, procedural_layout_with_sampler,
-    CourtyardGreen, District, FacilityCount, FarmPlot, FootpathSegment, GateOpening,
-    HamletArchetype, HedgerowSpan, Landmark, Lane, OrchardGrove, Plot, QuestAnchor,
-    SettlementLayout, SettlementRingSpec, ShopCount, SupplyHook, WaterwayRef, YardEnclosure,
+    build_scale_spec_for_layout, procedural_layout, procedural_layout_on_terrain,
+    procedural_layout_with_sampler, style_family_for_biome, CompoundParcelSpec, CourtyardGreen,
+    District, FacilityCount, FarmPlot, FootpathSegment, GateOpening, HamletArchetype,
+    HedgerowSpan, Landmark, Lane, OrchardGrove, Plot, QuestAnchor, SettlementLayout,
+    SettlementRingSpec, SettlementScaleSpec, SettlementScaleTier, ShopCount, SupplyHook,
+    WaterwayRef, YardEnclosure,
 };
 pub use network::{
     Corridor, CorridorClip, CorridorKind, NetworkNode, NetworkNodeKind, ReachabilityReport,
     TradeRoute, TransportNetwork,
 };
 pub use placement::{
-    hamlet_archetype_for_probe, resolve_procedural_in_region, ProceduralCandidate,
-    MAX_PROCEDURAL_SPACING_M, PROCEDURAL_CELL_M,
+    hamlet_archetype_for_probe, min_center_separation_m, resolve_procedural_in_region,
+    road_clearance_m, ProceduralCandidate, MAX_PROCEDURAL_SPACING_M, PROCEDURAL_CELL_M,
 };
 pub use terrain::{
     build_terraced_site_plan, exclusion_generator_label, riser_kind_for_biome,
