@@ -1021,7 +1021,11 @@ func apply_shock_stimulus(
 		return {"ok": false, "reason": "no_target_cells", "shocked_cells": []}
 
 	var safe_hops: int = clampi(max_hops, 0, CHEM_MAX_SHOCK_HOPS)
+	if not is_finite(voltage_v):
+		voltage_v = 0.0
 	var safe_v: float = clampf(voltage_v, 0.0, 100000.0)
+	if safe_v <= 1.0:
+		return {"ok": false, "reason": "voltage_below_threshold", "shocked_cells": []}
 	var visited: Dictionary = {}
 	var queue: Array[Dictionary] = []
 	for sid: String in starts:
@@ -1220,9 +1224,16 @@ func step_environmental_chemistry(
 	if dt <= 0.0:
 		return {"ok": true, "stepped": false, "active_frontier_count": _chem_active_frontier.size()}
 
-	var amb_c: float = _resolve_live_ambient_temp_c() if is_nan(ambient_override_c) else ambient_override_c
 	var rain_01: float = get_environmental_rain_intensity() if is_nan(rain_override_01) else clampf(rain_override_01, 0.0, 1.0)
 	var is_dousing_rain: bool = rain_01 > CHEM_RAIN_DOUSE_THRESHOLD_01
+	if _chem_active_frontier.is_empty() and not is_dousing_rain:
+		return {
+			"ok": true,
+			"stepped": false,
+			"active_frontier_count": 0,
+			"burning_count": 0,
+		}
+	var amb_c: float = _resolve_live_ambient_temp_c() if is_nan(ambient_override_c) else ambient_override_c
 
 	# Collect bounded evaluation set from frontier + immediate neighbors (plus burning cells under rain)
 	var eval_map: Dictionary = {}
@@ -3473,7 +3484,7 @@ func _on_configure(context: WorldContext) -> Error:
 
 func _on_present(delta: float) -> void:
 	step_vessel_fills(delta)
-	if not _chem_cells.is_empty():
+	if not _chem_cells.is_empty() and (not _chem_active_frontier.is_empty() or get_environmental_rain_intensity() > CHEM_RAIN_DOUSE_THRESHOLD_01):
 		step_environmental_chemistry(delta)
 
 
