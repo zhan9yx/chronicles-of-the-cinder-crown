@@ -1,0 +1,848 @@
+{
+  "schemaVersion": "1.0",
+  "packId": "pack_furnishings_common_humble_furniture",
+  "waveId": "COMMON-09",
+  "queueId": "COMMON_EVERYDAY_ASSETS_QUEUE_V1",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "category": "furnishing",
+  "targetDir": "src/content/packs/furnishings/common_humble_furniture",
+  "trackedFilesModified": 0,
+  "itemCount": 30,
+  "dryShellVesselsVerified": [
+    "furn_univ_wooden_washbasin_stand",
+    "furn_univ_plain_clay_storage_jar",
+    "furn_univ_tall_pickling_crock",
+    "furn_univ_wood_flour_bin",
+    "furn_univ_simple_iron_cauldron_stand",
+    "furn_univ_empty_oak_keg_stand"
+  ],
+  "zeroMatteVoxel": true,
+  "items": [
+    {
+      "id": "furn_univ_three_leg_stool",
+      "name": "粗制三脚圆木凳",
+      "nameEn": "Rough Three-Legged Stool",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "seating",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_three_leg_stool.js",
+      "contactSheet": "evidence/furn_univ_three_leg_stool.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 11440,
+      "lod1Verts": 3440,
+      "spanM": [
+        0.4063,
+        0.4531,
+        0.4063
+      ],
+      "fillRatio": 0.1682,
+      "shapeHash": "806980aade872dbd"
+    },
+    {
+      "id": "furn_univ_square_pine_stool",
+      "name": "简陋松木方矮凳",
+      "nameEn": "Simple Pine Square Stool",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "seating",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_square_pine_stool.js",
+      "contactSheet": "evidence/furn_univ_square_pine_stool.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 14004,
+      "lod1Verts": 4316,
+      "spanM": [
+        0.4063,
+        0.4531,
+        0.375
+      ],
+      "fillRatio": 0.1695,
+      "shapeHash": "bcbfd49084552a09"
+    },
+    {
+      "id": "furn_univ_simple_plank_bench",
+      "name": "双撑朴素长板凳",
+      "nameEn": "Simple Plank Bench",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "seating",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_simple_plank_bench.js",
+      "contactSheet": "evidence/furn_univ_simple_plank_bench.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 30088,
+      "lod1Verts": 8020,
+      "spanM": [
+        1.25,
+        0.4531,
+        0.375
+      ],
+      "fillRatio": 0.1651,
+      "shapeHash": "ce5cd6bfaa9ccb71"
+    },
+    {
+      "id": "furn_univ_tavern_long_bench",
+      "name": "酒馆厚板长坐凳",
+      "nameEn": "Worn Tavern Long Bench",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "seating",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_tavern_long_bench.js",
+      "contactSheet": "evidence/furn_univ_tavern_long_bench.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 43876,
+      "lod1Verts": 11784,
+      "spanM": [
+        1.75,
+        0.4688,
+        0.4063
+      ],
+      "fillRatio": 0.1884,
+      "shapeHash": "3bf97032ff6b58c9"
+    },
+    {
+      "id": "furn_univ_scarred_pine_table",
+      "name": "刻痕旧松木方桌",
+      "nameEn": "Scarred Pine Table",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "table",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_scarred_pine_table.js",
+      "contactSheet": "evidence/furn_univ_scarred_pine_table.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 71036,
+      "lod1Verts": 18672,
+      "spanM": [
+        1.3438,
+        0.75,
+        0.875
+      ],
+      "fillRatio": 0.092,
+      "shapeHash": "0ab064faa5004ede"
+    },
+    {
+      "id": "furn_univ_trestle_work_table",
+      "name": "简架木工长台桌",
+      "nameEn": "Plain Trestle Work Table",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "table",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_trestle_work_table.js",
+      "contactSheet": "evidence/furn_univ_trestle_work_table.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 85052,
+      "lod1Verts": 23124,
+      "spanM": [
+        1.6875,
+        0.7813,
+        0.8438
+      ],
+      "fillRatio": 0.1551,
+      "shapeHash": "f8d5bba7216792c5"
+    },
+    {
+      "id": "furn_univ_small_round_side_table",
+      "name": "小圆木头边几",
+      "nameEn": "Small Rough Round Side Table",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "table",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_small_round_side_table.js",
+      "contactSheet": "evidence/furn_univ_small_round_side_table.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 20284,
+      "lod1Verts": 1736,
+      "spanM": [
+        0.6406,
+        0.7188,
+        0.6406
+      ],
+      "fillRatio": 0.0742,
+      "shapeHash": "b62e9dc62cf460fe"
+    },
+    {
+      "id": "furn_univ_straw_stuffed_cot",
+      "name": "铺草粗木单人床",
+      "nameEn": "Straw-Stuffed Wooden Cot",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "bed",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_straw_stuffed_cot.js",
+      "contactSheet": "evidence/furn_univ_straw_stuffed_cot.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "thatch",
+        "timber"
+      ],
+      "lod0Verts": 106376,
+      "lod1Verts": 6444,
+      "spanM": [
+        0.9063,
+        0.5938,
+        2
+      ],
+      "fillRatio": 0.2595,
+      "shapeHash": "c027f9dce8b2afec"
+    },
+    {
+      "id": "furn_univ_simple_plank_bedframe",
+      "name": "朴素木架粗麻床",
+      "nameEn": "Simple Plank Bedframe",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "bed",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_simple_plank_bedframe.js",
+      "contactSheet": "evidence/furn_univ_simple_plank_bedframe.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "timber"
+      ],
+      "lod0Verts": 117576,
+      "lod1Verts": 7580,
+      "spanM": [
+        0.9688,
+        0.7969,
+        2
+      ],
+      "fillRatio": 0.2241,
+      "shapeHash": "76deaabf9b11196b"
+    },
+    {
+      "id": "furn_univ_rough_chair_straight",
+      "name": "直背硬木农家椅",
+      "nameEn": "Plain Straight-Back Chair",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "seating",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_rough_chair_straight.js",
+      "contactSheet": "evidence/furn_univ_rough_chair_straight.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "thatch",
+        "timber"
+      ],
+      "lod0Verts": 24228,
+      "lod1Verts": 2596,
+      "spanM": [
+        0.5,
+        0.9375,
+        0.5313
+      ],
+      "fillRatio": 0.0711,
+      "shapeHash": "64db201154a30a99"
+    },
+    {
+      "id": "furn_univ_plain_wooden_shelf",
+      "name": "双层素木置物架",
+      "nameEn": "Plain Wooden Wall Shelf",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "storage",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_plain_wooden_shelf.js",
+      "contactSheet": "evidence/furn_univ_plain_wooden_shelf.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 45188,
+      "lod1Verts": 3612,
+      "spanM": [
+        1.0938,
+        0.5625,
+        0.4688
+      ],
+      "fillRatio": 0.1781,
+      "shapeHash": "1dd8ad7481744aaf"
+    },
+    {
+      "id": "furn_univ_open_pine_cupboard",
+      "name": "敞开松木碗碟架",
+      "nameEn": "Open Pine Dish Shelf",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "storage",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_open_pine_cupboard.js",
+      "contactSheet": "evidence/furn_univ_open_pine_cupboard.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 68868,
+      "lod1Verts": 11136,
+      "spanM": [
+        1.0938,
+        1.6563,
+        0.5313
+      ],
+      "fillRatio": 0.189,
+      "shapeHash": "44874241d2fd790a"
+    },
+    {
+      "id": "furn_univ_plain_wood_chest",
+      "name": "铁皮角素木箱",
+      "nameEn": "Plain Iron-Strapped Chest",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "storage",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_plain_wood_chest.js",
+      "contactSheet": "evidence/furn_univ_plain_wood_chest.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 77236,
+      "lod1Verts": 4632,
+      "spanM": [
+        0.9375,
+        0.5625,
+        0.5313
+      ],
+      "fillRatio": 0.248,
+      "shapeHash": "9437634f3697f54e"
+    },
+    {
+      "id": "furn_univ_slatted_supply_crate",
+      "name": "条板粗木储物箱",
+      "nameEn": "Slatted Wooden Crate",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "storage",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_slatted_supply_crate.js",
+      "contactSheet": "evidence/furn_univ_slatted_supply_crate.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 62784,
+      "lod1Verts": 4104,
+      "spanM": [
+        0.7813,
+        0.5781,
+        0.5625
+      ],
+      "fillRatio": 0.1921,
+      "shapeHash": "25b2699b394a2041"
+    },
+    {
+      "id": "furn_univ_wooden_washbasin_stand",
+      "name": "木架空盆洗漱台",
+      "nameEn": "Simple Wooden Washbasin Stand",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "basin_furniture",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_wooden_washbasin_stand.js",
+      "contactSheet": "evidence/furn_univ_wooden_washbasin_stand.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "iron",
+        "tile",
+        "timber"
+      ],
+      "lod0Verts": 37240,
+      "lod1Verts": 2880,
+      "spanM": [
+        0.6563,
+        0.8125,
+        0.5625
+      ],
+      "fillRatio": 0.1112,
+      "shapeHash": "da89acb5f2e5b5ac",
+      "dryShellOnly": true,
+      "defaultRecipe": "wash_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "hemisphere",
+          "capacity_ml": 8500,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "wash_water"
+        }
+      ]
+    },
+    {
+      "id": "furn_univ_rough_coat_peg_rail",
+      "name": "粗木墙钉挂衣排",
+      "nameEn": "Rough Coat Peg Rail",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "wall_fixture",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_rough_coat_peg_rail.js",
+      "contactSheet": "evidence/furn_univ_rough_coat_peg_rail.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "endgrain",
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 23112,
+      "lod1Verts": 2156,
+      "spanM": [
+        1.125,
+        0.4688,
+        0.4063
+      ],
+      "fillRatio": 0.1004,
+      "shapeHash": "5b25bfe755f1f400"
+    },
+    {
+      "id": "furn_univ_firewood_wicker_basket",
+      "name": "粗编柴薪提篮",
+      "nameEn": "Woven Firewood Basket",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "storage",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_firewood_wicker_basket.js",
+      "contactSheet": "evidence/furn_univ_firewood_wicker_basket.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "thatch",
+        "timber"
+      ],
+      "lod0Verts": 34940,
+      "lod1Verts": 1940,
+      "spanM": [
+        0.5625,
+        0.5156,
+        0.4375
+      ],
+      "fillRatio": 0.1701,
+      "shapeHash": "139678718fecf40a"
+    },
+    {
+      "id": "furn_univ_plain_clay_storage_jar",
+      "name": "素陶大肚储粮缸",
+      "nameEn": "Plain Clay Storage Jar",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "storage_vessel",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_plain_clay_storage_jar.js",
+      "contactSheet": "evidence/furn_univ_plain_clay_storage_jar.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "endgrain",
+        "tile"
+      ],
+      "lod0Verts": 43192,
+      "lod1Verts": 2748,
+      "spanM": [
+        0.6094,
+        0.6094,
+        0.5781
+      ],
+      "fillRatio": 0.1327,
+      "shapeHash": "ff976a7a083091d9",
+      "dryShellOnly": true,
+      "defaultRecipe": "grain_heap",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 28000,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "grain_heap"
+        }
+      ]
+    },
+    {
+      "id": "furn_univ_tall_pickling_crock",
+      "name": "粗陶带盖腌菜坛",
+      "nameEn": "Tall Clay Pickling Crock",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "storage_vessel",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_tall_pickling_crock.js",
+      "contactSheet": "evidence/furn_univ_tall_pickling_crock.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "glaze",
+        "tile"
+      ],
+      "lod0Verts": 40904,
+      "lod1Verts": 2304,
+      "spanM": [
+        0.5313,
+        0.625,
+        0.4688
+      ],
+      "fillRatio": 0.2148,
+      "shapeHash": "4a1224510c5289b9",
+      "dryShellOnly": true,
+      "defaultRecipe": "brine_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 16000,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "brine_water"
+        }
+      ]
+    },
+    {
+      "id": "furn_univ_wood_flour_bin",
+      "name": "斜盖松木面粉柜",
+      "nameEn": "Slanted-Lid Flour Bin",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "storage_vessel",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_wood_flour_bin.js",
+      "contactSheet": "evidence/furn_univ_wood_flour_bin.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 65988,
+      "lod1Verts": 4480,
+      "spanM": [
+        0.7813,
+        0.9844,
+        0.5
+      ],
+      "fillRatio": 0.1931,
+      "shapeHash": "219b575a35e9f641",
+      "dryShellOnly": true,
+      "defaultRecipe": "flour_heap",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "box",
+          "capacity_ml": 45000,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "flour_heap"
+        }
+      ]
+    },
+    {
+      "id": "furn_univ_humble_serving_counter",
+      "name": "朴素木板小柜台",
+      "nameEn": "Plain Plank Service Counter",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "counter",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_humble_serving_counter.js",
+      "contactSheet": "evidence/furn_univ_humble_serving_counter.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "endgrain",
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 145660,
+      "lod1Verts": 9564,
+      "spanM": [
+        1.6563,
+        0.8125,
+        0.6563
+      ],
+      "fillRatio": 0.2598,
+      "shapeHash": "f769f2096c6024c0"
+    },
+    {
+      "id": "furn_univ_plain_hearth_bench",
+      "name": "壁炉前矮木长凳",
+      "nameEn": "Hearthside Low Bench",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "seating",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_plain_hearth_bench.js",
+      "contactSheet": "evidence/furn_univ_plain_hearth_bench.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "soil",
+        "timber"
+      ],
+      "lod0Verts": 32184,
+      "lod1Verts": 2488,
+      "spanM": [
+        1.3438,
+        0.4063,
+        0.375
+      ],
+      "fillRatio": 0.2331,
+      "shapeHash": "b9450bcf4e868eda"
+    },
+    {
+      "id": "furn_univ_simple_hat_coat_rack",
+      "name": "落地十字木衣帽架",
+      "nameEn": "Simple Standing Coat Rack",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "storage",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_simple_hat_coat_rack.js",
+      "contactSheet": "evidence/furn_univ_simple_hat_coat_rack.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 18564,
+      "lod1Verts": 2056,
+      "spanM": [
+        0.5469,
+        1.7188,
+        0.5469
+      ],
+      "fillRatio": 0.0237,
+      "shapeHash": "16911fb02aed510d"
+    },
+    {
+      "id": "furn_univ_small_bread_cupboard",
+      "name": "纱窗透气木食橱",
+      "nameEn": "Mesh-Panel Bread Cupboard",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "storage",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_small_bread_cupboard.js",
+      "contactSheet": "evidence/furn_univ_small_bread_cupboard.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 88764,
+      "lod1Verts": 5496,
+      "spanM": [
+        0.7813,
+        0.9688,
+        0.5313
+      ],
+      "fillRatio": 0.2139,
+      "shapeHash": "51e1ce04d12c6cda"
+    },
+    {
+      "id": "furn_univ_plain_stool_ladder",
+      "name": "双级粗木矮梯凳",
+      "nameEn": "Two-Step Wooden Stool Ladder",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "utility",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_plain_stool_ladder.js",
+      "contactSheet": "evidence/furn_univ_plain_stool_ladder.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 16064,
+      "lod1Verts": 1636,
+      "spanM": [
+        0.4688,
+        0.6094,
+        0.4688
+      ],
+      "fillRatio": 0.0757,
+      "shapeHash": "0f1cb027ff22dda5"
+    },
+    {
+      "id": "furn_univ_simple_iron_cauldron_stand",
+      "name": "铁架挂空炖大锅",
+      "nameEn": "Hearth Iron Cauldron Shell",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "basin_furniture",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_simple_iron_cauldron_stand.js",
+      "contactSheet": "evidence/furn_univ_simple_iron_cauldron_stand.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "forged_metal",
+        "iron"
+      ],
+      "lod0Verts": 41916,
+      "lod1Verts": 3740,
+      "spanM": [
+        0.75,
+        0.8594,
+        0.5313
+      ],
+      "fillRatio": 0.0822,
+      "shapeHash": "8cef65c3426aff5b",
+      "dryShellOnly": true,
+      "defaultRecipe": "simmering_herb_stew",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cauldron",
+          "capacity_ml": 24000,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "simmering_herb_stew"
+        }
+      ]
+    },
+    {
+      "id": "furn_univ_empty_oak_keg_stand",
+      "name": "木架横置旧橡木桶",
+      "nameEn": "Oak Keg on Wooden Stand",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "storage_vessel",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_empty_oak_keg_stand.js",
+      "contactSheet": "evidence/furn_univ_empty_oak_keg_stand.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 68760,
+      "lod1Verts": 4176,
+      "spanM": [
+        0.5625,
+        0.7031,
+        0.7969
+      ],
+      "fillRatio": 0.1768,
+      "shapeHash": "00390566209b4fbf",
+      "dryShellOnly": true,
+      "defaultRecipe": "amber_tavern_ale",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "barrel",
+          "capacity_ml": 50000,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "amber_tavern_ale"
+        }
+      ]
+    },
+    {
+      "id": "furn_univ_woven_reed_floor_mat",
+      "name": "平织粗芦苇地垫",
+      "nameEn": "Woven Reed Floor Mat",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "rug",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_woven_reed_floor_mat.js",
+      "contactSheet": "evidence/furn_univ_woven_reed_floor_mat.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "lod0Verts": 63968,
+      "lod1Verts": 3112,
+      "spanM": [
+        1.4375,
+        0.0313,
+        0.9375
+      ],
+      "fillRatio": 0.7928,
+      "shapeHash": "1b0b5e4b94b652d3"
+    },
+    {
+      "id": "furn_univ_rag_patch_runner_rug",
+      "name": "碎布编织长条垫",
+      "nameEn": "Braided Rag Runner Rug",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "rug",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_rag_patch_runner_rug.js",
+      "contactSheet": "evidence/furn_univ_rag_patch_runner_rug.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "fabric"
+      ],
+      "lod0Verts": 56912,
+      "lod1Verts": 2708,
+      "spanM": [
+        1.7188,
+        0.0313,
+        0.6875
+      ],
+      "fillRatio": 0.7509,
+      "shapeHash": "ef521008fb2f232a"
+    },
+    {
+      "id": "furn_univ_plain_broom_corner_rack",
+      "name": "靠墙粗木工具架",
+      "nameEn": "Simple Wall Tool Rack",
+      "category": "furnishing",
+      "standardId": "furnishing.interior",
+      "subKind": "storage",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/furnishings/common_humble_furniture/furn_univ_plain_broom_corner_rack.js",
+      "contactSheet": "evidence/furn_univ_plain_broom_corner_rack.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 26268,
+      "lod1Verts": 2248,
+      "spanM": [
+        0.6563,
+        1.0313,
+        0.4375
+      ],
+      "fillRatio": 0.0685,
+      "shapeHash": "001e6228c6c827f9"
+    }
+  ]
+}

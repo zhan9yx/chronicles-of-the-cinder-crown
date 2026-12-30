@@ -1,0 +1,1174 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": 1,
+  "packId": "pack_wardrobe_common_everyday_footwear",
+  "packVersion": "1.0.0",
+  "domain": "wardrobe",
+  "modulePath": "./wardrobe/common_everyday_footwear/index.js",
+  "baseClassesUsed": [
+    "IsekaiRelicAndGuildArtifactBase"
+  ],
+  "cageId": "teardown_v7_option3",
+  "rigSchema": "voxel_v3_wearable",
+  "pitchContract": {
+    "voxelSizeMeters": 0.015625,
+    "preserveMask": [
+      "HEAD",
+      "NECK",
+      "HAND_L",
+      "HAND_R"
+    ]
+  },
+  "entries": [
+    {
+      "id": "grm_univ_baker_flat_loafers",
+      "name": "面粉渍平口便鞋",
+      "nameEn": "Dusted Flat Work Loafers",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "plaster"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_buckled_stable_boots",
+      "name": "铁扣马厩厚靴",
+      "nameEn": "Buckled Stable Boots",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_cloth_wrap_puttees",
+      "name": "布条裹腿农鞋",
+      "nameEn": "Cloth-Wrapped Puttee Boots",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_dark_cloth_flats",
+      "name": "靛染平底布鞋",
+      "nameEn": "Indigo Flat Cloth Shoes",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_folded_cuff_boots",
+      "name": "翻领软皮中筒靴",
+      "nameEn": "Folded-Cuff Peasant Boots",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_fur_trimmed_moccasins",
+      "name": "毛边软皮便靴",
+      "nameEn": "Fur-Trimmed Hide Moccasins",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_hobnailed_miner_boots",
+      "name": "钉铁底矿工厚靴",
+      "nameEn": "Hobnailed Miner Boots",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_indoor_felt_slippers",
+      "name": "羊毛毡居家拖鞋",
+      "nameEn": "Wool Felt Indoor Slippers",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_laced_canvas_shoes",
+      "name": "绑带粗帆布鞋",
+      "nameEn": "Laced Canvas Work Shoes",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_laced_worker_boots",
+      "name": "系带粗皮工靴",
+      "nameEn": "Laced Worker Ankle Boots",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_leather_strap_sandals",
+      "name": "粗皮条系带凉鞋",
+      "nameEn": "Simple Leather Strap Sandals",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "brass"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_mason_scuffed_boots",
+      "name": "灰渍石匠短皮靴",
+      "nameEn": "Limestone-Dusted Mason Boots",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "plaster",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_muddy_work_boots",
+      "name": "沾泥厚底农工靴",
+      "nameEn": "Muddy Work Boots",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_painted_farm_clogs",
+      "name": "暗红旧漆木鞋",
+      "nameEn": "Scuffed Farm Wooden Clogs",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "timber",
+        "glaze"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_patched_ankle_boots",
+      "name": "补皮及踝短靴",
+      "nameEn": "Patched Ankle Boots",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "fabric",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_patched_cloth_shoes",
+      "name": "打补丁灰布鞋",
+      "nameEn": "Patched Grey Cloth Shoes",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_pilgrim_dusty_boots",
+      "name": "风尘行旅绑带靴",
+      "nameEn": "Dusty Pilgrim Travel Boots",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "soil",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_plain_cloth_shoes",
+      "name": "素色粗麻布鞋",
+      "nameEn": "Plain Linen Cloth Shoes",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_raw_rawhide_shoes",
+      "name": "生牛皮绑带软鞋",
+      "nameEn": "Rawhide Tied Shoes",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_rope_sole_sandals",
+      "name": "麻绳厚底凉鞋",
+      "nameEn": "Rope-Soled Sandals",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_rough_wooden_clogs",
+      "name": "整木雕凿木屐",
+      "nameEn": "Rough Wooden Clogs",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "timber",
+        "endgrain"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_sheepskin_winter_boots",
+      "name": "羊皮毛里粗冬靴",
+      "nameEn": "Sheepskin Winter Boots",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_short_turnshoe_boots",
+      "name": "翻缝短筒皮靴",
+      "nameEn": "Simple Leather Turnshoes",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_simple_hide_moccasins",
+      "name": "素缝软皮莫卡辛",
+      "nameEn": "Simple Hide Moccasins",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_stitched_canvas_slippers",
+      "name": "粗线帆布便鞋",
+      "nameEn": "Stitched Canvas Slippers",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "endgrain"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_strapped_wood_clogs",
+      "name": "皮面硬底木鞋",
+      "nameEn": "Leather-Strap Wooden Clogs",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "timber",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_tarred_dock_boots",
+      "name": "涂油防湿渔工靴",
+      "nameEn": "Tarred Dockside Boots",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "glaze"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_tied_reed_sandals",
+      "name": "绑脚芦苇草鞋",
+      "nameEn": "Ankle-Tied Reed Sandals",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "thatch",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_worn_villager_boots",
+      "name": "磨损村民皮靴",
+      "nameEn": "Worn Villager Leather Boots",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_woven_straw_sandals",
+      "name": "手工编织草鞋",
+      "nameEn": "Woven Straw Sandals",
+      "hostSlot": "footwear_shoes",
+      "slot": "footwear_shoes",
+      "mountSlot": "footwear",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "thatch",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    }
+  ]
+}

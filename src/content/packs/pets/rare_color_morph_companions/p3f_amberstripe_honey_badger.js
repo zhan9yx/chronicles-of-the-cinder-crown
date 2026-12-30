@@ -496,6 +496,74 @@ export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
+
+  // I6-W14: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w14OrigBone = kernel.bone;
+  const _w14EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+const _w14ResolveMat_LUT = [
+  [245, 158, 11, 'fur', null],
+  [251, 191, 36, 'fur', null],
+  [217, 119, 6, 'fur', null],
+  [254, 240, 138, 'fur', null],
+  [30, 29, 32, 'fur', null],
+  [45, 35, 30, 'fur', null],
+  [63, 48, 40, 'fur', null],
+  [21, 20, 22, 'skin_living', null],
+  [53, 52, 56, 'skin_living', null],
+  [40, 36, 34, 'skin_living', null],
+  [46, 36, 32, 'skin_living', null],
+  [182, 96, 98, 'skin_living', null],
+  [227, 140, 142, 'skin_living', null],
+  [244, 240, 228, 'plaster', null],
+  [212, 202, 180, 'plaster', null],
+];
+function _w14ResolveMat(bn, r, g, b, fallback) {
+  let bestD = 1e9, bestM = fallback;
+  for (let i = 0; i < _w14ResolveMat_LUT.length; i++) {
+    const e = _w14ResolveMat_LUT[i];
+    if (e[4] && !e[4].test(bn)) continue;
+    const dr = r - e[0], dg = g - e[1], db = b - e[2];
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; bestM = e[3]; if (d === 0) break; }
+  }
+  return bestM;
+}
+  kernel.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w14OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = 'fur';
+    return _w14OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const curKey = slot > 0 ? g.materialKeys[slot - 1] : null;
+        if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        const nextKey = _w14ResolveMat(name, r, gr, b, primaryMat);
+        if (nextKey !== curKey) {
+          cells[i] = ((_w14EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = createAnatomicalSculptor(kernel);
 
   // 1. TORSO: Stocky muscular body with wide golden-amber dorsal mantle
@@ -772,7 +840,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 62,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['amber_fur', 'ivory_claw']),
+    sharedMaterialKeys: Object.freeze(['fur', 'skin_living', 'plaster', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

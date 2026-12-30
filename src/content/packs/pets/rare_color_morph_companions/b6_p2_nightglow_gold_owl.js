@@ -240,9 +240,9 @@ const PAL = Object.freeze({
   silverEngrave: 0x94a3b8,
   scrollStrap: 0x78350f,
   parchmentScroll: 0xfef3c7,
-  throat: 0x1e293b,
-  palate: 0x0f172a,
-  gum: 0x334155,
+  throat: 0x1f2a3c,
+  palate: 0x10182b,
+  gum: 0x344256,
   tongue: 0x475569,
 });
 
@@ -518,6 +518,43 @@ function _w7b_orig_buildVisual(ctx = {}) {
       }
     },
   });
+
+const _w14ResolveMat_LUT = [
+  [30, 27, 75, 'feather', null],
+  [49, 46, 129, 'feather', null],
+  [96, 165, 250, 'feather', null],
+  [217, 119, 6, 'feather', null],
+  [245, 158, 11, 'feather', null],
+  [253, 230, 138, 'feather', null],
+  [254, 249, 195, 'feather', null],
+  [255, 251, 235, 'feather', null],
+  [38, 26, 14, 'feather', null],
+  [254, 240, 138, 'emissive_rune', null],
+  [56, 189, 248, 'emissive_rune', null],
+  [30, 41, 59, 'plaster', null],
+  [15, 23, 42, 'plaster', null],
+  [51, 65, 85, 'plaster', null],
+  [71, 85, 105, 'skin_living', null],
+  [31, 42, 60, 'skin_living', null],
+  [16, 24, 43, 'skin_living', null],
+  [52, 66, 86, 'skin_living', null],
+  [226, 232, 240, 'metal', null],
+  [148, 163, 184, 'metal', null],
+  [120, 53, 15, 'fur', null],
+  [254, 243, 199, 'fabric', null],
+];
+function _w14ResolveMat(bn, r, g, b, fallback) {
+  let bestD = 1e9, bestM = fallback;
+  for (let i = 0; i < _w14ResolveMat_LUT.length; i++) {
+    const e = _w14ResolveMat_LUT[i];
+    if (e[4] && !e[4].test(bn)) continue;
+    const dr = r - e[0], dg = g - e[1], db = b - e[2];
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; bestM = e[3]; if (d === 0) break; }
+  }
+  return bestM;
+}
+  _i6w14WrapRigMaterials(rigHandle, 'feather', (bn, p) => _w14ResolveMat(bn, p.r, p.g, p.b, 'feather'));
 
   const part = wrapPart(sculptor(rigHandle));
 
@@ -1023,3 +1060,57 @@ export default ASSET_ENTRY;
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
+
+
+function _i6w14RgbProps(col) {
+  const c = (col >>> 0) & 0xffffff;
+  const r = (c >> 16) & 255;
+  const g = (c >> 8) & 255;
+  const b = c & 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const sat = mx > 0 ? (mx - mn) / mx : 0;
+  return { r, g, b, lum, sat };
+}
+
+function _i6w14WrapRigMaterials(rigObj, primaryMat, classify) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return;
+  const origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (typeof sculpt !== 'function') {
+      return origBone(name, parent, origin, dims, anchor, sculpt);
+    }
+    return origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primaryMat];
+        g._matIndexByKey = new Map([[primaryMat, 1]]);
+      }
+      sculpt(g, ...rest);
+      if (!g || !g.cells || typeof g._resolveMatId !== 'function') return;
+      const bn = String(name || '');
+      const cells = g.cells;
+      const sx = g.dimX ?? g.sx ?? 1;
+      const sy = g.dimY ?? g.sy ?? 1;
+      const sz = g.dimZ ?? g.sz ?? 1;
+      const strideY = g._strideY ?? (sx * sz);
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        if (!cell) continue;
+        const matId = cell >>> 24;
+        if (matId !== 1) continue; // Strictly preserve eye_cornea, eyelid_skin, emissive_rune, and explicit slots >= 2
+        const col = cell & 0xffffff;
+        const p = _i6w14RgbProps(col);
+        const y = Math.floor(i / strideY);
+        const rem = i - y * strideY;
+        const z = Math.floor(rem / sx);
+        const x = rem - z * sx;
+        const nextMat = classify(bn, p, x, y, z, sx, sy, sz);
+        if (nextMat && nextMat !== primaryMat) {
+          const id = g._resolveMatId(nextMat);
+          cells[i] = ((id & 0xff) << 24) | col;
+        }
+      }
+    });
+  };
+}

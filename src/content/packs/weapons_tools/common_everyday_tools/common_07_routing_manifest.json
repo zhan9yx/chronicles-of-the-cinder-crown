@@ -1,0 +1,833 @@
+{
+  "schemaVersion": "1.0",
+  "packId": "pack_weapons_tools_common_everyday_tools",
+  "waveId": "COMMON-07",
+  "queueId": "COMMON_EVERYDAY_ASSETS_QUEUE_V1",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "categories": [
+    "weapon_tool",
+    "prop",
+    "dish_tableware"
+  ],
+  "targetDir": "src/content/packs/weapons_tools/common_everyday_tools",
+  "trackedFilesModified": 0,
+  "itemCount": 30,
+  "dryShellVesselsVerified": [
+    "prop_univ_copper_watering_can"
+  ],
+  "zeroMatteVoxel": true,
+  "items": [
+    {
+      "id": "wpn_univ_twig_straw_broom",
+      "name": "扎枝稻草扫帚",
+      "nameEn": "Twig & Straw Broom",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_gather",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_twig_straw_broom.js",
+      "contactSheet": "evidence/wpn_univ_twig_straw_broom.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fabric",
+        "thatch",
+        "timber"
+      ],
+      "lod0Verts": 22164,
+      "lod1Verts": 6524,
+      "spanM": [
+        0.224,
+        1.384,
+        0.088
+      ],
+      "fillRatio": 0.1496,
+      "shapeHash": "5827863c01f7e5ef",
+      "weaponClass": "tool_gather",
+      "gripMode": "two_hand",
+      "targetLengthM": 1.38
+    },
+    {
+      "id": "wpn_univ_stiff_bristle_push_broom",
+      "name": "硬毛木板推扫",
+      "nameEn": "Stiff Bristle Push Broom",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_craft",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_stiff_bristle_push_broom.js",
+      "contactSheet": "evidence/wpn_univ_stiff_bristle_push_broom.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "iron",
+        "thatch",
+        "timber"
+      ],
+      "lod0Verts": 27844,
+      "lod1Verts": 6676,
+      "spanM": [
+        0.384,
+        1.424,
+        0.064
+      ],
+      "fillRatio": 0.1287,
+      "shapeHash": "63472eca503dd3bb",
+      "weaponClass": "tool_gather",
+      "gripMode": "two_hand",
+      "targetLengthM": 1.42
+    },
+    {
+      "id": "wpn_univ_iron_round_shovel",
+      "name": "木柄铁头圆锹",
+      "nameEn": "Wooden-Handled Iron Shovel",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_gather",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_iron_round_shovel.js",
+      "contactSheet": "evidence/wpn_univ_iron_round_shovel.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "endgrain",
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 19000,
+      "lod1Verts": 6060,
+      "spanM": [
+        0.208,
+        1.32,
+        0.048
+      ],
+      "fillRatio": 0.165,
+      "shapeHash": "8e11e868a7b87e3f",
+      "weaponClass": "tool_gather",
+      "gripMode": "two_hand",
+      "targetLengthM": 1.32
+    },
+    {
+      "id": "wpn_univ_square_flat_spade",
+      "name": "平口挖土铁铲",
+      "nameEn": "Flat Square Garden Spade",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_gather",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_square_flat_spade.js",
+      "contactSheet": "evidence/wpn_univ_square_flat_spade.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "iron",
+        "soil",
+        "timber"
+      ],
+      "lod0Verts": 16116,
+      "lod1Verts": 4264,
+      "spanM": [
+        0.192,
+        1.232,
+        0.048
+      ],
+      "fillRatio": 0.1699,
+      "shapeHash": "283b44aad174d890",
+      "weaponClass": "tool_gather",
+      "gripMode": "two_hand",
+      "targetLengthM": 1.24
+    },
+    {
+      "id": "wpn_univ_iron_garden_hoe",
+      "name": "长柄除草铁锄",
+      "nameEn": "Iron Garden Hoe",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_gather",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_iron_garden_hoe.js",
+      "contactSheet": "evidence/wpn_univ_iron_garden_hoe.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 16628,
+      "lod1Verts": 4724,
+      "spanM": [
+        0.176,
+        1.4,
+        0.16
+      ],
+      "fillRatio": 0.0469,
+      "shapeHash": "9d5bb03ee4ec0cbc",
+      "weaponClass": "tool_gather",
+      "gripMode": "two_hand",
+      "targetLengthM": 1.4
+    },
+    {
+      "id": "wpn_univ_plain_iron_pickaxe",
+      "name": "素铁双尖采掘镐",
+      "nameEn": "Plain Iron Pickaxe",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_gather",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_plain_iron_pickaxe.js",
+      "contactSheet": "evidence/wpn_univ_plain_iron_pickaxe.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "endgrain",
+        "forged_metal",
+        "timber"
+      ],
+      "lod0Verts": 16084,
+      "lod1Verts": 5256,
+      "spanM": [
+        0.44,
+        0.92,
+        0.096
+      ],
+      "fillRatio": 0.0637,
+      "shapeHash": "dbd10c33084cc02f",
+      "weaponClass": "tool_gather",
+      "gripMode": "two_hand",
+      "targetLengthM": 0.92
+    },
+    {
+      "id": "wpn_univ_curved_hand_sickle",
+      "name": "弯刃收割小镰刀",
+      "nameEn": "Curved Iron Hand Sickle",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_gather",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_curved_hand_sickle.js",
+      "contactSheet": "evidence/wpn_univ_curved_hand_sickle.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 8172,
+      "lod1Verts": 744,
+      "spanM": [
+        0.2438,
+        0.4125,
+        0.0313
+      ],
+      "fillRatio": 0.1096,
+      "shapeHash": "e9b29d3509d3b53d",
+      "weaponClass": "tool_gather",
+      "gripMode": "one_hand",
+      "targetLengthM": 0.42
+    },
+    {
+      "id": "wpn_univ_rough_wooden_rake",
+      "name": "粗木齿晒谷长耙",
+      "nameEn": "Rough Wooden Hay Rake",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_gather",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_rough_wooden_rake.js",
+      "contactSheet": "evidence/wpn_univ_rough_wooden_rake.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 24004,
+      "lod1Verts": 2304,
+      "spanM": [
+        0.448,
+        1.496,
+        0.112
+      ],
+      "fillRatio": 0.0365,
+      "shapeHash": "71be33fe9ffbe07e",
+      "weaponClass": "tool_gather",
+      "gripMode": "two_hand",
+      "targetLengthM": 1.5
+    },
+    {
+      "id": "wpn_univ_iron_soil_rake",
+      "name": "铁齿翻土短耙",
+      "nameEn": "Iron-Tine Garden Rake",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_gather",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_iron_soil_rake.js",
+      "contactSheet": "evidence/wpn_univ_iron_soil_rake.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 19500,
+      "lod1Verts": 1740,
+      "spanM": [
+        0.344,
+        1.44,
+        0.08
+      ],
+      "fillRatio": 0.0401,
+      "shapeHash": "79cfa58ebaf09ba2",
+      "weaponClass": "tool_gather",
+      "gripMode": "two_hand",
+      "targetLengthM": 1.45
+    },
+    {
+      "id": "wpn_univ_blacksmith_flat_tongs",
+      "name": "铁匠扁口长火钳",
+      "nameEn": "Blacksmith Flat Tongs",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_craft",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_blacksmith_flat_tongs.js",
+      "contactSheet": "evidence/wpn_univ_blacksmith_flat_tongs.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "forged_metal",
+        "iron"
+      ],
+      "lod0Verts": 9816,
+      "lod1Verts": 1132,
+      "spanM": [
+        0.0938,
+        0.6188,
+        0.0438
+      ],
+      "fillRatio": 0.1163,
+      "shapeHash": "c1c9118b4a00c617",
+      "weaponClass": "tool_craft",
+      "gripMode": "one_hand",
+      "targetLengthM": 0.62
+    },
+    {
+      "id": "prop_univ_chipped_whetstone_bar",
+      "name": "崩角细砂磨刀石",
+      "nameEn": "Chipped Whetstone Block",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "tool_prop",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_chipped_whetstone_bar.js",
+      "contactSheet": "evidence/prop_univ_chipped_whetstone_bar.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "soil",
+        "stone"
+      ],
+      "lod0Verts": 7372,
+      "lod1Verts": 552,
+      "spanM": [
+        0.225,
+        0.0688,
+        0.0875
+      ],
+      "fillRatio": 0.6414,
+      "shapeHash": "4f102d1b54c66621"
+    },
+    {
+      "id": "prop_univ_wooden_soup_ladle",
+      "name": "长柄整木汤勺",
+      "nameEn": "Carved Wooden Ladle",
+      "category": "dish_tableware",
+      "standardId": "prop.dish_tableware",
+      "subKind": "kitchen_tool",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_wooden_soup_ladle.js",
+      "contactSheet": "evidence/prop_univ_wooden_soup_ladle.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 5800,
+      "lod1Verts": 548,
+      "spanM": [
+        0.3,
+        0.0875,
+        0.0938
+      ],
+      "fillRatio": 0.0919,
+      "shapeHash": "9433af8cbb193384"
+    },
+    {
+      "id": "prop_univ_carved_wooden_spoon",
+      "name": "粗雕圆木餐勺",
+      "nameEn": "Carved Wooden Spoon",
+      "category": "dish_tableware",
+      "standardId": "prop.dish_tableware",
+      "subKind": "kitchen_tool",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_carved_wooden_spoon.js",
+      "contactSheet": "evidence/prop_univ_carved_wooden_spoon.jpg",
+      "voxelSizeMeters": 0.005,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 4160,
+      "lod1Verts": 460,
+      "spanM": [
+        0.22,
+        0.03,
+        0.065
+      ],
+      "fillRatio": 0.1879,
+      "shapeHash": "dcd602fe991458f2"
+    },
+    {
+      "id": "prop_univ_plain_iron_fork",
+      "name": "双齿铁制餐叉",
+      "nameEn": "Plain Two-Prong Iron Fork",
+      "category": "dish_tableware",
+      "standardId": "prop.dish_tableware",
+      "subKind": "kitchen_tool",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_plain_iron_fork.js",
+      "contactSheet": "evidence/prop_univ_plain_iron_fork.jpg",
+      "voxelSizeMeters": 0.005,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 2384,
+      "lod1Verts": 264,
+      "spanM": [
+        0.195,
+        0.025,
+        0.035
+      ],
+      "fillRatio": 0.2923,
+      "shapeHash": "1c400c358b872b15"
+    },
+    {
+      "id": "wpn_univ_plain_carpenter_hammer",
+      "name": "木工羊角铁锤",
+      "nameEn": "Plain Iron Claw Hammer",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_craft",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_plain_carpenter_hammer.js",
+      "contactSheet": "evidence/wpn_univ_plain_carpenter_hammer.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "forged_metal",
+        "timber"
+      ],
+      "lod0Verts": 6472,
+      "lod1Verts": 736,
+      "spanM": [
+        0.1625,
+        0.3625,
+        0.0438
+      ],
+      "fillRatio": 0.1361,
+      "shapeHash": "55d04cf28dfeda83",
+      "weaponClass": "tool_craft",
+      "gripMode": "one_hand",
+      "targetLengthM": 0.36
+    },
+    {
+      "id": "prop_univ_wooden_nail_box",
+      "name": "木盒装散铁钉",
+      "nameEn": "Wooden Box of Iron Nails",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "workshop_prop",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_wooden_nail_box.js",
+      "contactSheet": "evidence/prop_univ_wooden_nail_box.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 26876,
+      "lod1Verts": 1488,
+      "spanM": [
+        0.2625,
+        0.1313,
+        0.175
+      ],
+      "fillRatio": 0.3558,
+      "shapeHash": "bc3922f8f0c6c4e7"
+    },
+    {
+      "id": "wpn_univ_bow_frame_handsaw",
+      "name": "木架拉绳手锯",
+      "nameEn": "Bow-Frame Hand Saw",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_craft",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_bow_frame_handsaw.js",
+      "contactSheet": "evidence/wpn_univ_bow_frame_handsaw.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fabric",
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 11048,
+      "lod1Verts": 1472,
+      "spanM": [
+        0.24,
+        0.656,
+        0.024
+      ],
+      "fillRatio": 0.2301,
+      "shapeHash": "0bcd5d09cf068319",
+      "weaponClass": "tool_craft",
+      "gripMode": "one_hand",
+      "targetLengthM": 0.68
+    },
+    {
+      "id": "wpn_univ_wood_chisel_plain",
+      "name": "木柄平口凿子",
+      "nameEn": "Plain Iron Wood Chisel",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_craft",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_wood_chisel_plain.js",
+      "contactSheet": "evidence/wpn_univ_wood_chisel_plain.jpg",
+      "voxelSizeMeters": 0.005,
+      "materialKeys": [
+        "brass",
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 4720,
+      "lod1Verts": 416,
+      "spanM": [
+        0.035,
+        0.28,
+        0.035
+      ],
+      "fillRatio": 0.3692,
+      "shapeHash": "7485e67cba2a644e",
+      "weaponClass": "tool_craft",
+      "gripMode": "one_hand",
+      "targetLengthM": 0.28
+    },
+    {
+      "id": "wpn_univ_heavy_wood_mallet",
+      "name": "硬木方头敲锤",
+      "nameEn": "Carved Wooden Mallet",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "tool_craft",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/wpn_univ_heavy_wood_mallet.js",
+      "contactSheet": "evidence/wpn_univ_heavy_wood_mallet.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 8928,
+      "lod1Verts": 808,
+      "spanM": [
+        0.15,
+        0.3375,
+        0.075
+      ],
+      "fillRatio": 0.2868,
+      "shapeHash": "23968ea1ddd83c83",
+      "weaponClass": "tool_craft",
+      "gripMode": "one_hand",
+      "targetLengthM": 0.34
+    },
+    {
+      "id": "prop_univ_masonry_trowel",
+      "name": "泥瓦匠尖铁抹刀",
+      "nameEn": "Plain Masonry Trowel",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "workshop_prop",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_masonry_trowel.js",
+      "contactSheet": "evidence/prop_univ_masonry_trowel.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 4076,
+      "lod1Verts": 416,
+      "spanM": [
+        0.275,
+        0.0563,
+        0.1125
+      ],
+      "fillRatio": 0.0842,
+      "shapeHash": "cc4a9755ca4fd16a"
+    },
+    {
+      "id": "prop_univ_plumb_bob_line",
+      "name": "黄铜绳坠铅垂线",
+      "nameEn": "Plumb Bob & Hemp Line",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "workshop_prop",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_plumb_bob_line.js",
+      "contactSheet": "evidence/prop_univ_plumb_bob_line.jpg",
+      "voxelSizeMeters": 0.005,
+      "materialKeys": [
+        "brass",
+        "fabric"
+      ],
+      "lod0Verts": 4348,
+      "lod1Verts": 412,
+      "spanM": [
+        0.16,
+        0.05,
+        0.065
+      ],
+      "fillRatio": 0.2637,
+      "shapeHash": "45a26a660212d0d3"
+    },
+    {
+      "id": "prop_univ_iron_shears_wool",
+      "name": "弹簧剪毛铁剪刀",
+      "nameEn": "Plain Iron Wool Shears",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "workshop_prop",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_iron_shears_wool.js",
+      "contactSheet": "evidence/prop_univ_iron_shears_wool.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "forged_metal",
+        "iron"
+      ],
+      "lod0Verts": 4276,
+      "lod1Verts": 512,
+      "spanM": [
+        0.2813,
+        0.0188,
+        0.1
+      ],
+      "fillRatio": 0.2894,
+      "shapeHash": "ab7e3b5a4efd5703"
+    },
+    {
+      "id": "prop_univ_cobbler_leather_awl",
+      "name": "木柄皮匠铁锥",
+      "nameEn": "Cobbler Leather Awl",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "workshop_prop",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_cobbler_leather_awl.js",
+      "contactSheet": "evidence/prop_univ_cobbler_leather_awl.jpg",
+      "voxelSizeMeters": 0.005,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 2856,
+      "lod1Verts": 304,
+      "spanM": [
+        0.165,
+        0.05,
+        0.05
+      ],
+      "fillRatio": 0.2127,
+      "shapeHash": "bd16ee38c6f7e543"
+    },
+    {
+      "id": "prop_univ_copper_watering_can",
+      "name": "素铜长嘴浇水壶",
+      "nameEn": "Plain Copper Watering Can",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "farm_tool",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_copper_watering_can.js",
+      "contactSheet": "evidence/prop_univ_copper_watering_can.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "brass",
+        "iron"
+      ],
+      "lod0Verts": 23608,
+      "lod1Verts": 1644,
+      "spanM": [
+        0.424,
+        0.304,
+        0.176
+      ],
+      "fillRatio": 0.0834,
+      "shapeHash": "5ab457f7b1e1891a",
+      "dryShellOnly": true,
+      "defaultRecipe": "well_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "pitcher",
+          "capacity_ml": 4500,
+          "closedShell": true,
+          "initialMass": 0,
+          "defaultRecipe": "well_water"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_hand_grain_scoop",
+      "name": "木质铲形量粮斗",
+      "nameEn": "Wooden Grain Scoop",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "farm_tool",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_hand_grain_scoop.js",
+      "contactSheet": "evidence/prop_univ_hand_grain_scoop.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 8796,
+      "lod1Verts": 732,
+      "spanM": [
+        0.144,
+        0.104,
+        0.344
+      ],
+      "fillRatio": 0.1799,
+      "shapeHash": "1f9a60446bdae1cc"
+    },
+    {
+      "id": "prop_univ_twine_spool_wooden",
+      "name": "缠麻绳木线轴",
+      "nameEn": "Wooden Hemp Twine Spool",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "workshop_prop",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_twine_spool_wooden.js",
+      "contactSheet": "evidence/prop_univ_twine_spool_wooden.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "fabric",
+        "timber"
+      ],
+      "lod0Verts": 17204,
+      "lod1Verts": 884,
+      "spanM": [
+        0.1625,
+        0.175,
+        0.1313
+      ],
+      "fillRatio": 0.3763,
+      "shapeHash": "be7aabb0c0ad8e93"
+    },
+    {
+      "id": "prop_univ_rolled_parchment_kit",
+      "name": "粗木尺与墨管",
+      "nameEn": "Wood Ruler & Ink Tube",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "workshop_prop",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_rolled_parchment_kit.js",
+      "contactSheet": "evidence/prop_univ_rolled_parchment_kit.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "fabric",
+        "glass",
+        "timber"
+      ],
+      "lod0Verts": 19464,
+      "lod1Verts": 1360,
+      "spanM": [
+        0.325,
+        0.0938,
+        0.1625
+      ],
+      "fillRatio": 0.2622,
+      "shapeHash": "ffb3019981fa27ed"
+    },
+    {
+      "id": "prop_univ_rolling_pin_wood",
+      "name": "粗木双柄擀面杖",
+      "nameEn": "Plain Wooden Rolling Pin",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "kitchen_tool",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_rolling_pin_wood.js",
+      "contactSheet": "evidence/prop_univ_rolling_pin_wood.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 11116,
+      "lod1Verts": 936,
+      "spanM": [
+        0.425,
+        0.0813,
+        0.075
+      ],
+      "fillRatio": 0.4864,
+      "shapeHash": "13c629ce06fb6f3f"
+    },
+    {
+      "id": "prop_univ_chopping_board_scarred",
+      "name": "刀痕厚木切菜板",
+      "nameEn": "Scarred Wooden Chopping Board",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "kitchen_tool",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_chopping_board_scarred.js",
+      "contactSheet": "evidence/prop_univ_chopping_board_scarred.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "lod0Verts": 19132,
+      "lod1Verts": 1380,
+      "spanM": [
+        0.416,
+        0.072,
+        0.272
+      ],
+      "fillRatio": 0.5865,
+      "shapeHash": "1c80cd1a5da8103e"
+    },
+    {
+      "id": "prop_univ_iron_hearth_poker",
+      "name": "铁匠扭柄拨火棍",
+      "nameEn": "Plain Iron Hearth Poker",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "workshop_prop",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_everyday_tools/prop_univ_iron_hearth_poker.js",
+      "contactSheet": "evidence/prop_univ_iron_hearth_poker.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "forged_metal",
+        "iron"
+      ],
+      "lod0Verts": 6788,
+      "lod1Verts": 608,
+      "spanM": [
+        0.752,
+        0.032,
+        0.12
+      ],
+      "fillRatio": 0.2344,
+      "shapeHash": "c7400da243c54d20"
+    }
+  ]
+}

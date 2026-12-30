@@ -6,9 +6,9 @@
  * Sculpted Glazemoss Stone Turtle (`琉璃苔石龟`):
  * - Continuous `axialProfile` + `loft` + `loftSocketPlug` domed slate-grey
  *   stone carapace with carved hexagonal scute grooves and warm sandstone
- *   plastron (`matte_voxel`).
+ *   plastron (`stone`).
  * - Dedicated translucent emerald-jade glaze moss plaques and crystalline
- *   jade moss sprouts (`glaze_moss`, Skill 13 `translucent_crystal` channel)
+ *   jade moss sprouts (`glaze_moss`, Skill 13 `glaze` channel)
  *   inlaid across the stone dome.
  * - Gentle rounded chelonian head with warm dark round eyes, keratinous beak,
  *   and `oralSculpt` oral cavity with beak ridge and tongue (`oral: mouth.meta`).
@@ -517,6 +517,84 @@ export function buildGlazemossStoneTurtleRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
+
+  // I6-W14: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w14OrigBone = kernel.bone;
+  const _w14EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+const _w14ResolveMat_LUT = [
+  [98, 112, 116, 'scale', null],
+  [124, 139, 143, 'scale', null],
+  [71, 83, 87, 'scale', null],
+  [53, 63, 66, 'scale', null],
+  [182, 169, 138, 'scale', null],
+  [151, 138, 108, 'scale', null],
+  [92, 110, 92, 'scale', null],
+  [117, 138, 114, 'scale', null],
+  [65, 80, 67, 'scale', null],
+  [77, 94, 78, 'scale', null],
+  [22, 128, 92, 'foliage', /glaze_moss/i],
+  [38, 181, 130, 'foliage', /glaze_moss/i],
+  [90, 224, 168, 'foliage', /glaze_moss/i],
+  [142, 242, 188, 'foliage', /glaze_moss/i],
+  [207, 252, 229, 'foliage', /glaze_moss/i],
+  [22, 128, 92, 'scale', null],
+  [38, 181, 130, 'scale', null],
+  [90, 224, 168, 'scale', null],
+  [194, 178, 139, 'plaster', null],
+  [155, 140, 104, 'plaster', null],
+  [216, 205, 180, 'plaster', null],
+  [176, 163, 136, 'plaster', null],
+  [46, 36, 32, 'skin_living', null],
+  [166, 92, 92, 'skin_living', null],
+  [217, 138, 138, 'skin_living', null],
+];
+function _w14ResolveMat(bn, r, g, b, fallback) {
+  let bestD = 1e9, bestM = fallback;
+  for (let i = 0; i < _w14ResolveMat_LUT.length; i++) {
+    const e = _w14ResolveMat_LUT[i];
+    if (e[4] && !e[4].test(bn)) continue;
+    const dr = r - e[0], dg = g - e[1], db = b - e[2];
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; bestM = e[3]; if (d === 0) break; }
+  }
+  return bestM;
+}
+  kernel.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w14OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = (name === 'glaze_moss' ? 'foliage' : 'scale');
+    return _w14OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const curKey = slot > 0 ? g.materialKeys[slot - 1] : null;
+        if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        const nextKey = _w14ResolveMat(name, r, gr, b, primaryMat);
+        if (nextKey !== curKey) {
+          cells[i] = ((_w14EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = sculptor(kernel);
 
   // 1. TORSO: Domed slate-grey stone carapace & warm sandstone plastron
@@ -524,7 +602,7 @@ export function buildGlazemossStoneTurtleRig(id = ASSET_ID, ctx = {}) {
     draw.loft(SHELL_PROFILE, -20, 18, shellShade);
   });
 
-  // 2. GLAZE_MOSS: Translucent emerald-jade glaze moss plaques & crystalline sprouts (`translucent_crystal`)
+  // 2. GLAZE_MOSS: Translucent emerald-jade glaze moss plaques & crystalline sprouts (`glaze`)
   part('glaze_moss', 'torso', [0, 21, -1], [-13, 14, -17], [13, 30, 15], (draw) => {
     // Translucent glaze moss patches hugging the upper dome surface
     const plaques = [
@@ -755,7 +833,7 @@ export function buildGlazemossStoneTurtleRig(id = ASSET_ID, ctx = {}) {
   const handle = kernel.complete();
 
   // Skill 13 special material channel: translucent emerald-jade glaze moss & crystal sprouts
-  applyMaterialChannel(handle.joints.glaze_moss, 'translucent_crystal');
+  applyMaterialChannel(handle.joints.glaze_moss, 'foliage');
 
   handle.groundOffsetY = 0;
   handle.lodLevel = lodLevel;
@@ -828,7 +906,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 68,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['scale', 'foliage', 'plaster', 'skin_living', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

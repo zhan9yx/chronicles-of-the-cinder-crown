@@ -497,10 +497,10 @@ function applyPigeonMotion(joints, t, clip, params) {
       commitJoint(pelvis);
     }
     set('leg_L_upper', 0.44 * step * strut - 0.16 * liftL, 0, 0);
-    set('leg_L_lower', 0.36 * liftL * strut, 0, 0);
+    set('leg_L_lower', -0.36 * liftL * strut, 0, 0);
     set('foot_L', -0.24 * step * strut - 0.1 * liftL, 0, 0);
     set('leg_R_upper', -0.44 * step * strut - 0.16 * liftR, 0, 0);
-    set('leg_R_lower', 0.36 * liftR * strut, 0, 0);
+    set('leg_R_lower', -0.36 * liftR * strut, 0, 0);
     set('foot_R', 0.24 * step * strut - 0.1 * liftR, 0, 0);
     // Signature pigeon head-bob when strutting
     set('neck_0', 0.22 * Math.sin(phase * 2) * strut, null, null);
@@ -676,6 +676,73 @@ function _w7b_orig_buildVisual(ctx = {}) {
   };
 
 
+  const _lutOrigBone = rigHandle.bone.bind(rigHandle);
+const _lutPrimary = (name) => {
+  return 'feather';
+};
+const _lutHex = Object.freeze({
+  0x94a3b8: 'feather',
+  0x6c7c92: 'feather',
+  0x4b586b: 'feather',
+  0xcbd5e1: 'feather',
+  0x566273: 'feather',
+  0x168566: 'feather',
+  0x197a82: 'feather',
+  0x6d3ab0: 'feather',
+  0x8f3a8c: 'feather',
+  0x1e2530: 'feather',
+  0x2d3542: 'feather',
+  0x1a1f28: 'feather',
+  0xf2ede4: 'skin_living',
+  0x2f343d: 'plaster',
+  0x1c1f24: 'plaster',
+  0x3b3133: 'plaster',
+  0x7c3b1e: 'fur',
+  0x522512: 'fur',
+  0xe6b432: 'brass',
+  0xf7d25c: 'brass',
+  0xf4ebd0: 'fabric',
+  0xb82b2b: 'glaze',
+  0xd96b73: 'scale',
+  0xeb8890: 'scale',
+  0xb34f58: 'scale',
+  0x5c363e: 'skin_living',
+  0x8f4d57: 'skin_living',
+  0xc97b84: 'skin_living',
+});
+const _lutResolve = (name, rgb, p) => {
+  
+  return _lutHex[rgb] || p;
+};
+const _lutBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _lutOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _lutOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = _lutPrimary(_nm);
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        if (!_v) continue;
+        const _curSlot = _v >>> 24;
+        if (!_curSlot) continue;
+        const _curKey = grid.materialKeys[_curSlot - 1];
+        if (_curKey === 'eye_cornea' || _curKey === 'eyelid_skin') continue;
+        const _rgb = _v & 0x00ffffff;
+        const _key = _lutResolve(_nm, _rgb, _curKey || _prim);
+        if (_key && _key !== _curKey) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | _rgb;
+        }
+      }
+    }
+    return _out;
+  });
+};
+rigHandle.bone = _lutBone;
   const part = sculptor(rigHandle);
 
   // 1. AXIAL PIGEON BODY: pelvis -> torso -> iridescent neck_0 + banded fan tail_0

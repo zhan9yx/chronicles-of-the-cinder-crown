@@ -658,6 +658,58 @@ function _w7b_orig_buildVisual(ctx = {}) {
       wing_R_shoulder: { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] },
     },
   });
+  const _pbrOrigBone = model.bone.bind(model);
+const _i6w14WoodOwlLut = new Map([
+  [PALETTE.ashBark, 'feather'],
+  [PALETTE.ashMid, 'feather'],
+  [PALETTE.ashLight, 'feather'],
+  [PALETTE.ashDark, 'feather'],
+  [PALETTE.ashDeep, 'feather'],
+  [PALETTE.breastCream, 'feather'],
+  [PALETTE.breastBar, 'feather'],
+  [PALETTE.discCream, 'feather'],
+  [PALETTE.discShade, 'feather'],
+  [PALETTE.discRim, 'feather'],
+  [PALETTE.tuftDark, 'feather'],
+  [PALETTE.tuftTip, 'feather'],
+  [PALETTE.legFeather, 'feather'],
+  [PALETTE.beakRidge, 'plaster'],
+  [PALETTE.beakHorn, 'plaster'],
+  [PALETTE.beakTip, 'plaster'],
+  [PALETTE.toeGray, 'scale'],
+  [PALETTE.talonDark, 'plaster'],
+  [PALETTE.strapLeather, 'fur'],
+  [PALETTE.brassRing, 'brass'],
+]);
+const _pbrClassify = (_name, rgb, curKey) => _i6w14WoodOwlLut.get(rgb) || curKey || 'feather';
+const _pbrBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = 'feather';
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        const _curSlot = _v >>> 24;
+        if (!_v || _curSlot === 0) continue;
+        const _curKey = grid.materialKeys[_curSlot - 1];
+        if (_curKey === 'eye_cornea' || _curKey === 'eyelid_skin') continue;
+        const _rgb = _v & 0x00ffffff;
+        const _key = _pbrClassify(_nm, _rgb, _curKey);
+        if (_key && _key !== _curKey) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | _rgb;
+        }
+      }
+    }
+    return _out;
+  });
+};
+model.bone = _pbrBone;
   const part = sculptor(model);
 
   // 1. Rounded Rear Body / Pelvis

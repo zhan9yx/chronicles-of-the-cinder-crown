@@ -506,6 +506,71 @@ function _w7b_orig_buildVisual(ctx = {}) {
     motionFit,
     availableActions,
   });
+  {
+    const _lutOrigBone = model.bone.bind(model);
+    const _lutPrimary = (bn) => {
+      return 'fur';
+    };
+    const _lutHex = Object.freeze({
+      0x6c7480: 'fur',
+      0x474e58: 'fur',
+      0x9aa3b0: 'fur',
+      0xf4f6f8: 'fur',
+      0xe2e6ec: 'fur',
+      0xc2c9d2: 'fur',
+      0x1b1c20: 'skin_living',
+      0xd9b3ad: 'skin_living',
+      0x3a3d42: 'skin_living',
+      0x2e2420: 'skin_living',
+      0x6e3a40: 'skin_living',
+      0xad5e66: 'skin_living',
+      0x26282c: 'plaster',
+      0xa82e2b: 'fabric',
+      0x5c3624: 'fur',
+      0x3f2316: 'fur',
+      0xdba944: 'brass',
+    });
+    const _lutResolve = (bn, rgb, x, y, z, dims, p) => {
+      
+      return _lutHex[rgb] || p;
+    };
+    model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _lutOrigBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _lutOrigBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _lutPrimary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let y = 0; y < dy; y++) {
+            for (let z = 0; z < dz; z++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + z * dx + y * dx * dz;
+                const val = cells[idx];
+                if (!val) continue;
+                const curSlot = val >>> 24;
+                if (!curSlot) continue;
+                const curKey = g.materialKeys[curSlot - 1];
+                if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _lutResolve(boneName, rgb, x, y, z, dims, curKey || _p);
+                if (mk && mk !== curKey) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);

@@ -1,0 +1,190 @@
+{
+  "waveId": "COMMON-10",
+  "theme": "Street & Yard Clutter",
+  "baseCommit": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "totalCount": 26,
+  "items": [
+    {
+      "id": "prop_univ_split_rail_fence_patch",
+      "category": "prop",
+      "modulePath": "./prop_univ_split_rail_fence_patch.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_lean_fence_gate_rough",
+      "category": "prop",
+      "modulePath": "./prop_univ_lean_fence_gate_rough.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_muddy_wood_wheelbarrow",
+      "category": "prop",
+      "modulePath": "./prop_univ_muddy_wood_wheelbarrow.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_firewood_log_pile",
+      "category": "prop",
+      "modulePath": "./prop_univ_firewood_log_pile.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_covered_log_stack",
+      "category": "prop",
+      "modulePath": "./prop_univ_covered_log_stack.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_weathered_wood_signpost",
+      "category": "prop",
+      "modulePath": "./prop_univ_weathered_wood_signpost.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_plain_notice_board",
+      "category": "prop",
+      "modulePath": "./prop_univ_plain_notice_board.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "bld_univ_timber_mud_lean_to",
+      "category": "building",
+      "modulePath": "./bld_univ_timber_mud_lean_to.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_hanging_laundry_line",
+      "category": "prop",
+      "modulePath": "./prop_univ_hanging_laundry_line.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_laundry_wash_tub",
+      "category": "prop",
+      "modulePath": "./prop_univ_laundry_wash_tub.js",
+      "defaultRecipe": "wash_water",
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_plain_grain_bin",
+      "category": "prop",
+      "modulePath": "./prop_univ_plain_grain_bin.js",
+      "defaultRecipe": "grain_heap",
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_weathered_stone_milestone",
+      "category": "prop",
+      "modulePath": "./prop_univ_weathered_stone_milestone.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_stacked_burlap_sacks",
+      "category": "prop",
+      "modulePath": "./prop_univ_stacked_burlap_sacks.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_wooden_water_trough",
+      "category": "prop",
+      "modulePath": "./prop_univ_wooden_water_trough.js",
+      "defaultRecipe": "quench_water",
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_stone_drinking_trough",
+      "category": "prop",
+      "modulePath": "./prop_univ_stone_drinking_trough.js",
+      "defaultRecipe": "well_water",
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_empty_wooden_barrel_pair",
+      "category": "prop",
+      "modulePath": "./prop_univ_empty_wooden_barrel_pair.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_wooden_sawhorse_pair",
+      "category": "prop",
+      "modulePath": "./prop_univ_wooden_sawhorse_pair.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_rough_hay_bale_stack",
+      "category": "prop",
+      "modulePath": "./prop_univ_rough_hay_bale_stack.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_chopping_stump_axe_block",
+      "category": "prop",
+      "modulePath": "./prop_univ_chopping_stump_axe_block.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_yard_compost_frame",
+      "category": "prop",
+      "modulePath": "./prop_univ_yard_compost_frame.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_leaning_wood_ladder",
+      "category": "prop",
+      "modulePath": "./prop_univ_leaning_wood_ladder.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_stone_well_curb_shell",
+      "category": "prop",
+      "modulePath": "./prop_univ_stone_well_curb_shell.js",
+      "defaultRecipe": "well_water",
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_hitching_post_rail",
+      "category": "prop",
+      "modulePath": "./prop_univ_hitching_post_rail.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_stacked_roof_shingles",
+      "category": "prop",
+      "modulePath": "./prop_univ_stacked_roof_shingles.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "prop_univ_weathered_timber_cart_wheel",
+      "category": "prop",
+      "modulePath": "./prop_univ_weathered_timber_cart_wheel.js",
+      "defaultRecipe": null,
+      "hasModularKit": false
+    },
+    {
+      "id": "bld_univ_slim_stone_bridge_pier",
+      "category": "building",
+      "modulePath": "./bld_univ_slim_stone_bridge_pier.js",
+      "defaultRecipe": null,
+      "hasModularKit": true
+    }
+  ]
+}

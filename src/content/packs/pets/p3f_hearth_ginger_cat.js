@@ -272,14 +272,14 @@ function makePalette() {
     gingerStripe: paint('fur', 0xb2511a),
     honeyHighlight: paint('fur', 0xeb9b4e),
     creamWhite: paint('fur', 0xf7f0e2),
-    pinkNose: paint('glaze', 0xec969c),
-    pinkEar: paint('ashlar', 0xe69fa5),
+    pinkNose: paint('silk', 0xec969c),
+    pinkEar: paint('silk', 0xe69fa5),
     amberEye: paint('glaze', 0xe6a628),
     eyeSlit: paint('glaze', 0x16120e),
     velvetBow: paint('silk', 0x276a4a),
     velvetShadow: paint('silk', 0x1b4d35),
     brassBell: paint('metal', 0xe8bc4e),
-    pawPink: paint('ashlar', 0xdfa2a8),
+    pawPink: paint('silk', 0xdfa2a8),
     oralGumHex: 0xc96b78,
     oralPalateHex: 0xa14b5b,
     oralTongueHex: 0xe98593,
@@ -567,6 +567,51 @@ function _w7b_orig_buildVisual(ctx = {}) {
   };
 
 
+  const _pbrOrigBone = r.bone.bind(r);
+const _i6w14GingerCatLut = new Map([
+  [0xdc7a30, 'fur'],
+  [0xb2511a, 'fur'],
+  [0xeb9b4e, 'fur'],
+  [0xf7f0e2, 'fur'],
+  [0xec969c, 'skin_living'],
+  [0xe69fa5, 'skin_living'],
+  [0xdfa2a8, 'skin_living'],
+  [0x276a4a, 'silk'],
+  [0x1b4d35, 'silk'],
+  [0xe8bc4e, 'brass'],
+  [0xc96b78, 'skin_living'],
+  [0xa14b5b, 'skin_living'],
+  [0xe98593, 'skin_living'],
+]);
+const _pbrClassify = (_name, rgb, curKey) => _i6w14GingerCatLut.get(rgb) || curKey || 'fur';
+const _pbrBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = 'fur';
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        const _curSlot = _v >>> 24;
+        if (!_v || _curSlot === 0) continue;
+        const _curKey = grid.materialKeys[_curSlot - 1];
+        if (_curKey === 'eye_cornea' || _curKey === 'eyelid_skin') continue;
+        const _rgb = _v & 0x00ffffff;
+        const _key = _pbrClassify(_nm, _rgb, _curKey);
+        if (_key && _key !== _curKey) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | _rgb;
+        }
+      }
+    }
+    return _out;
+  });
+};
+r.bone = _pbrBone;
   const part = sculptor({ bone: r.bone });
 
   // 1. Pelvis (plush ginger tabby hindquarters)

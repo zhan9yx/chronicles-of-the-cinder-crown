@@ -12,7 +12,7 @@
  *   amber eyes, rosy nose, cream muzzle pads, pointed pink-lined ears, and
  *   `oralSculpt` feline oral cavity with small canines and tongue (`oral: mouth.meta`).
  * - Cozy warm-red knitted scarf wrapped around the neck with a forged brass
- *   hearth emblem badge (`hearth_badge`, Skill 13 `metallic_forged` channel).
+ *   hearth emblem badge (`hearth_badge`, canonical `brass` channel).
  * - Plush 3-segment ringed curling tail, wired with `JointConstraints`
  *   (`jointLimits`) and `MOTION_FIT` (`preset: 'canid'`).
  */
@@ -539,6 +539,42 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
+const _w14ResolveMat_LUT = [
+  [212, 139, 68, 'fur', null],
+  [227, 160, 89, 'fur', null],
+  [184, 112, 46, 'fur', null],
+  [62, 37, 24, 'fur', null],
+  [93, 57, 36, 'fur', null],
+  [247, 239, 224, 'fur', null],
+  [231, 220, 198, 'fur', null],
+  [252, 250, 245, 'fur', null],
+  [234, 229, 218, 'fur', null],
+  [224, 149, 155, 'skin_living', null],
+  [230, 138, 147, 'skin_living', null],
+  [235, 176, 181, 'skin_living', null],
+  [46, 36, 32, 'skin_living', null],
+  [184, 102, 108, 'skin_living', null],
+  [235, 152, 160, 'skin_living', null],
+  [184, 44, 44, 'fabric', null],
+  [143, 31, 31, 'fabric', null],
+  [217, 72, 65, 'fabric', null],
+  [224, 170, 62, 'brass', null],
+  [245, 205, 100, 'brass', null],
+  [249, 115, 22, 'emissive_rune', null],
+];
+function _w14ResolveMat(bn, r, g, b, fallback) {
+  let bestD = 1e9, bestM = fallback;
+  for (let i = 0; i < _w14ResolveMat_LUT.length; i++) {
+    const e = _w14ResolveMat_LUT[i];
+    if (e[4] && !e[4].test(bn)) continue;
+    const dr = r - e[0], dg = g - e[1], db = b - e[2];
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; bestM = e[3]; if (d === 0) break; }
+  }
+  return bestM;
+}
+  _i6w14WrapRigMaterials(kernel, 'fur', (bn, p) => _w14ResolveMat(bn, p.r, p.g, p.b, 'fur'));
+
   const part = sculptor(kernel);
 
   // 1. TORSO: Lithe cinnamon-gold mackerel tabby body with creamy-white chest & belly
@@ -574,7 +610,7 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 3. HEARTH_BADGE: Forged brass hearth emblem hanging on scarf front (`metallic_forged`)
+  // 3. HEARTH_BADGE: Forged brass hearth emblem hanging on scarf front (`brass`)
   part('hearth_badge', 'neck_0', [0, 21.5, 22.5], [-3, 18, 21], [3, 24, 24], (draw) => {
     fillBox(draw, -1, 19, 22, 1, 22, 23, PAL.brassMain);
     draw.point(0, 22, 23, PAL.brassBright);
@@ -834,7 +870,7 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
   const handle = kernel.complete();
 
   // Skill 13 special material channel: forged brass hearth badge on scarf
-  applyMaterialChannel(handle.joints.hearth_badge, 'metallic_forged');
+  applyMaterialChannel(handle.joints.hearth_badge, 'brass');
 
   handle.groundOffsetY = 0;
   handle.lodLevel = lodLevel;
@@ -907,7 +943,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 66,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['short_fur', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['fur', 'brass', 'fabric', 'skin_living', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
@@ -940,3 +976,57 @@ export default ASSET_ENTRY;
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
+
+
+function _i6w14RgbProps(col) {
+  const c = (col >>> 0) & 0xffffff;
+  const r = (c >> 16) & 255;
+  const g = (c >> 8) & 255;
+  const b = c & 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const sat = mx > 0 ? (mx - mn) / mx : 0;
+  return { r, g, b, lum, sat };
+}
+
+function _i6w14WrapRigMaterials(rigObj, primaryMat, classify) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return;
+  const origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (typeof sculpt !== 'function') {
+      return origBone(name, parent, origin, dims, anchor, sculpt);
+    }
+    return origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primaryMat];
+        g._matIndexByKey = new Map([[primaryMat, 1]]);
+      }
+      sculpt(g, ...rest);
+      if (!g || !g.cells || typeof g._resolveMatId !== 'function') return;
+      const bn = String(name || '');
+      const cells = g.cells;
+      const sx = g.dimX ?? g.sx ?? 1;
+      const sy = g.dimY ?? g.sy ?? 1;
+      const sz = g.dimZ ?? g.sz ?? 1;
+      const strideY = g._strideY ?? (sx * sz);
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        if (!cell) continue;
+        const matId = cell >>> 24;
+        if (matId !== 1) continue; // Strictly preserve eye_cornea, eyelid_skin, emissive_rune, and explicit slots >= 2
+        const col = cell & 0xffffff;
+        const p = _i6w14RgbProps(col);
+        const y = Math.floor(i / strideY);
+        const rem = i - y * strideY;
+        const z = Math.floor(rem / sx);
+        const x = rem - z * sx;
+        const nextMat = classify(bn, p, x, y, z, sx, sy, sz);
+        if (nextMat && nextMat !== primaryMat) {
+          const id = g._resolveMatId(nextMat);
+          cells[i] = ((id & 0xff) << 24) | col;
+        }
+      }
+    });
+  };
+}

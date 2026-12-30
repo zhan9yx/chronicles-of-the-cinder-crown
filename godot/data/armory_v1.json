@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "coordinateSpace": "gltf_local_meters",
-  "count": 354,
+  "count": 386,
   "entries": {
     "arc_wep_astral_orrery_scepter": {
       "id": "arc_wep_astral_orrery_scepter",
@@ -15124,6 +15124,43 @@
         0.06
       ]
     },
+    "wpn_univ_barrel_lid_makeshift_shield": {
+      "id": "wpn_univ_barrel_lid_makeshift_shield",
+      "label": "酒桶盖凑合护盾",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_barrel_lid_makeshift_shield.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        0,
+        0.312,
+        -0.02
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [],
+      "bounds_min_m": [
+        -0.312,
+        0,
+        -0.04
+      ],
+      "bounds_max_m": [
+        0.312,
+        0.624,
+        0.04
+      ]
+    },
     "wpn_univ_bent_iron_crowbar": {
       "id": "wpn_univ_bent_iron_crowbar",
       "label": "旧铁弯头撬棍",
@@ -15162,6 +15199,47 @@
       "bounds_max_m": [
         0.0562,
         0.7125,
+        0.0219
+      ]
+    },
+    "wpn_univ_blacksmith_flat_tongs": {
+      "id": "wpn_univ_blacksmith_flat_tongs",
+      "label": "铁匠扁口长火钳",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_blacksmith_flat_tongs.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.1625,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.61875,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0469,
+        0,
+        -0.0219
+      ],
+      "bounds_max_m": [
+        0.0469,
+        0.6188,
         0.0219
       ]
     },
@@ -15204,6 +15282,47 @@
         0.0844,
         1.0625,
         0.0156
+      ]
+    },
+    "wpn_univ_bow_frame_handsaw": {
+      "id": "wpn_univ_bow_frame_handsaw",
+      "label": "木架拉绳手锯",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_bow_frame_handsaw.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.048,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.68,
+        0
+      ],
+      "bounds_min_m": [
+        -0.12,
+        0,
+        -0.012
+      ],
+      "bounds_max_m": [
+        0.12,
+        0.656,
+        0.012
       ]
     },
     "wpn_univ_chipped_felling_axe": {
@@ -15251,6 +15370,51 @@
         0.02
       ]
     },
+    "wpn_univ_crooked_yew_shortbow": {
+      "id": "wpn_univ_crooked_yew_shortbow",
+      "label": "微弯紫杉猎短弓",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_crooked_yew_shortbow.glb",
+      "kind": "bow",
+      "combat_set": "bow_ranged",
+      "hand": "two",
+      "primary_side": "left",
+      "grip_m": [
+        0,
+        0.624,
+        0.05
+      ],
+      "secondary_m": [
+        0,
+        0.5616,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.248,
+        0
+      ],
+      "bounds_min_m": [
+        -0.028,
+        0,
+        -0.092
+      ],
+      "bounds_max_m": [
+        0.028,
+        1.248,
+        0.092
+      ]
+    },
     "wpn_univ_crude_blacksmith_hammer": {
       "id": "wpn_univ_crude_blacksmith_hammer",
       "label": "磨损铁匠平头锤",
@@ -15290,6 +15454,170 @@
         0.0906,
         0.675,
         0.0313
+      ]
+    },
+    "wpn_univ_crude_iron_javelin": {
+      "id": "wpn_univ_crude_iron_javelin",
+      "label": "粗铁投掷标枪",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_crude_iron_javelin.glb",
+      "kind": "spear",
+      "combat_set": "polearm_spear",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.82,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.664,
+        0
+      ],
+      "bounds_min_m": [
+        -0.024,
+        0,
+        -0.024
+      ],
+      "bounds_max_m": [
+        0.024,
+        1.624,
+        0.024
+      ]
+    },
+    "wpn_univ_crude_training_bow": {
+      "id": "wpn_univ_crude_training_bow",
+      "label": "练习用软木短弓",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_crude_training_bow.glb",
+      "kind": "bow",
+      "combat_set": "bow_ranged",
+      "hand": "two",
+      "primary_side": "left",
+      "grip_m": [
+        0,
+        0.576,
+        0.06
+      ],
+      "secondary_m": [
+        0,
+        0.522,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.16,
+        0
+      ],
+      "bounds_min_m": [
+        -0.02,
+        0,
+        -0.112
+      ],
+      "bounds_max_m": [
+        0.02,
+        1.16,
+        0.112
+      ]
+    },
+    "wpn_univ_curved_hand_sickle": {
+      "id": "wpn_univ_curved_hand_sickle",
+      "label": "弯刃收割小镰刀",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_curved_hand_sickle.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.0875,
+        0.0875,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0.15,
+        0.275,
+        0
+      ],
+      "bounds_min_m": [
+        -0.1219,
+        0,
+        -0.0156
+      ],
+      "bounds_max_m": [
+        0.1219,
+        0.4125,
+        0.0156
+      ]
+    },
+    "wpn_univ_dented_iron_kite_shield": {
+      "id": "wpn_univ_dented_iron_kite_shield",
+      "label": "凹痕铁皮鸢盾",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_dented_iron_kite_shield.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        0,
+        0.545,
+        -0.02
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [],
+      "bounds_min_m": [
+        -0.28,
+        0,
+        -0.048
+      ],
+      "bounds_max_m": [
+        0.28,
+        1.048,
+        0.048
       ]
     },
     "wpn_univ_fire_hardened_spear": {
@@ -15419,6 +15747,84 @@
         0.0156
       ]
     },
+    "wpn_univ_heavy_wood_mallet": {
+      "id": "wpn_univ_heavy_wood_mallet",
+      "label": "硬木方头敲锤",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_heavy_wood_mallet.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.09,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.3375,
+        0
+      ],
+      "bounds_min_m": [
+        -0.075,
+        0,
+        -0.0375
+      ],
+      "bounds_max_m": [
+        0.075,
+        0.3375,
+        0.0375
+      ]
+    },
+    "wpn_univ_iron_band_round_shield": {
+      "id": "wpn_univ_iron_band_round_shield",
+      "label": "铁箍圆木护盾",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_iron_band_round_shield.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        0,
+        0.4077,
+        -0.02
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [],
+      "bounds_min_m": [
+        -0.392,
+        0,
+        -0.044
+      ],
+      "bounds_max_m": [
+        0.392,
+        0.784,
+        0.044
+      ]
+    },
     "wpn_univ_iron_banded_club": {
       "id": "wpn_univ_iron_banded_club",
       "label": "铁箍加固木棒",
@@ -15458,6 +15864,51 @@
         0.052,
         0.784,
         0.052
+      ]
+    },
+    "wpn_univ_iron_garden_hoe": {
+      "id": "wpn_univ_iron_garden_hoe",
+      "label": "长柄除草铁锄",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_iron_garden_hoe.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.544,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.63,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.4,
+        0
+      ],
+      "bounds_min_m": [
+        -0.088,
+        0,
+        -0.08
+      ],
+      "bounds_max_m": [
+        0.088,
+        1.4,
+        0.08
       ]
     },
     "wpn_univ_iron_pitchfork_tine": {
@@ -15505,6 +15956,96 @@
         0.02
       ]
     },
+    "wpn_univ_iron_round_shovel": {
+      "id": "wpn_univ_iron_round_shovel",
+      "label": "木柄铁头圆锹",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_iron_round_shovel.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.768,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.594,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.32,
+        0
+      ],
+      "bounds_min_m": [
+        -0.104,
+        0,
+        -0.024
+      ],
+      "bounds_max_m": [
+        0.104,
+        1.32,
+        0.024
+      ]
+    },
+    "wpn_univ_iron_soil_rake": {
+      "id": "wpn_univ_iron_soil_rake",
+      "label": "铁齿翻土短耙",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_iron_soil_rake.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.3,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.648,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.448,
+        0.088
+      ],
+      "bounds_min_m": [
+        -0.172,
+        0,
+        -0.04
+      ],
+      "bounds_max_m": [
+        0.172,
+        1.44,
+        0.04
+      ]
+    },
     "wpn_univ_kitchen_paring_knife": {
       "id": "wpn_univ_kitchen_paring_knife",
       "label": "磨旧铁柄切肉刀",
@@ -15544,6 +16085,47 @@
         0.025,
         0.3188,
         0.0094
+      ]
+    },
+    "wpn_univ_leather_shepherd_sling": {
+      "id": "wpn_univ_leather_shepherd_sling",
+      "label": "牧人编绳皮投索",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_leather_shepherd_sling.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.5,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.5375,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0531,
+        0,
+        -0.0344
+      ],
+      "bounds_max_m": [
+        0.0531,
+        0.5375,
+        0.0344
       ]
     },
     "wpn_univ_militia_billhook_pole": {
@@ -15673,6 +16255,170 @@
         0.02
       ]
     },
+    "wpn_univ_patched_heater_shield": {
+      "id": "wpn_univ_patched_heater_shield",
+      "label": "修补木面三角盾",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_patched_heater_shield.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        0,
+        0.441,
+        -0.02
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [],
+      "bounds_min_m": [
+        -0.296,
+        0,
+        -0.044
+      ],
+      "bounds_max_m": [
+        0.296,
+        0.848,
+        0.044
+      ]
+    },
+    "wpn_univ_pitch_wooden_torch": {
+      "id": "wpn_univ_pitch_wooden_torch",
+      "label": "浸脂粗木火把",
+      "pack_id": "pack_props_common_camp_lighting_gear",
+      "glb_path": "res://assets/catalog/wpn_univ_pitch_wooden_torch.glb",
+      "kind": "wand",
+      "combat_set": "magic_wand",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.16,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.544,
+        0
+      ],
+      "bounds_min_m": [
+        -0.048,
+        0,
+        -0.052
+      ],
+      "bounds_max_m": [
+        0.048,
+        0.544,
+        0.052
+      ]
+    },
+    "wpn_univ_plain_ash_flatbow": {
+      "id": "wpn_univ_plain_ash_flatbow",
+      "label": "素面灰木平臂弓",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_plain_ash_flatbow.glb",
+      "kind": "bow",
+      "combat_set": "bow_ranged",
+      "hand": "two",
+      "primary_side": "left",
+      "grip_m": [
+        0,
+        0.692,
+        0.05
+      ],
+      "secondary_m": [
+        0,
+        0.6228,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.384,
+        0
+      ],
+      "bounds_min_m": [
+        -0.032,
+        0,
+        -0.12
+      ],
+      "bounds_max_m": [
+        0.032,
+        1.384,
+        0.12
+      ]
+    },
+    "wpn_univ_plain_carpenter_hammer": {
+      "id": "wpn_univ_plain_carpenter_hammer",
+      "label": "木工羊角铁锤",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_plain_carpenter_hammer.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.09,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.3625,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0813,
+        0,
+        -0.0219
+      ],
+      "bounds_max_m": [
+        0.0813,
+        0.3625,
+        0.0219
+      ]
+    },
     "wpn_univ_plain_iron_dirk": {
       "id": "wpn_univ_plain_iron_dirk",
       "label": "素铁护手短刀",
@@ -15794,6 +16540,51 @@
         0.1031,
         1.1813,
         0.0156
+      ]
+    },
+    "wpn_univ_plain_iron_pickaxe": {
+      "id": "wpn_univ_plain_iron_pickaxe",
+      "label": "素铁双尖采掘镐",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_plain_iron_pickaxe.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.256,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.414,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.92,
+        0
+      ],
+      "bounds_min_m": [
+        -0.22,
+        0,
+        -0.048
+      ],
+      "bounds_max_m": [
+        0.22,
+        0.92,
+        0.048
       ]
     },
     "wpn_univ_plain_iron_shortsword": {
@@ -16009,6 +16800,43 @@
         0.02
       ]
     },
+    "wpn_univ_rough_plank_shield": {
+      "id": "wpn_univ_rough_plank_shield",
+      "label": "粗拼木板圆盾",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_rough_plank_shield.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        0,
+        0.3744,
+        -0.02
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [],
+      "bounds_min_m": [
+        -0.36,
+        0,
+        -0.04
+      ],
+      "bounds_max_m": [
+        0.36,
+        0.72,
+        0.04
+      ]
+    },
     "wpn_univ_rough_wood_stick": {
       "id": "wpn_univ_rough_wood_stick",
       "label": "粗剥木棍短棒",
@@ -16048,6 +16876,51 @@
         0.028,
         0.968,
         0.024
+      ]
+    },
+    "wpn_univ_rough_wooden_rake": {
+      "id": "wpn_univ_rough_wooden_rake",
+      "label": "粗木齿晒谷长耙",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_rough_wooden_rake.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.32,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.6732,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.496,
+        0.08
+      ],
+      "bounds_min_m": [
+        -0.224,
+        0,
+        -0.056
+      ],
+      "bounds_max_m": [
+        0.224,
+        1.496,
+        0.056
       ]
     },
     "wpn_univ_rusted_iron_mace": {
@@ -16312,6 +17185,383 @@
         0.016
       ]
     },
+    "wpn_univ_simple_leather_buckler": {
+      "id": "wpn_univ_simple_leather_buckler",
+      "label": "蒙皮小圆手盾",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_simple_leather_buckler.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        0,
+        0.2698,
+        -0.02
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [],
+      "bounds_min_m": [
+        -0.2594,
+        0,
+        -0.0469
+      ],
+      "bounds_max_m": [
+        0.2594,
+        0.5188,
+        0.0469
+      ]
+    },
+    "wpn_univ_simple_walking_cane": {
+      "id": "wpn_univ_simple_walking_cane",
+      "label": "磨光橡木手杖",
+      "pack_id": "pack_props_common_camp_lighting_gear",
+      "glb_path": "res://assets/catalog/wpn_univ_simple_walking_cane.glb",
+      "kind": "staff",
+      "combat_set": "staff_melee",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        1.04,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0,
+        0
+      ],
+      "bounds_min_m": [
+        -0.084,
+        0,
+        -0.02
+      ],
+      "bounds_max_m": [
+        0.084,
+        1.144,
+        0.02
+      ]
+    },
+    "wpn_univ_square_flat_spade": {
+      "id": "wpn_univ_square_flat_spade",
+      "label": "平口挖土铁铲",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_square_flat_spade.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.736,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.5544,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.24,
+        0
+      ],
+      "bounds_min_m": [
+        -0.096,
+        0,
+        -0.024
+      ],
+      "bounds_max_m": [
+        0.096,
+        1.232,
+        0.024
+      ]
+    },
+    "wpn_univ_stiff_bristle_push_broom": {
+      "id": "wpn_univ_stiff_bristle_push_broom",
+      "label": "硬毛木板推扫",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_stiff_bristle_push_broom.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.784,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.6408,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.424,
+        0
+      ],
+      "bounds_min_m": [
+        -0.192,
+        0,
+        -0.032
+      ],
+      "bounds_max_m": [
+        0.192,
+        1.424,
+        0.032
+      ]
+    },
+    "wpn_univ_twig_straw_broom": {
+      "id": "wpn_univ_twig_straw_broom",
+      "label": "扎枝稻草扫帚",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_twig_straw_broom.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.816,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.6228,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.384,
+        0
+      ],
+      "bounds_min_m": [
+        -0.12,
+        0,
+        -0.048
+      ],
+      "bounds_max_m": [
+        0.12,
+        1.384,
+        0.048
+      ]
+    },
+    "wpn_univ_twine_wrapped_selfbow": {
+      "id": "wpn_univ_twine_wrapped_selfbow",
+      "label": "麻绳缠把木长弓",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_twine_wrapped_selfbow.glb",
+      "kind": "bow",
+      "combat_set": "bow_ranged",
+      "hand": "two",
+      "primary_side": "left",
+      "grip_m": [
+        0,
+        0.8,
+        0.05
+      ],
+      "secondary_m": [
+        0,
+        0.72,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.6,
+        0
+      ],
+      "bounds_min_m": [
+        -0.024,
+        0,
+        -0.124
+      ],
+      "bounds_max_m": [
+        0.024,
+        1.6,
+        0.124
+      ]
+    },
+    "wpn_univ_weighted_throwing_stick": {
+      "id": "wpn_univ_weighted_throwing_stick",
+      "label": "配重投掷短猎棒",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_weighted_throwing_stick.glb",
+      "kind": "axe",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.14,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.68,
+        0
+      ],
+      "bounds_min_m": [
+        -0.048,
+        0,
+        -0.024
+      ],
+      "bounds_max_m": [
+        0.048,
+        0.68,
+        0.024
+      ]
+    },
+    "wpn_univ_wicker_hide_targe": {
+      "id": "wpn_univ_wicker_hide_targe",
+      "label": "柳编蒙皮圆靶盾",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_wicker_hide_targe.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        0,
+        0.34,
+        -0.02
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [],
+      "bounds_min_m": [
+        -0.336,
+        0,
+        -0.044
+      ],
+      "bounds_max_m": [
+        0.336,
+        0.68,
+        0.044
+      ]
+    },
+    "wpn_univ_wood_chisel_plain": {
+      "id": "wpn_univ_wood_chisel_plain",
+      "label": "木柄平口凿子",
+      "pack_id": "pack_weapons_tools_common_everyday_tools",
+      "glb_path": "res://assets/catalog/wpn_univ_wood_chisel_plain.glb",
+      "kind": "tool",
+      "combat_set": "",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.075,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.28,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0175,
+        0,
+        -0.0175
+      ],
+      "bounds_max_m": [
+        0.0175,
+        0.28,
+        0.0175
+      ]
+    },
     "wpn_univ_wooden_flail_thresh": {
       "id": "wpn_univ_wooden_flail_thresh",
       "label": "链绳木打谷连枷",
@@ -16355,6 +17605,92 @@
         0.12,
         1.48,
         0.028
+      ]
+    },
+    "wpn_univ_wooden_slingshot_fork": {
+      "id": "wpn_univ_wooden_slingshot_fork",
+      "label": "树杈缠皮弹弓",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_wooden_slingshot_fork.glb",
+      "kind": "wand",
+      "combat_set": "magic_wand",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.1,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.3,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0781,
+        0,
+        -0.0531
+      ],
+      "bounds_max_m": [
+        0.0781,
+        0.3,
+        0.0531
+      ]
+    },
+    "wpn_univ_worn_hunting_crossbow": {
+      "id": "wpn_univ_worn_hunting_crossbow",
+      "label": "旧木臂铁扣猎弩",
+      "pack_id": "pack_weapons_common_starter_ranged_shields",
+      "glb_path": "res://assets/catalog/wpn_univ_worn_hunting_crossbow.glb",
+      "kind": "crossbow",
+      "combat_set": "bow_ranged",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.088,
+        -0.18
+      ],
+      "secondary_m": [
+        0,
+        0.0648,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.144,
+        0
+      ],
+      "bounds_min_m": [
+        -0.348,
+        0,
+        -0.408
+      ],
+      "bounds_max_m": [
+        0.348,
+        0.144,
+        0.408
       ]
     },
     "wpn_univ_worn_iron_shortsword": {

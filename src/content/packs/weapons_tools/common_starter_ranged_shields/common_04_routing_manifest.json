@@ -1,0 +1,679 @@
+{
+  "schemaVersion": "1.0",
+  "packId": "pack_weapons_common_starter_ranged_shields",
+  "waveId": "COMMON-04",
+  "queueId": "COMMON_EVERYDAY_ASSETS_QUEUE_V1",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "category": "weapon_tool_and_prop",
+  "targetDir": "src/content/packs/weapons_tools/common_starter_ranged_shields",
+  "trackedFilesModified": 0,
+  "itemCount": 25,
+  "dryShell": true,
+  "zeroMatteVoxel": true,
+  "items": [
+    {
+      "id": "wpn_univ_rough_plank_shield",
+      "name": "粗拼木板圆盾",
+      "nameEn": "Rough Plank Wooden Shield",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "shield",
+      "weaponClass": "shield",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_rough_plank_shield.js",
+      "contactSheet": "evidence/wpn_univ_rough_plank_shield.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "iron",
+        "fur"
+      ],
+      "lod0Verts": 59512,
+      "lod1Verts": 15928,
+      "spanM": [
+        0.72,
+        0.72,
+        0.08
+      ],
+      "shapeHash": "28f5d336d71b9cf9"
+    },
+    {
+      "id": "wpn_univ_iron_band_round_shield",
+      "name": "铁箍圆木护盾",
+      "nameEn": "Iron-Banded Round Shield",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "shield",
+      "weaponClass": "shield",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_iron_band_round_shield.js",
+      "contactSheet": "evidence/wpn_univ_iron_band_round_shield.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "forged_metal",
+        "fur"
+      ],
+      "lod0Verts": 69176,
+      "lod1Verts": 17988,
+      "spanM": [
+        0.784,
+        0.784,
+        0.088
+      ],
+      "shapeHash": "2993fc053bf26464"
+    },
+    {
+      "id": "wpn_univ_simple_leather_buckler",
+      "name": "蒙皮小圆手盾",
+      "nameEn": "Simple Leather Buckler",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "shield",
+      "weaponClass": "shield",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_simple_leather_buckler.js",
+      "contactSheet": "evidence/wpn_univ_simple_leather_buckler.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "fur",
+        "timber",
+        "iron"
+      ],
+      "lod0Verts": 53516,
+      "lod1Verts": 14116,
+      "spanM": [
+        0.5188,
+        0.5188,
+        0.0938
+      ],
+      "shapeHash": "bc9276d15b2a3907"
+    },
+    {
+      "id": "wpn_univ_dented_iron_kite_shield",
+      "name": "凹痕铁皮鸢盾",
+      "nameEn": "Dented Iron Kite Shield",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "shield",
+      "weaponClass": "shield",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_dented_iron_kite_shield.js",
+      "contactSheet": "evidence/wpn_univ_dented_iron_kite_shield.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "iron",
+        "forged_metal",
+        "fur"
+      ],
+      "lod0Verts": 56492,
+      "lod1Verts": 15208,
+      "spanM": [
+        0.56,
+        1.048,
+        0.096
+      ],
+      "shapeHash": "03debf4b769bf2f0"
+    },
+    {
+      "id": "wpn_univ_patched_heater_shield",
+      "name": "修补木面三角盾",
+      "nameEn": "Patched Wooden Heater Shield",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "shield",
+      "weaponClass": "shield",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_patched_heater_shield.js",
+      "contactSheet": "evidence/wpn_univ_patched_heater_shield.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "iron",
+        "fabric"
+      ],
+      "lod0Verts": 55236,
+      "lod1Verts": 14692,
+      "spanM": [
+        0.592,
+        0.848,
+        0.088
+      ],
+      "shapeHash": "69aa4aa5d3073226"
+    },
+    {
+      "id": "wpn_univ_barrel_lid_makeshift_shield",
+      "name": "酒桶盖凑合护盾",
+      "nameEn": "Barrel-Lid Makeshift Shield",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "shield",
+      "weaponClass": "shield",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_barrel_lid_makeshift_shield.js",
+      "contactSheet": "evidence/wpn_univ_barrel_lid_makeshift_shield.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "iron",
+        "fabric"
+      ],
+      "lod0Verts": 47516,
+      "lod1Verts": 12692,
+      "spanM": [
+        0.624,
+        0.624,
+        0.08
+      ],
+      "shapeHash": "58015150d3d06ab4"
+    },
+    {
+      "id": "wpn_univ_wicker_hide_targe",
+      "name": "柳编蒙皮圆靶盾",
+      "nameEn": "Wicker-and-Hide Targe",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "shield",
+      "weaponClass": "shield",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_wicker_hide_targe.js",
+      "contactSheet": "evidence/wpn_univ_wicker_hide_targe.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "thatch",
+        "fur",
+        "timber"
+      ],
+      "lod0Verts": 58076,
+      "lod1Verts": 15108,
+      "spanM": [
+        0.672,
+        0.68,
+        0.088
+      ],
+      "shapeHash": "047b919d973b7bd6"
+    },
+    {
+      "id": "wpn_univ_crooked_yew_shortbow",
+      "name": "微弯紫杉猎短弓",
+      "nameEn": "Crooked Yew Hunting Shortbow",
+      "category": "weapon_tool",
+      "standardId": "weapon.ranged",
+      "subKind": "bow",
+      "weaponClass": "bow",
+      "gripMode": "bow",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_crooked_yew_shortbow.js",
+      "contactSheet": "evidence/wpn_univ_crooked_yew_shortbow.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "fabric",
+        "fur"
+      ],
+      "lod0Verts": 12108,
+      "lod1Verts": 4340,
+      "spanM": [
+        0.056,
+        1.248,
+        0.184
+      ],
+      "shapeHash": "b9443a5462aac0db"
+    },
+    {
+      "id": "wpn_univ_plain_ash_flatbow",
+      "name": "素面灰木平臂弓",
+      "nameEn": "Plain Ash Flatbow",
+      "category": "weapon_tool",
+      "standardId": "weapon.ranged",
+      "subKind": "bow",
+      "weaponClass": "bow",
+      "gripMode": "bow",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_plain_ash_flatbow.js",
+      "contactSheet": "evidence/wpn_univ_plain_ash_flatbow.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "fabric"
+      ],
+      "lod0Verts": 19852,
+      "lod1Verts": 6576,
+      "spanM": [
+        0.064,
+        1.384,
+        0.24
+      ],
+      "shapeHash": "3cfff22d8a1de69e"
+    },
+    {
+      "id": "wpn_univ_twine_wrapped_selfbow",
+      "name": "麻绳缠把木长弓",
+      "nameEn": "Twine-Wrapped Selfbow",
+      "category": "weapon_tool",
+      "standardId": "weapon.ranged",
+      "subKind": "bow",
+      "weaponClass": "bow",
+      "gripMode": "bow",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_twine_wrapped_selfbow.js",
+      "contactSheet": "evidence/wpn_univ_twine_wrapped_selfbow.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "fabric",
+        "fur"
+      ],
+      "lod0Verts": 16124,
+      "lod1Verts": 6136,
+      "spanM": [
+        0.032,
+        1.6,
+        0.248
+      ],
+      "shapeHash": "a69d66a9fa55ae50"
+    },
+    {
+      "id": "wpn_univ_crude_training_bow",
+      "name": "练习用软木短弓",
+      "nameEn": "Crude Training Bow",
+      "category": "weapon_tool",
+      "standardId": "weapon.ranged",
+      "subKind": "bow",
+      "weaponClass": "bow",
+      "gripMode": "bow",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_crude_training_bow.js",
+      "contactSheet": "evidence/wpn_univ_crude_training_bow.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "fabric"
+      ],
+      "lod0Verts": 11084,
+      "lod1Verts": 1704,
+      "spanM": [
+        0.04,
+        1.16,
+        0.224
+      ],
+      "shapeHash": "8b2485416edb9fe9"
+    },
+    {
+      "id": "wpn_univ_worn_hunting_crossbow",
+      "name": "旧木臂铁扣猎弩",
+      "nameEn": "Worn Hunting Crossbow",
+      "category": "weapon_tool",
+      "standardId": "weapon.ranged",
+      "subKind": "crossbow",
+      "weaponClass": "crossbow",
+      "gripMode": "two_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_worn_hunting_crossbow.js",
+      "contactSheet": "evidence/wpn_univ_worn_hunting_crossbow.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "iron",
+        "fabric"
+      ],
+      "lod0Verts": 25352,
+      "lod1Verts": 2560,
+      "spanM": [
+        0.696,
+        0.144,
+        0.816
+      ],
+      "shapeHash": "c93b1bdfb7cf8828"
+    },
+    {
+      "id": "wpn_univ_leather_shepherd_sling",
+      "name": "牧人编绳皮投索",
+      "nameEn": "Leather Shepherd Sling",
+      "category": "weapon_tool",
+      "standardId": "weapon.tool",
+      "subKind": "ranged_misc",
+      "weaponClass": "tool_gather",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_leather_shepherd_sling.js",
+      "contactSheet": "evidence/wpn_univ_leather_shepherd_sling.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "fur",
+        "fabric"
+      ],
+      "lod0Verts": 11652,
+      "lod1Verts": 1176,
+      "spanM": [
+        0.1063,
+        0.5375,
+        0.0688
+      ],
+      "shapeHash": "634e50833d47b24a"
+    },
+    {
+      "id": "wpn_univ_wooden_slingshot_fork",
+      "name": "树杈缠皮弹弓",
+      "nameEn": "Forked Wood Slingshot",
+      "category": "weapon_tool",
+      "standardId": "weapon.staff",
+      "subKind": "ranged_misc",
+      "weaponClass": "wand",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_wooden_slingshot_fork.js",
+      "contactSheet": "evidence/wpn_univ_wooden_slingshot_fork.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "timber",
+        "fur"
+      ],
+      "lod0Verts": 8240,
+      "lod1Verts": 832,
+      "spanM": [
+        0.1563,
+        0.3,
+        0.1063
+      ],
+      "shapeHash": "6bfdce41bea5197a"
+    },
+    {
+      "id": "prop_univ_crude_arrow_bundle",
+      "name": "粗削羽箭捆束",
+      "nameEn": "Bundle of Crude Fletched Arrows",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "ammo",
+      "weaponClass": null,
+      "gripMode": null,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/prop_univ_crude_arrow_bundle.js",
+      "contactSheet": "evidence/prop_univ_crude_arrow_bundle.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "timber",
+        "feather",
+        "iron"
+      ],
+      "lod0Verts": 25516,
+      "lod1Verts": 1492,
+      "spanM": [
+        0.0938,
+        0.6938,
+        0.0875
+      ],
+      "shapeHash": "edddc3055caea1ba"
+    },
+    {
+      "id": "prop_univ_blunt_practice_arrows",
+      "name": "圆头练箭一束",
+      "nameEn": "Blunt Practice Arrow Bundle",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "ammo",
+      "weaponClass": null,
+      "gripMode": null,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/prop_univ_blunt_practice_arrows.js",
+      "contactSheet": "evidence/prop_univ_blunt_practice_arrows.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "timber",
+        "feather",
+        "fabric"
+      ],
+      "lod0Verts": 43656,
+      "lod1Verts": 10976,
+      "spanM": [
+        0.1625,
+        0.6563,
+        0.1563
+      ],
+      "shapeHash": "336bde2a4e08e3dc"
+    },
+    {
+      "id": "prop_univ_crude_bolt_bundle",
+      "name": "短铁簇弩箭捆",
+      "nameEn": "Crude Crossbow Bolt Bundle",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "ammo",
+      "weaponClass": null,
+      "gripMode": null,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/prop_univ_crude_bolt_bundle.js",
+      "contactSheet": "evidence/prop_univ_crude_bolt_bundle.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "timber",
+        "iron",
+        "feather"
+      ],
+      "lod0Verts": 28660,
+      "lod1Verts": 6692,
+      "spanM": [
+        0.1188,
+        0.3875,
+        0.1188
+      ],
+      "shapeHash": "3524e140a50b1e24"
+    },
+    {
+      "id": "prop_univ_plain_leather_quiver",
+      "name": "素缝背负皮箭囊",
+      "nameEn": "Plain Leather Quiver",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "quiver",
+      "weaponClass": null,
+      "gripMode": null,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/prop_univ_plain_leather_quiver.js",
+      "contactSheet": "evidence/prop_univ_plain_leather_quiver.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fur",
+        "fabric",
+        "brass"
+      ],
+      "lod0Verts": 29028,
+      "lod1Verts": 7272,
+      "spanM": [
+        0.184,
+        0.56,
+        0.12
+      ],
+      "shapeHash": "562bbd24f909d142"
+    },
+    {
+      "id": "prop_univ_bark_tube_quiver",
+      "name": "绑带树皮筒箭袋",
+      "nameEn": "Bark-Tube Hunting Quiver",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "quiver",
+      "weaponClass": null,
+      "gripMode": null,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/prop_univ_bark_tube_quiver.js",
+      "contactSheet": "evidence/prop_univ_bark_tube_quiver.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "fur"
+      ],
+      "lod0Verts": 26912,
+      "lod1Verts": 7100,
+      "spanM": [
+        0.168,
+        0.52,
+        0.12
+      ],
+      "shapeHash": "9b503e8f71c35b8d"
+    },
+    {
+      "id": "prop_univ_canvas_sling_pouch",
+      "name": "帆布圆石弹丸袋",
+      "nameEn": "Canvas Sling-Stone Pouch",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "ammo",
+      "weaponClass": null,
+      "gripMode": null,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/prop_univ_canvas_sling_pouch.js",
+      "contactSheet": "evidence/prop_univ_canvas_sling_pouch.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "fabric",
+        "stone"
+      ],
+      "lod0Verts": 15472,
+      "lod1Verts": 3332,
+      "spanM": [
+        0.1313,
+        0.1625,
+        0.1375
+      ],
+      "shapeHash": "b317a8618800442f"
+    },
+    {
+      "id": "prop_univ_river_sling_stones",
+      "name": "挑拣鹅卵投石堆",
+      "nameEn": "Smooth Sling Stone Pile",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "ammo",
+      "weaponClass": null,
+      "gripMode": null,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/prop_univ_river_sling_stones.js",
+      "contactSheet": "evidence/prop_univ_river_sling_stones.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "stone"
+      ],
+      "lod0Verts": 3836,
+      "lod1Verts": 332,
+      "spanM": [
+        0.144,
+        0.096,
+        0.12
+      ],
+      "shapeHash": "705d2a97040731c9"
+    },
+    {
+      "id": "wpn_univ_weighted_throwing_stick",
+      "name": "配重投掷短猎棒",
+      "nameEn": "Weighted Throwing Stick",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "ranged_misc",
+      "weaponClass": "axe_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_weighted_throwing_stick.js",
+      "contactSheet": "evidence/wpn_univ_weighted_throwing_stick.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "iron"
+      ],
+      "lod0Verts": 7368,
+      "lod1Verts": 752,
+      "spanM": [
+        0.096,
+        0.68,
+        0.048
+      ],
+      "shapeHash": "e87ad3b6efeb9fac"
+    },
+    {
+      "id": "wpn_univ_crude_iron_javelin",
+      "name": "粗铁投掷标枪",
+      "nameEn": "Crude Iron Javelin",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "spear",
+      "weaponClass": "spear",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/wpn_univ_crude_iron_javelin.js",
+      "contactSheet": "evidence/wpn_univ_crude_iron_javelin.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "iron"
+      ],
+      "lod0Verts": 11808,
+      "lod1Verts": 1460,
+      "spanM": [
+        0.048,
+        1.624,
+        0.048
+      ],
+      "shapeHash": "2b9dfce1ba2e0d2e"
+    },
+    {
+      "id": "prop_univ_bowstring_wax_coil",
+      "name": "上蜡备用麻弓弦",
+      "nameEn": "Spare Waxed Bowstring Coil",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "ammo",
+      "weaponClass": null,
+      "gripMode": null,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/prop_univ_bowstring_wax_coil.js",
+      "contactSheet": "evidence/prop_univ_bowstring_wax_coil.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "fabric",
+        "plaster"
+      ],
+      "lod0Verts": 4556,
+      "lod1Verts": 440,
+      "spanM": [
+        0.15,
+        0.0375,
+        0.1188
+      ],
+      "shapeHash": "8228f8529223663a"
+    },
+    {
+      "id": "prop_univ_straw_archery_target",
+      "name": "粗编稻草靶圆盘",
+      "nameEn": "Woven Straw Target Disc",
+      "category": "prop",
+      "standardId": "prop.small",
+      "subKind": "training_prop",
+      "weaponClass": null,
+      "gripMode": null,
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_ranged_shields/prop_univ_straw_archery_target.js",
+      "contactSheet": "evidence/prop_univ_straw_archery_target.jpg",
+      "voxelSizeMeters": 0.015625,
+      "materialKeys": [
+        "thatch",
+        "fabric",
+        "timber"
+      ],
+      "lod0Verts": 24412,
+      "lod1Verts": 2084,
+      "spanM": [
+        0.6563,
+        1.0625,
+        0.4375
+      ],
+      "shapeHash": "c2c169f3734d787d"
+    }
+  ]
+}

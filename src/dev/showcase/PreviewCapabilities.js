@@ -516,6 +516,15 @@ const PACK_DISPLAY_NAMES = Object.freeze({
   pack_eco_canopy_clusters: '生态林冠与灌丛群落',
   pack_culinary_common_everyday_staples: '日常基础口粮与空腔餐具',
   pack_weapons_common_starter_melee: '基础木铁近战武器',
+  pack_props_micro_garnish_floaters: '微体素汤饮漂浮配料与点缀',
+  pack_props_common_everyday_containers: '日常基础空腔容器与贮水器皿',
+  pack_weapons_common_starter_ranged_shields: '基础木制弓弩、投具与盾牌',
+  pack_wardrobe_common_everyday_footwear: '日常基础布鞋、草履与工靴',
+  pack_wardrobe_common_everyday_garments: '日常基础麻布衣裤与劳作外褂',
+  pack_weapons_tools_common_everyday_tools: '日常农作、木工与炊事手持工具',
+  pack_props_common_camp_lighting_gear: '露营行囊、照明火具与行旅杂项',
+  pack_furnishings_common_humble_furniture: '农家与平价旅店朴素木作家具',
+  pack_props_common_street_yard_clutter: '街巷院落柴堆、围栏与户外杂物',
 });
 
 function hasOwn(obj, key) {

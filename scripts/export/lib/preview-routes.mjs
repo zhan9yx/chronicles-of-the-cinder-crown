@@ -90,6 +90,7 @@ export const SYSTEM_ROUTE_TABLE = Object.freeze({
 });
 
 const STUB_ID_RE = /(?:^|_)(?:stub|test_stub|engineering_stub|debug_probe|placeholder_fixture)(?:_|$)/i;
+const REAL_CANDLE_STUB_RE = /(?:^|_)(?:beeswax|candle)_stub(?:_|$)/i;
 
 export function isEngineeringStub(entry = {}) {
   if (!entry || typeof entry !== 'object') return false;
@@ -105,6 +106,7 @@ export function isEngineeringStub(entry = {}) {
     return true;
   }
   const id = String(entry.assetId ?? entry.id ?? '');
+  if (REAL_CANDLE_STUB_RE.test(id)) return false;
   return STUB_ID_RE.test(id);
 }
 

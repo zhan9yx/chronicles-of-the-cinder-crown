@@ -196,17 +196,17 @@ const VOXEL_SIZE = 0.005; // 5mm per voxel (~0.185m tall perched, ~0.34m unfolde
  * 1. Coherent Jade-Plume Dawn Finch Plumage & Anatomy Palettes
  * ========================================================================== */
 
-const FEATHER_JADE = paint('fur', 0x268e5e);
-const FEATHER_EMERALD = paint('fur', 0x38b474);
-const FEATHER_FOREST = paint('fur', 0x1b5c42);
-const FEATHER_SLATE_TIP = paint('fur', 0x203230);
-const FEATHER_CREAM_GOLD = paint('fur', 0xf2d98c);
-const FEATHER_GOLD = paint('fur', 0xe6b84c);
-const FEATHER_WHITE = paint('fur', 0xf7f2e0);
-const BEAK_IVORY = paint('ashlar', 0xe8c474);
-const BEAK_TIP = paint('ashlar', 0xc49c4c);
-const LEG_ROSE_TAN = paint('ashlar', 0xc98a70);
-const CLAW_DARK = paint('ashlar', 0x3a2c26);
+const FEATHER_JADE = paint('feather', 0x268e5e);
+const FEATHER_EMERALD = paint('feather', 0x38b474);
+const FEATHER_FOREST = paint('feather', 0x1b5c42);
+const FEATHER_SLATE_TIP = paint('feather', 0x203230);
+const FEATHER_CREAM_GOLD = paint('feather', 0xf2d98c);
+const FEATHER_GOLD = paint('feather', 0xe6b84c);
+const FEATHER_WHITE = paint('feather', 0xf7f2e0);
+const BEAK_IVORY = paint('plaster', 0xe8c474);
+const BEAK_TIP = paint('plaster', 0xc49c4c);
+const LEG_ROSE_TAN = paint('silk', 0xc98a70);
+const CLAW_DARK = paint('plaster', 0x3a2c26);
 const EYE_BLACK = 0x121214;
 const EYE_RING = 0xf8f4e6;
 
@@ -444,6 +444,26 @@ function _w8aOrig_build(ctx = {}) {
       }
     },
   });
+
+  const _i6w14FinchLut = new Map([
+    [0x268e5e, 'feather'],
+    [0x38b474, 'feather'],
+    [0x1b5c42, 'feather'],
+    [0x203230, 'feather'],
+    [0xf2d98c, 'feather'],
+    [0xe6b84c, 'feather'],
+    [0xf7f2e0, 'feather'],
+    [0xe8c474, 'plaster'],
+    [0xc49c4c, 'plaster'],
+    [0xc98a70, 'skin_living'],
+    [0x3a2c26, 'plaster'],
+    [ORAL_PALATE, 'skin_living'],
+  ]);
+  _w14WrapBones(
+    builder,
+    () => 'feather',
+    (_n, _r, _g, _b, p, rgb) => _i6w14FinchLut.get(rgb) || p,
+  );
 
   const _origFinchBone = builder.bone.bind(builder);
   builder.bone = (bn, pn, pv, dm, og, dfn) => (bn !== 'jaw' || typeof dfn !== 'function') ? _origFinchBone(bn, pn, pv, dm, og, dfn) : _origFinchBone(bn, pn, pv, dm, og, (g) => {
@@ -982,4 +1002,40 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+function _w14WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          const curSlot = v >>> 24;
+          if (!v || curSlot === 0) continue;
+          const curKey = g.materialKeys[curSlot - 1];
+          if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, curKey || primary, rgb);
+          if (nextKey && nextKey !== curKey) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
 }

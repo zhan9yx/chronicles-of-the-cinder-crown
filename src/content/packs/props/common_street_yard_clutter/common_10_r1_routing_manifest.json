@@ -1,0 +1,16 @@
+{
+  "waveId": "COMMON-10-R1",
+  "sourceReworkQueue": "REWORK_QUEUE_COMMON-10.json",
+  "baseCommit": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "itemCount": 1,
+  "items": [
+    {
+      "id": "prop_univ_empty_wooden_barrel_pair",
+      "modulePath": "./prop_univ_empty_wooden_barrel_pair.js",
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "rain_water",
+      "capacity_ml": 65000
+    }
+  ]
+}

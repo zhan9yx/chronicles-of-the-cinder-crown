@@ -476,6 +476,25 @@ function _w7b_orig_buildVisual(ctx = {}) {
     motionFit,
     availableActions,
   });
+
+  const _i6w14GeckoLut = new Map([
+    [PALETTE.amberMain, 'scale'],
+    [PALETTE.amberBright, 'scale'],
+    [PALETTE.amberDeep, 'scale'],
+    [PALETTE.spotDark, 'scale'],
+    [PALETTE.bellyCream, 'skin_living'],
+    [PALETTE.toePad, 'skin_living'],
+    [PALETTE.toeTrim, 'scale'],
+    [PALETTE.nostril, 'skin_living'],
+    [PALETTE.gum, 'skin_living'],
+    [PALETTE.palate, 'skin_living'],
+    [PALETTE.tongue, 'skin_living'],
+  ]);
+  _w14WrapBones(
+    model,
+    () => 'scale',
+    (_n, _r, _g, _b, p, rgb) => _i6w14GeckoLut.get(rgb) || p,
+  );
   const part = sculptor(model);
 
   // 1. Pelvis / Hindquarters (main translating root child)
@@ -811,3 +830,39 @@ export default ASSET_ENTRY;
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
+
+function _w14WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          const curSlot = v >>> 24;
+          if (!v || curSlot === 0) continue;
+          const curKey = g.materialKeys[curSlot - 1];
+          if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, curKey || primary, rgb);
+          if (nextKey && nextKey !== curKey) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
+}

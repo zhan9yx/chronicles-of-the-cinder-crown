@@ -444,6 +444,33 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
+  const _i6w14TortoiseLut = new Map([
+    [PAL.shellStone, 'scale'],
+    [PAL.shellDark, 'scale'],
+    [PAL.shellRim, 'scale'],
+    [PAL.shellGroove, 'scale'],
+    [PAL.plastronCream, 'scale'],
+    [PAL.plastronShade, 'scale'],
+    [PAL.mossGreen, 'foliage'],
+    [PAL.mossBright, 'foliage'],
+    [PAL.mossDeep, 'foliage'],
+    [PAL.pebbleLight, 'stone'],
+    [PAL.pebbleDark, 'stone'],
+    [PAL.skinOlive, 'scale'],
+    [PAL.skinLight, 'scale'],
+    [PAL.skinWrinkle, 'scale'],
+    [PAL.beakHorn, 'plaster'],
+    [PAL.clawHorn, 'plaster'],
+    [PAL.gum, 'skin_living'],
+    [PAL.palate, 'skin_living'],
+    [PAL.tongue, 'skin_living'],
+  ]);
+  _w14WrapBones(
+    kernel,
+    () => 'scale',
+    (_n, _r, _g, _b, p, rgb) => _i6w14TortoiseLut.get(rgb) || p,
+  );
+
   const part = sculptor(kernel);
 
   // 1. TORSO: Domed weathered stone carapace, emerald moss cushions, pebble accents & cream plastron
@@ -712,7 +739,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 48,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'rough_stone', 'soft_moss']),
+    sharedMaterialKeys: Object.freeze(['scale', 'foliage', 'stone', 'plaster', 'skin_living']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
@@ -752,4 +779,40 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+function _w14WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          const curSlot = v >>> 24;
+          if (!v || curSlot === 0) continue;
+          const curKey = g.materialKeys[curSlot - 1];
+          if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, curKey || primary, rgb);
+          if (nextKey && nextKey !== curKey) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
 }

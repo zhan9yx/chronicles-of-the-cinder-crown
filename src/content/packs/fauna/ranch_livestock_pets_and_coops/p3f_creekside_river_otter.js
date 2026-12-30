@@ -8,7 +8,7 @@
  *
  * Creature V3.2 Craft Highlights:
  * - Continuously lofted sleek streamlined semi-aquatic mustelid body (`axialProfile`, `sculptor`,
- *   `loftSocketPlug`) with glossy water-repellent dark-chestnut dorsal coat (`iridescent_scale`
+ *   `loftSocketPlug`) with glossy water-repellent dark-chestnut dorsal coat (`glaze`
  *   sheen), warm cream-tan throat and belly, broad flattened otter skull, small rounded water-
  *   sealing ears (`ear_L/R`), whiskered snout, and muscular 3-segment tapered rudder tail
  *   (`tail_0 -> tail_1 -> tail_2`).
@@ -456,6 +456,31 @@ function _w8aOrig_buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
+  const _i6w14OtterLut = new Map([
+    [PAL.furAbyss, 'fur'],
+    [PAL.furDeep, 'fur'],
+    [PAL.furMid, 'fur'],
+    [PAL.furChestnut, 'fur'],
+    [PAL.furWarm, 'fur'],
+    [PAL.creamBelly, 'fur'],
+    [PAL.creamTan, 'fur'],
+    [PAL.whisker, 'fur'],
+    [PAL.noseDark, 'skin_living'],
+    [PAL.webDark, 'skin_living'],
+    [PAL.pebbleMid, 'stone'],
+    [PAL.pebbleLight, 'stone'],
+    [PAL.throat, 'skin_living'],
+    [PAL.palate, 'skin_living'],
+    [PAL.gum, 'skin_living'],
+    [PAL.tongue, 'skin_living'],
+    [PAL.fangIvory, 'plaster'],
+  ]);
+  _w14WrapBones(
+    rigHandle,
+    () => 'fur',
+    (_n, _r, _g, _b, p, rgb) => _i6w14OtterLut.get(rgb) || p,
+  );
+
   const part = sculptor(rigHandle);
   const partMat = createMaterialPart(rigHandle);
 
@@ -748,4 +773,40 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+function _w14WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          const curSlot = v >>> 24;
+          if (!v || curSlot === 0) continue;
+          const curKey = g.materialKeys[curSlot - 1];
+          if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, curKey || primary, rgb);
+          if (nextKey && nextKey !== curKey) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
 }

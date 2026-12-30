@@ -485,6 +485,75 @@ function _w8aOrig_buildVisual(ctx = {}) {
     oral: mouth.meta,
     lodStep: 2,
   });
+  {
+    const _lutOrigBone = rigHandle.bone.bind(rigHandle);
+    const _lutPrimary = (bn) => {
+      return 'fur';
+    };
+    const _lutHex = Object.freeze({
+      0x1e1d20: 'fur',
+      0x2c2c30: 'fur',
+      0x45484f: 'fur',
+      0x626770: 'fur',
+      0x9aa0a9: 'fur',
+      0xc2c7ce: 'fur',
+      0xf4f2ec: 'fur',
+      0x1a191c: 'fur',
+      0x181515: 'skin_living',
+      0x262120: 'skin_living',
+      0x421d24: 'skin_living',
+      0x8f4150: 'skin_living',
+      0x2e2420: 'skin_living',
+      0xde788b: 'skin_living',
+      0xded6c2: 'plaster',
+      0xb5aa92: 'plaster',
+      0x6e4124: 'fur',
+      0x522f19: 'fur',
+      0xd17436: 'brass',
+      0xe3b53e: 'brass',
+    });
+    const _lutResolve = (bn, rgb, x, y, z, dims, p) => {
+      if ((bn.startsWith('leg_') && bn.endsWith('_paw')) && (rgb === 0xded6c2 || rgb === 0xb5aa92)) return 'plaster';
+      if ((bn.startsWith('leg_') && bn.endsWith('_paw')) && rgb === 0x262120) return 'skin_living';
+      return _lutHex[rgb] || p;
+    };
+    rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _lutOrigBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _lutOrigBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _lutPrimary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let y = 0; y < dy; y++) {
+            for (let z = 0; z < dz; z++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + z * dx + y * dx * dz;
+                const val = cells[idx];
+                if (!val) continue;
+                const curSlot = val >>> 24;
+                if (!curSlot) continue;
+                const curKey = g.materialKeys[curSlot - 1];
+                if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _lutResolve(boneName, rgb, x, y, z, dims, curKey || _p);
+                if (mk && mk !== curKey) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
 
 function sculptorWithEyeMat(r) {
@@ -555,13 +624,13 @@ function sculptorWithEyeMat(r) {
       const cy = Math.round(14.4 + Math.sin(ang) * 6.9);
       const isRivet = a % 4 === 0;
       point(cx, cy, 13, PAL.leatherDark);
-      point(cx, cy, 14, isRivet ? PAL.copperRivet : PAL.leather, isRivet ? 'metallic_forged' : 1);
+      point(cx, cy, 14, isRivet ? PAL.copperRivet : PAL.leather, isRivet ? 'brass' : 'fur');
       point(cx, cy, 15, PAL.leatherDark);
     }
     // Hammered forged brass miner's ID tag hanging below the collar
     fillBox(point, -2, 6, 14, 2, 8, 16, (x, y, z) => {
       if (Math.abs(x) === 2 && y === 6) return null;
-      return [PAL.brassTag, 'metallic_forged'];
+      return [PAL.brassTag, 'brass'];
     });
   });
 

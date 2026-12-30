@@ -12,7 +12,7 @@
  *   ruff and chest mane, dark mask, golden-amber watch eyes, folded triangular mastiff drop ears
  *   (`ear_L/R`), and lush 3-segment plumed tail (`tail_0 -> tail_1 -> tail_2`).
  * - Wide riveted leather anti-wolf spiked guard collar (`neck_0`) studded with forged steel
- *   conical spikes, iron rivets, and a garrison leash D-ring (`metallic_forged`), paired with a
+ *   conical spikes, iron rivets, and a garrison leash D-ring (`iron`/`brass`), paired with a
  *   reinforced patrol chest harness across the broad brisket.
  * - Full carnivore oral cavity, tongue & prominent canine fangs via `oralSculpt`
  *   (`oral: mouth.meta`) with articulated `jaw`.
@@ -585,6 +585,67 @@ function _w7b_orig_buildVisual(ctx = {}) {
   };
 
 
+  const _lutOrigBone = rigHandle.bone.bind(rigHandle);
+const _lutPrimary = (name) => {
+  return 'fur';
+};
+const _lutHex = Object.freeze({
+  0x1e242b: 'fur',
+  0x2d3540: 'fur',
+  0x45505e: 'fur',
+  0x647080: 'fur',
+  0x9aa6b5: 'fur',
+  0xc8d2de: 'fur',
+  0xb0bac7: 'fur',
+  0x161a20: 'fur',
+  0x523522: 'fur',
+  0x382215: 'fur',
+  0x422a1b: 'fur',
+  0x14171c: 'skin_living',
+  0x2b2d33: 'skin_living',
+  0x4a1c24: 'skin_living',
+  0x993e50: 'skin_living',
+  0x2e2420: 'skin_living',
+  0xe3768a: 'skin_living',
+  0x1d1f24: 'plaster',
+  0xf8f4e8: 'plaster',
+  0xb6c4d4: 'iron',
+  0xdbe5f0: 'iron',
+  0x8f9eb0: 'iron',
+});
+const _lutResolve = (name, rgb, p) => {
+  
+  return _lutHex[rgb] || p;
+};
+const _lutBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _lutOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _lutOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = _lutPrimary(_nm);
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        if (!_v) continue;
+        const _curSlot = _v >>> 24;
+        if (!_curSlot) continue;
+        const _curKey = grid.materialKeys[_curSlot - 1];
+        if (_curKey === 'eye_cornea' || _curKey === 'eyelid_skin') continue;
+        const _rgb = _v & 0x00ffffff;
+        const _key = _lutResolve(_nm, _rgb, _curKey || _prim);
+        if (_key && _key !== _curKey) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | _rgb;
+        }
+      }
+    }
+    return _out;
+  });
+};
+rigHandle.bone = _lutBone;
   const part = sculptor(rigHandle);
   const partMat = createMaterialPart(rigHandle);
 

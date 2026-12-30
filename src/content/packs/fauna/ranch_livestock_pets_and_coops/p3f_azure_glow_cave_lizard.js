@@ -252,7 +252,7 @@ const MOTION_PROFILE = Object.freeze({
 
 const SPECIAL_MATERIAL_CHANNELS = Object.freeze({
   dorsalSpines: Object.freeze({
-    channel: 'translucent_crystal',
+    channel: 'glass',
     colorHex: 0x2ad4ff,
     emissiveHex: 0x1690d8,
     emissiveIntensity: 1.45,
@@ -270,7 +270,7 @@ const SPECIAL_MATERIAL_CHANNELS = Object.freeze({
     emissiveIntensity: 2.1,
   }),
   bodyScales: Object.freeze({
-    channel: 'iridescent_scale',
+    channel: 'scale',
     colorHex: 0x283342,
   }),
 });
@@ -280,12 +280,12 @@ function makePalette() {
     slateDark: paint('scale', 0x1c2430),
     slateMid: paint('scale', 0x283342),
     slateLight: paint('scale', 0x3b4b60),
-    slateBelly: paint('ashlar', 0x4a5b6e),
-    azureGlow: paint('glaze', 0x2ad4ff),
-    azureCore: paint('glaze', 0x8af6ff),
-    azureDeep: paint('glaze', 0x1690d8),
+    slateBelly: paint('scale', 0x4a5b6e),
+    azureGlow: paint('silk', 0x2ad4ff),
+    azureCore: paint('silk', 0x8af6ff),
+    azureDeep: paint('silk', 0x1690d8),
     eyeGoldCyan: paint('glaze', 0x62f5d4),
-    clawDark: paint('ashlar', 0x181c22),
+    clawDark: paint('plaster', 0x181c22),
     oralGumHex: 0x52344c,
     oralPalateHex: 0x382036,
     oralTongueHex: 0x45d6ff,
@@ -455,6 +455,25 @@ function _w7b_orig_buildVisual(ctx = {}) {
       availableActions: AVAILABLE_ACTIONS,
       solve: applyLizardMotion,
     },
+  );
+
+  const _i6w14CaveLizardLut = new Map([
+    [0x1c2430, 'scale'],
+    [0x283342, 'scale'],
+    [0x3b4b60, 'scale'],
+    [0x4a5b6e, 'scale'],
+    [0x2ad4ff, 'emissive_rune'],
+    [0x8af6ff, 'emissive_rune'],
+    [0x1690d8, 'emissive_rune'],
+    [0x181c22, 'plaster'],
+    [0x52344c, 'skin_living'],
+    [0x382036, 'skin_living'],
+    [0x45d6ff, 'skin_living'],
+  ]);
+  _w14WrapBones(
+    r,
+    () => 'scale',
+    (_n, _r, _g, _b, p, rgb) => _i6w14CaveLizardLut.get(rgb) || p,
   );
 
   // sculptor() automatically registers virtual root at [0, 0, 0]
@@ -682,8 +701,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
     }
   };
   applyMaterialChannel(built.joints?.tail_3, 'emissive_rune');
-  applyMaterialChannel(built.joints?.torso, 'iridescent_scale');
-  applyMaterialChannel(built.joints?.pelvis, 'iridescent_scale');
+  applyMaterialChannel(built.joints?.torso, 'scale');
+  applyMaterialChannel(built.joints?.pelvis, 'scale');
   built.specialMaterialChannels = SPECIAL_MATERIAL_CHANNELS;
   return built;
 }
@@ -727,3 +746,39 @@ export default ASSET_ENTRY;
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
+
+function _w14WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          const curSlot = v >>> 24;
+          if (!v || curSlot === 0) continue;
+          const curKey = g.materialKeys[curSlot - 1];
+          if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, curKey || primary, rgb);
+          if (nextKey && nextKey !== curKey) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
+}

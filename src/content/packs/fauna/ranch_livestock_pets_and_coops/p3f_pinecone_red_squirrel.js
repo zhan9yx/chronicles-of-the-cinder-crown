@@ -241,9 +241,9 @@ function makePalette() {
     russetDeep: paint('fur', 0x7d2e14),
     creamBelly: paint('fur', 0xf6ebd4),
     eyeBright: paint('glaze', 0x161210),
-    nosePink: paint('glaze', 0xd98888),
-    clawTan: paint('ashlar', 0xc9a882),
-    toothIvory: paint('ashlar', 0xf2ece0),
+    nosePink: paint('silk', 0xd98888),
+    clawTan: paint('plaster', 0xc9a882),
+    toothIvory: paint('plaster', 0xf2ece0),
     oralGumHex: 0x2e2420,
     oralPalateHex: 0x914452,
     oralTongueHex: 0xd97d8c,
@@ -402,6 +402,53 @@ function _w8aOrig_buildVisual(ctx = {}) {
   );
 
   // sculptor() automatically registers virtual root at [0, 0, 0]
+
+  // I6-W14: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w14OrigBone = r.bone;
+  const _w14EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  r.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w14OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = ((n) => (/pinecone|cone|prop/.test(n) ? 'timber' : 'fur'))(name);
+    return _w14OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      const _i6w14RedSqLut = new Map([
+        [0xb84a22, 'fur'],
+        [0xd6632d, 'fur'],
+        [0x7d2e14, 'fur'],
+        [0xf6ebd4, 'fur'],
+        [0xd98888, 'skin_living'],
+        [0xc9a882, 'plaster'],
+        [0xf2ece0, 'plaster'],
+      ]);
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        const curSlot = val >>> 24;
+        if (!val || curSlot === 0) continue;
+        const curKey = g.materialKeys[curSlot - 1];
+        if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+        if (/pinecone|cone|prop/i.test(name)) continue;
+        const rgb = val & 0xFFFFFF;
+        const nextKey = _i6w14RedSqLut.get(rgb) || primaryMat;
+        if (nextKey && nextKey !== curKey) {
+          cells[i] = ((_w14EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = sculptor({ bone: r.bone });
 
   // 1. Pelvis (rounded russet-red squirrel haunches)

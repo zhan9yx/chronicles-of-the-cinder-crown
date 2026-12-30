@@ -1,0 +1,1206 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": 1,
+  "packId": "pack_wardrobe_common_everyday_garments",
+  "packVersion": "1.0.0",
+  "domain": "wardrobe",
+  "modulePath": "./wardrobe/common_everyday_garments/index.js",
+  "baseClassesUsed": [
+    "IsekaiRelicAndGuildArtifactBase"
+  ],
+  "cageId": "teardown_v7_option3",
+  "rigSchema": "voxel_v3_wearable",
+  "pitchContract": {
+    "voxelSizeMeters": 0.015625,
+    "preserveMask": [
+      "HEAD",
+      "NECK",
+      "HAND_L",
+      "HAND_R"
+    ]
+  },
+  "entries": [
+    {
+      "id": "grm_univ_brown_leather_apron",
+      "name": "旧皮工匠长围裙",
+      "nameEn": "Plain Leather Craft Apron",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fur",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_burlap_novice_shirt",
+      "name": "粗麻布初学衬衣",
+      "nameEn": "Burlap Novice Shirt",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_canvas_shoulder_satchel",
+      "name": "斜挎旧帆布邮包",
+      "nameEn": "Canvas Crossbody Satchel",
+      "hostSlot": "cloak_backpiece",
+      "slot": "cloak_backpiece",
+      "mountSlot": "back_accessory",
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "fur",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_cloth_hand_wraps",
+      "name": "粗棉绑手护布",
+      "nameEn": "Cloth Hand Wraps",
+      "hostSlot": "gloves",
+      "slot": "upper_outfit",
+      "mountSlot": "glove.L",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_coarse_burlap_trousers",
+      "name": "麻布宽腿干活裤",
+      "nameEn": "Coarse Burlap Work Trousers",
+      "hostSlot": "lower_outfit",
+      "slot": "lower_outfit",
+      "mountSlot": "outer_bottom",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_coarse_linen_tunic",
+      "name": "原色粗亚麻短衣",
+      "nameEn": "Coarse Linen Tunic",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_common_petticoat_skirt",
+      "name": "粗麻百褶长裙",
+      "nameEn": "Coarse Linen Peasant Skirt",
+      "hostSlot": "lower_outfit",
+      "slot": "lower_outfit",
+      "mountSlot": "skirt",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_conical_reed_hat",
+      "name": "尖顶防雨芦苇笠",
+      "nameEn": "Conical Reed Rain Hat",
+      "hostSlot": "headwear_hat",
+      "slot": "headwear_hat",
+      "mountSlot": "hat",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_faded_canvas_apron",
+      "name": "褪色粗帆布围裙",
+      "nameEn": "Faded Canvas Apron",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_faded_ochre_tunic",
+      "name": "褪色赭黄麻布衫",
+      "nameEn": "Faded Ochre Linen Tunic",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_hemp_rope_belt",
+      "name": "粗编麻绳束腰带",
+      "nameEn": "Hemp Rope Waist Belt",
+      "hostSlot": "waist_ornament",
+      "slot": "waist_ornament",
+      "mountSlot": "belt",
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_homespun_wool_cloak",
+      "name": "手织灰毛粗斗篷",
+      "nameEn": "Homespun Wool Cloak",
+      "hostSlot": "cloak_backpiece",
+      "slot": "cloak_backpiece",
+      "mountSlot": "cape",
+      "layer": 4,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "iron"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_leather_belt_pouch",
+      "name": "素皮腰带配钱袋",
+      "nameEn": "Simple Leather Belt & Pouch",
+      "hostSlot": "waist_ornament",
+      "slot": "waist_ornament",
+      "mountSlot": "belt",
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_linen_dust_neckerchief",
+      "name": "粗麻防汗三角巾",
+      "nameEn": "Linen Dust Neckerchief",
+      "hostSlot": "face_accessory",
+      "slot": "face_accessory",
+      "mountSlot": "mask",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_linen_work_headscarf",
+      "name": "亚麻绑头防尘巾",
+      "nameEn": "Linen Work Headscarf",
+      "hostSlot": "headwear_hat",
+      "slot": "headwear_hat",
+      "mountSlot": "hat",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_patched_drawstring_pants",
+      "name": "补丁抽绳粗布裤",
+      "nameEn": "Patched Drawstring Trousers",
+      "hostSlot": "lower_outfit",
+      "slot": "lower_outfit",
+      "mountSlot": "outer_bottom",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_patched_wool_hose",
+      "name": "素织厚羊毛长裤",
+      "nameEn": "Plain Wool Work Trousers",
+      "hostSlot": "lower_outfit",
+      "slot": "lower_outfit",
+      "mountSlot": "outer_bottom",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_plain_knit_cap",
+      "name": "素针灰毛圆帽",
+      "nameEn": "Plain Knit Wool Cap",
+      "hostSlot": "headwear_hat",
+      "slot": "headwear_hat",
+      "mountSlot": "hat",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_plain_knit_scarf",
+      "name": "素色手织长围巾",
+      "nameEn": "Plain Knit Wool Scarf",
+      "hostSlot": "face_accessory",
+      "slot": "face_accessory",
+      "mountSlot": "mask",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_plain_padded_vest",
+      "name": "朴素缝棉布背心",
+      "nameEn": "Plain Padded Cloth Vest",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_plain_wool_smock",
+      "name": "素色粗毛长罩衫",
+      "nameEn": "Plain Homespun Smock",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_quilted_canvas_jerkin",
+      "name": "帆布绗缝短马甲",
+      "nameEn": "Quilted Canvas Jerkin",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_rag_patched_shirt",
+      "name": "补丁百纳粗布衫",
+      "nameEn": "Patched Rag Shirt",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "soil"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_rain_oilcloth_cape",
+      "name": "油布防雨短披肩",
+      "nameEn": "Oilcloth Rain Shoulder Cape",
+      "hostSlot": "cloak_backpiece",
+      "slot": "cloak_backpiece",
+      "mountSlot": "cape",
+      "layer": 4,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "glaze"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_rolled_hem_breeches",
+      "name": "卷边粗棉及膝裤",
+      "nameEn": "Rolled-Hem Work Breeches",
+      "hostSlot": "lower_outfit",
+      "slot": "lower_outfit",
+      "mountSlot": "outer_bottom",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_rough_burlap_mantle",
+      "name": "麻织挡风短披风",
+      "nameEn": "Rough Burlap Mantle",
+      "hostSlot": "cloak_backpiece",
+      "slot": "cloak_backpiece",
+      "mountSlot": "cape",
+      "layer": 4,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "thatch"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_simple_felt_hood",
+      "name": "粗毛毡遮雨兜帽",
+      "nameEn": "Simple Felt Hood",
+      "hostSlot": "headwear_hat",
+      "slot": "headwear_hat",
+      "mountSlot": "hat",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "timber"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin"
+      ]
+    },
+    {
+      "id": "grm_univ_sleeveless_linen_shirt",
+      "name": "无袖亚麻农工衫",
+      "nameEn": "Sleeveless Linen Work Shirt",
+      "hostSlot": "upper_outfit",
+      "slot": "upper_outfit",
+      "mountSlot": "outer_top",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_worn_canvas_mitts",
+      "name": "耐磨帆布劳作套",
+      "nameEn": "Worn Canvas Work Mitts",
+      "hostSlot": "gloves",
+      "slot": "upper_outfit",
+      "mountSlot": "glove.L",
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": [
+        "fabric",
+        "fur"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin",
+        "myconid_kin"
+      ]
+    },
+    {
+      "id": "grm_univ_woven_straw_sun_hat",
+      "name": "编织宽檐草帽",
+      "nameEn": "Woven Straw Sun Hat",
+      "hostSlot": "headwear_hat",
+      "slot": "headwear_hat",
+      "mountSlot": "hat",
+      "layer": 2,
+      "voxelSizeMeters": 0.0125,
+      "materials": [
+        "thatch",
+        "fabric"
+      ],
+      "allowedAgeCohorts": [
+        "young_adult",
+        "adult",
+        "middle_aged",
+        "elder"
+      ],
+      "allowedSexes": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "allowedRaces": [
+        "human",
+        "elf",
+        "half_elf",
+        "dwarf",
+        "halfling",
+        "gnome",
+        "half_orc",
+        "goliath",
+        "tiefling",
+        "aasimar",
+        "dragonborn",
+        "bladekin"
+      ]
+    }
+  ]
+}

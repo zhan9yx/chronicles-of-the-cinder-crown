@@ -203,14 +203,14 @@ function sculptRosyPaw(sweep, point, xC, zBack, zFwd, halfW) {
   );
   for (let z = Math.round(zBack); z <= Math.round(zFwd); z++) {
     for (let dx = -Math.floor(halfW * 0.8); dx <= Math.floor(halfW * 0.8); dx++) {
-      point(Math.round(xC) + dx, 0, z, FERRET_PAL.padRose, 'skin');
+      point(Math.round(xC) + dx, 0, z, FERRET_PAL.padRose, 'plaster');
     }
   }
   for (const offset of [-0.9, -0.35, 0.35, 0.9]) {
     const tx = Math.round(xC + offset * halfW);
     const tz = Math.round(zFwd + (Math.abs(offset) < 0.5 ? 1.2 : 0.4));
     point(tx, 1, tz, FERRET_PAL.pawCream, 'fur');
-    point(tx, 0, tz, FERRET_PAL.padRose, 'skin');
+    point(tx, 0, tz, FERRET_PAL.padRose, 'plaster');
   }
 }
 
@@ -232,6 +232,68 @@ export function buildEmeraldboughWhiteFerretRig(id = ASSET_ID, ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
   });
+  {
+    const _lutOrigBone = rigH.bone.bind(rigH);
+    const _lutPrimary = (bn) => {
+      return 'fur';
+    };
+    const _lutHex = Object.freeze({
+      0xf4f2ec: 'fur',
+      0xe6e0d2: 'fur',
+      0xcfc2a8: 'fur',
+      0xc4b597: 'fur',
+      0xe8e2d6: 'fur',
+      0xd0c9bd: 'fur',
+      0xb5ab9c: 'fur',
+      0x1b8d5b: 'fabric',
+      0x12613e: 'fabric',
+      0xe4b644: 'brass',
+      0xb88924: 'brass',
+      0xd99592: 'skin_living',
+      0xe6b8b2: 'skin_living',
+      0xa6807c: 'skin_living',
+    });
+    const _lutResolve = (bn, rgb, x, y, z, dims, p) => {
+      
+      return _lutHex[rgb] || p;
+    };
+    rigH.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _lutOrigBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _lutOrigBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _lutPrimary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let y = 0; y < dy; y++) {
+            for (let z = 0; z < dz; z++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + z * dx + y * dx * dz;
+                const val = cells[idx];
+                if (!val) continue;
+                const curSlot = val >>> 24;
+                if (!curSlot) continue;
+                const curKey = g.materialKeys[curSlot - 1];
+                if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _lutResolve(boneName, rgb, x, y, z, dims, curKey || _p);
+                if (mk && mk !== curKey) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
   const buildBone = createAnatomicalSculptor(rigH);
   const plushRel = (x, y, z) => woolLockField(x, y, z, { amp: 0.35, lockSize: 5.0, droop: 0.2, seed: 115 });
@@ -258,11 +320,11 @@ export function buildEmeraldboughWhiteFerretRig(id = ASSET_ID, ctx = {}) {
         { x: 0, y: 13.0, z: 21.5, rx: 2.2, ry: 2.2 },
         { x: 0, y: 10.2, z: 22.2, rx: 2.3, ry: 2.3 },
       ],
-      (_x, y) => ({ color: y <= 10.6 ? FERRET_PAL.goldRim : FERRET_PAL.goldBell, mat: 'metallic_forged' }),
+      (_x, y) => ({ color: y <= 10.6 ? FERRET_PAL.goldRim : FERRET_PAL.goldBell, mat: 'brass' }),
       { capStart: true, capEnd: 'dome' }
     );
     // Collar clasp connecting bell solidly to emerald ribbon
-    point(0, 13, 22, FERRET_PAL.goldRim, 'metallic_forged');
+    point(0, 13, 22, FERRET_PAL.goldRim, 'brass');
     point(0, 14, 22, FERRET_PAL.emeraldVelvet, 'fabric');
   });
 
@@ -294,7 +356,7 @@ export function buildEmeraldboughWhiteFerretRig(id = ASSET_ID, ctx = {}) {
 
   buildBone('head', 'neck_0', F_HEAD_PIVOT, [-11, 15, 21], [11, 30, 41], ({ point, clear, loft, sweep }) => {
     loft(FERRET_HEAD_PROFILE, 24, 38, (x, y, z) => {
-      if (z >= 37 && Math.abs(x) <= 2 && y >= 19 && y <= 21) return { color: FERRET_PAL.pinkNose, mat: 'skin' };
+      if (z >= 37 && Math.abs(x) <= 2 && y >= 19 && y <= 21) return { color: FERRET_PAL.pinkNose, mat: 'glaze' };
       // Subtle warm champagne domesticated ferret mask across eye bridge
       if (z >= 29 && z <= 33 && y >= 21 && y <= 25 && Math.abs(x) <= 6) {
         return { color: FERRET_PAL.champagneMask, mat: 'fur' };
@@ -322,10 +384,10 @@ export function buildEmeraldboughWhiteFerretRig(id = ASSET_ID, ctx = {}) {
     }
     // Rosy pink button nose
     for (let dx = -1; dx <= 1; dx++) {
-      point(dx, 20, 38, FERRET_PAL.pinkNose, 'skin');
-      point(dx, 20, 39, FERRET_PAL.pinkNose, 'skin');
+      point(dx, 20, 38, FERRET_PAL.pinkNose, 'glaze');
+      point(dx, 20, 39, FERRET_PAL.pinkNose, 'glaze');
     }
-    point(0, 19, 39, FERRET_PAL.pinkNose, 'skin');
+    point(0, 19, 39, FERRET_PAL.pinkNose, 'glaze');
 
     sockets = sculptOptionBLateralEyes({
       point,

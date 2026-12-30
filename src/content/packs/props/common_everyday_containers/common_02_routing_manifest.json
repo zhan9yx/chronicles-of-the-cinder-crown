@@ -1,0 +1,877 @@
+{
+  "schemaVersion": 1,
+  "packId": "pack_props_common_everyday_containers",
+  "waveId": "COMMON-02",
+  "queueId": "COMMON_EVERYDAY_ASSETS_QUEUE_V1",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "category": "prop",
+  "targetDir": "src/content/packs/props/common_everyday_containers",
+  "trackedFilesModified": 0,
+  "itemCount": 25,
+  "dryShell": true,
+  "zeroMatteVoxel": true,
+  "items": [
+    {
+      "id": "prop_univ_leather_waterskin",
+      "name": "缝边皮革水袋",
+      "nameEn": "Stitched Leather Waterskin",
+      "category": "prop",
+      "subKind": "travel_water_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_leather_waterskin.js",
+      "contactSheet": "evidence/prop_univ_leather_waterskin.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fabric",
+        "fur",
+        "timber"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "well_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "pouch",
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "capacity_ml": 1200,
+          "rim_y": 0.224,
+          "min": [
+            -0.08,
+            0.016,
+            -0.056
+          ],
+          "max": [
+            0.08,
+            0.208,
+            0.056
+          ],
+          "defaultRecipe": "well_water"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_canteen_strapped",
+      "name": "绑带扁形行军壶",
+      "nameEn": "Strapped Travel Canteen",
+      "category": "prop",
+      "subKind": "travel_water_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_canteen_strapped.js",
+      "contactSheet": "evidence/prop_univ_canteen_strapped.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fur",
+        "iron",
+        "timber"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "well_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "flask",
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "capacity_ml": 900,
+          "rim_y": 0.216,
+          "min": [
+            -0.088,
+            0.024,
+            -0.048
+          ],
+          "max": [
+            0.088,
+            0.184,
+            0.048
+          ],
+          "defaultRecipe": "well_water"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_gourd_water_flask",
+      "name": "干葫芦塞水瓶",
+      "nameEn": "Dried Gourd Water Flask",
+      "category": "prop",
+      "subKind": "travel_water_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_gourd_water_flask.js",
+      "contactSheet": "evidence/prop_univ_gourd_water_flask.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "endgrain",
+        "fabric",
+        "timber"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "well_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "gourd",
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "capacity_ml": 850,
+          "rim_y": 0.24,
+          "min": [
+            -0.068,
+            0.016,
+            -0.068
+          ],
+          "max": [
+            0.068,
+            0.224,
+            0.068
+          ],
+          "defaultRecipe": "well_water"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_leather_wineskin",
+      "name": "黑漆酒囊皮袋",
+      "nameEn": "Pitch-Lined Wineskin",
+      "category": "prop",
+      "subKind": "travel_water_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_leather_wineskin.js",
+      "contactSheet": "evidence/prop_univ_leather_wineskin.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fur",
+        "glaze",
+        "timber"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "cheap_table_wine",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "pouch",
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "capacity_ml": 1100,
+          "rim_y": 0.216,
+          "min": [
+            -0.096,
+            0.016,
+            -0.056
+          ],
+          "max": [
+            0.096,
+            0.192,
+            0.056
+          ],
+          "defaultRecipe": "cheap_table_wine"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_clay_mug_unglazed",
+      "name": "素烧无釉陶杯",
+      "nameEn": "Unglazed Clay Mug",
+      "category": "prop",
+      "subKind": "clay_tableware",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_clay_mug_unglazed.js",
+      "contactSheet": "evidence/prop_univ_clay_mug_unglazed.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "soil",
+        "tile"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "well_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "capacity_ml": 360,
+          "rim_y": 0.125,
+          "min": [
+            -0.0375,
+            0.0188,
+            -0.0375
+          ],
+          "max": [
+            0.0375,
+            0.125,
+            0.0375
+          ],
+          "defaultRecipe": "well_water"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_clay_cup_plain",
+      "name": "朴素小口陶盅",
+      "nameEn": "Plain Clay Cup",
+      "category": "prop",
+      "subKind": "clay_tableware",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_clay_cup_plain.js",
+      "contactSheet": "evidence/prop_univ_clay_cup_plain.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "tile"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "herb_tea_clear",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 220,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "rim_y": 0.10625,
+          "min": [
+            -0.03125,
+            0.0125,
+            -0.03125
+          ],
+          "max": [
+            0.03125,
+            0.10625,
+            0.03125
+          ],
+          "defaultRecipe": "herb_tea_clear"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_clay_bowl_deep",
+      "name": "素陶深腹大碗",
+      "nameEn": "Deep Unglazed Clay Bowl",
+      "category": "prop",
+      "subKind": "clay_tableware",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_clay_bowl_deep.js",
+      "contactSheet": "evidence/prop_univ_clay_bowl_deep.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "soil",
+        "tile"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "simmering_herb_stew",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "hemisphere",
+          "capacity_ml": 650,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "rim_y": 0.10625,
+          "min": [
+            -0.0875,
+            0.01875,
+            -0.0875
+          ],
+          "max": [
+            0.0875,
+            0.10625,
+            0.0875
+          ],
+          "defaultRecipe": "simmering_herb_stew"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_clay_plate_rough",
+      "name": "粗坯素陶平盘",
+      "nameEn": "Rough Clay Plate",
+      "category": "prop",
+      "subKind": "clay_tableware",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_clay_plate_rough.js",
+      "contactSheet": "evidence/prop_univ_clay_plate_rough.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "tile"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_clay_jug_handled",
+      "name": "单耳素陶水罐",
+      "nameEn": "Handled Clay Water Jug",
+      "category": "prop",
+      "subKind": "clay_tableware",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_clay_jug_handled.js",
+      "contactSheet": "evidence/prop_univ_clay_jug_handled.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "soil",
+        "tile"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "well_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 1800,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "rim_y": 0.264,
+          "min": [
+            -0.064,
+            0.024,
+            -0.064
+          ],
+          "max": [
+            0.064,
+            0.264,
+            0.064
+          ],
+          "defaultRecipe": "well_water"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_clay_pitcher_tall",
+      "name": "高颈陶质斟壶",
+      "nameEn": "Tall Clay Pitcher",
+      "category": "prop",
+      "subKind": "clay_tableware",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_clay_pitcher_tall.js",
+      "contactSheet": "evidence/prop_univ_clay_pitcher_tall.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "glaze",
+        "tile"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "autumn_cider",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 1500,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "rim_y": 0.296,
+          "min": [
+            -0.056,
+            0.024,
+            -0.056
+          ],
+          "max": [
+            0.056,
+            0.296,
+            0.056
+          ],
+          "defaultRecipe": "autumn_cider"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_wood_mug_turned",
+      "name": "车削粗木酒杯",
+      "nameEn": "Turned Wooden Mug",
+      "category": "prop",
+      "subKind": "wood_tableware",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_wood_mug_turned.js",
+      "contactSheet": "evidence/prop_univ_wood_mug_turned.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "amber_tavern_ale",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 350,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "rim_y": 0.13125,
+          "min": [
+            -0.05,
+            0.01875,
+            -0.05
+          ],
+          "max": [
+            0.05,
+            0.125,
+            0.05
+          ],
+          "defaultRecipe": "amber_tavern_ale"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_wood_bowl_rough",
+      "name": "粗刨圆木餐碗",
+      "nameEn": "Rough Turned Wooden Bowl",
+      "category": "prop",
+      "subKind": "wood_tableware",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_wood_bowl_rough.js",
+      "contactSheet": "evidence/prop_univ_wood_bowl_rough.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "plain_oat_porridge",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "hemisphere",
+          "capacity_ml": 520,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "rim_y": 0.08125,
+          "min": [
+            -0.075,
+            0.0125,
+            -0.075
+          ],
+          "max": [
+            0.075,
+            0.075,
+            0.075
+          ],
+          "defaultRecipe": "plain_oat_porridge"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_wood_trencher_flat",
+      "name": "方槽硬木餐盘",
+      "nameEn": "Carved Wooden Trencher",
+      "category": "prop",
+      "subKind": "wood_tableware",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_wood_trencher_flat.js",
+      "contactSheet": "evidence/prop_univ_wood_trencher_flat.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_wood_platter_round",
+      "name": "圆边木质分菜盘",
+      "nameEn": "Round Wooden Platter",
+      "category": "prop",
+      "subKind": "wood_tableware",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_wood_platter_round.js",
+      "contactSheet": "evidence/prop_univ_wood_platter_round.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_pewter_cup_plain",
+      "name": "素面铅锡水杯",
+      "nameEn": "Plain Pewter Cup",
+      "category": "prop",
+      "subKind": "metal_tableware",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_pewter_cup_plain.js",
+      "contactSheet": "evidence/prop_univ_pewter_cup_plain.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "metal"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "well_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 280,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "rim_y": 0.11875,
+          "min": [
+            -0.04375,
+            0.01875,
+            -0.04375
+          ],
+          "max": [
+            0.04375,
+            0.1125,
+            0.04375
+          ],
+          "defaultRecipe": "well_water"
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_pewter_tankard_lid",
+      "name": "旧锡带盖酒杯",
+      "nameEn": "Plain Lidded Pewter Tankard",
+      "category": "prop",
+      "subKind": "metal_tableware",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_pewter_tankard_lid.js",
+      "contactSheet": "evidence/prop_univ_pewter_tankard_lid.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron",
+        "metal"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "amber_tavern_ale",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 520,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "amber_tavern_ale",
+          "rim_y": 0.14375,
+          "min": [
+            -0.044,
+            0.0125,
+            -0.044
+          ],
+          "max": [
+            0.044,
+            0.14375,
+            0.044
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_tin_travel_cup",
+      "name": "旅行铁皮折耳杯",
+      "nameEn": "Tin Travel Cup",
+      "category": "prop",
+      "subKind": "metal_tableware",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_tin_travel_cup.js",
+      "contactSheet": "evidence/prop_univ_tin_travel_cup.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "well_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 320,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "well_water",
+          "rim_y": 0.09375,
+          "min": [
+            -0.044,
+            0.0125,
+            -0.044
+          ],
+          "max": [
+            0.044,
+            0.09375,
+            0.044
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_linen_food_wrap",
+      "name": "麻布捆包干粮",
+      "nameEn": "Linen Food Wrap Parcel",
+      "category": "prop",
+      "subKind": "travel_wrap",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_linen_food_wrap.js",
+      "contactSheet": "evidence/prop_univ_linen_food_wrap.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fabric",
+        "thatch"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_oilcloth_ration_roll",
+      "name": "油布干粮卷包",
+      "nameEn": "Oilcloth Ration Roll",
+      "category": "prop",
+      "subKind": "travel_wrap",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_oilcloth_ration_roll.js",
+      "contactSheet": "evidence/prop_univ_oilcloth_ration_roll.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fabric",
+        "glaze"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_bamboo_water_tube",
+      "name": "竹节旅行水筒",
+      "nameEn": "Bamboo Water Tube",
+      "category": "prop",
+      "subKind": "travel_water_gear",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_bamboo_water_tube.js",
+      "contactSheet": "evidence/prop_univ_bamboo_water_tube.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "endgrain",
+        "timber"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "well_water",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 750,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "well_water",
+          "rim_y": 0.224,
+          "min": [
+            -0.032,
+            0.024,
+            -0.032
+          ],
+          "max": [
+            0.032,
+            0.224,
+            0.032
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_clay_salt_jar_cork",
+      "name": "木塞素陶盐罐",
+      "nameEn": "Corked Clay Salt Jar",
+      "category": "prop",
+      "subKind": "pantry_jar",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_clay_salt_jar_cork.js",
+      "contactSheet": "evidence/prop_univ_clay_salt_jar_cork.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "endgrain",
+        "tile"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "salt_heap",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 700,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "salt_heap",
+          "rim_y": 0.144,
+          "min": [
+            -0.056,
+            0.016,
+            -0.056
+          ],
+          "max": [
+            0.056,
+            0.144,
+            0.056
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_clay_oil_cruet",
+      "name": "素陶窄口油壶",
+      "nameEn": "Clay Oil Cruet",
+      "category": "prop",
+      "subKind": "pantry_jar",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_clay_oil_cruet.js",
+      "contactSheet": "evidence/prop_univ_clay_oil_cruet.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "endgrain",
+        "tile"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "lamp_oil",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "pitcher",
+          "capacity_ml": 450,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "lamp_oil",
+          "rim_y": 0.1625,
+          "min": [
+            -0.044,
+            0.0125,
+            -0.044
+          ],
+          "max": [
+            0.044,
+            0.1625,
+            0.044
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_wood_butter_tub",
+      "name": "木箍黄油小桶",
+      "nameEn": "Small Wooden Butter Tub",
+      "category": "prop",
+      "subKind": "pantry_jar",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_wood_butter_tub.js",
+      "contactSheet": "evidence/prop_univ_wood_butter_tub.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "dairy_butter",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 900,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "dairy_butter",
+          "rim_y": 0.136,
+          "min": [
+            -0.072,
+            0.016,
+            -0.072
+          ],
+          "max": [
+            0.072,
+            0.136,
+            0.072
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prop_univ_wicker_bread_basket",
+      "name": "柳编圆口面包篮",
+      "nameEn": "Wicker Bread Basket",
+      "category": "prop",
+      "subKind": "kitchen_basket",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_wicker_bread_basket.js",
+      "contactSheet": "evidence/prop_univ_wicker_bread_basket.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "thatch",
+        "timber"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "prop_univ_plain_glass_bottle",
+      "name": "粗吹绿玻璃空瓶",
+      "nameEn": "Plain Green Glass Bottle",
+      "category": "prop",
+      "subKind": "bottle_vessel",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/props/common_everyday_containers/prop_univ_plain_glass_bottle.js",
+      "contactSheet": "evidence/prop_univ_plain_glass_bottle.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "endgrain",
+        "glass"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "cheap_table_wine",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "bottle",
+          "capacity_ml": 750,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "defaultRecipe": "cheap_table_wine",
+          "rim_y": 0.23125,
+          "min": [
+            -0.044,
+            0.01875,
+            -0.044
+          ],
+          "max": [
+            0.044,
+            0.23125,
+            0.044
+          ]
+        }
+      ]
+    }
+  ]
+}

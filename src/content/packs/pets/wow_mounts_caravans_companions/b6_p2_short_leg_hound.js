@@ -443,6 +443,62 @@ function buildShortLegHoundRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
+  const _pbrOrigBone = kernel.bone.bind(kernel);
+const _i6w14HoundLut = new Map([
+  [PAL.tanMain, 'fur'],
+  [PAL.tanLight, 'fur'],
+  [PAL.tanShade, 'fur'],
+  [PAL.mantleDark, 'fur'],
+  [PAL.mantleMid, 'fur'],
+  [PAL.white, 'fur'],
+  [PAL.whiteShade, 'fur'],
+  [PAL.earOuter, 'fur'],
+  [PAL.earDark, 'fur'],
+  [PAL.earInner, 'skin_living'],
+  [PAL.nose, 'skin_living'],
+  [PAL.gum, 'skin_living'],
+  [PAL.palate, 'skin_living'],
+  [PAL.tongue, 'skin_living'],
+  [PAL.collarRed, 'fabric'],
+  [PAL.brassBright, 'brass'],
+  [PAL.brassDark, 'brass'],
+  [PAL.bagBody, 'fur'],
+  [PAL.bagShade, 'fur'],
+  [PAL.bagFlap, 'fur'],
+  [PAL.bagStitch, 'fabric'],
+  [PAL.strapDark, 'fur'],
+  [PAL.pawPad, 'skin_living'],
+  [PAL.claw, 'plaster'],
+]);
+const _pbrClassify = (_name, rgb, curKey) => _i6w14HoundLut.get(rgb) || curKey || 'fur';
+const _pbrBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = 'fur';
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        const _curSlot = _v >>> 24;
+        if (!_v || _curSlot === 0) continue;
+        const _curKey = grid.materialKeys[_curSlot - 1];
+        if (_curKey === 'eye_cornea' || _curKey === 'eyelid_skin') continue;
+        const _rgb = _v & 0x00ffffff;
+        const _key = _pbrClassify(_nm, _rgb, _curKey);
+        if (_key && _key !== _curKey) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | _rgb;
+        }
+      }
+    }
+    return _out;
+  });
+};
+kernel.bone = _pbrBone;
   const part = sculptor(kernel);
 
   // 1. TORSO (long low-slung hound trunk + tightly fitted twin leather pack pouches with flap, straps & brass buckles)
@@ -824,7 +880,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 96,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['short_fur', 'leather_pouch', 'brass_buckle']),
+    sharedMaterialKeys: Object.freeze(['fur', 'fabric', 'brass', 'skin_living', 'plaster', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
