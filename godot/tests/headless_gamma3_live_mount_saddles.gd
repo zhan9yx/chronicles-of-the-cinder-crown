@@ -408,6 +408,40 @@ func _run() -> void:
 	_check(bool(jump_res.get("jumped", false)) and str(jump_res.get("gait_name", "")) == "airborne" and player.velocity.y > 4.0,
 		"Mounted jump launches cleanly into airborne gait", "vy=%.2f gait=%s" % [player.velocity.y, str(jump_res.get("gait_name", ""))])
 
+	# Regression check: buffered jump while airborne must decay and expire after input_buffer_window_sec
+	player.buffer_input_action("jump", 0.14)
+	_check(player.has_buffered_input("jump"), "Mounted jump buffer initially active")
+	for _i: int in range(4):
+		player.step_mounted_locomotion(Vector2(0.0, -1.0), "trot", false, 0.05, Vector3.UP, 0)
+	_check(not player.has_buffered_input("jump"), "Expired mounted jump buffer clears cleanly after 0.20s airborne")
+	var land_after_expired: Dictionary = player.step_mounted_locomotion(Vector2(0.0, -1.0), "trot", false, 0.05, Vector3.UP, 1)
+	_check(not bool(land_after_expired.get("jumped", true)), "No unintended delayed auto-jump on landing after buffer expiry")
+
+	# Regression check: fresh jump buffer within window while truly airborne (coyote == 0) fires on landing
+	for _i: int in range(4):
+		player.step_mounted_locomotion(Vector2(0.0, -1.0), "trot", false, 0.05, Vector3.UP, 0)
+	player.buffer_input_action("jump", 0.14)
+	var midair_step: Dictionary = player.step_mounted_locomotion(Vector2(0.0, -1.0), "trot", false, 0.05, Vector3.UP, 0)
+	_check(not bool(midair_step.get("jumped", true)) and player.has_buffered_input("jump"), "Fresh jump buffer stays queued while airborne past coyote")
+	var land_within_buf: Dictionary = player.step_mounted_locomotion(Vector2(0.0, -1.0), "trot", false, 0.05, Vector3.UP, 1)
+	_check(bool(land_within_buf.get("jumped", false)), "Fresh mounted jump buffer fires cleanly on landing")
+
+	# Regression check: _player_action_elapsed advances without double-ticking + root scale preserved
+	var scaled_mount := _build_rigged_mount("crt_steppe_painted_mustang_stallion", "torso", Vector3(0.0, 1.02, 0.0))
+	scaled_mount.scale = Vector3(1.15, 1.15, 1.15)
+	root.add_child(scaled_mount)
+	await process_frame
+	player.mount_creature(scaled_mount, "crt_steppe_painted_mustang_stallion", "saddle_leather_scout")
+	var elapsed_before: float = float(player.get("_player_action_elapsed"))
+	player.step_mounted_locomotion(Vector2.ZERO, "walk", false, 0.10, Vector3.UP, 1)
+	var elapsed_delta: float = float(player.get("_player_action_elapsed")) - elapsed_before
+	_check(absf(elapsed_delta - 0.06) < 0.005, "Mounted _player_action_elapsed advances at exact 0.6x idle rate (no double tick)", "delta=%.4f" % elapsed_delta)
+	var post_scale: Vector3 = scaled_mount.global_transform.basis.get_scale()
+	_check(post_scale.distance_to(Vector3(1.15, 1.15, 1.15)) < 0.002, "Scaled mount preserves root scale across mounted updates", "scale=%s" % str(post_scale))
+	player.dismount_creature(true)
+	root.remove_child(scaled_mount)
+	scaled_mount.free()
+
 	# Dismount stress mount
 	player.dismount_creature(true)
 	root.remove_child(stress_mount)

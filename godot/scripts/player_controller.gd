@@ -597,6 +597,7 @@ var _mounted_profile: Dictionary = {}
 var _mounted_gait: int = MountGait.IDLE
 var _mounted_speed_mps: float = 0.0
 var _mounted_heading_yaw: float = 0.0
+var _mounted_node_scale: Vector3 = Vector3.ONE
 var _mounted_slope_basis: Basis = Basis.IDENTITY
 var _mounted_slope_pitch_rad: float = 0.0
 var _mounted_slope_roll_rad: float = 0.0
@@ -4971,8 +4972,14 @@ func mount_creature(
 	_active_capsule_height = standing_capsule_height
 	velocity = Vector3.ZERO
 
-	# Align player CharacterBody3D origin to mount's ground origin and inherit mount heading
+	# Align player CharacterBody3D origin to mount's ground origin and inherit mount heading & scale
 	var mount_world_xf: Transform3D = mount_node.global_transform if mount_node.is_inside_tree() else mount_node.transform
+	var raw_scale: Vector3 = mount_world_xf.basis.get_scale()
+	_mounted_node_scale = Vector3(
+		raw_scale.x if absf(raw_scale.x) > 1e-4 else 1.0,
+		raw_scale.y if absf(raw_scale.y) > 1e-4 else 1.0,
+		raw_scale.z if absf(raw_scale.z) > 1e-4 else 1.0
+	)
 	if is_inside_tree():
 		global_position = mount_world_xf.origin
 	else:
@@ -5220,6 +5227,8 @@ func step_mounted_locomotion(
 		return {"ok": false, "reason": "not_mounted"}
 
 	var dt: float = maxf(0.0, delta)
+	_sim_clock_sec += dt
+	_decay_mounted_input_buffers(dt)
 	var grounded_now: bool = is_on_floor() if grounded_override < 0 else (grounded_override == 1)
 	if grounded_now:
 		_coyote_timer = coyote_time_sec
@@ -5361,9 +5370,12 @@ func step_mounted_locomotion(
 	if camera != null:
 		camera.fov = _current_fov_deg
 
-	_player_action_elapsed += dt * lerpf(0.6, 1.75, speed_ratio_01)
+	var target_action_elapsed: float = _player_action_elapsed + dt * lerpf(0.6, 1.75, speed_ratio_01)
+	_player_action_elapsed = target_action_elapsed
 	var seat_align: Dictionary = sync_mounted_rider_seat()
 	step_player_action_state(dt)
+	# Preserve exact mounted gait-scaled elapsed time without double-adding `dt`
+	_player_action_elapsed = target_action_elapsed
 
 	return {
 		"ok": true,
@@ -5391,11 +5403,12 @@ func sync_mounted_rider_seat() -> Dictionary:
 	var runtime: MountSaddleRuntime = get_mount_saddle_runtime()
 	var mount_origin: Vector3 = global_position if is_inside_tree() else position
 	var mount_basis: Basis = _mounted_slope_basis.orthonormalized()
+	var mount_scaled_basis: Basis = mount_basis.scaled_local(_mounted_node_scale)
 
 	if _mounted_node.is_inside_tree():
-		_mounted_node.global_transform = Transform3D(mount_basis, mount_origin)
+		_mounted_node.global_transform = Transform3D(mount_scaled_basis, mount_origin)
 	else:
-		_mounted_node.transform = Transform3D(mount_basis, mount_origin)
+		_mounted_node.transform = Transform3D(mount_scaled_basis, mount_origin)
 
 	var seat_xf: Transform3D = runtime.get_rider_seat_transform(_mounted_node, _mounted_socket_override)
 	var dorsal_xf: Transform3D = runtime.get_dorsal_back_transform(_mounted_node, _mounted_socket_override)
@@ -5500,6 +5513,24 @@ func get_mount_state() -> Dictionary:
 		"seat_alignment_error_m": _mount_seat_alignment_error_m,
 		"profile": _mounted_profile.duplicate(true),
 	}
+
+
+func _decay_mounted_input_buffers(dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var expired_keys: Array[String] = []
+	for k_raw: Variant in _input_buffers.keys():
+		var k: String = str(k_raw)
+		var rem: float = float(_input_buffers[k]) - dt
+		if rem <= 0.0:
+			expired_keys.append(k)
+		else:
+			_input_buffers[k] = rem
+	for ek: String in expired_keys:
+		_input_buffers.erase(ek)
+	if not _buffered_combat_action.is_empty() and not has_buffered_input("combat_action"):
+		_buffered_combat_action = ""
+		_buffered_combat_target = ""
 
 
 func _physics_process_mounted(delta: float) -> void:
@@ -5720,6 +5751,7 @@ func _clear_mount_state_internal(emit_signals: bool) -> void:
 	_mounted_profile.clear()
 	_mounted_gait = MountGait.IDLE
 	_mounted_speed_mps = 0.0
+	_mounted_node_scale = Vector3.ONE
 	_mounted_slope_basis = Basis.IDENTITY
 	_mounted_slope_pitch_rad = 0.0
 	_mounted_slope_roll_rad = 0.0
@@ -5730,7 +5762,8 @@ func _clear_mount_state_internal(emit_signals: bool) -> void:
 	_mount_last_pelvis_world = Vector3.ZERO
 	_mount_last_dorsal_world = Vector3.ZERO
 	_mount_seat_alignment_error_m = 0.0
-	floor_max_angle = deg_to_rad(max_slope_angle_deg)
+	if was_mounted:
+		floor_max_angle = deg_to_rad(max_slope_angle_deg)
 	if was_mounted and _avatar_root != null and is_instance_valid(_avatar_root):
 		_avatar_root.transform = _mount_saved_avatar_transform
 	if was_mounted and spring_arm != null and is_instance_valid(spring_arm):
