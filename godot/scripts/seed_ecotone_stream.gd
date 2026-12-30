@@ -93,6 +93,57 @@ const ALPINE_FLOOR_UNDERSTORY_CANDIDATES := [
 	{"id": "eco_can_juniper_low_rock_shrub", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
 	{"id": "lf_det_glacial_alpine_lichen_scree_berm", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
 	{"id": "c10_alp_snowmelt_green_moss_pad", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.SLOPE_ALIGNED},
+	{"id": "eco_can_highland_heather_gorse_patch", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+]
+const MISTFEN_FLOOR_UNDERSTORY_CANDIDATES := [
+	{"id": "c1_flora_mistfen_glow_cattail_reed", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	{"id": "eco_can_cattail_sedge_reed_clump", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	{"id": "c10_bir_broadleaf_wood_fern_clump", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.SLOPE_ALIGNED},
+	{"id": "c10_bir_forest_floor_moss_boulder", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+]
+const ARID_STEPPE_UNDERSTORY_CANDIDATES := [
+	{"id": "eco_can_steppe_sagebrush_tussock_group", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	{"id": "c10_dsv_cliff_draped_bramble_bush", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	{"id": "lf_det_erosion_alluvial_boulder_fan", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+	{"id": "eco_can_juniper_low_rock_shrub", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+]
+const VOLCANIC_UNDERSTORY_CANDIDATES := [
+	{"id": "eco_can_volcanic_pioneer_fern_cinder", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	{"id": "lf_det_volcanic_scoria_boulder_field", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+	{"id": "lf_det_volcanic_pumice_scree_apron", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+	{"id": "lf_det_volcanic_obsidian_dyke_outcrop", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+]
+const COASTAL_UNDERSTORY_CANDIDATES := [
+	{"id": "eco_can_coastal_sea_buckthorn_windbent", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	{"id": "eco_can_dune_marram_grass_tuft_cluster", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.SLOPE_ALIGNED},
+	{"id": "lf_det_coastal_driftwood_tide_line_boulders", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+	{"id": "eco_can_cattail_sedge_reed_clump", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+]
+const SUBTERRANEAN_UNDERSTORY_CANDIDATES := [
+	{"id": "c10_udk_fungi_azure_moss_carpet", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.SLOPE_ALIGNED},
+	{"id": "c10_udk_fungi_lantern_glow_cluster", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	{"id": "c10_udk_fungi_mycelium_root_rock", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+	{"id": "lf_det_karst_dry_sinkhole_rim_rock", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+]
+const MEADOW_WILDFLOWER_CANDIDATES := [
+	{"id": "c10_bir_clover_wildflower_sward", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.SLOPE_ALIGNED},
+	{"id": "c10_bir_bluebell_meadow_tuft", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.SLOPE_ALIGNED},
+	{"id": "c10_bir_glade_white_daisy_patch", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.SLOPE_ALIGNED},
+	{"id": "c10_bir_marigold_dandelion_tuft", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.SLOPE_ALIGNED},
+]
+const CANONICAL_SUB_BIOME_IDS := [
+	"birch_sunlit_grove",
+	"ancient_dense_pinewood",
+	"mistfen_willow_mire",
+	"highland_windswept_larch",
+	"alpine_frost_ridge",
+	"cinder_charred_thicket",
+	"coastal_saltmarsh_harbor",
+	"steppe_windgrass_plateau",
+	"amber_canyon_badlands",
+	"dawncrest_alluvial_farmland",
+	"underdark_mycelium_cavern",
+	"deepwell_salt_karst_darkriver",
 ]
 const ECOTONE_DEFAULT_SUB_BIOMES := {
 	"wildflower_meadow": "dawncrest_alluvial_farmland",
@@ -433,6 +484,55 @@ func get_sub_biome_profile(sub_biome_id: String) -> Dictionary:
 	if not _sub_biomes.has(sub_biome_id):
 		return {}
 	return (_sub_biomes[sub_biome_id] as Dictionary).duplicate(true)
+
+
+## Returns layered ecology cluster profiles across all 12 canonical sub-biomes
+## (sourced from full_catalog_biome_rules.json ecology_layers + verified cluster defaults).
+func get_sub_biome_ecology_cluster_profiles() -> Dictionary:
+	_load_sub_biome_rules()
+	var out: Dictionary = {}
+	for sb_id: String in CANONICAL_SUB_BIOME_IDS:
+		var rule: Dictionary = _sub_biomes.get(sb_id, {}) as Dictionary
+		var eco: Dictionary = rule.get("ecology_layers", {}) as Dictionary
+		out[sb_id] = {
+			"sub_biome_id": sb_id,
+			"macro_biome": str(rule.get("macro_biome", "")),
+			"layer1_canopy": (eco.get("layer1_canopy", []) as Array).duplicate(),
+			"layer2_midstory": (eco.get("layer2_midstory", []) as Array).duplicate(),
+			"layer3_groundcover": (eco.get("layer3_groundcover", []) as Array).duplicate(),
+			"layer4_deadwood_lithic": (eco.get("layer4_deadwood_lithic", []) as Array).duplicate(),
+			"layer_density_targets": (eco.get("layer_density_targets", {}) as Dictionary).duplicate(true),
+			"cluster_candidates": _sub_biome_cluster_candidates(sb_id, 0),
+		}
+	return out
+
+
+func _sub_biome_cluster_candidates(sub_biome_id: String, ring_i: int) -> Array:
+	match sub_biome_id:
+		"mistfen_willow_mire":
+			return MISTFEN_FLOOR_UNDERSTORY_CANDIDATES
+		"highland_windswept_larch", "alpine_frost_ridge":
+			return ALPINE_FLOOR_UNDERSTORY_CANDIDATES
+		"cinder_charred_thicket":
+			return VOLCANIC_UNDERSTORY_CANDIDATES
+		"coastal_saltmarsh_harbor":
+			return COASTAL_UNDERSTORY_CANDIDATES
+		"steppe_windgrass_plateau", "amber_canyon_badlands":
+			return ARID_STEPPE_UNDERSTORY_CANDIDATES
+		"underdark_mycelium_cavern", "deepwell_salt_karst_darkriver":
+			return SUBTERRANEAN_UNDERSTORY_CANDIDATES
+		"dawncrest_alluvial_farmland":
+			if ring_i == 0:
+				return MEADOW_WILDFLOWER_CANDIDATES
+			elif ring_i == 1:
+				return FOREST_FLOOR_SHRUB_CANDIDATES
+			return FOREST_FLOOR_LOG_BOULDER_CANDIDATES
+		_:
+			if ring_i == 0:
+				return FOREST_FLOOR_FERN_CANDIDATES
+			elif ring_i == 1:
+				return FOREST_FLOOR_SHRUB_CANDIDATES
+			return FOREST_FLOOR_LOG_BOULDER_CANDIDATES
 
 
 func _resolve_belt_id_at(point: Vector2) -> String:
@@ -805,7 +905,8 @@ func _new_patch(key: Vector3i) -> void:
 		"blended_flora_instances": 0, "edge_scatter_instances": 0, "has_transition": false,
 		"canopy_anchors": [], "understory_index": 0, "understory_keys": {}, "understory_new_key_count": 0,
 		"forest_understory_instances": 0,
-		"road_verge_index": 0, "road_verge_candidates": [], "road_verge_built": false, "road_verge_instances": 0}
+		"road_verge_index": 0, "road_verge_candidates": [], "road_verge_built": false, "road_verge_instances": 0,
+		"open_pocket_index": 0, "open_pocket_candidates": [], "open_pocket_built": false, "open_pocket_instances": 0}
 	_queue.append(key)
 
 
@@ -861,6 +962,7 @@ func step(deadline_usec: int, sample_ground: Callable, allow_blocking: bool) -> 
 		patch.canopy_anchors.clear()
 		patch.understory_keys.clear()
 		patch.road_verge_candidates.clear()
+		patch.open_pocket_candidates.clear()
 		patch.chunk_state = {}
 		_queue.pop_back()
 
@@ -910,6 +1012,8 @@ func _plan_bands(key: Vector3i, patch: Dictionary, sample_ground: Callable, dead
 	if key.z == 1 and not _plan_forest_understory_clusters(key, patch, sample_ground, deadline_usec):
 		return false
 	if key.z == 1 and not _plan_road_verge_clusters(key, patch, sample_ground, deadline_usec):
+		return false
+	if key.z == 1 and not _plan_open_biome_pockets(key, patch, sample_ground, deadline_usec):
 		return false
 	return true
 
@@ -1171,8 +1275,21 @@ func _band_palette_choices(slot: Dictionary, ids: PackedStringArray, catalog_bio
 			if not Plan.eco_admit_row(probe, record.row).is_empty():
 				continue
 			var weight: float = float(record.weight)
+			var sb_eco_layers: Dictionary = sb_profile.get("ecology_layers", {}) as Dictionary
+			var eco_layer_ids: Array = []
+			match layer:
+				Plan.Layer.CANOPY:
+					eco_layer_ids = sb_eco_layers.get("layer1_canopy", []) as Array
+				Plan.Layer.UNDERSTORY:
+					eco_layer_ids = sb_eco_layers.get("layer2_midstory", []) as Array
+				Plan.Layer.GROUNDCOVER:
+					eco_layer_ids = sb_eco_layers.get("layer3_groundcover", []) as Array
+				Plan.Layer.LITHIC, Plan.Layer.LOCAL_DETAIL:
+					eco_layer_ids = sb_eco_layers.get("layer4_deadwood_lithic", []) as Array
 			if sb_tree_weights.has(id):
 				weight *= maxf(float(sb_tree_weights[id]), 0.1) * 2.5
+			elif id in eco_layer_ids:
+				weight *= 2.4
 			elif id in sb_buildings:
 				weight *= 2.5
 			elif catalog_biome in record.row.world.get("biomes", []):
@@ -1521,28 +1638,21 @@ func _plan_forest_understory_clusters(key: Vector3i, patch: Dictionary, sample_g
 		var az := int(floorf(anchor_pt.y * 2.0))
 		var biome_name: String = str(anchor.get("biome", ""))
 		var elev_m: float = float(anchor.get("elev", 40.0))
-		var is_alpine: bool = biome_name == "alpine_snowpeak" or elev_m >= 135.0
-		var is_arid: bool = biome_name in ["terracotta_canyon", "basalt_gorge", "coastal_bay"]
-		if is_arid:
-			patch.understory_index = flat_i + 1
-			continue
+		var anchor_belt: String = _resolve_belt_id_at(anchor_pt)
+		var anchor_sb: String = resolve_sub_biome_id(anchor_belt, biome_name, elev_m, 0.55)
+		if anchor_sb.is_empty():
+			anchor_sb = str(ECOTONE_DEFAULT_SUB_BIOMES.get(biome_name, "birch_sunlit_grove"))
 
 		var spawn_roll := Plan.eco_unit(_world_seed, ax, az, 7301 + ring_i * 41)
 		var clump: float = float(anchor.get("clump", 0.5))
-		var threshold: float = 0.80 if ring_i == 0 else (0.58 + 0.22 * clump if ring_i == 1 else 0.34 + 0.14 * clump)
+		var threshold: float = 0.84 if ring_i == 0 else (0.62 + 0.22 * clump if ring_i == 1 else 0.38 + 0.16 * clump)
 		if spawn_roll >= threshold:
 			patch.understory_index = flat_i + 1
 			continue
 
-		var spec: Dictionary
-		if is_alpine:
-			spec = _pick_forest_understory_spec(key, patch, "alpine_%d" % ring_i, ALPINE_FLOOR_UNDERSTORY_CANDIDATES)
-		elif ring_i == 0:
-			spec = _pick_forest_understory_spec(key, patch, "fern", FOREST_FLOOR_FERN_CANDIDATES)
-		elif ring_i == 1:
-			spec = _pick_forest_understory_spec(key, patch, "shrub", FOREST_FLOOR_SHRUB_CANDIDATES)
-		else:
-			spec = _pick_forest_understory_spec(key, patch, "log_boulder", FOREST_FLOOR_LOG_BOULDER_CANDIDATES)
+		var cand_list: Array = _sub_biome_cluster_candidates(anchor_sb, ring_i)
+		var bucket_tag: String = "%s_%d" % [anchor_sb, ring_i]
+		var spec: Dictionary = _pick_forest_understory_spec(key, patch, bucket_tag, cand_list)
 		if spec.is_empty():
 			patch.understory_index = flat_i + 1
 			continue
@@ -1748,14 +1858,17 @@ func _plan_road_verge_clusters(key: Vector3i, patch: Dictionary, sample_ground: 
 								or rel_c.x > float(Layout.CELL_M) + band_max or rel_c.y > float(Layout.CELL_M) + band_max:
 							continue
 						var is_bridgehead: bool = _source._clearance(_source.rivers, center_pt) <= bridge_len_m
-						var sub_count: int = 3 if is_bridgehead else 2
+						# Organic road-verge clustering: natural heather/bramble/wildflower pockets
+						# separated by breathable grassy shoulders instead of uniform polka-dots.
+						var verge_clump: float = Plan.eco_unit(_world_seed, int(floorf(center_pt.x / 18.0)), int(floorf(center_pt.y / 18.0)), 8089)
+						var sub_count: int = 4 if is_bridgehead else (3 if verge_clump >= 0.42 else 1)
 						for side_sgn: float in [-1.0, 1.0]:
 							for ci: int in range(sub_count):
 								var hx: int = int(floorf(center_pt.x * 2.0)) + int(side_sgn) * 17 + ci * 31
 								var hz: int = int(floorf(center_pt.y * 2.0)) + si * 13 + ci * 19
 								var u_lat: float = Plan.eco_unit(_world_seed, hx, hz, 8111)
-								var u_lon: float = (Plan.eco_unit(_world_seed, hx, hz, 8123) - 0.5) * 3.2
-								var lat_m: float = half_w + lerpf(band_min + 0.6, minf(band_max, band_min + 5.8), u_lat)
+								var u_lon: float = (Plan.eco_unit(_world_seed, hx, hz, 8123) - 0.5) * 3.8
+								var lat_m: float = half_w + lerpf(band_min + 0.6, minf(band_max, band_min + 6.4), u_lat)
 								var pt: Vector2 = center_pt + perp * side_sgn * lat_m + dir * u_lon
 								var rel: Vector2 = pt - origin
 								if rel.x < 1.5 or rel.y < 1.5 or rel.x >= float(Layout.CELL_M) - 1.5 or rel.y >= float(Layout.CELL_M) - 1.5:
@@ -1773,10 +1886,11 @@ func _plan_road_verge_clusters(key: Vector3i, patch: Dictionary, sample_ground: 
 	if cands.is_empty():
 		return true
 
-	# Strictly reuse already-present non-canopy understory/groundcover MultiMesh rows in this patch
+	# Strictly reuse already-present non-canopy understory/groundcover/lithic MultiMesh rows in this patch
 	# so roadside verge enrichment adds ZERO extra draw batches!
 	var reusable_understory: Array = []
 	var reusable_groundcover: Array = []
+	var reusable_lithic: Array = []
 	for rk_v: Variant in patch.rows.keys():
 		var rk: String = str(rk_v)
 		var row_d: Dictionary = patch.rows[rk] as Dictionary
@@ -1785,7 +1899,9 @@ func _plan_road_verge_clusters(key: Vector3i, patch: Dictionary, sample_ground: 
 			reusable_understory.append({"key_id": rk, "row": row_d})
 		elif bl == Plan.Layer.GROUNDCOVER:
 			reusable_groundcover.append({"key_id": rk, "row": row_d})
-	if reusable_understory.is_empty() and reusable_groundcover.is_empty():
+		elif bl == Plan.Layer.LITHIC:
+			reusable_lithic.append({"key_id": rk, "row": row_d})
+	if reusable_understory.is_empty() and reusable_groundcover.is_empty() and reusable_lithic.is_empty():
 		return true
 
 	var first := true
@@ -1806,8 +1922,15 @@ func _plan_road_verge_clusters(key: Vector3i, patch: Dictionary, sample_ground: 
 		if bool(ctx.paved) or float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + 0.5 or float(ctx.water) < 1.5:
 			patch.road_verge_index = idx + 1
 			continue
-		var use_understory: bool = (ci == 0 and not reusable_understory.is_empty()) or reusable_groundcover.is_empty()
-		var bucket: Array = reusable_understory if use_understory else reusable_groundcover
+		var bucket: Array
+		if ci == 2 and not reusable_lithic.is_empty() and Plan.eco_unit(_world_seed, hx, hz, 8139) < 0.35:
+			bucket = reusable_lithic
+		elif (ci == 0 and not reusable_understory.is_empty()) or (reusable_groundcover.is_empty() and not reusable_understory.is_empty()):
+			bucket = reusable_understory
+		elif not reusable_groundcover.is_empty():
+			bucket = reusable_groundcover
+		else:
+			bucket = reusable_lithic
 		var pick: Dictionary = bucket[posmod(hx * 17 + hz * 31 + ci, bucket.size())] as Dictionary
 		var row_d: Dictionary = pick["row"] as Dictionary
 		var entry: Dictionary = row_d["entry"] as Dictionary
@@ -1824,13 +1947,16 @@ func _plan_road_verge_clusters(key: Vector3i, patch: Dictionary, sample_ground: 
 			patch.road_verge_index = idx + 1
 			continue
 		var pzone: StringName = FloraPolicy.zone_at(pt, {"biome": biome_s, "elevation_m": float(g.height_m)})
-		var lyr_sn: StringName = &"understory" if u_layer == Plan.Layer.UNDERSTORY else &"groundcover"
+		var lyr_sn: StringName = &"lithic" if u_layer == Plan.Layer.LITHIC else (&"understory" if u_layer == Plan.Layer.UNDERSTORY else &"groundcover")
 		if not FloraPolicy.admit(StringName(str(entry.id)), StringName(biome_s), pzone, lyr_sn):
 			patch.road_verge_index = idx + 1
 			continue
 		var scale: float = lerpf(0.82, 1.18, Plan.eco_unit(_world_seed, hx, hz, 8147))
 		var rect: Rect2 = entry.rect
 		var radius: float = rect.position.abs().max(rect.end.abs()).length() * scale
+		if float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + radius + 0.45:
+			patch.road_verge_index = idx + 1
+			continue
 		var core: float = radius * (0.24 if u_layer == Plan.Layer.GROUNDCOVER else 0.52)
 		var blocked: int = _blocked.call(pt, maxf(core, radius + 0.40), false, sample_ground)
 		if blocked < 0:
@@ -1858,6 +1984,135 @@ func _plan_road_verge_clusters(key: Vector3i, patch: Dictionary, sample_ground: 
 		_telemetry.placed_by_layer[u_layer] += 1
 		patch.road_verge_instances = int(patch.get("road_verge_instances", 0)) + 1
 		patch.road_verge_index = idx + 1
+	return true
+
+
+## Populates organic clustered meadow, slope, and open-wilderness ecological pockets
+## (tufted grasses, wildflowers, flowering shrubs, mossy fieldstones) strictly reusing
+## already-active non-canopy patch rows (ZERO extra draw batches, zero uniform grid!).
+func _plan_open_biome_pockets(key: Vector3i, patch: Dictionary, sample_ground: Callable, deadline_usec: int) -> bool:
+	if FloraPolicy.owner_of(&"regional_ecotone", true, &"groundcover") != &"seed_ecotone_stream":
+		return true
+	if not bool(patch.get("open_pocket_built", false)):
+		patch.open_pocket_built = true
+		var candidates: Array = []
+		var origin: Vector2 = patch.origin as Vector2
+		# 5 focal organic clump centers per 64m patch with 3-5 clustered satellites each (zero grid dots)
+		var pocket_count: int = 5
+		for pi: int in range(pocket_count):
+			var px_u: float = Plan.eco_unit(_world_seed, key.x * 19 + pi * 7, key.y * 23 + pi * 11, 8609)
+			var pz_u: float = Plan.eco_unit(_world_seed, key.x * 31 + pi * 13, key.y * 17 + pi * 5, 8623)
+			var pocket_center: Vector2 = origin + Vector2(
+				lerpf(6.0, float(Layout.CELL_M) - 6.0, px_u),
+				lerpf(6.0, float(Layout.CELL_M) - 6.0, pz_u)
+			)
+			var clump_strength: float = Plan.eco_unit(_world_seed, int(floorf(pocket_center.x / 16.0)), int(floorf(pocket_center.y / 16.0)), 8641)
+			if clump_strength < 0.28:
+				continue
+			var member_count: int = 3 + int(floorf(clump_strength * 3.0))
+			for mi: int in range(member_count):
+				var hx: int = key.x * 67 + pi * 29 + mi * 17
+				var hz: int = key.y * 71 + pi * 37 + mi * 19
+				var ang: float = TAU * Plan.eco_unit(_world_seed, hx, hz, 8663)
+				var rad_m: float = lerpf(0.75, 4.6, sqrt(Plan.eco_unit(_world_seed, hx, hz, 8677)))
+				var pt: Vector2 = pocket_center + Vector2(cos(ang), sin(ang)) * rad_m
+				var rel: Vector2 = pt - origin
+				if rel.x < 1.5 or rel.y < 1.5 or rel.x >= float(Layout.CELL_M) - 1.5 or rel.y >= float(Layout.CELL_M) - 1.5:
+					continue
+				candidates.append({"point": pt, "hx": hx, "hz": hz, "mi": mi})
+		patch.open_pocket_candidates = candidates
+
+	var cands: Array = patch.open_pocket_candidates as Array
+	if cands.is_empty():
+		return true
+
+	var reusable_gc: Array = []
+	var reusable_us: Array = []
+	for rk_v: Variant in patch.rows.keys():
+		var rk: String = str(rk_v)
+		var row_d: Dictionary = patch.rows[rk] as Dictionary
+		var bl: int = int(row_d.get("band_layer", -1))
+		if bl == Plan.Layer.GROUNDCOVER:
+			reusable_gc.append({"key_id": rk, "row": row_d})
+		elif bl == Plan.Layer.UNDERSTORY:
+			reusable_us.append({"key_id": rk, "row": row_d})
+	if reusable_gc.is_empty() and reusable_us.is_empty():
+		return true
+
+	var first := true
+	while int(patch.open_pocket_index) < cands.size():
+		if not first and Time.get_ticks_usec() >= deadline_usec:
+			return false
+		first = false
+		var idx: int = int(patch.open_pocket_index)
+		var cand: Dictionary = cands[idx] as Dictionary
+		var pt: Vector2 = cand["point"] as Vector2
+		var hx: int = int(cand["hx"])
+		var hz: int = int(cand["hz"])
+		var mi: int = int(cand["mi"])
+		if not _outside.call(pt):
+			patch.open_pocket_index = idx + 1
+			continue
+		var ctx := _source.context(_world_seed, pt.x, pt.y)
+		if bool(ctx.paved) or float(ctx.settlement) < 10.0 \
+				or float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + 1.0 or float(ctx.water) < 1.8:
+			patch.open_pocket_index = idx + 1
+			continue
+		var use_us: bool = (mi == 0 and not reusable_us.is_empty()) or reusable_gc.is_empty()
+		var bucket: Array = reusable_us if use_us else reusable_gc
+		var pick: Dictionary = bucket[posmod(hx * 13 + hz * 29 + mi, bucket.size())] as Dictionary
+		var row_d: Dictionary = pick["row"] as Dictionary
+		var entry: Dictionary = row_d["entry"] as Dictionary
+		var u_layer: int = int(row_d.get("band_layer", Plan.Layer.GROUNDCOVER))
+		var g: Dictionary = sample_ground.call(pt.x, pt.y)
+		if g.get("pending", false):
+			patch.waiting_support = true
+			return false
+		var max_slope: float = minf(float(entry.max_slope), 28.0)
+		if not Plan.dry_site(g, max_slope, Plan.ECO_WATERBED_M):
+			patch.open_pocket_index = idx + 1
+			continue
+		var weights := _layout.weights_at(pt)
+		var transition := Layout.ecotone_transition_at(pt, weights)
+		var biome_s: String = str(transition.get("primary_biome", "wildflower_meadow"))
+		var pzone: StringName = FloraPolicy.zone_at(pt, {"biome": biome_s, "elevation_m": float(g.height_m)})
+		var lyr_sn: StringName = &"understory" if u_layer == Plan.Layer.UNDERSTORY else &"groundcover"
+		if not FloraPolicy.admit(StringName(str(entry.id)), StringName(biome_s), pzone, lyr_sn):
+			patch.open_pocket_index = idx + 1
+			continue
+		var scale: float = lerpf(0.80, 1.18, Plan.eco_unit(_world_seed, hx, hz, 8693))
+		var rect: Rect2 = entry.rect
+		var radius: float = rect.position.abs().max(rect.end.abs()).length() * scale
+		if float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + radius + 0.55:
+			patch.open_pocket_index = idx + 1
+			continue
+		var core: float = radius * (0.24 if u_layer == Plan.Layer.GROUNDCOVER else 0.50)
+		var blocked: int = _blocked.call(pt, maxf(core, radius + 0.40), false, sample_ground)
+		if blocked < 0:
+			patch.waiting_support = true
+			return false
+		if blocked > 0 or (u_layer != Plan.Layer.GROUNDCOVER and _too_close(patch, pt, core)):
+			patch.open_pocket_index = idx + 1
+			continue
+		var ground: float = float(g.height_m)
+		var embed: float = 0.08 if u_layer == Plan.Layer.GROUNDCOVER else 0.16
+		var bottom: float = ground - embed
+		var yaw: float = TAU * Plan.eco_unit(_world_seed, hx, hz, 8707)
+		var basis := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * scale)
+		var xz: Vector2 = pt - (patch.origin as Vector2)
+		var pose := Transform3D(basis, Vector3(xz.x, bottom, xz.y) - basis * Vector3(0.0, float(entry.min_y), 0.0))
+		(row_d["poses"] as Array).append({
+			"pose": pose,
+			"rank": Plan.eco_unit(_world_seed, hx, hz, 8719),
+			"band": -1,
+			"ground": ground,
+		})
+		if u_layer != Plan.Layer.GROUNDCOVER:
+			_take(patch, pt, core)
+		_telemetry.slots_by_layer[u_layer] += 1
+		_telemetry.placed_by_layer[u_layer] += 1
+		patch.open_pocket_instances = int(patch.get("open_pocket_instances", 0)) + 1
+		patch.open_pocket_index = idx + 1
 	return true
 
 
@@ -2111,8 +2366,12 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 		_set_visible_count(batch, distance)
 		var cur_used: int = int(batch.get("active_lod", batch.lod))
 		var cur_band_layer: int = int(batch.get("band_layer", -1))
-		var cur_gc: bool = cur_band_layer == Plan.Layer.GROUNDCOVER or str(batch.role) in ["grass", "fern", "reed", "wildflower", "groundcover"]
-		var cur_shadows: bool = cur_used == 0 and distance <= 90.0 and int(batch.layer) == 0 and not cur_gc
+		var cur_no_shadow_role: bool = (
+			cur_band_layer == Plan.Layer.GROUNDCOVER
+			or cur_band_layer == Plan.Layer.UNDERSTORY
+			or str(batch.role) in ["grass", "fern", "reed", "wildflower", "groundcover", "shrub", "pebble", "hedge"]
+		)
+		var cur_shadows: bool = cur_used == 0 and distance <= 90.0 and int(batch.layer) == 0 and not cur_no_shadow_role
 		var cur_cast_mode: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cur_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for existing_mmi: MultiMeshInstance3D in batch.nodes:
 			if existing_mmi != null and is_instance_valid(existing_mmi) and existing_mmi.cast_shadow != cur_cast_mode:
@@ -2126,7 +2385,10 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 		_telemetry.macro_diorama_blocked += 1
 		batch.lod = wanted
 		return
-	var range_end: float = 295.0 if int(batch.layer) == 0 else 155.0
+	var band_layer: int = batch.get("band_layer", -1)
+	var is_groundcover_role: bool = band_layer == Plan.Layer.GROUNDCOVER or str(batch.role) in ["grass", "fern", "reed", "wildflower", "groundcover", "pebble"]
+	var is_shrub_role: bool = band_layer == Plan.Layer.UNDERSTORY or str(batch.role) in ["shrub", "hedge"]
+	var range_end: float = 295.0 if int(batch.layer) == 0 else (90.0 if is_groundcover_role else 155.0)
 	var data := _load_parts(id)
 	if data.is_empty():
 		batch.lod = wanted
@@ -2136,10 +2398,9 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 	var parts_list: Array = data.levels[used]
 	var target_parts: int = parts_list.size()
 	var pose_count: int = batch.poses.size()
-	var band_layer: int = batch.get("band_layer", -1)
-	var is_groundcover_role: bool = band_layer == Plan.Layer.GROUNDCOVER or str(batch.role) in ["grass", "fern", "reed", "wildflower", "groundcover"]
-	# Only close-range LOD0 canopy batches (<= 90m) cast directional shadows; LOD1/LOD2 disable shadows.
-	var shadows: bool = used == 0 and distance <= 90.0 and int(batch.layer) == 0 and not is_groundcover_role
+	# RTX 4060 shadow cap: ONLY close-range LOD0 canopy & boulder batches (<= 90m) cast shadows;
+	# grass, wildflowers, shrubs, pebbles, and all LOD1/LOD2 batches disable shadows.
+	var shadows: bool = used == 0 and distance <= 90.0 and int(batch.layer) == 0 and not is_groundcover_role and not is_shrub_role
 	var cast_mode: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var eco_layer_name: String = Plan.LAYER_NAMES[band_layer] if band_layer >= 0 else ""
 

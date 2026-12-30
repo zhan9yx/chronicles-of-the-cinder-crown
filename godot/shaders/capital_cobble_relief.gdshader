@@ -338,6 +338,150 @@ float eval_ground_height(
 	return h_u;
 }
 
+// =============================================================================
+// ORCH-ALPHA-1: Micro-Voxel Rural Dirt/Gravel Road Craft & Organic Verges
+// Replaces flat solid-tan cardboard ribbons & razor-straight edges with:
+//   - Twin meandering compacted wheel ruts + damp earth variation
+//   - Discontinuous central grassy/weedy crown strip
+//   - Scattered 12.5cm-25cm embedded cobble/pebble micro-bumps
+//   - Noisy micro-voxel feathered organic grass-soil verges
+// Preserves dry-quay clamps (rough >= 0.62, spec <= 0.36, clearcoat <= 0.08)
+// and strictly ZERO FOG writes.
+// =============================================================================
+
+float alpha1_road_rot_noise(vec2 p, vec2 seed_ofs) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a0 = hash21(i + seed_ofs) * 6.2831853;
+	float a1 = hash21(i + vec2(1.0, 0.0) + seed_ofs) * 6.2831853;
+	float a2 = hash21(i + vec2(0.0, 1.0) + seed_ofs) * 6.2831853;
+	float a3 = hash21(i + vec2(1.0, 1.0) + seed_ofs) * 6.2831853;
+	float d0 = dot(vec2(cos(a0), sin(a0)), f);
+	float d1 = dot(vec2(cos(a1), sin(a1)), f - vec2(1.0, 0.0));
+	float d2 = dot(vec2(cos(a2), sin(a2)), f - vec2(0.0, 1.0));
+	float d3 = dot(vec2(cos(a3), sin(a3)), f - vec2(1.0, 1.0));
+	return clamp(mix(mix(d0, d1, u.x), mix(d2, d3, u.x), u.y) * 0.72 + 0.5, 0.0, 1.0);
+}
+
+void alpha1_eval_rural_road_microvoxel(
+	vec3 wpos,
+	vec3 wn,
+	float lat_01,
+	float town_cobble_mix,
+	float wetness_in,
+	vec3 geo_macro,
+	float cam_dist,
+	float micro_lod,
+	inout vec3 io_albedo,
+	inout vec3 io_wn,
+	inout float io_rough,
+	inout float io_spec,
+	inout float io_clearcoat,
+	inout float io_ao
+) {
+	// Organic lateral meander breaks up razor-straight road edges & tracks
+	float meander = (alpha1_road_rot_noise(wpos.xz * 0.095, vec2(4.2, -9.1)) - 0.5) * 0.16
+		+ (alpha1_road_rot_noise(wpos.xz * 0.28, vec2(-11.3, 3.7)) - 0.5) * 0.07;
+	float lat_w = clamp(lat_01 + meander * smoothstep(0.06, 0.32, lat_01), 0.0, 1.35);
+
+	float macro_soil = alpha1_road_rot_noise(wpos.xz * 0.085, vec2(17.1, 29.4));
+	float wear_along = alpha1_road_rot_noise(wpos.xz * 0.18, vec2(-6.1, 13.4));
+	float damp_pocket = smoothstep(0.44, 0.82, alpha1_road_rot_noise(wpos.xz * 0.14, vec2(-14.2, 7.8)));
+
+	// 1. Twin compacted wheel ruts symmetrically placed at lat_w ~ 0.38
+	float rut_profile = (1.0 - smoothstep(0.05, 0.20, abs(lat_w - 0.38)))
+		* (1.0 - smoothstep(0.56, 0.80, lat_w));
+	float rut_mask = clamp(rut_profile * mix(0.58, 1.0, wear_along) * max(wheel_rut_strength, 0.55), 0.0, 1.0);
+
+	// 2. Central grassy/weedy crown strip in organic broken patches
+	float crown_patch = alpha1_road_rot_noise(wpos.xz * 0.26, vec2(19.7, -8.3)) * 0.65
+		+ alpha1_road_rot_noise(wpos.xz * 0.78, vec2(-3.4, 5.1)) * 0.35;
+	float crown_vox = hash21(floor(wpos.xz * 8.0) + vec2(41.3, 9.7));
+	float crown_grass = (1.0 - smoothstep(0.06, 0.24, lat_w))
+		* smoothstep(0.36, 0.74, crown_patch + (crown_vox - 0.5) * 0.20)
+		* (1.0 - town_cobble_mix);
+
+	// 3. Noisy micro-voxel feathered organic grass-soil verges (replaces razor-straight edges)
+	float verge_macro = alpha1_road_rot_noise(wpos.xz * 0.17, vec2(7.3, 15.1));
+	float verge_meso = alpha1_road_rot_noise(wpos.xz * 0.58, vec2(-9.4, -4.6));
+	float verge_vox = hash21(floor(wpos.xz * 8.0) + vec2(29.1, 13.7));
+	float verge_coord = lat_01 + (verge_macro - 0.5) * 0.32 + (verge_meso - 0.5) * 0.18 + (verge_vox - 0.5) * 0.12;
+	float verge_grass = smoothstep(0.54, 0.84, verge_coord) * (1.0 - town_cobble_mix);
+	float grass_intrude = clamp(max(crown_grass * 0.82, verge_grass), 0.0, 1.0);
+
+	// Multi-tone gravel/soil carriageway with darkened compacted ruts & damp loam variation
+	vec3 dusty_gravel = srgb_to_linear(vec3(0.52, 0.45, 0.35)) * mix(0.86, 1.14, macro_soil);
+	vec3 packed_loam = srgb_to_linear(vec3(0.29, 0.22, 0.15)) * mix(0.88, 1.12, wear_along);
+	vec3 damp_earth = srgb_to_linear(vec3(0.21, 0.16, 0.11));
+	vec3 road_col = mix(io_albedo, dusty_gravel * geo_macro, 0.54);
+	road_col = mix(road_col, packed_loam * geo_macro, rut_mask * 0.70);
+	float damp_eff = damp_pocket * (0.34 + 0.54 * rut_mask);
+	road_col = mix(road_col, damp_earth * geo_macro, damp_eff * 0.48);
+
+	float road_rough = mix(0.93, 0.83, macro_soil);
+	road_rough = mix(road_rough, 0.68, rut_mask * 0.75);
+	road_rough = mix(road_rough, 0.64, damp_eff * 0.55);
+	float road_spec = mix(0.24, 0.32, clamp(rut_mask * 0.65 + damp_eff * 0.45, 0.0, 1.0));
+	float road_ao = io_ao * mix(1.0, 0.83, rut_mask * 0.78);
+
+	// 4. Scattered embedded 12.5cm-25cm cobbles & pebbles with crisp relief normals (< 65m LOD)
+	if (cam_dist < 65.0 && micro_lod > 0.001) {
+		vec2 c25 = floor(wpos.xz * 4.0);
+		vec2 f25 = fract(wpos.xz * 4.0) - 0.5;
+		vec2 j25 = vec2(hash21(c25 + vec2(3.1, 11.7)), hash21(c25 + vec2(27.3, 5.9))) - 0.5;
+		float d25 = length(f25 - j25 * 0.42);
+		float cobble_hit = step(0.66, hash21(c25 + vec2(61.4, -19.2)))
+			* (1.0 - smoothstep(0.16, 0.36, d25))
+			* (1.0 - grass_intrude * 0.85);
+
+		vec2 c12 = floor(wpos.xz * 8.0);
+		vec2 f12 = fract(wpos.xz * 8.0) - 0.5;
+		vec2 j12 = vec2(hash21(c12 + vec2(17.9, 43.1)), hash21(c12 + vec2(-23.4, 15.8))) - 0.5;
+		float d12 = length(f12 - j12 * 0.45);
+		float pebble_hit = step(0.54, hash21(c12 + vec2(83.2, 31.7)))
+			* (1.0 - smoothstep(0.14, 0.34, d12))
+			* (1.0 - grass_intrude * 0.78);
+
+		float stone_mask = clamp(max(cobble_hit, pebble_hit * 0.86), 0.0, 1.0) * micro_lod;
+		if (stone_mask > 0.01) {
+			float st_hue = hash21(c12 + vec2(12.7, 73.1));
+			vec3 st_col = (st_hue < 0.38)
+				? srgb_to_linear(vec3(0.58, 0.54, 0.47))
+				: ((st_hue < 0.74) ? srgb_to_linear(vec3(0.45, 0.47, 0.49)) : srgb_to_linear(vec3(0.62, 0.56, 0.44)));
+			road_col = mix(road_col, st_col * geo_macro, stone_mask * 0.80);
+			road_rough = mix(road_rough, mix(0.62, 0.74, st_hue), stone_mask * 0.80);
+			road_spec = mix(road_spec, 0.35, stone_mask * 0.65);
+			vec2 stone_grad = (cobble_hit >= pebble_hit) ? (f25 - j25 * 0.42) : (f12 - j12 * 0.45);
+			io_wn = normalize(io_wn + vec3(stone_grad.x * 0.44 * stone_mask * relief_strength, 0.0, stone_grad.y * 0.44 * stone_mask * relief_strength));
+		}
+		float grit_n = hash21(c12 + vec2(5.1, -37.2));
+		road_col *= mix(0.92, 1.08, grit_n * micro_lod);
+		vec2 rut_n = vec2(hash21(c12 + vec2(6.1, -37.2)) - grit_n, hash21(c12 + vec2(5.1, -36.2)) - grit_n);
+		io_wn = normalize(io_wn + vec3(-rut_n.x * 0.17 * micro_lod * relief_strength, 0.0, -rut_n.y * 0.17 * micro_lod * relief_strength));
+	}
+
+	// Organic meadow grass/clover tufts on central crown & feathered road verges
+	if (grass_intrude > 0.01) {
+		vec3 reg_fol = seed_regional_foliage_tint_linear(regional_style_preset);
+		vec3 verge_turf = seed_gnd_eval_natural_meadow_craft(
+			wpos, wn, wetness_in, cam_dist, reg_fol, regional_harmony_strength
+		) * geo_macro;
+		verge_turf *= mix(vec3(0.84, 1.02, 0.78), vec3(1.12, 1.06, 0.80), verge_macro);
+		road_col = mix(road_col, verge_turf, grass_intrude);
+		road_rough = mix(road_rough, mix(0.84, 0.95, verge_vox), grass_intrude);
+		road_spec = mix(road_spec, 0.24, grass_intrude);
+		road_ao = mix(road_ao, max(io_ao, 0.90), grass_intrude * 0.65);
+	}
+
+	io_albedo = road_col;
+	float dry_gate = 1.0 - smoothstep(0.28, 0.75, max(wetness_in, wetness_global));
+	io_rough = mix(io_rough, road_rough, dry_gate * 0.88 + 0.12);
+	io_spec = mix(io_spec, min(road_spec, 0.36), dry_gate);
+	io_clearcoat = mix(io_clearcoat, min(io_clearcoat, 0.08), dry_gate);
+	io_ao = clamp(road_ao, 0.24, 1.0);
+}
+
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -498,7 +642,7 @@ void fragment() {
 			v07_ground_ao_strength,
 			v07_ground_ao_light_affect
 		);
-		NORMAL = normalize((VIEW_MATRIX * vec4(sa_res.world_normal, 0.0)).xyz);
+		vec3 sa_wn_out = sa_res.world_normal;
 		albedo = sa_res.albedo;
 		rough = sa_res.roughness;
 		metal = sa_res.metallic;
@@ -507,6 +651,34 @@ void fragment() {
 		final_ao_light_affect = sa_res.ao_light_affect;
 		clearcoat_val = sa_res.clearcoat;
 		clearcoat_rough = sa_res.clearcoat_roughness;
+
+		// ORCH-ALPHA-1: Genuine micro-voxel rural dirt/gravel track & organic feathered verge craft
+		int sa_pri_k = int(floor(sa_kits_c.x + 0.5));
+		int sa_sec_k = int(floor(sa_kits_c.y + 0.5));
+		bool is_rural_track_sa = is_top_surface && !is_quay_sa && (
+			sa_pri_k == SEED_SA_KIT_RUTTED_EARTH_TRACK
+			|| sa_pri_k == SEED_SA_KIT_GRAVEL_SHOULDER
+			|| sa_pri_k == SEED_SA_KIT_TRAIL_COMPACTED_DUFF
+			|| sa_sec_k == SEED_SA_KIT_RUTTED_EARTH_TRACK
+			|| sa_sec_k == SEED_SA_KIT_GRAVEL_SHOULDER
+			|| sa_sec_k == SEED_SA_KIT_TRAIL_COMPACTED_DUFF
+			|| sa_zone_c == SEED_SA_ZONE_TRAIL
+			|| sa_zone_c == SEED_SA_ZONE_SHOULDER
+			|| (mat_id == 7 && (sa_pri_k <= 5 || sa_sec_k <= 5))
+		);
+		if (is_rural_track_sa) {
+			bool sa_has_sd = has_v2_attribs && (dot(v_road_sd, v_road_sd) > 1e-6);
+			float half_w_sa = (sa_zone_c == SEED_SA_ZONE_TRAIL) ? 1.45 : ((sa_grade_c >= 3) ? 2.40 : 3.20);
+			float rural_lat_01 = sa_has_sd
+				? clamp(abs(v_road_sd.y) / half_w_sa, 0.0, 1.25)
+				: clamp((0.38 - role) / 0.24, 0.0, 1.25);
+			float town_cobble_mix = (sa_sec_k >= 6 && sa_sec_k <= 15) ? clamp(sa_col_c.a, 0.0, 1.0) : 0.0;
+			alpha1_eval_rural_road_microvoxel(
+				v_world_pos, wn, rural_lat_01, town_cobble_mix, local_wet_sa, geo_macro,
+				cam_dist, micro_detail_lod, albedo, sa_wn_out, rough, spec, clearcoat_val, final_ao_out
+			);
+		}
+		NORMAL = normalize((VIEW_MATRIX * vec4(sa_wn_out, 0.0)).xyz);
 
 		// Wave 6 Polish #5 + P1-1 #6: Deepen wet-stone specular sheen & localized micro-puddle contrast
 		// strictly inside recessed drainage gutters, cobble wheel ruts, or harbor quays during actual
@@ -576,7 +748,7 @@ void fragment() {
 			v07_ground_ao_strength,
 			v07_ground_ao_light_affect
 		);
-		NORMAL = normalize((VIEW_MATRIX * vec4(v1_res.world_normal, 0.0)).xyz);
+		vec3 v1_wn_out = v1_res.world_normal;
 		albedo = v1_res.albedo;
 		rough = v1_res.roughness;
 		metal = v1_res.metallic;
@@ -585,6 +757,14 @@ void fragment() {
 		final_ao_light_affect = v1_res.ao_light_affect;
 		clearcoat_val = v1_res.clearcoat;
 		clearcoat_rough = v1_res.clearcoat_roughness;
+		if (mat_id == 7 && is_top_surface) {
+			float v1_lat_01 = clamp((0.38 - role) / 0.24, 0.0, 1.25);
+			alpha1_eval_rural_road_microvoxel(
+				v_world_pos, wn, v1_lat_01, 0.0, clamp(shore_wet_v1 * 0.72, 0.0, 1.0), geo_macro,
+				cam_dist, micro_detail_lod, albedo, v1_wn_out, rough, spec, clearcoat_val, final_ao_out
+			);
+		}
+		NORMAL = normalize((VIEW_MATRIX * vec4(v1_wn_out, 0.0)).xyz);
 		if (is_quay_v1 && is_top_surface && rain_wet_v1 < 0.08 && shore_wet_v1 < 0.08 && metal < 0.35) {
 			rough = max(rough, 0.62);
 			spec = min(spec, 0.36);
@@ -981,7 +1161,16 @@ void fragment() {
 				clearcoat_val = max(clearcoat_val, clamp(p_act * 0.42 + p_mask * 0.48, 0.0, 0.90));
 				clearcoat_rough = min(clearcoat_rough, mix(0.18, 0.06, p_mask));
 			}
-			if (has_road_profile && mat_id == 7) {
+			if (mat_id == 7 || (use_reusable_pattern && active_pattern_id == PATTERN_4_RURAL_GRAVEL_STEPPING_STONES)) {
+				float proc_lat_01 = has_road_profile
+					? clamp((0.38 - role) / 0.24, 0.0, 1.25)
+					: clamp(abs(fract(v_world_pos.x * 0.14) - 0.5) * 2.0, 0.0, 1.0);
+				vec3 proc_rural_wn = wn;
+				alpha1_eval_rural_road_microvoxel(
+					v_world_pos, wn, proc_lat_01, 0.0, local_wet, geo_macro,
+					cam_dist, micro_detail_lod, albedo, proc_rural_wn, rough, spec, clearcoat_val, ao_val
+				);
+				NORMAL = normalize((VIEW_MATRIX * vec4(proc_rural_wn, 0.0)).xyz);
 				seed_gnd_limit_porous_sheen(0.78, rough, spec, clearcoat_val);
 			}
 		}
@@ -1161,8 +1350,8 @@ void fragment() {
 
 	ALBEDO = clamp(albedo, vec3(0.004), vec3(0.95));
 	ROUGHNESS = surface_array_done
-		? clamp(rough, 0.05, 0.94)
-		: clamp(rough + (micro_grain - 0.5) * 0.04 * micro_fade * mix(wall_aa, ground_aa, is_top_surface ? 1.0 : 0.0), 0.14, 0.94);
+		? clamp(rough, 0.05, 0.96)
+		: clamp(rough + (micro_grain - 0.5) * 0.04 * micro_fade * mix(wall_aa, ground_aa, is_top_surface ? 1.0 : 0.0), 0.14, 0.96);
 	METALLIC = clamp(metal, 0.0, 1.0);
 	SPECULAR = clamp(spec, 0.0, 0.96);
 	AO = clamp(final_ao_out, 0.22, 1.0);
