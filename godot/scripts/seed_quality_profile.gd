@@ -17,11 +17,239 @@ const TARGET_RESOLUTION: String = "1920x1080"
 const TARGET_FPS: float = 60.0
 const TARGET_FRAME_BUDGET_MS: float = 16.67
 const HARDWARE_BASELINE: String = "nvidia_rtx_4060_1080p60"
+const PLATFORM_PROFILE_DEFAULT: String = "default"
+const PLATFORM_PROFILE_WINDOWS_RTX4060: String = "windows_rtx4060"
+const PLATFORM_PROFILE_MACOS_APPLE_SILICON: String = "macos_apple_silicon"
+const MACOS_HARDWARE_BASELINE: String = "apple_m5_pro_metal4_retina_60fps"
+const MACOS_RETINA_WIDTH_THRESHOLD_PX: int = 2560
+const MACOS_RETINA_HEIGHT_THRESHOLD_PX: int = 1080
+const MACOS_RETINA_TARGET_PIXELS_LOW: int = 1658880
+const MACOS_RETINA_TARGET_PIXELS_HIGH: int = 2073600
+const MACOS_RETINA_MIN_SCALE: float = 0.50
+const MACOS_RETINA_MAX_SCALE: float = 1.00
 
 const TARGET_HARDWARE_PLATFORMS: Array[String] = [
 	"nvidia_rtx_4060_1080p_high",
 	"apple_m5_pro_1080p_high",
+	"apple_m5_pro_metal4_retina_high",
 ]
+
+## Apple Silicon TBDR (M5 Pro / Metal 4) tier overrides.
+## Applied ONLY when `platform_profile == "macos_apple_silicon"` so Windows RTX 4060
+## profiles and cross-authority M1-02 parity tables remain 100% untouched.
+const MACOS_APPLE_SILICON_TIER_OVERRIDES: Dictionary = {
+	"Low": {
+		"platform_profile": PLATFORM_PROFILE_MACOS_APPLE_SILICON,
+		"hardware_target": "apple_silicon_metal_low_60fps",
+		"graphics_api_preferred": "metal",
+		"gpu_architecture": "tbdr_unified_memory",
+		"directional_shadow_size": 1024,
+		"directional_shadow_splits": 1,
+		"shadow_splits": 1,
+		"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL,
+		"shadow_soft_quality": 0,
+		"fixture_shadow_lights_max": 0,
+		"max_active_shadow_lights": 0,
+		"ssao_enabled": false,
+		"ssao_half_size": true,
+		"ssil_enabled": false,
+		"ssil_mode": "off",
+		"ssil_half_size": true,
+		"ssr_enabled": false,
+		"ssr_max_steps": 12,
+		"volumetric_fog_enabled": false,
+		"volumetric_fog_froxels": [64, 64, 64],
+		"volumetric_fog_half_res": true,
+		"aniso_level": 4,
+		"msaa_3d": 0,
+		"aa_scaled_mode": "metalfx_spatial",
+		"cloud_steps": 4,
+		"sunshine_clouds_max_steps": 24.0,
+		"sunshine_clouds_lighting_steps": 4.0,
+		"sunshine_clouds_resolution_scale": 2,
+		"retina_target_internal_pixels": MACOS_RETINA_TARGET_PIXELS_LOW,
+		"shader_pipeline_cache_prewarm": true,
+		"soft_draw_call_target": 500,
+		"max_draw_calls_budget": 500,
+		"soft_triangle_target": 650000,
+		"max_active_triangles_budget": 650000,
+		"soft_visible_triangle_target": 2200000,
+		"soft_shadow_triangle_target": 1050000,
+		"soft_shadow_draw_call_target": 600,
+		"p95_budget_ms": 12.0,
+		"stage_budget_ms": {
+			"base_geometry": 2.6,
+			"shadows": 0.9,
+			"lighting_ao_gi": 0.8,
+			"water_reflections": 0.8,
+			"sky_clouds_aerial": 0.7,
+			"post_aa_ui": 0.8,
+			"headroom": 10.07,
+		},
+	},
+	"Medium": {
+		"platform_profile": PLATFORM_PROFILE_MACOS_APPLE_SILICON,
+		"hardware_target": "apple_silicon_metal_medium_60fps",
+		"graphics_api_preferred": "metal",
+		"gpu_architecture": "tbdr_unified_memory",
+		"directional_shadow_size": 2048,
+		"directional_shadow_splits": 2,
+		"shadow_splits": 2,
+		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
+		"shadow_blend_splits": false,
+		"shadow_soft_quality": 1,
+		"fixture_shadow_lights_max": 1,
+		"max_active_shadow_lights": 1,
+		"ssao_enabled": true,
+		"ssao_half_size": true,
+		"ssil_enabled": false,
+		"ssil_mode": "off",
+		"ssil_half_size": true,
+		"ssr_enabled": false,
+		"ssr_max_steps": 16,
+		"volumetric_fog_enabled": true,
+		"volumetric_fog_froxels": [64, 64, 64],
+		"volumetric_fog_half_res": true,
+		"volumetric_fog_samples": 18,
+		"fog_steps": 18,
+		"aniso_level": 8,
+		"msaa_3d": 0,
+		"aa_scaled_mode": "metalfx_spatial",
+		"cloud_steps": 8,
+		"sunshine_clouds_max_steps": 32.0,
+		"sunshine_clouds_lighting_steps": 5.0,
+		"sunshine_clouds_resolution_scale": 2,
+		"retina_target_internal_pixels": MACOS_RETINA_TARGET_PIXELS_HIGH,
+		"shader_pipeline_cache_prewarm": true,
+		"soft_draw_call_target": 850,
+		"max_draw_calls_budget": 850,
+		"soft_triangle_target": 950000,
+		"max_active_triangles_budget": 950000,
+		"soft_visible_triangle_target": 3200000,
+		"soft_shadow_triangle_target": 1550000,
+		"soft_shadow_draw_call_target": 820,
+		"p95_budget_ms": 13.5,
+		"stage_budget_ms": {
+			"base_geometry": 3.2,
+			"shadows": 1.4,
+			"lighting_ao_gi": 1.4,
+			"water_reflections": 1.1,
+			"sky_clouds_aerial": 1.1,
+			"post_aa_ui": 1.0,
+			"headroom": 7.47,
+		},
+	},
+	"High": {
+		"platform_profile": PLATFORM_PROFILE_MACOS_APPLE_SILICON,
+		"hardware_target": MACOS_HARDWARE_BASELINE,
+		"graphics_api_preferred": "metal",
+		"gpu_architecture": "tbdr_unified_memory",
+		"directional_shadow_size": 2048,
+		"directional_atlas_16_bits": true,
+		"positional_shadow_atlas_size": 1024,
+		"shadow_atlas_size": 1024,
+		"directional_shadow_max_distance_m": 130.0,
+		"shadow_max_distance_m": 130.0,
+		"directional_shadow_splits": 2,
+		"shadow_splits": 2,
+		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
+		"shadow_blend_splits": false,
+		"shadow_soft_quality": 1,
+		"fixture_shadow_lights_max": 2,
+		"max_active_shadow_lights": 2,
+		"ssao_enabled": true,
+		"ssao_half_size": true,
+		"ssao_radius": 0.55,
+		"ssao_intensity": 1.65,
+		"ssao_detail": 0.50,
+		"ssil_enabled": false,
+		"ssil_mode": "off",
+		"ssil_quality": "off",
+		"ssil_half_size": true,
+		"ssr_enabled": true,
+		"ssr_max_steps": 20,
+		"volumetric_fog_enabled": true,
+		"volumetric_fog_froxels": [64, 64, 64],
+		"volumetric_fog_half_res": true,
+		"volumetric_fog_samples": 24,
+		"fog_steps": 24,
+		"volumetric_fog_length_m": 120.0,
+		"temporal_reprojection_amount": 0.88,
+		"aniso_level": 8,
+		"msaa_3d": 0,
+		"aa_scaled_mode": "metalfx_spatial",
+		"cloud_steps": 12,
+		"sunshine_clouds_max_steps": 44.0,
+		"sunshine_clouds_lighting_steps": 6.0,
+		"sunshine_clouds_resolution_scale": 2,
+		"retina_target_internal_pixels": MACOS_RETINA_TARGET_PIXELS_HIGH,
+		"shader_pipeline_cache_prewarm": true,
+		"soft_draw_call_target": 1250,
+		"max_draw_calls_budget": 1250,
+		"soft_triangle_target": 1350000,
+		"max_active_triangles_budget": 1350000,
+		"soft_visible_triangle_target": 4200000,
+		"soft_shadow_triangle_target": 2100000,
+		"soft_shadow_draw_call_target": 1000,
+		"p95_budget_ms": 14.5,
+		"stage_budget_ms": {
+			"base_geometry": 3.8,
+			"shadows": 1.8,
+			"lighting_ao_gi": 1.8,
+			"water_reflections": 1.4,
+			"sky_clouds_aerial": 1.4,
+			"post_aa_ui": 1.2,
+			"headroom": 5.27,
+		},
+	},
+	"Ultra": {
+		"platform_profile": PLATFORM_PROFILE_MACOS_APPLE_SILICON,
+		"hardware_target": "apple_m5_pro_metal4_ultra_showcase",
+		"graphics_api_preferred": "metal",
+		"gpu_architecture": "tbdr_unified_memory",
+		"directional_shadow_size": 4096,
+		"directional_shadow_splits": 4,
+		"shadow_splits": 4,
+		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
+		"fixture_shadow_lights_max": 4,
+		"max_active_shadow_lights": 4,
+		"ssao_enabled": true,
+		"ssao_half_size": true,
+		"ssil_enabled": true,
+		"ssil_mode": "high",
+		"ssil_half_size": true,
+		"ssr_enabled": true,
+		"ssr_max_steps": 36,
+		"volumetric_fog_enabled": true,
+		"volumetric_fog_froxels": [64, 64, 64],
+		"volumetric_fog_half_res": true,
+		"volumetric_fog_samples": 48,
+		"fog_steps": 48,
+		"aniso_level": 16,
+		"msaa_3d": 0,
+		"aa_scaled_mode": "metalfx_spatial",
+		"cloud_steps": 18,
+		"sunshine_clouds_max_steps": 96.0,
+		"sunshine_clouds_lighting_steps": 12.0,
+		"sunshine_clouds_resolution_scale": 2,
+		"retina_target_internal_pixels": MACOS_RETINA_TARGET_PIXELS_HIGH,
+		"shader_pipeline_cache_prewarm": true,
+		"soft_draw_call_target": 2100,
+		"max_draw_calls_budget": 2100,
+		"soft_triangle_target": 2200000,
+		"max_active_triangles_budget": 2200000,
+		"p95_budget_ms": 20.0,
+		"stage_budget_ms": {
+			"base_geometry": 4.8,
+			"shadows": 2.4,
+			"lighting_ao_gi": 3.0,
+			"water_reflections": 1.9,
+			"sky_clouds_aerial": 1.9,
+			"post_aa_ui": 1.6,
+			"headroom": 4.40,
+		},
+	},
+}
 
 const QUALITY_TIERS: Array[String] = [
 	"Low",
@@ -801,13 +1029,85 @@ static func get_tonemap_mode_name(mode: int) -> String:
 			return "UNKNOWN"
 
 
+static func normalize_platform_profile(raw_profile: String) -> String:
+	var clean: String = raw_profile.strip_edges().to_lower()
+	match clean:
+		"macos_apple_silicon", "macos", "apple_silicon", "metal", "m5_pro", "mac":
+			return PLATFORM_PROFILE_MACOS_APPLE_SILICON
+		"windows_rtx4060", "rtx4060", "windows", "vulkan":
+			return PLATFORM_PROFILE_WINDOWS_RTX4060
+		"auto":
+			return detect_host_platform_profile()
+		_:
+			return PLATFORM_PROFILE_DEFAULT
+
+
+static func detect_host_platform_profile(os_name_override: String = "", arch_override: String = "") -> String:
+	var os_n: String = os_name_override.strip_edges() if not os_name_override.strip_edges().is_empty() else OS.get_name()
+	var low_os: String = os_n.to_lower()
+	if low_os == "macos" or low_os == "osx":
+		var arch_n: String = arch_override.strip_edges().to_lower()
+		if arch_n.is_empty() and Engine.has_method("get_architecture_name"):
+			arch_n = str(Engine.call("get_architecture_name")).strip_edges().to_lower()
+		if arch_n.is_empty() or arch_n.contains("arm") or arch_n.contains("aarch64"):
+			return PLATFORM_PROFILE_MACOS_APPLE_SILICON
+		return PLATFORM_PROFILE_MACOS_APPLE_SILICON
+	if low_os.contains("win"):
+		return PLATFORM_PROFILE_WINDOWS_RTX4060
+	return PLATFORM_PROFILE_DEFAULT
+
+
+static func get_metalfx_spatial_scaling_mode() -> int:
+	if ClassDB.class_has_integer_constant(&"Viewport", &"SCALING_3D_MODE_METALFX_SPATIAL"):
+		return ClassDB.class_get_integer_constant(&"Viewport", &"SCALING_3D_MODE_METALFX_SPATIAL")
+	return int(Viewport.SCALING_3D_MODE_BILINEAR)
+
+
+static func get_metalfx_temporal_scaling_mode() -> int:
+	if ClassDB.class_has_integer_constant(&"Viewport", &"SCALING_3D_MODE_METALFX_TEMPORAL"):
+		return ClassDB.class_get_integer_constant(&"Viewport", &"SCALING_3D_MODE_METALFX_TEMPORAL")
+	return int(Viewport.SCALING_3D_MODE_BILINEAR)
+
+
+static func get_fsr_scaling_mode() -> int:
+	if ClassDB.class_has_integer_constant(&"Viewport", &"SCALING_3D_MODE_FSR"):
+		return ClassDB.class_get_integer_constant(&"Viewport", &"SCALING_3D_MODE_FSR")
+	return int(Viewport.SCALING_3D_MODE_BILINEAR)
+
+
 static func get_fsr2_scaling_mode() -> int:
 	if ClassDB.class_has_integer_constant(&"Viewport", &"SCALING_3D_MODE_FSR2"):
 		return ClassDB.class_get_integer_constant(&"Viewport", &"SCALING_3D_MODE_FSR2")
 	return int(Viewport.SCALING_3D_MODE_BILINEAR)
 
 
+static func get_preferred_macos_scaling_mode() -> int:
+	var mfx_spatial: int = get_metalfx_spatial_scaling_mode()
+	if mfx_spatial != int(Viewport.SCALING_3D_MODE_BILINEAR):
+		return mfx_spatial
+	var fsr2_mode: int = get_fsr2_scaling_mode()
+	if fsr2_mode != int(Viewport.SCALING_3D_MODE_BILINEAR):
+		return fsr2_mode
+	var fsr_mode: int = get_fsr_scaling_mode()
+	if fsr_mode != int(Viewport.SCALING_3D_MODE_BILINEAR):
+		return fsr_mode
+	return int(Viewport.SCALING_3D_MODE_BILINEAR)
+
+
+static func is_temporal_scaling_mode(mode: int) -> bool:
+	var fsr2_m: int = get_fsr2_scaling_mode()
+	var mfx_t: int = get_metalfx_temporal_scaling_mode()
+	var bilin: int = int(Viewport.SCALING_3D_MODE_BILINEAR)
+	return (fsr2_m != bilin and mode == fsr2_m) or (mfx_t != bilin and mode == mfx_t)
+
+
 static func get_scaling_mode_name(mode: int) -> String:
+	if ClassDB.class_has_integer_constant(&"Viewport", &"SCALING_3D_MODE_METALFX_TEMPORAL"):
+		if mode == ClassDB.class_get_integer_constant(&"Viewport", &"SCALING_3D_MODE_METALFX_TEMPORAL"):
+			return "METALFX_TEMPORAL"
+	if ClassDB.class_has_integer_constant(&"Viewport", &"SCALING_3D_MODE_METALFX_SPATIAL"):
+		if mode == ClassDB.class_get_integer_constant(&"Viewport", &"SCALING_3D_MODE_METALFX_SPATIAL"):
+			return "METALFX_SPATIAL"
 	if ClassDB.class_has_integer_constant(&"Viewport", &"SCALING_3D_MODE_FSR2"):
 		if mode == ClassDB.class_get_integer_constant(&"Viewport", &"SCALING_3D_MODE_FSR2"):
 			return "FSR2"
@@ -815,6 +1115,92 @@ static func get_scaling_mode_name(mode: int) -> String:
 		if mode == ClassDB.class_get_integer_constant(&"Viewport", &"SCALING_3D_MODE_FSR"):
 			return "FSR"
 	return "BILINEAR"
+
+
+## Computes the deterministic 3D viewport scaling plan for HiDPI / Retina displays while
+## preserving 100% native 2D UI resolution (Viewport.scaling_3d_scale only scales 3D).
+## - On macOS Apple Silicon (Metal): detects >= 2560px or > 1080p Retina displays (e.g. 3024x1964
+##   MacBook Pro M5 Pro) and dynamically targets ~1080p-equivalent internal 3D fill rate
+##   (1787x1161 @ scale=0.591 on 3024x1964 -> 2.86x pixel fill reduction) using MetalFX Spatial
+##   (with clean fallback to FSR2 -> FSR -> Bilinear).
+## - On Windows / non-macOS: preserves the exact WP-PERF-F 1080p height cap with FSR2.
+static func compute_retina_3d_scaling_plan(
+	viewport_size: Vector2i,
+	quality_tier: String,
+	options: Dictionary = {}
+) -> Dictionary:
+	var vp_w: int = maxi(viewport_size.x, 0)
+	var vp_h: int = maxi(viewport_size.y, 0)
+	var norm_tier: String = normalize_quality_tier(quality_tier)
+	var is_ultra: bool = (norm_tier == "Ultra")
+	var visual_tour_active: bool = bool(options.get("visual_tour_active", false))
+	var force_native: bool = bool(options.get("force_native", false))
+
+	var platform_profile: String = PLATFORM_PROFILE_DEFAULT
+	if options.has("platform_profile") and not str(options["platform_profile"]).strip_edges().is_empty():
+		platform_profile = normalize_platform_profile(str(options["platform_profile"]))
+	elif options.has("os_name") and not str(options["os_name"]).strip_edges().is_empty():
+		platform_profile = detect_host_platform_profile(str(options["os_name"]), str(options.get("arch", "")))
+	else:
+		platform_profile = detect_host_platform_profile()
+
+	var is_macos_silicon: bool = (platform_profile == PLATFORM_PROFILE_MACOS_APPLE_SILICON)
+	var vp_pixels: int = vp_w * vp_h
+	var scale_val: float = 1.0
+	var mode_val: int = int(Viewport.SCALING_3D_MODE_BILINEAR)
+	var should_cap: bool = false
+
+	if is_macos_silicon:
+		var target_px: int = int(options.get(
+			"target_internal_pixels",
+			MACOS_RETINA_TARGET_PIXELS_LOW if norm_tier == "Low" else MACOS_RETINA_TARGET_PIXELS_HIGH
+		))
+		var is_hidpi_or_retina: bool = (
+			vp_w >= MACOS_RETINA_WIDTH_THRESHOLD_PX
+			or vp_h > MACOS_RETINA_HEIGHT_THRESHOLD_PX
+			or vp_pixels > target_px
+		)
+		should_cap = (not visual_tour_active) and (not is_ultra) and (not force_native) and vp_pixels > 0 and is_hidpi_or_retina
+		if should_cap:
+			var area_scale: float = sqrt(float(target_px) / float(vp_pixels))
+			scale_val = clampf(area_scale, MACOS_RETINA_MIN_SCALE, MACOS_RETINA_MAX_SCALE)
+			if scale_val >= 0.99:
+				should_cap = false
+				scale_val = 1.0
+				mode_val = int(Viewport.SCALING_3D_MODE_BILINEAR)
+			else:
+				mode_val = get_preferred_macos_scaling_mode()
+	else:
+		should_cap = (not visual_tour_active) and (not is_ultra) and (not force_native) and (vp_h > MACOS_RETINA_HEIGHT_THRESHOLD_PX)
+		if should_cap:
+			scale_val = clampf(float(MACOS_RETINA_HEIGHT_THRESHOLD_PX) / float(vp_h), MACOS_RETINA_MIN_SCALE, MACOS_RETINA_MAX_SCALE)
+			mode_val = get_fsr2_scaling_mode()
+
+	var eff_w: int = int(round(float(vp_w) * scale_val))
+	var eff_h: int = int(round(float(vp_h) * scale_val))
+	var eff_pixels: int = maxi(1, eff_w * eff_h)
+	var fill_reduction: float = float(vp_pixels) / float(eff_pixels) if (vp_pixels > 0 and should_cap) else 1.0
+	var mode_name_upper: String = get_scaling_mode_name(mode_val)
+
+	return {
+		"cap_active": should_cap,
+		"cap_max_height_px": MACOS_RETINA_HEIGHT_THRESHOLD_PX,
+		"platform_profile": platform_profile,
+		"quality_tier": norm_tier,
+		"visual_tour_bypass": visual_tour_active,
+		"force_native": force_native,
+		"viewport_size": [vp_w, vp_h],
+		"effective_3d_size": [eff_w, eff_h],
+		"viewport_pixels": vp_pixels,
+		"effective_3d_pixels": eff_w * eff_h,
+		"pixel_fill_reduction_ratio": snappedf(fill_reduction, 0.01),
+		"ui_2d_native_retina": true,
+		"scaling_3d_mode": mode_val,
+		"scaling_3d_mode_name": mode_name_upper.to_lower(),
+		"scaling_3d_mode_upper": mode_name_upper,
+		"scaling_3d_scale": snappedf(scale_val, 0.0001),
+		"is_temporal_upscaler": is_temporal_scaling_mode(mode_val),
+	}
 
 
 ## Returns the explicit 4-cascade SDFGI candidate configuration for ablation tests.
@@ -894,8 +1280,15 @@ static func resolve_aa_contract(tier: String, scaling_3d_scale: float = 1.0, opt
 
 	var clamped_scale: float = clampf(scaling_3d_scale, 0.5, 1.0)
 	var is_native: bool = clamped_scale >= 0.99
+	var platform_profile: String = normalize_platform_profile(str(options.get("platform_profile", "")))
+	var prefer_metalfx: bool = (
+		platform_profile == PLATFORM_PROFILE_MACOS_APPLE_SILICON
+		or bool(options.get("prefer_metalfx", false))
+	)
 	var fsr2_mode: int = get_fsr2_scaling_mode()
 	var fsr2_available: bool = fsr2_mode != int(Viewport.SCALING_3D_MODE_BILINEAR)
+	var mfx_spatial_mode: int = get_metalfx_spatial_scaling_mode()
+	var mfx_spatial_available: bool = mfx_spatial_mode != int(Viewport.SCALING_3D_MODE_BILINEAR)
 
 	var aa_mode: String = str(base.get("aa_native_mode", "off"))
 	var use_taa: bool = false
@@ -903,17 +1296,19 @@ static func resolve_aa_contract(tier: String, scaling_3d_scale: float = 1.0, opt
 	var msaa_3d: int = int(Viewport.MSAA_DISABLED)
 	var scale_mode: int = int(Viewport.SCALING_3D_MODE_BILINEAR)
 	var fsr2_enabled: bool = false
+	var metalfx_enabled: bool = false
 
 	if is_native:
 		clamped_scale = 1.0
 		if aa_mode == "taa" and not taa_explicitly_disabled:
 			use_taa = true
 			ssaa = int(Viewport.SCREEN_SPACE_AA_DISABLED)
-			msaa_3d = int(Viewport.MSAA_DISABLED) if disallow_msaa_with_taa else cfg_msaa
+			msaa_3d = int(Viewport.MSAA_DISABLED) if (disallow_msaa_with_taa or prefer_metalfx) else cfg_msaa
 		elif aa_mode == "taa" and taa_explicitly_disabled:
 			use_taa = false
 			ssaa = int(Viewport.SCREEN_SPACE_AA_DISABLED)
-			msaa_3d = cfg_msaa
+			# Keep MSAA disabled on macOS Metal to protect TBDR tile memory and avoid image2DMS compute hazard.
+			msaa_3d = int(Viewport.MSAA_DISABLED) if prefer_metalfx else cfg_msaa
 			aa_mode = "msaa" if msaa_3d > 0 else "off"
 		elif aa_mode == "fxaa":
 			use_taa = false
@@ -924,8 +1319,27 @@ static func resolve_aa_contract(tier: String, scaling_3d_scale: float = 1.0, opt
 			ssaa = int(Viewport.SCREEN_SPACE_AA_DISABLED)
 			msaa_3d = int(Viewport.MSAA_DISABLED)
 	else:
-		var want_scaled: String = str(base.get("aa_scaled_mode", "bilinear"))
-		if want_scaled == "fsr2" and fsr2_available:
+		var want_scaled: String = "metalfx_spatial" if prefer_metalfx else str(base.get("aa_scaled_mode", "bilinear"))
+		if want_scaled == "metalfx_spatial" and mfx_spatial_available:
+			scale_mode = mfx_spatial_mode
+			metalfx_enabled = true
+			fsr2_enabled = false
+			msaa_3d = int(Viewport.MSAA_DISABLED)
+			# MetalFX Spatial is purely spatial (not temporal), so High/Ultra pair cleanly with TAA
+			# while Medium pairs with FXAA and Low stays off (zero double temporal AA).
+			if str(base.get("aa_native_mode", "off")) == "taa" and not taa_explicitly_disabled:
+				aa_mode = "metalfx_spatial_taa"
+				use_taa = true
+				ssaa = int(Viewport.SCREEN_SPACE_AA_DISABLED)
+			elif str(base.get("aa_native_mode", "off")) == "fxaa":
+				aa_mode = "metalfx_spatial_fxaa"
+				use_taa = false
+				ssaa = int(Viewport.SCREEN_SPACE_AA_FXAA)
+			else:
+				aa_mode = "metalfx_spatial"
+				use_taa = false
+				ssaa = int(Viewport.SCREEN_SPACE_AA_DISABLED)
+		elif (want_scaled == "fsr2" or want_scaled == "metalfx_spatial") and fsr2_available:
 			aa_mode = "fsr2"
 			scale_mode = fsr2_mode
 			fsr2_enabled = true
@@ -940,9 +1354,10 @@ static func resolve_aa_contract(tier: String, scaling_3d_scale: float = 1.0, opt
 			ssaa = int(Viewport.SCREEN_SPACE_AA_DISABLED)
 			msaa_3d = int(Viewport.MSAA_DISABLED)
 
-	var double_temporal: bool = use_taa and fsr2_enabled
+	var double_temporal: bool = use_taa and (fsr2_enabled or is_temporal_scaling_mode(scale_mode))
 	return {
 		"quality_tier": norm,
+		"platform_profile": platform_profile,
 		"is_native_resolution": is_native,
 		"aa_mode": aa_mode,
 		"aa_quality_rank": int(base.get("aa_quality_rank", 0)),
@@ -950,6 +1365,7 @@ static func resolve_aa_contract(tier: String, scaling_3d_scale: float = 1.0, opt
 		"scaling_3d_mode": scale_mode,
 		"scaling_3d_mode_name": get_scaling_mode_name(scale_mode),
 		"fsr2_enabled": fsr2_enabled,
+		"metalfx_enabled": metalfx_enabled,
 		"use_taa": use_taa,
 		"screen_space_aa": ssaa,
 		"msaa_3d": msaa_3d,
@@ -1003,14 +1419,38 @@ static func get_profile(tier: String, options: Dictionary = {}) -> Dictionary:
 		profile["indoor_max_shadow_hearths"] = int(perf.get("indoor_max_shadow_hearths", 2))
 		profile["enable_occlusion_culling"] = bool(perf.get("enable_occlusion_culling", true))
 
-	# Resolve AA & scaling contract deterministically
+	# Optional platform-aware tuning overlay (default preserves Windows RTX 4060 contract 100% unchanged)
+	var platform_profile: String = normalize_platform_profile(str(options.get("platform_profile", "")))
+	profile["platform_profile"] = platform_profile
+	profile["max_active_shadow_lights"] = int(profile.get("fixture_shadow_lights_max", 2))
+	if platform_profile == PLATFORM_PROFILE_MACOS_APPLE_SILICON and MACOS_APPLE_SILICON_TIER_OVERRIDES.has(norm):
+		var mac_ov: Dictionary = (MACOS_APPLE_SILICON_TIER_OVERRIDES[norm] as Dictionary).duplicate(true)
+		for mk: Variant in mac_ov.keys():
+			profile[mk] = mac_ov[mk]
+
+	# Resolve optional Retina viewport scaling if caller provided viewport_size on macOS Apple Silicon
 	var scale_req: float = float(options.get("scaling_3d_scale", profile.get("scaling_3d_scale", 1.0)))
-	var aa: Dictionary = resolve_aa_contract(norm, scale_req, options)
+	if not options.has("scaling_3d_scale") and options.has("viewport_size") and options["viewport_size"] is Vector2i:
+		var vp_sz: Vector2i = options["viewport_size"] as Vector2i
+		if vp_sz.x > 0 and vp_sz.y > 0:
+			var rplan: Dictionary = compute_retina_3d_scaling_plan(vp_sz, norm, {
+				"platform_profile": platform_profile,
+				"visual_tour_active": bool(options.get("visual_tour_active", false)),
+				"force_native": bool(options.get("force_native", false)),
+			})
+			scale_req = float(rplan["scaling_3d_scale"])
+			profile["retina_scaling_plan"] = rplan
+
+	# Resolve AA & scaling contract deterministically
+	var aa_opts: Dictionary = options.duplicate(true)
+	aa_opts["platform_profile"] = platform_profile
+	var aa: Dictionary = resolve_aa_contract(norm, scale_req, aa_opts)
 	profile["aa_mode"] = str(aa["aa_mode"])
 	profile["scaling_3d_scale"] = float(aa["scaling_3d_scale"])
 	profile["scaling_3d_mode"] = int(aa["scaling_3d_mode"])
 	profile["scaling_3d_mode_name"] = str(aa["scaling_3d_mode_name"])
 	profile["fsr2_enabled"] = bool(aa["fsr2_enabled"])
+	profile["metalfx_enabled"] = bool(aa["metalfx_enabled"])
 	profile["use_taa"] = bool(aa["use_taa"])
 	profile["screen_space_aa"] = int(aa["screen_space_aa"])
 	profile["msaa_3d"] = int(aa["msaa_3d"])
@@ -1048,6 +1488,12 @@ static func get_profile(tier: String, options: Dictionary = {}) -> Dictionary:
 	profile["tonemap_mode"] = tm_mode
 	profile["tonemap_mode_name"] = get_tonemap_mode_name(tm_mode)
 	return profile
+
+
+static func get_macos_apple_silicon_profile(tier: String = TARGET_TIER, options: Dictionary = {}) -> Dictionary:
+	var merged: Dictionary = options.duplicate(true)
+	merged["platform_profile"] = PLATFORM_PROFILE_MACOS_APPLE_SILICON
+	return get_profile(tier, merged)
 
 
 static func get_all_profiles(options: Dictionary = {}) -> Dictionary:
