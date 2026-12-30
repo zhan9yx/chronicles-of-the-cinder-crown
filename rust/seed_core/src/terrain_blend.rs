@@ -267,11 +267,41 @@ pub fn sample_v05_semantic_blend(
         if urban_pave > 1e-4 {
             let mut w = sample.weights;
             let keep = 1.0 - urban_pave;
-            w[WEIGHT_GRASS_TURF] *= keep;
-            w[WEIGHT_ROCK_STRATA] = w[WEIGHT_ROCK_STRATA] * keep + urban_pave * 0.10;
-            w[WEIGHT_DAMP_EARTH_MOSS] *= keep;
-            w[WEIGHT_COBBLE_SAND_SNOW] = w[WEIGHT_COBBLE_SAND_SNOW] * keep + urban_pave * 0.90;
-            sample.soil_depth_m *= 1.0 - urban_pave;
+            let is_alpine_snow_zone = y >= 178.0 && sample.lithology != LithologyId::Basalt;
+            let is_outer_continent = crate::world_gen::atlas::influence(x, z).envelope() > 0.0;
+            let is_arid_or_volcanic = is_outer_continent
+                && matches!(
+                    sample.lithology,
+                    LithologyId::Sandstone | LithologyId::Basalt
+                );
+            if is_alpine_snow_zone {
+                // Snow-town roadbeds & plazas (e.g. town_white_horn at y=264m):
+                // strictly ZERO summer green grass on roadbeds or verges; transition cleanly
+                // between frost-packed icy cobble/slate rock and surrounding snowpack.
+                let shed_grass = w[WEIGHT_GRASS_TURF];
+                w[WEIGHT_GRASS_TURF] = 0.0;
+                w[WEIGHT_ROCK_STRATA] = w[WEIGHT_ROCK_STRATA] * keep + shed_grass * keep + urban_pave * 0.24;
+                w[WEIGHT_DAMP_EARTH_MOSS] *= keep * 0.35;
+                w[WEIGHT_COBBLE_SAND_SNOW] = w[WEIGHT_COBBLE_SAND_SNOW] * keep + urban_pave * 0.76;
+                // Keep zero soil on paved road core (`urban_pave >= 0.55`) for masonry cobble,
+                // while retaining snowpack thickness on outer verge snowbanks.
+                let pave_core = smoothstep(0.45, 0.72, f64::from(urban_pave)) as f32;
+                sample.soil_depth_m *= 1.0 - pave_core;
+            } else if is_arid_or_volcanic {
+                // Terracotta canyon & volcanic basalt road verges stay dust/rock/cobble (never emerald lawn).
+                let shed_grass = w[WEIGHT_GRASS_TURF];
+                w[WEIGHT_GRASS_TURF] = 0.0;
+                w[WEIGHT_ROCK_STRATA] = w[WEIGHT_ROCK_STRATA] * keep + shed_grass * 0.65 * keep + urban_pave * 0.14;
+                w[WEIGHT_DAMP_EARTH_MOSS] = w[WEIGHT_DAMP_EARTH_MOSS] * keep + shed_grass * 0.35 * keep;
+                w[WEIGHT_COBBLE_SAND_SNOW] = w[WEIGHT_COBBLE_SAND_SNOW] * keep + urban_pave * 0.86;
+                sample.soil_depth_m *= 1.0 - urban_pave;
+            } else {
+                w[WEIGHT_GRASS_TURF] *= keep;
+                w[WEIGHT_ROCK_STRATA] = w[WEIGHT_ROCK_STRATA] * keep + urban_pave * 0.10;
+                w[WEIGHT_DAMP_EARTH_MOSS] *= keep;
+                w[WEIGHT_COBBLE_SAND_SNOW] = w[WEIGHT_COBBLE_SAND_SNOW] * keep + urban_pave * 0.90;
+                sample.soil_depth_m *= 1.0 - urban_pave;
+            }
             let (c0, c1) = pack_custom_channels(
                 sample.lithology,
                 sample.wetness,
@@ -390,5 +420,46 @@ mod tests {
         let legacy = surface_sample_to_legacy_blend(&road, 34.0, 0.0);
         let lsum: f64 = legacy.weights.values().sum();
         assert!((lsum - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn alpine_and_arid_roadbeds_suppress_summer_grass_on_verges() {
+        let bw = BlendBandwidth::default();
+        let alpine_gentle = macro_sample_from_v04_slope(264.0, 4.0, LithologyId::Granite, 0.20);
+        let snow_road_verge = sample_v05_semantic_blend(
+            -3150.0,
+            264.0,
+            -10500.0,
+            ReliefMaterialId::GRASS_MEADOW,
+            &alpine_gentle,
+            0.0,
+            [0.0, 1.0, 0.0],
+            8_000,
+            1_400,
+            &bw,
+        );
+        assert!(snow_road_verge.is_valid());
+        assert!(
+            snow_road_verge.weights[WEIGHT_GRASS_TURF] < 1e-5,
+            "snow-town road verge at y=264m must have strictly zero summer grass, got {}",
+            snow_road_verge.weights[WEIGHT_GRASS_TURF]
+        );
+        assert!(snow_road_verge.weights[WEIGHT_COBBLE_SAND_SNOW] >= 0.60);
+
+        let canyon_gentle = macro_sample_from_v04_slope(128.0, 4.0, LithologyId::Sandstone, 0.14);
+        let canyon_verge = sample_v05_semantic_blend(
+            -4370.0,
+            128.0,
+            -1790.0,
+            ReliefMaterialId::GRASS_MEADOW,
+            &canyon_gentle,
+            0.0,
+            [0.0, 1.0, 0.0],
+            8_000,
+            1_200,
+            &bw,
+        );
+        assert!(canyon_verge.is_valid());
+        assert!(canyon_verge.weights[WEIGHT_GRASS_TURF] < 1e-5);
     }
 }

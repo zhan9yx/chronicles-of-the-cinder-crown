@@ -26,6 +26,7 @@ pub use super::types::SurfaceMaterialSample;
 use super::types::{
     BasinTile, BoundaryMode, LithologyId, MacroField, MacroSample, ReliefMaterialId,
 };
+use crate::world_gen::{MultiBiomeId, atlas};
 
 // ---------------------------------------------------------------------------
 // Semantic Channel Layout Constants (Shared with WP-050-J & Triplanar Shader)
@@ -118,6 +119,122 @@ pub enum SurfaceSpecialKind {
     MasonryCobble,
     CoastalSand,
     AlpineSnow,
+}
+
+/// Authoritative multi-biome ground surface profile (`ORCH-EPSILON-1`) unifying Rust surface
+/// channel classification with `seed_terrain_triplanar_pbr.gdshader` and `round4-cpu.cpp`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct BiomeSurfaceProfile {
+    pub biome_key: &'static str,
+    pub lithology: LithologyId,
+    pub base_wetness: f32,
+    /// Maximum allowed `grass_turf` weight on flat natural ground (`0.0` for volcanic/alpine snow).
+    pub max_grass_weight: f32,
+    /// Nominal flat-ground semantic weights `[grass_turf, rock_strata, damp_earth_moss, cobble_sand_snow]`.
+    pub nominal_weights: [f32; 4],
+    pub dry_roughness: f32,
+    pub wet_roughness: f32,
+    pub resists_snow: bool,
+}
+
+/// Resolve a biome / sub-biome / region slug into its canonical [`BiomeSurfaceProfile`].
+/// Never parses provisional display names; maps controlled semantic biome IDs only.
+pub fn classify_biome_surface_profile(biome_id: &str) -> BiomeSurfaceProfile {
+    match biome_id.trim().to_ascii_lowercase().as_str() {
+        "terracotta_canyon"
+        | "red_mesa"
+        | "amber_canyon_badlands"
+        | "desert_oasis"
+        | "arid_desert"
+        | "canyon" => BiomeSurfaceProfile {
+            biome_key: "terracotta_canyon",
+            lithology: LithologyId::Sandstone,
+            base_wetness: 0.10,
+            max_grass_weight: 0.05,
+            nominal_weights: [0.03, 0.62, 0.35, 0.0],
+            dry_roughness: 0.88,
+            wet_roughness: 0.34,
+            resists_snow: false,
+        },
+        "basalt_gorge" | "volcanic_ash" | "cinder_charred_thicket" | "volcanic" => {
+            BiomeSurfaceProfile {
+                biome_key: "basalt_gorge",
+                lithology: LithologyId::Basalt,
+                base_wetness: 0.14,
+                max_grass_weight: 0.0,
+                nominal_weights: [0.0, 0.74, 0.26, 0.0],
+                dry_roughness: 0.76,
+                wet_roughness: 0.26,
+                resists_snow: true,
+            }
+        }
+        "marsh_fen" | "mistfen" | "mistfen_marsh" | "mistfen_willow_mire" | "marsh" => {
+            BiomeSurfaceProfile {
+                biome_key: "marsh_fen",
+                lithology: LithologyId::Alluvium,
+                base_wetness: 0.82,
+                max_grass_weight: 0.22,
+                nominal_weights: [0.16, 0.08, 0.76, 0.0],
+                dry_roughness: 0.88,
+                wet_roughness: 0.28,
+                resists_snow: false,
+            }
+        }
+        "alpine_snowpeak" | "alpine_frost_ridge" | "highland_alpine" | "alpine" => {
+            BiomeSurfaceProfile {
+                biome_key: "alpine_snowpeak",
+                lithology: LithologyId::Granite,
+                base_wetness: 0.22,
+                max_grass_weight: 0.0,
+                nominal_weights: [0.0, 0.14, 0.0, 0.86],
+                dry_roughness: 0.56,
+                wet_roughness: 0.34,
+                resists_snow: false,
+            }
+        }
+        "highland_steppe" | "steppe_windgrass_plateau" => BiomeSurfaceProfile {
+            biome_key: "highland_steppe",
+            lithology: LithologyId::Shale,
+            base_wetness: 0.26,
+            max_grass_weight: 0.65,
+            nominal_weights: [0.52, 0.24, 0.24, 0.0],
+            dry_roughness: 0.86,
+            wet_roughness: 0.32,
+            resists_snow: false,
+        },
+        "whispering_forest" | "birch_sunlit_grove" | "ancient_dense_pinewood" => {
+            BiomeSurfaceProfile {
+                biome_key: "whispering_forest",
+                lithology: LithologyId::Alluvium,
+                base_wetness: 0.48,
+                max_grass_weight: 0.45,
+                nominal_weights: [0.24, 0.08, 0.68, 0.0],
+                dry_roughness: 0.86,
+                wet_roughness: 0.30,
+                resists_snow: false,
+            }
+        }
+        "coastal_bay" | "coastal_saltmarsh_harbor" => BiomeSurfaceProfile {
+            biome_key: "coastal_bay",
+            lithology: LithologyId::CoastalCliff,
+            base_wetness: 0.42,
+            max_grass_weight: 0.72,
+            nominal_weights: [0.56, 0.16, 0.16, 0.12],
+            dry_roughness: 0.78,
+            wet_roughness: 0.24,
+            resists_snow: false,
+        },
+        _ => BiomeSurfaceProfile {
+            biome_key: "wildflower_meadow",
+            lithology: LithologyId::Limestone,
+            base_wetness: 0.34,
+            max_grass_weight: 0.88,
+            nominal_weights: [0.80, 0.06, 0.14, 0.0],
+            dry_roughness: 0.84,
+            wet_roughness: 0.30,
+            resists_snow: false,
+        },
+    }
 }
 
 /// High-level diagnostic status emitted by [`encode_surface`] and [`canonicalize_packed_channels`].
@@ -1257,8 +1374,18 @@ pub fn sample_surface_with_config(
         - if is_underside { 0.35 } else { 0.0 })
     .clamp(0.0, 1.0);
 
-    // 3. Resolve physically grounded lithology from macro geology + explicit base material.
-    let lithology = resolve_lithology(
+    // 3. Resolve physically grounded lithology from macro geology, explicit base material,
+    //    and authored world-atlas regional biome belts (strictly zero effect inside Greyharbor core).
+    let atlas_inf = atlas::influence(sx, sz);
+    let outer_biome_active = atlas_inf.envelope() > 0.0 || y_f32 >= cfg.alpine_snowline_m;
+    let atlas_bw = atlas_inf.belt_biome_weights();
+    let atlas_canyon_w = atlas_bw[MultiBiomeId::TerracottaCanyon.code() as usize] as f32;
+    let atlas_basalt_w = atlas_bw[MultiBiomeId::BasaltGorge.code() as usize] as f32;
+    let atlas_marsh_w = atlas_bw[MultiBiomeId::MarshFen.code() as usize] as f32;
+    let atlas_alpine_w = atlas_bw[MultiBiomeId::AlpineSnowpeak.code() as usize] as f32;
+
+    let is_masonry = is_masonry_material(base_mat);
+    let mut lithology = resolve_lithology(
         base_mat,
         macro_sample.lithology,
         y_f32,
@@ -1266,8 +1393,29 @@ pub fn sample_surface_with_config(
         cliff_mask,
         basin_wet,
     );
+    if !is_masonry
+        && !is_explicit_rock_material(base_mat)
+        && !matches!(
+            base_mat,
+            ReliefMaterialId::SNOW | ReliefMaterialId::ICE | ReliefMaterialId::SAND
+        )
+    {
+        if atlas_basalt_w >= 0.35 {
+            lithology = LithologyId::Basalt;
+        } else if atlas_canyon_w >= 0.35 {
+            lithology = LithologyId::Sandstone;
+        } else if atlas_marsh_w >= 0.30
+            && cliff_mask < CLIFF_MASK_EXPOSURE_THRESHOLD
+            && angle_6m_rad < CLIFF_SLOPE_EXPOSURE_DEG.to_radians()
+        {
+            lithology = LithologyId::Alluvium;
+        } else if atlas_alpine_w >= 0.45 && y_f32 >= cfg.alpine_snowline_m - 12.0 {
+            lithology = LithologyId::Granite;
+        }
+    }
 
-    // 4. Physically grounded wetness: macro + fluvial basin + coastal tide/spray + overhang seepage.
+    // 4. Physically grounded wetness: macro + fluvial basin + coastal tide/spray + overhang seepage
+    //    + regional biome moisture (arid terracotta/volcanic stay dry; marsh fen stays moist bog).
     let tide_splash = 1.0 - smoothstep_f32(-0.5, cfg.coastal_splash_top_m, y_f32);
     let cliff_spray = if lithology == LithologyId::CoastalCliff {
         (1.0 - smoothstep_f32(0.5, cfg.coastal_cliff_spray_top_m, y_f32)) * 0.68
@@ -1287,6 +1435,11 @@ pub fn sample_surface_with_config(
         ReliefMaterialId::ICE => 0.40,
         _ => 0.0,
     };
+    let marsh_wet_floor = if !is_masonry && !is_underside && atlas_marsh_w >= 0.30 && y_f32 < 65.0 {
+        (0.64 + 0.28 * atlas_marsh_w).clamp(0.0, 0.94)
+    } else {
+        0.0
+    };
 
     // Sunny steep upper cliffs gently shed ambient climate moisture, while fluvial runoff,
     // tidal wave splash, and arch/cave seepage always keep rock surfaces wet.
@@ -1295,18 +1448,31 @@ pub fn sample_surface_with_config(
     } else {
         0.0
     };
-    let ambient_wet = (macro_wetness - ambient_drain).max(0.0);
+    let arid_ambient_scale = if outer_biome_active
+        && !is_masonry
+        && (lithology == LithologyId::Sandstone || atlas_canyon_w >= 0.35)
+    {
+        0.38
+    } else if outer_biome_active
+        && !is_masonry
+        && (lithology == LithologyId::Basalt || atlas_basalt_w >= 0.35)
+    {
+        0.48
+    } else {
+        1.0
+    };
+    let ambient_wet = ((macro_wetness - ambient_drain).max(0.0)) * arid_ambient_scale;
     let direct_wet = basin_wet
         .max(tide_splash)
         .max(cliff_spray)
         .max(overhang_seepage)
-        .max(mat_wet_floor);
+        .max(mat_wet_floor)
+        .max(marsh_wet_floor);
     // Small additive synergy when macro humidity reinforces fluvial riparian flow.
     let wetness = (ambient_wet.max(direct_wet) + 0.14 * ambient_wet * basin_wet).clamp(0.0, 1.0);
 
     // 5. Physically grounded soil depth in meters (`[0.0, 2.0]`):
     //    Deep in gentle valleys & alluvial benches, near-zero on steep cliffs, ridges, walls, masonry.
-    let is_masonry = is_masonry_material(base_mat);
     let slope_retain = 1.0
         - smoothstep_f32(
             18.0_f32.to_radians(),
@@ -1367,6 +1533,28 @@ pub fn sample_surface_with_config(
     if !is_masonry && !matches!(base_mat, ReliefMaterialId::SNOW | ReliefMaterialId::ICE) {
         soil_depth_m *= 1.0 - 0.94 * cliff_zone_strip;
     }
+    // Preserve positive alpine snowpack depth above the snowline so shader disambiguation
+    // always resolves `AlpineSnow` (never zero-soil masonry cobble) on snowfields!
+    if outer_biome_active
+        && !is_masonry
+        && !is_underside
+        && !is_vertical_wall
+        && lithology != LithologyId::Basalt
+    {
+        let north_aspect = (-normal[2]).clamp(0.0, 1.0);
+        let eff_snowline = cfg.alpine_snowline_m
+            - north_aspect * cfg.north_aspect_snow_shift_m
+            + (regional_macro_rad / FRAC_PI_2) * 42.0;
+        let snow_slope_hold =
+            1.0 - smoothstep_f32(36.0_f32.to_radians(), 54.0_f32.to_radians(), regional_macro_rad);
+        let snowpack_w = smoothstep_f32(eff_snowline - 18.0, eff_snowline + 26.0, y_f32)
+            * snow_slope_hold
+            * smoothstep_f32(0.35, 0.72, face_up);
+        if snowpack_w > 0.15 {
+            let snowpack_depth = (0.35 + 0.55 * snowpack_w).clamp(0.30, 1.25);
+            soil_depth_m = soil_depth_m.max(snowpack_depth);
+        }
+    }
     soil_depth_m = soil_depth_m.clamp(0.0, SOIL_DEPTH_MAX_M);
 
     // 6. Strata phase in `[0.0, 1.0)` aligned with lithology bedding thickness & fault offset.
@@ -1400,6 +1588,11 @@ pub fn sample_surface_with_config(
         wetness,
         basin_wet,
         micro_var,
+        atlas_canyon_w,
+        atlas_basalt_w,
+        atlas_marsh_w,
+        atlas_alpine_w,
+        outer_biome_active,
         cfg,
     );
 
@@ -1849,6 +2042,11 @@ fn compute_semantic_weights(
     wetness: f32,
     basin_wetness: f32,
     micro_var: f32,
+    atlas_canyon_w: f32,
+    atlas_basalt_w: f32,
+    atlas_marsh_w: f32,
+    atlas_alpine_w: f32,
+    outer_biome_active: bool,
     cfg: &SurfaceSamplerConfig,
 ) -> [f32; 4] {
     let face_up = normal[1].clamp(-1.0, 1.0);
@@ -1884,13 +2082,21 @@ fn compute_semantic_weights(
 
     // 3. Alpine snowline accumulation on high north-facing slopes (`-Z` is North in Godot).
     let north_aspect = (-normal[2]).clamp(0.0, 1.0);
+    let alpine_belt_shift = if atlas_alpine_w >= 0.45 { 10.0 * atlas_alpine_w } else { 0.0 };
     let eff_snowline = cfg.alpine_snowline_m
+        - alpine_belt_shift
         - north_aspect * cfg.north_aspect_snow_shift_m
         + (regional_macro_rad / FRAC_PI_2) * 42.0;
     let snow_slope_hold =
         1.0 - smoothstep_f32(36.0_f32.to_radians(), 54.0_f32.to_radians(), regional_macro_rad);
-    let basalt_snow_resist = if lithology == LithologyId::Basalt { 0.0 } else { 1.0 };
-    let natural_alpine_snow = smoothstep_f32(eff_snowline - 18.0, eff_snowline + 32.0, y_m)
+    let basalt_snow_resist = if outer_biome_active
+        && (lithology == LithologyId::Basalt || atlas_basalt_w >= 0.35)
+    {
+        0.0
+    } else {
+        1.0
+    };
+    let natural_alpine_snow = smoothstep_f32(eff_snowline - 18.0, eff_snowline + 26.0, y_m)
         * snow_slope_hold
         * smoothstep_f32(0.35, 0.72, face_up)
         * basalt_snow_resist;
@@ -1964,15 +2170,23 @@ fn compute_semantic_weights(
     // 7. Natural vegetated / soil / forest duff terrain (`GRASS_MEADOW`, `SOIL`, `FOREST_DUFF`,
     //    `FOLIAGE`, or fallback natural spans).
     //
-    //    Crucial anti-green-cliff-top invariant:
+    //    Crucial anti-green-cliff-top & multi-biome invariants:
     //    - Vertical faces & undersides: `grass_turf == 0.0`.
     //    - Steep cliff zones (`slope_6m >= 38 deg` or `cliff_mask >= 0.45`): `cliff_zone_strip`
     //      rapidly zeroes `grass_turf` (`< 0.05` at >= 45 deg even when `face_normal == [0, 1, 0]`).
+    //    - Above alpine snowline (`y_m >= cfg.alpine_snowline_m`): strictly ZERO summer grass!
+    //    - Arid terracotta canyon / sandstone & volcanic basalt badlands: suppress emerald grass
+    //      into stratified sandstone/clay or charcoal basalt/cinder earth.
+    //    - Mistfen marsh / wetland fen: shift meadow turf into dark moist peat & reed-sedge mire.
     let can_grow_turf = if is_underside || is_vertical_wall {
         0.0
     } else {
         let low_tide_fade = smoothstep_f32(1.2, 4.2, y_m);
-        let treeline_fade = 1.0 - smoothstep_f32(138.0, 195.0, y_m);
+        let treeline_fade = if outer_biome_active {
+            1.0 - smoothstep_f32(138.0, cfg.alpine_snowline_m, y_m)
+        } else {
+            1.0 - smoothstep_f32(150.0, 235.0, y_m)
+        };
         let steep_gate = (1.0 - cliff_zone_strip).powf(1.35);
         let soil_gate = smoothstep_f32(0.04, 0.26, soil_depth_m);
         (low_tide_fade * treeline_fade * steep_gate * soil_gate * (1.0 - natural_alpine_snow))
@@ -1980,7 +2194,7 @@ fn compute_semantic_weights(
     };
 
     // Beach sand emergence near gentle sea-level shoreline (`y < 4.5 m`, low slope).
-    let shore_sand_w = if !is_underside && !is_vertical_wall {
+    let shore_sand_w = if !is_underside && !is_vertical_wall && atlas_marsh_w < 0.30 {
         (1.0 - smoothstep_f32(1.5, 5.2, y_m))
             * (1.0 - cliff_zone_strip)
             * if lithology == LithologyId::CoastalCliff {
@@ -2013,18 +2227,53 @@ fn compute_semantic_weights(
     w_grass *= (1.0 - rock_drive * 0.92).max(0.0);
 
     // On steep cliff zones (`cliff_zone_strip >= 0.95`, e.g. >= 40 deg macro slope or
-    // `cliff_mask >= 0.45`), clamp grass strictly to zero even on horizontal voxel ledges.
-    if cliff_zone_strip >= 0.95 {
+    // `cliff_mask >= 0.45`) or at/above alpine snowline, clamp grass strictly to zero.
+    if cliff_zone_strip >= 0.95 || y_m >= cfg.alpine_snowline_m {
         w_grass = 0.0;
     }
 
-    let w_rock = (rock_drive * (0.85 + 0.15 * cliff_zone_strip)).clamp(0.02, 0.96);
-    let w_moss_duff = if cliff_zone_strip > 0.65 || is_vertical_wall || is_underside {
+    let mut w_rock = (rock_drive * (0.85 + 0.15 * cliff_zone_strip)).clamp(0.02, 0.96);
+    let mut w_moss_duff = if cliff_zone_strip > 0.65 || is_vertical_wall || is_underside {
         // On cliffs/walls/overhangs, damp moss/seepage appears only when wet.
         (0.03 + wet_moss_boost * 0.62).clamp(0.02, 0.36)
     } else {
         (duff_affinity + wet_moss_boost * 0.55) * (1.0 - w_rock * 0.60)
     };
+
+    // Non-temperate biome ground material partitioning (`ORCH-EPSILON-1`):
+    let is_volcanic_biome =
+        outer_biome_active && (lithology == LithologyId::Basalt || atlas_basalt_w >= 0.35);
+    let is_terracotta_biome =
+        outer_biome_active && (lithology == LithologyId::Sandstone || atlas_canyon_w >= 0.35);
+    let is_marsh_biome = outer_biome_active
+        && !is_volcanic_biome
+        && !is_terracotta_biome
+        && (atlas_marsh_w >= 0.30
+            || (lithology == LithologyId::Alluvium && wetness >= 0.64 && y_m < 65.0));
+
+    if is_volcanic_biome {
+        // Volcanic basalt gorge / ash badlands: ZERO emerald summer grass!
+        // Route into dark charcoal-obsidian basalt plates + cinder-ash earth.
+        let shed = w_grass;
+        w_grass = 0.0;
+        w_rock = (w_rock + shed * 0.68 + 0.36 * (1.0 - w_rock)).clamp(0.55, 0.96);
+        w_moss_duff = (w_moss_duff + shed * 0.32).clamp(0.10, 0.38);
+    } else if is_terracotta_biome {
+        // Terracotta canyon / red mesa / desert oasis: ZERO emerald lawn grass!
+        // Stratified red-ochre sandstone ledges + sun-baked clay flats + tiny dry scrub trace.
+        let keep_scrub = (w_grass * 0.04).min(0.04);
+        let shed = (w_grass - keep_scrub).max(0.0);
+        w_grass = keep_scrub;
+        w_rock = (w_rock + shed * 0.58 + 0.28 * (1.0 - w_rock)).clamp(0.42, 0.94);
+        w_moss_duff = (w_moss_duff + shed * 0.42).clamp(0.14, 0.48);
+    } else if is_marsh_biome && !is_vertical_wall && !is_underside && cliff_zone_strip < 0.65 {
+        // Mistfen marsh / wetland fen: dark moist peat/bog soil + olive reed-sedge tussocks
+        // (NEVER bright dry manicured summer meadow lawn).
+        let marsh_strength = atlas_marsh_w.max(smoothstep_f32(0.60, 0.85, wetness)).clamp(0.45, 1.0);
+        let shed = w_grass * (0.76 * marsh_strength);
+        w_grass = (w_grass - shed).min(0.22);
+        w_moss_duff = (w_moss_duff + shed + 0.28 * marsh_strength).clamp(0.55, 0.92);
+    }
 
     let organic_sum = (w_grass + w_rock + w_moss_duff).max(1e-5);
     let scale = non_special / organic_sum;
@@ -2202,4 +2451,149 @@ fn deterministic_micro_hash(x: f64, z: f64) -> f32 {
     h ^= h >> 31;
     // Use top 24 bits for exact `[0, 1]` mantissa mapping.
     ((h >> 40) as f32) * (1.0 / 16_777_215.0)
+}
+
+#[cfg(test)]
+mod epsilon1_multibiome_tests {
+    use super::*;
+
+    fn flat_macro(elev_m: f64, lith: LithologyId, wetness: f32) -> MacroSample {
+        MacroSample {
+            elevation: elev_m,
+            ridge_weight: 0.10,
+            cliff_mask: 0.04,
+            lithology: lith,
+            fault_offset: 0.0,
+            strata_phase: 0.25,
+            slope_2m: 0.08,
+            slope_6m: 0.08,
+            wetness,
+            boundary_mode: BoundaryMode::WalkableBank,
+        }
+    }
+
+    #[test]
+    fn non_temperate_biomes_never_fall_back_to_emerald_meadow_grass() {
+        let up = [0.0_f32, 1.0, 0.0];
+        let snowline = SurfaceSamplerConfig::default().alpine_snowline_m;
+
+        // 1. Terracotta Canyon / Red Mesa (`capital_copperanvil_ironvein` belt, even if macro passed Limestone)
+        let canyon = sample_surface(
+            -4370.0,
+            128.0,
+            -1790.0,
+            ReliefMaterialId::GRASS_MEADOW,
+            &flat_macro(128.0, LithologyId::Limestone, 0.25),
+            0.0,
+            up,
+        );
+        assert!(canyon.is_valid());
+        assert_eq!(canyon.lithology, LithologyId::Sandstone);
+        assert!(
+            canyon.weights[WEIGHT_GRASS_TURF] <= 0.06,
+            "terracotta_canyon must suppress emerald grass, got {}",
+            canyon.weights[WEIGHT_GRASS_TURF]
+        );
+        assert!(
+            canyon.weights[WEIGHT_ROCK_STRATA] + canyon.weights[WEIGHT_DAMP_EARTH_MOSS] >= 0.90
+        );
+
+        // 2. Volcanic Basalt Gorge / Ash Badlands
+        let volcanic = sample_surface(
+            -5440.0,
+            118.0,
+            -1360.0,
+            ReliefMaterialId::GRASS_MEADOW,
+            &flat_macro(118.0, LithologyId::Basalt, 0.16),
+            0.0,
+            up,
+        );
+        assert!(volcanic.is_valid());
+        assert_eq!(volcanic.lithology, LithologyId::Basalt);
+        assert!(
+            volcanic.weights[WEIGHT_GRASS_TURF] < 1e-5,
+            "volcanic basalt must have zero grass, got {}",
+            volcanic.weights[WEIGHT_GRASS_TURF]
+        );
+        assert!(volcanic.weights[WEIGHT_ROCK_STRATA] >= 0.55);
+
+        // 3. Mistfen Marsh / Wetland Fen (`town_mistfen` belt)
+        let marsh = sample_surface(
+            1580.0,
+            14.0,
+            -515.0,
+            ReliefMaterialId::GRASS_MEADOW,
+            &flat_macro(14.0, LithologyId::Limestone, 0.40),
+            0.20,
+            up,
+        );
+        assert!(marsh.is_valid());
+        assert_eq!(marsh.lithology, LithologyId::Alluvium);
+        assert!(marsh.wetness >= 0.64, "mistfen marsh must carry bog wetness, got {}", marsh.wetness);
+        assert!(
+            marsh.weights[WEIGHT_DAMP_EARTH_MOSS] >= 0.55,
+            "mistfen marsh must be peat/mire dominant, got {}",
+            marsh.weights[WEIGHT_DAMP_EARTH_MOSS]
+        );
+        assert!(
+            marsh.weights[WEIGHT_GRASS_TURF] <= 0.24,
+            "mistfen marsh must suppress dry emerald lawn grass, got {}",
+            marsh.weights[WEIGHT_GRASS_TURF]
+        );
+
+        // 4. Alpine Snowpeak (`town_white_horn` at y=264m)
+        let alpine = sample_surface(
+            -3150.0,
+            264.0,
+            -10500.0,
+            ReliefMaterialId::GRASS_MEADOW,
+            &flat_macro(264.0, LithologyId::Granite, 0.22),
+            0.0,
+            up,
+        );
+        assert!(alpine.is_valid());
+        assert!(
+            alpine.weights[WEIGHT_GRASS_TURF] < 1e-5,
+            "alpine snowfield at y=264m must have strictly zero grass, got {}",
+            alpine.weights[WEIGHT_GRASS_TURF]
+        );
+        assert!(
+            alpine.weights[WEIGHT_COBBLE_SAND_SNOW] >= 0.70,
+            "alpine snowfield at y=264m must be snow-dominant, got {}",
+            alpine.weights[WEIGHT_COBBLE_SAND_SNOW]
+        );
+        assert!(
+            alpine.soil_depth_m >= 0.30,
+            "alpine snowpack soil_depth_m must stay >= 0.30m for shader snow disambiguation, got {}",
+            alpine.soil_depth_m
+        );
+        let dec = encode_surface(&alpine).decode();
+        assert_eq!(
+            dec.classify_special(264.0, up, snowline),
+            SurfaceSpecialKind::AlpineSnow
+        );
+    }
+
+    #[test]
+    fn biome_surface_profile_classifier_covers_all_non_temperate_aliases() {
+        for slug in ["terracotta_canyon", "red_mesa", "amber_canyon_badlands", "desert_oasis"] {
+            let p = classify_biome_surface_profile(slug);
+            assert_eq!(p.lithology, LithologyId::Sandstone);
+            assert!(p.max_grass_weight <= 0.05);
+        }
+        for slug in ["basalt_gorge", "volcanic_ash", "cinder_charred_thicket"] {
+            let p = classify_biome_surface_profile(slug);
+            assert_eq!(p.lithology, LithologyId::Basalt);
+            assert_eq!(p.max_grass_weight, 0.0);
+            assert!(p.resists_snow);
+        }
+        for slug in ["marsh_fen", "mistfen", "mistfen_willow_mire"] {
+            let p = classify_biome_surface_profile(slug);
+            assert_eq!(p.lithology, LithologyId::Alluvium);
+            assert!(p.dry_roughness >= 0.85 && p.wet_roughness <= 0.30);
+        }
+        let alp = classify_biome_surface_profile("alpine_snowpeak");
+        assert_eq!(alp.lithology, LithologyId::Granite);
+        assert_eq!(alp.max_grass_weight, 0.0);
+    }
 }
