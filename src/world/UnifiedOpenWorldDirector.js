@@ -10924,8 +10924,25 @@ export class UnifiedOpenWorldDirector {
 
   _getCombinedSpatialRevision() {
     const shcRev = this.spatialHeightCache ? this.spatialHeightCache.revision >>> 0 : 1;
-    const swRev = this.spatialWorld ? this.spatialWorld.revision >>> 0 : 1;
-    const combined = (Math.imul(shcRev, 65537) + swRev) >>> 0;
+    const sw = this.spatialWorld;
+    const swRev = sw ? sw.revision >>> 0 : 1;
+    let combined = (Math.imul(shcRev, 65537) + swRev) >>> 0;
+    if (sw && !sw._disposed) {
+      if (sw._surfaceProviders && sw._surfaceProviders.size > 0) {
+        for (const p of sw._surfaceProviders) {
+          if (p && Number.isFinite(p._revision)) {
+            combined = Math.imul(combined ^ (p._revision >>> 0), 0x9e3779b1) >>> 0;
+          }
+        }
+      }
+      if (sw._colliderProviders && sw._colliderProviders.size > 0) {
+        for (const p of sw._colliderProviders) {
+          if (p && Number.isFinite(p._revision)) {
+            combined = Math.imul(combined ^ (p._revision >>> 0), 0x85ebca6b) >>> 0;
+          }
+        }
+      }
+    }
     return combined === 0 ? 1 : combined;
   }
 
@@ -10937,6 +10954,330 @@ export class UnifiedOpenWorldDirector {
       this.spatialWorld._colliderProviders.size > (this.wonderWorld.fields.size ? 1 : 0) ||
       this.spatialWorld._surfaceProviders.size > (this._directorSurfaceProvider ? 1 : 0)
     );
+  }
+
+  _getCustomProviderBounds(provider) {
+    if (!provider || !(provider._floorRecords instanceof Map) || !Number.isFinite(provider._revision)) {
+      return null;
+    }
+    if (!this._customProviderBoundsCache) {
+      this._customProviderBoundsCache = new WeakMap();
+    }
+    const rev = provider._revision;
+    const cached = this._customProviderBoundsCache.get(provider);
+    if (cached && cached.rev === rev) return cached;
+
+    const count = provider._floorRecords.size;
+    if (count === 0) {
+      const empty = { rev, count: 0, alwaysCustom: false, minX: 0, maxX: 0, minZ: 0, maxZ: 0, cellSize: 8, cells: null };
+      this._customProviderBoundsCache.set(provider, empty);
+      return empty;
+    }
+
+    // 0.40m conservatively covers BuildingPhysicsRegistry.querySupport radius (0.30m)
+    // plus sampleBuildingFloorSpanAtWorldXZ edge tolerance (min(0.08, 0.30 * 0.25) = 0.075m).
+    const pad = 0.40;
+    const cellSize = 8;
+    const invCell = 1 / cellSize;
+    const cells = new Map();
+    let uMinX = Infinity;
+    let uMaxX = -Infinity;
+    let uMinZ = Infinity;
+    let uMaxZ = -Infinity;
+    for (const rec of provider._floorRecords.values()) {
+      const b = rec?.worldAabb;
+      if (!b || !b.min || !b.max) {
+        const fallback = { rev, count, alwaysCustom: true, minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity, cellSize, cells: null };
+        this._customProviderBoundsCache.set(provider, fallback);
+        return fallback;
+      }
+      const x0 = b.min.x - pad;
+      const x1 = b.max.x + pad;
+      const z0 = b.min.z - pad;
+      const z1 = b.max.z + pad;
+      if (x0 < uMinX) uMinX = x0;
+      if (x1 > uMaxX) uMaxX = x1;
+      if (z0 < uMinZ) uMinZ = z0;
+      if (z1 > uMaxZ) uMaxZ = z1;
+      const cMinX = Math.floor(x0 * invCell);
+      const cMaxX = Math.floor(x1 * invCell);
+      const cMinZ = Math.floor(z0 * invCell);
+      const cMaxZ = Math.floor(z1 * invCell);
+      for (let cz = cMinZ; cz <= cMaxZ; cz += 1) {
+        for (let cx = cMinX; cx <= cMaxX; cx += 1) {
+          const key = (cx + 32768) * 65536 + (cz + 32768);
+          let arr = cells.get(key);
+          if (!arr) {
+            arr = [];
+            cells.set(key, arr);
+          }
+          arr.push(x0, x1, z0, z1);
+        }
+      }
+    }
+    const entry = { rev, count, alwaysCustom: false, minX: uMinX, maxX: uMaxX, minZ: uMinZ, maxZ: uMaxZ, cellSize, cells };
+    this._customProviderBoundsCache.set(provider, entry);
+    return entry;
+  }
+
+  _hasProviderSupportCandidateAt(provider, wx, wz, precomputedBounds = undefined) {
+    if (!provider || typeof provider.querySupport !== 'function') return false;
+    const bounds = precomputedBounds !== undefined ? precomputedBounds : this._getCustomProviderBounds(provider);
+    if (!bounds) return true; // Unknown custom provider: conservatively query it.
+    if (bounds.alwaysCustom) return true;
+    if (bounds.count === 0) return false;
+    if (wx < bounds.minX || wx > bounds.maxX || wz < bounds.minZ || wz > bounds.maxZ) return false;
+    const cx = Math.floor(wx * 0.125);
+    const cz = Math.floor(wz * 0.125);
+    const arr = bounds.cells.get((cx + 32768) * 65536 + (cz + 32768));
+    if (!arr) return false;
+    for (let i = 0; i < arr.length; i += 4) {
+      if (wx >= arr[i] && wx <= arr[i + 1] && wz >= arr[i + 2] && wz <= arr[i + 3]) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _isFlatSurfaceRegistry(provider) {
+    return Boolean(
+      provider &&
+        provider._domains instanceof Map &&
+        Number.isFinite(provider._revision) &&
+        provider._totalSlopeTriangles === 0
+    );
+  }
+
+  _getFlattenedSpatialProviders(sw) {
+    const sSize = sw._surfaceProviders ? sw._surfaceProviders.size : 0;
+    const cSize = sw._colliderProviders ? sw._colliderProviders.size : 0;
+    const swRev = sw.revision >>> 0;
+    const hasSampler = Boolean(sw._heightSampler);
+    let snap = this._flatProviderSnap;
+    if (
+      !snap ||
+      snap.sw !== sw ||
+      snap.swRev !== swRev ||
+      snap.sSize !== sSize ||
+      snap.cSize !== cSize ||
+      snap.hasSampler !== hasSampler
+    ) {
+      const surf = [];
+      if (sw._surfaceProviders) {
+        for (const p of sw._surfaceProviders) {
+          if (p && p !== this._directorSurfaceProvider) surf.push(p);
+        }
+      }
+      const col = [];
+      const colBounds = [];
+      const colRevs = [];
+      let hasExternalWalkableProvider = false;
+      let hasWonderColliderProvider = false;
+      if (sw._colliderProviders) {
+        for (const p of sw._colliderProviders) {
+          if (p) {
+            col.push(p);
+            const bounds = typeof p.querySupport === 'function' ? this._getCustomProviderBounds(p) : null;
+            colBounds.push(bounds);
+            colRevs.push(Number.isFinite(p._revision) ? p._revision : -1);
+            if (!bounds && typeof p.queryCollidersInAabb === 'function') {
+              if (p === this.wonderWorld) {
+                hasWonderColliderProvider = true;
+              } else {
+                hasExternalWalkableProvider = true;
+              }
+            }
+          }
+        }
+      }
+      const hasDirectSpansOrSampler = Boolean(
+        (sw._surfaceSpanGroups && sw._surfaceSpanGroups.size > 0) ||
+          (sw._surfaceCells && sw._surfaceCells.size > 0) ||
+          (sw._globalSpans && sw._globalSpans.size > 0) ||
+          hasSampler
+      );
+      let hasWalkableDirectColliders = false;
+      if (sw._collidersById && sw._collidersById.size > 0) {
+        for (const c of sw._collidersById.values()) {
+          if (
+            c &&
+            !c.isTrigger &&
+            (c.kind === 'aabb' || c.kind === 'obb') &&
+            (c.surfaceFlags ?? SurfaceFlags.WALKABLE) !== SurfaceFlags.NONE
+          ) {
+            hasWalkableDirectColliders = true;
+            break;
+          }
+        }
+      }
+      snap = {
+        sw,
+        swRev,
+        sSize,
+        cSize,
+        hasSampler,
+        hasDirectSpansOrSampler,
+        hasWalkableDirectColliders,
+        hasExternalWalkableProvider,
+        hasWonderColliderProvider,
+        surf,
+        col,
+        colBounds,
+        colRevs,
+      };
+      this._flatProviderSnap = snap;
+    } else {
+      // Refresh cached BuildingPhysicsRegistry bounds only if a provider mutated its _revision in place
+      const col = snap.col;
+      const colBounds = snap.colBounds;
+      const colRevs = snap.colRevs;
+      for (let i = 0; i < col.length; i += 1) {
+        const p = col[i];
+        const curRev = Number.isFinite(p._revision) ? p._revision : -1;
+        if (curRev !== colRevs[i]) {
+          colRevs[i] = curRev;
+          colBounds[i] = typeof p.querySupport === 'function' ? this._getCustomProviderBounds(p) : null;
+        }
+      }
+    }
+    return snap;
+  }
+
+  _probeBaseVoxelCacheRev(wx, wz, domainId) {
+    const shcRev = this.spatialHeightCache ? this.spatialHeightCache.revision >>> 0 : 1;
+    const sw = this.spatialWorld;
+    if (!sw || sw._disposed) {
+      const c = (Math.imul(shcRev, 65537) + 1) >>> 0;
+      return c === 0 ? 1 : c;
+    }
+
+    const snap = this._getFlattenedSpatialProviders(sw);
+    if (
+      snap.hasDirectSpansOrSampler ||
+      snap.hasWalkableDirectColliders ||
+      snap.hasExternalWalkableProvider ||
+      (snap.hasWonderColliderProvider && this._hasWonderFieldNear(wx, wz))
+    ) {
+      return 0;
+    }
+    let combined = (Math.imul(shcRev, 65537) + snap.swRev) >>> 0;
+
+    const surf = snap.surf;
+    for (let i = 0; i < surf.length; i += 1) {
+      const provider = surf[i];
+      if (Number.isFinite(provider._revision)) {
+        combined = Math.imul(combined ^ (provider._revision >>> 0), 0x9e3779b1) >>> 0;
+      }
+      if (this._isFlatSurfaceRegistry(provider)) continue;
+      let extSpans = null;
+      if (typeof provider.querySpansAt === 'function') {
+        extSpans = provider.querySpansAt(wx, wz, domainId, 0.02);
+      } else if (typeof provider.getSpansAt === 'function') {
+        extSpans = provider.getSpansAt(wx, wz, domainId, 0.02);
+      } else if (typeof provider.querySurfaceSpans === 'function') {
+        extSpans = provider.querySurfaceSpans(wx, wz, 0.02, domainId);
+      } else {
+        continue;
+      }
+      if (Array.isArray(extSpans) && extSpans.length > 0) return 0;
+    }
+
+    const col = snap.col;
+    const colBounds = snap.colBounds;
+    for (let i = 0; i < col.length; i += 1) {
+      const provider = col[i];
+      if (Number.isFinite(provider._revision)) {
+        combined = Math.imul(combined ^ (provider._revision >>> 0), 0x85ebca6b) >>> 0;
+      }
+      if (this._hasProviderSupportCandidateAt(provider, wx, wz, colBounds[i])) return 0;
+    }
+
+    return combined === 0 ? 1 : combined;
+  }
+
+  _canUseVoxelCellCacheAt(wx, wz, domainId) {
+    return this._probeBaseVoxelCacheRev(wx, wz, domainId) !== 0;
+  }
+
+  _hasWonderFieldNear(wx, wz) {
+    const ww = this.wonderWorld;
+    if (!ww || !ww.fields || ww.fields.size === 0) return false;
+    const size = ww.fields.size;
+    let snap = this._wonderFieldBoundsSnap;
+    if (!snap || snap.ww !== ww || snap.size !== size) {
+      const aabbs = new Float64Array(size * 4);
+      let idx = 0;
+      let valid = true;
+      let uMinX = Infinity;
+      let uMaxX = -Infinity;
+      let uMinZ = Infinity;
+      let uMaxZ = -Infinity;
+      for (const f of ww.fields.values()) {
+        if (!f || !Array.isArray(f.min) || !Array.isArray(f.max)) {
+          valid = false;
+          break;
+        }
+        const x0 = f.min[0];
+        const x1 = f.max[0];
+        const z0 = f.min[2];
+        const z1 = f.max[2];
+        aabbs[idx] = x0;
+        aabbs[idx + 1] = x1;
+        aabbs[idx + 2] = z0;
+        aabbs[idx + 3] = z1;
+        idx += 4;
+        if (x0 < uMinX) uMinX = x0;
+        if (x1 > uMaxX) uMaxX = x1;
+        if (z0 < uMinZ) uMinZ = z0;
+        if (z1 > uMaxZ) uMaxZ = z1;
+      }
+      snap = { ww, size, valid, uMinX, uMaxX, uMinZ, uMaxZ, aabbs };
+      this._wonderFieldBoundsSnap = snap;
+    }
+    if (!snap.valid) return true;
+    if (wx < snap.uMinX || wx > snap.uMaxX || wz < snap.uMinZ || wz > snap.uMaxZ) return false;
+    const aabbs = snap.aabbs;
+    for (let i = 0; i < aabbs.length; i += 4) {
+      if (wx >= aabbs[i] && wx <= aabbs[i + 1] && wz >= aabbs[i + 2] && wz <= aabbs[i + 3]) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _hasAnyPotentialSpanProvider(domainId, wx, wz) {
+    const sw = this.spatialWorld;
+    if (!sw || sw._disposed) return false;
+    if (sw._surfaceSpanGroups.size > 0) return true;
+    for (const provider of sw._surfaceProviders) {
+      if (!provider || provider === this._directorSurfaceProvider) continue;
+      if (provider._domains instanceof Map) {
+        if (provider._totalSpans > 0) return true;
+        continue;
+      }
+      if (typeof provider.querySpansAt === 'function') {
+        const ext = provider.querySpansAt(wx, wz, domainId, 0.02);
+        if (Array.isArray(ext) && ext.length > 0) return true;
+      } else if (
+        typeof provider.getSpansAt === 'function' ||
+        typeof provider.querySurfaceSpans === 'function'
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _hasCustomSpatialWorldLayersAt(wx, wz, domainId = SpatialDomainId.OVERWORLD) {
+    const sw = this.spatialWorld;
+    if (!sw || sw._disposed) return false;
+    if (this._hasAnyPotentialSpanProvider(domainId, wx, wz)) return true;
+    if (sw._colliderProviders.size > 0) {
+      for (const provider of sw._colliderProviders) {
+        if (this._hasProviderSupportCandidateAt(provider, wx, wz)) return true;
+      }
+    }
+    return false;
   }
 
   invalidateSpatialHeightCache(reason = 'manual') {
@@ -11751,37 +12092,63 @@ export class UnifiedOpenWorldDirector {
   _collectCustomSpatialWorldLayersAt(wx, wz, domainId, refY, currentFloorId) {
     if (!this._hasCustomSpatialWorldData()) return [];
     const sw = this.spatialWorld;
+    const snap = this._getFlattenedSpatialProviders(sw);
+
+    let directSurfaceRegistry = null;
+    let needsGenericSpanQuery = Boolean(
+      snap.hasDirectSpansOrSampler ||
+        snap.hasWalkableDirectColliders ||
+        snap.hasExternalWalkableProvider ||
+        (snap.hasWonderColliderProvider && this._hasWonderFieldNear(wx, wz))
+    );
+    if (!needsGenericSpanQuery) {
+      const surf = snap.surf;
+      for (let i = 0; i < surf.length; i += 1) {
+        const provider = surf[i];
+        if (provider._domains instanceof Map && typeof provider.getSpansAt === 'function') {
+          if (provider._totalSpans > 0) {
+            if (!directSurfaceRegistry) directSurfaceRegistry = provider;
+            else { needsGenericSpanQuery = true; break; }
+          }
+          continue;
+        }
+        if (typeof provider.querySpansAt === 'function') {
+          const ext = provider.querySpansAt(wx, wz, domainId, 0.02);
+          if (Array.isArray(ext) && ext.length > 0) { needsGenericSpanQuery = true; break; }
+        } else if (
+          typeof provider.getSpansAt === 'function' ||
+          typeof provider.querySurfaceSpans === 'function'
+        ) {
+          needsGenericSpanQuery = true;
+          break;
+        }
+      }
+    }
+
+    let activeSupportProviders = null;
+    const col = snap.col;
+    const colBounds = snap.colBounds;
+    for (let i = 0; i < col.length; i += 1) {
+      if (this._hasProviderSupportCandidateAt(col[i], wx, wz, colBounds[i])) {
+        if (!activeSupportProviders) activeSupportProviders = [];
+        activeSupportProviders.push(col[i]);
+      }
+    }
+
+    if (!needsGenericSpanQuery && !directSurfaceRegistry && !activeSupportProviders) return [];
     const extra = [];
 
-    const hadDirProvider =
-      this._directorSurfaceProvider && sw._surfaceProviders.has(this._directorSurfaceProvider);
-    if (hadDirProvider) {
-      sw._surfaceProviders.delete(this._directorSurfaceProvider);
-    }
-    try {
-      const rawSpans = sw._collectCandidateSurfaceSpans(wx, wz, 0.02, domainId);
-      for (let i = 0; i < rawSpans.length; i++) {
-        const sp = rawSpans[i].span;
-        let surfY = sp.topY;
-        if (
-          sp.slopeOriginX !== null &&
-          sp.slopeOriginZ !== null &&
-          Math.abs(sp.normalY) > 1e-4 &&
-          (Math.abs(sp.normalX) > 1e-6 || Math.abs(sp.normalZ) > 1e-6)
-        ) {
-          surfY =
-            sp.topY -
-            (sp.normalX * (wx - sp.slopeOriginX) + sp.normalZ * (wz - sp.slopeOriginZ)) / sp.normalY;
-          if (sp.minY !== null && surfY < sp.minY) surfY = sp.minY;
-          if (sp.maxY !== null && surfY > sp.maxY) surfY = sp.maxY;
-        }
+    if (!needsGenericSpanQuery && directSurfaceRegistry) {
+      const srSpans = directSurfaceRegistry.getSpansAt(wx, wz, domainId);
+      for (let i = 0; i < srSpans.length; i += 1) {
+        const sp = srSpans[i];
         extra.push({
           id: sp.id,
           domainId: sp.domainId,
           floorId: sp.floorId,
           ownerId: sp.ownerId,
-          y: surfY,
-          topY: surfY,
+          y: sp.topY,
+          topY: sp.topY,
           bottomY: sp.bottomY,
           normalX: sp.normalX,
           normalY: sp.normalY,
@@ -11789,10 +12156,57 @@ export class UnifiedOpenWorldDirector {
           flags: sp.flags,
           headroomM: sp.headroomM ?? null,
           kind: 'spatial_world_span',
-          sourceColliderId: sp._sourceColliderId || null,
+          sourceColliderId: null,
         });
       }
+    } else if (needsGenericSpanQuery) {
+      const hadDirProvider =
+        this._directorSurfaceProvider && sw._surfaceProviders.has(this._directorSurfaceProvider);
+      if (hadDirProvider) {
+        sw._surfaceProviders.delete(this._directorSurfaceProvider);
+      }
+      try {
+        const rawSpans = sw._collectCandidateSurfaceSpans(wx, wz, 0.02, domainId);
+        for (let i = 0; i < rawSpans.length; i++) {
+          const sp = rawSpans[i].span;
+          let surfY = sp.topY;
+          if (
+            sp.slopeOriginX !== null &&
+            sp.slopeOriginZ !== null &&
+            Math.abs(sp.normalY) > 1e-4 &&
+            (Math.abs(sp.normalX) > 1e-6 || Math.abs(sp.normalZ) > 1e-6)
+          ) {
+            surfY =
+              sp.topY -
+              (sp.normalX * (wx - sp.slopeOriginX) + sp.normalZ * (wz - sp.slopeOriginZ)) / sp.normalY;
+            if (sp.minY !== null && surfY < sp.minY) surfY = sp.minY;
+            if (sp.maxY !== null && surfY > sp.maxY) surfY = sp.maxY;
+          }
+          extra.push({
+            id: sp.id,
+            domainId: sp.domainId,
+            floorId: sp.floorId,
+            ownerId: sp.ownerId,
+            y: surfY,
+            topY: surfY,
+            bottomY: sp.bottomY,
+            normalX: sp.normalX,
+            normalY: sp.normalY,
+            normalZ: sp.normalZ,
+            flags: sp.flags,
+            headroomM: sp.headroomM ?? null,
+            kind: 'spatial_world_span',
+            sourceColliderId: sp._sourceColliderId || null,
+          });
+        }
+      } finally {
+        if (hadDirProvider) {
+          sw._surfaceProviders.add(this._directorSurfaceProvider);
+        }
+      }
+    }
 
+    if (activeSupportProviders) {
       const probeQuery = {
         x: wx,
         z: wz,
@@ -11806,32 +12220,26 @@ export class UnifiedOpenWorldDirector {
         minGroundNormalY: DEFAULT_MIN_GROUND_NORMAL_Y,
         locomotion: 'walk',
       };
-      for (const provider of sw._colliderProviders) {
-        if (typeof provider.querySupport === 'function') {
-          const h = provider.querySupport(probeQuery);
-          if (h && typeof h.surfaceY === 'number') {
-            extra.push({
-              id: h.spanId ?? 900000,
-              domainId: h.domainId ?? domainId,
-              floorId: h.floorId ?? 0,
-              ownerId: h.ownerId ?? 0,
-              y: h.surfaceY,
-              topY: h.surfaceY,
-              bottomY: h.surfaceY - 0.35,
-              normalX: h.normal?.x ?? 0,
-              normalY: h.normal?.y ?? 1,
-              normalZ: h.normal?.z ?? 0,
-              flags: h.flags ?? SurfaceFlags.WALKABLE,
-              headroomM: h.headroomM ?? null,
-              kind: 'building_physics_floor',
-              sourceColliderId: null,
-            });
-          }
+      for (let i = 0; i < activeSupportProviders.length; i++) {
+        const h = activeSupportProviders[i].querySupport(probeQuery);
+        if (h && typeof h.surfaceY === 'number') {
+          extra.push({
+            id: h.spanId ?? 900000,
+            domainId: h.domainId ?? domainId,
+            floorId: h.floorId ?? 0,
+            ownerId: h.ownerId ?? 0,
+            y: h.surfaceY,
+            topY: h.surfaceY,
+            bottomY: h.surfaceY - 0.35,
+            normalX: h.normal?.x ?? 0,
+            normalY: h.normal?.y ?? 1,
+            normalZ: h.normal?.z ?? 0,
+            flags: h.flags ?? SurfaceFlags.WALKABLE,
+            headroomM: h.headroomM ?? null,
+            kind: 'building_physics_floor',
+            sourceColliderId: null,
+          });
         }
-      }
-    } finally {
-      if (hadDirProvider) {
-        sw._surfaceProviders.add(this._directorSurfaceProvider);
       }
     }
 
@@ -12059,14 +12467,27 @@ export class UnifiedOpenWorldDirector {
       }
     }
 
-    const ctx = this._normalizeWalkableRefContext(refY);
+    let hasRef = false;
+    let refYVal = null;
+    let floorIdVal = -32768;
+    if (typeof refY === 'number') {
+      if (Number.isFinite(refY)) {
+        hasRef = true;
+        refYVal = refY;
+      }
+    } else if (refY !== null && refY !== undefined) {
+      const ctx = this._normalizeWalkableRefContext(refY);
+      hasRef = ctx.hasRef;
+      refYVal = ctx.refY;
+      if (ctx.currentFloorId !== null) floorIdVal = ctx.currentFloorId;
+    }
     const shcDom = this._resolveSpatialDomainId();
 
     if (this.spatialHeightCache && !this.spatialHeightCache._disposed) {
-      this.spatialHeightCache.getWalkableY(wx, wz, ctx.hasRef ? ctx.refY : null, shcDom);
+      this.spatialHeightCache.getWalkableY(wx, wz, hasRef ? refYVal : null, shcDom);
     }
 
-    if (this._hasCustomSpatialWorldData() || this.wonderWorld.column(wx, wz)) {
+    if (this._hasWonderFieldNear(wx, wz) && this.wonderWorld.column(wx, wz)) {
       return this._resolveMultiLayerWalkableLayerAt(wx, wz, refY).y;
     }
 
@@ -12074,37 +12495,36 @@ export class UnifiedOpenWorldDirector {
       return this._computeUncachedWalkableY(wx, wz, refY);
     }
 
-    const qx = Math.round((Number(wx) || 0) * 4);
-    const qz = Math.round((Number(wz) || 0) * 4);
-    const floorHint = ctx.hasRef ? Math.round(ctx.refY * 4) : -2147483648;
-    const floorIdHint = ctx.currentFloorId !== null ? ctx.currentFloorId : -32768;
-    const rev = this._getCombinedSpatialRevision();
+    const rev = this._probeBaseVoxelCacheRev(wx, wz, shcDom);
+    if (rev === 0) {
+      return this._resolveMultiLayerWalkableLayerAt(wx, wz, refY).y;
+    }
 
-    const slot = this._hashDirectorGroundingSlot(qx, qz, shcDom, floorHint, floorIdHint);
+    // Use Math.floor(* 4) to match SurfaceRegistry's exact 0.25m voxel cell indexing (INV_SURFACE_CELL_SIZE_M = 4).
+    const fx = Math.floor((Number(wx) || 0) * 4);
+    const fz = Math.floor((Number(wz) || 0) * 4);
+    const floorHint = hasRef ? Math.round(refYVal * 4) : -2147483648;
+
+    const slot = this._hashDirectorGroundingSlot(fx, fz, shcDom, floorHint, floorIdVal);
     if (
       this._dgKeyRev[slot] === rev &&
-      this._dgKeyQx[slot] === qx &&
-      this._dgKeyQz[slot] === qz &&
+      this._dgKeyQx[slot] === fx &&
+      this._dgKeyQz[slot] === fz &&
       this._dgKeyDom[slot] === shcDom &&
       this._dgKeyRef[slot] === floorHint &&
-      this._dgKeyFloor[slot] === floorIdHint &&
+      this._dgKeyFloor[slot] === floorIdVal &&
       this._dgHasY[slot] === 1
     ) {
       return this._dgValY[slot];
     }
 
-    const wxQ = qx * 0.25;
-    const wzQ = qz * 0.25;
-    const evalCtx = ctx.hasRef
-      ? { referenceY: floorHint * 0.25, currentFloorId: ctx.currentFloorId, domainId: ctx.domainId }
-      : refY;
-    const resolvedY = this._resolveMultiLayerWalkableLayerAt(wxQ, wzQ, evalCtx).y;
+    const resolvedY = this._resolveMultiLayerWalkableLayerAt(wx, wz, refY).y;
 
-    this._dgKeyQx[slot] = qx;
-    this._dgKeyQz[slot] = qz;
+    this._dgKeyQx[slot] = fx;
+    this._dgKeyQz[slot] = fz;
     this._dgKeyDom[slot] = shcDom;
     this._dgKeyRef[slot] = floorHint;
-    this._dgKeyFloor[slot] = floorIdHint;
+    this._dgKeyFloor[slot] = floorIdVal;
     this._dgKeyRev[slot] = rev;
     this._dgValY[slot] = resolvedY;
     this._dgHasY[slot] = 1;
@@ -12150,7 +12570,7 @@ export class UnifiedOpenWorldDirector {
       this.spatialHeightCache.isWalkable(wx, wz, ctx.hasRef ? ctx.refY : null, shcDom);
     }
 
-    if (this._hasCustomSpatialWorldData() || this.wonderWorld.column(wx, wz)) {
+    if (this._hasWonderFieldNear(wx, wz) && this.wonderWorld.column(wx, wz)) {
       return this._computeUncachedIsWalkable(wx, wz, refY);
     }
 
@@ -12158,17 +12578,26 @@ export class UnifiedOpenWorldDirector {
       return this._computeUncachedIsWalkable(wx, wz, refY);
     }
 
-    const qx = Math.round((Number(wx) || 0) * 4);
-    const qz = Math.round((Number(wz) || 0) * 4);
+    let rev;
+    if (this._hasCustomSpatialWorldData()) {
+      rev = this._probeBaseVoxelCacheRev(wx, wz, shcDom);
+      if (rev === 0) {
+        return this._computeUncachedIsWalkable(wx, wz, refY);
+      }
+    } else {
+      rev = this._getCombinedSpatialRevision();
+    }
+
+    const fx = Math.floor((Number(wx) || 0) * 4);
+    const fz = Math.floor((Number(wz) || 0) * 4);
     const floorHint = ctx.hasRef ? Math.round(ctx.refY * 4) : -2147483648;
     const floorIdHint = ctx.currentFloorId !== null ? ctx.currentFloorId : -32768;
-    const rev = this._getCombinedSpatialRevision();
 
-    const slot = this._hashDirectorGroundingSlot(qx, qz, shcDom, floorHint, floorIdHint);
+    const slot = this._hashDirectorGroundingSlot(fx, fz, shcDom, floorHint, floorIdHint);
     if (
       this._dgKeyRev[slot] === rev &&
-      this._dgKeyQx[slot] === qx &&
-      this._dgKeyQz[slot] === qz &&
+      this._dgKeyQx[slot] === fx &&
+      this._dgKeyQz[slot] === fz &&
       this._dgKeyDom[slot] === shcDom &&
       this._dgKeyRef[slot] === floorHint &&
       this._dgKeyFloor[slot] === floorIdHint &&
@@ -12177,23 +12606,18 @@ export class UnifiedOpenWorldDirector {
       return this._dgValWalk[slot] === 1;
     }
 
-    const wxQ = qx * 0.25;
-    const wzQ = qz * 0.25;
-    const evalCtx = ctx.hasRef
-      ? { referenceY: floorHint * 0.25, currentFloorId: ctx.currentFloorId, domainId: ctx.domainId }
-      : refY;
-    const walkable = this._computeUncachedIsWalkable(wxQ, wzQ, evalCtx);
+    const walkable = this._computeUncachedIsWalkable(wx, wz, refY);
 
     if (
       this._dgKeyRev[slot] !== rev ||
-      this._dgKeyQx[slot] !== qx ||
-      this._dgKeyQz[slot] !== qz ||
+      this._dgKeyQx[slot] !== fx ||
+      this._dgKeyQz[slot] !== fz ||
       this._dgKeyDom[slot] !== shcDom ||
       this._dgKeyRef[slot] !== floorHint ||
       this._dgKeyFloor[slot] !== floorIdHint
     ) {
-      this._dgKeyQx[slot] = qx;
-      this._dgKeyQz[slot] = qz;
+      this._dgKeyQx[slot] = fx;
+      this._dgKeyQz[slot] = fz;
       this._dgKeyDom[slot] = shcDom;
       this._dgKeyRef[slot] = floorHint;
       this._dgKeyFloor[slot] = floorIdHint;

@@ -386,7 +386,7 @@ function makeCoatShader(look) {
     }
     // Wet black canine rhinarium tip strictly at snout apex
     if (z >= 54 && y >= 49 && absX <= 2) {
-      return { color: noseBlack, mat: 'hide' };
+      return { color: noseBlack, mat: 'fur' };
     }
     // Dark saddle blanket over back and upper tail base
     const saddleStart = isHound ? -19 : -24;
@@ -541,7 +541,7 @@ function sculptCanineLimb(part, s, side, front, look) {
     }
   );
 
-  // Genuine 4-toed digitigrade canine paw wider than slender ankle, flush on y = 0..1 ('fur' + 'hide' -> 2 draws)
+  // Genuine 4-toed digitigrade canine paw wider than slender ankle, flush on y = 0..1 ('fur' merges 'hide' alias -> 1 draw)
   part(
     `paw_${tag}`,
     `leg_${tag}_lower`,
@@ -560,13 +560,13 @@ function sculptCanineLimb(part, s, side, front, look) {
         (x, y, z) => ({ color: furBibWhite(x, y, z), mat: 'fur' }),
         { capStart: true, capEnd: true }
       );
-      // Ground-flush dark metacarpal/metatarsal cushion pad on y = 0..1 ('hide')
+      // Ground-flush dark metacarpal/metatarsal cushion pad on y = 0..1 (canonical semantic 'fur', ID 14)
       for (let dz = -1; dz <= 4; dz += 1) {
         const halfW = dz >= 0 && dz <= 3 ? 3 : 2;
         for (let dx = -halfW; dx <= halfW; dx += 1) {
           if (Math.abs(dx) === 3 && (dz === 0 || dz === 3)) continue;
-          point(cx + dx, 0, cz + dz, pawPadDark, 'hide');
-          point(cx + dx, 1, cz + dz, dz >= 3 ? pawPadRim : pawPadDark, 'hide');
+          point(cx + dx, 0, cz + dz, pawPadDark, 'fur');
+          point(cx + dx, 1, cz + dz, dz >= 3 ? pawPadRim : pawPadDark, 'fur');
         }
       }
       // Four compact arched canine toes (central 2 extend +1 vox forward of outer 2) + blunt dark claws
@@ -579,8 +579,8 @@ function sculptCanineLimb(part, s, side, front, look) {
       for (const { dx, len, knuckleY } of toeDefs) {
         const tx = cx + dx;
         for (let dz = len - 2; dz <= len; dz += 1) {
-          point(tx, 0, cz + dz, pawPadDark, 'hide');
-          if (dz < len) point(tx, 1, cz + dz, pawPadRim, 'hide');
+          point(tx, 0, cz + dz, pawPadDark, 'fur');
+          if (dz < len) point(tx, 1, cz + dz, pawPadRim, 'fur');
         }
         for (let dz = len - 3; dz <= len - 1; dz += 1) {
           point(tx, 2, cz + dz, furBibWhite(tx, 2, cz + dz), 'fur');
@@ -589,8 +589,8 @@ function sculptCanineLimb(part, s, side, front, look) {
           }
         }
         point(tx, 1, cz + len, furBibWhite(tx, 1, cz + len), 'fur');
-        point(tx, 1, cz + len + 1, clawDark, 'hide');
-        point(tx, 0, cz + len + 1, clawDark, 'hide');
+        point(tx, 1, cz + len + 1, clawDark, 'fur');
+        point(tx, 0, cz + len + 1, clawDark, 'fur');
       }
     }
   );
@@ -1244,7 +1244,7 @@ export function buildDomesticHoundVisual(ctx = {}) {
   }
 
   // 2. Sculpted Canine Head (`lo = [-14, 38, 26]` ALL EVEN for LOD1-symmetric warm amber Option B eyes!)
-  //    4 materials: 'fur', 'hide', 'eye_cornea', 'eyelid_skin'
+  //    3 materials: 'fur' (merging 'hide' alias, ID 14), 'eye_cornea', 'eyelid_skin'
   const headPivotCy = Math.round(HOUND_PROFILE(31).cy);
   part(
     'head',
@@ -1283,24 +1283,24 @@ export function buildDomesticHoundVisual(ctx = {}) {
           if (Math.abs(x) >= sec.rx - 1.5 || y >= sec.cy + sec.ryTop - 1.6 || z < 38) {
             return coat(x, y, z, v, u);
           }
-          return { color: col, mat: 'hide' };
+          return { color: col, mat: 'fur' };
         }
         return coat(x, y, z, v, u);
       }, { capStart: false, capEnd: true });
 
-      mouth.dentition({ point: (x, y, z, col) => point(x, y, z, col, 'hide') }, true);
+      mouth.dentition({ point: (x, y, z, col) => point(x, y, z, col, 'fur') }, true);
 
-      // Glossy wet black canine rhinarium nose pad centered cleanly on LOD1 X-bins (x = -1..+2, y = 50..51, 'hide')
+      // Glossy wet black canine rhinarium nose pad centered cleanly on LOD1 X-bins (x = -1..+2, y = 50..51, semantic 'fur')
       for (let z = 54; z <= 55; z += 1) {
         for (let x = -1; x <= 2; x += 1) {
           for (let y = 50; y <= 51; y += 1) {
             const col = z === 55 && y === 51 && (x === 0 || x === 1) ? noseSheen : noseBlack;
-            point(x, y, z, col, 'hide');
+            point(x, y, z, col, 'fur');
           }
         }
       }
-      point(-1, 50, 55, nostrilDeep, 'hide');
-      point(2, 50, 55, nostrilDeep, 'hide');
+      point(-1, 50, 55, nostrilDeep, 'fur');
+      point(2, 50, 55, nostrilDeep, 'fur');
 
       for (const s of [-1, 1]) {
         if (isFolded) {

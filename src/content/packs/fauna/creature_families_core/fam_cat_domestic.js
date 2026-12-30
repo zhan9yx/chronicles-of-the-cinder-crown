@@ -395,13 +395,13 @@ function makeFelineCoatShader(look) {
 
     // White inverted-V facial blaze between eyes down onto delicate whisker pads
     if (z >= 33 && z <= 39 && absX <= 2.3 && y >= 33 && y <= 37) {
-      if (z >= 39 && y >= 34 && absX <= 1.5) return { color: nosePink, mat: 'hide' };
+      if (z >= 39 && y >= 34 && absX <= 1.5) return { color: nosePink, mat: 'fur' };
       return { color: furMittenWhite(x, y, z), mat: 'fur' };
     }
 
-    // Rose-pink feline nose leather strictly above lip aperture (y >= 33)
+    // Rose-pink feline nose leather strictly above lip aperture (y >= 33, semantic 'fur' ID 14)
     if (z >= 39 && y >= 33 && absX <= 1.5) {
-      return { color: nosePink, mat: 'hide' };
+      return { color: nosePink, mat: 'fur' };
     }
 
     if (isTufted) {
@@ -551,7 +551,7 @@ function sculptFelineLimb(part, s, side, front, look) {
     }
   );
 
-  // Neat 4-toed padded feline mitten paw wider than slender wrist/ankle, flush on y = 0..1 ('fur' + 'hide' -> 2 draws)
+  // Neat 4-toed padded feline mitten paw wider than slender wrist/ankle, flush on y = 0..1 ('fur' merges 'hide' alias -> 1 draw)
   part(
     `paw_${tag}`,
     `leg_${tag}_lower`,
@@ -577,7 +577,7 @@ function sculptFelineLimb(part, s, side, front, look) {
           if (Math.abs(dx) === 3 && (dz === -1 || dz === 3)) continue;
           const isInnerBean = dz >= -1 && dz <= 2 && Math.abs(dx) <= 1;
           if (isInnerBean) {
-            point(cx + dx, 0, cz + dz, pawPadPink, 'hide');
+            point(cx + dx, 0, cz + dz, pawPadPink, 'fur');
           } else {
             point(cx + dx, 0, cz + dz, furMittenWhite(cx + dx, 0, cz + dz), 'fur');
           }
@@ -593,7 +593,7 @@ function sculptFelineLimb(part, s, side, front, look) {
         point(cx + toeDx, 0, toeZ, furMittenWhite(cx + toeDx, 0, toeZ), 'fur');
         point(cx + toeDx, 1, toeZ, furMittenWhite(cx + toeDx, 1, toeZ), 'fur');
         point(cx + toeDx, 2, toeZ - 1, furMittenWhite(cx + toeDx, 2, toeZ - 1), 'fur');
-        point(cx + toeDx, 0, toeZ + 1, clawCream, 'hide');
+        point(cx + toeDx, 0, toeZ + 1, clawCream, 'fur');
       }
     }
   );
@@ -1201,7 +1201,7 @@ export function buildDomesticCatVisual(ctx = {}) {
   }
 
   // 2. Sculpted Feline Head (`lo = [-14, 24, 12]` ALL EVEN for LOD1 symmetric Option B eyes!)
-  //    4 materials: 'fur', 'hide', 'eye_cornea', 'eyelid_skin'
+  //    3 materials: 'fur' (merging 'hide' alias, ID 14), 'eye_cornea', 'eyelid_skin'
   const headPivotCy = Math.round(CAT_PROFILE(18).cy);
   part(
     'head',
@@ -1244,21 +1244,21 @@ export function buildDomesticCatVisual(ctx = {}) {
         for (let x = -3; x <= 3; x += 1) point(x, 28, z, furMittenWhite(x, 28, z), 'fur');
         for (let y = 29; y <= 33; y += 1) {
           for (const sx of [-3, 3]) point(sx, y, z, coreFur(sx, y, z), 'fur');
-          for (let x = -2; x <= 2; x += 1) point(x, y, z, mouth.meta.throat, 'hide');
+          for (let x = -2; x <= 2; x += 1) point(x, y, z, mouth.meta.throat, 'fur');
         }
       }
       for (let z = 30; z <= 34; z += 1) {
         for (let y = 24; y < 36; y += 1) clear(0, y, z);
-        point(0, 36, z, mouth.meta.palate, 'hide');
+        point(0, 36, z, mouth.meta.palate, 'fur');
         point(0, 37, z, coreFur(0, 37, z), 'fur');
       }
-      mouth.dentition({ point: (x, y, z, col) => point(x, y, z, col, 'hide') }, true);
+      mouth.dentition({ point: (x, y, z, col) => point(x, y, z, col, 'fur') }, true);
 
-      // Delicate rose-pink triangular feline rhinarium strictly above lip line (y >= 33, 'hide')
+      // Delicate rose-pink triangular feline rhinarium strictly above lip line (y >= 33, semantic 'fur' ID 14)
       for (let z = 39; z <= 40; z += 1) {
         for (let x = -1; x <= 1; x += 1) {
-          point(x, 34, z, z === 40 && x === 0 ? noseSheen : nosePink, 'hide');
-          if (x === 0) point(0, 33, z, nosePink, 'hide');
+          point(x, 34, z, z === 40 && x === 0 ? noseSheen : nosePink, 'fur');
+          if (x === 0) point(0, 33, z, nosePink, 'fur');
         }
       }
 

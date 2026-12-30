@@ -5394,7 +5394,7 @@
       "path": "godot/scripts/seed_prop_dresser.gd",
       "domain": "godot_script",
       "symbol": "SeedPropDresser",
-      "lines": 5057,
+      "lines": 5108,
       "summary": "Deterministic Godot 4.7 procedural furniture, prop & world-dressing runtime (`WP-PROP-03`). Consumes the Rust GDExtension solver (`SeedPropPlacementNode`), authoritative data files",
       "keywords": [
         "authoritative",

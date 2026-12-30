@@ -252,25 +252,25 @@ export const HORSE_MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']),
-      at: Object.freeze([0, -15 * VOXEL_SIZE_M, 2.2 * VOXEL_SIZE_M]),
+      at: Object.freeze([0, -6 * VOXEL_SIZE_M, 0.1 * VOXEL_SIZE_M]),
       ...HORSE_FIT_FRAME,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']),
-      at: Object.freeze([0, -15 * VOXEL_SIZE_M, 2.2 * VOXEL_SIZE_M]),
+      at: Object.freeze([0, -6 * VOXEL_SIZE_M, 0.1 * VOXEL_SIZE_M]),
       ...HORSE_FIT_FRAME,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']),
-      at: Object.freeze([0, -15 * VOXEL_SIZE_M, 2.2 * VOXEL_SIZE_M]),
+      at: Object.freeze([0, -6 * VOXEL_SIZE_M, 0.1 * VOXEL_SIZE_M]),
       ...HORSE_FIT_FRAME,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']),
-      at: Object.freeze([0, -15 * VOXEL_SIZE_M, 2.2 * VOXEL_SIZE_M]),
+      at: Object.freeze([0, -6 * VOXEL_SIZE_M, 0.1 * VOXEL_SIZE_M]),
       ...HORSE_FIT_FRAME,
     }),
   ]),
@@ -561,26 +561,19 @@ function makeEquineCoatShader(look) {
 // Legacy `sculptEquineLimb` helper replaced by `sculptQuadrupedLimb` / `sweepTransportTube` in `buildDomesticHorseVisual`.
 
 /**
- * Sculpt a genuine multi-voxel equine pastern + coronet + angled conical keratin hoof wall +
- * recessed frog sole + U-shaped forged iron horseshoe flush at y = 0, with explicit semantic
- * material tags on every single voxel (0 matte_voxel ID 29).
+ * Sculpt the sloped equine pastern and rear fetlock feathering tuft ('fur' only) so it shares
+ * leg_*_lower's single fur draw call while meeting the coronet hoof pivot flush at y = hoofHeight.
  */
-function sculptEquineHoof(point, {
+function sculptEquinePastern(point, {
   cx,
   cz,
   fetlockY = 12,
   pasternR = 2.9,
-  hoofRadiusX = 3.85,
-  hoofLenBack = 3.3,
-  hoofLenFront = 4.65,
   hoofHeight = 6,
   pasternFwd = 2.1,
-  sideSign = 1,
   colors,
 }) {
-  const coronetZ = cz + pasternFwd;
-
-  // 1. Sloped equine pastern descending from fetlock joint (y = fetlockY..hoofHeight+1)
+  // 1. Sloped equine pastern descending from fetlock joint (y = fetlockY..hoofHeight)
   const pTop = fetlockY + 1;
   const pBot = hoofHeight;
   for (let y = pBot; y <= pTop; y += 1) {
@@ -620,8 +613,26 @@ function sculptEquineHoof(point, {
       }
     }
   }
+}
 
-  // 3. Raised coronet band + angled conical striated keratin hoof wall + rear heel bulb cleft
+/**
+ * Sculpt the equine coronet + angled conical keratin hoof wall + recessed frog sole +
+ * U-shaped forged iron horseshoe flush at y = 0 ('ashlar' only -> 1 draw call per hoof).
+ */
+function sculptEquineHoof(point, {
+  cx,
+  cz,
+  hoofRadiusX = 3.85,
+  hoofLenBack = 3.3,
+  hoofLenFront = 4.65,
+  hoofHeight = 6,
+  pasternFwd = 2.1,
+  sideSign = 1,
+  colors,
+}) {
+  const coronetZ = cz + pasternFwd;
+
+  // Raised coronet band + angled conical striated keratin hoof wall + rear heel bulb cleft
   // + ground-flush forged iron U-shoe (y = 0) & recessed dark frog/sole.
   const xHalf = Math.ceil(hoofRadiusX + 1);
   const zBack = Math.floor(coronetZ - hoofLenBack - 1);
@@ -652,8 +663,8 @@ function sculptEquineHoof(point, {
         if (dz < -flareBack * 0.72 && Math.abs(dx) < 0.7 && y >= 1 && y <= hoofHeight - 2) continue;
 
         if (y === hoofHeight) {
-          // Raised coronet band transitioning pastern skin into keratin wall ('ashlar' avoids extra draw call)
-          point(x, y, z, rho > 0.75 ? colors.coronet : colors.pasternDark, rho > 0.75 ? 'ashlar' : 'fur');
+          // Raised coronet band capped cleanly underneath the pastern ('ashlar' keeps 1 draw/hoof)
+          point(x, y, z, rho > 0.75 ? colors.coronet : colors.pasternDark, 'ashlar');
         } else if (y === 0) {
           // Ground-flush forged iron horseshoe rim (U-open at heel) + recessed dark frog/sole ('ashlar' keeps 2 draws/hoof)
           const isShoeArc = rho > 0.64 && dz > -flareBack * 0.72;
@@ -1345,8 +1356,8 @@ export function buildDomesticHorseVisual(ctx = {}) {
       }, { sideSign: s });
     });
 
-    // Foreleg lower: slender wiry equine cannon bone + rear flexor tendon + defined fetlock joint
-    bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 31, 25.0], [fx - 7, 10, 17], [fx + 7, 35, 33], ({ limb }) => {
+    // Foreleg lower: slender wiry equine cannon bone + rear flexor tendon + fetlock + pastern ('fur' only -> 1 draw)
+    bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 31, 25.0], [fx - 7, 6, 17], [fx + 7, 35, 33], ({ limb, point }) => {
       limb([
         { x: fx, y: 32, z: 25.0, rxLat: 3.6, rxMed: 3.6, rFront: 3.8, rBack: 4.0 },
         { x: fx, y: 22, z: 25.0, rxLat: 2.9, rxMed: 2.9, rFront: 3.0, rBack: 3.6, backKeel: 0.24 },
@@ -1355,15 +1366,22 @@ export function buildDomesticHorseVisual(ctx = {}) {
         color: (y <= 15 && y >= 11) ? (((x + y) & 1) === 0 ? sockHex : sockShade) : (z < 24 ? pointDark : pointHex),
         mat: 'fur',
       }), { sideSign: s, capStart: true, capEnd: true });
-    });
-
-    // Sculpted front equine hoof (pastern -> coronet -> flared keratin wall -> iron U-shoe at y=0)
-    bone(`hoof_F${side}`, `leg_F${side}_lower`, [fx, 15, 25.0], [fx - 7, 0, 18], [fx + 7, 17, 35], ({ point }) => {
-      sculptEquineHoof(point, {
+      sculptEquinePastern(point, {
         cx: fx,
         cz: 25.0,
         fetlockY: 14,
         pasternR: 2.9,
+        hoofHeight: 6,
+        pasternFwd: 2.1,
+        colors: hoofColors,
+      });
+    });
+
+    // Sculpted front equine hoof pivoted at coronet joint (coronet -> flared keratin wall -> iron U-shoe at y=0, 'ashlar' only -> 1 draw)
+    bone(`hoof_F${side}`, `leg_F${side}_lower`, [fx, 6, 27.1], [fx - 7, 0, 20], [fx + 7, 8, 35], ({ point }) => {
+      sculptEquineHoof(point, {
+        cx: fx,
+        cz: 25.0,
         hoofRadiusX: 3.85,
         hoofLenBack: 3.3,
         hoofLenFront: 4.65,
@@ -1389,8 +1407,8 @@ export function buildDomesticHorseVisual(ctx = {}) {
       }, { sideSign: s });
     });
 
-    // Hindleg lower: crisp angular hock -> slender vertical hind cannon + Achilles tendon -> fetlock
-    bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 32, -33.0], [hx - 7, 10, -40], [hx + 7, 36, -24], ({ limb }) => {
+    // Hindleg lower: crisp angular hock -> slender vertical hind cannon + Achilles tendon + fetlock + pastern ('fur' only -> 1 draw)
+    bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 32, -33.0], [hx - 7, 6, -40], [hx + 7, 36, -23], ({ limb, point }) => {
       limb([
         { x: hx, y: 33, z: -33.0, rxLat: 3.6, rxMed: 3.6, rFront: 3.8, rBack: 4.5, backKeel: 0.24 },
         { x: hx, y: 22, z: -32.0, rxLat: 2.9, rxMed: 2.9, rFront: 3.0, rBack: 3.7, backKeel: 0.24 },
@@ -1399,15 +1417,22 @@ export function buildDomesticHorseVisual(ctx = {}) {
         color: (y <= 16 && y >= 12) ? (((x + y) & 1) === 0 ? sockHex : sockShade) : (z < -32.5 ? pointDark : pointHex),
         mat: 'fur',
       }), { sideSign: s, capStart: true, capEnd: true });
-    });
-
-    // Sculpted hind equine hoof (pastern -> coronet -> flared keratin wall -> iron U-shoe at y=0)
-    bone(`hoof_B${side}`, `leg_B${side}_lower`, [hx, 15, -31.0], [hx - 7, 0, -39], [hx + 7, 17, -22], ({ point }) => {
-      sculptEquineHoof(point, {
+      sculptEquinePastern(point, {
         cx: hx,
         cz: -31.0,
         fetlockY: 14,
         pasternR: 2.9,
+        hoofHeight: 6,
+        pasternFwd: 2.1,
+        colors: hoofColors,
+      });
+    });
+
+    // Sculpted hind equine hoof pivoted at coronet joint (coronet -> flared keratin wall -> iron U-shoe at y=0, 'ashlar' only -> 1 draw)
+    bone(`hoof_B${side}`, `leg_B${side}_lower`, [hx, 6, -28.9], [hx - 7, 0, -37], [hx + 7, 8, -21], ({ point }) => {
+      sculptEquineHoof(point, {
+        cx: hx,
+        cz: -31.0,
         hoofRadiusX: 3.85,
         hoofLenBack: 3.3,
         hoofLenFront: 4.65,

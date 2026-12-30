@@ -7013,29 +7013,52 @@ class CinderCrownSteamApp {
     };
 
     const livePartyCompanions = Array.isArray(this.party)
-      ? this.party.slice(1).map((m) => ({
-          id: m.id,
-          name: m.name,
-          raceId: m.raceId || 'human',
-          subraceId: m.subraceId ?? null,
-          classId: m.classId || 'fighter',
-          subclassId: m.subclassId ?? null,
-          originId: m.originId || 'origin_border_hunter',
-          allegianceFactionId: m.allegianceFactionId ?? null,
-          level: Number.isFinite(Number(m.level)) ? Number(m.level) : 1,
-          xp: Number.isFinite(Number(m.xp)) ? Number(m.xp) : 0,
-          hp: Number.isFinite(Number(m.hp)) ? Number(m.hp) : Number(m.maxHp) || 1,
-          maxHp: Number.isFinite(Number(m.maxHp)) ? Number(m.maxHp) : 28,
-          tempHp: Number.isFinite(Number(m.tempHp)) ? Number(m.tempHp) : 0,
-          poise: Number.isFinite(Number(m.poise)) ? Number(m.poise) : 0,
-          maxPoise: Number.isFinite(Number(m.maxPoise)) ? Number(m.maxPoise) : 20,
-          abilities: m.abilities ? structuredClone(m.abilities) : undefined,
-          feats: Array.isArray(m.feats) ? [...m.feats] : [],
-          knownActions: Array.isArray(m.knownActions) ? [...m.knownActions] : [],
-          spawnWorldPos: m.position
-            ? { x: Number(m.position.x), y: Number(m.position.y), z: Number(m.position.z) }
-            : undefined
-        }))
+      ? this.party.slice(1).map((m, idx) => {
+          const companionId = m.id || `companion_${idx}`;
+          const companionLevel = Number.isFinite(Number(m.level)) ? Math.max(1, Math.floor(Number(m.level))) : 1;
+          const companionSpawn = m.position
+            ? { x: Number(m.position.x), y: Number(m.position.y ?? 0), z: Number(m.position.z) }
+            : m.spawnWorldPos
+              ? structuredClone(m.spawnWorldPos)
+              : undefined;
+          const companionRecord = this._resolveAuthoritativeCharacterRecord(
+            {
+              id: companionId,
+              name: m.name,
+              raceId: m.raceId || 'human',
+              subraceId: m.subraceId ?? null,
+              classId: m.classId || 'fighter',
+              subclassId: m.subclassId ?? null,
+              originId: m.originId || 'origin_border_hunter',
+              allegianceFactionId: m.allegianceFactionId ?? null,
+              level: companionLevel,
+              abilities: m.abilities ? structuredClone(m.abilities) : undefined,
+              bodyProfile: m.bodyProfile ? structuredClone(m.bodyProfile) : undefined,
+              appearanceMorph: m.appearanceMorph ? structuredClone(m.appearanceMorph) : undefined,
+              spawnWorldPos: companionSpawn,
+              goldGp: Number.isFinite(Number(m.goldGp)) && Number(m.goldGp) >= 0 ? Number(m.goldGp) : 0,
+              inventory: Array.isArray(m.inventory) ? toCharacterInventory(m.inventory) : [],
+              equipped: m.equipped && typeof m.equipped === 'object' ? structuredClone(m.equipped) : undefined
+            },
+            {
+              id: companionId,
+              startingLevel: companionLevel,
+              fallbackSpawn: companionSpawn || { x: 0, y: 0, z: 0 }
+            }
+          );
+          return {
+            ...companionRecord,
+            xp: Number.isFinite(Number(m.xp)) ? Number(m.xp) : 0,
+            hp: Number.isFinite(Number(m.hp)) ? Number(m.hp) : Number(m.maxHp) || 1,
+            maxHp: Number.isFinite(Number(m.maxHp)) ? Number(m.maxHp) : 28,
+            tempHp: Number.isFinite(Number(m.tempHp)) ? Number(m.tempHp) : 0,
+            poise: Number.isFinite(Number(m.poise)) ? Number(m.poise) : 0,
+            maxPoise: Number.isFinite(Number(m.maxPoise)) ? Number(m.maxPoise) : 20,
+            feats: Array.isArray(m.feats) ? [...m.feats] : [],
+            knownActions: Array.isArray(m.knownActions) ? [...m.knownActions] : [],
+            ...(companionSpawn ? { spawnWorldPos: companionSpawn } : {})
+          };
+        })
       : [];
 
     const liveCompanionsSlice =
@@ -8196,7 +8219,7 @@ class CinderCrownSteamApp {
     this._lastAnnouncedNeutralEnclaveKey = '';
     this._liveNeutralEnclaveStatus = null;
     if (this.worldDirector) {
-      this.worldDirector.dispose();
+      this.worldDirector.dispose?.();
     }
     this._spawnedForgeBuildings = [];
     this._spawnedWaystationBuildings = [];
@@ -10226,6 +10249,7 @@ class CinderCrownSteamApp {
     this.activePaths.clear();
     this.forcedMotions = [];
     for (const grp of [this.actorGroup, this.propGroup, this.setPieceGroup, this.mechanismGroup, this.surfaceGroup]) {
+      if (!grp?.children) continue;
       while (grp.children.length > 0) {
         grp.remove(grp.children[0]);
       }

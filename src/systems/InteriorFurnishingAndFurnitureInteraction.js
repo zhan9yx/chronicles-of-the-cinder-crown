@@ -337,6 +337,38 @@ function normalizeAngleRad(angle) {
   return a;
 }
 
+const NON_FURNISHING_CONTAINER_BASE_CLASSES = new Set([
+  'ArchitecturalBuildingBase',
+  'LeasablePremisesArchetypeBase',
+  'SettlementLayoutPlannerBase',
+  'ArchitecturalMassingAndDecayBase',
+  'BiomeAndLandformBase',
+  'SeafaringVesselArchetypeBase',
+]);
+
+function deriveStorageKind(entry = {}, fm = {}) {
+  const slotType = String(fm.functionalSlotType || '').trim().toLowerCase();
+  const id = String(entry.id || fm.entryId || fm.id || '').toLowerCase();
+  const role = String(fm.role || '').trim().toLowerCase();
+  if (role === 'counter' || role === 'desk' || role === 'workbench' || role === 'shelf') return role;
+  if (/chest|casket|trunk|box|strongbox|coffer/.test(id) || slotType === 'storage_chest') return 'chest';
+  if (/cabinet|hutch|cupboard|wardrobe|armoire/.test(id)) return 'cabinet';
+  if (/counter|wicket/.test(id) || slotType === 'counter') return 'counter';
+  if (/desk|table/.test(id)) return 'desk';
+  if (/rack|shelf|bookcase|pigeonhole|frame|board/.test(id) || slotType === 'display_shelf') return 'display_shelf';
+  if (/creel|basket|beehive|wagon|barrow|bin|crate/.test(id)) return 'crate';
+  return 'storage_container';
+}
+
+function normalizeStorageProfile(profile, entry = {}, fm = {}) {
+  if (!profile || typeof profile !== 'object') return profile;
+  if (isNonEmptyString(profile.kind)) return profile;
+  return {
+    ...profile,
+    kind: deriveStorageKind(entry, fm),
+  };
+}
+
 function extractActorCoords(actorOrPos) {
   if (!actorOrPos || typeof actorOrPos !== 'object') {
     return { x: 0, y: 0, z: 0 };
@@ -1272,7 +1304,22 @@ export class InteriorFurnishingAndFurnitureInteraction {
           ? entry.createInstance()
           : null;
       const fm = entry.furnishingMeta || inst?.furnishingMeta || null;
-      if (fm) {
+      const isExcludedStructure =
+        entry.buildingMeta ||
+        Array.isArray(entry.rooms) ||
+        Boolean(fm?.isPureEmptyShell) ||
+        Boolean(entry.isPureEmptyShell);
+      const isInteractiveContainer =
+        Boolean(fm?.storageProfile || fm?.articulations) &&
+        !NON_FURNISHING_CONTAINER_BASE_CLASSES.has(entry.baseClass) &&
+        !isExcludedStructure;
+      const isPlaceableFurnishing =
+        entry.baseClass === 'PlaceableInteriorFurnishingBase' ||
+        isInteractiveContainer ||
+        (!entry.baseClass &&
+          (!entry.category || entry.category === 'furnishing') &&
+          !isExcludedStructure);
+      if (fm && isPlaceableFurnishing) {
         const defaultSocketSpec =
           Array.isArray(fm.interactionSockets) && fm.interactionSockets.length > 0
             ? fm.interactionSockets[0]
@@ -1447,9 +1494,14 @@ export class InteriorFurnishingAndFurnitureInteraction {
     }
 
     const containerId = spec.containerId || `${buildingId ? `${buildingId}::` : ''}${instanceId}`;
-    if (object3D && (fm.articulations || fm.storageProfile)) {
-      this.articulated.bind(instanceId,object3D,fm,containerId);
-      targetScope.trackDisposable(()=>this.articulated.unbind(instanceId));
+    const normalizedStorageProfile = normalizeStorageProfile(fm.storageProfile, rawEntry, fm);
+    const effectiveFm =
+      normalizedStorageProfile !== fm.storageProfile
+        ? { ...fm, storageProfile: normalizedStorageProfile }
+        : fm;
+    if (object3D && (effectiveFm.articulations || effectiveFm.storageProfile)) {
+      this.articulated.bind(instanceId, object3D, effectiveFm, containerId);
+      targetScope.trackDisposable(() => this.articulated.unbind(instanceId));
     }
     const rawSockets =
       Array.isArray(fm.interactionSockets) && fm.interactionSockets.length > 0
@@ -1552,8 +1604,8 @@ export class InteriorFurnishingAndFurnitureInteraction {
         assetId,
         titleZh: rawEntry.name || rawEntry.nameZh || '储物箱柜',
         capacitySlots: cap,
-        profile: fm.storageProfile,
-        locked: fm.storageProfile?.locked===true,
+        profile: normalizedStorageProfile,
+        locked: normalizedStorageProfile?.locked===true,
         lidState: 'closed',
         items: seedItems,
         processedCommands: new Map(),

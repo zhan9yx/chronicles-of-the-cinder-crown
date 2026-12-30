@@ -28,6 +28,7 @@
 
 import {
   VoxelCraftGrid,
+  buildCraftAssetHandle,
 } from '../../../core/VoxelCraftKernel.js';
 import {
   paint,
@@ -48,7 +49,17 @@ const SGRID_H = Math.round(GRID_H * SCALE_S);
 const SGRID_D = Math.round(GRID_D * SCALE_S);
 const sc0 = (v) => Math.round(v * SCALE_S);
 const sc1 = (v) => Math.round((v + 1) * SCALE_S) - 1;
-function makeScaledGrid(raw) {
+const STATIC_MAT_KEYS = Object.freeze([
+  'ashlar',
+  'stone',
+  'plaster',
+  'timber',
+  'tile',
+  'forged_metal',
+  'brass',
+]);
+function makeScaledGrid(raw, resolveMat) {
+  const matOf = (fill, opts) => (typeof opts === 'string' && opts ? opts : resolveMat(fill));
   return {
     raw,
     dimX: GRID_W,
@@ -56,13 +67,13 @@ function makeScaledGrid(raw) {
     dimZ: GRID_D,
     voxelSizeMeters: VS,
     box(x0, y0, z0, x1, y1, z1, fill, opts) {
-      return raw.box(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1), fill, opts);
+      return raw.box(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1), fill, matOf(fill, opts));
     },
     clearBox(x0, y0, z0, x1, y1, z1) {
       return raw.clearBox(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1));
     },
     set(x, y, z, fill, opts) {
-      return raw.box(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z), fill, opts);
+      return raw.box(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z), fill, matOf(fill, opts));
     },
     clear(x, y, z) {
       return raw.clearBox(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z));
@@ -417,12 +428,149 @@ function carveWindowEW(g, wallX, y0, y1, cz, halfW, matTimber, matSill) {
 // Blueprint 402B: pure-data dry closed-shell fluid container sidecar
 export const fluidContainers = Object.freeze([]);
 
+function measureOccupiedBounds(grid) {
+  const { dimX: X, dimY: Y, dimZ: Z, cells } = grid;
+  let minX = X, maxX = -1, minY = Y, maxY = -1, minZ = Z, maxZ = -1;
+  const strideY = X * Z;
+  for (let y = 0; y < Y; y++) {
+    const yOff = y * strideY;
+    for (let z = 0; z < Z; z++) {
+      const zOff = yOff + z * X;
+      for (let x = 0; x < X; x++) {
+        if (!cells[zOff + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function buildRotorSubGrid() {
+  const minGX = TOWER_CX - 34;
+  const minGY = 102 - 34;
+  const minGZ = TOWER_CZ + 17 - 1;
+  const ox = sc0(minGX);
+  const oy = sc0(minGY);
+  const oz = sc0(minGZ);
+  const subX = sc1(TOWER_CX + 34) - ox + 1;
+  const subY = sc1(102 + 34) - oy + 1;
+  const subZ = sc1(TOWER_CZ + 17 + 2) - oz + 1;
+  const sub = new VoxelCraftGrid(subX, subY, subZ, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'fabric'],
+  });
+  const sbox = (x0, y0, z0, x1, y1, z1, fill, mat) =>
+    sub.box(sc0(x0) - ox, sc0(y0) - oy, sc0(z0) - oz, sc1(x1) - ox, sc1(y1) - oy, sc1(z1) - oz, fill, mat);
+  const HUB_Y = 102;
+  const HUB_Z = TOWER_CZ + 17;
+  sbox(TOWER_CX - 2, HUB_Y - 2, HUB_Z - 1, TOWER_CX + 2, HUB_Y + 2, HUB_Z + 2, PAL.oakDark, 'timber');
+  sbox(TOWER_CX - 1, HUB_Y + 2, HUB_Z, TOWER_CX + 1, HUB_Y + 34, HUB_Z + 1, PAL.sailWood, 'timber');
+  sbox(TOWER_CX + 2, HUB_Y + 8, HUB_Z, TOWER_CX + 8, HUB_Y + 33, HUB_Z, PAL.sailCanvas, 'fabric');
+  sbox(TOWER_CX - 1, HUB_Y - 34, HUB_Z, TOWER_CX + 1, HUB_Y - 2, HUB_Z + 1, PAL.sailWood, 'timber');
+  sbox(TOWER_CX - 8, HUB_Y - 33, HUB_Z, TOWER_CX - 2, HUB_Y - 8, HUB_Z, PAL.sailCanvas, 'fabric');
+  sbox(TOWER_CX + 2, HUB_Y - 1, HUB_Z, TOWER_CX + 34, HUB_Y + 1, HUB_Z + 1, PAL.sailWood, 'timber');
+  sbox(TOWER_CX + 8, HUB_Y - 8, HUB_Z, TOWER_CX + 33, HUB_Y - 2, HUB_Z, PAL.sailCanvas, 'fabric');
+  sbox(TOWER_CX - 34, HUB_Y - 1, HUB_Z, TOWER_CX - 2, HUB_Y + 1, HUB_Z + 1, PAL.sailWood, 'timber');
+  sbox(TOWER_CX - 33, HUB_Y + 2, HUB_Z, TOWER_CX - 8, HUB_Y + 8, HUB_Z, PAL.sailCanvas, 'fabric');
+  const pivotCell = [
+    (sc0(TOWER_CX) + sc1(TOWER_CX) + 1) * 0.5,
+    (sc0(HUB_Y) + sc1(HUB_Y) + 1) * 0.5,
+    (sc0(HUB_Z) + sc1(HUB_Z) + 1) * 0.5,
+  ];
+  return { sub, originCell: [ox, oy, oz], pivotCell };
+}
+
+function buildHoistSubGrid() {
+  const minGX = DOOR_CX - 2;
+  const minGY = 54;
+  const minGZ = D;
+  const ox = sc0(minGX);
+  const oy = sc0(minGY);
+  const oz = sc0(minGZ);
+  const subX = sc1(DOOR_CX + 2) - ox + 1;
+  const subY = sc1(69) - oy + 1;
+  const subZ = sc1(D + 11) - oz + 1;
+  const sub = new VoxelCraftGrid(subX, subY, subZ, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'forged_metal', 'fabric'],
+  });
+  const sbox = (x0, y0, z0, x1, y1, z1, fill, mat) =>
+    sub.box(sc0(x0) - ox, sc0(y0) - oy, sc0(z0) - oz, sc1(x1) - ox, sc1(y1) - oy, sc1(z1) - oz, fill, mat);
+  sbox(DOOR_CX - 1, 66, D, DOOR_CX + 1, 69, D + 11, PAL.oakDark, 'timber');
+  sbox(DOOR_CX - 1, 62, D + 1, DOOR_CX + 1, 66, D + 5, PAL.oakMid, 'timber');
+  sbox(DOOR_CX - 2, 62, D + 8, DOOR_CX + 2, 66, D + 11, PAL.ironDark, 'forged_metal');
+  sbox(DOOR_CX, 54, D + 9, DOOR_CX, 62, D + 10, PAL.hoistRope, 'fabric');
+  const pivotCell = [
+    (sc0(DOOR_CX) + sc1(DOOR_CX) + 1) * 0.5,
+    (sc0(67) + sc1(67) + 1) * 0.5,
+    (sc0(D + 1) + sc1(D + 1) + 1) * 0.5,
+  ];
+  return { sub, originCell: [ox, oy, oz], pivotCell };
+}
+
+function attachPivotedKineticChild(handle, nodeName, partSpec, staticOff, ctx) {
+  const { sub, originCell, pivotCell } = partSpec;
+  const pivot = [
+    +(pivotCell[0] * VS + staticOff[0]).toFixed(4),
+    +(pivotCell[1] * VS + staticOff[1]).toFixed(4),
+    +(pivotCell[2] * VS + staticOff[2]).toFixed(4),
+  ];
+  ctx.inspectGrid?.(sub, nodeName, pivot);
+  const subBounds = measureOccupiedBounds(sub);
+  const subCenterCell = [
+    (subBounds.minX + subBounds.maxX + 1) * 0.5,
+    (subBounds.minY + subBounds.maxY + 1) * 0.5,
+    (subBounds.minZ + subBounds.maxZ + 1) * 0.5,
+  ];
+  const shift = [
+    (subCenterCell[0] + originCell[0] - pivotCell[0]) * VS,
+    (subCenterCell[1] + originCell[1] - pivotCell[1]) * VS,
+    (subCenterCell[2] + originCell[2] - pivotCell[2]) * VS,
+  ];
+  const subHandle = buildCraftAssetHandle(nodeName, sub, {
+    lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
+    pivotOrigin: 'center',
+  });
+  for (const buf of subHandle.object3D?.buffers ?? []) {
+    const pos = buf?.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] += shift[0];
+      pos[i + 1] += shift[1];
+      pos[i + 2] += shift[2];
+    }
+  }
+  const transform = makeKineticTransform();
+  transform.position.x = pivot[0];
+  transform.position.y = pivot[1];
+  transform.position.z = pivot[2];
+  const childGroup = {
+    isObject3D: true,
+    isGroup: true,
+    type: 'Group',
+    name: nodeName,
+    ...transform,
+    buffers: subHandle.object3D.buffers,
+    bounds: subHandle.bounds,
+    children: subHandle.object3D.children ?? [],
+    userData: { kineticNode: nodeName, pivot: Object.freeze([...pivot]) },
+  };
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  handle.object3D.children.push(childGroup);
+  return { subHandle, pivot };
+}
+
 function _buildDryRaw(id = entryId, ctx = {}) {
   const rawGrid = new VoxelCraftGrid(SGRID_W, SGRID_H, SGRID_D, {
     voxelSizeMeters: VS,
     defaultRoughness: 0.86,
+    materialKeys: STATIC_MAT_KEYS,
   });
-  const g = makeScaledGrid(rawGrid);
 
   // semantic: rural_fieldstone_ashlar (1-voxel fine paint)
   const fieldStoneBand = paint('ashlar', PAL.fieldStoneA);
@@ -438,6 +586,36 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   const shingleRidgeTile = paint('tile', PAL.shingleRidge);
   // semantic: windmill_cap_shingle_tile (1-voxel fine paint)
   const capShingleTile = paint('tile', PAL.capShingle);
+
+  const FILL_MAT_MAP = new Map([
+    [PAL.plinthStone, 'stone'],
+    [PAL.floorStone, 'stone'],
+    [PAL.fieldStoneA, 'ashlar'],
+    [PAL.fieldStoneB, 'ashlar'],
+    [PAL.quoinStone, 'ashlar'],
+    [PAL.plasterMain, 'plaster'],
+    [PAL.plasterWarm, 'plaster'],
+    [PAL.oakDark, 'timber'],
+    [PAL.oakMid, 'timber'],
+    [PAL.oakLight, 'timber'],
+    [PAL.loftPlank, 'timber'],
+    [PAL.sailWood, 'timber'],
+    [PAL.shingleMain, 'tile'],
+    [PAL.shingleRidge, 'tile'],
+    [PAL.capShingle, 'tile'],
+    [PAL.ironDark, 'forged_metal'],
+    [PAL.copperTrim, 'brass'],
+    [PAL.sailCanvas, 'fabric'],
+    [PAL.hoistRope, 'fabric'],
+    [fieldStoneBand, 'ashlar'],
+    [plasterBand, 'plaster'],
+    [quoinAshlar, 'ashlar'],
+    [ironMetal, 'forged_metal'],
+    [shingleTile, 'tile'],
+    [shingleRidgeTile, 'tile'],
+    [capShingleTile, 'tile'],
+  ]);
+  const g = makeScaledGrid(rawGrid, (fill) => FILL_MAT_MAP.get(fill) ?? 'ashlar');
 
   // =========================================================================
   // 1. FLUSH GROUND PLINTH & WALKABLE FLOORS (Y = 0..1)
@@ -677,33 +855,10 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   g.box(TOWER_CX - 2, 100, TOWER_CZ + 12, TOWER_CX + 2, 104, TOWER_CZ + 16, PAL.oakDark);
 
   // =========================================================================
-  // 6. REAL NAMED MOVABLE SUBMESHES (100% BOUND TO object3D & kineticParts)
+  // 6. NAMED MOVABLE SUBMESHES BUILT IN DEDICATED PIVOTED SUB-GRIDS (SECTION 8)
   // =========================================================================
-  // (A) `windmill_farmstead_sail_rotor` — 4-blade timber-lattice & canvas windmill rotor
-  // Hub at (TOWER_CX = 108, gy = 102, gz = TOWER_CZ + 17 = 107), blade span = 34 cells (3.4m)
-  // Lowest blade tip reaches y = 102 - 34 = 68 (6.8m above ground), safely clearing courtyard!
-  const HUB_Y = 102;
-  const HUB_Z = TOWER_CZ + 17; // 107
-  g.box(TOWER_CX - 2, HUB_Y - 2, HUB_Z - 1, TOWER_CX + 2, HUB_Y + 2, HUB_Z + 2, PAL.oakDark, ROTOR_NODE);
-
-  // Vertical Up & Down blades (wooden spar + linen canvas lattice sail)
-  g.box(TOWER_CX - 1, HUB_Y + 2, HUB_Z, TOWER_CX + 1, HUB_Y + 34, HUB_Z + 1, PAL.sailWood, ROTOR_NODE);
-  g.box(TOWER_CX + 2, HUB_Y + 8, HUB_Z, TOWER_CX + 8, HUB_Y + 33, HUB_Z, PAL.sailCanvas, ROTOR_NODE);
-  g.box(TOWER_CX - 1, HUB_Y - 34, HUB_Z, TOWER_CX + 1, HUB_Y - 2, HUB_Z + 1, PAL.sailWood, ROTOR_NODE);
-  g.box(TOWER_CX - 8, HUB_Y - 33, HUB_Z, TOWER_CX - 2, HUB_Y - 8, HUB_Z, PAL.sailCanvas, ROTOR_NODE);
-
-  // Horizontal Left & Right blades (wooden spar + linen canvas lattice sail)
-  g.box(TOWER_CX + 2, HUB_Y - 1, HUB_Z, TOWER_CX + 34, HUB_Y + 1, HUB_Z + 1, PAL.sailWood, ROTOR_NODE);
-  g.box(TOWER_CX + 8, HUB_Y - 8, HUB_Z, TOWER_CX + 33, HUB_Y - 2, HUB_Z, PAL.sailCanvas, ROTOR_NODE);
-  g.box(TOWER_CX - 34, HUB_Y - 1, HUB_Z, TOWER_CX - 2, HUB_Y + 1, HUB_Z + 1, PAL.sailWood, ROTOR_NODE);
-  g.box(TOWER_CX - 33, HUB_Y + 2, HUB_Z, TOWER_CX - 8, HUB_Y + 8, HUB_Z, PAL.sailCanvas, ROTOR_NODE);
-
-  // (B) `windmill_farmstead_grain_hoist` — Cantilevered loft pulley hoist arm on South L-wing gable
-  // Pivot at (DOOR_CX = 42, gy = 67, gz = D + 1 = 113)
-  g.box(DOOR_CX - 1, 66, D, DOOR_CX + 1, 69, D + 11, PAL.oakDark, HOIST_NODE); // Main cantilevered oak beam
-  g.box(DOOR_CX - 1, 62, D + 1, DOOR_CX + 1, 66, D + 5, PAL.oakMid, HOIST_NODE); // Diagonal support knee
-  g.box(DOOR_CX - 2, 62, D + 8, DOOR_CX + 2, 66, D + 11, PAL.ironDark, HOIST_NODE); // Forged-iron pulley housing
-  g.box(DOOR_CX, 54, D + 9, DOOR_CX, 62, D + 10, PAL.hoistRope, HOIST_NODE); // Suspended hoist rope & hook
+  // Static hull keeps zero duplicate rotor or hoist voxels; both movable parts
+  // are attached after finish() with exact pivot-relative local transforms.
 
   // =========================================================================
   // 7. TRUE HOLLOWED UNOBSTRUCTED DOORWAYS & FOUR-SIDED RECESSED WINDOWS
@@ -871,6 +1026,13 @@ function _buildDryRaw(id = entryId, ctx = {}) {
     trim: PAL.plinthStone,
   });
 
+  const staticBounds = measureOccupiedBounds(rawGrid);
+  const staticOff = [
+    -((staticBounds.minX + staticBounds.maxX + 1) * 0.5) * VS,
+    -(staticBounds.minY * VS),
+    -((staticBounds.minZ + staticBounds.maxZ + 1) * 0.5) * VS,
+  ];
+
   // Mandatory grid inspection hook
   ctx.inspectGrid?.(rawGrid, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
@@ -886,36 +1048,27 @@ function _buildDryRaw(id = entryId, ctx = {}) {
     kineticParts,
   });
 
-  // Extract named movable submeshes into positioned child groups so getObjectByName hits without double-rendering
-  if (Array.isArray(handle.object3D?.buffers)) {
-    const movableKeys = new Set([ROTOR_NODE, HOIST_NODE]);
-    const staticBuffers = [];
-    const extractedPositions = new Set();
-    const movableChildren = [];
-    for (const buf of handle.object3D.buffers) {
-      if (buf && movableKeys.has(buf.materialKey)) {
-        const partName = buf.materialKey;
-        extractedPositions.add(buf.positions);
-        buf.name = `${partName}_mesh`;
-        movableChildren.push({
-          name: partName,
-          ...makeKineticTransform(),
-          buffers: [buf],
-          children: [],
-          getObjectByName(query) {
-            return query === partName ? this : undefined;
-          },
-        });
-      } else {
-        staticBuffers.push(buf);
-      }
-    }
-    handle.object3D.buffers = staticBuffers;
-    const baseChildren = Array.isArray(handle.object3D.children)
-      ? handle.object3D.children.filter((ch) => !extractedPositions.has(ch?.geometry?.attributes?.position?.array))
-      : [];
-    handle.object3D.children = [...baseChildren, ...movableChildren];
-  }
+  const rotorAttached = attachPivotedKineticChild(handle, ROTOR_NODE, buildRotorSubGrid(), staticOff, effectiveCtx);
+  const hoistAttached = attachPivotedKineticChild(handle, HOIST_NODE, buildHoistSubGrid(), staticOff, effectiveCtx);
+  const resolvedKineticParts = Object.freeze([
+    Object.freeze({
+      node: ROTOR_NODE,
+      mode: 'oscillate',
+      axis: Object.freeze([0, 0, 1]),
+      pivot: Object.freeze([...rotorAttached.pivot]),
+      amplitude: 6.2832,
+      speed: 0.45,
+    }),
+    Object.freeze({
+      node: HOIST_NODE,
+      mode: 'oscillate',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: Object.freeze([...hoistAttached.pivot]),
+      amplitude: 0.42,
+      speed: 0.7,
+    }),
+  ]);
+  handle.kineticParts = resolvedKineticParts;
 
   if (handle.object3D) {
     handle.object3D.getObjectByName = function getObjectByName(name) {
@@ -934,6 +1087,13 @@ function _buildDryRaw(id = entryId, ctx = {}) {
       return walk(this);
     };
   }
+
+  const baseDispose = handle.dispose?.bind(handle);
+  handle.dispose = () => {
+    rotorAttached.subHandle?.dispose?.();
+    hoistAttached.subHandle?.dispose?.();
+    baseDispose?.();
+  };
 
   handle.spec = spec;
   handle.facadePlan = facadePlan;
@@ -1042,7 +1202,7 @@ export const kineticParts = Object.freeze([
     node: 'windmill_farmstead_sail_rotor',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([3.4, 10.2, 4.3]),
+    pivot: Object.freeze([3.4063, 10.25, 4.0938]),
     amplitude: 6.2832,
     speed: 0.45,
   }),
@@ -1050,7 +1210,7 @@ export const kineticParts = Object.freeze([
     node: 'windmill_farmstead_grain_hoist',
     mode: 'oscillate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([-3.2, 6.7, 4.9]),
+    pivot: Object.freeze([-3.1875, 6.75, 4.6875]),
     amplitude: 0.42,
     speed: 0.7,
   }),

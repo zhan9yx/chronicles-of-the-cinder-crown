@@ -3473,32 +3473,83 @@ func _supplement_dense_interior_clutter(
 		var y_low: float = clampf(2.45, 1.95, maxf(1.95, eave_h - 0.48))
 		var y_high: float = clampf(2.85, y_low, maxf(y_low, eave_h - 0.48))
 		var wall_slots: Array[Dictionary] = []
-		for step_i: int in range(1, 9):
-			var frac: float = float(step_i) / 9.0
-			var north_pt := Vector3(lerpf(x0, x1, frac), y_low, z0)
-			var south_pt := Vector3(lerpf(x0, x1, frac), y_low, z1)
-			var west_pt := Vector3(x0, y_low, lerpf(z0, z1, frac))
-			var east_pt := Vector3(x1, y_low, lerpf(z0, z1, frac))
-			if poly_verts.is_empty() or _point_in_poly_xz(north_pt.x, north_pt.z, poly_verts):
+		if poly_verts.size() >= 3:
+			var pv_n: int = poly_verts.size()
+			var y_rows: Array[float] = [y_low]
+			if eave_h >= 3.4:
+				y_rows.append(y_high)
+			for row_idx: int in range(y_rows.size()):
+				var y_row: float = y_rows[row_idx]
+				for ei: int in range(pv_n):
+					var va: Dictionary = poly_verts[ei] as Dictionary
+					var vb: Dictionary = poly_verts[(ei + 1) % pv_n] as Dictionary
+					var ax: float = float(va.get("x", 0.0))
+					var az: float = float(va.get("z", 0.0))
+					var bx: float = float(vb.get("x", 0.0))
+					var bz: float = float(vb.get("z", 0.0))
+					var edx: float = bx - ax
+					var edz: float = bz - az
+					var elen: float = sqrt(edx * edx + edz * edz)
+					if elen < 0.85:
+						continue
+					var n1x: float = -edz / elen
+					var n1z: float = edx / elen
+					var mx: float = 0.5 * (ax + bx)
+					var mz: float = 0.5 * (az + bz)
+					var in_x: float = 0.0
+					var in_z: float = 0.0
+					if _point_in_poly_xz(mx + n1x * 0.18, mz + n1z * 0.18, poly_verts):
+						in_x = n1x
+						in_z = n1z
+					elif _point_in_poly_xz(mx - n1x * 0.18, mz - n1z * 0.18, poly_verts):
+						in_x = -n1x
+						in_z = -n1z
+					else:
+						continue
+					var edge_yaw: float = atan2(in_x, in_z)
+					var margin: float = minf(0.45, elen * 0.22)
+					var usable: float = maxf(0.0, elen - 2.0 * margin)
+					var n_steps: int = clampi(int(floor(usable / 1.25)) + 1, 1, 8)
+					if row_idx == 0:
+						for si: int in range(n_steps):
+							var t_edge: float = 0.5
+							if n_steps > 1:
+								t_edge = (margin + usable * (float(si) / float(n_steps - 1))) / elen
+							var px: float = lerpf(ax, bx, t_edge) + in_x * 0.18
+							var pz: float = lerpf(az, bz, t_edge) + in_z * 0.18
+							if pz > z1 - 0.65 and absf(px) < 2.25:
+								continue
+							if not _point_in_poly_xz(px, pz, poly_verts):
+								continue
+							wall_slots.append({"pos": Vector3(px, y_row, pz), "yaw": edge_yaw})
+					elif n_steps >= 2:
+						for si_hi: int in range(n_steps - 1):
+							var t_hi: float = (margin + usable * ((float(si_hi) + 0.5) / float(n_steps - 1))) / elen
+							var px_hi: float = lerpf(ax, bx, t_hi) + in_x * 0.18
+							var pz_hi: float = lerpf(az, bz, t_hi) + in_z * 0.18
+							if pz_hi > z1 - 0.65 and absf(px_hi) < 2.25:
+								continue
+							if not _point_in_poly_xz(px_hi, pz_hi, poly_verts):
+								continue
+							wall_slots.append({"pos": Vector3(px_hi, y_row, pz_hi), "yaw": edge_yaw})
+		else:
+			for step_i: int in range(1, 9):
+				var frac: float = float(step_i) / 9.0
+				var north_pt := Vector3(lerpf(x0, x1, frac), y_low, z0)
+				var south_pt := Vector3(lerpf(x0, x1, frac), y_low, z1)
+				var west_pt := Vector3(x0, y_low, lerpf(z0, z1, frac))
+				var east_pt := Vector3(x1, y_low, lerpf(z0, z1, frac))
 				wall_slots.append({"pos": north_pt, "yaw": 0.0})
-			if poly_verts.is_empty() or _point_in_poly_xz(west_pt.x, west_pt.z, poly_verts):
 				wall_slots.append({"pos": west_pt, "yaw": PI * 0.5})
-			if poly_verts.is_empty() or _point_in_poly_xz(east_pt.x, east_pt.z, poly_verts):
 				wall_slots.append({"pos": east_pt, "yaw": -PI * 0.5})
-			if absf(south_pt.x) >= 2.25 and (poly_verts.is_empty() or _point_in_poly_xz(south_pt.x, south_pt.z, poly_verts)):
-				wall_slots.append({"pos": south_pt, "yaw": PI})
-		if eave_h >= 3.4:
-			for step_hi: int in range(1, 9):
-				var frac_hi: float = (float(step_hi) - 0.5) / 8.0
-				var north_hi := Vector3(lerpf(x0, x1, frac_hi), y_high, z0)
-				var west_hi := Vector3(x0, y_high, lerpf(z0, z1, frac_hi))
-				var east_hi := Vector3(x1, y_high, lerpf(z0, z1, frac_hi))
-				if poly_verts.is_empty() or _point_in_poly_xz(north_hi.x, north_hi.z, poly_verts):
-					wall_slots.append({"pos": north_hi, "yaw": 0.0})
-				if poly_verts.is_empty() or _point_in_poly_xz(west_hi.x, west_hi.z, poly_verts):
-					wall_slots.append({"pos": west_hi, "yaw": PI * 0.5})
-				if poly_verts.is_empty() or _point_in_poly_xz(east_hi.x, east_hi.z, poly_verts):
-					wall_slots.append({"pos": east_hi, "yaw": -PI * 0.5})
+				if absf(south_pt.x) >= 2.25:
+					wall_slots.append({"pos": south_pt, "yaw": PI})
+			if eave_h >= 3.4:
+				for step_hi: int in range(1, 9):
+					var frac_hi: float = (float(step_hi) - 0.5) / 8.0
+					wall_slots.append({"pos": Vector3(lerpf(x0, x1, frac_hi), y_high, z0), "yaw": 0.0})
+					wall_slots.append({"pos": Vector3(x0, y_high, lerpf(z0, z1, frac_hi)), "yaw": PI * 0.5})
+					wall_slots.append({"pos": Vector3(x1, y_high, lerpf(z0, z1, frac_hi)), "yaw": -PI * 0.5})
 		for wi: int in range(wall_slots.size()):
 			if placements.size() >= min_target:
 				break

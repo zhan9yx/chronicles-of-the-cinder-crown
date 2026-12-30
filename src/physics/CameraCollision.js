@@ -52,6 +52,20 @@ export const DIALOGUE_SCORE_WEIGHTS = Object.freeze({
 
 const EPS = 1e-8;
 const GOLDEN_INV = 0.6180339887498949;
+const TERRAIN_CACHE_SIZE = 1024;
+const TERRAIN_CACHE_MASK = TERRAIN_CACHE_SIZE - 1;
+const _terrainHashF64 = new Float64Array(2);
+const _terrainHashI32 = new Int32Array(_terrainHashF64.buffer);
+const _slopeSampleScratch = { height: 0, slopeSecant: 1, gx: 0, gz: 0, footprintMaxHeight: 0 };
+
+function readFiniteHeight(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    const v = Number(raw);
+    return Number.isFinite(v) ? v : NaN;
+  }
+  return NaN;
+}
 
 function clamp(v, lo, hi) {
   if (!Number.isFinite(v)) return lo;
@@ -535,48 +549,69 @@ export function pointToColliderDistanceInfo(p, collider) {
 /**
  * Standard slab ray-vs-AABB intersection for `P(t) = origin + t * delta`, `t in [0, 1]`.
  */
-function intersectSegmentAabbSlab(origin, delta, min, max) {
+function intersectSegmentAabbSlabExpanded(origin, delta, min, max, r) {
   let tMin = 0;
   let tMax = 1;
-  let hitNormal = { x: 0, y: 0, z: 0 };
+  let nx = 0;
+  let ny = 0;
+  let nz = 0;
 
-  const axes = ['x', 'y', 'z'];
-  for (let i = 0; i < 3; i += 1) {
-    const axis = axes[i];
-    const o = origin[axis];
-    const d = delta[axis];
-    const lo = min[axis];
-    const hi = max[axis];
-
-    if (Math.abs(d) <= 1e-12) {
-      if (o < lo || o > hi) return null;
-    } else {
-      const invD = 1 / d;
-      let t1 = (lo - o) * invD;
-      let t2 = (hi - o) * invD;
-      let nSign = -1;
-      if (t1 > t2) {
-        const tmp = t1;
-        t1 = t2;
-        t2 = tmp;
-        nSign = 1;
-      }
-      if (t1 > tMin) {
-        tMin = t1;
-        hitNormal = {
-          x: axis === 'x' ? nSign : 0,
-          y: axis === 'y' ? nSign : 0,
-          z: axis === 'z' ? nSign : 0,
-        };
-      }
-      if (t2 < tMax) {
-        tMax = t2;
-      }
-      if (tMin > tMax) return null;
-    }
+  let o = origin.x;
+  let d = delta.x;
+  let lo = min.x - r;
+  let hi = max.x + r;
+  if (Math.abs(d) <= 1e-12) {
+    if (o < lo || o > hi) return null;
+  } else {
+    const invD = 1 / d;
+    let t1 = (lo - o) * invD;
+    let t2 = (hi - o) * invD;
+    let nSign = -1;
+    if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; nSign = 1; }
+    if (t1 > tMin) { tMin = t1; nx = nSign; ny = 0; nz = 0; }
+    if (t2 < tMax) tMax = t2;
+    if (tMin > tMax) return null;
   }
 
-  return { tMin, tMax, normal: hitNormal };
+  o = origin.y;
+  d = delta.y;
+  lo = min.y - r;
+  hi = max.y + r;
+  if (Math.abs(d) <= 1e-12) {
+    if (o < lo || o > hi) return null;
+  } else {
+    const invD = 1 / d;
+    let t1 = (lo - o) * invD;
+    let t2 = (hi - o) * invD;
+    let nSign = -1;
+    if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; nSign = 1; }
+    if (t1 > tMin) { tMin = t1; nx = 0; ny = nSign; nz = 0; }
+    if (t2 < tMax) tMax = t2;
+    if (tMin > tMax) return null;
+  }
+
+  o = origin.z;
+  d = delta.z;
+  lo = min.z - r;
+  hi = max.z + r;
+  if (Math.abs(d) <= 1e-12) {
+    if (o < lo || o > hi) return null;
+  } else {
+    const invD = 1 / d;
+    let t1 = (lo - o) * invD;
+    let t2 = (hi - o) * invD;
+    let nSign = -1;
+    if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; nSign = 1; }
+    if (t1 > tMin) { tMin = t1; nx = 0; ny = 0; nz = nSign; }
+    if (t2 < tMax) tMax = t2;
+    if (tMin > tMax) return null;
+  }
+
+  return { tMin, tMax, normal: { x: nx, y: ny, z: nz } };
+}
+
+function intersectSegmentAabbSlab(origin, delta, min, max) {
+  return intersectSegmentAabbSlabExpanded(origin, delta, min, max, 0);
 }
 
 /**
@@ -586,10 +621,7 @@ function intersectSegmentAabbSlab(origin, delta, min, max) {
  */
 export function sweepSphereAgainstAabb(origin, delta, radius, min, max) {
   const r = Math.max(0, radius);
-  const expMin = { x: min.x - r, y: min.y - r, z: min.z - r };
-  const expMax = { x: max.x + r, y: max.y + r, z: max.z + r };
-
-  const slab = intersectSegmentAabbSlab(origin, delta, expMin, expMax);
+  const slab = intersectSegmentAabbSlabExpanded(origin, delta, min, max, r);
   if (!slab) return null;
 
   // Check initial overlap at t = 0
@@ -908,14 +940,14 @@ function resolveTerrainSampler(spatialWorld, explicitSampler) {
  * Computes terrain height, bounded local footprint ceiling, and local slope factor at `(x, z)`
  * for sphere clearance without phantom spikes above discontinuous voxel cliff/riverbank edges.
  */
-function sampleTerrainWithSlope(terrainSampler, x, z, radius = 0.25) {
-  const h = Number(terrainSampler(x, z));
+function sampleTerrainWithSlope(terrainSampler, x, z, radius = 0.25, precomputedH = undefined) {
+  const h = precomputedH !== undefined ? precomputedH : readFiniteHeight(terrainSampler(x, z));
   if (!Number.isFinite(h)) return null;
   const hStep = Math.max(0.15, Math.min(0.35, Number.isFinite(radius) && radius > 0 ? radius : 0.25));
-  const hxPos = Number(terrainSampler(x + hStep, z));
-  const hxNeg = Number(terrainSampler(x - hStep, z));
-  const hzPos = Number(terrainSampler(x, z + hStep));
-  const hzNeg = Number(terrainSampler(x, z - hStep));
+  const hxPos = readFiniteHeight(terrainSampler(x + hStep, z));
+  const hxNeg = readFiniteHeight(terrainSampler(x - hStep, z));
+  const hzPos = readFiniteHeight(terrainSampler(x, z + hStep));
+  const hzNeg = readFiniteHeight(terrainSampler(x, z - hStep));
   const gx = Number.isFinite(hxPos) && Number.isFinite(hxNeg) ? (hxPos - hxNeg) / (2 * hStep) : 0;
   const gz = Number.isFinite(hzPos) && Number.isFinite(hzNeg) ? (hzPos - hzNeg) / (2 * hStep) : 0;
   const slopeSecant = Math.sqrt(1 + gx * gx + gz * gz);
@@ -940,8 +972,13 @@ function sampleTerrainWithSlope(terrainSampler, x, z, radius = 0.25) {
     if (hzNeg - h > upZ) upZ = hzNeg - h;
   }
   const diagonalRiseCeiling = h + Math.hypot(upX, upZ);
-  const footprintMaxHeight = Math.max(localMaxHeight, diagonalRiseCeiling);
-  return { height: h, slopeSecant, gx, gz, footprintMaxHeight };
+  const footprintMaxHeight = localMaxHeight > diagonalRiseCeiling ? localMaxHeight : diagonalRiseCeiling;
+  _slopeSampleScratch.height = h;
+  _slopeSampleScratch.slopeSecant = slopeSecant;
+  _slopeSampleScratch.gx = gx;
+  _slopeSampleScratch.gz = gz;
+  _slopeSampleScratch.footprintMaxHeight = footprintMaxHeight;
+  return _slopeSampleScratch;
 }
 
 function computeRequiredTerrainY(sample, radius, extraClearance = 0.03) {
@@ -951,12 +988,15 @@ function computeRequiredTerrainY(sample, radius, extraClearance = 0.03) {
 }
 
 /**
- * Sweeps the camera arm against a terrain heightfield, returning the earliest hit distance or `null`.
+ * Sweeps the camera arm against a terrain heightfield at exact <= 0.25m intervals
+ * with full 4-neighbor slope/cliff-lip probes (deduplicated via per-resolve cache).
  */
 function sweepArmAgainstTerrain(from, to, radius, terrainSampler, extraClearance = 0.03) {
   if (!terrainSampler) return null;
-  const delta = vecSub(to, from);
-  const totalDist = vecLen(delta);
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dz = to.z - from.z;
+  const totalDist = Math.sqrt(dx * dx + dy * dy + dz * dz);
   if (totalDist <= EPS) {
     const s = sampleTerrainWithSlope(terrainSampler, from.x, from.z, radius);
     if (s && from.y < computeRequiredTerrainY(s, radius, extraClearance)) {
@@ -974,36 +1014,44 @@ function sweepArmAgainstTerrain(from, to, radius, terrainSampler, extraClearance
   }
 
   const evalClearance = (t) => {
-    const px = from.x + delta.x * t;
-    const py = from.y + delta.y * t;
-    const pz = from.z + delta.z * t;
+    const px = from.x + dx * t;
+    const py = from.y + dy * t;
+    const pz = from.z + dz * t;
     const s = sampleTerrainWithSlope(terrainSampler, px, pz, radius);
     if (!s) return Infinity;
     return py - computeRequiredTerrainY(s, radius, extraClearance);
   };
 
   const steps = Math.max(16, Math.ceil(totalDist / 0.25));
+  const stepT = 1 / steps;
   let startIdx = 1;
   let prevT = 0;
 
-  if (evalClearance(0) <= 0) {
-    const s0 = sampleTerrainWithSlope(terrainSampler, from.x, from.z, radius);
+  const s0 = sampleTerrainWithSlope(terrainSampler, from.x, from.z, radius);
+  const hasS0 = s0 !== null;
+  const s0Height = hasS0 ? s0.height : from.y;
+  const s0Gx = hasS0 ? s0.gx : 0;
+  const s0Gz = hasS0 ? s0.gz : 0;
+  const s0ReqY = hasS0 ? computeRequiredTerrainY(s0, radius, extraClearance) : -Infinity;
+  const startClear = hasS0 ? from.y - s0ReqY : Infinity;
+
+  if (startClear <= 0) {
     // An exploration/isometric camera often targets a character's ground-level feet anchor
-    // (from.y ~= terrainHeight) while the spring arm ascends into open sky (delta.y > 0).
+    // (from.y ~= terrainHeight) while the spring arm ascends into open sky (dy > 0).
     // Allow clean emergence from the ground target instead of collapsing the arm to distance 0,
     // while still catching any downstream hill/cliff intersections along the arm.
     const canEmergeFromGroundTarget = Boolean(
-      s0 &&
-        delta.y > EPS &&
-        from.y >= s0.height - 0.5
+      hasS0 &&
+        dy > EPS &&
+        from.y >= s0Height - 0.5
     );
     let emerged = false;
     if (canEmergeFromGroundTarget) {
-      const reqOffset = Math.max(radius, computeRequiredTerrainY(s0, radius, extraClearance) - from.y);
-      const emergeMaxT = Math.min(0.25, Math.max(0.06, (reqOffset + 0.35) / Math.max(delta.y, 0.001)));
+      const reqOffset = Math.max(radius, s0ReqY - from.y);
+      const emergeMaxT = Math.min(0.25, Math.max(0.06, (reqOffset + 0.35) / Math.max(dy, 0.001)));
       const emergeMaxIdx = Math.max(1, Math.min(steps - 1, Math.ceil(emergeMaxT * steps)));
       for (let i = 1; i <= emergeMaxIdx; i += 1) {
-        const t = i / steps;
+        const t = i * stepT;
         if (evalClearance(t) > 0) {
           prevT = t;
           startIdx = i + 1;
@@ -1016,8 +1064,8 @@ function sweepArmAgainstTerrain(from, to, radius, terrainSampler, extraClearance
       return {
         toi: 0,
         distance: 0,
-        point: { x: from.x, y: s0 ? s0.height : from.y, z: from.z },
-        normal: s0 ? vecNormalize({ x: -s0.gx, y: 1, z: -s0.gz }, { x: 0, y: 1, z: 0 }) : { x: 0, y: 1, z: 0 },
+        point: { x: from.x, y: s0Height, z: from.z },
+        normal: hasS0 ? vecNormalize({ x: -s0Gx, y: 1, z: -s0Gz }, { x: 0, y: 1, z: 0 }) : { x: 0, y: 1, z: 0 },
         colliderId: '__terrain__',
         startedPenetrating: true,
         isTerrain: true,
@@ -1026,24 +1074,24 @@ function sweepArmAgainstTerrain(from, to, radius, terrainSampler, extraClearance
   }
 
   for (let i = startIdx; i <= steps; i += 1) {
-    const t = i / steps;
+    const t = i === steps ? 1 : i * stepT;
     if (evalClearance(t) <= 0) {
-      // Binary search exact terrain contact on [prevT, t]
+      // Binary search exact terrain contact on [prevT, t] down to <= 0.5mm along arm
       let lo = prevT;
       let hi = t;
-      for (let k = 0; k < 20; k += 1) {
+      for (let k = 0; k < 14 && (hi - lo) * totalDist > 0.0005; k += 1) {
         const mid = 0.5 * (lo + hi);
         if (evalClearance(mid) <= 0) hi = mid;
         else lo = mid;
       }
       const hitT = lo;
-      const hx = from.x + delta.x * hitT;
-      const hz = from.z + delta.z * hitT;
+      const hx = from.x + dx * hitT;
+      const hz = from.z + dz * hitT;
       const s = sampleTerrainWithSlope(terrainSampler, hx, hz, radius);
       return {
         toi: hitT,
         distance: hitT * totalDist,
-        point: { x: hx, y: s ? s.height : from.y + delta.y * hitT, z: hz },
+        point: { x: hx, y: s ? s.height : from.y + dy * hitT, z: hz },
         normal: s ? vecNormalize({ x: -s.gx, y: 1, z: -s.gz }, { x: 0, y: 1, z: 0 }) : { x: 0, y: 1, z: 0 },
         colliderId: '__terrain__',
         startedPenetrating: false,
@@ -1214,39 +1262,47 @@ export function evaluateCameraPoseClearance(
       wallPenetrated = true;
     }
 
-    // 2. Check near-plane center + all 4 corners against solid colliders
-    for (let i = 0; i < np.allPoints.length; i += 1) {
-      const pt = np.allPoints[i];
-      const d = minSignedDistanceToColliders(pt, colliders);
-      minWallClearance = Math.min(minWallClearance, d.signedDistance);
-      if (d.signedDistance < nearCornerWallMargin) {
-        nearPlaneWallPenetrated = true;
-      }
-    }
-
-    // 3. Check near-plane edges & rays from camPos to corners (catches thin wall edges / doorframes!)
-    if (!nearPlaneWallPenetrated) {
-      for (let i = 0; i < np.corners.length; i += 1) {
-        if (segmentIntersectsColliders(camPos, np.corners[i], colliders, 0.005)) {
+    // Exact bounding-sphere early-out: if camPos is strictly farther than the entire near-plane
+    // frustum corner radius plus margin from every collider, no corner/edge/ray can intersect.
+    const frustumSphereRadius = Math.hypot(np.near, np.halfW, np.halfH);
+    const conservativeNearClear = camDist.signedDistance - frustumSphereRadius;
+    if (conservativeNearClear >= Math.max(nearCornerWallMargin, 0.005)) {
+      minWallClearance = Math.min(minWallClearance, Math.max(0, conservativeNearClear));
+    } else {
+      // 2. Check near-plane center + all 4 corners against solid colliders
+      for (let i = 0; i < np.allPoints.length; i += 1) {
+        const pt = np.allPoints[i];
+        const d = minSignedDistanceToColliders(pt, colliders);
+        minWallClearance = Math.min(minWallClearance, d.signedDistance);
+        if (d.signedDistance < nearCornerWallMargin) {
           nearPlaneWallPenetrated = true;
-          minWallClearance = Math.min(minWallClearance, 0);
-          break;
         }
       }
-    }
-    if (!nearPlaneWallPenetrated) {
-      const c = np.corners;
-      const edges = [
-        [c[0], c[1]],
-        [c[1], c[3]],
-        [c[3], c[2]],
-        [c[2], c[0]],
-      ];
-      for (let i = 0; i < edges.length; i += 1) {
-        if (segmentIntersectsColliders(edges[i][0], edges[i][1], colliders, 0.005)) {
-          nearPlaneWallPenetrated = true;
-          minWallClearance = Math.min(minWallClearance, 0);
-          break;
+
+      // 3. Check near-plane edges & rays from camPos to corners (catches thin wall edges / doorframes!)
+      if (!nearPlaneWallPenetrated) {
+        for (let i = 0; i < np.corners.length; i += 1) {
+          if (segmentIntersectsColliders(camPos, np.corners[i], colliders, 0.005)) {
+            nearPlaneWallPenetrated = true;
+            minWallClearance = Math.min(minWallClearance, 0);
+            break;
+          }
+        }
+      }
+      if (!nearPlaneWallPenetrated) {
+        const c = np.corners;
+        const edges = [
+          [c[0], c[1]],
+          [c[1], c[3]],
+          [c[3], c[2]],
+          [c[2], c[0]],
+        ];
+        for (let i = 0; i < edges.length; i += 1) {
+          if (segmentIntersectsColliders(edges[i][0], edges[i][1], colliders, 0.005)) {
+            nearPlaneWallPenetrated = true;
+            minWallClearance = Math.min(minWallClearance, 0);
+            break;
+          }
         }
       }
     }
@@ -1273,9 +1329,9 @@ export function evaluateCameraPoseClearance(
 
   // 4. Check camera center + all 5 near-plane points against terrain heightfield
   if (terrainSampler) {
-    const camGround = sampleTerrainWithSlope(terrainSampler, camPos.x, camPos.z);
-    if (camGround) {
-      const camClear = camPos.y - camGround.height;
+    const camGround = readFiniteHeight(terrainSampler(camPos.x, camPos.z));
+    if (Number.isFinite(camGround)) {
+      const camClear = camPos.y - camGround;
       minTerrainClearance = Math.min(minTerrainClearance, camClear);
       if (camClear < terrainMargin) {
         terrainPenetrated = true;
@@ -1284,7 +1340,7 @@ export function evaluateCameraPoseClearance(
 
     for (let i = 0; i < np.allPoints.length; i += 1) {
       const pt = np.allPoints[i];
-      const g = Number(terrainSampler(pt.x, pt.z));
+      const g = readFiniteHeight(terrainSampler(pt.x, pt.z));
       if (Number.isFinite(g)) {
         const clr = pt.y - g;
         minTerrainClearance = Math.min(minTerrainClearance, clr);
@@ -1923,6 +1979,55 @@ export class CameraCollision {
     this._currentArmDistance = null;
     this._lastDialogueShot = null;
     this._lastReport = null;
+
+    // Reusable exact per-resolve terrain height memoization table (zero heap churn)
+    this._terrainCacheKeysX = new Float64Array(TERRAIN_CACHE_SIZE);
+    this._terrainCacheKeysZ = new Float64Array(TERRAIN_CACHE_SIZE);
+    this._terrainCacheVals = new Float64Array(TERRAIN_CACHE_SIZE);
+    this._terrainCacheGen = new Int32Array(TERRAIN_CACHE_SIZE);
+    this._terrainCacheEpoch = 0;
+    this._terrainCacheRawSampler = null;
+    this._cachedTerrainSamplerFn = (x, z) => {
+      const epoch = this._terrainCacheEpoch;
+      const keysX = this._terrainCacheKeysX;
+      const keysZ = this._terrainCacheKeysZ;
+      const vals = this._terrainCacheVals;
+      const gen = this._terrainCacheGen;
+      const kx = x === 0 ? 0 : x;
+      const kz = z === 0 ? 0 : z;
+      _terrainHashF64[0] = kx;
+      _terrainHashF64[1] = kz;
+      let slot =
+        (Math.imul(_terrainHashI32[0] ^ _terrainHashI32[1], 0x9e3779b1) ^
+          Math.imul(_terrainHashI32[2] ^ _terrainHashI32[3], 0x85ebca6b)) &
+        TERRAIN_CACHE_MASK;
+      for (let p = 0; p < 8; p += 1) {
+        if (gen[slot] !== epoch) {
+          const val = readFiniteHeight(this._terrainCacheRawSampler(kx, kz));
+          keysX[slot] = kx;
+          keysZ[slot] = kz;
+          vals[slot] = val;
+          gen[slot] = epoch;
+          return val;
+        }
+        if (keysX[slot] === kx && keysZ[slot] === kz) {
+          return vals[slot];
+        }
+        slot = (slot + 1) & TERRAIN_CACHE_MASK;
+      }
+      return readFiniteHeight(this._terrainCacheRawSampler(kx, kz));
+    };
+  }
+
+  _beginTerrainCache(rawSampler) {
+    if (!rawSampler) return null;
+    this._terrainCacheEpoch += 1;
+    if (this._terrainCacheEpoch > 0x3fffffff) {
+      this._terrainCacheGen.fill(0);
+      this._terrainCacheEpoch = 1;
+    }
+    this._terrainCacheRawSampler = rawSampler;
+    return this._cachedTerrainSamplerFn;
   }
 
   setSpatialWorld(spatialWorld) {
@@ -2015,12 +2120,13 @@ export class CameraCollision {
 
     const spatialWorld = options.spatialWorld !== undefined ? options.spatialWorld : this.spatialWorld;
     const extraColliders = options.colliders !== undefined ? options.colliders : this.colliders;
-    const terrainSampler = resolveTerrainSampler(
+    const rawTerrainSampler = resolveTerrainSampler(
       spatialWorld,
       options.terrainHeightSampler !== undefined
         ? options.terrainHeightSampler
         : this.terrainHeightSampler
     );
+    const terrainSampler = this._beginTerrainCache(rawTerrainSampler);
     const blockerMask = options.blockerMask ?? this.blockerMask;
 
     const offset = vecSub(desired, target);
@@ -2131,7 +2237,7 @@ export class CameraCollision {
       if (zeroCheck.clear) {
         let lo = 0;
         let hi = safeDistance;
-        for (let i = 0; i < 18; i += 1) {
+        for (let i = 0; i < 14 && hi - lo > 0.0005; i += 1) {
           const mid = 0.5 * (lo + hi);
           if (checkDist(mid).clear) {
             lo = mid;
@@ -2151,6 +2257,7 @@ export class CameraCollision {
     let appliedDistance;
     let snappedInward = false;
     let recoveringOutward = false;
+    let finalCheck = safeCheck;
 
     if (immediate || this._currentArmDistance === null || dt <= 0) {
       appliedDistance = safeDistance;
@@ -2165,41 +2272,50 @@ export class CameraCollision {
       appliedDistance = Math.abs(safeDistance - nextDist) <= 1e-4 ? safeDistance : nextDist;
       recoveringOutward = true;
 
-      // Re-verify intermediate outward recovery distance against near-plane 4-corner guard
-      const midCheck = checkDist(appliedDistance);
-      if (!midCheck.clear) {
-        appliedDistance = Math.min(appliedDistance, safeDistance);
-        nearPlaneAdjusted = true;
-        // Binary refine if still blocked at intermediate point
-        if (!checkDist(appliedDistance).clear) {
-          let lo = 0;
-          let hi = appliedDistance;
-          for (let i = 0; i < 14; i += 1) {
-            const mid = 0.5 * (lo + hi);
-            if (checkDist(mid).clear) lo = mid;
-            else hi = mid;
+      if (appliedDistance !== safeDistance) {
+        // Re-verify intermediate outward recovery distance against near-plane 4-corner guard
+        const midCheck = checkDist(appliedDistance);
+        if (midCheck.clear) {
+          finalCheck = midCheck;
+        } else {
+          const clampedDist = Math.min(appliedDistance, safeDistance);
+          const changed = clampedDist !== appliedDistance;
+          appliedDistance = clampedDist;
+          nearPlaneAdjusted = true;
+          finalCheck = changed
+            ? (clampedDist === safeDistance ? safeCheck : checkDist(appliedDistance))
+            : midCheck;
+          // Binary refine if still blocked at intermediate point
+          if (!finalCheck.clear) {
+            let lo = 0;
+            let hi = appliedDistance;
+            for (let i = 0; i < 12 && hi - lo > 0.001; i += 1) {
+              const mid = 0.5 * (lo + hi);
+              if (checkDist(mid).clear) lo = mid;
+              else hi = mid;
+            }
+            appliedDistance = Math.max(0, lo - 0.005);
+            finalCheck = checkDist(appliedDistance);
           }
-          appliedDistance = Math.max(0, lo - 0.005);
         }
       }
     }
 
     this._currentArmDistance = appliedDistance;
     let finalPos = posAtDist(appliedDistance);
-    let finalCheck = checkDist(appliedDistance);
 
     // Last-resort vertical terrain escape ONLY when retracted to origin and still clipping slope
     // (never lifts into an overhead bridge or ceiling collider!)
     if (!finalCheck.clear && (finalCheck.terrainPenetrated || finalCheck.nearPlaneTerrainPenetrated)) {
       let maxDeficit = 0;
       if (terrainSampler) {
-        const gCam = Number(terrainSampler(finalPos.x, finalPos.z));
+        const gCam = readFiniteHeight(terrainSampler(finalPos.x, finalPos.z));
         if (Number.isFinite(gCam)) {
           maxDeficit = Math.max(maxDeficit, gCam + this.terrainClearance - finalPos.y);
         }
         for (let i = 0; i < finalCheck.nearPlane.allPoints.length; i += 1) {
           const pt = finalCheck.nearPlane.allPoints[i];
-          const gPt = Number(terrainSampler(pt.x, pt.z));
+          const gPt = readFiniteHeight(terrainSampler(pt.x, pt.z));
           if (Number.isFinite(gPt)) {
             maxDeficit = Math.max(maxDeficit, gPt + this.nearCornerTerrainMargin - pt.y);
           }
@@ -2275,6 +2391,7 @@ export class CameraCollision {
       clearance: finalCheck,
       nearPlane: finalCheck.nearPlane,
     };
+    this._terrainCacheRawSampler = null;
     this._lastReport = report;
     return report;
   }
@@ -2339,5 +2456,6 @@ export class CameraCollision {
     this.spatialWorld = null;
     this.colliders = [];
     this.terrainHeightSampler = null;
+    this._terrainCacheRawSampler = null;
   }
 }

@@ -52,6 +52,7 @@ import {
 import { scanModules } from '../../../scripts/engineering/scan-modules.mjs';
 import { createCoreJourneyConfig } from '../../fixtures/world-fixtures.js';
 import { runCoreJourney } from '../../../scripts/regression/core-journey-spec.mjs';
+import { createHeadlessDialogueDomEnvironment } from '../../../src/ui/InteractiveDialogueModalUI.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -214,6 +215,15 @@ function createCoreAppHarness(overrides = {}) {
       },
     });
 
+  const actorGroup = new THREE.Group();
+  const propGroup = new THREE.Group();
+  const setPieceGroup = new THREE.Group();
+  const mechanismGroup = new THREE.Group();
+  const surfaceGroup = new THREE.Group();
+  renderer3d.scene.add(actorGroup, propGroup, setPieceGroup, mechanismGroup, surfaceGroup);
+  const weather3d = overrides.weather3d || new AtmosphereAndWeather3D(renderer3d);
+  const seasonWeather3d = overrides.seasonWeather3d || { calendar: weather3d.calendar };
+
   const harness = Object.create(CinderCrownSteamApp.prototype);
   Object.assign(harness, {
     _isHeadless: true,
@@ -232,6 +242,14 @@ function createCoreAppHarness(overrides = {}) {
     gold: 0,
     mithrilOre: 0,
     currentRegionIdx: 0,
+    actorGroup,
+    propGroup,
+    setPieceGroup,
+    mechanismGroup,
+    surfaceGroup,
+    weather3d,
+    seasonWeather3d,
+    _wrappedFaunaUids: new Set(),
     party: [],
     worldEntities: [],
     _perfSchedulableEntities: [],
@@ -612,7 +630,7 @@ test('I2-4: 4-step CampaignDraft flows verbatim to Lv.1 CharacterRecord, WorldSe
 
     // 3. Launch Campaign A from 4-step draft -> verify Lv.1, exact origin, abilities, morph, spawn, goldGp
     const resA = await harness.startNewCampaignFromDraft(draft);
-    assert.equal(resA.ok, true, JSON.stringify(resA));
+    assert.equal(resA.ok, true, `${resA?.code || 'ERR'}: ${resA?.message || 'startNewCampaignFromDraft failed'}`);
     assert.equal(harness.lifecycleState, 'IN_GAME');
     const heroA = harness.authoritativeCharacterRecord;
     assert.equal(validateCharacterRecord(heroA).ok, true);
@@ -999,7 +1017,11 @@ test('I2-7: 14-Step Tier 0 Core Journey (scripts/regression/core-journey-spec.mj
   globalThis.localStorage = createMockLocalStorage();
   globalThis.requestAnimationFrame = () => 1;
   const mockWin = createMockEventTarget({ innerWidth: 1440, innerHeight: 900 });
-  const mockDoc = createMockEventTarget({ activeElement: null, visibilityState: 'visible', hidden: false });
+  const mockDoc = Object.assign(createHeadlessDialogueDomEnvironment(), {
+    activeElement: null,
+    visibilityState: 'visible',
+    hidden: false,
+  });
   globalThis.window = mockWin;
   globalThis.document = mockDoc;
 
@@ -1034,6 +1056,7 @@ test('I2-7: 14-Step Tier 0 Core Journey (scripts/regression/core-journey-spec.mj
       setSeasonAndWeatherVisuals() {},
       getAllWorldLocations: () => [{ nameZh: config.regionName }],
       getNearbyMinimapFeatures: () => ({}),
+      dispose() {},
     };
     harness.navGrid = {
       findPath: (start, goal) => [
@@ -1144,7 +1167,7 @@ test('I2-7: 14-Step Tier 0 Core Journey (scripts/regression/core-journey-spec.mj
             equipped: cfg.expectedHero.equipped,
           },
         });
-        assert.equal(startRes.ok, true, JSON.stringify(startRes));
+        assert.equal(startRes.ok, true, `${startRes?.code || 'ERR'}: ${startRes?.message || 'startNewCampaignFromDraft failed'}`);
         // Align WorldClock with deterministic initialClock fixture
         harness.worldClock.restoreState(cfg.initialClock);
 
@@ -1509,7 +1532,7 @@ test('I2-7: 14-Step Tier 0 Core Journey (scripts/regression/core-journey-spec.mj
 
       async continueGame() {
         const res = await harness.continueCampaign();
-        assert.equal(res.ok, true, JSON.stringify(res));
+        assert.equal(res.ok, true, `${res?.code || 'ERR'}: ${res?.message || 'continueCampaign failed'}`);
         return {
           lifecycleState: harness.lifecycleState,
           fallbackToNewGame: Boolean(res.fallbackToNewGame),
