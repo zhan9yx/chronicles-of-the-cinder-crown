@@ -16645,8 +16645,8 @@ const RAW_CREATURE_DEFINITIONS = [
   },
   {
     id: 'clockwork_carrier_beetle',
-    name: '秘银发条勘探驮甲虫',
-    nameEn: 'Mithril Clockwork Expedition Carrier-Beetle',
+    name: '青纹银发条勘探驮甲虫',
+    nameEn: 'Veinsilver Clockwork Expedition Carrier-Beetle',
     rigCategory: 'quadruped',
     voxelSize: 0.052,
     icon: 'icon_shield',

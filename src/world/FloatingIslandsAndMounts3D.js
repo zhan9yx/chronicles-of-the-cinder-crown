@@ -5495,7 +5495,7 @@ export class ArmoredWarhorseArchetype extends MountAndUtilityBeastArchetypeBase 
     super({
       archetypeId: 'armored_warhorse',
       nameZh: '晨星披甲重装战马',
-      nameEn: 'Morningstar Mithril-Barded Warhorse',
+      nameEn: 'Morningstar Veinsilver-Barded Warhorse',
       utilityRole: MOUNT_UTILITY_ROLES.HEAVY_CAVALRY_CHARGE,
       specialtyTitleZh: '铁骑冲锋破阵专精',
       category: 'terrestrial',

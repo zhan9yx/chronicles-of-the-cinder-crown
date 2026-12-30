@@ -1303,7 +1303,7 @@ export class ArcaneAegisProjectorMechanism extends FortressMechanismBase {
     super({
       id: 'mech_arcane_aegis_projector',
       nameZh: '三足秘银天穹护盾发生器',
-      nameEn: 'Mithril Tripod Arcane Aegis Projector',
+      nameEn: 'Veinsilver Tripod Arcane Aegis Projector',
       category: 'arcane_device',
       baseGrid: [24, 30, 24],
       articulatorPivotNorm: { x: 0.5, y: 0.58, z: 0.5 },

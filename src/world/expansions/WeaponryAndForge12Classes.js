@@ -438,7 +438,7 @@ export const V16_NEUTRAL_AND_HOSTILE_LEGENDARY_WEAPONS_12 = Object.freeze([
     originFactionId: 'neutral_mithril_clockwork_expedition',
     originType: 'neutral_enclave_masterwork',
     nameZh: '发条秘银双簧齿轮重弩',
-    enName: 'Clockwork Mithril Twin-Mainspring Gear Arbalest',
+    enName: 'Clockwork Veinsilver Twin-Mainspring Gear Arbalest',
     rarity: 'legendary',
     oilIconKey: 'crossbow_bolt',
     shortSummaryZh: '秘银行星齿轮自动上弦胡桃木重弩，钢矢贯甲碎岩',

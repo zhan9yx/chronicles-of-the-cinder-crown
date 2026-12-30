@@ -2453,7 +2453,7 @@ const RAW_WORLD_OUTSKIRTS_ARCHETYPE_DEFS = [
   {
     id: 'magic_core_exchange_scale',
     className: 'MagicCoreExchangeScale',
-    nameZh: '魔石魔核品阶称重黄铜天平台与分类晶匣',
+    nameZh: '魔核品阶黄铜秤',
     nameEn: 'Guild Magic-Core Grade Assaying Brass Balance Scale and Sorted Mana-Crystal Coffers',
     group: 'town_workshop_livelihood',
     v18Domain: 'isekai_guild_summon',
@@ -2708,7 +2708,7 @@ const RAW_WORLD_OUTSKIRTS_ARCHETYPE_DEFS = [
   {
     id: 'mandrake_earmuff_planter_box',
     className: 'MandrakeEarmuffPlanterBox',
-    nameZh: '培育曼德拉草的厚木隔音种植箱与防尖叫耳罩',
+    nameZh: '曼德拉隔音花箱',
     nameEn: 'Heavy Sound-Insulated Oak Mandrake Planter Box with Padded Anti-Scream Earmuffs',
     group: 'enclave_camp_battlefield',
     v18Domain: 'dungeon_meshi_ecology',
@@ -2741,7 +2741,7 @@ const RAW_WORLD_OUTSKIRTS_ARCHETYPE_DEFS = [
   {
     id: 'living_armor_discarded_shell_pile',
     className: 'LivingArmorDiscardedShellPile',
-    nameZh: '被剥离软体后整齐堆叠的活动铠甲空壳与盾牌堆',
+    nameZh: '活甲空壳与盾堆',
     nameEn: 'Shucked Living-Armor Empty Plate Cuirasses, Visored Helms and Heater Shields Pile',
     group: 'enclave_camp_battlefield',
     v18Domain: 'dungeon_meshi_ecology',
@@ -2767,7 +2767,7 @@ const RAW_WORLD_OUTSKIRTS_ARCHETYPE_DEFS = [
   {
     id: 'mimic_warning_chain_chest',
     className: 'MimicWarningChainChest',
-    nameZh: '缠绕警示铁链与封印符纸的迷宫宝箱陈设',
+    nameZh: '锁链封印迷宫箱',
     nameEn: 'Chain-Bound Quarantine Dungeon Treasure Chest Sealed with Warning Talismans',
     group: 'enclave_camp_battlefield',
     v18Domain: 'dungeon_meshi_ecology',
@@ -2803,7 +2803,7 @@ const RAW_WORLD_OUTSKIRTS_ARCHETYPE_DEFS = [
   {
     id: 'subterranean_giant_glow_shroom_cluster',
     className: 'SubterraneanGiantGlowShroomCluster',
-    nameZh: '三株高低簇拥的地下发光巨型荧光伞菇簇',
+    nameZh: '地底巨型荧光菇',
     nameEn: 'Tri-Tiered Subterranean Bioluminescent Giant Canopy Mushroom Cluster',
     group: 'enclave_camp_battlefield',
     v18Domain: 'dungeon_meshi_ecology',
@@ -2867,7 +2867,7 @@ const RAW_WORLD_OUTSKIRTS_ARCHETYPE_DEFS = [
   {
     id: 'adventurer_camp_tent_and_pack',
     className: 'AdventurerCampTentAndPack',
-    nameZh: '迷宫探险队双坡帆布矮帐、行军睡袋与铁锅背架',
+    nameZh: '探险矮帐与背架',
     nameEn: 'Dungeon Expedition A-Frame Canvas Pup-Tent, Bedroll and Skillet Backpack Rig',
     group: 'enclave_camp_battlefield',
     v18Domain: 'dungeon_meshi_ecology',
@@ -2895,7 +2895,7 @@ const RAW_WORLD_OUTSKIRTS_ARCHETYPE_DEFS = [
   {
     id: 'spice_and_dried_meat_hanging_rack',
     className: 'SpiceAndDriedMeatHangingRack',
-    nameZh: '地下猎人安全屋风干魔物火腿与红椒蒜辫挂架',
+    nameZh: '风干火腿椒蒜架',
     nameEn: 'Dungeon Safe-Room Pantry Rack Hanging Cured Monster Hams, Russet Chili Ristras and Garlic Braids',
     group: 'enclave_camp_battlefield',
     v18Domain: 'dungeon_meshi_ecology',
@@ -4159,7 +4159,7 @@ const RAW_WORLD_OUTSKIRTS_ARCHETYPE_DEFS = [
   {
     id: 'two_tier_cat_tree_and_ceramic_twin_bowls',
     className: 'TwoTierCatTreeAndCeramicTwinBowls',
-    nameZh: '双层猫爬架与盛满清水肉干的陶瓷宠物双碗',
+    nameZh: '猫爬架与瓷双碗',
     nameEn: 'Two-Tier Sisal Cat Climbing Tree Condo with Glazed Ceramic Water and Meat-Jerky Twin Pet Bowls',
     group: 'town_workshop_livelihood',
     v19Domain: 'cozy_rental_pet_home',
@@ -5118,7 +5118,7 @@ const RAW_WORLD_OUTSKIRTS_ARCHETYPE_DEFS = [
   {
     id: 'grand_restaurant_bamboo_steamer_and_wine_cabinet',
     className: 'GrandRestaurantBambooSteamerAndWineCabinet',
-    nameZh: '珍馐大酒楼多层竹蒸笼与红绸酒坛备餐柜',
+    nameZh: '竹蒸笼酒坛餐柜',
     nameEn: 'Grand Banquet Restaurant Carved Sideboard with Multi-Tier Bamboo Steamers and Crimson-Sealed Wine Jars',
     group: 'town_workshop_livelihood',
     v19Domain: 'specialized_shop_interior',

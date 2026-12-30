@@ -4103,7 +4103,7 @@ export class CoastalStoneSeawallPromenade extends ScenicArchitectureArchetypeBas
   getMetadata() {
     return {
       id: 'coastal_stone_seawall_promenade',
-      nameZh: '海湾弧形防浪花岗岩海堤与铁艺灯柱步道',
+      nameZh: '花岗岩灯柱海堤',
       nameEn: 'Coastal Stone Seawall & Iron-Lamp Promenade',
       category: 'bridge_and_waterfront',
       voxelSize: 0.075,
@@ -4515,7 +4515,7 @@ export class RiversideTwinWaterwheelMill extends ScenicArchitectureArchetypeBase
   getMetadata() {
     return {
       id: 'riverside_twin_waterwheel_mill',
-      nameZh: '河畔双木水轮谷物水磨坊与临水装卸木台',
+      nameZh: '双轮水磨装卸台',
       nameEn: 'Riverside Twin-Waterwheel Grain Mill & Loading Wharf',
       category: 'bridge_and_waterfront',
       voxelSize: 0.08,
@@ -4683,7 +4683,7 @@ export class AncientBattlefieldMemorialWreck extends ScenicArchitectureArchetype
   getMetadata() {
     return {
       id: 'ancient_battlefield_memorial_wreck',
-      nameZh: '荒原古战场残车断旗与阵亡骑士纪功碑庭',
+      nameZh: '古战场骑士碑庭',
       nameEn: 'Ancient Battlefield Wreck, Greatsword & Knights Cenotaph',
       category: 'terrain_industry_and_hermitage',
       voxelSize: 0.07,
@@ -5809,7 +5809,7 @@ export class LabyrinthSurfaceDescentGatehouse3D extends ScenicArchitectureArchet
     return {
       id: 'labyrinth_surface_descent_gatehouse_3d',
       className: 'LabyrinthSurfaceDescentGatehouse3D',
-      nameZh: '地下生态迷宫地表下沉石门与滑轮升降井亭',
+      nameZh: '迷宫石门升降亭',
       nameEn: 'Labyrinth Surface Descent Stone Gatehouse & Pulley Hoist Rig',
       category: 'labyrinth_entrance',
       voxelSize: 0.075,
@@ -6070,7 +6070,7 @@ export class PetrifiedKnightsMemorialArch3D extends ScenicArchitectureArchetypeB
     return {
       id: 'petrified_knights_memorial_arch_3d',
       className: 'PetrifiedKnightsMemorialArch3D',
-      nameZh: '石化峡谷无声骑士纪念石拱与鸡蛇兽警示碑',
+      nameZh: '石化骑士纪念拱',
       nameEn: 'Petrified Knight Memorial Stone Arch & Cockatrice Mirror Ward',
       category: 'memorial_ruin',
       voxelSize: 0.07,
@@ -7075,7 +7075,7 @@ export class WeatheredFishermanStiltPier extends ScenicArchitectureArchetypeBase
       {
         stationId: 'old_fisherman_fish_market_post',
         serviceType: 'coastal_embarkation_dock',
-        nameZh: '近海木桩渔港老渔夫海鱼收购与木舢板租船处',
+        nameZh: '渔港鱼市租船处',
         npcRoleZh: '渔港老渔夫',
         localOffset: [-0.85, 1.12, 3.25],
         interactionRadiusM: 4.0,
@@ -7264,7 +7264,7 @@ export class CoastalStoneBreakwaterSlipway extends ScenicArchitectureArchetypeBa
       {
         stationId: 'caravel_deepwater_boarding_slipway',
         serviceType: 'coastal_embarkation_dock',
-        nameZh: '石砌防波堤大帆船与单桅商船深水登船泊位',
+        nameZh: '防波堤深水泊位',
         npcRoleZh: '远洋泊位港务官',
         localOffset: [1.15, 1.28, 1.85],
         interactionRadiusM: 4.5,
@@ -7635,7 +7635,7 @@ export class WayfarerCampfireAndPeddlerCart extends ScenicArchitectureArchetypeB
       {
         stationId: 'wayfarer_stone_ring_campfire',
         serviceType: 'wilderness_campfire_hearth',
-        nameZh: '路畔野营石圈篝火与铁三脚架炖锅（野外生火烹饪点）',
+        nameZh: '路畔篝火野炊点',
         npcRoleZh: '野营旅人',
         localOffset: [-1.75, 0.16, 0.65],
         interactionRadiusM: 3.4,

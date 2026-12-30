@@ -113,7 +113,7 @@ function bufferToMeasureNode(buf, yOffset = 0) {
 export const ASSET_META = Object.freeze({
   id: entryId,
   name: '潮汐秘银双表盘怀表展示座',
-  nameEn: 'Tidal Mithril Twin-Dial Pocket Watch Stand',
+  nameEn: 'Tidal Veinsilver Twin-Dial Pocket Watch Stand',
   category: 'prop',
   domain: 'wardrobe',
   packId: 'pack_c9_signature_relics_and_garments',
@@ -125,7 +125,7 @@ export const ASSET_META = Object.freeze({
 export const spec = Object.freeze({
   id: entryId,
   name: '潮汐秘银双表盘怀表展示座',
-  nameEn: 'Tidal Mithril Twin-Dial Pocket Watch Stand',
+  nameEn: 'Tidal Veinsilver Twin-Dial Pocket Watch Stand',
   lore: '航海家珍藏的秘银双表盘潮汐怀表，陈列于黑曜石与胡桃木紫绒展座上：左盘为象牙珐琅时计，右盘为朔望潮汐月相盘，鎏金指针与新月微光交映，侧挂可摆秘银表链坠。',
   category: 'prop',
   domain: 'wardrobe',

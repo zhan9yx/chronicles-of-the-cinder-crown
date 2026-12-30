@@ -319,7 +319,7 @@ export const NEUTRAL_ENCLAVE_18_REGIONAL_TRADE_GOODS_CATALOG = Object.freeze({
   good_clockwork_mithril_gear_assembly: defineNeutralRegionalGood({
     id: 'good_clockwork_mithril_gear_assembly',
     nameZh: '秘银古齿轮与双簧擒纵构件匣',
-    nameEn: 'Mithril Ancient Gear & Twin-Spring Escapement Box',
+    nameEn: 'Veinsilver Ancient Gear & Twin-Spring Escapement Box',
     factionId: 'neutral_mithril_clockwork_expedition',
     subCategory: 'engineering',
     rarity: 'rare',
@@ -586,7 +586,7 @@ export const ISEKAI_LABYRINTH_12_BULK_SPECIALTIES_CATALOG = Object.freeze({
   good_isekai_mimic_mithril_spatial_liner_roll: defineIsekaiLabyrinthBulkGood({
     id: 'good_isekai_mimic_mithril_spatial_liner_roll',
     nameZh: '宝箱怪秘银次元折叠内衬卷',
-    nameEn: 'Mimic Spatial-Membrane & Mithril Thread Liner Roll',
+    nameEn: 'Mimic Spatial-Membrane & Veinsilver Thread Liner Roll',
     factionId: 'neutral_free_caravan_harbor_league',
     sagaThreadId: 'saga_04_greysail_mimic_smuggling_case',
     subCategory: 'spatial_craft',
@@ -755,7 +755,7 @@ export const LABYRINTH_ECOLOGY_SUPPLY_DEMAND_EVENTS_V18 = Object.freeze({
   }),
   cockatrice_gorge_petrification_alert: Object.freeze({
     id: 'cockatrice_gorge_petrification_alert',
-    labelZh: '石化峡谷鸡蛇兽筑巢警报与边关银镜征调',
+    labelZh: '石峡警报征银镜',
     originDiscountGoods: Object.freeze(['good_isekai_cockatrice_amber_yolk_jar']),
     surgeDemandGoods: Object.freeze(['good_isekai_tobias_mercury_antipetrify_lens', 'good_isekai_cockatrice_amber_yolk_jar']),
     originBuyMult: 0.95,

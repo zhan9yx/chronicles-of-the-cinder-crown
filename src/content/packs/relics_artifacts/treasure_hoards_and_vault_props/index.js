@@ -223,7 +223,7 @@ const ENTRY_SPECS = Object.freeze([
   {
     id: 'trs_dwarven_mithril_ingot_pallet',
     name: '矮人秘银金锭重型铁箍栈板',
-    nameEn: 'Dwarven Mithril Ingot Pallet',
+    nameEn: 'Dwarven Veinsilver Ingot Pallet',
     role: 'mithril_bullion_pallet',
     functionalSlotType: INTERIOR_FURNISHING_SLOT_TYPES.STORAGE_CHEST,
     requiresFrontAccessClearance: true,
@@ -240,7 +240,7 @@ const ENTRY_SPECS = Object.freeze([
     }),
     materialKeys: ['ashlar', 'brass', 'emissive_rune', 'forged_metal', 'fur', 'glass', 'iron', 'metal', 'plaster', 'silk', 'timber'],
     sockets: [
-      { id: 'pallet_mithril_stack', label: 'Mithril Bullion Pyramid', role: 'storage', pos: [-0.54, 0.66, -0.24], yawRad: Math.PI },
+      { id: 'pallet_mithril_stack', label: 'Veinsilver Bullion Pyramid', role: 'storage', pos: [-0.54, 0.66, -0.24], yawRad: Math.PI },
       { id: 'pallet_guild_stamp', label: 'Bronze Guild Stamp and Die Pad', role: 'interact', pos: [0.0, 0.57, 0.51], yawRad: Math.PI },
       { id: 'pallet_vault_lantern', label: 'Amber Dwarven Vault Lantern', role: 'toggle_light', pos: [0.72, 1.02, 0.36], yawRad: Math.PI * 0.5 },
     ],

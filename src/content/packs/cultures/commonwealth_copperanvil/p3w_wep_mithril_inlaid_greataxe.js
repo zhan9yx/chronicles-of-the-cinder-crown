@@ -504,7 +504,7 @@ export const spec = Object.freeze({
   id,
   entryId,
   name: '秘银镶嵌战斧',
-  englishName: 'Mithril-Inlaid Dwarven Greataxe',
+  englishName: 'Veinsilver-Inlaid Dwarven Greataxe',
   category: 'weapon',
   subcategory: 'greataxe',
   culture: 'commonwealth_copperanvil',

@@ -16714,7 +16714,7 @@
     "geo_alpine_glacier_mithril_outcrop": {
       "id": "geo_alpine_glacier_mithril_outcrop",
       "name": "冰川裂脉秘银矿露头",
-      "nameEn": "Alpine Glacier Mithril Outcrop",
+      "nameEn": "Alpine Glacier Veinsilver Outcrop",
       "packId": "pack_biome_geological_nodes",
       "domain": "biomes",
       "category": "biome_wonder",
@@ -30124,7 +30124,7 @@
     "vlt_copperanvil_runelock_mithril_vault": {
       "id": "vlt_copperanvil_runelock_mithril_vault",
       "name": "铜砧符文锁精金金库与秘银锭箱",
-      "nameEn": "Copperanvil Runelock Mithril Vault",
+      "nameEn": "Copperanvil Runelock Veinsilver Vault",
       "packId": "pack_guild_vaults_and_treasury_fixtures",
       "domain": "furnishings",
       "category": "furnishing",
@@ -52485,7 +52485,7 @@
     "trs_dwarven_mithril_ingot_pallet": {
       "id": "trs_dwarven_mithril_ingot_pallet",
       "name": "矮人秘银金锭重型铁箍栈板",
-      "nameEn": "Dwarven Mithril Ingot Pallet",
+      "nameEn": "Dwarven Veinsilver Ingot Pallet",
       "packId": "pack_treasure_hoards_and_vault_props",
       "domain": "furnishings",
       "category": "furnishing",
@@ -54467,7 +54467,7 @@
     "sub_deepwell_mithril_runeforge_foundry": {
       "id": "sub_deepwell_mithril_runeforge_foundry",
       "name": "深井秘银符文铸造工坊",
-      "nameEn": "Deepwell Mithril Runeforge Foundry",
+      "nameEn": "Deepwell Veinsilver Runeforge Foundry",
       "packId": "pack_underdark_inns_forges_and_shrines",
       "domain": "subterranean",
       "category": "complex",

@@ -1159,7 +1159,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
       {
         itemId: 'mat_pure_mithril_ore',
         nameZh: '纯耀秘银原矿',
-        nameEn: 'Pure Radiant Mithril Ore',
+        nameEn: 'Pure Radiant Veinsilver Ore',
         category: 'masterwork_smithing',
         rarity: 'legendary',
         chance: 1.0,
@@ -1384,8 +1384,8 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
     materialsAndTrophies: [
       {
         itemId: 'mat_mossback_mithril_geode',
-        nameZh: '苔背秘银伴生晶簇',
-        nameEn: 'Mossback Mithril Crystal Geode',
+        nameZh: '苔背青纹银伴生晶簇',
+        nameEn: 'Mossback Veinsilver Crystal Geode',
         category: 'masterwork_smithing',
         rarity: 'epic',
         chance: 0.72,
@@ -2072,8 +2072,8 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
 
   clockwork_carrier_beetle: Object.freeze({
     creatureId: 'clockwork_carrier_beetle',
-    nameZh: '秘银发条勘探驮甲虫',
-    nameEn: 'Mithril Clockwork Expedition Carrier-Beetle',
+    nameZh: '青纹银发条勘探驮甲虫',
+    nameEn: 'Veinsilver Clockwork Expedition Carrier-Beetle',
     ecologicalRole: 'neutral_enclave_construct',
     temperament: 'gentle_colossus',
     nativeBiomes: ['basalt_hex_cliffs', 'myconid_sinkhole'],
@@ -2469,7 +2469,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
     ingredients: [],
     materialsAndTrophies: [
       { itemId: 'mat_smoky_quartz_beetle_elytra', nameZh: '烟琥珀矿晶锹甲鞘翅', nameEn: 'Smoky-Quartz Stag-Beetle Elytra', category: 'smithing_and_enchanting', rarity: 'rare', chance: 0.92, minQty: 1, maxQty: 2 },
-      { itemId: 'mat_pure_mithril_ore', nameZh: '伴生秘银矿晶碎块', nameEn: 'Symbiotic Mithril Crystal Shard', category: 'smithing', rarity: 'epic', chance: 0.48, minQty: 1, maxQty: 1 },
+      { itemId: 'mat_pure_mithril_ore', nameZh: '伴生青纹银矿晶碎块', nameEn: 'Symbiotic Veinsilver Crystal Shard', category: 'smithing', rarity: 'epic', chance: 0.48, minQty: 1, maxQty: 1 },
     ],
     guildCommissionIds: ['comm_rare_metal_slime_bounty'],
     peacefulInteraction: null,
@@ -2680,7 +2680,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
     xpReward: 680,
     ingredients: [],
     materialsAndTrophies: [
-      { itemId: 'mat_pure_mithril_ore', nameZh: '纯耀秘银原矿', nameEn: 'Pure Radiant Mithril Ore', category: 'masterwork_smithing', rarity: 'epic', chance: 0.95, minQty: 1, maxQty: 2 },
+      { itemId: 'mat_pure_mithril_ore', nameZh: '纯耀秘银原矿', nameEn: 'Pure Radiant Veinsilver Ore', category: 'masterwork_smithing', rarity: 'epic', chance: 0.95, minQty: 1, maxQty: 2 },
     ],
     guildCommissionIds: ['comm_rare_metal_slime_bounty'],
     peacefulInteraction: null,
@@ -3595,7 +3595,7 @@ export const ADVENTURER_GUILD_ECOLOGY_COMMISSIONS = Object.freeze([
   },
   {
     id: 'comm_greyhaven_crab_banquet',
-    titleZh: '【讨伐/珍馐】灰港巨型铁钳河蟹与极品雪蟹黄',
+    titleZh: '【讨伐】灰港铁钳河蟹与雪蟹黄',
     rank: 'C',
     targetCreatures: ['giant_river_crab'],
     requiredItems: [{ itemId: 'ing_supreme_snow_crab_roe', qty: 2 }],
@@ -3622,7 +3622,7 @@ export const ADVENTURER_GUILD_ECOLOGY_COMMISSIONS = Object.freeze([
   },
   {
     id: 'comm_high_crag_griffon_bounty',
-    titleZh: '【高危讨伐】威胁商道的狮鹫巡天兽与极寒冬狼',
+    titleZh: '【高危讨伐】狮鹫巡天与极寒冬狼',
     rank: 'B',
     targetCreatures: ['griffon_skyhunter', 'frost_winter_wolf'],
     requiredItems: [{ itemId: 'mat_griffon_storm_pinion', qty: 2 }],
@@ -3649,7 +3649,7 @@ const ARCHETYPE_BEHEMOTH_BONUS_LOOT = Object.freeze({
     xpReward: 1380,
     guildCommissionIds: ['comm_rare_metal_slime_bounty'],
     drops: [
-      { itemId: 'mat_pure_mithril_ore', nameZh: '纯耀秘银原矿', nameEn: 'Pure Mithril Ore', category: 'smithing', rarity: 'epic', chance: 1.0, qty: 3 },
+      { itemId: 'mat_pure_mithril_ore', nameZh: '纯耀秘银原矿', nameEn: 'Pure Veinsilver Ore', category: 'smithing', rarity: 'epic', chance: 1.0, qty: 3 },
       { itemId: 'mat_titan_rune_furnace_core', nameZh: '泰坦符文炉心晶核', nameEn: 'Titan Rune Furnace Core', category: 'enchanting', rarity: 'legendary', chance: 0.95, qty: 1 },
     ],
   },
@@ -13143,12 +13143,12 @@ export class WildernessFaunaManager3D {
             ? [
                 {
                   nodeType: 'rare_ore_vein',
-                  titleZh: '发条甲虫光谱测绘锁定的秘银石英共生矿脉',
+                  titleZh: '甲虫测绘青纹银矿脉',
                   rewards: [{ itemId: 'mat_pure_mithril_ore', nameZh: '纯耀秘银原矿', qty: 3 }],
                 },
                 {
                   nodeType: 'ancient_relic_cache',
-                  titleZh: '发条甲虫探地齿轮定位的先民考古遗物箱',
+                  titleZh: '探地先民遗物箱',
                   rewards: [{ itemId: 'mat_antique_brass_escapement_gear', nameZh: '先民精密黄铜星盘件', qty: 2 }],
                 },
               ]
@@ -13156,7 +13156,7 @@ export class WildernessFaunaManager3D {
               ? [
                   {
                     nodeType: 'rare_truffle_patch',
-                    titleZh: '拱松露野猪鼻盘翻出的千年古橡黑松露窝',
+                    titleZh: '古橡黑松露窝',
                     rewards: [{ itemId: 'ing_oakwood_black_truffle', nameZh: '林间黑松露', qty: 3 }],
                   },
                 ]

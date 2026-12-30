@@ -197,7 +197,7 @@ export const ISEKAI_AND_CULINARY_VFX_SPECS_8 = Object.freeze({
   }),
   vfx_lagrange_astrolabe_time_stasis: Object.freeze({
     vfxId: 'vfx_lagrange_astrolabe_time_stasis',
-    nameZh: '星野十九石齿轮与六芒微积分时空阻尼力场穹顶',
+    nameZh: '星野时滞穹顶',
     category: 'isekai_chronomancy',
     primaryHex: 0xd97706,
     secondaryHex: 0x2dd4bf,

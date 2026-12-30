@@ -1702,6 +1702,582 @@ static func angular_orthogonal_error_deg(yaw_rad: float, tangent_xz: Vector2) ->
 # 2B. Oriented Walled Parcels / Compounds ("小区", Sanctuary & Market Blocks)
 # ============================================================================
 
+# L124 Acropolis outer-terrace micro-prop spatial safety invariants.
+const _TERRACE_RIM_INSET_MIN_M: float = 0.8
+const _GATE_AND_STAIR_CLEARANCE_M: float = 1.6
+const _FLAGSHIP_CORRIDOR_CLEARANCE_M: float = 6.5
+const _MICRO_PROP_FLATNESS_MAX_DELTA_M: float = 0.35
+const _MICRO_PROP_SHADOW_CULL_M: float = 25.0
+const _MICRO_PROP_VIS_RANGE_M: float = 150.0
+
+
+static func _is_outer_terrace_band(tier_cls: String, dist_id: String) -> bool:
+	var low_tier: String = tier_cls.to_lower()
+	var low_dist: String = dist_id.to_lower()
+	return (
+		low_tier == "citadel"
+		or low_dist.contains("acropolis")
+		or low_dist.contains("citadel")
+		or low_dist.contains("sanctuary")
+		or low_dist.contains("rampart")
+		or low_dist.contains("keep")
+		or low_dist.contains("reservoir")
+	)
+
+
+static func _is_planter_sized_asset(asset_id: String) -> bool:
+	var low: String = asset_id.to_lower()
+	if low.is_empty() or _is_excluded_dry_asset(asset_id):
+		return false
+	for block_tok: String in ["balustrade", "arcade", "colonnade", "seawall", "shophouse", "watchtower", "atelier", "manor", "rowhouse", "cabin", "cottage", "tavern", "hall"]:
+		if low.contains(block_tok):
+			return false
+	for ok_tok: String in ["planter", "hedgebox", "bloom", "herb", "shrub", "treepit", "collar", "flower", "juniper"]:
+		if low.contains(ok_tok):
+			return true
+	return false
+
+
+static func _is_small_lantern_asset(asset_id: String) -> bool:
+	var low: String = asset_id.to_lower()
+	if low.is_empty() or _is_excluded_dry_asset(asset_id):
+		return false
+	for block_tok: String in ["arch", "colonnade", "tower", "bridge", "shophouse"]:
+		if low.contains(block_tok):
+			return false
+	for ok_tok: String in ["bollard", "lamp", "lantern", "brazier", "fire_bowl"]:
+		if low.contains(ok_tok):
+			return true
+	return false
+
+
+static func _is_stair_segment(road_id: String) -> bool:
+	var low: String = road_id.to_lower()
+	return low.contains("stair") or low.contains("ascent") or low.contains("ramp") or low.contains("step")
+
+
+static func _micro_prop_metrics(asset_id: String, kind: String, scale_f: float) -> Dictionary:
+	var low: String = asset_id.to_lower()
+	var base_r: float = 0.85
+	var base_h: float = 1.65
+	if kind == "lantern":
+		if low.contains("bollard") or low.contains("brazier") or low.contains("fire_bowl"):
+			base_r = 0.44
+			base_h = 1.65
+		else:
+			base_r = 0.78
+			base_h = 3.10
+	elif kind == "bench":
+		if low.contains("table"):
+			base_r = 1.15
+			base_h = 1.35
+		elif low.contains("shaded"):
+			base_r = 1.35
+			base_h = 2.45
+		else:
+			base_r = 0.96
+			base_h = 1.65
+	elif kind == "planter_box":
+		if low.contains("hedgebox"):
+			base_r = 1.48
+			base_h = 1.10
+		elif low.contains("pair") or low.contains("claypot"):
+			base_r = 0.62
+			base_h = 0.95
+		else:
+			base_r = 1.10
+			base_h = 1.80
+	elif kind == "bloom_bed":
+		if low.contains("shrub"):
+			base_r = 1.18
+			base_h = 1.60
+		elif low.contains("collar") or low.contains("grille"):
+			base_r = 1.05
+			base_h = 1.40
+		else:
+			base_r = 1.12
+			base_h = 1.85
+	elif kind == "sapling_collar":
+		if low.contains("collar") or low.contains("grille"):
+			base_r = 1.05
+			base_h = 1.60
+		else:
+			base_r = 1.12
+			base_h = 1.85
+	return {
+		"r": maxf(0.38, base_r * scale_f),
+		"h": maxf(0.85, base_h * scale_f),
+	}
+
+
+static func _resolve_micro_dressing_palette(
+	pool: PackedStringArray,
+	culture_archetype: StringName,
+	asset_roles: Dictionary
+) -> Dictionary:
+	var wall_picks: Array[String] = pick_resident_assets_for_role(pool, "enclosure_wall", culture_archetype, 1, {}, asset_roles)
+	var garden_picks: Array[String] = pick_resident_assets_for_role(pool, "walled_garden", culture_archetype, 2, {}, asset_roles)
+	var beacon_picks: Array[String] = pick_resident_assets_for_role(pool, "threshold_beacon", culture_archetype, 1, {}, asset_roles)
+	var furn_picks: Array[String] = pick_resident_assets_for_role(pool, "verge_furniture", culture_archetype, 1, {}, asset_roles)
+
+	var fallback_id: String = str(pool[0]) if not pool.is_empty() else ""
+	var wall_id: String = wall_picks[0] if not wall_picks.is_empty() else fallback_id
+	var sapling_id: String = garden_picks[0] if not garden_picks.is_empty() else wall_id
+	var planter_box_id: String = sapling_id
+	if _is_planter_sized_asset(wall_id):
+		planter_box_id = wall_id
+	elif garden_picks.size() >= 2 and _is_planter_sized_asset(garden_picks[1]):
+		planter_box_id = garden_picks[1]
+	# Prefer a distinct flowering/herb/shrub bed over reusing planter_box_id or sapling_id.
+	var bloom_id: String = ""
+	for candidate_id: String in pool:
+		if candidate_id == planter_box_id or candidate_id == sapling_id:
+			continue
+		var low_c: String = candidate_id.to_lower()
+		if _is_planter_sized_asset(candidate_id) and (low_c.contains("bloom") or low_c.contains("flower") or low_c.contains("herb") or low_c.contains("shrub") or low_c.contains("juniper")):
+			bloom_id = candidate_id
+			break
+	if bloom_id.is_empty():
+		for candidate_id: String in pool:
+			if candidate_id != planter_box_id and candidate_id != sapling_id and _is_planter_sized_asset(candidate_id):
+				bloom_id = candidate_id
+				break
+	if bloom_id.is_empty():
+		for candidate_id: String in garden_picks:
+			if candidate_id != planter_box_id and _is_planter_sized_asset(candidate_id):
+				bloom_id = candidate_id
+				break
+	if bloom_id.is_empty():
+		bloom_id = planter_box_id if _is_planter_sized_asset(planter_box_id) else sapling_id
+	var bench_id: String = furn_picks[0] if not furn_picks.is_empty() else sapling_id
+	var beacon_id: String = beacon_picks[0] if not beacon_picks.is_empty() else fallback_id
+	var lantern_id: String = beacon_id if _is_small_lantern_asset(beacon_id) else sapling_id
+	return {
+		"sapling_collar_id": sapling_id,
+		"bloom_bed_id": bloom_id,
+		"planter_box_id": planter_box_id,
+		"bench_id": bench_id,
+		"lantern_id": lantern_id,
+	}
+
+
+static func _check_micro_prop_site_safe(
+	guard: _SpatialGuard,
+	wx: float,
+	wz: float,
+	poly: PackedVector2Array,
+	ref_y: float,
+	rad_m: float,
+	h_m: float,
+	pending_boxes: Array[Dictionary],
+	gate_exclusions: Array[Dictionary] = [],
+	extra_clear_m: float = 0.25
+) -> Dictionary:
+	var pt2 := Vector2(wx, wz)
+	if not _point_in_polygon(pt2, poly):
+		return {"ok": false}
+	if _point_to_polygon_edge_dist(pt2, poly) < _TERRACE_RIM_INSET_MIN_M + rad_m:
+		return {"ok": false}
+	var wy: float = guard.sample_ground_y(wx, wz, ref_y)
+	if absf(wy - ref_y) > 1.2:
+		return {"ok": false}
+	# Ensure all 4 cardinal rim samples lie flush on the same terrace slab (no cliff overhang).
+	var ring_d: float = rad_m + 0.45
+	for ring_off: Vector2 in [Vector2(ring_d, 0.0), Vector2(-ring_d, 0.0), Vector2(0.0, ring_d), Vector2(0.0, -ring_d)]:
+		var ry: float = guard.sample_ground_y(wx + ring_off.x, wz + ring_off.y, wy)
+		if absf(ry - wy) > _MICRO_PROP_FLATNESS_MAX_DELTA_M:
+			return {"ok": false}
+	# Enforce >= 1.6m clearance from stair/ascent segments and their landing endpoints.
+	for r: Dictionary in guard.roads:
+		if not _is_stair_segment(str(r.get("road_id", ""))):
+			continue
+		var av: Vector3 = r["a"] as Vector3
+		var bv: Vector3 = r["b"] as Vector3
+		var hw: float = float(r.get("half_w", 0.0))
+		if absf(wy - av.y) <= 4.5 or absf(wy - bv.y) <= 4.5:
+			var req_stair: float = hw + _GATE_AND_STAIR_CLEARANCE_M + rad_m
+			if _point_dist_to_segment_sq(pt2, Vector2(av.x, av.z), Vector2(bv.x, bv.z)) < req_stair * req_stair:
+				return {"ok": false}
+		if absf(wy - av.y) <= 4.5 and pt2.distance_to(Vector2(av.x, av.z)) < hw + _GATE_AND_STAIR_CLEARANCE_M + rad_m:
+			return {"ok": false}
+		if absf(wy - bv.y) <= 4.5 and pt2.distance_to(Vector2(bv.x, bv.z)) < hw + _GATE_AND_STAIR_CLEARANCE_M + rad_m:
+			return {"ok": false}
+	# Enforce >= 6.5m clearance capsule around Grand Flagship Hall portal corridors.
+	for dw: Dictionary in guard.doorways:
+		var orig: Vector3 = dw["origin"] as Vector3
+		if absf(wy - orig.y) > 4.8:
+			continue
+		var dir2: Vector2 = dw["dir_xz"] as Vector2
+		var depth_m: float = float(dw["depth_m"])
+		var req_portal: float = maxf(float(dw["half_w"]) + 0.6, _FLAGSHIP_CORRIDOR_CLEARANCE_M) + rad_m
+		var orig2 := Vector2(orig.x, orig.z)
+		var end2: Vector2 = orig2 + dir2 * depth_m
+		if _point_dist_to_segment_sq(pt2, orig2, end2) < req_portal * req_portal:
+			return {"ok": false}
+	# Enforce >= 1.6m clearance from known compound entrance gateways.
+	for gex: Dictionary in gate_exclusions:
+		var gy_ex: float = float(gex.get("y", wy))
+		if absf(wy - gy_ex) > 4.0:
+			continue
+		var ga := Vector2(float(gex["ax"]), float(gex["az"]))
+		var gb := Vector2(float(gex["bx"]), float(gex["bz"]))
+		var req_gate: float = float(gex.get("clear_m", _GATE_AND_STAIR_CLEARANCE_M)) + rad_m
+		if _point_dist_to_segment_sq(pt2, ga, gb) < req_gate * req_gate:
+			return {"ok": false}
+	if not guard.is_clear(wx, wy, wz, rad_m, h_m, 0.55, 1.0, false):
+		return {"ok": false}
+	for pb_box: Dictionary in pending_boxes:
+		var d_self: float = Vector2(wx - float(pb_box["x"]), wz - float(pb_box["z"])).length()
+		if d_self < rad_m + float(pb_box["r"]) + extra_clear_m:
+			return {"ok": false}
+	return {"ok": true, "y": wy}
+
+
+static func _make_micro_dressing_placement(
+	asset_id: String,
+	pos: Vector3,
+	yaw_rad: float,
+	role: String,
+	scale_f: float,
+	rad_m: float,
+	extra: Dictionary
+) -> Dictionary:
+	var meta: Dictionary = extra.duplicate(false)
+	meta["is_primary_anchor"] = false
+	meta["is_micro_prop"] = true
+	meta["terrace_fine_dressing"] = true
+	meta["cast_shadow"] = false
+	meta["shadow_cull_distance_m"] = _MICRO_PROP_SHADOW_CULL_M
+	meta["visibility_range_end_m"] = _MICRO_PROP_VIS_RANGE_M
+	meta["footprint_m"] = snappedf(rad_m * 2.0, 0.01)
+	return _make_placement(
+		asset_id,
+		pos,
+		yaw_rad,
+		role,
+		meta,
+		Vector3(scale_f, scale_f, scale_f)
+	)
+
+
+static func _build_compound_micro_dressing(
+	guard: _SpatialGuard,
+	comp_xform: Transform3D,
+	cy: float,
+	yaw_rad: float,
+	hw: float,
+	hd: float,
+	poly: PackedVector2Array,
+	comp_id: String,
+	comp_type: String,
+	dist_id: String,
+	tier_cls: String,
+	road_id: String,
+	road_tan: Vector2,
+	has_road: bool,
+	is_outer_terrace: bool,
+	palette: Dictionary,
+	seed: int,
+	comp_idx: int,
+	pending_boxes: Array[Dictionary]
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var sapling_id: String = str(palette["sapling_collar_id"])
+	var bloom_id: String = str(palette["bloom_bed_id"])
+	var planter_id: String = str(palette["planter_box_id"])
+	var bench_id: String = str(palette["bench_id"])
+	var lantern_id: String = str(palette["lantern_id"])
+
+	# Gate approach corridor segment inside compound local space -> world space.
+	var gate_a3: Vector3 = comp_xform * Vector3(0.0, 0.0, hd - 2.6)
+	var gate_b3: Vector3 = comp_xform * Vector3(0.0, 0.0, hd + 6.0)
+	var local_gates: Array[Dictionary] = [{
+		"ax": gate_a3.x, "az": gate_a3.z,
+		"bx": gate_b3.x, "bz": gate_b3.z,
+		"y": cy,
+		"clear_m": _GATE_AND_STAIR_CLEARANCE_M,
+	}]
+
+	var slots: Array[Dictionary] = []
+	# Interior courtyard garden & micro-prop rhythm (orthogonal yaws -> 0 deg road error).
+	slots.append({"xz": Vector2(-(hw - 3.4), hd - 2.4), "lyaw": 0.0, "aid": planter_id, "kind": "planter_box", "role": "compound_courtyard_planter", "sc": 0.80, "prob": 1.0})
+	slots.append({"xz": Vector2(hw - 3.4, hd - 2.4), "lyaw": 0.0, "aid": planter_id, "kind": "planter_box", "role": "compound_courtyard_planter", "sc": 0.80, "prob": 1.0})
+	slots.append({"xz": Vector2(-hw * 0.44, -(hd - 4.3)), "lyaw": 0.0, "aid": bloom_id, "kind": "bloom_bed", "role": "compound_courtyard_bloom_bed", "sc": 0.84, "prob": 0.92})
+	slots.append({"xz": Vector2(hw * 0.44, -(hd - 4.3)), "lyaw": 0.0, "aid": bloom_id, "kind": "bloom_bed", "role": "compound_courtyard_bloom_bed", "sc": 0.84, "prob": 0.92})
+	slots.append({"xz": Vector2(-3.0, -0.5), "lyaw": PI * 0.5, "aid": lantern_id, "kind": "lantern", "role": "compound_courtyard_lantern_bollard", "sc": 0.96, "prob": 0.90})
+	slots.append({"xz": Vector2(3.0, -0.5), "lyaw": -PI * 0.5, "aid": lantern_id, "kind": "lantern", "role": "compound_courtyard_lantern_bollard", "sc": 0.96, "prob": 0.90})
+	if comp_type == "sanctuary_precinct":
+		slots.append({"xz": Vector2(-4.4, 0.9), "lyaw": PI * 0.5, "aid": bench_id, "kind": "bench", "role": "compound_courtyard_bench", "sc": 0.95, "prob": 1.0})
+		slots.append({"xz": Vector2(4.4, 0.9), "lyaw": -PI * 0.5, "aid": bench_id, "kind": "bench", "role": "compound_courtyard_bench", "sc": 0.95, "prob": 1.0})
+		slots.append({"xz": Vector2(0.0, -1.6), "lyaw": 0.0, "aid": sapling_id, "kind": "sapling_collar", "role": "compound_courtyard_sapling_collar", "sc": 0.90, "prob": 0.88})
+	elif comp_type == "market_block":
+		slots.append({"xz": Vector2(0.0, -1.8), "lyaw": 0.0, "aid": bench_id, "kind": "bench", "role": "compound_courtyard_bench", "sc": 0.95, "prob": 0.92})
+		slots.append({"xz": Vector2(-2.2, 3.6), "lyaw": 0.0, "aid": bloom_id, "kind": "bloom_bed", "role": "compound_courtyard_bloom_bed", "sc": 0.78, "prob": 0.85})
+		slots.append({"xz": Vector2(2.2, 3.6), "lyaw": 0.0, "aid": bloom_id, "kind": "bloom_bed", "role": "compound_courtyard_bloom_bed", "sc": 0.78, "prob": 0.85})
+	else:
+		slots.append({"xz": Vector2(-4.2, -1.8), "lyaw": PI * 0.5, "aid": sapling_id, "kind": "sapling_collar", "role": "compound_courtyard_sapling_collar", "sc": 0.82, "prob": 0.86})
+		slots.append({"xz": Vector2(4.2, -1.8), "lyaw": -PI * 0.5, "aid": sapling_id, "kind": "sapling_collar", "role": "compound_courtyard_sapling_collar", "sc": 0.82, "prob": 0.86})
+
+	# Exterior terrace-border micro-dressing: richest on outer Acropolis/citadel/rampart terraces.
+	var outer_boost: float = 1.0 if is_outer_terrace else 0.72
+	slots.append({"xz": Vector2(-4.6, hd + 2.2), "lyaw": 0.0, "aid": lantern_id, "kind": "lantern", "role": "compound_outer_lantern_bollard", "sc": 0.98, "prob": 1.0})
+	slots.append({"xz": Vector2(4.6, hd + 2.2), "lyaw": 0.0, "aid": lantern_id, "kind": "lantern", "role": "compound_outer_lantern_bollard", "sc": 0.98, "prob": 1.0})
+	slots.append({"xz": Vector2(-(hw + 2.25), -0.35), "lyaw": PI * 0.5, "aid": planter_id, "kind": "planter_box", "role": "compound_outer_planter", "sc": 0.90, "prob": 0.92 * outer_boost})
+	slots.append({"xz": Vector2(hw + 2.25, -0.35), "lyaw": -PI * 0.5, "aid": planter_id, "kind": "planter_box", "role": "compound_outer_planter", "sc": 0.90, "prob": 0.92 * outer_boost})
+	slots.append({"xz": Vector2(-hw * 0.52, -(hd + 2.15)), "lyaw": PI, "aid": bloom_id, "kind": "bloom_bed", "role": "compound_outer_bloom_bed", "sc": 0.92, "prob": 0.90 * outer_boost})
+	slots.append({"xz": Vector2(hw * 0.52, -(hd + 2.15)), "lyaw": PI, "aid": bloom_id, "kind": "bloom_bed", "role": "compound_outer_bloom_bed", "sc": 0.92, "prob": 0.90 * outer_boost})
+	if is_outer_terrace:
+		slots.append({"xz": Vector2(-(hw + 2.05), hd - 2.3), "lyaw": -PI * 0.5, "aid": bench_id, "kind": "bench", "role": "compound_outer_bench", "sc": 0.96, "prob": 0.88})
+		slots.append({"xz": Vector2(hw + 2.05, hd - 2.3), "lyaw": PI * 0.5, "aid": bench_id, "kind": "bench", "role": "compound_outer_bench", "sc": 0.96, "prob": 0.88})
+		slots.append({"xz": Vector2(-hw * 0.65, hd + 2.15), "lyaw": 0.0, "aid": bloom_id, "kind": "bloom_bed", "role": "compound_outer_bloom_bed", "sc": 0.84, "prob": 0.82})
+		slots.append({"xz": Vector2(hw * 0.65, hd + 2.15), "lyaw": 0.0, "aid": bloom_id, "kind": "bloom_bed", "role": "compound_outer_bloom_bed", "sc": 0.84, "prob": 0.82})
+		slots.append({"xz": Vector2(0.0, -(hd + 2.25)), "lyaw": PI, "aid": sapling_id, "kind": "sapling_collar", "role": "compound_outer_sapling_collar", "sc": 0.94, "prob": 0.80})
+
+	for si: int in range(slots.size()):
+		var sl: Dictionary = slots[si]
+		var prob: float = float(sl.get("prob", 1.0))
+		if prob < 0.999 and _hash_float01(seed + comp_idx * 173, si, 41) > prob:
+			continue
+		var aid: String = str(sl["aid"])
+		var sc_f: float = float(sl["sc"])
+		var met: Dictionary = _micro_prop_metrics(aid, str(sl["kind"]), sc_f)
+		var rad_m: float = float(met["r"])
+		var h_m: float = float(met["h"])
+		var lxz: Vector2 = sl["xz"] as Vector2
+		var wp: Vector3 = comp_xform * Vector3(lxz.x, 0.0, lxz.y)
+		var check: Dictionary = _check_micro_prop_site_safe(
+			guard, wp.x, wp.z, poly, cy, rad_m, h_m, pending_boxes, local_gates, 0.25
+		)
+		if not bool(check.get("ok", false)):
+			continue
+		var wy: float = float(check["y"])
+		var world_yaw: float = yaw_rad + float(sl["lyaw"])
+		var ang_err: float = angular_orthogonal_error_deg(world_yaw, road_tan) if has_road else 0.0
+		out.append(_make_micro_dressing_placement(
+			aid,
+			Vector3(wp.x, wy, wp.z),
+			world_yaw,
+			str(sl["role"]),
+			sc_f,
+			rad_m,
+			{
+				"district_id": dist_id,
+				"tier_class": tier_cls,
+				"compound_id": comp_id,
+				"compound_type": comp_type,
+				"aligned_road_id": road_id,
+				"road_tangent_xz": [road_tan.x, road_tan.y],
+				"angle_error_deg": snappedf(ang_err, 0.01),
+				"anchor_kind": "oriented_compound",
+			}
+		))
+		pending_boxes.append({"x": wp.x, "y": wy, "z": wp.z, "r": rad_m, "h": h_m})
+
+	return out
+
+
+## Populates compact, road-orthogonal courtyard garden vignettes and micro-props
+## (low stone planter boxes, flowering/herb beds, sapling collars, carved benches,
+## and stone lantern bollards) around walled compounds on outer Acropolis/citadel
+## and rampart terraces. Uses strictly `allowed_assets` (or `resident_ids`) so
+## MultiMesh draw calls stay flat (`<= 8` batches).
+static func plan_outer_terrace_fine_dressing(
+	bands: Array,
+	occupied: Array,
+	resident_ids: PackedStringArray,
+	culture_archetype: StringName,
+	seed: int,
+	allowed_assets: Array[String] = [],
+	gate_exclusions: Array[Dictionary] = []
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if bands.is_empty() or resident_ids.is_empty():
+		return out
+
+	var guard := _SpatialGuard.new()
+	guard.ingest_occupied(occupied)
+	var pool: PackedStringArray = PackedStringArray(allowed_assets) if not allowed_assets.is_empty() else resident_ids
+	var palette: Dictionary = _resolve_micro_dressing_palette(pool, culture_archetype, guard.asset_roles)
+	var sapling_id: String = str(palette["sapling_collar_id"])
+	var bloom_id: String = str(palette["bloom_bed_id"])
+	var planter_id: String = str(palette["planter_box_id"])
+	var bench_id: String = str(palette["bench_id"])
+	var lantern_id: String = str(palette["lantern_id"])
+
+	var local_placed: Array[Dictionary] = []
+	var total_vignettes: int = 0
+	var max_total_vignettes: int = 56
+	var max_per_band: int = 16
+	var scan_step_m: float = 6.5
+
+	# Prioritize Acropolis/citadel outer terraces before inner rampart shelves.
+	var outer_bands: Array[Dictionary] = []
+	for bi: int in range(bands.size()):
+		if not (bands[bi] is Dictionary):
+			continue
+		var band: Dictionary = bands[bi] as Dictionary
+		var dist_id: String = str(band.get("district_id", band.get("id", "band_%d" % bi)))
+		var tier_cls: String = str(band.get("tier_class", "mid"))
+		if not _is_outer_terrace_band(tier_cls, dist_id):
+			continue
+		var poly: PackedVector2Array = _to_poly2(band.get("polygon", null), band.get("bounds_xz", []))
+		if poly.size() < 3 or _polygon_area(poly) < 240.0:
+			continue
+		var band_y: float = float(band.get("y", 0.0))
+		var prio: int = 2 if (tier_cls.to_lower() == "citadel" or dist_id.to_lower().contains("acropolis") or dist_id.to_lower().contains("keep") or dist_id.to_lower().contains("reservoir")) else 1
+		outer_bands.append({
+			"idx": bi,
+			"dist_id": dist_id,
+			"tier_cls": tier_cls,
+			"poly": poly,
+			"pb": _polygon_bounds(poly),
+			"band_y": band_y,
+			"prio": prio,
+		})
+	outer_bands.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a["prio"]) != int(b["prio"]):
+			return int(a["prio"]) > int(b["prio"])
+		if not is_equal_approx(float(a["band_y"]), float(b["band_y"])):
+			return float(a["band_y"]) > float(b["band_y"])
+		return int(a["idx"]) < int(b["idx"])
+	)
+
+	for ob: Dictionary in outer_bands:
+		if total_vignettes >= max_total_vignettes:
+			break
+		var bi: int = int(ob["idx"])
+		var dist_id: String = str(ob["dist_id"])
+		var tier_cls: String = str(ob["tier_cls"])
+		var poly: PackedVector2Array = ob["poly"] as PackedVector2Array
+		var pb: Array[float] = ob["pb"] as Array[float]
+		var band_y: float = float(ob["band_y"])
+
+		# Score candidate apron pockets that hug existing walled compounds without crowding roads or cliff edges.
+		var cands: Array[Dictionary] = []
+		var gx: float = pb[0] + 2.5
+		while gx <= pb[2] - 2.5:
+			var gz: float = pb[1] + 2.5
+			while gz <= pb[3] - 2.5:
+				var pt2 := Vector2(gx, gz)
+				var edge_d: float = _point_to_polygon_edge_dist(pt2, poly)
+				if _point_in_polygon(pt2, poly) and edge_d >= _TERRACE_RIM_INSET_MIN_M + 1.1:
+					var gy: float = guard.sample_ground_y(gx, gz, band_y)
+					if absf(gy - band_y) <= 1.2 and not guard.is_in_water(gx, gz, gy, 2.0):
+						var min_anchor_d: float = 999.0
+						for a_rec: Dictionary in guard.anchors:
+							var ad: float = pt2.distance_to(Vector2(float(a_rec["x"]), float(a_rec["z"]))) - float(a_rec["r"])
+							if ad < min_anchor_d:
+								min_anchor_d = ad
+						if min_anchor_d >= 2.1 and min_anchor_d <= 10.5:
+							var t_info: Dictionary = nearest_road_tangent_info(pt2, gy, guard.roads)
+							var has_road: bool = bool(t_info["found"])
+							var rim_bonus: float = 3.0 if (edge_d >= 2.0 and edge_d <= 6.5) else 0.0
+							var jitter: float = _hash_float01(seed + bi * 211, int(gx) * 37 + int(gz), 19) * 1.8
+							cands.append({
+								"pt": pt2,
+								"y": gy,
+								"t_info": t_info,
+								"has_road": has_road,
+								"score": (12.0 - absf(min_anchor_d - 4.2)) + rim_bonus + jitter,
+							})
+				gz += scan_step_m
+			gx += scan_step_m
+
+		cands.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a["score"]) > float(b["score"])
+		)
+
+		var band_vignettes: int = 0
+		var vignette_centers: Array[Vector2] = []
+		for ci: int in range(cands.size()):
+			if band_vignettes >= max_per_band or total_vignettes >= max_total_vignettes:
+				break
+			var cand: Dictionary = cands[ci]
+			var c_xz: Vector2 = cand["pt"] as Vector2
+			var too_close: bool = false
+			for prev_c: Vector2 in vignette_centers:
+				if c_xz.distance_to(prev_c) < 8.0:
+					too_close = true
+					break
+			if too_close:
+				continue
+
+			var cy: float = float(cand["y"])
+			var t_info: Dictionary = cand["t_info"] as Dictionary
+			var has_road: bool = bool(cand["has_road"])
+			var yaw_rad: float = float(t_info["facing_road_yaw_rad"]) if has_road else 0.0
+			var road_tan: Vector2 = t_info["tangent_xz"] as Vector2
+			var road_id: String = str(t_info["road_id"])
+			var vxf := Transform3D(Basis(Vector3.UP, yaw_rad), Vector3(c_xz.x, cy, c_xz.y))
+
+			# Pick one of 3 cohesive micro-vignette archetypes deterministically.
+			var vtype: int = _deterministic_hash(seed + bi * 89, ci, 67) % 3
+			var v_slots: Array[Dictionary] = []
+			if vtype == 0:
+				# Garden planter duo: low stone planter box + stepped flowering/herb bed.
+				v_slots.append({"xz": Vector2(-1.55, 0.0), "lyaw": 0.0, "aid": planter_id, "kind": "planter_box", "role": "acropolis_terrace_planter_box", "sc": 0.88})
+				v_slots.append({"xz": Vector2(1.55, 0.0), "lyaw": 0.0, "aid": bloom_id, "kind": "bloom_bed", "role": "acropolis_terrace_bloom_bed", "sc": 0.86})
+			elif vtype == 1:
+				# Terrace outlook rest nook: carved bench flanked by a stone lantern bollard.
+				v_slots.append({"xz": Vector2(0.0, 0.0), "lyaw": 0.0, "aid": bench_id, "kind": "bench", "role": "acropolis_terrace_bench", "sc": 0.96})
+				v_slots.append({"xz": Vector2(2.35, 0.0), "lyaw": 0.0, "aid": lantern_id, "kind": "lantern", "role": "acropolis_terrace_lantern_bollard", "sc": 0.96})
+			else:
+				# Courtyard sapling collar + companion lantern bollard.
+				v_slots.append({"xz": Vector2(0.0, 0.0), "lyaw": 0.0, "aid": sapling_id, "kind": "sapling_collar", "role": "acropolis_terrace_sapling_collar", "sc": 0.90})
+				v_slots.append({"xz": Vector2(-2.15, 0.0), "lyaw": 0.0, "aid": lantern_id, "kind": "lantern", "role": "acropolis_terrace_lantern_bollard", "sc": 0.96})
+
+			# Commit vignette items to `guard` after validating the pair so intra-vignette
+			# spacing uses `0.25m` while external structures still enforce `0.55m` clearance.
+			var v_boxes: Array[Dictionary] = []
+			var placed_in_v: int = 0
+			for vsl: Dictionary in v_slots:
+				var aid: String = str(vsl["aid"])
+				var sc_f: float = float(vsl["sc"])
+				var met: Dictionary = _micro_prop_metrics(aid, str(vsl["kind"]), sc_f)
+				var rad_m: float = float(met["r"])
+				var h_m: float = float(met["h"])
+				var lxz: Vector2 = vsl["xz"] as Vector2
+				var wp: Vector3 = vxf * Vector3(lxz.x, 0.0, lxz.y)
+				var chk: Dictionary = _check_micro_prop_site_safe(
+					guard, wp.x, wp.z, poly, cy, rad_m, h_m, local_placed, gate_exclusions, 0.25
+				)
+				if not bool(chk.get("ok", false)):
+					continue
+				var wy: float = float(chk["y"])
+				var wyaw: float = yaw_rad + float(vsl["lyaw"])
+				var ang_err: float = angular_orthogonal_error_deg(wyaw, road_tan) if has_road else 0.0
+				out.append(_make_micro_dressing_placement(
+					aid,
+					Vector3(wp.x, wy, wp.z),
+					wyaw,
+					str(vsl["role"]),
+					sc_f,
+					rad_m,
+					{
+						"district_id": dist_id,
+						"tier_class": tier_cls,
+						"aligned_road_id": road_id,
+						"road_tangent_xz": [road_tan.x, road_tan.y],
+						"angle_error_deg": snappedf(ang_err, 0.01),
+						"anchor_kind": "acropolis_terrace_micro_dressing",
+					}
+				))
+				var vbox: Dictionary = {"x": wp.x, "y": wy, "z": wp.z, "r": rad_m, "h": h_m}
+				local_placed.append(vbox)
+				v_boxes.append(vbox)
+				placed_in_v += 1
+
+			for vbox: Dictionary in v_boxes:
+				guard.add_placed(float(vbox["x"]), float(vbox["y"]), float(vbox["z"]), float(vbox["r"]), float(vbox["h"]), false)
+
+			if placed_in_v > 0:
+				vignette_centers.append(c_xz)
+				band_vignettes += 1
+				total_vignettes += 1
+
+	return out
+
+
 ## Divides open terrace space (including sparse upper/acropolis & artisan terraces)
 ## into distinct, road-tangent-aligned walled compound parcels:
 ##   - `residential_compound` ("小区"): perimeter stone enclosure walls, entrance arch
@@ -1739,6 +2315,7 @@ static func plan_oriented_compounds(
 	var focal_picks: Array[String] = pick_resident_assets_for_role(pool, "courtyard_focal", culture_archetype, 1, {}, guard.asset_roles)
 	var beacon_picks: Array[String] = pick_resident_assets_for_role(pool, "threshold_beacon", culture_archetype, 1, {}, guard.asset_roles)
 	var stall_picks: Array[String] = pick_resident_assets_for_role(pool, "verge_furniture", culture_archetype, 1, {}, guard.asset_roles)
+	var micro_palette: Dictionary = _resolve_micro_dressing_palette(pool, culture_archetype, guard.asset_roles)
 
 	var wall_id: String = wall_picks[0] if not wall_picks.is_empty() else str(pool[0])
 	var wing_id: String = wing_picks[0] if not wing_picks.is_empty() else wall_id
@@ -2004,9 +2581,23 @@ static func plan_oriented_compounds(
 			if wing_cnt < 1 or (wall_cnt + gate_cnt) < 4 or garden_cnt < 1:
 				continue
 
-			# Commit compound placements to SpatialGuard & emit structured compound record
+			# Commit primary compound placements first so walls/gates/wings always win priority.
 			for pb_box: Dictionary in pending_boxes:
 				guard.add_placed(float(pb_box["x"]), float(pb_box["y"]), float(pb_box["z"]), float(pb_box["r"]), float(pb_box["h"]), true)
+
+			# L124: Deterministic courtyard garden & outer-terrace micro-prop dressing using strictly `pool`.
+			var is_outer_terrace: bool = _is_outer_terrace_band(tier_cls, dist_id)
+			var dressing_recs: Array[Dictionary] = _build_compound_micro_dressing(
+				guard, comp_xform, cy, yaw_rad, hw, hd, poly,
+				comp_id, comp_type, dist_id, tier_cls, road_id, road_tan, has_road,
+				is_outer_terrace, micro_palette, seed, placed_total, pending_boxes
+			)
+			for dr: Dictionary in dressing_recs:
+				pending_recs.append(dr)
+				var dxf: Transform3D = dr["xform"] as Transform3D
+				var drad: float = maxf(0.38, float(dr.get("footprint_m", 1.2)) * 0.5)
+				guard.add_placed(dxf.origin.x, dxf.origin.y, dxf.origin.z, drad, 1.8, false)
+
 			# Reserve compound interior clearance so subsequent compounds never interpenetrate
 			guard.anchors.append({"x": c_xz.x, "z": c_xz.y, "r": maxf(hw, hd) * 0.65})
 
@@ -2032,6 +2623,7 @@ static func plan_oriented_compounds(
 				"gate_pier_count": gate_cnt,
 				"wing_count": wing_cnt,
 				"garden_count": garden_cnt,
+				"dressing_count": dressing_recs.size(),
 				"placements": pending_recs,
 			})
 			band_placed += 1
@@ -2149,17 +2741,49 @@ static func infill(
 	var oriented_compounds: Array[Dictionary] = plan_oriented_compounds(
 		bands, compound_occupied, PackedStringArray(selected_ids), culture, seed + 1607, selected_ids
 	)
+	var compound_gate_exclusions: Array[Dictionary] = []
 	for oc: Dictionary in oriented_compounds:
 		var oc_bounds: Array = oc.get("enclosure_bounds_xz", []) as Array
+		var oc_center: Vector3 = oc.get("center_xyz", Vector3.ZERO) as Vector3
+		var oc_he: Array = oc.get("half_extent_m", [9.6, 8.2]) as Array
+		var oc_hd: float = float(oc_he[1]) if oc_he.size() >= 2 else 8.2
+		var oc_yaw: float = float(oc.get("yaw_rad", 0.0))
+		var oc_xf := Transform3D(Basis(Vector3.UP, oc_yaw), oc_center)
+		var ga_w: Vector3 = oc_xf * Vector3(0.0, 0.0, oc_hd - 2.6)
+		var gb_w: Vector3 = oc_xf * Vector3(0.0, 0.0, oc_hd + 6.0)
+		compound_gate_exclusions.append({
+			"ax": ga_w.x, "az": ga_w.z, "bx": gb_w.x, "bz": gb_w.z,
+			"y": oc_center.y, "clear_m": _GATE_AND_STAIR_CLEARANCE_M,
+		})
 		for cp_v: Variant in (oc.get("placements", []) as Array):
 			if cp_v is Dictionary:
 				var cp_d: Dictionary = (cp_v as Dictionary).duplicate(false)
 				cp_d["enclosure_bounds_xz"] = oc_bounds
-				cp_d["compound_half_extent_m"] = oc.get("half_extent_m", [9.6, 8.2])
+				cp_d["compound_half_extent_m"] = oc_he
 				placements_out.append(cp_d)
 				var cxf: Transform3D = cp_d["xform"] as Transform3D
-				var crad: float = maxf(0.9, float(cp_d.get("footprint_m", 2.0)) * 0.5)
-				guard.add_placed(cxf.origin.x, cxf.origin.y, cxf.origin.z, crad, 4.2, true)
+				var is_micro: bool = bool(cp_d.get("is_micro_prop", false))
+				var crad: float = maxf(0.38 if is_micro else 0.9, float(cp_d.get("footprint_m", 2.0)) * 0.5)
+				var ch_m: float = 1.8 if is_micro else 4.2
+				guard.add_placed(cxf.origin.x, cxf.origin.y, cxf.origin.z, crad, ch_m, not is_micro)
+				compound_occupied.append({
+					"kind": "box",
+					"pos": cxf.origin,
+					"radius": crad,
+					"height_m": ch_m,
+					"is_anchor": not is_micro,
+				})
+
+	# Phase A3: L124 outer Acropolis/citadel/rampart terrace fine micro-prop & courtyard
+	# garden vignettes hugging walled compounds using strictly `selected_ids` (0 extra draw calls!).
+	var outer_dressing: Array[Dictionary] = plan_outer_terrace_fine_dressing(
+		bands, compound_occupied, PackedStringArray(selected_ids), culture, seed + 2917, selected_ids, compound_gate_exclusions
+	)
+	for od: Dictionary in outer_dressing:
+		placements_out.append(od)
+		var oxf: Transform3D = od["xform"] as Transform3D
+		var orad: float = maxf(0.38, float(od.get("footprint_m", 1.4)) * 0.5)
+		guard.add_placed(oxf.origin.x, oxf.origin.y, oxf.origin.z, orad, 1.8, false)
 
 	# Phase B: Iterative Largest-Empty-Circle + Anchor-Density Infill across every terrace band.
 	var target_circle_r: float = maxf(6.0, max_empty_r - 2.6)

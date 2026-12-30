@@ -221,7 +221,7 @@ export const FASHION_ACQUISITION_CHANNELS_6 = Object.freeze({
   }),
   homestead_tailoring_craft: Object.freeze({
     id: 'homestead_tailoring_craft',
-    nameZh: '庄园剪羊毛/种亚麻配花草矿石染料亲手织造',
+    nameZh: '庄园纺染自制',
     requiredAnchorType: 'tailoring_loom_bench',
     maxDistanceM: 4.0,
     descriptionZh: '在庄园或租赁工坊的木纺车与裁缝案台前，用自家剪下的羊毛、收割的亚麻与花店鲜花染料亲手裁制。'
@@ -235,7 +235,7 @@ export const FASHION_ACQUISITION_CHANNELS_6 = Object.freeze({
   }),
   milestone_deed_gift: Object.freeze({
     id: 'milestone_deed_gift',
-    nameZh: '吟游巡演/远洋登岛/租铺掌柜里程碑当面获赠',
+    nameZh: '旅途功业获赠',
     requiredAnchorType: 'npc_presenter',
     maxDistanceM: 5.0,
     descriptionZh: '完成酒馆献艺、远洋荒岛勘探、自家商铺开张或匠人帮扶事迹后，由受助NPC当面赠予纪念服饰。'

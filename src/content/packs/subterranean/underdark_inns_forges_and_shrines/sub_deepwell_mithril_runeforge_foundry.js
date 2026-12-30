@@ -499,7 +499,7 @@ export function build(idOrCtx = entryId, ctx = {}) {
 export const entry = Object.freeze({
   id: entryId,
   name: '深井秘银符文铸造工坊',
-  nameEn: 'Deepwell Mithril Runeforge Foundry',
+  nameEn: 'Deepwell Veinsilver Runeforge Foundry',
   subBiome: SUB_BIOME,
   biomeId: BIOME_ID,
   atlasBeltId: ATLAS_BELT_ID,

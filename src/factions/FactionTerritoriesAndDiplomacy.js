@@ -1901,7 +1901,7 @@ export const ALLIED_DIPLOMATIC_RETURN_GIFTS_V18 = Object.freeze({
   gift_greysail_mimic_ward_spatial_coffer: Object.freeze({
     id: 'gift_greysail_mimic_ward_spatial_coffer',
     name: '灰帆万商识伪金秤与秘银次元税匣',
-    nameEn: 'Greysail True-Scale Balance & Mithril Spatial Tax Coffer',
+    nameEn: 'Greysail True-Scale Balance & Veinsilver Spatial Tax Coffer',
     sponsorPowerId: 'neutral_free_caravan_harbor_league',
     partnerPowerId: 'kingdom_greyharbor_south',
     sagaThreadId: 'saga_04_greysail_mimic_smuggling_case',
@@ -1988,7 +1988,7 @@ export const ISEKAI_CRISIS_AND_ECOLOGY_DIPLOMATIC_EVENTS_V18 = Object.freeze({
   slime_aqueduct_purified: Object.freeze({
     id: 'slime_aqueduct_purified',
     aliases: Object.freeze(['saga_09', 'saga_09_slime_aqueduct_purification_project', 'slime_waterworks']),
-    titleZh: '迷雾史莱姆活水净水渠贯通与王都水疫根除',
+    titleZh: '活水净渠平水疫',
     macroStandingDeltas: Object.freeze({
       kingdom_crowncrag_east: 24,
       neutral_mistfen_apothecary_coven: 22,
@@ -2013,7 +2013,7 @@ export const ISEKAI_CRISIS_AND_ECOLOGY_DIPLOMATIC_EVENTS_V18 = Object.freeze({
   mimic_tax_silver_case_resolved: Object.freeze({
     id: 'mimic_tax_silver_case_resolved',
     aliases: Object.freeze(['saga_04', 'saga_04_greysail_mimic_smuggling_case', 'mimic_tax_case']),
-    titleZh: '灰帆海港宝箱怪税银失踪奇案侦破与商路肃清',
+    titleZh: '灰帆税银奇案',
     macroStandingDeltas: Object.freeze({
       neutral_free_caravan_harbor_league: 26,
       kingdom_greyharbor_south: 24,
@@ -2036,7 +2036,7 @@ export const ISEKAI_CRISIS_AND_ECOLOGY_DIPLOMATIC_EVENTS_V18 = Object.freeze({
   dullahan_unarmored_rite_honored: Object.freeze({
     id: 'dullahan_unarmored_rite_honored',
     aliases: Object.freeze(['saga_06', 'saga_06_dullahan_seventh_general_oath', 'dullahan_rite']),
-    titleZh: '无头骑士第七将军卸甲归葬礼与北境忠魂安息',
+    titleZh: '无头将军归葬礼',
     macroStandingDeltas: Object.freeze({
       kingdom_frostspine_north: 26,
       neutral_astral_monastic_order: 20,
@@ -2059,7 +2059,7 @@ export const ISEKAI_CRISIS_AND_ECOLOGY_DIPLOMATIC_EVENTS_V18 = Object.freeze({
   golden_country_banquet_concord: Object.freeze({
     id: 'golden_country_banquet_concord',
     aliases: Object.freeze(['saga_01', 'saga_01_golden_country_chef', 'golden_country_feast']),
-    titleZh: '地下黄金乡金果酱与半兽人蓝纹酪跨族御膳和解宴',
+    titleZh: '双族御膳和解宴',
     macroStandingDeltas: Object.freeze({
       kingdom_greyharbor_south: 20,
       neutral_steppe_nomad_khanate: 20,
@@ -2081,7 +2081,7 @@ export const ISEKAI_CRISIS_AND_ECOLOGY_DIPLOMATIC_EVENTS_V18 = Object.freeze({
   cockatrice_mirror_gorge_relieved: Object.freeze({
     id: 'cockatrice_mirror_gorge_relieved',
     aliases: Object.freeze(['saga_05', 'saga_05_petrified_gorge_cockatrice_mirror', 'tobias_mirror_shield']),
-    titleZh: '盲眼匠师水银凹面镜盾列装与石化峡谷解围',
+    titleZh: '银镜列装解峡围',
     macroStandingDeltas: Object.freeze({
       kingdom_copperanvil_west: 24,
       kingdom_frostspine_north: 22,
@@ -2104,7 +2104,7 @@ export const ISEKAI_CRISIS_AND_ECOLOGY_DIPLOMATIC_EVENTS_V18 = Object.freeze({
   eclipse_crimson_miasma_repelled: Object.freeze({
     id: 'eclipse_crimson_miasma_repelled',
     aliases: Object.freeze(['eclipse_crimson_miasma', 'crimson_eclipse', 'eclipse_repelled']),
-    titleZh: '十邦联军共御魔王蚀日绯红瘴雾并净化五大暗域裂隙',
+    titleZh: '十邦共御蚀日瘴',
     macroStandingDeltas: Object.freeze({
       kingdom_crowncrag_east: 18,
       kingdom_copperanvil_west: 18,
@@ -2388,7 +2388,7 @@ export const FIFTEEN_POWER_DIPLOMACY_CATALOG = Object.freeze([
     bloc: 'neutral_confederation',
     blocLabelZh: '六大中立盟邦',
     name: '秘银发条考古勘探团',
-    nameEn: 'Mithril Clockwork Relic Expedition',
+    nameEn: 'Veinsilver Clockwork Relic Expedition',
     leaderName: '首席机关师赫尔加黑铆与莫尔格长老',
     capitalSettlementId: 'settlement_duergar_foundry',
     linkedSwordCoastFactionId: 'copperanvil_dwarves',

@@ -10808,7 +10808,7 @@ export const CHARACTER_ACTION_STATES_V19 = Object.freeze({
   playing_harp_glockenspiel: Object.freeze({
     id: 'playing_harp_glockenspiel',
     category: 'musical_performance',
-    nameZh: '双手交替拨动精灵小竖琴或敲击星晶钟琴',
+    nameZh: '拨奏竖琴与钟琴',
     defaultTransitionSec: 0.24,
     defaultInstrumentId: 'elven_gilded_harp',
     propRightId: null,

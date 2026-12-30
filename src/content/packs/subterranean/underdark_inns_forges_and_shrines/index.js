@@ -154,7 +154,7 @@ const ENTRY_SPECS = Object.freeze([
     idx: 1,
     id: 'sub_deepwell_mithril_runeforge_foundry',
     name: '深井秘银符文铸造工坊',
-    nameEn: 'Deepwell Mithril Runeforge Foundry',
+    nameEn: 'Deepwell Veinsilver Runeforge Foundry',
     windowStyle: 'arched_brass',
     stories: 2,
     hasDormers: false,

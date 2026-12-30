@@ -2564,7 +2564,7 @@ export const SUBTERRANEAN_STRATUM_PARTICLE_PROFILES_V18 = Object.freeze({
     floorIndex: 5,
     floorCode: 'F5',
     id: 'stratum_f5_golden_country_pollen_down',
-    nameZh: 'F5 沉没黄金乡温暖金苹果花粉与蒲公英绒光',
+    nameZh: 'F5 金苹果花粉与绒光',
     particleCount: 92,
     softwareCount: 34,
     godRayStrength: 0.18,

@@ -1134,7 +1134,7 @@ export const HOSTILE_V18_DEMON_ARMY_INSTALLATIONS = Object.freeze({
     id: 'dullahan_oath_parade_and_broken_sword_altar',
     sagaRef: 'saga_06_dullahan_seventh_general_oath',
     factions: Object.freeze(['cinder_crown_cult', 'sunken_bell_scourge']),
-    nameZh: '魔王军第七干部无头骑士杜拉汉黑铁誓约校场与断剑封印坛',
+    nameZh: '杜拉汉断剑誓坛',
   }),
   hexagram_monster_stampede_summon_dais: Object.freeze({
     id: 'hexagram_monster_stampede_summon_dais',
@@ -1144,7 +1144,7 @@ export const HOSTILE_V18_DEMON_ARMY_INSTALLATIONS = Object.freeze({
   orc_battlefield_cauldron_kitchen_and_cockatrice_wagon: Object.freeze({
     id: 'orc_battlefield_cauldron_kitchen_and_cockatrice_wagon',
     factions: Object.freeze(['redfang_orc_horde']),
-    nameZh: '赤牙半兽人战地巨型铁锅伙房与鸡蛇兽铁笼车',
+    nameZh: '赤牙铁锅伙房车',
   }),
   corsair_mimic_bait_treasure_jetty: Object.freeze({
     id: 'corsair_mimic_bait_treasure_jetty',

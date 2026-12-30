@@ -180,7 +180,7 @@ const ENTRY_SPECS = Object.freeze([
   {
     id: ID_MITHRIL,
     name: '冰川裂脉秘银矿露头',
-    nameEn: 'Alpine Glacier Mithril Outcrop',
+    nameEn: 'Alpine Glacier Veinsilver Outcrop',
     subGroup: 'alpine_frost_ridge',
     vs: VOXEL_SIZE_METERS,
     buildFn: buildAlpineGlacierMithrilOutcrop,

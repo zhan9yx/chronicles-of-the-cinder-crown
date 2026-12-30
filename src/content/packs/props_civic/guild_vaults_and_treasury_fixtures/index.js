@@ -159,7 +159,7 @@ const ENTRY_SPECS = Object.freeze([
   Object.freeze({
     id: 'vlt_copperanvil_runelock_mithril_vault',
     name: '铜砧符文锁精金金库与秘银锭箱',
-    nameEn: 'Copperanvil Runelock Mithril Vault',
+    nameEn: 'Copperanvil Runelock Veinsilver Vault',
     functionalSlotType: 'storage_chest',
     role: 'dwarven_mint_vault',
     polityId: 'commonwealth_copperanvil',
@@ -189,7 +189,7 @@ const ENTRY_SPECS = Object.freeze([
       }),
       Object.freeze({
         id: 'sock_copperanvil_mithril_crate',
-        label: 'Assay Riveted Mithril Bullion Ingots',
+        label: 'Assay Riveted Veinsilver Bullion Ingots',
         role: 'inspect',
         approachLocal: Object.freeze({ position: Object.freeze({ x: 0.72, y: 0, z: 1.04 }), yawRad: Math.PI }),
         contactLocal: Object.freeze({ position: Object.freeze({ x: 0.72, y: 0.72, z: 0.36 }), yawRad: Math.PI }),
