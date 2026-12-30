@@ -54,7 +54,6 @@ var _pos := PackedVector3Array()
 var _yaw := PackedFloat32Array()
 var _focus: Dictionary = {} # npc_id -> reason
 var _sim_nodes: Dictionary = {} # registry index -> Node3D
-var _dist := PackedFloat32Array()
 var _vis_dist := PackedFloat32Array()
 var _in_frustum := PackedByteArray()
 var _at := PackedVector3Array()
@@ -124,7 +123,6 @@ func _install(built: Registry, options: Dictionary) -> void:
 	_indoors.fill(0)
 	_disturb_state.resize(n)
 	_disturb_state.fill(DISTURB_NONE)
-	_dist.resize(n)
 	_vis_dist.resize(n)
 	_in_frustum.resize(n)
 	_in_frustum.fill(1)
@@ -194,7 +192,6 @@ func teardown() -> void:
 	_next_vis.resize(0)
 	_indoors.resize(0)
 	_disturb_state.resize(0)
-	_dist.resize(0)
 	_vis_dist.resize(0)
 	_in_frustum.resize(0)
 	_hero_buf.clear()
@@ -645,8 +642,6 @@ func classify(player_pos: Vector3) -> void:
 	_hero_buf.clear()
 	_reduced_buf.clear()
 	_far_buf.clear()
-	if _dist.size() != n:
-		_dist.resize(n)
 	if _vis_dist.size() != n:
 		_vis_dist.resize(n)
 	if _in_frustum.size() != n:
@@ -775,7 +770,6 @@ func classify(player_pos: Vector3) -> void:
 		var focused := has_focus and _focus.has(ids_arr[i])
 		if indoors and not focused:
 			_at[i] = homes[i]
-			_dist[i] = 1.0e6
 			_next_sim[i] = Tier.Sim.ABSTRACT
 			continue
 		var at: Vector3

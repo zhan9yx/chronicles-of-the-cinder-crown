@@ -452,6 +452,8 @@ func _run() -> void:
 
 		var boot_audit: Dictionary = ml.call("audit_live_diorama_grounding_and_clearances") as Dictionary
 		_check(float(boot_audit.get("max_grounding_delta_m", 99.0)) <= 0.15, "Boot micro-dioramas grounding delta <= 0.15m", "max_delta=%.4f" % float(boot_audit.get("max_grounding_delta_m", 99.0)))
+		_check((boot_audit.get("corner_gap_violations", []) as Array).is_empty(), "Boot micro-dioramas corner overhang gap <= 0.25m", "max_gap=%.4f violations=%s" % [float(boot_audit.get("max_corner_gap_m", 99.0)), str(boot_audit.get("corner_gap_violations", []))])
+		_check((boot_audit.get("fallback_grounding_dioramas", []) as Array).is_empty(), "Boot micro-dioramas grounded cleanly without probe fallback", str(boot_audit.get("fallback_grounding_dioramas", [])))
 		_check((boot_audit.get("overlap_violations", []) as Array).is_empty(), "Boot micro-dioramas have zero overlap with towns/roads/lairs/capitals", str(boot_audit.get("overlap_violations", [])))
 		_check(int(boot_audit.get("fallback_props", 1)) == 0, "Boot micro-dioramas hydrate 100% real catalog GLBs (0 fallbacks)", str(boot_audit))
 
@@ -475,11 +477,13 @@ func _run() -> void:
 			var wp: Vector3 = dio.get("world_pos", Vector3.ZERO) as Vector3
 			var props: Array = dio.get("hydrated_props", []) as Array
 			var g_delta: float = float(dio.get("max_grounding_delta_m", 99.0))
+			var c_gap: float = float(dio.get("max_corner_gap_m", 99.0))
 
 			_discovered_biomes[bio] = true
 			_discovered_templates[tmpl_id] = true
 
 			_check(g_delta <= 0.15, "%s seamless grounding delta <= 0.15m" % shot_id, "delta=%.4f id=%s" % [g_delta, did])
+			_check(c_gap <= 0.25 or bool(dio.get("allow_cliff_overhang", false)), "%s corner overhang gap <= 0.25m" % shot_id, "corner_gap=%.4f id=%s" % [c_gap, did])
 			_check(props.size() >= 1, "%s hydrated real catalog GLB props" % shot_id, "count=%d" % props.size())
 			if has_full_catalog:
 				_check(hero_id == str(shot["expected_hero"]), "%s hydrated expected sculpted biome_wonder hero GLB" % shot_id, "expected=%s got=%s" % [str(shot["expected_hero"]), hero_id])
@@ -495,6 +499,7 @@ func _run() -> void:
 			var audit_now: Dictionary = ml.call("audit_live_diorama_grounding_and_clearances") as Dictionary
 			_check((audit_now.get("overlap_violations", []) as Array).is_empty(), "%s zero overlap with towns/roads/lairs/capitals" % shot_id, str(audit_now.get("overlap_violations", [])))
 			_check(float(audit_now.get("max_grounding_delta_m", 99.0)) <= 0.15, "%s active diorama grounding <= 0.15m" % shot_id, "max=%.4f" % float(audit_now.get("max_grounding_delta_m", 99.0)))
+			_check((audit_now.get("corner_gap_violations", []) as Array).is_empty(), "%s active diorama corner overhang gap <= 0.25m" % shot_id, "max_gap=%.4f violations=%s" % [float(audit_now.get("max_corner_gap_m", 99.0)), str(audit_now.get("corner_gap_violations", []))])
 
 			# Verify zero BoxMesh primitives anywhere in ScenicMicroLandscapes
 			var dio_root: Node = ml.get_node_or_null("ScenicMicroLandscapes")
@@ -518,6 +523,7 @@ func _run() -> void:
 				"world_pos": [wp.x, wp.y, wp.z],
 				"hydrated_prop_count": props.size(),
 				"max_grounding_delta_m": g_delta,
+				"max_corner_gap_m": c_gap,
 				"local_relief_m": float(dio.get("local_relief_m", 0.0)),
 			}
 

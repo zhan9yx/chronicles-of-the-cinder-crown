@@ -707,6 +707,11 @@ func audit_leg_continuity_coverage() -> Dictionary:
 	var skeleton: Skeleton3D = avatar_rig.skeleton
 	var body: Node3D = skeleton.get_node_or_null("R6FittedBody") as Node3D
 	if body == null or not is_instance_valid(body):
+		var synth_stripped: Array[String] = []
+		for sreg: String in SHIN_CONTINUITY_REGIONS:
+			if int(masked_zone_refcount.get(sreg, 0)) > 0 and not _has_synthetic_closed_shin_cover(sreg):
+				synth_stripped.append(sreg)
+		report["stripped_regions"] = synth_stripped
 		return report
 	report["has_fitted_body"] = true
 
@@ -801,7 +806,27 @@ func audit_leg_continuity_coverage() -> Dictionary:
 			"fully_covered": covered,
 		}
 	report["regions"] = regions_out
+	var stripped_out: Array[String] = []
+	for reg: String in LEG_CONTINUITY_REGIONS:
+		if int(masked_zone_refcount.get(reg, 0)) <= 0:
+			continue
+		var rinfo: Dictionary = regions_out.get(reg, {}) as Dictionary
+		if not bool(rinfo.get("fully_covered", false)):
+			stripped_out.append(reg)
+	report["stripped_regions"] = stripped_out
 	return report
+
+
+func _has_synthetic_closed_shin_cover(region: String) -> bool:
+	for rec_v: Variant in _mounted_records.values():
+		var rec: Dictionary = rec_v as Dictionary
+		var bm: Array = rec.get("body_mask", []) as Array
+		if not bm.has(region):
+			continue
+		if _is_open_hem_leg_garment(rec) or _is_footwear_garment(rec):
+			continue
+		return true
+	return false
 
 
 func _enforce_leg_continuity_occlusion() -> void:
@@ -814,31 +839,9 @@ func _enforce_leg_continuity_occlusion() -> void:
 		return
 
 	var audit: Dictionary = audit_leg_continuity_coverage()
-	if bool(audit.get("has_fitted_body", false)):
-		var regions: Dictionary = audit.get("regions", {}) as Dictionary
-		for reg: String in LEG_CONTINUITY_REGIONS:
-			if int(masked_zone_refcount.get(reg, 0)) <= 0:
-				continue
-			var rinfo: Dictionary = regions.get(reg, {}) as Dictionary
-			if not bool(rinfo.get("fully_covered", false)):
-				masked_zone_refcount.erase(reg)
-		return
-
-	# Synthetic rig without R6FittedBody: never let open-hem garments or footwear alone
-	# hide SHIN_L/SHIN_R (only explicit closed shin armor/greaves or full trousers may).
-	var has_closed_shin_cover := false
-	for rec_v: Variant in _mounted_records.values():
-		var rec: Dictionary = rec_v as Dictionary
-		var bm: Array = rec.get("body_mask", []) as Array
-		if not (bm.has("SHIN_L") or bm.has("SHIN_R")):
-			continue
-		if _is_open_hem_leg_garment(rec) or _is_footwear_garment(rec):
-			continue
-		has_closed_shin_cover = true
-		break
-	if not has_closed_shin_cover:
-		masked_zone_refcount.erase("SHIN_L")
-		masked_zone_refcount.erase("SHIN_R")
+	var stripped: Array = audit.get("stripped_regions", []) as Array
+	for reg_v: Variant in stripped:
+		masked_zone_refcount.erase(str(reg_v))
 
 
 func step(delta: float, velocity: Vector3 = Vector3.ZERO, wind: Vector3 = Vector3.ZERO) -> Dictionary:

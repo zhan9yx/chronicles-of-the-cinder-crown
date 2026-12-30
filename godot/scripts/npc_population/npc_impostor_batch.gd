@@ -4,7 +4,7 @@ extends Node3D
 ## as a proportional V7 Teardown multi-voxel silhouette with distinct color zones
 ## (dark boots, darker trouser/skirt legs, belt/collar trim, culture primary torso
 ## & tapered shoulders, natural race skin head/neck/hands, and contrasting fuller
-## hair crown/nape) — zero monolithic monochrome 6-box pillars, 1 draw call.
+## hair crown/nape) - zero monolithic monochrome 6-box pillars, 1 draw call.
 const SHADER_CODE := """
 shader_type spatial;
 render_mode cull_back, specular_disabled;
@@ -33,7 +33,7 @@ void fragment() {
 	ROUGHNESS = 0.88;
 }
 """
-## Proportional 20-segment V7 Teardown voxel silhouette in a 1 m tall frame:
+## Proportional 21-segment V7 Teardown voxel silhouette in a 1 m tall frame:
 ## [center_norm, size_norm, shade_mul, uv_zone]
 ## uv_zone:
 ##   (0.00, 0.0) boots/footwear   (0.33, 0.0) legs/trousers
@@ -43,7 +43,7 @@ const V7_SEGMENTS := [
 	# Bilateral 4W chunky boots + ankles
 	[Vector3(-0.056, 0.036, 0.014), Vector3(0.074, 0.072, 0.118), 0.78, Vector2(0.00, 0.0)],
 	[Vector3(0.056, 0.036, 0.014), Vector3(0.074, 0.072, 0.118), 0.78, Vector2(0.00, 0.0)],
-	# 3x3 shins (continuous contact into boots — zero air gap)
+	# 3x3 shins (continuous contact into boots - zero air gap)
 	[Vector3(-0.056, 0.172, 0.0), Vector3(0.056, 0.204, 0.060), 0.84, Vector2(0.33, 0.0)],
 	[Vector3(0.056, 0.172, 0.0), Vector3(0.056, 0.204, 0.060), 0.84, Vector2(0.33, 0.0)],
 	# 4x4 thighs
@@ -325,8 +325,9 @@ static func build_v7_silhouette_mesh(existing_mat: Material = null) -> ArrayMesh
 			var p1 := c + Vector3((q[1] as Vector3).x * half.x, (q[1] as Vector3).y * half.y, (q[1] as Vector3).z * half.z)
 			var p2 := c + Vector3((q[2] as Vector3).x * half.x, (q[2] as Vector3).y * half.y, (q[2] as Vector3).z * half.z)
 			var p3 := c + Vector3((q[3] as Vector3).x * half.x, (q[3] as Vector3).y * half.y, (q[3] as Vector3).z * half.z)
-			verts.append(p0); verts.append(p1); verts.append(p2)
-			verts.append(p0); verts.append(p2); verts.append(p3)
+			# Godot 4 clockwise front-face winding under cull_back: (v1 - v0).cross(v2 - v0).dot(nrm) < 0.
+			verts.append(p0); verts.append(p2); verts.append(p1)
+			verts.append(p0); verts.append(p3); verts.append(p2)
 			for _k: int in range(6):
 				norms.append(nrm)
 				cols.append(col)

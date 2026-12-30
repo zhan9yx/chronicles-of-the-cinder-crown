@@ -1293,6 +1293,24 @@ pub fn evaluate_conformal_apron_height(
     pad_y_m: f32,
     shape_seed: u64,
 ) -> ConformalApronSample {
+    if !local_x.is_finite()
+        || !local_z.is_finite()
+        || !pad_r.is_finite()
+        || !outer_r.is_finite()
+        || !live_ground_y_m.is_finite()
+        || !pad_y_m.is_finite()
+    {
+        return ConformalApronSample {
+            inside: false,
+            apron_y_m: if live_ground_y_m.is_finite() {
+                live_ground_y_m
+            } else {
+                0.0
+            },
+            pad_weight: 0.0,
+            outer_tuck_m: 0.0,
+        };
+    }
     let clamped_outer = outer_r.clamp(7.5, 22.0);
     let clamped_pad = pad_r.clamp(3.2, clamped_outer * 0.72);
     let dist = (local_x * local_x + local_z * local_z).sqrt();
@@ -1355,14 +1373,23 @@ pub fn is_diorama_site_clear(
     rivers: &[ExclusionSegment],
     existing_dioramas: &[ExclusionCircle],
 ) -> bool {
+    if !wx.is_finite() || !wz.is_finite() || !outer_radius_m.is_finite() {
+        return false;
+    }
     let r = outer_radius_m.max(1.0);
-    if capital_rects
-        .iter()
-        .any(|rect| rect.overlaps_circle(wx, wz, r + DEFAULT_CAPITAL_CLEARANCE_M))
-    {
+    if capital_rects.iter().any(|rect| {
+        !rect.min_x.is_finite()
+            || !rect.max_x.is_finite()
+            || !rect.min_z.is_finite()
+            || !rect.max_z.is_finite()
+            || rect.overlaps_circle(wx, wz, r + DEFAULT_CAPITAL_CLEARANCE_M)
+    }) {
         return false;
     }
     for s in settlements {
+        if !s.center_xz[0].is_finite() || !s.center_xz[1].is_finite() || !s.radius_m.is_finite() {
+            return false;
+        }
         let min_d = s.radius_m + r + 36.0;
         let dx = wx - s.center_xz[0];
         let dz = wz - s.center_xz[1];
@@ -1371,6 +1398,9 @@ pub fn is_diorama_site_clear(
         }
     }
     for l in lairs {
+        if !l.center_xz[0].is_finite() || !l.center_xz[1].is_finite() || !l.radius_m.is_finite() {
+            return false;
+        }
         let min_d = l.radius_m + r + 24.0;
         let dx = wx - l.center_xz[0];
         let dz = wz - l.center_xz[1];
@@ -1379,6 +1409,14 @@ pub fn is_diorama_site_clear(
         }
     }
     for riv in rivers {
+        if !riv.a_xz[0].is_finite()
+            || !riv.a_xz[1].is_finite()
+            || !riv.b_xz[0].is_finite()
+            || !riv.b_xz[1].is_finite()
+            || !riv.half_width_m.is_finite()
+        {
+            return false;
+        }
         let d = point_to_segment_distance_xz([wx, wz], riv.a_xz, riv.b_xz);
         if d < riv.half_width_m + r + 14.0 {
             return false;
@@ -1386,12 +1424,26 @@ pub fn is_diorama_site_clear(
     }
     let road_margin = if allow_roadside_verge { 6.0 } else { 12.0 };
     for rd in roads {
+        if !rd.a_xz[0].is_finite()
+            || !rd.a_xz[1].is_finite()
+            || !rd.b_xz[0].is_finite()
+            || !rd.b_xz[1].is_finite()
+            || !rd.half_width_m.is_finite()
+        {
+            return false;
+        }
         let d = point_to_segment_distance_xz([wx, wz], rd.a_xz, rd.b_xz);
         if d < rd.half_width_m + r + road_margin {
             return false;
         }
     }
     for other in existing_dioramas {
+        if !other.center_xz[0].is_finite()
+            || !other.center_xz[1].is_finite()
+            || !other.radius_m.is_finite()
+        {
+            return false;
+        }
         let min_d = other.radius_m + r + DEFAULT_INTER_DIORAMA_GAP_M;
         let dx = wx - other.center_xz[0];
         let dz = wz - other.center_xz[1];
@@ -3363,5 +3415,115 @@ mod tests {
         assert!(!is_diorama_site_clear(2620.0, -1650.0, 11.0, false, &capitals, &towns, &lairs, &roads, &rivers, &existing));
         // Accept clean wilderness clearing
         assert!(is_diorama_site_clear(2600.0, -1800.0, 11.0, false, &capitals, &towns, &lairs, &roads, &rivers, &existing));
+    }
+
+    #[test]
+    fn terrain_stamp_evaluate_at_yaw_rotation_matches_godot_basis_up() {
+        let yaw = 0.72_f32;
+        let stamp = TerrainStamp {
+            center_xz: [120.0, -80.0],
+            base_y: 10.0,
+            yaw,
+            inner_radius_m: 12.0,
+            outer_radius_m: 20.0,
+            blend_feather_m: 4.0,
+            ops: vec![StampPrimitive {
+                op: StampOp::Add,
+                shape: StampShape::Ellipse,
+                local_offset_xz: [6.0, 0.0],
+                half_extents_xz: [3.0, 1.2],
+                amplitude_m: 2.5,
+                target_rel_y_m: 0.0,
+                step_height_m: 0.5,
+                semantic_material_id: 3,
+                material_key: "stone".to_string(),
+                is_dry_basin: false,
+            }],
+        };
+
+        // Godot right-handed Y-up Basis(Vector3.UP, yaw) * Vector3(u, 0, v):
+        //   dx =  u * cos(yaw) + v * sin(yaw)
+        //   dz = -u * sin(yaw) + v * cos(yaw)
+        let u = 6.0_f32;
+        let v = 0.0_f32;
+        let hit_wx = stamp.center_xz[0] + u * yaw.cos() + v * yaw.sin();
+        let hit_wz = stamp.center_xz[1] - u * yaw.sin() + v * yaw.cos();
+        let hit = stamp.evaluate_at(hit_wx, hit_wz, "yaw_test", "test_arch");
+        assert!(hit.has_stamp, "expected hit at Godot-rotated local (+6, 0)");
+        assert!(
+            hit.delta_y_m > 2.0,
+            "expected near-peak stamp amplitude at rotated center, got {}",
+            hit.delta_y_m
+        );
+
+        // Opposite-sign yaw rotation must miss the elongated off-axis ellipse.
+        let wrong_wx = stamp.center_xz[0] + u * yaw.cos() - v * yaw.sin();
+        let wrong_wz = stamp.center_xz[1] + u * yaw.sin() + v * yaw.cos();
+        let miss = stamp.evaluate_at(wrong_wx, wrong_wz, "yaw_test", "test_arch");
+        assert!(!miss.has_stamp, "opposite-sign yaw rotation must not hit stamp");
+        assert_eq!(miss.delta_y_m, 0.0);
+
+        // Orthogonal check at yaw = PI / 2: local +Z maps to world +X.
+        let mut quarter = stamp.clone();
+        quarter.yaw = std::f32::consts::FRAC_PI_2;
+        quarter.ops[0].local_offset_xz = [0.0, 6.0];
+        quarter.ops[0].half_extents_xz = [1.2, 3.0];
+        let hit_q = quarter.evaluate_at(126.0, -80.0, "yaw_q", "test_arch");
+        assert!(hit_q.has_stamp && hit_q.delta_y_m > 2.0);
+        let miss_q = quarter.evaluate_at(114.0, -80.0, "yaw_q", "test_arch");
+        assert!(!miss_q.has_stamp);
+    }
+
+    #[test]
+    fn conformal_apron_and_site_clearance_guard_non_finite_inputs() {
+        let s_nan_x = evaluate_conformal_apron_height(f32::NAN, 0.0, 5.4, 10.6, 32.0, 32.0, 42);
+        assert!(!s_nan_x.inside);
+        assert_eq!(s_nan_x.apron_y_m, 32.0);
+
+        let s_inf_r = evaluate_conformal_apron_height(0.0, 0.0, 5.4, f32::INFINITY, 32.0, 32.0, 42);
+        assert!(!s_inf_r.inside);
+        assert_eq!(s_inf_r.apron_y_m, 32.0);
+
+        let s_nan_base = evaluate_conformal_apron_height(0.0, 0.0, 5.4, 10.6, f32::NAN, 32.0, 42);
+        assert!(!s_nan_base.inside);
+        assert_eq!(s_nan_base.apron_y_m, 0.0);
+
+        let s_nan_pad = evaluate_conformal_apron_height(0.0, 0.0, 5.4, 10.6, 28.0, f32::NEG_INFINITY, 42);
+        assert!(!s_nan_pad.inside);
+        assert_eq!(s_nan_pad.apron_y_m, 28.0);
+
+        let empty_rects: &[CapitalMaskRect] = &[];
+        let empty_circles: &[ExclusionCircle] = &[];
+        let empty_segs: &[ExclusionSegment] = &[];
+
+        assert!(!is_diorama_site_clear(f32::NAN, 0.0, 11.0, false, empty_rects, empty_circles, empty_circles, empty_segs, empty_segs, empty_circles));
+        assert!(!is_diorama_site_clear(0.0, f32::INFINITY, 11.0, false, empty_rects, empty_circles, empty_circles, empty_segs, empty_segs, empty_circles));
+        assert!(!is_diorama_site_clear(0.0, 0.0, f32::NAN, false, empty_rects, empty_circles, empty_circles, empty_segs, empty_segs, empty_circles));
+        assert!(!is_diorama_site_clear(0.0, 0.0, f32::NEG_INFINITY, false, empty_rects, empty_circles, empty_circles, empty_segs, empty_segs, empty_circles));
+
+        let nan_rect = [CapitalMaskRect {
+            id: "nan_rect".to_string(),
+            min_x: f32::NAN,
+            max_x: 10.0,
+            min_z: -10.0,
+            max_z: 10.0,
+            y: 0.0,
+        }];
+        assert!(!is_diorama_site_clear(500.0, 500.0, 11.0, false, &nan_rect, empty_circles, empty_circles, empty_segs, empty_segs, empty_circles));
+
+        let nan_circle = [ExclusionCircle {
+            id: "nan_town".to_string(),
+            center_xz: [f32::NAN, 0.0],
+            radius_m: 10.0,
+        }];
+        assert!(!is_diorama_site_clear(500.0, 500.0, 11.0, false, empty_rects, &nan_circle, empty_circles, empty_segs, empty_segs, empty_circles));
+
+        let nan_seg = [ExclusionSegment {
+            id: "nan_road".to_string(),
+            a_xz: [0.0, 0.0],
+            b_xz: [f32::INFINITY, 0.0],
+            half_width_m: 4.0,
+        }];
+        assert!(!is_diorama_site_clear(500.0, 500.0, 11.0, false, empty_rects, empty_circles, empty_circles, &nan_seg, empty_segs, empty_circles));
     }
 }

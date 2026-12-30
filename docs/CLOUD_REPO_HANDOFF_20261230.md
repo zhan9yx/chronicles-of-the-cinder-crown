@@ -109,10 +109,23 @@ All 9 currently fail `bake_rejection()` and block full `--strict-materials` baki
 
 ---
 
-## 4. Deferred to Next Local Mac Session (Requires Local Godot 4.7.2 Metal / Offline CPU PBR)
+## 4. Deferred to Next Local Mac Session / 待本地 Mac 实机/出图验收 (Requires Local Godot 4.7.2 Metal / Offline CPU PBR)
 
 Do **not** attempt to fake these in a headless/no-GPU cloud sandbox:
 1. Rebuild native `libseed_gdext.dylib` + `round4-cpu`.
 2. Run the full Godot headless gate suite plus solo `headless_boot_perf_budget.gd` (`peak_static_mb <= 3400 MB`, `orphan_delta=0`).
 3. Render fresh 10-shot **Diverse Multi-Biome + Micro-Diorama + BotW-Daylight** offline CPU PBR visual showcase and inspect via vision QA.
 4. Live interactive playtest on MacBook Pro M5 Pro via `./scripts/run-mac-playable.sh`.
+5. **Wave C1 (`ORCH-EPSILON-3` + `ORCH-ETA-5`) Headless Re-Verification**:
+   - Run `godot --headless --path godot --script res://tests/headless_epsilon3_v7_garment_fit_and_crowd.gd` (verifies CW impostor triangle winding fix, `THIGH_L/R` occlusion, and synthetic per-side closed-shin occlusion; inspect runtime `eps3_closed_puttees_tall_boots` shin coverage).
+   - Run `godot --headless --path godot --script res://tests/headless_eta5_live_micro_dioramas.gd` + `headless_v02_micro_landscape.gd` (verifies `world_streaming_service.gd` `diorama_clearings` hook, quality-tier shadow/vis budget forwarding, and real `corner_gap_m <= 0.25` grounding checks).
+
+---
+
+## 5. Cloud Repo Rolling Execution Log (Autonomous Waves)
+
+- **Wave C1 (P0-1) — DONE & PUSHED TO `origin/main`**:
+  - Independently reviewed & merged `origin/wip/orch-epsilon-3` (`9578f073`, merge `0e110f31`) and `origin/wip/orch-eta-5` (`b97594f1`, merge `309c6e2a`), then deleted both remote `wip/*` branches.
+  - Fixed all review findings prior to push: inverted CCW triangle winding blocker in `npc_impostor_batch.gd:328-330` (252/252 CW triangles verified), dead `_dist` cleanup in `npc_population_runtime.gd`, populated `stripped_regions` & per-side synthetic shin check in `character_assembler.gd`, wired `diorama_clearings` vegetation-exclusion sync & `set_quality_budget` forwarding in `world_streaming_service.gd` / `seed_micro_landscape_runtime.gd`, honest `corner_gap_m` reporting & `valid_here` fallback tracking in `seed_micro_landscape_runtime.gd`, and `.is_finite()` guards + yaw-rotation/NaN unit tests in `rust/seed_core/src/micro_landscape.rs`.
+  - Verified: `npm run eng:ssot-governance -- --strict` (10/10 PASS, `ORPHAN=0`), `eng:contracts` (26/26), `check-copy-and-ip --strict` (6,692 files, 0 errors), `cargo check -p seed_core -p seed_gdext`, `cargo test -p seed_core micro_landscape` (12/12 PASS).
+

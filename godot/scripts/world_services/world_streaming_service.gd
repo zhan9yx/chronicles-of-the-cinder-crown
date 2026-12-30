@@ -233,6 +233,7 @@ var _v7_focus_initialized: bool = false
 var _micro_landscape: Node3D = null
 var _using_v02_micro_landscape: bool = false
 var _micro_landscape_dioramas_attached_v5: bool = false
+var _last_diorama_clearing_sig: String = ""
 var _using_track_a3_world: bool = false
 var _using_track_b4_terrain: bool = false
 var _world_layout_cache: Dictionary = {}
@@ -1745,6 +1746,10 @@ func bind_ground_exclusions() -> void:
 	_terrain_streamer.call("set_vegetation_exclusions", "capital_ground", footprints)
 	if is_instance_valid(_wilderness_regions):
 		_terrain_streamer.call("set_vegetation_exclusions", "regional_atlas", _wilderness_regions.get_terrain_exclusions())
+	if is_instance_valid(_micro_landscape):
+		var dio_clearings: Array = build_wilderness_diorama_clearings()
+		_last_diorama_clearing_sig = _diorama_clearing_signature(dio_clearings)
+		_terrain_streamer.call("set_vegetation_exclusions", "diorama_clearings", dio_clearings)
 
 
 func init_relief_v5_terrain_and_horizon(progressive_boot: bool = false) -> void:
@@ -2087,6 +2092,11 @@ func apply_micro_landscape_shadow_and_vis_budget(viewer_pos: Vector3) -> void:
 				)
 				set_shadow_and_vis_recursive(n3, cast_mode, 210.0 * vis_mult, 18.0)
 
+	var dio_shadow_cutoff_m: float = maxf(shadow_cutoff_m * 3.0, 75.0)
+	var dio_vis_end_m: float = 360.0 * vis_mult
+	if _micro_landscape.has_method("set_quality_budget"):
+		_micro_landscape.call("set_quality_budget", dio_shadow_cutoff_m, dio_vis_end_m)
+
 	var dio_root: Node = _micro_landscape.get_node_or_null("ScenicMicroLandscapes")
 	if dio_root != null:
 		for dch: Node in dio_root.get_children():
@@ -2095,10 +2105,10 @@ func apply_micro_landscape_shadow_and_vis_budget(viewer_pos: Vector3) -> void:
 				var d_dist: float = viewer_pos.distance_to(dn3.global_position)
 				var d_cast: GeometryInstance3D.ShadowCastingSetting = (
 					GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-					if d_dist <= maxf(shadow_cutoff_m * 3.0, 75.0)
+					if d_dist <= dio_shadow_cutoff_m
 					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				)
-				set_shadow_and_vis_recursive(dn3, d_cast, 360.0 * vis_mult, 24.0)
+				set_shadow_and_vis_recursive(dn3, d_cast, dio_vis_end_m, 24.0)
 
 
 func set_shadow_and_vis_recursive(
@@ -2769,6 +2779,7 @@ func cleanup_prop_dresser_and_wilderness() -> void:
 	_wilderness_chunks_dehydrated_total = 0
 	_wilderness_registry_picks_total = 0
 	_wilderness_bearing_adapter = null
+	_last_diorama_clearing_sig = ""
 
 
 func init_v07_prop_dresser_and_wilderness() -> void:
@@ -2959,6 +2970,12 @@ func step_prop_dresser_and_wilderness(delta: float) -> void:
 	apply_micro_landscape_shadow_and_vis_budget(p_pos)
 	apply_wilderness_extras_quality_tier(_quality_tier, p_pos)
 	update_wilderness_chunk_dressing(p_pos, 1)
+	if is_instance_valid(_terrain_streamer) and is_instance_valid(_micro_landscape):
+		var dio_clearings: Array = build_wilderness_diorama_clearings()
+		var dio_sig: String = _diorama_clearing_signature(dio_clearings)
+		if dio_sig != _last_diorama_clearing_sig:
+			_last_diorama_clearing_sig = dio_sig
+			_terrain_streamer.call("set_vegetation_exclusions", "diorama_clearings", dio_clearings)
 	update_nearby_capital_interiors(p_pos)
 
 
@@ -3036,6 +3053,27 @@ func build_wilderness_diorama_clearings() -> Array:
 					"max_y": float(cd.get("max_y", 250.0)),
 				})
 	return out
+
+
+func _diorama_clearing_signature(clearings: Array) -> String:
+	if clearings.is_empty():
+		return "0"
+	var parts: PackedStringArray = PackedStringArray()
+	for c_raw: Variant in clearings:
+		if not (c_raw is Dictionary):
+			continue
+		var cd: Dictionary = c_raw as Dictionary
+		parts.append("%s:%.1f:%.1f:%.1f:%.1f:%.1f:%.1f" % [
+			str(cd.get("id", "")),
+			float(cd.get("min_x", 0.0)),
+			float(cd.get("max_x", 0.0)),
+			float(cd.get("min_z", 0.0)),
+			float(cd.get("max_z", 0.0)),
+			float(cd.get("min_y", -100.0)),
+			float(cd.get("max_y", 250.0)),
+		])
+	parts.sort()
+	return "%d|%s" % [clearings.size(), "|".join(parts)]
 
 
 func wilderness_atlas() -> Dictionary:
@@ -3968,6 +4006,7 @@ func teardown_world_streaming_nodes() -> void:
 	_micro_landscape = null
 	_using_v02_micro_landscape = false
 	_micro_landscape_dioramas_attached_v5 = false
+	_last_diorama_clearing_sig = ""
 	cleanup_prop_dresser_and_wilderness()
 
 	if _world_stream != null and is_instance_valid(_world_stream):

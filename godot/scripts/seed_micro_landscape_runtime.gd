@@ -461,6 +461,8 @@ var _regional_diorama_nodes_by_sector: Dictionary = {}
 var _regional_last_focus_sector: Vector2i = Vector2i(2147483647, 2147483647)
 var _regional_diorama_count: int = 0
 var _catalog_exists_cache: Dictionary = {}
+var _budget_shadow_cutoff_m: float = DIORAMA_SHADOW_RANGE_M
+var _budget_vis_end_m: float = DIORAMA_VISIBILITY_RANGE_M
 
 
 func _process(delta: float) -> void:
@@ -1326,6 +1328,8 @@ func clear_world() -> void:
 	_regional_diorama_nodes_by_sector.clear()
 	_regional_last_focus_sector = Vector2i(2147483647, 2147483647)
 	_regional_diorama_count = 0
+	_budget_shadow_cutoff_m = DIORAMA_SHADOW_RANGE_M
+	_budget_vis_end_m = DIORAMA_VISIBILITY_RANGE_M
 	_support_query_fn = Callable()
 	_world_support_fn = Callable()
 	_world_gen_node = null
@@ -4125,7 +4129,7 @@ func _attach_conformal_diorama_apron(
 		mi.name = "TerrainStampMesh_%s" % diorama_id
 		mi.mesh = mesh
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		mi.visibility_range_end = DIORAMA_VISIBILITY_RANGE_M
+		mi.visibility_range_end = _budget_vis_end_m
 		mi.visibility_range_end_margin = 24.0
 		parent.add_child(mi)
 		_sculpted_mesh_count += 1
@@ -4204,11 +4208,14 @@ func _compute_grounded_local_y(
 	var target_embed: float = clampf(embed_m, 0.04, 0.11)
 	var placed_world_y: float = clampf(min_corner_y - 0.03, surf_y - 0.14, surf_y - target_embed)
 	var grounding_delta_m: float = absf(placed_world_y - surf_y)
+	var corner_gap_m: float = maxf(0.0, placed_world_y - min_corner_y)
 	return {
 		"local_y": placed_world_y - dio_xform.origin.y,
 		"world_y": placed_world_y,
 		"surface_y": surf_y,
+		"min_corner_y": min_corner_y,
 		"grounding_delta_m": grounding_delta_m,
+		"corner_gap_m": corner_gap_m,
 	}
 
 
@@ -4279,7 +4286,8 @@ func _apply_live_grounding_to_boot_dioramas() -> void:
 
 		dio_node.transform = Transform3D(Basis(Vector3.UP, yaw), new_world_pos)
 		d["world_pos"] = new_world_pos
-		d["live_grounded"] = true
+		d["live_grounded"] = valid_here
+		d["grounding_fallback"] = not valid_here
 
 		# Remove old flat-plane TerrainStampMesh / TerrainStampCollider and replace with conformal apron.
 		for child: Node in dio_node.get_children():
@@ -4302,6 +4310,7 @@ func _apply_live_grounding_to_boot_dioramas() -> void:
 
 		# Re-ground every child prop anchor and interactable fixture to the exact live surface.
 		var max_delta_m: float = 0.0
+		var max_corner_gap_m: float = 0.0
 		for child: Node in dio_node.get_children():
 			if not (child is Node3D):
 				continue
@@ -4311,10 +4320,12 @@ func _apply_live_grounding_to_boot_dioramas() -> void:
 				var gres: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, Vector2(lp.x, lp.z), 1.6, 0.06)
 				cn.position = Vector3(lp.x, float(gres["local_y"]), lp.z)
 				max_delta_m = maxf(max_delta_m, float(gres["grounding_delta_m"]))
+				max_corner_gap_m = maxf(max_corner_gap_m, float(gres["corner_gap_m"]))
 			elif cn.name == "ArchetypeSculptedFeatures":
 				# Hide legacy coarse procedural prism fallbacks when live terrain & sculpted catalog GLBs are active.
 				cn.visible = false
 		d["max_grounding_delta_m"] = max_delta_m
+		d["max_corner_gap_m"] = max_corner_gap_m
 
 		# Sync interactables & ecology zone world positions after live grounding.
 		for rec: Dictionary in _interactables:
@@ -4333,7 +4344,7 @@ func _sector_hash(sx: int, sz: int, salt: int) -> int:
 	var h: int = (_world_seed * 1103515245) ^ (sx * 73856093) ^ (sz * 19349663) ^ (salt * 83492791)
 	h = (h ^ (h >> 16)) * 2246822519
 	h = h ^ (h >> 13)
-	return absi(h)
+	return h & 0x7FFFFFFF
 
 
 func _select_template_for_biome(biome_id: String, sector: Vector2i, near_road: bool, prefer_coastal: bool) -> Dictionary:
@@ -4628,6 +4639,7 @@ func _hydrate_regional_diorama(
 
 	var hydrated_props: Array[Dictionary] = []
 	var max_grounding_delta_m: float = 0.0
+	var max_corner_gap_m: float = 0.0
 
 	# 2. Hero sculpted micro-diorama GLB seated flush on the leveled pad
 	var hero_spec: Dictionary = tmpl.get("hero", {}) as Dictionary
@@ -4649,11 +4661,13 @@ func _hydrate_regional_diorama(
 		_hydration_counts[h_src] = int(_hydration_counts.get(h_src, 0)) + 1
 		_diorama_glb_prop_count += 1
 		max_grounding_delta_m = maxf(max_grounding_delta_m, float(hero_g["grounding_delta_m"]))
+		max_corner_gap_m = maxf(max_corner_gap_m, float(hero_g["corner_gap_m"]))
 		var hnode: Node3D = hres.get("node", null) as Node3D
 		if hnode != null and is_instance_valid(hnode):
 			hnode.set_meta("diorama_id", did)
 			hnode.set_meta("diorama_role", "hero")
 			hnode.set_meta("grounding_delta_m", float(hero_g["grounding_delta_m"]))
+			hnode.set_meta("corner_gap_m", float(hero_g["corner_gap_m"]))
 			_apply_diorama_node_visibility(hnode, true)
 		hydrated_props.append({
 			"anchor_id": "hero",
@@ -4661,6 +4675,7 @@ func _hydrate_regional_diorama(
 			"role": "hero",
 			"hydrated_from": h_src,
 			"grounding_delta_m": float(hero_g["grounding_delta_m"]),
+			"corner_gap_m": float(hero_g["corner_gap_m"]),
 			"ok": bool(hres.get("ok", false)),
 		})
 
@@ -4695,11 +4710,13 @@ func _hydrate_regional_diorama(
 		_hydration_counts[c_src] = int(_hydration_counts.get(c_src, 0)) + 1
 		_diorama_glb_prop_count += 1
 		max_grounding_delta_m = maxf(max_grounding_delta_m, float(comp_g["grounding_delta_m"]))
+		max_corner_gap_m = maxf(max_corner_gap_m, float(comp_g["corner_gap_m"]))
 		var cnode: Node3D = cres.get("node", null) as Node3D
 		if cnode != null and is_instance_valid(cnode):
 			cnode.set_meta("diorama_id", did)
 			cnode.set_meta("diorama_role", "companion")
 			cnode.set_meta("grounding_delta_m", float(comp_g["grounding_delta_m"]))
+			cnode.set_meta("corner_gap_m", float(comp_g["corner_gap_m"]))
 			_apply_diorama_node_visibility(cnode, true)
 		hydrated_props.append({
 			"anchor_id": cid,
@@ -4707,6 +4724,7 @@ func _hydrate_regional_diorama(
 			"role": "companion",
 			"hydrated_from": c_src,
 			"grounding_delta_m": float(comp_g["grounding_delta_m"]),
+			"corner_gap_m": float(comp_g["corner_gap_m"]),
 			"ok": bool(cres.get("ok", false)),
 		})
 
@@ -4715,6 +4733,8 @@ func _hydrate_regional_diorama(
 	if not ia_spec.is_empty():
 		var ioff: Vector2 = ia_spec.get("offset", Vector2(0.0, 3.2)) as Vector2
 		var ig: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, ioff, 0.7, 0.04)
+		max_grounding_delta_m = maxf(max_grounding_delta_m, float(ig["grounding_delta_m"]))
+		max_corner_gap_m = maxf(max_corner_gap_m, float(ig["corner_gap_m"]))
 		_attach_interactable_fixture(dio_node, did, archetype, {
 			"anchor_id": str(ia_spec.get("anchor_id", "shrine")),
 			"kind": str(ia_spec.get("kind", "shrine")),
@@ -4748,14 +4768,21 @@ func _hydrate_regional_diorama(
 		"clearing_radius_m": outer_r + 1.5,
 		"regional": true,
 		"live_grounded": true,
+		"grounding_fallback": false,
 		"local_relief_m": float(relief_info.get("relief_m", 0.0)),
 		"max_grounding_delta_m": max_grounding_delta_m,
+		"max_corner_gap_m": max_corner_gap_m,
 		"hydrated_props": hydrated_props,
 		"terrain_stamp": {
 			"inner_radius_m": pad_r,
 			"outer_radius_m": outer_r,
 		},
 	}
+
+
+func set_quality_budget(shadow_cutoff_m: float, vis_end_m: float) -> void:
+	_budget_shadow_cutoff_m = maxf(shadow_cutoff_m, 0.0) if is_finite(shadow_cutoff_m) else DIORAMA_SHADOW_RANGE_M
+	_budget_vis_end_m = maxf(vis_end_m, 1.0) if is_finite(vis_end_m) and vis_end_m > 0.0 else DIORAMA_VISIBILITY_RANGE_M
 
 
 func _apply_diorama_node_visibility(node: Node, cast_shadows: bool) -> void:
@@ -4766,7 +4793,7 @@ func _apply_diorama_node_visibility(node: Node, cast_shadows: bool) -> void:
 			if cast_shadows
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		)
-		gi.visibility_range_end = DIORAMA_VISIBILITY_RANGE_M
+		gi.visibility_range_end = _budget_vis_end_m
 		gi.visibility_range_end_margin = 24.0
 	for ch: Node in node.get_children():
 		_apply_diorama_node_visibility(ch, cast_shadows)
@@ -4779,7 +4806,7 @@ func _refresh_diorama_visibility_and_shadows(viewer_pos: Vector3) -> void:
 		if ch is Node3D:
 			var n3: Node3D = ch as Node3D
 			var dist_m: float = viewer_pos.distance_to(n3.global_position)
-			_apply_diorama_node_visibility(n3, dist_m <= DIORAMA_SHADOW_RANGE_M)
+			_apply_diorama_node_visibility(n3, dist_m <= _budget_shadow_cutoff_m)
 
 
 ## Find the nearest active live micro-diorama to `world_pos` (optionally filtered by `template_id` or `biome`).
@@ -4807,6 +4834,9 @@ func find_nearest_live_diorama(
 func audit_live_diorama_grounding_and_clearances() -> Dictionary:
 	var all_d: Array[Dictionary] = get_dioramas()
 	var max_delta_m: float = 0.0
+	var max_corner_gap_m: float = 0.0
+	var corner_gap_violations: Array[String] = []
+	var fallback_grounding_dioramas: Array[String] = []
 	var overlap_violations: Array[String] = []
 	var fallback_props: int = 0
 	var total_glb_props: int = 0
@@ -4824,6 +4854,12 @@ func audit_live_diorama_grounding_and_clearances() -> Dictionary:
 			templates_seen[tid] = int(templates_seen.get(tid, 0)) + 1
 		var d_delta: float = float(d.get("max_grounding_delta_m", 0.0))
 		max_delta_m = maxf(max_delta_m, d_delta)
+		var d_gap: float = float(d.get("max_corner_gap_m", 0.0))
+		max_corner_gap_m = maxf(max_corner_gap_m, d_gap)
+		if d_gap > 0.25 and not bool(d.get("allow_cliff_overhang", false)):
+			corner_gap_violations.append("%s:gap=%.3f" % [did, d_gap])
+		if bool(d.get("grounding_fallback", false)):
+			fallback_grounding_dioramas.append(did)
 		var outer_r: float = float(d.get("outer_radius_m", float((d.get("terrain_stamp", {}) as Dictionary).get("outer_radius_m", 10.0))))
 		var allow_verge: bool = (tid == "roadside_overturned_gilded_coach")
 		var ex: Dictionary = _point_exclusion_status(Vector2(wp.x, wp.z), outer_r * 0.85, allow_verge, did)
@@ -4840,11 +4876,14 @@ func audit_live_diorama_grounding_and_clearances() -> Dictionary:
 				fallback_props += 1
 
 	return {
-		"ok": overlap_violations.is_empty() and fallback_props == 0 and max_delta_m <= 0.15,
+		"ok": overlap_violations.is_empty() and fallback_props == 0 and max_delta_m <= 0.15 and corner_gap_violations.is_empty() and fallback_grounding_dioramas.is_empty(),
 		"total_dioramas": all_d.size(),
 		"regional_dioramas": _regional_diorama_count,
 		"boot_dioramas": _dioramas.size(),
 		"max_grounding_delta_m": max_delta_m,
+		"max_corner_gap_m": max_corner_gap_m,
+		"corner_gap_violations": corner_gap_violations,
+		"fallback_grounding_dioramas": fallback_grounding_dioramas,
 		"overlap_violations": overlap_violations,
 		"total_glb_props": total_glb_props,
 		"fallback_props": fallback_props,

@@ -177,13 +177,86 @@ func _test_garment_leg_continuity() -> void:
 				_check((not shin_l_vis) and (not shin_r_vis) and shin_l_ref > 0 and shin_r_ref > 0,
 					"%s: fully covered closed trousers+tall boots still safely occlude shin" % str(tc.label),
 					"vis=(%s,%s) ref=(%d,%d)" % [str(shin_l_vis), str(shin_r_vis), shin_l_ref, shin_r_ref])
+			var th_l_vis := _body_region_visible(rig.skeleton, "THIGH_L")
+			var th_r_vis := _body_region_visible(rig.skeleton, "THIGH_R")
+			var th_l_ref := asm.get_masked_zone_refcount("THIGH_L")
+			var th_r_ref := asm.get_masked_zone_refcount("THIGH_R")
 			if bool(tc.expect_thigh_visible):
-				var th_l_vis := _body_region_visible(rig.skeleton, "THIGH_L")
-				var th_r_vis := _body_region_visible(rig.skeleton, "THIGH_R")
 				_check(th_l_vis and th_r_vis,
 					"%s: uncovered THIGH_L & THIGH_R remain visible" % str(tc.label),
 					"thigh_vis=(%s,%s)" % [str(th_l_vis), str(th_r_vis)])
+			elif (handle.get("mounted", {}) as Dictionary).has("lower_outfit"):
+				_check((not th_l_vis) and (not th_r_vis) and th_l_ref > 0 and th_r_ref > 0,
+					"%s: covered THIGH_L & THIGH_R remain occluded" % str(tc.label),
+					"thigh_vis=(%s,%s) thigh_ref=(%d,%d)" % [str(th_l_vis), str(th_r_vis), th_l_ref, th_r_ref])
 		pool.release(str(tc.id))
+
+	# Dedicated positive closed-shin occlusion & per-side synthetic audit check
+	# (without R6FittedBody): closed left greave keeps SHIN_L occluded while
+	# right footwear alone cannot occlude SHIN_R and is reported in stripped_regions.
+	var synth_rig := AvatarRig.new()
+	synth_rig.name = "Epsilon3SynthRig"
+	root.add_child(synth_rig)
+	synth_rig.initialize_rig_v2("standard", {
+		"include_facial_bones": false,
+		"include_split_skirt_bones": false,
+		"enable_motion_v2": false,
+	})
+	var synth_asm := CharacterAssembler.new()
+	synth_asm.name = "Epsilon3SynthAsm"
+	root.add_child(synth_asm)
+	synth_asm.bind_avatar(synth_rig)
+	var tri_verts := PackedVector3Array([
+		Vector3(-0.04, 0.0, 0.0),
+		Vector3(0.04, 0.0, 0.0),
+		Vector3(0.0, 0.25, 0.04),
+	])
+	var tri_norms := PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	var tri_arr := []
+	tri_arr.resize(Mesh.ARRAY_MAX)
+	tri_arr[Mesh.ARRAY_VERTEX] = tri_verts
+	tri_arr[Mesh.ARRAY_NORMAL] = tri_norms
+	var tri_mesh := ArrayMesh.new()
+	tri_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tri_arr)
+	var greave_res: Dictionary = synth_asm.equip_garment_plan({
+		"item_id": "eps3_synth_left_greave",
+		"item_instance_id": "eps3_synth_left_greave_1",
+		"host_slot": "lower_outfit",
+		"mount_slots": ["greaves"],
+		"layer": 3,
+		"opt_tier": "G-OPT1",
+		"required_bones": ["shin.L"],
+		"body_mask": ["SHIN_L"],
+		"bone_parts": [{"part_id": "greave_l", "bone": "shin.L", "mesh": tri_mesh}],
+	})
+	var boot_res: Dictionary = synth_asm.equip_garment_plan({
+		"item_id": "eps3_synth_right_boot",
+		"item_instance_id": "eps3_synth_right_boot_1",
+		"host_slot": "footwear_shoes",
+		"mount_slots": ["foot.R"],
+		"layer": 2,
+		"opt_tier": "G-OPT1",
+		"required_bones": ["foot.R"],
+		"body_mask": ["SHIN_R"],
+		"bone_parts": [{"part_id": "boot_r", "bone": "foot.R", "mesh": tri_mesh}],
+	})
+	synth_asm.masked_zone_refcount["SHIN_R"] = 1
+	var synth_audit: Dictionary = synth_asm.audit_leg_continuity_coverage()
+	synth_asm.masked_zone_refcount.erase("SHIN_R")
+	var synth_stripped: Array = synth_audit.get("stripped_regions", []) as Array
+	_check(bool(greave_res.get("ok", false)) and bool(boot_res.get("ok", false)),
+		"Synthetic per-side leg continuity fixtures mount cleanly")
+	_check(synth_asm.get_masked_zone_refcount("SHIN_L") > 0 and synth_asm.get_masked_zone_refcount("SHIN_R") == 0,
+		"Synthetic closed left greave occludes SHIN_L independently while right footwear cannot occlude SHIN_R",
+		"ref=(%d,%d)" % [synth_asm.get_masked_zone_refcount("SHIN_L"), synth_asm.get_masked_zone_refcount("SHIN_R")])
+	_check(synth_stripped.has("SHIN_R") and not synth_stripped.has("SHIN_L"),
+		"audit_leg_continuity_coverage reports stripped_regions per side accurately",
+		str(synth_stripped))
+	synth_asm.teardown()
+	root.remove_child(synth_asm)
+	synth_asm.free()
+	root.remove_child(synth_rig)
+	synth_rig.free()
 
 	# Verify NpcAppearancePresenter named NPC + safe armory GLB loader (0 ResourceLoader errors)
 	var presenter := NpcAppearancePresenter.new()
@@ -229,12 +302,26 @@ func _test_crowd_frustum_impostor_floor_and_perf() -> void:
 	_check(mesh != null and mesh.get_surface_count() == 1, "NpcImpostorBatch has 1-draw-call ArrayMesh")
 	var arrays: Array = mesh.surface_get_arrays(0) if mesh != null else []
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] if arrays.size() > Mesh.ARRAY_VERTEX else PackedVector3Array()
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if arrays.size() > Mesh.ARRAY_NORMAL else PackedVector3Array()
 	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if arrays.size() > Mesh.ARRAY_TEX_UV else PackedVector2Array()
 	var uv2s: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2] if arrays.size() > Mesh.ARRAY_TEX_UV2 else PackedVector2Array()
 	var distinct_zones := {}
 	for uv: Vector2 in uvs:
 		distinct_zones["%.2f,%.2f" % [uv.x, uv.y]] = true
-	_check(verts.size() >= 20 * 36, "Upgraded V7 impostor silhouette has >= 20 sculpted segments (no 6-box pillar)", "verts=%d" % verts.size())
+	_check(verts.size() >= 21 * 36 and verts.size() % 3 == 0 and norms.size() == verts.size(),
+		"Upgraded V7 impostor silhouette has 21 sculpted segments with normals (no 6-box pillar)",
+		"verts=%d norms=%d" % [verts.size(), norms.size()])
+	var bad_winding := 0
+	for ti: int in range(0, verts.size(), 3):
+		var v0: Vector3 = verts[ti]
+		var v1: Vector3 = verts[ti + 1]
+		var v2: Vector3 = verts[ti + 2]
+		var nrm: Vector3 = norms[ti]
+		if (v1 - v0).cross(v2 - v0).dot(nrm) >= 0.0:
+			bad_winding += 1
+	_check(bad_winding == 0,
+		"NpcImpostorBatch.build_v7_silhouette_mesh triangles use CW winding under cull_back",
+		"bad_winding=%d tris=%d" % [bad_winding, verts.size() / 3])
 	_check(distinct_zones.size() >= 5, "V7 impostor separates boots/legs/belt/torso/skin/hair color zones", "zones=%d" % distinct_zones.size())
 	_check(uv2s.size() == verts.size() and uv2s.size() > 0, "V7 impostor carries per-face directional AO shading in UV2")
 	batch.teardown()
