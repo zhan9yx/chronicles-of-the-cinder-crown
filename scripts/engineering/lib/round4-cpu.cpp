@@ -2019,6 +2019,285 @@ void evaluateInteriorArrayV1(
     out.kit_id = layer;
 }
 
+// =============================================================================
+// ORCH-ALPHA-1 CPU Replay Parity:
+//   - Stochastic hash-rotated multi-scale macro/micro terrain patch breakup
+//   - 12.5cm-25cm micro-voxel ground grit & wide PBR roughness (0.58..0.96)
+//   - Gentle grassy hillside contour-dash suppression (preserving steep cliffs)
+//   - Rural dirt/gravel track wheel ruts, grassy crown, embedded pebbles & verges
+// =============================================================================
+inline float alpha1RotGradNoiseCpu(float x, float z, float ox, float oz) {
+    float ix = floorf(x), iz = floorf(z);
+    float fx = x - ix, fz = z - iz;
+    float ux = fx * fx * (3.0f - 2.0f * fx);
+    float uz = fz * fz * (3.0f - 2.0f * fz);
+    auto dotCorner = [&](float cx, float cz, float dx, float dz) -> float {
+        float ang = groundHash21(cx + ox, cz + oz) * 6.2831853f;
+        return cosf(ang) * dx + sinf(ang) * dz;
+    };
+    float d0 = dotCorner(ix, iz, fx, fz);
+    float d1 = dotCorner(ix + 1.0f, iz, fx - 1.0f, fz);
+    float d2 = dotCorner(ix, iz + 1.0f, fx, fz - 1.0f);
+    float d3 = dotCorner(ix + 1.0f, iz + 1.0f, fx - 1.0f, fz - 1.0f);
+    return sat(mixF(mixF(d0, d1, ux), mixF(d2, d3, ux), uz) * 0.72f + 0.5f);
+}
+
+inline void alpha1ApplyStochasticGroundCraftCpu(
+    V world_pos,
+    V wn,
+    int pri_layer,
+    int sec_layer,
+    float sec_blend,
+    int lith_id,
+    float terrain_wetness,
+    float global_wetness,
+    float cam_dist,
+    V& io_albedo,
+    V& io_wn,
+    float& io_rough,
+    float& io_spec,
+    float& io_clearcoat,
+    float& io_ao
+) {
+    float micro_lod = 1.0f - smoothstepF(42.0f, 65.0f, cam_dist);
+    float macro_patch = alpha1RotGradNoiseCpu(world_pos.x * 0.043f, world_pos.z * 0.043f, 11.3f, -17.9f);
+    float meso_patch = alpha1RotGradNoiseCpu(
+        world_pos.x * 0.145f + macro_patch * 1.35f,
+        world_pos.z * 0.145f - macro_patch * 1.15f,
+        -29.1f, 7.4f
+    );
+    float moisture_band = sat(
+        alpha1RotGradNoiseCpu(world_pos.x * 0.027f + 3.7f, world_pos.z * 0.027f + 19.2f, 47.2f, -13.1f) * 0.72f
+        + terrain_wetness * 0.42f
+    );
+
+    bool is_meadow = (pri_layer == 0);
+    bool is_duff = (pri_layer == 4);
+    bool is_soil = (pri_layer == 1);
+    bool is_rock_scree = (pri_layer == 2 || pri_layer == 3);
+    bool is_volcanic = (lith_id == 4 || lith_id == 5);
+    float up_w = smoothstepF(0.50f, 0.86f, wn.y);
+    float tundra_elev = smoothstepF(120.0f, 166.0f, world_pos.y);
+    float steppe_dry = smoothstepF(0.52f, 0.86f, 1.0f - moisture_band) * (1.0f - tundra_elev * 0.70f);
+    float patch_mix = sat(macro_patch * 0.58f + meso_patch * 0.42f);
+
+    if (is_meadow || (sec_layer == 0 && sec_blend > 0.35f)) {
+        float m_w = is_meadow ? 1.0f : sec_blend;
+        V clover_hollow = io_albedo * V{0.76f, 1.06f, 0.70f};
+        V sunlit_swell = io_albedo * V{1.14f, 1.07f, 0.77f};
+        V meadow_broken = mixV(clover_hollow, sunlit_swell, smoothstepF(0.22f, 0.78f, patch_mix));
+        V steppe_ochre = srgbToLinearV({0.49f, 0.45f, 0.23f}) * mixF(0.86f, 1.14f, meso_patch);
+        float steppe_w = steppe_dry * smoothstepF(0.44f, 0.82f, meso_patch) * 0.44f;
+        meadow_broken = mixV(meadow_broken, steppe_ochre, steppe_w);
+        V damp_moss = srgbToLinearV({0.16f, 0.29f, 0.13f}) * mixF(0.88f, 1.12f, macro_patch);
+        float moss_w = smoothstepF(0.58f, 0.88f, moisture_band) * smoothstepF(0.32f, 0.74f, 1.0f - meso_patch) * 0.36f;
+        meadow_broken = mixV(meadow_broken, damp_moss, moss_w);
+        if (tundra_elev > 0.01f) {
+            V tundra_sedge = srgbToLinearV({0.43f, 0.46f, 0.36f}) * mixF(0.88f, 1.12f, meso_patch);
+            meadow_broken = mixV(meadow_broken, tundra_sedge, tundra_elev * 0.56f);
+        }
+        io_albedo = mixV(io_albedo, meadow_broken, m_w * 0.82f * up_w);
+    } else if (is_duff) {
+        V pine_russet = srgbToLinearV({0.33f, 0.23f, 0.14f}) * mixF(0.85f, 1.15f, meso_patch);
+        V woodland_moss = srgbToLinearV({0.17f, 0.30f, 0.14f}) * mixF(0.86f, 1.14f, macro_patch);
+        V duff_broken = mixV(pine_russet, woodland_moss, smoothstepF(0.34f, 0.78f, moisture_band * 0.65f + meso_patch * 0.35f));
+        io_albedo = mixV(io_albedo, io_albedo * 0.55f + duff_broken * 0.52f, 0.72f * up_w);
+    } else if (is_soil) {
+        V clay_loam = io_albedo * V{1.10f, 0.99f, 0.86f};
+        V peat_earth = io_albedo * V{0.76f, 0.74f, 0.70f};
+        io_albedo = mixV(io_albedo, mixV(peat_earth, clay_loam, smoothstepF(0.24f, 0.78f, patch_mix)), 0.72f);
+    } else if (is_rock_scree) {
+        V cool_alpine = io_albedo * V{0.88f, 0.91f, 0.97f};
+        V warm_mineral = io_albedo * V{1.12f, 1.06f, 0.96f};
+        V rock_broken = mixV(cool_alpine, warm_mineral, smoothstepF(0.25f, 0.78f, patch_mix));
+        if (is_volcanic) {
+            V ash_cinder = srgbToLinearV({0.22f, 0.21f, 0.22f}) * mixF(0.78f, 1.24f, meso_patch);
+            rock_broken = mixV(rock_broken, ash_cinder, smoothstepF(0.38f, 0.82f, 1.0f - macro_patch) * 0.52f);
+        } else if (up_w > 0.15f) {
+            V alpine_lichen = srgbToLinearV({0.42f, 0.47f, 0.34f}) * mixF(0.88f, 1.12f, meso_patch);
+            rock_broken = mixV(rock_broken, alpine_lichen, smoothstepF(0.56f, 0.88f, meso_patch) * up_w * 0.34f);
+        }
+        io_albedo = mixV(io_albedo, rock_broken, 0.78f);
+    }
+
+    float dry_gate = 1.0f - smoothstepF(0.28f, 0.75f, max(terrain_wetness, global_wetness));
+    if (cam_dist < 65.0f && micro_lod > 0.001f && up_w > 0.05f) {
+        float c25x = floorf(world_pos.x * 4.0f), c25z = floorf(world_pos.z * 4.0f);
+        float c12x = floorf(world_pos.x * 8.0f), c12z = floorf(world_pos.z * 8.0f);
+        float f12x = (world_pos.x * 8.0f - c12x) - 0.5f;
+        float f12z = (world_pos.z * 8.0f - c12z) - 0.5f;
+        float h25 = groundHash21(c25x + 5.3f, c25z + 17.7f);
+        float h12 = groundHash21(c12x + 37.1f, c12z - 11.9f);
+        float h12_x = groundHash21(c12x + 38.1f, c12z - 11.9f);
+        float h12_z = groundHash21(c12x + 37.1f, c12z - 10.9f);
+        float cell_r = sqrtf(f12x * f12x + f12z * f12z);
+        float vox_bevel = sat(1.0f - smoothstepF(0.30f, 0.50f, max(fabsf(f12x), fabsf(f12z))));
+        float grit_w = micro_lod * up_w;
+
+        if (is_meadow || is_duff || is_soil) {
+            float pebble_hit = smoothstepF(0.85f, 0.96f, h12) * smoothstepF(0.34f, 0.10f, cell_r) * (is_meadow ? 0.55f : 0.92f);
+            float clover_tuft = smoothstepF(0.58f, 0.88f, h25 * 0.55f + h12 * 0.45f) * vox_bevel;
+            float tuft_tone = mixF(0.87f, 1.13f, h25 * 0.52f + h12 * 0.48f);
+            io_albedo = io_albedo * mixF(1.0f, tuft_tone, 0.52f * grit_w);
+            if (is_meadow) {
+                V clover_col = srgbToLinearV({0.18f, 0.34f, 0.14f});
+                io_albedo = mixV(io_albedo, clover_col, clover_tuft * 0.22f * grit_w * (1.0f - steppe_dry * 0.70f));
+            }
+            if (pebble_hit > 0.01f) {
+                V pebble_col = mixV(
+                    srgbToLinearV({0.56f, 0.53f, 0.47f}),
+                    srgbToLinearV({0.42f, 0.44f, 0.46f}),
+                    groundHash21(c12x + 91.2f, c12z + 14.3f)
+                );
+                io_albedo = mixV(io_albedo, pebble_col, pebble_hit * 0.72f * grit_w);
+            }
+            float gx = (h12_x - h12) * 0.65f + f12x * (h12 - 0.5f) * 1.15f;
+            float gz = (h12_z - h12) * 0.65f + f12z * (h12 - 0.5f) * 1.15f;
+            float bump_s = 0.22f * grit_w;
+            io_wn = (io_wn + V{-gx * bump_s, 0.0f, -gz * bump_s}).unit();
+            float turf_rough = mixF(0.78f, 0.96f, sat(h25 * 0.45f + h12 * 0.38f + (1.0f - moisture_band) * 0.24f));
+            float pebble_rough = mixF(0.58f, 0.72f, h25);
+            io_rough = mixF(io_rough, mixF(turf_rough, pebble_rough, pebble_hit), 0.78f * dry_gate * grit_w);
+            io_spec = mixF(io_spec, min(io_spec, mixF(0.26f, 0.36f, pebble_hit)), dry_gate * grit_w);
+            io_clearcoat *= (1.0f - dry_gate * 0.95f);
+            io_ao = clamp(io_ao * mixF(0.92f, 1.02f, vox_bevel * 0.5f + h12 * 0.5f), 0.24f, 1.0f);
+        } else if (is_rock_scree) {
+            float facet_tone = mixF(0.84f, 1.16f, h25 * 0.55f + h12 * 0.45f);
+            io_albedo = io_albedo * mixF(1.0f, facet_tone, 0.48f * grit_w);
+            float gx = (h12_x - h12) * 0.78f + f12x * (h25 - 0.5f) * 0.95f;
+            float gz = (h12_z - h12) * 0.78f + f12z * (h25 - 0.5f) * 0.95f;
+            float bump_r = 0.26f * grit_w;
+            io_wn = (io_wn + V{-gx * bump_r, 0.0f, -gz * bump_r}).unit();
+            float rock_rough = mixF(0.58f, 0.94f, sat(h25 * 0.55f + (1.0f - h12) * 0.45f));
+            io_rough = mixF(io_rough, rock_rough, 0.68f * dry_gate * grit_w);
+        }
+    } else if (is_meadow || is_duff || is_soil) {
+        float far_rough = mixF(0.80f, 0.95f, sat(macro_patch * 0.62f + (1.0f - moisture_band) * 0.38f));
+        io_rough = mixF(io_rough, far_rough, 0.58f * dry_gate * up_w);
+        io_spec = mixF(io_spec, min(io_spec, 0.28f), dry_gate * up_w);
+        io_clearcoat *= (1.0f - dry_gate * 0.95f);
+    }
+}
+
+inline void alpha1ApplyRuralTrackMicrovoxelCpu(
+    V world_pos,
+    float lat_01,
+    float town_cobble_mix,
+    float terrain_wetness,
+    float global_wetness,
+    float cam_dist,
+    V& io_albedo,
+    V& io_wn,
+    float& io_rough,
+    float& io_spec,
+    float& io_clearcoat,
+    float& io_ao
+) {
+    float micro_lod = 1.0f - smoothstepF(42.0f, 65.0f, cam_dist);
+    float meander = (alpha1RotGradNoiseCpu(world_pos.x * 0.095f, world_pos.z * 0.095f, 4.2f, -9.1f) - 0.5f) * 0.16f
+        + (alpha1RotGradNoiseCpu(world_pos.x * 0.28f, world_pos.z * 0.28f, -11.3f, 3.7f) - 0.5f) * 0.07f;
+    float lat_w = clamp(lat_01 + meander * smoothstepF(0.06f, 0.32f, lat_01), 0.0f, 1.35f);
+
+    float macro_soil = alpha1RotGradNoiseCpu(world_pos.x * 0.085f, world_pos.z * 0.085f, 17.1f, 29.4f);
+    float wear_along = alpha1RotGradNoiseCpu(world_pos.x * 0.18f, world_pos.z * 0.18f, -6.1f, 13.4f);
+    float damp_pocket = smoothstepF(0.44f, 0.82f, alpha1RotGradNoiseCpu(world_pos.x * 0.14f, world_pos.z * 0.14f, -14.2f, 7.8f));
+
+    // Twin compacted wheel ruts symmetrically placed at lat_w ~ 0.38
+    float rut_profile = (1.0f - smoothstepF(0.05f, 0.20f, fabsf(lat_w - 0.38f)))
+        * (1.0f - smoothstepF(0.56f, 0.80f, lat_w));
+    float rut_mask = sat(rut_profile * mixF(0.58f, 1.0f, wear_along));
+
+    // Discontinuous central grassy/weedy crown strip
+    float crown_patch = alpha1RotGradNoiseCpu(world_pos.x * 0.26f, world_pos.z * 0.26f, 19.7f, -8.3f) * 0.65f
+        + alpha1RotGradNoiseCpu(world_pos.x * 0.78f, world_pos.z * 0.78f, -3.4f, 5.1f) * 0.35f;
+    float crown_vox = groundHash21(floorf(world_pos.x * 8.0f) + 41.3f, floorf(world_pos.z * 8.0f) + 9.7f);
+    float crown_grass = (1.0f - smoothstepF(0.06f, 0.24f, lat_w))
+        * smoothstepF(0.36f, 0.74f, crown_patch + (crown_vox - 0.5f) * 0.20f)
+        * (1.0f - town_cobble_mix);
+
+    // Noisy feathered organic grass-soil verges replacing razor-straight road edges
+    float verge_macro = alpha1RotGradNoiseCpu(world_pos.x * 0.17f, world_pos.z * 0.17f, 7.3f, 15.1f);
+    float verge_meso = alpha1RotGradNoiseCpu(world_pos.x * 0.58f, world_pos.z * 0.58f, -9.4f, -4.6f);
+    float verge_vox = groundHash21(floorf(world_pos.x * 8.0f) + 29.1f, floorf(world_pos.z * 8.0f) + 13.7f);
+    float verge_coord = lat_01 + (verge_macro - 0.5f) * 0.32f + (verge_meso - 0.5f) * 0.18f + (verge_vox - 0.5f) * 0.12f;
+    float verge_grass = smoothstepF(0.54f, 0.84f, verge_coord) * (1.0f - town_cobble_mix);
+    float grass_intrude = sat(max(crown_grass * 0.82f, verge_grass));
+
+    V dusty_gravel = srgbToLinearV({0.52f, 0.45f, 0.35f}) * mixF(0.86f, 1.14f, macro_soil);
+    V packed_loam = srgbToLinearV({0.29f, 0.22f, 0.15f}) * mixF(0.88f, 1.12f, wear_along);
+    V damp_earth = srgbToLinearV({0.21f, 0.16f, 0.11f});
+    V road_col = mixV(io_albedo, dusty_gravel, 0.54f);
+    road_col = mixV(road_col, packed_loam, rut_mask * 0.70f);
+    float damp_eff = damp_pocket * (0.34f + 0.54f * rut_mask);
+    road_col = mixV(road_col, damp_earth, damp_eff * 0.48f);
+
+    float road_rough = mixF(0.93f, 0.83f, macro_soil);
+    road_rough = mixF(road_rough, 0.68f, rut_mask * 0.75f);
+    road_rough = mixF(road_rough, 0.64f, damp_eff * 0.55f);
+    float road_spec = mixF(0.24f, 0.32f, sat(rut_mask * 0.65f + damp_eff * 0.45f));
+    float road_ao = io_ao * mixF(1.0f, 0.83f, rut_mask * 0.78f);
+
+    // Scattered embedded 12.5cm-25cm cobbles & pebbles with crisp micro-bump normals
+    if (cam_dist < 65.0f && micro_lod > 0.001f) {
+        float c25x = floorf(world_pos.x * 4.0f), c25z = floorf(world_pos.z * 4.0f);
+        float f25x = (world_pos.x * 4.0f - c25x) - 0.5f;
+        float f25z = (world_pos.z * 4.0f - c25z) - 0.5f;
+        float j25x = groundHash21(c25x + 3.1f, c25z + 11.7f) - 0.5f;
+        float j25z = groundHash21(c25x + 27.3f, c25z + 5.9f) - 0.5f;
+        float dx25 = f25x - j25x * 0.42f, dz25 = f25z - j25z * 0.42f;
+        float d25 = sqrtf(dx25 * dx25 + dz25 * dz25);
+        float cobble_hit = (groundHash21(c25x + 61.4f, c25z - 19.2f) >= 0.66f ? 1.0f : 0.0f)
+            * (1.0f - smoothstepF(0.16f, 0.36f, d25))
+            * (1.0f - grass_intrude * 0.85f);
+
+        float c12x = floorf(world_pos.x * 8.0f), c12z = floorf(world_pos.z * 8.0f);
+        float f12x = (world_pos.x * 8.0f - c12x) - 0.5f;
+        float f12z = (world_pos.z * 8.0f - c12z) - 0.5f;
+        float j12x = groundHash21(c12x + 17.9f, c12z + 43.1f) - 0.5f;
+        float j12z = groundHash21(c12x - 23.4f, c12z + 15.8f) - 0.5f;
+        float dx12 = f12x - j12x * 0.45f, dz12 = f12z - j12z * 0.45f;
+        float d12 = sqrtf(dx12 * dx12 + dz12 * dz12);
+        float pebble_hit = (groundHash21(c12x + 83.2f, c12z + 31.7f) >= 0.54f ? 1.0f : 0.0f)
+            * (1.0f - smoothstepF(0.14f, 0.34f, d12))
+            * (1.0f - grass_intrude * 0.78f);
+
+        float stone_mask = sat(max(cobble_hit, pebble_hit * 0.86f)) * micro_lod;
+        if (stone_mask > 0.01f) {
+            float st_hue = groundHash21(c12x + 12.7f, c12z + 73.1f);
+            V st_col = (st_hue < 0.38f)
+                ? srgbToLinearV({0.58f, 0.54f, 0.47f})
+                : ((st_hue < 0.74f) ? srgbToLinearV({0.45f, 0.47f, 0.49f}) : srgbToLinearV({0.62f, 0.56f, 0.44f}));
+            road_col = mixV(road_col, st_col, stone_mask * 0.80f);
+            road_rough = mixF(road_rough, mixF(0.62f, 0.74f, st_hue), stone_mask * 0.80f);
+            road_spec = mixF(road_spec, 0.35f, stone_mask * 0.65f);
+            float sgx = (cobble_hit >= pebble_hit) ? dx25 : dx12;
+            float sgz = (cobble_hit >= pebble_hit) ? dz25 : dz12;
+            io_wn = (io_wn + V{sgx * 0.44f * stone_mask, 0.0f, sgz * 0.44f * stone_mask}).unit();
+        }
+        float grit_n = groundHash21(c12x + 5.1f, c12z - 37.2f);
+        road_col = road_col * mixF(0.92f, 1.08f, grit_n * micro_lod);
+        float rgx = groundHash21(c12x + 6.1f, c12z - 37.2f) - grit_n;
+        float rgz = groundHash21(c12x + 5.1f, c12z - 36.2f) - grit_n;
+        io_wn = (io_wn + V{-rgx * 0.17f * micro_lod, 0.0f, -rgz * 0.17f * micro_lod}).unit();
+    }
+
+    if (grass_intrude > 0.01f) {
+        V verge_turf = mixV(srgbToLinearV({0.20f, 0.36f, 0.14f}), srgbToLinearV({0.36f, 0.44f, 0.18f}), verge_macro);
+        verge_turf = verge_turf * mixF(0.88f, 1.14f, verge_vox);
+        road_col = mixV(road_col, verge_turf, grass_intrude);
+        road_rough = mixF(road_rough, mixF(0.84f, 0.95f, verge_vox), grass_intrude);
+        road_spec = mixF(road_spec, 0.24f, grass_intrude);
+        road_ao = mixF(road_ao, max(io_ao, 0.90f), grass_intrude * 0.65f);
+    }
+
+    io_albedo = road_col;
+    float dry_gate = 1.0f - smoothstepF(0.28f, 0.75f, max(terrain_wetness, global_wetness));
+    io_rough = mixF(io_rough, road_rough, dry_gate * 0.88f + 0.12f);
+    io_spec = mixF(io_spec, min(road_spec, 0.36f), dry_gate);
+    io_clearcoat = mixF(io_clearcoat, min(io_clearcoat, 0.08f), dry_gate);
+    io_ao = clamp(road_ao, 0.24f, 1.0f);
+}
+
 // Evaluates unified V2 24-layer surface material matching `seed_surface_array.gdshaderinc`
 void evaluateSurfaceArrayV2(
     const TexPack& pack,
@@ -2036,7 +2315,11 @@ void evaluateSurfaceArrayV2(
     int sec_layer_in,
     V4 col4_lin,
     float terrain_wetness,
-    SurfaceEval& out
+    SurfaceEval& out,
+    V2 tag_uv = V2{0.0f, 0.0f},
+    float macro_slope = 0.0f,
+    int lith_id = 0,
+    bool is_capital_tag_uv = false
 ) {
     float tile_m = max(cfg.tile_m, 1.0f);
     float inv_tile = 1.0f / tile_m;
@@ -2159,12 +2442,48 @@ void evaluateSurfaceArrayV2(
     float clearcoat_rough = 0.16f;
     V final_wn = comb_wn;
 
-    // Stepped micro-voxel vertical riser strata on ALL natural terrain steps (`wn.y < kGroundVerticalRiserNormalYThreshold`):
-    // Calibrated sunlit-daylight soil/clay/strata reflectance so BOTH sunlit AND shadowed
-    // 0.25m terrace risers show rich layered earth & jagged mossy-grass overhang lips (NEVER pitch black!).
+    // Stepped micro-voxel vertical riser strata on natural terrain steps (`wn.y < kGroundVerticalRiserNormalYThreshold`):
+    // Guard cave ceilings & downward overhangs (wn.y < -0.001f) while smoothing 0.25m vertical risers (wn.y >= -0.001f)
+    // on gentle dry vegetated hillsides to eliminate faint parallel contour dashes!
     bool is_natural_riser_kit = (pri_layer <= 5 || pri_layer == seed_worldgen_tuning::kGroundRiserKitRootLoam);
-    bool is_step_riser = (zone_id == ZONE_NATURAL && is_natural_riser_kit && wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold);
-    if (is_step_riser) {
+    bool is_step_riser = (zone_id == ZONE_NATURAL && is_natural_riser_kit
+        && wn.y >= -0.001f && wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold);
+    bool is_gentle_veg_riser = is_step_riser
+        && (pri_layer == 0 || pri_layer == 4)
+        && !((sec_layer == 2 || sec_layer == 3) && eff_blend > 0.32f)
+        && (macro_slope < 0.42f)
+        && (terrain_wetness < 0.55f);
+    if (is_gentle_veg_riser) {
+        float slope_gate = 1.0f - smoothstepF(0.28f, 0.46f, macro_slope);
+        float dry_hill_gate = 1.0f - smoothstepF(0.45f, 0.78f, terrain_wetness);
+        float gentle_w = sat(slope_gate * dry_hill_gate);
+        V up_n = (V{wn.x * 0.25f, 0.96f, wn.z * 0.25f}).unit();
+        V draped_alb = albedo;
+        V draped_wn = up_n;
+        V4 draped_ormh = comb_ormh;
+        float draped_rough = rough_out;
+        float draped_spec = specular;
+        float draped_cc = clearcoat;
+        float draped_ao = comb_ormh.x;
+        sampleNaturalLayer(pack, cfg, world_pos, up_n, inv_tile, pri_layer, lod_fade,
+                           ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy, draped_alb, draped_wn, draped_ormh);
+        draped_alb = draped_alb * lin_tint;
+        alpha1ApplyStochasticGroundCraftCpu(
+            world_pos, up_n, pri_layer, sec_layer, eff_blend, lith_id,
+            terrain_wetness, cfg.wetness_global, cam_dist,
+            draped_alb, draped_wn, draped_rough, draped_spec, draped_cc, draped_ao
+        );
+        float step_phase = (world_pos.y * 4.0f) - floorf(world_pos.y * 4.0f);
+        float subtle_root = (1.0f - smoothstepF(0.0f, 0.24f, step_phase)) * 0.14f;
+        draped_alb = mixV(draped_alb, srgbToLinearV({0.30f, 0.27f, 0.18f}), subtle_root);
+        albedo = mixV(albedo, draped_alb, gentle_w * 0.94f);
+        V sky_bevel_n = mixV(wn, (wn * 0.34f + V{0.0f, 0.94f, 0.0f}).unit(), 0.84f).unit();
+        final_wn = mixV(final_wn, sky_bevel_n, gentle_w * 0.90f).unit();
+        rough_out = mixF(rough_out, mixF(draped_rough, 0.88f, 0.45f), gentle_w);
+        specular = mixF(specular, min(draped_spec, 0.26f), gentle_w);
+        clearcoat = mixF(clearcoat, draped_cc, gentle_w);
+        comb_ormh.x = mixF(comb_ormh.x, max(draped_ao, 0.94f), gentle_w);
+    } else if (is_step_riser) {
         float horiz_c = (fabsf(wn.x) >= fabsf(wn.z)) ? world_pos.z : world_pos.x;
         float rcx = floorf(horiz_c * 16.0f);
         float rcy = floorf(world_pos.y * 16.0f);
@@ -2199,6 +2518,38 @@ void evaluateSurfaceArrayV2(
         final_wn = (wn + V{0.0f, bevel_up, 0.0f} + horiz_t * clod_nx).unit();
         // Keep step riser AO high so screen-space contact AO never crushes shadowed risers black
         comb_ormh.x = max(comb_ormh.x, mixF(0.88f, 1.0f, step_phase));
+    }
+
+    // ORCH-ALPHA-1: Rural dirt/gravel track micro-voxel craft OR stochastic natural biome breakup
+    // Only interpret tag_uv.x == 7 as rural mat_id when is_capital_tag_uv is explicitly true (V1 Capital meshes),
+    // preventing false cart ruts on V2 natural terrain meshes whose planar uv.x happens to cross [6.5, 7.5].
+    int tag_mat_id = is_capital_tag_uv ? int(floorf(tag_uv.x + 0.5f)) : 0;
+    bool is_rural_track = (wn.y >= 0.45f) && (
+        pri_layer == 20 || pri_layer == 21 || pri_layer == 22
+        || sec_layer == 20 || sec_layer == 21 || sec_layer == 22
+        || zone_id == ZONE_TRAIL || zone_id == ZONE_SHOULDER
+        || (is_capital_tag_uv && tag_mat_id == 7 && (pri_layer <= 5 || sec_layer <= 5))
+    );
+    if (is_rural_track) {
+        float half_w_cpu = (zone_id == ZONE_TRAIL) ? 1.45f : ((grade_id >= 3) ? 2.40f : 3.20f);
+        bool has_graded_road_uv = (is_capital_tag_uv && tag_mat_id == 7)
+            || (tag_uv.x >= 6.5f && tag_uv.x <= 7.5f && tag_uv.y >= 0.10f && tag_uv.y <= 0.42f);
+        float rural_lat_01 = road_uv_valid
+            ? clamp(fabsf(road_sd.y) / half_w_cpu, 0.0f, 1.25f)
+            : (has_graded_road_uv
+                ? clamp((0.38f - sat(tag_uv.y)) / 0.24f, 0.0f, 1.25f)
+                : clamp(fabsf(tag_uv.x * 2.0f - 1.0f), 0.0f, 1.25f));
+        float town_cob_mix = (sec_layer >= 6 && sec_layer <= 15) ? sat(col4_lin.w) : 0.0f;
+        alpha1ApplyRuralTrackMicrovoxelCpu(
+            world_pos, rural_lat_01, town_cob_mix, terrain_wetness, cfg.wetness_global, cam_dist,
+            albedo, final_wn, rough_out, specular, clearcoat, comb_ormh.x
+        );
+    } else if (zone_id == ZONE_NATURAL && pri_layer <= 5 && !is_step_riser) {
+        alpha1ApplyStochasticGroundCraftCpu(
+            world_pos, wn, pri_layer, sec_layer, eff_blend, lith_id,
+            terrain_wetness, cfg.wetness_global, cam_dist,
+            albedo, final_wn, rough_out, specular, clearcoat, comb_ormh.x
+        );
     }
 
     // Organic Multi-Zone Riverbank & Shoreline Stratification on Natural Terrain
@@ -2372,7 +2723,7 @@ void evaluateSurfaceArrayV2(
 
     out.albedo = {clamp(albedo.x, 0.0f, 1.0f), clamp(albedo.y, 0.0f, 1.0f), clamp(albedo.z, 0.0f, 1.0f)};
     out.world_normal = final_wn;
-    out.roughness = clamp(rough_out, 0.05f, 0.94f);
+    out.roughness = clamp(rough_out, 0.05f, 0.96f);
     out.metallic = sat(metallic);
     out.specular = clamp(specular, 0.0f, 0.96f);
     out.ao = clamp(comb_ormh.x, 0.24f, 1.0f);
@@ -3921,10 +4272,12 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                     terrain_wet = max(terrain_wet, sat(c2z));
                 }
             }
+            V2 tag_uv_v2{interp1(v0.uv[0], v1.uv[0], v2.uv[0]), interp1(v0.uv[1], v1.uv[1], v2.uv[1])};
+            int lith_id_v2 = clamp(int(floorf(c0.x * 7.0f + 0.5f)), 0, 7);
             evaluateSurfaceArrayV2(
                 pack, cfg, water_grid, world_pos, dp_dx, dp_dy, wn, cam_dist,
                 road_sd, drsd_dx, drsd_dy, zone_id, grade_id, pri_k, sec_k,
-                col4, terrain_wet, surf
+                col4, terrain_wet, surf, tag_uv_v2, sat(c0.z), lith_id_v2, false
             );
         } else if (tri.mat_flags & FLAG_SURFACE_ARRAY_V1_TERRAIN) {
             int pri_k = 0, sec_k = 0;
@@ -3935,12 +4288,12 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
             // everywhere, with zero hardcoded Greyharbor bounding box and zero synthesized arch painting.
             bool steep_retaining_wall = (wn.y < 0.56f)
                 && (pri_k == seed_worldgen_tuning::kGroundRetainingMasonryPriorityKit);
-            // Carbon Patch 2: On vertical terrain step risers (`wn.y < kGroundVerticalRiserNormalYThreshold`),
-            // render triplanar root-loam / bedrock strata (`Kit 14` / `Kit 1` from worldgen_tuning.gen.h)
-            // instead of painting dark green-black `bank_moss` stripes across meadow terraces.
+            // Steep vertical cliff/rock/bank risers keep crisp strata, while gentle dry meadow risers
+            // stay meadow/duff so evaluateSurfaceArrayV2 drapes continuous hillside grass cleanly.
             bool is_vertical_step_riser = (!steep_retaining_wall)
-                && (wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold)
-                && (pri_k <= 5);
+                && (wn.y >= -0.001f && wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold)
+                && (pri_k <= 5)
+                && ((pri_k == 2 || pri_k == 3) || sat(c0.z) >= 0.42f || sat(c0.y) >= 0.55f);
             if (steep_retaining_wall) {
                 pri_k = seed_worldgen_tuning::kGroundRiserKitRetainingPrimary;
                 sec_k = seed_worldgen_tuning::kGroundRiserKitRetainingSecondary;
@@ -3959,7 +4312,8 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
             evaluateSurfaceArrayV2(
                 pack, cfg, water_grid, world_pos, dp_dx, dp_dy, wn, cam_dist,
                 V2{0.0f, 0.0f}, V2{0.0f, 0.0f}, V2{0.0f, 0.0f},
-                ZONE_NATURAL, 3, pri_k, sec_k, v1_col, sat(c0.y), surf
+                ZONE_NATURAL, 3, pri_k, sec_k, v1_col, sat(c0.y), surf,
+                V2{0.0f, 0.0f}, sat(c0.z), lith_id
             );
             if (steep_retaining_wall) {
                 surf.kit_id = seed_worldgen_tuning::kGroundRiserKitRetainingPrimary;
@@ -4026,7 +4380,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
             evaluateSurfaceArrayV2(
                 pack, cfg, water_grid, world_pos, dp_dx, dp_dy, wn, cam_dist,
                 V2{0.0f, 0.0f}, V2{0.0f, 0.0f}, V2{0.0f, 0.0f},
-                cap_zone, 0, cap_kit, cap_kit, v1_col, sat(c0.y), surf
+                cap_zone, 0, cap_kit, cap_kit, v1_col, sat(c0.y), surf, tag_uv, 0.0f, 0, true
             );
             if (is_vertical_masonry && mat_id != 10 && mat_id != 7) {
                 V warm_mul = (mat_id == 9 || role >= 0.45f) ? V{1.24f, 1.20f, 1.12f} : V{1.18f, 1.14f, 1.06f};
