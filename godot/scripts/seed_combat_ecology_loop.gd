@@ -319,6 +319,26 @@ const SPECIES_LOOT_TABLES: Dictionary = {
 	"slag_golem": {"iron_scrap": 4, "slime_core": 2},
 	"frilldrake": {"monster_fang": 5, "slime_core": 3},
 	"slime": {"slime_core": 2, "wild_herb": 1},
+	"gnoll": {"monster_fang": 3, "iron_scrap": 1},
+	"gnoll_hunter": {"monster_fang": 3, "iron_scrap": 1},
+	"gnoll_pack_alpha": {"monster_fang": 4, "iron_scrap": 2},
+	"skeleton": {"iron_scrap": 2, "slime_core": 1},
+	"skeleton_sentry": {"iron_scrap": 2, "slime_core": 1},
+	"skeleton_crypt_lord": {"iron_scrap": 4, "slime_core": 3},
+	"zombie_shambler": {"slime_core": 2, "wild_herb": 1},
+	"crypt_ghoul": {"monster_fang": 2, "slime_core": 2},
+	"troll": {"monster_fang": 4, "wild_herb": 3},
+	"crag_troll": {"monster_fang": 4, "wild_herb": 3},
+	"slag_troll_chief": {"monster_fang": 5, "iron_scrap": 3},
+	"ogre": {"monster_fang": 4, "iron_scrap": 3},
+	"ogre_brute": {"monster_fang": 4, "iron_scrap": 3},
+	"bandit": {"iron_scrap": 2, "wild_herb": 1},
+	"bandit_ambusher": {"iron_scrap": 2, "wild_herb": 1},
+	"bandit_captain": {"iron_scrap": 4, "wild_herb": 2},
+	"cultist_acolyte": {"slime_core": 2, "iron_scrap": 1},
+	"cultist_pyromancer": {"slime_core": 3, "iron_scrap": 2},
+	"giant_mantis_stalker": {"monster_fang": 3, "slime_core": 2},
+	"giant_beetle_brute": {"iron_scrap": 3, "slime_core": 2},
 	"deer": {"wild_herb": 2},
 	"hare": {"wild_herb": 1},
 	"goose": {"wild_herb": 1},
@@ -695,11 +715,26 @@ const COMPANION_STANCES: Array[String] = ["aggressive", "defensive", "support", 
 const MAX_PARTY_COMPANIONS: int = 4
 
 const HERBIVORE_SPECIES: Array[String] = ["deer", "fawn", "hare", "rabbit", "goose", "sheep"]
-const PACK_HOSTILE_SPECIES: Array[String] = ["wolf", "goblin_scavenger", "goblin", "lizardfolk_stalker", "lizardfolk", "boarfolk", "hobgoblin_captain", "tempest_direwolf", "dragonkin_warden", "kobold", "orc", "spider", "dryad", "snow_leopard"]
+const PACK_HOSTILE_SPECIES: Array[String] = [
+	"wolf", "goblin_scavenger", "goblin", "lizardfolk_stalker", "lizardfolk", "boarfolk",
+	"hobgoblin_captain", "tempest_direwolf", "dragonkin_warden", "kobold", "orc", "spider",
+	"dryad", "snow_leopard", "gnoll", "gnoll_hunter", "gnoll_lookout", "gnoll_pack_alpha",
+	"skeleton", "skeleton_sentry", "skeleton_crypt_lord", "zombie_shambler", "crypt_ghoul",
+	"undead", "troll", "crag_troll", "slag_troll_chief", "ogre", "ogre_brute",
+	"bandit", "bandit_lookout", "bandit_ambusher", "bandit_captain", "cultist_acolyte",
+	"cultist_pyromancer", "cinder_cult", "giant_mantis_stalker", "giant_beetle_brute", "mantis", "insect",
+]
 const APEX_SPECIES: Array[String] = ["mossback_bear", "bear", "frilldrake", "drake", "dragon", "treant", "griffin"]
 const CONSTRUCT_SPECIES: Array[String] = ["slag_golem", "golem", "construct"]
 
-const CAMPFIRE_SPECIES: Array[String] = ["goblin_scavenger", "goblin", "lizardfolk_stalker", "lizardfolk", "boarfolk", "orc", "kobold"]
+const CAMPFIRE_SPECIES: Array[String] = [
+	"goblin_scavenger", "goblin", "goblin_lookout", "goblin_scrap_chief", "goblin_bomber",
+	"lizardfolk_stalker", "lizardfolk", "lizardfolk_chief", "lizardfolk_shaman",
+	"boarfolk", "orc", "orc_raider", "orc_drummer", "orc_warchief", "orc_shaman",
+	"kobold", "kobold_scout", "kobold_overseer", "kobold_shaman",
+	"gnoll", "gnoll_hunter", "gnoll_pack_alpha", "troll", "crag_troll", "ogre", "ogre_brute",
+	"bandit", "bandit_lookout", "bandit_ambusher", "bandit_captain", "cultist_acolyte", "cultist_pyromancer",
+]
 
 const CLOCK_REAL_TIME: String = "real_time"
 const CLOCK_TACTICAL: String = "tactical_turns"
@@ -798,6 +833,17 @@ const SPECIES_ATTACK_STATUS_PROFILES: Dictionary = {
 	"orc_warlord_champion": {"status_tag": "grievous_wound", "element": "physical"},
 	"boarfolk": {"status_tag": "stunned", "element": "physical"},
 	"boarfolk_tuskguard": {"status_tag": "stunned", "element": "physical"},
+	"gnoll": {"status_tag": "bleeding", "element": "physical"},
+	"gnoll_hunter": {"status_tag": "bleeding", "element": "physical"},
+	"gnoll_pack_alpha": {"status_tag": "grievous_wound", "element": "physical"},
+	"skeleton": {"status_tag": "cursed", "element": "shadow"},
+	"skeleton_crypt_lord": {"status_tag": "cursed", "element": "shadow"},
+	"zombie_shambler": {"status_tag": "poisoned", "element": "nature"},
+	"venomsilk_spider": {"status_tag": "poisoned", "element": "nature", "secondary_status_tag": "webbed"},
+	"brood_widow": {"status_tag": "poisoned", "element": "nature", "secondary_status_tag": "webbed"},
+	"troll": {"status_tag": "stunned", "element": "physical"},
+	"ogre": {"status_tag": "stunned", "element": "physical"},
+	"cultist_pyromancer": {"status_tag": "burning", "element": "fire"},
 	"kobold": {"status_tag": "bleeding", "element": "physical"},
 	"kobold_warren_chief": {"status_tag": "poisoned", "element": "nature"},
 	"spider": {"status_tag": "poisoned", "element": "nature", "secondary_status_tag": "webbed"},
@@ -1009,9 +1055,9 @@ func detach_and_cleanup() -> void:
 	_weapon_actions = WeaponCombat.new()
 	_ammunition.shutdown()
 	_ammunition.bind_inventory({})
-	for body: Area3D in _weapon_hurtboxes.values():
-		if is_instance_valid(body):
-			body.queue_free()
+	for body_v: Variant in _weapon_hurtboxes.values():
+		if is_instance_valid(body_v):
+			(body_v as Area3D).queue_free()
 	_weapon_hurtboxes.clear()
 	_creature_death_serials.clear()
 	_active_spell_projectiles.clear()
@@ -1055,6 +1101,28 @@ func register_campfire(campfire_id: String, world_pos: Vector3, lit: bool = true
 		"pos": world_pos,
 		"lit": lit,
 	}
+
+
+func bind_monster_lair(
+	lair_meta: Dictionary,
+	hydrator: SeedAssetHydrator = null
+) -> Dictionary:
+	if _npc_ecology == null or not is_instance_valid(_npc_ecology) or not _npc_ecology.has_method("bind_monster_lair"):
+		return {"ok": false, "reason": "missing_npc_ecology_runtime"}
+	var res: Dictionary = _npc_ecology.call("bind_monster_lair", lair_meta, hydrator) as Dictionary
+	if not bool(res.get("ok", false)):
+		return res
+	var lid: String = str(res.get("lair_id", ""))
+	var fac: String = str(res.get("faction_id", ""))
+	if fac in ["goblins", "orcs", "kobolds", "gnolls", "lizardfolk", "trolls_ogres", "bandits_cultists"]:
+		register_campfire("lair_hearth_%s" % lid, res.get("hearth_pos", Vector3.ZERO) as Vector3, true)
+	sync_from_ecology_runtime()
+	if _squads.has(lid):
+		var sq: Dictionary = _squads[lid] as Dictionary
+		sq["lair_id"] = lid
+		sq["faction_id"] = fac
+		_squads[lid] = sq
+	return res
 
 
 func sync_from_ecology_runtime() -> int:
@@ -1188,6 +1256,11 @@ func _register_unit_from_record(c: Dictionary, extra_spec: Dictionary = {}) -> D
 		"role_zh": str(rlcfg["role_zh"]),
 		"is_commander": is_cmd,
 		"squad_id": squad_id,
+		"lair_id": str(extra_spec.get("lair_id", c.get("lair_id", c.get("camp_id", "")))),
+		"faction_id": str(extra_spec.get("faction_id", c.get("faction_id", ""))),
+		"lair_role": str(extra_spec.get("lair_role", c.get("lair_role", ""))),
+		"rig_route": str(c.get("rig_route", SeedNpcEcologyRuntime.RIG_ROUTE_BESPOKE_SPECIES)),
+		"uses_v7_human_rig": bool(c.get("uses_v7_human_rig", false)),
 		"commander_buff_active": false,
 		"commander_id": "",
 		"tactical_order": str(rlcfg["tactic"]),
@@ -1592,8 +1665,29 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 			_dignity_violations_blocked += 1
 			next_state = _dignified_fallback_state(clade, str(u["species_id"]))
 
-		# Let SeedNpcEcologyRuntime's 9-guild living-world AI own calm specialist / non-engaged
-		# wildlife when SeedWorldMain steps visuals directly, preventing override_ai_ttl_s starvation!
+		# Let SeedNpcEcologyRuntime's unified 9-guild + 9-faction hostile lair ecology own calm
+		# wildlife and bound lair garrisons cleanly (ZERO dual-steering tug-of-war!), while
+		# syncing lair state & alarm rallies back into SeedCombatEcologyLoop's squad/unit records.
+		var unit_lair_id: String = str(u.get("lair_id", crec.get("lair_id", "")))
+		if not unit_lair_id.is_empty() and not stunned and str(u.get("disposition", "")) != "allied" and not bool(u.get("yielded", false)):
+			var live_m_state: String = str(crec.get("monster_ecology_state", next_state))
+			if live_m_state == "monster_alarm_rally" and not _is_squad_alerted(str(u.get("squad_id", unit_lair_id))):
+				_alert_squad(str(u.get("squad_id", unit_lair_id)), cid)
+			if live_m_state != prev_state and not live_m_state.is_empty():
+				u["ecology_state"] = live_m_state
+				_record_state_history(cid, live_m_state)
+				transitions.append({
+					"creature_id": cid,
+					"clade": clade,
+					"prev_state": prev_state,
+					"next_state": live_m_state,
+				})
+				ecology_state_changed.emit(cid, clade, prev_state, live_m_state)
+			u["active_primitive"] = str(crec.get("active_primitive", live_m_state))
+			crec["override_ai_ttl_s"] = 0.0
+			_unit_state[cid] = u
+			continue
+
 		var guild_id_u: String = str(crec.get("ecology_guild", ""))
 		var is_specialist_guild: bool = guild_id_u in [
 			"fish_school_flock", "dog_companion_life", "cat_playful_stalk",
@@ -1948,6 +2042,11 @@ func _alert_squad(squad_id: String, caller_id: String) -> void:
 	sq["rally_timer_ms"] = 12000
 	sq["alert_caller_id"] = caller_id
 	_squads[squad_id] = sq
+	if _npc_ecology != null and is_instance_valid(_npc_ecology):
+		if _npc_ecology.has_method("get_monster_lair_state"):
+			var lm: Dictionary = _npc_ecology.call("get_monster_lair_state", squad_id) as Dictionary
+			if not lm.is_empty() and not bool(lm.get("alarm_active", false)) and _npc_ecology.has_method("_propagate_lair_alarm"):
+				_npc_ecology.call("_propagate_lair_alarm", squad_id, caller_id, _last_player_pos)
 	for mid_raw: Variant in (sq.get("member_ids", []) as Array):
 		var mid: String = str(mid_raw)
 		if _unit_state.has(mid):

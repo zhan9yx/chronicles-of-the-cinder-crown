@@ -143,6 +143,22 @@ const BOTW_CAMP_PRIMITIVES: Array = [
 	"grab_weapon",
 ]
 
+const MONSTER_ECOLOGY_CUES: Array = [
+	"monster_sentry_scan",
+	"monster_campfire_gather",
+	"monster_alarm_horn",
+	"monster_ambush_crouch",
+	"monster_raid_march",
+]
+
+const MONSTER_ECOLOGY_CLIP_METADATA: Dictionary = {
+	"monster_sentry_scan": {"duration": 2.2, "loop": true, "fallback": "scan", "archetypes": ["biped", "quadruped", "crustacean_arachnid"], "layer": "social", "category": "monster_lair_watch", "uses_gel_deform": false},
+	"monster_campfire_gather": {"duration": 2.0, "loop": true, "fallback": "warm_fire", "archetypes": ["biped", "quadruped"], "layer": "contact", "category": "monster_lair_hearth", "uses_gel_deform": false},
+	"monster_alarm_horn": {"duration": 1.45, "loop": false, "fallback": "blow_alarm_horn", "archetypes": ["biped", "quadruped", "crustacean_arachnid"], "layer": "social", "category": "monster_lair_alarm", "uses_gel_deform": false},
+	"monster_ambush_crouch": {"duration": 1.8, "loop": true, "fallback": "crouch", "archetypes": ["biped", "quadruped", "crustacean_arachnid", "serpentine"], "layer": "base", "category": "monster_lair_ambush", "uses_gel_deform": false},
+	"monster_raid_march": {"duration": 1.15, "loop": true, "fallback": "walk", "archetypes": ["biped", "quadruped", "crustacean_arachnid"], "layer": "locomotion", "category": "monster_lair_patrol", "uses_gel_deform": false},
+}
+
 const SPECIES_AUTHENTIC_CLIPS: Array = [
 	"wolf_snarl_stalk",
 	"bear_rear_roar",
@@ -473,6 +489,7 @@ const _LOCOMOTION_STRIDE_PRIMS: Dictionary = {
 	"surface": true, "bank": true, "wolf_snarl_stalk": true,
 	"vampire_cape_stalk": true, "rat_burrow_scurry": true,
 	"lateral_scuttle": true, "haul": true, "haul_cargo": true,
+	"monster_raid_march": true,
 }
 const _AERIAL_FLIGHT_PRIMS: Dictionary = {
 	"fly": true, "fly_flap": true, "fly_glide": true, "flock_dart": true,
@@ -480,7 +497,7 @@ const _AERIAL_FLIGHT_PRIMS: Dictionary = {
 }
 const _LOCO_ARM_RELAX_PRIMS: Dictionary = {
 	"trot": true, "run": true, "gallop": true, "prowl": true,
-	"backstep": true, "circle_play": true,
+	"backstep": true, "circle_play": true, "monster_raid_march": true,
 }
 
 const _SkeletonPoseScript = preload("res://scripts/skeleton_pose.gd")
@@ -656,6 +673,11 @@ const _MOTION_LIBRARY_LEGACY_TO_CANONICAL: Dictionary = {
 	"crouch": "crouch_ambush_low",
 	"horn": "horn_alarm_blow",
 	"huddle": "fire_huddle_warm",
+	"monster_sentry_scan": "scan",
+	"monster_campfire_gather": "fire_huddle_warm",
+	"monster_alarm_horn": "horn_alarm_blow",
+	"monster_ambush_crouch": "crouch_ambush_low",
+	"monster_raid_march": "walk_cycle",
 	"hit_flinch": "hit_flinch_recoil",
 	"death": "stagger_death_collapse",
 	"stagger": "stagger_death_collapse",
@@ -713,6 +735,12 @@ const _CLADE_SHORTHAND_ALIASES: Dictionary = {
 	"ogre": "ogre_troll",
 	"troll": "ogre_troll",
 	"goblin": "goblin",
+	"gnoll": "wolf_canid",
+	"kobold": "goblin",
+	"orc": "humanoid",
+	"bandit": "humanoid",
+	"cultist": "humanoid",
+	"cinder_cult": "humanoid",
 	"human": "humanoid",
 	"humanoid": "humanoid",
 }
@@ -1844,7 +1872,7 @@ func used_generic_fallback() -> bool:
 
 func has_explicit_primitive(prim: String) -> bool:
 	var p: String = prim.strip_edges().to_lower()
-	if ACTIVITY_MATRIX_PRIMITIVES.has(p) or CLADE_LIFE_CUES.has(p) or BOTW_CAMP_PRIMITIVES.has(p) or SPECIES_AUTHENTIC_CLIPS.has(p) or EXPANSION_SPECIES_CLIPS.has(p):
+	if ACTIVITY_MATRIX_PRIMITIVES.has(p) or CLADE_LIFE_CUES.has(p) or BOTW_CAMP_PRIMITIVES.has(p) or MONSTER_ECOLOGY_CUES.has(p) or SPECIES_AUTHENTIC_CLIPS.has(p) or EXPANSION_SPECIES_CLIPS.has(p):
 		return true
 	if p == "idle" or p == "walk" or p == "run" or p == "prowl" or p == "backstep":
 		return true
@@ -3632,6 +3660,91 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 				elbow_flex_r = (-0.36 * stoop - 0.98 * rise) * inten
 				elbow_flex_l = -0.52 * inten
 				leg_knee_flex = (0.96 * stoop + 0.32 * rise) * inten
+			"monster_sentry_scan":
+				# Grounded watchtower/gate sentinel: planted feet (0 leg jitter), smooth panoramic
+				# horizon sweep with peering torso counter-turn and raised lookout forearm.
+				grounded_legs_locked = true
+				var sweep: float = sin(ph * 0.72)
+				var peer: float = _c2_smootherstep(0.5 + 0.5 * cos(ph * 0.72))
+				root_offset = Vector3(0.0, 0.008 * h * breath_wave, 0.015 * l * peer * inten)
+				torso_euler = Vector3((0.05 + 0.03 * breath_wave) * inten, 0.22 * sweep * inten, 0.025 * sweep * inten)
+				head_pitch = (-0.06 + 0.06 * peer) * inten
+				head_yaw = 0.54 * sweep * inten
+				head_roll = -0.05 * sweep * inten
+				arm_raise_l = (-0.62 - 0.14 * peer) * inten
+				arm_raise_r = (-0.28 + 0.06 * sweep) * inten
+				elbow_flex_l = -1.08 * inten
+				elbow_flex_r = -0.42 * inten
+				ear_twitch = (0.28 + 0.18 * absf(sweep)) * inten
+				tail_wag = 0.10 * sweep * inten
+			"monster_campfire_gather":
+				# Warm hearth huddle: grounded low crouch around fire, gentle breathing sway,
+				# alternating hand-warming & skewer-turning with relaxed campfire banter nods.
+				grounded_legs_locked = true
+				var warmth_sway: float = sin(ph * 0.85)
+				var banter_nod: float = sin(ph * 1.35)
+				root_offset = Vector3(0.0, -0.10 * h * inten + 0.010 * h * breath_wave, 0.02 * l * inten)
+				torso_euler = Vector3((0.20 + 0.03 * breath_wave) * inten, 0.10 * warmth_sway * inten, 0.04 * warmth_sway * inten)
+				head_pitch = (0.18 + 0.07 * banter_nod) * inten
+				head_yaw = 0.16 * warmth_sway * inten
+				jaw_open = 0.18 * maxf(0.0, sin(ph * 1.9)) * inten
+				arm_raise_l = (-0.76 + 0.08 * warmth_sway) * inten
+				arm_raise_r = (-0.80 - 0.10 * warmth_sway) * inten
+				elbow_flex_l = (-0.78 + 0.10 * banter_nod) * inten
+				elbow_flex_r = (-0.84 - 0.10 * banter_nod) * inten
+				leg_knee_flex = 0.48 * inten
+				tail_wag = 0.16 * warmth_sway * inten
+			"monster_alarm_horn":
+				# Smooth C2-enveloped horn blast / war-howl rally: deep inhale chest arch, horn
+				# arm brought cleanly to mouth, off-arm beckoning campmates into formation.
+				grounded_legs_locked = true
+				var call_env: float = _c2_smootherstep(0.5 + 0.5 * sin(ph * 1.15 - 0.6))
+				root_offset = Vector3(0.0, 0.035 * h * call_env * inten, -0.04 * l * call_env * inten)
+				torso_euler = Vector3((-0.14 - 0.16 * call_env) * inten, 0.10 * call_env * inten, 0.0)
+				head_pitch = (-0.24 - 0.24 * call_env) * inten
+				head_yaw = 0.14 * sin(ph * 0.9) * inten
+				jaw_open = (0.20 + 0.44 * call_env) * inten
+				arm_raise_r = (-0.98 - 0.28 * call_env) * inten
+				arm_raise_l = (-0.42 - 0.36 * call_env) * inten
+				elbow_flex_r = (-1.18 - 0.22 * call_env) * inten
+				elbow_flex_l = (-0.54 - 0.18 * call_env) * inten
+				leg_knee_flex = 0.24 * inten
+				ear_twitch = 0.48 * call_env * inten
+				tail_pitch = 0.22 * call_env * inten
+			"monster_ambush_crouch":
+				# Reed/web stillness ambush: low coiled center of gravity, knees deeply bent,
+				# claws/spear ready, ultra-low breathing motion so silhouette stays menacingly still.
+				grounded_legs_locked = true
+				var coil_breath: float = 0.5 * breath_wave
+				root_offset = Vector3(0.0, -0.16 * h * inten + 0.006 * h * coil_breath, 0.04 * l * inten)
+				torso_euler = Vector3((0.30 + 0.02 * coil_breath) * inten, 0.06 * sin(ph * 0.45) * inten, 0.0)
+				head_pitch = (0.22 - 0.04 * coil_breath) * inten
+				head_yaw = 0.12 * sin(ph * 0.55) * inten
+				arm_raise_l = -0.66 * inten
+				arm_raise_r = -0.74 * inten
+				elbow_flex_l = -1.04 * inten
+				elbow_flex_r = -1.12 * inten
+				leg_knee_flex = 0.88 * inten
+				leg_splay = 0.26 * inten
+				ear_twitch = -0.32 * inten
+				tail_pitch = -0.28 * inten
+				tail_wag = 0.08 * sin(ph * 0.65) * inten
+			"monster_raid_march":
+				# Weighted raiding patrol stride coupled to Motion v2 actual planar speed (zero
+				# treadmill spin at halt, crisp shoulder roll & weapon-ready off-arm cadence).
+				root_offset = Vector3(0.028 * h * s * inten, 0.028 * h * absf(s) * inten, 0.018 * l * absf(s) * inten)
+				root_euler = Vector3(0.07 * inten, 0.06 * s * inten, -0.03 * s * inten)
+				torso_euler = Vector3(0.09 * inten, -0.12 * s * inten, 0.035 * s * inten)
+				limb_stride = 0.58 * s * inten
+				leg_knee_flex = 0.72 * inten
+				arm_swing = -0.52 * s * inten
+				arm_raise_r = -0.32 * inten
+				elbow_flex_l = -0.44 * inten
+				elbow_flex_r = -0.64 * inten
+				head_pitch = 0.04 * inten
+				head_yaw = 0.12 * c * inten
+				tail_wag = 0.18 * c * inten
+				spine_wave = 0.14 * s * inten
 			"hop":
 				var hop_arc: float = maxf(0.0, s)
 				root_offset = Vector3(0.0, 0.22 * h * hop_arc * inten, 0.10 * l * hop_arc * inten)
