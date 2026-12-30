@@ -20,6 +20,7 @@ const TerracePlan = preload("res://scripts/seed_terrace_plan.gd")
 const WaterDomainRenderer = preload("res://scripts/seed_water_domain_renderer.gd")
 const WorldgenConfig = preload("res://scripts/seed_worldgen_config.gd")
 const FloraPolicy = preload("res://scripts/seed_flora_policy.gd")
+const LayoutLib = preload("res://scripts/seed_layout_template_library.gd")
 const ROAD_SHADER = preload("res://shaders/capital_cobble_relief.gdshader")
 signal terrain_exclusions_changed(source_id: String, records: Array)
 
@@ -266,6 +267,10 @@ var _footpath_cells: Dictionary = {}
 var _secondary_towns_cfg: Dictionary = {}
 var _shadow_cutoff_cache: Dictionary = {}
 var _settlement_terrace_cache: Dictionary = {}
+var _assigned_settlement_variants: Dictionary = {}
+var _assigned_lair_variants: Dictionary = {}
+var _atlas_lairs: Dictionary = {}
+var _atlas_lair_cells: Dictionary = {}
 
 
 func _exit_tree() -> void:
@@ -294,6 +299,11 @@ func _exit_tree() -> void:
 	_settlement_terrace_cache.clear()
 	_footpath_specs.clear()
 	_footpath_cells.clear()
+	_assigned_settlement_variants.clear()
+	_assigned_lair_variants.clear()
+	_atlas_lairs.clear()
+	_atlas_lair_cells.clear()
+	LayoutLib.release()
 
 
 func set_capital_masterplans_enabled(enabled: bool) -> void:
@@ -562,6 +572,10 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 	_surveyed_footings.clear()
 	_lot_reservations.clear()
 	_verified_asset_cache.clear()
+	_assigned_settlement_variants.clear()
+	_assigned_lair_variants.clear()
+	_atlas_lairs.clear()
+	_atlas_lair_cells.clear()
 	_w2_pools.clear()
 	_w2_biome_pools.clear()
 	_w2_pools_ready = false
@@ -627,6 +641,7 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 				continue
 		_prepare_fallback_site_lots(site)
 	_init_procedural_settlements()
+	_init_atlas_monster_lairs()
 	_shadow_cutoff_cache.clear()
 	_settlement_terrace_cache.clear()
 	var street_base: ShaderMaterial = GroundMaterial.street()
@@ -643,10 +658,125 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 	set_process(false)
 
 
+func _adjacent_settlement_variant_ids(center: Vector2, exclude_self_id: String = "", radius_m: float = 2400.0) -> Array[String]:
+	var scored: Array[Dictionary] = []
+	for key_v: Variant in _assigned_settlement_variants.keys():
+		var sid: String = str(key_v)
+		if sid == exclude_self_id:
+			continue
+		var rec: Dictionary = _assigned_settlement_variants[sid] as Dictionary
+		var tid: String = str(rec.get("template_id", "")).strip_edges()
+		if tid.is_empty():
+			continue
+		var other_c: Vector2 = rec.get("center", Vector2.INF) as Vector2
+		var d: float = center.distance_to(other_c) if other_c.is_finite() else INF
+		scored.append({"tid": tid, "d": d})
+	scored.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"]))
+	var out: Array[String] = []
+	for i: int in range(scored.size()):
+		var row: Dictionary = scored[i]
+		if float(row["d"]) <= radius_m or i < 4:
+			var tid: String = str(row["tid"])
+			if not out.has(tid):
+				out.append(tid)
+	return out
+
+
+func _adjacent_lair_variant_ids(center: Vector2, exclude_self_id: String = "", radius_m: float = 1800.0) -> Array[String]:
+	var scored: Array[Dictionary] = []
+	for key_v: Variant in _assigned_lair_variants.keys():
+		var lid: String = str(key_v)
+		if lid == exclude_self_id:
+			continue
+		var rec: Dictionary = _assigned_lair_variants[lid] as Dictionary
+		var tid: String = str(rec.get("template_id", "")).strip_edges()
+		if tid.is_empty():
+			continue
+		var other_c: Vector2 = rec.get("center", Vector2.INF) as Vector2
+		var d: float = center.distance_to(other_c) if other_c.is_finite() else INF
+		scored.append({"tid": tid, "d": d})
+	scored.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"]))
+	var out: Array[String] = []
+	for i: int in range(scored.size()):
+		var row: Dictionary = scored[i]
+		if float(row["d"]) <= radius_m or i < 3:
+			var tid: String = str(row["tid"])
+			if not out.has(tid):
+				out.append(tid)
+	return out
+
+
+func get_assigned_settlement_variants() -> Dictionary:
+	return _assigned_settlement_variants.duplicate(true)
+
+
+func get_assigned_lair_variants() -> Dictionary:
+	return _assigned_lair_variants.duplicate(true)
+
+
+func _init_atlas_monster_lairs() -> void:
+	_atlas_lairs.clear()
+	_atlas_lair_cells.clear()
+	if _atlas.is_empty():
+		return
+	var camps: Array[Dictionary] = Plan.monster_camps_for_atlas(_atlas, _seed_value)
+	for camp: Dictionary in camps:
+		var cid: String = str(camp.get("camp_id", "")).strip_edges()
+		if cid.is_empty():
+			continue
+		var c3: Vector3 = camp.get("center", Vector3.ZERO) as Vector3
+		var c2 := Vector2(c3.x, c3.z)
+		if not c2.is_finite() or not _outside.call(c2) or _near_site(c2, 160.0):
+			continue
+		_atlas_lairs[cid] = camp
+		var lvid: String = str(camp.get("lair_variant_id", ""))
+		if not lvid.is_empty():
+			_assigned_lair_variants[cid] = {
+				"template_id": lvid,
+				"center": c2,
+				"faction_id": str(camp.get("lair_faction_id", "")),
+				"biome": str(camp.get("biome_id", "")),
+			}
+		var cell: Vector2i = _grid(c2)
+		if not _atlas_lair_cells.has(cell):
+			_atlas_lair_cells[cell] = []
+		(_atlas_lair_cells[cell] as Array).append(camp)
+
+
+func _nearest_road_approach_dir(center: Vector2) -> Vector2:
+	var best_d: float = INF
+	var best_pt: Vector2 = Vector2.INF
+	for sec: Dictionary in _sections:
+		if bool(sec.get("river", false)):
+			continue
+		var cp: Vector2 = Geometry2D.get_closest_point_to_segment(center, sec.a as Vector2, sec.b as Vector2)
+		var d: float = center.distance_to(cp)
+		if d < best_d:
+			best_d = d
+			best_pt = cp
+	if best_pt.is_finite() and best_d >= 1.5 and best_d <= 220.0:
+		return (best_pt - center).normalized()
+	var axis: Vector2 = Plan.settlement_axis(center, _sections)
+	if axis.length_squared() >= 1e-4:
+		return Vector2(-axis.y, axis.x).normalized()
+	return Vector2(0.0, 1.0)
+
+
 func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 	if _site_lots.has(site.id):
 		return _site_lots[site.id]
-	var plan: Dictionary = Plan.settlement_plan(site, _sections, _seed_value, has_baked_ecology(), _round5_catalog.get("entries", {}))
+	var site_center := Vector2(float(site.x), float(site.z))
+	var adj_ids: Array[String] = _adjacent_settlement_variant_ids(site_center, str(site.id))
+	var plan: Dictionary = Plan.settlement_plan(site, _sections, _seed_value, has_baked_ecology(), _round5_catalog.get("entries", {}), adj_ids)
+	var assigned_vid: String = str(plan.get("layout_variant_id", ""))
+	if not assigned_vid.is_empty():
+		_assigned_settlement_variants[str(site.id)] = {
+			"template_id": assigned_vid,
+			"center": site_center,
+			"tier": str(plan.get("layout_tier", "market_town")),
+			"biome": str(site.get("biome_id", "")),
+			"culture": str(plan.get("layout_culture", "")),
+		}
 	var lots: Array = plan.get("lots", []) as Array
 	var town_cfg: Dictionary = plan.get("town_config", {}) as Dictionary
 	for i in lots.size():
@@ -877,6 +1007,10 @@ func pump(allow_blocking: bool = true) -> void:
 			finished = _build_town_road_verge_clusters(job, group, sample_ground)
 		elif job.get("settlement_terrace_ground", false):
 			finished = _build_settlement_terrace_ground_job(job, group, sample_ground)
+		elif job.get("layout_enclosure", false):
+			finished = _build_layout_enclosure_job(job, group, sample_ground)
+		elif job.get("lair_runtime_meta", false):
+			finished = _finalize_lair_runtime_meta_job(job, group, sample_ground)
 		elif job.get("footpath", false):
 			finished = _build_wilderness_footpaths(job, group, sample_ground)
 		elif job.get("river", false):
@@ -916,6 +1050,11 @@ func _new_group(key: String, kind: String, center: Vector2, radius: float, lots:
 		"town_verge_clusters": 0, "town_verge_clusters_per_100m": 0.0,
 		"town_verge_wall_hedge_ratio": 0.0, "town_verge_multimesh_batches": 0,
 		"terrace_ground_bands": 0, "terrace_ground_mounted": false,
+		"layout_variant_id": "", "layout_archetype": "", "scale_tier": "",
+		"faction_culture": "", "enclosure_anchored": false, "gate_road_connected": false,
+		"gate_opening_world_xz": null, "enclosure_world_xz": [],
+		"lair_variant_id": "", "lair_faction_id": "", "patrol_anchors_world": [],
+		"loot_and_clue_sockets_world": [], "roadside_landmarks": 0,
 		"fence_nodes": [], "town_infra_summary": {}, "footpaths": 0,
 		"crossings_without_bearing": 0, "jobs": [], "surface": null, "bridge_nodes": [],
 		"masterplan_root": null}
@@ -1063,27 +1202,42 @@ func _build_procedural_settlement_lots(detail: Dictionary) -> Array[Dictionary]:
 	var sid: String = str(detail.get("id", ""))
 	if _procedural_settlement_lots.has(sid):
 		return _procedural_settlement_lots[sid] as Array[Dictionary]
-	var tier: String = str(detail.get("tier", "camp"))
+	var tier: String = str(detail.get("tier", "camp")).strip_edges().to_lower()
 	var biome: String = str(detail.get("biome_id", "wildflower_meadow"))
 	var center := Vector2(float(detail.get("x", 0.0)), float(detail.get("z", 0.0)))
 	var layout: Dictionary = detail.get("layout", {}) as Dictionary
 	var scale_spec_v: Variant = layout.get("scale_spec", {})
 	var scale_spec_d: Dictionary = scale_spec_v as Dictionary if (scale_spec_v is Dictionary) else {}
-	var proc_scale_tier: StringName = StringName(str(scale_spec_d.get("scale_tier",
-		"camp_lair" if tier == "camp" else ("hamlet" if tier == "post_station" else "village")
-	)))
 	var lots: Array[Dictionary] = []
-	var placed_pts: Array[Dictionary] = []
 
-	# Align every procedural village/hamlet cleanly (<= 2 deg) to the nearest regional road tangent!
 	var axis: Vector2 = Plan.settlement_axis(center, _sections)
 	var block_yaw: float = -axis.angle()
-	var seed_local: int = _seed_value ^ abs(sid.hash())
+	var seed_local: int = int(detail.get("seed_override", _seed_value ^ abs(sid.hash())))
 
-	var append_template_lots := func(stamped: Dictionary, tag: String) -> void:
-		var t_lots: Array = stamped.get("lots", []) as Array
-		for li: int in range(t_lots.size()):
-			var raw_l: Variant = t_lots[li]
+	if tier == "camp" or tier == "monster_lair":
+		var req_faction: String = str(detail.get("faction_id", detail.get("lair_faction_id", ""))).strip_edges().to_lower()
+		var adj_lair_ids: Array[String] = _adjacent_lair_variant_ids(center, sid)
+		var yaw_lair: float = float(detail.get("yaw_override", block_yaw))
+		var lair_plan: Dictionary = Plan.build_lair_layout_plan(
+			req_faction,
+			biome,
+			center,
+			seed_local,
+			yaw_lair,
+			adj_lair_ids
+		)
+		var lvid: String = str(lair_plan.get("lair_variant_id", ""))
+		var lfac: String = str(lair_plan.get("lair_faction_id", req_faction))
+		if not lvid.is_empty():
+			_assigned_lair_variants[sid] = {
+				"template_id": lvid,
+				"center": center,
+				"faction_id": lfac,
+				"biome": biome,
+			}
+		var l_lots: Array = lair_plan.get("lots", []) as Array
+		for li: int in range(l_lots.size()):
+			var raw_l: Variant = l_lots[li]
 			if not (raw_l is Dictionary):
 				continue
 			var l: Dictionary = (raw_l as Dictionary).duplicate(true)
@@ -1092,106 +1246,126 @@ func _build_procedural_settlement_lots(detail: Dictionary) -> Array[Dictionary]:
 			if entry.is_empty():
 				continue
 			var hb: Vector2 = _half_bounds(entry)
-			var rad_m: float = maxf(maxf(hb.x, hb.y) * 0.72, 1.1)
-			var is_bld: bool = str(l.get("role", "")) in BUILDINGS
-			if _near_road(pt, rad_m + (0.45 if is_bld else 0.25)):
+			var rad_m: float = maxf(maxf(hb.x, hb.y) * 0.55, 0.75)
+			if _near_road(pt, rad_m + 0.35):
 				continue
-			var overlap: bool = false
-			for pp: Dictionary in placed_pts:
-				# Enforce strict >= 3.0m clear wall-to-wall spacing between village cottages/barns!
-				var min_d: float = rad_m + float(pp["r"]) + (3.0 if is_bld and bool(pp["b"]) else 0.55)
-				if pt.distance_to(pp["p"] as Vector2) < maxf(1.4, min_d):
-					overlap = true
-					break
-			if overlap:
-				continue
-			l["reservation_id"] = "%s/%s_%d" % [sid, tag, li]
+			l["reservation_id"] = "%s/lair_%d" % [sid, li]
 			lots.append(l)
-			placed_pts.append({"p": pt, "r": rad_m, "b": is_bld})
+		for lot: Dictionary in lots:
+			var rid: String = str(lot.get("reservation_id", ""))
+			if not rid.is_empty() and not _lot_reservations.has(rid):
+				_reserve_lot(rid, "town_lot", lot)
+		lots.append({
+			"entry": "",
+			"lair_runtime_meta": true,
+			"lair_plan": lair_plan,
+			"point": center,
+			"biome": biome,
+			"yaw": yaw_lair,
+			"role": "lair_runtime_meta",
+		})
+		_procedural_settlement_lots[sid] = lots
+		return lots
 
-	if tier == "camp":
-		var lair_res: Dictionary = Plan.stamp_rural_block_template(
-			"monster_lair_camp_template", center, block_yaw, biome, &"camp_lair", seed_local
-		)
-		append_template_lots.call(lair_res, "lair")
+	# Live multi-dimensional procedural settlements (solo_outpost_shrine, hamlet, village,
+	# market_town, fortified_town) driven directly by SeedLayoutTemplateLibrary with
+	# anti-clone neighbor exclusion and gate-to-road orientation!
+	var explicit_tier: String = str(detail.get("scale_tier", scale_spec_d.get("scale_tier", ""))).strip_edges().to_lower()
+	var resolved_tier: String = ""
+	if not explicit_tier.is_empty() and explicit_tier != "camp_lair":
+		resolved_tier = LayoutLib.normalize_scale_tier(explicit_tier)
 	elif tier == "post_station":
-		var farm_res: Dictionary = Plan.stamp_rural_block_template(
-			"rural_farmstead_cluster", center, block_yaw, biome, &"hamlet", seed_local
-		)
-		append_template_lots.call(farm_res, "hamlet_farm")
+		resolved_tier = "solo_outpost_shrine" if ((seed_local & 1) == 0) else "hamlet"
+	elif tier in ["solo_outpost_shrine", "outpost", "shrine", "hamlet", "village", "market_town", "fortified_town", "capital_district"]:
+		resolved_tier = LayoutLib.normalize_scale_tier(tier)
 	else:
-		# Cohesive village: central Hamlet Village Green block + adjacent Rural Farmstead Cluster!
-		var green_res: Dictionary = Plan.stamp_rural_block_template(
-			"hamlet_green_block", center, block_yaw, biome, proc_scale_tier, seed_local
-		)
-		append_template_lots.call(green_res, "green")
-		var perp := Vector2(-axis.y, axis.x).normalized()
-		var farm_off: Vector2 = perp * 38.0
-		if _near_road(center + farm_off, 14.0):
-			farm_off = -perp * 38.0
-		if not _near_road(center + farm_off, 12.0):
-			var farm_res2: Dictionary = Plan.stamp_rural_block_template(
-				"rural_farmstead_cluster", center + farm_off, block_yaw + PI, biome, proc_scale_tier, seed_local + 73
-			)
-			append_template_lots.call(farm_res2, "farmstead")
-		# Frame the cleared village green & farmstead perimeter with natural grouped orchard/grove clusters
-		var rpal: Dictionary = Plan.get_rural_biome_palette(biome)
-		var tree_entry: String = str(rpal.get("tree", "eco_can_orchard_apple_tree_gnarled"))
-		var ca: float = cos(block_yaw)
-		var sa: float = sin(block_yaw)
-		var grove_pts: Array = [
-			[-26.0, -18.0], [-22.5, -21.0], [26.0, -18.0], [22.5, -21.0],
-			[-27.5, 14.0], [-24.0, 17.5], [27.5, 14.0], [24.0, 17.5],
-			[-15.0, -24.5], [15.0, -24.5],
-		]
-		for ti: int in range(grove_pts.size()):
-			var local_t: Array = grove_pts[ti]
-			var wpt: Vector2 = center + Vector2(float(local_t[0]) * ca + float(local_t[1]) * sa, -float(local_t[0]) * sa + float(local_t[1]) * ca)
-			if not _near_road(wpt, 4.5):
-				lots.append({
-					"entry": tree_entry,
-					"point": wpt,
-					"yaw": float(ti) * 0.95,
-					"role": "orchard",
-					"reservation_id": "%s/shade_tree_%d" % [sid, ti],
-				})
+		resolved_tier = "village"
+
+	var culture: String = str(detail.get("culture", detail.get("faction_culture", ""))).strip_edges()
+	var approach_override: Variant = detail.get("approach_dir_override", null)
+	var approach_dir: Vector2 = approach_override as Vector2 if (approach_override is Vector2 and (approach_override as Vector2).length_squared() >= 1e-4) else _nearest_road_approach_dir(center)
+	var adj_ids: Array[String] = _adjacent_settlement_variant_ids(center, sid)
+	var layout_plan: Dictionary = Plan.build_layout_settlement_plan(
+		resolved_tier,
+		biome,
+		culture,
+		center,
+		seed_local,
+		approach_dir,
+		adj_ids
+	)
+	var variant_id: String = str(layout_plan.get("template_id", ""))
+	if not variant_id.is_empty():
+		_assigned_settlement_variants[sid] = {
+			"template_id": variant_id,
+			"center": center,
+			"tier": resolved_tier,
+			"biome": biome,
+			"culture": str(layout_plan.get("faction_culture", culture)),
+		}
+
+	var p_lots: Array = layout_plan.get("lots", []) as Array
+	for li: int in range(p_lots.size()):
+		var raw_l: Variant = p_lots[li]
+		if not (raw_l is Dictionary):
+			continue
+		var l: Dictionary = (raw_l as Dictionary).duplicate(true)
+		var entry: String = str(l.get("entry", ""))
+		var pt: Vector2 = l.get("point", center) as Vector2
+		if entry.is_empty():
+			continue
+		var hb: Vector2 = _half_bounds(entry)
+		var rad_m: float = maxf(maxf(hb.x, hb.y) * 0.55, 0.8)
+		var is_bld: bool = str(l.get("role", "")) in BUILDINGS
+		if _near_road(pt, rad_m + (0.45 if is_bld else 0.2)):
+			continue
+		l["reservation_id"] = "%s/layout_%d" % [sid, li]
+		lots.append(l)
 
 	for lot: Dictionary in lots:
 		var rid: String = str(lot.get("reservation_id", ""))
 		if not rid.is_empty() and not _lot_reservations.has(rid):
 			var lkind := "building" if lot.role in BUILDINGS else "town_lot"
 			_reserve_lot(rid, lkind, lot)
-	# Attach branching packed-earth village footpaths, rustic split-rail cottage yards, and
-	# plowed crop plots so procedural villages feel organically connected (ZERO grey verge stubs!).
-	if tier in ["village", "post_station"]:
-		var proc_cfg: Dictionary = {
-			"fenceStyle": "timber_split_rail",
-			"biome": biome,
-		}
-		lots.append({
-			"entry": "",
-			"town_door_footpaths": true,
-			"site": detail,
-			"town_config": proc_cfg,
-			"point": center,
-			"market_square_enabled": true,
-			"market_square_center": center,
-			"market_square_radius_m": 4.2,
-			"yaw": 0.0,
-			"role": "town_door_footpath",
-		})
-		lots.append({
-			"entry": "",
-			"town_cottage_yards": true,
-			"site": detail,
-			"town_config": proc_cfg,
-			"point": center,
-			"market_square_enabled": true,
-			"market_square_center": center,
-			"market_square_radius_m": 6.5,
-			"yaw": 0.0,
-			"role": "town_cottage_yard",
-		})
+
+	# Continuous terrain-conforming perimeter enclosure (hedgerow / split-rail fence / low dry-stone
+	# wall) anchored cleanly into BOTH sides of `gate_opening_world_xz` (ZERO floating gates!).
+	lots.append({
+		"entry": "",
+		"layout_enclosure": true,
+		"site": detail,
+		"layout_plan": layout_plan,
+		"point": center,
+		"biome": biome,
+		"yaw": float(layout_plan.get("yaw_rad", block_yaw)),
+		"role": "layout_enclosure",
+	})
+
+	# Branching packed-earth/cobble gate-to-road approach lane + building doorway footpaths
+	var enc_kind_s: String = str(layout_plan.get("enclosure_kind", "")).to_lower()
+	var fence_style_s: String = "dry_stone_wall" if (enc_kind_s.contains("stone") or enc_kind_s.contains("ashlar") or enc_kind_s.contains("basalt") or enc_kind_s.contains("parapet") or enc_kind_s.contains("curtain")) else (
+		"orchard_hedge" if (enc_kind_s.contains("hedge") or enc_kind_s.contains("sylvan") or enc_kind_s.contains("living")) else "timber_split_rail"
+	)
+	var proc_cfg: Dictionary = {
+		"fenceStyle": fence_style_s,
+		"biome": biome,
+	}
+	lots.append({
+		"entry": "",
+		"town_door_footpaths": true,
+		"site": detail,
+		"town_config": proc_cfg,
+		"point": center,
+		"gate_opening_world_xz": layout_plan.get("gate_opening_world_xz", null),
+		"gate_outward_dir_world_xz": layout_plan.get("gate_outward_dir_world_xz", approach_dir),
+		"gate_width_m": float(layout_plan.get("gate_width_m", 4.8)),
+		"market_square_enabled": true,
+		"market_square_center": center,
+		"market_square_radius_m": 4.2,
+		"yaw": 0.0,
+		"role": "town_door_footpath",
+	})
+	if resolved_tier in ["village", "market_town", "fortified_town"]:
 		lots.append({
 			"entry": "",
 			"town_agricultural_belt": true,
@@ -1200,12 +1374,146 @@ func _build_procedural_settlement_lots(detail: Dictionary) -> Array[Dictionary]:
 			"point": center,
 			"market_square_enabled": true,
 			"market_square_center": center,
-			"market_square_radius_m": 10.0,
+			"market_square_radius_m": 12.0,
 			"yaw": 0.0,
 			"role": "town_agricultural_belt",
 		})
 	_procedural_settlement_lots[sid] = lots
 	return lots
+
+
+## Direct live entry point for spawning any multi-dimensional settlement variant
+## (`6 scale_tiers x 7 biomes x 6 cultures`) through the live regional streaming spine.
+func spawn_layout_settlement_group(
+	site_id: String,
+	scale_tier: String,
+	biome: String,
+	culture: String,
+	center: Vector2,
+	seed_val: int = -1,
+	approach_dir_override: Vector2 = Vector2.ZERO
+) -> Dictionary:
+	var clean_id: String = site_id.strip_edges()
+	if clean_id.is_empty():
+		return {"ok": false, "error": "empty_site_id"}
+	if _groups.has(clean_id):
+		var existing: Dictionary = _groups[clean_id] as Dictionary
+		return {
+			"ok": true,
+			"group_id": clean_id,
+			"template_id": str(existing.get("layout_variant_id", "")),
+			"already_mounted": true,
+		}
+	var detail: Dictionary = {
+		"id": clean_id,
+		"tier": LayoutLib.normalize_scale_tier(scale_tier),
+		"scale_tier": LayoutLib.normalize_scale_tier(scale_tier),
+		"biome_id": biome,
+		"culture": culture,
+		"x": center.x,
+		"z": center.y,
+	}
+	if seed_val >= 0:
+		detail["seed_override"] = seed_val
+	if approach_dir_override.is_finite() and approach_dir_override.length_squared() >= 1e-4:
+		detail["approach_dir_override"] = approach_dir_override.normalized()
+	_procedural_settlement_lots.erase(clean_id)
+	var lots: Array[Dictionary] = _build_procedural_settlement_lots(detail)
+	if lots.is_empty():
+		return {"ok": false, "error": "no_lots_built", "group_id": clean_id}
+	var norm_tier: String = str(detail["scale_tier"])
+	_new_group(clean_id, norm_tier, center, PROCEDURAL_SITE_LEAVE_M, lots)
+	var rec: Dictionary = _assigned_settlement_variants.get(clean_id, {}) as Dictionary
+	var grp: Dictionary = _groups[clean_id] as Dictionary
+	grp["layout_variant_id"] = str(rec.get("template_id", ""))
+	grp["scale_tier"] = norm_tier
+	grp["faction_culture"] = str(rec.get("culture", culture))
+	set_process(true)
+	return {
+		"ok": true,
+		"group_id": clean_id,
+		"template_id": str(rec.get("template_id", "")),
+		"scale_tier": norm_tier,
+		"faction_culture": str(rec.get("culture", culture)),
+		"lot_count": lots.size(),
+	}
+
+
+## Direct live entry point for spawning any of the 9 hostile monster lair factions
+## (`27` variants) with grounded 3D structures, totems, barricades, perimeter arcs,
+## `patrol_anchors_world`, and `loot_and_clue_sockets_world`.
+func spawn_monster_lair_group(
+	lair_id: String,
+	faction_id: String,
+	biome: String,
+	center: Vector2,
+	seed_val: int = -1,
+	yaw_rad: float = 0.0
+) -> Dictionary:
+	var clean_id: String = lair_id.strip_edges()
+	if clean_id.is_empty():
+		return {"ok": false, "error": "empty_lair_id"}
+	if _groups.has(clean_id):
+		var existing: Dictionary = _groups[clean_id] as Dictionary
+		return {
+			"ok": true,
+			"group_id": clean_id,
+			"lair_variant_id": str(existing.get("lair_variant_id", "")),
+			"lair_faction_id": str(existing.get("lair_faction_id", "")),
+			"already_mounted": true,
+		}
+	var detail: Dictionary = {
+		"id": clean_id,
+		"tier": "monster_lair",
+		"faction_id": faction_id,
+		"biome_id": biome,
+		"x": center.x,
+		"z": center.y,
+		"yaw_override": yaw_rad,
+	}
+	if seed_val >= 0:
+		detail["seed_override"] = seed_val
+	_procedural_settlement_lots.erase(clean_id)
+	var lots: Array[Dictionary] = _build_procedural_settlement_lots(detail)
+	if lots.is_empty():
+		return {"ok": false, "error": "no_lair_lots", "group_id": clean_id}
+	_new_group(clean_id, "monster_lair", center, PROCEDURAL_SITE_LEAVE_M, lots)
+	var rec: Dictionary = _assigned_lair_variants.get(clean_id, {}) as Dictionary
+	var grp: Dictionary = _groups[clean_id] as Dictionary
+	grp["lair_variant_id"] = str(rec.get("template_id", ""))
+	grp["lair_faction_id"] = str(rec.get("faction_id", faction_id))
+	set_process(true)
+	return {
+		"ok": true,
+		"group_id": clean_id,
+		"lair_variant_id": str(rec.get("template_id", "")),
+		"lair_faction_id": str(rec.get("faction_id", faction_id)),
+		"lot_count": lots.size(),
+	}
+
+
+func _stream_nearby_atlas_lairs(p: Vector2) -> void:
+	if _atlas_lair_cells.is_empty():
+		return
+	var reach: int = ceili(PROCEDURAL_SITE_ENTER_M / CELL_M)
+	var base_cell: Vector2i = _grid(p)
+	for cz: int in range(base_cell.y - reach, base_cell.y + reach + 1):
+		for cx: int in range(base_cell.x - reach, base_cell.x + reach + 1):
+			for camp_v: Variant in (_atlas_lair_cells.get(Vector2i(cx, cz), []) as Array):
+				if not (camp_v is Dictionary):
+					continue
+				var camp: Dictionary = camp_v as Dictionary
+				var cid: String = str(camp.get("camp_id", ""))
+				if cid.is_empty() or _groups.has(cid):
+					continue
+				var c3: Vector3 = camp.get("center", Vector3.ZERO) as Vector3
+				var c2 := Vector2(c3.x, c3.z)
+				if p.distance_to(c2) > PROCEDURAL_SITE_ENTER_M:
+					continue
+				var fac: String = str(camp.get("lair_faction_id", ""))
+				var bio: String = str(camp.get("biome_id", "wildflower_meadow"))
+				var yaw_r: float = float(camp.get("yaw_rad", 0.0))
+				spawn_monster_lair_group(cid, fac, bio, c2, _seed_value ^ abs(cid.hash()), yaw_r)
 
 
 func _stream_nearby_procedural_settlements(p: Vector2) -> void:
@@ -1316,11 +1624,11 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 				rec["town_verge_multimesh_batches"] = 0
 				rec["terrace_ground_bands"] = 0
 				rec["terrace_ground_mounted"] = false
-			elif rec.kind in ["village", "post_station", "camp"]:
+			elif rec.kind in ["village", "post_station", "camp", "solo_outpost_shrine", "hamlet", "market_town", "fortified_town", "capital_district", "monster_lair"]:
 				for pjob: Dictionary in rec.jobs:
 					if pjob.get("town_road_verge_clusters", false) or pjob.get("settlement_terrace_ground", false) \
 							or pjob.get("town_door_footpaths", false) or pjob.get("town_cottage_yards", false) \
-							or pjob.get("town_agricultural_belt", false):
+							or pjob.get("town_agricultural_belt", false) or pjob.get("layout_enclosure", false):
 						var pn_v: Variant = pjob.get("node", null)
 						if pn_v != null and is_instance_valid(pn_v) and pn_v is Node:
 							var pn: Node = pn_v as Node
@@ -1335,6 +1643,8 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 				rec["town_verge_multimesh_batches"] = 0
 				rec["terrace_ground_bands"] = 0
 				rec["terrace_ground_mounted"] = false
+				rec["enclosure_anchored"] = false
+				rec["gate_road_connected"] = false
 			elif rec.kind == "footpath":
 				for fjob: Dictionary in rec.jobs:
 					var fn_v: Variant = fjob.get("node", null)
@@ -1374,6 +1684,7 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 				if site.kind == "town":
 					_town_precinct_dirty = true
 	_stream_nearby_procedural_settlements(p)
+	_stream_nearby_atlas_lairs(p)
 	if not _has_active_town_group():
 		clear_town_precincts()
 		_town_precinct_dirty = false
@@ -1414,7 +1725,7 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 	_ecotone.update(p, tier, edit_revision)
 	# Order is fixed inside each settlement. A late loading road or feature
 	# cannot affect which lot wins a conflict after walking in from another side.
-	var weights := {"road": 1, "river": 1, "footpath": 2, "capital": 2, "town": 2, "village": 2, "post_station": 2, "camp": 2, "wilderness": 3, "vignette": 3}
+	var weights := {"road": 1, "river": 1, "footpath": 2, "capital": 2, "capital_district": 2, "town": 2, "village": 2, "post_station": 2, "hamlet": 2, "solo_outpost_shrine": 2, "market_town": 2, "fortified_town": 2, "camp": 2, "monster_lair": 2, "wilderness": 3, "vignette": 3}
 	for item: Dictionary in _queue:
 		item.priority = weights.get(_groups[item.group].kind, 3)
 		if item.has("route"):
@@ -2110,6 +2421,41 @@ func _roadside_lots(section: Dictionary) -> Array[Dictionary]:
 				try_add_verge.call(way_entry, "verge_shrine" if shrine_pool == "shrine" else "verge_milepost",
 					-along_span * 0.15, side_sgn, 0.65, -tangent.angle() + PI * 0.5, "verge_way")
 
+		# 3. BotW-grade roadside exploration landmark vignettes at natural countryside cadence
+		#    (wayshrines, mossy milestones, overturned supply carts, hunter campfires, ruined arches,
+		#    outlook cairns — strictly outside towns/capitals & ROAD_CORRIDOR_BUFFER_M, zero draw bloat!)
+		if posmod(sec_h >> 5, 5) == 0 and not _near_site(mid, 150.0) and not _near_procedural_settlement(mid, 45.0):
+			var lm: Dictionary = Plan.plan_roadside_exploration_landmark(
+				mid, tangent, side_n, -side_sgn, half_road_w, biome_id, sec_h >> 7
+			)
+			var lm_arch: String = str(lm.get("archetype", ""))
+			var lm_items: Array = lm.get("items", []) as Array
+			for lmi: int in range(lm_items.size()):
+				var litem: Dictionary = lm_items[lmi] as Dictionary
+				var laid: String = str(litem.get("entry", ""))
+				if not _is_verified_catalog_asset(laid):
+					continue
+				var lpt: Vector2 = litem.get("point", mid) as Vector2
+				var lr: float = _half_bounds(laid).length()
+				if _point_in_capital_masterplan(lpt) or _near_road(lpt, ROAD_CORRIDOR_BUFFER_M + lr * 0.55):
+					continue
+				var l_overlap: bool = false
+				for prev: Dictionary in out:
+					var pr: float = _half_bounds(str(prev.get("entry", ""))).length()
+					if lpt.distance_to(prev.point as Vector2) < lr + pr + 0.65:
+						l_overlap = true
+						break
+				if l_overlap:
+					continue
+				out.append({
+					"entry": laid,
+					"point": lpt,
+					"role": str(litem.get("role", "verge_shrine")),
+					"yaw": float(litem.get("yaw", -tangent.angle())),
+					"roadside_landmark_archetype": lm_arch,
+					"reservation_id": "%s/botw_lm_%d" % [section.id, lmi],
+				})
+
 	return out
 
 
@@ -2543,8 +2889,12 @@ func _half_bounds(entry: String) -> Vector2:
 
 func _bearing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Callable) -> float:
 	var p: Vector2 = job.point
-	var radius := rect.position.abs().max(rect.end.abs()).length()
-	var footprint := Plan.rotated_rect(rect, p, job.yaw)
+	var sc_f: float = maxf(0.1, float(job.get("scale", 1.0)))
+	var scaled_rect := Rect2(rect.position * sc_f, rect.size * sc_f)
+	var is_template_slot: bool = job.has("layout_variant_id") or job.has("lair_variant_id")
+	var radius := scaled_rect.position.abs().max(scaled_rect.end.abs()).length()
+	var fp_rect: Rect2 = scaled_rect.grow(-0.08) if (is_template_slot and scaled_rect.size.x > 0.35 and scaled_rect.size.y > 0.35) else scaled_rect
+	var footprint := Plan.rotated_rect(fp_rect, p, job.yaw)
 	if not Plan.is_clear(p, radius, _clearings, []):
 		return NAN
 	var box := Rect2(p, Vector2.ZERO)
@@ -2560,7 +2910,7 @@ func _bearing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Ca
 	var max_slope_deg: float = float(job.get("max_slope", REGIONAL_BUILDING_MAX_SLOPE_DEG if grounded_struct else 36.0))
 	for x: float in [0.0, 0.5, 1.0]:
 		for z: float in [0.0, 0.5, 1.0]:
-			var probe: Vector2 = p + (rect.position + Vector2(x, z) * rect.size).rotated(-job.yaw)
+			var probe: Vector2 = p + (scaled_rect.position + Vector2(x, z) * scaled_rect.size).rotated(-job.yaw)
 			box = box.expand(probe)
 			if not _outside.call(probe) or _near_road(probe, road_clear):
 				return NAN
@@ -2603,7 +2953,8 @@ func _bearing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Ca
 			job["_plinth_slope_delta_m"] = delta_m
 			job["_plinth_biome_id"] = sampled_biome if not sampled_biome.is_empty() else str(Plan.resolve_biome_belt(p, _atlas).get("biome_id", "wildflower_meadow"))
 		else:
-			footing = heights[4]
+			# Seat props cleanly on the lower-median terrain height so sloped hills never expose floating bases
+			footing = heights[2] if delta_m > 0.18 else heights[4]
 		if job.has("round6_slot"):
 			# A candidate must seat on all nine probes, including on revalidation.
 			job.support_gap_m = delta_m
@@ -2711,9 +3062,9 @@ func _settle_prop_footing(job: Dictionary, rect: Rect2, group: Dictionary, sampl
 	var id := str(job.get("reservation_id", ""))
 	# Garden edging spans multiple planters and can use the same short footing search.
 	var frontage := job.has("round6_slot")
-	var max_footprint_m := 4.5 if job.role in ["garden", "farm", "marker", "verge_fence", "verge_shrine", "verge_milepost", "verge_ditch", "verge_camp", "vignette_prop", "vignette_fence", "market_stall", "market_bench", "market_lamp", "market_notice_board"] or frontage else 1.45
+	var max_footprint_m := 4.5 if job.role in ["garden", "farm", "marker", "verge_fence", "verge_shrine", "verge_milepost", "verge_ditch", "verge_camp", "vignette_prop", "vignette_fence", "market_stall", "market_bench", "market_lamp", "market_notice_board", "lair_hearth", "lair_palisade", "lair_totem", "lair_patrol_post", "lair_loot", "lair_clue", "lair_prop", "layout_wall"] or frontage else 1.45
 	if id.is_empty() or _surveyed_footings.has(id) or rect.size.length() > max_footprint_m \
-			or (not frontage and job.role not in ["lamp", "farm", "garden", "marker", "road_lantern", "verge_fence", "verge_ditch", "verge_shrine", "verge_milepost", "verge_camp", "vignette_prop", "vignette_fence", "vignette_flora", "market_stall", "market_bench", "market_lamp", "market_notice_board"]):
+			or (not frontage and job.role not in ["lamp", "farm", "garden", "marker", "road_lantern", "verge_fence", "verge_ditch", "verge_shrine", "verge_milepost", "verge_camp", "vignette_prop", "vignette_fence", "vignette_flora", "market_stall", "market_bench", "market_lamp", "market_notice_board", "lair_hearth", "lair_palisade", "lair_totem", "lair_patrol_post", "lair_loot", "lair_clue", "lair_prop", "layout_wall"]):
 		return NAN
 	var original: Vector2 = job.point
 	var original_ground: Dictionary = sample_ground.call(original.x, original.y)
@@ -3404,15 +3755,17 @@ func _mount(job: Dictionary, group: Dictionary, sample_ground: Callable, allow_b
 		_surveyed_footings[reservation_id] = job.point
 	var round5_entry: Dictionary = _round5_catalog.get("entries", {}).get(job.entry, {})
 	var min_y_off: float = float(job.get("min_y", round5_entry.get("minY", 0.0)))
-	var point := Vector3(job.point.x, y - min_y_off, job.point.y)
+	var local_y_off: float = float(job.get("local_y_offset_m", 0.0))
+	var sc_f: float = maxf(0.1, float(job.get("scale", 1.0)))
+	var point := Vector3(job.point.x, y - min_y_off * sc_f + local_y_off, job.point.y)
 	if is_instance_valid(job.node):
 		if not job.node.position.is_equal_approx(point):
 			job.node.position = point
 			Fixtures.invalidate(job.node)
 		return true
-	var transform_m := Transform3D(Basis(Vector3.UP, job.yaw), point)
+	var transform_m := Transform3D(Basis(Vector3.UP, job.yaw).scaled(Vector3.ONE * sc_f), point)
 	var creature: bool = job.role == "pasture"
-	var use_collision: bool = grounded_struct or job.role in ["farm", "verge_fence", "vignette_fence", "vignette_anchor", "market_well_shell", "market_stall", "market_bench", "market_notice_board"] or job.has("round6_slot")
+	var use_collision: bool = grounded_struct or job.role in ["farm", "verge_fence", "vignette_fence", "vignette_anchor", "market_well_shell", "market_stall", "market_bench", "market_notice_board", "layout_gatehouse", "layout_wall", "lair_structure", "lair_palisade", "lair_totem", "lair_patrol_post", "lair_loot"] or job.has("round6_slot")
 	var res: Dictionary = _hydrator.call("hydrate_asset", job.entry, group.root, transform_m, {
 		"node_name": job.get("round6_slot", "%s_%d" % [job.role, group.assets]),
 		"collision": use_collision,
@@ -3425,10 +3778,23 @@ func _mount(job: Dictionary, group: Dictionary, sample_ground: Callable, allow_b
 		return true
 	node.set_meta("regional_role", job.role)
 	node.set_meta("entry_id", job.entry)
+	node.set_meta("grounded_y_m", y)
 	if job.has("round6_slot"):
 		node.set_meta("round6_slot", job.round6_slot)
 	if job.has("vignette_archetype"):
 		node.set_meta("vignette_archetype", str(job.get("vignette_archetype", "")))
+	if job.has("roadside_landmark_archetype"):
+		node.set_meta("roadside_landmark_archetype", str(job.get("roadside_landmark_archetype", "")))
+		group["roadside_landmarks"] = int(group.get("roadside_landmarks", 0)) + 1
+	if job.has("layout_variant_id"):
+		node.set_meta("layout_variant_id", str(job.get("layout_variant_id", "")))
+		node.set_meta("slot_id", str(job.get("slot_id", "")))
+		node.set_meta("slot_role", str(job.get("slot_role", "")))
+	if job.has("lair_variant_id"):
+		node.set_meta("lair_variant_id", str(job.get("lair_variant_id", "")))
+		node.set_meta("lair_faction_id", str(job.get("lair_faction_id", "")))
+		node.set_meta("slot_id", str(job.get("slot_id", "")))
+		node.set_meta("slot_role", str(job.get("slot_role", "")))
 	if bool(job.get("dry_shell_only", false)):
 		node.set_meta("dry_shell_only", true)
 	node.set_meta("regional_building", building)
@@ -3797,6 +4163,7 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 	var town_cfg: Dictionary = job.get("town_config", _secondary_towns_cfg.get(site_id, {})) as Dictionary
 	var culture_id: String = str(town_cfg.get("cultureId", ModularSpanAssembler.normalize_culture_id(str(site.get("biome_id", site_id)))))
 	var gate_style: String = str(town_cfg.get("gateStyle", "steppe_timber"))
+	var fence_style_cfg: String = str(town_cfg.get("fenceStyle", "timber_split_rail"))
 	var pal: Dictionary = town_cfg.get("gatePalette", {}) as Dictionary
 
 	var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
@@ -3996,7 +4363,9 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 					var wg3 := Vector3(wg_p2.x, wy, wg_p2.y)
 					_v2_push_box(acc, wg3 - fwd3 * 0.24, wg3 + fwd3 * 0.24, right3, 0.24, wy - 0.32, wy + 0.58, col_plinth, col_trim, kit_plinth, kit_trim)
 
-			# Stepped cultural wing wall flaring outward from each gate pier
+			# Stepped cultural wing wall flaring outward from each gate pier, then anchored
+			# seamlessly into a continuous hedgerow / split-rail fence / dry-stone boundary run
+			# curving around the town perimeter (ZERO standalone floating gates in open meadows!).
 			var flare_dir: Vector2 = (right_d * side_s * 0.90 + out_d * 0.43).normalized()
 			var flare_n := Vector2(-flare_dir.y, flare_dir.x)
 			var flare_n3 := Vector3(flare_n.x, 0.0, flare_n.y)
@@ -4004,6 +4373,7 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 			var wing_len_m: float = 4.2
 			var wing_segs: int = 3
 			var seg_step: float = wing_len_m / float(wing_segs)
+			var wing_end2: Vector2 = wall_origin + flare_dir * wing_len_m
 			for ws: int in range(wing_segs):
 				var wa2: Vector2 = wall_origin + flare_dir * (float(ws) * seg_step)
 				var wb2: Vector2 = wall_origin + flare_dir * (float(ws + 1) * seg_step)
@@ -4019,7 +4389,7 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 					continue
 				var wa3 := Vector3(wa2.x, wmy, wa2.y)
 				var wb3 := Vector3(wb2.x, wmy, wb2.y)
-				var wall_h: float = lerpf(1.45, 0.92, float(ws) / float(wing_segs))
+				var wall_h: float = lerpf(1.45, 0.96, float(ws) / float(wing_segs))
 				_v2_push_box(acc, wa3, wb3, flare_n3, 0.36, wmy - 0.48, wmy + 0.36, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
 				_v2_push_box(acc, wa3, wb3, flare_n3, 0.28, wmy + 0.36, wmy + wall_h, col_stone_alt if ws % 2 == 0 else col_stone, col_stone, kit_ashlar, kit_ashlar)
 				_v2_push_box(acc, wa3, wb3, flare_n3, 0.34, wmy + wall_h, wmy + wall_h + 0.14, col_trim.darkened(0.06), col_trim, kit_trim, kit_trim)
@@ -4027,6 +4397,85 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 			var wmy_col: float = sample_y.call(wing_mid2.x, wing_mid2.y)
 			if is_finite(wmy_col):
 				push_col.call("GateWingCol_%d_%d" % [gi, int(side_s > 0.0)], Vector3(wing_mid2.x, wmy_col + 0.65, wing_mid2.y), -flare_dir.angle(), Vector3(wing_len_m + 0.4, 1.4, 0.80))
+
+			# Continuous boundary anchor run (14..18m per wing) sweeping cleanly into the
+			# town's perimeter hedgerows, split-rail fences, or low dry-stone boundary walls.
+			var anchor_style: String = "hedgerow" if (fence_style_cfg == "orchard_hedge" or gate_style == "silverwood_birch_arch") else (
+				"dry_stone_wall" if (fence_style_cfg in ["dry_stone_wall", "iron_estate_rail"] or gate_style in ["terracotta_copper", "alpine_frost_bastion"]) else "split_rail_fence"
+			)
+			var col_hedge: Color = Color(0.24, 0.48, 0.22, 1.0)
+			var col_hedge_hi: Color = Color(0.32, 0.58, 0.26, 1.0)
+			var kit_hedge := Vector2(V2_KIT_MOSS, V2_KIT_MEADOW)
+			var sweep_pts: Array[Vector2] = [wing_end2]
+			var cur_p2: Vector2 = wing_end2
+			for ai: int in range(6):
+				var frac_a: float = float(ai + 1) / 6.0
+				var sweep_dir: Vector2 = (right_d * side_s * lerpf(0.92, 0.52, frac_a) - out_d * lerpf(0.22, 0.85, frac_a)).normalized()
+				var nxt_p2: Vector2 = cur_p2 + sweep_dir * 2.85
+				if not _outside.call(nxt_p2) or _near_road(nxt_p2, 2.2):
+					break
+				var hits_bld: bool = false
+				for bjob_v: Variant in (group.get("jobs", []) as Array):
+					if bjob_v is Dictionary and str((bjob_v as Dictionary).get("role", "")) in BUILDINGS:
+						var bp2: Variant = (bjob_v as Dictionary).get("point", null)
+						if bp2 is Vector2 and nxt_p2.distance_to(bp2 as Vector2) < 8.5:
+							hits_bld = true
+							break
+				if hits_bld:
+					break
+				sweep_pts.append(nxt_p2)
+				cur_p2 = nxt_p2
+			var anchor_built_m: float = 0.0
+			for si: int in range(sweep_pts.size() - 1):
+				var sa2: Vector2 = sweep_pts[si]
+				var sb2: Vector2 = sweep_pts[si + 1]
+				var sm2: Vector2 = (sa2 + sb2) * 0.5
+				var sy: float = sample_y.call(sm2.x, sm2.y)
+				if sy == -INF:
+					_release_node_resources_recursive(gate_node)
+					gate_node.free()
+					_release_node_resources_recursive(threshold_root)
+					threshold_root.free()
+					return false
+				if not is_finite(sy):
+					break
+				var sd2: Vector2 = (sb2 - sa2).normalized()
+				var sn3 := Vector3(-sd2.y, 0.0, sd2.x)
+				var sf3 := Vector3(sd2.x, 0.0, sd2.y)
+				var sa3 := Vector3(sa2.x, sy, sa2.y)
+				var sb3 := Vector3(sb2.x, sy, sb2.y)
+				var embed_a: float = sy - 0.48
+				if anchor_style == "hedgerow":
+					_v2_push_box(acc, sa3, sb3, sn3, 0.30, embed_a, sy + 0.30, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
+					_v2_push_box(acc, sa3, sb3, sn3, 0.40, sy + 0.28, sy + 1.08, col_hedge, col_hedge_hi, kit_hedge, kit_hedge, Vector4(0.85, 0.0, 0.15, 0.0), Vector4(0.90, 0.0, 0.10, 0.0))
+					_v2_push_box(acc, sa3, sb3, sn3, 0.30, sy + 1.08, sy + 1.24, col_hedge.darkened(0.05), col_hedge_hi.lightened(0.06), kit_hedge, kit_hedge, Vector4(0.90, 0.0, 0.10, 0.0), Vector4(0.95, 0.0, 0.05, 0.0))
+				elif anchor_style == "dry_stone_wall":
+					var wall_ah: float = lerpf(1.04, 0.86, float(si) / 6.0)
+					_v2_push_box(acc, sa3, sb3, sn3, 0.32, embed_a, sy + 0.34, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
+					_v2_push_box(acc, sa3, sb3, sn3, 0.25, sy + 0.34, sy + wall_ah, col_stone if (si % 2 == 0) else col_stone_alt, col_stone, kit_ashlar, kit_ashlar)
+					_v2_push_box(acc, sa3, sb3, sn3, 0.30, sy + wall_ah, sy + wall_ah + 0.12, col_trim.darkened(0.06), col_trim, kit_trim, kit_trim)
+				else:
+					_v2_push_box(acc, sa3, sb3, sn3, 0.24, embed_a, sy + 0.20, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
+					_v2_push_box(acc, sa3 - sf3 * 0.10, sa3 + sf3 * 0.10, sn3, 0.11, embed_a, sy + 1.12, col_timber, col_timber.lightened(0.08), kit_timber, kit_timber)
+					_v2_push_box(acc, sa3, sb3, sn3, 0.065, sy + 0.38, sy + 0.52, col_timber.darkened(0.05), col_timber.lightened(0.06), kit_timber, kit_timber)
+					_v2_push_box(acc, sa3, sb3, sn3, 0.065, sy + 0.82, sy + 0.96, col_timber.darkened(0.05), col_timber.lightened(0.06), kit_timber, kit_timber)
+				anchor_built_m += sa2.distance_to(sb2)
+			# Close anchor boundary end cleanly with a grounded stone/timber terminal post
+			if sweep_pts.size() >= 2:
+				var end_p2: Vector2 = sweep_pts[sweep_pts.size() - 1]
+				var end_y: float = sample_y.call(end_p2.x, end_p2.y)
+				if is_finite(end_y):
+					var end_d2: Vector2 = (end_p2 - sweep_pts[sweep_pts.size() - 2]).normalized()
+					var end_f3 := Vector3(end_d2.x, 0.0, end_d2.y)
+					var end_n3 := Vector3(-end_d2.y, 0.0, end_d2.x)
+					var end_p3 := Vector3(end_p2.x, end_y, end_p2.y)
+					var is_stone_t: bool = anchor_style == "dry_stone_wall"
+					_v2_push_box(acc, end_p3 - end_f3 * 0.22, end_p3 + end_f3 * 0.22, end_n3, 0.22, end_y - 0.45, end_y + 1.18, col_stone if is_stone_t else col_timber, col_trim if is_stone_t else col_timber.lightened(0.10), kit_ashlar if is_stone_t else kit_timber, kit_trim if is_stone_t else kit_timber)
+			gate_node.set_meta("wing_anchor_style", anchor_style)
+			if side_s < 0.0:
+				gate_node.set_meta("wing_anchor_left_m", wing_len_m + anchor_built_m)
+			else:
+				gate_node.set_meta("wing_anchor_right_m", wing_len_m + anchor_built_m)
 
 		# 3. Overhead Arched Stone/Timber Lintel + Cultural Gable / Battlement Canopy (strictly >= soffit_y!)
 		var left_p3 := Vector3((gp - right_d * pier_offset).x, soffit_y, (gp - right_d * pier_offset).y)
@@ -4120,6 +4569,9 @@ func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_g
 				target_n.set_meta("clear_height_m", clear_height_m)
 				target_n.set_meta("clear_width_m", clear_width_m)
 				target_n.set_meta("road_aligned", true)
+				target_n.set_meta("wing_anchored", true)
+				target_n.set_meta("wing_anchor_style", str(gate_node.get_meta("wing_anchor_style", "split_rail_fence")))
+				target_n.set_meta("wing_anchor_total_m", float(gate_node.get_meta("wing_anchor_left_m", 4.2)) + float(gate_node.get_meta("wing_anchor_right_m", 4.2)))
 				target_n.set_meta("regional_role", "town_gate")
 				target_n.set_meta("entry_id", "regional_town_gate_%s_%d" % [site_id, gi])
 				target_n.set_meta("hydrated_from", "procedural_infra")
@@ -4713,7 +5165,10 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 	var col_pebble: Color = pal["pebble"] as Color
 	var col_pebble_moss: Color = pal["pebble_moss"] as Color
 
-	var is_proc_village: bool = str(group.get("kind", "")) in ["village", "post_station"]
+	var is_proc_village: bool = str(group.get("kind", "")) in ["village", "post_station", "hamlet", "solo_outpost_shrine", "market_town", "fortified_town", "capital_district"]
+	var gate_opening_v: Variant = job.get("gate_opening_world_xz", null)
+	var gate_outward_v: Variant = job.get("gate_outward_dir_world_xz", Vector2.ZERO)
+	var has_layout_gate: bool = gate_opening_v is Vector2 and (gate_opening_v as Vector2).is_finite()
 	var path_spines: Array[PackedVector2Array] = []
 	var spine_hws: Array[float] = []
 	var cottage_pts: Array[Vector2] = []
@@ -4779,10 +5234,58 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 			path_spines.append(spine)
 			spine_hws.append(0.82)
 
-	# For procedural villages, ALWAYS unite the central village well green with a real continuous
-	# packed-earth country lane (either joining a nearby atlas road <= 95m OR sweeping smoothly
-	# past the front of the village green with zero abrupt stubs!).
-	if is_proc_village:
+	# For procedural settlements driven by SeedLayoutTemplateLibrary, connect the central
+	# courtyard directly THROUGH `gate_opening_world_xz` to the approaching road (or sweeping
+	# country lane) so every settlement gate opens onto a real connected road/path!
+	var gate_road_connected: bool = false
+	if is_proc_village and has_layout_gate:
+		var gate_pt: Vector2 = gate_opening_v as Vector2
+		var gate_out: Vector2 = (gate_outward_v as Vector2).normalized() if (gate_outward_v is Vector2 and (gate_outward_v as Vector2).length_squared() >= 1e-4) else (gate_pt - center).normalized()
+		if gate_out.length_squared() < 1e-4:
+			gate_out = Vector2(0.0, 1.0)
+		var gate_perp := Vector2(-gate_out.y, gate_out.x)
+		var g_road_info: Dictionary = _nearest_road_edge_target(gate_pt, center)
+		var g_road_tgt: Vector2 = g_road_info.get("target", Vector2.INF) as Vector2
+		var g_road_dist: float = float(g_road_info.get("dist", INF))
+		if g_road_tgt.is_finite() and g_road_dist >= 1.5 and g_road_dist <= 125.0:
+			var gctrl: Array[Vector2] = [
+				center + (gate_pt - center) * 0.25,
+				center.lerp(gate_pt, 0.72),
+				gate_pt,
+				gate_pt.lerp(g_road_tgt, 0.50) + gate_perp * 0.85,
+				g_road_tgt + gate_out * 0.8,
+			]
+			var gspine: PackedVector2Array = _smooth_footpath_polyline(gctrl, 1.35)
+			if gspine.size() >= 3:
+				path_spines.append(gspine)
+				spine_hws.append(1.65)
+				gate_road_connected = true
+		else:
+			var approach_far: Vector2 = gate_pt + gate_out * 14.0
+			var gctrl_spur: Array[Vector2] = [
+				center + (gate_pt - center) * 0.20,
+				center.lerp(gate_pt, 0.68),
+				gate_pt,
+				gate_pt + gate_out * 7.5,
+				approach_far,
+			]
+			var gspine_spur: PackedVector2Array = _smooth_footpath_polyline(gctrl_spur, 1.35)
+			if gspine_spur.size() >= 3:
+				path_spines.append(gspine_spur)
+				spine_hws.append(1.55)
+				gate_road_connected = true
+			var sweep_ctrl: Array[Vector2] = [
+				approach_far - gate_perp * 72.0 + gate_out * 6.0,
+				approach_far - gate_perp * 32.0 + gate_out * 2.0,
+				approach_far,
+				approach_far + gate_perp * 32.0 + gate_out * 2.5,
+				approach_far + gate_perp * 72.0 + gate_out * 7.0,
+			]
+			var sweep_spine: PackedVector2Array = _smooth_footpath_polyline(sweep_ctrl, 1.8)
+			if sweep_spine.size() >= 3:
+				path_spines.append(sweep_spine)
+				spine_hws.append(1.85)
+	elif is_proc_village:
 		var lane_info: Dictionary = _nearest_road_edge_target(center, center)
 		var lane_tgt: Vector2 = lane_info.get("target", Vector2.INF) as Vector2
 		var lane_dist: float = float(lane_info.get("dist", INF))
@@ -5016,11 +5519,238 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 	mi.set_meta("fallback_resolved", false)
 	mi.set_meta("material_layout_version", 2)
 	mi.set_meta("has_v2_surface_channels", true)
+	if gate_road_connected:
+		mi.set_meta("gate_road_connected", true)
+		mi.set_meta("gate_opening_world_xz", gate_opening_v)
+		group["gate_road_connected"] = true
+		group["gate_opening_world_xz"] = gate_opening_v
+		group.root.set_meta("gate_road_connected", true)
+		group.root.set_meta("gate_opening_world_xz", gate_opening_v)
 	group.root.add_child(mi)
 	job.node = mi
 	group["town_door_footpaths"] = paths_built
 	_refresh_town_infra_summary(group)
 	_visibility(mi)
+	return true
+
+
+## Builds a single-draw-call terrain-conforming perimeter enclosure (hedgerow,
+## split-rail fence, low dry-stone wall, or fortified parapet) around a live
+## `SeedLayoutTemplateLibrary` settlement's `enclosure_world_xz` polygon, leaving
+## a clean `gate_width_m` opening at `gate_opening_world_xz` framed by two grounded
+## gate cheek piers anchored directly into the continuous perimeter boundary!
+func _build_layout_enclosure_job(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
+	if is_instance_valid(job.get("node", null)):
+		return true
+	var lp: Dictionary = job.get("layout_plan", {}) as Dictionary
+	var poly_v: Variant = lp.get("enclosure_world_xz", [])
+	var poly: Array = poly_v as Array if (poly_v is Array) else []
+	var gate_pt_v: Variant = lp.get("gate_opening_world_xz", null)
+	var has_gate: bool = gate_pt_v is Vector2 and (gate_pt_v as Vector2).is_finite()
+	var gate_pt: Vector2 = gate_pt_v as Vector2 if has_gate else Vector2.INF
+	var gate_half_w: float = maxf(float(lp.get("gate_width_m", 4.8)) * 0.5, 2.2)
+	var enc_kind: String = str(lp.get("enclosure_kind", "split_rail_fence")).to_lower()
+	var biome_id: String = str(job.get("biome", "wildflower_meadow"))
+	var variant_id: String = str(lp.get("template_id", ""))
+	var scale_tier: String = str(lp.get("scale_tier", "village"))
+	var culture_s: String = str(lp.get("faction_culture", "frontier_rural"))
+
+	group["layout_variant_id"] = variant_id
+	group["layout_archetype"] = str(lp.get("layout_archetype", ""))
+	group["scale_tier"] = scale_tier
+	group["faction_culture"] = culture_s
+	group["enclosure_world_xz"] = poly
+	group["gate_opening_world_xz"] = gate_pt_v
+	group.root.set_meta("layout_variant_id", variant_id)
+	group.root.set_meta("layout_archetype", str(lp.get("layout_archetype", "")))
+	group.root.set_meta("scale_tier", scale_tier)
+	group.root.set_meta("faction_culture", culture_s)
+	group.root.set_meta("enclosure_kind", enc_kind)
+	if has_gate:
+		group.root.set_meta("gate_opening_world_xz", gate_pt)
+
+	if poly.size() < 3:
+		group["enclosure_anchored"] = false
+		return true
+
+	var style_mode: String = "dry_stone_wall" if (enc_kind.contains("stone") or enc_kind.contains("ashlar") or enc_kind.contains("basalt") or enc_kind.contains("parapet") or enc_kind.contains("curtain") or enc_kind.contains("granite") or scale_tier in ["market_town", "fortified_town"]) else (
+		"hedgerow" if (enc_kind.contains("hedge") or enc_kind.contains("sylvan") or enc_kind.contains("living") or enc_kind.contains("orchard")) else "split_rail_fence"
+	)
+
+	var stone_pal: Dictionary = _plinth_stone_palette(biome_id)
+	var col_plinth: Color = stone_pal["foot"] as Color
+	var col_stone: Color = stone_pal["wall"] as Color
+	var col_stone_alt: Color = col_stone.darkened(0.09)
+	var col_trim: Color = stone_pal["cap"] as Color
+	var col_timber: Color = Color("6f5236")
+	var col_hedge: Color = Color(0.24, 0.48, 0.22, 1.0)
+	var col_hedge_hi: Color = Color(0.32, 0.58, 0.26, 1.0)
+	var kit_ashlar := Vector2(V2_KIT_ASHLAR, V2_KIT_CURB_STONE)
+	var kit_plinth := Vector2(V2_KIT_ROCK, V2_KIT_CURB_STONE)
+	var kit_trim := Vector2(V2_KIT_CURB_STONE, V2_KIT_ASHLAR)
+	var kit_timber := Vector2(V2_KIT_TIMBER_DECK, V2_KIT_ASHLAR)
+	var kit_hedge := Vector2(V2_KIT_MOSS, V2_KIT_MEADOW)
+
+	# Collect contiguous perimeter runs outside the gate opening & road carriageways
+	var runs: Array = []
+	var gate_cheeks: Array[Dictionary] = []
+	var n_verts: int = poly.size()
+	for ei: int in range(n_verts):
+		var a: Vector2 = poly[ei] as Vector2
+		var b: Vector2 = poly[(ei + 1) % n_verts] as Vector2
+		var seg_l: float = a.distance_to(b)
+		if seg_l < 1.0:
+			continue
+		var steps: int = maxi(2, ceili(seg_l / 2.6))
+		var cur_run: Array[Vector3] = []
+		var edge_dir: Vector2 = (b - a).normalized()
+		for si: int in range(steps + 1):
+			var pt: Vector2 = a.lerp(b, float(si) / float(steps))
+			var in_gate: bool = has_gate and pt.distance_to(gate_pt) < gate_half_w
+			var blocked: bool = in_gate or not _outside.call(pt) or _near_road(pt, 1.8)
+			if blocked:
+				if cur_run.size() >= 2:
+					runs.append(cur_run)
+					if in_gate:
+						gate_cheeks.append({"pos": cur_run[cur_run.size() - 1], "dir": edge_dir})
+				cur_run = []
+				continue
+			var g: Dictionary = sample_ground.call(pt.x, pt.y)
+			if bool(g.get("pending", false)):
+				return false
+			if not Plan.dry_site(g, 32.0, 0.04):
+				if cur_run.size() >= 2:
+					runs.append(cur_run)
+				cur_run = []
+				continue
+			var was_empty: bool = cur_run.is_empty()
+			var p3 := Vector3(pt.x, float(g.height_m), pt.y)
+			if was_empty and has_gate and pt.distance_to(gate_pt) <= gate_half_w + 3.2:
+				gate_cheeks.append({"pos": p3, "dir": edge_dir})
+			cur_run.append(p3)
+		if cur_run.size() >= 2:
+			runs.append(cur_run)
+
+	var acc := V2SurfaceAcc.new()
+	var built_segs: int = 0
+	for run_v: Variant in runs:
+		var pts: Array[Vector3] = run_v as Array[Vector3]
+		for i: int in range(pts.size() - 1):
+			var p0: Vector3 = pts[i]
+			var p1: Vector3 = pts[i + 1]
+			var d := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
+			if d.length_squared() < 0.04:
+				continue
+			var fwd: Vector3 = d.normalized()
+			var right := Vector3(-fwd.z, 0.0, fwd.x)
+			var y_min: float = minf(p0.y, p1.y)
+			var y_mid: float = (p0.y + p1.y) * 0.5
+			var embed_bot: float = y_min - 0.45
+			if style_mode == "dry_stone_wall":
+				var wh: float = 1.25 if scale_tier == "fortified_town" else 0.96
+				_v2_push_box(acc, p0, p1, right, 0.30, embed_bot, y_mid + 0.34, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
+				_v2_push_box(acc, p0, p1, right, 0.24, y_mid + 0.34, y_mid + wh, col_stone if (i % 2 == 0) else col_stone_alt, col_stone, kit_ashlar, kit_ashlar)
+				_v2_push_box(acc, p0, p1, right, 0.29, y_mid + wh, y_mid + wh + 0.12, col_trim.darkened(0.05), col_trim, kit_trim, kit_trim)
+			elif style_mode == "hedgerow":
+				_v2_push_box(acc, p0, p1, right, 0.26, embed_bot, y_mid + 0.26, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
+				_v2_push_box(acc, p0, p1, right, 0.36, y_mid + 0.24, y_mid + 1.02, col_hedge, col_hedge_hi, kit_hedge, kit_hedge, Vector4(0.85, 0.0, 0.15, 0.0), Vector4(0.90, 0.0, 0.10, 0.0))
+				_v2_push_box(acc, p0, p1, right, 0.28, y_mid + 1.02, y_mid + 1.18, col_hedge.darkened(0.05), col_hedge_hi.lightened(0.06), kit_hedge, kit_hedge, Vector4(0.90, 0.0, 0.10, 0.0), Vector4(0.95, 0.0, 0.05, 0.0))
+			else:
+				_v2_push_box(acc, p0, p1, right, 0.20, embed_bot, y_mid + 0.18, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
+				_v2_push_box(acc, p0 - fwd * 0.08, p0 + fwd * 0.08, right, 0.10, embed_bot, p0.y + 1.12, col_timber, col_timber.lightened(0.08), kit_timber, kit_timber)
+				_v2_push_box(acc, p0, p1, right, 0.06, y_mid + 0.38, y_mid + 0.50, col_timber.darkened(0.05), col_timber.lightened(0.06), kit_timber, kit_timber)
+				_v2_push_box(acc, p0, p1, right, 0.06, y_mid + 0.82, y_mid + 0.94, col_timber.darkened(0.05), col_timber.lightened(0.06), kit_timber, kit_timber)
+			built_segs += 1
+
+	# Grounded gate cheek piers anchoring the gate opening directly into the perimeter enclosure
+	for gc: Dictionary in gate_cheeks:
+		var gp3: Vector3 = gc["pos"] as Vector3
+		var gd2: Vector2 = (gc["dir"] as Vector2).normalized()
+		var gf3 := Vector3(gd2.x, 0.0, gd2.y)
+		var gn3 := Vector3(-gd2.y, 0.0, gd2.x)
+		var pier_h: float = 2.15 if style_mode == "dry_stone_wall" else 1.85
+		var p_col: Color = col_stone if style_mode == "dry_stone_wall" else col_timber
+		var p_kit: Vector2 = kit_ashlar if style_mode == "dry_stone_wall" else kit_timber
+		_v2_push_box(acc, gp3 - gf3 * 0.38, gp3 + gf3 * 0.38, gn3, 0.38, gp3.y - 0.52, gp3.y + 0.42, col_plinth, col_stone_alt, kit_plinth, kit_ashlar)
+		_v2_push_box(acc, gp3 - gf3 * 0.30, gp3 + gf3 * 0.30, gn3, 0.30, gp3.y + 0.42, gp3.y + pier_h, p_col, col_trim, p_kit, kit_trim)
+		_v2_push_box(acc, gp3 - gf3 * 0.36, gp3 + gf3 * 0.36, gn3, 0.36, gp3.y + pier_h, gp3.y + pier_h + 0.16, col_trim, col_trim.lightened(0.08), kit_trim, kit_trim)
+
+	var enc_mesh: ArrayMesh = _v2_commit_mesh(acc, GroundMaterial.shared())
+	if enc_mesh == null or enc_mesh.get_surface_count() == 0:
+		group["enclosure_anchored"] = false
+		return true
+
+	var mi := MeshInstance3D.new()
+	mi.name = "LayoutPerimeterEnclosure"
+	mi.mesh = enc_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.layers |= GroundContacts.RECEIVER_LAYER
+	mi.set_meta("mesh_source", "layout_perimeter_enclosure")
+	mi.set_meta("regional_role", "town_cottage_yard")
+	mi.set_meta("layout_variant_id", variant_id)
+	mi.set_meta("enclosure_kind", enc_kind)
+	mi.set_meta("enclosure_style", style_mode)
+	mi.set_meta("enclosure_segments", built_segs)
+	mi.set_meta("wing_anchored", true)
+	mi.set_meta("enclosure_anchored", true)
+	mi.set_meta("hydrated_from", "procedural_infra")
+	mi.set_meta("material_layout_version", 2)
+	mi.set_meta("has_v2_surface_channels", true)
+	group.root.add_child(mi)
+	job.node = mi
+	group["enclosure_anchored"] = true
+	group.root.set_meta("enclosure_anchored", true)
+	group.root.set_meta("wing_anchored", true)
+	_visibility(mi)
+	return true
+
+
+## Snaps a live monster lair's `patrol_anchors_world` and `loot_and_clue_sockets_world`
+## onto live terrain height and publishes full tactical metadata on the mounted lair group.
+func _finalize_lair_runtime_meta_job(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
+	var lplan: Dictionary = job.get("lair_plan", {}) as Dictionary
+	var patrol_out: Array[Dictionary] = []
+	for pa_v: Variant in (lplan.get("patrol_anchors_world", []) as Array):
+		if not (pa_v is Dictionary):
+			continue
+		var pa: Dictionary = (pa_v as Dictionary).duplicate(true)
+		var wp: Vector3 = pa.get("world_pos", Vector3.ZERO) as Vector3
+		var g: Dictionary = sample_ground.call(wp.x, wp.z)
+		if bool(g.get("pending", false)):
+			return false
+		if g.has("height_m") and is_finite(float(g["height_m"])):
+			wp.y = float(g["height_m"])
+		pa["world_pos"] = wp
+		patrol_out.append(pa)
+
+	var sockets_out: Array[Dictionary] = []
+	for sock_v: Variant in (lplan.get("loot_and_clue_sockets_world", []) as Array):
+		if not (sock_v is Dictionary):
+			continue
+		var sd: Dictionary = (sock_v as Dictionary).duplicate(true)
+		var wp: Vector3 = sd.get("world_pos", Vector3.ZERO) as Vector3
+		var g: Dictionary = sample_ground.call(wp.x, wp.z)
+		if bool(g.get("pending", false)):
+			return false
+		if g.has("height_m") and is_finite(float(g["height_m"])):
+			wp.y = float(g["height_m"])
+		sd["world_pos"] = wp
+		sockets_out.append(sd)
+
+	var lvid: String = str(lplan.get("lair_variant_id", ""))
+	var lfac: String = str(lplan.get("lair_faction_id", ""))
+	var larch: String = str(lplan.get("lair_layout_archetype", ""))
+	group["lair_variant_id"] = lvid
+	group["lair_faction_id"] = lfac
+	group["patrol_anchors_world"] = patrol_out
+	group["loot_and_clue_sockets_world"] = sockets_out
+	group.root.set_meta("lair_variant_id", lvid)
+	group.root.set_meta("lair_faction_id", lfac)
+	group.root.set_meta("lair_layout_archetype", larch)
+	group.root.set_meta("patrol_anchors_world", patrol_out)
+	group.root.set_meta("loot_and_clue_sockets_world", sockets_out)
+	group.root.set_meta("terrain_slope_limits", lplan.get("terrain_slope_limits", {}))
+	group.root.set_meta("zones", lplan.get("zones", {}))
 	return true
 
 
@@ -7802,12 +8532,25 @@ func status() -> Dictionary:
 	var rejected_lots := []
 	var crossings_without_bearing := 0
 	var vignette_archetypes: Dictionary = {}
+	var active_lairs: Array[String] = []
+	var active_lair_factions: Dictionary = {}
+	var active_settlement_variants: Dictionary = {}
+	var roadside_landmarks: int = 0
 	for key: String in _groups:
 		var group: Dictionary = _groups[key]
 		if group.kind in ["capital", "town"] and group.buildings > 0:
 			sites.append(key)
-		elif group.kind in ["village", "post_station", "camp"] and group.assets > 0:
+		elif group.kind in ["village", "post_station", "hamlet", "solo_outpost_shrine", "market_town", "fortified_town", "capital_district", "camp"] and group.assets > 0:
 			procedural_sites.append(key)
+		elif group.kind == "monster_lair" and group.assets > 0:
+			active_lairs.append(key)
+			var lfac: String = str(group.get("lair_faction_id", ""))
+			if not lfac.is_empty():
+				active_lair_factions[lfac] = int(active_lair_factions.get(lfac, 0)) + 1
+		var lvid_s: String = str(group.get("layout_variant_id", ""))
+		if not lvid_s.is_empty():
+			active_settlement_variants[key] = lvid_s
+		roadside_landmarks += int(group.get("roadside_landmarks", 0))
 		if group.kind == "wilderness" and group.assets > 0:
 			scenes += 1
 		if group.kind == "vignette" and group.assets > 0:
@@ -7851,6 +8594,10 @@ func status() -> Dictionary:
 	return {"site_ids": sites, "procedural_site_ids": procedural_sites,
 		"procedural_settlements_active": procedural_sites.size(),
 		"procedural_settlement_counts": _procedural_settlement_counts.duplicate(true),
+		"active_lairs": active_lairs,
+		"active_lair_factions": active_lair_factions,
+		"active_settlement_variants": active_settlement_variants,
+		"roadside_landmarks": roadside_landmarks,
 		"capital_masterplans": _active_capital_masterplans.keys(),
 		"capital_masterplans_configured": _capital_masterplans.keys(),
 		"active_buildings": buildings, "active_assets": assets,

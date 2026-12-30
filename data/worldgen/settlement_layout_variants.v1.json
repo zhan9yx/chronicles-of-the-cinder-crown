@@ -496,9 +496,9 @@
         {
           "slot_id": "wing_shelter",
           "slot_role": "wing",
-          "asset_id": "c7_homeb_lizardfolk_fen_dugout_landing",
+          "asset_id": "c6_homeland_harbor_canvas_seafood_stall",
           "fallback_asset_ids": [
-            "c7_homeb_lizardfolk_smokefish_bamboo_hut"
+            "c10_rdw_highway_relay_pavilion"
           ],
           "local_pos_xz": [
             9,
@@ -508,10 +508,10 @@
           "yaw_deg": -90,
           "scale": 1,
           "footprint_xz_m": [
-            11.81,
-            9.13
+            9.44,
+            7.62
           ],
-          "height_m": 7.75,
+          "height_m": 8.31,
           "story_band": "1_story",
           "clearance_m": 0.35
         },
@@ -761,7 +761,7 @@
           "slot_role": "wing",
           "asset_id": "c6_homeland_harbor_canvas_seafood_stall",
           "fallback_asset_ids": [
-            "c7_homeb_lizardfolk_fen_dugout_landing"
+            "c8_str_fishmarket_boardwalk"
           ],
           "local_pos_xz": [
             -8.5,
@@ -772,7 +772,7 @@
           "scale": 1,
           "footprint_xz_m": [
             9.44,
-            7.63
+            7.62
           ],
           "height_m": 8.31,
           "story_band": "1_story",
@@ -1997,7 +1997,7 @@
         {
           "slot_id": "verge_lamp_west",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_emerald_bough",
+          "asset_id": "c6_homeland_elf_moss_waystone",
           "fallback_asset_ids": [
             "c10_rdw_shaded_traveler_bench"
           ],
@@ -2009,10 +2009,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            1.51,
-            0.95
+            0.9,
+            0.9
           ],
-          "height_m": 2.04,
+          "height_m": 1.86,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -2021,7 +2021,7 @@
           "slot_role": "road_edge",
           "asset_id": "c10_rdw_shaded_traveler_bench",
           "fallback_asset_ids": [
-            "c1_settle_polity_emerald_bough"
+            "c6_homeland_elf_moss_waystone"
           ],
           "local_pos_xz": [
             5.5,
@@ -3615,7 +3615,7 @@
         {
           "slot_id": "verge_lamp_west",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_ironthorn",
+          "asset_id": "c8_lnd_snowridge_wayfinder_cairn",
           "fallback_asset_ids": [
             "c4_it_faction_frostspine_beacon_patrol"
           ],
@@ -3627,10 +3627,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            1.43,
-            1.43
+            1.33,
+            1.28
           ],
-          "height_m": 2.38,
+          "height_m": 1.98,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -3639,7 +3639,7 @@
           "slot_role": "road_edge",
           "asset_id": "c4_it_faction_frostspine_beacon_patrol",
           "fallback_asset_ids": [
-            "c1_settle_polity_ironthorn"
+            "c8_lnd_snowridge_wayfinder_cairn"
           ],
           "local_pos_xz": [
             5.5,
@@ -5049,9 +5049,9 @@
         {
           "slot_id": "anchor_shrine_hall",
           "slot_role": "anchor",
-          "asset_id": "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+          "asset_id": "c10_rdw_thatched_roadside_teashed",
           "fallback_asset_ids": [
-            "c7_homeb_lizardfolk_fen_dugout_landing"
+            "c7_town_lumber_t1"
           ],
           "local_pos_xz": [
             0,
@@ -5061,10 +5061,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            10.81,
-            8.69
+            11.5,
+            7.38
           ],
-          "height_m": 8.5,
+          "height_m": 7.62,
           "story_band": "1_story",
           "clearance_m": 0.35
         },
@@ -5237,7 +5237,7 @@
         {
           "slot_id": "verge_lamp_west",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_mistfen_coven",
+          "asset_id": "c6_enc_fog_guide_lantern",
           "fallback_asset_ids": [
             "c10_rdw_fourway_wood_signpost"
           ],
@@ -5249,10 +5249,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            0.88,
-            0.91
+            0.72,
+            0.58
           ],
-          "height_m": 1.97,
+          "height_m": 2.1,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -5261,7 +5261,7 @@
           "slot_role": "road_edge",
           "asset_id": "c10_rdw_fourway_wood_signpost",
           "fallback_asset_ids": [
-            "c1_settle_polity_mistfen_coven"
+            "c6_enc_fog_guide_lantern"
           ],
           "local_pos_xz": [
             5.5,
@@ -5333,7 +5333,7 @@
         {
           "slot_id": "anchor_pavilion",
           "slot_role": "anchor",
-          "asset_id": "c7_homeb_lizardfolk_fen_dugout_landing",
+          "asset_id": "c10_rdw_highway_relay_pavilion",
           "fallback_asset_ids": [
             "c10_rdw_thatched_roadside_teashed"
           ],
@@ -5345,8 +5345,8 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            11.81,
-            9.13
+            12,
+            8
           ],
           "height_m": 7.75,
           "story_band": "1_story",
@@ -5599,7 +5599,7 @@
           "slot_role": "anchor",
           "asset_id": "c10_rdw_thatched_roadside_teashed",
           "fallback_asset_ids": [
-            "c7_homeb_lizardfolk_smokefish_bamboo_hut"
+            "c6_homeland_human_postroad_stable"
           ],
           "local_pos_xz": [
             7.5,
@@ -5612,7 +5612,7 @@
             11.5,
             7.38
           ],
-          "height_m": 7.63,
+          "height_m": 7.62,
           "story_band": "1_story",
           "clearance_m": 0.35
         },
@@ -6694,7 +6694,7 @@
         {
           "slot_id": "wing_east_shed",
           "slot_role": "wing",
-          "asset_id": "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+          "asset_id": "c8_str_fishmarket_boardwalk",
           "fallback_asset_ids": [
             "c10_rdw_highway_relay_pavilion"
           ],
@@ -6706,10 +6706,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            10.81,
-            8.69
+            11.44,
+            8.25
           ],
-          "height_m": 8.5,
+          "height_m": 5.12,
           "story_band": "1_story",
           "clearance_m": 0.35
         },
@@ -6979,7 +6979,7 @@
           "slot_role": "anchor",
           "asset_id": "c8_str_fishmarket_boardwalk",
           "fallback_asset_ids": [
-            "c7_homeb_lizardfolk_fen_dugout_landing"
+            "c6_homeland_harbor_canvas_seafood_stall"
           ],
           "local_pos_xz": [
             0,
@@ -6992,7 +6992,7 @@
             11.44,
             8.25
           ],
-          "height_m": 5.13,
+          "height_m": 5.12,
           "story_band": "1_story",
           "clearance_m": 0.35
         },
@@ -7001,7 +7001,7 @@
           "slot_role": "wing",
           "asset_id": "c10_rdw_highway_relay_pavilion",
           "fallback_asset_ids": [
-            "c7_homeb_lizardfolk_smokefish_bamboo_hut"
+            "c8_str_gate_bulletin_kiosk"
           ],
           "local_pos_xz": [
             -14.5,
@@ -7264,7 +7264,7 @@
         {
           "slot_id": "anchor_upper_homestead",
           "slot_role": "anchor",
-          "asset_id": "c7_homeb_lizardfolk_fen_dugout_landing",
+          "asset_id": "c8_str_fishmarket_boardwalk",
           "fallback_asset_ids": [
             "c6_homeland_harbor_canvas_seafood_stall"
           ],
@@ -7276,19 +7276,19 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            11.81,
-            9.13
+            11.44,
+            8.25
           ],
-          "height_m": 7.75,
+          "height_m": 5.12,
           "story_band": "1_story",
           "clearance_m": 0.35
         },
         {
           "slot_id": "wing_upper_barn",
           "slot_role": "wing",
-          "asset_id": "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+          "asset_id": "c6_homeland_harbor_canvas_seafood_stall",
           "fallback_asset_ids": [
-            "c10_rdw_highway_relay_pavilion"
+            "c8_str_nightwatch_booth"
           ],
           "local_pos_xz": [
             10.5,
@@ -7298,10 +7298,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            10.81,
-            8.69
+            9.44,
+            7.62
           ],
-          "height_m": 8.5,
+          "height_m": 8.31,
           "story_band": "1_story",
           "clearance_m": 0.35
         },
@@ -8636,7 +8636,7 @@
         {
           "slot_id": "verge_sign",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_emerald_bough",
+          "asset_id": "c6_homeland_elf_moss_waystone",
           "fallback_asset_ids": [
             "c10_rdw_shaded_traveler_bench"
           ],
@@ -8648,10 +8648,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            1.51,
-            0.95
+            0.9,
+            0.9
           ],
-          "height_m": 2.04,
+          "height_m": 1.86,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -8660,7 +8660,7 @@
           "slot_role": "road_edge",
           "asset_id": "c10_rdw_shaded_traveler_bench",
           "fallback_asset_ids": [
-            "c1_settle_polity_emerald_bough"
+            "c6_homeland_elf_moss_waystone"
           ],
           "local_pos_xz": [
             5.5,
@@ -10390,7 +10390,7 @@
         {
           "slot_id": "verge_sign",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_ironthorn",
+          "asset_id": "c8_lnd_snowridge_wayfinder_cairn",
           "fallback_asset_ids": [
             "c4_it_faction_frostspine_beacon_patrol"
           ],
@@ -10402,10 +10402,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            1.43,
-            1.43
+            1.33,
+            1.28
           ],
-          "height_m": 2.38,
+          "height_m": 1.98,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -10414,7 +10414,7 @@
           "slot_role": "road_edge",
           "asset_id": "c4_it_faction_frostspine_beacon_patrol",
           "fallback_asset_ids": [
-            "c1_settle_polity_ironthorn"
+            "c8_lnd_snowridge_wayfinder_cairn"
           ],
           "local_pos_xz": [
             5.5,
@@ -11938,9 +11938,9 @@
         {
           "slot_id": "anchor_roadhouse",
           "slot_role": "anchor",
-          "asset_id": "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+          "asset_id": "c10_rdw_thatched_roadside_teashed",
           "fallback_asset_ids": [
-            "c7_homeb_lizardfolk_fen_dugout_landing"
+            "c6_homeland_human_postroad_stable"
           ],
           "local_pos_xz": [
             -13.5,
@@ -11950,10 +11950,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            10.81,
-            8.69
+            11.5,
+            7.38
           ],
-          "height_m": 8.5,
+          "height_m": 7.62,
           "story_band": "1_story",
           "clearance_m": 0.35
         },
@@ -12148,7 +12148,7 @@
         {
           "slot_id": "verge_sign",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_mistfen_coven",
+          "asset_id": "c6_enc_fog_guide_lantern",
           "fallback_asset_ids": [
             "c10_rdw_fourway_wood_signpost"
           ],
@@ -12160,10 +12160,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            0.88,
-            0.91
+            0.72,
+            0.58
           ],
-          "height_m": 1.97,
+          "height_m": 2.1,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -12172,7 +12172,7 @@
           "slot_role": "road_edge",
           "asset_id": "c10_rdw_fourway_wood_signpost",
           "fallback_asset_ids": [
-            "c1_settle_polity_mistfen_coven"
+            "c6_enc_fog_guide_lantern"
           ],
           "local_pos_xz": [
             5.5,
@@ -12244,9 +12244,9 @@
         {
           "slot_id": "anchor_north_inn",
           "slot_role": "anchor",
-          "asset_id": "c7_homeb_lizardfolk_fen_dugout_landing",
+          "asset_id": "c8_str_fishmarket_boardwalk",
           "fallback_asset_ids": [
-            "c8_str_fishmarket_boardwalk"
+            "c7_town_market_stalls_t1"
           ],
           "local_pos_xz": [
             0,
@@ -12256,10 +12256,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            11.81,
-            9.13
+            11.44,
+            8.25
           ],
-          "height_m": 7.75,
+          "height_m": 5.12,
           "story_band": "1_story",
           "clearance_m": 0.35
         },
@@ -12534,7 +12534,7 @@
           "slot_role": "anchor",
           "asset_id": "c8_str_fishmarket_boardwalk",
           "fallback_asset_ids": [
-            "c7_homeb_lizardfolk_smokefish_bamboo_hut"
+            "c10_rdw_thatched_roadside_teashed"
           ],
           "local_pos_xz": [
             -8.5,
@@ -12547,7 +12547,7 @@
             11.44,
             8.25
           ],
-          "height_m": 5.13,
+          "height_m": 5.12,
           "story_band": "1_story",
           "clearance_m": 0.35
         },
@@ -15807,7 +15807,7 @@
         {
           "slot_id": "verge_lamp_w",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_emerald_bough",
+          "asset_id": "c6_homeland_elf_moss_waystone",
           "fallback_asset_ids": [
             "c10_rdw_shaded_traveler_bench"
           ],
@@ -15819,10 +15819,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            1.51,
-            0.95
+            0.9,
+            0.9
           ],
-          "height_m": 2.04,
+          "height_m": 1.86,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -15831,7 +15831,7 @@
           "slot_role": "road_edge",
           "asset_id": "c10_rdw_shaded_traveler_bench",
           "fallback_asset_ids": [
-            "c1_settle_polity_emerald_bough"
+            "c6_homeland_elf_moss_waystone"
           ],
           "local_pos_xz": [
             8,
@@ -17697,7 +17697,7 @@
         {
           "slot_id": "verge_lamp_w",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_ironthorn",
+          "asset_id": "c8_lnd_snowridge_wayfinder_cairn",
           "fallback_asset_ids": [
             "c4_it_faction_frostspine_beacon_patrol"
           ],
@@ -17709,10 +17709,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            1.43,
-            1.43
+            1.33,
+            1.28
           ],
-          "height_m": 2.38,
+          "height_m": 1.98,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -17721,7 +17721,7 @@
           "slot_role": "road_edge",
           "asset_id": "c4_it_faction_frostspine_beacon_patrol",
           "fallback_asset_ids": [
-            "c1_settle_polity_ironthorn"
+            "c8_lnd_snowridge_wayfinder_cairn"
           ],
           "local_pos_xz": [
             8,
@@ -19393,9 +19393,9 @@
         {
           "slot_id": "wing_west_granary",
           "slot_role": "wing",
-          "asset_id": "c7_homeb_lizardfolk_stilted_reed_lodge",
+          "asset_id": "c1_rural_mistfen_reed_herb_drying_yard",
           "fallback_asset_ids": [
-            "c3_mf_bld_indigo_dyeworks_drying_pavilion"
+            "c6_guild_river_wharf_depot"
           ],
           "local_pos_xz": [
             -16.5,
@@ -19405,10 +19405,10 @@
           "yaw_deg": 90,
           "scale": 1,
           "footprint_xz_m": [
-            9.06,
-            7.88
+            10.06,
+            7.69
           ],
-          "height_m": 9,
+          "height_m": 9.62,
           "story_band": "2_story",
           "clearance_m": 0.35
         },
@@ -19591,7 +19591,7 @@
         {
           "slot_id": "verge_lamp_w",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_mistfen_coven",
+          "asset_id": "c6_enc_fog_guide_lantern",
           "fallback_asset_ids": [
             "c10_rdw_fourway_wood_signpost"
           ],
@@ -19603,10 +19603,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            0.88,
-            0.91
+            0.72,
+            0.58
           ],
-          "height_m": 1.97,
+          "height_m": 2.1,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -19615,7 +19615,7 @@
           "slot_role": "road_edge",
           "asset_id": "c10_rdw_fourway_wood_signpost",
           "fallback_asset_ids": [
-            "c1_settle_polity_mistfen_coven"
+            "c6_enc_fog_guide_lantern"
           ],
           "local_pos_xz": [
             8,
@@ -20025,9 +20025,9 @@
         {
           "slot_id": "wing_west_quarters",
           "slot_role": "wing",
-          "asset_id": "c7_homeb_lizardfolk_stilted_reed_lodge",
+          "asset_id": "c6_guild_river_wharf_depot",
           "fallback_asset_ids": [
-            "c6_guild_river_wharf_depot"
+            "c1_prem_mistfen_skylight_apothecary_lab"
           ],
           "local_pos_xz": [
             -16,
@@ -20037,10 +20037,10 @@
           "yaw_deg": 90,
           "scale": 1,
           "footprint_xz_m": [
-            9.06,
-            7.88
+            9.81,
+            10
           ],
-          "height_m": 9,
+          "height_m": 9.88,
           "story_band": "2_story",
           "clearance_m": 0.35
         },
@@ -23420,7 +23420,7 @@
         {
           "slot_id": "verge_lamp_w",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_emerald_bough",
+          "asset_id": "c6_homeland_elf_moss_waystone",
           "fallback_asset_ids": [
             "c10_rdw_shaded_traveler_bench"
           ],
@@ -23432,10 +23432,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            1.51,
-            0.95
+            0.9,
+            0.9
           ],
-          "height_m": 2.04,
+          "height_m": 1.86,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -23444,7 +23444,7 @@
           "slot_role": "road_edge",
           "asset_id": "c10_rdw_shaded_traveler_bench",
           "fallback_asset_ids": [
-            "c1_settle_polity_emerald_bough"
+            "c6_homeland_elf_moss_waystone"
           ],
           "local_pos_xz": [
             9.5,
@@ -25310,7 +25310,7 @@
         {
           "slot_id": "verge_lamp_w",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_ironthorn",
+          "asset_id": "c8_lnd_snowridge_wayfinder_cairn",
           "fallback_asset_ids": [
             "c4_it_faction_frostspine_beacon_patrol"
           ],
@@ -25322,10 +25322,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            1.43,
-            1.43
+            1.33,
+            1.28
           ],
-          "height_m": 2.38,
+          "height_m": 1.98,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -25334,7 +25334,7 @@
           "slot_role": "road_edge",
           "asset_id": "c4_it_faction_frostspine_beacon_patrol",
           "fallback_asset_ids": [
-            "c1_settle_polity_ironthorn"
+            "c8_lnd_snowridge_wayfinder_cairn"
           ],
           "local_pos_xz": [
             9.5,
@@ -27204,7 +27204,7 @@
         {
           "slot_id": "verge_lamp_w",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_mistfen_coven",
+          "asset_id": "c6_enc_fog_guide_lantern",
           "fallback_asset_ids": [
             "c10_rdw_fourway_wood_signpost"
           ],
@@ -27216,10 +27216,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            0.88,
-            0.91
+            0.72,
+            0.58
           ],
-          "height_m": 1.97,
+          "height_m": 2.1,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -27228,7 +27228,7 @@
           "slot_role": "road_edge",
           "asset_id": "c10_rdw_fourway_wood_signpost",
           "fallback_asset_ids": [
-            "c1_settle_polity_mistfen_coven"
+            "c6_enc_fog_guide_lantern"
           ],
           "local_pos_xz": [
             9.5,
@@ -31187,7 +31187,7 @@
         {
           "slot_id": "verge_lamp_w",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_emerald_bough",
+          "asset_id": "c6_homeland_elf_moss_waystone",
           "fallback_asset_ids": [
             "c10_rdw_shaded_traveler_bench"
           ],
@@ -31199,10 +31199,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            1.51,
-            0.95
+            0.9,
+            0.9
           ],
-          "height_m": 2.04,
+          "height_m": 1.86,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -31211,7 +31211,7 @@
           "slot_role": "road_edge",
           "asset_id": "c10_rdw_shaded_traveler_bench",
           "fallback_asset_ids": [
-            "c1_settle_polity_emerald_bough"
+            "c6_homeland_elf_moss_waystone"
           ],
           "local_pos_xz": [
             9.5,
@@ -33057,7 +33057,7 @@
           "slot_role": "anchor",
           "asset_id": "c9_cap_fg_three_tier_beacon_keep",
           "fallback_asset_ids": [
-            "c1_settle_planner_mountain_bastion_citadel"
+            "mc_grand_tiered_citadel_keep"
           ],
           "local_pos_xz": [
             0,
@@ -33297,7 +33297,7 @@
         {
           "slot_id": "verge_lamp_w",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_ironthorn",
+          "asset_id": "c8_lnd_snowridge_wayfinder_cairn",
           "fallback_asset_ids": [
             "c4_it_faction_frostspine_beacon_patrol"
           ],
@@ -33309,10 +33309,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            1.43,
-            1.43
+            1.33,
+            1.28
           ],
-          "height_m": 2.38,
+          "height_m": 1.98,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -33321,7 +33321,7 @@
           "slot_role": "road_edge",
           "asset_id": "c4_it_faction_frostspine_beacon_patrol",
           "fallback_asset_ids": [
-            "c1_settle_polity_ironthorn"
+            "c8_lnd_snowridge_wayfinder_cairn"
           ],
           "local_pos_xz": [
             9.5,
@@ -33392,7 +33392,7 @@
         {
           "slot_id": "anchor_cloister_hall",
           "slot_role": "anchor",
-          "asset_id": "c1_settle_planner_mountain_bastion_citadel",
+          "asset_id": "mc_grand_tiered_citadel_keep",
           "fallback_asset_ids": [
             "c1_civic_ironthorn_bastion_magistrate_ward"
           ],
@@ -33404,10 +33404,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            11.92,
-            11.28
+            11.19,
+            11.56
           ],
-          "height_m": 12.8,
+          "height_m": 14.62,
           "story_band": "3_story",
           "clearance_m": 0.35
         },
@@ -34103,7 +34103,7 @@
         {
           "slot_id": "anchor_manor",
           "slot_role": "anchor",
-          "asset_id": "c1_settle_planner_crossroad_market_town",
+          "asset_id": "c9_fpt_grand_adventurers_guild",
           "fallback_asset_ids": [
             "c7_town_guild_t3"
           ],
@@ -34115,10 +34115,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            14.4,
-            14.4
+            12.88,
+            11.5
           ],
-          "height_m": 13.7,
+          "height_m": 13.19,
           "story_band": "3_story",
           "clearance_m": 0.35
         },
@@ -34825,7 +34825,7 @@
           "slot_role": "anchor",
           "asset_id": "c7_town_tavern_t3",
           "fallback_asset_ids": [
-            "c1_settle_planner_crossroad_market_town"
+            "c7_town_guild_t3"
           ],
           "local_pos_xz": [
             0,
@@ -35403,7 +35403,7 @@
         {
           "slot_id": "verge_lamp_w",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_mistfen_coven",
+          "asset_id": "c6_enc_fog_guide_lantern",
           "fallback_asset_ids": [
             "c10_rdw_fourway_wood_signpost"
           ],
@@ -35415,10 +35415,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            0.88,
-            0.91
+            0.72,
+            0.58
           ],
-          "height_m": 1.97,
+          "height_m": 2.1,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -35427,7 +35427,7 @@
           "slot_role": "road_edge",
           "asset_id": "c10_rdw_fourway_wood_signpost",
           "fallback_asset_ids": [
-            "c1_settle_polity_mistfen_coven"
+            "c6_enc_fog_guide_lantern"
           ],
           "local_pos_xz": [
             9.5,
@@ -39232,7 +39232,7 @@
         {
           "slot_id": "verge_lamp_w",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_emerald_bough",
+          "asset_id": "c6_homeland_elf_moss_waystone",
           "fallback_asset_ids": [
             "c10_rdw_shaded_traveler_bench"
           ],
@@ -39244,10 +39244,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            1.51,
-            0.95
+            0.9,
+            0.9
           ],
-          "height_m": 2.04,
+          "height_m": 1.86,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -39256,7 +39256,7 @@
           "slot_role": "road_edge",
           "asset_id": "c10_rdw_shaded_traveler_bench",
           "fallback_asset_ids": [
-            "c1_settle_polity_emerald_bough"
+            "c6_homeland_elf_moss_waystone"
           ],
           "local_pos_xz": [
             10.5,
@@ -40990,7 +40990,7 @@
         {
           "slot_id": "verge_lamp_w",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_ironthorn",
+          "asset_id": "c8_lnd_snowridge_wayfinder_cairn",
           "fallback_asset_ids": [
             "c4_it_faction_frostspine_beacon_patrol"
           ],
@@ -41002,10 +41002,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            1.43,
-            1.43
+            1.33,
+            1.28
           ],
-          "height_m": 2.38,
+          "height_m": 1.98,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -41014,7 +41014,7 @@
           "slot_role": "road_edge",
           "asset_id": "c4_it_faction_frostspine_beacon_patrol",
           "fallback_asset_ids": [
-            "c1_settle_polity_ironthorn"
+            "c8_lnd_snowridge_wayfinder_cairn"
           ],
           "local_pos_xz": [
             10.5,
@@ -41087,7 +41087,7 @@
           "slot_role": "anchor",
           "asset_id": "c9_cap_fg_three_tier_beacon_keep",
           "fallback_asset_ids": [
-            "c1_settle_planner_mountain_bastion_citadel"
+            "mc_grand_tiered_citadel_keep"
           ],
           "local_pos_xz": [
             0,
@@ -41378,7 +41378,7 @@
         {
           "slot_id": "anchor_grand_sanctum",
           "slot_role": "anchor",
-          "asset_id": "c1_settle_planner_mountain_bastion_citadel",
+          "asset_id": "c1_civic_ironthorn_bastion_magistrate_ward",
           "fallback_asset_ids": [
             "mc_grand_tiered_citadel_keep"
           ],
@@ -41390,10 +41390,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            11.92,
-            11.28
+            12.44,
+            10.25
           ],
-          "height_m": 12.8,
+          "height_m": 11.75,
           "story_band": "3_story",
           "clearance_m": 0.35
         },
@@ -41968,7 +41968,7 @@
           "slot_role": "anchor",
           "asset_id": "mc_guild_exchange_palace",
           "fallback_asset_ids": [
-            "c1_settle_planner_concentric_royal_capital"
+            "c1_civic_adventurer_guild_grand_headquarters"
           ],
           "local_pos_xz": [
             0,
@@ -42260,7 +42260,7 @@
         {
           "slot_id": "anchor_grand_sanctum",
           "slot_role": "anchor",
-          "asset_id": "c1_settle_planner_concentric_royal_capital",
+          "asset_id": "c9_fpt_grand_adventurers_guild",
           "fallback_asset_ids": [
             "c1_civic_adventurer_guild_grand_headquarters"
           ],
@@ -42272,10 +42272,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            14.5,
-            12.9
+            12.88,
+            11.5
           ],
-          "height_m": 14.5,
+          "height_m": 13.19,
           "story_band": "3_story",
           "clearance_m": 0.35
         },
@@ -42752,7 +42752,7 @@
         {
           "slot_id": "verge_lamp_w",
           "slot_role": "road_edge",
-          "asset_id": "c1_settle_polity_mistfen_coven",
+          "asset_id": "c6_enc_fog_guide_lantern",
           "fallback_asset_ids": [
             "c10_rdw_fourway_wood_signpost"
           ],
@@ -42764,10 +42764,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            0.88,
-            0.91
+            0.72,
+            0.58
           ],
-          "height_m": 1.97,
+          "height_m": 2.1,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -42776,7 +42776,7 @@
           "slot_role": "road_edge",
           "asset_id": "c10_rdw_fourway_wood_signpost",
           "fallback_asset_ids": [
-            "c1_settle_polity_mistfen_coven"
+            "c6_enc_fog_guide_lantern"
           ],
           "local_pos_xz": [
             10.5,
