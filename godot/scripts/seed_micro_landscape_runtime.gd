@@ -27,6 +27,278 @@ const WildernessPlan = preload("res://scripts/seed_wilderness_composition.gd")
 const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
 const DEFAULT_CATALOG_DIR: String = "res://assets/catalog"
+const WORLD_ATLAS_PATH: String = "res://data/world_atlas_v1.json"
+
+const REGIONAL_DIORAMA_SECTOR_M: float = 512.0
+const REGIONAL_DIORAMA_LOAD_RADIUS_SECTORS: int = 1
+const REGIONAL_DIORAMA_HYDRATE_RADIUS_M: float = 460.0
+const REGIONAL_DIORAMA_EVICT_DIST_M: float = 1180.0
+const DIORAMA_VISIBILITY_RANGE_M: float = 420.0
+const DIORAMA_SHADOW_RANGE_M: float = 180.0
+
+# Upgrade legacy v0.2 M1 indoor-furniture prop anchors on outdoor wilderness dioramas
+# to authentic sculpted `biome_wonder` catalog GLBs whenever `res://assets/catalog` is present,
+# while transparently falling back to the original M1 GLB in bare CI checkouts.
+const BOOT_ARCHETYPE_CATALOG_UPGRADES: Dictionary = {
+	"waterfall_plunge_gorge::plunge_basin_masonry": "c8_lnd_rotted_dam_waterwheel",
+	"waterfall_plunge_gorge::catchment_trough": "c8_lnd_boulder_windbreak_hollow",
+	"ancient_aqueduct_ruin_crossing::hero_ruin_pier": "c10_run_ancient_aqueduct_pier",
+	"ancient_aqueduct_ruin_crossing::cistern_trough": "c6_lab_broken_bridge_springpad",
+	"ancient_aqueduct_ruin_crossing::relic_prop": "c10_run_half_sunken_stone_gate",
+	"wayside_shrine_grove::shrine_sanctuary": "c8_lnd_vine_hermit_grotto",
+	"wayside_shrine_grove::offering_table": "c10_run_mossy_sacred_altar",
+	"wayside_shrine_grove::purification_font": "c5_bio_roadside_moss_cairn_wayshrine",
+	"crystal_basalt_outcrop::mineral_trough": "c8_lnd_basalt_pillar_cluster",
+	"crystal_basalt_outcrop::crystal_workbench": "c10_dsv_basalt_hex_column_cluster",
+	"crystal_basalt_outcrop::mining_relic": "c10_run_abandoned_minecart_track",
+	"coastal_sea_arch_cove::pier_shelter_ruin": "c10_cst_stranded_whalebone_dune",
+	"coastal_sea_arch_cove::wharf_cargo_prop": "c10_cst_stepped_brine_saltpan",
+	"coastal_sea_arch_cove::salvaged_nautical_prop": "c10_cst_driftwood_plank_jetty",
+	"shepherd_terraced_hollow::windmill_focal": "c9_clu_century_fragrant_orchard",
+	"shepherd_terraced_hollow::sheepfold_barn": "c5_bio_dry_stone_lichen_field_wall",
+	"shepherd_terraced_hollow::livestock_trough": "c5_bio_harvest_golden_haystack_fork",
+	"sunken_waystone_ring::monolith_ruin": "c10_run_broken_pillar_colonnade",
+	"sunken_waystone_ring::buried_relic": "c10_run_fallen_sword_obelisk",
+	"sunken_waystone_ring::astro_plinth": "c10_run_giant_sundial_monolith_arc",
+	"bandit_watch_crag::palisade_lookout": "c9_clu_overturned_gilded_coach",
+	"bandit_watch_crag::supply_crates": "c9_clu_snapped_banner_camp",
+	"bandit_watch_crag::camp_trough": "c8_lnd_woodland_hunter_lean_to",
+}
+
+# Curated multi-biome world-integrated micro-diorama compositions backed by real
+# sculpted `biome_wonder` catalog GLBs + conformal biome aprons + contextual flora/props.
+const REGIONAL_SCENIC_DIORAMA_TEMPLATES: Dictionary = {
+	"forest_sunken_stone_gate": {
+		"id": "forest_sunken_stone_gate",
+		"archetype": "wayside_shrine_grove",
+		"display_name_zh": "林间半沉古石门",
+		"biomes": ["whispering_forest", "wildflower_meadow"],
+		"pad_radius_m": 4.8,
+		"outer_radius_m": 10.4,
+		"palette": "forest_moss_stone",
+		"roadside_affinity": false,
+		"coastal_only": false,
+		"hero": {"asset_id": "c10_run_half_sunken_stone_gate", "fallback_id": "c10_run_vine_broken_belfry", "scale": 1.12, "embed_m": 0.08},
+		"companions": [
+			{"id": "hermit_grotto", "asset_id": "c8_lnd_vine_hermit_grotto", "offset": Vector2(-6.6, -2.2), "yaw": 0.56, "scale": 0.96, "embed_m": 0.09, "half_w": 2.4},
+			{"id": "antler_shrine", "asset_id": "c10_run_forester_antler_shrine", "offset": Vector2(4.4, 2.2), "yaw": -0.52, "scale": 1.18, "embed_m": 0.06, "half_w": 0.9},
+			{"id": "bamboo_basin", "asset_id": "c10_run_spring_bamboo_water_basin", "offset": Vector2(-3.1, 3.8), "yaw": 0.45, "scale": 1.15, "embed_m": 0.06, "half_w": 0.9},
+			{"id": "prayer_cairn", "asset_id": "c10_run_traveler_prayer_cairn", "offset": Vector2(5.0, -2.4), "yaw": -0.85, "scale": 1.15, "embed_m": 0.06, "half_w": 0.9},
+			{"id": "moss_cairn", "asset_id": "c5_bio_roadside_moss_cairn_wayshrine", "offset": Vector2(6.6, -0.6), "yaw": -0.65, "scale": 0.95, "embed_m": 0.08, "half_w": 1.6},
+			{"id": "fern_west", "asset_id": "c10_bir_broadleaf_wood_fern_clump", "offset": Vector2(-3.4, 1.4), "yaw": 0.3, "scale": 0.95, "embed_m": 0.08, "half_w": 1.0},
+			{"id": "fern_east", "asset_id": "c10_bir_broadleaf_wood_fern_clump", "offset": Vector2(3.2, -2.0), "yaw": 2.1, "scale": 0.92, "embed_m": 0.08, "half_w": 1.0},
+			{"id": "bluebell_rim", "asset_id": "c10_bir_bluebell_meadow_tuft", "offset": Vector2(1.2, 4.2), "yaw": 1.2, "scale": 0.96, "embed_m": 0.06, "half_w": 1.0},
+			{"id": "backdrop_beech", "asset_id": "c10_bir_mossy_old_beech_tree", "offset": Vector2(-8.4, -7.2), "yaw": 0.8, "scale": 0.96, "embed_m": 0.12, "half_w": 2.2},
+			{"id": "backdrop_oak", "asset_id": "c10_bir_tiered_canopy_ancient_oak", "offset": Vector2(8.4, -6.8), "yaw": -0.7, "scale": 0.94, "embed_m": 0.12, "half_w": 2.2},
+		],
+		"interactable": {"anchor_id": "sunken_gate_shrine", "kind": "shrine", "label_zh": "半沉古石门碑", "hint_zh": "[E] 查探藤蔓石门铭文", "offset": Vector2(0.4, 3.6)},
+	},
+	"roadside_overturned_gilded_coach": {
+		"id": "roadside_overturned_gilded_coach",
+		"archetype": "bandit_watch_crag",
+		"display_name_zh": "路畔翻覆镀金马车",
+		"biomes": ["wildflower_meadow", "highland_steppe", "whispering_forest"],
+		"pad_radius_m": 4.8,
+		"outer_radius_m": 10.4,
+		"palette": "meadow_rutted_verge",
+		"roadside_affinity": true,
+		"coastal_only": false,
+		"hero": {"asset_id": "c9_clu_overturned_gilded_coach", "fallback_id": "c6_homeland_human_postroad_stable", "scale": 1.18, "embed_m": 0.08},
+		"companions": [
+			{"id": "arrow_signpost", "asset_id": "c9_clu_arrow_riddled_signpost", "offset": Vector2(-4.4, 2.8), "yaw": 0.45, "scale": 1.12, "embed_m": 0.07, "half_w": 1.0},
+			{"id": "locked_chest", "asset_id": "c9_clu_triple_locked_iron_chest", "offset": Vector2(2.8, 2.6), "yaw": -0.55, "scale": 1.28, "embed_m": 0.05, "half_w": 0.7},
+			{"id": "verge_milestone", "asset_id": "c5_bio_rutted_cobble_verge_milestone", "offset": Vector2(5.6, -1.6), "yaw": -0.35, "scale": 0.96, "embed_m": 0.08, "half_w": 1.7},
+			{"id": "ambush_camp", "asset_id": "c9_clu_snapped_banner_camp", "offset": Vector2(-6.8, -3.4), "yaw": 0.72, "scale": 0.92, "embed_m": 0.08, "half_w": 2.4},
+			{"id": "timber_fence", "asset_id": "c5_bio_split_rail_pasture_timber_fence", "offset": Vector2(2.4, -5.8), "yaw": 0.18, "scale": 0.92, "embed_m": 0.08, "half_w": 2.2},
+			{"id": "clover_front", "asset_id": "c10_bir_clover_wildflower_sward", "offset": Vector2(-1.6, 4.2), "yaw": 0.4, "scale": 1.0, "embed_m": 0.06, "half_w": 1.1},
+			{"id": "clover_side", "asset_id": "c10_bir_clover_wildflower_sward", "offset": Vector2(4.2, 3.4), "yaw": 2.2, "scale": 0.95, "embed_m": 0.06, "half_w": 1.1},
+			{"id": "briar_shrub", "asset_id": "c1_flora_dawn_briar_rose_bush", "offset": Vector2(-3.2, -4.8), "yaw": 1.1, "scale": 0.92, "embed_m": 0.08, "half_w": 1.2},
+			{"id": "verge_oak", "asset_id": "c1_flora_summer_canopy_white_oak", "offset": Vector2(-8.8, -7.2), "yaw": -0.5, "scale": 0.94, "embed_m": 0.12, "half_w": 2.2},
+		],
+		"interactable": {"anchor_id": "coach_relic_chest", "kind": "chest", "label_zh": "翻覆马车散落行李箱", "hint_zh": "[E] 搜寻遇袭商队遗物", "offset": Vector2(1.4, 3.4)},
+	},
+	"canyon_abandoned_minecart_crossing": {
+		"id": "canyon_abandoned_minecart_crossing",
+		"archetype": "ancient_aqueduct_ruin_crossing",
+		"display_name_zh": "赤岩废弃矿车断桥",
+		"biomes": ["terracotta_canyon", "basalt_gorge", "highland_steppe"],
+		"pad_radius_m": 5.0,
+		"outer_radius_m": 10.8,
+		"palette": "canyon_terracotta_gravel",
+		"roadside_affinity": false,
+		"coastal_only": false,
+		"hero": {"asset_id": "c10_run_abandoned_minecart_track", "fallback_id": "c10_run_vine_broken_belfry", "scale": 1.26, "embed_m": 0.08},
+		"companions": [
+			{"id": "broken_bridge", "asset_id": "c6_lab_broken_bridge_springpad", "offset": Vector2(6.4, -1.6), "yaw": 0.24, "scale": 0.98, "embed_m": 0.08, "half_w": 2.4},
+			{"id": "severed_satchel", "asset_id": "c9_clu_severed_bridge_satchel", "offset": Vector2(-6.2, -2.4), "yaw": 0.62, "scale": 0.94, "embed_m": 0.09, "half_w": 2.2},
+			{"id": "trail_cairn", "asset_id": "c10_run_traveler_prayer_cairn", "offset": Vector2(-3.8, 3.2), "yaw": 0.42, "scale": 1.20, "embed_m": 0.07, "half_w": 0.9},
+			{"id": "miner_chest", "asset_id": "c9_clu_triple_locked_iron_chest", "offset": Vector2(3.2, 2.8), "yaw": -0.78, "scale": 1.25, "embed_m": 0.06, "half_w": 0.7},
+			{"id": "red_boulders", "asset_id": "c10_alp_red_moss_boulder_pile", "offset": Vector2(6.0, 3.8), "yaw": 1.4, "scale": 0.92, "embed_m": 0.10, "half_w": 1.8},
+			{"id": "shale_north", "asset_id": "c10_alp_wind_eroded_shale_outcrop", "offset": Vector2(0.8, -5.8), "yaw": -1.3, "scale": 0.92, "embed_m": 0.10, "half_w": 1.9},
+			{"id": "canyon_hollow", "asset_id": "c8_lnd_boulder_windbreak_hollow", "offset": Vector2(-6.8, 2.6), "yaw": 0.45, "scale": 0.86, "embed_m": 0.10, "half_w": 2.0},
+			{"id": "cliff_pine", "asset_id": "c10_alp_cliff_welcome_pine", "offset": Vector2(-8.4, -6.4), "yaw": 0.55, "scale": 1.02, "embed_m": 0.12, "half_w": 2.0},
+		],
+		"interactable": {"anchor_id": "minecart_ore_seam", "kind": "ore_vein", "label_zh": "矿道露头赤铜矿脉", "hint_zh": "[E] 检视废弃矿车并开采矿石", "offset": Vector2(-1.6, 3.2)},
+	},
+	"coastal_whalebone_saltpan_cove": {
+		"id": "coastal_whalebone_saltpan_cove",
+		"archetype": "coastal_sea_arch_cove",
+		"display_name_zh": "海岸搁浅鲸骨盐池",
+		"biomes": ["coastal_bay", "marsh_fen", "wildflower_meadow"],
+		"pad_radius_m": 5.4,
+		"outer_radius_m": 11.4,
+		"palette": "coastal_dune_sand",
+		"roadside_affinity": false,
+		"coastal_only": true,
+		"hero": {"asset_id": "c10_cst_stranded_whalebone_dune", "fallback_id": "c9_blp_fountain_atrium_courtyard", "scale": 1.08, "embed_m": 0.09},
+		"companions": [
+			{"id": "brine_saltpan", "asset_id": "c10_cst_stepped_brine_saltpan", "offset": Vector2(8.0, 1.4), "yaw": -0.42, "scale": 0.94, "embed_m": 0.08, "half_w": 2.8},
+			{"id": "driftwood_jetty", "asset_id": "c10_cst_driftwood_plank_jetty", "offset": Vector2(-7.0, 2.2), "yaw": 0.45, "scale": 0.92, "embed_m": 0.09, "half_w": 2.2},
+			{"id": "salt_barrow", "asset_id": "c10_cst_burlap_salt_barrow", "offset": Vector2(3.8, 3.6), "yaw": -0.75, "scale": 1.12, "embed_m": 0.06, "half_w": 0.9},
+			{"id": "saltrake_rack", "asset_id": "c10_cst_wooden_saltrake_rack", "offset": Vector2(5.4, -3.4), "yaw": 0.35, "scale": 1.15, "embed_m": 0.06, "half_w": 0.8},
+			{"id": "conch_bank", "asset_id": "c10_cst_whitesand_conch_bank", "offset": Vector2(-3.4, 4.4), "yaw": 0.3, "scale": 0.92, "embed_m": 0.09, "half_w": 1.5},
+			{"id": "coastal_palm_w", "asset_id": "c10_cst_windbent_coastal_palm", "offset": Vector2(-8.2, -4.6), "yaw": 0.8, "scale": 1.02, "embed_m": 0.12, "half_w": 1.5},
+			{"id": "coastal_palm_e", "asset_id": "c10_cst_windbent_coastal_palm", "offset": Vector2(9.4, -4.4), "yaw": -1.2, "scale": 0.96, "embed_m": 0.12, "half_w": 1.5},
+			{"id": "seareed_w", "asset_id": "c10_cst_swaying_seareed_clump", "offset": Vector2(-5.4, 5.2), "yaw": 0.4, "scale": 1.05, "embed_m": 0.08, "half_w": 0.9},
+			{"id": "marram_e", "asset_id": "c10_cst_dune_marram_tuft", "offset": Vector2(2.6, 5.0), "yaw": 1.6, "scale": 1.12, "embed_m": 0.07, "half_w": 0.8},
+		],
+		"interactable": {"anchor_id": "whalebone_tide_chest", "kind": "chest", "label_zh": "鲸骨沙丘潮汐秘箱", "hint_zh": "[E] 搜寻巨鲸遗骨旁的漂流秘箱", "offset": Vector2(-1.4, 3.8)},
+	},
+	"forest_camphor_orchard_sanctuary": {
+		"id": "forest_camphor_orchard_sanctuary",
+		"archetype": "shepherd_terraced_hollow",
+		"display_name_zh": "古樟百年香果林苑",
+		"biomes": ["whispering_forest", "wildflower_meadow", "highland_steppe"],
+		"pad_radius_m": 6.0,
+		"outer_radius_m": 11.4,
+		"palette": "forest_moss_stone",
+		"roadside_affinity": false,
+		"coastal_only": false,
+		"hero": {"asset_id": "c8_lnd_lightning_hollow_camphor", "fallback_id": "c9_blp_windmill_granary_estate", "scale": 1.02, "embed_m": 0.08},
+		"companions": [
+			{"id": "fragrant_orchard", "asset_id": "c9_clu_century_fragrant_orchard", "offset": Vector2(6.0, 2.2), "yaw": -0.4, "scale": 0.98, "embed_m": 0.06, "half_w": 2.5},
+			{"id": "sacred_altar", "asset_id": "c10_run_mossy_sacred_altar", "offset": Vector2(-4.8, 3.2), "yaw": 0.65, "scale": 0.96, "embed_m": 0.06, "half_w": 2.1},
+			{"id": "lantern_pair", "asset_id": "c9_clu_snuffed_stone_lanterns", "offset": Vector2(1.8, 5.0), "yaw": 0.2, "scale": 0.90, "embed_m": 0.05, "half_w": 1.8},
+			{"id": "orchard_fern_w", "asset_id": "c10_bir_broadleaf_wood_fern_clump", "offset": Vector2(-3.6, -2.4), "yaw": 0.5, "scale": 0.96, "embed_m": 0.08, "half_w": 1.1},
+			{"id": "orchard_clover", "asset_id": "c10_bir_clover_wildflower_sward", "offset": Vector2(2.6, -3.8), "yaw": 1.6, "scale": 1.0, "embed_m": 0.06, "half_w": 1.2},
+			{"id": "orchard_bluebell", "asset_id": "c10_bir_bluebell_meadow_tuft", "offset": Vector2(-1.4, 4.6), "yaw": 2.4, "scale": 0.96, "embed_m": 0.06, "half_w": 1.1},
+		],
+		"interactable": {"anchor_id": "camphor_grove_shrine", "kind": "shrine", "label_zh": "雷空古樟林龛", "hint_zh": "[E] 触碰古樟树洞聆听风吟", "offset": Vector2(0.0, 4.0)},
+	},
+	"alpine_lightning_pine_sanctuary": {
+		"id": "alpine_lightning_pine_sanctuary",
+		"archetype": "crystal_basalt_outcrop",
+		"display_name_zh": "雪脊雷击古松冰柱",
+		"biomes": ["alpine_snowpeak"],
+		"pad_radius_m": 5.4,
+		"outer_radius_m": 10.6,
+		"palette": "alpine_frost_slate",
+		"roadside_affinity": false,
+		"coastal_only": false,
+		"hero": {"asset_id": "c10_alp_ridge_lightning_pine", "fallback_id": "c10_run_vine_broken_belfry", "scale": 1.14, "embed_m": 0.08},
+		"companions": [
+			{"id": "icicle_pillar", "asset_id": "c10_alp_icicle_draped_pillar", "offset": Vector2(-4.8, -2.4), "yaw": 0.45, "scale": 1.0, "embed_m": 0.08, "half_w": 1.8},
+			{"id": "icicle_fir", "asset_id": "c10_alp_icicle_snag_old_fir", "offset": Vector2(5.0, -2.2), "yaw": -0.75, "scale": 1.05, "embed_m": 0.10, "half_w": 1.6},
+			{"id": "alpine_boulders_w", "asset_id": "c10_alp_red_moss_boulder_pile", "offset": Vector2(-3.8, 3.6), "yaw": 0.9, "scale": 0.96, "embed_m": 0.10, "half_w": 1.8},
+			{"id": "alpine_boulders_e", "asset_id": "c10_alp_wind_eroded_shale_outcrop", "offset": Vector2(3.8, 3.6), "yaw": -1.1, "scale": 0.92, "embed_m": 0.10, "half_w": 1.8},
+			{"id": "tower_fir_w", "asset_id": "c10_alp_heavy_snow_tower_fir", "offset": Vector2(-7.8, -6.2), "yaw": 0.3, "scale": 1.0, "embed_m": 0.12, "half_w": 2.0},
+			{"id": "tower_fir_e", "asset_id": "c10_alp_heavy_snow_tower_fir", "offset": Vector2(7.6, -5.8), "yaw": 2.0, "scale": 0.96, "embed_m": 0.12, "half_w": 2.0},
+		],
+		"interactable": {"anchor_id": "alpine_ridge_shrine", "kind": "shrine", "label_zh": "雪脊古松祈风石", "hint_zh": "[E] 检视雷击古松刻痕", "offset": Vector2(0.0, 3.0)},
+	},
+	"volcanic_basalt_pillar_spire": {
+		"id": "volcanic_basalt_pillar_spire",
+		"archetype": "crystal_basalt_outcrop",
+		"display_name_zh": "玄武石柱晶簇高台",
+		"biomes": ["basalt_gorge", "terracotta_canyon"],
+		"pad_radius_m": 5.6,
+		"outer_radius_m": 11.0,
+		"palette": "volcanic_basalt_ash",
+		"roadside_affinity": false,
+		"coastal_only": false,
+		"hero": {"asset_id": "c8_lnd_basalt_pillar_cluster", "fallback_id": "c4_ca_furn_basalt_quenching_oil_trough", "scale": 1.18, "embed_m": 0.08},
+		"companions": [
+			{"id": "hex_columns", "asset_id": "c10_dsv_basalt_hex_column_cluster", "offset": Vector2(5.2, -2.0), "yaw": 0.6, "scale": 1.15, "embed_m": 0.08, "half_w": 1.8},
+			{"id": "colonnade_ruin", "asset_id": "c10_run_broken_pillar_colonnade", "offset": Vector2(-5.4, -2.6), "yaw": -0.5, "scale": 0.92, "embed_m": 0.08, "half_w": 2.4},
+			{"id": "shale_flank", "asset_id": "c10_alp_wind_eroded_shale_outcrop", "offset": Vector2(4.4, 3.8), "yaw": 1.2, "scale": 0.94, "embed_m": 0.10, "half_w": 2.0},
+			{"id": "boulder_flank", "asset_id": "c10_alp_red_moss_boulder_pile", "offset": Vector2(-4.2, 3.6), "yaw": -0.8, "scale": 0.94, "embed_m": 0.10, "half_w": 1.8},
+		],
+		"interactable": {"anchor_id": "basalt_ore_spire", "kind": "ore_vein", "label_zh": "玄武晶簇露头", "hint_zh": "[E] 采集熔岩玄武晶矿", "offset": Vector2(0.0, 3.4)},
+	},
+	"marsh_moss_colossus_dam": {
+		"id": "marsh_moss_colossus_dam",
+		"archetype": "waterfall_plunge_gorge",
+		"display_name_zh": "雾泽苔像旧水车堰",
+		"biomes": ["marsh_fen", "whispering_forest"],
+		"pad_radius_m": 5.6,
+		"outer_radius_m": 10.8,
+		"palette": "marsh_peat_moss",
+		"roadside_affinity": false,
+		"coastal_only": false,
+		"hero": {"asset_id": "c8_lnd_moss_stone_colossus", "fallback_id": "c10_run_vine_broken_belfry", "scale": 1.15, "embed_m": 0.06},
+		"companions": [
+			{"id": "rotted_waterwheel", "asset_id": "c8_lnd_rotted_dam_waterwheel", "offset": Vector2(5.6, 1.8), "yaw": -0.4, "scale": 1.0, "embed_m": 0.08, "half_w": 2.4},
+			{"id": "mangrove_grove", "asset_id": "c10_cst_mangrove_stilted_grove", "offset": Vector2(-5.8, -3.4), "yaw": 0.7, "scale": 0.96, "embed_m": 0.10, "half_w": 2.4},
+			{"id": "marsh_wayshrine", "asset_id": "c5_bio_roadside_moss_cairn_wayshrine", "offset": Vector2(-3.4, 4.0), "yaw": 0.3, "scale": 1.0, "embed_m": 0.06, "half_w": 1.4},
+			{"id": "marsh_reeds_w", "asset_id": "c5_flr_streamside_cattail_reed_bed", "offset": Vector2(-2.2, 4.4), "yaw": 0.5, "scale": 0.96, "embed_m": 0.08, "half_w": 1.2},
+			{"id": "marsh_reeds_e", "asset_id": "c5_flr_streamside_cattail_reed_bed", "offset": Vector2(3.2, 4.2), "yaw": 2.1, "scale": 0.94, "embed_m": 0.08, "half_w": 1.2},
+			{"id": "marsh_ferns", "asset_id": "c10_bir_broadleaf_wood_fern_clump", "offset": Vector2(2.6, -3.4), "yaw": 1.4, "scale": 0.95, "embed_m": 0.08, "half_w": 1.1},
+		],
+		"interactable": {"anchor_id": "marsh_colossus_shrine", "kind": "shrine", "label_zh": "青苔古像遗碑", "hint_zh": "[E] 拭去石像苔藓祈愿", "offset": Vector2(0.0, 3.2)},
+	},
+	"steppe_fallen_sword_monolith": {
+		"id": "steppe_fallen_sword_monolith",
+		"archetype": "sunken_waystone_ring",
+		"display_name_zh": "苍风断剑古碑环",
+		"biomes": ["highland_steppe", "wildflower_meadow"],
+		"pad_radius_m": 5.8,
+		"outer_radius_m": 11.2,
+		"palette": "steppe_ochre_slate",
+		"roadside_affinity": false,
+		"coastal_only": false,
+		"hero": {"asset_id": "c10_run_fallen_sword_obelisk", "fallback_id": "c10_run_vine_broken_belfry", "scale": 1.06, "embed_m": 0.06},
+		"companions": [
+			{"id": "broken_colonnade", "asset_id": "c10_run_broken_pillar_colonnade", "offset": Vector2(-5.8, -2.8), "yaw": 0.55, "scale": 0.94, "embed_m": 0.06, "half_w": 2.6},
+			{"id": "sundial_arc", "asset_id": "c10_run_giant_sundial_monolith_arc", "offset": Vector2(5.6, -2.2), "yaw": -0.65, "scale": 0.92, "embed_m": 0.06, "half_w": 2.4},
+			{"id": "steppe_hollow", "asset_id": "c8_lnd_boulder_windbreak_hollow", "offset": Vector2(-4.2, 4.2), "yaw": 0.8, "scale": 0.90, "embed_m": 0.10, "half_w": 2.1},
+			{"id": "steppe_boulders", "asset_id": "c10_alp_red_moss_boulder_pile", "offset": Vector2(4.4, 4.0), "yaw": -1.1, "scale": 0.92, "embed_m": 0.10, "half_w": 1.9},
+			{"id": "steppe_clover", "asset_id": "c10_bir_clover_wildflower_sward", "offset": Vector2(0.5, 4.6), "yaw": 0.6, "scale": 0.98, "embed_m": 0.06, "half_w": 1.2},
+		],
+		"interactable": {"anchor_id": "sword_obelisk_shrine", "kind": "shrine", "label_zh": "断剑巨碑铭刻", "hint_zh": "[E] 触碰古剑碑文共鸣", "offset": Vector2(0.0, 3.6)},
+	},
+	"forest_hermit_grotto_glade": {
+		"id": "forest_hermit_grotto_glade",
+		"archetype": "wayside_shrine_grove",
+		"display_name_zh": "幽林藤蔓隐士窟",
+		"biomes": ["whispering_forest"],
+		"pad_radius_m": 5.4,
+		"outer_radius_m": 10.6,
+		"palette": "forest_moss_stone",
+		"roadside_affinity": false,
+		"coastal_only": false,
+		"hero": {"asset_id": "c8_lnd_vine_hermit_grotto", "fallback_id": "c10_run_vine_broken_belfry", "scale": 1.14, "embed_m": 0.06},
+		"companions": [
+			{"id": "hunter_lean_to", "asset_id": "c8_lnd_woodland_hunter_lean_to", "offset": Vector2(5.4, 1.8), "yaw": -0.7, "scale": 0.96, "embed_m": 0.06, "half_w": 2.2},
+			{"id": "sacred_altar", "asset_id": "c10_run_mossy_sacred_altar", "offset": Vector2(-4.4, 3.2), "yaw": 0.55, "scale": 0.92, "embed_m": 0.06, "half_w": 2.0},
+			{"id": "lanterns", "asset_id": "c9_clu_snuffed_stone_lanterns", "offset": Vector2(2.0, 4.4), "yaw": -0.25, "scale": 0.90, "embed_m": 0.05, "half_w": 1.8},
+			{"id": "grotto_fern_w", "asset_id": "c10_bir_broadleaf_wood_fern_clump", "offset": Vector2(-3.0, -2.6), "yaw": 0.9, "scale": 0.96, "embed_m": 0.08, "half_w": 1.1},
+			{"id": "grotto_bluebell", "asset_id": "c10_bir_bluebell_meadow_tuft", "offset": Vector2(-1.2, 4.5), "yaw": 1.7, "scale": 0.96, "embed_m": 0.06, "half_w": 1.1},
+			{"id": "grotto_oak", "asset_id": "c10_bir_tiered_canopy_ancient_oak", "offset": Vector2(-7.8, -5.8), "yaw": 0.4, "scale": 0.98, "embed_m": 0.12, "half_w": 2.5},
+		],
+		"interactable": {"anchor_id": "grotto_hermit_campfire", "kind": "campfire", "label_zh": "隐士窟石垒营火", "hint_zh": "[E] 点燃隐士营火歇息", "offset": Vector2(1.4, 3.2)},
+	},
+}
+
+const BIOME_DIORAMA_POOLS: Dictionary = {
+	"whispering_forest": ["forest_sunken_stone_gate", "forest_camphor_orchard_sanctuary", "forest_hermit_grotto_glade"],
+	"wildflower_meadow": ["roadside_overturned_gilded_coach", "forest_camphor_orchard_sanctuary", "steppe_fallen_sword_monolith"],
+	"terracotta_canyon": ["canyon_abandoned_minecart_crossing", "volcanic_basalt_pillar_spire"],
+	"basalt_gorge": ["volcanic_basalt_pillar_spire", "canyon_abandoned_minecart_crossing"],
+	"coastal_bay": ["coastal_whalebone_saltpan_cove"],
+	"marsh_fen": ["marsh_moss_colossus_dam", "coastal_whalebone_saltpan_cove"],
+	"highland_steppe": ["steppe_fallen_sword_monolith", "roadside_overturned_gilded_coach", "canyon_abandoned_minecart_crossing"],
+	"alpine_snowpeak": ["alpine_lightning_pine_sanctuary"],
+}
 
 const SCATTER_BATCH_SIZE_M: float = 32.0
 const SCATTER_LOD0_RANGE_M: float = 35.0
@@ -171,6 +443,25 @@ var _habitat_camera_fov_deg: float = 72.0
 var _habitat_viewport_h: float = 1080.0
 var _has_explicit_habitat_projection: bool = false
 
+# Live V5/V6/R6 World Grounding & Multi-Biome Micro-Diorama Streaming State (ORCH-ETA-5)
+var _support_query_fn: Callable = Callable()
+var _world_support_fn: Callable = Callable()
+var _world_gen_node: Node = null
+var _live_hydrator: RefCounted = null
+var _live_enable_collision: bool = true
+var _live_grounding_applied: bool = false
+var _world_atlas_cache: Dictionary = {}
+var _atlas_exclusion_sites: Array[Dictionary] = []
+var _atlas_exclusion_roads: Array[Dictionary] = []
+var _atlas_exclusion_rivers: Array[Dictionary] = []
+var _atlas_exclusion_lairs: Array[Dictionary] = []
+var _exclusions_built_seed: int = -1
+var _regional_dioramas_by_sector: Dictionary = {}
+var _regional_diorama_nodes_by_sector: Dictionary = {}
+var _regional_last_focus_sector: Vector2i = Vector2i(2147483647, 2147483647)
+var _regional_diorama_count: int = 0
+var _catalog_exists_cache: Dictionary = {}
+
 
 func _process(delta: float) -> void:
 	var has_dioramas: bool = _dioramas_root != null and is_instance_valid(_dioramas_root)
@@ -225,6 +516,15 @@ func attach_to_world(
 	var enable_scatter: bool = bool(opts.get("enable_scatter", true))
 	var scatter_count: int = clampi(int(opts.get("scatter_count", DEFAULT_SCATTER_COUNT)), 8, 512)
 	var effective_hydrator: RefCounted = hydrator if hydrator != null else (HYDRATOR_SCRIPT.new() as RefCounted)
+	_live_hydrator = effective_hydrator
+	_live_enable_collision = enable_collision
+
+	var opt_wg: Variant = opts.get("world_gen_node", null)
+	if opt_wg is Node and is_instance_valid(opt_wg):
+		_world_gen_node = opt_wg as Node
+	var opt_sup: Variant = opts.get("support_fn", Callable())
+	if opt_sup is Callable and (opt_sup as Callable).is_valid():
+		_bind_live_support_callable(opt_sup as Callable)
 
 	_ensure_rust_node()
 	_ensure_shared_resources()
@@ -262,6 +562,8 @@ func attach_to_world(
 		raw_scatter = raw_scatter_v as Array if (raw_scatter_v is Array) else []
 
 	_hydrate_all_dioramas(raw_dioramas, effective_hydrator, enable_collision)
+	if _has_live_ground_query():
+		_apply_live_grounding_to_boot_dioramas()
 	if enable_scatter:
 		_hydrate_biome_scatter(raw_scatter, effective_hydrator, enable_collision)
 		if is_inside_tree():
@@ -304,7 +606,11 @@ func get_diorama_catalog_ids() -> PackedStringArray:
 
 
 func get_dioramas() -> Array[Dictionary]:
-	return _dioramas.duplicate(true)
+	var out: Array[Dictionary] = _dioramas.duplicate(true)
+	for rec_v: Variant in _regional_dioramas_by_sector.values():
+		if rec_v is Dictionary and not (rec_v as Dictionary).is_empty():
+			out.append((rec_v as Dictionary).duplicate(true))
+	return out
 
 
 func get_fluid_sources() -> Array[Dictionary]:
@@ -457,15 +763,34 @@ func interact_nearest(world_pos: Vector3, max_dist_m: float = 4.5) -> Dictionary
 
 func get_stats() -> Dictionary:
 	var archetype_counts: Dictionary = {}
+	var biome_counts: Dictionary = {}
 	for d: Dictionary in _dioramas:
 		var arch: String = str(d.get("archetype", ""))
 		archetype_counts[arch] = int(archetype_counts.get(arch, 0)) + 1
+		var bio: String = str(d.get("biome", ""))
+		if not bio.is_empty():
+			biome_counts[bio] = int(biome_counts.get(bio, 0)) + 1
+	for rd_v: Variant in _regional_dioramas_by_sector.values():
+		if not (rd_v is Dictionary) or (rd_v as Dictionary).is_empty():
+			continue
+		var rd: Dictionary = rd_v as Dictionary
+		var rarch: String = str(rd.get("archetype", ""))
+		if not rarch.is_empty():
+			archetype_counts[rarch] = int(archetype_counts.get(rarch, 0)) + 1
+		var rbio: String = str(rd.get("biome", ""))
+		if not rbio.is_empty():
+			biome_counts[rbio] = int(biome_counts.get(rbio, 0)) + 1
 
 	return {
 		"local_details": get_local_details_v6(),
 		"world_seed": _world_seed,
 		"rust_active": _rust_active,
-		"diorama_count": _dioramas.size(),
+		"diorama_count": _dioramas.size() + _regional_diorama_count,
+		"boot_diorama_count": _dioramas.size(),
+		"regional_diorama_count": _regional_diorama_count,
+		"live_grounding_applied": _live_grounding_applied,
+		"biome_counts": biome_counts,
+		"biome_diversity": biome_counts.size(),
 		"archetype_counts": archetype_counts,
 		"archetype_diversity": archetype_counts.size(),
 		"diorama_glb_prop_count": _diorama_glb_prop_count,
@@ -520,6 +845,8 @@ func configure_habitat_v5(
 ) -> Dictionary:
 	_ensure_rust_node()
 	_ensure_habitat_renderer()
+	if hydrator is RefCounted:
+		_live_hydrator = hydrator as RefCounted
 	if hydrator != null and _habitat_renderer != null:
 		_habitat_renderer.call("set_hydrator", hydrator)
 	if not _rust_active or _rust_node == null or not _rust_node.has_method("configure_habitat_v5"):
@@ -716,6 +1043,9 @@ func set_habitat_focus_position(
 	_ensure_habitat_renderer()
 	if _habitat_renderer != null and is_instance_valid(_habitat_renderer):
 		_habitat_renderer.call("update_focus_position", world_pos, eff_fov, eff_vh)
+	if _has_live_ground_query() and world_pos.is_finite():
+		ensure_regional_dioramas_around(world_pos)
+		_refresh_diorama_visibility_and_shadows(world_pos)
 
 
 func sync_habitat_camera(cam: Camera3D, viewport_h: float = -1.0) -> void:
@@ -737,6 +1067,10 @@ func set_habitat_support_query(support_fn: Callable) -> void:
 	_ensure_habitat_renderer()
 	if _habitat_renderer != null and is_instance_valid(_habitat_renderer):
 		_habitat_renderer.call("set_support_query", support_fn)
+	if support_fn.is_valid():
+		_bind_live_support_callable(support_fn)
+		if not _live_grounding_applied and not _dioramas.is_empty() and _has_live_ground_query():
+			_apply_live_grounding_to_boot_dioramas()
 
 
 func reground_habitat_tile_v5(tile_key: String, support_fn: Callable = Callable()) -> Dictionary:
@@ -805,6 +1139,20 @@ func get_diorama_clearing_volumes() -> Array[Dictionary]:
 			"radius_m": inner_r,
 			"min_y": wpos.y - 8.0,
 			"max_y": wpos.y + 24.0,
+		})
+	for rd_v: Variant in _regional_dioramas_by_sector.values():
+		if not (rd_v is Dictionary) or (rd_v as Dictionary).is_empty():
+			continue
+		var rd: Dictionary = rd_v as Dictionary
+		var rwpos: Vector3 = rd.get("world_pos", Vector3.ZERO) as Vector3
+		var rrad: float = maxf(float(rd.get("clearing_radius_m", float(rd.get("radius_m", 9.0)))), 5.0)
+		out.append({
+			"id": str(rd.get("id", "")),
+			"archetype": str(rd.get("archetype", "")),
+			"center_xz": Vector2(rwpos.x, rwpos.z),
+			"radius_m": rrad,
+			"min_y": rwpos.y - 8.0,
+			"max_y": rwpos.y + 24.0,
 		})
 	return out
 
@@ -968,6 +1316,27 @@ func clear_world() -> void:
 
 	_dioramas.clear()
 	_diorama_nodes.clear()
+	for rnode_v: Variant in _regional_diorama_nodes_by_sector.values():
+		if is_instance_valid(rnode_v) and rnode_v is Node:
+			var rn: Node = rnode_v as Node
+			if rn.get_parent() != null:
+				rn.get_parent().remove_child(rn)
+			rn.free()
+	_regional_dioramas_by_sector.clear()
+	_regional_diorama_nodes_by_sector.clear()
+	_regional_last_focus_sector = Vector2i(2147483647, 2147483647)
+	_regional_diorama_count = 0
+	_support_query_fn = Callable()
+	_world_support_fn = Callable()
+	_world_gen_node = null
+	_live_hydrator = null
+	_live_grounding_applied = false
+	_atlas_exclusion_sites.clear()
+	_atlas_exclusion_roads.clear()
+	_atlas_exclusion_rivers.clear()
+	_atlas_exclusion_lairs.clear()
+	_exclusions_built_seed = -1
+	_catalog_exists_cache.clear()
 	_fluid_sources.clear()
 	_interactables.clear()
 	_interactable_by_key.clear()
@@ -1573,11 +1942,17 @@ func _hydrate_all_dioramas(
 			if not (pa_v is Dictionary):
 				continue
 			var pa: Dictionary = pa_v as Dictionary
-			var asset_id: String = str(pa.get("asset_id", ""))
+			var orig_asset_id: String = str(pa.get("asset_id", ""))
+			var role_s: String = str(pa.get("role", ""))
+			var upgrade_key: String = "%s::%s" % [archetype, role_s]
+			var upgraded_id: String = str(BOOT_ARCHETYPE_CATALOG_UPGRADES.get(upgrade_key, ""))
+			var asset_id: String = _resolve_preferred_diorama_asset(upgraded_id, orig_asset_id) if not upgraded_id.is_empty() else orig_asset_id
 			var anchor_id: String = str(pa.get("anchor_id", asset_id))
 			var local_pos: Vector3 = pa.get("local_pos", Vector3.ZERO) as Vector3
 			var local_yaw: float = float(pa.get("local_yaw", 0.0))
 			var sc: float = clampf(float(pa.get("scale", 1.0)), 0.25, 2.5)
+			if asset_id != orig_asset_id:
+				sc = clampf(sc, 0.85, 1.15)
 			var local_xform: Transform3D = Transform3D(Basis(Vector3.UP, local_yaw), local_pos)
 
 			var h_opts: Dictionary = {
@@ -1593,18 +1968,22 @@ func _hydrate_all_dioramas(
 
 			var pnode: Node3D = hres.get("node", null) as Node3D
 			var interact_kind: String = str(pa.get("interact_kind", ""))
-			if pnode != null and is_instance_valid(pnode) and not interact_kind.is_empty():
-				pnode.set_meta("interactable_id", "%s_%s" % [did, anchor_id])
-				pnode.set_meta("interactable_kind", interact_kind)
-				pnode.set_meta("interactable_label", str(pa.get("interact_label", anchor_id)))
-				pnode.set_meta("interactable_hint", str(pa.get("interact_hint", "[E] 交互")))
-				pnode.set_meta("diorama_id", did)
-				pnode.set_meta("anchor_id", anchor_id)
+			if pnode != null and is_instance_valid(pnode):
+				pnode.set_meta("diorama_prop_anchor", true)
+				pnode.set_meta("prop_anchor_id", anchor_id)
+				pnode.set_meta("prop_local_pos", local_pos)
+				if not interact_kind.is_empty():
+					pnode.set_meta("interactable_id", "%s_%s" % [did, anchor_id])
+					pnode.set_meta("interactable_kind", interact_kind)
+					pnode.set_meta("interactable_label", str(pa.get("interact_label", anchor_id)))
+					pnode.set_meta("interactable_hint", str(pa.get("interact_hint", "[E] 交互")))
+					pnode.set_meta("diorama_id", did)
+					pnode.set_meta("anchor_id", anchor_id)
 
 			hydrated_props.append({
 				"anchor_id": anchor_id,
 				"asset_id": asset_id,
-				"role": str(pa.get("role", "")),
+				"role": role_s,
 				"hydrated_from": h_src,
 				"ok": bool(hres.get("ok", false)),
 			})
@@ -2067,8 +2446,8 @@ func _attach_terrain_stamp_mesh(
 			var inside_disk: bool = (px >= 1 and px <= grid_n and pz >= 1 and pz <= grid_n and r_sq <= r_lim_sq)
 			active_cells[idx] = 1 if inside_disk else 0
 
-			var wx: float = world_pos.x + lx * cos_y - lz * sin_y
-			var wz: float = world_pos.z + lx * sin_y + lz * cos_y
+			var wx: float = world_pos.x + lx * cos_y + lz * sin_y
+			var wz: float = world_pos.z - lx * sin_y + lz * cos_y
 			var s: Dictionary = sample_terrain_delta(wx, wz)
 			var dy: float = float(s.get("delta_y_m", 0.0))
 			var fw: float = float(s.get("flatten_weight", 0.0))
@@ -3143,3 +3522,1332 @@ func _build_sculpted_mineral_vein_mesh() -> ArrayMesh:
 	_push_prism_column(b, Vector3(-0.26, 0.24, -0.14), 0.17, 0.02, 0.64, 6, 1.1, crystal, crystal)
 	_push_prism_column(b, Vector3(0.24, 0.22, -0.18), 0.15, 0.02, 0.56, 6, 2.0, crystal, crystal)
 	return _finalize_mesh_builder(b)
+
+
+# ==============================================================================
+# Live World Grounding, Conformal Terrain-Skirt Blending & Multi-Biome Streaming
+# (ORCH-ETA-5: Real World-Integrated Micro-Dioramas across All Biomes)
+# ==============================================================================
+
+func _bind_live_support_callable(support_fn: Callable) -> void:
+	if not support_fn.is_valid():
+		return
+	_support_query_fn = support_fn
+	if support_fn.get_method() == &"sample_relief_support_v5":
+		_world_support_fn = support_fn
+	var obj: Object = support_fn.get_object()
+	if obj != null and is_instance_valid(obj):
+		if obj.has_method("get_world_gen_node"):
+			var wg_v: Variant = obj.call("get_world_gen_node")
+			if wg_v is Node and is_instance_valid(wg_v):
+				_world_gen_node = wg_v as Node
+		elif _world_gen_node == null or not is_instance_valid(_world_gen_node):
+			var wg_prop: Variant = obj.get("_v5_world_gen_node")
+			if wg_prop is Node and is_instance_valid(wg_prop):
+				_world_gen_node = wg_prop as Node
+			else:
+				var wg_prop2: Variant = obj.get("_world_gen_node")
+				if wg_prop2 is Node and is_instance_valid(wg_prop2):
+					_world_gen_node = wg_prop2 as Node
+
+
+func _has_live_ground_query() -> bool:
+	if _world_gen_node != null and is_instance_valid(_world_gen_node) and _world_gen_node.has_method("sample_support_v5"):
+		return true
+	if _world_support_fn.is_valid():
+		return true
+	return _support_query_fn.is_valid()
+
+
+func _sample_live_ground_y_fast(wx: float, wz: float, hint_y: float = 40.0) -> float:
+	# Always cast downward from high sky (y >= 1000m) so high V5 mountain orography
+	# (which can sit 150-300m above 2D atlas baseline heights) NEVER starts underground!
+	var sky_y: float = maxf(hint_y + 240.0, 1000.0)
+	var max_drop: float = sky_y + 180.0
+	if _world_gen_node != null and is_instance_valid(_world_gen_node) and _world_gen_node.has_method("sample_support_v5"):
+		var sup_v: Variant = _world_gen_node.call("sample_support_v5", wx, sky_y, wz, max_drop, 0.1)
+		if sup_v is Dictionary and bool((sup_v as Dictionary).get("found", false)):
+			return float((sup_v as Dictionary).get("y_m", hint_y))
+	if _world_support_fn.is_valid():
+		var sup2_v: Variant = _world_support_fn.call(wx, sky_y, wz, max_drop, 0.1)
+		if sup2_v is Dictionary and bool((sup2_v as Dictionary).get("found", false)):
+			return float((sup2_v as Dictionary).get("y_m", hint_y))
+	if _support_query_fn.is_valid():
+		var sup3_v: Variant = _support_query_fn.call(wx, hint_y + 12.0, wz)
+		if sup3_v is Dictionary and (bool((sup3_v as Dictionary).get("ok", false)) or bool((sup3_v as Dictionary).get("found", false))):
+			return float((sup3_v as Dictionary).get("y_m", hint_y))
+	return hint_y
+
+
+func _sample_live_ground_at(wx: float, wz: float, hint_y: float = 40.0) -> Dictionary:
+	var h: float = hint_y
+	var biome_id: String = ""
+	var belt_id: String = ""
+	var water_y: float = -100.0
+	var river_factor: float = 0.0
+	var atlas_site_id: String = ""
+	var atlas_road_id: String = ""
+	var atlas_river_id: String = ""
+	var found: bool = false
+	var v5_found: bool = false
+
+	if _world_gen_node != null and is_instance_valid(_world_gen_node):
+		if _world_gen_node.has_method("sample_world_atlas"):
+			var a_v: Variant = _world_gen_node.call("sample_world_atlas", _world_seed, wx, wz)
+			if a_v is Dictionary:
+				var a: Dictionary = a_v as Dictionary
+				if bool(a.get("ok", false)):
+					h = float(a.get("height_m", h))
+					biome_id = str(a.get("biome_id", ""))
+					belt_id = str(a.get("belt_id", ""))
+					water_y = float(a.get("water_surface_y_m", -100.0))
+					river_factor = float(a.get("river_factor", 0.0))
+					atlas_site_id = str(a.get("site_id", ""))
+					atlas_road_id = str(a.get("road_id", ""))
+					atlas_river_id = str(a.get("river_id", ""))
+					found = true
+		if _world_gen_node.has_method("sample_support_v5"):
+			var sky_y: float = maxf(h + 240.0, 1000.0)
+			var sup_v: Variant = _world_gen_node.call("sample_support_v5", wx, sky_y, wz, sky_y + 180.0, 0.1)
+			if sup_v is Dictionary and bool((sup_v as Dictionary).get("found", false)):
+				h = float((sup_v as Dictionary).get("y_m", h))
+				found = true
+				v5_found = true
+			else:
+				# Never silently accept an underground 2D atlas baseline height if V5 support query failed!
+				found = false
+	elif _world_support_fn.is_valid():
+		var sky_y2: float = maxf(h + 240.0, 1000.0)
+		var sup2_v: Variant = _world_support_fn.call(wx, sky_y2, wz, sky_y2 + 180.0, 0.1)
+		if sup2_v is Dictionary and bool((sup2_v as Dictionary).get("found", false)):
+			h = float((sup2_v as Dictionary).get("y_m", h))
+			found = true
+			v5_found = true
+	elif _support_query_fn.is_valid():
+		var sup3_v: Variant = _support_query_fn.call(wx, h + 12.0, wz)
+		if sup3_v is Dictionary and (bool((sup3_v as Dictionary).get("ok", false)) or bool((sup3_v as Dictionary).get("found", false))):
+			h = float((sup3_v as Dictionary).get("y_m", h))
+			found = true
+			v5_found = true
+
+	var is_underwater: bool = (water_y > h - 0.25) or (h <= 0.15)
+	return {
+		"ok": found,
+		"v5_found": v5_found,
+		"y_m": h,
+		"biome_id": biome_id,
+		"belt_id": belt_id,
+		"water_y": water_y,
+		"river_factor": river_factor,
+		"site_id": atlas_site_id,
+		"road_id": atlas_road_id,
+		"river_id": atlas_river_id,
+		"is_underwater": is_underwater,
+	}
+
+
+func _resolve_preferred_diorama_asset(primary_id: String, fallback_id: String = "") -> String:
+	var p: String = primary_id.strip_edges()
+	if not p.is_empty():
+		if _catalog_exists_cache.has(p):
+			if bool(_catalog_exists_cache[p]):
+				return p
+		else:
+			var exists: bool = not _resolve_catalog_glb_path(p).is_empty()
+			_catalog_exists_cache[p] = exists
+			if exists:
+				return p
+	var fb: String = fallback_id.strip_edges()
+	if not fb.is_empty():
+		if _catalog_exists_cache.has(fb):
+			if bool(_catalog_exists_cache[fb]):
+				return fb
+		else:
+			var fb_exists: bool = not _resolve_catalog_glb_path(fb).is_empty()
+			_catalog_exists_cache[fb] = fb_exists
+			if fb_exists:
+				return fb
+	return ""
+
+
+func _ensure_world_atlas_exclusions() -> void:
+	if _exclusions_built_seed == _world_seed and not _atlas_exclusion_sites.is_empty():
+		return
+	_atlas_exclusion_sites.clear()
+	_atlas_exclusion_roads.clear()
+	_atlas_exclusion_rivers.clear()
+	_atlas_exclusion_lairs.clear()
+	_exclusions_built_seed = _world_seed
+
+	if _world_atlas_cache.is_empty() and FileAccess.file_exists(WORLD_ATLAS_PATH):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORLD_ATLAS_PATH))
+		if parsed is Dictionary:
+			_world_atlas_cache = parsed as Dictionary
+
+	if not _world_atlas_cache.is_empty():
+		for site_v: Variant in (_world_atlas_cache.get("sites", []) as Array):
+			if not (site_v is Dictionary):
+				continue
+			var sd: Dictionary = site_v as Dictionary
+			_atlas_exclusion_sites.append({
+				"id": str(sd.get("id", "")),
+				"kind": str(sd.get("kind", "town")),
+				"center": Vector2(float(sd.get("x", 0.0)), float(sd.get("z", 0.0))),
+				"radius_m": float(sd.get("radius_m", 120.0)),
+			})
+		for road_v: Variant in (_world_atlas_cache.get("roads", []) as Array):
+			if not (road_v is Dictionary):
+				continue
+			var rd: Dictionary = road_v as Dictionary
+			var pts: Array = rd.get("points", []) as Array
+			var half_w: float = float(rd.get("width_m", 8.0)) * 0.5
+			var rid: String = str(rd.get("id", ""))
+			for pi: int in range(pts.size() - 1):
+				var p0a: Array = pts[pi] as Array
+				var p1a: Array = pts[pi + 1] as Array
+				if p0a.size() >= 2 and p1a.size() >= 2:
+					_atlas_exclusion_roads.append({
+						"id": rid,
+						"a": Vector2(float(p0a[0]), float(p0a[1])),
+						"b": Vector2(float(p1a[0]), float(p1a[1])),
+						"half_width": half_w,
+					})
+		for riv_v: Variant in (_world_atlas_cache.get("rivers", []) as Array):
+			if not (riv_v is Dictionary):
+				continue
+			var rv: Dictionary = riv_v as Dictionary
+			var rpts: Array = rv.get("points", []) as Array
+			var r_half_w: float = float(rv.get("width_m", 36.0)) * 0.5
+			var rvid: String = str(rv.get("id", ""))
+			for pi: int in range(rpts.size() - 1):
+				var p0a: Array = rpts[pi] as Array
+				var p1a: Array = rpts[pi + 1] as Array
+				if p0a.size() >= 2 and p1a.size() >= 2:
+					_atlas_exclusion_rivers.append({
+						"id": rvid,
+						"a": Vector2(float(p0a[0]), float(p0a[1])),
+						"b": Vector2(float(p1a[0]), float(p1a[1])),
+						"half_width": r_half_w,
+					})
+		var camps: Array[Dictionary] = WildernessPlan.monster_camps_for_atlas(_world_atlas_cache, _world_seed)
+		for camp: Dictionary in camps:
+			var c3: Vector3 = camp.get("center", Vector3.ZERO) as Vector3
+			_atlas_exclusion_lairs.append({
+				"id": str(camp.get("camp_id", "")),
+				"center": Vector2(c3.x, c3.z),
+				"radius_m": float(camp.get("camp_clearing_radius_m", camp.get("footprint_radius_m", 26.0))),
+			})
+
+	# Include procedural settlements from Rust SeedSettlementNode so dioramas never collide with villages/hamlets.
+	if ClassDB.class_exists(&"SeedSettlementNode"):
+		var sn: Node = ClassDB.instantiate(&"SeedSettlementNode") as Node
+		if sn != null:
+			if sn.has_method("resolve_world_settlements"):
+				var raw_s: String = str(sn.call("resolve_world_settlements", _world_seed, 1))
+				var parsed_s: Variant = JSON.parse_string(raw_s)
+				if parsed_s is Dictionary and bool((parsed_s as Dictionary).get("ok", false)):
+					for it_v: Variant in ((parsed_s as Dictionary).get("settlements", []) as Array):
+						if not (it_v is Dictionary):
+							continue
+						var it: Dictionary = it_v as Dictionary
+						var stier: String = str(it.get("tier", "village"))
+						var srad: float = float(it.get("radius_m", 64.0 if stier != "camp" else 34.0))
+						_atlas_exclusion_sites.append({
+							"id": str(it.get("id", "proc_settlement")),
+							"kind": stier,
+							"center": Vector2(float(it.get("x", 0.0)), float(it.get("z", 0.0))),
+							"radius_m": maxf(srad, 42.0),
+						})
+			sn.free()
+
+
+func _point_exclusion_status(
+	pt: Vector2,
+	outer_r: float,
+	allow_roadside_verge: bool = false,
+	ignore_diorama_id: String = ""
+) -> Dictionary:
+	_ensure_world_atlas_exclusions()
+
+	# 1. Capital mask rectangles
+	for mask_v: Variant in _capital_rects:
+		if not (mask_v is Dictionary):
+			continue
+		var m: Dictionary = mask_v as Dictionary
+		var cx: float = clampf(pt.x, float(m.get("min_x", 0.0)), float(m.get("max_x", 0.0)))
+		var cz: float = clampf(pt.y, float(m.get("min_z", 0.0)), float(m.get("max_z", 0.0)))
+		var r_req: float = outer_r + 16.0
+		if pt.distance_squared_to(Vector2(cx, cz)) <= r_req * r_req:
+			return {"clear": false, "reason": "capital_mask:" + str(m.get("id", ""))}
+
+	# 2. Atlas capitals, towns, and Rust procedural settlements
+	for site: Dictionary in _atlas_exclusion_sites:
+		var sctr: Vector2 = site["center"] as Vector2
+		var srad: float = float(site["radius_m"])
+		var min_d: float = srad + outer_r + 36.0
+		if pt.distance_squared_to(sctr) < min_d * min_d:
+			return {"clear": false, "reason": "settlement:" + str(site["id"])}
+
+	# 3. Monster lairs (generous scenic buffer so lair clearings never photobomb shrines)
+	for lair: Dictionary in _atlas_exclusion_lairs:
+		var lctr: Vector2 = lair["center"] as Vector2
+		var lrad: float = float(lair["radius_m"])
+		var min_d: float = lrad + outer_r + 56.0
+		if pt.distance_squared_to(lctr) < min_d * min_d:
+			return {"clear": false, "reason": "monster_lair:" + str(lair["id"])}
+
+	# 4. Rivers
+	for riv: Dictionary in _atlas_exclusion_rivers:
+		var cp: Vector2 = Geometry2D.get_closest_point_to_segment(pt, riv["a"] as Vector2, riv["b"] as Vector2)
+		var min_d: float = float(riv["half_width"]) + outer_r + 14.0
+		if pt.distance_squared_to(cp) < min_d * min_d:
+			return {"clear": false, "reason": "river:" + str(riv["id"])}
+
+	# 5. Trunk roads (strict zero overlap with carriageway; track nearest road for roadside ambush affinity)
+	var nearest_road_dist: float = INF
+	var nearest_road_tan: Vector2 = Vector2.RIGHT
+	for road: Dictionary in _atlas_exclusion_roads:
+		var ra: Vector2 = road["a"] as Vector2
+		var rb: Vector2 = road["b"] as Vector2
+		var cp: Vector2 = Geometry2D.get_closest_point_to_segment(pt, ra, rb)
+		var d: float = pt.distance_to(cp)
+		var hw: float = float(road["half_width"])
+		var clearance: float = (hw + outer_r + 6.0) if allow_roadside_verge else (hw + outer_r + 12.0)
+		if d < clearance:
+			return {"clear": false, "reason": "road:" + str(road["id"])}
+		if d < nearest_road_dist:
+			nearest_road_dist = d
+			var seg_v: Vector2 = rb - ra
+			nearest_road_tan = seg_v.normalized() if seg_v.length_squared() > 1e-4 else Vector2.RIGHT
+
+	# 6. Existing boot and regional dioramas
+	for d: Dictionary in _dioramas:
+		var did: String = str(d.get("id", ""))
+		if did == ignore_diorama_id:
+			continue
+		var dw: Vector3 = d.get("world_pos", Vector3.ZERO) as Vector3
+		var dstamp: Dictionary = d.get("terrain_stamp", {}) as Dictionary
+		var dr: float = float(dstamp.get("outer_radius_m", float(d.get("radius_m", 18.0))))
+		var req: float = outer_r + dr + 18.0
+		if pt.distance_squared_to(Vector2(dw.x, dw.z)) < req * req:
+			return {"clear": false, "reason": "diorama:" + did}
+	for rd_v: Variant in _regional_dioramas_by_sector.values():
+		if not (rd_v is Dictionary) or (rd_v as Dictionary).is_empty():
+			continue
+		var rd: Dictionary = rd_v as Dictionary
+		var rdid: String = str(rd.get("id", ""))
+		if rdid == ignore_diorama_id:
+			continue
+		var rw: Vector3 = rd.get("world_pos", Vector3.ZERO) as Vector3
+		var rr: float = float(rd.get("outer_radius_m", float(rd.get("radius_m", 11.0))))
+		var req: float = outer_r + rr + 24.0
+		if pt.distance_squared_to(Vector2(rw.x, rw.z)) < req * req:
+			return {"clear": false, "reason": "regional_diorama:" + rdid}
+
+	return {
+		"clear": true,
+		"reason": "",
+		"road_dist_m": nearest_road_dist,
+		"road_tangent": nearest_road_tan,
+	}
+
+
+func _sample_local_relief(wx: float, wz: float, radius_m: float, center_y: float) -> Dictionary:
+	var min_y: float = center_y
+	var max_y: float = center_y
+	var sum_y: float = center_y
+	var underwater_hits: int = 0
+	for k: int in range(8):
+		var ang: float = float(k) * (TAU / 8.0)
+		var g: Dictionary = _sample_live_ground_at(wx + cos(ang) * radius_m, wz + sin(ang) * radius_m, center_y)
+		var gy: float = float(g.get("y_m", center_y))
+		min_y = minf(min_y, gy)
+		max_y = maxf(max_y, gy)
+		sum_y += gy
+		if bool(g.get("is_underwater", false)):
+			underwater_hits += 1
+	return {
+		"min_y": min_y,
+		"max_y": max_y,
+		"avg_y": sum_y / 9.0,
+		"relief_m": max_y - min_y,
+		"underwater_hits": underwater_hits,
+	}
+
+
+func _biome_apron_colors(palette_key: String, biome_id: String, local_y_rel: float, dist_frac: float, is_riser: bool) -> Color:
+	var inner_col: Color
+	var outer_col: Color
+	var riser_col: Color
+	var key: String = palette_key if not palette_key.is_empty() else biome_id
+	match key:
+		"forest_moss_stone", "whispering_forest":
+			inner_col = Color(0.36, 0.44, 0.30, 1.0)
+			outer_col = Color(0.28, 0.42, 0.22, 1.0)
+			riser_col = Color(0.34, 0.35, 0.31, 1.0)
+		"meadow_rutted_verge", "wildflower_meadow", "emerald_meadow":
+			inner_col = Color(0.47, 0.41, 0.29, 1.0)
+			outer_col = Color(0.34, 0.49, 0.25, 1.0)
+			riser_col = Color(0.40, 0.34, 0.24, 1.0)
+		"canyon_terracotta_gravel", "terracotta_canyon", "redsand_ridge":
+			inner_col = Color(0.64, 0.43, 0.27, 1.0)
+			outer_col = Color(0.58, 0.39, 0.25, 1.0)
+			riser_col = Color(0.48, 0.30, 0.19, 1.0)
+		"coastal_dune_sand", "coastal_bay", "coastal_cliffs":
+			inner_col = Color(0.75, 0.67, 0.50, 1.0)
+			outer_col = Color(0.68, 0.61, 0.45, 1.0)
+			riser_col = Color(0.56, 0.51, 0.40, 1.0)
+		"alpine_frost_slate", "alpine_snowpeak", "pine_highland":
+			inner_col = Color(0.74, 0.78, 0.82, 1.0)
+			outer_col = Color(0.84, 0.88, 0.92, 1.0)
+			riser_col = Color(0.42, 0.45, 0.50, 1.0)
+		"volcanic_basalt_ash", "basalt_gorge":
+			inner_col = Color(0.26, 0.27, 0.30, 1.0)
+			outer_col = Color(0.22, 0.23, 0.26, 1.0)
+			riser_col = Color(0.18, 0.19, 0.22, 1.0)
+		"marsh_peat_moss", "marsh_fen":
+			inner_col = Color(0.32, 0.41, 0.27, 1.0)
+			outer_col = Color(0.25, 0.36, 0.23, 1.0)
+			riser_col = Color(0.26, 0.29, 0.23, 1.0)
+		"steppe_ochre_slate", "highland_steppe":
+			inner_col = Color(0.54, 0.50, 0.34, 1.0)
+			outer_col = Color(0.46, 0.49, 0.30, 1.0)
+			riser_col = Color(0.40, 0.38, 0.31, 1.0)
+		_:
+			inner_col = Color(0.44, 0.47, 0.37, 1.0)
+			outer_col = Color(0.35, 0.46, 0.29, 1.0)
+			riser_col = Color(0.36, 0.36, 0.33, 1.0)
+
+	var strata: float = sin(local_y_rel * 3.1 + dist_frac * 5.0) * 0.032
+	var col: Color = riser_col if is_riser else inner_col.lerp(outer_col, smoothstep(0.25, 0.88, dist_frac))
+	return Color(
+		clampf(col.r + strata, 0.0, 1.0),
+		clampf(col.g + strata, 0.0, 1.0),
+		clampf(col.b + strata, 0.0, 1.0),
+		1.0
+	)
+
+
+## Build a seamless conformal micro-voxel terrain apron that hugs the REAL live
+## terrain heightfield across its perimeter (tucking cleanly into live ground at
+## `outer_r` with a deep buried skirt so zero floating edges ever appear) while
+## gently leveling the inner cradle under the sculpted hero diorama GLB.
+func _attach_conformal_diorama_apron(
+	parent: Node3D,
+	diorama_id: String,
+	world_pos: Vector3,
+	yaw: float,
+	pad_r: float,
+	outer_r: float,
+	palette_key: String,
+	biome_id: String,
+	shape_seed: int,
+	enable_collision: bool
+) -> Dictionary:
+	var has_live: bool = _has_live_ground_query()
+	# When live V5 textured micro-voxel terrain is active, keep the conformal footing compact
+	# under the sculpted hero footprint and recessed cleanly into live ground so the REAL V5
+	# textured terrain flows uninterrupted up to every prop (zero flat-colored tabletop slab!),
+	# while still catching any downhill micro-dip with a buried stone/earth retaining collar.
+	var clamped_outer: float = clampf(pad_r * 0.94, 3.6, 5.8) if has_live else clampf(outer_r, 7.5, 22.0)
+	var clamped_pad: float = clampf(pad_r * 0.72, 2.6, clamped_outer * 0.78) if has_live else clampf(pad_r, 3.2, clamped_outer * 0.72)
+	var target_step_m: float = 0.42 if has_live else 0.85
+	var grid_n: int = clampi(int(round((clamped_outer * 2.0) / target_step_m)), 16, 26)
+	var step_m: float = (clamped_outer * 2.0) / float(grid_n)
+	var pad_stride: int = grid_n + 2
+
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	heights.resize(pad_stride * pad_stride)
+	var live_ground_rel: PackedFloat32Array = PackedFloat32Array()
+	live_ground_rel.resize(pad_stride * pad_stride)
+	var active_cells: PackedByteArray = PackedByteArray()
+	active_cells.resize(pad_stride * pad_stride)
+	var radial_fracs: PackedFloat32Array = PackedFloat32Array()
+	radial_fracs.resize(pad_stride * pad_stride)
+
+	var cos_y: float = cos(yaw)
+	var sin_y: float = sin(yaw)
+	var seed_phase: float = float(posmod(shape_seed, 628)) * 0.01
+
+	# Sample real live terrain on a coarse 7x7 bilinear grid (49 queries instead of 784!)
+	# so conformal aprons stay 60-FPS friendly while hugging real sloped micro-voxel ground cleanly.
+	const COARSE_N: int = 6
+	var coarse_stride: int = COARSE_N + 1
+	var coarse_rel: PackedFloat32Array = PackedFloat32Array()
+	coarse_rel.resize(coarse_stride * coarse_stride)
+	for cz_i: int in range(coarse_stride):
+		var clz: float = -clamped_outer + (float(cz_i) / float(COARSE_N)) * (clamped_outer * 2.0)
+		for cx_i: int in range(coarse_stride):
+			var clx: float = -clamped_outer + (float(cx_i) / float(COARSE_N)) * (clamped_outer * 2.0)
+			var c_rel: float = 0.0
+			if has_live:
+				var cwx: float = world_pos.x + clx * cos_y + clz * sin_y
+				var cwz: float = world_pos.z - clx * sin_y + clz * cos_y
+				c_rel = _sample_live_ground_y_fast(cwx, cwz, world_pos.y) - world_pos.y
+			coarse_rel[cz_i * coarse_stride + cx_i] = c_rel
+
+	for pz: int in range(pad_stride):
+		var lz: float = -clamped_outer + (float(pz - 1) + 0.5) * step_m
+		var fz_norm: float = clampf(((lz + clamped_outer) / (clamped_outer * 2.0)) * float(COARSE_N), 0.0, float(COARSE_N) - 0.0001)
+		var iz0: int = int(floor(fz_norm))
+		var tz: float = fz_norm - float(iz0)
+		for px: int in range(pad_stride):
+			var lx: float = -clamped_outer + (float(px - 1) + 0.5) * step_m
+			var idx: int = pz * pad_stride + px
+			var dist: float = sqrt(lx * lx + lz * lz)
+			var ang: float = atan2(lz, lx)
+			# Organic jagged silhouette — never a rigid circular dinner plate.
+			var organic_r: float = clamped_outer * (0.90 + 0.07 * sin(ang * 3.0 + seed_phase) + 0.04 * cos(ang * 5.0 - seed_phase * 1.3))
+			var inside_mask: bool = (px >= 1 and px <= grid_n and pz >= 1 and pz <= grid_n and dist <= organic_r)
+			active_cells[idx] = 1 if inside_mask else 0
+			var r_frac: float = clampf(dist / maxf(organic_r, 1.0), 0.0, 1.0)
+			radial_fracs[idx] = r_frac
+
+			var wx: float = world_pos.x + lx * cos_y + lz * sin_y
+			var wz: float = world_pos.z - lx * sin_y + lz * cos_y
+			var fx_norm: float = clampf(((lx + clamped_outer) / (clamped_outer * 2.0)) * float(COARSE_N), 0.0, float(COARSE_N) - 0.0001)
+			var ix0: int = int(floor(fx_norm))
+			var tx: float = fx_norm - float(ix0)
+			var g00: float = coarse_rel[iz0 * coarse_stride + ix0]
+			var g10: float = coarse_rel[iz0 * coarse_stride + ix0 + 1]
+			var g01: float = coarse_rel[(iz0 + 1) * coarse_stride + ix0]
+			var g11: float = coarse_rel[(iz0 + 1) * coarse_stride + ix0 + 1]
+			var g_rel: float = lerpf(lerpf(g00, g10, tx), lerpf(g01, g11, tx), tz)
+			live_ground_rel[idx] = g_rel
+
+			var raw_local_y: float = 0.0
+			if has_live:
+				# Recessed retaining cradle: stays tucked cleanly below live V5 terrain on flat spots
+				# while forming a grounded natural stone/earth retaining lip if a downhill slope dips
+				# beneath the hero footprint.
+				var pad_w: float = 1.0 - smoothstep(clamped_pad * 0.58, organic_r * 0.94, dist)
+				var outer_tuck: float = smoothstep(clamped_pad * 0.45, organic_r, dist) * 0.44
+				raw_local_y = lerpf(g_rel - 0.14, -0.05, pad_w) - outer_tuck
+				raw_local_y = minf(raw_local_y, maxf(g_rel - 0.04, -0.05))
+			else:
+				var pad_w_s: float = 1.0 - smoothstep(clamped_pad * 0.72, organic_r * 0.90, dist)
+				var outer_tuck_s: float = smoothstep(organic_r * 0.66, organic_r, dist) * 0.16
+				var micro_relief_s: float = (sin(wx * 0.75 + wz * 0.55) * 0.04) * (1.0 - pad_w_s * 0.85)
+				raw_local_y = lerpf(g_rel, 0.04, pad_w_s) + micro_relief_s - outer_tuck_s
+			# Crisp 0.125m micro-voxel terrace quantization for organic voxel continuity
+			heights[idx] = roundf(raw_local_y * 8.0) * 0.125
+
+	var pos: PackedVector3Array = PackedVector3Array()
+	var nrm: PackedVector3Array = PackedVector3Array()
+	var col: PackedColorArray = PackedColorArray()
+	var indices: PackedInt32Array = PackedInt32Array()
+	var col_faces: PackedVector3Array = PackedVector3Array()
+
+	for iz: int in range(grid_n):
+		var pz: int = iz + 1
+		var z0: float = -clamped_outer + float(iz) * step_m
+		var z1: float = z0 + step_m
+		for ix: int in range(grid_n):
+			var px: int = ix + 1
+			var idx: int = pz * pad_stride + px
+			if active_cells[idx] == 0:
+				continue
+
+			var x0: float = -clamped_outer + float(ix) * step_m
+			var x1: float = x0 + step_m
+			var y_top: float = heights[idx]
+			var skirt_floor: float = minf(y_top, live_ground_rel[idx]) - 2.40
+
+			var h_w: float = heights[idx - 1] if active_cells[idx - 1] == 1 else skirt_floor
+			var h_e: float = heights[idx + 1] if active_cells[idx + 1] == 1 else skirt_floor
+			var h_n: float = heights[idx - pad_stride] if active_cells[idx - pad_stride] == 1 else skirt_floor
+			var h_s: float = heights[idx + pad_stride] if active_cells[idx + pad_stride] == 1 else skirt_floor
+			var h_nw: float = heights[idx - pad_stride - 1] if active_cells[idx - pad_stride - 1] == 1 else y_top
+			var h_ne: float = heights[idx - pad_stride + 1] if active_cells[idx - pad_stride + 1] == 1 else y_top
+			var h_sw: float = heights[idx + pad_stride - 1] if active_cells[idx + pad_stride - 1] == 1 else y_top
+			var h_se: float = heights[idx + pad_stride + 1] if active_cells[idx + pad_stride + 1] == 1 else y_top
+
+			var r_frac: float = radial_fracs[idx]
+			var top_base: Color = _biome_apron_colors(palette_key, biome_id, y_top, r_frac, false)
+			var riser_base: Color = _biome_apron_colors(palette_key, biome_id, y_top - 0.35, r_frac, true)
+
+			var ao0: float = _stamp_corner_ao(y_top, h_w, h_n, h_nw)
+			var ao1: float = _stamp_corner_ao(y_top, h_e, h_n, h_ne)
+			var ao2: float = _stamp_corner_ao(y_top, h_e, h_s, h_se)
+			var ao3: float = _stamp_corner_ao(y_top, h_w, h_s, h_sw)
+
+			var c0: Color = Color(clampf(top_base.r * ao0, 0.0, 1.0), clampf(top_base.g * ao0, 0.0, 1.0), clampf(top_base.b * ao0, 0.0, 1.0), 1.0)
+			var c1: Color = Color(clampf(top_base.r * ao1, 0.0, 1.0), clampf(top_base.g * ao1, 0.0, 1.0), clampf(top_base.b * ao1, 0.0, 1.0), 1.0)
+			var c2: Color = Color(clampf(top_base.r * ao2, 0.0, 1.0), clampf(top_base.g * ao2, 0.0, 1.0), clampf(top_base.b * ao2, 0.0, 1.0), 1.0)
+			var c3: Color = Color(clampf(top_base.r * ao3, 0.0, 1.0), clampf(top_base.g * ao3, 0.0, 1.0), clampf(top_base.b * ao3, 0.0, 1.0), 1.0)
+
+			_push_stamp_quad(
+				pos, nrm, col, indices, col_faces, enable_collision,
+				Vector3(x0, y_top, z0), Vector3(x1, y_top, z0), Vector3(x1, y_top, z1), Vector3(x0, y_top, z1),
+				Vector3.UP, c0, c1, c2, c3
+			)
+
+			var lip_c: Color = top_base.lerp(riser_base, 0.50)
+			var foot_c: Color = riser_base.darkened(0.18)
+			if y_top > h_w + 0.03:
+				_push_stamp_quad(
+					pos, nrm, col, indices, col_faces, enable_collision,
+					Vector3(x0, y_top, z0), Vector3(x0, y_top, z1), Vector3(x0, h_w, z1), Vector3(x0, h_w, z0),
+					Vector3.LEFT, lip_c, lip_c, foot_c, foot_c
+				)
+			if y_top > h_e + 0.03:
+				_push_stamp_quad(
+					pos, nrm, col, indices, col_faces, enable_collision,
+					Vector3(x1, y_top, z1), Vector3(x1, y_top, z0), Vector3(x1, h_e, z0), Vector3(x1, h_e, z1),
+					Vector3.RIGHT, lip_c, lip_c, foot_c, foot_c
+				)
+			if y_top > h_n + 0.03:
+				_push_stamp_quad(
+					pos, nrm, col, indices, col_faces, enable_collision,
+					Vector3(x1, y_top, z0), Vector3(x0, y_top, z0), Vector3(x0, h_n, z0), Vector3(x1, h_n, z0),
+					Vector3.FORWARD, lip_c, lip_c, foot_c, foot_c
+				)
+			if y_top > h_s + 0.03:
+				_push_stamp_quad(
+					pos, nrm, col, indices, col_faces, enable_collision,
+					Vector3(x0, y_top, z1), Vector3(x1, y_top, z1), Vector3(x1, h_s, z1), Vector3(x0, h_s, z1),
+					Vector3.BACK, lip_c, lip_c, foot_c, foot_c
+				)
+
+	if not indices.is_empty():
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = pos
+		arrays[Mesh.ARRAY_NORMAL] = nrm
+		arrays[Mesh.ARRAY_COLOR] = col
+		arrays[Mesh.ARRAY_INDEX] = indices
+
+		var mesh: ArrayMesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(0, _shared_terrain_mat)
+
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = "TerrainStampMesh_%s" % diorama_id
+		mi.mesh = mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.visibility_range_end = DIORAMA_VISIBILITY_RANGE_M
+		mi.visibility_range_end_margin = 24.0
+		parent.add_child(mi)
+		_sculpted_mesh_count += 1
+
+		if enable_collision and not col_faces.is_empty():
+			var body: StaticBody3D = StaticBody3D.new()
+			body.name = "TerrainStampCollider"
+			var cshape: CollisionShape3D = CollisionShape3D.new()
+			var concave: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+			concave.backface_collision = true
+			concave.set_faces(col_faces)
+			cshape.shape = concave
+			body.add_child(cshape)
+			parent.add_child(body)
+
+	return {
+		"grid_n": grid_n,
+		"pad_stride": pad_stride,
+		"outer_r": clamped_outer,
+		"step_m": step_m,
+		"heights": heights,
+		"active_cells": active_cells,
+	}
+
+
+func _sample_apron_local_y(apron_info: Dictionary, lx: float, lz: float) -> Dictionary:
+	var grid_n: int = int(apron_info.get("grid_n", 0))
+	if grid_n <= 0:
+		return {"inside": false, "local_y": 0.0}
+	var outer_r: float = float(apron_info.get("outer_r", 10.0))
+	var step_m: float = float(apron_info.get("step_m", 1.0))
+	var pad_stride: int = int(apron_info.get("pad_stride", grid_n + 2))
+	var ix: int = clampi(int(floor((lx + outer_r) / step_m)), 0, grid_n - 1)
+	var iz: int = clampi(int(floor((lz + outer_r) / step_m)), 0, grid_n - 1)
+	var idx: int = (iz + 1) * pad_stride + (ix + 1)
+	var active_cells: PackedByteArray = apron_info.get("active_cells", PackedByteArray()) as PackedByteArray
+	var heights: PackedFloat32Array = apron_info.get("heights", PackedFloat32Array()) as PackedFloat32Array
+	if idx < active_cells.size() and active_cells[idx] == 1 and idx < heights.size():
+		return {"inside": true, "local_y": heights[idx]}
+	return {"inside": false, "local_y": 0.0}
+
+
+func _compute_grounded_local_y(
+	dio_xform: Transform3D,
+	apron_info: Dictionary,
+	local_xz: Vector2,
+	half_w: float,
+	embed_m: float
+) -> Dictionary:
+	var base_w: Vector3 = dio_xform * Vector3(local_xz.x, 0.0, local_xz.y)
+	var center_g: Dictionary = _sample_live_ground_at(base_w.x, base_w.z, dio_xform.origin.y)
+	var surf_y: float = float(center_g.get("y_m", dio_xform.origin.y))
+	var ap: Dictionary = _sample_apron_local_y(apron_info, local_xz.x, local_xz.y)
+	if bool(ap.get("inside", false)):
+		surf_y = maxf(surf_y, dio_xform.origin.y + float(ap["local_y"]))
+
+	# Check 4 footprint corners so props on gentle slopes never expose a floating edge.
+	var min_corner_y: float = surf_y
+	var probe_r: float = clampf(half_w * 0.45, 0.4, 2.4)
+	for off: Vector2 in [
+		Vector2(probe_r, probe_r),
+		Vector2(-probe_r, probe_r),
+		Vector2(probe_r, -probe_r),
+		Vector2(-probe_r, -probe_r),
+	]:
+		var cw: Vector3 = dio_xform * Vector3(local_xz.x + off.x, 0.0, local_xz.y + off.y)
+		var cg: Dictionary = _sample_live_ground_at(cw.x, cw.z, surf_y)
+		var cy: float = float(cg.get("y_m", surf_y))
+		var cap: Dictionary = _sample_apron_local_y(apron_info, local_xz.x + off.x, local_xz.y + off.y)
+		if bool(cap.get("inside", false)):
+			cy = maxf(cy, dio_xform.origin.y + float(cap["local_y"]))
+		min_corner_y = minf(min_corner_y, cy)
+
+	# Embed cleanly so ALL 4 footprint corners penetrate live terrain with zero air gap
+	# while staying strictly within the <= 0.15m grounding tolerance against live surface.
+	var target_embed: float = clampf(embed_m, 0.04, 0.11)
+	var placed_world_y: float = clampf(min_corner_y - 0.03, surf_y - 0.14, surf_y - target_embed)
+	var grounding_delta_m: float = absf(placed_world_y - surf_y)
+	return {
+		"local_y": placed_world_y - dio_xform.origin.y,
+		"world_y": placed_world_y,
+		"surface_y": surf_y,
+		"grounding_delta_m": grounding_delta_m,
+	}
+
+
+func _apply_live_grounding_to_boot_dioramas() -> void:
+	if not _has_live_ground_query() or _dioramas.is_empty():
+		return
+	_live_grounding_applied = true
+	_ensure_world_atlas_exclusions()
+
+	for d: Dictionary in _dioramas:
+		var did: String = str(d.get("id", ""))
+		var dio_node: Node3D = _diorama_nodes.get(did, null) as Node3D
+		if dio_node == null or not is_instance_valid(dio_node):
+			continue
+		var archetype: String = str(d.get("archetype", ""))
+		var cur_pos: Vector3 = d.get("world_pos", dio_node.position) as Vector3
+		var yaw: float = float(d.get("yaw", 0.0))
+		var stamp: Dictionary = d.get("terrain_stamp", {}) as Dictionary
+		var outer_r: float = clampf(float(stamp.get("outer_radius_m", float(d.get("radius_m", 16.0)))), 10.0, 20.0)
+		var pad_r: float = clampf(outer_r * 0.54, 4.8, 10.5)
+
+		var target_xz := Vector2(cur_pos.x, cur_pos.z)
+		var g_here: Dictionary = _sample_live_ground_at(target_xz.x, target_xz.y, cur_pos.y)
+		var rel_here: Dictionary = _sample_local_relief(target_xz.x, target_xz.y, pad_r, float(g_here["y_m"]))
+		var ex_here: Dictionary = _point_exclusion_status(target_xz, outer_r, false, did)
+		var valid_here: bool = bool(ex_here.get("clear", false)) and not bool(g_here.get("is_underwater", true)) and float(rel_here["relief_m"]) <= 4.6 and int(rel_here["underwater_hits"]) == 0
+
+		# If legacy v0.2 coordinates landed underwater, on a cliff, or inside an atlas road/town/lair,
+		# deterministically relocate onto the nearest clean, dry, gently sloped scenic ground.
+		if not valid_here:
+			var best_xz: Vector2 = target_xz
+			var best_g: Dictionary = g_here
+			var best_score: float = -1.0e9
+			var seed_ang: float = float(posmod(did.hash(), 360)) * PI / 180.0
+			for ring_i: int in range(1, 7):
+				var rad_probe: float = float(ring_i) * 42.0
+				for ang_i: int in range(8):
+					var ang: float = seed_ang + float(ang_i) * (TAU / 8.0) + float(ring_i) * 0.37
+					var cand := target_xz + Vector2(cos(ang), sin(ang)) * rad_probe
+					var ex_c: Dictionary = _point_exclusion_status(cand, outer_r, false, did)
+					if not bool(ex_c.get("clear", false)):
+						continue
+					var gc: Dictionary = _sample_live_ground_at(cand.x, cand.y, cur_pos.y)
+					if bool(gc.get("is_underwater", true)):
+						continue
+					var rc: Dictionary = _sample_local_relief(cand.x, cand.y, pad_r, float(gc["y_m"]))
+					if int(rc["underwater_hits"]) > 0 or float(rc["relief_m"]) > 5.0:
+						continue
+					var sc: float = 100.0 - float(rc["relief_m"]) * 12.0 - rad_probe * 0.12
+					if sc > best_score:
+						best_score = sc
+						best_xz = cand
+						best_g = gc
+						rel_here = rc
+						valid_here = true
+				if valid_here and best_score > 45.0:
+					break
+			target_xz = best_xz
+			g_here = best_g
+
+		var live_y: float = float(g_here.get("y_m", cur_pos.y))
+		var live_pad_y: float = lerpf(live_y, float(rel_here.get("min_y", live_y)), 0.35) + 0.04
+		var new_world_pos := Vector3(target_xz.x, live_pad_y, target_xz.y)
+		var live_biome: String = str(g_here.get("biome_id", ""))
+		if not live_biome.is_empty():
+			d["biome"] = live_biome
+			dio_node.set_meta("biome", live_biome)
+
+		dio_node.transform = Transform3D(Basis(Vector3.UP, yaw), new_world_pos)
+		d["world_pos"] = new_world_pos
+		d["live_grounded"] = true
+
+		# Remove old flat-plane TerrainStampMesh / TerrainStampCollider and replace with conformal apron.
+		for child: Node in dio_node.get_children():
+			if child.name.begins_with("TerrainStampMesh_") or child.name == "TerrainStampCollider":
+				dio_node.remove_child(child)
+				child.free()
+
+		var apron_info: Dictionary = _attach_conformal_diorama_apron(
+			dio_node,
+			did,
+			new_world_pos,
+			yaw,
+			pad_r,
+			outer_r,
+			"",
+			live_biome,
+			did.hash(),
+			_live_enable_collision
+		)
+
+		# Re-ground every child prop anchor and interactable fixture to the exact live surface.
+		var max_delta_m: float = 0.0
+		for child: Node in dio_node.get_children():
+			if not (child is Node3D):
+				continue
+			var cn: Node3D = child as Node3D
+			if cn.has_meta("diorama_prop_anchor") or cn.name.begins_with("Interact_"):
+				var lp: Vector3 = cn.position
+				var gres: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, Vector2(lp.x, lp.z), 1.6, 0.06)
+				cn.position = Vector3(lp.x, float(gres["local_y"]), lp.z)
+				max_delta_m = maxf(max_delta_m, float(gres["grounding_delta_m"]))
+			elif cn.name == "ArchetypeSculptedFeatures":
+				# Hide legacy coarse procedural prism fallbacks when live terrain & sculpted catalog GLBs are active.
+				cn.visible = false
+		d["max_grounding_delta_m"] = max_delta_m
+
+		# Sync interactables & ecology zone world positions after live grounding.
+		for rec: Dictionary in _interactables:
+			if str(rec.get("diorama_id", "")) == did:
+				var inode: Node3D = rec.get("node", null) as Node3D
+				if inode != null and is_instance_valid(inode):
+					rec["world_pos"] = dio_node.transform * inode.position
+		for ez: Dictionary in _ecology_spawn_zones:
+			if str(ez.get("diorama_id", "")) == did:
+				ez["world_pos"] = new_world_pos
+				if not live_biome.is_empty():
+					ez["biome"] = live_biome
+
+
+func _sector_hash(sx: int, sz: int, salt: int) -> int:
+	var h: int = (_world_seed * 1103515245) ^ (sx * 73856093) ^ (sz * 19349663) ^ (salt * 83492791)
+	h = (h ^ (h >> 16)) * 2246822519
+	h = h ^ (h >> 13)
+	return absi(h)
+
+
+func _select_template_for_biome(biome_id: String, sector: Vector2i, near_road: bool, prefer_coastal: bool) -> Dictionary:
+	if prefer_coastal and biome_id in ["coastal_bay", "marsh_fen", "wildflower_meadow"]:
+		return REGIONAL_SCENIC_DIORAMA_TEMPLATES["coastal_whalebone_saltpan_cove"] as Dictionary
+	if near_road and biome_id in ["wildflower_meadow", "highland_steppe", "whispering_forest"]:
+		if posmod(_sector_hash(sector.x, sector.y, 17), 2) == 0 or biome_id == "wildflower_meadow":
+			return REGIONAL_SCENIC_DIORAMA_TEMPLATES["roadside_overturned_gilded_coach"] as Dictionary
+	var pool: Array = BIOME_DIORAMA_POOLS.get(biome_id, ["forest_sunken_stone_gate", "steppe_fallen_sword_monolith"]) as Array
+	if pool.is_empty():
+		return REGIONAL_SCENIC_DIORAMA_TEMPLATES["forest_sunken_stone_gate"] as Dictionary
+	var pick_idx: int = posmod(sector.x * 3 + sector.y * 5 + _sector_hash(sector.x, sector.y, 29), pool.size())
+	var tid: String = str(pool[pick_idx])
+	return REGIONAL_SCENIC_DIORAMA_TEMPLATES.get(tid, REGIONAL_SCENIC_DIORAMA_TEMPLATES["forest_sunken_stone_gate"]) as Dictionary
+
+
+## Deterministically stream world-integrated scenic micro-dioramas across all biomes
+## in the 3x3 macro-sector neighborhood around `focus_pos`, avoiding capitals, towns,
+## roads, rivers, monster lairs, cliffs, and open water.
+func ensure_regional_dioramas_around(focus_pos: Vector3, force_refresh: bool = false) -> Dictionary:
+	if not _has_live_ground_query() or not focus_pos.is_finite():
+		return {"ok": false, "reason": "no_live_ground_query", "regional_diorama_count": _regional_diorama_count}
+	_ensure_shared_resources()
+	if _dioramas_root == null or not is_instance_valid(_dioramas_root):
+		_create_scene_roots()
+	if _live_hydrator == null:
+		_live_hydrator = HYDRATOR_SCRIPT.new() as RefCounted
+
+	var focus_sector := Vector2i(
+		floori(focus_pos.x / REGIONAL_DIORAMA_SECTOR_M),
+		floori(focus_pos.z / REGIONAL_DIORAMA_SECTOR_M)
+	)
+	if not force_refresh and focus_sector == _regional_last_focus_sector and not _regional_dioramas_by_sector.is_empty():
+		return {
+			"ok": true,
+			"cached": true,
+			"focus_sector": focus_sector,
+			"regional_diorama_count": _regional_diorama_count,
+		}
+	_regional_last_focus_sector = focus_sector
+	_ensure_world_atlas_exclusions()
+
+	# 1. Evict distant sectors cleanly (zero orphan leaks!)
+	var evicted: int = 0
+	var focus_xz := Vector2(focus_pos.x, focus_pos.z)
+	for sec_v: Variant in _regional_dioramas_by_sector.keys():
+		var sec: Vector2i = sec_v as Vector2i
+		var sec_ctr := (Vector2(sec) + Vector2(0.5, 0.5)) * REGIONAL_DIORAMA_SECTOR_M
+		if sec_ctr.distance_to(focus_xz) > REGIONAL_DIORAMA_EVICT_DIST_M:
+			_evict_regional_sector(sec)
+			evicted += 1
+
+	# 2. Populate any unloaded sectors in the 3x3 neighborhood (strictly hydrate only within HYDRATE_RADIUS_M
+	#    or when the sector is the focus sector itself so streaming stays crisp at 60 FPS!).
+	var newly_spawned: int = 0
+	for dz: int in range(-REGIONAL_DIORAMA_LOAD_RADIUS_SECTORS, REGIONAL_DIORAMA_LOAD_RADIUS_SECTORS + 1):
+		for dx: int in range(-REGIONAL_DIORAMA_LOAD_RADIUS_SECTORS, REGIONAL_DIORAMA_LOAD_RADIUS_SECTORS + 1):
+			var sec := Vector2i(focus_sector.x + dx, focus_sector.y + dz)
+			if _regional_dioramas_by_sector.has(sec):
+				continue
+			var sec_ctr := (Vector2(sec) + Vector2(0.5, 0.5)) * REGIONAL_DIORAMA_SECTOR_M
+			if sec != focus_sector and sec_ctr.distance_to(focus_xz) > REGIONAL_DIORAMA_HYDRATE_RADIUS_M + 260.0:
+				continue
+			var placed_rec: Dictionary = _try_spawn_regional_diorama_in_sector(sec)
+			_regional_dioramas_by_sector[sec] = placed_rec
+			if not placed_rec.is_empty():
+				newly_spawned += 1
+
+	_recount_regional_dioramas()
+	return {
+		"ok": true,
+		"cached": false,
+		"focus_sector": focus_sector,
+		"newly_spawned": newly_spawned,
+		"evicted": evicted,
+		"regional_diorama_count": _regional_diorama_count,
+	}
+
+
+func _evict_regional_sector(sec: Vector2i) -> void:
+	var rec_v: Variant = _regional_dioramas_by_sector.get(sec, {})
+	if rec_v is Dictionary and not (rec_v as Dictionary).is_empty():
+		var did: String = str((rec_v as Dictionary).get("id", ""))
+		if not did.is_empty():
+			for idx: int in range(_interactables.size() - 1, -1, -1):
+				if str(_interactables[idx].get("diorama_id", "")) == did:
+					var k: String = str(_interactables[idx].get("key", ""))
+					_interactable_by_key.erase(k)
+					_interactables.remove_at(idx)
+			for idx: int in range(_ecology_spawn_zones.size() - 1, -1, -1):
+				if str(_ecology_spawn_zones[idx].get("diorama_id", "")) == did:
+					_ecology_spawn_zones.remove_at(idx)
+	_regional_dioramas_by_sector.erase(sec)
+	var node_v: Variant = _regional_diorama_nodes_by_sector.get(sec, null)
+	if is_instance_valid(node_v) and node_v is Node:
+		var n: Node = node_v as Node
+		if n.get_parent() != null:
+			n.get_parent().remove_child(n)
+		n.free()
+	_regional_diorama_nodes_by_sector.erase(sec)
+
+
+func _recount_regional_dioramas() -> void:
+	var cnt: int = 0
+	for rec_v: Variant in _regional_dioramas_by_sector.values():
+		if rec_v is Dictionary and not (rec_v as Dictionary).is_empty():
+			cnt += 1
+	_regional_diorama_count = cnt
+
+
+func _try_spawn_regional_diorama_in_sector(sec: Vector2i) -> Dictionary:
+	var sec_origin := Vector2(float(sec.x) * REGIONAL_DIORAMA_SECTOR_M, float(sec.y) * REGIONAL_DIORAMA_SECTOR_M)
+	var margin_m: float = 44.0
+	var span_m: float = REGIONAL_DIORAMA_SECTOR_M - margin_m * 2.0
+
+	var best_cand: Dictionary = {}
+	var best_score: float = -1.0e9
+
+	# Build deterministic probe set: 24 sector interior probes + up to 4 roadside verge probes
+	# + fine shoreline probes for coastal sectors so beach dioramas sit right beside ocean water.
+	var probe_pts: Array[Vector2] = []
+	for pi: int in range(24):
+		var hx: int = _sector_hash(sec.x, sec.y, 101 + pi * 13)
+		var hz: int = _sector_hash(sec.x, sec.y, 211 + pi * 17)
+		var u: float = float(posmod(hx, 1000)) / 999.0
+		var v: float = float(posmod(hz, 1000)) / 999.0
+		probe_pts.append(sec_origin + Vector2(margin_m + u * span_m, margin_m + v * span_m))
+
+	# Coastal belt spans near z in [-260, +620]: add structured beach-line probes if this sector touches it.
+	if sec_origin.y <= 640.0 and (sec_origin.y + REGIONAL_DIORAMA_SECTOR_M) >= -260.0:
+		for gx_i: int in range(4):
+			for gz_i: int in range(4):
+				var bx: float = sec_origin.x + margin_m + (float(gx_i) + 0.5) * (span_m / 4.0)
+				var bz: float = sec_origin.y + margin_m + (float(gz_i) + 0.5) * (span_m / 4.0)
+				probe_pts.append(Vector2(bx, bz))
+
+	# Add road-adjacent verge probes if any trunk road crosses this sector
+	var sec_rect := Rect2(sec_origin, Vector2(REGIONAL_DIORAMA_SECTOR_M, REGIONAL_DIORAMA_SECTOR_M))
+	var road_probes_added: int = 0
+	for road: Dictionary in _atlas_exclusion_roads:
+		if road_probes_added >= 4:
+			break
+		var ra: Vector2 = road["a"] as Vector2
+		var rb: Vector2 = road["b"] as Vector2
+		var mid: Vector2 = (ra + rb) * 0.5
+		if not sec_rect.has_point(mid) and not sec_rect.has_point(ra) and not sec_rect.has_point(rb):
+			continue
+		var seg_dir: Vector2 = (rb - ra).normalized() if (rb - ra).length_squared() > 1e-4 else Vector2.RIGHT
+		var perp: Vector2 = Vector2(-seg_dir.y, seg_dir.x)
+		var side: float = 1.0 if (posmod(_sector_hash(sec.x, sec.y, 409 + road_probes_added), 2) == 0) else -1.0
+		var verge_off: float = float(road["half_width"]) + 24.0
+		var p_on: Vector2 = ra.lerp(rb, 0.35 + float(road_probes_added) * 0.14)
+		var cand_v: Vector2 = p_on + perp * (side * verge_off)
+		if sec_rect.has_point(cand_v):
+			probe_pts.append(cand_v)
+			road_probes_added += 1
+
+	for idx_p: int in range(probe_pts.size()):
+		var pt: Vector2 = probe_pts[idx_p]
+		var gs: Dictionary = _sample_live_ground_at(pt.x, pt.y, 40.0)
+		if not bool(gs.get("ok", false)) or bool(gs.get("is_underwater", true)):
+			continue
+		var gy: float = float(gs["y_m"])
+		var bio: String = str(gs.get("biome_id", ""))
+		if bio.is_empty():
+			continue
+		if gy < 1.1 or gy > 275.0:
+			continue
+		if float(gs.get("river_factor", 0.0)) > 0.25:
+			continue
+
+		var ex: Dictionary = _point_exclusion_status(pt, 12.0, true)
+		if not bool(ex.get("clear", false)):
+			continue
+
+		var road_dist: float = float(ex.get("road_dist_m", INF))
+		var near_road: bool = road_dist >= 16.0 and road_dist <= 56.0
+		var prefer_coastal: bool = (bio == "coastal_bay" and gy <= 16.0)
+		var tmpl: Dictionary = _select_template_for_biome(bio, sec, near_road, prefer_coastal)
+		var outer_r: float = float(tmpl.get("outer_radius_m", 11.0))
+		var pad_r: float = float(tmpl.get("pad_radius_m", 5.5))
+
+		# Re-check strict road clearance for non-roadside templates
+		if not bool(tmpl.get("roadside_affinity", false)):
+			var ex_strict: Dictionary = _point_exclusion_status(pt, outer_r, false)
+			if not bool(ex_strict.get("clear", false)):
+				continue
+
+		var rel: Dictionary = _sample_local_relief(pt.x, pt.y, pad_r + 1.5, gy)
+		if int(rel["underwater_hits"]) > 0:
+			continue
+		var relief_m: float = float(rel["relief_m"])
+		if relief_m > 3.2:
+			continue
+
+		var score: float = 100.0 - relief_m * 24.0
+		if bool(tmpl.get("roadside_affinity", false)) and near_road:
+			score += 28.0
+
+		var sea_dir := Vector2.ZERO
+		if bio == "coastal_bay":
+			# Strongly prefer true low-elevation sandy beach / tidal dunes right beside ocean water!
+			if gy >= 1.2 and gy <= 11.5:
+				score += 55.0 - absf(gy - 4.8) * 3.5
+				for sd: Vector2 in [Vector2(0.0, 1.0), Vector2(0.7, 0.7), Vector2(-0.7, 0.7), Vector2(1.0, 0.0), Vector2(-1.0, 0.0), Vector2(0.0, -1.0)]:
+					var wy75: float = _sample_live_ground_y_fast(pt.x + sd.x * 75.0, pt.y + sd.y * 75.0, 4.0)
+					var wy135: float = _sample_live_ground_y_fast(pt.x + sd.x * 135.0, pt.y + sd.y * 135.0, 4.0)
+					if wy75 <= 0.6 or wy135 <= 0.2:
+						score += 48.0
+						sea_dir = sd
+						break
+			elif gy > 18.0:
+				score -= 40.0
+
+		if score > best_score:
+			best_score = score
+			best_cand = {
+				"xz": pt,
+				"ground": gs,
+				"relief": rel,
+				"ex": ex,
+				"template": tmpl,
+				"sea_dir": sea_dir,
+			}
+
+	if best_cand.is_empty():
+		return {}
+
+	var chosen_xz: Vector2 = best_cand["xz"] as Vector2
+	var chosen_g: Dictionary = best_cand["ground"] as Dictionary
+	var chosen_rel: Dictionary = best_cand["relief"] as Dictionary
+	var chosen_ex: Dictionary = best_cand["ex"] as Dictionary
+	var tmpl: Dictionary = best_cand["template"] as Dictionary
+	var gy_c: float = float(chosen_g["y_m"])
+	var pad_y: float = lerpf(gy_c, float(chosen_rel["min_y"]), 0.25)
+	var world_pos := Vector3(chosen_xz.x, pad_y, chosen_xz.y)
+
+	var yaw: float = float(posmod(_sector_hash(sec.x, sec.y, 733), 360)) * PI / 180.0
+	var sea_dir_c: Vector2 = best_cand.get("sea_dir", Vector2.ZERO) as Vector2
+	if sea_dir_c.length_squared() > 0.1:
+		# Face inland (+Z local points landward toward approaching explorer, so ocean sits as dramatic backdrop!)
+		var land_dir: Vector2 = (-sea_dir_c).normalized()
+		yaw = atan2(land_dir.x, land_dir.y)
+	elif bool(tmpl.get("roadside_affinity", false)) and float(chosen_ex.get("road_dist_m", INF)) < 64.0:
+		var rtan: Vector2 = chosen_ex.get("road_tangent", Vector2.RIGHT) as Vector2
+		yaw = atan2(rtan.x, rtan.y) + 0.35
+
+	return _hydrate_regional_diorama(sec, tmpl, world_pos, yaw, str(chosen_g["biome_id"]), chosen_rel)
+
+
+func _hydrate_regional_diorama(
+	sec: Vector2i,
+	tmpl: Dictionary,
+	world_pos: Vector3,
+	yaw: float,
+	biome_id: String,
+	relief_info: Dictionary
+) -> Dictionary:
+	var tmpl_id: String = str(tmpl.get("id", "scenic_diorama"))
+	var did: String = "regional_%s_%d_%d" % [tmpl_id, sec.x, sec.y]
+	var archetype: String = str(tmpl.get("archetype", "wayside_shrine_grove"))
+	var pad_r: float = float(tmpl.get("pad_radius_m", 5.5))
+	var outer_r: float = float(tmpl.get("outer_radius_m", 11.0))
+	var palette_key: String = str(tmpl.get("palette", biome_id))
+
+	var dio_node := Node3D.new()
+	dio_node.name = "Diorama_%s" % did
+	dio_node.transform = Transform3D(Basis(Vector3.UP, yaw), world_pos)
+	dio_node.set_meta("diorama_id", did)
+	dio_node.set_meta("template_id", tmpl_id)
+	dio_node.set_meta("archetype", archetype)
+	dio_node.set_meta("biome", biome_id)
+	dio_node.set_meta("radius_m", outer_r)
+	dio_node.set_meta("regional_diorama", true)
+	dio_node.set_meta("sector_coord", sec)
+	_dioramas_root.add_child(dio_node)
+	_regional_diorama_nodes_by_sector[sec] = dio_node
+
+	# 1. Conformal live-terrain-blended micro-voxel apron
+	var apron_info: Dictionary = _attach_conformal_diorama_apron(
+		dio_node,
+		did,
+		world_pos,
+		yaw,
+		pad_r,
+		outer_r,
+		palette_key,
+		biome_id,
+		_sector_hash(sec.x, sec.y, 919),
+		_live_enable_collision
+	)
+
+	var hydrated_props: Array[Dictionary] = []
+	var max_grounding_delta_m: float = 0.0
+
+	# 2. Hero sculpted micro-diorama GLB seated flush on the leveled pad
+	var hero_spec: Dictionary = tmpl.get("hero", {}) as Dictionary
+	var hero_asset: String = _resolve_preferred_diorama_asset(
+		str(hero_spec.get("asset_id", "")),
+		str(hero_spec.get("fallback_id", ""))
+	)
+	var hero_scale: float = float(hero_spec.get("scale", 1.0))
+	var hero_embed: float = float(hero_spec.get("embed_m", 0.05))
+	if not hero_asset.is_empty():
+		var hero_g: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, Vector2.ZERO, 2.6, hero_embed)
+		var hero_xf := Transform3D(Basis.IDENTITY, Vector3(0.0, float(hero_g["local_y"]), 0.0))
+		var hres: Dictionary = _live_hydrator.call("hydrate_asset", hero_asset, dio_node, hero_xf, {
+			"node_name": "Hero_%s" % hero_asset,
+			"collision": _live_enable_collision,
+			"visual_scale": Vector3(hero_scale, hero_scale, hero_scale),
+		}) as Dictionary
+		var h_src: String = str(hres.get("hydrated_from", "fallback"))
+		_hydration_counts[h_src] = int(_hydration_counts.get(h_src, 0)) + 1
+		_diorama_glb_prop_count += 1
+		max_grounding_delta_m = maxf(max_grounding_delta_m, float(hero_g["grounding_delta_m"]))
+		var hnode: Node3D = hres.get("node", null) as Node3D
+		if hnode != null and is_instance_valid(hnode):
+			hnode.set_meta("diorama_id", did)
+			hnode.set_meta("diorama_role", "hero")
+			hnode.set_meta("grounding_delta_m", float(hero_g["grounding_delta_m"]))
+			_apply_diorama_node_visibility(hnode, true)
+		hydrated_props.append({
+			"anchor_id": "hero",
+			"asset_id": hero_asset,
+			"role": "hero",
+			"hydrated_from": h_src,
+			"grounding_delta_m": float(hero_g["grounding_delta_m"]),
+			"ok": bool(hres.get("ok", false)),
+		})
+
+	# 3. Individually live-grounded companion micro-diorama props & biome flora
+	var companions: Array = tmpl.get("companions", []) as Array
+	for comp_v: Variant in companions:
+		if not (comp_v is Dictionary):
+			continue
+		var comp: Dictionary = comp_v as Dictionary
+		var comp_asset: String = _resolve_preferred_diorama_asset(str(comp.get("asset_id", "")), "")
+		if comp_asset.is_empty():
+			continue
+		var cid: String = str(comp.get("id", comp_asset))
+		var off: Vector2 = comp.get("offset", Vector2.ZERO) as Vector2
+		var cyaw: float = float(comp.get("yaw", 0.0))
+		var cscale: float = clampf(float(comp.get("scale", 1.0)), 0.5, 1.8)
+		var cembed: float = float(comp.get("embed_m", 0.07))
+		var chalf_w: float = float(comp.get("half_w", 1.6))
+
+		var cw_probe: Vector3 = dio_node.transform * Vector3(off.x, 0.0, off.y)
+		var cg_probe: Dictionary = _sample_live_ground_at(cw_probe.x, cw_probe.z, world_pos.y)
+		if bool(cg_probe.get("is_underwater", false)):
+			continue
+		var comp_g: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, off, chalf_w, cembed)
+		var comp_xf := Transform3D(Basis(Vector3.UP, cyaw), Vector3(off.x, float(comp_g["local_y"]), off.y))
+		var cres: Dictionary = _live_hydrator.call("hydrate_asset", comp_asset, dio_node, comp_xf, {
+			"node_name": "%s_%s" % [cid, comp_asset],
+			"collision": _live_enable_collision and chalf_w >= 1.5,
+			"visual_scale": Vector3(cscale, cscale, cscale),
+		}) as Dictionary
+		var c_src: String = str(cres.get("hydrated_from", "fallback"))
+		_hydration_counts[c_src] = int(_hydration_counts.get(c_src, 0)) + 1
+		_diorama_glb_prop_count += 1
+		max_grounding_delta_m = maxf(max_grounding_delta_m, float(comp_g["grounding_delta_m"]))
+		var cnode: Node3D = cres.get("node", null) as Node3D
+		if cnode != null and is_instance_valid(cnode):
+			cnode.set_meta("diorama_id", did)
+			cnode.set_meta("diorama_role", "companion")
+			cnode.set_meta("grounding_delta_m", float(comp_g["grounding_delta_m"]))
+			_apply_diorama_node_visibility(cnode, true)
+		hydrated_props.append({
+			"anchor_id": cid,
+			"asset_id": comp_asset,
+			"role": "companion",
+			"hydrated_from": c_src,
+			"grounding_delta_m": float(comp_g["grounding_delta_m"]),
+			"ok": bool(cres.get("ok", false)),
+		})
+
+	# 4. Interactive anchor grounded cleanly beside the diorama centerpiece
+	var ia_spec: Dictionary = tmpl.get("interactable", {}) as Dictionary
+	if not ia_spec.is_empty():
+		var ioff: Vector2 = ia_spec.get("offset", Vector2(0.0, 3.2)) as Vector2
+		var ig: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, ioff, 0.7, 0.04)
+		_attach_interactable_fixture(dio_node, did, archetype, {
+			"anchor_id": str(ia_spec.get("anchor_id", "shrine")),
+			"kind": str(ia_spec.get("kind", "shrine")),
+			"label_zh": str(ia_spec.get("label_zh", "微缩景观遗迹")),
+			"hint_zh": str(ia_spec.get("hint_zh", "[E] 交互")),
+			"local_pos": Vector3(ioff.x, float(ig["local_y"]), ioff.y),
+			"radius_m": 2.8,
+			"default_state": "lit" if str(ia_spec.get("kind", "")) == "campfire" else "pristine",
+		}, _live_enable_collision)
+
+	_ecology_spawn_zones.append({
+		"diorama_id": did,
+		"archetype": archetype,
+		"biome": biome_id,
+		"world_pos": world_pos,
+		"radius_m": outer_r,
+		"tags": PackedStringArray(["scenic_micro_diorama", biome_id, tmpl_id]),
+	})
+
+	return {
+		"id": did,
+		"template_id": tmpl_id,
+		"archetype": archetype,
+		"display_name_zh": str(tmpl.get("display_name_zh", tmpl_id)),
+		"biome": biome_id,
+		"hero_asset_id": hero_asset,
+		"world_pos": world_pos,
+		"yaw": yaw,
+		"radius_m": pad_r,
+		"outer_radius_m": outer_r,
+		"clearing_radius_m": outer_r + 1.5,
+		"regional": true,
+		"live_grounded": true,
+		"local_relief_m": float(relief_info.get("relief_m", 0.0)),
+		"max_grounding_delta_m": max_grounding_delta_m,
+		"hydrated_props": hydrated_props,
+		"terrain_stamp": {
+			"inner_radius_m": pad_r,
+			"outer_radius_m": outer_r,
+		},
+	}
+
+
+func _apply_diorama_node_visibility(node: Node, cast_shadows: bool) -> void:
+	if node is GeometryInstance3D:
+		var gi: GeometryInstance3D = node as GeometryInstance3D
+		gi.cast_shadow = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if cast_shadows
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
+		gi.visibility_range_end = DIORAMA_VISIBILITY_RANGE_M
+		gi.visibility_range_end_margin = 24.0
+	for ch: Node in node.get_children():
+		_apply_diorama_node_visibility(ch, cast_shadows)
+
+
+func _refresh_diorama_visibility_and_shadows(viewer_pos: Vector3) -> void:
+	if _dioramas_root == null or not is_instance_valid(_dioramas_root):
+		return
+	for ch: Node in _dioramas_root.get_children():
+		if ch is Node3D:
+			var n3: Node3D = ch as Node3D
+			var dist_m: float = viewer_pos.distance_to(n3.global_position)
+			_apply_diorama_node_visibility(n3, dist_m <= DIORAMA_SHADOW_RANGE_M)
+
+
+## Find the nearest active live micro-diorama to `world_pos` (optionally filtered by `template_id` or `biome`).
+func find_nearest_live_diorama(
+	world_pos: Vector3,
+	template_filter: String = "",
+	biome_filter: String = ""
+) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d2: float = INF
+	for d: Dictionary in get_dioramas():
+		if not template_filter.is_empty() and str(d.get("template_id", "")) != template_filter:
+			continue
+		if not biome_filter.is_empty() and str(d.get("biome", "")) != biome_filter:
+			continue
+		var wp: Vector3 = d.get("world_pos", Vector3.ZERO) as Vector3
+		var d2: float = Vector2(wp.x - world_pos.x, wp.z - world_pos.z).length_squared()
+		if d2 < best_d2:
+			best_d2 = d2
+			best = d
+	return best
+
+
+## Audit live grounding delta and town/road/lair/capital clearances across all active dioramas.
+func audit_live_diorama_grounding_and_clearances() -> Dictionary:
+	var all_d: Array[Dictionary] = get_dioramas()
+	var max_delta_m: float = 0.0
+	var overlap_violations: Array[String] = []
+	var fallback_props: int = 0
+	var total_glb_props: int = 0
+	var biomes_seen: Dictionary = {}
+	var templates_seen: Dictionary = {}
+
+	for d: Dictionary in all_d:
+		var did: String = str(d.get("id", ""))
+		var wp: Vector3 = d.get("world_pos", Vector3.ZERO) as Vector3
+		var bio: String = str(d.get("biome", ""))
+		if not bio.is_empty():
+			biomes_seen[bio] = int(biomes_seen.get(bio, 0)) + 1
+		var tid: String = str(d.get("template_id", str(d.get("archetype", ""))))
+		if not tid.is_empty():
+			templates_seen[tid] = int(templates_seen.get(tid, 0)) + 1
+		var d_delta: float = float(d.get("max_grounding_delta_m", 0.0))
+		max_delta_m = maxf(max_delta_m, d_delta)
+		var outer_r: float = float(d.get("outer_radius_m", float((d.get("terrain_stamp", {}) as Dictionary).get("outer_radius_m", 10.0))))
+		var allow_verge: bool = (tid == "roadside_overturned_gilded_coach")
+		var ex: Dictionary = _point_exclusion_status(Vector2(wp.x, wp.z), outer_r * 0.85, allow_verge, did)
+		if not bool(ex.get("clear", true)):
+			overlap_violations.append("%s:%s" % [did, str(ex.get("reason", ""))])
+		for hp_v: Variant in (d.get("hydrated_props", []) as Array):
+			if not (hp_v is Dictionary):
+				continue
+			var hp: Dictionary = hp_v as Dictionary
+			var src: String = str(hp.get("hydrated_from", "fallback"))
+			if src in ["catalog", "m1_samples"]:
+				total_glb_props += 1
+			else:
+				fallback_props += 1
+
+	return {
+		"ok": overlap_violations.is_empty() and fallback_props == 0 and max_delta_m <= 0.15,
+		"total_dioramas": all_d.size(),
+		"regional_dioramas": _regional_diorama_count,
+		"boot_dioramas": _dioramas.size(),
+		"max_grounding_delta_m": max_delta_m,
+		"overlap_violations": overlap_violations,
+		"total_glb_props": total_glb_props,
+		"fallback_props": fallback_props,
+		"biomes": biomes_seen,
+		"templates": templates_seen,
+	}
