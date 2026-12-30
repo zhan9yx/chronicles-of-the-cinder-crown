@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "m3_schema_version": 2,
-  "phase1_sha256": "916002c4d99fae7cf50ce34571c641c9c4a8cfe83f695745e3e4b52c86e5e3dd",
+  "phase1_sha256": "3c2b22583481599ea1061de66c57beae7b2f6aa499017dfa4fde59a4a98a5e25",
   "admission_scope": "M3-02 multi-bone, multi-layer 7-slot runtime wardrobe (native_fit + adapted_fit + verified_layered_fit; cloth capes gated for M3-03)",
   "layer_clearances_m": {
     "1": 0.008,
@@ -6670,8 +6670,8 @@
           "ok": false,
           "reason": "default_outfit_or_hair_intersection",
           "witness": {
-            "sampleCount": 2494,
-            "overlapCells": 13,
+            "sampleCount": 2550,
+            "overlapCells": 15,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -6689,48 +6689,47 @@
           }
         },
         "c2_rc_race_steppe_nomad_human": {
-          "ok": false,
-          "reason": "default_outfit_or_hair_intersection",
-          "witness": {
-            "sampleCount": 2494,
-            "overlapCells": 4,
-            "belowSoleCells": 0,
-            "maxPenetrationM": 0.01,
-            "firstOverlap": {
-              "garment": [
-                8,
-                172,
-                -10
+          "ok": true,
+          "status": "native_fit",
+          "bone_transforms": {
+            "head": {
+              "ref_origin": [
+                0,
+                1.582,
+                -0.008
               ],
-              "body": [
-                8,
-                172,
-                -10
-              ]
-            }
-          }
-        },
-        "c2_rc_race_astral_high_elf": {
-          "ok": false,
-          "reason": "default_outfit_or_hair_intersection",
-          "witness": {
-            "sampleCount": 2494,
-            "overlapCells": 48,
-            "belowSoleCells": 0,
-            "maxPenetrationM": 0.01,
-            "firstOverlap": {
-              "garment": [
-                11,
-                172,
-                2
+              "target_origin": [
+                0,
+                1.495,
+                0
               ],
-              "body": [
-                11,
-                172,
-                2
-              ]
+              "origin_delta": [
+                0,
+                -0.087,
+                0.008
+              ],
+              "scale": [
+                1.17347,
+                1.06667,
+                0.95652
+              ],
+              "radial_scale_z_front": 0.95652,
+              "radial_scale_z_back": 0.95652,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.032,
+              "is_identity": false
             }
-          }
+          },
+          "occlusion_regions": [],
+          "layer_clearance_m": 0.032
         },
         "c2_rc_race_underdark_drow": {
           "ok": true,
@@ -6908,19 +6907,19 @@
           "ok": false,
           "reason": "default_outfit_or_hair_intersection",
           "witness": {
-            "sampleCount": 2494,
-            "overlapCells": 3,
+            "sampleCount": 2550,
+            "overlapCells": 5,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 10,
-                172,
+                171,
                 -1
               ],
               "body": [
                 10,
-                172,
+                171,
                 -1
               ]
             }
@@ -108423,8 +108422,8 @@
           "ok": false,
           "reason": "default_outfit_or_hair_intersection",
           "witness": {
-            "sampleCount": 2649,
-            "overlapCells": 57,
+            "sampleCount": 2331,
+            "overlapCells": 43,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -140985,32 +140984,53 @@
           "layer_clearance_m": 0.032
         },
         "c2_rc_race_steppe_nomad_human": {
-          "ok": false,
-          "reason": "default_outfit_or_hair_intersection",
-          "witness": {
-            "sampleCount": 713,
-            "overlapCells": 32,
-            "belowSoleCells": 0,
-            "maxPenetrationM": 0.01,
-            "firstOverlap": {
-              "garment": [
-                9,
-                166,
-                7
+          "ok": true,
+          "status": "native_fit",
+          "bone_transforms": {
+            "head": {
+              "ref_origin": [
+                0,
+                1.582,
+                -0.008
               ],
-              "body": [
-                9,
-                166,
-                7
-              ]
+              "target_origin": [
+                0,
+                1.495,
+                0
+              ],
+              "origin_delta": [
+                0,
+                -0.087,
+                0.008
+              ],
+              "scale": [
+                1.17347,
+                1.06667,
+                0.95652
+              ],
+              "radial_scale_z_front": 0.95652,
+              "radial_scale_z_back": 0.95652,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.032,
+              "is_identity": false
             }
-          }
+          },
+          "occlusion_regions": [],
+          "layer_clearance_m": 0.032
         },
         "c2_rc_race_wood_elf": {
           "ok": false,
           "reason": "default_outfit_or_hair_intersection",
           "witness": {
-            "sampleCount": 713,
+            "sampleCount": 737,
             "overlapCells": 22,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -141049,20 +141069,20 @@
                 0.00803
               ],
               "scale": [
-                1.17347,
+                1.27551,
                 1.05858,
                 0.91304
               ],
               "radial_scale_z_front": 0.91304,
               "radial_scale_z_back": 0.91304,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
-                -0.01
+                -0.02
               ],
               "radial_push_z": [
                 0,
-                0.01
+                0.02
               ],
               "clearance_m": 0.032,
               "is_identity": false
@@ -141075,7 +141095,7 @@
           "ok": false,
           "reason": "default_outfit_or_hair_intersection",
           "witness": {
-            "sampleCount": 713,
+            "sampleCount": 737,
             "overlapCells": 1,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -141243,12 +141263,12 @@
                 0.00984
               ],
               "scale": [
-                1.17347,
+                1.27551,
                 0.92347,
-                0.91304
+                0.95652
               ],
-              "radial_scale_z_front": 0.91304,
-              "radial_scale_z_back": 0.91304,
+              "radial_scale_z_front": 0.95652,
+              "radial_scale_z_back": 0.95652,
               "radial_push": [
                 0.02,
                 0,
@@ -167254,13 +167274,13 @@
               "radial_scale_z_front": 0.95652,
               "radial_scale_z_back": 0.95652,
               "radial_push": [
-                0.01,
+                0.03,
                 0,
-                -0.01
+                -0.03
               ],
               "radial_push_z": [
                 0,
-                0.01
+                0.03
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -167290,63 +167310,20 @@
                 0.00803
               ],
               "scale": [
-                1.17347,
+                1.27551,
                 1.05858,
                 0.91304
               ],
               "radial_scale_z_front": 0.91304,
               "radial_scale_z_back": 0.91304,
               "radial_push": [
-                0.03,
-                0,
-                -0.03
-              ],
-              "radial_push_z": [
-                0,
-                0.03
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            }
-          },
-          "occlusion_regions": [],
-          "layer_clearance_m": 0.018
-        },
-        "c2_rc_race_underdark_drow": {
-          "ok": true,
-          "status": "verified_layered_fit",
-          "bone_transforms": {
-            "head": {
-              "ref_origin": [
-                0,
-                1.582,
-                -0.008
-              ],
-              "target_origin": [
-                0,
-                1.46991,
-                -0.00014
-              ],
-              "origin_delta": [
-                0,
-                -0.11209,
-                0.00786
-              ],
-              "scale": [
-                1.17347,
-                1.03196,
-                0.91304
-              ],
-              "radial_scale_z_front": 0.91304,
-              "radial_scale_z_back": 0.91304,
-              "radial_push": [
-                0.03,
-                0,
-                -0.02
-              ],
-              "radial_push_z": [
                 0.01,
-                0.03
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0,
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -167419,20 +167396,20 @@
                 0.00984
               ],
               "scale": [
-                1.17347,
+                1.27551,
                 0.92347,
-                0.91304
+                0.95652
               ],
-              "radial_scale_z_front": 0.91304,
-              "radial_scale_z_back": 0.91304,
+              "radial_scale_z_front": 0.95652,
+              "radial_scale_z_back": 0.95652,
               "radial_push": [
-                0.03,
+                0.02,
                 0,
-                -0.03
+                -0.02
               ],
               "radial_push_z": [
                 0,
-                0.03
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -167605,6 +167582,49 @@
               "radial_push_z": [
                 0,
                 0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [],
+          "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_astral_bladekin": {
+          "ok": true,
+          "status": "verified_layered_fit",
+          "bone_transforms": {
+            "head": {
+              "ref_origin": [
+                0,
+                1.582,
+                -0.008
+              ],
+              "target_origin": [
+                0,
+                1.58508,
+                0.00024
+              ],
+              "origin_delta": [
+                0,
+                0.00308,
+                0.00824
+              ],
+              "scale": [
+                1.37755,
+                1.08591,
+                0.95652
+              ],
+              "radial_scale_z_front": 0.95652,
+              "radial_scale_z_back": 0.95652,
+              "radial_push": [
+                0.01,
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0,
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -229658,7 +229678,7 @@
       "pairs": {
         "c2_rc_race_morningstar_human": {
           "ok": true,
-          "status": "adapted_fit",
+          "status": "verified_layered_fit",
           "bone_transforms": {
             "spine": {
               "ref_origin": [
@@ -229684,13 +229704,13 @@
               "radial_scale_z_front": 1.04545,
               "radial_scale_z_back": 1.09524,
               "radial_push": [
-                0,
+                0.01,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -229721,11 +229741,11 @@
               "radial_push": [
                 0,
                 0,
-                0
+                -0.01
               ],
               "radial_push_z": [
                 0,
-                0
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -229881,7 +229901,7 @@
         },
         "c2_rc_race_steppe_nomad_human": {
           "ok": true,
-          "status": "adapted_fit",
+          "status": "verified_layered_fit",
           "bone_transforms": {
             "spine": {
               "ref_origin": [
@@ -229944,11 +229964,11 @@
               "radial_push": [
                 0,
                 0,
-                0
+                -0.01
               ],
               "radial_push_z": [
                 0,
-                0
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -230104,7 +230124,7 @@
         },
         "c2_rc_race_wood_elf": {
           "ok": true,
-          "status": "adapted_fit",
+          "status": "verified_layered_fit",
           "bone_transforms": {
             "spine": {
               "ref_origin": [
@@ -230130,13 +230150,13 @@
               "radial_scale_z_front": 1.04545,
               "radial_scale_z_back": 1.09524,
               "radial_push": [
-                0,
+                0.01,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -230327,7 +230347,7 @@
         },
         "c2_rc_race_astral_high_elf": {
           "ok": true,
-          "status": "adapted_fit",
+          "status": "verified_layered_fit",
           "bone_transforms": {
             "spine": {
               "ref_origin": [
@@ -230353,13 +230373,13 @@
               "radial_scale_z_front": 1.04545,
               "radial_scale_z_back": 1.09524,
               "radial_push": [
-                0,
+                0.01,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -230390,11 +230410,11 @@
               "radial_push": [
                 0,
                 0,
-                0
+                -0.01
               ],
               "radial_push_z": [
                 0,
-                0
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -230550,7 +230570,7 @@
         },
         "c2_rc_race_underdark_drow": {
           "ok": true,
-          "status": "adapted_fit",
+          "status": "verified_layered_fit",
           "bone_transforms": {
             "spine": {
               "ref_origin": [
@@ -230613,11 +230633,11 @@
               "radial_push": [
                 0,
                 0,
-                0
+                -0.01
               ],
               "radial_push_z": [
                 0,
-                0
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -230773,7 +230793,7 @@
         },
         "c2_rc_race_rivervale_lightfoot_halfling": {
           "ok": true,
-          "status": "adapted_fit",
+          "status": "verified_layered_fit",
           "bone_transforms": {
             "spine": {
               "ref_origin": [
@@ -230836,11 +230856,11 @@
               "radial_push": [
                 0,
                 0,
-                0
+                -0.01
               ],
               "radial_push_z": [
                 0,
-                0
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -230996,7 +231016,7 @@
         },
         "c2_rc_race_clockwork_rock_gnome": {
           "ok": true,
-          "status": "adapted_fit",
+          "status": "verified_layered_fit",
           "bone_transforms": {
             "spine": {
               "ref_origin": [
@@ -231059,11 +231079,11 @@
               "radial_push": [
                 0,
                 0,
-                0
+                -0.01
               ],
               "radial_push_z": [
                 0,
-                0
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -231219,7 +231239,7 @@
         },
         "c2_rc_race_diplomat_half_elf": {
           "ok": true,
-          "status": "adapted_fit",
+          "status": "verified_layered_fit",
           "bone_transforms": {
             "spine": {
               "ref_origin": [
@@ -231245,13 +231265,13 @@
               "radial_scale_z_front": 1.04545,
               "radial_scale_z_back": 1.09524,
               "radial_push": [
-                0,
+                0.01,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -231282,11 +231302,11 @@
               "radial_push": [
                 0,
                 0,
-                0
+                -0.01
               ],
               "radial_push_z": [
                 0,
-                0
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -231442,7 +231462,7 @@
         },
         "c2_rc_race_dawn_aasimar": {
           "ok": true,
-          "status": "adapted_fit",
+          "status": "verified_layered_fit",
           "bone_transforms": {
             "spine": {
               "ref_origin": [
@@ -231505,11 +231525,11 @@
               "radial_push": [
                 0,
                 0,
-                0
+                -0.01
               ],
               "radial_push_z": [
                 0,
-                0
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -231665,7 +231685,7 @@
         },
         "c2_rc_race_cinder_tiefling": {
           "ok": true,
-          "status": "adapted_fit",
+          "status": "verified_layered_fit",
           "bone_transforms": {
             "spine": {
               "ref_origin": [
@@ -231691,13 +231711,13 @@
               "radial_scale_z_front": 1.04545,
               "radial_scale_z_back": 1.09524,
               "radial_push": [
-                0,
+                0.01,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -231728,11 +231748,11 @@
               "radial_push": [
                 0,
                 0,
-                0
+                -0.01
               ],
               "radial_push_z": [
                 0,
-                0
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -233310,195 +233330,6 @@
           ],
           "layer_clearance_m": 0.018
         },
-        "c2_rc_race_copperanvil_shield_dwarf": {
-          "ok": true,
-          "status": "verified_layered_fit",
-          "bone_transforms": {
-            "pelvis": {
-              "ref_origin": [
-                0,
-                0.931,
-                0.003
-              ],
-              "target_origin": [
-                0,
-                0.63425,
-                0
-              ],
-              "origin_delta": [
-                0,
-                -0.29675,
-                -0.003
-              ],
-              "scale": [
-                1.37427,
-                0.81234,
-                1.48918
-              ],
-              "radial_scale_z_front": 1.52381,
-              "radial_scale_z_back": 1.45455,
-              "radial_push": [
-                0,
-                0,
-                0
-              ],
-              "radial_push_z": [
-                0,
-                0
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
-            "thigh.L": {
-              "ref_origin": [
-                -0.085,
-                0.914,
-                0.004
-              ],
-              "target_origin": [
-                -0.12659,
-                0.60218,
-                0.00519
-              ],
-              "origin_delta": [
-                -0.04159,
-                -0.31182,
-                0.00119
-              ],
-              "scale": [
-                1.15854,
-                0.56949,
-                1.25
-              ],
-              "radial_scale_z_front": 1.25,
-              "radial_scale_z_back": 1.25,
-              "radial_push": [
-                0,
-                0,
-                0
-              ],
-              "radial_push_z": [
-                0,
-                0
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
-            "thigh.R": {
-              "ref_origin": [
-                0.085,
-                0.914,
-                0.004
-              ],
-              "target_origin": [
-                0.12659,
-                0.60218,
-                0.00519
-              ],
-              "origin_delta": [
-                0.04159,
-                -0.31182,
-                0.00119
-              ],
-              "scale": [
-                1.15854,
-                0.56949,
-                1.25
-              ],
-              "radial_scale_z_front": 1.25,
-              "radial_scale_z_back": 1.25,
-              "radial_push": [
-                0,
-                0,
-                0
-              ],
-              "radial_push_z": [
-                0,
-                0
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
-            "shin.L": {
-              "ref_origin": [
-                -0.108,
-                0.451,
-                0.016
-              ],
-              "target_origin": [
-                -0.14035,
-                0.3385,
-                0.01038
-              ],
-              "origin_delta": [
-                -0.03235,
-                -0.1125,
-                -0.00562
-              ],
-              "scale": [
-                1.25,
-                0.74553,
-                1.37097
-              ],
-              "radial_scale_z_front": 1.37097,
-              "radial_scale_z_back": 1.37097,
-              "radial_push": [
-                0,
-                0,
-                0.01
-              ],
-              "radial_push_z": [
-                0.01,
-                0
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
-            "shin.R": {
-              "ref_origin": [
-                0.108,
-                0.451,
-                0.016
-              ],
-              "target_origin": [
-                0.14035,
-                0.3385,
-                0.01038
-              ],
-              "origin_delta": [
-                0.03235,
-                -0.1125,
-                -0.00562
-              ],
-              "scale": [
-                1.25,
-                0.74553,
-                1.37097
-              ],
-              "radial_scale_z_front": 1.37097,
-              "radial_scale_z_back": 1.37097,
-              "radial_push": [
-                0,
-                0,
-                0.01
-              ],
-              "radial_push_z": [
-                0.01,
-                0
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            }
-          },
-          "occlusion_regions": [
-            "PELVIS",
-            "SHIN_L",
-            "SHIN_R",
-            "THIGH_L",
-            "THIGH_R"
-          ],
-          "layer_clearance_m": 0.018
-        },
         "c2_rc_race_deepforge_gold_dwarf": {
           "ok": true,
           "status": "adapted_fit",
@@ -234985,7 +234816,7 @@
           "ok": false,
           "reason": "default_outfit_or_hair_intersection",
           "witness": {
-            "sampleCount": 1822,
+            "sampleCount": 2043,
             "overlapCells": 1,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -296534,7 +296365,7 @@
           "ok": false,
           "reason": "default_outfit_or_hair_intersection",
           "witness": {
-            "sampleCount": 4761,
+            "sampleCount": 4773,
             "overlapCells": 15,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -296553,26 +296384,47 @@
           }
         },
         "c2_rc_race_steppe_nomad_human": {
-          "ok": false,
-          "reason": "default_outfit_or_hair_intersection",
-          "witness": {
-            "sampleCount": 4761,
-            "overlapCells": 8,
-            "belowSoleCells": 0,
-            "maxPenetrationM": 0.01,
-            "firstOverlap": {
-              "garment": [
-                9,
-                166,
-                8
+          "ok": true,
+          "status": "native_fit",
+          "bone_transforms": {
+            "head": {
+              "ref_origin": [
+                0,
+                1.582,
+                -0.008
               ],
-              "body": [
-                9,
-                166,
-                8
-              ]
+              "target_origin": [
+                0,
+                1.495,
+                0
+              ],
+              "origin_delta": [
+                0,
+                -0.087,
+                0.008
+              ],
+              "scale": [
+                1.17347,
+                1.06667,
+                0.95652
+              ],
+              "radial_scale_z_front": 0.95652,
+              "radial_scale_z_back": 0.95652,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.032,
+              "is_identity": false
             }
-          }
+          },
+          "occlusion_regions": [],
+          "layer_clearance_m": 0.032
         },
         "c2_rc_race_copperanvil_shield_dwarf": {
           "ok": true,
@@ -296707,7 +296559,7 @@
           "ok": false,
           "reason": "default_outfit_or_hair_intersection",
           "witness": {
-            "sampleCount": 4761,
+            "sampleCount": 4773,
             "overlapCells": 10,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
@@ -296772,7 +296624,7 @@
           "ok": false,
           "reason": "default_outfit_or_hair_intersection",
           "witness": {
-            "sampleCount": 4761,
+            "sampleCount": 4773,
             "overlapCells": 77,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,

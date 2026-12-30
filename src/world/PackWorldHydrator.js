@@ -65,6 +65,17 @@ export const L0_MASTERPLAN_UNLOAD_RADIUS_M = 360.0;
 export const IMMEDIATE_PLAZA_FRAMING_RADIUS_M = 20.0;
 export const MIN_BUILDING_OBB_CLEARANCE_M = 3.0;
 const MAX_SPATIAL_TEMPLATE_CACHE = 256;
+const MAX_FAILED_TEMPLATE_CACHE = 512;
+const DECLARATION_FAILURE_CODES = new Set([
+  'missing_entrances',
+  'missing_contact',
+  'missing_targets',
+  'missing_floor_schedule',
+  'missing_rooms',
+  'story_count',
+  'floor_height',
+  'missing_grid',
+]);
 const HYDRATOR_ACCESSOR = Symbol('hydrator_accessor');
 
 function readHydratorOwnData(obj, key) {
@@ -100,6 +111,13 @@ const CORE_WORLD_HYDRATION_PACKS = Object.freeze([
   'pack_c10_temperate_and_birch_forests',
   'pack_c10_alpine_snow_and_highland_flora',
   'pack_c10_urban_streets_lanterns_and_clutter',
+]);
+
+const COMPACT_PLAZA_ARCHITECTURES = Object.freeze([
+  Object.freeze({ packId: 'pack_c8_living_town_streets_and_squares', assetId: 'c8_str_nightwatch_booth' }),
+  Object.freeze({ packId: 'pack_c8_living_town_streets_and_squares', assetId: 'c8_str_gate_bulletin_kiosk' }),
+  Object.freeze({ packId: 'pack_c8_living_town_streets_and_squares', assetId: 'c8_str_eave_dovecote_stand' }),
+  Object.freeze({ packId: 'pack_c8_living_town_streets_and_squares', assetId: 'c8_str_guild_crest_pillar' }),
 ]);
 
 const L0_MASTERPLAN_HYDRATION_PACKS = Object.freeze([
@@ -965,6 +983,10 @@ export class PackWorldHydrator {
     this._packEntryMapCache = new Map();
     this._packLoadPromises = new Map();
     this._prototypeTemplateCache = new Map();
+    this._failedTemplateCache = new Map();
+    this._failedPackKeys = new Map();
+    this._spatialFailedTemplateKeys = new Set();
+    this._lastBuildFailure = null;
     this.sceneAssets=new SceneAssets(this._rootScope,async ({packId,assetId,lod},scope,signal)=>{
       const entries=await this._ensurePackLoaded(packId);
       if (this._disposed || signal.aborted || !entries?.has(assetId)) return null;
@@ -1049,6 +1071,7 @@ export class PackWorldHydrator {
         if (this._disposed) return null;
         const byId = indexPackEntries(packId,mod.entries);
         this._packFailures.delete(packId);
+        this._clearFailedTemplatesForPack(packId);
         this._packEntryMapCache.set(packId, byId);
         this._packLoadPromises.delete(packId);
         return byId;
@@ -1136,11 +1159,63 @@ export class PackWorldHydrator {
       this._prototypeTemplateCache.delete(key);
     }
     this._spatialTemplateKeys.clear();
+    for (const key of this._spatialFailedTemplateKeys) {
+      this._deleteFailedTemplateKey(key);
+    }
+    this._spatialFailedTemplateKeys.clear();
     this._lastSpatialRevision = currentRevision;
   }
 
   invalidateSpatialCache() {
     this._pruneStaleSpatialCache(null);
+  }
+
+  _deleteFailedTemplateKey(mapKey) {
+    const existing = this._failedTemplateCache.get(mapKey);
+    if (!existing) return;
+    this._failedTemplateCache.delete(mapKey);
+    this._spatialFailedTemplateKeys.delete(mapKey);
+    const packId = existing.packId;
+    if (packId) {
+      const bucket = this._failedPackKeys.get(packId);
+      if (bucket) {
+        bucket.delete(mapKey);
+        if (bucket.size === 0) this._failedPackKeys.delete(packId);
+      }
+    }
+  }
+
+  _clearFailedTemplatesForPack(packId) {
+    const bucket = this._failedPackKeys.get(packId);
+    if (!bucket) return;
+    for (const key of bucket) {
+      this._failedTemplateCache.delete(key);
+      this._spatialFailedTemplateKeys.delete(key);
+    }
+    this._failedPackKeys.delete(packId);
+  }
+
+  _storeFailedTemplate(packId, mapKey, failEntry, isSpatial) {
+    if (this._failedTemplateCache.has(mapKey)) {
+      this._deleteFailedTemplateKey(mapKey);
+    }
+    while (this._failedTemplateCache.size >= MAX_FAILED_TEMPLATE_CACHE) {
+      const oldest = this._failedTemplateCache.keys().next().value;
+      if (oldest === undefined) break;
+      this._deleteFailedTemplateKey(oldest);
+    }
+    this._failedTemplateCache.set(mapKey, failEntry);
+    if (packId) {
+      let bucket = this._failedPackKeys.get(packId);
+      if (!bucket) {
+        bucket = new Set();
+        this._failedPackKeys.set(packId, bucket);
+      }
+      bucket.add(mapKey);
+    }
+    if (isSpatial) {
+      this._spatialFailedTemplateKeys.add(mapKey);
+    }
   }
 
   _trackSpatialTemplateKey(mapKey) {
@@ -1205,10 +1280,14 @@ export class PackWorldHydrator {
     if (!expected) return true;
     if (!cached || typeof cached !== 'object') return false;
     const okFlag = readHydratorOwnData(cached, 'ok');
-    if (okFlag === false) return true;
-    const userData = readHydratorOwnData(cached, 'userData');
-    if (!userData || userData === HYDRATOR_ACCESSOR || typeof userData !== 'object') return false;
-    const ev = readHydratorOwnData(userData, 'spatialEvidence');
+    let ev;
+    if (okFlag === false) {
+      ev = readHydratorOwnData(cached, 'spatialEvidence');
+    } else {
+      const userData = readHydratorOwnData(cached, 'userData');
+      if (!userData || userData === HYDRATOR_ACCESSOR || typeof userData !== 'object') return false;
+      ev = readHydratorOwnData(userData, 'spatialEvidence');
+    }
     if (!ev || ev === HYDRATOR_ACCESSOR || typeof ev !== 'object') return false;
     return (
       readHydratorOwnData(ev, 'revision') === expected.revision &&
@@ -1238,6 +1317,7 @@ export class PackWorldHydrator {
 
   _instantiatePackAssetSync(packId, assetId, buildCtx = {}, streamScope) {
     if (this._disposed || !packId) return null;
+    this._lastBuildFailure = null;
     const entry = this._lookupPackEntrySync(packId, assetId);
     if (!entry || typeof entry.buildVisual !== 'function') return null;
 
@@ -1319,13 +1399,21 @@ export class PackWorldHydrator {
           if (streamScope) return undefined;
           const mapKey=cacheKey(key);
           const hit=this._prototypeTemplateCache.get(mapKey);
-          if (!hit) return undefined;
-          if (!this._isCachedTemplateSpatiallyValid(hit, expectedSpatialEvidence)) {
-            this._prototypeTemplateCache.delete(mapKey);
-            this._spatialTemplateKeys.delete(mapKey);
+          if (hit) {
+            if (!this._isCachedTemplateSpatiallyValid(hit, expectedSpatialEvidence)) {
+              this._prototypeTemplateCache.delete(mapKey);
+              this._spatialTemplateKeys.delete(mapKey);
+              return undefined;
+            }
+            return hit;
+          }
+          const negHit=this._failedTemplateCache.get(mapKey);
+          if (!negHit) return undefined;
+          if (!this._isCachedTemplateSpatiallyValid(negHit, expectedSpatialEvidence)) {
+            this._deleteFailedTemplateKey(mapKey);
             return undefined;
           }
-          return hit;
+          return negHit;
         },
       };
       if (fixtureBlocked !== undefined) request.fixtureBlocked=fixtureBlocked;
@@ -1350,16 +1438,33 @@ export class PackWorldHydrator {
         seed,lod,lodLevel:lod,polityId:polityKey,prosperityState,
       },request);
     } catch (_err) {
+      this._lastBuildFailure = { packId, assetId: resolvedId, report: null, transient: true };
       return null;
     }
     const {handle:visual,grid,layout,report,cached,cacheKey:buildKey,fixtures,fixtureGaps}=build;
-    if (!build.ok) {
-      if (visual && visual !== cached) visual.dispose?.();
-      return null;
-    }
     if (expectedSpatialEvidence && spatial && expectedSpatialEvidence.revision !== null &&
         spatial.getRevision() !== expectedSpatialEvidence.revision) {
       if (visual && visual !== cached) visual.dispose?.();
+      this._lastBuildFailure = { packId, assetId: resolvedId, report: null, transient: true };
+      return null;
+    }
+    if (!build.ok) {
+      if (visual && visual !== cached) visual.dispose?.();
+      this._lastBuildFailure = { packId, assetId: resolvedId, report, transient: false };
+      if (!streamScope && !cached && buildKey !== undefined) {
+        const failKey = cacheKey(buildKey ?? layout?.variantKey);
+        const failEntry = {
+          ok: false,
+          packId,
+          cacheKey: buildKey,
+          variantKey: layout?.variantKey ?? null,
+          report,
+          fixtures,
+          fixtureGaps,
+          spatialEvidence: expectedSpatialEvidence ? { ...expectedSpatialEvidence } : null,
+        };
+        this._storeFailedTemplate(packId, failKey, failEntry, Boolean(expectedSpatialEvidence));
+      }
       return null;
     }
     if (cached) {
@@ -2619,6 +2724,26 @@ export class PackWorldHydrator {
     return Array.from(ids);
   }
 
+  _extractPackIdsFromProfile(profile) {
+    if (!profile || typeof profile !== 'object') return CORE_WORLD_HYDRATION_PACKS;
+    const ids = new Set();
+    for (const arr of [
+      profile.buildings,
+      profile.stallsAndMarkers,
+      profile.treesAndFlora,
+      profile.npcs,
+      COMPACT_PLAZA_ARCHITECTURES,
+    ]) {
+      if (!Array.isArray(arr)) continue;
+      for (const item of arr) {
+        if (typeof item?.packId === 'string' && item.packId) {
+          ids.add(item.packId);
+        }
+      }
+    }
+    return ids.size > 0 ? Array.from(ids) : CORE_WORLD_HYDRATION_PACKS;
+  }
+
   /* ==========================================================================
    * Public Hydration Lifecycle: ensureSceneMounted, primeSpawnPlaza, hydrateAroundWorldPos
    * ========================================================================== */
@@ -2650,6 +2775,8 @@ export class PackWorldHydrator {
     if (desc.isL0Masterplan) {
       resolvedL0PlanInfo = this._resolveFixedHubSitePlanSync(desc.canonicalHubId, desc.hubOrigin);
       requiredPacks = this._extractPackIdsFromSitePlan(resolvedL0PlanInfo.plan);
+    } else {
+      requiredPacks = this._extractPackIdsFromProfile(desc.profile);
     }
 
     const allRequiredPacksReady = requiredPacks.every((id) => this._packEntryMapCache.has(id));
@@ -2719,7 +2846,7 @@ export class PackWorldHydrator {
       const packIds = this._extractPackIdsFromSitePlan(planInfo.plan);
       await this.preloadPacks(packIds);
     } else {
-      await this.preloadPacks(CORE_WORLD_HYDRATION_PACKS);
+      await this.preloadPacks(this._extractPackIdsFromProfile(desc.profile));
     }
     if (this._disposed) return null;
     return this.hydrateAroundWorldPos(worldPos, context, options);
@@ -2737,7 +2864,7 @@ export class PackWorldHydrator {
           const planInfo = this._resolveFixedHubSitePlanSync(desc.canonicalHubId, desc.hubOrigin);
           return this.preloadPacks(this._extractPackIdsFromSitePlan(planInfo.plan)).then(() => mod);
         }
-        return this.preloadPacks(CORE_WORLD_HYDRATION_PACKS).then(() => mod);
+        return this.preloadPacks(this._extractPackIdsFromProfile(desc.profile)).then(() => mod);
       })
       .then(() => {
         if (this._disposed) return;
@@ -3129,21 +3256,33 @@ export class PackWorldHydrator {
       );
       if (prePlacement && packObj) {
         const previewFinalY = this._previewGroundedFloorY(solved.obb, assetId, !isCenterpiece, fallbackY);
-        if (Math.abs(solved.wx - prePlacement.x) > 1e-3 ||
-            Math.abs(solved.wz - prePlacement.z) > 1e-3 ||
-            Math.abs(previewFinalY - prePlacement.y) > 1e-3) {
-          const reverified = this._instantiatePackAssetSync(packId, assetId, {
-            ...l0BuildBase,
-            placement: {
-              ...prePlacement,
-              x: solved.wx,
-              y: previewFinalY,
-              z: solved.wz,
-            },
-          });
-          if (!reverified) continue;
-          packObj = reverified;
-          bldObj = reverified;
+        const poseMoved =
+          Math.abs(solved.wx - prePlacement.x) > 1e-3 ||
+          Math.abs(solved.wz - prePlacement.z) > 1e-3 ||
+          Math.abs(previewFinalY - prePlacement.y) > 1e-3;
+        if (poseMoved) {
+          const fixtures = packObj.userData?.interiorMeta?.fixtures;
+          const fixtureGaps = packObj.userData?.interiorMeta?.fixtureGaps;
+          const hasWorldSweepDep =
+            Boolean(packObj.userData?.spatialEvidence) ||
+            this._entryHasFixtureDeclaration(entry) ||
+            (Array.isArray(fixtures?.articulations) && fixtures.articulations.length > 0) ||
+            (Array.isArray(fixtures?.actuators) && fixtures.actuators.length > 0) ||
+            (Array.isArray(fixtureGaps) && fixtureGaps.length > 0);
+          if (hasWorldSweepDep) {
+            const reverified = this._instantiatePackAssetSync(packId, assetId, {
+              ...l0BuildBase,
+              placement: {
+                ...prePlacement,
+                x: solved.wx,
+                y: previewFinalY,
+                z: solved.wz,
+              },
+            });
+            if (!reverified) continue;
+            packObj = reverified;
+            bldObj = reverified;
+          }
         }
       }
       const wy = blending.ground(solved.obb, assetId, !isCenterpiece);
@@ -4013,14 +4152,9 @@ export class PackWorldHydrator {
 
     // 1. Cultural Buildings Ring placed STRICTLY by real 2D OBB SAT (>= 3.0m eave clearance, 0 road overlap, non-repeating adjacent assetId)
     const buildingSpecs = [...profile.buildings];
-    const compactPlazaArchitectures = [
-      { packId: 'pack_c8_living_town_streets_and_squares', assetId: 'c8_str_nightwatch_booth' },
-      { packId: 'pack_c8_living_town_streets_and_squares', assetId: 'c8_str_gate_bulletin_kiosk' },
-      { packId: 'pack_c8_living_town_streets_and_squares', assetId: 'c8_str_eave_dovecote_stand' },
-      { packId: 'pack_c8_living_town_streets_and_squares', assetId: 'c8_str_guild_crest_pillar' },
-    ];
     const buildingRings = [13.2, 18.2, 25.0, 32.5, 40.5, 48.0, 54.0];
     const placedAssetRecords = [];
+    const failedZoneAssets = new Set();
 
     for (let bIdx = 0; bIdx < buildingRings.length; bIdx += 1) {
       // Choose a building spec that avoids repeating the previous / nearest placed assetId
@@ -4029,7 +4163,7 @@ export class PackWorldHydrator {
         candidateSpecOrder.push(buildingSpecs[(bIdx + k) % buildingSpecs.length]);
       }
       if (bIdx <= 1) {
-        for (const cpSpec of compactPlazaArchitectures) {
+        for (const cpSpec of COMPACT_PLAZA_ARCHITECTURES) {
           candidateSpecOrder.push(cpSpec);
         }
       }
@@ -4040,6 +4174,8 @@ export class PackWorldHydrator {
 
       for (let sTry = 0; sTry < candidateSpecOrder.length && !placed; sTry += 1) {
         const bSpec = candidateSpecOrder[sTry];
+        const assetKey = `${bSpec.packId}\0${bSpec.assetId}`;
+        if (failedZoneAssets.has(assetKey)) continue;
         const entry = this._lookupPackEntrySync(bSpec.packId, bSpec.assetId);
         const l1PlacementId = `${desc.zoneKey}_bld_${bIdx}`;
         const l1BuildBase = {
@@ -4065,7 +4201,20 @@ export class PackWorldHydrator {
           protoObj = useLoadedPacks
             ? this._instantiatePackAssetSync(bSpec.packId, bSpec.assetId, l1BuildBase)
             : null;
-          if (entry && (hasArchitecture(entry) || this._entryHasFixtureDeclaration(entry)) && !protoObj) continue;
+          if (entry && (hasArchitecture(entry) || this._entryHasFixtureDeclaration(entry)) && !protoObj) {
+            const failInfo = this._lastBuildFailure;
+            const findings = failInfo?.report?.findings;
+            if (
+              !needsDeferredSpatial &&
+              failInfo &&
+              !failInfo.transient &&
+              Array.isArray(findings) &&
+              findings.some((f) => DECLARATION_FAILURE_CODES.has(f?.code))
+            ) {
+              failedZoneAssets.add(assetKey);
+            }
+            continue;
+          }
           bldObj = protoObj || this._buildMicroVoxelCottageFallback(profile, bIdx);
           localBounds = extractRealEntryLocalBounds(entry, bldObj);
           resolvedAssetId = protoObj ? (entry?.assetId || entry?.id || bSpec.assetId) : `micro_voxel_house_${bIdx}`;
@@ -4951,10 +5100,14 @@ export class PackWorldHydrator {
     this._ownsSpatialEvidence = false;
     this._spatialWorld = null;
     this._spatialTemplateKeys.clear();
+    this._spatialFailedTemplateKeys.clear();
     this._lastSpatialRevision = null;
+    this._lastBuildFailure = null;
     this.sceneAssets.dispose();
     this.assetRuntime.dispose();
     this._prototypeTemplateCache.clear();
+    this._failedTemplateCache.clear();
+    this._failedPackKeys.clear();
     this._proceduralGeometryCache.clear();
     this._materials.clear();
     this._packEntryMapCache.clear();

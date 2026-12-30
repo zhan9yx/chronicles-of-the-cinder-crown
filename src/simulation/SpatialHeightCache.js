@@ -1209,16 +1209,43 @@ export class SpatialHeightCache {
 
     let walkable = false;
     if (bucket) {
-      const baseTerrainY = denseEntry
-        ? this._evalBaseTerrainFromCell(denseEntry.chunk, denseEntry.idx, refYQ, hasRef)
-        : this._sampleBaseTerrainDirect(qx, qz, refYQ, hasRef);
+      let baseTerrainY;
+      let preSampled = null;
+      if (denseEntry) {
+        baseTerrainY = this._evalBaseTerrainFromCell(denseEntry.chunk, denseEntry.idx, refYQ, hasRef);
+      } else if (this.macroGraph && typeof this.macroGraph.sampleMacro === 'function') {
+        this._terrainCellComputations += 1;
+        preSampled = this.macroGraph.sampleMacro(wxQ, wzQ);
+        const groundY = preSampled.isWater ? preSampled.waterY : preSampled.height;
+        if (preSampled.bridgeY !== null && preSampled.bridgeY !== undefined && Number.isFinite(preSampled.bridgeY)) {
+          baseTerrainY = hasRef && Math.abs(refYQ - groundY) + 0.6 < Math.abs(refYQ - preSampled.bridgeY)
+            ? groundY
+            : preSampled.bridgeY;
+        } else {
+          baseTerrainY = groundY;
+        }
+      } else {
+        baseTerrainY = this._sampleBaseTerrainDirect(qx, qz, refYQ, hasRef);
+      }
       const evalRes = this._evaluateBucketStructuresY(bucket, wxQ, wzQ, refYQ, hasRef, baseTerrainY);
       if (evalRes.hasStructureHit) {
         walkable = true;
+      } else if (denseEntry) {
+        walkable = this._evalBaseWalkableFromCell(denseEntry.chunk, denseEntry.idx, refYQ, hasRef, wxQ, wzQ);
+      } else if (preSampled) {
+        const hasBridge = preSampled.bridgeY !== null && preSampled.bridgeY !== undefined && Number.isFinite(preSampled.bridgeY);
+        const onBridge =
+          hasBridge && (!hasRef || Math.abs(refYQ - preSampled.bridgeY) <= Math.abs(refYQ - preSampled.height) + 0.6);
+        const y = onBridge ? preSampled.bridgeY : preSampled.height;
+        if (!onBridge && (preSampled.isWaterfall || (preSampled.isWater && preSampled.waterY - preSampled.height > 0.30))) {
+          walkable = false;
+        } else if (typeof this.macroGraph.isBlockedByWall === 'function' && this.macroGraph.isBlockedByWall(wxQ, wzQ, y)) {
+          walkable = false;
+        } else {
+          walkable = true;
+        }
       } else {
-        walkable = denseEntry
-          ? this._evalBaseWalkableFromCell(denseEntry.chunk, denseEntry.idx, refYQ, hasRef, wxQ, wzQ)
-          : this._sampleBaseWalkableDirect(qx, qz, refYQ, hasRef);
+        walkable = this._sampleBaseWalkableDirect(qx, qz, refYQ, hasRef);
       }
     } else {
       walkable = denseEntry
@@ -1232,6 +1259,24 @@ export class SpatialHeightCache {
     this._valWalkable[slot] = walkable ? 1 : 0;
 
     return walkable;
+  }
+
+  recordHeightHit() {
+    this._heightHits += 1;
+  }
+
+  recordHeightMiss(computedTerrain = true) {
+    this._heightMisses += 1;
+    if (computedTerrain) this._terrainCellComputations += 1;
+  }
+
+  recordWalkableHit() {
+    this._walkableHits += 1;
+  }
+
+  recordWalkableMiss(computedTerrain = true) {
+    this._walkableMisses += 1;
+    if (computedTerrain) this._terrainCellComputations += 1;
   }
 
   getMetrics() {

@@ -12483,20 +12483,22 @@ export class UnifiedOpenWorldDirector {
     }
     const shcDom = this._resolveSpatialDomainId();
 
-    if (this.spatialHeightCache && !this.spatialHeightCache._disposed) {
-      this.spatialHeightCache.getWalkableY(wx, wz, hasRef ? refYVal : null, shcDom);
-    }
+    const shc = this.spatialHeightCache;
+    const hasShc = Boolean(shc && !shc._disposed);
 
     if (this._hasWonderFieldNear(wx, wz) && this.wonderWorld.column(wx, wz)) {
+      if (hasShc) shc.recordHeightMiss(true);
       return this._resolveMultiLayerWalkableLayerAt(wx, wz, refY).y;
     }
 
-    if (!this._dgKeyRev || !this.spatialHeightCache || this.spatialHeightCache._disposed) {
+    if (!this._dgKeyRev || !hasShc) {
+      if (hasShc) shc.recordHeightMiss(true);
       return this._computeUncachedWalkableY(wx, wz, refY);
     }
 
     const rev = this._probeBaseVoxelCacheRev(wx, wz, shcDom);
     if (rev === 0) {
+      shc.recordHeightMiss(true);
       return this._resolveMultiLayerWalkableLayerAt(wx, wz, refY).y;
     }
 
@@ -12515,9 +12517,11 @@ export class UnifiedOpenWorldDirector {
       this._dgKeyFloor[slot] === floorIdVal &&
       this._dgHasY[slot] === 1
     ) {
+      shc.recordHeightHit();
       return this._dgValY[slot];
     }
 
+    shc.recordHeightMiss(true);
     const resolvedY = this._resolveMultiLayerWalkableLayerAt(wx, wz, refY).y;
 
     this._dgKeyQx[slot] = fx;
@@ -12566,15 +12570,16 @@ export class UnifiedOpenWorldDirector {
     const ctx = this._normalizeWalkableRefContext(refY);
     const shcDom = this._resolveSpatialDomainId();
 
-    if (this.spatialHeightCache && !this.spatialHeightCache._disposed) {
-      this.spatialHeightCache.isWalkable(wx, wz, ctx.hasRef ? ctx.refY : null, shcDom);
-    }
+    const shc = this.spatialHeightCache;
+    const hasShc = Boolean(shc && !shc._disposed);
 
     if (this._hasWonderFieldNear(wx, wz) && this.wonderWorld.column(wx, wz)) {
+      if (hasShc) shc.recordWalkableMiss(true);
       return this._computeUncachedIsWalkable(wx, wz, refY);
     }
 
-    if (!this._dgKeyRev || !this.spatialHeightCache || this.spatialHeightCache._disposed) {
+    if (!this._dgKeyRev || !hasShc) {
+      if (hasShc) shc.recordWalkableMiss(true);
       return this._computeUncachedIsWalkable(wx, wz, refY);
     }
 
@@ -12582,6 +12587,7 @@ export class UnifiedOpenWorldDirector {
     if (this._hasCustomSpatialWorldData()) {
       rev = this._probeBaseVoxelCacheRev(wx, wz, shcDom);
       if (rev === 0) {
+        shc.recordWalkableMiss(true);
         return this._computeUncachedIsWalkable(wx, wz, refY);
       }
     } else {
@@ -12603,9 +12609,11 @@ export class UnifiedOpenWorldDirector {
       this._dgKeyFloor[slot] === floorIdHint &&
       this._dgValWalk[slot] !== -1
     ) {
+      shc.recordWalkableHit();
       return this._dgValWalk[slot] === 1;
     }
 
+    shc.recordWalkableMiss(true);
     const walkable = this._computeUncachedIsWalkable(wx, wz, refY);
 
     if (

@@ -901,16 +901,39 @@ function wireCraftEntry(entry, cfg, packId = '') {
   const mergedWaterLayout = mergedFluidContainers
     ? null
     : (contractOwner.waterLayout ?? entry.waterLayout ?? v2Out.waterLayout ?? null);
+  const v1OwnKineticParts =
+    Array.isArray(entry.kineticParts) && entry.kineticParts.length ? entry.kineticParts : null;
+  const v1OwnWaterLayout = !entry.fluidContainers && entry.waterLayout ? entry.waterLayout : null;
   const v1KineticParts =
     Array.isArray(contractOwner.kineticParts) && contractOwner.kineticParts.length
       ? contractOwner.kineticParts
-      : Array.isArray(entry.kineticParts) && entry.kineticParts.length
-        ? entry.kineticParts
-        : null;
+      : v1OwnKineticParts;
   const v1ClothParts =
     Array.isArray(entry.clothParts) && entry.clothParts.length ? entry.clothParts : null;
   const v1GlassPanes =
     Array.isArray(entry.glassPanes) && entry.glassPanes.length ? entry.glassPanes : null;
+
+  // When dualOut renders the default v1 (`entry`) geometry while carrying v2Out's descriptor
+  // contract for atomicSpec/AssetRoutes parity, explicitly bind handle.kineticParts (and v1
+  // waterLayout when present) so featureSpec(handle, dualOut) never grafts missing v2 child
+  // nodes onto v1 meshes (see KineticAndWaterDriver.js:15 handle-level channel suppression).
+  const needsV1KineticSuppression = Boolean(v1KineticParts && v1KineticParts !== v1OwnKineticParts);
+  const bindV1HandleChannels = (handle) => {
+    if (!handle || typeof handle !== 'object') return handle;
+    const setKinetic = needsV1KineticSuppression && !hasOwn(handle, 'kineticParts');
+    const setWaterLayout = Boolean(v1OwnWaterLayout && !hasOwn(handle, 'waterLayout'));
+    if (!setKinetic && !setWaterLayout) return handle;
+    if (Object.isFrozen(handle) || !Object.isExtensible(handle)) {
+      return {
+        ...handle,
+        ...(setKinetic ? { kineticParts: v1OwnKineticParts ?? [] } : {}),
+        ...(setWaterLayout ? { waterLayout: v1OwnWaterLayout } : {}),
+      };
+    }
+    if (setKinetic) handle.kineticParts = v1OwnKineticParts ?? [];
+    if (setWaterLayout) handle.waterLayout = v1OwnWaterLayout;
+    return handle;
+  };
 
   const keepPendingDualBuilding = SINGLE_VERSION_MERGE_TRAITS_PENDING_IDS.has(entry.id);
   let pendingDualFields = null;
@@ -976,17 +999,17 @@ function wireCraftEntry(entry, cfg, packId = '') {
           return v2Descriptor.buildVisual(ctx);
         }
         if (requested === 'v1' || requested === 'primary') {
-          return v1Descriptor.buildVisual(ctx);
+          return bindV1HandleChannels(v1Descriptor.buildVisual(ctx));
         }
         if (ctx?.layout && !v1HasRoomKit) {
           return v2Descriptor.buildVisual(ctx);
         }
-        return v1Descriptor.buildVisual(ctx);
+        return bindV1HandleChannels(v1Descriptor.buildVisual(ctx));
       }
       if (ctx?.layout && !v1HasRoomKit) {
         return v2Out.buildVisual(ctx);
       }
-      return entry.buildVisual(ctx);
+      return bindV1HandleChannels(entry.buildVisual(ctx));
     },
   };
   if (!keepPendingDualBuilding) {
