@@ -20,6 +20,14 @@ const DEPTH_EPSILON: float = 1e-4
 const INTENSITY_EPSILON: float = 1e-4
 const OCCLUSION_EPSILON: float = 1e-4
 
+## RTX 4060 unified close-field caustic detail bounds (< 65m) harmonized across
+## harbor (`seed_water_surface.gdshader`) and stepped-river (`river_surface.gdshader`).
+const CAUSTIC_DETAIL_NEAR_M: float = 34.0
+const CAUSTIC_DETAIL_MAX_M: float = 64.0
+const SHALLOW_CLARITY_DEPTH_M: float = 1.65
+const HARBOR_CAUSTIC_FADE_END_M: float = 3.8
+const RIVER_CAUSTIC_FADE_END_M: float = 2.6
+
 const TIER_IDS: Dictionary = {
 	"off": 0,
 	"low": 1,
@@ -127,6 +135,8 @@ func project_caustics(surface: Dictionary, light: Dictionary, receivers: Array) 
 	var light_dir_raw: Vector3 = light.get("direction", Vector3(0.0, 1.0, 0.0)) as Vector3
 	var light_intensity: float = float(light.get("intensity", 0.0))
 	var light_color: Color = light.get("color", Color(1.0, 0.98, 0.94)) as Color
+	var overcast_01: float = clampf(float(light.get("overcast_01", 0.0)), 0.0, 1.0)
+	var overcast_att: float = 1.0 - overcast_01 * 0.72
 	var light_valid: bool = dispatch_enabled and (light_dir_raw.length_squared() > 1e-8) and (light_dir_raw.y > 0.0) and (light_intensity > INTENSITY_EPSILON)
 
 	var ior: float = maxf(float(surface.get("ior", _water_ior)), 1.001)
@@ -153,12 +163,15 @@ func project_caustics(surface: Dictionary, light: Dictionary, receivers: Array) 
 		var water_depth: float = float(recv.get("water_depth", 0.0))
 		var wet_mask: float = float(recv.get("wet_mask", 0.0))
 		var occlusion: float = float(recv.get("occlusion", 0.0))
+		var view_distance_m: float = maxf(float(recv.get("view_distance_m", 0.0)), 0.0)
+		var dist_fade: float = evaluate_caustic_distance_fade(view_distance_m)
 
 		# Hard zero-fake-caustics invariants:
 		# 1. Optics off or nighttime / sun below horizon / zero light intensity -> strictly 0.0
 		# 2. Dry / non-water receiver -> strictly 0.0
 		# 3. Roof / bridge / solid shadow occlusion -> strictly 0.0
-		if (not light_valid) or (ndotl <= 1e-5) or (water_depth <= DEPTH_EPSILON) or (wet_mask <= DEPTH_EPSILON) or (occlusion <= OCCLUSION_EPSILON):
+		# 4. Beyond RTX 4060 < 65m caustic detail cutoff -> strictly 0.0
+		if (not light_valid) or (ndotl <= 1e-5) or (water_depth <= DEPTH_EPSILON) or (wet_mask <= DEPTH_EPSILON) or (occlusion <= OCCLUSION_EPSILON) or (dist_fade <= 0.0):
 			results.append({
 				"id": recv_id,
 				"intensity": 0.0,
@@ -166,6 +179,7 @@ func project_caustics(surface: Dictionary, light: Dictionary, receivers: Array) 
 				"jacobian_det": 1.0,
 				"convergence": 0.0,
 				"optical_path_m": 0.0,
+				"distance_fade": dist_fade,
 			})
 			continue
 
@@ -189,7 +203,7 @@ func project_caustics(surface: Dictionary, light: Dictionary, receivers: Array) 
 		var beer_g: float = exp(-maxf(sigma_a.y, 0.0) * optical_path)
 		var beer_b: float = exp(-maxf(sigma_a.z, 0.0) * optical_path)
 
-		var weight: float = light_intensity * clampf(occlusion, 0.0, 1.0) * clampf(wet_mask, 0.0, 1.0) * ndotl * transmission * convergence * gain
+		var weight: float = light_intensity * clampf(occlusion, 0.0, 1.0) * clampf(wet_mask, 0.0, 1.0) * ndotl * transmission * convergence * gain * dist_fade * overcast_att
 		var rgb := Vector3(
 			maxf(light_color.r, 0.0) * beer_r * weight,
 			maxf(light_color.g, 0.0) * beer_g * weight,
@@ -205,6 +219,7 @@ func project_caustics(surface: Dictionary, light: Dictionary, receivers: Array) 
 			"jacobian_det": det_j,
 			"convergence": convergence,
 			"optical_path_m": optical_path,
+			"distance_fade": dist_fade,
 		})
 
 	return {
@@ -471,3 +486,127 @@ static func resolve_profile_absorption(profile_id: StringName = &"harbor_sea") -
 			var a: Array = raw as Array
 			return Vector3(maxf(float(a[0]), 0.0), maxf(float(a[1]), 0.0), maxf(float(a[2]), 0.0))
 	return Vector3(0.42, 0.14, 0.06)
+
+
+## Smooth < 65m RTX 4060 caustic detail distance fadeout shared across harbor & river shaders.
+## Returns 1.0 within 34m, smoothly decaying to exact 0.0 at >= 64m (capped <= 64m).
+static func evaluate_caustic_distance_fade(
+	view_distance_m: float,
+	max_distance_m: float = CAUSTIC_DETAIL_MAX_M
+) -> float:
+	var clamped_max: float = clampf(max_distance_m, CAUSTIC_DETAIL_NEAR_M + 2.0, CAUSTIC_DETAIL_MAX_M)
+	var d: float = maxf(view_distance_m, 0.0)
+	if d >= clamped_max:
+		return 0.0
+	return clampf(1.0 - _smoothstep(CAUSTIC_DETAIL_NEAR_M, clamped_max, d), 0.0, 1.0)
+
+
+## Harmonized shallow-to-mid caustic attenuation shared by harbor, lake, ocean, and river domains.
+## Enforces zero-fake-caustics invariants: strictly 0.0 when dry, occluded, sun <= 0, or >= 64m.
+static func evaluate_unified_caustic_attenuation(
+	depth_m: float,
+	view_distance_m: float,
+	sun_elev_01: float,
+	occlusion_01: float,
+	overcast_01: float = 0.0,
+	profile_id: StringName = &"harbor_sea"
+) -> float:
+	if depth_m <= DEPTH_EPSILON or sun_elev_01 <= 0.0 or occlusion_01 <= OCCLUSION_EPSILON:
+		return 0.0
+	var dist_fade: float = evaluate_caustic_distance_fade(view_distance_m)
+	if dist_fade <= 0.0:
+		return 0.0
+	var d: float = maxf(depth_m, 0.0)
+	var key: String = String(profile_id).strip_edges().to_lower()
+	var is_river: bool = key.contains("river") or key.contains("canal") or key.contains("brook") or key.contains("stream")
+	var fade_end: float = RIVER_CAUSTIC_FADE_END_M if is_river else HARBOR_CAUSTIC_FADE_END_M
+	var elev_gate: float = _smoothstep(0.02, 0.25, clampf(sun_elev_01, 0.0, 1.0))
+	var occ_vis: float = clampf(occlusion_01, 0.0, 1.0)
+	var overcast_gate: float = 1.0 - clampf(overcast_01, 0.0, 1.0) * 0.72
+	var onset: float = _smoothstep(0.02, 0.16, d)
+	var deep_fade: float = 1.0 - _smoothstep(0.85, fade_end, d)
+	var sigma: Vector3 = resolve_profile_absorption(profile_id)
+	var beer_gb: float = 0.55 * exp(-sigma.y * d) + 0.45 * exp(-sigma.z * d)
+	return clampf(onset * deep_fade * beer_gb * elev_gate * occ_vis * overcast_gate * dist_fade, 0.0, 1.0)
+
+
+## Authoritative CPU optical model matching `seed_water_surface.gdshader` and `river_surface.gdshader`
+## across depth absorption, shallow clarity, < 65m caustics, night-capped Fresnel, subsurface scatter,
+## and shoreline contact foam across all 6 time/weather states.
+static func evaluate_unified_water_column_optics(
+	depth_m: float,
+	shore_dist_m: float,
+	view_distance_m: float,
+	ndotv: float,
+	sun_elev_01: float,
+	daylight_01: float,
+	overcast_01: float = 0.0,
+	profile_id: StringName = &"harbor_sea"
+) -> Dictionary:
+	var ior: float = resolve_profile_water_ior(profile_id)
+	var sigma: Vector3 = resolve_profile_absorption(profile_id)
+	var wcfg: Dictionary = SeedWorldgenConfig.get_section("water")
+	var profiles: Dictionary = wcfg.get("profiles", {}) as Dictionary
+	var key: String = String(profile_id).strip_edges().to_lower()
+	var prof: Dictionary = profiles.get(key, {}) as Dictionary if profiles.has(key) else {}
+	var max_abs_depth: float = maxf(float(prof.get("max_absorption_depth_m", 6.5)), 0.5)
+	var night_cap: float = float(prof.get("night_fresnel_cap", wcfg.get("night_fresnel_cap", 0.22)))
+	var shore_foam_w: float = maxf(float(prof.get("shore_foam_distance_m", 2.0)), 0.25)
+
+	var safe_ndotv: float = clampf(ndotv, 0.0, 1.0)
+	var ray_cos: float = sqrt(maxf(1.0 - (1.0 - safe_ndotv * safe_ndotv) / (ior * ior), 0.01))
+	var safe_depth: float = maxf(depth_m, 0.02)
+	var optical_depth: float = safe_depth / ray_cos
+
+	var beer_tr := Vector3(
+		exp(-sigma.x * optical_depth),
+		exp(-sigma.y * optical_depth),
+		exp(-sigma.z * optical_depth)
+	)
+	var beer_blend: float = clampf(1.0 - (beer_tr.y * 0.55 + beer_tr.z * 0.45), 0.0, 1.0)
+	var norm_depth: float = clampf(optical_depth / max_abs_depth, 0.0, 1.0)
+	var depth_blend_01: float = clampf(lerpf(beer_blend, norm_depth, 0.35), 0.0, 1.0)
+	var shallow_clarity_01: float = clampf(1.0 - _smoothstep(0.15, SHALLOW_CLARITY_DEPTH_M, optical_depth), 0.0, 1.0)
+
+	var day: float = clampf(daylight_01, 0.0, 1.0)
+	var ov: float = clampf(overcast_01, 0.0, 1.0)
+	var inv_ior: float = (1.0 - ior) / (1.0 + ior)
+	var f0: float = clampf(inv_ior * inv_ior, 0.02, 0.08)
+	var om: float = 1.0 - safe_ndotv
+	var om2: float = om * om
+	var fresnel_raw: float = f0 + (1.0 - f0) * (om2 * om2 * om)
+	var max_fresnel: float = lerpf(night_cap, lerpf(0.80, 0.66, ov), day)
+	var fresnel_01: float = clampf(fresnel_raw * 0.94, 0.0, max_fresnel)
+
+	var caustic_gain_01: float = evaluate_unified_caustic_attenuation(
+		optical_depth,
+		view_distance_m,
+		sun_elev_01,
+		1.0,
+		ov,
+		profile_id
+	)
+	var sss_depth: float = (1.0 - _smoothstep(0.5, 4.8, optical_depth)) * 0.65 + 0.35
+	var subsurface_scatter_01: float = clampf(
+		0.56 * day * _smoothstep(0.04, 0.32, clampf(sun_elev_01, 0.0, 1.0)) * (1.0 - ov * 0.68) * sss_depth,
+		0.0,
+		1.0
+	)
+	var safe_shore: float = maxf(shore_dist_m, 0.0)
+	var dist_prox: float = 1.0 - _smoothstep(0.0, shore_foam_w, safe_shore)
+	var meniscus_prox: float = maxf(1.0 - _smoothstep(0.0, 0.58, safe_shore), 1.0 - _smoothstep(0.0, 0.28, safe_depth))
+	var shore_contact_foam_01: float = clampf(maxf(dist_prox * 0.88, meniscus_prox * 0.72), 0.0, 1.0)
+
+	return {
+		"profile_id": key,
+		"optical_depth_m": optical_depth,
+		"beer_transmittance": beer_tr,
+		"depth_blend_01": depth_blend_01,
+		"shallow_clarity_01": shallow_clarity_01,
+		"caustic_gain_01": caustic_gain_01,
+		"caustic_distance_fade_01": evaluate_caustic_distance_fade(view_distance_m),
+		"fresnel_01": fresnel_01,
+		"max_fresnel_01": max_fresnel,
+		"subsurface_scatter_01": subsurface_scatter_01,
+		"shore_contact_foam_01": shore_contact_foam_01,
+	}
