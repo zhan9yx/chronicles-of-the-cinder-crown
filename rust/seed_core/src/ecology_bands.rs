@@ -1609,6 +1609,11 @@ pub fn admit_catalog_row(slot: &EcologyPlacementSlot, row: &EcologyCatalogRow) -
             return Err(EcologyRejection::SlopeExceeded);
         }
     }
+    if row.asset_id.to_ascii_lowercase().starts_with("lf_det_coastal_")
+        && (slot.catalog_biome != "coastal_harbor" || slot.ground_m > 12.0)
+    {
+        return Err(EcologyRejection::BiomeMismatch);
+    }
     if class == EcologyCatalogClass::LocalDetail
         && !slot.detail_family.is_empty()
         && !row.asset_id.starts_with(&format!("lf_det_{}_", slot.detail_family))

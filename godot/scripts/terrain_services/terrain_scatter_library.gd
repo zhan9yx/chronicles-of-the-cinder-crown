@@ -146,7 +146,6 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 	],
 	"tree_coastal": [
 		"c10_alp_cliff_welcome_pine",
-		"c10_bir_waterside_weeping_willow",
 		"c10_cst_windbent_coastal_palm",
 		"c10_cst_mangrove_stilted_grove",
 		"eco_can_scots_pine_windswept_crown",
@@ -1521,6 +1520,9 @@ func build_chunk_scatter(
 				ores.append({"xform": xform, "color": ore_col})
 			elif roll < tree_end:
 				var tkey: String = _resolve_tree_pool_key_at(biome, Vector2(w_px, w_pz), y_pos)
+				if y_pos < FloraPolicy.COASTAL_INTERTIDAL_ELEVATION_M \
+						and biome in [FALLBACK.BIOME_COASTAL_BAY, FALLBACK.BIOME_MARSH_FEN, FALLBACK.BIOME_WILDFLOWER_MEADOW, FALLBACK.BIOME_WHISPERING_FOREST]:
+					tkey = "tree_coastal"
 				var t_sc: float = 0.82 + FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 197) * 0.42
 				var t_xf: Transform3D = Transform3D(
 					Basis(Vector3.UP, yaw).scaled(Vector3(t_sc, t_sc * (0.94 + FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 211) * 0.18), t_sc)),
@@ -1559,6 +1561,8 @@ func build_chunk_scatter(
 						_append_bucket(timber_buckets, tk_c, {"xform": c_xf, "color": FALLBACK.rock_color(biome)})
 					elif FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 577) < 0.42:
 						var mp_c: String = str(sb_map.get("micro_prop", "pebble_cluster"))
+						if mp_c == "micro_prop_coastal" and cy > FloraPolicy.COASTAL_LANDFORM_MAX_ELEVATION_M:
+							mp_c = "pebble_cluster"
 						var mp_sc: float = c_sc * 0.76
 						var mp_xf: Transform3D = Transform3D(
 							Basis(Vector3.UP, c_ang).scaled(Vector3(mp_sc, mp_sc * 0.82, mp_sc)),
@@ -1572,6 +1576,8 @@ func build_chunk_scatter(
 				if coverage != null and coverage.is_excluded(Vector3(w_px, y_pos, w_pz), 1.65):
 					continue
 				var bkey: String = str(sb_map.get("boulder", _resolve_boulder_pool_key(biome)))
+				if bkey == "boulder_coastal" and y_pos > FloraPolicy.COASTAL_LANDFORM_MAX_ELEVATION_M:
+					bkey = "boulder"
 				_append_bucket(boulder_buckets, bkey, {"xform": xform, "color": FALLBACK.rock_color(biome)})
 				# Clustered mossy tuft / scree companion tucked tightly against boulder base
 				var b_ang: float = yaw + 1.35
@@ -1651,6 +1657,8 @@ func build_chunk_scatter(
 						Vector3(px_l, y_pos - 0.04, pz_l)
 					)
 					var pkey: String = str(sb_map.get("micro_prop", "pebble_cluster"))
+					if pkey == "micro_prop_coastal" and y_pos > FloraPolicy.COASTAL_LANDFORM_MAX_ELEVATION_M:
+						pkey = "pebble_cluster"
 					_append_bucket(pebble_buckets, pkey, {"xform": p_xf, "color": FALLBACK.rock_color(biome)})
 
 	var chunk_hash: int = (int(floor(origin_x)) * 73856093) ^ (int(floor(origin_z)) * 19349663) ^ seed_lo

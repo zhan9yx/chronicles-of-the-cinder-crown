@@ -107,6 +107,11 @@ pub const REAL_CATALOG_DIORAMA_IDS: &[&str] = &[
     "c10_cst_whitesand_conch_bank",
     "c10_cst_swaying_seareed_clump",
     "c10_cst_dune_marram_tuft",
+    // Verified shrine waystone, lantern & ore vein interactable fixture GLBs (P1-3)
+    "c6_homeland_elf_moss_waystone",
+    "c10_rdw_night_guide_stone_lantern",
+    "c10_dsv_hematite_vein_outcrop",
+    "mc_node_copper_ore_vein",
     // Temperate forest canopy & understory assets framing forest_sunken_stone_gate
     "c10_bir_broadleaf_wood_fern_clump",
     "c10_bir_fiddlehead_plume_fern",

@@ -205,8 +205,16 @@ func _climate_knot(grid: Vector2i) -> PackedFloat32Array:
 	var weights := PackedFloat32Array()
 	weights.resize(BIOMES.size())
 	var native: Dictionary = sample.get("biome_weights", {})
+	var belt_id: String = str(sample.get("belt_id", "")).strip_edges().to_lower()
+	var suppress_inland_coast: bool = (
+		not belt_id.is_empty()
+		and belt_id != "coastal_bay"
+		and (point.y < -700.0 or absf(point.x) > 2200.0)
+	)
 	var total := 0.0
 	for i in BIOMES.size():
+		if i == 0 and suppress_inland_coast:
+			continue
 		var value := float(native.get(BIOMES[i], 0.0))
 		if is_finite(value) and value > 0.0:
 			weights[i] = value
@@ -219,6 +227,8 @@ func _climate_knot(grid: Vector2i) -> PackedFloat32Array:
 		if primary >= 0 and secondary >= 0 and secondary != primary and is_finite(secondary_weight):
 			weights[primary] -= secondary_weight
 			weights[secondary] += secondary_weight
+		if suppress_inland_coast:
+			weights[0] = 0.0
 		for belt: Dictionary in _atlas.get("belts", []):
 			var idx := BIOMES.find(belt.biome_id)
 			if idx < 0:

@@ -2771,6 +2771,41 @@ func _spawn_sculpted_mesh(
 	return mi
 
 
+func _find_first_mesh_instance(node: Node) -> MeshInstance3D:
+	if node == null or not is_instance_valid(node):
+		return null
+	if node is MeshInstance3D:
+		return node as MeshInstance3D
+	for ch: Node in node.get_children():
+		var found: MeshInstance3D = _find_first_mesh_instance(ch)
+		if found != null:
+			return found
+	return null
+
+
+func _resolve_interactable_catalog_asset(kind: String, archetype: String) -> String:
+	if _live_hydrator == null or not is_instance_valid(_live_hydrator):
+		return ""
+	match kind:
+		"shrine":
+			if archetype == "wayside_shrine_grove":
+				return _resolve_preferred_diorama_asset(
+					"c6_homeland_elf_moss_waystone",
+					"c10_rdw_night_guide_stone_lantern"
+				)
+			return _resolve_preferred_diorama_asset(
+				"c10_rdw_night_guide_stone_lantern",
+				"c6_homeland_elf_moss_waystone"
+			)
+		"ore_vein":
+			return _resolve_preferred_diorama_asset(
+				"c10_dsv_hematite_vein_outcrop",
+				"mc_node_copper_ore_vein"
+			)
+		_:
+			return ""
+
+
 func _attach_interactable_fixture(
 	dio_node: Node3D,
 	diorama_id: String,
@@ -2799,14 +2834,13 @@ func _attach_interactable_fixture(
 	node.set_meta("anchor_state", def_state)
 	dio_node.add_child(node)
 
-	var fixture_mesh: ArrayMesh
-	var fixture_mat: Material = _shared_rock_mat
 	var glow_light: OmniLight3D = null
+	var mesh_inst: MeshInstance3D = null
+	var visual_node: Node3D = null
+	var catalog_asset_id: String = _resolve_interactable_catalog_asset(kind, archetype)
 
 	match kind:
 		"campfire":
-			fixture_mesh = _build_campfire_pit_mesh()
-			fixture_mat = _shared_ember_mat
 			glow_light = OmniLight3D.new()
 			glow_light.name = "CampfireLight"
 			glow_light.position = Vector3(0.0, 0.75, 0.0)
@@ -2814,15 +2848,7 @@ func _attach_interactable_fixture(
 			glow_light.light_energy = 1.8 if def_state == "lit" else 0.0
 			glow_light.omni_range = 10.0
 			node.add_child(glow_light)
-		"ore_vein":
-			fixture_mesh = _build_sculpted_mineral_vein_mesh()
-			fixture_mat = _shared_crystal_mat
-		"chest":
-			fixture_mesh = _build_sculpted_relic_chest_mesh()
-			fixture_mat = _shared_timber_mat
 		"shrine":
-			fixture_mesh = _build_sculpted_shrine_stele_mesh()
-			fixture_mat = _shared_rock_mat
 			glow_light = OmniLight3D.new()
 			glow_light.name = "ShrineLanternLight"
 			glow_light.position = Vector3(0.0, 1.55, 0.0)
@@ -2830,18 +2856,57 @@ func _attach_interactable_fixture(
 			glow_light.light_energy = 1.1
 			glow_light.omni_range = 7.5
 			node.add_child(glow_light)
-		_:
-			fixture_mesh = _build_circular_stone_well_mesh()
-			fixture_mat = _shared_rock_mat
 
-	var mesh_inst: MeshInstance3D = _spawn_sculpted_mesh(
-		node,
-		"FixtureMesh",
-		fixture_mesh,
-		fixture_mat,
-		Transform3D.IDENTITY,
-		enable_collision
-	)
+	# Prefer verified catalog voxel GLBs for shrine/ore_vein interactables instead of crude primitives.
+	if not catalog_asset_id.is_empty():
+		var ia_scale: float = 0.90 if kind == "ore_vein" else 1.0
+		var hres: Dictionary = _live_hydrator.call("hydrate_asset", catalog_asset_id, node, Transform3D.IDENTITY, {
+			"node_name": "CatalogFixture_%s" % catalog_asset_id,
+			"collision": enable_collision,
+			"visual_scale": Vector3(ia_scale, ia_scale, ia_scale),
+		}) as Dictionary
+		var hnode: Node3D = hres.get("node", null) as Node3D
+		if bool(hres.get("ok", false)) and hnode != null and is_instance_valid(hnode):
+			var h_src: String = str(hres.get("hydrated_from", "fallback"))
+			_hydration_counts[h_src] = int(_hydration_counts.get(h_src, 0)) + 1
+			node.set_meta("interactable_asset_id", catalog_asset_id)
+			_apply_diorama_node_visibility(hnode, true)
+			visual_node = hnode
+			mesh_inst = _find_first_mesh_instance(hnode)
+		elif hnode != null and is_instance_valid(hnode):
+			if hnode.get_parent() != null:
+				hnode.get_parent().remove_child(hnode)
+			hnode.free()
+
+	if visual_node == null:
+		var fixture_mesh: ArrayMesh
+		var fixture_mat: Material = _shared_rock_mat
+		match kind:
+			"campfire":
+				fixture_mesh = _build_campfire_pit_mesh()
+				fixture_mat = _shared_ember_mat
+			"ore_vein":
+				fixture_mesh = _build_sculpted_mineral_vein_mesh()
+				fixture_mat = _shared_crystal_mat
+			"chest":
+				fixture_mesh = _build_sculpted_relic_chest_mesh()
+				fixture_mat = _shared_timber_mat
+			"shrine":
+				fixture_mesh = _build_sculpted_shrine_stele_mesh()
+				fixture_mat = _shared_rock_mat
+			_:
+				fixture_mesh = _build_circular_stone_well_mesh()
+				fixture_mat = _shared_rock_mat
+
+		mesh_inst = _spawn_sculpted_mesh(
+			node,
+			"FixtureMesh",
+			fixture_mesh,
+			fixture_mat,
+			Transform3D.IDENTITY,
+			enable_collision
+		)
+		visual_node = mesh_inst
 
 	var world_p: Vector3 = dio_node.transform * local_pos
 	var rec: Dictionary = {
@@ -2857,6 +2922,8 @@ func _attach_interactable_fixture(
 		"state": def_state,
 		"node": node,
 		"mesh_inst": mesh_inst,
+		"visual_node": visual_node,
+		"base_scale": visual_node.scale if (visual_node != null and is_instance_valid(visual_node)) else Vector3.ONE,
 		"light": glow_light,
 	}
 	_interactables.append(rec)
@@ -2869,7 +2936,8 @@ func _apply_interactable_visual_state(rec: Dictionary) -> void:
 	if node != null and is_instance_valid(node):
 		node.set_meta("anchor_state", state)
 	var light: OmniLight3D = rec.get("light", null) as OmniLight3D
-	var mi: MeshInstance3D = rec.get("mesh_inst", null) as MeshInstance3D
+	var vis: Node3D = rec.get("visual_node", rec.get("mesh_inst", null)) as Node3D
+	var base_s: Vector3 = rec.get("base_scale", Vector3.ONE) as Vector3
 	match str(rec.get("kind", "")):
 		"campfire":
 			if light != null and is_instance_valid(light):
@@ -2878,11 +2946,11 @@ func _apply_interactable_visual_state(rec: Dictionary) -> void:
 			if light != null and is_instance_valid(light):
 				light.light_energy = 2.4 if state == "blessed" else 1.1
 		"ore_vein":
-			if mi != null and is_instance_valid(mi):
-				mi.scale = Vector3(0.45, 0.35, 0.45) if state == "mined" else Vector3.ONE
+			if vis != null and is_instance_valid(vis):
+				vis.scale = (base_s * Vector3(0.45, 0.35, 0.45)) if state == "mined" else base_s
 		"chest":
-			if mi != null and is_instance_valid(mi):
-				mi.scale = Vector3(1.04, 0.86, 1.04) if state == "opened" else Vector3.ONE
+			if vis != null and is_instance_valid(vis):
+				vis.scale = (base_s * Vector3(1.04, 0.86, 1.04)) if state == "opened" else base_s
 
 
 # ==============================================================================
@@ -3905,13 +3973,14 @@ func _biome_apron_colors(palette_key: String, biome_id: String, local_y_rel: flo
 	var key: String = palette_key if not palette_key.is_empty() else biome_id
 	match key:
 		"forest_moss_stone", "whispering_forest":
-			inner_col = Color(0.36, 0.44, 0.30, 1.0)
-			outer_col = Color(0.28, 0.42, 0.22, 1.0)
-			riser_col = Color(0.34, 0.35, 0.31, 1.0)
+			inner_col = Color(0.28, 0.39, 0.23, 1.0)
+			outer_col = Color(0.24, 0.38, 0.19, 1.0)
+			riser_col = Color(0.26, 0.31, 0.20, 1.0)
 		"meadow_rutted_verge", "wildflower_meadow", "emerald_meadow":
-			inner_col = Color(0.47, 0.41, 0.29, 1.0)
-			outer_col = Color(0.34, 0.49, 0.25, 1.0)
-			riser_col = Color(0.40, 0.34, 0.24, 1.0)
+			# Rich mossy turf green-brown earth matching meadow grass (zero bright flat beige cardboard).
+			inner_col = Color(0.30, 0.42, 0.22, 1.0)
+			outer_col = Color(0.25, 0.44, 0.19, 1.0)
+			riser_col = Color(0.27, 0.34, 0.19, 1.0)
 		"canyon_terracotta_gravel", "terracotta_canyon", "redsand_ridge":
 			inner_col = Color(0.64, 0.43, 0.27, 1.0)
 			outer_col = Color(0.58, 0.39, 0.25, 1.0)
@@ -3933,9 +4002,9 @@ func _biome_apron_colors(palette_key: String, biome_id: String, local_y_rel: flo
 			outer_col = Color(0.25, 0.36, 0.23, 1.0)
 			riser_col = Color(0.26, 0.29, 0.23, 1.0)
 		"steppe_ochre_slate", "highland_steppe":
-			inner_col = Color(0.54, 0.50, 0.34, 1.0)
-			outer_col = Color(0.46, 0.49, 0.30, 1.0)
-			riser_col = Color(0.40, 0.38, 0.31, 1.0)
+			inner_col = Color(0.46, 0.45, 0.29, 1.0)
+			outer_col = Color(0.39, 0.45, 0.26, 1.0)
+			riser_col = Color(0.34, 0.34, 0.24, 1.0)
 		_:
 			inner_col = Color(0.44, 0.47, 0.37, 1.0)
 			outer_col = Color(0.35, 0.46, 0.29, 1.0)
@@ -4260,7 +4329,55 @@ func _push_oriented_tier_box(
 	_push_stamp_quad(pos, nrm, col, indices, col_faces, enable_collision, p_sw_t, p_se_t, p_se_b, p_sw_b, n_b, lip_col, lip_col, foot_col, foot_col)
 
 
-## Batch all per-prop conformal 3-tier micro-voxel retaining plinth aprons for a diorama
+## Sloped outer turf shoulder frustum connecting top footprint (hx_top, hz_top, y_top)
+## smoothly outward to (hx_bot, hz_bot, y_bot) with upward-blended normals and verified CW winding.
+func _push_oriented_sloped_apron_tier(
+	pos: PackedVector3Array,
+	nrm: PackedVector3Array,
+	col: PackedColorArray,
+	indices: PackedInt32Array,
+	col_faces: PackedVector3Array,
+	enable_collision: bool,
+	center_xz: Vector2,
+	yaw_rad: float,
+	hx_top: float,
+	hz_top: float,
+	hx_bot: float,
+	hz_bot: float,
+	y_top: float,
+	y_bot: float,
+	emit_top: bool,
+	top_col: Color,
+	lip_col: Color,
+	foot_col: Color
+) -> void:
+	if y_top <= y_bot + 0.01 or hx_top <= 0.05 or hz_top <= 0.05:
+		return
+	var basis_y := Basis(Vector3.UP, yaw_rad)
+	var origin := Vector3(center_xz.x, 0.0, center_xz.y)
+	var p_nw_t: Vector3 = origin + basis_y * Vector3(-hx_top, y_top, -hz_top)
+	var p_ne_t: Vector3 = origin + basis_y * Vector3(hx_top, y_top, -hz_top)
+	var p_se_t: Vector3 = origin + basis_y * Vector3(hx_top, y_top, hz_top)
+	var p_sw_t: Vector3 = origin + basis_y * Vector3(-hx_top, y_top, hz_top)
+	var p_nw_b: Vector3 = origin + basis_y * Vector3(-hx_bot, y_bot, -hz_bot)
+	var p_ne_b: Vector3 = origin + basis_y * Vector3(hx_bot, y_bot, -hz_bot)
+	var p_se_b: Vector3 = origin + basis_y * Vector3(hx_bot, y_bot, hz_bot)
+	var p_sw_b: Vector3 = origin + basis_y * Vector3(-hx_bot, y_bot, hz_bot)
+	var n_l: Vector3 = ((basis_y * Vector3.LEFT) + Vector3.UP * 0.90).normalized()
+	var n_r: Vector3 = ((basis_y * Vector3.RIGHT) + Vector3.UP * 0.90).normalized()
+	var n_f: Vector3 = ((basis_y * Vector3.FORWARD) + Vector3.UP * 0.90).normalized()
+	var n_b: Vector3 = ((basis_y * Vector3.BACK) + Vector3.UP * 0.90).normalized()
+
+	# Verified CW outward winding matching _push_stamp_quad: (v2 - v0).cross(v1 - v0) aligns with n.
+	if emit_top:
+		_push_stamp_quad(pos, nrm, col, indices, col_faces, enable_collision, p_nw_t, p_ne_t, p_se_t, p_sw_t, Vector3.UP, top_col, top_col, top_col, top_col)
+	_push_stamp_quad(pos, nrm, col, indices, col_faces, enable_collision, p_nw_t, p_sw_t, p_sw_b, p_nw_b, n_l, lip_col, lip_col, foot_col, foot_col)
+	_push_stamp_quad(pos, nrm, col, indices, col_faces, enable_collision, p_se_t, p_ne_t, p_ne_b, p_se_b, n_r, lip_col, lip_col, foot_col, foot_col)
+	_push_stamp_quad(pos, nrm, col, indices, col_faces, enable_collision, p_ne_t, p_nw_t, p_nw_b, p_ne_b, n_f, lip_col, lip_col, foot_col, foot_col)
+	_push_stamp_quad(pos, nrm, col, indices, col_faces, enable_collision, p_sw_t, p_se_t, p_se_b, p_sw_b, n_b, lip_col, lip_col, foot_col, foot_col)
+
+
+## Batch all per-prop conformal sloped retaining turf aprons for a diorama
 ## into a single MeshInstance3D (+ optional Jolt StaticBody3D collider) using `_shared_terrain_mat`.
 func _attach_prop_plinth_aprons_mesh(
 	parent: Node3D,
@@ -4293,20 +4410,20 @@ func _attach_prop_plinth_aprons_mesh(
 		var step2_q: float = maxf(step1_q + 0.125, roundf(step2_raw * 8.0) * 0.125)
 		var tier2_y: float = y_top - minf(step2_q, drop_m * 0.78)
 
-		var top_c: Color = _biome_apron_colors(palette_key, biome_id, y_top, 0.16, false)
-		var mid_c: Color = _biome_apron_colors(palette_key, biome_id, tier1_y, 0.48, false)
-		var outer_c: Color = _biome_apron_colors(palette_key, biome_id, tier2_y, 0.82, false)
-		var riser_c: Color = _biome_apron_colors(palette_key, biome_id, tier1_y - 0.25, 0.65, true)
-		var lip0: Color = top_c.lerp(riser_c, 0.46)
-		var lip1: Color = mid_c.lerp(riser_c, 0.56)
-		var lip2: Color = outer_c.lerp(riser_c, 0.64)
-		var foot0: Color = riser_c.darkened(0.08)
-		var foot1: Color = riser_c.darkened(0.14)
-		var foot2: Color = riser_c.darkened(0.22)
+		var top_c: Color = _biome_apron_colors(palette_key, biome_id, y_top, 0.28, false)
+		var mid_c: Color = _biome_apron_colors(palette_key, biome_id, tier1_y, 0.58, false)
+		var outer_c: Color = _biome_apron_colors(palette_key, biome_id, tier2_y, 0.88, false)
+		var riser_c: Color = _biome_apron_colors(palette_key, biome_id, tier1_y - 0.25, 0.72, true)
+		var lip0: Color = top_c.lerp(riser_c, 0.28)
+		var lip1: Color = mid_c.lerp(outer_c, 0.45)
+		var lip2: Color = outer_c.lerp(riser_c, 0.32)
+		var foot0: Color = mid_c
+		var foot1: Color = outer_c
+		var foot2: Color = outer_c.lerp(riser_c, 0.48)
 
-		_push_oriented_tier_box(pos, nrm, col, indices, col_faces, enable_collision, c_xz, pyaw, hx, hz, y_top, tier1_y, top_c, lip0, foot0)
-		_push_oriented_tier_box(pos, nrm, col, indices, col_faces, enable_collision, c_xz, pyaw, hx + 0.36, hz + 0.36, tier1_y, tier2_y, mid_c, lip1, foot1)
-		_push_oriented_tier_box(pos, nrm, col, indices, col_faces, enable_collision, c_xz, pyaw, hx + 0.78, hz + 0.78, tier2_y, y_bot, outer_c, lip2, foot2)
+		_push_oriented_sloped_apron_tier(pos, nrm, col, indices, col_faces, enable_collision, c_xz, pyaw, hx, hz, hx + 0.14, hz + 0.14, y_top, tier1_y, true, top_c, lip0, foot0)
+		_push_oriented_sloped_apron_tier(pos, nrm, col, indices, col_faces, enable_collision, c_xz, pyaw, hx + 0.14, hz + 0.14, hx + 0.34, hz + 0.34, tier1_y, tier2_y, false, mid_c, lip1, foot1)
+		_push_oriented_sloped_apron_tier(pos, nrm, col, indices, col_faces, enable_collision, c_xz, pyaw, hx + 0.34, hz + 0.34, hx + 0.56, hz + 0.56, tier2_y, y_bot, false, outer_c, lip2, foot2)
 
 	if indices.is_empty():
 		return
@@ -4399,7 +4516,7 @@ func _compute_grounded_local_y(
 	# downhill corners (or wide visual footprint edges) would overhang empty air on sloped terrain.
 	if build_plinth:
 		var outer_edge_drop: float = 0.0
-		var deck_half: float = clampf(maxf(probe_r, half_w * 0.88) + 0.30, 0.85, 4.2)
+		var deck_half: float = clampf(maxf(probe_r + 0.08, half_w * 0.68 + 0.14), 0.72, 3.6)
 		if raw_corner_gap_m <= 0.04 and half_w >= 1.2:
 			var edge_r: float = clampf(half_w * 0.82, probe_r, 3.6)
 			for e_off: Vector2 in [
@@ -4418,7 +4535,7 @@ func _compute_grounded_local_y(
 				outer_edge_drop = maxf(outer_edge_drop, placed_world_y - ey)
 
 		if raw_corner_gap_m > 0.04 or outer_edge_drop > 0.12:
-			var skirt_r: float = deck_half + 0.78
+			var skirt_r: float = deck_half + 0.56
 			var min_skirt_y: float = min_raw_terrain_y
 			for s_off: Vector2 in [
 				Vector2(skirt_r, skirt_r),
@@ -5165,7 +5282,9 @@ func _hydrate_regional_diorama(
 	var ia_spec: Dictionary = tmpl.get("interactable", {}) as Dictionary
 	if not ia_spec.is_empty():
 		var ioff: Vector2 = ia_spec.get("offset", Vector2(0.0, 3.2)) as Vector2
-		var ig: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, ioff, 0.7, 0.04, 0.0, plinth_pads, true)
+		var ia_kind: String = str(ia_spec.get("kind", "shrine"))
+		var ia_half_w: float = 0.85 if ia_kind == "ore_vein" else (0.55 if ia_kind == "shrine" else 0.7)
+		var ig: Dictionary = _compute_grounded_local_y(dio_node.transform, apron_info, ioff, ia_half_w, 0.04, 0.0, plinth_pads, true)
 		max_grounding_delta_m = maxf(max_grounding_delta_m, float(ig["grounding_delta_m"]))
 		max_corner_gap_m = maxf(max_corner_gap_m, float(ig["corner_gap_m"]))
 		max_raw_corner_gap_m = maxf(max_raw_corner_gap_m, float(ig["raw_corner_gap_m"]))

@@ -1257,8 +1257,20 @@ func _place_slot(key: Vector3i, patch: Dictionary, slot: Dictionary, sample_grou
 	if not Plan.dry_site(g, minf(float(slot.slope_max), float(entry.max_slope)), Plan.ECO_WATERBED_M):
 		_telemetry.rejected.dry_site += 1
 		return 0
-	var yaw := _slot_yaw(slot, point)
 	var ground := float(g.height_m)
+	var g_primary_biome: String = str(transition.get("primary_biome", slot.catalog_biome))
+	var g_pzone: StringName = FloraPolicy.zone_at(point, {"biome": g_primary_biome, "elevation_m": ground})
+	if FloraPolicy.is_coastal_only_landform(StringName(entry.id)) \
+			and not FloraPolicy.is_coastal_context(StringName(g_primary_biome), g_pzone, ground):
+		_telemetry.rejected.unadmitted += 1
+		return 0
+	if layer in [Plan.Layer.CANOPY, Plan.Layer.UNDERSTORY] \
+			and FloraPolicy.is_coastal_excluded_intertidal_tree(StringName(entry.id)) \
+			and (FloraPolicy.is_coastal_biome_or_zone(StringName(g_primary_biome), g_pzone)
+				or ground < FloraPolicy.COASTAL_INTERTIDAL_ELEVATION_M):
+		_telemetry.rejected.unadmitted += 1
+		return 0
+	var yaw := _slot_yaw(slot, point)
 	var lowest := minf(ground, float(slot.support_min))
 	var embed: float = slot.embed
 	# Sloped-terrain root embedding: seat every living tree trunk and upright
@@ -1324,7 +1336,8 @@ func _place_slot(key: Vector3i, patch: Dictionary, slot: Dictionary, sample_grou
 	# Guard against steep micro-relief causing a tapered instance to sink past half its height.
 	var sink_m := ground - bottom
 	if sink_m > maxf(0.46 * float(entry.size.y) * scale, 0.19) and scale < raw_scale:
-		scale = clampf(maxf(scale, sink_m / maxf(0.46 * float(entry.size.y), 0.01)), Layout.CLUSTER_SCALE_MIN, raw_scale)
+		var sink_cap: float = minf(raw_scale, 0.94) if (layer == Plan.Layer.LITHIC or layer == Plan.Layer.LOCAL_DETAIL) else raw_scale
+		scale = clampf(maxf(scale, sink_m / maxf(0.46 * float(entry.size.y), 0.01)), Layout.CLUSTER_SCALE_MIN, maxf(Layout.CLUSTER_SCALE_MIN, sink_cap))
 	_telemetry.max_base_gap_m = maxf(float(_telemetry.max_base_gap_m), gap)
 	_telemetry.max_slope_deg = maxf(float(_telemetry.max_slope_deg), float(g.slope_deg))
 	var basis := Basis(Quaternion(Vector3.UP, normal)) * Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * scale)
@@ -1401,9 +1414,15 @@ func _default_sub_biome_for_biome(biome_id: String, elev_m: float, canopy_hint: 
 	return resolve_sub_biome_id("", biome_id, elev_m, canopy_hint)
 
 
-func _palette_allows_id(layer: int, id: String, catalog_biome: String, palette_zone: String) -> bool:
+func _palette_allows_id(
+	layer: int,
+	id: String,
+	catalog_biome: String,
+	palette_zone: String,
+	elev_m: float = NAN
+) -> bool:
 	var layer_name: StringName = StringName(Plan.LAYER_NAMES[layer]) if layer >= 0 and layer < Plan.LAYER_NAMES.size() else &"canopy"
-	if not FloraPolicy.admit(StringName(id), StringName(catalog_biome), StringName(palette_zone), layer_name):
+	if not FloraPolicy.admit(StringName(id), StringName(catalog_biome), StringName(palette_zone), layer_name, elev_m):
 		return false
 	if layer == Plan.Layer.CANOPY:
 		# Keep desert palms/poplars and volcanic charred trunks native to their biomes.
@@ -1421,17 +1440,34 @@ func _palette_allows_id(layer: int, id: String, catalog_biome: String, palette_z
 
 
 func _band_palette_choices(slot: Dictionary, ids: PackedStringArray, catalog_biome: String,
-		sub_biome_id: String, clump: Vector2i, palette_zone: String = "evergreen_temperate") -> Array:
+		sub_biome_id: String, clump: Vector2i, palette_zone: String = "evergreen_temperate",
+		elev_m: float = NAN) -> Array:
 	var layer: int = slot.layer
-	var palette_key := "%d/%s/%s/%s/%s/%d/%s/%d/%d" % [layer, slot.role, catalog_biome, sub_biome_id, palette_zone,
-		slot.size, slot.detail_family, clump.x, clump.y]
+	var eff_elev: float = elev_m if is_finite(elev_m) else float(slot.get("ground", slot.get("y", NAN)))
+	var coastal_landform_ok: bool = (
+		FloraPolicy.is_coastal_context(StringName(catalog_biome), StringName(palette_zone), eff_elev)
+		and sub_biome_id != "amber_canyon_badlands"
+		and sub_biome_id != "cinder_charred_thicket"
+	)
+	var eff_catalog_biome: String = catalog_biome
+	var eff_detail_family: String = str(slot.detail_family)
+	if (layer == Plan.Layer.LITHIC or layer == Plan.Layer.LOCAL_DETAIL) and not coastal_landform_ok:
+		if eff_detail_family == "coastal":
+			eff_detail_family = "erosion"
+		if eff_catalog_biome == "coastal_harbor":
+			eff_catalog_biome = "arid_desert" if sub_biome_id == "amber_canyon_badlands" else "steppe_grassland"
+	var elev_band_bucket: int = 0 if (is_finite(eff_elev) and eff_elev < FloraPolicy.COASTAL_INTERTIDAL_ELEVATION_M) else (1 if (is_finite(eff_elev) and eff_elev <= FloraPolicy.COASTAL_LANDFORM_MAX_ELEVATION_M) else 2)
+	var palette_key := "%d/%s/%s/%s/%s/%d/%s/%d/%d/%d" % [layer, slot.role, eff_catalog_biome, sub_biome_id, palette_zone,
+		slot.size, eff_detail_family, elev_band_bucket, clump.x, clump.y]
 	if not _band_palettes.has(palette_key):
 		var sb_profile: Dictionary = _sub_biomes.get(sub_biome_id, {}) as Dictionary
 		var sb_tree_weights: Dictionary = sb_profile.get("tree_species_weights", {}) as Dictionary
 		var sb_buildings: Array = sb_profile.get("regional_buildings", []) as Array
 		var probe := slot.duplicate()
 		probe.slope = 0.0
-		probe.catalog_biome = catalog_biome
+		probe.catalog_biome = eff_catalog_biome
+		probe.detail_family = eff_detail_family
+		probe.ground = eff_elev if is_finite(eff_elev) else 0.0
 		var ranked: Array = []
 		var fallback_evergreen: Array = []
 		var fallback_any: Array = []
@@ -1439,13 +1475,13 @@ func _band_palette_choices(slot: Dictionary, ids: PackedStringArray, catalog_bio
 		for id: String in ids:
 			if FloraPolicy.is_wild_excluded_urban_farm_prop(StringName(id)):
 				continue
-			if FloraPolicy.is_coastal_only_landform(StringName(id)) and not FloraPolicy.is_coastal_context(StringName(catalog_biome), StringName(palette_zone)):
+			if FloraPolicy.is_coastal_only_landform(StringName(id)) and not coastal_landform_ok:
 				continue
 			if layer == Plan.Layer.CANOPY and (
 				FloraPolicy.is_in_group(StringName(id), &"flat_disc_saplings")
 				or FloraPolicy.is_in_group(StringName(id), &"deadwood_snags")
 				or (FloraPolicy.is_in_group(StringName(id), &"volcanic_charred_snags")
-					and not FloraPolicy.admit(StringName(id), StringName(catalog_biome), StringName(palette_zone), &"canopy"))
+					and not FloraPolicy.admit(StringName(id), StringName(eff_catalog_biome), StringName(palette_zone), &"canopy", eff_elev))
 			):
 				continue
 			var record: Dictionary = _band_entries[id]
@@ -1469,7 +1505,7 @@ func _band_palette_choices(slot: Dictionary, ids: PackedStringArray, catalog_bio
 				weight *= 2.4
 			elif id in sb_buildings:
 				weight *= 2.5
-			elif catalog_biome in record.row.world.get("biomes", []):
+			elif eff_catalog_biome in record.row.world.get("biomes", []):
 				weight *= 2.0
 			if layer == Plan.Layer.CANOPY:
 				if palette_zone == "silverwood_shrine" and FloraPolicy.is_in_group(StringName(id), &"blossom_shrine_trees"):
@@ -1480,8 +1516,8 @@ func _band_palette_choices(slot: Dictionary, ids: PackedStringArray, catalog_bio
 					weight *= 1.35
 			var u := maxf(Plan.eco_unit(_world_seed, id.hash(), palette_key.hash(), 977), 1.0e-7)
 			var score := -log(u) / maxf(weight, 0.05)
-			var policy_ok: bool = FloraPolicy.admit(StringName(id), StringName(catalog_biome), StringName(palette_zone), layer_name)
-			if _palette_allows_id(layer, id, catalog_biome, palette_zone):
+			var policy_ok: bool = FloraPolicy.admit(StringName(id), StringName(eff_catalog_biome), StringName(palette_zone), layer_name, eff_elev)
+			if _palette_allows_id(layer, id, eff_catalog_biome, palette_zone, eff_elev):
 				ranked.append([score, id])
 			elif policy_ok and layer == Plan.Layer.CANOPY and EVERGREEN_TEMPERATE_TREES.has(id):
 				fallback_evergreen.append([score, id])
@@ -1529,14 +1565,24 @@ func _pick_band_entry_with_transition(slot: Dictionary, transition: Dictionary) 
 	}))
 	if layer == Plan.Layer.CANOPY:
 		_telemetry.palette_zones[palette_zone] = int(_telemetry.palette_zones.get(palette_zone, 0)) + 1
-	var sub_biome_id: String = resolve_sub_biome_id(belt_id, str(slot.catalog_biome), elev_m, canopy_hint)
+	var primary_catalog: String = str(slot.catalog_biome)
+	if (layer == Plan.Layer.LITHIC or layer == Plan.Layer.LOCAL_DETAIL) and primary_catalog == "coastal_harbor" \
+			and not FloraPolicy.is_coastal_context(StringName(primary_biome if not primary_biome.is_empty() else primary_catalog), StringName(palette_zone), elev_m):
+		var mapped_prim: String = _asset_pool.canonical_biome(primary_biome)
+		var is_canyon_ctx: bool = (
+			primary_biome == "terracotta_canyon"
+			or secondary_biome == "terracotta_canyon"
+			or belt_id in ["red_mesa", "copper_uplands"]
+		)
+		primary_catalog = mapped_prim if (not mapped_prim.is_empty() and mapped_prim != "coastal_harbor") else ("arid_desert" if is_canyon_ctx else "steppe_grassland")
+	var sub_biome_id: String = resolve_sub_biome_id(belt_id, primary_catalog, elev_m, canopy_hint)
 	if not sub_biome_id.is_empty():
 		_telemetry.sub_biomes[sub_biome_id] = int(_telemetry.sub_biomes.get(sub_biome_id, 0)) + 1
 
 	var clump_radii: Array = FloraPolicy.clump_radii_m()
 	var clump_m: float = float(clump_radii[layer]) if layer >= 0 and layer < clump_radii.size() else float(CLUMP_M[layer])
 	var clump := Vector2i((pos_xz / clump_m).floor())
-	var primary_choices := _band_palette_choices(slot, ids, str(slot.catalog_biome), sub_biome_id, clump, palette_zone)
+	var primary_choices := _band_palette_choices(slot, ids, primary_catalog, sub_biome_id, clump, palette_zone, elev_m)
 	if primary_choices.is_empty():
 		return {"entry": {}, "blended": false}
 
@@ -1547,7 +1593,7 @@ func _pick_band_entry_with_transition(slot: Dictionary, transition: Dictionary) 
 			and layer in [Plan.Layer.CANOPY, Plan.Layer.UNDERSTORY, Plan.Layer.GROUNDCOVER]:
 		var sec_catalog := _asset_pool.canonical_biome(secondary_biome)
 		if sec_catalog.is_empty():
-			sec_catalog = str(slot.catalog_biome)
+			sec_catalog = primary_catalog
 		var sec_sub_biome := _default_sub_biome_for_biome(secondary_biome, elev_m, canopy_hint)
 		var sec_palette_zone: String = String(FloraPolicy.zone_at(pos_xz, {
 			"biome": secondary_biome,
@@ -1556,9 +1602,9 @@ func _pick_band_entry_with_transition(slot: Dictionary, transition: Dictionary) 
 		# Cohesive 2x transition clump keeps secondary species batched across the border
 		# while capping each clump to [primary_dominant, secondary_companion].
 		var sec_clump := Vector2i((pos_xz / (clump_m * 2.0)).floor())
-		var secondary_choices := _band_palette_choices(slot, ids, sec_catalog, sec_sub_biome, sec_clump, sec_palette_zone)
-		if secondary_choices.is_empty() and sec_catalog != str(slot.catalog_biome):
-			secondary_choices = _band_palette_choices(slot, ids, str(slot.catalog_biome), sec_sub_biome, sec_clump, palette_zone)
+		var secondary_choices := _band_palette_choices(slot, ids, sec_catalog, sec_sub_biome, sec_clump, sec_palette_zone, elev_m)
+		if secondary_choices.is_empty() and sec_catalog != primary_catalog:
+			secondary_choices = _band_palette_choices(slot, ids, primary_catalog, sec_sub_biome, sec_clump, palette_zone, elev_m)
 		if not secondary_choices.is_empty():
 			var cell_v: Vector2i = slot.get("cell", Vector2i(int(floorf(slot.x)), int(floorf(slot.z))))
 			var blend_roll := Plan.eco_unit(_world_seed, cell_v.x, cell_v.y, 1409 + layer * 31)
@@ -1575,13 +1621,20 @@ func _pick_band_entry_with_transition(slot: Dictionary, transition: Dictionary) 
 	return {"entry": picked_entry, "blended": false}
 
 
-func _pick_edge_scatter_spec(key: Vector3i, patch: Dictionary, pair_id: String, scatter_kind: String, biome_name: String = "") -> Dictionary:
+func _pick_edge_scatter_spec(
+	key: Vector3i,
+	patch: Dictionary,
+	pair_id: String,
+	scatter_kind: String,
+	biome_name: String = "",
+	elev_m: float = NAN
+) -> Dictionary:
 	var scatter_keys: Dictionary = patch.scatter_keys
 	if scatter_keys.has(pair_id):
 		var cached_spec: Dictionary = scatter_keys[pair_id] as Dictionary
 		var cached_layer: int = int(cached_spec.get("layer", Plan.Layer.UNDERSTORY))
 		var cached_lyr_sn: StringName = StringName(Plan.LAYER_NAMES[cached_layer]) if cached_layer >= 0 and cached_layer < Plan.LAYER_NAMES.size() else &"understory"
-		if biome_name.is_empty() or FloraPolicy.admit(StringName(str(cached_spec.get("id", ""))), StringName(biome_name), &"", cached_lyr_sn):
+		if biome_name.is_empty() or FloraPolicy.admit(StringName(str(cached_spec.get("id", ""))), StringName(biome_name), &"", cached_lyr_sn, elev_m):
 			return cached_spec
 	var candidates: Array = ECOTONE_EDGE_SCATTER_CANDIDATES.get(scatter_kind, []) as Array
 	var available: Array = []
@@ -1597,7 +1650,7 @@ func _pick_edge_scatter_spec(key: Vector3i, patch: Dictionary, pair_id: String, 
 			continue
 		var scatter_layer: int = int(cand.get("layer", Plan.Layer.UNDERSTORY))
 		var lyr_sn: StringName = StringName(Plan.LAYER_NAMES[scatter_layer]) if scatter_layer >= 0 and scatter_layer < Plan.LAYER_NAMES.size() else &"understory"
-		if not biome_name.is_empty() and not FloraPolicy.admit(StringName(id), StringName(biome_name), &"", lyr_sn):
+		if not biome_name.is_empty() and not FloraPolicy.admit(StringName(id), StringName(biome_name), &"", lyr_sn, elev_m):
 			continue
 		var key_id := "%s/band%d" % [id, scatter_layer]
 		var spec := {"id": id, "key_id": key_id, "layer": scatter_layer,
@@ -1686,6 +1739,10 @@ func _plan_ecotone_edge_scatter(key: Vector3i, patch: Dictionary, sample_ground:
 		if not Plan.dry_site(g, max_slope, Plan.ECO_WATERBED_M):
 			patch.scatter_index = idx + 1
 			continue
+		var scatter_lyr_sn: StringName = StringName(Plan.LAYER_NAMES[scatter_layer]) if scatter_layer >= 0 and scatter_layer < Plan.LAYER_NAMES.size() else &"understory"
+		if not FloraPolicy.admit(StringName(str(entry.id)), StringName(primary_biome), &"", scatter_lyr_sn, float(g.height_m)):
+			patch.scatter_index = idx + 1
+			continue
 		var yaw := TAU * Plan.eco_unit(_world_seed, gx, gz, 6163)
 		var ground := float(g.height_m)
 		var offsets: Array[Vector2] = []
@@ -1757,13 +1814,20 @@ func _plan_ecotone_edge_scatter(key: Vector3i, patch: Dictionary, sample_ground:
 	return true
 
 
-func _pick_forest_understory_spec(key: Vector3i, patch: Dictionary, bucket: String, candidates: Array, biome_name: String = "") -> Dictionary:
+func _pick_forest_understory_spec(
+	key: Vector3i,
+	patch: Dictionary,
+	bucket: String,
+	candidates: Array,
+	biome_name: String = "",
+	elev_m: float = NAN
+) -> Dictionary:
 	var ukeys: Dictionary = patch.understory_keys
 	if ukeys.has(bucket):
 		var cached_u: Dictionary = ukeys[bucket] as Dictionary
 		var cached_u_lyr: int = int(cached_u.get("layer", Plan.Layer.UNDERSTORY))
 		var cached_u_sn: StringName = StringName(Plan.LAYER_NAMES[cached_u_lyr]) if cached_u_lyr >= 0 and cached_u_lyr < Plan.LAYER_NAMES.size() else &"understory"
-		if biome_name.is_empty() or FloraPolicy.admit(StringName(str(cached_u.get("id", ""))), StringName(biome_name), &"", cached_u_sn):
+		if biome_name.is_empty() or FloraPolicy.admit(StringName(str(cached_u.get("id", ""))), StringName(biome_name), &"", cached_u_sn, elev_m):
 			return cached_u
 	var available: Array = []
 	for cand_v: Variant in candidates:
@@ -1778,7 +1842,7 @@ func _pick_forest_understory_spec(key: Vector3i, patch: Dictionary, bucket: Stri
 			continue
 		var u_layer: int = int(cand.get("layer", Plan.Layer.UNDERSTORY))
 		var u_lyr_sn: StringName = StringName(Plan.LAYER_NAMES[u_layer]) if u_layer >= 0 and u_layer < Plan.LAYER_NAMES.size() else &"understory"
-		if not biome_name.is_empty() and not FloraPolicy.admit(StringName(id), StringName(biome_name), &"", u_lyr_sn):
+		if not biome_name.is_empty() and not FloraPolicy.admit(StringName(id), StringName(biome_name), &"", u_lyr_sn, elev_m):
 			continue
 		var key_id := "%s/band%d" % [id, u_layer]
 		var spec := {"id": id, "key_id": key_id, "layer": u_layer,
@@ -1799,7 +1863,7 @@ func _pick_forest_understory_spec(key: Vector3i, patch: Dictionary, bucket: Stri
 				var prev_bl: int = int(prev_d.get("layer", -1))
 				var prev_sn: StringName = StringName(Plan.LAYER_NAMES[prev_bl]) if prev_bl >= 0 and prev_bl < Plan.LAYER_NAMES.size() else &"understory"
 				if prev_bl in [Plan.Layer.UNDERSTORY, Plan.Layer.GROUNDCOVER, Plan.Layer.LITHIC] \
-						and (biome_name.is_empty() or FloraPolicy.admit(StringName(str(prev_d.get("id", ""))), StringName(biome_name), &"", prev_sn)):
+						and (biome_name.is_empty() or FloraPolicy.admit(StringName(str(prev_d.get("id", ""))), StringName(biome_name), &"", prev_sn, elev_m)):
 					ukeys[bucket] = prev_d
 					return prev_d
 		for rk_v: Variant in patch.rows.keys():
@@ -1808,7 +1872,7 @@ func _pick_forest_understory_spec(key: Vector3i, patch: Dictionary, bucket: Stri
 			var bl: int = int(row_d.get("band_layer", -1))
 			var row_sn: StringName = StringName(Plan.LAYER_NAMES[bl]) if bl >= 0 and bl < Plan.LAYER_NAMES.size() else &"understory"
 			if bl in [Plan.Layer.GROUNDCOVER, Plan.Layer.UNDERSTORY, Plan.Layer.LITHIC] \
-					and (biome_name.is_empty() or FloraPolicy.admit(StringName(str(row_d.entry.id)), StringName(biome_name), &"", row_sn)):
+					and (biome_name.is_empty() or FloraPolicy.admit(StringName(str(row_d.entry.id)), StringName(biome_name), &"", row_sn, elev_m)):
 				var reused_spec := {
 					"id": str(row_d.entry.id),
 					"key_id": rk,
@@ -1853,7 +1917,7 @@ func _plan_forest_understory_clusters(key: Vector3i, patch: Dictionary, sample_g
 		var elev_m: float = float(anchor.get("elev", 40.0))
 		var anchor_belt: String = _resolve_belt_id_at(anchor_pt)
 		var anchor_sb: String = resolve_sub_biome_id(anchor_belt, biome_name, elev_m, 0.55)
-		if anchor_sb == "coastal_saltmarsh_harbor" and not FloraPolicy.is_coastal_context(StringName(biome_name), &""):
+		if anchor_sb == "coastal_saltmarsh_harbor" and not FloraPolicy.is_coastal_context(StringName(biome_name), &"", elev_m):
 			anchor_sb = str(ECOTONE_DEFAULT_SUB_BIOMES.get(biome_name, "birch_sunlit_grove"))
 		if anchor_sb.is_empty():
 			anchor_sb = str(ECOTONE_DEFAULT_SUB_BIOMES.get(biome_name, "birch_sunlit_grove"))
@@ -1867,7 +1931,7 @@ func _plan_forest_understory_clusters(key: Vector3i, patch: Dictionary, sample_g
 
 		var cand_list: Array = _sub_biome_cluster_candidates(anchor_sb, ring_i)
 		var bucket_tag: String = "%s_%d" % [anchor_sb, ring_i % 3]
-		var spec: Dictionary = _pick_forest_understory_spec(key, patch, bucket_tag, cand_list, biome_name)
+		var spec: Dictionary = _pick_forest_understory_spec(key, patch, bucket_tag, cand_list, biome_name, elev_m)
 		if spec.is_empty():
 			patch.understory_index = flat_i + 1
 			continue
@@ -1916,6 +1980,10 @@ func _plan_forest_understory_clusters(key: Vector3i, patch: Dictionary, sample_g
 			return false
 		var max_slope := minf(float(entry.max_slope), 24.0 if grounding == Plan.Grounding.EMBEDDED_ROCK else 28.0)
 		if not Plan.dry_site(g, max_slope, Plan.ECO_WATERBED_M):
+			patch.understory_index = flat_i + 1
+			continue
+		var u_check_sn: StringName = StringName(Plan.LAYER_NAMES[u_layer]) if u_layer >= 0 and u_layer < Plan.LAYER_NAMES.size() else &"understory"
+		if not FloraPolicy.admit(StringName(str(entry.id)), StringName(biome_name), &"", u_check_sn, float(g.height_m)):
 			patch.understory_index = flat_i + 1
 			continue
 
@@ -2163,7 +2231,7 @@ func _plan_road_verge_clusters(key: Vector3i, patch: Dictionary, sample_ground: 
 			continue
 		var pzone: StringName = FloraPolicy.zone_at(pt, {"biome": biome_s, "elevation_m": float(g.height_m)})
 		var lyr_sn: StringName = &"lithic" if u_layer == Plan.Layer.LITHIC else (&"understory" if u_layer == Plan.Layer.UNDERSTORY else &"groundcover")
-		if not FloraPolicy.admit(StringName(str(entry.id)), StringName(biome_s), pzone, lyr_sn):
+		if not FloraPolicy.admit(StringName(str(entry.id)), StringName(biome_s), pzone, lyr_sn, float(g.height_m)):
 			patch.road_verge_index = idx + 1
 			continue
 		var scale: float = _microvoxel_proportion_scale(entry, u_layer, lerpf(0.72, 1.00, Plan.eco_unit(_world_seed, hx, hz, 8147)))
@@ -2271,12 +2339,12 @@ func _plan_open_biome_pockets(key: Vector3i, patch: Dictionary, sample_ground: C
 		var c_biome: String = str(c_trans.get("primary_biome", "wildflower_meadow"))
 		var c_belt: String = _resolve_belt_id_at(center_pt)
 		var c_sb: String = resolve_sub_biome_id(c_belt, c_biome, 42.0, 0.25)
-		if c_sb == "coastal_saltmarsh_harbor" and not FloraPolicy.is_coastal_context(StringName(c_biome), &""):
+		if c_sb == "coastal_saltmarsh_harbor" and not FloraPolicy.is_coastal_context(StringName(c_biome), &"", 42.0):
 			c_sb = str(ECOTONE_DEFAULT_SUB_BIOMES.get(c_biome, "dawncrest_alluvial_farmland"))
 		if c_sb.is_empty():
 			c_sb = str(ECOTONE_DEFAULT_SUB_BIOMES.get(c_biome, "dawncrest_alluvial_farmland"))
 		var seed_cands: Array = _sub_biome_cluster_candidates(c_sb, 0)
-		var seed_spec: Dictionary = _pick_forest_understory_spec(key, patch, "open_seed_" + c_sb, seed_cands, c_biome)
+		var seed_spec: Dictionary = _pick_forest_understory_spec(key, patch, "open_seed_" + c_sb, seed_cands, c_biome, 42.0)
 		if not seed_spec.is_empty():
 			var s_kid: String = str(seed_spec.key_id)
 			var s_lyr: int = int(seed_spec.layer)
@@ -2340,7 +2408,7 @@ func _plan_open_biome_pockets(key: Vector3i, patch: Dictionary, sample_ground: C
 		var biome_s: String = str(transition.get("primary_biome", "wildflower_meadow"))
 		var pzone: StringName = FloraPolicy.zone_at(pt, {"biome": biome_s, "elevation_m": float(g.height_m)})
 		var lyr_sn: StringName = &"lithic" if u_layer == Plan.Layer.LITHIC else (&"understory" if u_layer == Plan.Layer.UNDERSTORY else &"groundcover")
-		if not FloraPolicy.admit(StringName(str(entry.id)), StringName(biome_s), pzone, lyr_sn):
+		if not FloraPolicy.admit(StringName(str(entry.id)), StringName(biome_s), pzone, lyr_sn, float(g.height_m)):
 			patch.open_pocket_index = idx + 1
 			continue
 		var scale: float = _microvoxel_proportion_scale(entry, u_layer, lerpf(0.68, 1.00, Plan.eco_unit(_world_seed, hx, hz, 8693)))
@@ -2456,6 +2524,9 @@ func _plan_next(key: Vector3i, patch: Dictionary, sample_ground: Callable) -> vo
 	if not Plan.dry_site(g, max_slope, 0.06):
 		return
 	var height := float(g.height_m)
+	var next_layer_sn: StringName = &"canopy" if key.z == 0 else &"understory"
+	if not FloraPolicy.admit(StringName(str(entry.id)), StringName(biome), &"", next_layer_sn, height):
+		return
 	if landmark:
 		var lowest := height
 		var highest := height

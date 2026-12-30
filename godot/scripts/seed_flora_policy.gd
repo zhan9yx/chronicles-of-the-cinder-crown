@@ -21,9 +21,45 @@ const _LIVING_CANOPY_LAYERS: PackedStringArray = [
 	"default",
 ]
 
-const _COASTAL_EXCLUDED_OAKS: PackedStringArray = [
+const COASTAL_LANDFORM_MAX_ELEVATION_M: float = 12.0
+const COASTAL_INTERTIDAL_ELEVATION_M: float = 5.0
+
+const _COASTAL_EXCLUDED_INTERTIDAL_TREES: PackedStringArray = [
 	"c1_flora_summer_canopy_white_oak",
 	"c10_bir_tiered_canopy_ancient_oak",
+	"c10_bir_mossy_old_beech_tree",
+	"c10_bir_buttress_giant_whitebirch",
+	"c10_bir_twin_trunk_silverbirch",
+	"eco_can_birch_grove_slender_clump",
+	"c10_alp_wind_twisted_ermans_birch",
+	"c10_bir_whitebirch_sapling_thicket",
+	"c10_bir_golden_autumn_sugar_maple",
+	"c10_bir_crimson_five_lobe_maple",
+	"c1_flora_autumn_crimson_maple_tree",
+	"c5_flr_autumn_crimson_maple_tree",
+	"c10_bir_waterside_weeping_willow",
+	"eco_can_wetland_willow_roots_dry_bank",
+]
+
+const _COASTAL_EXCLUDED_TREE_TOKENS: PackedStringArray = [
+	"oak",
+	"birch",
+	"whitebirch",
+	"silverbirch",
+	"beech",
+	"maple",
+	"willow",
+]
+
+const _COASTAL_NON_LIVING_TOKENS: PackedStringArray = [
+	"log",
+	"stump",
+	"fern",
+	"moss",
+	"boulder",
+	"mushroom",
+	"flower",
+	"grass",
 ]
 
 const _COASTAL_ZONES: PackedStringArray = [
@@ -181,7 +217,17 @@ static func road_verge_config() -> Dictionary:
 	return {}
 
 
-static func is_coastal_context(biome: StringName, zone: StringName) -> bool:
+static func is_coastal_context(biome: StringName, zone: StringName, elevation_m: float = NAN) -> bool:
+	if is_finite(elevation_m) and elevation_m > COASTAL_LANDFORM_MAX_ELEVATION_M:
+		return false
+	var norm_bio: String = _normalize_biome(biome)
+	if norm_bio == "coastal_bay":
+		return true
+	var zn: String = String(zone).strip_edges().to_lower()
+	return zn in _COASTAL_ZONES
+
+
+static func is_coastal_biome_or_zone(biome: StringName, zone: StringName) -> bool:
 	var norm_bio: String = _normalize_biome(biome)
 	if norm_bio == "coastal_bay":
 		return true
@@ -193,12 +239,34 @@ static func is_coastal_only_landform(species: StringName) -> bool:
 	return String(species).strip_edges().to_lower().begins_with("lf_det_coastal_")
 
 
+static func is_coastal_excluded_intertidal_tree(species: StringName) -> bool:
+	var sp_low: String = String(species).strip_edges().to_lower()
+	if sp_low.is_empty():
+		return false
+	if sp_low in _COASTAL_EXCLUDED_INTERTIDAL_TREES:
+		return true
+	var tokens: PackedStringArray = sp_low.split("_")
+	for tok: String in tokens:
+		if tok in _COASTAL_NON_LIVING_TOKENS:
+			return false
+	for tok: String in tokens:
+		if tok in _COASTAL_EXCLUDED_TREE_TOKENS:
+			return true
+	return false
+
+
 static func is_wild_excluded_urban_farm_prop(species: StringName) -> bool:
 	var sp: String = String(species).strip_edges()
 	return sp in _WILD_EXCLUDED_URBAN_FARM_PROPS
 
 
-static func admit(species: StringName, biome: StringName, zone: StringName, layer: StringName) -> bool:
+static func admit(
+	species: StringName,
+	biome: StringName,
+	zone: StringName,
+	layer: StringName,
+	elevation_m: float = NAN
+) -> bool:
 	var sp: String = String(species).strip_edges()
 	if sp.is_empty():
 		return false
@@ -207,10 +275,10 @@ static func admit(species: StringName, biome: StringName, zone: StringName, laye
 	var zn: String = String(zone).strip_edges().to_lower()
 	var lyr: String = String(layer).strip_edges().to_lower()
 
-	# Coastal-only rock/berm/cliff landforms must never leak into terracotta_canyon
-	# or other non-coastal inland biomes.
+	# Coastal-only rock/berm/cliff landforms must strictly require coastal biome/zone
+	# AND shoreline elevation (<= 12.0 m), never leaking into terracotta_canyon or uplands.
 	if is_coastal_only_landform(species):
-		if (not norm_bio.is_empty() or not zn.is_empty()) and not is_coastal_context(biome, zone):
+		if not is_coastal_context(biome, zone, elevation_m):
 			return false
 
 	# Urban planter boxes and cultivated farm trellises must never scatter into
@@ -219,9 +287,11 @@ static func admit(species: StringName, biome: StringName, zone: StringName, laye
 		if lyr in _WILD_ECOLOGY_LAYERS and not (zn in _CULTIVATED_GARDEN_ZONES):
 			return false
 
-	# Broad temperate white/ancient oaks cannot survive coastal saltpans, beaches,
-	# or windswept coastal_bay dunes.
-	if sp in _COASTAL_EXCLUDED_OAKS and is_coastal_context(biome, zone):
+	# Broad-leaf oaks, birches, beeches, maples, and freshwater weeping willows cannot
+	# survive coastal saltpans, beaches, headlands, or intertidal saltwater shorelines (y < 5.0 m).
+	if (lyr in _LIVING_CANOPY_LAYERS or lyr == "sapling" or lyr == "understory" or lyr == "shrub") \
+			and is_coastal_excluded_intertidal_tree(species) \
+			and (is_coastal_biome_or_zone(biome, zone) or (is_finite(elevation_m) and elevation_m < COASTAL_INTERTIDAL_ELEVATION_M)):
 		return false
 
 	var flora_cfg: Dictionary = WorldgenConfig.get_section("flora")
@@ -254,7 +324,12 @@ static func admit(species: StringName, biome: StringName, zone: StringName, laye
 	return true
 
 
-static func native_fallback_species(biome: StringName, zone: StringName, layer: StringName) -> String:
+static func native_fallback_species(
+	biome: StringName,
+	zone: StringName,
+	layer: StringName,
+	elevation_m: float = NAN
+) -> String:
 	var bio: String = String(biome).strip_edges().to_lower()
 	var norm_bio: String = _normalize_biome(biome)
 	var zn: String = String(zone).strip_edges().to_lower()
@@ -279,7 +354,7 @@ static func native_fallback_species(biome: StringName, zone: StringName, layer: 
 	if lyr == "lithic" or lyr == "local_detail":
 		if norm_bio == "terracotta_canyon":
 			return "c10_dsv_wind_honeycomb_tafoni"
-		if is_coastal_context(biome, zone):
+		if is_coastal_context(biome, zone, elevation_m):
 			return "lf_det_coastal_driftwood_tide_line_boulders"
 		return "c10_alp_red_moss_boulder_pile"
 
@@ -297,7 +372,7 @@ static func native_fallback_species(biome: StringName, zone: StringName, layer: 
 
 	if norm_bio == "terracotta_canyon":
 		return "c10_dsv_twisted_golden_poplar"
-	if is_coastal_context(biome, zone):
+	if is_coastal_biome_or_zone(biome, zone) or (is_finite(elevation_m) and elevation_m < COASTAL_INTERTIDAL_ELEVATION_M):
 		return "c10_alp_cliff_welcome_pine"
 	if norm_bio == "marsh_fen":
 		return "c10_bir_waterside_weeping_willow"
@@ -307,10 +382,16 @@ static func native_fallback_species(biome: StringName, zone: StringName, layer: 
 	return "c1_flora_summer_canopy_white_oak"
 
 
-static func resolve_admitted_species(species: StringName, biome: StringName, zone: StringName, layer: StringName) -> String:
-	if admit(species, biome, zone, layer):
+static func resolve_admitted_species(
+	species: StringName,
+	biome: StringName,
+	zone: StringName,
+	layer: StringName,
+	elevation_m: float = NAN
+) -> String:
+	if admit(species, biome, zone, layer, elevation_m):
 		return String(species)
-	return native_fallback_species(biome, zone, layer)
+	return native_fallback_species(biome, zone, layer, elevation_m)
 
 
 static func preferred_group_species(
@@ -318,19 +399,26 @@ static func preferred_group_species(
 	biome: StringName,
 	zone: StringName,
 	layer: StringName = &"canopy",
-	index: int = 0
+	index: int = 0,
+	elevation_m: float = NAN
 ) -> String:
 	var grp: PackedStringArray = species_group(group_name)
 	if not grp.is_empty():
 		var start_i: int = posmod(index, grp.size())
 		for off: int in range(grp.size()):
 			var cand: String = grp[(start_i + off) % grp.size()]
-			if admit(StringName(cand), biome, zone, layer):
+			if admit(StringName(cand), biome, zone, layer, elevation_m):
 				return cand
-	return native_fallback_species(biome, zone, layer)
+	return native_fallback_species(biome, zone, layer, elevation_m)
 
 
-static func filter_palette(palette: Array, biome: StringName, zone: StringName, layer: StringName) -> Array:
+static func filter_palette(
+	palette: Array,
+	biome: StringName,
+	zone: StringName,
+	layer: StringName,
+	elevation_m: float = NAN
+) -> Array:
 	var out: Array = []
 	var saw_dict: bool = false
 	var saw_string_name: bool = false
@@ -347,11 +435,11 @@ static func filter_palette(palette: Array, biome: StringName, zone: StringName, 
 			sp_id = str(d.get("id", d.get("asset_id", d.get("entry_id", d.get("entry", d.get("species", ""))))))
 		if sp_id.is_empty():
 			continue
-		if admit(StringName(sp_id), biome, zone, layer):
+		if admit(StringName(sp_id), biome, zone, layer, elevation_m):
 			out.append(item)
 
 	if out.is_empty():
-		var fallback_id: String = native_fallback_species(biome, zone, layer)
+		var fallback_id: String = native_fallback_species(biome, zone, layer, elevation_m)
 		if saw_dict:
 			out.append({"id": fallback_id})
 		elif saw_string_name:

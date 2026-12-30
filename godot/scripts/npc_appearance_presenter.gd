@@ -5522,10 +5522,14 @@ func apply_demographic_posture(avatar_rig: AvatarRig, stoop_deg: float, additive
 	var spine_q: Quaternion = Quaternion(Vector3.RIGHT, spine_pitch)
 	var chest_q: Quaternion = Quaternion(Vector3.RIGHT, chest_pitch)
 	if spine_idx >= 0:
-		var base_s: Quaternion = skel.get_bone_pose_rotation(spine_idx) if additive else Quaternion.IDENTITY
+		var base_s: Quaternion = Quaternion.IDENTITY
+		if additive:
+			base_s = Quaternion.from_euler(avatar_rig.get_bone_pose_euler("spine")) if avatar_rig.bone_pose_eulers.has("spine") else skel.get_bone_pose_rotation(spine_idx)
 		skel.set_bone_pose_rotation(spine_idx, base_s * spine_q)
 	if chest_idx >= 0:
-		var base_c: Quaternion = skel.get_bone_pose_rotation(chest_idx) if additive else Quaternion.IDENTITY
+		var base_c: Quaternion = Quaternion.IDENTITY
+		if additive:
+			base_c = Quaternion.from_euler(avatar_rig.get_bone_pose_euler("chest")) if avatar_rig.bone_pose_eulers.has("chest") else skel.get_bone_pose_rotation(chest_idx)
 		skel.set_bone_pose_rotation(chest_idx, base_c * chest_q)
 
 

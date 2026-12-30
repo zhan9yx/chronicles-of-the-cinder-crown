@@ -960,6 +960,60 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 	var town_cfg: Dictionary = plan.get("town_config", {}) as Dictionary
 	for i in lots.size():
 		lots[i].sequence = i
+	var is_canyon_town: bool = site.kind == "town" and (
+		str(site.get("biome_id", "")) == "terracotta_canyon"
+		or str(plan.get("town_topology", "")) == "canyon_caravanserai_court"
+	)
+	if is_canyon_town:
+		var warm_canyon_by_role: Dictionary = {
+			"civic": ["c5_prem_golden_crust_brick_oven_bakery", "c8_shop_redbrick_hearth_bakery"],
+			"market": ["c6_homeland_human_wheat_market_pavilion", "c8_str_spice_driedfruit_arcade"],
+			"trade": ["c8_shop_redbrick_hearth_bakery", "c5_prem_golden_crust_brick_oven_bakery", "c8_str_spice_driedfruit_arcade"],
+			"housing": ["c7_homeb_halfling_thatch_jam_kitchen", "c1_rural_shanty_thatch_lean_to_hovel", "c6_homeland_orc_hide_yurt_lodge", "c4_sk_prem_feltweaver_saddle_yurt_shop"],
+			"watch": ["c6_homeland_human_postroad_stable", "c5_prem_golden_crust_brick_oven_bakery"],
+			"stable": ["c6_homeland_human_postroad_stable", "c6_homeland_human_wheat_market_pavilion"],
+		}
+		var cool_canyon_ids: Array[String] = [
+			"c4_sk_bld_caravan_camel_wool_exchange",
+			"c6_guild_caravan_customs_hall",
+			"c6_homeland_dwarf_copperfurnace_smithy",
+			"c6_homeland_dwarf_ore_market_stall",
+			"c1_rural_copperanvil_kiln_t_stonehouse",
+			"c6_homeland_dwarf_greystone_house",
+			"c7_town_granary_t1",
+			"c7_town_housing_rowhouse_t2",
+			"c9_blp_renewed_stone_watchtower",
+			"c9_cap_iv_veinsilver_assay_vault",
+			"c7_homeb_tiefling_cinder_spice_tavern",
+			"c7_town_market_depot_t2",
+		]
+		var cool_canyon_tokens: Array[String] = [
+			"greystone", "slate", "veinsilver", "customs_hall", "camel_wool_exchange",
+			"basalt_dwelling", "renewed_stone_watchtower", "rowhouse_t2",
+			"copperfurnace_smithy", "ore_market_stall", "kiln_t_stonehouse", "cinder_spice_tavern",
+		]
+		var site_h_canyon: int = abs(str(site.id).hash())
+		for li: int in range(lots.size()):
+			var clot: Dictionary = lots[li] as Dictionary
+			if not (str(clot.get("role", "")) in BUILDINGS):
+				continue
+			var cur_e: String = str(clot.get("entry", ""))
+			var cur_low: String = cur_e.to_lower()
+			var needs_warm_roof: bool = cur_e in cool_canyon_ids
+			if not needs_warm_roof:
+				for tok: String in cool_canyon_tokens:
+					if cur_low.contains(tok):
+						needs_warm_roof = true
+						break
+			if not needs_warm_roof:
+				continue
+			var role_k: String = str(clot.get("role", "housing"))
+			var pool_c: Array = warm_canyon_by_role.get(role_k, warm_canyon_by_role["housing"]) as Array
+			for tries_c: int in range(pool_c.size()):
+				var cand_c: String = str(pool_c[posmod(li + site_h_canyon + tries_c, pool_c.size())])
+				if _is_verified_catalog_asset(cand_c):
+					clot["entry"] = cand_c
+					break
 	if site.kind == "town":
 		for lot: Dictionary in lots:
 			_resolve_town_corner(lot, lots, _half_bounds(lot.entry).length())
@@ -1283,6 +1337,7 @@ func _new_group(key: String, kind: String, center: Vector2, radius: float, lots:
 		"masterplan_root": null}
 	if kind == "monster_lair" or kind == "camp":
 		_active_lair_groups[key] = {"center": center, "clearing_radius_m": 22.0}
+	var staged_jobs: Array[Dictionary] = []
 	for lot: Dictionary in lots:
 		var job := lot.duplicate()
 		job.group = key
@@ -1293,10 +1348,19 @@ func _new_group(key: String, kind: String, center: Vector2, radius: float, lots:
 			job.point = _surveyed_footings[id]
 		_sequence += 1
 		_groups[key].jobs.append(job)
-		if kind in ["wilderness", "vignette"]:
-			_queue.push_front(job)
-		else:
-			_queue.append(job)
+		staged_jobs.append(job)
+	if kind in ["wilderness", "vignette"]:
+		for sj: Dictionary in staged_jobs:
+			_queue.push_front(sj)
+	elif kind == "town":
+		# pump() pops from _queue.back(), so push town jobs reversed to execute in logical
+		# dependency order: buildings -> wetland_water -> entrance -> market_square (oasis pools)
+		# -> fences -> footpaths -> yards -> agricultural_belt -> backdrop_foliage -> verge.
+		for ji: int in range(staged_jobs.size() - 1, -1, -1):
+			_queue.append(staged_jobs[ji])
+	else:
+		for sj: Dictionary in staged_jobs:
+			_queue.append(sj)
 
 
 func _mount_capital_masterplan(job: Dictionary, group: Dictionary, allow_blocking: bool, deadline_usec: int) -> bool:
@@ -1939,7 +2003,11 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 			rec.footprints.clear()
 			rec.rejected = 0
 			rec.crossings_without_bearing = 0
-			_queue.append_array(rec.jobs)
+			if rec.kind == "town":
+				for ji: int in range(rec.jobs.size() - 1, -1, -1):
+					_queue.append(rec.jobs[ji])
+			else:
+				_queue.append_array(rec.jobs)
 		# Refresh per-distance shadow cutoffs (RTX 4060 perf guardrails) on viewer move or tier change.
 		for child: Node3D in rec.root.get_children():
 			_visibility(child)
@@ -3741,7 +3809,8 @@ static func _v2_push_pebble(
 	rz: float,
 	col_top: Color,
 	col_side: Color,
-	kit_pair: Vector2 = Vector2(V2_KIT_SCREE, V2_KIT_ROCK)
+	kit_pair: Vector2 = Vector2(V2_KIT_SCREE, V2_KIT_ROCK),
+	c0_meta: Vector4 = Vector4(0.0, 0.0, 0.0, 0.30)
 ) -> void:
 	var top_scale: float = 0.72
 	var b0: Vector3 = center - right * rx - fwd * rz + Vector3(0.0, -0.04, 0.0)
@@ -3753,6 +3822,7 @@ static func _v2_push_pebble(
 	var t2: Vector3 = center + right * (rx * top_scale) + fwd * (rz * top_scale) + Vector3(0.0, ry, 0.0)
 	var t3: Vector3 = center - right * (rx * top_scale) + fwd * (rz * top_scale) + Vector3(0.0, ry, 0.0)
 	var sem := Vector4(0.0, 0.75, 0.25, 0.0)
+	var side_c0 := Vector4(c0_meta.x, c0_meta.y, 0.7, c0_meta.w)
 	var fn_p: Vector3 = fwd.normalized() if fwd.length_squared() > 1e-8 else Vector3.BACK
 	var rn_p: Vector3 = right.normalized() if right.length_squared() > 1e-8 else Vector3.RIGHT
 	var side_p := Vector3(fn_p.z, 0.0, -fn_p.x)
@@ -3769,11 +3839,11 @@ static func _v2_push_pebble(
 	n_f2 = (-n_f2 if n_f2.dot(end_p) < 0.0 else n_f2).normalized() if n_f2.length_squared() > 1e-8 else end_p
 	var n_f3: Vector3 = (t0 - b3).cross(t3 - b3)
 	n_f3 = (-n_f3 if n_f3.dot(-side_p) < 0.0 else n_f3).normalized() if n_f3.length_squared() > 1e-8 else -side_p
-	_v2_push_quad(b, t0, t3, t2, t1, col_top, kit_pair, Vector3.UP, sem, Vector4(0.0, 0.0, 0.0, 0.3), 0.20)
-	_v2_push_quad(b, b0, t0, t1, b1, col_side, kit_pair, n_f0, sem, Vector4(0.0, 0.0, 0.7, 0.3), 0.20)
-	_v2_push_quad(b, b1, t1, t2, b2, col_side.darkened(0.06), kit_pair, n_f1, sem, Vector4(0.0, 0.0, 0.7, 0.3), 0.20)
-	_v2_push_quad(b, b2, t2, t3, b3, col_side.darkened(0.10), kit_pair, n_f2, sem, Vector4(0.0, 0.0, 0.7, 0.3), 0.20)
-	_v2_push_quad(b, b3, t3, t0, b0, col_side.darkened(0.04), kit_pair, n_f3, sem, Vector4(0.0, 0.0, 0.7, 0.3), 0.20)
+	_v2_push_quad(b, t0, t3, t2, t1, col_top, kit_pair, Vector3.UP, sem, c0_meta, 0.20)
+	_v2_push_quad(b, b0, t0, t1, b1, col_side, kit_pair, n_f0, sem, side_c0, 0.20)
+	_v2_push_quad(b, b1, t1, t2, b2, col_side.darkened(0.06), kit_pair, n_f1, sem, side_c0, 0.20)
+	_v2_push_quad(b, b2, t2, t3, b3, col_side.darkened(0.10), kit_pair, n_f2, sem, side_c0, 0.20)
+	_v2_push_quad(b, b3, t3, t0, b0, col_side.darkened(0.04), kit_pair, n_f3, sem, side_c0, 0.20)
 
 
 ## Grounded terminal bollard (timber post or dressed dry-stone pier set in a mossy
@@ -6024,16 +6094,17 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 		_v2_push_box(acc, d_ctr3 - axis_x3 * (dais_r + 0.48), d_ctr3 + axis_x3 * (dais_r + 0.48), axis_z3, dais_r + 0.48, d_min_y - 0.42, d_max_y + 0.04, col_plinth, col_cobble, kit_ashlar, kit_plaza)
 		_v2_push_box(acc, d_ctr3 - axis_x3 * dais_r, d_ctr3 + axis_x3 * dais_r, axis_z3, dais_r, d_min_y - 0.42, d_max_y + 0.16, col_curb.darkened(0.08), col_curb, kit_curb, kit_plaza)
 
-		# Carved stone-rimmed turquoise oasis spring pool inside the caravanserai court (focal desert water!)
+		# Enlarged sunlit sandstone-rimmed turquoise oasis spring pool inside the caravanserai court
+		# (stays cleanly inside [-5.4..5.4] x [3.0..8.7] clearing well dais & pergola posts).
 		var oasis_away: Vector2 = (-road_dir_to_street).normalized()
 		if oasis_away.length_squared() < 1e-4:
 			oasis_away = -axis_z2
 		var oasis_lat := Vector2(-oasis_away.y, oasis_away.x)
-		var oasis_ctr: Vector2 = sq_center + oasis_away * 5.65
-		var oasis_rx: float = 4.2
-		var oasis_rz: float = 2.0
+		var oasis_ctr: Vector2 = sq_center + oasis_away * 5.85
+		var oasis_rx: float = 5.4
+		var oasis_rz: float = 2.85
 		var oasis_ang: float = oasis_lat.angle()
-		const OASIS_VERTS: int = 16
+		const OASIS_VERTS: int = 20
 		var o_poly := PackedVector2Array()
 		var o_outer := PackedVector2Array()
 		var o_ok: bool = true
@@ -6051,7 +6122,7 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 			for ovi: int in range(OASIS_VERTS):
 				var oang: float = float(ovi) * TAU / float(OASIS_VERTS)
 				var loc_in := Vector2(cos(oang) * oasis_rx, sin(oang) * oasis_rz)
-				var loc_out := Vector2(cos(oang) * (oasis_rx + 0.68), sin(oang) * (oasis_rz + 0.68))
+				var loc_out := Vector2(cos(oang) * (oasis_rx + 0.62), sin(oang) * (oasis_rz + 0.62))
 				var pin: Vector2 = oasis_ctr + loc_in.rotated(oasis_ang)
 				var pout: Vector2 = oasis_ctr + loc_out.rotated(oasis_ang)
 				var oy: float = sample_y.call(pout.x, pout.y)
@@ -6066,11 +6137,11 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 				o_outer.append(pout)
 		if o_ok and o_poly.size() == OASIS_VERTS:
 			var o_bed_y: float = o_max_y + 0.09
-			var o_water_y: float = o_max_y + 0.42
-			var o_rim_top_y: float = o_water_y + 0.24
-			var col_oasis_bed := Color("1f5456")
-			var col_oasis_wall := Color("8b6a4d")
-			var col_oasis_coping := Color("dec29c")
+			var o_water_y: float = o_max_y + 0.48
+			var o_rim_top_y: float = o_water_y + 0.16
+			var col_oasis_bed := Color("2b8a88")
+			var col_oasis_wall := Color("a67d57")
+			var col_oasis_coping := Color("e8cfb0")
 			var o_bed_ctr := Vector3(oasis_ctr.x, o_bed_y, oasis_ctr.y)
 			for ovi: int in range(OASIS_VERTS):
 				var onxt: int = (ovi + 1) % OASIS_VERTS
@@ -6086,10 +6157,12 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 				var r_out1 := Vector3(po1.x, o_rim_top_y, po1.y)
 				var f_out0 := Vector3(po0.x, o_min_y - 0.55, po0.y)
 				var f_out1 := Vector3(po1.x, o_min_y - 0.55, po1.y)
-				_v2_push_tri(acc, o_bed_ctr, b1, b0, Vector3.UP, col_oasis_bed, Vector2(0.5, 0.5), Vector2(1.0, 0.0), Vector2(0.0, 1.0), kit_plaza, Vector4(0.0, 0.0, 0.4, 0.6), Vector4(0.0, 0.0, 0.0, 0.65), 0.18)
-				_v2_push_quad(acc, b0, r_in0, r_in1, b1, col_oasis_wall, kit_ashlar, Vector3.ZERO, Vector4(0.0, 0.1, 0.3, 0.6), Vector4(0.0, 0.0, 0.0, 0.5), 0.16)
+				var mid_rad2: Vector2 = ((pi0 + pi1) * 0.5) - oasis_ctr
+				var out_n3: Vector3 = Vector3(mid_rad2.x, 0.0, mid_rad2.y).normalized() if mid_rad2.length_squared() > 1e-6 else Vector3.BACK
+				_v2_push_tri(acc, o_bed_ctr, b0, b1, Vector3.UP, col_oasis_bed, Vector2(0.5, 0.5), Vector2(1.0, 0.0), Vector2(0.0, 1.0), kit_plaza, Vector4(0.0, 0.0, 0.4, 0.6), Vector4(0.0, 0.0, 0.0, 0.65), 0.18)
+				_v2_push_quad(acc, b0, r_in0, r_in1, b1, col_oasis_wall, kit_ashlar, -out_n3, Vector4(0.0, 0.1, 0.3, 0.6), Vector4(0.0, 0.0, 0.0, 0.5), 0.16)
 				_v2_push_quad(acc, r_in0, r_out0, r_out1, r_in1, col_oasis_coping, kit_curb, Vector3.UP, Vector4(0.0, 0.1, 0.2, 0.7), Vector4(0.0, 0.0, 0.0, 0.35), 0.14)
-				_v2_push_quad(acc, r_out0, f_out0, f_out1, r_out1, col_plinth, kit_ashlar, Vector3.ZERO, Vector4(0.0, 0.1, 0.3, 0.6), Vector4(0.0, 0.0, 0.0, 0.5), 0.20)
+				_v2_push_quad(acc, r_out0, f_out0, f_out1, r_out1, col_plinth, kit_ashlar, out_n3, Vector4(0.0, 0.1, 0.3, 0.6), Vector4(0.0, 0.0, 0.0, 0.5), 0.20)
 			oasis_pending_mounts.append({
 				"id": "oasis_spring_pool_%s" % site_id,
 				"center": oasis_ctr,
@@ -6380,8 +6453,12 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 		]:
 			if o_prof.has(param_k):
 				o_mat.set_shader_parameter(param_k, o_prof[param_k])
-		o_mat.set_shader_parameter("shore_foam_distance_m", 0.36)
-		o_mat.set_shader_parameter("wave_amplitude_m", 0.012)
+		o_mat.set_shader_parameter("shallow_tint", Color(0.28, 0.86, 0.84, 1.0))
+		o_mat.set_shader_parameter("mid_teal_tint", Color(0.10, 0.62, 0.68, 1.0))
+		o_mat.set_shader_parameter("deep_tint", Color(0.05, 0.40, 0.52, 1.0))
+		o_mat.set_shader_parameter("caustic_strength", 0.85)
+		o_mat.set_shader_parameter("shore_foam_distance_m", 0.28)
+		o_mat.set_shader_parameter("wave_amplitude_m", 0.015)
 		for oi: int in range(oasis_pending_mounts.size()):
 			var op: Dictionary = oasis_pending_mounts[oi]
 			var o_ctr: Vector2 = op["center"] as Vector2
@@ -7625,6 +7702,7 @@ static func _clear_lair_earthworks_scratch(job: Dictionary) -> void:
 	for k: String in [
 		"_ew_center_y", "_ew_raw_h", "_ew_valid", "_ew_cursor",
 		"_ew_perim_pts", "_ew_perim_raw_y", "_ew_perim_ok", "_ew_perim_cursor",
+		"_ew_outer_y", "_ew_outer_cursor",
 	]:
 		job.erase(k)
 
@@ -7987,30 +8065,37 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 	var col_dirt_dark := Color(0.36, 0.28, 0.19, 1.0)
 	var col_rim := Color(0.43, 0.37, 0.25, 1.0)
 	var col_skirt := Color(0.30, 0.37, 0.21, 1.0)
+	var lair_lith_code: float = 0.0
 	if is_volc_lair:
-		col_soot = Color(0.13, 0.13, 0.14, 1.0)
-		col_dirt = Color(0.24, 0.23, 0.23, 1.0)
-		col_dirt_dark = Color(0.17, 0.17, 0.18, 1.0)
-		col_rim = Color(0.21, 0.21, 0.22, 1.0)
-		col_skirt = Color(0.18, 0.18, 0.20, 1.0)
+		lair_lith_code = 1.0 / 7.0
+		col_soot = Color(0.26, 0.25, 0.26, 1.0)
+		col_dirt = Color(0.46, 0.44, 0.43, 1.0)
+		col_dirt_dark = Color(0.32, 0.31, 0.33, 1.0)
+		col_rim = Color(0.40, 0.39, 0.40, 1.0)
+		col_skirt = Color(0.36, 0.35, 0.37, 1.0)
 	elif is_canyon_lair:
+		lair_lith_code = 4.0 / 7.0
 		col_soot = Color(0.24, 0.16, 0.12, 1.0)
 		col_dirt = Color(0.64, 0.43, 0.28, 1.0)
 		col_dirt_dark = Color(0.50, 0.31, 0.20, 1.0)
 		col_rim = Color(0.59, 0.39, 0.25, 1.0)
 		col_skirt = Color(0.66, 0.44, 0.28, 1.0)
 	elif is_alpine_lair:
+		lair_lith_code = 2.0 / 7.0
 		col_soot = Color(0.26, 0.27, 0.30, 1.0)
 		col_dirt = Color(0.58, 0.62, 0.68, 1.0)
 		col_dirt_dark = Color(0.44, 0.48, 0.54, 1.0)
 		col_rim = Color(0.76, 0.81, 0.88, 1.0)
 		col_skirt = Color(0.86, 0.90, 0.95, 1.0)
 	elif is_marsh_lair:
+		lair_lith_code = 5.0 / 7.0
 		col_soot = Color(0.12, 0.11, 0.09, 1.0)
 		col_dirt = Color(0.23, 0.20, 0.14, 1.0)
 		col_dirt_dark = Color(0.16, 0.14, 0.10, 1.0)
 		col_rim = Color(0.22, 0.23, 0.15, 1.0)
 		col_skirt = Color(0.24, 0.28, 0.15, 1.0)
+	var pad_c0 := Vector4(lair_lith_code, 0.0, 0.0, 0.72)
+	var pad_sem := Vector4(0.0, 0.35, 0.65, 0.0) if is_volc_lair else Vector4(0.0, 0.15, 0.85, 0.0)
 	var col_wood := Color(0.32, 0.23, 0.16, 1.0)
 	var col_tip := Color(0.56, 0.46, 0.34, 1.0)
 	var col_bone := Color(0.76, 0.72, 0.62, 1.0)
@@ -8019,91 +8104,145 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 	var col_plinth: Color = stone_pal["foot"] as Color
 	var col_trim: Color = stone_pal["cap"] as Color
 
-	# 3. High-resolution feathered organic camp terrace (16 interior rings + 2 feathered outer berm rings x 56 spokes)
-	#    Outer silhouette breaks the razor-sharp circle using deterministic multi-frequency angular noise.
-	const DISC_SEGS: int = 56
-	const INNER_RINGS: int = 16
+	# 3. Terrain-conforming multi-ring radial pad (center -> camp interior -> palisade inner
+	#    -> palisade outer verge -> buried outer skirt). Outer rings sample exact live terrain
+	#    height y_t via sample_ground so zero flat disc overhangs stepped 1m basalt ledges.
+	const DISC_SEGS: int = 48
+	const INNER_RINGS: int = 6
 	var pad_seed_ph: float = float(posmod(_hash_i32(int(round(center.x)), int(round(center.y)), _seed_value ^ 0x3b71), 628)) * 0.01
 	var ring_radii: Array[float] = [0.0]
-	var inner_edge_r: float = clearing_r * 0.96
+	var core_edge_r: float = ring_r * 0.78
 	for ri: int in range(1, INNER_RINGS + 1):
-		ring_radii.append(inner_edge_r * float(ri) / float(INNER_RINGS))
-	ring_radii.append(clearing_r * 1.06) # Ring INNER_RINGS+1: feathered compacted embankment shoulder
-	ring_radii.append(clearing_r * 1.16) # Ring INNER_RINGS+2: buried outer rim tapered smoothly into terrain
+		ring_radii.append(core_edge_r * float(ri) / float(INNER_RINGS))
+	ring_radii.append(ring_r * 0.90) # Ring 7: inner taper toward palisade wall
+	ring_radii.append(ring_r)        # Ring 8: palisade inner line
+	ring_radii.append(ring_r + 1.0)  # Ring 9: palisade outer verge (y_t + 0.04)
+	ring_radii.append(maxf(clearing_r * 1.08, ring_r + 3.0)) # Ring 10: buried outer skirt (y_t - 0.35)
 
 	var total_rings: int = ring_radii.size()
-	var eval_clearing_y := func(wx: float, wz: float, r_idx: int) -> float:
+	var outer_ring_start: int = INNER_RINGS + 2
+	var outer_ring_count: int = total_rings - outer_ring_start
+	var outer_total_samples: int = outer_ring_count * DISC_SEGS
+	var outer_y: PackedFloat32Array
+	var outer_cursor: int = int(job.get("_ew_outer_cursor", 0))
+	if job.has("_ew_outer_y") and (job["_ew_outer_y"] as PackedFloat32Array).size() == outer_total_samples:
+		outer_y = job["_ew_outer_y"] as PackedFloat32Array
+	else:
+		outer_y = PackedFloat32Array()
+		outer_y.resize(outer_total_samples)
+		outer_cursor = 0
+		job["_ew_outer_y"] = outer_y
+		job["_ew_outer_cursor"] = 0
+
+	var ring_xz_fn := func(r_i: int, si: int) -> Vector2:
+		var rr_base: float = ring_radii[r_i]
+		var mod_w: float = smoothstep(0.35, 0.95, clampf(rr_base / maxf(clearing_r, 1.0), 0.0, 1.0))
+		var ang: float = float(si) * TAU / float(DISC_SEGS)
+		var rad_mod: float = 1.0 + mod_w * (0.025 * sin(2.0 * ang + pad_seed_ph) + 0.015 * cos(3.0 * ang - pad_seed_ph))
+		var rr: float = rr_base * rad_mod
+		return Vector2(center.x + cos(ang) * rr, center.y + sin(ang) * rr)
+
+	while outer_cursor < outer_total_samples:
+		if budget_deadline_usec > 0 and samples_this_tick > 0 \
+				and (samples_this_tick >= MAX_SAMPLES_PER_INTERACTIVE_TICK or Time.get_ticks_usec() >= budget_deadline_usec):
+			job["_ew_outer_y"] = outer_y
+			job["_ew_outer_cursor"] = outer_cursor
+			return false
+		var or_idx: int = outer_cursor / DISC_SEGS
+		var os_idx: int = outer_cursor - or_idx * DISC_SEGS
+		var r_i_s: int = outer_ring_start + or_idx
+		var wp_s: Vector2 = ring_xz_fn.call(r_i_s, os_idx)
+		var g_s: Dictionary = sample_ground.call(wp_s.x, wp_s.y)
+		if bool(g_s.get("pending", false)):
+			job["_ew_outer_y"] = outer_y
+			job["_ew_outer_cursor"] = outer_cursor
+			return false
+		samples_this_tick += 1
+		var hy_s: float = float(g_s.get("height_m", NAN))
+		if not is_finite(hy_s):
+			var fb_s: float = _sample_lair_grid_raw_y(floor_grid, wp_s.x, wp_s.y)
+			hy_s = fb_s if is_finite(fb_s) else center_y
+		outer_y[outer_cursor] = hy_s
+		outer_cursor += 1
+	job["_ew_outer_y"] = outer_y
+	job["_ew_outer_cursor"] = outer_total_samples
+
+	var eval_clearing_y := func(wx: float, wz: float, r_idx: int, exact_yt: float = NAN) -> float:
 		var fy: float = _sample_lair_floor_y(group, wx, wz)
-		var ry: float = _sample_lair_grid_raw_y(floor_grid, wx, wz)
+		var ry: float = exact_yt if is_finite(exact_yt) else _sample_lair_grid_raw_y(floor_grid, wx, wz)
 		if not is_finite(ry):
 			ry = center_y
 		if not is_finite(fy):
-			fy = ry + 0.34
-		if r_idx <= INNER_RINGS - 2:
+			fy = ry + 0.14
+		if r_idx <= INNER_RINGS:
 			return fy
-		elif r_idx == INNER_RINGS - 1:
-			return lerpf(fy, ry + 0.14, 0.28)
-		elif r_idx == INNER_RINGS:
-			return lerpf(fy, ry + 0.06, 0.56)
 		elif r_idx == INNER_RINGS + 1:
-			return lerpf(fy, ry + 0.01, 0.85)
+			return lerpf(fy, ry + 0.08, 0.42)
+		elif r_idx == INNER_RINGS + 2:
+			return minf(lerpf(fy, ry + 0.05, 0.72), ry + 0.14)
+		elif r_idx == INNER_RINGS + 3:
+			return ry + 0.04
 		else:
-			return minf(ry - 0.20, fy - 0.48)
-
-	var eval_clearing_normal := func(wx: float, wz: float, r_idx: int) -> Vector3:
-		var eps: float = 0.85
-		var y_l: float = eval_clearing_y.call(wx - eps, wz, r_idx)
-		var y_r: float = eval_clearing_y.call(wx + eps, wz, r_idx)
-		var y_d: float = eval_clearing_y.call(wx, wz - eps, r_idx)
-		var y_u: float = eval_clearing_y.call(wx, wz + eps, r_idx)
-		return Vector3(-(y_r - y_l) / (2.0 * eps), 1.0, -(y_u - y_d) / (2.0 * eps)).normalized()
+			return ry - 0.35
 
 	var eval_clearing_color := func(wx: float, wz: float, r_idx: int) -> Color:
 		var d_hearth: float = Vector2(wx, wz).distance_to(hearth_xz)
-		var mottle: float = 0.5 + 0.5 * sin(wx * 0.27 + wz * 0.19) * cos(wx * 0.13 - wz * 0.31)
-		var base_c: Color = col_dirt.lerp(col_dirt_dark, mottle * 0.52)
+		var mottle: float = 0.5 + 0.5 * sin(wx * 0.47 + wz * 0.33) * cos(wx * 0.29 - wz * 0.51)
+		var grain: float = 0.5 + 0.5 * sin(wx * 1.9 + wz * 1.3)
+		var base_c: Color = col_dirt.lerp(col_dirt_dark, mottle * 0.58 + grain * 0.24)
 		if d_hearth < 4.2:
 			var ht: float = smoothstep(1.2, 4.2, d_hearth)
 			base_c = col_soot.lerp(base_c, ht)
-		if r_idx >= INNER_RINGS + 2:
+		if r_idx >= INNER_RINGS + 4:
 			return col_skirt
+		elif r_idx == INNER_RINGS + 3:
+			return col_rim.lerp(col_skirt, 0.78)
+		elif r_idx == INNER_RINGS + 2:
+			return base_c.lerp(col_rim, 0.58)
 		elif r_idx == INNER_RINGS + 1:
-			return col_rim.lerp(col_skirt, 0.82)
-		elif r_idx == INNER_RINGS:
-			return base_c.lerp(col_skirt, 0.54)
-		elif r_idx == INNER_RINGS - 1:
-			return base_c.lerp(col_rim, 0.48).lerp(col_skirt, 0.26)
-		elif r_idx >= INNER_RINGS - 3:
-			return base_c.lerp(col_rim, 0.28)
+			return base_c.lerp(col_rim, 0.32)
 		return base_c
 
-	# Precompute organic modulated polar ring positions, normals & colors
+	# Precompute conformal polar ring positions & colors
 	var ring_pos: Array = []
-	var ring_nrm: Array = []
 	var ring_col: Array = []
 	for r_i: int in range(1, total_rings):
-		var rr_base: float = ring_radii[r_i]
-		var mod_w: float = smoothstep(0.25, 0.90, clampf(rr_base / maxf(clearing_r, 1.0), 0.0, 1.0))
 		var pts_r: Array[Vector3] = []
-		var nrm_r: Array[Vector3] = []
 		var col_r: Array[Color] = []
 		for si: int in range(DISC_SEGS):
-			var ang: float = float(si) * TAU / float(DISC_SEGS)
-			var rad_mod: float = 1.0 + mod_w * (0.08 * sin(3.0 * ang + pad_seed_ph) + 0.05 * cos(7.0 * ang - pad_seed_ph))
-			var rr: float = rr_base * rad_mod
-			var wx: float = center.x + cos(ang) * rr
-			var wz: float = center.y + sin(ang) * rr
-			var wy: float = eval_clearing_y.call(wx, wz, r_i)
-			pts_r.append(Vector3(wx, wy, wz))
-			nrm_r.append(eval_clearing_normal.call(wx, wz, r_i))
-			col_r.append(eval_clearing_color.call(wx, wz, r_i))
+			var wp_r: Vector2 = ring_xz_fn.call(r_i, si)
+			var exact_yt: float = NAN
+			if r_i >= outer_ring_start:
+				exact_yt = outer_y[(r_i - outer_ring_start) * DISC_SEGS + si]
+			var wy: float = eval_clearing_y.call(wp_r.x, wp_r.y, r_i, exact_yt)
+			pts_r.append(Vector3(wp_r.x, wy, wp_r.y))
+			col_r.append(eval_clearing_color.call(wp_r.x, wp_r.y, r_i))
 		ring_pos.append(pts_r)
-		ring_nrm.append(nrm_r)
 		ring_col.append(col_r)
+
+	# Compute smooth upward-facing vertex normals across the radial grid for soft lighting
+	var ring_nrm: Array = []
+	for ri0: int in range(ring_pos.size()):
+		var nrm_r: Array[Vector3] = []
+		for si: int in range(DISC_SEGS):
+			var s_prev: int = posmod(si - 1, DISC_SEGS)
+			var s_next: int = (si + 1) % DISC_SEGS
+			var p_l: Vector3 = (ring_pos[ri0] as Array)[s_prev] as Vector3
+			var p_r: Vector3 = (ring_pos[ri0] as Array)[s_next] as Vector3
+			var p_in: Vector3 = Vector3(center.x, eval_clearing_y.call(center.x, center.y, 0), center.y) if ri0 == 0 else (ring_pos[ri0 - 1] as Array)[si] as Vector3
+			var p_out: Vector3 = (ring_pos[ri0] as Array)[si] as Vector3 if ri0 >= ring_pos.size() - 1 else (ring_pos[ri0 + 1] as Array)[si] as Vector3
+			var nn: Vector3 = (p_r - p_l).cross(p_out - p_in)
+			if nn.y < 0.0:
+				nn = -nn
+			nn = nn.normalized() if nn.length_squared() > 1e-6 else Vector3.UP
+			if nn.y < 0.45:
+				nn = nn.lerp(Vector3.UP, 0.55).normalized()
+			nrm_r.append(nn)
+		ring_nrm.append(nrm_r)
 
 	var c_y: float = eval_clearing_y.call(center.x, center.y, 0)
 	var c_vtx := Vector3(center.x, c_y, center.y)
-	var c_nrm: Vector3 = eval_clearing_normal.call(center.x, center.y, 0)
+	var c_nrm := Vector3.UP
 	var c_col: Color = eval_clearing_color.call(center.x, center.y, 0)
 	for si: int in range(DISC_SEGS):
 		var s_next: int = (si + 1) % DISC_SEGS
@@ -8121,7 +8260,7 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 			Vector2.ZERO,
 			Vector2((p10.x - center.x) * 0.25, (p10.z - center.y) * 0.25),
 			Vector2((p11.x - center.x) * 0.25, (p11.z - center.y) * 0.25),
-			c_kit, Vector4(0.0, 0.15, 0.85, 0.0), Vector4(0.0, 0.0, 0.0, 0.75), 0.24
+			c_kit, pad_sem, pad_c0, 0.24
 		)
 		for ri: int in range(0, ring_pos.size() - 1):
 			var va0: Vector3 = (ring_pos[ri] as Array)[si] as Vector3
@@ -8137,22 +8276,43 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 			var cb0: Color = (ring_col[ri + 1] as Array)[si] as Color
 			var cb1: Color = (ring_col[ri + 1] as Array)[s_next] as Color
 			var mid_xz := Vector2((va0.x + vb1.x) * 0.5, (va0.z + vb1.z) * 0.5)
-			var is_outer_skirt: bool = (ri >= INNER_RINGS)
-			var is_outer_rim: bool = (ri >= INNER_RINGS - 2 and not is_outer_skirt)
+			var is_outer_skirt: bool = (ri >= INNER_RINGS + 2)
+			var is_outer_rim: bool = (ri >= INNER_RINGS and not is_outer_skirt)
 			var q_kit: Vector2 = kit_skirt if is_outer_skirt else (
 				kit_rim if is_outer_rim else (kit_char if mid_xz.distance_to(hearth_xz) < 3.4 else kit_dirt)
 			)
-			var q_blend: float = 0.44 if is_outer_skirt else (0.34 if is_outer_rim else 0.24)
+			var q_blend: float = 0.48 if is_outer_skirt else (0.36 if is_outer_rim else 0.28)
 			_v2_push_quad_verts(
-				acc, va0, va1, vb1, vb0,
-				na0, na1, nb1, nb0,
-				ca0, ca1, cb1, cb0,
+				acc, va0, vb0, vb1, va1,
+				na0, nb0, nb1, na1,
+				ca0, cb0, cb1, ca1,
 				Vector2((va0.x - center.x) * 0.25, (va0.z - center.y) * 0.25),
-				Vector2((va1.x - center.x) * 0.25, (va1.z - center.y) * 0.25),
-				Vector2((vb1.x - center.x) * 0.25, (vb1.z - center.y) * 0.25),
 				Vector2((vb0.x - center.x) * 0.25, (vb0.z - center.y) * 0.25),
-				q_kit, Vector4(0.0, 0.15, 0.85, 0.0), Vector4(0.0, 0.0, 0.0, 0.72), q_blend
+				Vector2((vb1.x - center.x) * 0.25, (vb1.z - center.y) * 0.25),
+				Vector2((va1.x - center.x) * 0.25, (va1.z - center.y) * 0.25),
+				q_kit, pad_sem, pad_c0, q_blend
 			)
+
+	# 3b. Coarse volcanic cinder & scoria pebbles breaking up camp floor smoothness (0 extra draw calls!)
+	if is_volc_lair:
+		const CINDER_COUNT: int = 22
+		for ci_v: int in range(CINDER_COUNT):
+			var ch_v: int = _hash_i32(ci_v, int(round(center.x)), _seed_value ^ 0x62a9)
+			var c_ang: float = float(ci_v) * (TAU / float(CINDER_COUNT)) + float((ch_v >> 3) % 100) * 0.004
+			var c_rad: float = lerpf(3.2, ring_r * 0.88, float((ch_v >> 9) % 100) * 0.01)
+			var cpx: float = center.x + cos(c_ang) * c_rad
+			var cpz: float = center.y + sin(c_ang) * c_rad
+			var cpy: float = _sample_lair_floor_y(group, cpx, cpz)
+			if not is_finite(cpy):
+				continue
+			var cr_dir := Vector3(cos(c_ang), 0.0, sin(c_ang))
+			var ct_dir := Vector3(-cr_dir.z, 0.0, cr_dir.x)
+			var prx: float = lerpf(0.18, 0.42, float((ch_v >> 4) % 100) * 0.01)
+			var pry: float = lerpf(0.08, 0.22, float((ch_v >> 11) % 100) * 0.01)
+			var prz: float = lerpf(0.16, 0.36, float((ch_v >> 15) % 100) * 0.01)
+			var p_top: Color = Color(0.28, 0.27, 0.29, 1.0) if (ci_v % 3 != 0) else Color(0.42, 0.25, 0.19, 1.0)
+			var p_side: Color = Color(0.20, 0.20, 0.22, 1.0)
+			_v2_push_pebble(acc, Vector3(cpx, cpy - 0.02, cpz), ct_dir, cr_dir, prx, pry, prz, p_top, p_side, kit_dirt, pad_c0)
 
 	# 4. Rustic compacted-earth / dark-timber bedding pads under sloped interior structures (0 extra draw calls!)
 	for bl: Dictionary in bedding_lots:
@@ -8675,8 +8835,8 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 		const NZ: int = 7
 		var grid_pts: Array = []
 		var valid_bed: bool = true
-		# Explicit dry-ground & water-surface clearance gate across plot center AND 4 corners
-		# so zero crop beds ever float on or intrude into open Mistfen marsh water!
+		# Explicit dry-ground & water-surface clearance gate across plot center, 4 corners & 4 edge midpoints
+		# checking BOTH wetland_water_pools AND sample_ground water_surface_y_m/wetness/underwater flags.
 		var b_ctr_loc: Vector2 = br.position + br.size * 0.5
 		var hw_b: float = br.size.x * 0.5
 		var hd_b: float = br.size.y * 0.5
@@ -8686,9 +8846,13 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 			b_ctr_loc + Vector2(hw_b, -hd_b),
 			b_ctr_loc + Vector2(-hw_b, hd_b),
 			b_ctr_loc + Vector2(hw_b, hd_b),
+			b_ctr_loc + Vector2(0.0, -hd_b),
+			b_ctr_loc + Vector2(0.0, hd_b),
+			b_ctr_loc + Vector2(-hw_b, 0.0),
+			b_ctr_loc + Vector2(hw_b, 0.0),
 		]:
 			var pwp: Vector2 = center + probe_loc.rotated(axis_ang)
-			if _point_in_wetland_pools(pwp, wetland_pools, 1.8):
+			if _point_in_wetland_pools(pwp, wetland_pools, 2.2):
 				valid_bed = false
 				break
 			var pg: Dictionary = sample_ground.call(pwp.x, pwp.y)
@@ -8696,8 +8860,20 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 				return false
 			var p_hy: float = float(pg.get("height_m", NAN))
 			var p_wy: float = float(pg.get("water_surface_y_m", NAN))
-			if not is_finite(p_hy) or (is_finite(p_wy) and p_wy > p_hy - 0.15) or not Plan.dry_site(pg, 25.0, 0.15):
+			var p_wet: float = float(pg.get("wetness", 0.0))
+			var p_submerged: bool = bool(pg.get("underwater", false)) or bool(pg.get("is_underwater", false)) or p_wet >= 0.78
+			if not is_finite(p_hy) or p_submerged or (is_finite(p_wy) and p_wy > p_hy - 0.15) or not Plan.dry_site(pg, 25.0, 0.15):
 				valid_bed = false
+				break
+			for wpool_v: Variant in wetland_pools:
+				if not (wpool_v is Dictionary):
+					continue
+				var wpd: Dictionary = wpool_v as Dictionary
+				var wp_wy: float = float(wpd.get("water_y", NAN))
+				if is_finite(wp_wy) and _point_in_wetland_pools(pwp, [wpd], 3.8) and wp_wy > p_hy - 0.15:
+					valid_bed = false
+					break
+			if not valid_bed:
 				break
 		if not valid_bed:
 			continue
@@ -8707,7 +8883,7 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 			for ix: int in range(NX):
 				var lx: float = lerpf(br.position.x, br.end.x, float(ix) / float(NX - 1))
 				var wp: Vector2 = center + Vector2(lx, lz).rotated(axis_ang)
-				if not _outside.call(wp) or _near_road(wp, 2.2) or _point_in_wetland_pools(wp, wetland_pools, 1.8):
+				if not _outside.call(wp) or _near_road(wp, 2.2) or _point_in_wetland_pools(wp, wetland_pools, 2.2):
 					valid_bed = false
 					break
 				if sq_enabled and sq_center.is_finite() and wp.distance_to(sq_center) < sq_r + 2.0:
@@ -8724,8 +8900,20 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 					return false
 				var hy_b: float = float(g.get("height_m", NAN))
 				var wy_b: float = float(g.get("water_surface_y_m", NAN))
-				if not is_finite(hy_b) or (is_finite(wy_b) and wy_b > hy_b - 0.15) or not Plan.dry_site(g, 25.0, 0.15):
+				var wet_b: float = float(g.get("wetness", 0.0))
+				var sub_b: bool = bool(g.get("underwater", false)) or bool(g.get("is_underwater", false)) or wet_b >= 0.78
+				if not is_finite(hy_b) or sub_b or (is_finite(wy_b) and wy_b > hy_b - 0.15) or not Plan.dry_site(g, 25.0, 0.15):
 					valid_bed = false
+					break
+				for wpool_v2: Variant in wetland_pools:
+					if not (wpool_v2 is Dictionary):
+						continue
+					var wpd2: Dictionary = wpool_v2 as Dictionary
+					var wp_wy2: float = float(wpd2.get("water_y", NAN))
+					if is_finite(wp_wy2) and _point_in_wetland_pools(wp, [wpd2], 3.8) and wp_wy2 > hy_b - 0.15:
+						valid_bed = false
+						break
+				if not valid_bed:
 					break
 				row_pts.append(Vector3(wp.x, hy_b, wp.y))
 				sum_bed_y += hy_b
@@ -8773,7 +8961,6 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 	var kit_soil := Vector2(V2_KIT_SCREE, V2_KIT_ROCK) if is_frost_agri else Vector2(V2_KIT_SOIL, V2_KIT_BEATEN_DIRT)
 	var kit_border := Vector2(V2_KIT_ASHLAR, V2_KIT_CURB_STONE) if use_stone_border else Vector2(V2_KIT_STAIR_TREAD, V2_KIT_CURB_STONE)
 	var kit_crop := Vector2(V2_KIT_ROCK, V2_KIT_SCREE) if is_frost_agri else Vector2(V2_KIT_MEADOW, V2_KIT_MOSS)
-	var kit_frame_slat := Vector2(V2_KIT_STAIR_TREAD, V2_KIT_CURB_STONE)
 	var acc := V2SurfaceAcc.new()
 
 	var axis_x3 := Vector3(cos(axis_ang), 0.0, sin(axis_ang))
@@ -8786,59 +8973,96 @@ func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_gr
 		var nz: int = grid.size()
 		var nx: int = (grid[0] as Array).size()
 
-		# 1. Raised tilled loam soil slab (or snow-crusted winter cold-frame bed above snowline!)
-		for iz: int in range(nz - 1):
-			var r0: Array = grid[iz] as Array
-			var r1: Array = grid[iz + 1] as Array
-			for ix: int in range(nx - 1):
-				var p00: Vector3 = r0[ix] as Vector3
-				var p10: Vector3 = r0[ix + 1] as Vector3
-				var p11: Vector3 = r1[ix + 1] as Vector3
-				var p01: Vector3 = r1[ix] as Vector3
-				var ridge0: float = 0.20 if (ix % 2 == 1) else 0.11
-				var ridge1: float = 0.20 if ((ix + 1) % 2 == 1) else 0.11
-				var a := Vector3(p00.x, p00.y + ridge0, p00.z)
-				var b := Vector3(p10.x, p10.y + ridge1, p10.z)
-				var c := Vector3(p11.x, p11.y + ridge1, p11.z)
-				var d := Vector3(p01.x, p01.y + ridge0, p01.z)
-				var sc: Color = col_soil_ridge.lerp(col_soil_dark, 0.35) if is_frost_agri else (col_soil_ridge if ((ix + iz) % 2 == 0) else col_soil_dark)
-				var bed_q_kit: Vector2 = kit_crop if is_frost_agri else kit_soil
-				_v2_push_quad(acc, a, b, c, d, sc, bed_q_kit, Vector3.ZERO, Vector4(0.0, 0.0, 1.0, 0.0), Vector4(0.0, 0.0, 0.0, 0.75), 0.18)
-
-		# 2. Retaining timber/stone border curbing around all 4 bed edges (embedded -0.40m into hillside!)
-		for ix: int in range(nx - 1):
-			for edge_iz: int in [0, nz - 1]:
-				var erow: Array = grid[edge_iz] as Array
-				var pa: Vector3 = erow[ix] as Vector3
-				var pb: Vector3 = erow[ix + 1] as Vector3
-				var ym: float = (pa.y + pb.y) * 0.5
-				_v2_push_box(acc, pa, pb, axis_z3, 0.16, minf(pa.y, pb.y) - 0.40, ym + 0.24, col_border_side, col_border_top, kit_border, kit_border)
-		for iz: int in range(nz - 1):
-			for edge_ix: int in [0, nx - 1]:
-				var pa: Vector3 = (grid[iz] as Array)[edge_ix] as Vector3
-				var pb: Vector3 = (grid[iz + 1] as Array)[edge_ix] as Vector3
-				var ym: float = (pa.y + pb.y) * 0.5
-				_v2_push_box(acc, pa, pb, axis_x3, 0.16, minf(pa.y, pb.y) - 0.40, ym + 0.24, col_border_side, col_border_top, kit_border, kit_border)
-
-		# 3. Bright snow-blanketed raised timber cold-frames above snowline (luminance >= 0.82),
-		#    OR summer green/golden crop rows below snowline!
+		# 1. Raised tilled loam soil slab (or soft bright snow-blanketed winter mound above snowline!)
 		if is_frost_agri:
-			var col_snow_lo := Color("dfe7f0")
-			var col_snow_hi := Color("eef3f8")
-			var col_slat := Color("8b7561")
-			var col_slat_top := Color("e4ebf3")
+			# Zero dark wood battens, zero vertical slate box walls, zero dark stripes:
+			# gently domed bright snowdrifts using granite/alpine lith_id=2 + sem_snow=1.0
+			# and upward-tilted normals (n.y >= 0.90) so alpine snow shader keeps beds bright!
+			var c0_frost := Vector4(2.0 / 7.0, 0.0, 0.0, 1.0)
+			var sem_frost := Vector4(0.0, 0.0, 0.0, 1.0)
+			var col_snow_lo := Color(0.86, 0.90, 0.95, 1.0)
+			var col_snow_hi := Color(0.93, 0.95, 0.98, 1.0)
 			for iz: int in range(nz - 1):
 				var r0: Array = grid[iz] as Array
 				var r1: Array = grid[iz + 1] as Array
-				for furrow_i: int in range(1, nx - 1):
-					var f0: Vector3 = r0[furrow_i] as Vector3
-					var f1: Vector3 = r1[furrow_i] as Vector3
-					var fmid: Vector3 = (f0 + f1) * 0.5
-					# Continuous soft bright snow-drift fill + snow-capped timber cold-frame batten
-					_v2_push_box(acc, f0, f1, axis_x3, 0.42, fmid.y + 0.12, fmid.y + 0.30, col_snow_lo, col_snow_hi, kit_crop, kit_crop)
-					if (iz % 3) == 0:
-						_v2_push_box(acc, fmid - axis_z3 * 0.10, fmid + axis_z3 * 0.10, axis_x3, 0.44, fmid.y + 0.26, fmid.y + 0.36, col_slat, col_slat_top, kit_frame_slat, kit_frame_slat)
+				var vz0: float = sin(PI * float(iz) / float(nz - 1))
+				var vz1: float = sin(PI * float(iz + 1) / float(nz - 1))
+				for ix: int in range(nx - 1):
+					var p00: Vector3 = r0[ix] as Vector3
+					var p10: Vector3 = r0[ix + 1] as Vector3
+					var p11: Vector3 = r1[ix + 1] as Vector3
+					var p01: Vector3 = r1[ix] as Vector3
+					var vx0: float = sin(PI * float(ix) / float(nx - 1))
+					var vx1: float = sin(PI * float(ix + 1) / float(nx - 1))
+					var d00: float = 0.04 + 0.22 * vx0 * vz0
+					var d10: float = 0.04 + 0.22 * vx1 * vz0
+					var d11: float = 0.04 + 0.22 * vx1 * vz1
+					var d01: float = 0.04 + 0.22 * vx0 * vz1
+					var a := Vector3(p00.x, p00.y + d00, p00.z)
+					var b := Vector3(p10.x, p10.y + d10, p10.z)
+					var c := Vector3(p11.x, p11.y + d11, p11.z)
+					var d := Vector3(p01.x, p01.y + d01, p01.z)
+					var crown: float = clampf((d00 + d10 + d11 + d01) * 0.25 / 0.26, 0.0, 1.0)
+					var sc: Color = col_snow_lo.lerp(col_snow_hi, crown)
+					_v2_push_quad(acc, a, b, c, d, sc, kit_crop, Vector3.UP, sem_frost, c0_frost, 0.16)
+			# Soft snow-banked perimeter skirts embedded -0.28m into surrounding snowfield
+			for ix: int in range(nx - 1):
+				for edge_iz: int in [0, nz - 1]:
+					var erow: Array = grid[edge_iz] as Array
+					var pa: Vector3 = erow[ix] as Vector3
+					var pb: Vector3 = erow[ix + 1] as Vector3
+					var out_d: Vector3 = -axis_z3 if edge_iz == 0 else axis_z3
+					var top_a := Vector3(pa.x, pa.y + 0.04, pa.z)
+					var top_b := Vector3(pb.x, pb.y + 0.04, pb.z)
+					var bot_a := Vector3(pa.x + out_d.x * 0.42, pa.y - 0.28, pa.z + out_d.z * 0.42)
+					var bot_b := Vector3(pb.x + out_d.x * 0.42, pb.y - 0.28, pb.z + out_d.z * 0.42)
+					var sn_tilt: Vector3 = (out_d * 0.26 + Vector3.UP * 0.96).normalized()
+					_v2_push_quad(acc, top_a, top_b, bot_b, bot_a, col_snow_lo, kit_crop, sn_tilt, sem_frost, c0_frost, 0.18)
+			for iz: int in range(nz - 1):
+				for edge_ix: int in [0, nx - 1]:
+					var pa: Vector3 = (grid[iz] as Array)[edge_ix] as Vector3
+					var pb: Vector3 = (grid[iz + 1] as Array)[edge_ix] as Vector3
+					var out_d: Vector3 = -axis_x3 if edge_ix == 0 else axis_x3
+					var top_a := Vector3(pa.x, pa.y + 0.04, pa.z)
+					var top_b := Vector3(pb.x, pb.y + 0.04, pb.z)
+					var bot_a := Vector3(pa.x + out_d.x * 0.42, pa.y - 0.28, pa.z + out_d.z * 0.42)
+					var bot_b := Vector3(pb.x + out_d.x * 0.42, pb.y - 0.28, pb.z + out_d.z * 0.42)
+					var sn_tilt: Vector3 = (out_d * 0.26 + Vector3.UP * 0.96).normalized()
+					_v2_push_quad(acc, top_a, top_b, bot_b, bot_a, col_snow_lo, kit_crop, sn_tilt, sem_frost, c0_frost, 0.18)
 		else:
+			for iz: int in range(nz - 1):
+				var r0: Array = grid[iz] as Array
+				var r1: Array = grid[iz + 1] as Array
+				for ix: int in range(nx - 1):
+					var p00: Vector3 = r0[ix] as Vector3
+					var p10: Vector3 = r0[ix + 1] as Vector3
+					var p11: Vector3 = r1[ix + 1] as Vector3
+					var p01: Vector3 = r1[ix] as Vector3
+					var ridge0: float = 0.20 if (ix % 2 == 1) else 0.11
+					var ridge1: float = 0.20 if ((ix + 1) % 2 == 1) else 0.11
+					var a := Vector3(p00.x, p00.y + ridge0, p00.z)
+					var b := Vector3(p10.x, p10.y + ridge1, p10.z)
+					var c := Vector3(p11.x, p11.y + ridge1, p11.z)
+					var d := Vector3(p01.x, p01.y + ridge0, p01.z)
+					var sc: Color = col_soil_ridge if ((ix + iz) % 2 == 0) else col_soil_dark
+					_v2_push_quad(acc, a, b, c, d, sc, kit_soil, Vector3.ZERO, Vector4(0.0, 0.0, 1.0, 0.0), Vector4(0.0, 0.0, 0.0, 0.75), 0.18)
+
+			# 2. Retaining timber/stone border curbing around all 4 bed edges (embedded -0.40m into hillside!)
+			for ix: int in range(nx - 1):
+				for edge_iz: int in [0, nz - 1]:
+					var erow: Array = grid[edge_iz] as Array
+					var pa: Vector3 = erow[ix] as Vector3
+					var pb: Vector3 = erow[ix + 1] as Vector3
+					var ym: float = (pa.y + pb.y) * 0.5
+					_v2_push_box(acc, pa, pb, axis_z3, 0.16, minf(pa.y, pb.y) - 0.40, ym + 0.24, col_border_side, col_border_top, kit_border, kit_border)
+			for iz: int in range(nz - 1):
+				for edge_ix: int in [0, nx - 1]:
+					var pa: Vector3 = (grid[iz] as Array)[edge_ix] as Vector3
+					var pb: Vector3 = (grid[iz + 1] as Array)[edge_ix] as Vector3
+					var ym: float = (pa.y + pb.y) * 0.5
+					_v2_push_box(acc, pa, pb, axis_x3, 0.16, minf(pa.y, pb.y) - 0.40, ym + 0.24, col_border_side, col_border_top, kit_border, kit_border)
+
+			# 3. Summer green/golden crop rows below snowline!
 			var is_grain_bed: bool = (bed_i % 2 == 1) and agri_style in ["meadow_loam_crops", "steppe_barley_terraces", "canyon_stone_terraces"]
 			for iz: int in range(nz - 1):
 				var r0: Array = grid[iz] as Array
@@ -9546,6 +9770,14 @@ static func _build_v2_terrace_arrays_from_grid(
 	var col_pad: Color = (earth_pal["tread"] as Color).lerp(Color(0.68, 0.65, 0.59, 1.0), 0.35)
 	var col_skirt: Color = earth_pal["skirt"] as Color
 	var nat_kit: float = float(_biome_natural_kit_id(biome_id))
+	var b_low_t: String = biome_id.to_lower()
+	var t_lith_code: float = (1.0 / 7.0) if (b_low_t == "basalt_gorge" or b_low_t.contains("volcan") or b_low_t.contains("basalt")) else (
+		(4.0 / 7.0) if (b_low_t == "terracotta_canyon" or b_low_t.contains("canyon")) else (
+			(2.0 / 7.0) if b_low_t == "alpine_snowpeak" else 0.0
+		)
+	)
+	var t_c0_top := Vector4(t_lith_code, 0.0, 0.0, 0.45)
+	var t_c0_side := Vector4(t_lith_code, 0.0, 1.0, 0.30)
 	var kit_riser := Vector2(V2_KIT_ASHLAR, V2_KIT_CURB_STONE)
 	var kit_skirt := Vector2(nat_kit, V2_KIT_ROCK)
 	var acc := V2SurfaceAcc.new()
@@ -9582,7 +9814,7 @@ static func _build_v2_terrace_arrays_from_grid(
 				acc,
 				Vector3(x0, yh, z0), Vector3(x1, yh, z0),
 				Vector3(x1, yh, z1), Vector3(x0, yh, z1),
-				top_col, top_kit, Vector3.UP, top_sem, Vector4(0.0, 0.0, 0.0, 0.45), 0.22
+				top_col, top_kit, Vector3.UP, top_sem, t_c0_top, 0.22
 			)
 
 			# Vertical retaining risers against neighbor cells or grounded outer skirt drops
@@ -9619,7 +9851,7 @@ static func _build_v2_terrace_arrays_from_grid(
 						Vector3(p_b.x, n_y, p_b.z), Vector3(p_a.x, n_y, p_a.z),
 						col_foot if not is_nat_cell else col_skirt.darkened(0.08),
 						kit_riser if not is_nat_cell else kit_skirt,
-						face_n, Vector4(0.0, 0.85, 0.0, 0.15), Vector4(0.0, 0.0, 1.0, 0.30), 0.20
+						face_n, Vector4(0.0, 0.85, 0.0, 0.15), t_c0_side, 0.20
 					)
 				elif yh > n_y + 0.04:
 					_v2_push_quad(
@@ -9627,7 +9859,7 @@ static func _build_v2_terrace_arrays_from_grid(
 						Vector3(p_a.x, yh, p_a.z), Vector3(p_b.x, yh, p_b.z),
 						Vector3(p_b.x, n_y, p_b.z), Vector3(p_a.x, n_y, p_a.z),
 						col_riser, kit_riser, face_n,
-						Vector4(0.0, 0.85, 0.0, 0.15), Vector4(0.0, 0.0, 1.0, 0.25), 0.18
+						Vector4(0.0, 0.85, 0.0, 0.15), t_c0_side, 0.18
 					)
 	return _v2_to_arrays(acc)
 
@@ -9782,7 +10014,8 @@ func build_settlement_terrace_ground(
 					elif prole.find("market") >= 0 or prole.find("court") >= 0 or prole.find("plaza") >= 0 or prole.find("well") >= 0:
 						chosen_kit = int(V2_KIT_COBBLE)
 					else:
-						chosen_kit = int(V2_KIT_SIDEWALK_FLAG) if is_frost_terrace else int(V2_KIT_BEATEN_DIRT)
+						var is_volc_t: bool = biome_id.to_lower() == "basalt_gorge" or biome_id.to_lower().contains("volcan") or biome_id.to_lower().contains("basalt")
+						chosen_kit = int(V2_KIT_SIDEWALK_FLAG) if is_frost_terrace else (int(V2_KIT_SCREE) if is_volc_t else int(V2_KIT_BEATEN_DIRT))
 					break
 				elif d_pad <= float(pr["reach"]) + cell_m * 0.5:
 					in_terrace = true

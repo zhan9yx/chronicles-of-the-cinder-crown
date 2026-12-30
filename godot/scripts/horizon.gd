@@ -1021,7 +1021,11 @@ func get_horizon_readiness(expected_anchor: Variant = null) -> Dictionary:
 		anchor_drift_m = maxf(absf(check_anchor.x - _committed_anchor.x), absf(check_anchor.z - _committed_anchor.z))
 		anchor_matches = anchor_drift_m < V5_ANCHOR_STALE_TOLERANCE_M
 		if anchor_matches:
-			var specs_check: Array[Dictionary] = V5_RING_SPECS if _relief_v5_enabled else RING_SPECS
+			var specs_check: Array[Dictionary] = []
+			if _relief_v5_enabled:
+				specs_check.assign(V5_RING_SPECS)
+			else:
+				specs_check.assign(RING_SPECS)
 			for sp_c: Dictionary in specs_check:
 				var ri_c: int = int(sp_c["ring_index"])
 				var rec_c: Dictionary = _rings.get(ri_c, {}) as Dictionary
@@ -2009,6 +2013,8 @@ func _rebuild_ring(spec: Dictionary, camera_pos: Vector3, eff_inner_m: float) ->
 	terrain_inst.set_meta("relief_category", "horizon")
 	terrain_inst.set_meta("horizon_ring_index", ridx)
 	if not positions.is_empty() and not indices.is_empty():
+		positions = _sanitize_surface_positions(positions)
+		normals = _sanitize_surface_normals(normals, positions.size())
 		var arrays: Array = []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = positions
@@ -2041,6 +2047,8 @@ func _rebuild_ring(spec: Dictionary, camera_pos: Vector3, eff_inner_m: float) ->
 	var w_indices: PackedInt32Array = mesh_data.get("water_indices", PackedInt32Array()) as PackedInt32Array
 	var water_inst: MeshInstance3D = null
 	if not w_positions.is_empty() and not w_indices.is_empty():
+		w_positions = _sanitize_surface_positions(w_positions)
+		w_normals = _sanitize_surface_normals(w_normals, w_positions.size())
 		var w_shore_attr: Dictionary = _build_horizon_water_shoreline_attrs(w_positions, ax, az)
 		var w_arrays: Array = []
 		w_arrays.resize(Mesh.ARRAY_MAX)
@@ -2081,6 +2089,37 @@ func _rebuild_ring(spec: Dictionary, camera_pos: Vector3, eff_inner_m: float) ->
 		"triangle_count": indices.size() / 3,
 		"water_triangle_count": int(mesh_data.get("water_triangle_count", w_indices.size() / 3)),
 	}
+
+
+static func _sanitize_surface_normals(normals: PackedVector3Array, expected_count: int) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	out.resize(expected_count)
+	var src_n: int = normals.size()
+	for i: int in range(expected_count):
+		var safe_n: Vector3 = Vector3.UP
+		if i < src_n:
+			var n: Vector3 = normals[i]
+			if n.is_finite():
+				var len_sq: float = n.length_squared()
+				if is_finite(len_sq) and len_sq >= 1.0e-8:
+					var unit_n: Vector3 = n.normalized()
+					if unit_n.is_finite() and unit_n.length_squared() >= 1.0e-8:
+						safe_n = unit_n
+		out[i] = safe_n
+	return out
+
+
+static func _sanitize_surface_positions(positions: PackedVector3Array) -> PackedVector3Array:
+	var n: int = positions.size()
+	var copied: bool = false
+	var out: PackedVector3Array = positions
+	for i: int in range(n):
+		if not positions[i].is_finite():
+			if not copied:
+				out = positions.duplicate()
+				copied = true
+			out[i] = Vector3.ZERO
+	return out
 
 
 func _build_horizon_water_shoreline_attrs(
@@ -4146,6 +4185,8 @@ static func _build_v07_forest_crown_mesh(mat: Material) -> ArrayMesh:
 	_forest_add_tier_prism(v_pos, v_nrm, v_col, v_idx, Vector3(p3.x, 0.42, p3.z), 0.29, 0.21, 0.18, 6, 1.56, fol_mid, fol_upp, true, false)
 	_forest_add_crown_cap(v_pos, v_nrm, v_col, v_idx, Vector3(p3.x, 0.59, p3.z), 0.22, 0.14, 6, 1.22, fol_upp, fol_tip)
 
+	v_pos = _sanitize_surface_positions(v_pos)
+	v_nrm = _sanitize_surface_normals(v_nrm, v_pos.size())
 	var arr: Array = []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v_pos
@@ -5418,9 +5459,10 @@ func _build_v5_ring_quadtree(
 		var p1: Vector3 = positions[i1]
 		var p2: Vector3 = positions[i2]
 		var fn: Vector3 = (p2 - p0).cross(p1 - p0)
-		normals[i0] += fn
-		normals[i1] += fn
-		normals[i2] += fn
+		if fn.is_finite():
+			normals[i0] += fn
+			normals[i1] += fn
+			normals[i2] += fn
 		ti += 3
 
 	var surf_vert_n: int = positions.size()
@@ -5428,7 +5470,13 @@ func _build_v5_ring_quadtree(
 	custom1.resize(surf_vert_n * 4)
 	for vi: int in range(surf_vert_n):
 		var n_acc: Vector3 = normals[vi]
-		var nrm: Vector3 = n_acc.normalized() if n_acc.length_squared() > 1e-8 else Vector3.UP
+		var nrm: Vector3 = Vector3.UP
+		if n_acc.is_finite():
+			var n_len_sq: float = n_acc.length_squared()
+			if is_finite(n_len_sq) and n_len_sq >= 1.0e-8:
+				var unit_n: Vector3 = n_acc.normalized()
+				if unit_n.is_finite():
+					nrm = unit_n
 		if nrm.y < 0.0:
 			nrm = -nrm
 		normals[vi] = nrm
@@ -5555,6 +5603,8 @@ func _instantiate_v5_ring_off_tree(
 		terrain_inst.set_meta("near_tile_size_m", NEAR_TILE_M)
 		terrain_inst.set_meta("near_resident_tiles", _resident_tile_pairs)
 	if not positions.is_empty() and not indices.is_empty():
+		positions = _sanitize_surface_positions(positions)
+		normals = _sanitize_surface_normals(normals, positions.size())
 		var arrays: Array = []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = positions
@@ -5592,6 +5642,8 @@ func _instantiate_v5_ring_off_tree(
 	var w_indices: PackedInt32Array = mesh_data.get("water_indices", PackedInt32Array()) as PackedInt32Array
 	var water_inst: MeshInstance3D = null
 	if not w_positions.is_empty() and not w_indices.is_empty():
+		w_positions = _sanitize_surface_positions(w_positions)
+		w_normals = _sanitize_surface_normals(w_normals, w_positions.size())
 		var w_shore_attr: Dictionary = _build_horizon_water_shoreline_attrs(w_positions, center_x, center_z)
 		var w_arrays: Array = []
 		w_arrays.resize(Mesh.ARRAY_MAX)
@@ -7671,11 +7723,12 @@ func _apply_macro_relief_to_ring(
 			var p1: Vector3 = positions[i1]
 			var p2: Vector3 = positions[i2]
 			var fn: Vector3 = (p2 - p0).cross(p1 - p0)
-			if fn.y < 0.0:
-				fn = -fn
-			normals[i0] += fn
-			normals[i1] += fn
-			normals[i2] += fn
+			if fn.is_finite():
+				if fn.y < 0.0:
+					fn = -fn
+				normals[i0] += fn
+				normals[i1] += fn
+				normals[i2] += fn
 		ti += 3
 
 	var colors: PackedColorArray = PackedColorArray()
@@ -7688,12 +7741,35 @@ func _apply_macro_relief_to_ring(
 	# 3. Populate geological sRGB COLOR (RGB tint, A = snow mask) + CUSTOM0 + CUSTOM1
 	for vi: int in range(n_verts):
 		var skirt_flag: bool = (is_skirt_vert[vi] == 1)
-		var nrm: Vector3
+		var nrm: Vector3 = Vector3.UP
 		if skirt_flag:
-			nrm = normals_in[vi].normalized() if (vi < normals_in.size() and normals_in[vi].length_squared() > 1e-8) else Vector3(1.0, 0.0, 0.0)
+			nrm = Vector3(1.0, 0.0, 0.0)
+			if vi < normals_in.size():
+				var sk_n: Vector3 = normals_in[vi]
+				if sk_n.is_finite():
+					var sk_lsq: float = sk_n.length_squared()
+					if is_finite(sk_lsq) and sk_lsq >= 1.0e-8:
+						var sk_u: Vector3 = sk_n.normalized()
+						if sk_u.is_finite():
+							nrm = sk_u
 		else:
 			var n_acc: Vector3 = normals[vi]
-			nrm = n_acc.normalized() if n_acc.length_squared() > 1e-8 else (normals_in[vi] if vi < normals_in.size() else Vector3.UP)
+			var resolved: bool = false
+			if n_acc.is_finite():
+				var acc_lsq: float = n_acc.length_squared()
+				if is_finite(acc_lsq) and acc_lsq >= 1.0e-8:
+					var acc_u: Vector3 = n_acc.normalized()
+					if acc_u.is_finite():
+						nrm = acc_u
+						resolved = true
+			if not resolved and vi < normals_in.size():
+				var fb_n: Vector3 = normals_in[vi]
+				if fb_n.is_finite():
+					var fb_lsq: float = fb_n.length_squared()
+					if is_finite(fb_lsq) and fb_lsq >= 1.0e-8:
+						var fb_u: Vector3 = fb_n.normalized()
+						if fb_u.is_finite():
+							nrm = fb_u
 			if nrm.y < 0.0:
 				nrm = -nrm
 		normals[vi] = nrm

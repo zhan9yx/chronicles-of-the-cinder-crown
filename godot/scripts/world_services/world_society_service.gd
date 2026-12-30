@@ -3580,7 +3580,13 @@ func _fallback_compose_regional_quest_chain(payload: Dictionary) -> Dictionary:
 	if landmark.is_empty():
 		landmark = str(meta["landmark_id"])
 	var chain_id: String = "qch:%s:%s:%s:%08x" % [str(prof["short_code"]), biome, tier, h]
-	var kinds: Array[String] = ["investigate_landmark", "defeat_boss", "report_to_guild"] if stage_count == 3 else (["investigate_landmark", "clear_outpost", "defeat_boss", "report_to_guild"] if stage_count == 4 else ["investigate_landmark", "clear_outpost", "solve_runic_seal", "defeat_boss", "report_to_guild"])
+	var kinds: Array[String] = []
+	if stage_count == 3:
+		kinds.assign(["investigate_landmark", "defeat_boss", "report_to_guild"])
+	elif stage_count == 4:
+		kinds.assign(["investigate_landmark", "clear_outpost", "defeat_boss", "report_to_guild"])
+	else:
+		kinds.assign(["investigate_landmark", "clear_outpost", "solve_runic_seal", "defeat_boss", "report_to_guild"])
 	var mult: float = [1.0, 1.75, 2.85, 4.25][tier_idx]
 	var stages: Array = []
 	var total_xp: int = 0

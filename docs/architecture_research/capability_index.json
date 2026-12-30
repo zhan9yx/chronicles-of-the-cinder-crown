@@ -1672,7 +1672,7 @@
       "path": "godot/scripts/horizon.gd",
       "domain": "godot_script",
       "symbol": "Horizon",
-      "lines": 7780,
+      "lines": 7856,
       "summary": "4-Ring Continuous Distance-LOD Terrain Skirt & Mountain Horizon + Seat 409A View Cones. Unifies:",
       "keywords": [
         "active",
@@ -1904,7 +1904,7 @@
       "path": "godot/scripts/megacity_hlod.gd",
       "domain": "godot_script",
       "symbol": "MegacityHlod",
-      "lines": 3582,
+      "lines": 3844,
       "summary": "Megacity HLOD ring selector with bidirectional hysteresis, prewarm, double-buffered residency swap, occlusion culling, and entity-driven",
       "keywords": [
         "add",
@@ -1922,7 +1922,6 @@
         "hysteresis",
         "landmark",
         "megacity",
-        "mesh",
         "occlusion",
         "prewarm",
         "protected",
@@ -1930,7 +1929,8 @@
         "ring",
         "selector",
         "skyline",
-        "swap"
+        "swap",
+        "tri"
       ],
       "reachability": "LIVE"
     },
@@ -2038,7 +2038,7 @@
       "path": "godot/scripts/npc_appearance_presenter.gd",
       "domain": "godot_script",
       "symbol": "NpcAppearancePresenter",
-      "lines": 6045,
+      "lines": 6049,
       "summary": "WP-AC28: Authoritative NPC Appearance & Real Equipment Projection Controller. Replaces legacy hardcoded single-surcoat NPC spawning with deterministic,",
       "keywords": [
         "ac28",
@@ -2140,7 +2140,7 @@
       "path": "godot/scripts/npc_population/npc_population_runtime.gd",
       "domain": "godot_script",
       "symbol": "npc_population_runtime",
-      "lines": 1662,
+      "lines": 1678,
       "summary": "M3-05 crowd runtime: 3 simulation tiers x 4 presentation tiers over a deterministic seeded roster of 1,000+ residents.",
       "keywords": [
         "active",
@@ -3799,7 +3799,7 @@
       "path": "godot/scripts/seed_ecotone_layout.gd",
       "domain": "godot_script",
       "symbol": "seed_ecotone_layout",
-      "lines": 660,
+      "lines": 670,
       "summary": "seed_ecotone_layout (seed_ecotone_layout.gd)",
       "keywords": [
         "biome",
@@ -3833,7 +3833,7 @@
       "path": "godot/scripts/seed_ecotone_stream.gd",
       "domain": "godot_script",
       "symbol": "seed_ecotone_stream",
-      "lines": 2923,
+      "lines": 2994,
       "summary": "seed_ecotone_stream (seed_ecotone_stream.gd)",
       "keywords": [
         "active",
@@ -4081,11 +4081,10 @@
       "path": "godot/scripts/seed_flora_policy.gd",
       "domain": "godot_script",
       "symbol": "SeedFloraPolicy",
-      "lines": 479,
+      "lines": 567,
       "summary": "Pure, stateless biome- and zone-aware flora admission and domain ownership policy. Reads ALL canonical species groups, biome rules, clump radii, spatial domain owners,",
       "keywords": [
         "admission",
-        "admit",
         "all",
         "aware",
         "biome",
@@ -4093,6 +4092,7 @@
         "clump",
         "coastal",
         "domain",
+        "excluded",
         "flora",
         "group",
         "groups",
@@ -4987,7 +4987,7 @@
       "path": "godot/scripts/seed_micro_landscape_runtime.gd",
       "domain": "godot_script",
       "symbol": "SeedMicroLandscapeRuntime",
-      "lines": 5348,
+      "lines": 5467,
       "summary": "Procedural Micro-Landscape & Causal Scenic Diorama Runtime (WP-V02-B). Bridges Rust GDExtension `SeedMicroLandscapeNode` (`seed_core::micro_landscape`)",
       "keywords": [
         "bridges",
@@ -5530,7 +5530,7 @@
       "path": "godot/scripts/seed_regional_stream.gd",
       "domain": "godot_script",
       "symbol": "seed_regional_stream",
-      "lines": 11676,
+      "lines": 11909,
       "summary": "Stream the atlas and its planted countryside. Surveyed positions and bearing probes use world coordinates independently of graphics quality.",
       "keywords": [
         "assigned",
@@ -5766,7 +5766,7 @@
       "path": "godot/scripts/seed_shoreline_mesh.gd",
       "domain": "godot_script",
       "symbol": "SeedShorelineMesh",
-      "lines": 3018,
+      "lines": 3022,
       "summary": "WP-070-R: Continuous Coastline, Contour-Clipped Near-Shore & Far-Adaptive Water Mesh Builder. Replaces legacy rectangular water planes (`HarborChannelWater 280x232m` &",
       "keywords": [
         "280x232m",
@@ -6727,7 +6727,7 @@
       "path": "godot/scripts/seed_wilderness_composition.gd",
       "domain": "godot_script",
       "symbol": "seed_wilderness_composition",
-      "lines": 5459,
+      "lines": 5454,
       "summary": "seed_wilderness_composition (seed_wilderness_composition.gd)",
       "keywords": [
         "approaches",
@@ -7671,7 +7671,7 @@
       "path": "godot/scripts/terrain_services/terrain_scatter_library.gd",
       "domain": "godot_script",
       "symbol": "terrain_scatter_library",
-      "lines": 2266,
+      "lines": 2274,
       "summary": "terrain_scatter_library (terrain_scatter_library.gd)",
       "keywords": [
         "active",
@@ -8859,7 +8859,7 @@
       "path": "godot/scripts/world_services/world_diagnostics.gd",
       "domain": "godot_script",
       "symbol": "WorldDiagnostics",
-      "lines": 796,
+      "lines": 798,
       "summary": "WorldDiagnostics (world_diagnostics.gd)",
       "keywords": [
         "active",
@@ -9131,7 +9131,7 @@
       "path": "godot/scripts/world_services/world_society_service.gd",
       "domain": "godot_script",
       "symbol": "WorldSocietyService",
-      "lines": 7464,
+      "lines": 7470,
       "summary": "Service 5/11: NPC daily schedules, living society v2 (M3-04 SeedLivingSocietyV2), living society dialogue choices, regional economy & market disruption hooks (M3-11),",
       "keywords": [
         "active",
@@ -9753,7 +9753,7 @@
       "path": "godot/shaders/seed_terrain_triplanar_pbr.gdshader",
       "domain": "godot_shader",
       "symbol": "seed_terrain_triplanar_pbr",
-      "lines": 2885,
+      "lines": 2936,
       "summary": "seed_terrain_triplanar_pbr (seed_terrain_triplanar_pbr.gdshader)",
       "keywords": [
         "aerial",
@@ -11743,7 +11743,7 @@
       "path": "rust/seed_core/src/ecology_bands.rs",
       "domain": "rust_core",
       "symbol": "EcologyTerrainSample",
-      "lines": 2451,
+      "lines": 2456,
       "summary": "M2-09 wilderness ecotone and composition solver. A deterministic, seed-locked ecological band classifier and chunk planner for",
       "keywords": [
         "band",
@@ -12919,7 +12919,7 @@
       "path": "rust/seed_core/src/micro_landscape.rs",
       "domain": "rust_core",
       "symbol": "ScenicBiomeDioramaSpec",
-      "lines": 3583,
+      "lines": 3588,
       "summary": "Deterministic Procedural Micro-Landscape & Causal Scenic Diorama World-Gen Engine. Bridges Doc 14 (`LandformRecipe` 1:1 world-scale terrain stamps + real catalog prop anchors +",
       "keywords": [
         "anchor",
@@ -14518,19 +14518,19 @@
       "path": "rust/seed_core/src/relief/habitat.rs",
       "domain": "rust_core",
       "symbol": "HabitatSubBiome",
-      "lines": 4159,
+      "lines": 4463,
       "summary": "Deterministic v0.5.0 multi-tier hillside forest & ecology habitat sampler (`WP-050-H`). Resolves both v0.4 scatter defects:",
       "keywords": [
-        "aabb",
         "biome",
         "both",
-        "canopy",
         "cluster",
+        "coastal",
         "corridor",
         "defects",
         "deterministic",
         "ecology",
         "estimate",
+        "excluded",
         "forest",
         "habitat",
         "hillside",

@@ -86,6 +86,29 @@ pub const SNOW_TREE_MIN_ELEVATION_M: f64 = 140.0;
 /// establish inland of intertidal sand flats, beaches, and low saltpan dunes.
 pub const COASTAL_CANOPY_MIN_ELEVATION_M: f64 = 5.0;
 
+/// Maximum elevation in meters above sea level at which coastal-only landforms
+/// (`lf_det_coastal_*`) may spawn.
+pub const COASTAL_LANDFORM_MAX_ELEVATION_M: f64 = 12.0;
+
+/// Living broad-leaf oaks, birches, beeches, maples, and freshwater willows disallowed
+/// on coastal/saltwater shorelines (`y < 5.0 m`) and coastal headlands.
+const COASTAL_EXCLUDED_INTERTIDAL_TREES: &[&str] = &[
+    "c1_flora_summer_canopy_white_oak",
+    "c10_bir_tiered_canopy_ancient_oak",
+    "c10_bir_mossy_old_beech_tree",
+    "c10_bir_buttress_giant_whitebirch",
+    "c10_bir_twin_trunk_silverbirch",
+    "eco_can_birch_grove_slender_clump",
+    "c10_alp_wind_twisted_ermans_birch",
+    "c10_bir_whitebirch_sapling_thicket",
+    "c10_bir_golden_autumn_sugar_maple",
+    "c10_bir_crimson_five_lobe_maple",
+    "c1_flora_autumn_crimson_maple_tree",
+    "c5_flr_autumn_crimson_maple_tree",
+    "c10_bir_waterside_weeping_willow",
+    "eco_can_wetland_willow_roots_dry_bank",
+];
+
 /// Returns `true` if a catalog flora ID represents a winter/snow/rime/frost conifer species.
 pub fn is_snow_laden_species(entry_id: &str) -> bool {
     let low = entry_id.to_ascii_lowercase();
@@ -96,12 +119,74 @@ pub fn is_snow_laden_species(entry_id: &str) -> bool {
         || low.contains("icicle")
 }
 
-/// Returns `true` if a catalog flora ID is a broad temperate oak disallowed on coastal dunes/saltpans.
+/// Returns `true` if an asset ID is a coastal-only landform detail (`lf_det_coastal_*`).
+pub fn is_coastal_only_landform(entry_id: &str) -> bool {
+    entry_id
+        .trim()
+        .to_ascii_lowercase()
+        .starts_with("lf_det_coastal_")
+}
+
+/// Returns `true` if `entry_id` is allowed for the given sub-biome and ground elevation.
+/// Coastal-only landforms (`lf_det_coastal_*`) require `CoastalSaltmarshHarbor` and `<= 12.0 m`.
+pub fn is_coastal_landform_admitted(
+    entry_id: &str,
+    sub_biome: HabitatSubBiome,
+    ground_y_m: f64,
+) -> bool {
+    if !is_coastal_only_landform(entry_id) {
+        return true;
+    }
+    sub_biome == HabitatSubBiome::CoastalSaltmarshHarbor
+        && ground_y_m.is_finite()
+        && ground_y_m <= COASTAL_LANDFORM_MAX_ELEVATION_M
+}
+
+/// Returns `true` if a catalog flora ID is a broad-leaf oak, birch, beech, maple,
+/// or freshwater willow excluded from coastal/saltwater shorelines (`y < 5.0 m`).
+/// Uses exact IDs plus underscore-tokenized matching so fallen logs and non-tree
+/// nouns (such as `cloak`) are never false-matched.
+pub fn is_coastal_excluded_intertidal_tree(entry_id: &str) -> bool {
+    let clean = entry_id.trim().to_ascii_lowercase();
+    if COASTAL_EXCLUDED_INTERTIDAL_TREES.contains(&clean.as_str()) {
+        return true;
+    }
+    let tokens: Vec<&str> = clean.split('_').collect();
+    if tokens
+        .iter()
+        .any(|t| matches!(*t, "log" | "stump" | "fern" | "moss" | "boulder" | "mushroom" | "flower" | "grass"))
+    {
+        return false;
+    }
+    tokens.iter().any(|t| {
+        matches!(
+            *t,
+            "oak" | "birch" | "whitebirch" | "silverbirch" | "beech" | "maple" | "willow"
+        )
+    })
+}
+
+/// Returns `true` if a catalog flora ID is a broad temperate oak/broadleaf/willow
+/// disallowed on coastal dunes, saltpans, and intertidal saltwater shorelines.
 pub fn is_coastal_excluded_oak(entry_id: &str) -> bool {
-    matches!(
-        entry_id,
-        "c1_flora_summer_canopy_white_oak" | "c10_bir_tiered_canopy_ancient_oak"
-    )
+    is_coastal_excluded_intertidal_tree(entry_id)
+}
+
+fn is_coastal_habitat_context(
+    sub_biome: HabitatSubBiome,
+    atlas_inf: &crate::world_gen::atlas::Influence,
+    macro_sample: &MacroSample,
+    elev_m: f64,
+) -> bool {
+    if sub_biome == HabitatSubBiome::CoastalSaltmarshHarbor
+        || atlas_inf.belt_id == "coastal_bay"
+        || macro_sample.lithology == LithologyId::CoastalCliff
+    {
+        return true;
+    }
+    elev_m < COASTAL_CANOPY_MIN_ELEVATION_M
+        && atlas_inf.belt_biome_weights()[crate::world_gen::MultiBiomeId::CoastalBay.code() as usize]
+            > 0.08
 }
 
 // ---------------------------------------------------------------------------
@@ -2089,29 +2174,45 @@ fn sample_single_habitat_layer(
             let placed_y_q = hit.y_q.saturating_sub(embed_q);
             let placed_y = placed_y_q.to_meters();
             // Hard altitude & coastal ecology gates:
+            // - Coastal-only landforms (`lf_det_coastal_*`) require CoastalSaltmarshHarbor and y <= 12.0 m.
             // - Winter snow-laden species ONLY spawn at alpine altitude y >= 140 m.
-            // - Broad temperate white/ancient oaks NEVER spawn on coastal_bay / saltpan dunes.
-            let is_coastal_ctx = sub_biome_final == HabitatSubBiome::CoastalSaltmarshHarbor
-                || atlas_inf_final.belt_id == "coastal_bay";
+            // - Broad-leaf oaks, birches, beeches, maples, and freshwater willows NEVER spawn in
+            //   coastal/saltwater intertidal bands (y < 5.0 m) or coastal headlands.
+            if !is_coastal_landform_admitted(&cand.entry_id, sub_biome_final, hit.y_m()) {
+                continue;
+            }
+            let is_coastal_ctx = is_coastal_habitat_context(
+                sub_biome_final,
+                &atlas_inf_final,
+                &cand.macro_sample,
+                hit.y_m(),
+            );
             if is_coastal_ctx
                 && matches!(layer, HabitatLayer::CanopyTree | HabitatLayer::Sapling)
                 && hit.y_m() <= COASTAL_CANOPY_MIN_ELEVATION_M
             {
                 continue;
             }
-            let final_entry_id: &str = if hit.y_m() < SNOW_TREE_MIN_ELEVATION_M
+            let mut final_entry_id: &str = if hit.y_m() < SNOW_TREE_MIN_ELEVATION_M
                 && is_snow_laden_species(&cand.entry_id)
             {
                 TREE_POOL_PINE_HIGHLAND
                     [(cand.instance_id as usize) % TREE_POOL_PINE_HIGHLAND.len()]
-            } else if is_coastal_ctx
-                && matches!(layer, HabitatLayer::CanopyTree | HabitatLayer::Sapling)
-                && is_coastal_excluded_oak(&cand.entry_id)
-            {
-                "c10_alp_cliff_welcome_pine"
             } else {
                 cand.entry_id.as_ref()
             };
+            if is_coastal_ctx
+                && matches!(layer, HabitatLayer::CanopyTree | HabitatLayer::Sapling | HabitatLayer::Shrub)
+                && is_coastal_excluded_intertidal_tree(final_entry_id)
+            {
+                if layer == HabitatLayer::Shrub {
+                    continue;
+                }
+                final_entry_id = "c10_alp_cliff_welcome_pine";
+            }
+            if !is_coastal_landform_admitted(final_entry_id, sub_biome_final, hit.y_m()) {
+                continue;
+            }
             // Permanent anti-contamination guard: never emit > 3.0 m giant outcrops in ordinary Boulder layer.
             if layer == HabitatLayer::Boulder
                 && !asset_metrics.is_allowed_ordinary_boulder(final_entry_id, cand.scale)
@@ -2593,8 +2694,8 @@ fn compute_macro_spawn_probability(
     match layer {
         HabitatLayer::CanopyTree => {
             let max_elev = if zone_opt.is_some() { 158.0 } else { prof.max_canopy_elev_m };
-            let is_coastal_ctx = sub_biome == HabitatSubBiome::CoastalSaltmarshHarbor
-                || atlas_inf.belt_id == "coastal_bay";
+            let is_coastal_ctx =
+                is_coastal_habitat_context(sub_biome, &atlas_inf, macro_sample, elev);
             if elev <= 0.4
                 || elev >= max_elev
                 || (is_coastal_ctx && elev <= COASTAL_CANOPY_MIN_ELEVATION_M)
@@ -2641,8 +2742,8 @@ fn compute_macro_spawn_probability(
         }
         HabitatLayer::Sapling => {
             let max_elev = if zone_opt.is_some() { 152.0 } else { prof.max_canopy_elev_m - 6.0 };
-            let is_coastal_ctx = sub_biome == HabitatSubBiome::CoastalSaltmarshHarbor
-                || atlas_inf.belt_id == "coastal_bay";
+            let is_coastal_ctx =
+                is_coastal_habitat_context(sub_biome, &atlas_inf, macro_sample, elev);
             if elev <= 0.5
                 || elev >= max_elev
                 || (is_coastal_ctx && elev <= COASTAL_CANOPY_MIN_ELEVATION_M)
@@ -2854,8 +2955,9 @@ fn select_species_entry_id<'a>(
     scale: f32,
 ) -> Option<Cow<'a, str>> {
     let sub_biome = resolve_habitat_sub_biome(wx, wz, macro_sample, zone_opt);
-    let is_coastal_ctx = sub_biome == HabitatSubBiome::CoastalSaltmarshHarbor
-        || crate::world_gen::atlas::influence(wx, wz).belt_id == "coastal_bay";
+    let atlas_inf = crate::world_gen::atlas::influence(wx, wz);
+    let is_coastal_ctx =
+        is_coastal_habitat_context(sub_biome, &atlas_inf, macro_sample, macro_sample.elevation);
 
     // 1. Honor authored v0.5/v0.6 HabitatZoneSpec pools strictly when provided.
     if let Some(zone) = zone_opt {
@@ -2872,7 +2974,8 @@ fn select_species_entry_id<'a>(
                     .map(String::as_str)
                     .filter(|id| {
                         asset_metrics.is_altitude_compatible(id, macro_sample.elevation)
-                            && (!is_coastal_ctx || !is_coastal_excluded_oak(id))
+                            && is_coastal_landform_admitted(id, sub_biome, macro_sample.elevation)
+                            && (!is_coastal_ctx || !is_coastal_excluded_intertidal_tree(id))
                             && season.map_or(true, |s| asset_metrics.is_season_compatible(id, s))
                     })
                     .collect();
@@ -2905,6 +3008,8 @@ fn select_species_entry_id<'a>(
                     .map(String::as_str)
                     .filter(|id| {
                         (garden || !asset_metrics.is_high_saturation_flower(id))
+                            && is_coastal_landform_admitted(id, sub_biome, macro_sample.elevation)
+                            && (!is_coastal_ctx || !is_coastal_excluded_intertidal_tree(id))
                             && season.map_or(true, |s| asset_metrics.is_season_compatible(id, s))
                     })
                     .collect();
@@ -2919,6 +3024,7 @@ fn select_species_entry_id<'a>(
                     .map(String::as_str)
                     .filter(|id| {
                         (garden || !asset_metrics.is_high_saturation_flower(id))
+                            && is_coastal_landform_admitted(id, sub_biome, macro_sample.elevation)
                             && (macro_sample.wetness >= 0.50 || !asset_metrics.is_riparian_species(id))
                             && season.map_or(true, |s| asset_metrics.is_season_compatible(id, s))
                     })
@@ -2928,12 +3034,15 @@ fn select_species_entry_id<'a>(
                 }
             }
             HabitatLayer::Boulder if !zone.boulder_pool.is_empty() => {
-                // Strictly reject > 3.0 m giant outcrops even if listed in zone.boulder_pool!
+                // Strictly reject > 3.0 m giant outcrops and out-of-range coastal landforms!
                 let valid: Vec<&str> = zone
                     .boulder_pool
                     .iter()
                     .map(String::as_str)
-                    .filter(|id| asset_metrics.is_allowed_ordinary_boulder(id, scale))
+                    .filter(|id| {
+                        asset_metrics.is_allowed_ordinary_boulder(id, scale)
+                            && is_coastal_landform_admitted(id, sub_biome, macro_sample.elevation)
+                    })
                     .collect();
                 if valid.is_empty() {
                     return None;
@@ -4154,5 +4263,200 @@ mod w2_04_tests {
             }
         }
         assert!(headland_trees >= 8, "coastal headland y=8.0m should retain hardy coastal trees, got {headland_trees}");
+    }
+
+    #[test]
+    fn qa2_terracotta_canyon_blocks_coastal_landforms_and_elev_gt_12m() {
+        let coastal_assets = [
+            "lf_det_coastal_intertidal_barnacle_bench",
+            "lf_det_coastal_shingle_storm_berm_ridge",
+            "lf_det_coastal_driftwood_tide_line_boulders",
+            "lf_det_coastal_salt_pitted_honeycomb_rock",
+            "lf_det_coastal_sea_stack_pillar_base",
+            "lf_det_coastal_wave_notched_cliff_foot",
+        ];
+
+        for asset in coastal_assets {
+            assert!(is_coastal_only_landform(asset));
+            assert!(
+                !is_coastal_landform_admitted(asset, HabitatSubBiome::AmberCanyonBadlands, 66.4),
+                "{asset} must be rejected in terracotta_canyon/AmberCanyonBadlands at y=66.4m"
+            );
+            assert!(
+                !is_coastal_landform_admitted(asset, HabitatSubBiome::BirchSunlitGrove, 4.0),
+                "{asset} must be rejected outside CoastalSaltmarshHarbor even at low elevation"
+            );
+            assert!(
+                !is_coastal_landform_admitted(asset, HabitatSubBiome::CoastalSaltmarshHarbor, 12.1),
+                "{asset} must be rejected above 12.0m even inside CoastalSaltmarshHarbor"
+            );
+            assert!(
+                is_coastal_landform_admitted(asset, HabitatSubBiome::CoastalSaltmarshHarbor, 4.0),
+                "{asset} must be admitted on coastal beach y=4.0m"
+            );
+            assert!(
+                is_coastal_landform_admitted(asset, HabitatSubBiome::CoastalSaltmarshHarbor, 12.0),
+                "{asset} must be admitted up to 12.0m inside CoastalSaltmarshHarbor"
+            );
+        }
+
+        // Verify live sampling at Patch_-31_-16_0 (-3904, -1984, y=66.4m) in terracotta_canyon
+        // rejects forced lf_det_coastal_* entries and emits zero coastal-only landforms.
+        let cx = -3904.0_f64;
+        let cz = -1984.0_f64;
+        let seed = 2026_1221_u64;
+        let (inf, sample, _) = crate::world_gen::atlas::sample(seed, cx, cz);
+        println!(
+            "QA2_PATCH_-31_-16_0_ATLAS belt={} primary={} secondary={} sec_w={:.3} h={:.2} weights={:?}",
+            inf.belt_id,
+            sample.primary_biome.id_str(),
+            sample.secondary_biome.id_str(),
+            sample.secondary_weight,
+            sample.height_m,
+            sample.biome_weights
+        );
+
+        let mut plan = empty_wild_plan();
+        plan.habitat_zones.push(HabitatZoneSpec {
+            id: "qa2_forced_coastal_in_canyon".to_string(),
+            polygon_xz: vec![
+                [cx - 128.0, cz - 128.0],
+                [cx + 128.0, cz - 128.0],
+                [cx + 128.0, cz + 128.0],
+                [cx - 128.0, cz + 128.0],
+            ],
+            biome: "terracotta_canyon".to_string(),
+            boulder_pool: vec![
+                "lf_det_coastal_intertidal_barnacle_bench".to_string(),
+                "lf_det_coastal_shingle_storm_berm_ridge".to_string(),
+            ],
+            understory_pool: vec![
+                "lf_det_coastal_intertidal_barnacle_bench".to_string(),
+                "c10_dsv_camelthorn_scrub_patch".to_string(),
+            ],
+            density_scale: 1.0,
+            ..Default::default()
+        });
+        let m = UniformWildMacro {
+            elev_m: 66.4,
+            wetness: 0.16,
+            lithology: LithologyId::Sandstone,
+        };
+        let s = UniformWildSurface {
+            elev_m: 66.4,
+            material: ReliefMaterialId::SANDSTONE,
+        };
+        let tx0 = (cx / 32.0).floor() as i32;
+        let tz0 = (cz / 32.0).floor() as i32;
+        for dz in -1..=1 {
+            for dx in -1..=1 {
+                let tile = sample_habitat(tx0 + dx, tz0 + dz, 32.0, &s, &m, &plan, seed);
+                for inst in &tile.instances {
+                    assert!(
+                        !is_coastal_only_landform(&inst.entry_id),
+                        "terracotta_canyon y=66.4m emitted coastal landform {}",
+                        inst.entry_id
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn qa2_coastal_intertidal_excludes_all_broadleaf_oaks_and_willows() {
+        let excluded_trees = [
+            "c1_flora_summer_canopy_white_oak",
+            "c10_bir_tiered_canopy_ancient_oak",
+            "c10_bir_mossy_old_beech_tree",
+            "c10_bir_buttress_giant_whitebirch",
+            "c10_bir_twin_trunk_silverbirch",
+            "eco_can_birch_grove_slender_clump",
+            "c10_alp_wind_twisted_ermans_birch",
+            "c10_bir_whitebirch_sapling_thicket",
+            "c10_bir_golden_autumn_sugar_maple",
+            "c10_bir_crimson_five_lobe_maple",
+            "c1_flora_autumn_crimson_maple_tree",
+            "c5_flr_autumn_crimson_maple_tree",
+            "c10_bir_waterside_weeping_willow",
+            "eco_can_wetland_willow_roots_dry_bank",
+        ];
+        for id in excluded_trees {
+            assert!(
+                is_coastal_excluded_intertidal_tree(id),
+                "{id} must be excluded in coastal intertidal band"
+            );
+        }
+        // Fallen logs and non-tree items containing "oak" (like "cloak") must NOT false-match.
+        assert!(!is_coastal_excluded_intertidal_tree("c10_bir_mossy_fallen_birch_log"));
+        assert!(!is_coastal_excluded_intertidal_tree("eco_can_fallen_oak_log_bracket_fungi"));
+        assert!(!is_coastal_excluded_intertidal_tree("c10_cst_windbent_coastal_palm"));
+        assert!(!is_coastal_excluded_intertidal_tree("c10_alp_cliff_welcome_pine"));
+        assert!(!is_coastal_excluded_intertidal_tree("c6_rc_cloak_ash_wool"));
+
+        // Verify DIO-04 shoreline probes at y = 2.2m and y = 4.5m emit zero oaks, birches,
+        // beeches, maples, or willows even when an authored zone forces them.
+        let seed = 2026_1221_u64;
+        for &(cx, cz) in &[(-1400.0, 350.0), (-1200.0, 110.0), (1200.0, 110.0), (-1600.0, 470.0)] {
+            let (inf, sample, _) = crate::world_gen::atlas::sample(seed, cx, cz);
+            println!(
+                "QA2_DIO04_ATLAS ({cx},{cz}) belt={} primary={} secondary={} sec_w={:.3} h={:.2} coast_w={:.3}",
+                inf.belt_id,
+                sample.primary_biome.id_str(),
+                sample.secondary_biome.id_str(),
+                sample.secondary_weight,
+                sample.height_m,
+                sample.biome_weights[crate::world_gen::MultiBiomeId::CoastalBay.code() as usize]
+            );
+            let mut plan = empty_wild_plan();
+            plan.habitat_zones.push(HabitatZoneSpec {
+                id: "qa2_forced_intertidal_broadleaf".to_string(),
+                polygon_xz: vec![
+                    [cx - 128.0, cz - 128.0],
+                    [cx + 128.0, cz - 128.0],
+                    [cx + 128.0, cz + 128.0],
+                    [cx - 128.0, cz + 128.0],
+                ],
+                biome: "coastal_bay".to_string(),
+                species_pool: excluded_trees.iter().map(|s| (*s).to_string()).collect(),
+                understory_pool: vec![
+                    "c10_bir_whitebirch_sapling_thicket".to_string(),
+                    "eco_can_coastal_sea_buckthorn_windbent".to_string(),
+                ],
+                canopy_target_01: 0.75,
+                density_scale: 1.0,
+                ..Default::default()
+            });
+            for elev in [2.2_f64, 4.5_f64] {
+                let m = UniformWildMacro {
+                    elev_m: elev,
+                    wetness: 0.58,
+                    lithology: LithologyId::CoastalCliff,
+                };
+                let s = UniformWildSurface {
+                    elev_m: elev,
+                    material: ReliefMaterialId::GRASS_MEADOW,
+                };
+                let tx0 = (cx / 32.0).floor() as i32;
+                let tz0 = (cz / 32.0).floor() as i32;
+                for dz in 0..2 {
+                    for dx in 0..2 {
+                        let tile = sample_habitat(tx0 + dx, tz0 + dz, 32.0, &s, &m, &plan, seed);
+                        for inst in &tile.instances {
+                            assert!(
+                                !is_coastal_excluded_intertidal_tree(&inst.entry_id),
+                                "coastal intertidal ({cx},{cz}) y={elev}m emitted excluded tree {}",
+                                inst.entry_id
+                            );
+                            assert!(
+                                !matches!(inst.layer, HabitatLayer::CanopyTree | HabitatLayer::Sapling),
+                                "coastal intertidal ({cx},{cz}) y={elev}m must suppress canopy/sapling, got {:?} {}",
+                                inst.layer,
+                                inst.entry_id
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 }

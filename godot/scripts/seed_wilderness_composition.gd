@@ -846,37 +846,32 @@ static func resolve_scale_matched_building(
 			# MarketTown / FortifiedTown: keep within max_h while favoring cultural halls/watchhouses
 			match role:
 				"watch":
-					candidates = (
-						["c6_guild_caravan_customs_hall", "c1_rural_copperanvil_kiln_t_stonehouse", "c7_town_defense_watchtower_t1"]
-						if biome == "terracotta_canyon"
-						else ["c7_town_defense_watchtower_t1", "c7_town_guild_t1", "c8_str_nightwatch_booth"]
-					)
+					if biome == "terracotta_canyon":
+						candidates.assign(["c6_guild_caravan_customs_hall", "c1_rural_copperanvil_kiln_t_stonehouse", "c7_town_defense_watchtower_t1"])
+					else:
+						candidates.assign(["c7_town_defense_watchtower_t1", "c7_town_guild_t1", "c8_str_nightwatch_booth"])
 				"farmhouse":
-					candidates = ["c7_town_granary_t1", "c6_guild_homestead_timber_granary"]
+					candidates.assign(["c7_town_granary_t1", "c6_guild_homestead_timber_granary"])
 				"civic":
-					candidates = (
-						["c1_prem_royal_road_coaching_inn_yard", "c4_sk_bld_caravan_camel_wool_exchange", "c6_homeland_dwarf_copperfurnace_smithy"]
-						if biome == "terracotta_canyon"
-						else ["c7_town_guild_t1", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"]
-					)
+					if biome == "terracotta_canyon":
+						candidates.assign(["c1_prem_royal_road_coaching_inn_yard", "c4_sk_bld_caravan_camel_wool_exchange", "c6_homeland_dwarf_copperfurnace_smithy"])
+					else:
+						candidates.assign(["c7_town_guild_t1", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"])
 				"market", "trade":
-					candidates = (
-						["c4_sk_prem_feltweaver_saddle_yurt_shop", "c6_homeland_dwarf_ore_market_stall", "c6_homeland_dwarf_copperfurnace_smithy", "c8_shop_redbrick_hearth_bakery"]
-						if biome == "terracotta_canyon"
-						else ["c7_town_guild_t1", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"]
-					)
+					if biome == "terracotta_canyon":
+						candidates.assign(["c4_sk_prem_feltweaver_saddle_yurt_shop", "c6_homeland_dwarf_ore_market_stall", "c6_homeland_dwarf_copperfurnace_smithy", "c8_shop_redbrick_hearth_bakery"])
+					else:
+						candidates.assign(["c7_town_guild_t1", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"])
 				"stable":
-					candidates = (
-						["c1_rural_steppe_birch_felt_relay_corral", "c6_homeland_human_postroad_stable"]
-						if biome == "terracotta_canyon"
-						else ["c6_homeland_human_postroad_stable", "c1_rural_steppe_birch_felt_relay_corral"]
-					)
+					if biome == "terracotta_canyon":
+						candidates.assign(["c1_rural_steppe_birch_felt_relay_corral", "c6_homeland_human_postroad_stable"])
+					else:
+						candidates.assign(["c6_homeland_human_postroad_stable", "c1_rural_steppe_birch_felt_relay_corral"])
 				_:
-					candidates = (
-						["c6_homeland_orc_hide_yurt_lodge", "c1_rural_copperanvil_kiln_t_stonehouse", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"]
-						if biome == "terracotta_canyon"
-						else ["c7_town_guild_t1", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"]
-					)
+					if biome == "terracotta_canyon":
+						candidates.assign(["c6_homeland_orc_hide_yurt_lodge", "c1_rural_copperanvil_kiln_t_stonehouse", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"])
+					else:
+						candidates.assign(["c7_town_guild_t1", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"])
 
 	var pref_styles: Array[String] = preferred_style_families_for_biome(biome)
 	var pref_comp_roles: Array[String] = preferred_compound_roles_for_slot(role)

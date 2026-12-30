@@ -254,7 +254,9 @@ func get_v07_release_status() -> Dictionary:
 	var norm_report: Dictionary = w._city_composition_runtime.get_last_normalization_report() if (w._city_composition_runtime != null and is_instance_valid(w._city_composition_runtime)) else {}
 	var cit_audit: Dictionary = w._city_composition_runtime.get_citadel_scale_audit() if (w._city_composition_runtime != null and is_instance_valid(w._city_composition_runtime)) else {}
 	var arc_audit: Dictionary = w._city_composition_runtime.get_arcade_plinth_audit() if (w._city_composition_runtime != null and is_instance_valid(w._city_composition_runtime)) else {}
-	var retired_records: Array[Dictionary] = w._city_composition_runtime.get_retired_legacy_records() if (w._city_composition_runtime != null and is_instance_valid(w._city_composition_runtime)) else []
+	var retired_records: Array[Dictionary] = []
+	if w._city_composition_runtime != null and is_instance_valid(w._city_composition_runtime):
+		retired_records.assign(w._city_composition_runtime.get_retired_legacy_records())
 	var budget_telemetry: Dictionary = comp_status.get("visual_budget", {}) as Dictionary if (comp_status.get("visual_budget", null) is Dictionary) else {}
 	var aerial_sync: Dictionary = comp_status.get("aerial_sync", w._v5_aerial_sync_report) as Dictionary
 	var shoreline_rep: Dictionary = comp_status.get("shoreline_report", {}) as Dictionary if (comp_status.get("shoreline_report", null) is Dictionary) else {}

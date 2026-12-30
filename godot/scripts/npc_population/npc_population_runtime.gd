@@ -38,6 +38,19 @@ const DISTURB_GUARD_CONVERGE := 3
 const DISTURB_GUARD_ENGAGE := 4
 const DISTURB_FLEE_HYSTERESIS_M := 16.0
 const DISTURB_NAMES: Array[String] = ["", "civilian_flee", "civilian_cower", "guard_converge", "guard_engage"]
+const UNANCHORED_STREET_ACTION_REMAPS := {
+	"sleep_bed": "idle",
+	"sit_chair": "idle",
+	"sit_ground": "idle",
+	"eat_seated": "drink_mug",
+	"harvest_gather": "carry_crate",
+	"inspect_clue": "point_direction",
+	"mine_pickaxe": "carry_crate",
+	"chop_wood": "carry_crate",
+	"smith_hammer": "talk_gesture",
+	"pick_lock": "idle",
+	"open_chest": "idle",
+}
 
 signal tier_changed(npc_id: String, sim_tier: int, vis_tier: int)
 signal world_disturbance_notified(world_pos: Vector3, kind: String, radius_m: float, affected_count: int)
@@ -982,7 +995,7 @@ func _apply_vis(i: int, tier: int) -> void:
 			handle = _pool.dress(id, slots)
 		var root: Node3D = handle.root
 		root.position = _pos[i]
-		root.rotation.y = _yaw[i]
+		root.rotation = Vector3(0.0, _yaw[i], 0.0)
 		root.set_meta("vis_tier", tier)
 		_apply_demographic_presentation(i, handle)
 		handle.anim_accum = OutfitLOD.REDUCED_ANIM_STEP_S
@@ -1036,7 +1049,7 @@ func _present(i: int, dt: float, wind: Vector3) -> void:
 		return
 	var root: Node3D = handle.root
 	root.position = _pos[i]
-	root.rotation.y = _yaw[i]
+	root.rotation = Vector3(0.0, _yaw[i], 0.0)
 	var step_dt := dt
 	if _vis[i] == Tier.Vis.REDUCED_OUTFIT:
 		handle.anim_accum += dt
@@ -1069,6 +1082,9 @@ func _present(i: int, dt: float, wind: Vector3) -> void:
 	var action: String = str(choreo.get("action", "walk" if Schedule.is_moving(phase) else "idle"))
 	var upper_action: String = str(choreo.get("upper_action", ""))
 	var upper_weight: float = float(choreo.get("upper_weight", 0.0))
+	if not _station_context.has(npc_id) and focus_reason.is_empty() and d_st == DISTURB_NONE:
+		if UNANCHORED_STREET_ACTION_REMAPS.has(action):
+			action = str(UNANCHORED_STREET_ACTION_REMAPS[action])
 	var expression: String = str(choreo.get("expression", ""))
 	var blend_s: float = float(choreo.get("blend_s", -1.0))
 	_active_action_by_id[npc_id] = action if upper_action.is_empty() else "%s+%s" % [action, upper_action]

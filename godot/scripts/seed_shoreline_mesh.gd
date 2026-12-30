@@ -2263,7 +2263,11 @@ func _emit_subdivided_clipped_cell(
 			if mask == 5 or mask == 10:
 				var center_phi: float = 0.25 * (sdfs[0] + sdfs[1] + sdfs[2] + sdfs[3])
 				if center_phi <= 0.0:
-					var wet_corners: Array[int] = [0, 2] if mask == 5 else [1, 3]
+					var wet_corners: Array[int] = []
+					if mask == 5:
+						wet_corners.assign([0, 2])
+					else:
+						wet_corners.assign([1, 3])
 					for wk: int in wet_corners:
 						var prev_k: int = (wk + 3) % 4
 						var next_k: int = (wk + 1) % 4
