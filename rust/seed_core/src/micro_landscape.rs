@@ -45,8 +45,11 @@ pub const TERRAIN_BIOME_REDSAND_RIDGE: u8 = 2;
 pub const TERRAIN_BIOME_RIVER_GORGE: u8 = 3;
 pub const TERRAIN_BIOME_COASTAL_CLIFFS: u8 = 4;
 
-/// Real catalog asset IDs guaranteed present in exported `.glb` bundles (`catalog` / `m1_samples`).
+/// Real catalog asset IDs guaranteed present in exported `.glb` bundles (`catalog` / `m1_samples`),
+/// combining the 12 baseline M1 sample IDs (for bare CI parity) with the canonical sculpted
+/// `biome_wonder` micro-diorama assets across all world biomes.
 pub const REAL_CATALOG_DIORAMA_IDS: &[&str] = &[
+    // Baseline M1 sample assets (always present in godot/assets/m1_samples)
     "c9_blp_fountain_atrium_courtyard",
     "c10_run_vine_broken_belfry",
     "c6_homeland_human_postroad_stable",
@@ -59,7 +62,93 @@ pub const REAL_CATALOG_DIORAMA_IDS: &[&str] = &[
     "c2_wep_copperanvil_runic_warhammer",
     "cfam_wolf_grey_pack",
     "cfam_goblin_camp_scavenger",
+    // Sculpted biome_wonder micro-diorama hero & companion assets (godot/assets/catalog)
+    "c10_run_half_sunken_stone_gate",
+    "c8_lnd_vine_hermit_grotto",
+    "c9_clu_overturned_gilded_coach",
+    "c10_run_abandoned_minecart_track",
+    "c6_lab_broken_bridge_springpad",
+    "c10_cst_stranded_whalebone_dune",
+    "c10_cst_stepped_brine_saltpan",
+    "c9_clu_century_fragrant_orchard",
+    "c8_lnd_lightning_hollow_camphor",
+    "c10_run_ancient_aqueduct_pier",
+    "c10_run_mossy_sacred_altar",
+    "c5_bio_roadside_moss_cairn_wayshrine",
+    "c10_run_broken_pillar_colonnade",
+    "c10_run_fallen_sword_obelisk",
+    "c10_run_giant_sundial_monolith_arc",
+    "c8_lnd_basalt_pillar_cluster",
+    "c10_dsv_basalt_hex_column_cluster",
+    "c10_alp_ridge_lightning_pine",
+    "c10_alp_icicle_snag_old_fir",
+    "c10_alp_icicle_draped_pillar",
+    "c1_biome_greyharbor_tidal_coral_arch",
+    "c10_cst_driftwood_plank_jetty",
+    "c10_cst_fishing_net_dryrack",
+    "c8_lnd_boulder_windbreak_hollow",
+    "c8_lnd_woodland_hunter_lean_to",
+    "c9_clu_snapped_banner_camp",
+    "c9_clu_snuffed_stone_lanterns",
+    "c8_lnd_moss_stone_colossus",
+    "c8_lnd_rotted_dam_waterwheel",
+    "c5_bio_dry_stone_lichen_field_wall",
+    "c5_bio_harvest_golden_haystack_fork",
+    "c5_bio_split_rail_pasture_timber_fence",
+    "c5_bio_rutted_cobble_verge_milestone",
+    "c9_clu_arrow_riddled_signpost",
+    "c9_clu_triple_locked_iron_chest",
+    "c9_clu_severed_bridge_satchel",
+    "c10_run_forester_antler_shrine",
+    "c10_run_spring_bamboo_water_basin",
+    "c10_run_traveler_prayer_cairn",
+    "c10_cst_burlap_salt_barrow",
+    "c10_cst_wooden_saltrake_rack",
+    "c10_cst_whitesand_conch_bank",
+    "c10_cst_swaying_seareed_clump",
+    "c10_cst_dune_marram_tuft",
 ];
+
+/// Pure-data specification for a world-integrated sculpted biome micro-diorama template.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScenicBiomeDioramaSpec {
+    pub id: String,
+    pub archetype: DioramaArchetype,
+    pub hero_asset_id: String,
+    pub fallback_asset_id: String,
+    pub companion_asset_ids: Vec<String>,
+    pub host_biomes: Vec<String>,
+    pub pad_radius_m: f32,
+    pub outer_radius_m: f32,
+    pub roadside_affinity: bool,
+    pub coastal_only: bool,
+}
+
+/// Circular world exclusion zone (settlements, monster lairs, existing dioramas).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExclusionCircle {
+    pub id: String,
+    pub center_xz: [f32; 2],
+    pub radius_m: f32,
+}
+
+/// Linear world corridor exclusion (trunk roads, river channels).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExclusionSegment {
+    pub id: String,
+    pub a_xz: [f32; 2],
+    pub b_xz: [f32; 2],
+    pub half_width_m: f32,
+}
+
+/// Conformal micro-voxel terrain-apron sample aligned with live terrain relief.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ConformalApronSample {
+    pub inside: bool,
+    pub apron_y_m: f32,
+    pub pad_weight: f32,
+    pub outer_tuck_m: f32,
+}
 
 /// Canonical 8 causal micro-landscape / scenic diorama archetypes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -313,11 +402,12 @@ impl TerrainStamp {
             return TerrainDeltaSample::default();
         }
 
-        // Rotate world delta into diorama-local (u = right, v = forward) coordinates.
+        // Rotate world delta into Godot right-handed Y-up diorama-local (u = right, v = forward)
+        // coordinates matching `Transform3D(Basis(Vector3.UP, yaw), world_pos)` inverse.
         let cos_y = self.yaw.cos();
         let sin_y = self.yaw.sin();
-        let u = dx * cos_y + dz * sin_y;
-        let v = -dx * sin_y + dz * cos_y;
+        let u = dx * cos_y - dz * sin_y;
+        let v = dx * sin_y + dz * cos_y;
 
         let mut delta_y = 0.0_f32;
         let mut flatten_w = 0.0_f32;
@@ -1016,12 +1106,315 @@ pub fn apply_terrain_delta(base_height_m: f32, delta: &TerrainDeltaSample) -> f3
     blended_base + delta.delta_y_m
 }
 
+/// Return the canonical multi-biome catalog of world-integrated sculpted micro-diorama
+/// templates backed by real `biome_wonder` catalog GLBs across all 8 world biomes.
+pub fn canonical_biome_diorama_catalog() -> Vec<ScenicBiomeDioramaSpec> {
+    vec![
+        ScenicBiomeDioramaSpec {
+            id: "forest_sunken_stone_gate".to_string(),
+            archetype: DioramaArchetype::WaysideShrineGrove,
+            hero_asset_id: "c10_run_half_sunken_stone_gate".to_string(),
+            fallback_asset_id: "c10_run_vine_broken_belfry".to_string(),
+            companion_asset_ids: vec![
+                "c8_lnd_vine_hermit_grotto".to_string(),
+                "c9_clu_snuffed_stone_lanterns".to_string(),
+                "c5_bio_roadside_moss_cairn_wayshrine".to_string(),
+                "c8_lnd_boulder_windbreak_hollow".to_string(),
+            ],
+            host_biomes: vec!["whispering_forest".to_string(), "wildflower_meadow".to_string()],
+            pad_radius_m: 5.4,
+            outer_radius_m: 10.6,
+            roadside_affinity: false,
+            coastal_only: false,
+        },
+        ScenicBiomeDioramaSpec {
+            id: "roadside_overturned_gilded_coach".to_string(),
+            archetype: DioramaArchetype::BanditWatchCrag,
+            hero_asset_id: "c9_clu_overturned_gilded_coach".to_string(),
+            fallback_asset_id: "c6_homeland_human_postroad_stable".to_string(),
+            companion_asset_ids: vec![
+                "c9_clu_snapped_banner_camp".to_string(),
+                "c5_bio_dry_stone_lichen_field_wall".to_string(),
+                "c5_bio_split_rail_pasture_timber_fence".to_string(),
+                "c8_lnd_boulder_windbreak_hollow".to_string(),
+            ],
+            host_biomes: vec![
+                "wildflower_meadow".to_string(),
+                "highland_steppe".to_string(),
+                "whispering_forest".to_string(),
+            ],
+            pad_radius_m: 5.4,
+            outer_radius_m: 10.6,
+            roadside_affinity: true,
+            coastal_only: false,
+        },
+        ScenicBiomeDioramaSpec {
+            id: "canyon_abandoned_minecart_crossing".to_string(),
+            archetype: DioramaArchetype::AncientAqueductRuinCrossing,
+            hero_asset_id: "c10_run_abandoned_minecart_track".to_string(),
+            fallback_asset_id: "c10_run_vine_broken_belfry".to_string(),
+            companion_asset_ids: vec![
+                "c6_lab_broken_bridge_springpad".to_string(),
+                "c8_lnd_basalt_pillar_cluster".to_string(),
+                "c8_lnd_boulder_windbreak_hollow".to_string(),
+            ],
+            host_biomes: vec![
+                "terracotta_canyon".to_string(),
+                "basalt_gorge".to_string(),
+                "highland_steppe".to_string(),
+            ],
+            pad_radius_m: 5.8,
+            outer_radius_m: 11.2,
+            roadside_affinity: false,
+            coastal_only: false,
+        },
+        ScenicBiomeDioramaSpec {
+            id: "coastal_whalebone_saltpan_cove".to_string(),
+            archetype: DioramaArchetype::CoastalSeaArchCove,
+            hero_asset_id: "c10_cst_stranded_whalebone_dune".to_string(),
+            fallback_asset_id: "c9_blp_fountain_atrium_courtyard".to_string(),
+            companion_asset_ids: vec![
+                "c10_cst_stepped_brine_saltpan".to_string(),
+                "c10_cst_driftwood_plank_jetty".to_string(),
+                "c10_cst_fishing_net_dryrack".to_string(),
+            ],
+            host_biomes: vec!["coastal_bay".to_string(), "marsh_fen".to_string()],
+            pad_radius_m: 6.4,
+            outer_radius_m: 12.0,
+            roadside_affinity: false,
+            coastal_only: true,
+        },
+        ScenicBiomeDioramaSpec {
+            id: "forest_camphor_orchard_sanctuary".to_string(),
+            archetype: DioramaArchetype::ShepherdTerracedHollow,
+            hero_asset_id: "c8_lnd_lightning_hollow_camphor".to_string(),
+            fallback_asset_id: "c9_blp_windmill_granary_estate".to_string(),
+            companion_asset_ids: vec![
+                "c9_clu_century_fragrant_orchard".to_string(),
+                "c10_run_mossy_sacred_altar".to_string(),
+                "c9_clu_snuffed_stone_lanterns".to_string(),
+            ],
+            host_biomes: vec!["whispering_forest".to_string(), "wildflower_meadow".to_string()],
+            pad_radius_m: 6.0,
+            outer_radius_m: 11.4,
+            roadside_affinity: false,
+            coastal_only: false,
+        },
+        ScenicBiomeDioramaSpec {
+            id: "alpine_lightning_pine_sanctuary".to_string(),
+            archetype: DioramaArchetype::CrystalBasaltOutcrop,
+            hero_asset_id: "c10_alp_ridge_lightning_pine".to_string(),
+            fallback_asset_id: "c10_run_vine_broken_belfry".to_string(),
+            companion_asset_ids: vec![
+                "c10_alp_icicle_draped_pillar".to_string(),
+                "c10_alp_icicle_snag_old_fir".to_string(),
+            ],
+            host_biomes: vec!["alpine_snowpeak".to_string()],
+            pad_radius_m: 5.4,
+            outer_radius_m: 10.6,
+            roadside_affinity: false,
+            coastal_only: false,
+        },
+        ScenicBiomeDioramaSpec {
+            id: "volcanic_basalt_pillar_spire".to_string(),
+            archetype: DioramaArchetype::CrystalBasaltOutcrop,
+            hero_asset_id: "c8_lnd_basalt_pillar_cluster".to_string(),
+            fallback_asset_id: "c4_ca_furn_basalt_quenching_oil_trough".to_string(),
+            companion_asset_ids: vec![
+                "c10_dsv_basalt_hex_column_cluster".to_string(),
+                "c10_run_broken_pillar_colonnade".to_string(),
+            ],
+            host_biomes: vec!["basalt_gorge".to_string(), "terracotta_canyon".to_string()],
+            pad_radius_m: 5.6,
+            outer_radius_m: 11.0,
+            roadside_affinity: false,
+            coastal_only: false,
+        },
+        ScenicBiomeDioramaSpec {
+            id: "marsh_moss_colossus_dam".to_string(),
+            archetype: DioramaArchetype::WaterfallPlungeGorge,
+            hero_asset_id: "c8_lnd_moss_stone_colossus".to_string(),
+            fallback_asset_id: "c10_run_vine_broken_belfry".to_string(),
+            companion_asset_ids: vec![
+                "c8_lnd_rotted_dam_waterwheel".to_string(),
+                "c5_bio_roadside_moss_cairn_wayshrine".to_string(),
+            ],
+            host_biomes: vec!["marsh_fen".to_string(), "whispering_forest".to_string()],
+            pad_radius_m: 5.6,
+            outer_radius_m: 10.8,
+            roadside_affinity: false,
+            coastal_only: false,
+        },
+        ScenicBiomeDioramaSpec {
+            id: "steppe_fallen_sword_monolith".to_string(),
+            archetype: DioramaArchetype::SunkenWaystoneRing,
+            hero_asset_id: "c10_run_fallen_sword_obelisk".to_string(),
+            fallback_asset_id: "c10_run_vine_broken_belfry".to_string(),
+            companion_asset_ids: vec![
+                "c10_run_broken_pillar_colonnade".to_string(),
+                "c10_run_giant_sundial_monolith_arc".to_string(),
+                "c8_lnd_boulder_windbreak_hollow".to_string(),
+            ],
+            host_biomes: vec!["highland_steppe".to_string(), "wildflower_meadow".to_string()],
+            pad_radius_m: 5.8,
+            outer_radius_m: 11.2,
+            roadside_affinity: false,
+            coastal_only: false,
+        },
+        ScenicBiomeDioramaSpec {
+            id: "forest_hermit_grotto_glade".to_string(),
+            archetype: DioramaArchetype::WaysideShrineGrove,
+            hero_asset_id: "c8_lnd_vine_hermit_grotto".to_string(),
+            fallback_asset_id: "c10_run_vine_broken_belfry".to_string(),
+            companion_asset_ids: vec![
+                "c8_lnd_woodland_hunter_lean_to".to_string(),
+                "c10_run_mossy_sacred_altar".to_string(),
+                "c9_clu_snuffed_stone_lanterns".to_string(),
+            ],
+            host_biomes: vec!["whispering_forest".to_string()],
+            pad_radius_m: 5.4,
+            outer_radius_m: 10.6,
+            roadside_affinity: false,
+            coastal_only: false,
+        },
+    ]
+}
+
+/// Evaluate conformal live-terrain-blended apron elevation for a diorama cell at local `(lx, lz)`.
+/// Inside `pad_r`, smoothly levels toward `pad_y_m` so hero GLB corners never float; across
+/// `[pad_r..outer_r]` with an organic jagged silhouette, feathers seamlessly into `live_ground_y_m`
+/// and tucks `0.16m` beneath the live surface at the perimeter for zero exposed seam lip.
+pub fn evaluate_conformal_apron_height(
+    local_x: f32,
+    local_z: f32,
+    pad_r: f32,
+    outer_r: f32,
+    live_ground_y_m: f32,
+    pad_y_m: f32,
+    shape_seed: u64,
+) -> ConformalApronSample {
+    let clamped_outer = outer_r.clamp(7.5, 22.0);
+    let clamped_pad = pad_r.clamp(3.2, clamped_outer * 0.72);
+    let dist = (local_x * local_x + local_z * local_z).sqrt();
+    let ang = local_z.atan2(local_x);
+    let phase = ((shape_seed % 628) as f32) * 0.01;
+    let organic_r = clamped_outer
+        * (0.90 + 0.07 * (ang * 3.0 + phase).sin() + 0.04 * (ang * 5.0 - phase * 1.3).cos());
+    if dist > organic_r {
+        return ConformalApronSample {
+            inside: false,
+            apron_y_m: live_ground_y_m,
+            pad_weight: 0.0,
+            outer_tuck_m: 0.0,
+        };
+    }
+    let pad_w = 1.0 - smootherstep_f32(clamped_pad * 0.72, organic_r * 0.90, dist);
+    let outer_tuck = smootherstep_f32(organic_r * 0.66, organic_r, dist) * 0.16;
+    let mut y = live_ground_y_m * (1.0 - pad_w) + (pad_y_m + 0.04) * pad_w - outer_tuck;
+    if dist <= clamped_pad * 0.82 {
+        y = y.max(live_ground_y_m + 0.03);
+    }
+    let quantized = (y * 8.0).round() * 0.125;
+    ConformalApronSample {
+        inside: true,
+        apron_y_m: quantized,
+        pad_weight: pad_w,
+        outer_tuck_m: outer_tuck,
+    }
+}
+
+/// Shortest Euclidean distance from point `p` to line segment `(a, b)` in XZ meters.
+fn point_to_segment_distance_xz(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
+    let abx = b[0] - a[0];
+    let abz = b[1] - a[1];
+    let len_sq = abx * abx + abz * abz;
+    if len_sq <= 1e-6 {
+        let dx = p[0] - a[0];
+        let dz = p[1] - a[1];
+        return (dx * dx + dz * dz).sqrt();
+    }
+    let t = (((p[0] - a[0]) * abx + (p[1] - a[1]) * abz) / len_sq).clamp(0.0, 1.0);
+    let cx = a[0] + abx * t;
+    let cz = a[1] + abz * t;
+    let dx = p[0] - cx;
+    let dz = p[1] - cz;
+    (dx * dx + dz * dz).sqrt()
+}
+
+/// Verify a candidate diorama center `(wx, wz)` with `outer_radius_m` has strict zero collision
+/// against capitals, settlements, monster lairs, rivers, trunk roads, and other dioramas.
+pub fn is_diorama_site_clear(
+    wx: f32,
+    wz: f32,
+    outer_radius_m: f32,
+    allow_roadside_verge: bool,
+    capital_rects: &[CapitalMaskRect],
+    settlements: &[ExclusionCircle],
+    lairs: &[ExclusionCircle],
+    roads: &[ExclusionSegment],
+    rivers: &[ExclusionSegment],
+    existing_dioramas: &[ExclusionCircle],
+) -> bool {
+    let r = outer_radius_m.max(1.0);
+    if capital_rects
+        .iter()
+        .any(|rect| rect.overlaps_circle(wx, wz, r + DEFAULT_CAPITAL_CLEARANCE_M))
+    {
+        return false;
+    }
+    for s in settlements {
+        let min_d = s.radius_m + r + 36.0;
+        let dx = wx - s.center_xz[0];
+        let dz = wz - s.center_xz[1];
+        if dx * dx + dz * dz < min_d * min_d {
+            return false;
+        }
+    }
+    for l in lairs {
+        let min_d = l.radius_m + r + 24.0;
+        let dx = wx - l.center_xz[0];
+        let dz = wz - l.center_xz[1];
+        if dx * dx + dz * dz < min_d * min_d {
+            return false;
+        }
+    }
+    for riv in rivers {
+        let d = point_to_segment_distance_xz([wx, wz], riv.a_xz, riv.b_xz);
+        if d < riv.half_width_m + r + 14.0 {
+            return false;
+        }
+    }
+    let road_margin = if allow_roadside_verge { 6.0 } else { 12.0 };
+    for rd in roads {
+        let d = point_to_segment_distance_xz([wx, wz], rd.a_xz, rd.b_xz);
+        if d < rd.half_width_m + r + road_margin {
+            return false;
+        }
+    }
+    for other in existing_dioramas {
+        let min_d = other.radius_m + r + DEFAULT_INTER_DIORAMA_GAP_M;
+        let dx = wx - other.center_xz[0];
+        let dz = wz - other.center_xz[1];
+        if dx * dx + dz * dz < min_d * min_d {
+            return false;
+        }
+    }
+    true
+}
+
 /// Collect all unique canonical real catalog asset IDs used across all 8 archetype recipes and scatter.
 pub fn get_all_diorama_catalog_ids() -> Vec<String> {
     let mut ids: BTreeSet<String> = BTreeSet::new();
     for recipe in canonical_landform_recipes() {
         for anchor in recipe.prop_anchors {
             ids.insert(anchor.asset_id);
+        }
+    }
+    for spec in canonical_biome_diorama_catalog() {
+        ids.insert(spec.hero_asset_id);
+        ids.insert(spec.fallback_asset_id);
+        for cid in spec.companion_asset_ids {
+            ids.insert(cid);
         }
     }
     for &id in REAL_CATALOG_DIORAMA_IDS {
@@ -2858,5 +3251,117 @@ mod tests {
         let mut engine = MicroLandscapeEngine::new();
         let placed = engine.generate_region(20261221, 0.0, 0.0, 500.0, giant_mask);
         assert!(placed.is_empty());
+    }
+
+    #[test]
+    fn biome_diorama_catalog_covers_all_eight_world_biomes_with_sculpted_assets() {
+        let specs = canonical_biome_diorama_catalog();
+        assert!(specs.len() >= 10, "expected >= 10 curated biome diorama templates");
+        let all_ids = get_all_diorama_catalog_ids();
+        let required_heroes = [
+            "c10_run_half_sunken_stone_gate",
+            "c8_lnd_vine_hermit_grotto",
+            "c9_clu_overturned_gilded_coach",
+            "c10_run_abandoned_minecart_track",
+            "c10_cst_stranded_whalebone_dune",
+            "c10_cst_stepped_brine_saltpan",
+            "c8_lnd_lightning_hollow_camphor",
+            "c9_clu_century_fragrant_orchard",
+            "c10_alp_ridge_lightning_pine",
+            "c6_lab_broken_bridge_springpad",
+        ];
+        for hero in required_heroes {
+            assert!(
+                all_ids.iter().any(|id| id == hero),
+                "missing sculpted biome_wonder asset {hero} in catalog inventory"
+            );
+        }
+
+        let required_biomes = [
+            "whispering_forest",
+            "wildflower_meadow",
+            "terracotta_canyon",
+            "basalt_gorge",
+            "coastal_bay",
+            "marsh_fen",
+            "highland_steppe",
+            "alpine_snowpeak",
+        ];
+        for bio in required_biomes {
+            assert!(
+                specs.iter().any(|s| s.host_biomes.iter().any(|b| b == bio)),
+                "biome {bio} must have at least one curated sculpted micro-diorama template"
+            );
+        }
+    }
+
+    #[test]
+    fn conformal_apron_levels_center_pad_and_tucks_outer_rim_below_live_ground() {
+        let center = evaluate_conformal_apron_height(0.0, 0.0, 5.4, 10.6, 32.0, 32.0, 42);
+        assert!(center.inside);
+        assert!(
+            (center.apron_y_m - 32.0).abs() <= 0.15,
+            "center pad must stay within 0.15m of live ground (got {})",
+            center.apron_y_m
+        );
+
+        let sloped_rim = evaluate_conformal_apron_height(8.6, 0.0, 5.4, 10.6, 30.5, 32.0, 42);
+        assert!(sloped_rim.inside);
+        assert!(
+            sloped_rim.apron_y_m <= 30.65,
+            "outer rim must blend down to sloped live ground rather than floating (got {})",
+            sloped_rim.apron_y_m
+        );
+
+        let outside = evaluate_conformal_apron_height(12.0, 0.0, 5.4, 10.6, 29.0, 32.0, 42);
+        assert!(!outside.inside);
+        assert_eq!(outside.apron_y_m, 29.0);
+    }
+
+    #[test]
+    fn diorama_site_clearance_blocks_capitals_towns_roads_rivers_lairs_and_overlaps() {
+        let capitals = capital_test_masks();
+        let towns = vec![ExclusionCircle {
+            id: "town_oak_ring".to_string(),
+            center_xz: [2960.0, -1360.0],
+            radius_m: 118.0,
+        }];
+        let lairs = vec![ExclusionCircle {
+            id: "lair_wolf_01".to_string(),
+            center_xz: [2400.0, -1500.0],
+            radius_m: 28.0,
+        }];
+        let roads = vec![ExclusionSegment {
+            id: "east_forest".to_string(),
+            a_xz: [2000.0, -1200.0],
+            b_xz: [2800.0, -1200.0],
+            half_width_m: 4.0,
+        }];
+        let rivers = vec![ExclusionSegment {
+            id: "dawnwater".to_string(),
+            a_xz: [3500.0, -2000.0],
+            b_xz: [3500.0, 0.0],
+            half_width_m: 26.0,
+        }];
+        let existing = vec![ExclusionCircle {
+            id: "dio_prev".to_string(),
+            center_xz: [2600.0, -1650.0],
+            radius_m: 11.0,
+        }];
+
+        // Reject town overlap
+        assert!(!is_diorama_site_clear(2960.0, -1360.0, 11.0, false, &capitals, &towns, &lairs, &roads, &rivers, &existing));
+        // Reject lair overlap
+        assert!(!is_diorama_site_clear(2410.0, -1500.0, 11.0, false, &capitals, &towns, &lairs, &roads, &rivers, &existing));
+        // Reject road carriageway overlap
+        assert!(!is_diorama_site_clear(2400.0, -1205.0, 11.0, true, &capitals, &towns, &lairs, &roads, &rivers, &existing));
+        // Allow clean roadside verge 24m off road centerline (4 + 11 + 6 = 21 < 24)
+        assert!(is_diorama_site_clear(2400.0, -1224.0, 11.0, true, &capitals, &towns, &lairs, &roads, &rivers, &existing));
+        // Reject river overlap
+        assert!(!is_diorama_site_clear(3515.0, -1400.0, 11.0, false, &capitals, &towns, &lairs, &roads, &rivers, &existing));
+        // Reject existing diorama overlap
+        assert!(!is_diorama_site_clear(2620.0, -1650.0, 11.0, false, &capitals, &towns, &lairs, &roads, &rivers, &existing));
+        // Accept clean wilderness clearing
+        assert!(is_diorama_site_clear(2600.0, -1800.0, 11.0, false, &capitals, &towns, &lairs, &roads, &rivers, &existing));
     }
 }
