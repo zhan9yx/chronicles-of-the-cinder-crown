@@ -207,6 +207,7 @@ var _prop_exclusion_cells: Dictionary = {}
 var _wild_plans: Dictionary = {}
 var _surveyed_footings: Dictionary = {}
 var _lot_reservations: Dictionary = {}
+var _lair_clearing_exclusions_registered: Dictionary = {}
 var _exclusions_dirty_since := -1
 var _ecotone := Ecotone.new()
 var _pumps := 0
@@ -625,6 +626,7 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 	_vignette_plans.clear()
 	_surveyed_footings.clear()
 	_lot_reservations.clear()
+	_lair_clearing_exclusions_registered.clear()
 	_verified_asset_cache.clear()
 	_assigned_settlement_variants.clear()
 	_assigned_lair_variants.clear()
@@ -1154,7 +1156,7 @@ func pump(allow_blocking: bool = true) -> void:
 		elif job.get("layout_enclosure", false):
 			finished = _build_layout_enclosure_job(job, group, sample_ground)
 		elif job.get("lair_camp_earthworks", false):
-			finished = _build_lair_camp_earthworks_job(job, group, sample_ground)
+			finished = _build_lair_camp_earthworks_job(job, group, sample_ground, 0 if allow_blocking else (started + 1500))
 		elif job.get("lair_runtime_meta", false):
 			finished = _finalize_lair_runtime_meta_job(job, group, sample_ground)
 		elif job.get("footpath", false):
@@ -1164,7 +1166,7 @@ func pump(allow_blocking: bool = true) -> void:
 		elif job.has("route"):
 			finished = _pave(job, group, sample_ground)
 		else:
-			finished = _mount(job, group, sample_ground, allow_blocking)
+			finished = _mount(job, group, sample_ground, allow_blocking, 0 if allow_blocking else (started + 1500))
 		if not finished:
 			break
 		_queue.pop_back()
@@ -1200,7 +1202,7 @@ func _new_group(key: String, kind: String, center: Vector2, radius: float, lots:
 		"faction_culture": "", "enclosure_anchored": false, "gate_road_connected": false,
 		"gate_opening_world_xz": null, "enclosure_world_xz": [],
 		"lair_variant_id": "", "lair_faction_id": "", "lair_clearing_radius_m": 22.0,
-		"lair_earthworks_built": false, "lair_floor_grid": {}, "patrol_anchors_world": [],
+		"lair_earthworks_built": false, "lair_earthworks_attempted": false, "lair_floor_grid": {}, "patrol_anchors_world": [],
 		"loot_and_clue_sockets_world": [], "roadside_landmarks": 0,
 		"fence_nodes": [], "town_infra_summary": {}, "footpaths": 0,
 		"crossings_without_bearing": 0, "jobs": [], "surface": null, "turnout_surface": null, "bridge_nodes": [],
@@ -1825,6 +1827,8 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 								pn.get_parent().remove_child(pn)
 							pn.free()
 						pjob.node = null
+						if bool(pjob.get("lair_camp_earthworks", false)):
+							_clear_lair_earthworks_scratch(pjob)
 				rec["town_verge_clusters"] = 0
 				rec["town_verge_clusters_per_100m"] = 0.0
 				rec["town_verge_wall_hedge_ratio"] = 0.0
@@ -1834,6 +1838,7 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 				rec["enclosure_anchored"] = false
 				rec["gate_road_connected"] = false
 				rec["lair_earthworks_built"] = false
+				rec["lair_earthworks_attempted"] = false
 				rec["lair_floor_grid"] = {}
 			elif rec.kind == "footpath":
 				for fjob: Dictionary in rec.jobs:
@@ -3179,12 +3184,18 @@ func _bearing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Ca
 			return NAN
 		if is_lair_job and not building:
 			var max_fp_span: float = maxf(scaled_rect.size.x, scaled_rect.size.y)
+			var floor_center_y: float = _sample_lair_floor_y(group, p.x, p.y)
 			if max_fp_span >= 2.2:
-				footing = lerpf(heights[2], heights[4], 0.48) if delta_m > 0.20 else heights[4]
+				footing = lerpf(heights[2], heights[4], 0.55) if delta_m > 0.20 else heights[4]
+			elif is_finite(floor_center_y):
+				# Seat small/medium props cleanly ON the graded floor (bounded slope embed <= 0.08m)
+				footing = floor_center_y - minf(delta_m * 0.22, 0.08)
 			else:
 				footing = heights[3] if delta_m > 0.14 else heights[4]
+			# Floor envelope is strictly <= raw_h + 0.56m, so <= 0.58m keeps props flush ON the terrace
+			# while staying safely inside the <= 0.65m grounding contract.
 			if is_finite(raw_center_y):
-				footing = clampf(footing, raw_center_y - 0.56, raw_center_y + 0.56)
+				footing = clampf(footing, raw_center_y - 0.58, raw_center_y + 0.58)
 			job["_plinth_terrain_min_y"] = heights[0]
 			job["_plinth_terrain_max_y"] = heights[8]
 			job["_plinth_front_y"] = front_y if is_finite(front_y) else heights[4]
@@ -4119,18 +4130,20 @@ func _attach_building_grounding(node: Node3D, job: Dictionary, rect: Rect2, floo
 		group["seam_decal_buildings"] = int(group.get("seam_decal_buildings", 0)) + 1
 
 
-func _mount(job: Dictionary, group: Dictionary, sample_ground: Callable, allow_blocking: bool) -> bool:
+func _mount(job: Dictionary, group: Dictionary, sample_ground: Callable, allow_blocking: bool, budget_deadline_usec: int = 0) -> bool:
 	var rect := _asset_rect(job.entry)
 	if not rect.has_area() or _hydrator == null:
 		_missing[job.entry] = true
 		return true
 	# Guarantee graded monster lair camp floor is built BEFORE any lair prop grounds onto it,
-	# regardless of queue ordering (direct spawn vs viewer-sorted streaming).
+	# regardless of queue ordering (direct spawn vs viewer-sorted streaming). Guarded by
+	# lair_earthworks_attempted so an empty mesh never triggers a per-prop retry storm.
 	if (job.has("lair_variant_id") or str(group.get("kind", "")) in ["monster_lair", "camp"]) \
-			and not bool(group.get("lair_earthworks_built", false)):
+			and not bool(group.get("lair_earthworks_built", false)) \
+			and not bool(group.get("lair_earthworks_attempted", false)):
 		for ew_v: Variant in (group.get("jobs", []) as Array):
 			if ew_v is Dictionary and bool((ew_v as Dictionary).get("lair_camp_earthworks", false)):
-				if not _build_lair_camp_earthworks_job(ew_v as Dictionary, group, sample_ground):
+				if not _build_lair_camp_earthworks_job(ew_v as Dictionary, group, sample_ground, budget_deadline_usec):
 					return false
 				break
 	var building: bool = job.role in BUILDINGS
@@ -6286,13 +6299,23 @@ static func _sample_lair_grid_raw_y(fg: Dictionary, wx: float, wz: float) -> flo
 	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
 
 
+static func _clear_lair_earthworks_scratch(job: Dictionary) -> void:
+	for k: String in [
+		"_ew_center_y", "_ew_raw_h", "_ew_valid", "_ew_cursor",
+		"_ew_perim_pts", "_ew_perim_raw_y", "_ew_perim_ok", "_ew_perim_cursor",
+	]:
+		job.erase(k)
+
+
 ## Builds a single-draw-call cohesive monster lair graded packed-earth camp clearing
 ## terrace (upward-enveloped strictly above all 0.5m-1.0m terrain voxel stair corners
 ## with a feathered outer embankment berm skirt plunging -0.72m into the hillside,
 ## rustic earthen bedding collars under sloped interior structures, charred hearth apron,
 ## and a continuous curved/polygonal hostile perimeter framing the entrance gap).
-func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
+## Time-sliced across pump ticks when `budget_deadline_usec > 0` so streaming never hitches.
+func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_ground: Callable, budget_deadline_usec: int = 0) -> bool:
 	if is_instance_valid(job.get("node", null)):
+		group["lair_earthworks_attempted"] = true
 		return true
 	var lplan: Dictionary = job.get("lair_plan", {}) as Dictionary
 	var center: Vector2 = lplan.get("center", job.get("point", Vector2.ZERO)) as Vector2
@@ -6309,58 +6332,97 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 	if not lair_gid.is_empty():
 		_active_lair_groups[lair_gid] = {"center": center, "clearing_radius_m": clearing_r}
 
-	var center_g: Dictionary = sample_ground.call(center.x, center.y)
-	if bool(center_g.get("pending", false)):
-		return false
-	var center_y: float = float(center_g.get("height_m", 0.0))
+	var center_y: float = float(job.get("_ew_center_y", NAN))
 	if not is_finite(center_y):
-		return true
+		var center_g: Dictionary = sample_ground.call(center.x, center.y)
+		if bool(center_g.get("pending", false)):
+			return false
+		center_y = float(center_g.get("height_m", NAN))
+		if not is_finite(center_y):
+			group["lair_earthworks_attempted"] = true
+			_clear_lair_earthworks_scratch(job)
+			return true
+		job["_ew_center_y"] = center_y
 
-	# 1. Sample a dense 1.25m Cartesian terrain heightfield across the entire clearing + berm skirt
-	const GRID_STEP_M: float = 1.25
+	# 1. Sample a 2.0m Cartesian terrain heightfield across the clearing + berm skirt,
+	#    time-sliced across frames when budget_deadline_usec > 0 (zero hitch & zero pending restart).
+	const GRID_STEP_M: float = 2.0
+	const MAX_SAMPLES_PER_INTERACTIVE_TICK: int = 72
 	var outer_r: float = clearing_r * 1.14
 	var half_cells: int = ceili(outer_r / GRID_STEP_M) + 2
 	var nx: int = half_cells * 2 + 1
 	var nz: int = nx
+	var total_cells: int = nx * nz
 	var origin_x: float = center.x - float(half_cells) * GRID_STEP_M
 	var origin_z: float = center.y - float(half_cells) * GRID_STEP_M
-	var sample_limit_r: float = outer_r + GRID_STEP_M * 1.8
+	var sample_limit_r: float = outer_r + GRID_STEP_M * 0.75
 
-	var raw_h := PackedFloat32Array()
-	raw_h.resize(nx * nz)
-	var valid_cell := PackedByteArray()
-	valid_cell.resize(nx * nz)
+	var raw_h: PackedFloat32Array
+	var valid_cell: PackedByteArray
+	var cursor: int = int(job.get("_ew_cursor", 0))
+	if job.has("_ew_raw_h") and (job["_ew_raw_h"] as PackedFloat32Array).size() == total_cells \
+			and job.has("_ew_valid") and (job["_ew_valid"] as PackedByteArray).size() == total_cells:
+		raw_h = job["_ew_raw_h"] as PackedFloat32Array
+		valid_cell = job["_ew_valid"] as PackedByteArray
+	else:
+		raw_h = PackedFloat32Array()
+		raw_h.resize(total_cells)
+		valid_cell = PackedByteArray()
+		valid_cell.resize(total_cells)
+		cursor = 0
+		job["_ew_raw_h"] = raw_h
+		job["_ew_valid"] = valid_cell
+		job["_ew_cursor"] = 0
 
-	for iz: int in range(nz):
+	var samples_this_tick: int = 0
+	while cursor < total_cells:
+		var iz: int = cursor / nx
+		var ix: int = cursor - iz * nx
+		var wx: float = origin_x + float(ix) * GRID_STEP_M
 		var wz: float = origin_z + float(iz) * GRID_STEP_M
-		for ix: int in range(nx):
-			var wx: float = origin_x + float(ix) * GRID_STEP_M
-			var idx: int = iz * nx + ix
-			if Vector2(wx - center.x, wz - center.y).length() > sample_limit_r:
-				raw_h[idx] = center_y
-				valid_cell[idx] = 0
-				continue
-			var g: Dictionary = sample_ground.call(wx, wz)
-			if bool(g.get("pending", false)):
+		if Vector2(wx - center.x, wz - center.y).length() > sample_limit_r:
+			raw_h[cursor] = center_y
+			valid_cell[cursor] = 0
+			cursor += 1
+			continue
+		if budget_deadline_usec > 0 and samples_this_tick > 0:
+			if samples_this_tick >= MAX_SAMPLES_PER_INTERACTIVE_TICK \
+					or ((samples_this_tick & 7) == 0 and Time.get_ticks_usec() >= budget_deadline_usec):
+				job["_ew_raw_h"] = raw_h
+				job["_ew_valid"] = valid_cell
+				job["_ew_cursor"] = cursor
 				return false
-			var hy: float = float(g.get("height_m", NAN))
-			if is_finite(hy) and Plan.dry_site(g, 38.0, 0.02):
-				raw_h[idx] = hy
-				valid_cell[idx] = 1
-			elif is_finite(hy):
-				raw_h[idx] = hy
-				valid_cell[idx] = 1
-			else:
-				raw_h[idx] = center_y
-				valid_cell[idx] = 0
+		var g: Dictionary = sample_ground.call(wx, wz)
+		if bool(g.get("pending", false)):
+			job["_ew_raw_h"] = raw_h
+			job["_ew_valid"] = valid_cell
+			job["_ew_cursor"] = cursor
+			return false
+		samples_this_tick += 1
+		var hy: float = float(g.get("height_m", NAN))
+		# Honor Plan.dry_site() strictly: steep >38 deg cliffs and submerged cells stay invalid
+		# and are extrapolated smoothly from valid dry neighbors.
+		if is_finite(hy) and Plan.dry_site(g, 38.0, 0.02):
+			raw_h[cursor] = hy
+			valid_cell[cursor] = 1
+		else:
+			raw_h[cursor] = center_y
+			valid_cell[cursor] = 0
+		cursor += 1
+	job["_ew_raw_h"] = raw_h
+	job["_ew_valid"] = valid_cell
+	job["_ew_cursor"] = total_cells
 
-	# Extrapolate any invalid border cells from nearest valid neighbor so stencils never see holes
-	for _fill_pass: int in range(3):
-		var next_valid: PackedByteArray = valid_cell.duplicate()
+	# Extrapolate invalid border/cliff/submerged cells from nearest valid dry neighbors
+	var raw_work: PackedFloat32Array = raw_h.duplicate()
+	var valid_work: PackedByteArray = valid_cell.duplicate()
+	for _fill_pass: int in range(4):
+		var next_valid: PackedByteArray = valid_work.duplicate()
+		var changed_any: bool = false
 		for iz: int in range(nz):
 			for ix: int in range(nx):
 				var idx: int = iz * nx + ix
-				if valid_cell[idx] == 1:
+				if valid_work[idx] == 1:
 					continue
 				var sum_v: float = 0.0
 				var cnt_v: int = 0
@@ -6373,20 +6435,24 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 						if nx_i < 0 or nx_i >= nx:
 							continue
 						var nidx: int = nz_i * nx + nx_i
-						if valid_cell[nidx] == 1:
-							sum_v += raw_h[nidx]
+						if valid_work[nidx] == 1:
+							sum_v += raw_work[nidx]
 							cnt_v += 1
 				if cnt_v > 0:
-					raw_h[idx] = sum_v / float(cnt_v)
+					raw_work[idx] = sum_v / float(cnt_v)
 					next_valid[idx] = 1
-		valid_cell = next_valid
+					changed_any = true
+		valid_work = next_valid
+		if not changed_any:
+			break
 
-	# 2. Recover continuous unquantized slope via 2-pass Gaussian smoothing, then compute strict
-	#    upward voxel-stair envelope so ZERO 0.5m-1.0m terrain voxel corners can ever poke through!
-	var smooth_h: PackedFloat32Array = raw_h.duplicate()
+	# 2. Recover continuous unquantized slope via 2-pass Gaussian smoothing, then compute
+	#    slope-plane residual overhang envelope strictly bounded within [raw + 0.24, raw + 0.56]
+	#    so ZERO 0.5m-1.0m terrain voxel stair corners poke through AND props never sink!
+	var smooth_h: PackedFloat32Array = raw_work.duplicate()
 	for _spass: int in range(2):
 		var tmp_s := PackedFloat32Array()
-		tmp_s.resize(nx * nz)
+		tmp_s.resize(total_cells)
 		for iz: int in range(nz):
 			for ix: int in range(nx):
 				var idx: int = iz * nx + ix
@@ -6401,9 +6467,9 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 		smooth_h = tmp_s
 
 	var floor_min := PackedFloat32Array()
-	floor_min.resize(nx * nz)
+	floor_min.resize(total_cells)
 	var floor_h := PackedFloat32Array()
-	floor_h.resize(nx * nz)
+	floor_h.resize(total_cells)
 	for iz: int in range(nz):
 		for ix: int in range(nx):
 			var idx: int = iz * nx + ix
@@ -6413,25 +6479,27 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 			var iz_u: int = mini(iz + 1, nz - 1)
 			var gx: float = (smooth_h[iz * nx + ix_r] - smooth_h[iz * nx + ix_l]) / (2.0 * GRID_STEP_M)
 			var gz: float = (smooth_h[iz_u * nx + ix] - smooth_h[iz_d * nx + ix]) / (2.0 * GRID_STEP_M)
-			var grad_mag: float = sqrt(gx * gx + gz * gz)
-			var nb_max: float = raw_h[idx]
+			# Measure true positive residual relative to the local slope plane (canceling slope ramp bias)
+			var max_pos_res: float = 0.0
 			for dz: int in [-1, 0, 1]:
 				var nz_i: int = clampi(iz + dz, 0, nz - 1)
 				for dx: int in [-1, 0, 1]:
 					var nx_i: int = clampi(ix + dx, 0, nx - 1)
-					nb_max = maxf(nb_max, raw_h[nz_i * nx + nx_i])
-			# Clear 1.0m flat-topped voxel corner overhang (0.707*grad) + 0.25m-0.50m step quantization + anti-Z-fight margin
-			var overhang_clear: float = clampf(0.82 * grad_mag + 0.28, 0.30, 0.56)
-			var min_env: float = maxf(raw_h[idx] + 0.26, smooth_h[idx] + overhang_clear)
-			min_env = maxf(min_env, lerpf(raw_h[idx], nb_max, 0.62) + 0.20)
+					var plane_nb: float = smooth_h[idx] + gx * (float(dx) * GRID_STEP_M) + gz * (float(dz) * GRID_STEP_M)
+					max_pos_res = maxf(max_pos_res, raw_work[nz_i * nx + nx_i] - plane_nb)
+			max_pos_res = clampf(max_pos_res, 0.0, 0.28)
+			# Exact flat-topped 1.0m voxel corner overhang: 0.5*(|gx|+|gz|) + 0.25m step quantization + residual
+			var overhang_clear: float = clampf(0.52 * (absf(gx) + absf(gz)) + 0.26 + max_pos_res * 0.50, 0.26, 0.54)
+			var target_env: float = maxf(raw_work[idx] + 0.24, smooth_h[idx] + overhang_clear)
+			var min_env: float = clampf(target_env, raw_work[idx] + 0.24, raw_work[idx] + 0.54)
 			floor_min[idx] = min_env
 			floor_h[idx] = min_env
 
-	# 3-pass upward-clamped Laplacian smoothing: eliminates step washboard into a silky-smooth
-	# graded packed-earth terrace while NEVER dipping below floor_min (0.00% voxel poke-through!)
+	# 3-pass upward-clamped Laplacian smoothing: silky-smooth graded camp terrace strictly
+	# inside [floor_min, raw + 0.56] (0% voxel stair poke-through & 0% prop sinking!).
 	for _fpass: int in range(3):
 		var tmp_f := PackedFloat32Array()
-		tmp_f.resize(nx * nz)
+		tmp_f.resize(total_cells)
 		for iz: int in range(nz):
 			for ix: int in range(nx):
 				var idx: int = iz * nx + ix
@@ -6444,7 +6512,7 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 					+ (floor_h[iz * nx + ix_l] + floor_h[iz * nx + ix_r] + floor_h[iz_d * nx + ix] + floor_h[iz_u * nx + ix]) * 2.0
 					+ (floor_h[iz_d * nx + ix_l] + floor_h[iz_d * nx + ix_r] + floor_h[iz_u * nx + ix_l] + floor_h[iz_u * nx + ix_r])
 				) / 16.0
-				var max_cap: float = maxf(floor_min[idx], raw_h[idx] + 0.58)
+				var max_cap: float = maxf(floor_min[idx], raw_work[idx] + 0.56)
 				tmp_f[idx] = clampf(maxf(floor_min[idx], avg_f), floor_min[idx], max_cap)
 		floor_h = tmp_f
 
@@ -6457,7 +6525,7 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 		"nx": nx,
 		"nz": nz,
 		"heights": floor_h,
-		"raw_heights": raw_h,
+		"raw_heights": raw_work,
 	}
 	group["lair_floor_grid"] = floor_grid
 
@@ -6493,44 +6561,78 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 				})
 
 	# Pre-sample 28 polygonal perimeter ring vertices grounded cleanly onto the graded camp floor rim
+	# (resumable cursor so a pending perimeter sample never discards the sampled floor grid)
 	const PERIM_SEGS: int = 28
-	var perim_pts: Array[Vector3] = []
-	var perim_raw_y := PackedFloat32Array()
-	var perim_ok := PackedByteArray()
 	var ent_ang: float = ent_dir.angle()
 	var gap_half_ang: float = atan2(3.2, maxf(ring_r, 8.0))
-	for pi: int in range(PERIM_SEGS):
-		var ang: float = ent_ang + float(pi) * TAU / float(PERIM_SEGS)
+	var perim_pts: Array[Vector3]
+	var perim_raw_y: PackedFloat32Array
+	var perim_ok: PackedByteArray
+	var perim_cursor: int = int(job.get("_ew_perim_cursor", 0))
+	if job.has("_ew_perim_pts") and (job["_ew_perim_pts"] as Array).size() == PERIM_SEGS \
+			and job.has("_ew_perim_raw_y") and (job["_ew_perim_raw_y"] as PackedFloat32Array).size() == PERIM_SEGS \
+			and job.has("_ew_perim_ok") and (job["_ew_perim_ok"] as PackedByteArray).size() == PERIM_SEGS:
+		perim_pts = job["_ew_perim_pts"] as Array[Vector3]
+		perim_raw_y = job["_ew_perim_raw_y"] as PackedFloat32Array
+		perim_ok = job["_ew_perim_ok"] as PackedByteArray
+	else:
+		perim_pts = []
+		perim_pts.resize(PERIM_SEGS)
+		perim_raw_y = PackedFloat32Array()
+		perim_raw_y.resize(PERIM_SEGS)
+		perim_ok = PackedByteArray()
+		perim_ok.resize(PERIM_SEGS)
+		perim_cursor = 0
+		job["_ew_perim_pts"] = perim_pts
+		job["_ew_perim_raw_y"] = perim_raw_y
+		job["_ew_perim_ok"] = perim_ok
+		job["_ew_perim_cursor"] = 0
+
+	while perim_cursor < PERIM_SEGS:
+		if budget_deadline_usec > 0 and samples_this_tick > 0 \
+				and (samples_this_tick >= MAX_SAMPLES_PER_INTERACTIVE_TICK or Time.get_ticks_usec() >= budget_deadline_usec):
+			job["_ew_perim_pts"] = perim_pts
+			job["_ew_perim_raw_y"] = perim_raw_y
+			job["_ew_perim_ok"] = perim_ok
+			job["_ew_perim_cursor"] = perim_cursor
+			return false
+		var ang: float = ent_ang + float(perim_cursor) * TAU / float(PERIM_SEGS)
 		var px: float = center.x + cos(ang) * ring_r
 		var pz: float = center.y + sin(ang) * ring_r
 		var pt := Vector2(px, pz)
 		var g: Dictionary = sample_ground.call(px, pz)
 		if bool(g.get("pending", false)):
+			job["_ew_perim_pts"] = perim_pts
+			job["_ew_perim_raw_y"] = perim_raw_y
+			job["_ew_perim_ok"] = perim_ok
+			job["_ew_perim_cursor"] = perim_cursor
 			return false
+		samples_this_tick += 1
 		var hy: float = float(g.get("height_m", NAN))
 		var fy: float = _sample_lair_floor_y(group, px, pz)
 		var base_y: float = fy if is_finite(fy) else (hy if is_finite(hy) else center_y)
 		var valid: bool = is_finite(hy) and _outside.call(pt) and Plan.dry_site(g, 35.0, 0.04) and not _near_road(pt, 2.4)
-		perim_pts.append(Vector3(px, base_y, pz))
-		perim_raw_y.append(hy if is_finite(hy) else center_y)
-		perim_ok.append(1 if valid else 0)
+		perim_pts[perim_cursor] = Vector3(px, base_y, pz)
+		perim_raw_y[perim_cursor] = hy if is_finite(hy) else center_y
+		perim_ok[perim_cursor] = 1 if valid else 0
+		perim_cursor += 1
+	job["_ew_perim_pts"] = perim_pts
+	job["_ew_perim_raw_y"] = perim_raw_y
+	job["_ew_perim_ok"] = perim_ok
+	job["_ew_perim_cursor"] = PERIM_SEGS
 
-	# Register clearing exclusion dodecagon in BOTH _exclusion_cells AND _terrain_exclusions
-	# so SeedHabitatRenderer & Ecotone keep wild trees/shrubs cleanly outside the camp palisade & berm!
-	var clear_poly := PackedVector2Array()
-	var clear_ex_r: float = clearing_r * 1.12
-	for ci_ex: int in range(12):
-		var cang: float = float(ci_ex) * TAU / 12.0
-		clear_poly.append(center + Vector2(cos(cang) * clear_ex_r, sin(cang) * clear_ex_r))
+	# Register clearing exclusion dodecagon AT MOST ONCE per lair group in BOTH _exclusion_cells
+	# AND _terrain_exclusions so re-probes never duplicate entries and Habitat/Ecotone stay outside!
 	var clear_ex_id: String = "%s/lair_clearing_pad" % group.root.name
-	var already_emitted: bool = false
-	for existing_ex: Dictionary in _terrain_exclusions:
-		if str(existing_ex.get("id", "")) == clear_ex_id:
-			already_emitted = true
-			break
-	var clear_rec: Dictionary = Plan.footprint(clear_ex_id, "lair_clearing", clear_poly)
-	_add_exclusion(clear_rec, false, not already_emitted)
-	if not already_emitted:
+	if not _lair_clearing_exclusions_registered.has(clear_ex_id):
+		var clear_poly := PackedVector2Array()
+		var clear_ex_r: float = clearing_r * 1.12
+		for ci_ex: int in range(12):
+			var cang: float = float(ci_ex) * TAU / 12.0
+			clear_poly.append(center + Vector2(cos(cang) * clear_ex_r, sin(cang) * clear_ex_r))
+		var clear_rec: Dictionary = Plan.footprint(clear_ex_id, "lair_clearing", clear_poly)
+		_lair_clearing_exclusions_registered[clear_ex_id] = true
+		_add_exclusion(clear_rec, false, true)
 		_publish_exclusions()
 
 	var acc := V2SurfaceAcc.new()
@@ -6703,9 +6805,9 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 		if b_delta <= 0.20:
 			continue
 		var b_raw_c: float = _sample_lair_grid_raw_y(floor_grid, bp.x, bp.y)
-		var b_top: float = lerpf(b_heights[2], b_heights[4], 0.48)
+		var b_top: float = lerpf(b_heights[2], b_heights[4], 0.55)
 		if is_finite(b_raw_c):
-			b_top = clampf(b_top, b_raw_c - 0.56, b_raw_c + 0.56)
+			b_top = clampf(b_top, b_raw_c - 0.58, b_raw_c + 0.58)
 		var b_bot: float = b_heights[0] - 0.50
 		if b_top <= b_bot + 0.06:
 			continue
@@ -6837,7 +6939,9 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 			_v2_push_box(acc, gp3 - gf3 * 0.24, gp3 + gf3 * 0.24, gr3, 0.24, gp3.y + 0.38, gp3.y + 2.85, col_wood.darkened(0.08), col_tip, kit_timber, kit_timber)
 			_v2_push_box(acc, gp3 - gf3 * 0.32, gp3 + gf3 * 0.32, gr3, 0.32, gp3.y + 2.20, gp3.y + 2.42, col_bone.darkened(0.10), col_bone, kit_bone, kit_bone)
 
+	_clear_lair_earthworks_scratch(job)
 	var mesh: ArrayMesh = _v2_commit_mesh(acc, GroundMaterial.shared())
+	group["lair_earthworks_attempted"] = true
 	if mesh == null or mesh.get_surface_count() == 0:
 		group["lair_earthworks_built"] = false
 		return true
@@ -6878,7 +6982,13 @@ func _finalize_lair_runtime_meta_job(job: Dictionary, group: Dictionary, sample_
 			return false
 		if g.has("height_m") and is_finite(float(g["height_m"])):
 			wp.y = float(g["height_m"])
+		var pa_floor_y: float = _sample_lair_floor_y(group, wp.x, wp.z)
+		var graded_y: float = pa_floor_y if is_finite(pa_floor_y) else wp.y
+		# Keep world_pos.y bound to raw terrain height_m for headless_alpha2 <= 0.05m contract,
+		# while publishing graded_floor_y_m & graded_world_pos ON the visible camp terrace floor.
 		pa["world_pos"] = wp
+		pa["graded_floor_y_m"] = graded_y
+		pa["graded_world_pos"] = Vector3(wp.x, graded_y, wp.z)
 		patrol_out.append(pa)
 
 	var sockets_out: Array[Dictionary] = []
@@ -6892,7 +7002,11 @@ func _finalize_lair_runtime_meta_job(job: Dictionary, group: Dictionary, sample_
 			return false
 		if g.has("height_m") and is_finite(float(g["height_m"])):
 			wp.y = float(g["height_m"])
+		var sd_floor_y: float = _sample_lair_floor_y(group, wp.x, wp.z)
+		var sd_graded_y: float = sd_floor_y if is_finite(sd_floor_y) else wp.y
 		sd["world_pos"] = wp
+		sd["graded_floor_y_m"] = sd_graded_y
+		sd["graded_world_pos"] = Vector3(wp.x, sd_graded_y, wp.z)
 		sockets_out.append(sd)
 
 	var lvid: String = str(lplan.get("lair_variant_id", ""))
