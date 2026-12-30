@@ -631,9 +631,10 @@
         {
           "slot_id": "den_cave_hovel",
           "slot_role": "central_den",
-          "asset_id": "c1_rural_shanty_thatch_lean_to_hovel",
+          "asset_id": "c8_lnd_vine_hermit_grotto",
           "fallback_asset_ids": [
-            "c8_lnd_boulder_windbreak_hollow"
+            "c8_lnd_boulder_windbreak_hollow",
+            "mc_wild_bandit_hide_leanto"
           ],
           "local_pos_xz": [
             0,
@@ -643,11 +644,11 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            9.44,
-            8.25
+            5.15,
+            5.2
           ],
-          "height_m": 7.69,
-          "story_band": "1_story",
+          "height_m": 3.65,
+          "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
@@ -1353,7 +1354,7 @@
             -9,
             -12
           ],
-          "asset_id": "c3_ca_furn_riveted_strongbox_vault_counter"
+          "asset_id": "mc_loot_bandit_ironbound_chest"
         },
         {
           "socket_id": "clue_war_totem",
@@ -1369,53 +1370,102 @@
         {
           "slot_id": "den_yurt_north",
           "slot_role": "central_den",
-          "asset_id": "c6_homeland_orc_hide_yurt_lodge",
+          "asset_id": "mc_wild_bandit_hide_leanto",
           "fallback_asset_ids": [
-            "c8_war_refugee_relief_shelter"
+            "c8_lnd_woodland_hunter_lean_to",
+            "mc_wild_explorer_canvas_tent"
           ],
           "local_pos_xz": [
-            -1.5,
-            -12
+            -5,
+            -11.5
           ],
           "local_y_offset_m": 0,
-          "yaw_deg": 0,
+          "yaw_deg": 15,
           "scale": 1,
           "footprint_xz_m": [
-            8.69,
-            9.25
+            3.1,
+            2.12
           ],
-          "height_m": 8.38,
-          "story_band": "1_story",
+          "height_m": 1.98,
+          "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
           "slot_id": "den_butcher_east",
           "slot_role": "central_den",
-          "asset_id": "c6_homeland_orc_rib_butcher_shed",
+          "asset_id": "mc_wild_wooden_watchtower_post",
           "fallback_asset_ids": [
-            "c6_homeland_orc_pelt_bazaar_stall"
+            "c6_enc_abandoned_watchtower",
+            "c8_war_wall_repair_hoist_frame"
           ],
           "local_pos_xz": [
-            13.5,
-            -7.5
+            12.5,
+            -8.5
           ],
           "local_y_offset_m": 0,
-          "yaw_deg": -90,
+          "yaw_deg": -65,
           "scale": 1,
           "footprint_xz_m": [
-            11.13,
-            8.88
+            3.25,
+            3.25
           ],
-          "height_m": 8.63,
-          "story_band": "2_story",
+          "height_m": 7.35,
+          "story_band": "prop_only",
           "clearance_m": 0.35
+        },
+        {
+          "slot_id": "den_war_tent_ne",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_explorer_canvas_tent",
+          "fallback_asset_ids": [
+            "mc_wild_bandit_hide_leanto",
+            "c8_lnd_woodland_hunter_lean_to"
+          ],
+          "local_pos_xz": [
+            4,
+            -11.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": -20,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.34,
+            3.66
+          ],
+          "height_m": 2.3,
+          "story_band": "prop_only",
+          "clearance_m": 1.4
+        },
+        {
+          "slot_id": "patrol_prisoner_cage_w",
+          "slot_role": "patrol_post",
+          "asset_id": "c9_clu_cliff_recessed_lift_cage",
+          "fallback_asset_ids": [
+            "c8_lnd_rotted_siege_frame",
+            "c8_war_wall_repair_hoist_frame"
+          ],
+          "local_pos_xz": [
+            -12.5,
+            -4
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": 70,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.4,
+            3
+          ],
+          "height_m": 5,
+          "story_band": "prop_only",
+          "clearance_m": 1.4
         },
         {
           "slot_id": "den_roast_hearth",
           "slot_role": "central_den",
-          "asset_id": "c1_furn_roasting_spit_tavern_hearth",
+          "asset_id": "mc_wild_campfire_log_ring_kit",
           "fallback_asset_ids": [
-            "c11_trp_campfire_trivet_march_pot"
+            "c11_trp_campfire_trivet_march_pot",
+            "c8_war_purifying_brazier_array"
           ],
           "local_pos_xz": [
             0,
@@ -1425,10 +1475,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            2.4,
-            1.36
+            3.7,
+            3.64
           ],
-          "height_m": 2.96,
+          "height_m": 1.8,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -1501,9 +1551,10 @@
         {
           "slot_id": "loot_vault_nw",
           "slot_role": "loot_chest",
-          "asset_id": "c3_ca_furn_riveted_strongbox_vault_counter",
+          "asset_id": "mc_loot_bandit_ironbound_chest",
           "fallback_asset_ids": [
-            "c6_enc_stolen_tax_chest"
+            "c6_enc_stolen_tax_chest",
+            "c9_clu_triple_locked_iron_chest"
           ],
           "local_pos_xz": [
             -11.5,
@@ -1513,10 +1564,10 @@
           "yaw_deg": 45,
           "scale": 1,
           "footprint_xz_m": [
-            1.88,
-            0.84
+            0.97,
+            0.55
           ],
-          "height_m": 1.54,
+          "height_m": 0.6,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -1861,9 +1912,10 @@
         {
           "slot_id": "den_pelt_stall_w",
           "slot_role": "central_den",
-          "asset_id": "c6_homeland_orc_pelt_bazaar_stall",
+          "asset_id": "mc_wild_bandit_hide_leanto",
           "fallback_asset_ids": [
-            "mc_wild_explorer_canvas_tent"
+            "mc_wild_explorer_canvas_tent",
+            "c8_lnd_woodland_hunter_lean_to"
           ],
           "local_pos_xz": [
             -17,
@@ -1873,18 +1925,19 @@
           "yaw_deg": 90,
           "scale": 1,
           "footprint_xz_m": [
-            10,
-            7.81
+            3.1,
+            2.12
           ],
-          "height_m": 8,
-          "story_band": "1_story",
+          "height_m": 1.98,
+          "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
           "slot_id": "den_yurt_e",
           "slot_role": "central_den",
-          "asset_id": "c6_homeland_orc_hide_yurt_lodge",
+          "asset_id": "c8_lnd_woodland_hunter_lean_to",
           "fallback_asset_ids": [
+            "mc_wild_bandit_hide_leanto",
             "mc_wild_explorer_canvas_tent"
           ],
           "local_pos_xz": [
@@ -1895,11 +1948,11 @@
           "yaw_deg": -90,
           "scale": 1,
           "footprint_xz_m": [
-            8.69,
-            9.25
+            5.2,
+            5.2
           ],
-          "height_m": 8.38,
-          "story_band": "1_story",
+          "height_m": 2.35,
+          "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
@@ -2243,9 +2296,10 @@
         {
           "slot_id": "den_triage_tent",
           "slot_role": "central_den",
-          "asset_id": "c8_war_field_triage_pavilion",
+          "asset_id": "mc_wild_explorer_canvas_tent",
           "fallback_asset_ids": [
-            "c6_homeland_orc_hide_yurt_lodge"
+            "mc_wild_bandit_hide_leanto",
+            "c8_lnd_woodland_hunter_lean_to"
           ],
           "local_pos_xz": [
             -1.5,
@@ -2255,19 +2309,20 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            12.94,
-            10.69
+            3.34,
+            3.66
           ],
-          "height_m": 8.38,
-          "story_band": "1_story",
+          "height_m": 2.3,
+          "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
           "slot_id": "den_hearth_mid",
           "slot_role": "central_den",
-          "asset_id": "c1_furn_roasting_spit_tavern_hearth",
+          "asset_id": "mc_wild_campfire_log_ring_kit",
           "fallback_asset_ids": [
-            "c11_trp_campfire_trivet_march_pot"
+            "c11_trp_campfire_trivet_march_pot",
+            "c8_war_purifying_brazier_array"
           ],
           "local_pos_xz": [
             0,
@@ -2277,10 +2332,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            2.4,
-            1.36
+            3.7,
+            3.64
           ],
-          "height_m": 2.96,
+          "height_m": 1.8,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -2419,9 +2474,10 @@
         {
           "slot_id": "wall_center_gate",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c7_town_defense_palisade_t1",
+          "asset_id": "mc_wild_timber_palisade_gate",
           "fallback_asset_ids": [
-            "mc_wild_timber_palisade_wall"
+            "mc_wild_timber_palisade_wall",
+            "c8_war_iron_spike_chevaux"
           ],
           "local_pos_xz": [
             0,
@@ -2431,11 +2487,11 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            8.81,
-            4.81
+            4.96,
+            2.08
           ],
-          "height_m": 6.06,
-          "story_band": "1_story",
+          "height_m": 4.52,
+          "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
@@ -2627,7 +2683,8 @@
           "slot_role": "central_den",
           "asset_id": "c10_run_castle_turret_ruin",
           "fallback_asset_ids": [
-            "c1_rural_ruined_watchpost_charred_cottage"
+            "c6_enc_abandoned_watchtower",
+            "mc_wild_wooden_watchtower_post"
           ],
           "local_pos_xz": [
             -9.5,
@@ -2647,24 +2704,48 @@
         {
           "slot_id": "den_laager_fire",
           "slot_role": "central_den",
-          "asset_id": "c10_rdw_caravan_campfire_laager",
+          "asset_id": "mc_wild_campfire_log_ring_kit",
           "fallback_asset_ids": [
-            "c11_trp_campfire_trivet_march_pot"
+            "c11_trp_campfire_trivet_march_pot",
+            "c6_enc_smuggler_camp"
           ],
           "local_pos_xz": [
-            5,
+            3.5,
             1.5
           ],
           "local_y_offset_m": 0,
           "yaw_deg": -15,
           "scale": 1,
           "footprint_xz_m": [
-            13.75,
-            11.75
+            3.7,
+            3.64
           ],
-          "height_m": 6.81,
-          "story_band": "1_story",
+          "height_m": 1.8,
+          "story_band": "prop_only",
           "clearance_m": 0.35
+        },
+        {
+          "slot_id": "den_bandit_leanto_ne",
+          "slot_role": "central_den",
+          "asset_id": "mc_wild_bandit_hide_leanto",
+          "fallback_asset_ids": [
+            "mc_wild_explorer_canvas_tent",
+            "c6_enc_smuggler_camp"
+          ],
+          "local_pos_xz": [
+            9.5,
+            -6.5
+          ],
+          "local_y_offset_m": 0,
+          "yaw_deg": -115,
+          "scale": 1,
+          "footprint_xz_m": [
+            3.1,
+            2.12
+          ],
+          "height_m": 1.98,
+          "story_band": "prop_only",
+          "clearance_m": 1.2
         },
         {
           "slot_id": "patrol_cot_w",
@@ -2946,7 +3027,7 @@
             5.5,
             4.5
           ],
-          "asset_id": "c1_furn_mithril_clasped_camphor_chest"
+          "asset_id": "mc_loot_bandit_ironbound_chest"
         },
         {
           "socket_id": "clue_satchel_drop",
@@ -3072,8 +3153,9 @@
         {
           "slot_id": "loot_camphor_chest",
           "slot_role": "loot_chest",
-          "asset_id": "c1_furn_mithril_clasped_camphor_chest",
+          "asset_id": "mc_loot_bandit_ironbound_chest",
           "fallback_asset_ids": [
+            "c9_clu_triple_locked_iron_chest",
             "c6_enc_stolen_tax_chest"
           ],
           "local_pos_xz": [
@@ -3084,10 +3166,10 @@
           "yaw_deg": -40,
           "scale": 1,
           "footprint_xz_m": [
-            1.34,
-            0.65
+            0.97,
+            0.55
           ],
-          "height_m": 0.8,
+          "height_m": 0.6,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -3300,9 +3382,10 @@
         {
           "slot_id": "den_charred_watchpost",
           "slot_role": "central_den",
-          "asset_id": "c1_rural_ruined_watchpost_charred_cottage",
+          "asset_id": "mc_wild_wooden_watchtower_post",
           "fallback_asset_ids": [
-            "c8_str_nightwatch_booth"
+            "c6_enc_abandoned_watchtower",
+            "mc_wild_bandit_hide_leanto"
           ],
           "local_pos_xz": [
             0,
@@ -3312,11 +3395,11 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            11.5,
-            9.25
+            3.25,
+            3.25
           ],
-          "height_m": 8.25,
-          "story_band": "1_story",
+          "height_m": 7.35,
+          "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
@@ -3622,7 +3705,7 @@
             8,
             -8
           ],
-          "asset_id": "c3_ca_furn_riveted_strongbox_vault_counter"
+          "asset_id": "mc_loot_bandit_ironbound_chest"
         },
         {
           "socket_id": "clue_mine_bell",
@@ -3638,9 +3721,10 @@
         {
           "slot_id": "den_shafthead",
           "slot_role": "central_den",
-          "asset_id": "c1_lab_orcish_subterranean_granary_cabin",
+          "asset_id": "c6_enc_collapsed_mine",
           "fallback_asset_ids": [
-            "c1_lab_aquifer_crystal_survey_shelter"
+            "mc_wild_deepwell_dungeon_gate",
+            "c10_udk_ruin_cliff_plank_catwalk"
           ],
           "local_pos_xz": [
             -1.5,
@@ -3650,11 +3734,11 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            10.31,
-            9.69
+            2.81,
+            1.78
           ],
-          "height_m": 9.25,
-          "story_band": "2_story",
+          "height_m": 2.04,
+          "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
@@ -3748,9 +3832,10 @@
         {
           "slot_id": "loot_strongbox_ne",
           "slot_role": "loot_chest",
-          "asset_id": "c3_ca_furn_riveted_strongbox_vault_counter",
+          "asset_id": "mc_loot_bandit_ironbound_chest",
           "fallback_asset_ids": [
-            "c9_clu_triple_locked_iron_chest"
+            "c9_clu_triple_locked_iron_chest",
+            "c6_enc_stolen_tax_chest"
           ],
           "local_pos_xz": [
             9.5,
@@ -3760,10 +3845,10 @@
           "yaw_deg": -45,
           "scale": 1,
           "footprint_xz_m": [
-            1.88,
-            0.84
+            0.97,
+            0.55
           ],
-          "height_m": 1.54,
+          "height_m": 0.6,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -4335,9 +4420,10 @@
         {
           "slot_id": "den_survey_shelter",
           "slot_role": "central_den",
-          "asset_id": "c1_lab_aquifer_crystal_survey_shelter",
+          "asset_id": "mc_wild_deepwell_dungeon_gate",
           "fallback_asset_ids": [
-            "c11_trp_biolume_spore_safe_lodge"
+            "c6_enc_collapsed_mine",
+            "c7_dw_deepwell_hundredth_threshold"
           ],
           "local_pos_xz": [
             0,
@@ -4347,10 +4433,10 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            8.44,
-            8.06
+            5.64,
+            3.28
           ],
-          "height_m": 8.19,
+          "height_m": 5.76,
           "story_band": "1_story",
           "clearance_m": 0.35
         },
@@ -4634,7 +4720,7 @@
             -8.5,
             -10.5
           ],
-          "asset_id": "c1_furn_mithril_clasped_camphor_chest"
+          "asset_id": "c9_clu_triple_locked_iron_chest"
         },
         {
           "socket_id": "clue_serpent_slough",
@@ -4650,9 +4736,10 @@
         {
           "slot_id": "den_reed_lodge",
           "slot_role": "central_den",
-          "asset_id": "c7_homeb_lizardfolk_stilted_reed_lodge",
+          "asset_id": "c8_lnd_vine_hermit_grotto",
           "fallback_asset_ids": [
-            "c7_homeb_lizardfolk_smokefish_bamboo_hut"
+            "c10_cst_stranded_whalebone_dune",
+            "c8_lnd_woodland_hunter_lean_to"
           ],
           "local_pos_xz": [
             0,
@@ -4662,11 +4749,11 @@
           "yaw_deg": 0,
           "scale": 1,
           "footprint_xz_m": [
-            9.06,
-            7.88
+            5.15,
+            5.2
           ],
-          "height_m": 9,
-          "story_band": "2_story",
+          "height_m": 3.65,
+          "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
@@ -4760,8 +4847,9 @@
         {
           "slot_id": "loot_chest_nw",
           "slot_role": "loot_chest",
-          "asset_id": "c1_furn_mithril_clasped_camphor_chest",
+          "asset_id": "c9_clu_triple_locked_iron_chest",
           "fallback_asset_ids": [
+            "mc_loot_bandit_ironbound_chest",
             "c6_enc_stolen_tax_chest"
           ],
           "local_pos_xz": [
@@ -4772,10 +4860,10 @@
           "yaw_deg": 25,
           "scale": 1,
           "footprint_xz_m": [
-            1.34,
-            0.65
+            0.76,
+            0.48
           ],
-          "height_m": 0.8,
+          "height_m": 0.53,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -5369,9 +5457,10 @@
         {
           "slot_id": "den_smokefish_hut",
           "slot_role": "central_den",
-          "asset_id": "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+          "asset_id": "c8_lnd_woodland_hunter_lean_to",
           "fallback_asset_ids": [
-            "c7_homeb_lizardfolk_fen_dugout_landing"
+            "mc_wild_bandit_hide_leanto",
+            "c8_lnd_vine_hermit_grotto"
           ],
           "local_pos_xz": [
             -8.5,
@@ -5381,19 +5470,20 @@
           "yaw_deg": 15,
           "scale": 1,
           "footprint_xz_m": [
-            10.81,
-            8.69
+            5.2,
+            5.2
           ],
-          "height_m": 8.5,
-          "story_band": "1_story",
+          "height_m": 2.35,
+          "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
           "slot_id": "den_dugout_landing",
           "slot_role": "central_den",
-          "asset_id": "c7_homeb_lizardfolk_fen_dugout_landing",
+          "asset_id": "c10_cst_stranded_whalebone_dune",
           "fallback_asset_ids": [
-            "c7_homeb_lizardfolk_smokefish_bamboo_hut"
+            "c10_udk_ruin_dugout_mooring_post",
+            "c8_lnd_boulder_windbreak_hollow"
           ],
           "local_pos_xz": [
             9.5,
@@ -5403,11 +5493,11 @@
           "yaw_deg": -20,
           "scale": 1,
           "footprint_xz_m": [
-            11.81,
-            9.13
+            7.15,
+            5.4
           ],
-          "height_m": 7.75,
-          "story_band": "1_story",
+          "height_m": 4.45,
+          "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
@@ -5481,7 +5571,7 @@
           "slot_role": "loot_chest",
           "asset_id": "c6_enc_stolen_tax_chest",
           "fallback_asset_ids": [
-            "c1_furn_mithril_clasped_camphor_chest"
+            "mc_loot_bandit_ironbound_chest"
           ],
           "local_pos_xz": [
             -16.5,
@@ -5523,9 +5613,10 @@
         {
           "slot_id": "bamboo_screen_1",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c10_frm_morningglory_bamboo_fence",
+          "asset_id": "c8_dwb_mech_bonespike_corral_palisade",
           "fallback_asset_ids": [
-            "c10_frm_sharpened_stake_palisade"
+            "c10_frm_sharpened_stake_palisade",
+            "mc_wild_bandit_spike_barricade"
           ],
           "local_pos_xz": [
             -17.61,
@@ -5535,19 +5626,20 @@
           "yaw_deg": 235,
           "scale": 1,
           "footprint_xz_m": [
-            1.66,
-            0.24
+            1.36,
+            1.02
           ],
-          "height_m": 1.33,
+          "height_m": 1.38,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
           "slot_id": "bamboo_screen_2",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c10_frm_morningglory_bamboo_fence",
+          "asset_id": "c8_dwb_mech_bonespike_corral_palisade",
           "fallback_asset_ids": [
-            "c10_frm_sharpened_stake_palisade"
+            "c10_frm_sharpened_stake_palisade",
+            "mc_wild_bandit_spike_barricade"
           ],
           "local_pos_xz": [
             -7.35,
@@ -5557,19 +5649,20 @@
           "yaw_deg": 200,
           "scale": 1,
           "footprint_xz_m": [
-            1.66,
-            0.24
+            1.36,
+            1.02
           ],
-          "height_m": 1.33,
+          "height_m": 1.38,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
           "slot_id": "bamboo_screen_3",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c10_frm_morningglory_bamboo_fence",
+          "asset_id": "c8_dwb_mech_bonespike_corral_palisade",
           "fallback_asset_ids": [
-            "c10_frm_sharpened_stake_palisade"
+            "c10_frm_sharpened_stake_palisade",
+            "mc_wild_bandit_spike_barricade"
           ],
           "local_pos_xz": [
             7.35,
@@ -5579,19 +5672,20 @@
           "yaw_deg": 160,
           "scale": 1,
           "footprint_xz_m": [
-            1.66,
-            0.24
+            1.36,
+            1.02
           ],
-          "height_m": 1.33,
+          "height_m": 1.38,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
           "slot_id": "bamboo_screen_4",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c10_frm_morningglory_bamboo_fence",
+          "asset_id": "c8_dwb_mech_bonespike_corral_palisade",
           "fallback_asset_ids": [
-            "c10_frm_sharpened_stake_palisade"
+            "c10_frm_sharpened_stake_palisade",
+            "mc_wild_bandit_spike_barricade"
           ],
           "local_pos_xz": [
             17.61,
@@ -5601,10 +5695,10 @@
           "yaw_deg": 125,
           "scale": 1,
           "footprint_xz_m": [
-            1.66,
-            0.24
+            1.36,
+            1.02
           ],
-          "height_m": 1.33,
+          "height_m": 1.38,
           "story_band": "prop_only",
           "clearance_m": 0.35
         }
@@ -6765,7 +6859,7 @@
           "slot_role": "loot_chest",
           "asset_id": "c9_clu_triple_locked_iron_chest",
           "fallback_asset_ids": [
-            "c1_furn_mithril_clasped_camphor_chest"
+            "mc_loot_bandit_ironbound_chest"
           ],
           "local_pos_xz": [
             7.5,
@@ -7019,7 +7113,7 @@
             -9,
             -10.5
           ],
-          "asset_id": "c1_furn_mithril_clasped_camphor_chest"
+          "asset_id": "c9_clu_triple_locked_iron_chest"
         },
         {
           "socket_id": "clue_saint_statue",
@@ -7037,7 +7131,8 @@
           "slot_role": "central_den",
           "asset_id": "c10_run_half_collapsed_cloister",
           "fallback_asset_ids": [
-            "c10_run_moss_roof_prayer_pavilion"
+            "mc_wild_ruined_archway_frame",
+            "c10_run_broken_pillar_colonnade"
           ],
           "local_pos_xz": [
             -2,
@@ -7145,9 +7240,10 @@
         {
           "slot_id": "loot_reliquary_nw",
           "slot_role": "loot_chest",
-          "asset_id": "c1_furn_mithril_clasped_camphor_chest",
+          "asset_id": "c9_clu_triple_locked_iron_chest",
           "fallback_asset_ids": [
-            "c9_clu_triple_locked_iron_chest"
+            "mc_loot_bandit_ironbound_chest",
+            "c6_enc_stolen_tax_chest"
           ],
           "local_pos_xz": [
             -12.5,
@@ -7157,10 +7253,10 @@
           "yaw_deg": 40,
           "scale": 1,
           "footprint_xz_m": [
-            1.34,
-            0.65
+            0.76,
+            0.48
           ],
-          "height_m": 0.8,
+          "height_m": 0.53,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -7801,7 +7897,7 @@
           "slot_role": "loot_chest",
           "asset_id": "c6_enc_stolen_tax_chest",
           "fallback_asset_ids": [
-            "c1_furn_mithril_clasped_camphor_chest"
+            "mc_loot_bandit_ironbound_chest"
           ],
           "local_pos_xz": [
             -8.5,
@@ -8010,7 +8106,7 @@
             8.5,
             -7.5
           ],
-          "asset_id": "c1_furn_mithril_clasped_camphor_chest"
+          "asset_id": "mc_loot_bandit_ironbound_chest"
         },
         {
           "socket_id": "clue_clawed_trunk",
@@ -8114,8 +8210,9 @@
         {
           "slot_id": "loot_chest_ne",
           "slot_role": "loot_chest",
-          "asset_id": "c1_furn_mithril_clasped_camphor_chest",
+          "asset_id": "mc_loot_bandit_ironbound_chest",
           "fallback_asset_ids": [
+            "c9_clu_triple_locked_iron_chest",
             "c6_enc_stolen_tax_chest"
           ],
           "local_pos_xz": [
@@ -8126,10 +8223,10 @@
           "yaw_deg": -40,
           "scale": 1,
           "footprint_xz_m": [
-            1.34,
-            0.65
+            0.97,
+            0.55
           ],
-          "height_m": 0.8,
+          "height_m": 0.6,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -8770,7 +8867,7 @@
           "slot_role": "loot_chest",
           "asset_id": "c9_clu_triple_locked_iron_chest",
           "fallback_asset_ids": [
-            "c1_furn_mithril_clasped_camphor_chest"
+            "mc_loot_bandit_ironbound_chest"
           ],
           "local_pos_xz": [
             10,
@@ -8980,7 +9077,7 @@
             10,
             -9.5
           ],
-          "asset_id": "c1_furn_mithril_clasped_camphor_chest"
+          "asset_id": "c9_clu_triple_locked_iron_chest"
         },
         {
           "socket_id": "clue_star_tower",
@@ -9018,9 +9115,10 @@
         {
           "slot_id": "den_prayer_pavilion_e",
           "slot_role": "central_den",
-          "asset_id": "c10_run_moss_roof_prayer_pavilion",
+          "asset_id": "c10_run_broken_pillar_colonnade",
           "fallback_asset_ids": [
-            "c10_run_half_collapsed_cloister"
+            "c10_run_half_collapsed_cloister",
+            "mc_wild_ruined_archway_frame"
           ],
           "local_pos_xz": [
             13,
@@ -9030,11 +9128,11 @@
           "yaw_deg": -75,
           "scale": 1,
           "footprint_xz_m": [
-            9.88,
-            8.38
+            6.25,
+            4.75
           ],
-          "height_m": 9.31,
-          "story_band": "2_story",
+          "height_m": 5,
+          "story_band": "prop_only",
           "clearance_m": 0.35
         },
         {
@@ -9084,9 +9182,10 @@
         {
           "slot_id": "loot_chest_ne",
           "slot_role": "loot_chest",
-          "asset_id": "c1_furn_mithril_clasped_camphor_chest",
+          "asset_id": "c9_clu_triple_locked_iron_chest",
           "fallback_asset_ids": [
-            "c9_clu_triple_locked_iron_chest"
+            "mc_loot_bandit_ironbound_chest",
+            "c6_enc_stolen_tax_chest"
           ],
           "local_pos_xz": [
             10.5,
@@ -9096,10 +9195,10 @@
           "yaw_deg": -45,
           "scale": 1,
           "footprint_xz_m": [
-            1.34,
-            0.65
+            0.76,
+            0.48
           ],
-          "height_m": 0.8,
+          "height_m": 0.53,
           "story_band": "prop_only",
           "clearance_m": 0.35
         },
@@ -9424,7 +9523,7 @@
           "slot_role": "loot_chest",
           "asset_id": "c9_clu_triple_locked_iron_chest",
           "fallback_asset_ids": [
-            "c1_furn_mithril_clasped_camphor_chest"
+            "mc_loot_bandit_ironbound_chest"
           ],
           "local_pos_xz": [
             8,

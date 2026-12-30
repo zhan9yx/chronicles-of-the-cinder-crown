@@ -1171,17 +1171,34 @@ static func build_lair_layout_plan(
 		var ang: float = yaw_rad + deg_to_rad(22.5 + float(ri) * 45.0)
 		enc_bounds.append([snappedf(center.x + cos(ang) * ring_r, 0.01), snappedf(center.y + sin(ang) * ring_r, 0.01)])
 
+	var resolved_faction: String = str(variant_inst.get("faction_id", norm_fac))
+	var perimeter_style: String = "spiked_palisade"
+	match resolved_faction:
+		"undead_crypt_barrow", "ancient_ruin_outpost":
+			perimeter_style = "ruin_stone"
+		"wild_beast_den", "spider_hollow_cocoon":
+			perimeter_style = "crag_bramble"
+		"orc_warband_fort", "lizardfolk_marsh_camp":
+			perimeter_style = "bonespike_palisade"
+		_:
+			perimeter_style = "spiked_palisade"
+	var entrance_dir_xz: Vector2 = Vector2(sin(yaw_rad), cos(yaw_rad)).normalized()
+	var clearing_radius_m: float = clampf(ring_r + 2.5, 16.0, 26.0)
+
 	return {
 		"ok": bool(variant_inst.get("ok", false)) and not lots.is_empty(),
 		"template_id": lair_variant_id,
 		"lair_variant_id": lair_variant_id,
-		"lair_faction_id": str(variant_inst.get("faction_id", norm_fac)),
+		"lair_faction_id": resolved_faction,
 		"lair_layout_archetype": str(variant_inst.get("layout_archetype", "")),
 		"scale_spec": settlement_scale_spec(&"camp_lair", biome),
 		"center": center,
 		"yaw_rad": yaw_rad,
 		"radius_m": ring_r + 6.0,
 		"enclosure_radius_m": ring_r,
+		"camp_clearing_radius_m": clearing_radius_m,
+		"perimeter_style": perimeter_style,
+		"entrance_dir_xz": entrance_dir_xz,
 		"enclosure_bounds": enc_bounds,
 		"zones": zones_d,
 		"terrain_slope_limits": slope_lim,
@@ -1241,6 +1258,9 @@ static func camp_lair_plan(
 		"center": center,
 		"radius_m": eff_r,
 		"enclosure_radius_m": ring_r,
+		"camp_clearing_radius_m": float(lair_plan.get("camp_clearing_radius_m", ring_r + 2.5)),
+		"perimeter_style": str(lair_plan.get("perimeter_style", "spiked_palisade")),
+		"entrance_dir_xz": lair_plan.get("entrance_dir_xz", Vector2(sin(approach_yaw), cos(approach_yaw)).normalized()),
 		"enclosure_bounds": stamped.get("enclosure_bounds", lair_plan.get("enclosure_bounds", [])),
 		"gate_position": gate_pos,
 		"lots": active_lots,
@@ -1272,7 +1292,8 @@ static func plan_roadside_exploration_landmark(
 	var tan_n: Vector2 = tangent.normalized() if tangent.length_squared() >= 1e-4 else Vector2.RIGHT
 	var out_n: Vector2 = side_n.normalized() * side_sgn if side_n.length_squared() >= 1e-4 else Vector2(0.0, side_sgn)
 	var base_yaw: float = -tan_n.angle()
-	var base_lat: float = maxf(half_road_w, 3.2) + 4.2
+	var road_edge: float = maxf(half_road_w, 3.0)
+	var base_lat: float = road_edge + 4.0
 
 	var items: Array[Dictionary] = []
 	match archetype:
@@ -1289,43 +1310,43 @@ static func plan_roadside_exploration_landmark(
 					shrine_id = "c10_run_red_ribbon_wishing_stone"
 				"highland_steppe", "alpine_snowpeak":
 					shrine_id = "c5_bio_roadside_moss_cairn_wayshrine"
-			items.append({"entry": shrine_id, "role": "verge_shrine", "along": 0.0, "lat": base_lat + 1.2, "yaw": base_yaw + PI * 0.5})
-			items.append({"entry": "c10_rdw_night_guide_stone_lantern", "role": "road_lantern", "along": 2.4, "lat": base_lat + 0.4, "yaw": base_yaw})
-			items.append({"entry": "c10_rdw_shaded_traveler_bench", "role": "verge_shrine", "along": -2.8, "lat": base_lat + 1.4, "yaw": base_yaw + PI * 0.5})
+			items.append({"entry": shrine_id, "role": "verge_shrine", "along": 0.0, "lat": base_lat + 1.0, "yaw": base_yaw + PI * 0.5})
+			items.append({"entry": "c10_rdw_night_guide_stone_lantern", "role": "road_lantern", "along": 2.4, "lat": base_lat + 0.2, "yaw": base_yaw})
+			items.append({"entry": "c10_rdw_shaded_traveler_bench", "role": "verge_shrine", "along": -2.8, "lat": base_lat + 1.1, "yaw": base_yaw + PI * 0.5})
 		"mossy_milestone_crossroads":
 			var mile_id: String = "c8_chr_salt_road_milestone" if bio in ["coastal_bay", "terracotta_canyon"] else "c10_rdw_carved_granite_milestone"
 			var sign_id: String = "c9_clu_arrow_riddled_signpost" if bio in ["highland_steppe", "basalt_gorge"] else "c10_rdw_fourway_wood_signpost"
-			items.append({"entry": mile_id, "role": "verge_milepost", "along": 0.0, "lat": base_lat + 0.4, "yaw": base_yaw})
-			items.append({"entry": sign_id, "role": "marker", "along": 2.6, "lat": base_lat + 0.8, "yaw": base_yaw + 0.35})
-			items.append({"entry": "c10_run_stone_hand_brazier", "role": "road_lantern", "along": -2.3, "lat": base_lat + 0.6, "yaw": base_yaw})
+			items.append({"entry": mile_id, "role": "verge_milepost", "along": 0.0, "lat": base_lat + 0.2, "yaw": base_yaw})
+			items.append({"entry": sign_id, "role": "marker", "along": 2.6, "lat": base_lat + 0.6, "yaw": base_yaw + 0.35})
+			items.append({"entry": "c10_run_stone_hand_brazier", "role": "road_lantern", "along": -2.3, "lat": base_lat + 0.4, "yaw": base_yaw})
 		"overturned_supply_cart":
 			var cart_id: String = "c9_clu_overturned_gilded_coach" if ((seed_mix >> 3) & 3) == 0 else (
 				"c11_trp_expedition_two_wheel_cart" if bio in ["terracotta_canyon", "basalt_gorge", "alpine_snowpeak"] else "mc_wild_hay_wain_roadside_cart"
 			)
-			items.append({"entry": cart_id, "role": "verge_camp", "along": 0.0, "lat": base_lat + 2.4, "yaw": base_yaw + 0.55})
-			items.append({"entry": "c10_urb_roped_cargo_crate_pile", "role": "verge_camp", "along": 3.4, "lat": base_lat + 1.8, "yaw": base_yaw - 0.3})
-			items.append({"entry": "c10_urb_burlap_grain_pallet", "role": "verge_camp", "along": -3.1, "lat": base_lat + 2.2, "yaw": base_yaw + 0.25})
+			items.append({"entry": cart_id, "role": "verge_camp", "along": 0.0, "lat": base_lat + 1.5, "yaw": base_yaw + 0.55})
+			items.append({"entry": "c10_urb_roped_cargo_crate_pile", "role": "verge_camp", "along": 3.4, "lat": base_lat + 0.9, "yaw": base_yaw - 0.3})
+			items.append({"entry": "c10_urb_burlap_grain_pallet", "role": "verge_camp", "along": -3.1, "lat": base_lat + 1.2, "yaw": base_yaw + 0.25})
 		"hunter_campfire_pulloff":
 			var hearth_id: String = "c10_rdw_mountain_windbreak_hearth" if bio in ["alpine_snowpeak", "terracotta_canyon", "highland_steppe"] else "mc_wild_campfire_log_ring_kit"
 			var shelter_id: String = "c8_lnd_woodland_hunter_lean_to" if bio in ["whispering_forest", "wildflower_meadow"] else "mc_wild_explorer_canvas_tent"
-			items.append({"entry": hearth_id, "role": "verge_camp", "along": 0.0, "lat": base_lat + 2.6, "yaw": base_yaw})
-			items.append({"entry": shelter_id, "role": "verge_camp", "along": -4.6, "lat": base_lat + 4.4, "yaw": base_yaw + PI * 0.4})
-			items.append({"entry": "c10_frm_split_firewood_stack", "role": "verge_camp", "along": 3.4, "lat": base_lat + 2.2, "yaw": base_yaw + 0.2})
+			items.append({"entry": hearth_id, "role": "verge_camp", "along": 0.0, "lat": base_lat + 1.0, "yaw": base_yaw})
+			items.append({"entry": shelter_id, "role": "verge_camp", "along": -4.6, "lat": base_lat + 1.8, "yaw": base_yaw + PI * 0.4})
+			items.append({"entry": "c10_frm_split_firewood_stack", "role": "verge_camp", "along": 3.4, "lat": base_lat + 0.8, "yaw": base_yaw + 0.2})
 		"ruined_roadside_arch":
 			var arch_id: String = "mc_wild_ruined_archway_frame" if bio in ["wildflower_meadow", "whispering_forest", "highland_steppe"] else (
 				"c10_run_half_sunken_stone_gate" if bio == "marsh_fen" else "c10_rdw_broken_ancient_parapet"
 			)
-			items.append({"entry": arch_id, "role": "verge_shrine", "along": 0.0, "lat": base_lat + 2.8, "yaw": base_yaw + 0.15})
-			items.append({"entry": "mc_wild_granite_boulder_cluster_mossy", "role": "verge_shrine", "along": 4.2, "lat": base_lat + 2.6, "yaw": base_yaw + 0.7})
-			items.append({"entry": "c10_rdw_night_guide_stone_lantern", "role": "road_lantern", "along": -3.6, "lat": base_lat + 1.2, "yaw": base_yaw})
+			items.append({"entry": arch_id, "role": "verge_shrine", "along": 0.0, "lat": base_lat + 1.6, "yaw": base_yaw + 0.15})
+			items.append({"entry": "mc_wild_granite_boulder_cluster_mossy", "role": "verge_shrine", "along": 4.2, "lat": base_lat + 1.4, "yaw": base_yaw + 0.7})
+			items.append({"entry": "c10_rdw_night_guide_stone_lantern", "role": "road_lantern", "along": -3.6, "lat": base_lat + 0.5, "yaw": base_yaw})
 		_:
 			var cairn_id: String = "c8_lnd_snowridge_wayfinder_cairn" if bio == "alpine_snowpeak" else "c10_run_traveler_prayer_cairn"
 			var stele_id: String = "c6_homeland_elf_moss_waystone" if bio == "whispering_forest" else (
 				"c8_chr_solar_almanac_stele" if bio in ["terracotta_canyon", "basalt_gorge"] else "c10_run_crossroad_windward_stele"
 			)
-			items.append({"entry": cairn_id, "role": "verge_milepost", "along": 0.0, "lat": base_lat + 1.6, "yaw": base_yaw})
-			items.append({"entry": stele_id, "role": "verge_shrine", "along": 2.9, "lat": base_lat + 2.0, "yaw": base_yaw + PI * 0.5})
-			items.append({"entry": "c10_rdw_shaded_traveler_bench", "role": "verge_shrine", "along": -3.0, "lat": base_lat + 1.6, "yaw": base_yaw + PI * 0.5})
+			items.append({"entry": cairn_id, "role": "verge_milepost", "along": 0.0, "lat": base_lat + 0.6, "yaw": base_yaw})
+			items.append({"entry": stele_id, "role": "verge_shrine", "along": 2.9, "lat": base_lat + 1.2, "yaw": base_yaw + PI * 0.5})
+			items.append({"entry": "c10_rdw_shaded_traveler_bench", "role": "verge_shrine", "along": -3.0, "lat": base_lat + 1.0, "yaw": base_yaw + PI * 0.5})
 
 	var resolved: Array[Dictionary] = []
 	for it: Dictionary in items:
@@ -1341,6 +1362,17 @@ static func plan_roadside_exploration_landmark(
 		"archetype": archetype,
 		"biome": bio,
 		"items": resolved,
+		"turnout": {
+			"anchor": anchor,
+			"tangent": tan_n,
+			"out_n": out_n,
+			"half_road_w": road_edge,
+			"pad_center": anchor + out_n * (road_edge + 4.4),
+			"pad_half_along": 5.4,
+			"pad_depth": 6.4,
+			"biome": bio,
+			"archetype": archetype,
+		},
 	}
 
 
@@ -2551,9 +2583,9 @@ const MONSTER_CAMP_TEMPLATES: Dictionary = {
 			{"entry": "c10_frm_sharpened_stake_palisade", "offset": Vector2(-8.0, 9.0), "yaw": 0.4, "role": "palisade"},
 			{"entry": "c10_frm_sharpened_stake_palisade", "offset": Vector2(7.5, 8.8), "yaw": -0.45, "role": "palisade"},
 			{"entry": "c11_trp_campfire_trivet_march_pot", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
-			{"entry": "c1_furn_roasting_spit_tavern_hearth", "offset": Vector2(1.8, -1.6), "yaw": 0.7, "role": "roast_spit"},
+			{"entry": "mc_wild_campfire_log_ring_kit", "offset": Vector2(1.8, -1.6), "yaw": 0.7, "role": "roast_spit"},
 			{"entry": "c11_trp_portable_whetstone_forge", "offset": Vector2(-5.5, 4.0), "yaw": 1.1, "role": "weapon_rack"},
-			{"entry": "c1_furn_mithril_clasped_camphor_chest", "offset": Vector2(4.2, 6.2), "yaw": -0.8, "role": "loot_chest"},
+			{"entry": "mc_loot_bandit_ironbound_chest", "offset": Vector2(4.2, 6.2), "yaw": -0.8, "role": "loot_chest"},
 			{"entry": "c11_trp_wounded_rest_field_cot", "offset": Vector2(-6.5, -4.5), "yaw": 0.2, "role": "sleeping_furs"},
 			{"entry": "c11_col_ironthorn_oxhorn_bugle", "offset": Vector2(8.8, -6.8), "yaw": 0.0, "role": "alarm_horn"},
 		],
@@ -2590,12 +2622,12 @@ const MONSTER_CAMP_TEMPLATES: Dictionary = {
 			"bell": Vector2(3.0, -6.5),
 		},
 		"props": [
-			{"entry": "c1_lab_orcish_subterranean_granary_cabin", "offset": Vector2(-8.2, -5.8), "yaw": 0.4, "role": "burrow_shelter"},
+			{"entry": "c6_enc_collapsed_mine", "offset": Vector2(-8.2, -5.8), "yaw": 0.4, "role": "burrow_shelter"},
 			{"entry": "c6_lab_campfire_supply_niche", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
 			{"entry": "c8_lnd_half_buried_bronze_bell", "offset": Vector2(3.0, -6.5), "yaw": 0.2, "role": "warning_bell"},
 			{"entry": "c11_trp_campfire_trivet_march_pot", "offset": Vector2(1.4, 1.5), "yaw": 0.5, "role": "march_pot"},
 			{"entry": "c11_trp_portable_whetstone_forge", "offset": Vector2(-4.8, 3.2), "yaw": 0.9, "role": "weapon_rack"},
-			{"entry": "c3_ca_furn_riveted_strongbox_vault_counter", "offset": Vector2(5.4, 4.8), "yaw": -1.0, "role": "loot_chest"},
+			{"entry": "mc_loot_bandit_ironbound_chest", "offset": Vector2(5.4, 4.8), "yaw": -1.0, "role": "loot_chest"},
 			{"entry": "c10_frm_sharpened_stake_palisade", "offset": Vector2(7.5, -2.5), "yaw": 1.35, "role": "palisade"},
 		],
 		"roster": [
@@ -2631,14 +2663,14 @@ const MONSTER_CAMP_TEMPLATES: Dictionary = {
 			"bell": Vector2(8.0, 1.5),
 		},
 		"props": [
-			{"entry": "c6_homeland_orc_hide_yurt_lodge", "offset": Vector2(-9.5, -7.5), "yaw": 0.6, "role": "yurt_lodge"},
-			{"entry": "c6_homeland_orc_rib_butcher_shed", "offset": Vector2(8.5, -6.5), "yaw": -0.5, "role": "butcher_shed"},
-			{"entry": "c10_frm_sharpened_stake_palisade", "offset": Vector2(-8.8, 9.8), "yaw": 0.35, "role": "palisade"},
-			{"entry": "c10_frm_sharpened_stake_palisade", "offset": Vector2(8.2, 9.5), "yaw": -0.35, "role": "palisade"},
-			{"entry": "c1_furn_roasting_spit_tavern_hearth", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
+			{"entry": "mc_wild_bandit_hide_leanto", "offset": Vector2(-9.5, -7.5), "yaw": 0.6, "role": "war_leanto"},
+			{"entry": "mc_wild_wooden_watchtower_post", "offset": Vector2(8.5, -6.5), "yaw": -0.5, "role": "watch_scaffold"},
+			{"entry": "mc_wild_timber_palisade_wall", "offset": Vector2(-8.8, 9.8), "yaw": 0.35, "role": "palisade"},
+			{"entry": "mc_wild_timber_palisade_wall", "offset": Vector2(8.2, 9.5), "yaw": -0.35, "role": "palisade"},
+			{"entry": "mc_wild_campfire_log_ring_kit", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
 			{"entry": "c6_homeland_orc_horn_totem_post", "offset": Vector2(10.5, -8.0), "yaw": 0.2, "role": "totem_post"},
 			{"entry": "c11_trp_portable_whetstone_forge", "offset": Vector2(-6.0, 5.5), "yaw": 1.2, "role": "weapon_rack"},
-			{"entry": "c6_enc_stolen_tax_chest", "offset": Vector2(6.5, 6.0), "yaw": -0.7, "role": "loot_chest"},
+			{"entry": "mc_loot_bandit_ironbound_chest", "offset": Vector2(6.5, 6.0), "yaw": -0.7, "role": "loot_chest"},
 			{"entry": "c11_col_bronze_chime_bellrack", "offset": Vector2(8.0, 1.5), "yaw": 0.0, "role": "war_drum_rack"},
 		],
 		"roster": [
@@ -2674,9 +2706,9 @@ const MONSTER_CAMP_TEMPLATES: Dictionary = {
 			"bell": Vector2(9.2, -6.4),
 		},
 		"props": [
-			{"entry": "c1_rural_ruined_watchpost_charred_cottage", "offset": Vector2(-8.0, -6.2), "yaw": 0.45, "role": "ruined_watchpost"},
-			{"entry": "c10_rdw_caravan_campfire_laager", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
-			{"entry": "c10_rdw_roadwatch_timber_lookout", "offset": Vector2(9.2, -6.4), "yaw": -0.7, "role": "lookout_tower"},
+			{"entry": "mc_wild_bandit_hide_leanto", "offset": Vector2(-8.0, -6.2), "yaw": 0.45, "role": "ruined_watchpost"},
+			{"entry": "mc_wild_campfire_log_ring_kit", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
+			{"entry": "mc_wild_wooden_watchtower_post", "offset": Vector2(9.2, -6.4), "yaw": -0.7, "role": "lookout_tower"},
 			{"entry": "c9_clu_arrow_riddled_signpost", "offset": Vector2(2.4, 8.8), "yaw": 0.3, "role": "warning_sign"},
 			{"entry": "c6_enc_stolen_tax_chest", "offset": Vector2(5.0, 5.2), "yaw": -0.4, "role": "loot_chest"},
 			{"entry": "c11_trp_portable_whetstone_forge", "offset": Vector2(-5.2, 4.4), "yaw": 1.0, "role": "weapon_rack"},
@@ -2834,7 +2866,7 @@ const MONSTER_CAMP_TEMPLATES: Dictionary = {
 			{"entry": "mc_wild_timber_palisade_wall", "offset": Vector2(-7.8, 8.6), "yaw": 0.35, "role": "palisade"},
 			{"entry": "c8_dwb_mech_bonespike_corral_palisade", "offset": Vector2(7.8, 8.2), "yaw": -0.4, "role": "bonespike_palisade"},
 			{"entry": "c11_trp_campfire_trivet_march_pot", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
-			{"entry": "c1_furn_roasting_spit_tavern_hearth", "offset": Vector2(1.8, -1.5), "yaw": 0.65, "role": "roast_spit"},
+			{"entry": "mc_wild_campfire_log_ring_kit", "offset": Vector2(1.8, -1.5), "yaw": 0.65, "role": "roast_spit"},
 			{"entry": "c11_trp_portable_whetstone_forge", "offset": Vector2(-5.6, 4.4), "yaw": 1.05, "role": "weapon_rack"},
 			{"entry": "c6_homeland_orc_horn_totem_post", "offset": Vector2(9.0, -6.2), "yaw": 0.15, "role": "totem_post"},
 			{"entry": "mc_loot_bandit_ironbound_chest", "offset": Vector2(5.2, 5.4), "yaw": -0.6, "role": "loot_chest"},
@@ -2874,15 +2906,15 @@ const MONSTER_CAMP_TEMPLATES: Dictionary = {
 			"bell": Vector2(6.8, 2.2),
 		},
 		"props": [
-			{"entry": "c7_homeb_lizardfolk_stilted_reed_lodge", "offset": Vector2(-8.2, -5.6), "yaw": 0.4, "role": "reed_lodge"},
-			{"entry": "c7_homeb_lizardfolk_smokefish_bamboo_hut", "offset": Vector2(8.4, -5.8), "yaw": -0.5, "role": "smokefish_hut"},
-			{"entry": "c7_homeb_lizardfolk_fen_dugout_landing", "offset": Vector2(0.0, 9.8), "yaw": 0.0, "role": "dugout_landing"},
+			{"entry": "c8_lnd_vine_hermit_grotto", "offset": Vector2(-8.2, -5.6), "yaw": 0.4, "role": "marsh_grotto"},
+			{"entry": "c8_lnd_woodland_hunter_lean_to", "offset": Vector2(8.4, -5.8), "yaw": -0.5, "role": "marsh_leanto"},
+			{"entry": "c10_udk_ruin_dugout_mooring_post", "offset": Vector2(0.0, 9.8), "yaw": 0.0, "role": "dugout_landing"},
 			{"entry": "c10_run_mossy_sacred_altar", "offset": Vector2(-2.2, -2.8), "yaw": 0.15, "role": "fen_shrine"},
 			{"entry": "c1_flora_mistfen_glow_cattail_reed", "offset": Vector2(5.4, 7.2), "yaw": 0.0, "role": "biolume_marker"},
 			{"entry": "c10_run_spring_bamboo_water_basin", "offset": Vector2(-5.0, 4.2), "yaw": 0.85, "role": "weapon_rack"},
 			{"entry": "mc_wild_campfire_log_ring_kit", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
 			{"entry": "c11_col_bronze_chime_bellrack", "offset": Vector2(6.8, 2.2), "yaw": -0.2, "role": "alarm_chime"},
-			{"entry": "mc_loot_wooden_wayfarer_chest", "offset": Vector2(4.8, 5.2), "yaw": -0.7, "role": "loot_chest"},
+			{"entry": "c9_clu_triple_locked_iron_chest", "offset": Vector2(4.8, 5.2), "yaw": -0.7, "role": "loot_chest"},
 			{"entry": "c6_enc_fog_guide_lantern", "offset": Vector2(1.8, 8.6), "yaw": 0.0, "role": "shrine_lantern"},
 		],
 		"roster": [
@@ -2962,16 +2994,16 @@ const MONSTER_CAMP_TEMPLATES: Dictionary = {
 			"bell": Vector2(7.8, 1.6),
 		},
 		"props": [
-			{"entry": "c7_homeb_drow_fungal_stonehouse", "offset": Vector2(-8.8, -6.2), "yaw": 0.45, "role": "drow_stonehouse"},
-			{"entry": "c7_homeb_drow_glowcap_waypavilion", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
-			{"entry": "c7_homeb_drow_silk_weaving_shed", "offset": Vector2(9.2, -6.5), "yaw": -0.55, "role": "silk_watch_shed"},
+			{"entry": "mc_wild_deepwell_dungeon_gate", "offset": Vector2(-8.8, -6.2), "yaw": 0.45, "role": "drow_adit_gate"},
+			{"entry": "c10_run_stone_hand_brazier", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
+			{"entry": "c8_lnd_vine_hermit_grotto", "offset": Vector2(9.2, -6.5), "yaw": -0.55, "role": "silk_watch_grotto"},
 			{"entry": "c10_udk_ruin_drow_wrought_waylamp", "offset": Vector2(2.6, 8.2), "yaw": 0.0, "role": "drow_waylamp"},
 			{"entry": "c10_udk_fungi_lantern_glow_cluster", "offset": Vector2(-3.4, 6.8), "yaw": 0.3, "role": "biolume_marker"},
 			{"entry": "c10_udk_cryst_amethyst_slant_cluster", "offset": Vector2(7.8, 1.6), "yaw": -0.4, "role": "crystal_alarm"},
 			{"entry": "c10_udk_cryst_magnetite_dark_spire", "offset": Vector2(-6.6, 0.5), "yaw": 0.9, "role": "underdark_spire"},
-			{"entry": "c10_run_stone_hand_brazier", "offset": Vector2(2.4, -2.6), "yaw": 0.0, "role": "sanctum_brazier"},
+			{"entry": "mc_lit_plaza_tripod_iron_brazier", "offset": Vector2(2.4, -2.6), "yaw": 0.0, "role": "sanctum_brazier"},
 			{"entry": "c11_trp_portable_whetstone_forge", "offset": Vector2(-5.5, 4.4), "yaw": 1.1, "role": "weapon_rack"},
-			{"entry": "c1_furn_mithril_clasped_camphor_chest", "offset": Vector2(5.4, 5.2), "yaw": -0.75, "role": "loot_chest"},
+			{"entry": "c9_clu_triple_locked_iron_chest", "offset": Vector2(5.4, 5.2), "yaw": -0.75, "role": "loot_chest"},
 		],
 		"roster": [
 			{"species": "drow_sentry", "role": "scout", "tier": "T0", "anchor": "lookout"},
@@ -3269,6 +3301,10 @@ static func monster_camp(
 		"lair_tier": lair_tier,
 		"danger_tier": danger_tier,
 		"footprint_radius_m": maxf(radius_m, float(lair_plan.get("radius_m", radius_m))),
+		"enclosure_radius_m": float(lair_plan.get("enclosure_radius_m", radius_m)),
+		"camp_clearing_radius_m": float(lair_plan.get("camp_clearing_radius_m", radius_m + 2.5)),
+		"perimeter_style": str(lair_plan.get("perimeter_style", "spiked_palisade")),
+		"entrance_dir_xz": lair_plan.get("entrance_dir_xz", Vector2(sin(angle), cos(angle)).normalized()),
 		"diurnal_type": str(tmpl.get("diurnal_type", "diurnal")),
 		"center": Vector3(center_xz.x, ground_y, center_xz.y),
 		"yaw_rad": angle,
@@ -3314,18 +3350,21 @@ static func monster_camps_for_atlas(atlas: Dictionary, seed_value: int) -> Array
 	var used_lair_variants: Array[String] = []
 	for spec: Dictionary in anchors:
 		var cell: Vector2i = spec["cell"] as Vector2i
-		var cxz: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * 64.0
-		var too_close: bool = false
-		for s_v: Variant in sites:
-			if s_v is Dictionary:
-				var s: Dictionary = s_v as Dictionary
-				var sxz := Vector2(float(s.get("x", 0.0)), float(s.get("z", 0.0)))
-				var min_d: float = float(s.get("radius_m", 140.0)) + 120.0
-				if cxz.distance_to(sxz) < min_d:
-					too_close = true
-					break
-		if too_close:
-			cell += Vector2i(4, -3)
+		for shift_try: int in range(12):
+			var cxz: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * 64.0
+			var too_close: bool = false
+			for s_v: Variant in sites:
+				if s_v is Dictionary:
+					var s: Dictionary = s_v as Dictionary
+					var sxz := Vector2(float(s.get("x", 0.0)), float(s.get("z", 0.0)))
+					var min_d: float = float(s.get("radius_m", 140.0)) + 120.0
+					if cxz.distance_to(sxz) < min_d:
+						too_close = true
+						break
+			if not too_close:
+				break
+			var step_sign_x: int = 1 if (shift_try % 2 == 0) else -1
+			cell += Vector2i(step_sign_x * (3 + shift_try), -2 - (shift_try % 3))
 		var cdict: Dictionary = monster_camp(
 			cell,
 			seed_value,
