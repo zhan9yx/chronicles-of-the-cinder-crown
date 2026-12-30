@@ -121,7 +121,9 @@ Active and queued asset production streams managed via Google Drive `BOARD_STATE
 
 - **Architectural, Interior, Terrain & Facade Streams**: `I6-W02..W14`, `INT-D/A/M/FP`, `TER-M`, `EXT-M`, `FLR-U`, `MOD-*` (640 modular snap-kits), `FAC-S01..10`.
 - **`MAT-G01`**: Reusable micro-voxel garnishes and floaters feeding `SeedVesselFillSpine` (`WP-MATTER`).
-- **`COMMON-01..10`**: 250-350 everyday, rough, and starter items (humble food, waterskins, wooden/iron starter weapons and shields, coarse linen clothes, cloth/straw/clog/worn footwear, everyday tools, and rural clutter).
+- **`COMMON-01..14`**: 250-350+ everyday, rough, and starter items (humble food, waterskins, wooden/iron starter weapons and shields, coarse linen clothes, cloth/straw/clog/worn footwear, everyday tools, and rural clutter).
+- **`V7-PRESET-*` (Pure Human/NPC Only)**: Pure standard human and town-civilian hair, face, eye, brow, nose, and mouth presets for the V7 Option-3 Player/NPC rig (demihuman or monstrous items are strictly excluded).
+- **`V7-HUM-01..05` (`REJECTED / DO NOT MERGE`) & `V7-HUM-06` (`CANCELLED`)**: User explicitly rejected demihumans converted onto the V7 Option-3 Player/NPC human rig. Never merge, harvest, or QA `V7-HUM-01..05`, and do not build `V7-HUM-06`. All demihumans, beastkin, draconic, reptilian, greenskin, giantkin, fey, undead, fiend, and monstrous humanoids (werewolves, gnolls, satyrs, centaurs, minotaurs, beastkin, goblins, hobgoblins, bugbears, orcs, kobolds, trolls, ogres, giants, dragonborn, lizardfolk, naga, merfolk, witches/hags, dryads, fae, demons/devils, undead, golems/elementals) remain on bespoke species-authentic creature anatomy and rigs.
 - **Micro-Batch Deep Polish**: Creature and garment deep polish waves governed by `data/asset_standards/deep_polish_waves_v1.json`.
 
 ---
