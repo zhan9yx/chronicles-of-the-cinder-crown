@@ -2299,7 +2299,7 @@ export const BIRCH_FOREST_PART1_CONFIGS = Object.freeze({
   c10_bir_woodedge_crooked_locust: { vs: 0.04, span: [140, 166, 130], build: buildCrookedLocust },
   c10_bir_whitebirch_sapling_thicket: { vs: 0.025, span: [81, 110, 78], build: buildWhitebirchSaplingThicket },
   c10_bir_hydrangea_bloom_shrub: { vs: 0.02, span: [94, 78, 83], build: buildHydrangeaShrub },
-  c10_bir_wild_briar_rose_hedge: { vs: 0.022, span: [111, 74, 69], build: buildWildBriarRoseHedge },
+  c10_bir_wild_briar_rose_hedge: { vs: 0.022, span: [100, 66, 63], build: buildWildBriarRoseHedge },
   c10_bir_blueberry_fruiting_bush: { vs: 0.019, span: [86, 75, 80], build: buildBlueberryBush },
   c10_bir_hazelnut_broadleaf_shrub: { vs: 0.025, span: [86, 102, 83], build: buildHazelnutShrub },
   c10_bir_witch_hazel_flower_clump: { vs: 0.022, span: [78, 89, 82], build: buildWitchHazelClump },

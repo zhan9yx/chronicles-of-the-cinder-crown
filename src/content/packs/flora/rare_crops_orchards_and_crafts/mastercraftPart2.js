@@ -2186,7 +2186,7 @@ export const PART2_MEASURED_SPANS = Object.freeze({
   c9_har_illustrated_almanac_tome: [72, 55, 46],
   c9_har_starfrost_crystal_rice: [68, 62, 50],
   c9_har_silvermirror_moon_grape: [64, 70, 52],
-  c9_har_goldvein_cloud_tea: [62, 51, 54],
+  c9_har_goldvein_cloud_tea: [64, 51, 54],
   c9_har_azure_nightglow_mushroom: [58, 62, 50],
   c9_har_crimson_sunwarm_pepper: [58, 60, 50],
   c9_har_snowline_rockcandy_apple: [112, 126, 103],

@@ -1260,7 +1260,7 @@ export const PART2_ALPINE_FLORA_V3_CONFIGS = Object.freeze({
   c10_alp_edelweiss_tuft: { build: buildEdelweissTuft, vs: 0.022, span: [65, 60, 61] },
   c10_alp_tundra_purple_heather: { build: buildTundraPurpleHeather, vs: 0.024, span: [73, 53, 67] },
   c10_alp_highland_red_moss_meadow: { build: buildHighlandRedMossMeadow, vs: 0.025, span: [75, 57, 69] },
-  c10_alp_hardy_thorn_scrub: { build: buildHardyThornScrub, vs: 0.024, span: [76, 58, 65] },
+  c10_alp_hardy_thorn_scrub: { build: buildHardyThornScrub, vs: 0.024, span: [62, 54, 49] },
   c10_alp_iceedge_globeflower: { build: buildIceedgeGlobeflower, vs: 0.022, span: [67, 62, 61] },
   c10_alp_crevice_snow_lotus: { build: buildCreviceSnowLotus, vs: 0.022, span: [67, 69, 49], originY: SNOW_LOTUS_ORIGIN_Y },
   c10_alp_frostleaf_lingonberry: { build: buildFrostleafLingonberry, vs: 0.023, span: [71, 55, 65] },
@@ -1476,7 +1476,7 @@ function _upgradeAtFwEntry(entry, cfg) {
 }
 
 const _AT_FW_DELEGATES = Object.freeze({
-  c10_alp_crevice_snow_lotus: Object.freeze({ mod: _atFwMod0, vs: 0.04, span: Object.freeze([84, 72, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -1.68, y: 0, z: -1.6 }), max: Object.freeze({ x: 1.68, y: 2.88, z: 1.6 }) }), oneArg: true }),
+  c10_alp_crevice_snow_lotus: Object.freeze({ mod: _atFwMod0, vs: 0.04, span: Object.freeze([83, 69, 81]), bounds: Object.freeze({ min: Object.freeze({ x: -1.66, y: 0, z: -1.62 }), max: Object.freeze({ x: 1.66, y: 2.76, z: 1.62 }) }), oneArg: true }),
   c10_alp_hotspring_steam_pool: Object.freeze({ mod: _atFwMod1, vs: 0.05, span: Object.freeze([132, 69, 126]), bounds: Object.freeze({ min: Object.freeze({ x: -3.3, y: 0, z: -3.15 }), max: Object.freeze({ x: 3.3, y: 3.45, z: 3.15 }) }), oneArg: true, waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "upper_thermal_pool", outlineXZ: Object.freeze([Object.freeze([-0.7981, -1.13]), Object.freeze([-0.2019, -1.13]), Object.freeze([0.22, -0.7315]), Object.freeze([0.22, -0.1685]), Object.freeze([-0.2019, 0.23]), Object.freeze([-0.7981, 0.23]), Object.freeze([-1.22, -0.1685]), Object.freeze([-1.22, -0.7315])]), bottomY: 0.65, levelY: 1.325, rimY: 1.5, waveM: 0.01 }), Object.freeze({ id: "lower_overflow_pool", outlineXZ: Object.freeze([Object.freeze([0.6599, 0.67]), Object.freeze([1.1401, 0.67]), Object.freeze([1.48, 0.9513]), Object.freeze([1.48, 1.3487]), Object.freeze([1.1401, 1.63]), Object.freeze([0.6599, 1.63]), Object.freeze([0.32, 1.3487]), Object.freeze([0.32, 0.9513])]), bottomY: 0.4, levelY: 0.75, rimY: 0.9, waveM: 0.008 })]), flows: Object.freeze([Object.freeze({ id: "terrace_overflow_cascade", kind: "cascade", source: Object.freeze([0.18, 1.36, 0.28]), receiver: "lower_overflow_pool", landingXZ: Object.freeze([0.68, 0.96]), widthM: 0.28, spanXZ: Object.freeze([-Math.SQRT1_2, Math.SQRT1_2]) })]) }) }),
 });
 
