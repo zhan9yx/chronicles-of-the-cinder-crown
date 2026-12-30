@@ -271,6 +271,7 @@ var _assigned_settlement_variants: Dictionary = {}
 var _assigned_lair_variants: Dictionary = {}
 var _atlas_lairs: Dictionary = {}
 var _atlas_lair_cells: Dictionary = {}
+var _active_lair_groups: Dictionary = {}
 
 
 func _exit_tree() -> void:
@@ -303,6 +304,7 @@ func _exit_tree() -> void:
 	_assigned_lair_variants.clear()
 	_atlas_lairs.clear()
 	_atlas_lair_cells.clear()
+	_active_lair_groups.clear()
 	LayoutLib.release()
 
 
@@ -350,12 +352,11 @@ static func _relief_child_covers_xz(node: Node, world_xz: Vector2, pad_m: float 
 				if world_xz.is_finite():
 					var aabb: AABB = mi.get_aabb()
 					var xf: Transform3D = mi.global_transform if mi.is_inside_tree() else mi.transform
-					var p0: Vector3 = xf * aabb.position
-					var p1: Vector3 = xf * (aabb.position + aabb.size)
-					var min_x: float = minf(p0.x, p1.x) - pad_m
-					var max_x: float = maxf(p0.x, p1.x) + pad_m
-					var min_z: float = minf(p0.z, p1.z) - pad_m
-					var max_z: float = maxf(p0.z, p1.z) + pad_m
+					var world_aabb: AABB = xf * aabb
+					var min_x: float = world_aabb.position.x - pad_m
+					var max_x: float = world_aabb.end.x + pad_m
+					var min_z: float = world_aabb.position.z - pad_m
+					var max_z: float = world_aabb.end.z + pad_m
 					if world_xz.x >= min_x and world_xz.x <= max_x and world_xz.y >= min_z and world_xz.y <= max_z:
 						covers = true
 						return {"has_mesh": true, "covers": true}
@@ -520,7 +521,9 @@ func _cleanup_group(key: String, rec: Dictionary) -> void:
 	_teardown_group_bridge_nodes(rec)
 	_teardown_group_fence_nodes(rec)
 	_active_capital_masterplans.erase(key)
+	_active_lair_groups.erase(key)
 	_water.erase(key)
+	rec["turnout_surface"] = null
 	var holder: Node3D = rec.get("root", null) as Node3D
 	if holder != null and is_instance_valid(holder):
 		_release_node_resources_recursive(holder)
@@ -627,6 +630,7 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 	_assigned_lair_variants.clear()
 	_atlas_lairs.clear()
 	_atlas_lair_cells.clear()
+	_active_lair_groups.clear()
 	_w2_pools.clear()
 	_w2_biome_pools.clear()
 	_w2_pools_ready = false
@@ -832,15 +836,12 @@ func _near_monster_lair(point: Vector2, margin: float = 0.0) -> bool:
 				var clr_r: float = float(camp.get("camp_clearing_radius_m", camp.get("footprint_radius_m", 22.0)))
 				if point.distance_to(Vector2(c3.x, c3.z)) < clr_r + margin:
 					return true
-	for grp_v: Variant in _groups.values():
-		if not (grp_v is Dictionary):
+	for lair_v: Variant in _active_lair_groups.values():
+		if not (lair_v is Dictionary):
 			continue
-		var grp: Dictionary = grp_v as Dictionary
-		var gkind: String = str(grp.get("kind", ""))
-		if gkind != "monster_lair" and gkind != "camp":
-			continue
-		var gctr: Vector2 = grp.get("center", Vector2.INF) as Vector2
-		var clr_r: float = float(grp.get("lair_clearing_radius_m", 22.0))
+		var lrec: Dictionary = lair_v as Dictionary
+		var gctr: Vector2 = lrec.get("center", Vector2.INF) as Vector2
+		var clr_r: float = float(lrec.get("clearing_radius_m", 22.0))
 		if gctr.is_finite() and point.distance_to(gctr) < clr_r + margin:
 			return true
 	return false
@@ -1202,8 +1203,10 @@ func _new_group(key: String, kind: String, center: Vector2, radius: float, lots:
 		"lair_earthworks_built": false, "patrol_anchors_world": [],
 		"loot_and_clue_sockets_world": [], "roadside_landmarks": 0,
 		"fence_nodes": [], "town_infra_summary": {}, "footpaths": 0,
-		"crossings_without_bearing": 0, "jobs": [], "surface": null, "bridge_nodes": [],
+		"crossings_without_bearing": 0, "jobs": [], "surface": null, "turnout_surface": null, "bridge_nodes": [],
 		"masterplan_root": null}
+	if kind == "monster_lair" or kind == "camp":
+		_active_lair_groups[key] = {"center": center, "clearing_radius_m": 22.0}
 	for lot: Dictionary in lots:
 		var job := lot.duplicate()
 		job.group = key
@@ -1659,7 +1662,9 @@ func spawn_monster_lair_group(
 	for lj: Dictionary in lots:
 		if bool(lj.get("lair_camp_earthworks", false)):
 			var lp_d: Dictionary = lj.get("lair_plan", {}) as Dictionary
-			grp["lair_clearing_radius_m"] = float(lp_d.get("camp_clearing_radius_m", 22.0))
+			var clr_r: float = float(lp_d.get("camp_clearing_radius_m", 22.0))
+			grp["lair_clearing_radius_m"] = clr_r
+			_active_lair_groups[clean_id] = {"center": center, "clearing_radius_m": clr_r}
 			break
 	set_process(true)
 	return {
@@ -3510,6 +3515,31 @@ static func _v2_push_quad_verts(
 		b.idx.append(i0)
 		b.idx.append(i2)
 		b.idx.append(i3)
+
+
+static func _v2_push_tri_verts(
+	b: V2SurfaceAcc,
+	a: Vector3, b_pt: Vector3, c: Vector3,
+	na: Vector3, nb: Vector3, nc: Vector3,
+	ca: Color, cb: Color, cc: Color,
+	ua: Vector2, ub: Vector2, uc: Vector2,
+	kit_pair: Vector2,
+	sem_w: Vector4 = Vector4(0.0, 0.15, 0.85, 0.0),
+	c0_meta: Vector4 = Vector4(0.0, 0.0, 0.0, 0.65),
+	sec_blend: float = 0.0
+) -> void:
+	var i0: int = _v2_push_vert(b, a, na, ca, ua, kit_pair, sem_w, c0_meta, sec_blend)
+	var i1: int = _v2_push_vert(b, b_pt, nb, cb, ub, kit_pair, sem_w, c0_meta, sec_blend)
+	var i2: int = _v2_push_vert(b, c, nc, cc, uc, kit_pair, sem_w, c0_meta, sec_blend)
+	var n_avg: Vector3 = (na + nb + nc).normalized()
+	if ((b_pt - a).cross(c - a)).dot(n_avg) > 0.0:
+		b.idx.append(i0)
+		b.idx.append(i2)
+		b.idx.append(i1)
+	else:
+		b.idx.append(i0)
+		b.idx.append(i1)
+		b.idx.append(i2)
 
 
 static func _v2_push_aabb_local(
@@ -6175,6 +6205,9 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 	var ent_dir_v: Variant = lplan.get("entrance_dir_xz", Vector2(sin(yaw_rad), cos(yaw_rad)))
 	var ent_dir: Vector2 = (ent_dir_v as Vector2).normalized() if (ent_dir_v is Vector2 and (ent_dir_v as Vector2).length_squared() >= 1e-4) else Vector2(0.0, 1.0)
 	group["lair_clearing_radius_m"] = clearing_r
+	var lair_gid: String = str(job.get("group", group.root.name))
+	if not lair_gid.is_empty():
+		_active_lair_groups[lair_gid] = {"center": center, "clearing_radius_m": clearing_r}
 
 	# Pre-sample radial grid for packed-earth clearing disc + perimeter curtain ring
 	const DISC_SEGS: int = 20
@@ -6279,11 +6312,11 @@ func _build_lair_camp_earthworks_job(job: Dictionary, group: Dictionary, sample_
 		if is_finite(h_r1_0) and is_finite(h_r1_1):
 			var p10 := Vector3(center.x + cos(a0) * radii[1], h_r1_0 + y_offs[1], center.y + sin(a0) * radii[1])
 			var p11 := Vector3(center.x + cos(a1) * radii[1], h_r1_1 + y_offs[1], center.y + sin(a1) * radii[1])
-			_v2_push_quad_verts(
-				acc, c_vtx, c_vtx, p11, p10,
-				Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP,
-				col_soot, col_soot, col_dirt, col_dirt,
-				Vector2(0.5, 0.5), Vector2(0.5, 0.5), Vector2(0.7, 0.7), Vector2(0.3, 0.7),
+			_v2_push_tri_verts(
+				acc, c_vtx, p10, p11,
+				Vector3.UP, Vector3.UP, Vector3.UP,
+				col_soot, col_dirt, col_dirt,
+				Vector2(0.5, 0.5), Vector2(0.3, 0.7), Vector2(0.7, 0.7),
 				kit_char, Vector4(0.0, 0.15, 0.85, 0.0), Vector4(0.0, 0.0, 0.0, 0.75), 0.25
 			)
 		for ri: int in range(1, radii.size() - 1):
@@ -8520,8 +8553,11 @@ func _pave(section: Dictionary, group: Dictionary, sample_ground: Callable) -> b
 			prev_cols = cur_cols
 			prev_uvs = cur_uvs
 
-	# Render compacted-gravel roadside turnout aprons smoothly joining every roadside
-	# landmark cluster (4.0..6.0m off shoulder) directly into the postroad verge!
+	# Render compacted-gravel roadside turnout aprons into their own dedicated mesh
+	# ("RoadsideTurnoutAprons", separate from group.surface) so SeedWorldStream's flat-road
+	# deduplication only hides GradedRoad and NEVER hides landmark turnout pads!
+	var turnout_acc := V2SurfaceAcc.new()
+	var turnout_triangles: int = 0
 	var turnouts_v: Variant = section.get("roadside_turnouts", [])
 	if turnouts_v is Array and not (turnouts_v as Array).is_empty():
 		var u_fracs: Array[float] = [-1.18, -0.82, -0.35, 0.35, 0.82, 1.18]
@@ -8577,14 +8613,14 @@ func _pave(section: Dictionary, group: Dictionary, sample_ground: Callable) -> b
 					var q_kit: Vector2 = kit_road_skirt if is_skirt_q else kit_road_tread
 					var q_blend: float = 0.44 if is_skirt_q else 0.28
 					_v2_push_quad_verts(
-						road_acc,
+						turnout_acc,
 						rv0[ui], rv0[ui + 1], rv1[ui + 1], rv1[ui],
 						Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP,
 						rc0[ui], rc0[ui + 1], rc1[ui + 1], rc1[ui],
 						Vector2(7.0, 0.26), Vector2(7.0, 0.26), Vector2(7.0, 0.22), Vector2(7.0, 0.22),
 						q_kit, Vector4(0.0, 0.12, 0.88, 0.0), Vector4(0.0, 0.0, 0.0, 0.72), q_blend
 					)
-					triangles += 2
+					turnout_triangles += 2
 
 	# Detect genuine river/ravine gaps bounded by dry abutments and span them
 	# with WP-MOD-3 SeedModularSpanAssembler (owned deterministically by the
@@ -8691,6 +8727,22 @@ func _pave(section: Dictionary, group: Dictionary, sample_ground: Callable) -> b
 		group.surface = stone
 		group.paving = triangles
 		_visibility(stone)
+	if turnout_triangles > 0:
+		var turnout_mesh: ArrayMesh = _v2_commit_mesh(turnout_acc, _road_material)
+		if turnout_mesh != null and turnout_mesh.get_surface_count() > 0:
+			var turnout_mi := MeshInstance3D.new()
+			turnout_mi.name = "RoadsideTurnoutAprons"
+			turnout_mi.mesh = turnout_mesh
+			turnout_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			turnout_mi.layers |= GroundContacts.RECEIVER_LAYER
+			turnout_mi.set_meta("regional_role", "roadside_turnout")
+			turnout_mi.set_meta("route", section.route)
+			turnout_mi.set_meta("turnout_triangles", turnout_triangles)
+			turnout_mi.set_meta("material_layout_version", 2)
+			turnout_mi.set_meta("has_v2_surface_channels", true)
+			group.root.add_child(turnout_mi)
+			group["turnout_surface"] = turnout_mi
+			_visibility(turnout_mi)
 	var owner_group_id: String = str(section.get("group", section.get("id", "")))
 	group["bridge_piers"] = 0
 	for b_node: Node3D in pending_bridges:
@@ -8801,11 +8853,20 @@ func _stream_river(section: Dictionary, group: Dictionary, sample_ground: Callab
 
 func _clear_surface(section: Dictionary, group: Dictionary) -> void:
 	if is_instance_valid(group.surface):
+		_release_node_resources_recursive(group.surface as Node)
 		group.surface.free()
 		group.surface = null
 		group.paving = 0
 		_water.erase(section.get("id", section.get("group", "")))
 		_water.erase(section.get("group", ""))
+	var ts_v: Variant = group.get("turnout_surface", null)
+	if ts_v != null and is_instance_valid(ts_v) and ts_v is Node:
+		var ts_n: Node = ts_v as Node
+		_release_node_resources_recursive(ts_n)
+		if ts_n.get_parent() != null:
+			ts_n.get_parent().remove_child(ts_n)
+		ts_n.free()
+	group["turnout_surface"] = null
 	_teardown_group_bridge_nodes(group)
 	group["bridge_piers"] = 0
 
