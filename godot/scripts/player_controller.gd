@@ -34,6 +34,9 @@ signal catalog_weapon_changed(asset_id: String)
 signal catalog_action_played(action: String, amount: float)
 signal combat_intent_issued(intent: Dictionary)
 signal combat_clock_changed(clock: String, report: Dictionary)
+signal mount_state_changed(mounted: bool, mount_id: String, saddle_id: String)
+signal mount_saddle_changed(mount_id: String, prev_saddle_id: String, next_saddle_id: String)
+signal mount_gait_changed(prev_gait: int, next_gait: int, speed_mps: float)
 
 enum LocomotionState {
 	GROUNDED = 0,
@@ -44,6 +47,15 @@ enum LocomotionState {
 	DIVING = 5,
 	ROLLING = 6,
 	AIRBORNE = 7,
+	MOUNTED = 8,
+}
+
+enum MountGait {
+	IDLE = 0,
+	WALK = 1,
+	TROT = 2,
+	GALLOP = 3,
+	AIRBORNE = 4,
 }
 
 @export var walk_speed: float = 5.6
@@ -89,6 +101,7 @@ const FP_GRIP_PROFILES_PATH: String = "res://data/fp_grip_profiles.json"
 const FpGrip := preload("res://scripts/seed_fp_grip.gd")
 const FpArmory := preload("res://scripts/seed_fp_armory.gd")
 const Armory := preload("res://scripts/seed_armory.gd")
+const MountSaddleRuntime := preload("res://scripts/seed_mount_saddle_runtime.gd")
 const DEFAULT_CATALOG_SHIELD_ID := "c9_wpn_holycrest_gilt_towershield"
 
 const FP_HAND_POSES_8: Array[String] = [
@@ -573,6 +586,33 @@ var _player_action_elapsed: float = 0.0
 var _player_is_backstepping: bool = false
 var _player_blend_s: float = 0.18
 
+# Live Decoupled Mount & Saddle Runtime State (SeedMountSaddleRuntime)
+var _mount_saddle_runtime: MountSaddleRuntime = null
+var _mounted_node: Node3D = null
+var _mounted_id: String = ""
+var _mounted_class: String = ""
+var _mounted_saddle_id: String = ""
+var _mounted_socket_override: Dictionary = {}
+var _mounted_profile: Dictionary = {}
+var _mounted_gait: int = MountGait.IDLE
+var _mounted_speed_mps: float = 0.0
+var _mounted_heading_yaw: float = 0.0
+var _mounted_slope_basis: Basis = Basis.IDENTITY
+var _mounted_slope_pitch_rad: float = 0.0
+var _mounted_slope_roll_rad: float = 0.0
+var _mounted_slope_angle_deg: float = 0.0
+var _mount_stamina: float = 100.0
+var _max_mount_stamina: float = 100.0
+var _mount_gallop_exhausted: bool = false
+var _mount_walk_toggle: bool = false
+var _mounted_camera_height_bonus: float = 0.0
+var _mount_saved_avatar_transform: Transform3D = Transform3D.IDENTITY
+var _mount_last_seat_world: Vector3 = Vector3.ZERO
+var _mount_last_pelvis_world: Vector3 = Vector3.ZERO
+var _mount_last_dorsal_world: Vector3 = Vector3.ZERO
+var _mount_seat_alignment_error_m: float = 0.0
+var _dismount_probe_shape: CapsuleShape3D = null
+
 
 func _ready() -> void:
 	_is_headless = OS.has_feature("headless") or DisplayServer.get_name() == "headless"
@@ -591,6 +631,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_clear_mount_state_internal(false)
+	_mount_saddle_runtime = null
+	_dismount_probe_shape = null
 	clear_lock_on_target()
 	_input_buffers.clear()
 	_combat_loop = null
@@ -994,6 +1037,10 @@ func get_feel_telemetry() -> Dictionary:
 		"locked_target_id": get_locked_target_id(),
 		"active_buffers": _input_buffers.duplicate(true),
 		"viewmodel": get_viewmodel_state(),
+		"mounted": is_mounted(),
+		"mount_id": _mounted_id,
+		"mount_saddle_id": _mounted_saddle_id,
+		"mount_gait": get_mount_gait_name(),
 	}
 
 
@@ -1034,7 +1081,7 @@ func cycle_camera_preset() -> int:
 
 func get_eye_height() -> float:
 	var preset: Dictionary = _arm_presets[clampi(_arm_preset_index, 0, _arm_presets.size() - 1)]
-	return float(preset.get("height", first_person_eye_height)) * _avatar_eye_height_scale
+	return float(preset.get("height", first_person_eye_height)) * _avatar_eye_height_scale + _mounted_camera_height_bonus
 
 
 func get_camera_fov() -> float:
@@ -2108,6 +2155,8 @@ func update_water_submersion(
 ## Trigger directional evade roll with compressed capsule, invulnerability window,
 ## FOV punch, and instant dodge-cancel out of attack recovery frames.
 func trigger_roll(move_dir: Vector3) -> bool:
+	if is_mounted():
+		return false
 	if _ui_focused or _stamina < roll_stamina_cost or _locomotion_state == LocomotionState.ROLLING:
 		if not _ui_focused and _locomotion_state == LocomotionState.ROLLING:
 			buffer_input_action("roll")
@@ -3935,6 +3984,12 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, ground_stop_decel * delta)
 		velocity.z = move_toward(velocity.z, 0.0, ground_stop_decel * delta)
 		move_and_slide()
+		if is_mounted():
+			sync_mounted_rider_seat()
+		return
+
+	if is_mounted():
+		_physics_process_mounted(delta)
 		return
 
 	var grounded_now: bool = is_on_floor()
@@ -4131,7 +4186,7 @@ func _tick_camera_juice(delta: float) -> void:
 			_camera_step_offset_y = 0.0
 
 	if spring_arm != null:
-		var base_h: float = float(_arm_presets[_arm_preset_index].get("height", first_person_eye_height)) * _avatar_eye_height_scale
+		var base_h: float = float(_arm_presets[_arm_preset_index].get("height", first_person_eye_height)) * _avatar_eye_height_scale + _mounted_camera_height_bonus
 		var bob_y: float = _walk_bob_offset_y if is_first_person() else 0.0
 		var bob_x: float = _walk_bob_offset_x if is_first_person() else 0.0
 		spring_arm.position = Vector3(bob_x, base_h + _camera_step_offset_y + bob_y, 0.0)
@@ -4562,7 +4617,7 @@ func _is_known_player_action(action_name: String) -> bool:
 		or PLAYER_COMBAT_ACTIONS.has(a)
 		or PLAYER_INTERACTION_ACTIONS.has(a)
 		or PLAYER_EMOTE_ACTIONS.has(a)
-		or a in ["guard", "cast", "hit_flinch", "death", "sword_swing", "raise_arms", "talk_gesture", "talk_emphatic", "laugh_hearty", "nod_agree", "shake_head", "point_direction", "beckon_follow", "shrug", "cower_rain", "read_book", "sleep_bed", "lean_wall", "sweep_broom", "carry_crate"]
+		or a in ["mount_ride", "guard", "cast", "hit_flinch", "death", "sword_swing", "raise_arms", "talk_gesture", "talk_emphatic", "laugh_hearty", "nod_agree", "shake_head", "point_direction", "beckon_follow", "shrug", "cower_rain", "read_book", "sleep_bed", "lean_wall", "sweep_broom", "carry_crate"]
 	)
 
 
@@ -4646,6 +4701,8 @@ func _sync_action_state_from_combat_intent(spec: Dictionary) -> void:
 
 
 func _resolve_base_locomotion_action() -> String:
+	if is_mounted() or _locomotion_state == LocomotionState.MOUNTED:
+		return "mount_ride"
 	match _locomotion_state:
 		LocomotionState.ROLLING:
 			return "dodge"
@@ -4757,7 +4814,7 @@ func _apply_camera_preset(index: int, emit_signal: bool) -> void:
 	_arm_preset_index = idx
 	var preset: Dictionary = _arm_presets[idx]
 	var length_val: float = float(preset.get("length", 0.0))
-	var height_val: float = float(preset.get("height", first_person_eye_height)) * _avatar_eye_height_scale
+	var height_val: float = float(preset.get("height", first_person_eye_height)) * _avatar_eye_height_scale + _mounted_camera_height_bonus
 	var fov_val: float = float(preset.get("fov", first_person_fov))
 	var mode_val: int = int(preset.get("mode", 0))
 	base_camera_fov = fov_val
@@ -4806,3 +4863,879 @@ func _tick_avatar_flash(delta: float) -> void:
 	_avatar_flash_timer = maxf(0.0, _avatar_flash_timer - delta)
 	if _avatar_flash_timer <= 0.0 and _avatar_body_mat != null:
 		_avatar_body_mat.emission_enabled = false
+
+
+## ============================================================================
+## Live Decoupled Mount Saddle & Mounted Traversal Runtime
+## ============================================================================
+
+func get_mount_saddle_runtime() -> MountSaddleRuntime:
+	if _mount_saddle_runtime == null:
+		_mount_saddle_runtime = MountSaddleRuntime.new()
+	return _mount_saddle_runtime
+
+
+func list_available_mounts() -> Array[String]:
+	return get_mount_saddle_runtime().list_mount_ids()
+
+
+func list_available_saddles() -> Array[String]:
+	return get_mount_saddle_runtime().list_saddle_ids()
+
+
+func is_mounted() -> bool:
+	if _mounted_node == null:
+		return false
+	if not is_instance_valid(_mounted_node):
+		_clear_mount_state_internal(true)
+		return false
+	return true
+
+
+func get_mounted_creature() -> Node3D:
+	return _mounted_node if is_mounted() else null
+
+
+func get_mounted_id() -> String:
+	return _mounted_id if is_mounted() else ""
+
+
+func get_mounted_saddle_id() -> String:
+	if not is_mounted():
+		return ""
+	return get_mount_saddle_runtime().get_attached_saddle_id(_mounted_node)
+
+
+func get_mount_gait() -> int:
+	return _mounted_gait if is_mounted() else MountGait.IDLE
+
+
+func get_mount_gait_name() -> String:
+	match get_mount_gait():
+		MountGait.WALK:
+			return "walk"
+		MountGait.TROT:
+			return "trot"
+		MountGait.GALLOP:
+			return "gallop"
+		MountGait.AIRBORNE:
+			return "airborne"
+		_:
+			return "idle"
+
+
+func set_mount_walk_mode(enabled: bool) -> void:
+	_mount_walk_toggle = enabled
+
+
+## Mounts a decoupled animal mount from `mount_saddle_catalog.v1.json`.
+## Preserves bareback state if `saddle_id` is empty and the mount has no saddle,
+## or attaches/strips a saddle immediately if `saddle_id` is provided (`"none"` strips).
+## Strictly rejects V7 humanoid rigs per species/demihuman policy.
+func mount_creature(
+	mount_node: Node3D,
+	mount_id: String = "",
+	saddle_id: String = "",
+	socket_override: Dictionary = {}
+) -> Dictionary:
+	var runtime: MountSaddleRuntime = get_mount_saddle_runtime()
+	var validation: Dictionary = runtime.validate_mount_target(mount_node, mount_id, socket_override)
+	if not bool(validation.get("ok", false)):
+		return validation
+
+	var resolved_id: String = str(validation["mount_id"])
+	var resolved_class: String = str(validation.get("mount_class", "equine"))
+
+	# Validate requested saddle_id before mutating state
+	if not saddle_id.is_empty() and not runtime.is_valid_saddle_id(saddle_id):
+		return {"ok": false, "reason": "unknown_saddle_id:" + saddle_id, "mount_id": resolved_id}
+
+	if is_mounted() and _mounted_node != mount_node:
+		dismount_creature(true)
+
+	_ensure_avatar_visual()
+	if not is_mounted():
+		_mount_saved_avatar_transform = _avatar_root.transform if (_avatar_root != null and is_instance_valid(_avatar_root)) else Transform3D.IDENTITY
+
+	_mounted_node = mount_node
+	_mounted_id = resolved_id
+	_mounted_class = resolved_class
+	_mounted_socket_override = socket_override.duplicate(true)
+	_mounted_socket_override["mountId"] = resolved_id
+	_mounted_speed_mps = 0.0
+	_mounted_gait = MountGait.IDLE
+	_mount_gallop_exhausted = false
+	_roll_timer = 0.0
+	_invuln_timer = 0.0
+	_player_is_crouching = false
+	_active_capsule_height = standing_capsule_height
+	velocity = Vector3.ZERO
+
+	# Align player CharacterBody3D origin to mount's ground origin and inherit mount heading
+	var mount_world_xf: Transform3D = mount_node.global_transform if mount_node.is_inside_tree() else mount_node.transform
+	if is_inside_tree():
+		global_position = mount_world_xf.origin
+	else:
+		position = mount_world_xf.origin
+	var mount_fwd: Vector3 = mount_world_xf.basis.z
+	mount_fwd.y = 0.0
+	if mount_fwd.length_squared() > 1e-5:
+		mount_fwd = mount_fwd.normalized()
+		_mounted_heading_yaw = atan2(mount_fwd.x, mount_fwd.z)
+	else:
+		var player_fwd: Vector3 = _get_forward_xz()
+		_mounted_heading_yaw = atan2(player_fwd.x, player_fwd.z)
+	_mounted_slope_basis = Basis(Vector3.UP, _mounted_heading_yaw)
+	_mounted_slope_pitch_rad = 0.0
+	_mounted_slope_roll_rad = 0.0
+	_mounted_slope_angle_deg = 0.0
+
+	# Apply requested saddle or preserve current mount saddle state (bareback or pre-saddled)
+	var saddle_receipt: Dictionary = {}
+	if not saddle_id.is_empty():
+		if saddle_id == MountSaddleRuntime.BARE_SADDLE_ID:
+			saddle_receipt = runtime.strip_saddle(_mounted_node)
+		else:
+			saddle_receipt = runtime.swap_saddle(_mounted_node, saddle_id, _mounted_socket_override)
+			if not bool(saddle_receipt.get("ok", false)):
+				_clear_mount_state_internal(false)
+				return saddle_receipt
+
+	_mounted_saddle_id = runtime.get_attached_saddle_id(_mounted_node)
+	_mounted_profile = runtime.get_mount_locomotion_profile(_mounted_id, _mounted_saddle_id)
+	floor_max_angle = deg_to_rad(float(_mounted_profile.get("max_slope_deg", max_slope_angle_deg)))
+	_set_locomotion_state(LocomotionState.MOUNTED)
+
+	var align_info: Dictionary = sync_mounted_rider_seat()
+	mount_state_changed.emit(true, _mounted_id, _mounted_saddle_id)
+	return {
+		"ok": true,
+		"mounted": true,
+		"mount_id": _mounted_id,
+		"mount_class": _mounted_class,
+		"saddle_id": _mounted_saddle_id,
+		"is_bareback": _mounted_saddle_id.is_empty(),
+		"saddle_receipt": saddle_receipt,
+		"seat_alignment": align_info,
+		"profile": _mounted_profile.duplicate(true),
+	}
+
+
+## Hot-swaps or equips a decoupled saddle onto the active mount (or an explicit `target_mount`).
+## Passing `""` or `"none"` cleanly strips back to wild bareback state with 0 leaks.
+func equip_mount_saddle(
+	saddle_id: String,
+	target_mount: Node3D = null,
+	socket_override: Dictionary = {}
+) -> Dictionary:
+	var runtime: MountSaddleRuntime = get_mount_saddle_runtime()
+	var mount_ref: Node3D = target_mount if target_mount != null else (_mounted_node if is_mounted() else null)
+	if mount_ref == null or not is_instance_valid(mount_ref):
+		return {"ok": false, "reason": "no_active_mount"}
+
+	var eff_override: Dictionary = _mounted_socket_override.duplicate(true) if mount_ref == _mounted_node else {}
+	for k: Variant in socket_override.keys():
+		eff_override[k] = socket_override[k]
+
+	var target_id: String = str(eff_override.get("mountId", _mounted_id if mount_ref == _mounted_node else mount_ref.get_meta("asset_id", mount_ref.name)))
+	var validation: Dictionary = runtime.validate_mount_target(mount_ref, target_id, eff_override)
+	if not bool(validation.get("ok", false)):
+		return validation
+
+	if saddle_id.is_empty() or saddle_id == MountSaddleRuntime.BARE_SADDLE_ID:
+		return remove_mount_saddle(mount_ref)
+
+	var prev_saddle: String = runtime.get_attached_saddle_id(mount_ref)
+	eff_override["mountId"] = str(validation["mount_id"])
+	var res: Dictionary = runtime.swap_saddle(mount_ref, saddle_id, eff_override)
+	if not bool(res.get("ok", false)):
+		return res
+
+	var next_saddle: String = runtime.get_attached_saddle_id(mount_ref)
+	var seat_info: Dictionary = {}
+	if mount_ref == _mounted_node and is_mounted():
+		_mounted_saddle_id = next_saddle
+		_mounted_profile = runtime.get_mount_locomotion_profile(_mounted_id, _mounted_saddle_id)
+		seat_info = sync_mounted_rider_seat()
+		mount_state_changed.emit(true, _mounted_id, _mounted_saddle_id)
+
+	mount_saddle_changed.emit(str(validation["mount_id"]), prev_saddle, next_saddle)
+	res["previous_saddle_id"] = prev_saddle
+	res["is_bareback"] = next_saddle.is_empty()
+	if not seat_info.is_empty():
+		res["seat_alignment"] = seat_info
+	return res
+
+
+func swap_mount_saddle(
+	saddle_id: String,
+	target_mount: Node3D = null,
+	socket_override: Dictionary = {}
+) -> Dictionary:
+	return equip_mount_saddle(saddle_id, target_mount, socket_override)
+
+
+## Strips any decoupled saddle from the active mount (or `target_mount`) back to bareback.
+func remove_mount_saddle(target_mount: Node3D = null) -> Dictionary:
+	var runtime: MountSaddleRuntime = get_mount_saddle_runtime()
+	var mount_ref: Node3D = target_mount if target_mount != null else (_mounted_node if is_mounted() else null)
+	if mount_ref == null or not is_instance_valid(mount_ref):
+		return {"ok": false, "reason": "no_active_mount"}
+
+	var prev_saddle: String = runtime.get_attached_saddle_id(mount_ref)
+	var mount_id_str: String = _mounted_id if mount_ref == _mounted_node else str(mount_ref.get_meta("asset_id", mount_ref.name))
+	var res: Dictionary = runtime.strip_saddle(mount_ref)
+	if not bool(res.get("ok", false)):
+		return res
+
+	var seat_info: Dictionary = {}
+	if mount_ref == _mounted_node and is_mounted():
+		_mounted_saddle_id = ""
+		_mounted_profile = runtime.get_mount_locomotion_profile(_mounted_id, "")
+		seat_info = sync_mounted_rider_seat()
+		mount_state_changed.emit(true, _mounted_id, "")
+
+	mount_saddle_changed.emit(mount_id_str, prev_saddle, "")
+	res["previous_saddle_id"] = prev_saddle
+	res["is_bareback"] = true
+	if not seat_info.is_empty():
+		res["seat_alignment"] = seat_info
+	return res
+
+
+## Safely dismounts the active mount with wall, capsule, and terrain-ground clearance checks
+## so the player never dismounts inside a wall or underneath terrain.
+func dismount_creature(force: bool = false, terrain_height_sampler: Callable = Callable()) -> Dictionary:
+	if not is_mounted():
+		return {"ok": false, "reason": "not_mounted"}
+
+	var runtime: MountSaddleRuntime = get_mount_saddle_runtime()
+	var resolved_sock: Dictionary = runtime.resolve_mount_socket(_mounted_node, _mounted_socket_override)
+	var torso_w: float = float(resolved_sock.get("torso_w", 0.52))
+	var back_len: float = float(resolved_sock.get("back_len", 0.72))
+	var back_y: float = float(resolved_sock.get("back_y", 1.20))
+
+	var base_pos: Vector3 = global_position if is_inside_tree() else position
+	var mount_fwd: Vector3 = Vector3(sin(_mounted_heading_yaw), 0.0, cos(_mounted_heading_yaw)).normalized()
+	var mount_left: Vector3 = Vector3(cos(_mounted_heading_yaw), 0.0, -sin(_mounted_heading_yaw)).normalized()
+	var side_dist: float = maxf(0.88, torso_w * 0.5 + capsule_radius + 0.34)
+	var rear_dist: float = maxf(1.15, back_len * 0.5 + capsule_radius + 0.55)
+
+	var candidate_specs: Array[Dictionary] = [
+		{"label": "left", "offset": mount_left * side_dist},
+		{"label": "right", "offset": -mount_left * side_dist},
+		{"label": "rear_left", "offset": mount_left * (side_dist * 0.88) - mount_fwd * 0.82},
+		{"label": "rear_right", "offset": -mount_left * (side_dist * 0.88) - mount_fwd * 0.82},
+		{"label": "rear", "offset": -mount_fwd * rear_dist},
+		{"label": "front_left", "offset": mount_left * (side_dist * 0.88) + mount_fwd * 0.78},
+		{"label": "front_right", "offset": -mount_left * (side_dist * 0.88) + mount_fwd * 0.78},
+	]
+
+	var exclude_rids: Array[RID] = _collect_dismount_exclude_rids(_mounted_node)
+	var chosen_pos: Vector3 = Vector3.ZERO
+	var chosen_label: String = ""
+	var found_clear: bool = false
+	var checked_count: int = 0
+
+	for spec: Dictionary in candidate_specs:
+		checked_count += 1
+		var probe: Dictionary = _probe_safe_dismount_position(
+			base_pos,
+			spec["offset"] as Vector3,
+			exclude_rids,
+			terrain_height_sampler
+		)
+		if bool(probe.get("ok", false)):
+			chosen_pos = probe["position"] as Vector3
+			chosen_label = str(spec["label"])
+			found_clear = true
+			break
+
+	if not found_clear:
+		if not force:
+			return {
+				"ok": false,
+				"reason": "dismount_blocked_no_clearance",
+				"checked_candidates": checked_count,
+				"mounted": true,
+			}
+		# Force-dismount fallback: place cleanly above ground/mount clearance without sinking below terrain
+		var fallback_y: float = base_pos.y + 0.04
+		if terrain_height_sampler.is_valid():
+			fallback_y = maxf(fallback_y, float(terrain_height_sampler.call(base_pos.x, base_pos.z)) + 0.04)
+		var overhead_probe: Dictionary = _probe_safe_dismount_position(
+			base_pos + Vector3(0.0, back_y + 0.12, 0.0),
+			Vector3.ZERO,
+			exclude_rids,
+			terrain_height_sampler
+		)
+		chosen_pos = (overhead_probe["position"] as Vector3) if bool(overhead_probe.get("ok", false)) else Vector3(base_pos.x, fallback_y, base_pos.z)
+		chosen_label = "forced_fallback"
+
+	var prev_mount_id: String = _mounted_id
+	var prev_saddle_id: String = _mounted_saddle_id
+	var mount_rest_pos: Vector3 = base_pos
+	var mount_ref: Node3D = _mounted_node
+
+	# Leave the mount resting cleanly on the ground at its dismount spot
+	if mount_ref != null and is_instance_valid(mount_ref):
+		if mount_ref.is_inside_tree():
+			mount_ref.global_position = mount_rest_pos
+		else:
+			mount_ref.position = mount_rest_pos
+
+	_clear_mount_state_internal(false)
+
+	if is_inside_tree():
+		global_position = chosen_pos
+	else:
+		position = chosen_pos
+	velocity = Vector3.ZERO
+	_set_locomotion_state(LocomotionState.GROUNDED)
+	mount_state_changed.emit(false, prev_mount_id, prev_saddle_id)
+
+	return {
+		"ok": true,
+		"mounted": false,
+		"previous_mount_id": prev_mount_id,
+		"previous_saddle_id": prev_saddle_id,
+		"dismount_position": chosen_pos,
+		"dismount_side": chosen_label,
+		"mount_position": mount_rest_pos,
+		"checked_candidates": checked_count,
+	}
+
+
+## Deterministic mounted locomotion step (walk/trot/gallop/jump, turn inertia, slope pitch/roll, stamina).
+## Callable both from `_physics_process` and deterministically from headless verification suites.
+func step_mounted_locomotion(
+	input_vec: Vector2,
+	gait_intent: String,
+	jump_pressed: bool,
+	delta: float,
+	ground_normal_override: Vector3 = Vector3.ZERO,
+	grounded_override: int = -1
+) -> Dictionary:
+	if not is_mounted():
+		return {"ok": false, "reason": "not_mounted"}
+
+	var dt: float = maxf(0.0, delta)
+	var grounded_now: bool = is_on_floor() if grounded_override < 0 else (grounded_override == 1)
+	if grounded_now:
+		_coyote_timer = coyote_time_sec
+		_was_on_floor = true
+	else:
+		_coyote_timer = maxf(0.0, _coyote_timer - dt)
+		_was_on_floor = false
+
+	var profile: Dictionary = _mounted_profile
+	if profile.is_empty():
+		profile = get_mount_saddle_runtime().get_mount_locomotion_profile(_mounted_id, _mounted_saddle_id)
+		_mounted_profile = profile
+
+	var walk_spd: float = float(profile.get("walk_speed", 4.4))
+	var trot_spd: float = float(profile.get("trot_speed", 8.2))
+	var gallop_spd: float = float(profile.get("gallop_speed", 13.8))
+	var mount_jump_v: float = float(profile.get("jump_velocity", 7.4))
+	var base_turn_rate: float = float(profile.get("turn_rate_rad_s", 4.8))
+	var accel_rate: float = float(profile.get("accel", 15.0))
+	var decel_rate: float = float(profile.get("decel", 20.0))
+	var stamina_drain_rate: float = float(profile.get("stamina_drain", 11.0))
+	var max_mount_slope_deg: float = float(profile.get("max_slope_deg", 45.0))
+
+	var is_moving: bool = input_vec.length_squared() > 0.001
+	var intent_norm: String = gait_intent.strip_edges().to_lower()
+	if _mount_gallop_exhausted and _mount_stamina >= 16.0:
+		_mount_gallop_exhausted = false
+
+	var target_gait: int = MountGait.IDLE
+	var target_speed: float = 0.0
+	if is_moving:
+		if intent_norm == "walk":
+			target_gait = MountGait.WALK
+			target_speed = walk_spd
+		elif intent_norm == "gallop" and not _mount_gallop_exhausted and _mount_stamina > 2.0:
+			target_gait = MountGait.GALLOP
+			target_speed = gallop_spd
+		else:
+			target_gait = MountGait.TROT
+			target_speed = trot_spd
+		if _is_turn_based:
+			target_speed *= 0.65
+
+	# Momentum-scaled turn inertia: agile at walk, sweeping arc at gallop
+	var speed_ratio_01: float = clampf(_mounted_speed_mps / maxf(gallop_spd, 0.1), 0.0, 1.0)
+	var inertia_scale: float = lerpf(1.25, 0.56, speed_ratio_01)
+	var effective_turn_rate: float = base_turn_rate * inertia_scale
+
+	if is_moving:
+		var dir_norm: Vector2 = input_vec.normalized()
+		var yaw_basis := Basis(Vector3.UP, _yaw_rad)
+		var desired_dir: Vector3 = (yaw_basis * Vector3(dir_norm.x, 0.0, dir_norm.y)).normalized()
+		var desired_heading: float = atan2(desired_dir.x, desired_dir.z)
+		var yaw_diff: float = wrapf(desired_heading - _mounted_heading_yaw, -PI, PI)
+		var max_step: float = effective_turn_rate * dt
+		if dt > 0.0:
+			_mounted_heading_yaw = wrapf(_mounted_heading_yaw + clampf(yaw_diff, -max_step, max_step), -PI, PI)
+		# Gentle speed scrub during sharp cornering so turning feels weighted
+		var turn_scrub: float = lerpf(1.0, 0.78, clampf(absf(yaw_diff) / PI, 0.0, 1.0))
+		_mounted_speed_mps = move_toward(_mounted_speed_mps, target_speed * turn_scrub, (accel_rate if target_speed >= _mounted_speed_mps else decel_rate) * dt)
+	else:
+		_mounted_speed_mps = move_toward(_mounted_speed_mps, 0.0, decel_rate * dt)
+
+	var heading_fwd: Vector3 = Vector3(sin(_mounted_heading_yaw), 0.0, cos(_mounted_heading_yaw)).normalized()
+	velocity.x = heading_fwd.x * _mounted_speed_mps
+	velocity.z = heading_fwd.z * _mounted_speed_mps
+
+	# Mounted jump (supports direct press + buffered jump + coyote time)
+	var jumped: bool = false
+	var wants_jump: bool = jump_pressed or has_buffered_input("jump")
+	if wants_jump and (grounded_now or _coyote_timer > 0.0) and _mount_stamina >= 12.0 and not _ui_focused:
+		consume_buffered_input("jump")
+		velocity.y = mount_jump_v
+		_mount_stamina = maxf(0.0, _mount_stamina - 12.0)
+		_coyote_timer = 0.0
+		grounded_now = false
+		jumped = true
+		add_fov_kick(2.4)
+
+	if not grounded_now:
+		velocity.y -= gravity_accel * dt
+
+	# Mount stamina drain at gallop, tiered recovery at idle/walk/trot
+	if target_gait == MountGait.GALLOP and _mounted_speed_mps > trot_spd * 1.05:
+		_mount_stamina = maxf(0.0, _mount_stamina - stamina_drain_rate * dt)
+		if _mount_stamina <= 0.5:
+			_mount_gallop_exhausted = true
+			target_gait = MountGait.TROT
+	elif target_gait == MountGait.IDLE:
+		_mount_stamina = minf(_max_mount_stamina, _mount_stamina + 22.0 * dt)
+	elif target_gait == MountGait.WALK:
+		_mount_stamina = minf(_max_mount_stamina, _mount_stamina + 14.0 * dt)
+	else:
+		_mount_stamina = minf(_max_mount_stamina, _mount_stamina + 6.0 * dt)
+
+	# Resolve observed gait state
+	var next_gait: int = MountGait.IDLE
+	if not grounded_now:
+		next_gait = MountGait.AIRBORNE
+	elif _mounted_speed_mps > trot_spd * 1.08:
+		next_gait = MountGait.GALLOP
+	elif _mounted_speed_mps > walk_spd * 1.12:
+		next_gait = MountGait.TROT
+	elif _mounted_speed_mps > 0.30:
+		next_gait = MountGait.WALK
+	if next_gait != _mounted_gait:
+		var prev_g: int = _mounted_gait
+		_mounted_gait = next_gait
+		mount_gait_changed.emit(prev_g, next_gait, _mounted_speed_mps)
+
+	# Apply physics motion when in tree and no synthetic override bypass
+	if is_inside_tree() and grounded_override < 0:
+		move_and_slide()
+		grounded_now = is_on_floor()
+	elif dt > 0.0:
+		var step_pos: Vector3 = (global_position if is_inside_tree() else position) + velocity * dt
+		if grounded_now and step_pos.y < (global_position.y if is_inside_tree() else position.y) and velocity.y <= 0.0:
+			velocity.y = 0.0
+		if is_inside_tree():
+			global_position = step_pos
+		else:
+			position = step_pos
+
+	# Resolve ground normal for slope pitch/roll alignment
+	var ground_n: Vector3 = Vector3.UP
+	if ground_normal_override.length_squared() > 0.001:
+		ground_n = ground_normal_override.normalized()
+	elif is_inside_tree() and is_on_floor():
+		ground_n = get_floor_normal().normalized()
+	elif is_inside_tree() and grounded_now:
+		ground_n = _sample_ground_normal_below(global_position)
+
+	_update_mounted_slope_orientation(ground_n, grounded_now, max_mount_slope_deg, dt)
+
+	# Dynamic gallop FOV feel
+	var gallop_ratio: float = clampf((_mounted_speed_mps - trot_spd) / maxf(gallop_spd - trot_spd, 0.1), 0.0, 1.0)
+	var desired_fov: float = base_camera_fov + gallop_ratio * (sprint_fov_bonus + 2.5) + _fov_kick_deg + _bow_draw_fov_offset
+	_current_fov_deg = lerpf(_current_fov_deg, clampf(desired_fov, 48.0, 96.0), clampf(dt * 10.0, 0.0, 1.0))
+	if camera != null:
+		camera.fov = _current_fov_deg
+
+	_player_action_elapsed += dt * lerpf(0.6, 1.75, speed_ratio_01)
+	var seat_align: Dictionary = sync_mounted_rider_seat()
+	step_player_action_state(dt)
+
+	return {
+		"ok": true,
+		"gait": _mounted_gait,
+		"gait_name": get_mount_gait_name(),
+		"speed_mps": _mounted_speed_mps,
+		"effective_turn_rate_rad_s": effective_turn_rate,
+		"heading_yaw_rad": _mounted_heading_yaw,
+		"slope_pitch_rad": _mounted_slope_pitch_rad,
+		"slope_roll_rad": _mounted_slope_roll_rad,
+		"slope_angle_deg": _mounted_slope_angle_deg,
+		"mount_stamina": _mount_stamina,
+		"jumped": jumped,
+		"grounded": grounded_now,
+		"seat_alignment": seat_align,
+	}
+
+
+## Synchronizes the mount world transform, drives V7 AvatarRig `"mount_ride"` posture if present,
+## and locks the rider pelvis onto the exact bareback or saddled `rider_seat` socket.
+func sync_mounted_rider_seat() -> Dictionary:
+	if not is_mounted():
+		return {"ok": false, "reason": "not_mounted"}
+
+	var runtime: MountSaddleRuntime = get_mount_saddle_runtime()
+	var mount_origin: Vector3 = global_position if is_inside_tree() else position
+	var mount_basis: Basis = _mounted_slope_basis.orthonormalized()
+
+	if _mounted_node.is_inside_tree():
+		_mounted_node.global_transform = Transform3D(mount_basis, mount_origin)
+	else:
+		_mounted_node.transform = Transform3D(mount_basis, mount_origin)
+
+	var seat_xf: Transform3D = runtime.get_rider_seat_transform(_mounted_node, _mounted_socket_override)
+	var dorsal_xf: Transform3D = runtime.get_dorsal_back_transform(_mounted_node, _mounted_socket_override)
+	_mount_last_seat_world = seat_xf.origin
+	_mount_last_dorsal_world = dorsal_xf.origin
+
+	if _avatar_root != null and is_instance_valid(_avatar_root):
+		var rig: Node3D = _find_rider_avatar_rig()
+		if rig != null and rig.has_method("apply_action_pose"):
+			rig.call("apply_action_pose", "mount_ride", _player_action_elapsed)
+
+		# Rider faces mount forward with gentle 35% slope lean so torso stays naturally balanced
+		var upright_basis := Basis(Vector3.UP, _mounted_heading_yaw)
+		var rider_basis: Basis = upright_basis.slerp(mount_basis, 0.35).orthonormalized()
+		if is_inside_tree() and _avatar_root.is_inside_tree():
+			_avatar_root.global_basis = rider_basis
+		else:
+			_avatar_root.basis = rider_basis
+
+		var pelvis_local: Vector3 = _resolve_rider_pelvis_local_pos(rig)
+		var avatar_world_pos: Vector3 = seat_xf.origin - (rider_basis * pelvis_local)
+		if is_inside_tree() and _avatar_root.is_inside_tree():
+			_avatar_root.global_position = avatar_world_pos
+		else:
+			_avatar_root.position = avatar_world_pos - mount_origin
+
+		var actual_pelvis_world: Vector3 = _measure_rider_pelvis_world_pos(rig, pelvis_local)
+		_mount_last_pelvis_world = actual_pelvis_world
+		_mount_seat_alignment_error_m = actual_pelvis_world.distance_to(seat_xf.origin)
+		_mounted_camera_height_bonus = clampf((seat_xf.origin.y - mount_origin.y) - pelvis_local.y, 0.0, 2.8)
+	else:
+		_mount_last_pelvis_world = seat_xf.origin
+		_mount_seat_alignment_error_m = 0.0
+		_mounted_camera_height_bonus = 0.0
+
+	if spring_arm != null:
+		var base_h: float = float(_arm_presets[clampi(_arm_preset_index, 0, _arm_presets.size() - 1)].get("height", first_person_eye_height)) * _avatar_eye_height_scale + _mounted_camera_height_bonus
+		spring_arm.position.y = base_h + _camera_step_offset_y
+
+	return get_rider_seat_alignment()
+
+
+func get_rider_seat_alignment() -> Dictionary:
+	if not is_mounted():
+		return {"ok": false, "mounted": false}
+	var saddle_id: String = get_mounted_saddle_id()
+	var runtime: MountSaddleRuntime = get_mount_saddle_runtime()
+	var resolved: Dictionary = runtime.resolve_mount_socket(_mounted_node, _mounted_socket_override)
+	var clipping: bool = _mount_last_pelvis_world.y < (_mount_last_dorsal_world.y - 0.005)
+	var floating: bool = absf(_mount_last_pelvis_world.y - _mount_last_seat_world.y) > 0.015
+	return {
+		"ok": true,
+		"mounted": true,
+		"mount_id": _mounted_id,
+		"saddle_id": saddle_id,
+		"is_bareback": saddle_id.is_empty(),
+		"attached_bone": str(resolved.get("attached_bone", "")),
+		"dorsal_back_world": _mount_last_dorsal_world,
+		"seat_world": _mount_last_seat_world,
+		"rider_pelvis_world": _mount_last_pelvis_world,
+		"alignment_error_m": _mount_seat_alignment_error_m,
+		"clipping_into_back": clipping,
+		"floating_above_seat": floating,
+		"camera_height_bonus_m": _mounted_camera_height_bonus,
+	}
+
+
+func get_mount_state() -> Dictionary:
+	if not is_mounted():
+		return {
+			"mounted": false,
+			"mount_id": "",
+			"mount_class": "",
+			"saddle_id": "",
+			"is_bareback": true,
+			"gait": MountGait.IDLE,
+			"gait_name": "idle",
+			"speed_mps": 0.0,
+			"mount_stamina": _mount_stamina,
+			"max_mount_stamina": _max_mount_stamina,
+		}
+	var saddle_id: String = get_mounted_saddle_id()
+	var align: Dictionary = get_rider_seat_alignment()
+	return {
+		"mounted": true,
+		"mount_id": _mounted_id,
+		"mount_class": _mounted_class,
+		"saddle_id": saddle_id,
+		"is_bareback": saddle_id.is_empty(),
+		"attached_bone": str(align.get("attached_bone", "")),
+		"gait": _mounted_gait,
+		"gait_name": get_mount_gait_name(),
+		"speed_mps": _mounted_speed_mps,
+		"heading_yaw_rad": _mounted_heading_yaw,
+		"slope_pitch_rad": _mounted_slope_pitch_rad,
+		"slope_roll_rad": _mounted_slope_roll_rad,
+		"slope_angle_deg": _mounted_slope_angle_deg,
+		"mount_stamina": _mount_stamina,
+		"max_mount_stamina": _max_mount_stamina,
+		"rider_seat_world": _mount_last_seat_world,
+		"rider_pelvis_world": _mount_last_pelvis_world,
+		"seat_alignment_error_m": _mount_seat_alignment_error_m,
+		"profile": _mounted_profile.duplicate(true),
+	}
+
+
+func _physics_process_mounted(delta: float) -> void:
+	var input_vec := Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_W):
+		input_vec.y -= 1.0
+	if Input.is_physical_key_pressed(KEY_S):
+		input_vec.y += 1.0
+	if Input.is_physical_key_pressed(KEY_A):
+		input_vec.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_D):
+		input_vec.x += 1.0
+
+	var gait_intent: String = "trot"
+	if Input.is_physical_key_pressed(KEY_SHIFT):
+		gait_intent = "gallop"
+	elif _mount_walk_toggle or Input.is_physical_key_pressed(KEY_ALT):
+		gait_intent = "walk"
+
+	var jump_pressed: bool = Input.is_physical_key_pressed(KEY_SPACE)
+	step_mounted_locomotion(input_vec, gait_intent, jump_pressed, delta)
+	_step_soft_lock_camera(delta)
+
+
+func _update_mounted_slope_orientation(ground_n: Vector3, grounded: bool, max_slope_deg: float, delta: float) -> void:
+	var clamped_n: Vector3 = ground_n.normalized() if ground_n.length_squared() > 0.001 else Vector3.UP
+	var raw_angle: float = clamped_n.angle_to(Vector3.UP)
+	var max_rad: float = deg_to_rad(clampf(max_slope_deg, 10.0, 62.0))
+	if raw_angle > max_rad and raw_angle > 1e-4:
+		var axis: Vector3 = Vector3.UP.cross(clamped_n)
+		if axis.length_squared() > 1e-6:
+			clamped_n = Vector3.UP.rotated(axis.normalized(), max_rad).normalized()
+	if not grounded:
+		clamped_n = Vector3.UP
+
+	var fwd_flat: Vector3 = Vector3(sin(_mounted_heading_yaw), 0.0, cos(_mounted_heading_yaw)).normalized()
+	var slope_z: Vector3 = (fwd_flat - clamped_n * fwd_flat.dot(clamped_n))
+	if slope_z.length_squared() < 1e-5:
+		slope_z = fwd_flat
+	else:
+		slope_z = slope_z.normalized()
+	var slope_x: Vector3 = clamped_n.cross(slope_z)
+	if slope_x.length_squared() < 1e-5:
+		slope_x = Vector3(cos(_mounted_heading_yaw), 0.0, -sin(_mounted_heading_yaw)).normalized()
+	else:
+		slope_x = slope_x.normalized()
+	var slope_y: Vector3 = slope_z.cross(slope_x).normalized()
+	var target_basis := Basis(slope_x, slope_y, slope_z).orthonormalized()
+
+	var blend_t: float = 1.0 if delta <= 0.0 else clampf(delta * (11.0 if grounded else 4.5), 0.0, 1.0)
+	_mounted_slope_basis = _mounted_slope_basis.orthonormalized().slerp(target_basis, blend_t).orthonormalized()
+	_mounted_slope_pitch_rad = asin(clampf(_mounted_slope_basis.z.y, -0.95, 0.95))
+	_mounted_slope_roll_rad = asin(clampf(_mounted_slope_basis.x.y, -0.95, 0.95))
+	_mounted_slope_angle_deg = rad_to_deg(_mounted_slope_basis.y.angle_to(Vector3.UP))
+
+
+func _sample_ground_normal_below(origin: Vector3) -> Vector3:
+	if not is_inside_tree() or get_world_3d() == null:
+		return Vector3.UP
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	if space == null:
+		return Vector3.UP
+	var q := PhysicsRayQueryParameters3D.create(origin + Vector3(0.0, 0.85, 0.0), origin + Vector3(0.0, -1.8, 0.0))
+	q.exclude = _collect_dismount_exclude_rids(_mounted_node)
+	var hit: Dictionary = space.intersect_ray(q)
+	if not hit.is_empty() and hit.has("normal"):
+		return (hit["normal"] as Vector3).normalized()
+	return Vector3.UP
+
+
+func _find_rider_avatar_rig() -> Node3D:
+	if _avatar_root == null or not is_instance_valid(_avatar_root):
+		return null
+	if _avatar_root.has_method("get_bone_world_pose") and _avatar_root.has_method("has_bone_name"):
+		return _avatar_root
+	var stack: Array[Node] = []
+	for ch: Node in _avatar_root.get_children():
+		stack.append(ch)
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is Node3D and cur.has_method("get_bone_world_pose") and cur.has_method("has_bone_name"):
+			return cur as Node3D
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return null
+
+
+func _resolve_rider_pelvis_local_pos(rig: Node3D) -> Vector3:
+	if rig != null and is_instance_valid(rig) and rig.has_method("has_bone_name") and bool(rig.call("has_bone_name", "pelvis")):
+		var skel_v: Variant = rig.get("skeleton")
+		if skel_v is Skeleton3D:
+			var skel := skel_v as Skeleton3D
+			var pidx: int = skel.find_bone("pelvis")
+			if pidx >= 0:
+				var bone_in_rig: Vector3 = skel.get_bone_global_pose(pidx).origin
+				var rel_xf: Transform3D = _relative_transform_to_ancestor(rig, _avatar_root)
+				return rel_xf * bone_in_rig
+	if _avatar_root != null and is_instance_valid(_avatar_root):
+		var stack: Array[Node] = []
+		for ch: Node in _avatar_root.get_children():
+			stack.append(ch)
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			if cur is Node3D and str(cur.name).to_lower() == "pelvis":
+				return _relative_transform_to_ancestor(cur as Node3D, _avatar_root).origin
+			for ch: Node in cur.get_children():
+				stack.append(ch)
+	return Vector3(0.0, 0.540 * 1.714 * _avatar_eye_height_scale, 0.0)
+
+
+func _measure_rider_pelvis_world_pos(rig: Node3D, pelvis_local: Vector3) -> Vector3:
+	if rig != null and is_instance_valid(rig) and rig.has_method("has_bone_name") and bool(rig.call("has_bone_name", "pelvis")):
+		var world_xf: Transform3D = rig.call("get_bone_world_pose", "pelvis") as Transform3D
+		return world_xf.origin
+	if _avatar_root != null and is_instance_valid(_avatar_root):
+		if _avatar_root.is_inside_tree():
+			return _avatar_root.global_transform * pelvis_local
+		return (transform * _avatar_root.transform) * pelvis_local
+	return _mount_last_seat_world
+
+
+func _relative_transform_to_ancestor(node: Node3D, ancestor: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != ancestor and cur is Node3D:
+		xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
+
+
+func _collect_dismount_exclude_rids(mount_node: Node3D) -> Array[RID]:
+	var rids: Array[RID] = []
+	if get_rid().is_valid():
+		rids.append(get_rid())
+	if mount_node != null and is_instance_valid(mount_node):
+		var stack: Array[Node] = [mount_node]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			if cur is CollisionObject3D:
+				var r: RID = (cur as CollisionObject3D).get_rid()
+				if r.is_valid():
+					rids.append(r)
+			for ch: Node in cur.get_children():
+				stack.append(ch)
+	return rids
+
+
+func _probe_safe_dismount_position(
+	base_pos: Vector3,
+	horiz_offset: Vector3,
+	exclude_rids: Array[RID],
+	terrain_height_sampler: Callable
+) -> Dictionary:
+	var cand_pos: Vector3 = base_pos + horiz_offset
+	var has_sampler: bool = terrain_height_sampler.is_valid()
+	var sampled_ground_y: float = base_pos.y
+	if has_sampler:
+		sampled_ground_y = float(terrain_height_sampler.call(cand_pos.x, cand_pos.z))
+		if absf(sampled_ground_y - base_pos.y) > 2.2:
+			return {"ok": false, "reason": "terrain_dropoff_too_steep"}
+		cand_pos.y = maxf(sampled_ground_y + 0.02, base_pos.y - 1.5)
+
+	if is_inside_tree() and get_world_3d() != null and get_world_3d().direct_space_state != null:
+		var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+
+		# 1. Lateral sweep from rider torso height to candidate so we never step through a wall
+		if horiz_offset.length_squared() > 0.01:
+			var lat_from: Vector3 = base_pos + Vector3(0.0, 0.92, 0.0)
+			var lat_to: Vector3 = Vector3(cand_pos.x, base_pos.y + 0.92, cand_pos.z)
+			var lat_q := PhysicsRayQueryParameters3D.create(lat_from, lat_to)
+			lat_q.exclude = exclude_rids
+			var lat_hit: Dictionary = space.intersect_ray(lat_q)
+			if not lat_hit.is_empty():
+				return {"ok": false, "reason": "lateral_wall_blocked"}
+
+		# 2. Downward ground snap so player lands cleanly ON terrain (never underneath!)
+		var down_from := Vector3(cand_pos.x, maxf(base_pos.y, sampled_ground_y) + 1.85, cand_pos.z)
+		var down_to := Vector3(cand_pos.x, minf(base_pos.y, sampled_ground_y) - 2.6, cand_pos.z)
+		var down_q := PhysicsRayQueryParameters3D.create(down_from, down_to)
+		down_q.exclude = exclude_rids
+		var down_hit: Dictionary = space.intersect_ray(down_q)
+		if not down_hit.is_empty():
+			var hit_n: Vector3 = (down_hit.get("normal", Vector3.UP) as Vector3).normalized()
+			if hit_n.y < cos(deg_to_rad(max_slope_angle_deg + 10.0)):
+				return {"ok": false, "reason": "dismount_slope_too_steep"}
+			var hit_pos: Vector3 = down_hit["position"] as Vector3
+			cand_pos.y = hit_pos.y + 0.02
+			if has_sampler:
+				cand_pos.y = maxf(cand_pos.y, sampled_ground_y + 0.02)
+		elif has_sampler:
+			cand_pos.y = sampled_ground_y + 0.02
+
+		# 3. Full standing capsule volume clearance check (rejects walls, pillars, and low ceilings)
+		if _dismount_probe_shape == null:
+			_dismount_probe_shape = CapsuleShape3D.new()
+			_dismount_probe_shape.radius = capsule_radius * 0.94
+			_dismount_probe_shape.height = standing_capsule_height * 0.94
+		var shape_q := PhysicsShapeQueryParameters3D.new()
+		shape_q.shape = _dismount_probe_shape
+		shape_q.transform = Transform3D(Basis.IDENTITY, cand_pos + Vector3(0.0, standing_capsule_height * 0.5 + 0.05, 0.0))
+		shape_q.exclude = exclude_rids
+		var overlaps: Array[Dictionary] = space.intersect_shape(shape_q, 4)
+		if not overlaps.is_empty():
+			return {"ok": false, "reason": "capsule_volume_blocked"}
+
+	return {"ok": true, "position": cand_pos}
+
+
+func _clear_mount_state_internal(emit_signals: bool) -> void:
+	var was_mounted: bool = _mounted_node != null or not _mounted_id.is_empty()
+	var prev_id: String = _mounted_id
+	var prev_sid: String = _mounted_saddle_id
+	_mounted_node = null
+	_mounted_id = ""
+	_mounted_class = ""
+	_mounted_saddle_id = ""
+	_mounted_socket_override.clear()
+	_mounted_profile.clear()
+	_mounted_gait = MountGait.IDLE
+	_mounted_speed_mps = 0.0
+	_mounted_slope_basis = Basis.IDENTITY
+	_mounted_slope_pitch_rad = 0.0
+	_mounted_slope_roll_rad = 0.0
+	_mounted_slope_angle_deg = 0.0
+	_mount_gallop_exhausted = false
+	_mounted_camera_height_bonus = 0.0
+	_mount_last_seat_world = Vector3.ZERO
+	_mount_last_pelvis_world = Vector3.ZERO
+	_mount_last_dorsal_world = Vector3.ZERO
+	_mount_seat_alignment_error_m = 0.0
+	floor_max_angle = deg_to_rad(max_slope_angle_deg)
+	if was_mounted and _avatar_root != null and is_instance_valid(_avatar_root):
+		_avatar_root.transform = _mount_saved_avatar_transform
+	if was_mounted and spring_arm != null and is_instance_valid(spring_arm):
+		var base_h: float = float(_arm_presets[clampi(_arm_preset_index, 0, _arm_presets.size() - 1)].get("height", first_person_eye_height)) * _avatar_eye_height_scale
+		spring_arm.position.y = base_h + _camera_step_offset_y
+	if was_mounted and emit_signals:
+		_set_locomotion_state(LocomotionState.GROUNDED)
+		mount_state_changed.emit(false, prev_id, prev_sid)
