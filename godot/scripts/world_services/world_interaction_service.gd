@@ -18,6 +18,8 @@ const BUCKET_BENCH_HEIGHT_M: float = 0.56
 const BUCKET_BENCH_SIZE: Vector3 = Vector3(1.24, 0.56, 0.84)
 const BUCKET_WATERFALL_LOCAL_POS: Vector3 = Vector3(-0.42, 0.92, 0.0)
 const BUCKET_CARRY_LOCAL_POS: Vector3 = Vector3(2.35, 1.72, 0.98)
+const VESSEL_FIRE_HEAT_RADIUS_M: float = 3.2
+const VESSEL_FIRE_DOUSE_RADIUS_M: float = 3.2
 
 # M1-11 canonical state keys
 var _door_states: Dictionary = {} # door_id -> bool(is_open)
@@ -40,6 +42,7 @@ var _vessel_fill_spine: SeedVesselFillSpineScript = null
 var _owns_vessel_fill_spine: bool = false
 var _station_vessel_records: Dictionary = {} # vessel_id -> canonical recipe/matter/fill/temp snapshot
 var _station_vessel_hosts: Dictionary = {} # vessel_id -> Node3D shell host owned under _vessel_fill_spine
+var _destruction_fire_override: Node = null # optional test binding to live SeedDestructionFireRuntime
 
 # Single-owner world interaction, hydro-mill, doors/chests & dungeon delve state
 var _dungeon_delve: Node = null
@@ -197,6 +200,7 @@ func step_vessel_fills(delta: float, ambient_override_c: float = NAN) -> void:
 		if pl_v is Node3D and is_instance_valid(pl_v):
 			cam_pos = (pl_v as Node3D).global_position
 	_vessel_fill_spine.step_vessels(cam_pos, delta, ambient_c)
+	step_vessel_fire_chemistry_bridge(delta, ambient_c)
 	if combat_svc != null and combat_svc.has_method("present_vessel_thermal_signal"):
 		for vid: String in _vessel_fill_spine.list_vessel_ids():
 			var sig: Dictionary = _vessel_fill_spine.get_thermal_vfx_signal(vid, ambient_c)
@@ -491,6 +495,160 @@ func _teardown_vessel_fill_spine() -> void:
 			_vessel_fill_spine.free()
 	_vessel_fill_spine = null
 	_owns_vessel_fill_spine = false
+	_destruction_fire_override = null
+
+
+# ------------------------------------------------------------------------------
+# Thin Cross-Spine Bridge: SeedVesselFillSpine <-> Live SeedDestructionFireRuntime
+# ------------------------------------------------------------------------------
+
+func bind_destruction_fire_runtime(runtime_node: Node) -> void:
+	_destruction_fire_override = runtime_node if (runtime_node != null and is_instance_valid(runtime_node)) else null
+
+
+func _resolve_destruction_fire_runtime() -> Node:
+	if _destruction_fire_override != null and is_instance_valid(_destruction_fire_override):
+		return _destruction_fire_override
+	var combat_svc: Variant = _peer(&"world_combat")
+	if combat_svc is Object and is_instance_valid(combat_svc):
+		var df_c: Variant = (combat_svc as Object).get("_destruction_fire")
+		if df_c is Node and is_instance_valid(df_c):
+			return df_c as Node
+	var w: Variant = _world()
+	if w is Object and is_instance_valid(w):
+		var df_w: Variant = (w as Object).get("_destruction_fire")
+		if df_w is Node and is_instance_valid(df_w):
+			return df_w as Node
+		if w is Node:
+			var found: Node = (w as Node).get_node_or_null("SeedDestructionFireRuntime")
+			if found != null and is_instance_valid(found):
+				return found
+	return null
+
+
+func _get_vessel_world_pos(vessel_id: String) -> Vector3:
+	if _station_vessel_hosts.has(vessel_id):
+		var h_v: Variant = _station_vessel_hosts[vessel_id]
+		if h_v is Node3D and is_instance_valid(h_v):
+			var hn: Node3D = h_v as Node3D
+			return hn.global_position if hn.is_inside_tree() else hn.position
+	if _vessel_fill_spine != null and is_instance_valid(_vessel_fill_spine):
+		var vessels_v: Variant = _vessel_fill_spine.get("_vessels")
+		if vessels_v is Dictionary and (vessels_v as Dictionary).has(vessel_id):
+			var shell_v: Variant = ((vessels_v as Dictionary)[vessel_id] as Dictionary).get("shell", null)
+			if shell_v is Node3D and is_instance_valid(shell_v):
+				var sn: Node3D = shell_v as Node3D
+				return sn.global_position if sn.is_inside_tree() else sn.position
+	return Vector3.ZERO
+
+
+## Warm filled vessels placed beside live SeedDestructionFireRuntime fire cells (zero-alloc when idle).
+func step_vessel_fire_chemistry_bridge(delta: float, ambient_override_c: float = NAN) -> Array[Dictionary]:
+	var warmed: Array[Dictionary] = []
+	if delta <= 0.0 or _vessel_fill_spine == null or not is_instance_valid(_vessel_fill_spine) or _vessel_fill_spine.get_vessel_count() <= 0:
+		return warmed
+	var fire_rt: Node = _resolve_destruction_fire_runtime()
+	if fire_rt == null or not fire_rt.has_method("get_active_fire_cells"):
+		return warmed
+	var raw_fires: Variant = fire_rt.get("_fire_cells")
+	if raw_fires is Dictionary and (raw_fires as Dictionary).is_empty():
+		return warmed
+	var fire_cells: Array = fire_rt.call("get_active_fire_cells") as Array
+	if fire_cells.is_empty():
+		return warmed
+
+	var vessels_v: Variant = _vessel_fill_spine.get("_vessels")
+	if not (vessels_v is Dictionary):
+		return warmed
+	var vessels_dict: Dictionary = vessels_v as Dictionary
+	var amb_c: float = _resolve_live_ambient_temp_c() if is_nan(ambient_override_c) else ambient_override_c
+	var heat_r_sq: float = VESSEL_FIRE_HEAT_RADIUS_M * VESSEL_FIRE_HEAT_RADIUS_M
+	var combat_svc: Variant = _peer(&"world_combat")
+	var dt: float = clampf(delta, 0.0, 2.0)
+
+	for vid: String in _vessel_fill_spine.list_vessel_ids():
+		if not vessels_dict.has(vid):
+			continue
+		var vrec: Dictionary = vessels_dict[vid] as Dictionary
+		if float(vrec.get("fill_ratio", 0.0)) <= 0.002:
+			continue
+		var vpos: Vector3 = _get_vessel_world_pos(vid)
+		var max_fire_t: float = -1000.0
+		var nearest_d_sq: float = heat_r_sq + 1.0
+		for fc_v: Variant in fire_cells:
+			if not (fc_v is Dictionary):
+				continue
+			var fc: Dictionary = fc_v as Dictionary
+			var d_sq: float = vpos.distance_squared_to(fc.get("pos", Vector3.ZERO) as Vector3)
+			if d_sq <= heat_r_sq:
+				nearest_d_sq = minf(nearest_d_sq, d_sq)
+				max_fire_t = maxf(max_fire_t, float(fc.get("temp_c", 420.0)))
+		if max_fire_t <= -500.0:
+			continue
+		var dist_fac: float = clampf(1.0 - sqrt(nearest_d_sq) / VESSEL_FIRE_HEAT_RADIUS_M, 0.2, 1.0)
+		var cur_t: float = float(vrec.get("matter_temp_c", 18.0))
+		var mcls: String = str((vrec.get("matter_def", {}) as Dictionary).get("matter_class", "liquid")).to_lower()
+		var max_cap_t: float = 98.0 if mcls in ["liquid", "viscous"] else 420.0
+		var next_t: float = minf(max_cap_t, cur_t + clampf((max_fire_t - cur_t) * 0.14 * dist_fac * dt, 0.0, 48.0))
+		if next_t > cur_t + 0.01:
+			vrec["matter_temp_c"] = next_t
+			if _station_vessel_records.has(vid):
+				(_station_vessel_records[vid] as Dictionary)["temperature_c"] = snappedf(next_t, 0.1)
+			var sig: Dictionary = _vessel_fill_spine.get_thermal_vfx_signal(vid, amb_c)
+			if bool(sig.get("active", false)) and combat_svc != null and combat_svc.has_method("present_vessel_thermal_signal"):
+				combat_svc.call("present_vessel_thermal_signal", sig, maxf(dt, 0.4))
+			warmed.append({
+				"vessel_id": vid,
+				"temp_before_c": snappedf(cur_t, 0.1),
+				"temp_after_c": snappedf(next_t, 0.1),
+				"thermal_active": bool(sig.get("active", false)),
+				"vfx_kind": str(sig.get("vfx_kind", "none")),
+			})
+	return warmed
+
+
+## Pour a filled aqueous vessel onto live SeedDestructionFireRuntime fire cells to quench flames.
+func douse_fire_with_vessel(
+	vessel_id: String,
+	target_world_pos: Variant = null,
+	radius_m: float = VESSEL_FIRE_DOUSE_RADIUS_M,
+	ambient_override_c: float = NAN
+) -> Dictionary:
+	if _vessel_fill_spine == null or not is_instance_valid(_vessel_fill_spine):
+		return {"ok": false, "reason": "vessel_fill_spine_unavailable"}
+	var fire_rt: Node = _resolve_destruction_fire_runtime()
+	if fire_rt == null or not fire_rt.has_method("quench_at"):
+		return {"ok": false, "reason": "destruction_fire_runtime_unavailable"}
+	var vid: String = vessel_id.strip_edges()
+	if not _vessel_fill_spine.has_vessel(vid):
+		var resolved: String = find_filled_station_vessel_for_recipe(vid)
+		if not resolved.is_empty():
+			vid = resolved
+	if not _vessel_fill_spine.has_vessel(vid):
+		return {"ok": false, "reason": "vessel_not_found", "vessel_id": vessel_id}
+
+	var snap: Dictionary = _vessel_fill_spine.get_vessel_snapshot(vid)
+	var fill_before: float = float(snap.get("fill_ratio", 0.0))
+	if fill_before <= 0.05:
+		return {"ok": false, "reason": "vessel_empty", "vessel_id": vid, "fill_ratio": fill_before}
+	var matter_id: String = str(snap.get("matter_id", "clear_water")).strip_edges().to_lower()
+	var matter_class: String = str(snap.get("matter_class", "liquid")).strip_edges().to_lower()
+	if matter_class in ["molten", "ember"] or matter_id.contains("oil"):
+		return {"ok": false, "reason": "non_extinguishing_matter", "vessel_id": vid, "matter_id": matter_id}
+
+	var douse_pos: Vector3 = (target_world_pos as Vector3) if target_world_pos is Vector3 else _get_vessel_world_pos(vid)
+	var liters: float = clampf(4.0 + fill_before * 6.0, 4.0, 10.0)
+	_vessel_fill_spine.set_vessel_fill_ratio(vid, 0.0, true)
+	if _station_vessel_records.has(vid):
+		(_station_vessel_records[vid] as Dictionary)["fill_ratio"] = 0.0
+
+	var amb_c: float = _resolve_live_ambient_temp_c() if is_nan(ambient_override_c) else ambient_override_c
+	var qres: Dictionary = fire_rt.call("quench_at", douse_pos, radius_m, liters, "vessel_pour", amb_c) as Dictionary
+	qres["vessel_id"] = vid
+	qres["matter_id"] = matter_id
+	qres["fill_ratio_before"] = fill_before
+	qres["fill_ratio_after"] = 0.0
+	return qres
 
 
 func transact_fluid(request_dict: Dictionary) -> Dictionary:

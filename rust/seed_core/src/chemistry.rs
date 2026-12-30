@@ -7,8 +7,8 @@
 
 use crate::material::{MaterialRegistry, SemanticMaterialTable};
 use crate::surface_state::{
-    CELL_WATER_CAPACITY_MG, MAX_CHARGE_V, MAX_ICE_THICKNESS_M, SurfaceCellState,
-    WATER_LATENT_VAPORIZATION_J_PER_MG, WeatherInput,
+    CELL_WATER_CAPACITY_MG, MAX_CHARGE_V, MAX_ICE_THICKNESS_M, RAIN_DOUSE_INTENSITY_THRESHOLD_01,
+    SurfaceCellState, WATER_LATENT_VAPORIZATION_J_PER_MG, WeatherInput,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet, VecDeque};
@@ -230,6 +230,32 @@ impl ChemistryWorld {
             });
         }
 
+        events
+    }
+
+    /// Apply environmental rain (`rain_intensity_01 > 0.2`) across all exposed nodes,
+    /// raising surface wetness and extinguishing active flames with steam events.
+    pub fn apply_rain(
+        &mut self,
+        rain_intensity_01: f32,
+        rain_temp_c: f32,
+        dt_seconds: f32,
+        materials: &SemanticMaterialTable,
+    ) -> Vec<ChemistryEvent> {
+        let mut events = Vec::new();
+        if !rain_intensity_01.is_finite()
+            || rain_intensity_01 <= RAIN_DOUSE_INTENSITY_THRESHOLD_01
+            || !dt_seconds.is_finite()
+            || dt_seconds <= 0.0
+        {
+            return events;
+        }
+        let wetness_delta = (rain_intensity_01.clamp(0.0, 1.0) * 0.65 * dt_seconds).clamp(0.0, 1.0);
+        let ids: Vec<String> = self.nodes.keys().cloned().collect();
+        for id in ids {
+            let mut ev = self.apply_water(&id, wetness_delta, rain_temp_c, materials);
+            events.append(&mut ev);
+        }
         events
     }
 
@@ -458,6 +484,22 @@ impl ReactionDelta {
             triggered_rules: Vec::new(),
         }
     }
+
+    /// Ambient-relative `ΔT`-aware normalized steam/mist cue intensity in `[0.0, 1.0]`.
+    pub fn steam_intensity_01(&self, ambient_temp_c: f32) -> f32 {
+        if self.water_evaporated_mg <= 0.0 && !self.quenched {
+            return 0.0;
+        }
+        let dt_c = self.next_state.delta_t_c(ambient_temp_c).max(0.0);
+        let evap_factor = ((self.water_evaporated_mg / 1500.0) as f32).clamp(0.0, 1.0);
+        let dt_factor = (dt_c / 110.0).clamp(0.2, 1.0);
+        let base = if self.quenched {
+            evap_factor.max(0.45)
+        } else {
+            evap_factor
+        };
+        (base * (0.45 + 0.55 * dt_factor)).clamp(0.0, 1.0)
+    }
 }
 
 /// Priority-ordered, commutative, idempotent real chemistry reaction kernel (Blueprint §3.3 `212A`).
@@ -685,6 +727,16 @@ fn react_internal(
     let has_oil_fuel = next.oil_film_mg > 0.0 || (spec.is_hydrocarbon_oil && next.fuel_mg > 0.0);
     if next.moisture_01 >= 0.35 && !has_oil_fuel && next.temp_c >= spec.ignition_temp_c {
         quenched = true;
+        if wind_weights.is_none() && next.temp_c > 100.0 {
+            let quench_drop_c = f64::from(next.temp_c - 100.0);
+            let quench_j = quench_drop_c * bulk_thermal_mass_j_per_k;
+            let flash_mg = (quench_j / WATER_LATENT_VAPORIZATION_J_PER_MG)
+                .min(f64::from(CELL_WATER_CAPACITY_MG) * 0.25);
+            if flash_mg > 0.0 {
+                water_evaporated_mg += flash_mg;
+                heat_absorbed_j += flash_mg * WATER_LATENT_VAPORIZATION_J_PER_MG;
+            }
+        }
         next.temp_c = next.temp_c.min(100.0);
         triggered_rules.push(ReactionKind::QuenchWetting);
     } else if wetted && next.moisture_01 >= 0.35 && !has_oil_fuel {
@@ -898,4 +950,84 @@ pub(crate) fn react_surface_water(
         ((ice + out.frozen_mg - out.melted_mg) as f64 / (917.0e6 * area_m2)) as f32;
     cell.clamp_in_place();
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rain_douse_quenches_burning_grass_with_delta_t_steam() {
+        let reg = MaterialRegistry::builtin_32();
+        let grass_id = reg.resolve("grass").expect("grass").id;
+
+        let burning = SurfaceCellState::new(1, grass_id, 420.0, 1200.0);
+        let rain_cold = WeatherInput::from_rain_intensity_01(2.0, [0.0; 3], 0.85, 0.95);
+        let rain_warm = WeatherInput::from_rain_intensity_01(34.0, [0.0; 3], 0.85, 0.95);
+
+        let d_cold = react(&burning, &[], &rain_cold, &reg, 1.0, 10);
+        let d_warm = react(&burning, &[], &rain_warm, &reg, 1.0, 10);
+
+        assert!(d_cold.quenched);
+        assert!(!d_cold.ignited);
+        assert!(d_cold.next_state.moisture_01 >= 0.35);
+        assert!(d_cold.water_evaporated_mg > 0.0);
+        assert!(d_cold.triggered_rules.contains(&ReactionKind::QuenchWetting));
+        assert!(
+            d_cold.steam_intensity_01(2.0) > d_warm.steam_intensity_01(34.0),
+            "colder ambient should yield denser ΔT steam cue"
+        );
+    }
+
+    #[test]
+    fn chemistry_world_rain_extinguishes_burning_wood_with_steam() {
+        let materials = SemanticMaterialTable::builtin_defaults();
+        let wood_id = materials.resolve_key("timber").expect("wood").id;
+
+        let mut world = ChemistryWorld::new(12.0);
+        world.add_node(ChemistryNode::new("camp_log", wood_id));
+        let _ = world.apply_fire("camp_log", 420.0, &materials);
+        assert!(world.get_node("camp_log").expect("log").state.burning);
+
+        // Light mist below 0.2 threshold does not douse
+        let light = world.apply_rain(0.15, 10.0, 1.0, &materials);
+        assert!(light.is_empty());
+        assert!(world.get_node("camp_log").expect("log").state.burning);
+
+        // Rain above 0.2 extinguishes with steam
+        let heavy = world.apply_rain(0.75, 10.0, 1.0, &materials);
+        assert!(heavy
+            .iter()
+            .any(|e| matches!(e, ChemistryEvent::ExtinguishedWithSteam { node_id, .. } if node_id == "camp_log")));
+        assert!(!world.get_node("camp_log").expect("log").state.burning);
+        assert!(world.get_node("camp_log").expect("log").state.wet01 >= 0.35);
+    }
+
+    #[test]
+    fn frost_freezes_wet_ground_and_shock_conducts_through_wet_metal() {
+        let reg = MaterialRegistry::builtin_32();
+        let stone_id = reg.resolve("stone").expect("stone").id;
+        let iron_id = reg.resolve("iron").expect("iron").id;
+
+        let mut wet_ground = SurfaceCellState::new(1, stone_id, -12.0, 0.0);
+        wet_ground.moisture_01 = 0.75;
+        let freeze_wx = WeatherInput {
+            ambient_temp_c: -12.0,
+            wind: [0.0; 3],
+            rain_rate_m_s: 0.0,
+            humidity_01: 0.6,
+        };
+        let frozen_delta = react(&wet_ground, &[], &freeze_wx, &reg, 1.0, 1);
+        assert!(frozen_delta.triggered_rules.contains(&ReactionKind::PhaseFreeze));
+        assert!(frozen_delta.next_state.is_frozen());
+        assert!(frozen_delta.next_state.frost_01() > 0.5);
+
+        let mut charged_wet = SurfaceCellState::new(2, stone_id, 18.0, 0.0);
+        charged_wet.moisture_01 = 0.8;
+        charged_wet.charge_v = 240.0;
+        let iron_prop = SurfaceCellState::new(3, iron_id, 18.0, 0.0);
+        let shock_delta = react(&iron_prop, &[charged_wet], &WeatherInput::default(), &reg, 0.5, 2);
+        assert!(shock_delta.triggered_rules.contains(&ReactionKind::ElectricConduction));
+        assert!(shock_delta.next_state.is_electrified());
+    }
 }

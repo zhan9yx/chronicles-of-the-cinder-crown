@@ -14,6 +14,9 @@ const STATUS_EFFECTS_PATH: String = "res://data/effects/status_effects.v1.json"
 const CHEMISTRY_REACTIONS_PATH: String = "res://data/effects/chemistry_reactions.v1.json"
 const STATE_VFX_RULES_PATH: String = "res://data/effects/state_vfx_rules.v1.json"
 const PULSE_INTERVAL_S: float = 0.36
+const SURFACE_PULSE_INTERVAL_S: float = 0.28
+const MAX_SURFACE_VFX_CUES_PER_STEP: int = 24
+const MAX_TRACKED_SURFACE_CELLS: int = 96
 
 var _schemas_loaded: bool = false
 var _status_schema: Dictionary = {}
@@ -26,6 +29,10 @@ var _last_plan_by_entity: Dictionary = {}
 var _emissions_by_cue: Dictionary = {}
 var _total_particles_emitted: int = 0
 var _total_overlay_writes: int = 0
+var _surface_pulse_accum: Dictionary = {}
+var _last_surface_cue_by_cell: Dictionary = {}
+var _surface_vfx_emitted_total: int = 0
+var _surface_vfx_dropped_by_cap: int = 0
 
 
 func _ready() -> void:
@@ -445,6 +452,336 @@ func present_vessel_thermal_signal(
 	return plan
 
 
+## Present a single environmental chemistry surface cell (fire front, rain/water douse ΔT steam,
+## conductive shock discharge, or frost/ice patch) strictly via CombatVfxActors MultiMesh pools
+## with zero ParticleProcessMaterial and bounded per-cell tracking.
+func present_surface_chemistry_cell(
+	cell_id: String,
+	world_pos: Vector3,
+	surface_state: Dictionary,
+	ambient_temp_c: float,
+	vfx_host: Node,
+	delta: float,
+	target_node: Node3D = null
+) -> Dictionary:
+	ensure_schemas_loaded()
+	var clean_id: String = cell_id.strip_edges()
+	if clean_id.is_empty():
+		clean_id = "surface_anon"
+
+	var temp_c: float = float(surface_state.get("temp_c", ambient_temp_c))
+	var wet_01: float = clampf(float(surface_state.get("wetness_01", 0.0)), 0.0, 1.0)
+	var frost_01: float = clampf(float(surface_state.get("frost_01", 0.0)), 0.0, 1.0)
+	var is_burning: bool = bool(surface_state.get("burning", false)) or bool(surface_state.get("oil_burning", false))
+	var is_quenched: bool = bool(surface_state.get("quenched", false))
+	var is_steaming: bool = bool(surface_state.get("steaming", false)) or is_quenched
+	var charge_v: float = float(surface_state.get("charge_v", 0.0))
+	var is_electrified: bool = bool(surface_state.get("electrified", false)) or charge_v > 1.0
+	var is_frozen: bool = bool(surface_state.get("frozen", false)) or frost_01 > 0.05
+	var char_01: float = clampf(float(surface_state.get("char_01", 0.0)), 0.0, 1.0)
+	var delta_t_c: float = temp_c - ambient_temp_c
+
+	var cues: Array[Dictionary] = []
+	var primary_kind: String = "none"
+	var overlays: Dictionary = {
+		"frost_01": frost_01 if is_frozen else 0.0,
+		"slime_01": 0.0,
+		"durability_wear_01": 0.0,
+		"char_01": maxf(char_01, 0.52 if is_burning else 0.0),
+		"heat_glow_01": clampf((temp_c - 120.0) / 360.0, 0.0, 1.0) if is_burning else 0.0,
+		"wetness_factor": wet_01,
+		"actor_rim_strength": 0.0,
+		"actor_rim_color": Color(0.86, 0.92, 1.0, 1.0),
+	}
+
+	if is_burning:
+		primary_kind = "fire"
+		cues.append({
+			"cue_id": "hearth_flame",
+			"count": 5,
+			"intensity": clampf(0.65 + (temp_c - 180.0) / 500.0, 0.55, 1.15),
+			"opacity": 0.92,
+			"rise_speed": 1.85,
+			"scale_base": 0.11,
+			"flicker_hz": 7.5,
+		})
+	elif is_steaming or (wet_01 >= 0.25 and delta_t_c >= 22.0):
+		primary_kind = "steam"
+		var explicit_steam: float = clampf(float(surface_state.get("steam_intensity_01", 0.0)), 0.0, 1.0)
+		var dt_steam: float = clampf(maxf(delta_t_c, 0.0) / 115.0, 0.22, 1.0)
+		var steam_int: float = maxf(explicit_steam, dt_steam * maxf(wet_01, 0.35))
+		cues.append({
+			"cue_id": "steam_wisp",
+			"count": clampi(int(round(2.0 + steam_int * 4.0)), 2, 6),
+			"intensity": clampf(steam_int, 0.25, 1.0),
+			"opacity": clampf(0.32 + steam_int * 0.52, 0.30, 0.88),
+			"rise_speed": 0.58 + steam_int * 0.52,
+			"scale_base": 0.10 + steam_int * 0.04,
+		})
+	if is_electrified:
+		if primary_kind == "none":
+			primary_kind = "shock"
+		var shock_int: float = clampf(charge_v / 220.0, 0.35, 1.15)
+		cues.append({
+			"cue_id": "shocked",
+			"count": clampi(int(round(3.0 + shock_int * 4.0)), 3, 7),
+			"intensity": shock_int,
+			"opacity": 0.96,
+			"scale_base": 0.082,
+			"flicker_hz": 12.0,
+		})
+		overlays["actor_rim_strength"] = maxf(float(overlays["actor_rim_strength"]), 0.58)
+		overlays["actor_rim_color"] = Color(0.48, 0.84, 1.0, 1.0)
+	if is_frozen:
+		if primary_kind == "none":
+			primary_kind = "frost"
+		overlays["frost_01"] = maxf(float(overlays["frost_01"]), maxf(frost_01, 0.55))
+		overlays["actor_rim_strength"] = maxf(float(overlays["actor_rim_strength"]), 0.38)
+		overlays["actor_rim_color"] = Color(0.52, 0.88, 1.0, 1.0)
+		if delta_t_c <= -8.0 or frost_01 >= 0.45:
+			cues.append({
+				"cue_id": "frost_mist",
+				"count": clampi(int(round(2.0 + frost_01 * 3.0)), 2, 5),
+				"intensity": clampf(0.45 + frost_01 * 0.45, 0.40, 0.95),
+				"opacity": clampf(0.42 + frost_01 * 0.34, 0.38, 0.78),
+				"sink_speed": -0.58,
+				"scale_base": 0.105,
+			})
+
+	var plan: Dictionary = {
+		"ok": true,
+		"cell_id": clean_id,
+		"primary_kind": primary_kind,
+		"delta_t_c": snappedf(delta_t_c, 0.01),
+		"particle_cues": cues,
+		"shader_overlays": overlays,
+		"particles_emitted": 0,
+	}
+
+	if target_node != null and is_instance_valid(target_node):
+		apply_shader_overlays(target_node, plan)
+
+	if not cues.is_empty():
+		_enforce_tracked_surface_cap(clean_id)
+		var accum: float = float(_surface_pulse_accum.get(clean_id, SURFACE_PULSE_INTERVAL_S)) + maxf(0.0, delta)
+		var spawned: int = 0
+		if accum >= SURFACE_PULSE_INTERVAL_S or is_quenched:
+			accum = fmod(accum, SURFACE_PULSE_INTERVAL_S)
+			spawned = emit_plan_particles(plan, world_pos, vfx_host)
+			if spawned > 0:
+				_surface_vfx_emitted_total += 1
+		_surface_pulse_accum[clean_id] = accum
+		_last_surface_cue_by_cell[clean_id] = primary_kind
+		plan["particles_emitted"] = spawned
+	else:
+		_surface_pulse_accum.erase(clean_id)
+		_last_surface_cue_by_cell.erase(clean_id)
+
+	return plan
+
+
+## Present a bounded batch of environmental chemistry surface cells (capped at
+## `MAX_SURFACE_VFX_CUES_PER_STEP` so storm/fire/shock waves never spike CPU or GPU).
+func present_surface_chemistry_batch(
+	cells: Array,
+	ambient_temp_c: float,
+	vfx_host: Node,
+	delta: float,
+	max_cues: int = MAX_SURFACE_VFX_CUES_PER_STEP
+) -> Dictionary:
+	var budget: int = clampi(max_cues, 1, MAX_SURFACE_VFX_CUES_PER_STEP)
+	var emitted_cells: int = 0
+	var emitted_particles: int = 0
+	var dropped_by_cap: int = 0
+	var cues_by_kind: Dictionary = {
+		"fire": 0,
+		"steam": 0,
+		"shock": 0,
+		"frost": 0,
+	}
+
+	for item_v: Variant in cells:
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = item_v as Dictionary
+		if emitted_cells >= budget:
+			dropped_by_cap += 1
+			_surface_vfx_dropped_by_cap += 1
+			continue
+		var cid: String = str(item.get("id", item.get("cell_id", "")))
+		var wpos: Vector3 = item.get("pos", item.get("world_pos", Vector3.ZERO)) as Vector3
+		var host_nd: Node3D = item.get("host_node", null) as Node3D if (item.get("host_node", null) is Node3D and is_instance_valid(item.get("host_node", null))) else null
+		var res: Dictionary = present_surface_chemistry_cell(
+			cid, wpos, item, ambient_temp_c, vfx_host, delta, host_nd
+		)
+		var pkind: String = str(res.get("primary_kind", "none"))
+		var pcnt: int = int(res.get("particles_emitted", 0))
+		if pkind != "none":
+			emitted_cells += 1
+			emitted_particles += pcnt
+			if cues_by_kind.has(pkind):
+				cues_by_kind[pkind] = int(cues_by_kind[pkind]) + 1
+
+	return {
+		"ok": true,
+		"budget": budget,
+		"emitted_cells": emitted_cells,
+		"emitted_particles": emitted_particles,
+		"dropped_by_cap": dropped_by_cap,
+		"cues_by_kind": cues_by_kind,
+	}
+
+
+## Immediate ΔT-aware steam/mist burst when water or rain douses an active fire surface.
+func emit_environmental_steam_burst(
+	world_pos: Vector3,
+	surface_temp_c: float,
+	ambient_temp_c: float,
+	wetness_01: float,
+	vfx_host: Node
+) -> Dictionary:
+	var clean_wet: float = clampf(wetness_01, 0.0, 1.0)
+	var delta_t_c: float = maxf(surface_temp_c - ambient_temp_c, 0.0)
+	var intensity_01: float = clampf((delta_t_c / 140.0) * maxf(clean_wet, 0.35), 0.25, 1.0)
+	var plan: Dictionary = {
+		"particle_cues": [
+			{
+				"cue_id": "steam_wisp",
+				"count": clampi(int(round(3.0 + intensity_01 * 5.0)), 3, 8),
+				"intensity": intensity_01,
+				"opacity": clampf(0.38 + intensity_01 * 0.50, 0.35, 0.90),
+				"rise_speed": 0.65 + intensity_01 * 0.65,
+				"scale_base": 0.11 + intensity_01 * 0.05,
+			}
+		]
+	}
+	var spawned: int = emit_plan_particles(plan, world_pos, vfx_host)
+	if spawned > 0:
+		_surface_vfx_emitted_total += 1
+	return {
+		"ok": true,
+		"cue_id": "steam_wisp",
+		"delta_t_c": snappedf(delta_t_c, 0.01),
+		"intensity_01": snappedf(intensity_01, 0.001),
+		"particles_emitted": spawned,
+	}
+
+
+## Bounded conductive shock-chain VFX across connected wet ground, water, or metallic props.
+func emit_conductive_shock_chain_vfx(
+	chain_positions: Array,
+	vfx_host: Node,
+	voltage_v: float = 240.0
+) -> Dictionary:
+	var actors: Node = _resolve_combat_vfx_actors(vfx_host)
+	var capped_count: int = mini(chain_positions.size(), MAX_SURFACE_VFX_CUES_PER_STEP)
+	var dropped: int = maxi(0, chain_positions.size() - capped_count)
+	_surface_vfx_dropped_by_cap += dropped
+	var total_particles: int = 0
+	var chain_pts: Array[Vector3] = []
+	var intensity_01: float = clampf(voltage_v / 220.0, 0.35, 1.25)
+
+	for i: int in range(capped_count):
+		var pt_v: Variant = chain_positions[i]
+		if not (pt_v is Vector3):
+			continue
+		var pt: Vector3 = pt_v as Vector3
+		chain_pts.append(pt)
+		var plan: Dictionary = {
+			"particle_cues": [
+				{
+					"cue_id": "shocked",
+					"count": 5,
+					"intensity": intensity_01,
+					"opacity": 0.96,
+					"scale_base": 0.085,
+					"flicker_hz": 12.0 if i == 0 else 0.0,
+				}
+			]
+		}
+		total_particles += emit_plan_particles(plan, pt, actors)
+
+	var arc_segments: int = 0
+	if actors != null and is_instance_valid(actors) and chain_pts.size() >= 2 and actors.has_method("spawn_actor"):
+		var arc_res: Variant = actors.call("spawn_actor", "spell_lightning_chain", chain_pts[0], chain_pts[1] - chain_pts[0], {
+			"school": "lightning",
+			"chain_points": chain_pts,
+			"vfx_tier": 1,
+		})
+		if arc_res is Dictionary and bool((arc_res as Dictionary).get("ok", false)):
+			arc_segments = int((arc_res as Dictionary).get("segment_count", chain_pts.size() - 1))
+
+	if total_particles > 0 or arc_segments > 0:
+		_surface_vfx_emitted_total += 1
+	return {
+		"ok": true,
+		"nodes_emitted": chain_pts.size(),
+		"dropped_by_cap": dropped,
+		"arc_segments": arc_segments,
+		"particles_emitted": total_particles,
+	}
+
+
+## Bounded frost/ice surface freeze VFX & shader overlay (`frost_01`).
+func emit_frost_surface_vfx(
+	world_pos: Vector3,
+	surface_temp_c: float,
+	ambient_temp_c: float,
+	frost_01: float,
+	vfx_host: Node,
+	target_node: Node3D = null
+) -> Dictionary:
+	var clean_frost: float = clampf(frost_01, 0.0, 1.0)
+	var delta_t_c: float = surface_temp_c - ambient_temp_c
+	var plan: Dictionary = {
+		"particle_cues": [
+			{
+				"cue_id": "frost_mist",
+				"count": clampi(int(round(3.0 + clean_frost * 4.0)), 3, 7),
+				"intensity": clampf(0.45 + clean_frost * 0.50, 0.40, 0.98),
+				"opacity": clampf(0.45 + clean_frost * 0.35, 0.40, 0.84),
+				"sink_speed": -0.62,
+				"scale_base": 0.11,
+			}
+		],
+		"shader_overlays": {
+			"frost_01": maxf(clean_frost, 0.55),
+			"slime_01": 0.0,
+			"durability_wear_01": 0.0,
+			"char_01": 0.0,
+			"heat_glow_01": 0.0,
+			"wetness_factor": 0.25,
+			"actor_rim_strength": 0.42,
+			"actor_rim_color": Color(0.48, 0.86, 1.0, 1.0),
+		},
+	}
+	var overlays_written: int = 0
+	if target_node != null and is_instance_valid(target_node):
+		overlays_written = apply_shader_overlays(target_node, plan)
+	var spawned: int = emit_plan_particles(plan, world_pos, vfx_host)
+	if spawned > 0:
+		_surface_vfx_emitted_total += 1
+	return {
+		"ok": true,
+		"cue_id": "frost_mist",
+		"frost_01": clean_frost,
+		"delta_t_c": snappedf(delta_t_c, 0.01),
+		"overlays_written": overlays_written,
+		"particles_emitted": spawned,
+	}
+
+
+func _enforce_tracked_surface_cap(incoming_id: String) -> void:
+	if _surface_pulse_accum.has(incoming_id) or _surface_pulse_accum.size() < MAX_TRACKED_SURFACE_CELLS:
+		return
+	var keys: Array = _surface_pulse_accum.keys()
+	keys.sort()
+	if not keys.is_empty():
+		var evict: Variant = keys[0]
+		_surface_pulse_accum.erase(evict)
+		_last_surface_cue_by_cell.erase(evict)
+
+
 func get_last_plan(entity_id: String) -> Dictionary:
 	if _last_plan_by_entity.has(entity_id):
 		return (_last_plan_by_entity[entity_id] as Dictionary).duplicate(true)
@@ -458,6 +795,10 @@ func get_presenter_stats() -> Dictionary:
 		"reaction_count": (_reactions_schema.get("reactions", []) as Array).size(),
 		"vfx_rule_count": _sorted_vfx_rules.size(),
 		"tracked_entities": _last_plan_by_entity.size(),
+		"tracked_surface_cells": _surface_pulse_accum.size(),
+		"max_surface_vfx_cues_per_step": MAX_SURFACE_VFX_CUES_PER_STEP,
+		"surface_vfx_emitted_total": _surface_vfx_emitted_total,
+		"surface_vfx_dropped_by_cap": _surface_vfx_dropped_by_cap,
 		"total_particles_emitted": _total_particles_emitted,
 		"total_overlay_writes": _total_overlay_writes,
 		"emissions_by_cue": _emissions_by_cue.duplicate(true),
@@ -468,8 +809,12 @@ func shutdown() -> void:
 	_pulse_accum_by_entity.clear()
 	_last_plan_by_entity.clear()
 	_emissions_by_cue.clear()
+	_surface_pulse_accum.clear()
+	_last_surface_cue_by_cell.clear()
 	_total_particles_emitted = 0
 	_total_overlay_writes = 0
+	_surface_vfx_emitted_total = 0
+	_surface_vfx_dropped_by_cap = 0
 
 
 func _rule_matches(

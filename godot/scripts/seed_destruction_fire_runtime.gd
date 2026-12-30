@@ -26,8 +26,12 @@ const FIRE_CELL_SIZE_M: float = 2.0
 const FIRE_SPREAD_RADIUS_M: float = 4.4
 const FIRE_SPREAD_INTERVAL_S: float = 0.65
 const MAX_FIRE_CELLS: int = 48
+const MAX_SURFACE_PATCHES: int = 64
 const MAX_DEBRIS_SHARDS: int = 48
 const MAX_STEAM_PUFFS: int = 40
+const RAIN_DOUSE_THRESHOLD_01: float = 0.2
+const MAX_SHOCK_HOPS: int = 12
+const FROST_FULL_THICKNESS_M: float = 0.05
 const DEFAULT_DEBRIS_LIFETIME_S: float = 7.5
 const DEFAULT_STEAM_LIFETIME_S: float = 2.2
 const BANNER_NEAR_DIST_M: float = 35.0
@@ -181,6 +185,10 @@ var _cloth_banners: Array[Dictionary] = []
 var _keepout_zones: Array[Dictionary] = []
 
 var _vfx_pool: VfxPool = null
+var _status_vfx_presenter: Node = null
+var _status_vfx_host: Node = null
+var _ambient_temp_c: float = 18.0
+var _surface_patches: Dictionary = {} # cell_id -> quantized wet/water/frost/shock surface patch
 var _sim_clock_s: float = 0.0
 var _last_weather: String = "clear"
 var _last_wind_vec: Vector3 = Vector3(1.2, 0.0, 0.4)
@@ -217,6 +225,29 @@ func _exit_tree() -> void:
 
 func bind_vfx_pool(pool: VfxPool) -> void:
 	_vfx_pool = pool
+
+
+func bind_status_vfx_presenter(presenter: Node, vfx_host: Node = null) -> void:
+	_status_vfx_presenter = presenter if (presenter != null and is_instance_valid(presenter)) else null
+	if vfx_host != null and is_instance_valid(vfx_host):
+		_status_vfx_host = vfx_host
+
+
+func set_ambient_temp_c(temp_c: float) -> void:
+	if is_finite(temp_c):
+		_ambient_temp_c = clampf(temp_c, -273.15, 2500.0)
+
+
+func get_ambient_temp_c() -> float:
+	return _ambient_temp_c
+
+
+func _resolve_status_vfx_host() -> Node:
+	if _status_vfx_host != null and is_instance_valid(_status_vfx_host):
+		return _status_vfx_host
+	if _vfx_pool != null and is_instance_valid(_vfx_pool):
+		return _vfx_pool
+	return null
 
 
 func populate_world(world_layout: Dictionary = {}) -> Dictionary:
@@ -317,6 +348,14 @@ func register_destructible(spec: Dictionary) -> Dictionary:
 		"destroyed": destroyed,
 		"burning": false,
 		"burn_accum_s": 0.0,
+		"is_metal": int(arch["material_id"]) in [MAT_IRON, MAT_COPPER],
+		"temp_c": _ambient_temp_c,
+		"wetness_01": clampf(float(spec.get("wetness_01", 0.0)), 0.0, 1.0),
+		"frost_01": 0.0,
+		"ice_thickness_m": 0.0,
+		"frozen": false,
+		"charge_v": 0.0,
+		"electrified": false,
 		"node": node,
 	}
 	_props[prop_id] = record
@@ -509,10 +548,17 @@ func apply_impact(
 			var gcid: String = str(ground_ig.get("cell_id", ""))
 			if not gcid.is_empty() and not ignited_cells.has(gcid):
 				ignited_cells.append(gcid)
-	elif norm_elem == "water" or norm_elem == "hydro" or norm_elem == "ice":
+	elif norm_elem == "water" or norm_elem == "hydro":
 		var qres: Dictionary = quench_at(world_pos, eff_radius + 0.8, maxf(4.0, eff_damage * 0.25), "water_spell")
 		quenched_cells = int(qres.get("quenched_count", 0))
 		steam_puffs_spawned = int(qres.get("steam_puffs_spawned", 0))
+	elif norm_elem == "ice" or norm_elem == "frost" or norm_elem == "cryo":
+		var qres_ice: Dictionary = quench_at(world_pos, eff_radius + 0.8, maxf(4.0, eff_damage * 0.25), "frost_spell")
+		quenched_cells = int(qres_ice.get("quenched_count", 0))
+		steam_puffs_spawned = int(qres_ice.get("steam_puffs_spawned", 0))
+		apply_frost_stimulus(world_pos, eff_radius + 0.8, -18.0)
+	elif norm_elem == "lightning" or norm_elem == "electric" or norm_elem == "shock":
+		apply_shock_stimulus(world_pos, 240.0, eff_radius + 2.4, MAX_SHOCK_HOPS)
 
 	if _vfx_pool != null and is_instance_valid(_vfx_pool):
 		if norm_elem == "fire":
@@ -615,6 +661,7 @@ func ignite_at(world_pos: Vector3, intensity: float = 1.0) -> Dictionary:
 		"age_s": 0.0,
 		"spread_accum_s": 0.0,
 		"linked_prop_id": linked_prop_id,
+		"is_oil_fire": false,
 		"node": visual_bundle["root"],
 		"flame_mesh": visual_bundle["flame_mesh"],
 		"ember_mesh": visual_bundle["ember_mesh"],
@@ -635,20 +682,45 @@ func ignite_at(world_pos: Vector3, intensity: float = 1.0) -> Dictionary:
 	}
 
 
+## Ignite a floating hydrocarbon oil slick cell (unquenched by water/rain until fuel depletes).
+func ignite_oil_slick_at(world_pos: Vector3, oil_film_mg: float = 4800.0, intensity: float = 1.2) -> Dictionary:
+	var res: Dictionary = ignite_at(world_pos, intensity)
+	if not bool(res.get("ok", false)):
+		return res
+	var cid: String = str(res["cell_id"])
+	if _fire_cells.has(cid):
+		var cell: Dictionary = _fire_cells[cid] as Dictionary
+		cell["is_oil_fire"] = true
+		cell["fuel_mg"] = maxf(400.0, oil_film_mg)
+		cell["temp_c"] = maxf(float(cell["temp_c"]), 360.0)
+		_fire_cells[cid] = cell
+	res["is_oil_fire"] = true
+	return res
+
+
 func quench_at(
 	world_pos: Vector3,
 	radius: float,
 	liters: float = 5.0,
-	source_kind: String = "water_spell"
+	source_kind: String = "water_spell",
+	ambient_override_c: float = NAN
 ) -> Dictionary:
 	_ensure_roots()
 	var eff_radius: float = maxf(radius, 0.5)
 	var eff_liters: float = maxf(liters, 0.25)
+	var amb_c: float = _ambient_temp_c if is_nan(ambient_override_c) else ambient_override_c
 	var quenched_count: int = 0
 	var damped_count: int = 0
 	var steam_spawned: int = 0
 	var evaporated_mg: float = 0.0
+	var max_steam_intensity_01: float = 0.0
+	var vfx_steam_particles: int = 0
 	var to_remove: Array[String] = []
+	var presenter: Node = _status_vfx_presenter if (_status_vfx_presenter != null and is_instance_valid(_status_vfx_presenter)) else null
+	var vfx_host: Node = _resolve_status_vfx_host()
+
+	# Wet quantized surface patch at impact point so lightning/frost chains see live wetness
+	mark_surface_chemistry_patch(world_pos, {"wetness_delta_01": clampf(eff_liters * 0.14, 0.35, 1.0)})
 
 	var cell_ids: Array = _fire_cells.keys()
 	cell_ids.sort()
@@ -660,22 +732,37 @@ func quench_at(
 		if dist > eff_radius:
 			continue
 
+		# Floating hydrocarbon oil burns over water and resists water quenching until fuel depletes
+		if bool(cell.get("is_oil_fire", false)):
+			continue
+
+		var pre_temp_c: float = float(cell["temp_c"])
 		var falloff: float = clampf(1.0 - (dist / (eff_radius + 0.5)) * 0.45, 0.35, 1.0)
 		var cooling_intensity: float = eff_liters * 0.28 * falloff
 		var cooling_temp_c: float = eff_liters * 95.0 * falloff
 
 		cell["intensity"] = maxf(0.0, float(cell["intensity"]) - cooling_intensity)
-		cell["temp_c"] = maxf(22.0, float(cell["temp_c"]) - cooling_temp_c)
+		cell["temp_c"] = maxf(22.0, pre_temp_c - cooling_temp_c)
 		cell["moisture_01"] = clampf(float(cell["moisture_01"]) + 0.45 * falloff, 0.0, 1.0)
+		mark_surface_chemistry_patch(cpos, {"wetness_01": float(cell["moisture_01"]), "temp_c": float(cell["temp_c"])})
 
 		var cell_evap_mg: float = eff_liters * 120000.0 * falloff
 		evaporated_mg += cell_evap_mg
+
+		var dt_c: float = maxf(pre_temp_c - amb_c, 0.0)
+		var cold_boost: float = clampf((25.0 - amb_c) / 60.0, -0.18, 0.28)
+		var steam_int: float = clampf((dt_c / 340.0) * maxf(float(cell["moisture_01"]), 0.4) + cold_boost, 0.20, 1.0)
+		max_steam_intensity_01 = maxf(max_steam_intensity_01, steam_int)
 
 		var puffs_here: int = 2 if float(cell["intensity"]) <= 0.10 else 1
 		for p_idx: int in range(puffs_here):
 			var puff_off := Vector3((float(p_idx) - 0.5) * 0.35, 0.45 + float(p_idx) * 0.20, 0.0)
 			if _spawn_steam_puff(cpos + puff_off, 0.48 + clampf(eff_liters * 0.03, 0.0, 0.35)):
 				steam_spawned += 1
+
+		if presenter != null and presenter.has_method("emit_environmental_steam_burst"):
+			var burst: Dictionary = presenter.call("emit_environmental_steam_burst", cpos, pre_temp_c, amb_c, float(cell["moisture_01"]), vfx_host) as Dictionary
+			vfx_steam_particles += int(burst.get("particles_emitted", 0))
 
 		if float(cell["intensity"]) <= 0.10 or float(cell["temp_c"]) <= 135.0:
 			to_remove.append(cid)
@@ -688,12 +775,14 @@ func quench_at(
 	for cid: String in to_remove:
 		_remove_fire_cell(cid)
 
-	# Cool burning props within radius
+	# Cool burning props and raise prop wetness within radius
 	for raw_pid: Variant in _props.keys():
 		var pid: String = str(raw_pid)
 		var prop: Dictionary = _props[pid] as Dictionary
-		if bool(prop.get("burning", false)) and (prop["pos"] as Vector3).distance_to(world_pos) <= eff_radius:
+		if not bool(prop.get("destroyed", false)) and (prop["pos"] as Vector3).distance_to(world_pos) <= eff_radius:
 			prop["burning"] = false
+			prop["wetness_01"] = clampf(float(prop.get("wetness_01", 0.0)) + clampf(eff_liters * 0.14, 0.35, 1.0), 0.0, 1.0)
+			prop["temp_c"] = minf(float(prop.get("temp_c", amb_c)), maxf(amb_c, 24.0))
 			_props[pid] = prop
 
 	_energy_ledger["total_water_evaporated_mg"] = float(_energy_ledger["total_water_evaporated_mg"]) + evaporated_mg
@@ -707,6 +796,9 @@ func quench_at(
 		"quenched_count": quenched_count,
 		"damped_count": damped_count,
 		"steam_puffs_spawned": steam_spawned,
+		"steam_intensity_01": snappedf(max_steam_intensity_01, 0.001),
+		"steam_particles_emitted": vfx_steam_particles,
+		"ambient_temp_c": amb_c,
 		"water_evaporated_mg": snapped(evaporated_mg, 0.1),
 		"remaining_fire_cells": _fire_cells.size(),
 	}
@@ -764,7 +856,8 @@ func step_runtime(
 		step_fuel_mg += burn_mg
 		step_heat_j += burn_mg * 0.014
 
-		if is_raining:
+		if is_raining and not bool(cell.get("is_oil_fire", false)):
+			var pre_rain_t: float = temp_c
 			var quench_drop: float = rain_rate * (1.25 + wind_speed * 0.08) * dt
 			inten = maxf(0.0, inten - quench_drop)
 			temp_c = maxf(24.0, temp_c - rain_rate * 420.0 * dt)
@@ -774,6 +867,8 @@ func step_runtime(
 			if fmod(float(cell["age_s"]), 0.25) < dt or inten <= 0.10:
 				if _spawn_steam_puff(cpos + Vector3(0.0, 0.55, 0.0), 0.45):
 					step_steam += 1
+				if _status_vfx_presenter != null and is_instance_valid(_status_vfx_presenter) and _status_vfx_presenter.has_method("emit_environmental_steam_burst"):
+					_status_vfx_presenter.call("emit_environmental_steam_burst", cpos, pre_rain_t, _ambient_temp_c, float(cell["moisture_01"]), _resolve_status_vfx_host())
 		else:
 			# Wind fans open flames slightly when dry
 			var fan_boost: float = clampf(wind_speed * 0.025, 0.0, 0.18) * dt
@@ -855,6 +950,10 @@ func step_runtime(
 
 	# 4. Step wind-responsive guild ClothRig banners synced to live weather, wind_vec & camera distance
 	_step_cloth_banners(dt, norm_weather, wind_vec, is_raining, is_freezing, player_pos)
+
+	# 4b. Step live surface chemistry decay & rain wetting (zero-alloc when idle)
+	if is_raining or not _surface_patches.is_empty():
+		_step_surface_chemistry(dt, rain_rate, is_raining)
 
 	# 5. Evaluate optional player proximity heat state and sync Burning status to runtime_node
 	var summary: Dictionary = _build_step_summary(norm_weather, wind_vec, player_pos, step_spreads, step_quenched, step_steam)
@@ -1229,6 +1328,9 @@ func clear_runtime() -> void:
 	_props.clear()
 	_claimed_drop_ids.clear()
 	_keepout_zones.clear()
+	_surface_patches.clear()
+	_status_vfx_presenter = null
+	_status_vfx_host = null
 
 	# 6. Free root containers
 	var roots: Array[Node3D] = [_banners_root, _steam_root, _fire_root, _debris_root, _props_root]
@@ -2143,3 +2245,433 @@ func _parse_vec3(raw: Variant, fallback: Vector3) -> Vector3:
 		var d: Dictionary = raw as Dictionary
 		return Vector3(float(d.get("x", fallback.x)), float(d.get("y", fallback.y)), float(d.get("z", fallback.z)))
 	return fallback
+
+
+# ==============================================================================
+# BotW Environmental Chemistry Extensions (Rain Douse, Shock Chain, Frost Freeze)
+# ==============================================================================
+
+func mark_surface_chemistry_patch(world_pos: Vector3, options: Dictionary = {}) -> Dictionary:
+	var coord: Vector3i = _quantize_fire_cell(world_pos)
+	var cid: String = _format_fire_cell_id(coord)
+	if not _surface_patches.has(cid) and _surface_patches.size() >= MAX_SURFACE_PATCHES:
+		# Deterministic eviction of lowest-ID patch to preserve strict cap
+		var keys: Array = _surface_patches.keys()
+		keys.sort()
+		if not keys.is_empty():
+			_surface_patches.erase(keys[0])
+	var rec: Dictionary = _surface_patches.get(cid, {
+		"cell_id": cid,
+		"coord": coord,
+		"pos": world_pos,
+		"material": str(options.get("material", "ground")),
+		"is_shallow_water": bool(options.get("is_shallow_water", false)),
+		"is_metal": bool(options.get("is_metal", false)),
+		"temp_c": float(options.get("temp_c", _ambient_temp_c)),
+		"wetness_01": 1.0 if bool(options.get("is_shallow_water", false)) else 0.0,
+		"frost_01": 0.0,
+		"ice_thickness_m": 0.0,
+		"frozen": false,
+		"charge_v": 0.0,
+		"electrified": false,
+		"host_node": null,
+		"entity_id": "",
+	}) as Dictionary
+	if options.has("material"):
+		rec["material"] = str(options["material"])
+	if options.has("is_shallow_water"):
+		rec["is_shallow_water"] = bool(options["is_shallow_water"])
+		if bool(rec["is_shallow_water"]):
+			rec["wetness_01"] = 1.0
+	if options.has("is_metal"):
+		rec["is_metal"] = bool(options["is_metal"])
+	if options.has("temp_c") and is_finite(float(options["temp_c"])):
+		rec["temp_c"] = clampf(float(options["temp_c"]), -273.15, 2500.0)
+	if options.has("wetness_01") and is_finite(float(options["wetness_01"])):
+		rec["wetness_01"] = clampf(float(options["wetness_01"]), 0.0, 1.0)
+	if options.has("wetness_delta_01") and is_finite(float(options["wetness_delta_01"])):
+		rec["wetness_01"] = clampf(float(rec["wetness_01"]) + float(options["wetness_delta_01"]), 0.0, 1.0)
+	if options.get("host_node", null) is Node3D and is_instance_valid(options["host_node"]):
+		rec["host_node"] = options["host_node"]
+	if options.has("entity_id"):
+		rec["entity_id"] = str(options["entity_id"]).strip_edges()
+	_surface_patches[cid] = rec
+	var out: Dictionary = rec.duplicate(true)
+	out.erase("host_node")
+	return out
+
+
+func get_surface_chemistry_patch(world_pos: Vector3) -> Dictionary:
+	var cid: String = _format_fire_cell_id(_quantize_fire_cell(world_pos))
+	if not _surface_patches.has(cid):
+		return {}
+	var out: Dictionary = (_surface_patches[cid] as Dictionary).duplicate(true)
+	out.erase("host_node")
+	return out
+
+
+## Rain dousing chain (`rain_intensity_01 > 0.2`) across live fire cells, props, and surface patches.
+func apply_rain_douse(
+	rain_intensity_01: float,
+	dt_s: float = 1.0,
+	ambient_override_c: float = NAN
+) -> Dictionary:
+	if not is_finite(rain_intensity_01) or rain_intensity_01 <= RAIN_DOUSE_THRESHOLD_01 or dt_s <= 0.0:
+		return {"ok": true, "doused": false, "quenched_cells": [], "remaining_fire_cells": _fire_cells.size()}
+	var rain_01: float = clampf(rain_intensity_01, 0.0, 1.0)
+	var amb_c: float = _ambient_temp_c if is_nan(ambient_override_c) else ambient_override_c
+	var wet_add: float = clampf(rain_01 * 0.72 * dt_s, 0.0, 1.0)
+	var quenched_ids: Array[String] = []
+	var steam_particles: int = 0
+	var presenter: Node = _status_vfx_presenter if (_status_vfx_presenter != null and is_instance_valid(_status_vfx_presenter)) else null
+	var vfx_host: Node = _resolve_status_vfx_host()
+
+	var fids: Array = _fire_cells.keys()
+	fids.sort()
+	for fid_v: Variant in fids:
+		var fid: String = str(fid_v)
+		var cell: Dictionary = _fire_cells[fid] as Dictionary
+		if bool(cell.get("is_oil_fire", false)):
+			continue
+		var pre_t: float = float(cell["temp_c"])
+		var cpos: Vector3 = cell["pos"] as Vector3
+		cell["moisture_01"] = clampf(float(cell["moisture_01"]) + wet_add, 0.0, 1.0)
+		cell["intensity"] = maxf(0.0, float(cell["intensity"]) - rain_01 * 1.45 * dt_s)
+		cell["temp_c"] = maxf(24.0, pre_t - rain_01 * 380.0 * dt_s)
+		mark_surface_chemistry_patch(cpos, {"wetness_01": float(cell["moisture_01"]), "temp_c": float(cell["temp_c"])})
+		_spawn_steam_puff(cpos + Vector3(0.0, 0.5, 0.0), 0.48)
+		if presenter != null and presenter.has_method("emit_environmental_steam_burst"):
+			var burst: Dictionary = presenter.call("emit_environmental_steam_burst", cpos, pre_t, amb_c, float(cell["moisture_01"]), vfx_host) as Dictionary
+			steam_particles += int(burst.get("particles_emitted", 0))
+		if float(cell["moisture_01"]) >= 0.35 or float(cell["intensity"]) <= 0.10 or float(cell["temp_c"]) <= 135.0:
+			quenched_ids.append(fid)
+		else:
+			_fire_cells[fid] = cell
+
+	for qid: String in quenched_ids:
+		_remove_fire_cell(qid)
+
+	for pid_v: Variant in _props.keys():
+		var pid: String = str(pid_v)
+		var prop: Dictionary = _props[pid] as Dictionary
+		if not bool(prop.get("destroyed", false)):
+			prop["wetness_01"] = clampf(float(prop.get("wetness_01", 0.0)) + wet_add, 0.0, 1.0)
+			if float(prop["wetness_01"]) >= 0.35:
+				prop["burning"] = false
+			_props[pid] = prop
+
+	for sp_k: Variant in _surface_patches.keys():
+		var patch: Dictionary = _surface_patches[sp_k] as Dictionary
+		if not bool(patch.get("frozen", false)):
+			patch["wetness_01"] = clampf(float(patch.get("wetness_01", 0.0)) + wet_add, 0.0, 1.0)
+			_surface_patches[sp_k] = patch
+
+	_energy_ledger["total_quenched_cells"] = int(_energy_ledger["total_quenched_cells"]) + quenched_ids.size()
+	return {
+		"ok": true,
+		"doused": not quenched_ids.is_empty(),
+		"rain_intensity_01": rain_01,
+		"quenched_cells": quenched_ids,
+		"steam_particles_emitted": steam_particles,
+		"remaining_fire_cells": _fire_cells.size(),
+	}
+
+
+## BotW Chain 3: Bounded deterministic conductive lightning/shock chain across live
+## metal props (`iron_vein`, `copper_vein`), wet/rain-soaked props, wet ground, and shallow water.
+func apply_shock_stimulus(
+	world_pos: Vector3,
+	voltage_v: float = 240.0,
+	chain_radius_m: float = 3.2,
+	max_hops: int = MAX_SHOCK_HOPS,
+	combat_svc: Object = null
+) -> Dictionary:
+	if not is_finite(voltage_v):
+		voltage_v = 0.0
+	var safe_v: float = clampf(voltage_v, 0.0, 100000.0)
+	if safe_v <= 1.0:
+		return {"ok": false, "reason": "voltage_below_threshold", "shocked_nodes": []}
+
+	var safe_hops: int = clampi(max_hops, 0, MAX_SHOCK_HOPS)
+	var hop_r: float = maxf(chain_radius_m, 0.5)
+	var hop_r_sq: float = hop_r * hop_r
+
+	# Assemble unified conductive node graph from live destructible props + live surface patches
+	var nodes: Dictionary = {} # node_key -> {key, kind, pos, cond, ref_id, host_node, entity_id}
+	var prop_ids: Array = _props.keys()
+	prop_ids.sort()
+	for pid_v: Variant in prop_ids:
+		var pid: String = str(pid_v)
+		var p: Dictionary = _props[pid] as Dictionary
+		if bool(p.get("destroyed", false)):
+			continue
+		var is_m: bool = bool(p.get("is_metal", false))
+		var wet_p: float = float(p.get("wetness_01", 0.0))
+		var p_cond: float = 0.92 if is_m else (0.82 if wet_p >= 0.25 else 0.05)
+		if bool(p.get("frozen", false)) and wet_p < 0.25 and not is_m:
+			p_cond = 0.05
+		nodes["prop:" + pid] = {
+			"key": "prop:" + pid,
+			"kind": "prop",
+			"ref_id": pid,
+			"pos": p["pos"] as Vector3,
+			"cond": p_cond,
+			"host_node": p.get("node", null),
+			"entity_id": pid,
+		}
+
+	var patch_ids: Array = _surface_patches.keys()
+	patch_ids.sort()
+	for cid_v: Variant in patch_ids:
+		var cid: String = str(cid_v)
+		var sp: Dictionary = _surface_patches[cid] as Dictionary
+		var is_m2: bool = bool(sp.get("is_metal", false))
+		var is_w2: bool = bool(sp.get("is_shallow_water", false))
+		var wet2: float = float(sp.get("wetness_01", 0.0))
+		var s_cond: float = 0.92 if is_m2 else (0.82 if (is_w2 or wet2 >= 0.25) else 0.05)
+		if bool(sp.get("frozen", false)) and wet2 < 0.25 and not is_m2:
+			s_cond = 0.05
+		nodes["patch:" + cid] = {
+			"key": "patch:" + cid,
+			"kind": "patch",
+			"ref_id": cid,
+			"pos": sp["pos"] as Vector3,
+			"cond": s_cond,
+			"host_node": sp.get("host_node", null),
+			"entity_id": str(sp.get("entity_id", "")),
+		}
+
+	var sorted_keys: Array = nodes.keys()
+	sorted_keys.sort()
+	var visited: Dictionary = {}
+	var queue: Array[Dictionary] = []
+	for k_v: Variant in sorted_keys:
+		var k: String = str(k_v)
+		var nd: Dictionary = nodes[k] as Dictionary
+		if float(nd["cond"]) >= 0.35 and (nd["pos"] as Vector3).distance_squared_to(world_pos) <= hop_r_sq:
+			visited[k] = true
+			queue.append({"key": k, "v": safe_v, "hop": 0})
+
+	var shocked_nodes: Array[String] = []
+	var shocked_props: Array[String] = []
+	var shocked_patches: Array[String] = []
+	var shocked_entities: Array[String] = []
+	var chain_positions: Array[Vector3] = []
+	var q_idx: int = 0
+
+	while q_idx < queue.size() and shocked_nodes.size() < MAX_SURFACE_PATCHES:
+		var cur: Dictionary = queue[q_idx] as Dictionary
+		q_idx += 1
+		var ck: String = str(cur["key"])
+		var cv: float = float(cur["v"])
+		var chop: int = int(cur["hop"])
+		var nd: Dictionary = nodes[ck] as Dictionary
+		shocked_nodes.append(ck)
+		chain_positions.append(nd["pos"] as Vector3)
+
+		var ref_id: String = str(nd["ref_id"])
+		if str(nd["kind"]) == "prop" and _props.has(ref_id):
+			var pr: Dictionary = _props[ref_id] as Dictionary
+			pr["charge_v"] = maxf(float(pr.get("charge_v", 0.0)), cv)
+			pr["electrified"] = true
+			_props[ref_id] = pr
+			shocked_props.append(ref_id)
+		elif str(nd["kind"]) == "patch" and _surface_patches.has(ref_id):
+			var sp2: Dictionary = _surface_patches[ref_id] as Dictionary
+			sp2["charge_v"] = maxf(float(sp2.get("charge_v", 0.0)), cv)
+			sp2["electrified"] = true
+			_surface_patches[ref_id] = sp2
+			shocked_patches.append(ref_id)
+
+		var eid: String = str(nd.get("entity_id", ""))
+		if not eid.is_empty() and not shocked_entities.has(eid):
+			shocked_entities.append(eid)
+
+		if chop >= safe_hops:
+			continue
+		var cpos: Vector3 = nd["pos"] as Vector3
+		var ccond: float = float(nd["cond"])
+		for nk_v: Variant in sorted_keys:
+			var nk: String = str(nk_v)
+			if visited.has(nk):
+				continue
+			var nnd: Dictionary = nodes[nk] as Dictionary
+			var ncond: float = float(nnd["cond"])
+			if ncond < 0.35:
+				continue
+			if cpos.distance_squared_to(nnd["pos"] as Vector3) <= hop_r_sq:
+				var next_v: float = cv * clampf(minf(ccond, ncond) * 0.92, 0.1, 0.95)
+				if next_v > 1.0:
+					visited[nk] = true
+					queue.append({"key": nk, "v": next_v, "hop": chop + 1})
+
+	var vfx_receipt: Dictionary = {}
+	if not chain_positions.is_empty() and _status_vfx_presenter != null and is_instance_valid(_status_vfx_presenter) and _status_vfx_presenter.has_method("emit_conductive_shock_chain_vfx"):
+		vfx_receipt = _status_vfx_presenter.call("emit_conductive_shock_chain_vfx", chain_positions, _resolve_status_vfx_host(), safe_v) as Dictionary
+
+	if combat_svc != null and is_instance_valid(combat_svc) and combat_svc.has_method("apply_status"):
+		var actor_wet: bool = combat_svc.has_method("has_status") and (bool(combat_svc.call("has_status", "wet")) or bool(combat_svc.call("has_status", "soaked")))
+		if actor_wet or _weather_rain_rate(_last_weather) > 0.0:
+			combat_svc.call("apply_status", "shocked", 5.0, 1.0, "env:shock_chain")
+
+	return {
+		"ok": not shocked_nodes.is_empty(),
+		"shocked_nodes": shocked_nodes,
+		"shocked_props": shocked_props,
+		"shocked_patches": shocked_patches,
+		"shocked_entities": shocked_entities,
+		"chain_length": shocked_nodes.size(),
+		"vfx": vfx_receipt,
+	}
+
+
+## BotW Chain 4: Frost/cryo freezes wet surfaces, shallow water, and wet props into
+## deterministic ice patches (`frost_01`), applying `frozen` to wet targets and `chilled` to dry targets.
+func apply_frost_stimulus(
+	world_pos: Vector3,
+	radius_m: float = 3.2,
+	target_temp_c: float = -18.0,
+	ambient_override_c: float = NAN,
+	combat_svc: Object = null
+) -> Dictionary:
+	var safe_r: float = maxf(radius_m, 0.5)
+	var safe_r_sq: float = safe_r * safe_r
+	var safe_t: float = clampf(target_temp_c, -273.15, 0.0) if is_finite(target_temp_c) else -18.0
+	var amb_c: float = _ambient_temp_c if is_nan(ambient_override_c) else ambient_override_c
+
+	var frozen_props: Array[String] = []
+	var chilled_props: Array[String] = []
+	var frozen_patches: Array[String] = []
+	var chilled_patches: Array[String] = []
+	var target_statuses: Dictionary = {}
+	var total_particles: int = 0
+	var presenter: Node = _status_vfx_presenter if (_status_vfx_presenter != null and is_instance_valid(_status_vfx_presenter)) else null
+	var vfx_host: Node = _resolve_status_vfx_host()
+	var vfx_budget: int = 24
+
+	# Freeze/chill live destructible props within radius
+	var prop_ids: Array = _props.keys()
+	prop_ids.sort()
+	for pid_v: Variant in prop_ids:
+		var pid: String = str(pid_v)
+		var p: Dictionary = _props[pid] as Dictionary
+		if bool(p.get("destroyed", false)):
+			continue
+		var ppos: Vector3 = p["pos"] as Vector3
+		if ppos.distance_squared_to(world_pos) > safe_r_sq:
+			continue
+		p["temp_c"] = minf(float(p.get("temp_c", amb_c)), safe_t)
+		p["burning"] = false
+		var wet_p: float = float(p.get("wetness_01", 0.0))
+		if wet_p > 0.05 and float(p["temp_c"]) <= 0.0:
+			var add_ice: float = clampf(0.03 + absf(float(p["temp_c"])) * 0.0018, 0.03, 0.12)
+			p["ice_thickness_m"] = minf(10.0, float(p.get("ice_thickness_m", 0.0)) + add_ice)
+			p["frost_01"] = clampf(float(p["ice_thickness_m"]) / FROST_FULL_THICKNESS_M, 0.55, 1.0)
+			p["frozen"] = true
+			p["wetness_01"] = maxf(0.0, wet_p - add_ice * 1.5)
+			frozen_props.append(pid)
+			target_statuses[pid] = "frozen"
+			if vfx_budget > 0 and presenter != null and presenter.has_method("emit_frost_surface_vfx"):
+				var hnd: Node3D = p.get("node", null) as Node3D if (p.get("node", null) is Node3D and is_instance_valid(p.get("node", null))) else null
+				var fres: Dictionary = presenter.call("emit_frost_surface_vfx", ppos, float(p["temp_c"]), amb_c, float(p["frost_01"]), vfx_host, hnd) as Dictionary
+				total_particles += int(fres.get("particles_emitted", 0))
+				vfx_budget -= 1
+		else:
+			chilled_props.append(pid)
+			target_statuses[pid] = "chilled"
+		_props[pid] = p
+
+	# Freeze/chill live surface chemistry patches within radius
+	var patch_ids: Array = _surface_patches.keys()
+	patch_ids.sort()
+	for cid_v: Variant in patch_ids:
+		var cid: String = str(cid_v)
+		var sp: Dictionary = _surface_patches[cid] as Dictionary
+		var spos: Vector3 = sp["pos"] as Vector3
+		if spos.distance_squared_to(world_pos) > safe_r_sq:
+			continue
+		sp["temp_c"] = minf(float(sp.get("temp_c", amb_c)), safe_t)
+		var is_wet_or_water: bool = float(sp.get("wetness_01", 0.0)) > 0.05 or bool(sp.get("is_shallow_water", false))
+		var eid: String = str(sp.get("entity_id", ""))
+		if is_wet_or_water and float(sp["temp_c"]) <= 0.0:
+			var add_ice2: float = clampf(0.03 + absf(float(sp["temp_c"])) * 0.0018, 0.03, 0.12)
+			sp["ice_thickness_m"] = minf(10.0, float(sp.get("ice_thickness_m", 0.0)) + add_ice2)
+			sp["frost_01"] = clampf(float(sp["ice_thickness_m"]) / FROST_FULL_THICKNESS_M, 0.55, 1.0)
+			sp["frozen"] = true
+			sp["wetness_01"] = maxf(0.0, float(sp.get("wetness_01", 0.0)) - add_ice2 * 1.5)
+			frozen_patches.append(cid)
+			if not eid.is_empty():
+				target_statuses[eid] = "frozen"
+			if vfx_budget > 0 and presenter != null and presenter.has_method("emit_frost_surface_vfx"):
+				var hnd2: Node3D = sp.get("host_node", null) as Node3D if (sp.get("host_node", null) is Node3D and is_instance_valid(sp.get("host_node", null))) else null
+				var fres2: Dictionary = presenter.call("emit_frost_surface_vfx", spos, float(sp["temp_c"]), amb_c, float(sp["frost_01"]), vfx_host, hnd2) as Dictionary
+				total_particles += int(fres2.get("particles_emitted", 0))
+				vfx_budget -= 1
+		else:
+			chilled_patches.append(cid)
+			if not eid.is_empty():
+				target_statuses[eid] = "chilled"
+		_surface_patches[cid] = sp
+
+	var applied_actor_status: String = ""
+	if combat_svc != null and is_instance_valid(combat_svc) and combat_svc.has_method("apply_status"):
+		var actor_wet: bool = combat_svc.has_method("has_status") and (bool(combat_svc.call("has_status", "wet")) or bool(combat_svc.call("has_status", "soaked")))
+		if actor_wet:
+			combat_svc.call("apply_status", "frozen", 5.0, 1.0, "env:frost_freeze")
+			applied_actor_status = "frozen"
+		else:
+			combat_svc.call("apply_status", "chilled", 6.0, 1.0, "env:frost_chill")
+			applied_actor_status = "chilled"
+
+	return {
+		"ok": not frozen_props.is_empty() or not chilled_props.is_empty() or not frozen_patches.is_empty() or not chilled_patches.is_empty(),
+		"frozen_props": frozen_props,
+		"chilled_props": chilled_props,
+		"frozen_patches": frozen_patches,
+		"chilled_patches": chilled_patches,
+		"target_statuses": target_statuses,
+		"applied_actor_status": applied_actor_status,
+		"particles_emitted": total_particles,
+	}
+
+
+## Direct bridge from `SeedRpgProgressionV2` skill `chemistry_stimulus` hooks into the live fire/chemistry spine.
+func apply_skill_chemistry_stimulus(
+	skill_stimulus: Dictionary,
+	world_pos: Vector3,
+	combat_svc: Object = null
+) -> Dictionary:
+	var elem: String = str(skill_stimulus.get("element", "")).strip_edges().to_lower()
+	var radius_m: float = float(skill_stimulus.get("radius_m", 3.0))
+	match elem:
+		"fire":
+			return ignite_at(world_pos, clampf(float(skill_stimulus.get("intensity_01", 1.2)), 0.5, 2.5))
+		"water":
+			return quench_at(world_pos, radius_m, float(skill_stimulus.get("liters", 6.0)), "skill_water")
+		"ice":
+			return apply_frost_stimulus(world_pos, radius_m, float(skill_stimulus.get("target_temp_c", -18.0)), NAN, combat_svc)
+		"lightning":
+			return apply_shock_stimulus(world_pos, float(skill_stimulus.get("voltage_v", 240.0)), radius_m, int(skill_stimulus.get("max_hops", MAX_SHOCK_HOPS)), combat_svc)
+		_:
+			return {"ok": true, "element": elem, "environmental_reaction": false}
+
+
+func _step_surface_chemistry(dt: float, rain_rate: float, is_raining: bool) -> void:
+	if is_raining:
+		var wet_gain: float = clampf(rain_rate * 0.55 * dt, 0.0, 1.0)
+		for pid_v: Variant in _props.keys():
+			var p: Dictionary = _props[pid_v] as Dictionary
+			if not bool(p.get("destroyed", false)) and not bool(p.get("frozen", false)):
+				p["wetness_01"] = clampf(float(p.get("wetness_01", 0.0)) + wet_gain, 0.0, 1.0)
+				_props[pid_v] = p
+
+	for cid_v: Variant in _surface_patches.keys():
+		var sp: Dictionary = _surface_patches[cid_v] as Dictionary
+		if is_raining and not bool(sp.get("frozen", false)):
+			sp["wetness_01"] = clampf(float(sp.get("wetness_01", 0.0)) + rain_rate * 0.55 * dt, 0.0, 1.0)
+		if float(sp.get("charge_v", 0.0)) > 0.0:
+			sp["charge_v"] = maxf(0.0, float(sp["charge_v"]) * (1.0 - minf(0.45 * dt, 0.92)))
+			if float(sp["charge_v"]) <= 1.0:
+				sp["charge_v"] = 0.0
+		sp["electrified"] = float(sp.get("charge_v", 0.0)) > 1.0
+		_surface_patches[cid_v] = sp
