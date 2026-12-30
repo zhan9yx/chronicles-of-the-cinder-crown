@@ -642,6 +642,7 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 		_prepare_fallback_site_lots(site)
 	_init_procedural_settlements()
 	_init_atlas_monster_lairs()
+	Plan.compact_boot_caches()
 	_shadow_cutoff_cache.clear()
 	_settlement_terrace_cache.clear()
 	var street_base: ShaderMaterial = GroundMaterial.street()
@@ -2736,7 +2737,10 @@ func _index_remove(index: Dictionary, record: Dictionary) -> void:
 
 
 func _move_reservation(job: Dictionary, rect: Rect2) -> void:
-	var record: Dictionary = _lot_reservations[job.reservation_id]
+	var rid: String = str(job.get("reservation_id", ""))
+	if rid.is_empty() or not _lot_reservations.has(rid):
+		return
+	var record: Dictionary = _lot_reservations[rid]
 	_index_remove(_exclusion_cells, record)
 	_index_remove(_prop_exclusion_cells, record)
 	record.merge(Plan.footprint(job.reservation_id, record.kind, Plan.rotated_rect(rect, job.point, job.yaw)), true)

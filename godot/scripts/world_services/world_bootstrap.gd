@@ -1258,18 +1258,17 @@ func _execute_progressive_boot_step(step_id: String) -> void:
 			end_boot_phase("3d_v02_micro_landscape", m_ml)
 		"v07_prop_dresser_wilderness":
 			var m_pd: Dictionary = start_boot_phase()
+			if w._hydrator != null and w._hydrator.has_method("trim_non_static_lru"):
+				w._hydrator.call("trim_non_static_lru")
 			streaming.init_v07_prop_dresser_and_wilderness()
 			end_boot_phase("3e_v07_prop_dresser_wilderness", m_pd)
 		"post_dresser_lru_trim":
 			var m_lt: Dictionary = start_boot_phase()
-			SeedAssetHydrator.reset_shared_static_caps()
 			if w._hydrator != null:
-				if w._hydrator.has_method("set_quality_tier"):
-					w._hydrator.call("set_quality_tier", w._quality_tier)
 				if w._hydrator.has_method("trim_non_static_lru"):
 					w._hydrator.call("trim_non_static_lru")
 				if w._hydrator.has_method("trim_lru_to"):
-					w._hydrator.call("trim_lru_to", 24, true)
+					w._hydrator.call("trim_lru_to", 16, true)
 			end_boot_phase("3e2_post_dresser_lru_trim", m_lt)
 		"v02_world_pack_sdk":
 			var m_sdk: Dictionary = start_boot_phase()
@@ -1304,6 +1303,9 @@ func _execute_progressive_boot_step(step_id: String) -> void:
 			end_boot_phase("5c_finalize_ground_and_street_trim", mtrim)
 		"finalize_converged_boot":
 			var mfin: Dictionary = start_boot_phase()
+			SeedAssetHydrator.reset_shared_static_caps()
+			if w._hydrator != null and w._hydrator.has_method("set_quality_tier"):
+				w._hydrator.call("set_quality_tier", w._quality_tier)
 			_finalize_converged_boot()
 			end_boot_phase("5d_finalize_converged_boot", mfin)
 

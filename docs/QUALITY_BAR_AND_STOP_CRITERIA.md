@@ -2,6 +2,11 @@
 
 Canonical acceptance standard distilled from all user directives. Every Domain Orchestrator and Independent QA Subagent MUST grade deliverables against these criteria and **loop automatically until passing** — never stop early or hand substandard work to the user.
 
+## 0. Locked Execution Priority Order & Multi-Wave Cadence
+- **Top-3 Priority Order**: (1) **Visual Craft** (micro-voxel relief, PBR roughness contrast, atmospheric 24h lighting, wilderness flora, distinct settlements & lairs), (2) **RTX 4060 1080p/1440p 60+ FPS Runtime Performance**, and (3) **4-Pillar Living World Ecology** (9-guild wildlife & anti-jitter motion, 24h living town schedules & reactions, BotW physical/chemical ecology on `SeedDestructionFireRuntime`, and live exploration landmarks/lairs).
+- **Deferred Progression Tuning Contract**: Detailed XP curves, level tables, and BG3 x MMO balance numbers remain frozen behind the extensible `SeedRpgProgressionV2` contract (`godot/scripts/seed_rpg_progression_v2.gd`) until visual craft, performance, and living-world ecology hit the bar.
+- **Continuous Non-Stop Multi-Wave Cadence & Zero-Orphan Ratchet**: Execute in continuous multi-wave parallel sprints guarded by independent Visual QA and the blocking `capability_index_and_reachability` gate (`0` new `ORPHAN` `.gd` scripts).
+
 ---
 
 ## 1. Worldcraft, Capitals & Procedural Settlements

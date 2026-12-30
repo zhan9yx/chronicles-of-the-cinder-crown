@@ -3259,6 +3259,19 @@ func submit_canonical_melee_attack(
 		"element": element,
 		"hit": did_hit,
 	})
+	var disturb_pos: Vector3 = w.player.global_position if (w.player != null and is_instance_valid(w.player)) else Vector3.ZERO
+	_notify_society_disturbance(disturb_pos, "combat", 28.0, 12.0)
+
+
+func _notify_society_disturbance(
+	world_pos: Vector3,
+	kind: String = "combat",
+	radius_m: float = 28.0,
+	duration_s: float = 12.0
+) -> void:
+	var soc: Variant = _peer(&"world_society")
+	if soc != null and is_instance_valid(soc) and soc.has_method("notify_world_disturbance"):
+		soc.call("notify_world_disturbance", world_pos, kind, radius_m, duration_s)
 
 
 func trigger_alternate_action() -> Dictionary:
@@ -3598,6 +3611,7 @@ func cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> D
 		var ig_res: Dictionary = _destruction_fire.call("ignite_at", hit_point, 1.35) as Dictionary
 		if bool(ig_res.get("ok", false)):
 			ignited += 1
+	_notify_society_disturbance(hit_point, "fire" if ignited > 0 else "combat", 28.0, 12.0)
 	apply_destruction_impact(hit_point, 2.8, 30.0, "fire")
 	if w._terrain_streamer != null and is_instance_valid(w._terrain_streamer) and w._terrain_streamer.has_method("sample_biome_and_height"):
 		var s_f: Dictionary = w._terrain_streamer.call("sample_biome_and_height", hit_point) as Dictionary
@@ -3656,9 +3670,14 @@ func cast_ice_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Di
 		w.water_spell.prepare_spell(caster_state, {"type": "water_store", "store_id": "caster_reservoir"}, "freeze", {"type": "zone", "radius_m": 0.14}, 60.0, _spell_cast_id)
 
 	var cooled: int = check_water_on_braziers(hit_point, 5.0)
-	if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("quench_at"):
-		var q_ice: Dictionary = _destruction_fire.call("quench_at", hit_point, 4.2, 6.0, "ice_spell") as Dictionary
-		cooled += int(q_ice.get("quenched_count", 0))
+	if _destruction_fire != null and is_instance_valid(_destruction_fire):
+		if _destruction_fire.has_method("quench_at"):
+			var q_ice: Dictionary = _destruction_fire.call("quench_at", hit_point, 4.2, 6.0, "ice_spell") as Dictionary
+			cooled += int(q_ice.get("quenched_count", 0))
+		if _destruction_fire.has_method("apply_frost_stimulus"):
+			var frost_res: Dictionary = _destruction_fire.call("apply_frost_stimulus", hit_point, 4.2, -18.0, NAN, self) as Dictionary
+			cooled += int((frost_res.get("frozen_patches", []) as Array).size()) + int((frost_res.get("frozen_props", []) as Array).size())
+	_notify_society_disturbance(hit_point, "combat", 28.0, 12.0)
 	apply_destruction_impact(hit_point, 2.6, 24.0, "ice")
 	var hit_res: Dictionary = _resolve_single_spine_spell_hit(w, "frost", 24.0, origin, forward, hit_point, "spell_orb_faceted")
 	if cooled > 0 or bool(hit_res.get("hit", false)):

@@ -16,6 +16,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runAllSpineChecks } from './check-worldgen-spines.mjs';
+import { checkCapabilityIndex } from './build-capability-index.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -658,6 +659,7 @@ export async function runSsotGovernance({ rootDir = REPO_ROOT, sync = false } = 
     await checkV2ActionVocabAlignment(rootDir),
     checkTextHygiene(rootDir),
     checkWorldgenSpinesRatchet(rootDir),
+    checkCapabilityIndex(rootDir),
   ];
   const telemetry = collectTelemetry(rootDir);
   const summary = {

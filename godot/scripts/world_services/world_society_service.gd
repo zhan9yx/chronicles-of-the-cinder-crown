@@ -223,6 +223,48 @@ func notify_weather_changed(weather_id: String, region_id: String = "") -> bool:
 	return false
 
 
+func notify_world_disturbance(
+	world_pos: Vector3,
+	kind: String = "combat",
+	radius_m: float = 28.0,
+	duration_s: float = 12.0
+) -> Dictionary:
+	var clean_kind: String = kind.strip_edges().to_lower()
+	if clean_kind.is_empty():
+		clean_kind = "combat"
+	var safe_r: float = clampf(radius_m, 4.0, 250.0)
+	var safe_dur: float = clampf(duration_s, 1.0, 180.0)
+	var pop: Node = _get_live_npc_population()
+	var society_res: Dictionary = {}
+	var society_pop_same: bool = false
+	if is_living_society_v2_active():
+		var bound_pop: Variant = _living_society_v2.get("_population")
+		var bound_obj: Object = bound_pop.get_ref() if bound_pop is WeakRef else null
+		if bound_obj == pop and pop != null:
+			society_pop_same = true
+		society_res = _living_society_v2.notify_world_disturbance(world_pos, clean_kind, safe_r, safe_dur)
+	var pop_res: Dictionary = {}
+	if pop != null and pop.has_method("notify_world_disturbance") and not society_pop_same:
+		pop_res = pop.call("notify_world_disturbance", world_pos, clean_kind, safe_r, safe_dur) as Dictionary
+	var pop_affected: int = int(society_res.get("population_affected", 0)) if society_pop_same else int(pop_res.get("affected_count", 0))
+	var civilians_fleeing: int = int(society_res.get("civilians_fleeing", 0)) + (
+		0 if society_pop_same else int(pop_res.get("civilians_fleeing", 0)) + int(pop_res.get("civilians_cowering", 0))
+	)
+	var guards_converging: int = int(society_res.get("guards_converging", 0)) + (
+		0 if society_pop_same else int(pop_res.get("guards_converging", 0)) + int(pop_res.get("guards_engaging", 0))
+	)
+	return {
+		"ok": bool(society_res.get("ok", false)) or bool(pop_res.get("ok", false)),
+		"kind": clean_kind,
+		"world_pos": world_pos,
+		"radius_m": safe_r,
+		"duration_s": safe_dur,
+		"population_affected": pop_affected,
+		"civilians_fleeing": civilians_fleeing,
+		"guards_converging": guards_converging,
+	}
+
+
 func _get_live_npc_population() -> Node:
 	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("get_npc_population"):
 		var pop_v: Variant = _npc_ecology.call("get_npc_population")

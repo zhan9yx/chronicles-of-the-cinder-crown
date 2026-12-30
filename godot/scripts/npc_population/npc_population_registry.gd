@@ -169,7 +169,17 @@ static func _resolve_archetype_name(rules: Dictionary, raw_name: String) -> Stri
 	return default_arch
 
 
+var _gen_slot_opts_cache: Dictionary = {}
+var _gen_role_match_cache: Dictionary = {}
+var _gen_blocked_match_cache: Dictionary = {}
+var _gen_pref_match_cache: Dictionary = {}
+
+
 func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dictionary = {}) -> bool:
+	_gen_slot_opts_cache.clear()
+	_gen_role_match_cache.clear()
+	_gen_blocked_match_cache.clear()
+	_gen_pref_match_cache.clear()
 	if seed_value <= 0 or resident_count <= 0 or resident_count > MAX_COUNT:
 		return false
 	_load_catalogs()
@@ -366,6 +376,10 @@ func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dic
 			schedule_offset_h[i], ",".join(worn_final), glove_id[i],
 		]
 	digest = "\n".join(lines).sha256_text()
+	_gen_slot_opts_cache.clear()
+	_gen_role_match_cache.clear()
+	_gen_blocked_match_cache.clear()
+	_gen_pref_match_cache.clear()
 	return true
 
 
@@ -1121,6 +1135,37 @@ static func _matches_any_keyword(text: String, keywords: Array) -> bool:
 	return false
 
 
+func _cached_slot_options(race_id: String, slot: String) -> Array:
+	var key := "%s|%s" % [race_id, slot]
+	if _gen_slot_opts_cache.has(key):
+		return _gen_slot_opts_cache[key] as Array
+	var opts: Array = Outfit.slot_options(race_id, slot)
+	_gen_slot_opts_cache[key] = opts
+	return opts
+
+
+func _cached_role_match(rid: String, role_s: String, role_kw: Array) -> bool:
+	var key := "%s|%s" % [role_s, rid]
+	var hit: Variant = _gen_role_match_cache.get(key, null)
+	if hit != null:
+		return bool(hit)
+	var m := _matches_any_keyword(rid, role_kw)
+	_gen_role_match_cache[key] = m
+	return m
+
+
+func _cached_kw_match(cache: Dictionary, tag: String, rid: String, kws: Array) -> bool:
+	if kws.is_empty():
+		return false
+	var key := "%s|%s" % [tag, rid]
+	var hit: Variant = cache.get(key, null)
+	if hit != null:
+		return bool(hit)
+	var m := _matches_any_keyword(rid, kws)
+	cache[key] = m
+	return m
+
+
 func _cohort_seven_slot_loadout(
 	rng: RandomNumberGenerator,
 	race_id: String,
@@ -1136,6 +1181,8 @@ func _cohort_seven_slot_loadout(
 	var pref_kw: Array = []
 	pref_kw.append_array(cohort_rule.get("preferred_outfit_keywords", []) as Array)
 	var role_kw: Array = ROLE_EVERYDAY_KEYWORDS.get(role_s, ROLE_EVERYDAY_KEYWORDS["civilian"]) as Array
+	var blocked_tag := ",".join(PackedStringArray(blocked_kw)) if not blocked_kw.is_empty() else ""
+	var pref_tag := ",".join(PackedStringArray(pref_kw)) if not pref_kw.is_empty() else ""
 	var loadout := {}
 	var chosen: Array[String] = []
 	for slot: String in Outfit.LOADOUT_ORDER:
@@ -1148,22 +1195,22 @@ func _cohort_seven_slot_loadout(
 		var is_core: bool = slot in ["upper_outfit", "lower_outfit", "footwear_shoes"]
 		if not is_core and rng.randi_range(0, 999) >= wear_permille:
 			continue
-		var all_opts: Array = Outfit.slot_options(race_id, slot)
+		var all_opts: Array = _cached_slot_options(race_id, slot)
 		if all_opts.is_empty():
 			continue
 		var free: Array = []
 		if not blocked_kw.is_empty():
 			for opt: Dictionary in all_opts:
-				if not _matches_any_keyword(str(opt.get("id", "")), blocked_kw):
+				if not _cached_kw_match(_gen_blocked_match_cache, blocked_tag, str(opt.get("id", "")), blocked_kw):
 					free.append(opt)
 		if free.is_empty():
 			if is_core:
-				free = all_opts.duplicate()
+				free = all_opts
 			else:
 				continue
-		var picked_id := _pick_non_conflicting_slot_item(rng, free, culture, faction, pref_kw, role_kw, chosen)
+		var picked_id := _pick_non_conflicting_slot_item(rng, free, culture, faction, pref_tag, pref_kw, role_s, role_kw, chosen)
 		if picked_id.is_empty() and is_core and free.size() < all_opts.size():
-			picked_id = _pick_non_conflicting_slot_item(rng, all_opts.duplicate(), culture, faction, pref_kw, role_kw, chosen)
+			picked_id = _pick_non_conflicting_slot_item(rng, all_opts, culture, faction, pref_tag, pref_kw, role_s, role_kw, chosen)
 		if not picked_id.is_empty():
 			loadout[slot] = picked_id
 			chosen.append(picked_id)
@@ -1175,26 +1222,33 @@ func _pick_non_conflicting_slot_item(
 	free: Array,
 	culture: String,
 	faction: String,
+	pref_tag: String,
 	pref_kw: Array,
+	role_s: String,
 	role_kw: Array,
 	chosen: Array[String]
 ) -> String:
+	var n_free := free.size()
+	if n_free == 0:
+		return ""
 	var pool := free.duplicate()
+	var weights := PackedInt32Array()
+	weights.resize(n_free)
+	var total := 0
+	for idx: int in n_free:
+		var row: Dictionary = pool[idx]
+		var rid: String = str(row.get("id", ""))
+		var tags: Array = row.get("cultures", [])
+		# Balanced weighting: local culture stays distinctive (5x) while cosmopolitan
+		# everyday garments still appear (2x) so neighboring residents diversify naturally.
+		var w := 5 if (tags.has(culture) or tags.has(faction)) else 2
+		if not pref_kw.is_empty() and _cached_kw_match(_gen_pref_match_cache, pref_tag, rid, pref_kw):
+			w *= 2
+		if _cached_role_match(rid, role_s, role_kw):
+			w *= 2
+		weights[idx] = w
+		total += w
 	while not pool.is_empty():
-		var total := 0
-		var weights: Array[int] = []
-		for row: Dictionary in pool:
-			var rid: String = str(row.get("id", ""))
-			var tags: Array = row.get("cultures", [])
-			# Balanced weighting: local culture stays distinctive (5x) while cosmopolitan
-			# everyday garments still appear (2x) so neighboring residents diversify naturally.
-			var w := 5 if (tags.has(culture) or tags.has(faction)) else 2
-			if _matches_any_keyword(rid, pref_kw):
-				w *= 2
-			if _matches_any_keyword(rid, role_kw):
-				w *= 2
-			weights.append(w)
-			total += w
 		var roll := rng.randi_range(0, maxi(total - 1, 0))
 		var pick_idx := pool.size() - 1
 		for idx: int in range(pool.size()):
@@ -1211,7 +1265,9 @@ func _pick_non_conflicting_slot_item(
 				break
 		if clear:
 			return pid
+		total -= weights[pick_idx]
 		pool.remove_at(pick_idx)
+		weights.remove_at(pick_idx)
 	return ""
 
 
@@ -1310,7 +1366,7 @@ func _deduplicate_adjacent_outfits(seed_value: int, age_cohorts_map: Dictionary,
 			for s_other: int in range(1, Outfit.LOADOUT_ORDER.size()):
 				if not loadout_columns[s_other][i].is_empty():
 					chosen_other.append(loadout_columns[s_other][i])
-			var upper_opts: Array = Outfit.slot_options(race_id, "upper_outfit")
+			var upper_opts: Array = _cached_slot_options(race_id, "upper_outfit")
 			for opt_v: Variant in upper_opts:
 				var opt: Dictionary = opt_v as Dictionary
 				var cand_up := str(opt.get("id", ""))

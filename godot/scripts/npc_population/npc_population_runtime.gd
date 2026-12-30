@@ -490,7 +490,7 @@ func _fast_is_indoors(rk: int, i: int, h: float) -> bool:
 func _fast_schedule_position(i: int, h: float) -> Vector3:
 	return _fast_schedule_position_arrays(
 		i, registry.role_kind[i], h, _is_wet,
-		registry.home, registry.work, registry.shelter, registry.tavern
+		registry.home, registry.work, registry.shelter, registry.tavern, false
 	)
 
 
@@ -502,10 +502,11 @@ func _fast_schedule_position_arrays(
 	homes: PackedVector3Array,
 	works: PackedVector3Array,
 	shelters: PackedVector3Array,
-	taverns: PackedVector3Array
+	taverns: PackedVector3Array,
+	already_checked_outdoors: bool = false
 ) -> Vector3:
 	var home_p := homes[i]
-	if _fast_is_indoors(rk, i, h):
+	if not already_checked_outdoors and _fast_is_indoors(rk, i, h):
 		return home_p
 	var swirl := float(i % 97) * 0.37
 	if wet_flag and rk != Schedule.RoleKind.GUARD:
@@ -653,6 +654,19 @@ func classify(player_pos: Vector3) -> void:
 	var shelters := registry.shelter
 	var taverns := registry.tavern
 	var wet_flag := _is_wet
+	const DAWN_H := Schedule.DAWN_START_H
+	const DAY_H := Schedule.DAYTIME_START_H
+	const DUSK_H := Schedule.DUSK_START_H
+	const NIGHT_H := Schedule.NIGHT_START_H
+	const GUARD_R := Schedule.GUARD_PATROL_RADIUS_M
+	const CHILD_R := Schedule.CHILD_PLAY_RADIUS_M
+	const ELDER_R := Schedule.ELDER_STROLL_RADIUS_M
+	const WORK_R := Schedule.WORK_WANDER_M
+	const RK_GUARD := Schedule.RoleKind.GUARD
+	const RK_CHILD := Schedule.RoleKind.CHILD
+	const RK_ELDER := Schedule.RoleKind.ELDER
+	const RK_TRAVELER := Schedule.RoleKind.TRAVELER
+	const RK_MERCHANT := Schedule.RoleKind.MERCHANT
 	for i: int in n:
 		var sim := _sim[i]
 		var local_h := hours + offsets[i]
@@ -661,7 +675,10 @@ func classify(player_pos: Vector3) -> void:
 		elif local_h >= 24.0:
 			local_h -= 24.0
 		var rk := rk_arr[i]
-		var indoors := false if custom_sched else _fast_is_indoors(rk, i, local_h)
+		var in_day_window := local_h >= DAY_H and local_h < DUSK_H
+		var indoors := false
+		if not custom_sched and not in_day_window:
+			indoors = _fast_is_indoors(rk, i, local_h)
 		var d_st := _disturb_state[i] if has_disturb else DISTURB_NONE
 		if d_st != DISTURB_NONE:
 			indoors = false
@@ -677,8 +694,39 @@ func classify(player_pos: Vector3) -> void:
 			at = _pos[i]
 		elif custom_sched:
 			at = authoritative_position(i)
+		elif in_day_window and not wet_flag:
+			var swirl := float(i % 97) * 0.37
+			var work_p := works[i]
+			if rk == RK_GUARD:
+				var pa := local_h * 2.4 + swirl
+				at = Vector3(work_p.x + cos(pa) * GUARD_R, work_p.y, work_p.z + sin(pa) * (GUARD_R * 0.72))
+			elif rk == RK_CHILD:
+				var ca := local_h * 4.2 + swirl
+				var hp := homes[i]
+				at = Vector3((hp.x + work_p.x) * 0.5 + cos(ca) * CHILD_R, (hp.y + work_p.y) * 0.5, (hp.z + work_p.z) * 0.5 + sin(ca * 2.0) * (CHILD_R * 0.55))
+			elif rk == RK_ELDER:
+				var hp := homes[i]
+				var px_e := (hp.x + work_p.x) * 0.5
+				var py_e := (hp.y + work_p.y) * 0.5
+				var pz_e := (hp.z + work_p.z) * 0.5
+				if (i & 1) == 0:
+					at = Vector3(px_e + cos(swirl) * 3.2, py_e, pz_e + sin(swirl) * 3.2)
+				else:
+					var ea := local_h * 0.8 + swirl
+					at = Vector3(px_e + cos(ea) * ELDER_R, py_e, pz_e + sin(ea) * ELDER_R)
+			elif rk == RK_TRAVELER:
+				var ping := 0.5 - 0.5 * cos((local_h - DAY_H) * 1.15 + swirl)
+				at = homes[i].lerp(taverns[i], ping)
+			elif rk == RK_MERCHANT:
+				var ma := local_h * 1.2 + swirl
+				at = Vector3(work_p.x + cos(ma) * 0.9, work_p.y, work_p.z + sin(ma) * 0.9)
+			else:
+				var wa := local_h * 1.7 + swirl
+				at = Vector3(work_p.x + cos(wa) * WORK_R, work_p.y, work_p.z + sin(wa) * WORK_R)
+			if d_st != DISTURB_NONE:
+				at = _disturbance_target_for(i, at)
 		else:
-			at = _fast_schedule_position_arrays(i, rk, local_h, wet_flag, homes, works, shelters, taverns)
+			at = _fast_schedule_position_arrays(i, rk, local_h, wet_flag, homes, works, shelters, taverns, true)
 			if d_st != DISTURB_NONE:
 				at = _disturbance_target_for(i, at)
 		_at[i] = at
@@ -716,7 +764,6 @@ func classify(player_pos: Vector3) -> void:
 	for i: int in n:
 		if _next_sim[i] != _sim[i]:
 			_apply_sim(i, _next_sim[i])
-	for i: int in n:
 		if _next_vis[i] != _vis[i]:
 			_apply_vis(i, _next_vis[i])
 	_publish_impostors()
@@ -725,20 +772,33 @@ func classify(player_pos: Vector3) -> void:
 ## Grants `tier` to the best `cap` candidates and returns the rest. Ranking
 ## only matters when the tier is over budget, so smaller sets skip the sort.
 func _allot(candidates: Array[int], tier: int, cap: int, limit: float, out: PackedByteArray) -> Array[int]:
-	if candidates.size() <= cap:
+	var count := candidates.size()
+	if count <= cap:
 		for i: int in candidates:
 			out[i] = tier
 		return []
 	# Native sort on packed keys: rank in 1/1024 m steps, ties by index.
 	var keyed := PackedInt64Array()
-	keyed.resize(candidates.size())
-	for k: int in candidates.size():
+	keyed.resize(count)
+	var band_margin := Tier.margin(limit)
+	var has_focus := not _focus.is_empty()
+	var dists := _dist
+	var vis_arr := _vis
+	var ids := registry.ids
+	for k: int in count:
 		var i := candidates[k]
-		var rank := Tier.rank_key(_dist[i], _focus.has(registry.ids[i]), _vis[i] <= tier, limit)
+		var d := dists[i]
+		var rank: float
+		if has_focus and _focus.has(ids[i]):
+			rank = -1.0e6 + d
+		elif vis_arr[i] <= tier:
+			rank = d - band_margin
+		else:
+			rank = d
 		keyed[k] = (int((rank + 2.0e6) * 1024.0) << 16) | i
 	keyed.sort()
 	var spill: Array[int] = []
-	for k: int in keyed.size():
+	for k: int in count:
 		var i := keyed[k] & 0xFFFF
 		if k < cap:
 			out[i] = tier

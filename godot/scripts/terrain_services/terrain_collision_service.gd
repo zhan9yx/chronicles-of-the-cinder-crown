@@ -13,8 +13,8 @@ const FALLBACK = preload("res://scripts/terrain_services/terrain_procedural_fall
 const HEIGHTMAP_SCRIPT = preload("res://scripts/seed_terrain_heightmap.gd")
 
 const COLLIDER_SLICE_THRESHOLD_TRIS: int = 1200
-const COLLIDER_PART_TRIS_PER_STEP: int = 128
-const HEIGHTMAP_PROBE_STEPS: int = 80
+const COLLIDER_PART_TRIS_PER_STEP: int = 512
+const HEIGHTMAP_PROBE_STEPS: int = 320
 
 var _collision_root: Node3D = null
 var _active_colliders: Dictionary = {}  # tile_key -> Dictionary{tx, tz, lod, edit_revision}
@@ -355,12 +355,18 @@ static func advance_staging_collider(job: Dictionary) -> bool:
 	if stage == "attach":
 		var buckets: Array[PackedVector3Array] = job["cell_buckets"] as Array[PackedVector3Array]
 		var idx: int = int(job.get("attach_cell_idx", 0))
-		while idx < buckets.size() and buckets[idx].size() < 3:
-			idx += 1
-		if idx < buckets.size():
+		var body: StaticBody3D = job["body"] as StaticBody3D
+		var deadline_usec := Time.get_ticks_usec() + 650
+		var attached_any: bool = false
+		while idx < buckets.size():
+			while idx < buckets.size() and buckets[idx].size() < 3:
+				idx += 1
+			if idx >= buckets.size():
+				break
+			if attached_any and Time.get_ticks_usec() >= deadline_usec:
+				break
 			var sub_faces: PackedVector3Array = buckets[idx]
 			buckets[idx] = PackedVector3Array()
-			var body: StaticBody3D = job["body"] as StaticBody3D
 			var sidx: int = int(job.get("slice_index", 0))
 			var cs: CollisionShape3D = CollisionShape3D.new()
 			cs.name = "TerrainConcaveShape_%d" % sidx
@@ -371,12 +377,14 @@ static func advance_staging_collider(job: Dictionary) -> bool:
 			body.add_child(cs)
 			body.set_meta("collision_kind", "concave")
 			job["slice_index"] = sidx + 1
+			attached_any = true
 			idx += 1
-			while idx < buckets.size() and buckets[idx].size() < 3:
-				idx += 1
-			job["attach_cell_idx"] = idx
-			if idx >= buckets.size():
-				job["stage"] = "finalize"
+		while idx < buckets.size() and buckets[idx].size() < 3:
+			idx += 1
+		job["attach_cell_idx"] = idx
+		if idx >= buckets.size():
+			job["stage"] = "finalize"
+		if attached_any:
 			return true
 		job["stage"] = "finalize"
 	return false

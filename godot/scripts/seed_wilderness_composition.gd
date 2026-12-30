@@ -1595,13 +1595,25 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 			lots.append(_lot(notice_id, noff.x, noff.y, 0.0, "market_notice_board"))
 			notice_count = 1
 
-		# Cozy market courtyard cargo barrels/crates/pallets strictly ON cobblestone apron
-		if not yard_clutter.is_empty():
+		# Cozy market courtyard cargo barrels/crates/pallets + variant courtyard focal props strictly ON cobblestone apron
+		var usable_courtyard_props: Array[String] = []
+		for cprop_id: String in variant_courtyard_props:
+			var ch: float = asset_height_m(cprop_id)
+			if ch > 0.0 and ch <= 4.5:
+				usable_courtyard_props.append(cprop_id)
+		if not yard_clutter.is_empty() or not usable_courtyard_props.is_empty():
 			var mc_r: float = minf(cobble_r - 2.6, ring_r + 1.8)
 			var mc_left: Vector2 = sq_local + Vector2(-mc_r * 0.62, -mc_r * 0.78)
 			var mc_right: Vector2 = sq_local + Vector2(mc_r * 0.62, -mc_r * 0.78)
-			lots.append(_lot(str(yard_clutter[2 % yard_clutter.size()]), mc_left.x, mc_left.y, -0.45, "garden"))
-			lots.append(_lot(str(yard_clutter[5 % yard_clutter.size()]), mc_right.x, mc_right.y, 0.45, "garden"))
+			var left_prop: String = usable_courtyard_props[0] if not usable_courtyard_props.is_empty() else str(yard_clutter[2 % yard_clutter.size()])
+			var right_prop: String = usable_courtyard_props[1] if usable_courtyard_props.size() > 1 else (str(yard_clutter[5 % yard_clutter.size()]) if not yard_clutter.is_empty() else left_prop)
+			var left_lot := _lot(left_prop, mc_left.x, mc_left.y, -0.45, "garden")
+			var right_lot := _lot(right_prop, mc_right.x, mc_right.y, 0.45, "garden")
+			if not variant_id.is_empty():
+				left_lot["layout_variant_id"] = variant_id
+				right_lot["layout_variant_id"] = variant_id
+			lots.append(left_lot)
+			lots.append(right_lot)
 
 		# Ring 2: Private cottage yard domestic clutter nestled 1.5-3.2m beside side/back walls
 		if not yard_clutter.is_empty():
@@ -4536,15 +4548,19 @@ static func set_expansion_catalog_service(service: RefCounted) -> void:
 	_expansion_catalog_service = service
 
 
-static func clear_static_cache() -> void:
-	_secondary_towns_cache.clear()
+static func compact_boot_caches() -> void:
 	_catalog_bounds_loaded = false
 	_catalog_bounds_cache.clear()
 	_world_tags_cache.clear()
 	_block_templates_cache.clear()
-	_expansion_catalog_service = null
 	_sub_biome_4layer_rules_cache.clear()
 	LayoutTemplateLibrary.release()
+
+
+static func clear_static_cache() -> void:
+	_secondary_towns_cache.clear()
+	_expansion_catalog_service = null
+	compact_boot_caches()
 
 
 static func _derive_expansion_lair_tier(danger_tier: int) -> String:

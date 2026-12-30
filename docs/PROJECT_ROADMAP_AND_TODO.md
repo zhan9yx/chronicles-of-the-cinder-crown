@@ -66,6 +66,15 @@ For permanent engineering rules, see [`CLAUDE.md`](../CLAUDE.md). For orchestrat
   - Deployed **Showcase Gen 59** (`origin/gh-pages@459953c4`) with `carry-forward-pages-assets.mjs --keep 2` (443 chunks carried, 224 expired, 333/333 packs & 4,150 assets indexed, 60/60 CR shadow chunks bundled, 8/8 `showcase-all-packs-load` PASS):
     - Portal: `https://zhan9yx.github.io/chronicles-of-the-cinder-crown/`
     - 60-Pair CR-01..04 Compare: `https://zhan9yx.github.io/chronicles-of-the-cinder-crown/asset-viewer.html?compare60=1`
+- **Wave Alpha 6-Orchestrator Worldcraft, Living World & Governance Integration (`WP-ALPHA-INTEGRATE-AND-GOVERN`) (DONE)**:
+  - **Priority Order Locked (Non-Stop Continuous Multi-Wave Cadence)**: Top-3 execution focus locked to (1) **Visual Craft**, (2) **RTX 4060 Perf**, and (3) **4-Pillar Living World Ecology**; detailed BG3 x MMO XP/balance numbers remain decoupled and frozen behind the extensible `SeedRpgProgressionV2` contract.
+  - **`ORCH-ALPHA-1` (Wilderness Micro-Voxel Craft)**: Micro-voxel grass/terrain anti-tiling, slope contour-dash removal, wheel-rut country roads, 12-biome clustered scatter, and `round4-cpu.cpp` parity (`headless_alpha1_wilderness_microvoxel_craft.gd`).
+  - **`ORCH-ALPHA-2` (Live 144 Settlements & 27 Monster Lairs)**: Activated all 144 settlement variants + 27 9-faction monster lairs + anchored town gates + BotW roadside exploration landmarks + variant courtyard focal props (`headless_alpha2_live_settlements_and_lairs.gd`).
+  - **`ORCH-ALPHA-3` (Micro-Voxel PBR Contrast & 6-State Atmospheric Lighting)**: Cavity AO and roughness contrast in `voxel_atlas.gdshader` with >65m ALU gating, smooth 24h lighting transitions and dawn mist taper (`headless_alpha3_lighting_atmosphere_pbr.gd`).
+  - **`ORCH-ALPHA-4` (Living 9/9 Ecological Guilds & Anti-Jitter Creature Motion)**: Activated all 9/9 ecological guilds, fixed 60Hz animation/flee steering jitter, and enforced event-edge hit-react/attack cue restarts (`headless_alpha4_living_ecology_and_motion.gd`).
+  - **`ORCH-ALPHA-5` (24h Living Towns, Schedules & V7 Crowd Diversity)**: 24h resident schedules, rain shelter & pooled-rig hood reset, disturbance flee hysteresis, 100% unique plaza V7 outfits, and live combat/fire disturbance wiring via `WorldSocietyService.notify_world_disturbance` (`headless_alpha5_living_towns_and_schedules.gd`).
+  - **`ORCH-ALPHA-6` (Single-Spine BotW Chemistry & BG3 x MMO Progression Contract)**: Consolidated BotW environmental chemistry (fire front, frost freeze, shock conduction, thermal updrafts) onto `SeedDestructionFireRuntime` + Rust `chemistry/fire_front/surface_state` + live `cast_ice_spell -> apply_frost_stimulus` wiring + thin vessel-fire bridge, and consolidated the extensible BG3 x MMO contract onto `SeedRpgProgressionV2` (`headless_alpha6_botw_chemistry_and_contract.gd`).
+  - **Mechanical Anti-Duplication Capability Index & Reachability Ratchet**: Added `scripts/engineering/build-capability-index.mjs` (`--write`, `--check`, `--query`) generating deterministic `docs/architecture_research/capability_index.json` + `capability_index_orphan_baseline.json` and wired directly into `npm run eng:ssot-governance -- --strict` (`0` new `ORPHAN` `.gd` scripts).
 
 ---
 
@@ -121,7 +130,7 @@ Active and queued asset production streams managed via Google Drive `BOARD_STATE
 
 Run before integrating any stage or cross-engine milestone into `main`:
 
-- [x] `npm run eng:ssot-governance -- --strict` (27/27 mirror parity, 0 `ParticleProcessMaterial`, `S1-S11 == 0`, hygiene)
+- [x] `npm run eng:ssot-governance -- --strict` (27/27 mirror parity, 0 `ParticleProcessMaterial`, `S1-S11 == 0`, capability index fresh + `0` new `ORPHAN` `.gd` scripts, hygiene)
 - [x] `node scripts/engineering/check-worldgen-spines.mjs --strict` (`total_violations=0`, 12/12 self-tests)
 - [x] `npm run eng:world-tags -- --strict` (3134/3134 reviewed, `watchtowerGuardOk=true`, 0 errors)
 - [x] `node scripts/engineering/check-world-semantics.mjs --strict` (3134 scanned, 0 violations)
