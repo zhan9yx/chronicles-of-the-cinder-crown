@@ -233,6 +233,31 @@ var _rain_intensity_01: float = 0.0
 var _gutter_runoff_01: float = 0.0
 var _specular_response_01: float = 0.0
 var _sky_overcast_01: float = 0.38
+var _fog_bias_01: float = 0.0
+var _rain_darkening_01: float = 0.0
+var _smoothed_wind_speed_mps: float = 4.2
+var _weather_transition_active: bool = false
+var _weather_transition_from: EverydayWeather = EverydayWeather.CLEAR
+var _weather_transition_to: EverydayWeather = EverydayWeather.CLEAR
+var _weather_transition_elapsed_s: float = 0.0
+var _weather_transition_duration_s: float = 0.0
+var _weather_transition_blend_01: float = 1.0
+var _tr_start_cloud_cover: float = 0.38
+var _tr_start_fog_bias: float = 0.0
+var _tr_start_rain_darkening: float = 0.0
+var _tr_start_wind_speed: float = 4.2
+var _tr_start_rain_intensity: float = 0.0
+var _tr_start_snow_dusting: float = 0.0
+var _tr_start_wet_gloss: float = 0.0
+var _tr_start_puddle_target: float = 0.0
+var _tr_live_puddle_target: float = 0.0
+var _tr_start_valley_mist: float = 0.03
+var _tr_live_valley_mist: float = 0.03
+var _tr_start_snow_blend: float = 0.0
+var _tr_live_snow_blend: float = 0.0
+var _tr_start_ash_blend: float = 0.0
+var _tr_live_ash_blend: float = 0.0
+var _tr_start_lighting_frame: Dictionary = {}
 var _explicit_condition_id: String = ""
 var _explicit_weather_override: bool = false
 var _biome_context: Dictionary = {}
@@ -486,9 +511,22 @@ func apply_condition(condition_id: String, immediate: bool = true) -> Dictionary
 	var preset: Dictionary = CONDITION_PRESETS[key]
 	_explicit_condition_id = key
 	_explicit_weather_override = false
+	_weather_transition_active = false
+	_weather_transition_blend_01 = 1.0
+	_tr_start_lighting_frame.clear()
 	day_phase01 = float(preset["day_phase01"])
 	everyday_weather = int(preset["everyday_weather"]) as EverydayWeather
+	_weather_transition_from = everyday_weather
+	_weather_transition_to = everyday_weather
 	_sky_overcast_01 = float(preset["sky_overcast_01"])
+	var preset_ev: Dictionary = _get_everyday_profile(_get_effective_everyday_weather())
+	_fog_bias_01 = float(preset_ev["fog_bias"])
+	_rain_darkening_01 = _compute_rain_darkening(get_active_weather_id())
+	_smoothed_wind_speed_mps = float(preset_ev["wind_speed_mps"])
+	_tr_live_puddle_target = _target_puddle_fill(_get_effective_everyday_weather())
+	_tr_live_valley_mist = float(preset_ev["valley_mist_density"])
+	_tr_live_snow_blend = 1.0 if _get_effective_everyday_weather() == EverydayWeather.SNOW else 0.0
+	_tr_live_ash_blend = 1.0 if _get_effective_everyday_weather() == EverydayWeather.ASHFALL else 0.0
 	if immediate:
 		_wet_gloss_01 = float(preset["wetness_01"])
 		_puddle_fill_01 = float(preset["puddle_fill_01"])
@@ -725,23 +763,121 @@ func get_biome_context() -> Dictionary:
 	return _biome_context.duplicate(true)
 
 
-## Switch everyday Opt 2 weather state (never triggers Opt 3 anomalous events).
+func set_alpine_sky(active: bool) -> void:
+	_alpine_biome_active = active
+	_alpine_sky = _alpine_biome_active or _alpine_step_override
+	_sync_cloud_layer()
+
+
+## Switch everyday Opt 2 weather state immediately (never triggers Opt 3 anomalous events).
 func set_everyday_weather(weather: Variant, explicit_override: bool = false) -> Dictionary:
 	_explicit_condition_id = ""
 	_explicit_weather_override = explicit_override
+	_weather_transition_active = false
+	_weather_transition_elapsed_s = 0.0
+	_weather_transition_duration_s = 0.0
+	_weather_transition_blend_01 = 1.0
+	_tr_start_lighting_frame.clear()
 	var next: EverydayWeather = _parse_everyday_weather(weather)
 	if next != everyday_weather:
 		# A wet surface alone is insufficient evidence of suspended liquid droplets.
 		# Storm includes ash in the desktop weather mapping, so only Rain seeds mist.
 		_post_rain_s = AtmosphereController.POST_RAIN_SUNBREAK_SEC if everyday_weather == EverydayWeather.RAIN and next == EverydayWeather.CLEAR else 0.0
 	everyday_weather = next
+	_weather_transition_from = next
+	_weather_transition_to = next
 	var eff_weather: EverydayWeather = _get_effective_everyday_weather()
 	var ev: Dictionary = _get_everyday_profile(eff_weather)
 	_sky_overcast_01 = float(ev["cloud_cover"])
+	_fog_bias_01 = float(ev["fog_bias"])
+	_rain_darkening_01 = _compute_rain_darkening(get_active_weather_id())
+	_smoothed_wind_speed_mps = float(ev["wind_speed_mps"])
 	_rain_intensity_01 = _target_rain_intensity(eff_weather)
+	_tr_live_puddle_target = _target_puddle_fill(eff_weather)
+	_tr_live_valley_mist = float(ev["valley_mist_density"])
+	_tr_live_snow_blend = 1.0 if eff_weather == EverydayWeather.SNOW else 0.0
+	_tr_live_ash_blend = 1.0 if eff_weather == EverydayWeather.ASHFALL else 0.0
 	_recompute_hydrology_metrics()
 	_apply_atmosphere_state(false, true, false)
 	return get_weather_state()
+
+
+## Smoothly interpolate across all weather & sky parameters (cloud cover, fog bias,
+## rain darkening, wetness, snow dusting, wind, sun/ambient/sky palette) over `duration_s`.
+func transition_weather_to(weather: Variant, duration_s: float = 6.0, explicit_override: bool = false) -> Dictionary:
+	var next: EverydayWeather = _parse_everyday_weather(weather)
+	if duration_s <= 0.001:
+		return set_everyday_weather(next, explicit_override)
+	_explicit_condition_id = ""
+	_explicit_weather_override = explicit_override
+	var cur_eff: EverydayWeather = _get_effective_everyday_weather()
+	if cur_eff == next and not _weather_transition_active:
+		return get_weather_transition_state()
+	var was_active: bool = _weather_transition_active
+	if was_active:
+		# Mid-transition retargeting: preserve every live interpolated scalar and lighting frame
+		# as the exact new transition origin so retargeting (including reversing back to origin)
+		# never snaps cloud cover, fog bias, wind, rain darkening, puddles, or sky luminance.
+		_tr_start_cloud_cover = _sky_overcast_01
+		_tr_start_fog_bias = _fog_bias_01
+		_tr_start_rain_darkening = _rain_darkening_01
+		_tr_start_wind_speed = _smoothed_wind_speed_mps
+		_tr_start_rain_intensity = _rain_intensity_01
+		_tr_start_snow_dusting = _snow_dusting_01
+		_tr_start_wet_gloss = _wet_gloss_01
+		_tr_start_puddle_target = _tr_live_puddle_target
+		_tr_start_valley_mist = _tr_live_valley_mist
+		_tr_start_snow_blend = _tr_live_snow_blend
+		_tr_start_ash_blend = _tr_live_ash_blend
+		if not _last_lighting_frame.is_empty():
+			_tr_start_lighting_frame = _last_lighting_frame.duplicate(true)
+			var sf_int: Variant = _tr_start_lighting_frame.get("intent", null)
+			if sf_int is Dictionary:
+				var sf_wb: Variant = (sf_int as Dictionary).get("weather_blend", null)
+				if sf_wb is Dictionary:
+					(sf_wb as Dictionary).erase("from_frame_snapshot")
+		if _weather_transition_to != next and (_weather_transition_blend_01 >= 0.5 or _weather_transition_from == next):
+			_weather_transition_from = _weather_transition_to
+		elif _weather_transition_from == next:
+			_weather_transition_from = _weather_transition_to
+	else:
+		var from_ev: Dictionary = _get_everyday_profile(cur_eff)
+		_weather_transition_from = cur_eff
+		if _sky_overcast_01 < 0.0:
+			_sky_overcast_01 = float(from_ev["cloud_cover"])
+		_tr_start_cloud_cover = _sky_overcast_01
+		_tr_start_fog_bias = _fog_bias_01
+		_tr_start_rain_darkening = _rain_darkening_01
+		_tr_start_wind_speed = _smoothed_wind_speed_mps
+		_tr_start_rain_intensity = _rain_intensity_01
+		_tr_start_snow_dusting = _snow_dusting_01
+		_tr_start_wet_gloss = _wet_gloss_01
+		_tr_start_puddle_target = _target_puddle_fill(cur_eff)
+		_tr_live_puddle_target = _tr_start_puddle_target
+		_tr_start_valley_mist = float(from_ev["valley_mist_density"])
+		_tr_live_valley_mist = _tr_start_valley_mist
+		_tr_start_snow_blend = 1.0 if cur_eff == EverydayWeather.SNOW else 0.0
+		_tr_live_snow_blend = _tr_start_snow_blend
+		_tr_start_ash_blend = 1.0 if cur_eff == EverydayWeather.ASHFALL else 0.0
+		_tr_live_ash_blend = _tr_start_ash_blend
+		_tr_start_lighting_frame.clear()
+	_weather_transition_to = next
+	_weather_transition_elapsed_s = 0.0
+	_weather_transition_duration_s = maxf(duration_s, 0.05)
+	_weather_transition_blend_01 = 0.0
+	_weather_transition_active = true
+	return get_weather_transition_state()
+
+
+func get_weather_transition_state() -> Dictionary:
+	return {
+		"active": _weather_transition_active,
+		"from_weather_id": _everyday_weather_to_id(_weather_transition_from),
+		"to_weather_id": _everyday_weather_to_id(_weather_transition_to),
+		"blend_01": snappedf(_weather_transition_blend_01, 0.0001),
+		"elapsed_s": snappedf(_weather_transition_elapsed_s, 0.001),
+		"duration_s": snappedf(_weather_transition_duration_s, 0.001),
+	}
 
 
 ## Strictly gated trigger for rare Opt 3 anomalous world events (`ArcaneDusk`,
@@ -797,40 +933,81 @@ func step_atmosphere(dt_s: float, focus_world_pos: Vector3 = Vector3.ZERO, indoo
 		# Synchronize cached lighting readout from single authoritative SeedLightingFrame
 		_sync_from_authoritative_frame()
 
-	# Smoothly accumulate/melt snow dusting, rainfall intensity, surface wetness, and puddles
-	var eff_weather: EverydayWeather = _get_effective_everyday_weather()
-	var ev: Dictionary = _get_everyday_profile(eff_weather)
-	var target_snow: float = 0.85 if eff_weather == EverydayWeather.SNOW else 0.0
-	var target_rain: float = _target_rain_intensity(eff_weather)
-	var target_wet: float = float(ev["wetness_target"])
-	var target_overcast: float = float(ev["cloud_cover"])
+	# Advance active multi-parameter weather transition smoothly when enabled
+	var transition_applied_this_step: bool = false
+	if _weather_transition_active and dt > 0.0:
+		_weather_transition_elapsed_s += dt
+		var raw_tr: float = clampf(_weather_transition_elapsed_s / maxf(_weather_transition_duration_s, 0.001), 0.0, 1.0)
+		var smooth_tr: float = smoothstep(0.0, 1.0, raw_tr)
+		_weather_transition_blend_01 = smooth_tr
+		var to_ev: Dictionary = _get_everyday_profile(_weather_transition_to)
+		var to_w_id: String = _everyday_weather_to_id(_weather_transition_to)
+		_sky_overcast_01 = lerpf(_tr_start_cloud_cover, float(to_ev["cloud_cover"]), smooth_tr)
+		_fog_bias_01 = lerpf(_tr_start_fog_bias, float(to_ev["fog_bias"]), smooth_tr)
+		_rain_darkening_01 = lerpf(_tr_start_rain_darkening, _compute_rain_darkening(to_w_id), smooth_tr)
+		_smoothed_wind_speed_mps = lerpf(_tr_start_wind_speed, float(to_ev["wind_speed_mps"]), smooth_tr)
+		_rain_intensity_01 = lerpf(_tr_start_rain_intensity, _target_rain_intensity(_weather_transition_to), smooth_tr)
+		_snow_dusting_01 = lerpf(_tr_start_snow_dusting, 0.85 if _weather_transition_to == EverydayWeather.SNOW else 0.0, smooth_tr)
+		_wet_gloss_01 = lerpf(_tr_start_wet_gloss, float(to_ev["wetness_target"]), smooth_tr)
+		_tr_live_puddle_target = lerpf(_tr_start_puddle_target, _target_puddle_fill(_weather_transition_to), smooth_tr)
+		_tr_live_valley_mist = lerpf(_tr_start_valley_mist, float(to_ev["valley_mist_density"]), smooth_tr)
+		_tr_live_snow_blend = lerpf(_tr_start_snow_blend, 1.0 if _weather_transition_to == EverydayWeather.SNOW else 0.0, smooth_tr)
+		_tr_live_ash_blend = lerpf(_tr_start_ash_blend, 1.0 if _weather_transition_to == EverydayWeather.ASHFALL else 0.0, smooth_tr)
+		var target_puddle_tr: float = _tr_live_puddle_target
+		if _tr_start_puddle_target <= 0.001 and (_rain_intensity_01 <= 0.10 or _wet_gloss_01 <= 0.20):
+			target_puddle_tr = 0.0
+		var puddle_rate_tr: float = 0.45 if target_puddle_tr > _puddle_fill_01 else (0.14 + 0.24 * _daylight_factor)
+		_puddle_fill_01 = lerpf(_puddle_fill_01, target_puddle_tr, clampf(dt * puddle_rate_tr, 0.0, 1.0))
+		if raw_tr >= 1.0:
+			if _weather_transition_from == EverydayWeather.RAIN and _weather_transition_to == EverydayWeather.CLEAR:
+				_post_rain_s = AtmosphereController.POST_RAIN_SUNBREAK_SEC
+			everyday_weather = _weather_transition_to
+			_weather_transition_from = _weather_transition_to
+			_weather_transition_active = false
+			_weather_transition_blend_01 = 1.0
+			_tr_start_lighting_frame.clear()
+		_recompute_hydrology_metrics()
+		_recompute_wind_vector()
+		_apply_atmosphere_state(false, true, false)
+		transition_applied_this_step = true
 
-	_rain_intensity_01 = lerpf(_rain_intensity_01, target_rain, clampf(dt * 2.4, 0.0, 1.0))
-	_sky_overcast_01 = lerpf(_sky_overcast_01, target_overcast, clampf(dt * 1.2, 0.0, 1.0))
-	_snow_dusting_01 = lerpf(_snow_dusting_01, target_snow, clampf(dt * 0.65, 0.0, 1.0))
+	if not transition_applied_this_step:
+		# Smoothly accumulate/melt snow dusting, rainfall intensity, surface wetness, and puddles
+		var eff_weather: EverydayWeather = _get_effective_everyday_weather()
+		var ev: Dictionary = _get_everyday_profile(eff_weather)
+		var target_snow: float = 0.85 if eff_weather == EverydayWeather.SNOW else 0.0
+		var target_rain: float = _target_rain_intensity(eff_weather)
+		var target_wet: float = float(ev["wetness_target"])
+		var target_overcast: float = float(ev["cloud_cover"])
 
-	# Wetting is faster in rain/storm; drying accelerates under bright sun and wind
-	var wet_rate: float = 1.15
-	if target_wet < _wet_gloss_01:
-		wet_rate = 0.20 + 0.35 * _daylight_factor + 0.025 * _wind_speed_mps
-	elif eff_weather == EverydayWeather.STORM:
-		wet_rate = 1.45
-	_wet_gloss_01 = lerpf(_wet_gloss_01, target_wet, clampf(dt * wet_rate, 0.0, 1.0))
-	if target_wet <= 0.001 and _wet_gloss_01 < 0.005:
-		_wet_gloss_01 = 0.0
+		_rain_intensity_01 = lerpf(_rain_intensity_01, target_rain, clampf(dt * 2.4, 0.0, 1.0))
+		_sky_overcast_01 = lerpf(_sky_overcast_01, target_overcast, clampf(dt * 1.2, 0.0, 1.0))
+		_fog_bias_01 = lerpf(_fog_bias_01, float(ev["fog_bias"]), clampf(dt * 1.2, 0.0, 1.0))
+		_rain_darkening_01 = lerpf(_rain_darkening_01, _compute_rain_darkening(get_active_weather_id()), clampf(dt * 1.4, 0.0, 1.0))
+		_smoothed_wind_speed_mps = lerpf(_smoothed_wind_speed_mps, float(ev["wind_speed_mps"]), clampf(dt * 1.2, 0.0, 1.0))
+		_snow_dusting_01 = lerpf(_snow_dusting_01, target_snow, clampf(dt * 0.65, 0.0, 1.0))
 
-	# Puddles only pool once surface saturates during active precipitation, and drain slower
-	var target_puddle: float = 0.0
-	if _rain_intensity_01 > 0.15 and _wet_gloss_01 > 0.30:
-		target_puddle = 0.90 if eff_weather == EverydayWeather.STORM else 0.76
-	var puddle_rate: float = 0.45 if target_puddle > _puddle_fill_01 else (0.14 + 0.24 * _daylight_factor)
-	_puddle_fill_01 = lerpf(_puddle_fill_01, target_puddle, clampf(dt * puddle_rate, 0.0, 1.0))
-	if target_puddle <= 0.001 and _puddle_fill_01 < 0.005:
-		_puddle_fill_01 = 0.0
+		# Wetting is faster in rain/storm; drying accelerates under bright sun and wind
+		var wet_rate: float = 1.15
+		if target_wet < _wet_gloss_01:
+			wet_rate = 0.20 + 0.35 * _daylight_factor + 0.025 * _wind_speed_mps
+		elif eff_weather == EverydayWeather.STORM:
+			wet_rate = 1.45
+		_wet_gloss_01 = lerpf(_wet_gloss_01, target_wet, clampf(dt * wet_rate, 0.0, 1.0))
+		if target_wet <= 0.001 and _wet_gloss_01 < 0.005:
+			_wet_gloss_01 = 0.0
 
-	_recompute_hydrology_metrics()
+		# Puddles only pool once surface saturates during active precipitation, and drain slower
+		var target_puddle: float = 0.0
+		if _rain_intensity_01 > 0.15 and _wet_gloss_01 > 0.30:
+			target_puddle = 0.90 if eff_weather == EverydayWeather.STORM else 0.76
+		var puddle_rate: float = 0.45 if target_puddle > _puddle_fill_01 else (0.14 + 0.24 * _daylight_factor)
+		_puddle_fill_01 = lerpf(_puddle_fill_01, target_puddle, clampf(dt * puddle_rate, 0.0, 1.0))
+		if target_puddle <= 0.001 and _puddle_fill_01 < 0.005:
+			_puddle_fill_01 = 0.0
 
-	_recompute_wind_vector()
+		_recompute_hydrology_metrics()
+		_recompute_wind_vector()
 	# Integrate once in world units. Camera motion, a wind turn or a pause cannot
 	# retroactively rotate the entire history of the deck.
 	_cloud_offset += Vector2(_wind_vector.x, _wind_vector.z) * (dt / 820.0)
@@ -944,7 +1121,7 @@ func get_sky_cloud_export_state() -> Dictionary:
 	var weather_id: String = str(intent.get("weather_id", get_active_weather_id()))
 	var indoor: bool = _sky_sheltered or bool(intent.get("is_indoors", false))
 	var cover: float = _resolve_effective_cloud_cover()
-	var rain_dark: float = _compute_rain_darkening(weather_id)
+	var rain_dark: float = _rain_darkening_01 if _weather_transition_active else _compute_rain_darkening(weather_id)
 	var overrides: Dictionary = {
 		"weather_id": weather_id,
 		"cloud_cover": cover,
@@ -990,22 +1167,45 @@ func produce_lighting_intent() -> Dictionary:
 	var active_weather_id: String = get_active_weather_id()
 	var eff_weather: EverydayWeather = EverydayWeather.ASHFALL if active_weather_id == "ashfall" else everyday_weather
 	var ev: Dictionary = _get_everyday_profile(eff_weather)
+	var out_cloud_cover: float = _sky_overcast_01 if _weather_transition_active else float(ev["cloud_cover"])
+	var out_fog_bias: float = _fog_bias_01 if _weather_transition_active else float(ev["fog_bias"])
+	var out_wetness: float = clampf(_wet_gloss_01 if _weather_transition_active else maxf(_wet_gloss_01, float(ev["wetness_target"])), 0.0, 1.0)
 	var intent: Dictionary = {
 		"producer": "SeedAtmosphereWeatherV2",
 		"time_of_day_h": fposmod(day_phase01 * 24.0, 24.0),
 		"day_phase01": fposmod(day_phase01, 1.0),
 		"weather_id": active_weather_id,
-		"wetness": clampf(maxf(_wet_gloss_01, float(ev["wetness_target"])), 0.0, 1.0),
+		"wetness": out_wetness,
 		"rain_intensity": clampf(_rain_intensity_01, 0.0, 1.0),
 		"wind_vec": _wind_vector,
-		"cloud_cover": float(ev["cloud_cover"]),
-		"fog_bias": float(ev["fog_bias"]),
+		"cloud_cover": clampf(out_cloud_cover, 0.0, 1.0),
+		"fog_bias": out_fog_bias,
 		"sun_azimuth_degrees": sun_azimuth_degrees,
 		"has_explicit_solar_elevation": false,
 		"anomalous_mode": _anomalous_mode_to_id(_anomalous_mode),
 		"anomalous_active": _anomalous_mode != AnomalousEventMode.NONE,
 		"quality_tier": SeedLightingFrame.normalize_quality_tier(quality_tier),
 	}
+	if _weather_transition_active:
+		var to_ev: Dictionary = _get_everyday_profile(_weather_transition_to)
+		var wb_out: Dictionary = {
+			"from_weather_id": _everyday_weather_to_id(_weather_transition_from),
+			"to_weather_id": _everyday_weather_to_id(_weather_transition_to),
+			"blend_01": _weather_transition_blend_01,
+			"from_cloud_cover": _tr_start_cloud_cover,
+			"to_cloud_cover": float(to_ev["cloud_cover"]),
+			"from_wetness": _tr_start_wet_gloss,
+			"to_wetness": float(to_ev["wetness_target"]),
+			"from_rain_intensity": _tr_start_rain_intensity,
+			"to_rain_intensity": _target_rain_intensity(_weather_transition_to),
+			"from_fog_bias": _tr_start_fog_bias,
+			"to_fog_bias": float(to_ev["fog_bias"]),
+			"from_snow_blend": _tr_start_snow_blend,
+			"from_ash_blend": _tr_start_ash_blend,
+		}
+		if not _tr_start_lighting_frame.is_empty():
+			wb_out["from_frame_snapshot"] = _tr_start_lighting_frame
+		intent["weather_blend"] = wb_out
 	if active_weather_id == "ashfall":
 		intent["weather_curtain_id"] = ASHFALL_WEATHER_CURTAIN_ASSET_ID
 	intent["biome_atmo"] = _biome_context.duplicate(true)
@@ -1137,6 +1337,8 @@ func shutdown() -> Dictionary:
 	_moon_strength = 0.0
 	_ground_cloud_shadow_01 = 0.0
 	_ground_cloud_shadow_mult = 1.0
+	_weather_transition_active = false
+	_tr_start_lighting_frame.clear()
 
 	_free_particle_rig(_precip_particles, _precip_process_mat, _precip_draw_mat, _precip_quad)
 	_precip_particles = null
@@ -1201,6 +1403,13 @@ func shutdown() -> Dictionary:
 	_specular_response_01 = 0.0
 	_explicit_condition_id = ""
 	_explicit_weather_override = false
+	_weather_transition_active = false
+	_weather_transition_elapsed_s = 0.0
+	_weather_transition_duration_s = 0.0
+	_weather_transition_blend_01 = 1.0
+	_fog_bias_01 = 0.0
+	_rain_darkening_01 = 0.0
+	_smoothed_wind_speed_mps = 4.2
 	_biome_context.clear()
 	_is_shut_down = true
 
@@ -1316,7 +1525,7 @@ func _ensure_volumetric_and_particle_nodes() -> void:
 
 func _recompute_wind_vector() -> void:
 	var profile: Dictionary = _get_everyday_profile(_get_effective_everyday_weather())
-	var base_speed: float = float(profile["wind_speed_mps"])
+	var base_speed: float = _smoothed_wind_speed_mps if _weather_transition_active else float(profile["wind_speed_mps"])
 	if _anomalous_mode == AnomalousEventMode.ASH_TEMPEST:
 		base_speed = maxf(base_speed, 13.5)
 	elif _anomalous_mode == AnomalousEventMode.ARCANE_DUSK:
@@ -1413,11 +1622,22 @@ func _apply_atmosphere_state(
 	var eff_weather: EverydayWeather = _get_effective_everyday_weather()
 	var ev: Dictionary = _get_everyday_profile(eff_weather)
 	var local_mist_density: float = float(ev["valley_mist_density"])
+	if _weather_transition_active:
+		local_mist_density = _tr_live_valley_mist
 	var tod_now_h: float = fposmod(day_phase01 * 24.0, 24.0)
-	if eff_weather == EverydayWeather.CLEAR and tod_now_h >= 5.5 and tod_now_h <= 8.4:
-		# Subtle morning valley mist during golden dawn (06:30..07:30 peak, smooth taper to 0 at 5.6 / 8.4)
-		var dawn_mist_w: float = 1.0 - clampf(absf(tod_now_h - 7.0) / 1.4, 0.0, 1.0)
-		local_mist_density = maxf(local_mist_density, lerpf(0.03, 0.075, dawn_mist_w))
+	var b_id_low: String = str(_biome_context.get("biome_id", "")).strip_edges().to_lower()
+	var sb_id_low: String = str(_biome_context.get("sub_biome_id", "")).strip_edges().to_lower()
+	var is_coastal_biome: bool = b_id_low in ["coastal_bay", "coastal_harbor", "maritime_bay"] or sb_id_low == "coastal_saltmarsh_harbor"
+	var is_sylvan_biome: bool = b_id_low in ["silverwoods", "sylvan_grove", "whispering_forest", "emerald_forest"] or sb_id_low in ["birch_sunlit_grove", "ancient_dense_pinewood", "mistfen_willow_mire"]
+	if eff_weather == EverydayWeather.CLEAR and tod_now_h >= 5.5 and tod_now_h <= 9.0:
+		# Subtle morning valley mist during golden dawn (extra sylvan dawn haze in forest groves)
+		var dawn_mist_w: float = 1.0 - clampf(absf(tod_now_h - 7.0) / 1.8, 0.0, 1.0)
+		var dawn_peak: float = 0.095 if is_sylvan_biome else 0.075
+		local_mist_density = maxf(local_mist_density, lerpf(0.03, dawn_peak, dawn_mist_w))
+	if is_coastal_biome and eff_weather in [EverydayWeather.CLEAR, EverydayWeather.OVERCAST, EverydayWeather.VALLEY_MIST]:
+		local_mist_density = maxf(local_mist_density, 0.055 if eff_weather == EverydayWeather.CLEAR else 0.095)
+	elif _alpine_biome_active and eff_weather == EverydayWeather.CLEAR:
+		local_mist_density *= 0.55
 	if _anomalous_mode != AnomalousEventMode.NONE:
 		var an: Dictionary = _get_anomalous_fx_profile(_anomalous_mode)
 		local_mist_density = maxf(local_mist_density, float(an["valley_mist_density"]))
@@ -1653,14 +1873,20 @@ func _create_cloud_layer() -> void:
 	_cloud_material.set_shader_parameter("far_plane_layer", true)
 	# The camera sees up to 24 steps of two noise fields per pixel. Bake the
 	# weather-independent octaves once on attach, never per tick or tier switch.
+	# Use domain-warped Simplex Smooth noise (zero square-grid Value noise artifacts!).
 	var field := FastNoiseLite.new()
 	field.seed = 17381
-	field.noise_type = FastNoiseLite.TYPE_VALUE
-	field.frequency = 1.0 / 16.0
+	field.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	field.frequency = 1.0 / 18.0
 	field.fractal_type = FastNoiseLite.FRACTAL_FBM
 	field.fractal_octaves = 4
-	field.fractal_lacunarity = 2.07
-	field.fractal_gain = 0.48
+	field.fractal_lacunarity = 2.04
+	field.fractal_gain = 0.49
+	field.domain_warp_enabled = true
+	field.domain_warp_type = FastNoiseLite.DOMAIN_WARP_SIMPLEX
+	field.domain_warp_amplitude = 14.0
+	field.domain_warp_frequency = 0.035
+	field.domain_warp_fractal_octaves = 3
 	var cloud_map := field.get_seamless_image(256, 256, false, false, 0.15, true)
 	cloud_map.generate_mipmaps()
 	_cloud_material.set_shader_parameter("cloud_density_map", ImageTexture.create_from_image(cloud_map))
@@ -1727,7 +1953,7 @@ func _sync_cloud_layer(dt_s: float = 0.0) -> void:
 	_primary_rainbow = AtmosphereController.resolve_primary_rainbow(solar, direct, cover, droplets, indoor or anomalous)
 	_secondary_rainbow = _primary_rainbow * AtmosphereController.SECONDARY_RAINBOW_OPACITY_SCALE if high_detail else 0.0
 
-	var rain_dark: float = _compute_rain_darkening(weather_id)
+	var rain_dark: float = _rain_darkening_01 if _weather_transition_active else _compute_rain_darkening(weather_id)
 	var sky_export: Dictionary = SeedLightingFrame.build_sky_cloud_export_state(frame, {
 		"weather_id": weather_id,
 		"cloud_cover": cover,
@@ -1965,6 +2191,16 @@ func _anomalous_mode_to_id(mode: AnomalousEventMode) -> String:
 			return "ash_tempest"
 		_:
 			return "none"
+
+
+func _target_puddle_fill(mode: EverydayWeather) -> float:
+	match mode:
+		EverydayWeather.STORM:
+			return 0.90
+		EverydayWeather.RAIN:
+			return 0.76
+		_:
+			return 0.0
 
 
 func _get_everyday_profile(mode: EverydayWeather) -> Dictionary:

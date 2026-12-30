@@ -58,6 +58,9 @@ uniform vec3 ash_plume_direction = vec3(0.38, 0.16, -0.91);
 
 varying vec3 v_world_ray;
 
+const mat2 CLOUD_OCTAVE_ROT = mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80));
+const mat2 CLOUD_DETAIL_ROT = mat2(vec2(0.6428, 0.7660), vec2(-0.7660, 0.6428));
+
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
 	p += dot(p, p + 45.32);
@@ -67,7 +70,8 @@ float hash21(vec2 p) {
 float value_noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
+	// Quintic C2 Hermite curve eliminates axis-aligned grid creases in procedural fallback.
+	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
 	float a = hash21(i);
 	float b = hash21(i + vec2(1.0, 0.0));
 	float c = hash21(i + vec2(0.0, 1.0));
@@ -83,17 +87,20 @@ float cloud_fbm(vec2 p, int octaves) {
 		return textureLod(cloud_density_map, p / 16.0, level).r;
 	}
 	float total = 0.0;
-	float amp = 0.55;
-	float freq = 1.0;
+	float norm = 0.0;
+	float amp = 0.54;
+	vec2 q = p;
 	for (int i = 0; i < 4; i++) {
 		if (i >= octaves) {
 			break;
 		}
-		total += value_noise(p * freq) * amp;
-		freq *= 2.07;
-		amp *= 0.48;
+		total += value_noise(q) * amp;
+		norm += amp;
+		// Rotate each octave to eliminate axis-aligned square/boxy puff artifacts.
+		q = (CLOUD_OCTAVE_ROT * q) * 2.04 + vec2(1.73, -2.41);
+		amp *= 0.49;
 	}
-	return total;
+	return total / max(norm, 0.001);
 }
 
 // WP-PERF-1: Map quality-tier cloud_steps budget (Low=4, Medium=8, High=16, Ultra=24)
@@ -110,9 +117,10 @@ int resolve_effective_cloud_steps(int requested_steps) {
 }
 
 float hg_phase(float cos_theta, float g) {
-	float g2 = g * g;
-	float denom = pow(max(1.0 + g2 - 2.0 * g * cos_theta, 0.001), 1.5);
-	return (1.0 - g2) / (12.56637 * denom);
+	float g_c = clamp(g, -0.86, 0.86);
+	float g2 = g_c * g_c;
+	float denom = pow(max(1.0 + g2 - 2.0 * g_c * cos_theta, 0.002), 1.5);
+	return clamp((1.0 - g2) / (12.56637 * denom), 0.0, 1.85);
 }
 
 vec3 rainbow_spectrum(float t) {
@@ -133,8 +141,13 @@ vec3 render_moon(vec3 ray, vec3 raw_dir, float cos_radius, float phase, vec3 tin
 	}
 	float cos_m = dot(ray, m_dir);
 	float horizon_vis = smoothstep(-0.02, 0.08, m_dir.y);
-	// Soft atmospheric Mie halo around the moon
-	float halo = (pow(max(cos_m, 0.0), 64.0) * 0.42 + pow(max(cos_m, 0.0), 10.0) * 0.095) * halo_scale;
+	// Soft atmospheric Mie halo around the moon (strictly positive pow base for Vulkan safety).
+	float halo = 0.0;
+	if (cos_m > 0.001) {
+		float cos_pos = max(cos_m, 0.001);
+		float cos_gate = smoothstep(0.001, 0.04, cos_m);
+		halo = (pow(cos_pos, 64.0) * 0.42 + pow(cos_pos, 10.0) * 0.095) * cos_gate * halo_scale;
+	}
 	vec3 out_col = tint * halo;
 
 	if (cos_m > cos_radius - 0.0015) {
@@ -154,7 +167,7 @@ vec3 render_moon(vec3 ray, vec3 raw_dir, float cos_radius, float phase, vec3 tin
 			float ndotl = smoothstep(-0.06, 0.22, dot(n_sphere, l_dir));
 			float maria = mix(0.76, 1.08, value_noise(clamped_uv * 3.4 + vec2(2.3, 4.1)));
 			float crater_fine = mix(0.92, 1.06, value_noise(clamped_uv * 9.2 + vec2(7.1, 1.9)));
-			float limb = mix(0.72, 1.0, pow(nz, 0.42));
+			float limb = mix(0.72, 1.0, pow(max(nz, 0.001), 0.42));
 			float earthshine = 0.055 * (1.0 - ndotl);
 			float lit = (ndotl * 1.55 + earthshine) * maria * crater_fine * limb;
 			out_col += tint * lit * disc_mask;
@@ -188,9 +201,10 @@ vec3 night_radiance(vec3 ray, float eff_stars, float eff_moon, float eff_aurora)
 			float shape_b = 1.0 - smoothstep(0.02, 0.22, length(fract(cell_b) - 0.5));
 			radiance += vec3(0.66, 0.78, 0.98) * mag_b * shape_b * 0.48 * eff_stars;
 
-			// Faint dusty galactic band arching diagonally overhead
+			// Faint dusty galactic band arching diagonally overhead (zero pow(neg, 2.0))
 			vec3 gal_axis = normalize(vec3(0.42, 0.52, -0.74));
-			float band = exp(-pow(dot(ray, gal_axis) * 4.2, 2.0));
+			float gal_d = dot(ray, gal_axis) * 4.2;
+			float band = exp(-(gal_d * gal_d));
 			float dust = value_noise(polar * 6.5 + vec2(3.2, -1.4)) * value_noise(polar * 14.0 + vec2(-2.1, 5.7));
 			radiance += vec3(0.11, 0.15, 0.24) * band * dust * 0.32 * eff_stars;
 		}
@@ -258,7 +272,7 @@ vec4 eval_ash_plume(vec3 ray, float horizon_fade) {
 
 	// Charred basalt-ash body + warm caldera ember underglow near base & turbulent ridges
 	float base_glow = (1.0 - smoothstep(0.01, 0.26, y)) * smoothstep(0.18, 0.78, n2);
-	float ridge_glow = (1.0 - smoothstep(0.05, 0.40, y)) * pow(clamp(1.0 - n1, 0.0, 1.0), 1.8) * 0.48;
+	float ridge_glow = (1.0 - smoothstep(0.05, 0.40, y)) * pow(max(1.0 - n1, 0.001), 1.8) * 0.48;
 	vec3 smoke_col = mix(vec3(0.075, 0.068, 0.072), vec3(0.22, 0.17, 0.15), smoothstep(-0.08, 0.28, solar_height));
 	vec3 ember_col = vec3(1.05, 0.34, 0.08) * (base_glow * 1.35 + ridge_glow) * (0.65 + 0.55 * (1.0 - smoothstep(-0.06, 0.22, solar_height)));
 	vec3 plume_rgb = (smoke_col + ember_col) * horizon_fade;
@@ -298,47 +312,73 @@ void fragment() {
 
 	float transmittance = 1.0;
 	float scattered_light = 0.0;
+	float belly_accum = 0.0;
 	float cos_sun = dot(view_dir, sun_dir);
-	float dual_hg = mix(hg_phase(cos_sun, scattering_anisotropy), hg_phase(cos_sun, -0.22), 0.28);
-	float phase = mix(0.28, dual_hg * 4.6, 0.68);
+	float g_fwd = clamp(scattering_anisotropy, 0.0, 0.80);
+	float dual_hg = mix(hg_phase(cos_sun, g_fwd), hg_phase(cos_sun, -0.24), 0.26);
+	float silver_hg = hg_phase(cos_sun, 0.84);
+	float phase = clamp(mix(0.30, dual_hg * 4.4, 0.68), 0.18, 2.25);
+
+	// Macro cloud-bank envelope (1 lookup/pixel): clusters fair-weather cumulus into organic
+	// drifting archipelagos and bands instead of isolated boxy grid puffs.
+	float clamped_cover = clamp(cloud_cover, 0.0, 1.0);
+	float storm_thick = smoothstep(0.56, 0.92, max(clamped_cover, rain_darkening));
+	vec2 macro_uv = (CLOUD_OCTAVE_ROT * projected_xz) * 0.34 + wind_drift * 0.44 + vec2(2.7, -4.3);
+	float macro_bank = cloud_fbm(macro_uv, 2);
+	float bank_bias = (0.50 - macro_bank) * mix(0.20, 0.06, storm_thick);
 
 	// Lifted cumulus puff remap so fair-weather skies (0.34-0.42) stay sculpted and painterly,
-	// while storm/overcast decks (0.78-0.94) form brooding dark layers.
-	float clamped_cover = clamp(cloud_cover, 0.0, 1.0);
-	float threshold = mix(0.64, 0.22, clamped_cover);
+	// while storm/overcast decks (0.78-0.94) thicken into cohesive multi-layered ceilings.
+	float threshold = clamp(mix(0.63, 0.21, clamped_cover) + bank_bias, 0.12, 0.84);
 	// A sunshower requires a break towards the light, not a hole at the bow.
 	threshold += smoothstep(0.945, 0.999, cos_sun) * min(0.42, primary_rainbow_strength * 2.0);
 
 	if (!volumetric_clouds_active && clamped_cover > 0.005) {
 		float dens_scale = clamp(cloud_density_scale, 0.25, 2.5);
+		float base_rise = mix(0.18, 0.10, storm_thick);
+		float dome_top = mix(0.50, 0.66, storm_thick);
+		float deck_ext_scale = mix(5.4, 6.4, storm_thick);
 		for (int s = 0; s < 14; s++) {
 			if (s >= steps) {
 				break;
 			}
 			float h_frac = (float(s) + jitter_offset) * inv_steps;
-			vec2 sample_uv = projected_xz * (0.92 + h_frac * 0.30) + wind_drift + wind_direction.xz * (h_frac * 0.10);
-			float n = cloud_fbm(sample_uv, octaves);
-			// Rounded cumulus base + billowing cauliflower upper dome
-			float height_profile = smoothstep(0.0, 0.22, h_frac) * (1.0 - smoothstep(0.56, 1.0, h_frac));
-			float raw_puff = max(0.0, (n - threshold) / max(0.18, 1.0 - threshold));
-			// Soft puff edge shaping without harsh clipping
-			float puff = raw_puff * (0.65 + 0.55 * smoothstep(0.08, 0.62, raw_puff));
-			float density = puff * 2.45 * height_profile * dens_scale;
+			vec2 sample_uv = projected_xz * (0.90 + h_frac * 0.32) + wind_drift + wind_direction.xz * (h_frac * 0.12);
+			float n_base = cloud_fbm(sample_uv, octaves);
+			// Rotated billow-erosion detail breaks up tiling and carves wispy cauliflower edges.
+			vec2 detail_uv = (CLOUD_DETAIL_ROT * sample_uv) * 2.15 + vec2(5.1, -3.4) + wind_direction.xz * (h_frac * 0.24);
+			float n_detail = cloud_fbm(detail_uv, max(octaves - 2, 2));
+			float erosion_w = mix(0.16, 0.34, h_frac) * (1.0 - 0.42 * storm_thick);
+			float n_sculpted = n_base + (n_detail - 0.52) * erosion_w;
+
+			// Flat condensation base + billowing cauliflower dome; merges smoothly in overcast/storm.
+			float height_profile = smoothstep(0.0, base_rise, h_frac) * (1.0 - smoothstep(dome_top, 1.0, h_frac));
+			float raw_puff = max(0.0, (n_sculpted - threshold) / max(0.18, 1.0 - threshold));
+			// Soft feathered silhouette erosion without hard square clipping.
+			float puff = raw_puff * (0.60 + 0.58 * smoothstep(0.06, 0.58, raw_puff));
+			// Cohesive stratocumulus under-veil during heavy overcast/rain/storm.
+			float stratus_floor = storm_thick * 0.22 * smoothstep(0.02, 0.16, h_frac) * (1.0 - smoothstep(0.28, 0.58, h_frac)) * smoothstep(0.20, 0.72, n_base);
+			float density = (puff * 2.40 * height_profile + stratus_floor) * dens_scale;
 
 			if (density > 0.001) {
 				float sun_shadow = 1.0;
+				float multi_scatter = 0.0;
 				if (shadow_quality > 0) {
 					vec2 shadow_uv = sample_uv + sun_dir.xz * 0.14;
 					float sun_n = cloud_fbm(shadow_uv, max(octaves - 1, 2));
-					float sun_occ = max(0.0, (sun_n - threshold) * 2.15);
-					// Beer-Powder self-shadowing keeps cloud edges crisp and silvery
-					float beer = exp(-sun_occ * (0.88 + 0.34 * float(shadow_quality)));
-					float powder = mix(1.0, 1.0 - exp(-sun_occ * 2.4), 0.35);
-					sun_shadow = max(beer * (0.72 + 0.42 * powder), 0.10);
+					float sun_occ = max(0.0, (sun_n - threshold) * 2.10);
+					// Beer-Powder self-shadowing + 2nd-octave multi-scatter keeps thick clouds luminous & sculpted.
+					float beer = exp(-sun_occ * (0.86 + 0.32 * float(shadow_quality)));
+					float beer_multi = exp(-sun_occ * 0.32) * 0.36;
+					float powder = mix(1.0, 1.0 - exp(-sun_occ * 2.3), 0.38);
+					sun_shadow = max(max(beer, beer_multi) * (0.72 + 0.42 * powder), 0.12);
+					multi_scatter = beer_multi * (1.0 - 0.50 * rain_darkening);
 				}
-				float step_ext = exp(-density * inv_steps * 5.6);
-				float lit_contrib = (1.0 - step_ext) * (0.14 + 0.38 * h_frac + 0.66 * sun_shadow * phase);
-				scattered_light += transmittance * lit_contrib;
+				float step_ext = exp(-density * inv_steps * deck_ext_scale);
+				float step_weight = transmittance * (1.0 - step_ext);
+				float lit_contrib = 0.15 + 0.36 * h_frac + (0.64 * sun_shadow + 0.18 * multi_scatter) * phase;
+				scattered_light += step_weight * lit_contrib;
+				belly_accum += step_weight * (1.0 - smoothstep(0.05, 0.62, h_frac));
 				transmittance *= step_ext;
 				if (transmittance < 0.02) {
 					break;
@@ -347,34 +387,55 @@ void fragment() {
 		}
 	}
 
-	float daylight = smoothstep(-0.07, 0.16, solar_height);
+	float daylight = smoothstep(-0.08, 0.15, solar_height);
+	float golden_w = smoothstep(-0.04, 0.04, solar_height) * (1.0 - smoothstep(0.14, 0.36, solar_height)) * (1.0 - 0.72 * rain_darkening);
 	float cloud_alpha = (1.0 - transmittance) * horizon_fade;
 	float sun_rad_scale = clamp(sun_energy * 0.48, 0.0, 2.4) * mix(0.18, 1.0, daylight);
 	vec3 lit_tint = mix(cloud_lit_color.rgb, cloud_lit_color.rgb * 0.46, rain_darkening) * sun_color.rgb * sun_rad_scale * cloud_tint.rgb;
-	vec3 sky_bounce = mix(sky_horizon_color.rgb, sky_zenith_color.rgb, 0.62) * sky_energy * clamp(ambient_sky_fill, 0.12, 1.5);
-	vec3 shadow_base = cloud_shadow_color.rgb * mix(0.024, 1.0, daylight) * (1.0 - 0.52 * rain_darkening) * cloud_tint.rgb;
-	vec3 shadow_tint = mix(shadow_base, sky_bounce, mix(0.56, 0.28, rain_darkening));
-	float lit_fraction = scattered_light / max(0.001, 1.0 - transmittance);
-	vec3 deck = mix(shadow_tint, lit_tint, min(lit_fraction, 1.0));
-	// Thin sun-facing rims stay HDR, thick cores attenuate direct light.
-	deck += lit_tint * min(1.35, phase) * transmittance * 0.54 * (1.0 - 0.55 * rain_darkening);
-	float to_horizon = 1.0 - smoothstep(0.02, 0.32, view_dir.y);
-	deck = mix(deck, sky_horizon_color.rgb * sky_energy, to_horizon * (single_pass_compositor_active ? 0.58 : 0.46));
+	vec3 sky_bounce = mix(sky_horizon_color.rgb, sky_zenith_color.rgb, 0.60) * sky_energy * clamp(ambient_sky_fill, 0.12, 1.5);
+	vec3 shadow_base = cloud_shadow_color.rgb * mix(0.026, 1.0, daylight) * (1.0 - 0.48 * rain_darkening) * cloud_tint.rgb;
+	vec3 shadow_tint = mix(shadow_base, sky_bounce, mix(0.56, 0.30, rain_darkening));
+
+	float inv_opacity = 1.0 / max(0.001, 1.0 - transmittance);
+	float lit_fraction = clamp(scattered_light * inv_opacity, 0.0, 1.0);
+	float belly_fraction = clamp(belly_accum * inv_opacity, 0.0, 1.0);
+	vec3 deck = mix(shadow_tint, lit_tint, lit_fraction);
+
+	// Warm golden-hour underbelly glow illuminated from below by horizon bounce & low sun.
+	if (golden_w > 0.001) {
+		float sun_align = 0.42 + 0.58 * smoothstep(-0.35, 0.85, cos_sun);
+		vec3 underbelly_col = mix(sky_horizon_color.rgb, sun_color.rgb, 0.52) * max(sky_energy, 0.65) * cloud_tint.rgb;
+		deck = mix(deck, max(deck, underbelly_col * 0.82), belly_fraction * golden_w * sun_align * 0.62);
+	}
+
+	// Crisp silver-lining forward scattering on thin sun-facing cumulus rims (bounded safely for AgX HDR).
+	float silver_rim = clamp(silver_hg * 2.1, 0.0, 1.35) * (0.35 + 0.65 * transmittance) * (1.0 - 0.62 * rain_darkening);
+	deck += lit_tint * (min(1.25, phase) * transmittance * 0.46 + silver_rim * 0.34) * (1.0 - 0.52 * rain_darkening);
+
+	float to_horizon = 1.0 - smoothstep(0.02, 0.34, view_dir.y);
+	deck = mix(deck, sky_horizon_color.rgb * sky_energy, to_horizon * (single_pass_compositor_active ? 0.58 : 0.48));
 	vec3 premul = deck * cloud_alpha;
 
-	// High-altitude wispy cirrus streak layer (active on ALL quality tiers when cirrus_cover > 0.01)
+	// High-altitude curl-warped wispy cirrus streak layer (active on ALL tiers when cirrus_cover > 0.01)
 	float eff_cirrus = clamp(cirrus_cover, 0.0, 1.0);
 	if (eff_cirrus > 0.01) {
 		vec2 w_dir = normalize(wind_direction.xz + vec2(1e-4, 0.0));
 		vec2 w_perp = vec2(-w_dir.y, w_dir.x);
-		vec2 sheared_xz = vec2(dot(projected_xz, w_dir) * 0.52, dot(projected_xz, w_perp) * 2.55);
-		vec2 high_uv = sheared_xz - 0.34 * wind_offset;
-		float c_base = cloud_fbm(high_uv + vec2(4.1, 3.9), 2);
-		float c_wisp = cloud_fbm(high_uv * 2.15 + vec2(-2.3, 6.4), 2);
-		float c_thresh = mix(0.68, 0.40, eff_cirrus);
-		float cirrus = smoothstep(c_thresh, c_thresh + 0.32, c_base * 0.68 + c_wisp * 0.32);
-		float high_alpha = cirrus * mix(0.18, 0.40, eff_cirrus) * (1.0 - cloud_alpha) * horizon_fade * (1.0 - 0.45 * rain_darkening);
-		vec3 cirrus_col = mix(sky_bounce, lit_tint, 0.78);
+		vec2 sheared_xz = vec2(dot(projected_xz, w_dir) * 0.48, dot(projected_xz, w_perp) * 2.65);
+		vec2 high_uv = sheared_xz - 0.32 * wind_offset;
+		// Gentle wind-curl warp turns straight lines into natural mare's-tail cirrus wisps.
+		vec2 cirrus_warp = vec2(
+			cloud_fbm(high_uv * 0.75 + vec2(1.7, 8.2), 2) - 0.5,
+			cloud_fbm(high_uv * 0.75 + vec2(-6.4, 2.9), 2) - 0.5
+		) * 0.62;
+		vec2 warped_uv = high_uv + cirrus_warp;
+		float c_base = cloud_fbm(warped_uv + vec2(4.1, 3.9), 2);
+		float c_wisp = cloud_fbm((CLOUD_DETAIL_ROT * warped_uv) * 2.05 + vec2(-2.3, 6.4), 2);
+		float c_thresh = mix(0.66, 0.38, eff_cirrus);
+		float cirrus = smoothstep(c_thresh, c_thresh + 0.34, c_base * 0.64 + c_wisp * 0.36);
+		float high_alpha = cirrus * mix(0.18, 0.42, eff_cirrus) * (1.0 - cloud_alpha) * horizon_fade * (1.0 - 0.48 * rain_darkening);
+		vec3 cirrus_warm = mix(lit_tint, mix(sky_horizon_color.rgb, sun_color.rgb, 0.45) * max(sky_energy, 0.70), golden_w * 0.58);
+		vec3 cirrus_col = mix(sky_bounce, cirrus_warm, 0.78) + lit_tint * clamp(silver_hg * 0.45, 0.0, 0.42) * (1.0 - rain_darkening);
 		premul += high_alpha * cirrus_col;
 		cloud_alpha += high_alpha;
 	}

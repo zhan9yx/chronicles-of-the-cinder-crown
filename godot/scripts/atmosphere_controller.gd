@@ -294,6 +294,8 @@ func produce_lighting_intent() -> Dictionary:
 		intent["solar_elevation_rad"] = _explicit_solar_elevation_rad
 		if not _measured_optics.is_empty():
 			intent["measured_optics"] = _measured_optics.duplicate()
+	if not _last_biome_context.is_empty():
+		intent["biome_atmo"] = _last_biome_context.duplicate(true)
 	return intent
 
 
@@ -531,6 +533,23 @@ func get_atmosphere_state() -> Dictionary:
 
 func set_biome_context(ctx: Dictionary) -> void:
 	_last_biome_context = ctx.duplicate(true)
+	if not _last_biome_context.is_empty():
+		var b_id: String = str(_last_biome_context.get("biome_id", "")).strip_edges().to_lower()
+		var sb_id: String = str(_last_biome_context.get("sub_biome_id", "")).strip_edges().to_lower()
+		var elev: float = float(_last_biome_context.get("elevation_m", 0.0))
+		_last_alpine_active = (
+			bool(_last_biome_context.get("alpine_sky", false))
+			or sb_id in ["alpine_frost_ridge", "frostgate", "frostgate_alpine"]
+			or b_id in ["alpine_snowpeak", "highland_alpine", "frostgate"]
+			or elev >= 165.0
+		)
+		_last_volcanic_active = (
+			sb_id in ["cinder_charred_thicket", "cinder_caldera", "cinder_crown"]
+			or b_id in ["volcanic_ash", "cinder_crown", "volcanic_caldera"]
+		)
+	else:
+		_last_alpine_active = false
+		_last_volcanic_active = false
 
 
 func set_moon_phase(phase01: float) -> void:
@@ -555,7 +574,8 @@ func get_sky_cloud_export_state() -> Dictionary:
 	var weather_id: String = _weather_mode_to_id(current_weather)
 	var rain_dark: float = clampf(rain_flux / 14.0, 0.0, 1.0)
 	if rain_dark <= 0.001:
-		rain_dark = 0.90 if weather_id == "ash_storm" else (0.55 if weather_id == "rain" else (0.24 if weather_id == "overcast" else 0.0))
+		var ov_dark: float = smoothstep(0.46, 0.78, _last_cloud_cover_01) * 0.24
+		rain_dark = 0.90 if weather_id == "ash_storm" else (0.55 if weather_id == "rain" else (maxf(0.24, ov_dark) if weather_id == "overcast" else ov_dark))
 	var overrides: Dictionary = {
 		"weather_id": weather_id,
 		"cloud_cover": _last_cloud_cover_01,

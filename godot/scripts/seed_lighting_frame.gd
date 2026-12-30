@@ -1033,10 +1033,6 @@ static func get_published_sun_direction() -> Vector3:
 		return _published_sun_direction.normalized()
 	var setting_key: String = "shader_globals/" + String(SUN_SHADER_GLOBAL)
 	if ProjectSettings.has_setting(setting_key):
-		if Engine.is_editor_hint():
-			var live_val: Variant = RenderingServer.global_shader_parameter_get(SUN_SHADER_GLOBAL)
-			if live_val is Vector3 and (live_val as Vector3).is_finite() and (live_val as Vector3).length_squared() > 1e-8:
-				return (live_val as Vector3).normalized()
 		var raw_cfg: Variant = ProjectSettings.get_setting(setting_key)
 		var fallback_v: Variant = raw_cfg.get("value", Vector3.ZERO) if raw_cfg is Dictionary else raw_cfg
 		if fallback_v is Vector3 and (fallback_v as Vector3).is_finite() and (fallback_v as Vector3).length_squared() > 1e-8:
@@ -1611,11 +1607,11 @@ static func resolve_lighting_frame(
 
 const SUB_BIOME_LIGHTING_MOODS: Dictionary = {
 	"birch_sunlit_grove": {
-		"fog_density_mult": 1.05,
-		"sky_tint": Color(0.84, 0.92, 0.98, 1.0),
-		"sky_tint_weight": 0.12,
-		"ambient_tint": Color(0.56, 0.66, 0.48, 1.0),
-		"ambient_tint_weight": 0.14,
+		"fog_density_mult": 1.18,
+		"sky_tint": Color(0.78, 0.92, 0.88, 1.0),
+		"sky_tint_weight": 0.14,
+		"ambient_tint": Color(0.46, 0.68, 0.54, 1.0),
+		"ambient_tint_weight": 0.16,
 		"under_canopy_dim": 0.88,
 	},
 	"ancient_dense_pinewood": {
@@ -1643,12 +1639,12 @@ const SUB_BIOME_LIGHTING_MOODS: Dictionary = {
 		"under_canopy_dim": 0.86,
 	},
 	"alpine_frost_ridge": {
-		"fog_density_mult": 0.70,
-		"sky_tint": Color(0.66, 0.82, 1.0, 1.0),
-		"sky_tint_weight": 0.22,
-		"ambient_tint": Color(0.36, 0.56, 0.88, 1.0),
+		"fog_density_mult": 0.68,
+		"sky_tint": Color(0.68, 0.85, 1.0, 1.0),
+		"sky_tint_weight": 0.24,
+		"ambient_tint": Color(0.46, 0.68, 0.96, 1.0),
 		"ambient_tint_weight": 0.22,
-		"under_canopy_dim": 0.92,
+		"under_canopy_dim": 0.94,
 	},
 	"cinder_charred_thicket": {
 		"fog_density_mult": 1.38,
@@ -1659,12 +1655,12 @@ const SUB_BIOME_LIGHTING_MOODS: Dictionary = {
 		"under_canopy_dim": 0.82,
 	},
 	"coastal_saltmarsh_harbor": {
-		"fog_density_mult": 1.12,
-		"sky_tint": Color(0.74, 0.88, 0.96, 1.0),
-		"sky_tint_weight": 0.14,
-		"ambient_tint": Color(0.46, 0.62, 0.76, 1.0),
-		"ambient_tint_weight": 0.14,
-		"under_canopy_dim": 0.92,
+		"fog_density_mult": 1.24,
+		"sky_tint": Color(0.74, 0.87, 0.96, 1.0),
+		"sky_tint_weight": 0.16,
+		"ambient_tint": Color(0.46, 0.64, 0.80, 1.0),
+		"ambient_tint_weight": 0.15,
+		"under_canopy_dim": 0.94,
 	},
 	"steppe_windgrass_plateau": {
 		"fog_density_mult": 0.88,
@@ -1675,20 +1671,20 @@ const SUB_BIOME_LIGHTING_MOODS: Dictionary = {
 		"under_canopy_dim": 0.98,
 	},
 	"amber_canyon_badlands": {
-		"fog_density_mult": 1.16,
-		"sky_tint": Color(0.95, 0.72, 0.46, 1.0),
+		"fog_density_mult": 1.26,
+		"sky_tint": Color(0.95, 0.68, 0.42, 1.0),
 		"sky_tint_weight": 0.24,
-		"ambient_tint": Color(0.76, 0.56, 0.36, 1.0),
+		"ambient_tint": Color(0.78, 0.52, 0.32, 1.0),
 		"ambient_tint_weight": 0.22,
 		"under_canopy_dim": 0.96,
 	},
 	"dawncrest_alluvial_farmland": {
-		"fog_density_mult": 0.96,
-		"sky_tint": Color(0.92, 0.89, 0.78, 1.0),
-		"sky_tint_weight": 0.10,
-		"ambient_tint": Color(0.62, 0.60, 0.48, 1.0),
-		"ambient_tint_weight": 0.08,
-		"under_canopy_dim": 0.95,
+		"fog_density_mult": 0.94,
+		"sky_tint": Color(0.96, 0.88, 0.72, 1.0),
+		"sky_tint_weight": 0.14,
+		"ambient_tint": Color(0.72, 0.62, 0.46, 1.0),
+		"ambient_tint_weight": 0.10,
+		"under_canopy_dim": 0.96,
 	},
 	"underdark_mycelium_cavern": {
 		"fog_density_mult": 1.58,
@@ -1746,6 +1742,33 @@ static func resolve_sub_biome_lighting_mood(biome_atmo: Dictionary) -> Dictionar
 		amb_w = float(preset["ambient_tint_weight"])
 		canopy_dim = float(preset["under_canopy_dim"])
 		has_mood = true
+	elif biome_id in ["coastal_bay", "coastal_harbor", "maritime_bay"]:
+		var cb_p: Dictionary = SUB_BIOME_LIGHTING_MOODS["coastal_saltmarsh_harbor"] as Dictionary
+		fog_mult = float(cb_p["fog_density_mult"])
+		sky_tint = cb_p["sky_tint"] as Color
+		sky_w = float(cb_p["sky_tint_weight"])
+		amb_tint = cb_p["ambient_tint"] as Color
+		amb_w = float(cb_p["ambient_tint_weight"])
+		canopy_dim = float(cb_p["under_canopy_dim"])
+		has_mood = true
+	elif biome_id in ["alluvial", "terraced_farmland", "golden_plains"]:
+		var al_p: Dictionary = SUB_BIOME_LIGHTING_MOODS["dawncrest_alluvial_farmland"] as Dictionary
+		fog_mult = float(al_p["fog_density_mult"])
+		sky_tint = al_p["sky_tint"] as Color
+		sky_w = float(al_p["sky_tint_weight"])
+		amb_tint = al_p["ambient_tint"] as Color
+		amb_w = float(al_p["ambient_tint_weight"])
+		canopy_dim = float(al_p["under_canopy_dim"])
+		has_mood = true
+	elif biome_id in ["silverwoods", "sylvan_grove"]:
+		var sw_p: Dictionary = SUB_BIOME_LIGHTING_MOODS["birch_sunlit_grove"] as Dictionary
+		fog_mult = float(sw_p["fog_density_mult"])
+		sky_tint = sw_p["sky_tint"] as Color
+		sky_w = float(sw_p["sky_tint_weight"])
+		amb_tint = sw_p["ambient_tint"] as Color
+		amb_w = float(sw_p["ambient_tint_weight"])
+		canopy_dim = float(sw_p["under_canopy_dim"])
+		has_mood = true
 	elif biome_id in ["whispering_forest", "emerald_forest"] and (canopy_density >= 0.6 or canopy_norm == "forestinterior"):
 		fog_mult = 1.24
 		sky_tint = Color(0.58, 0.72, 0.66, 1.0)
@@ -1754,21 +1777,32 @@ static func resolve_sub_biome_lighting_mood(biome_atmo: Dictionary) -> Dictionar
 		amb_w = 0.24
 		canopy_dim = 0.68
 		has_mood = true
-	elif biome_id in ["alpine_snowpeak", "highland_alpine"] or elev_m >= 120.0:
-		var alpine_t: float = clampf((elev_m - 90.0) / 140.0, 0.25 if biome_id in ["alpine_snowpeak", "highland_alpine"] else 0.0, 1.0)
+	elif biome_id in ["alpine_snowpeak", "highland_alpine", "frostgate"] or elev_m >= 120.0:
+		var alpine_t: float = clampf((elev_m - 90.0) / 140.0, 0.35 if biome_id in ["alpine_snowpeak", "highland_alpine", "frostgate"] else 0.0, 1.0)
 		if alpine_t > 0.01:
-			fog_mult = lerpf(1.0, 0.72, alpine_t)
-			sky_tint = Color(0.66, 0.82, 1.0, 1.0)
-			sky_w = 0.20 * alpine_t
-			amb_tint = Color(0.36, 0.56, 0.88, 1.0)
-			amb_w = 0.18 * alpine_t
+			fog_mult = lerpf(1.0, 0.68, alpine_t)
+			sky_tint = Color(0.68, 0.85, 1.0, 1.0)
+			sky_w = 0.24 * alpine_t
+			amb_tint = Color(0.46, 0.68, 0.96, 1.0)
+			amb_w = 0.22 * alpine_t
 			has_mood = true
-	elif biome_id in ["terracotta_canyon", "arid_desert"]:
-		fog_mult = 1.12
-		sky_tint = Color(0.95, 0.72, 0.46, 1.0)
-		sky_w = 0.18
-		amb_tint = Color(0.76, 0.56, 0.36, 1.0)
-		amb_w = 0.16
+	elif biome_id in ["red_mesa", "terracotta_canyon", "arid_desert"]:
+		var rm_p: Dictionary = SUB_BIOME_LIGHTING_MOODS["amber_canyon_badlands"] as Dictionary
+		fog_mult = float(rm_p["fog_density_mult"])
+		sky_tint = rm_p["sky_tint"] as Color
+		sky_w = float(rm_p["sky_tint_weight"])
+		amb_tint = rm_p["ambient_tint"] as Color
+		amb_w = float(rm_p["ambient_tint_weight"])
+		canopy_dim = float(rm_p["under_canopy_dim"])
+		has_mood = true
+	elif biome_id in ["volcanic_ash", "cinder_crown", "volcanic_caldera"]:
+		var va_p: Dictionary = SUB_BIOME_LIGHTING_MOODS["cinder_charred_thicket"] as Dictionary
+		fog_mult = float(va_p["fog_density_mult"])
+		sky_tint = va_p["sky_tint"] as Color
+		sky_w = float(va_p["sky_tint_weight"])
+		amb_tint = va_p["ambient_tint"] as Color
+		amb_w = float(va_p["ambient_tint_weight"])
+		canopy_dim = float(va_p["under_canopy_dim"])
 		has_mood = true
 	elif biome_id in ["deepwell_subterranean", "underdark"]:
 		fog_mult = 1.50
@@ -1822,6 +1856,163 @@ static func resolve_sub_biome_lighting_mood(biome_atmo: Dictionary) -> Dictionar
 	}
 
 
+static func _compute_steady_rain_weight(intent_d: Dictionary) -> float:
+	if intent_d.has("native_rain_weight"):
+		return clampf(float(intent_d["native_rain_weight"]), 0.0, 1.0)
+	var rv: float = clampf(float(intent_d.get("rain_intensity", 0.0)), 0.0, 1.0)
+	var wid: String = str(intent_d.get("weather_id", ""))
+	return clampf(maxf(rv, 0.75 if wid in ["rain", "storm"] else 0.0), 0.0, 1.0)
+
+
+## Interpolates two fully resolved lighting frames with C1 smoothstep continuity
+## across weather transitions (clear <-> overcast <-> rain <-> storm <-> snow <-> valley_mist).
+static func _interpolate_resolved_frames(
+	frame_a: Dictionary,
+	frame_b: Dictionary,
+	raw_t: float,
+	live_intent_overrides: Dictionary = {}
+) -> Dictionary:
+	var t: float = smoothstep(0.0, 1.0, clampf(raw_t, 0.0, 1.0))
+	if t <= 0.0005:
+		var out_a: Dictionary = frame_a.duplicate(true)
+		var int_oa: Dictionary = out_a.get("intent", {}) as Dictionary
+		if live_intent_overrides.has("weather_blend") and live_intent_overrides["weather_blend"] is Dictionary:
+			int_oa["weather_blend"] = (live_intent_overrides["weather_blend"] as Dictionary).duplicate(true)
+		if live_intent_overrides.has("native_rain_weight"):
+			int_oa["native_rain_weight"] = clampf(float(live_intent_overrides["native_rain_weight"]), 0.0, 1.0)
+		elif not int_oa.has("native_rain_weight"):
+			int_oa["native_rain_weight"] = _compute_steady_rain_weight(int_oa)
+		out_a["intent"] = int_oa
+		return out_a
+	if t >= 0.9995:
+		return frame_b
+
+	var out: Dictionary = frame_b.duplicate(true)
+	var sun_a: Dictionary = frame_a["sun"] as Dictionary
+	var sun_b: Dictionary = frame_b["sun"] as Dictionary
+	var sun_o: Dictionary = out["sun"] as Dictionary
+	sun_o["color"] = (sun_a["color"] as Color).lerp(sun_b["color"] as Color, t)
+	sun_o["energy"] = lerpf(float(sun_a["energy"]), float(sun_b["energy"]), t)
+	sun_o["angular_distance_deg"] = lerpf(float(sun_a["angular_distance_deg"]), float(sun_b["angular_distance_deg"]), t)
+	sun_o["volumetric_fog_energy"] = lerpf(float(sun_a["volumetric_fog_energy"]), float(sun_b["volumetric_fog_energy"]), t)
+
+	var amb_a: Dictionary = frame_a["ambient"] as Dictionary
+	var amb_b: Dictionary = frame_b["ambient"] as Dictionary
+	var amb_o: Dictionary = out["ambient"] as Dictionary
+	amb_o["color"] = (amb_a["color"] as Color).lerp(amb_b["color"] as Color, t)
+	amb_o["energy"] = lerpf(float(amb_a["energy"]), float(amb_b["energy"]), t)
+	amb_o["sky_contribution"] = lerpf(float(amb_a["sky_contribution"]), float(amb_b["sky_contribution"]), t)
+
+	var sky_a: Dictionary = frame_a["sky"] as Dictionary
+	var sky_b: Dictionary = frame_b["sky"] as Dictionary
+	var sky_o: Dictionary = out["sky"] as Dictionary
+	sky_o["top_color"] = (sky_a["top_color"] as Color).lerp(sky_b["top_color"] as Color, t)
+	sky_o["horizon_color"] = (sky_a["horizon_color"] as Color).lerp(sky_b["horizon_color"] as Color, t)
+	sky_o["ground_bottom_color"] = (sky_a["ground_bottom_color"] as Color).lerp(sky_b["ground_bottom_color"] as Color, t)
+	sky_o["ground_horizon_color"] = (sky_a["ground_horizon_color"] as Color).lerp(sky_b["ground_horizon_color"] as Color, t)
+	sky_o["energy_multiplier"] = lerpf(float(sky_a["energy_multiplier"]), float(sky_b["energy_multiplier"]), t)
+
+	var tm_a: Dictionary = frame_a["tonemap"] as Dictionary
+	var tm_b: Dictionary = frame_b["tonemap"] as Dictionary
+	var tm_o: Dictionary = out["tonemap"] as Dictionary
+	tm_o["exposure"] = lerpf(float(tm_a["exposure"]), float(tm_b["exposure"]), t)
+	tm_o["white"] = lerpf(float(tm_a["white"]), float(tm_b["white"]), t)
+	tm_o["brightness"] = lerpf(float(tm_a["brightness"]), float(tm_b["brightness"]), t)
+	tm_o["contrast"] = lerpf(float(tm_a["contrast"]), float(tm_b["contrast"]), t)
+	tm_o["saturation"] = lerpf(float(tm_a["saturation"]), float(tm_b["saturation"]), t)
+
+	var fog_a: Dictionary = frame_a["fog"] as Dictionary
+	var fog_b: Dictionary = frame_b["fog"] as Dictionary
+	var fog_o: Dictionary = out["fog"] as Dictionary
+	fog_o["volumetric_fog_density"] = lerpf(float(fog_a["volumetric_fog_density"]), float(fog_b["volumetric_fog_density"]), t)
+	fog_o["volumetric_fog_albedo"] = (fog_a["volumetric_fog_albedo"] as Color).lerp(fog_b["volumetric_fog_albedo"] as Color, t)
+	fog_o["volumetric_fog_emission"] = (fog_a["volumetric_fog_emission"] as Color).lerp(fog_b["volumetric_fog_emission"] as Color, t)
+	fog_o["volumetric_fog_emission_energy"] = lerpf(float(fog_a["volumetric_fog_emission_energy"]), float(fog_b["volumetric_fog_emission_energy"]), t)
+	fog_o["volumetric_fog_anisotropy"] = lerpf(float(fog_a["volumetric_fog_anisotropy"]), float(fog_b["volumetric_fog_anisotropy"]), t)
+	fog_o["fog_light_color"] = fog_o["volumetric_fog_albedo"]
+
+	var gl_a: Dictionary = frame_a["glow"] as Dictionary
+	var gl_b: Dictionary = frame_b["glow"] as Dictionary
+	var gl_o: Dictionary = out["glow"] as Dictionary
+	gl_o["bloom"] = lerpf(float(gl_a["bloom"]), float(gl_b["bloom"]), t)
+	gl_o["intensity"] = lerpf(float(gl_a["intensity"]), float(gl_b["intensity"]), t)
+	gl_o["hdr_threshold"] = lerpf(float(gl_a["hdr_threshold"]), float(gl_b["hdr_threshold"]), t)
+
+	var fx_a: Dictionary = frame_a["post_fx"] as Dictionary
+	var fx_b: Dictionary = frame_b["post_fx"] as Dictionary
+	var fx_o: Dictionary = out["post_fx"] as Dictionary
+	fx_o["ssao_intensity"] = snappedf(lerpf(float(fx_a["ssao_intensity"]), float(fx_b["ssao_intensity"]), t), 0.001)
+	fx_o["ssao_condition_scale"] = snappedf(lerpf(float(fx_a["ssao_condition_scale"]), float(fx_b["ssao_condition_scale"]), t), 0.001)
+
+	var em_a: Dictionary = frame_a["emissive"] as Dictionary
+	var em_b: Dictionary = frame_b["emissive"] as Dictionary
+	var em_o: Dictionary = out["emissive"] as Dictionary
+	for ek: String in [
+		"overcast_window_emissive_boost",
+		"window_emissive_boost",
+		"shopfront_emissive_boost",
+		"lantern_emissive_boost",
+		"fixture_light_power",
+		"fixture_volumetric_energy",
+		"lantern_lift_multiplier",
+		"wet_night_specular_balance",
+	]:
+		em_o[ek] = snappedf(lerpf(float(em_a.get(ek, 0.0)), float(em_b.get(ek, 0.0)), t), 0.001)
+
+	var int_a: Dictionary = frame_a["intent"] as Dictionary
+	var int_b: Dictionary = frame_b["intent"] as Dictionary
+	var int_o: Dictionary = out["intent"] as Dictionary
+	if live_intent_overrides.has("weather_id"):
+		int_o["weather_id"] = str(live_intent_overrides["weather_id"])
+	int_o["cloud_cover"] = float(live_intent_overrides.get("cloud_cover", lerpf(float(int_a["cloud_cover"]), float(int_b["cloud_cover"]), t)))
+	int_o["wetness"] = float(live_intent_overrides.get("wetness", lerpf(float(int_a["wetness"]), float(int_b["wetness"]), t)))
+	int_o["rain_intensity"] = float(live_intent_overrides.get("rain_intensity", lerpf(float(int_a["rain_intensity"]), float(int_b["rain_intensity"]), t)))
+	int_o["fog_bias"] = float(live_intent_overrides.get("fog_bias", lerpf(float(int_a["fog_bias"]), float(int_b["fog_bias"]), t)))
+	if live_intent_overrides.has("native_rain_weight"):
+		int_o["native_rain_weight"] = clampf(float(live_intent_overrides["native_rain_weight"]), 0.0, 1.0)
+	else:
+		int_o["native_rain_weight"] = clampf(lerpf(_compute_steady_rain_weight(int_a), _compute_steady_rain_weight(int_b), t), 0.0, 1.0)
+	if live_intent_overrides.has("weather_blend") and live_intent_overrides["weather_blend"] is Dictionary:
+		int_o["weather_blend"] = (live_intent_overrides["weather_blend"] as Dictionary).duplicate(true)
+
+	var sc_a: Dictionary = (frame_a["calibration"] as Dictionary)["surface_calibration"] as Dictionary
+	var sc_b: Dictionary = (frame_b["calibration"] as Dictionary)["surface_calibration"] as Dictionary
+	var sc_o: Dictionary = (out["calibration"] as Dictionary)["surface_calibration"] as Dictionary
+	sc_o["wetness_bias"] = float(int_o["wetness"])
+	sc_o["material_roughness_bias"] = lerpf(float(sc_a["material_roughness_bias"]), float(sc_b["material_roughness_bias"]), t)
+	sc_o["material_specular_scale"] = lerpf(float(sc_a["material_specular_scale"]), float(sc_b["material_specular_scale"]), t)
+	sc_o["puddle_mask_strength"] = snappedf(lerpf(float(sc_a["puddle_mask_strength"]), float(sc_b["puddle_mask_strength"]), t), 0.001)
+	sc_o["overcast_window_emissive_boost"] = float(em_o["overcast_window_emissive_boost"])
+
+	var met_a: Dictionary = frame_a["metrics"] as Dictionary
+	var met_b: Dictionary = frame_b["metrics"] as Dictionary
+	var met_o: Dictionary = out["metrics"] as Dictionary
+	var vf_d: float = float(fog_o["volumetric_fog_density"])
+	var vf_en: bool = bool(fog_o["volumetric_fog_enabled"])
+	met_o["sun_to_ambient_ratio"] = snappedf(float(sun_o["energy"]) / maxf(float(amb_o["energy"]), 0.001), 0.001)
+	met_o["daylight_factor"] = snappedf(lerpf(float(met_a["daylight_factor"]), float(met_b["daylight_factor"]), t), 0.0001)
+	met_o["lantern_lift_multiplier"] = lerpf(float(met_a["lantern_lift_multiplier"]), float(met_b["lantern_lift_multiplier"]), t)
+	met_o["overcast_window_emissive_boost"] = float(em_o["overcast_window_emissive_boost"])
+	met_o["fog_transmittance_150m"] = snappedf(exp(-vf_d * 150.0) if vf_en else 1.0, 0.0001)
+
+	var sky_c_a: Dictionary = frame_a.get("sky_clouds", {}) as Dictionary
+	var sky_c_b: Dictionary = frame_b.get("sky_clouds", {}) as Dictionary
+	var sky_c_o: Dictionary = build_sky_cloud_export_state(out, {
+		"cloud_cover": float(int_o["cloud_cover"]),
+		"rain_intensity": float(int_o["rain_intensity"]),
+		"rain_darkening": lerpf(float(sky_c_a.get("rain_darkening", 0.0)), float(sky_c_b.get("rain_darkening", 0.0)), t),
+		"cirrus_cover": lerpf(float(sky_c_a.get("cirrus_cover", 0.24)), float(sky_c_b.get("cirrus_cover", 0.24)), t),
+		"cloud_density": lerpf(float(sky_c_a.get("cloud_density", 1.0)), float(sky_c_b.get("cloud_density", 1.0)), t),
+		"cloud_tint": (sky_c_a.get("cloud_tint", Color.WHITE) as Color).lerp(sky_c_b.get("cloud_tint", Color.WHITE) as Color, t),
+		"aurora_strength": lerpf(float(sky_c_a.get("aurora_strength", 0.0)), float(sky_c_b.get("aurora_strength", 0.0)), t),
+		"ash_plume_strength": lerpf(float(sky_c_a.get("ash_plume_strength", 0.0)), float(sky_c_b.get("ash_plume_strength", 0.0)), t),
+	})
+	out["sky_clouds"] = sky_c_o
+	out.erase("_profile_base")
+	out["frame_signature"] = _compute_frame_signature(out)
+	return _apply_profile_modifiers_to_frame(out, 0)
+
+
 ## Pure deterministic M1-02 all-conditions resolver:
 ## QualityProfile + WorldClock + WeatherState + BiomeAtmosphere + InteriorExposure
 ## -> ResolvedLightingFrame
@@ -1833,6 +2024,84 @@ static func resolve_all_conditions_frame(
 	interior_exposure: Dictionary = {},
 	options: Dictionary = {}
 ) -> Dictionary:
+	# Multi-parameter smooth weather transition interpolation when weather_blend is active.
+	if weather_state.has("weather_blend") and weather_state["weather_blend"] is Dictionary:
+		var wb: Dictionary = weather_state["weather_blend"] as Dictionary
+		var wb_from: String = normalize_weather_id(wb.get("from_weather_id", "clear"))
+		var wb_to: String = normalize_weather_id(wb.get("to_weather_id", weather_state.get("weather_id", "clear")))
+		var wb_t: float = clampf(float(wb.get("blend_01", 1.0)), 0.0, 1.0)
+		var wb_anom: bool = bool(weather_state.get("anomalous_active", false)) and normalize_anomalous_mode(weather_state.get("anomalous_mode", "none")) != "none"
+		var has_from_snap: bool = false
+		var snap_f: Dictionary = {}
+		if wb.has("from_frame_snapshot") and wb["from_frame_snapshot"] is Dictionary:
+			var cand_snap: Dictionary = wb["from_frame_snapshot"] as Dictionary
+			var snap_valid_shape: bool = (
+				cand_snap.has("sun")
+				and cand_snap.has("ambient")
+				and cand_snap.has("sky")
+				and cand_snap.has("tonemap")
+				and cand_snap.has("fog")
+				and cand_snap.has("glow")
+				and cand_snap.has("post_fx")
+				and cand_snap.has("emissive")
+				and cand_snap.has("intent")
+				and cand_snap.has("calibration")
+				and cand_snap.has("metrics")
+			)
+			if snap_valid_shape:
+				var snap_clock_ok: bool = true
+				if clock_state.has("time_of_day_h"):
+					var cur_tod_chk: float = fposmod(float(clock_state["time_of_day_h"]), 24.0)
+					var snap_tod_chk: float = fposmod(float(cand_snap.get("time_of_day_h", cur_tod_chk)), 24.0)
+					var dt_tod_chk: float = absf(cur_tod_chk - snap_tod_chk)
+					dt_tod_chk = minf(dt_tod_chk, 24.0 - dt_tod_chk)
+					snap_clock_ok = dt_tod_chk <= 0.25
+				if snap_clock_ok:
+					has_from_snap = true
+					snap_f = cand_snap
+		if (wb_from != wb_to or has_from_snap) and wb_t < 0.9995 and not wb_anom:
+			var ws_a: Dictionary = weather_state.duplicate(true)
+			var ws_b: Dictionary = weather_state.duplicate(true)
+			ws_a.erase("weather_blend")
+			ws_b.erase("weather_blend")
+			ws_a.erase("preset")
+			ws_b.erase("preset")
+			ws_a.erase("condition_id")
+			ws_b.erase("condition_id")
+			ws_a["weather_id"] = wb_from
+			ws_b["weather_id"] = wb_to
+			if wb.has("from_cloud_cover"):
+				ws_a["cloud_cover"] = float(wb["from_cloud_cover"])
+			if wb.has("to_cloud_cover"):
+				ws_b["cloud_cover"] = float(wb["to_cloud_cover"])
+			if wb.has("from_wetness"):
+				ws_a["wetness"] = float(wb["from_wetness"])
+			if wb.has("to_wetness"):
+				ws_b["wetness"] = float(wb["to_wetness"])
+			if wb.has("from_rain_intensity"):
+				ws_a["rain_intensity"] = float(wb["from_rain_intensity"])
+			if wb.has("to_rain_intensity"):
+				ws_b["rain_intensity"] = float(wb["to_rain_intensity"])
+			if wb.has("from_fog_bias"):
+				ws_a["fog_bias"] = float(wb["from_fog_bias"])
+			if wb.has("to_fog_bias"):
+				ws_b["fog_bias"] = float(wb["to_fog_bias"])
+			var opts_clean: Dictionary = options.duplicate(true)
+			opts_clean.erase("preset")
+			opts_clean.erase("condition_id")
+			opts_clean.erase("condition")
+			var frame_a: Dictionary = snap_f.duplicate(true) if has_from_snap else resolve_all_conditions_frame(quality_tier, clock_state, ws_a, biome_atmo, interior_exposure, opts_clean)
+			var frame_b: Dictionary = resolve_all_conditions_frame(quality_tier, clock_state, ws_b, biome_atmo, interior_exposure, opts_clean)
+			var wb_clean: Dictionary = wb.duplicate(true)
+			wb_clean.erase("from_frame_snapshot")
+			var live_ov: Dictionary = {
+				"weather_blend": wb_clean,
+			}
+			for lk: String in ["cloud_cover", "wetness", "rain_intensity", "fog_bias"]:
+				if weather_state.has(lk):
+					live_ov[lk] = float(weather_state[lk])
+			return _interpolate_resolved_frames(frame_a, frame_b, wb_t, live_ov)
+
 	var norm_tier: String = normalize_quality_tier(quality_tier)
 	var profile_opts: Dictionary = {}
 	if options.has("sdfgi_mode"):
@@ -1859,6 +2128,50 @@ static func resolve_all_conditions_frame(
 	elif clock_state.has("day_phase01"):
 		raw_time_h = fposmod(float(clock_state["day_phase01"]), 1.0) * 24.0
 	var use_preset_hour: bool = (not has_clock_time) or (raw_time_h < 0.0)
+
+	# Continuous automatic clear <-> overcast <-> rain transitions when callers sweep cloud_cover / rain_intensity without explicit presets.
+	if (
+		not has_explicit_preset
+		and not use_preset_hour
+		and not bool(options.get("_no_auto_weather_blend", false))
+		and not (bool(weather_state.get("anomalous_active", false)) and normalize_anomalous_mode(weather_state.get("anomalous_mode", "none")) != "none")
+	):
+		var raw_w_auto: String = normalize_weather_id(weather_state.get("weather_id", weather_state.get("everyday_weather", "clear")))
+		var raw_cc_auto: float = clampf(float(weather_state.get("cloud_cover", weather_state.get("cloud_cover_01", 0.36))), 0.0, 1.0)
+		var raw_rain_auto: float = clampf(float(weather_state.get("rain_intensity", float(weather_state.get("rain_flux_mm_h", 0.0)) / 10.0)), 0.0, 1.0)
+		if raw_w_auto in ["clear", "overcast"] and raw_rain_auto > 0.04 and raw_rain_auto < 0.45:
+			var ws_dry: Dictionary = weather_state.duplicate(true)
+			var ws_rain: Dictionary = weather_state.duplicate(true)
+			ws_dry["rain_intensity"] = 0.0
+			ws_dry.erase("rain_flux_mm_h")
+			ws_rain["weather_id"] = "rain"
+			ws_rain["rain_intensity"] = 0.45
+			var opts_no_rec: Dictionary = options.duplicate(true)
+			opts_no_rec["_no_auto_weather_blend"] = true
+			var f_dry: Dictionary = resolve_all_conditions_frame(quality_tier, clock_state, ws_dry, biome_atmo, interior_exposure, opts_no_rec)
+			var f_rain: Dictionary = resolve_all_conditions_frame(quality_tier, clock_state, ws_rain, biome_atmo, interior_exposure, opts_no_rec)
+			return _interpolate_resolved_frames(f_dry, f_rain, (raw_rain_auto - 0.04) / 0.41, {
+				"weather_id": raw_w_auto,
+				"cloud_cover": raw_cc_auto,
+				"rain_intensity": raw_rain_auto,
+				"native_rain_weight": raw_rain_auto,
+			})
+		if raw_w_auto == "clear" and raw_rain_auto <= 0.04 and raw_cc_auto > 0.46 and raw_cc_auto < 0.72:
+			var ws_clr: Dictionary = weather_state.duplicate(true)
+			var ws_ov: Dictionary = weather_state.duplicate(true)
+			ws_clr["cloud_cover"] = 0.42
+			ws_ov["weather_id"] = "overcast"
+			ws_ov["cloud_cover"] = 0.72
+			var opts_no_rec2: Dictionary = options.duplicate(true)
+			opts_no_rec2["_no_auto_weather_blend"] = true
+			var f_clr: Dictionary = resolve_all_conditions_frame(quality_tier, clock_state, ws_clr, biome_atmo, interior_exposure, opts_no_rec2)
+			var f_ov: Dictionary = resolve_all_conditions_frame(quality_tier, clock_state, ws_ov, biome_atmo, interior_exposure, opts_no_rec2)
+			return _interpolate_resolved_frames(f_clr, f_ov, (raw_cc_auto - 0.46) / 0.26, {
+				"weather_id": raw_w_auto,
+				"cloud_cover": raw_cc_auto,
+				"rain_intensity": raw_rain_auto,
+				"native_rain_weight": raw_rain_auto,
+			})
 
 	var lookup_clock: Dictionary = clock_state.duplicate(true)
 	if use_preset_hour:
@@ -1962,14 +2275,12 @@ static func resolve_all_conditions_frame(
 	elif is_golden_dusk_hour and (not has_caller_solar_elev or solar_elev_rad >= -0.18):
 		var golden_floor_deg: float = lerpf(12.5, 8.5, clampf((tod_h - 17.0) / 1.5, 0.0, 1.0))
 		solar_elev_rad = maxf(solar_elev_rad, deg_to_rad(golden_floor_deg))
-	elif (not use_preset_hour) and (not has_caller_solar_elev) and tod_h > 18.5 and tod_h < 20.0:
-		var post_dusk_t: float = clampf((tod_h - 18.5) / 1.5, 0.0, 1.0)
-		var blue_hour_rad: float = deg_to_rad(1.5)
-		var night_rad: float = compute_solar_elevation_rad_from_hour(20.0)
-		if post_dusk_t <= 0.35:
-			solar_elev_rad = lerpf(deg_to_rad(8.5), blue_hour_rad, post_dusk_t / 0.35)
-		else:
-			solar_elev_rad = lerpf(blue_hour_rad, night_rad, (post_dusk_t - 0.35) / 0.65)
+	elif (not use_preset_hour) and (not has_caller_solar_elev) and tod_h > 18.5 and tod_h < 20.5:
+		# Constant-velocity planetary sunset from golden dusk (18:30, +8.5 deg) through
+		# civil blue hour (19:30, -11.4 deg) to full starlit night (20:30, matching solar orbit).
+		var post_dusk_t: float = clampf((tod_h - 18.5) / 2.0, 0.0, 1.0)
+		var night_205_rad: float = compute_solar_elevation_rad_from_hour(20.5)
+		solar_elev_rad = lerpf(deg_to_rad(8.5), night_205_rad, post_dusk_t)
 
 	var sun_height: float = sin(solar_elev_rad)
 	var is_night: bool = (not anomalous_active) and (not is_explicit_dusk_preset) and (sun_height < -0.05 or (condition_id == "night" and use_preset_hour))
@@ -2021,7 +2332,10 @@ static func resolve_all_conditions_frame(
 	var lantern_lift: float = float(preset_cfg.get("lantern_lift_multiplier", lerpf(1.25, 1.0, raw_daylight)))
 	var effective_daylight: float = raw_daylight
 
-	# Smooth hour-to-hour daytime progression in clear clock-driven mode (zero hard step jumps at 09:25 or 15:30).
+	var clock_blend_emissive_a: String = ""
+	var clock_blend_emissive_b: String = ""
+	var clock_blend_emissive_t: float = -1.0
+	# Smooth hour-to-hour daytime progression in clear clock-driven mode (zero hard step jumps at 08:20, 09:25, 15:30, or 17:30).
 	if not anomalous_active and not has_explicit_preset and not use_preset_hour and not is_overcast_or_rain and not is_night:
 		var blend_a: Dictionary = {}
 		var blend_b: Dictionary = {}
@@ -2030,10 +2344,16 @@ static func resolve_all_conditions_frame(
 			blend_a = PRESET_CONFIGS["dawn_clear"] as Dictionary
 			blend_b = PRESET_CONFIGS["noon_clear"] as Dictionary
 			blend_t = smoothstep(8.0, 10.5, tod_h)
+			clock_blend_emissive_a = "dawn_clear"
+			clock_blend_emissive_b = "noon_clear"
+			clock_blend_emissive_t = blend_t
 		elif tod_h >= 14.75 and tod_h <= 17.25:
 			blend_a = PRESET_CONFIGS["noon_clear"] as Dictionary
 			blend_b = PRESET_CONFIGS["dusk"] as Dictionary
 			blend_t = smoothstep(14.75, 17.25, tod_h)
+			clock_blend_emissive_a = "noon_clear"
+			clock_blend_emissive_b = "dusk"
+			clock_blend_emissive_t = blend_t
 		if blend_t >= 0.0:
 			sun_color = (blend_a["sun_color"] as Color).lerp(blend_b["sun_color"] as Color, blend_t)
 			sun_energy = lerpf(float(blend_a["sun_energy"]), float(blend_b["sun_energy"]), blend_t)
@@ -2057,6 +2377,7 @@ static func resolve_all_conditions_frame(
 			preset_ssao_scale = lerpf(float(blend_a.get("ssao_intensity_scale", 1.0)), float(blend_b.get("ssao_intensity_scale", 1.0)), blend_t)
 			lantern_lift = lerpf(float(blend_a.get("lantern_lift_multiplier", 1.0)), float(blend_b.get("lantern_lift_multiplier", 1.0)), blend_t)
 
+	var twilight_blend_used: float = 1.0
 	if not anomalous_active:
 		if is_night:
 			effective_daylight = 0.02
@@ -2071,8 +2392,20 @@ static func resolve_all_conditions_frame(
 				sun_energy = lerpf(sun_energy, 1.04, overcast_w * 0.35)
 				effective_daylight = raw_daylight * lerpf(0.82, 0.68, overcast_w)
 				if weather_id == "snow":
-					sky_horizon = sky_horizon.lerp(Color(0.82, 0.87, 0.93, 1.0), 0.45)
-					vf_albedo = Color(0.84, 0.89, 0.94, 1.0)
+					var is_alpine_snow: bool = biome_sub_id == "alpine_frost_ridge" or biome_id in ["alpine_snowpeak", "highland_alpine", "frostgate"] or biome_altitude_m >= 120.0
+					if is_alpine_snow:
+						sky_top = sky_top.lerp(Color(0.50, 0.62, 0.78, 1.0), 0.38)
+						sky_horizon = sky_horizon.lerp(Color(0.86, 0.91, 0.97, 1.0), 0.56)
+						ambient_color = ambient_color.lerp(Color(0.58, 0.72, 0.92, 1.0), 0.36)
+						vf_albedo = Color(0.88, 0.92, 0.98, 1.0)
+						sky_energy_mult = maxf(sky_energy_mult, 1.08)
+					else:
+						sky_horizon = sky_horizon.lerp(Color(0.82, 0.87, 0.93, 1.0), 0.45)
+						vf_albedo = Color(0.84, 0.89, 0.94, 1.0)
+				elif weather_id == "valley_mist":
+					sky_horizon = sky_horizon.lerp(Color(0.76, 0.83, 0.90, 1.0), 0.38)
+					vf_albedo = Color(0.76, 0.84, 0.91, 1.0)
+					vf_anisotropy = 0.56
 				elif weather_id == "ash_storm":
 					sky_horizon = sky_horizon.lerp(Color(0.56, 0.40, 0.32, 1.0), 0.55)
 					vf_albedo = Color(0.58, 0.46, 0.38, 1.0)
@@ -2130,8 +2463,8 @@ static func resolve_all_conditions_frame(
 			else:
 				base_vf_density = clampf(scaled_vf, VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
 
-		# Smooth dusk-to-night twilight endpoints so solar elevation crossing -0.05 has zero flash
-		# while keeping moonlit twilight streets and skyline clearly readable (never crushed #000000).
+		# Smooth dusk-to-night and night-to-dawn twilight curves with zero flash or step jump
+		# at 5.77h / 18.5h / 19.5h / 20.5h while keeping nocturnal streets readable (never crushed #000000).
 		var is_wet_night_preset: bool = (preset_id == "wet_night") or (is_night and (weather_id in ["rain", "storm"] or rain_intensity >= 0.25))
 		var is_golden_dusk_protected: bool = (
 			not is_night
@@ -2139,7 +2472,6 @@ static func resolve_all_conditions_frame(
 			and (
 				is_explicit_dusk_preset
 				or is_golden_dusk_hour
-				or preset_id in ["dusk", "sundown_golden"]
 			)
 		)
 		var is_overcast_dusk_hour: bool = (
@@ -2149,10 +2481,48 @@ static func resolve_all_conditions_frame(
 			and tod_h >= 17.0
 			and tod_h <= 18.5
 		)
-		if is_night or (sun_height < 0.17 and not has_explicit_preset and not is_golden_dusk_protected and not is_overcast_dusk_hour):
-			var twilight: float = smoothstep(-0.05, 0.17, sun_height)
+		var night_vf_target: float = (0.0044 if is_wet_night_preset else 0.0024) * float(tier_profile["volumetric_fog_density_scale"]) * biome_fog_mult * altitude_clarity * interior_fog_damp
+		night_vf_target = clampf(night_vf_target, 0.0004 if is_indoors else VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
+
+		var twilight_top: float = 0.20 if tod_h < 12.0 else 0.148
+		var twilight_bot: float = -0.22 if tod_h < 12.0 else -0.32
+		if is_night or (sun_height < twilight_top and not has_explicit_preset and not is_golden_dusk_protected and not is_overcast_dusk_hour):
+			var twilight: float = smoothstep(twilight_bot, twilight_top, sun_height)
 			if is_night and condition_id == "night" and (use_preset_hour or preset_id == "wet_night"):
 				twilight = 0.0
+			twilight_blend_used = twilight
+			# In clock-driven twilight (clear, overcast, or rain), anchor the bright endpoint to the matching daytime weather
+			# so crossing the 5.2h / 19.5h condition_id label boundary never causes a preset step-jump.
+			if twilight > 0.001 and not has_explicit_preset and not use_preset_hour and condition_id == "night":
+				var tw_is_rain: bool = weather_id in ["rain", "storm"] or rain_intensity >= 0.25
+				var tw_is_overcast: bool = (not tw_is_rain) and (weather_id in ["overcast", "snow", "valley_mist", "ashfall", "ash_storm"] or cloud_cover >= 0.62)
+				var tw_day_key: String = "rain" if tw_is_rain else ("overcast" if tw_is_overcast else ("dawn_clear" if tod_h < 12.0 else "dusk"))
+				var tw_day_cfg: Dictionary = PRESET_CONFIGS[tw_day_key] as Dictionary
+				sun_energy = float(tw_day_cfg["sun_energy"])
+				sun_color = tw_day_cfg["sun_color"] as Color
+				ambient_energy = float(tw_day_cfg["ambient_energy"])
+				ambient_color = tw_day_cfg["ambient_color"] as Color
+				ambient_sky_contrib = float(tw_day_cfg["ambient_sky_contribution"])
+				sky_top = tw_day_cfg["sky_top_color"] as Color
+				sky_horizon = tw_day_cfg["sky_horizon_color"] as Color
+				ground_bottom = tw_day_cfg["ground_bottom_color"] as Color
+				ground_horizon = tw_day_cfg["ground_horizon_color"] as Color
+				sky_energy_mult = float(tw_day_cfg["sky_energy_multiplier"])
+				exposure = float(tw_day_cfg["tonemap_exposure"])
+				tonemap_white = float(tw_day_cfg["tonemap_white"])
+				adj_contrast = float(tw_day_cfg["adjustment_contrast"])
+				adj_saturation = float(tw_day_cfg["adjustment_saturation"])
+				vf_albedo = tw_day_cfg["volumetric_fog_albedo"] as Color
+				vf_anisotropy = float(tw_day_cfg["volumetric_fog_anisotropy"])
+				god_ray_energy = float(tw_day_cfg["god_ray_energy"])
+				lantern_lift = float(tw_day_cfg["lantern_lift_multiplier"])
+				if tw_is_rain:
+					var tw_storm_w: float = clampf(0.35 + rain_intensity * 0.55 + (0.20 if weather_id == "storm" else 0.0), 0.0, 1.0)
+					sun_energy = lerpf(sun_energy, 0.62, tw_storm_w * 0.45)
+					ambient_energy = lerpf(ambient_energy, 0.46, tw_storm_w * 0.30)
+				elif tw_is_overcast:
+					var tw_ov_w: float = clampf((cloud_cover - 0.55) / 0.45, 0.0, 1.0)
+					sun_energy = lerpf(sun_energy, 1.04, tw_ov_w * 0.35)
 			var night_sun_e: float = 0.28 if is_wet_night_preset else 0.26
 			var night_sun_c: Color = Color(0.56, 0.70, 0.96, 1.0) if is_wet_night_preset else Color(0.54, 0.68, 0.96, 1.0)
 			var night_amb_e: float = 0.22 if is_wet_night_preset else 0.17
@@ -2168,26 +2538,34 @@ static func resolve_all_conditions_frame(
 			ambient_color = night_amb_c.lerp(ambient_color, twilight)
 			ambient_sky_contrib = lerpf(0.66 if is_wet_night_preset else 0.60, ambient_sky_contrib, twilight)
 			sky_top = night_sky_top.lerp(sky_top, twilight)
-			sky_horizon = night_sky_hor.lerp(sky_horizon, sqrt(twilight))
+			# Bounded-slope alpenglow linger curve (avoids sqrt(t) infinite derivative at t -> 0)
+			var horizon_twilight: float = clampf(twilight * (1.28 - 0.28 * twilight), 0.0, 1.0)
+			sky_horizon = night_sky_hor.lerp(sky_horizon, horizon_twilight)
 			ground_bottom = night_gnd_bot.lerp(ground_bottom, twilight)
 			ground_horizon = night_gnd_hor.lerp(ground_horizon, twilight)
 			sky_energy_mult = lerpf(0.50 if is_wet_night_preset else 0.44, sky_energy_mult, twilight)
+			exposure = lerpf(1.00, exposure, twilight)
+			tonemap_white = lerpf(5.0, tonemap_white, twilight)
+			adj_contrast = lerpf(1.07 if is_wet_night_preset else 1.09, adj_contrast, twilight)
+			adj_saturation = lerpf(1.01 if is_wet_night_preset else 1.04, adj_saturation, twilight)
+			base_vf_density = lerpf(night_vf_target, base_vf_density, twilight)
 			vf_albedo = (Color(0.24, 0.32, 0.48, 1.0) if is_wet_night_preset else Color(0.16, 0.24, 0.42, 1.0)).lerp(vf_albedo, twilight)
 			vf_anisotropy = lerpf(0.56 if is_wet_night_preset else 0.50, vf_anisotropy, twilight)
 			god_ray_energy = lerpf(0.32 if is_wet_night_preset else 0.38, god_ray_energy, twilight)
 			lantern_lift = lerpf(night_lantern_lift, lantern_lift, twilight)
+			effective_daylight = lerpf(0.02, maxf(effective_daylight, 0.02), twilight)
 		elif is_overcast_dusk_hour:
 			# Keep overcast/rain at 17:00..18:30 gently readable without ever boosting sun_energy above midday overcast/rain.
-			var ov_t: float = lerpf(0.76, 1.0, smoothstep(-0.05, 0.17, sun_height))
+			var ov_t: float = lerpf(0.76, 1.0, smoothstep(-0.05, 0.148, sun_height))
 			sun_energy = maxf(sun_energy * ov_t, 0.35)
 			ambient_energy = maxf(ambient_energy * lerpf(0.82, 1.0, ov_t), 0.28)
 			sky_energy_mult = maxf(sky_energy_mult * lerpf(0.82, 1.0, ov_t), 0.54)
 			effective_daylight = maxf(effective_daylight, 0.28)
 		elif is_golden_dusk_protected:
 			# Preserve warm golden-hour readability across 17:00..18:30 & explicit dusk/sundown_golden presets
-			# (never crush dusk 17:45 down to dark midnight luminance).
-			if sun_height < 0.17:
-				var dusk_t: float = lerpf(0.84, 1.0, smoothstep(-0.05, 0.17, sun_height))
+			# (never crush dusk 17:45 down to dark midnight luminance, and match twilight=1.0 seamlessly at 18:30).
+			if sun_height < 0.148:
+				var dusk_t: float = lerpf(0.84, 1.0, smoothstep(-0.05, 0.148, sun_height))
 				sun_energy = maxf(sun_energy * dusk_t, 1.65)
 				ambient_energy = maxf(ambient_energy * lerpf(0.88, 1.0, dusk_t), 0.30)
 				sky_energy_mult = maxf(sky_energy_mult * lerpf(0.88, 1.0, dusk_t), 0.72)
@@ -2216,10 +2594,11 @@ static func resolve_all_conditions_frame(
 		sky_energy_mult = lerpf(0.45, 0.85, effective_daylight)
 
 	if is_night and not anomalous_active:
-		var night_scale: float = float(tier_profile["volumetric_fog_density_scale"])
-		var night_base_vf: float = 0.0044 if (preset_id == "wet_night" or weather_id in ["rain", "storm"] or rain_intensity >= 0.25) else 0.0024
-		var night_vf: float = night_base_vf * night_scale * biome_fog_mult * altitude_clarity * interior_fog_damp
-		base_vf_density = clampf(night_vf, 0.0004 if is_indoors else VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
+		if twilight_blend_used <= 0.001:
+			var night_scale: float = float(tier_profile["volumetric_fog_density_scale"])
+			var night_base_vf: float = 0.0044 if (preset_id == "wet_night" or weather_id in ["rain", "storm"] or rain_intensity >= 0.25) else 0.0024
+			var night_vf: float = night_base_vf * night_scale * biome_fog_mult * altitude_clarity * interior_fog_damp
+			base_vf_density = clampf(night_vf, 0.0004 if is_indoors else VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
 		if weather_id == "ashfall":
 			sky_top = sky_top.lerp(Color(0.106, 0.094, 0.094, 1.0), 0.50)
 			sky_horizon = sky_horizon.lerp(Color(0.32, 0.21, 0.16, 1.0), 0.45)
@@ -2230,19 +2609,24 @@ static func resolve_all_conditions_frame(
 			vf_anisotropy = 0.44
 			base_vf_density = clampf(maxf(base_vf_density, 0.0056), 0.0004 if is_indoors else VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
 
-	# Apply BiomeAtmosphere + sub-biome + under-canopy tints and canopy dimming
+	# Apply BiomeAtmosphere + sub-biome + under-canopy tints and sky-horizon-fog harmony.
+	# Attenuate bright daytime biome sky tints softly at night so starlit night skies remain crisp & nocturnal.
+	var biome_night_scale: float = lerpf(0.28, 1.0, clampf(effective_daylight * 2.2, 0.0, 1.0))
 	if biome_sky_tint_w > 0.0:
 		var b_sky: Color = biome_mood["sky_tint"] as Color
-		sky_horizon = sky_horizon.lerp(b_sky, biome_sky_tint_w)
-		if biome_sub_id == "alpine_frost_ridge" or biome_altitude_m >= 120.0:
-			sky_top = sky_top.lerp(b_sky, biome_sky_tint_w * 0.45)
+		var eff_sky_w: float = biome_sky_tint_w * biome_night_scale
+		sky_horizon = sky_horizon.lerp(b_sky, eff_sky_w)
+		if biome_sub_id == "alpine_frost_ridge" or biome_id in ["alpine_snowpeak", "highland_alpine", "frostgate"] or biome_altitude_m >= 120.0:
+			sky_top = sky_top.lerp(b_sky, eff_sky_w * 0.45)
+		vf_albedo = vf_albedo.lerp(b_sky, clampf(eff_sky_w * 0.55, 0.0, 0.22))
 	if biome_amb_tint_w > 0.0:
 		var b_amb: Color = biome_mood["ambient_tint"] as Color
-		ambient_color = ambient_color.lerp(b_amb, biome_amb_tint_w)
+		var eff_amb_w: float = biome_amb_tint_w * lerpf(0.35, 1.0, clampf(effective_daylight * 2.2, 0.0, 1.0))
+		ambient_color = ambient_color.lerp(b_amb, eff_amb_w)
 	if bool(biome_mood["has_mood"]) and biome_canopy_dim < 0.999 and not anomalous_active:
 		sun_energy *= lerpf(1.0, biome_canopy_dim, 0.85)
 		ambient_energy *= lerpf(1.0, biome_canopy_dim, 0.55)
-		vf_albedo = vf_albedo.lerp(biome_mood["ambient_tint"] as Color, clampf(biome_amb_tint_w * 0.65, 0.0, 0.25))
+		vf_albedo = vf_albedo.lerp(biome_mood["ambient_tint"] as Color, clampf(biome_amb_tint_w * 0.50 * biome_night_scale, 0.0, 0.22))
 
 	# Apply InteriorExposure modulation cleanly (PEEPER P0.3 indoor exposure, SSAO, SSIL & 28m fog focus)
 	ambient_energy = maxf(ambient_energy * interior_amb_scale, 0.05)
@@ -2283,11 +2667,26 @@ static func resolve_all_conditions_frame(
 		vf_gi_inject = lerpf(vf_gi_inject, float(peeper.get("indoor_fog_gi_inject", 0.55)), enclosure_01)
 		vf_ambient_inject = lerpf(vf_ambient_inject, float(peeper.get("indoor_fog_ambient_inject", 0.05)), enclosure_01)
 
-	# PEEPER P1.1: Filmic SCREEN glow + 5-level curve from lighting_peeper SSOT
-	var glow_dark_or_indoor: bool = is_indoors or is_night or condition_id in ["dusk", "night"]
-	glow_bloom = float(peeper.get("glow_bloom_night_indoor", 0.06)) if glow_dark_or_indoor else float(peeper.get("glow_bloom_day", 0.03))
-	glow_hdr_threshold = float(peeper.get("glow_hdr_threshold_night_indoor", 1.10)) if glow_dark_or_indoor else float(peeper.get("glow_hdr_threshold_day", 1.25))
-	glow_intensity = float(peeper.get("glow_intensity_night_indoor", 0.58)) if glow_dark_or_indoor else float(peeper.get("glow_intensity_day", 0.42))
+	# PEEPER P1.1: Filmic SCREEN glow + 5-level curve from lighting_peeper SSOT.
+	# Smoothly blend day <-> dusk/night glow when clock-driven so there is zero step-jump at 05:45 or 15:30.
+	var glow_dark_t: float = 0.0
+	if is_indoors:
+		glow_dark_t = 1.0
+	elif has_explicit_preset or use_preset_hour:
+		glow_dark_t = 1.0 if (is_night or condition_id in ["dusk", "night"]) else 0.0
+	elif tod_h >= 4.5 and tod_h <= 7.5:
+		glow_dark_t = 1.0 - twilight_blend_used
+	elif is_night:
+		glow_dark_t = 1.0
+	elif tod_h >= 14.75 and tod_h <= 17.25:
+		glow_dark_t = smoothstep(14.75, 17.25, tod_h)
+	elif tod_h > 17.25 or tod_h < 4.5:
+		glow_dark_t = 1.0
+	else:
+		glow_dark_t = 0.0
+	glow_bloom = lerpf(float(peeper.get("glow_bloom_day", 0.03)), float(peeper.get("glow_bloom_night_indoor", 0.06)), glow_dark_t)
+	glow_hdr_threshold = lerpf(float(peeper.get("glow_hdr_threshold_day", 1.25)), float(peeper.get("glow_hdr_threshold_night_indoor", 1.10)), glow_dark_t)
+	glow_intensity = lerpf(float(peeper.get("glow_intensity_day", 0.42)), float(peeper.get("glow_intensity_night_indoor", 0.58)), glow_dark_t)
 	if weather_id == "ashfall":
 		glow_intensity = minf(glow_intensity, 0.36)
 	var glow_hdr_scale: float = float(peeper.get("glow_hdr_scale", 1.8))
@@ -2332,6 +2731,19 @@ static func resolve_all_conditions_frame(
 		"cloud_cover": cloud_cover,
 		"rain_intensity": rain_intensity,
 	})
+	if clock_blend_emissive_t >= 0.0 and not has_explicit_preset and not use_preset_hour:
+		var em_a_cfg: Dictionary = get_all_weather_emissive_profile(clock_blend_emissive_a, {"cloud_cover": cloud_cover, "rain_intensity": rain_intensity})
+		var em_b_cfg: Dictionary = get_all_weather_emissive_profile(clock_blend_emissive_b, {"cloud_cover": cloud_cover, "rain_intensity": rain_intensity})
+		for em_k: String in ["overcast_window_emissive_boost", "window_emissive_boost", "shopfront_emissive_boost", "lantern_emissive_boost", "fixture_light_power", "fixture_volumetric_energy", "lantern_lift_multiplier"]:
+			emissive_profile[em_k] = snappedf(lerpf(float(em_a_cfg.get(em_k, 0.0)), float(em_b_cfg.get(em_k, 0.0)), clock_blend_emissive_t), 0.001)
+	elif twilight_blend_used < 0.999 and not has_explicit_preset and not use_preset_hour:
+		var em_day_cfg: Dictionary = emissive_profile
+		if condition_id == "night" and twilight_blend_used > 0.001:
+			var em_day_key: String = "overcast_rain" if is_rainy_wet else ("overcast" if (weather_id in ["overcast", "snow", "valley_mist", "ashfall", "ash_storm"] or cloud_cover >= 0.62) else ("dawn_clear" if tod_h < 12.0 else "dusk"))
+			em_day_cfg = get_all_weather_emissive_profile(em_day_key, {"cloud_cover": cloud_cover, "rain_intensity": rain_intensity})
+		var em_night_cfg: Dictionary = get_all_weather_emissive_profile("wet_night" if is_rainy_wet else "night", {"cloud_cover": cloud_cover, "rain_intensity": rain_intensity})
+		for em_k2: String in ["overcast_window_emissive_boost", "window_emissive_boost", "shopfront_emissive_boost", "lantern_emissive_boost", "fixture_light_power", "fixture_volumetric_energy", "lantern_lift_multiplier"]:
+			emissive_profile[em_k2] = snappedf(lerpf(float(em_night_cfg.get(em_k2, 0.0)), float(em_day_cfg.get(em_k2, 0.0)), twilight_blend_used), 0.001)
 	var overcast_win_boost: float = float(emissive_profile.get("overcast_window_emissive_boost", 0.0))
 
 	var tonemap_mode: int = get_preferred_tonemap_mode()
@@ -3968,23 +4380,51 @@ static func _native_frame_for_application(frame: Dictionary) -> Dictionary:
 	var fog: Dictionary = native["fog"] as Dictionary
 	var sun: Dictionary = native["sun"] as Dictionary
 	var intent: Dictionary = native.get("intent", {}) as Dictionary
+	var biome_d: Dictionary = native.get("biome_atmo", {}) as Dictionary
+	var interior_d: Dictionary = native.get("interior_exposure", {}) as Dictionary
 	var calibration: Dictionary = native.get("calibration", {}) as Dictionary
 	var metrics: Dictionary = native["metrics"] as Dictionary
+	var cloud_cov: float = clampf(float(intent.get("cloud_cover", 0.18)), 0.0, 1.0)
+	var fog_bias_v: float = maxf(float(intent.get("fog_bias", 0.0)), 0.0)
+	var wet_v: float = clampf(float(intent.get("wetness", 0.0)), 0.0, 1.0)
+	var rain_v: float = clampf(float(intent.get("rain_intensity", 0.0)), 0.0, 1.0)
 	var air_moisture: float = clampf(
-		0.52 * float(intent.get("cloud_cover", 0.18))
-		+ 0.35 * maxf(float(intent.get("fog_bias", 0.0)), 0.0)
-		+ 0.13 * float(intent.get("wetness", 0.0)), 0.0, 1.0
+		0.52 * cloud_cov
+		+ 0.35 * fog_bias_v
+		+ 0.13 * wet_v, 0.0, 1.0
 	)
 	var fog_on: bool = bool(calibration.get("aerial_scatter_active", true))
-	var cond_key: String = str(native.get("condition_id", native.get("preset_id", "")))
-	var default_fog_density: float = (
-		0.00048 if cond_key == "rain"
-		else (0.00038 if cond_key == "overcast"
-		else (0.00034 if cond_key == "night"
-		else (0.00032 if cond_key == "dawn_clear"
-		else (0.00024 if cond_key == "noon_clear" else 0.00029))))
-	)
-	var fog_density: float = float(fog.get("native_base_density", default_fog_density)) * lerpf(0.94, 1.55, air_moisture)
+	var daylight_v: float = clampf(float(metrics.get("daylight_factor", 0.85)), 0.0, 1.0)
+	var solar_elev_v: float = float(sun.get("solar_elevation_rad", 0.35))
+	var sun_h_v: float = sin(solar_elev_v)
+	var night_w: float = 1.0 - smoothstep(0.02, 0.32, daylight_v)
+	var rain_w: float = 0.0
+	if intent.has("native_rain_weight"):
+		rain_w = clampf(float(intent["native_rain_weight"]), 0.0, 1.0)
+	elif intent.has("weather_blend") and intent["weather_blend"] is Dictionary:
+		var wb_n: Dictionary = intent["weather_blend"] as Dictionary
+		var wb_from_n: String = str(wb_n.get("from_weather_id", "clear"))
+		var wb_to_n: String = str(wb_n.get("to_weather_id", str(intent.get("weather_id", "clear"))))
+		var wb_t_n: float = smoothstep(0.0, 1.0, clampf(float(wb_n.get("blend_01", 1.0)), 0.0, 1.0))
+		var from_rw_n: float = clampf(maxf(float(wb_n.get("from_rain_intensity", 0.0)), 0.75 if wb_from_n in ["rain", "storm"] else 0.0), 0.0, 1.0)
+		var to_rw_n: float = clampf(maxf(float(wb_n.get("to_rain_intensity", rain_v)), 0.75 if wb_to_n in ["rain", "storm"] else 0.0), 0.0, 1.0)
+		rain_w = clampf(lerpf(from_rw_n, to_rw_n, wb_t_n), 0.0, 1.0)
+	else:
+		rain_w = clampf(maxf(rain_v, 0.75 if str(intent.get("weather_id", "")) in ["rain", "storm"] else 0.0), 0.0, 1.0)
+	var overcast_w: float = clampf(smoothstep(0.46, 0.78, cloud_cov) * (1.0 - 0.65 * rain_w), 0.0, 1.0)
+	var low_sun_w: float = smoothstep(-0.04, 0.05, sun_h_v) * (1.0 - smoothstep(0.18, 0.48, sun_h_v)) * (1.0 - 0.65 * clampf(overcast_w + rain_w, 0.0, 1.0))
+
+	# Smoothly compute native distance fog density from continuous time/weather + biome climate & elevation
+	# (eliminates discrete condition_id step-jumps across hour boundaries while respecting biome mist vs alpine clarity).
+	var clear_day_base: float = lerpf(0.00024, 0.00031, low_sun_w)
+	var weather_base: float = lerpf(clear_day_base, 0.00038, overcast_w)
+	weather_base = lerpf(weather_base, 0.00048, rain_w)
+	var continuous_default_density: float = lerpf(weather_base, 0.00034 + 0.00010 * rain_w, night_w)
+	var biome_fog_m: float = clampf(float(biome_d.get("fog_density_mult", 1.0)), 0.50, 2.0)
+	var elev_m: float = float(biome_d.get("elevation_m", biome_d.get("altitude_m", 0.0)))
+	var alt_clarity: float = clampf(1.0 - maxf(elev_m - 200.0, 0.0) / 6000.0, 0.72, 1.0)
+	var int_fog_damp: float = clampf(float(interior_d.get("fog_damp", 1.0)), 0.0, 1.0)
+	var fog_density: float = float(fog.get("native_base_density", continuous_default_density)) * lerpf(0.94, 1.55, air_moisture) * biome_fog_m * alt_clarity * int_fog_damp
 	var anomalous: bool = bool(metrics.get("anomalous_active", false))
 	if anomalous:
 		fog_density = maxf(fog_density, float(fog.get("volumetric_fog_density", 0.01)) * 0.045)
@@ -3992,11 +4432,12 @@ static func _native_frame_for_application(frame: Dictionary) -> Dictionary:
 	fog["fog_enabled"] = fog_on
 	fog["fog_density"] = fog_density if fog_on else 0.0
 	fog["fog_height"] = 24.0
-	fog["fog_height_density"] = lerpf(0.0015, 0.0035, air_moisture) if fog_on else 0.0
+	fog["fog_height_density"] = lerpf(0.0015, 0.0035, air_moisture) * clampf(biome_fog_m, 0.65, 1.55) if fog_on else 0.0
 	fog["fog_light_color"] = fog_tint
-	fog["fog_light_energy"] = 0.65 if cond_key == "night" else (0.94 if cond_key == "overcast" else 0.85)
-	fog["fog_aerial_perspective"] = 0.35 if anomalous else (0.64 if cond_key == "night" else 0.72)
-	fog["fog_sun_scatter"] = 0.08 if cond_key == "night" else (0.34 if cond_key == "dusk" else lerpf(0.30, 0.10, air_moisture))
+	fog["fog_light_energy"] = lerpf(lerpf(0.85, 0.94, overcast_w), 0.65, night_w)
+	fog["fog_aerial_perspective"] = 0.35 if anomalous else lerpf(0.72, 0.64, night_w)
+	var day_sun_scatter: float = lerpf(lerpf(0.30, 0.10, air_moisture), 0.34, low_sun_w)
+	fog["fog_sun_scatter"] = lerpf(day_sun_scatter, 0.08, night_w)
 	fog["fog_sky_affect"] = 0.12
 	# Distance fog supplies background extinction. The froxel grid receives density from local FogVolumes.
 	fog["volumetric_fog_density"] = 0.0
@@ -4008,15 +4449,11 @@ static func _native_frame_for_application(frame: Dictionary) -> Dictionary:
 	sky["use_native_physical_sky"] = true
 	sky["use_physical_sky"] = true
 	# Keep PhysicalSkyMaterial turbidity bounded on overcast/rain so skylight stays crisp cool silver-slate (never burnt brown).
-	var max_turb: float = 5.2 if cond_key == "overcast" else (6.0 if cond_key == "rain" else 7.4)
+	var max_turb: float = lerpf(lerpf(7.2, 5.2, overcast_w), 6.0, rain_w)
 	sky["turbidity"] = lerpf(3.2, max_turb, air_moisture)
-	sky["mie_coefficient"] = lerpf(0.0035, 0.0095 if cond_key in ["overcast", "rain"] else 0.011, air_moisture)
+	sky["mie_coefficient"] = lerpf(0.0035, lerpf(0.011, 0.0095, clampf(overcast_w + rain_w, 0.0, 1.0)), air_moisture)
 	var sky_tint: Color = sky["top_color"] as Color
-	var base_rayleigh: Color = (
-		Color(0.36, 0.46, 0.62) if cond_key == "overcast"
-		else (Color(0.28, 0.39, 0.56) if cond_key == "rain"
-		else Color(0.30, 0.405, 0.60))
-	)
+	var base_rayleigh: Color = Color(0.30, 0.405, 0.60).lerp(Color(0.36, 0.46, 0.62), overcast_w).lerp(Color(0.28, 0.39, 0.56), rain_w)
 	sky["rayleigh_color"] = base_rayleigh.lerp(sky_tint.lightened(0.22), 0.32)
 	var tonemap: Dictionary = native["tonemap"] as Dictionary
 	tonemap["mode"] = get_preferred_tonemap_mode()
@@ -4474,9 +4911,11 @@ static func submit_producer_intent(
 		# WeatherFrame flux is valid only for the matching time and weather.
 		merged.erase("measured_optics")
 		merged.erase("weather_curtain_id")
+		merged.erase("weather_blend")
 		for k: String in [
 			"weather_id",
 			"weather_curtain_id",
+			"weather_blend",
 			"measured_optics",
 			"wetness",
 			"rain_intensity",
