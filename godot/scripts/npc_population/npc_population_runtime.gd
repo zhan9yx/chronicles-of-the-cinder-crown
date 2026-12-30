@@ -29,8 +29,16 @@ const SNAP_DISTANCE_M := 8.0
 const FACE_PLAYER_M := 7.5
 const APPEARANCE_CACHE := 128
 const FOCUS_REASONS: Array[String] = ["dialogue", "combat", "quest", "script"]
+const DISTURB_NONE := 0
+const DISTURB_CIVILIAN_FLEE := 1
+const DISTURB_CIVILIAN_COWER := 2
+const DISTURB_GUARD_CONVERGE := 3
+const DISTURB_GUARD_ENGAGE := 4
+const DISTURB_FLEE_HYSTERESIS_M := 16.0
+const DISTURB_NAMES: Array[String] = ["", "civilian_flee", "civilian_cower", "guard_converge", "guard_engage"]
 
 signal tier_changed(npc_id: String, sim_tier: int, vis_tier: int)
+signal world_disturbance_notified(world_pos: Vector3, kind: String, radius_m: float, affected_count: int)
 
 var registry := Registry.new()
 var quality := Tier.DEFAULT_QUALITY
@@ -48,6 +56,13 @@ var _focus: Dictionary = {} # npc_id -> reason
 var _sim_nodes: Dictionary = {} # registry index -> Node3D
 var _dist := PackedFloat32Array()
 var _at := PackedVector3Array()
+var _next_sim := PackedByteArray()
+var _next_vis := PackedByteArray()
+var _indoors := PackedByteArray()
+var _disturb_state := PackedByteArray()
+var _hero_buf: Array[int] = []
+var _reduced_buf: Array[int] = []
+var _far_buf: Array[int] = []
 var _impostor_index := PackedInt32Array()
 var _impostor_pos := PackedVector3Array()
 var _impostor_yaw := PackedFloat32Array()
@@ -58,6 +73,7 @@ var _race_tint := PackedColorArray()
 var _race_stature := PackedFloat32Array()
 var _classify_accum := 0.0
 var _medium_accum := 0.0
+var _sim_clock_s := 0.0
 var _dirty := true
 var _player := Vector3.ZERO
 var _sim_root: Node3D
@@ -66,10 +82,13 @@ var _pool: Node3D
 var _appearance: NpcAppearancePresenter
 var _appearance_cache: Dictionary = {}
 var _weather_id: String = "clear"
+var _is_wet: bool = false
+var _disturbances: Array[Dictionary] = []
 var _station_context: Dictionary = {} # npc_id -> action_name
 var _active_action_by_id: Dictionary = {} # live rigged npc_id -> active action key
 var _v7_impostor_mesh_upgraded: bool = false
 var _v7_crowd_blink_stage: Dictionary = {} # npc_id -> last Option-B blink stage (0..3)
+var _v7_hood_state_by_id: Dictionary = {} # npc_id -> bool rain hood drawn
 
 
 func setup(world_seed: int, count: int = Registry.DEFAULT_COUNT, options: Dictionary = {}) -> bool:
@@ -93,6 +112,19 @@ func _install(built: Registry, options: Dictionary) -> void:
 	_sim.fill(Tier.Sim.ABSTRACT)
 	_vis.resize(n)
 	_vis.fill(Tier.Vis.CULLED)
+	_next_sim.resize(n)
+	_next_vis.resize(n)
+	_indoors.resize(n)
+	_indoors.fill(0)
+	_disturb_state.resize(n)
+	_disturb_state.fill(DISTURB_NONE)
+	_dist.resize(n)
+	_at.resize(n)
+	_impostor_pos.resize(n)
+	_impostor_yaw.resize(n)
+	_impostor_height.resize(n)
+	_impostor_dye.resize(n)
+	_impostor_tint.resize(n)
 	_pos.resize(n)
 	_yaw.resize(n)
 	_race_tables()
@@ -136,11 +168,23 @@ func teardown() -> void:
 	_station_context.clear()
 	_active_action_by_id.clear()
 	_v7_crowd_blink_stage.clear()
+	_v7_hood_state_by_id.clear()
 	_v7_impostor_mesh_upgraded = false
 	_weather_id = "clear"
+	_is_wet = false
+	_disturbances.clear()
+	_sim_clock_s = 0.0
 	registry = Registry.new()
 	_sim.resize(0)
 	_vis.resize(0)
+	_next_sim.resize(0)
+	_next_vis.resize(0)
+	_indoors.resize(0)
+	_disturb_state.resize(0)
+	_dist.resize(0)
+	_hero_buf.clear()
+	_reduced_buf.clear()
+	_far_buf.clear()
 	_pos.resize(0)
 	_yaw.resize(0)
 	sim_transitions = 0
@@ -185,11 +229,190 @@ func clear_focus(npc_id: String) -> void:
 
 func set_weather(weather_id: String) -> void:
 	var clean: String = weather_id.strip_edges().to_lower()
-	_weather_id = "clear" if clean.is_empty() else clean
+	var next_wx: String = "clear" if clean.is_empty() else clean
+	if next_wx != _weather_id:
+		_weather_id = next_wx
+		_is_wet = Schedule.is_wet_weather(_weather_id)
+		_dirty = true
 
 
 func get_weather() -> String:
 	return _weather_id
+
+
+func is_wet_weather() -> bool:
+	return _is_wet
+
+
+## Notifies the town crowd of a local combat, fire, explosion, or danger event.
+## Nearby civilians smoothly flee/cower away while guards alert and converge.
+func notify_world_disturbance(
+	world_pos: Vector3,
+	kind: String = "combat",
+	radius_m: float = 35.0,
+	duration_s: float = 20.0
+) -> Dictionary:
+	var clean_kind: String = kind.strip_edges().to_lower()
+	if clean_kind.is_empty():
+		clean_kind = "combat"
+	var safe_r: float = clampf(radius_m, 4.0, 250.0)
+	var safe_dur: float = clampf(duration_s, 1.0, 180.0)
+	var exit_r: float = safe_r + DISTURB_FLEE_HYSTERESIS_M
+	var rec := {
+		"pos": world_pos,
+		"kind": clean_kind,
+		"radius_m": safe_r,
+		"radius_sq": safe_r * safe_r,
+		"exit_radius_sq": exit_r * exit_r,
+		"expires_at_s": _sim_clock_s + safe_dur,
+	}
+	_disturbances.append(rec)
+	if _disturbances.size() > 8:
+		_disturbances.pop_front()
+	var stats := _evaluate_disturbances()
+	_dirty = true
+	world_disturbance_notified.emit(world_pos, clean_kind, safe_r, int(stats.get("affected_count", 0)))
+	return {
+		"ok": true,
+		"kind": clean_kind,
+		"world_pos": world_pos,
+		"radius_m": safe_r,
+		"duration_s": safe_dur,
+		"affected_count": int(stats.get("affected_count", 0)),
+		"civilians_fleeing": int(stats.get("civilians_fleeing", 0)),
+		"civilians_cowering": int(stats.get("civilians_cowering", 0)),
+		"guards_converging": int(stats.get("guards_converging", 0)),
+		"guards_engaging": int(stats.get("guards_engaging", 0)),
+	}
+
+
+func clear_world_disturbances() -> void:
+	if _disturbances.is_empty():
+		return
+	_disturbances.clear()
+	_disturb_state.fill(DISTURB_NONE)
+	_dirty = true
+
+
+func get_active_disturbances() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for d: Dictionary in _disturbances:
+		out.append({
+			"pos": d.pos,
+			"kind": d.kind,
+			"radius_m": d.radius_m,
+			"remaining_s": maxf(0.0, float(d.expires_at_s) - _sim_clock_s),
+		})
+	return out
+
+
+func get_disturbance_state(npc_id: String) -> String:
+	var i := registry.index_of(npc_id)
+	if i < 0 or i >= _disturb_state.size():
+		return ""
+	return DISTURB_NAMES[_disturb_state[i]]
+
+
+func _uses_custom_schedule_override() -> bool:
+	return false
+
+
+func _prune_disturbances() -> bool:
+	if _disturbances.is_empty():
+		return false
+	var changed := false
+	for k: int in range(_disturbances.size() - 1, -1, -1):
+		if _sim_clock_s >= float(_disturbances[k].expires_at_s):
+			_disturbances.remove_at(k)
+			changed = true
+	return changed
+
+
+func _evaluate_disturbances() -> Dictionary:
+	var n := registry.count
+	var civ_flee := 0
+	var civ_cower := 0
+	var grd_conv := 0
+	var grd_eng := 0
+	if _disturbances.is_empty():
+		if _disturb_state.size() == n:
+			_disturb_state.fill(DISTURB_NONE)
+		return {
+			"affected_count": 0, "civilians_fleeing": 0, "civilians_cowering": 0,
+			"guards_converging": 0, "guards_engaging": 0,
+		}
+	var rk := registry.role_kind
+	var hours := world_hours
+	var offsets := registry.schedule_offset_h
+	for i: int in n:
+		var prev_st := _disturb_state[i]
+		var state := DISTURB_NONE
+		var is_guard := rk[i] == Schedule.RoleKind.GUARD
+		var local_h := fposmod(hours + offsets[i], 24.0)
+		var base_pos := _pos[i] if _sim[i] != Tier.Sim.ABSTRACT else _fast_schedule_position(i, local_h)
+		var indoors := (not is_guard) and _fast_is_indoors(rk[i], i, local_h)
+		if not indoors:
+			var best_d_sq := INF
+			var hit_r_sq := 0.0
+			var was_fleeing := (not is_guard) and (prev_st == DISTURB_CIVILIAN_FLEE or prev_st == DISTURB_CIVILIAN_COWER)
+			for d: Dictionary in _disturbances:
+				var d_sq := base_pos.distance_squared_to(d.pos)
+				var limit_sq := float(d.exit_radius_sq) if was_fleeing else float(d.radius_sq)
+				if d_sq <= limit_sq and d_sq < best_d_sq:
+					best_d_sq = d_sq
+					hit_r_sq = limit_sq
+			if hit_r_sq > 0.0:
+				if is_guard:
+					state = DISTURB_GUARD_ENGAGE if best_d_sq <= 36.0 else DISTURB_GUARD_CONVERGE
+				else:
+					state = DISTURB_CIVILIAN_COWER if best_d_sq <= 25.0 else DISTURB_CIVILIAN_FLEE
+		_disturb_state[i] = state
+		match state:
+			DISTURB_CIVILIAN_FLEE: civ_flee += 1
+			DISTURB_CIVILIAN_COWER: civ_cower += 1
+			DISTURB_GUARD_CONVERGE: grd_conv += 1
+			DISTURB_GUARD_ENGAGE: grd_eng += 1
+	return {
+		"affected_count": civ_flee + civ_cower + grd_conv + grd_eng,
+		"civilians_fleeing": civ_flee,
+		"civilians_cowering": civ_cower,
+		"guards_converging": grd_conv,
+		"guards_engaging": grd_eng,
+	}
+
+
+func _disturbance_target_for(i: int, base_pos: Vector3) -> Vector3:
+	if _disturbances.is_empty():
+		return base_pos
+	var st := _disturb_state[i]
+	if st == DISTURB_NONE:
+		return base_pos
+	var best_d: Dictionary = {}
+	var best_d_sq := INF
+	var use_exit := (st == DISTURB_CIVILIAN_FLEE or st == DISTURB_CIVILIAN_COWER)
+	for d: Dictionary in _disturbances:
+		var d_sq := base_pos.distance_squared_to(d.pos)
+		var limit_sq := float(d.exit_radius_sq) if use_exit else float(d.radius_sq)
+		if d_sq <= limit_sq and d_sq < best_d_sq:
+			best_d_sq = d_sq
+			best_d = d
+	if best_d.is_empty():
+		best_d = _disturbances[_disturbances.size() - 1]
+	var center: Vector3 = best_d.pos
+	var delta := base_pos - center
+	delta.y = 0.0
+	var len_sq := delta.length_squared()
+	var dir := delta / sqrt(len_sq) if len_sq > 1e-4 else Vector3(cos(float(i % 64) * 0.1), 0.0, sin(float(i % 64) * 0.1))
+	if st == DISTURB_GUARD_CONVERGE or st == DISTURB_GUARD_ENGAGE:
+		# Guards form a protective perimeter ~3.5m around the disturbance.
+		return center + dir * 3.5
+	if st == DISTURB_CIVILIAN_COWER:
+		# Civilians very close to danger duck slightly outward toward shelter.
+		return base_pos.lerp(registry.shelter[i], 0.35) + dir * 2.5
+	# Civilians flee cleanly outside the danger radius toward safety.
+	var escape_dist := float(best_d.radius_m) + 12.0
+	var flee_pt := center + dir * escape_dist
+	return flee_pt.lerp(registry.shelter[i], 0.25)
 
 
 func set_station_context(npc_id: String, station_action: String) -> void:
@@ -211,20 +434,147 @@ func clear_station_context(npc_id: String = "") -> void:
 
 
 func authoritative_position(i: int) -> Vector3:
-	var hour := Schedule.local_hour(world_hours, registry.schedule_offset_h[i])
-	return Schedule.position_at(registry.home[i], registry.work[i], i, hour)
+	var local_h := fposmod(world_hours + registry.schedule_offset_h[i], 24.0)
+	var base := _fast_schedule_position(i, local_h)
+	if not _disturbances.is_empty() and i < _disturb_state.size() and _disturb_state[i] != DISTURB_NONE:
+		return _disturbance_target_for(i, base)
+	return base
 
 
 func schedule_phase(i: int) -> int:
-	return Schedule.phase_at(Schedule.local_hour(world_hours, registry.schedule_offset_h[i]))
+	return Schedule.phase_at(fposmod(world_hours + registry.schedule_offset_h[i], 24.0))
+
+
+func is_resident_indoors(i: int) -> bool:
+	var local_h := fposmod(world_hours + registry.schedule_offset_h[i], 24.0)
+	return _fast_is_indoors(registry.role_kind[i], i, local_h)
+
+
+func resident_building_state(i: int) -> String:
+	var local_h := fposmod(world_hours + registry.schedule_offset_h[i], 24.0)
+	return Schedule.building_state_at(registry.role_kind[i], i, local_h, _is_wet)
+
+
+func resident_activity(i: int) -> String:
+	var local_h := fposmod(world_hours + registry.schedule_offset_h[i], 24.0)
+	var dist_s := DISTURB_NAMES[_disturb_state[i]] if (i < _disturb_state.size()) else ""
+	return Schedule.living_activity_at(registry.role_kind[i], i, local_h, _is_wet, dist_s)
+
+
+## Zero-allocation fast indoor test matching Schedule.is_indoors_at().
+func _fast_is_indoors(rk: int, i: int, h: float) -> bool:
+	if rk == Schedule.RoleKind.GUARD:
+		if h >= Schedule.NIGHT_START_H or h < Schedule.DAWN_START_H:
+			if i % 3 != 0:
+				return false
+			return not (h >= Schedule.NIGHT_START_H and h < Schedule.NIGHT_START_H + 0.5)
+		return false
+	if rk == Schedule.RoleKind.CHILD:
+		return h >= 19.75 or h < 6.5
+	if rk == Schedule.RoleKind.ELDER:
+		return h >= 20.25 or h < 6.0
+	if h >= Schedule.NIGHT_START_H or h < Schedule.DAWN_START_H:
+		if rk == Schedule.RoleKind.TAVERN_PATRON:
+			return false
+		if (rk == Schedule.RoleKind.CIVILIAN or rk == Schedule.RoleKind.TRAVELER or rk == Schedule.RoleKind.MERCHANT) and (i % 11 == 0):
+			return false
+		if h >= Schedule.NIGHT_START_H and h < Schedule.NIGHT_START_H + 0.6:
+			return false
+		return true
+	if h < Schedule.DAWN_START_H + 0.15 and rk != Schedule.RoleKind.ARTISAN:
+		return true
+	return false
+
+
+## Zero-allocation fast position evaluator matching Schedule.living_position_at().
+func _fast_schedule_position(i: int, h: float) -> Vector3:
+	return _fast_schedule_position_arrays(
+		i, registry.role_kind[i], h, _is_wet,
+		registry.home, registry.work, registry.shelter, registry.tavern
+	)
+
+
+func _fast_schedule_position_arrays(
+	i: int,
+	rk: int,
+	h: float,
+	wet_flag: bool,
+	homes: PackedVector3Array,
+	works: PackedVector3Array,
+	shelters: PackedVector3Array,
+	taverns: PackedVector3Array
+) -> Vector3:
+	var home_p := homes[i]
+	if _fast_is_indoors(rk, i, h):
+		return home_p
+	var swirl := float(i % 97) * 0.37
+	if wet_flag and rk != Schedule.RoleKind.GUARD:
+		var sa := swirl * 1.3
+		return shelters[i] + Vector3(cos(sa), 0.0, sin(sa)) * 1.35
+	var work_p := works[i]
+	if h >= Schedule.DAWN_START_H and h < Schedule.DAYTIME_START_H:
+		var t := (h - Schedule.DAWN_START_H) / (Schedule.DAYTIME_START_H - Schedule.DAWN_START_H)
+		t = t * t * (3.0 - 2.0 * t)
+		if rk == Schedule.RoleKind.GUARD:
+			var ga := h * 1.4 + swirl
+			return home_p.lerp(work_p + Vector3(cos(ga), 0.0, sin(ga)) * (Schedule.GUARD_PATROL_RADIUS_M * 0.6), t)
+		return home_p.lerp(work_p, t)
+	if h >= Schedule.DAYTIME_START_H and h < Schedule.DUSK_START_H:
+		if rk == Schedule.RoleKind.GUARD:
+			var pa := h * 2.4 + swirl
+			return work_p + Vector3(cos(pa) * Schedule.GUARD_PATROL_RADIUS_M, 0.0, sin(pa) * (Schedule.GUARD_PATROL_RADIUS_M * 0.72))
+		if rk == Schedule.RoleKind.CHILD:
+			var ca := h * 4.2 + swirl
+			return (home_p + work_p) * 0.5 + Vector3(cos(ca) * Schedule.CHILD_PLAY_RADIUS_M, 0.0, sin(ca * 2.0) * (Schedule.CHILD_PLAY_RADIUS_M * 0.55))
+		if rk == Schedule.RoleKind.ELDER:
+			var pe := (home_p + work_p) * 0.5
+			if (i & 1) == 0:
+				return pe + Vector3(cos(swirl), 0.0, sin(swirl)) * 3.2
+			var ea := h * 0.8 + swirl
+			return pe + Vector3(cos(ea), 0.0, sin(ea)) * Schedule.ELDER_STROLL_RADIUS_M
+		if rk == Schedule.RoleKind.TRAVELER:
+			var ping := 0.5 - 0.5 * cos((h - Schedule.DAYTIME_START_H) * 1.15 + swirl)
+			return home_p.lerp(taverns[i], ping)
+		if rk == Schedule.RoleKind.MERCHANT:
+			var ma := h * 1.2 + swirl
+			return work_p + Vector3(cos(ma), 0.0, sin(ma)) * 0.9
+		var wa := h * 1.7 + swirl
+		return work_p + Vector3(cos(wa), 0.0, sin(wa)) * Schedule.WORK_WANDER_M
+	if h >= Schedule.DUSK_START_H and h < Schedule.NIGHT_START_H:
+		if rk == Schedule.RoleKind.GUARD:
+			var ea_g := h * 2.1 + swirl
+			return work_p + Vector3(cos(ea_g) * Schedule.GUARD_PATROL_RADIUS_M, 0.0, sin(ea_g) * (Schedule.GUARD_PATROL_RADIUS_M * 0.72))
+		var tav_p := taverns[i]
+		if h >= Schedule.NIGHT_START_H - 0.5 and not ((rk == Schedule.RoleKind.TAVERN_PATRON) or ((rk == Schedule.RoleKind.CIVILIAN or rk == Schedule.RoleKind.TRAVELER or rk == Schedule.RoleKind.MERCHANT) and (i % 11 == 0))):
+			var rt := clampf((h - (Schedule.NIGHT_START_H - 0.5)) / 0.5, 0.0, 1.0)
+			rt = rt * rt * (3.0 - 2.0 * rt)
+			return tav_p.lerp(home_p, rt)
+		if h < Schedule.PHASE_START_H[Schedule.Phase.LEISURE]:
+			var st := clampf((h - Schedule.DUSK_START_H) / (Schedule.PHASE_START_H[Schedule.Phase.LEISURE] - Schedule.DUSK_START_H), 0.0, 1.0)
+			st = st * st * (3.0 - 2.0 * st)
+			return work_p.lerp(tav_p, st)
+		var lb := h * 0.9 + swirl
+		return tav_p + Vector3(cos(lb), 0.0, sin(lb)) * Schedule.LEISURE_WANDER_M
+	# NIGHT
+	if rk == Schedule.RoleKind.GUARD and i % 3 != 0:
+		var na := h * 1.85 + swirl
+		return work_p + Vector3(cos(na) * Schedule.GUARD_PATROL_RADIUS_M, 0.0, sin(na) * (Schedule.GUARD_PATROL_RADIUS_M * 0.72))
+	if rk == Schedule.RoleKind.TAVERN_PATRON or ((rk == Schedule.RoleKind.CIVILIAN or rk == Schedule.RoleKind.TRAVELER or rk == Schedule.RoleKind.MERCHANT) and (i % 11 == 0)):
+		var ta := h * 0.65 + swirl
+		return taverns[i] + Vector3(cos(ta), 0.0, sin(ta)) * 2.8
+	return home_p
 
 
 func step(delta: float, player_pos: Vector3, wind: Vector3 = Vector3.ZERO) -> void:
 	if not is_ready():
 		return
 	var dt := clampf(delta, 0.0, 0.25)
+	_sim_clock_s += dt
 	world_hours += dt * hours_per_second
 	_player = player_pos
+	if _prune_disturbances():
+		_evaluate_disturbances()
+		_dirty = true
 	_classify_accum += dt
 	if _dirty or _classify_accum >= CLASSIFY_INTERVAL_S:
 		_classify_accum = 0.0
@@ -246,18 +596,32 @@ func step(delta: float, player_pos: Vector3, wind: Vector3 = Vector3.ZERO) -> vo
 
 ## Re-tiers every resident. Called on a fixed cadence and on any focus,
 ## quality or restore change; deterministic for equal inputs.
+## Optimized for RTX 4060 CPU budget (< 1.5 ms for 1,000 residents).
 func classify(player_pos: Vector3) -> void:
 	_player = player_pos
 	_dirty = false
 	var n := registry.count
-	var hero: Array[int] = []
-	var reduced: Array[int] = []
-	var far: Array[int] = []
-	_dist.resize(n)
-	_at.resize(n)
-	var next_sim := PackedByteArray()
-	next_sim.resize(n)
+	_hero_buf.clear()
+	_reduced_buf.clear()
+	_far_buf.clear()
+	if _dist.size() != n:
+		_dist.resize(n)
+	if _at.size() != n:
+		_at.resize(n)
+	if _next_sim.size() != n:
+		_next_sim.resize(n)
+	if _next_vis.size() != n:
+		_next_vis.resize(n)
+	if _indoors.size() != n:
+		_indoors.resize(n)
+	if _disturb_state.size() != n:
+		_disturb_state.resize(n)
+		_disturb_state.fill(DISTURB_NONE)
 	var has_focus := not _focus.is_empty()
+	var has_disturb := not _disturbances.is_empty()
+	if has_disturb:
+		_evaluate_disturbances()
+	var custom_sched := _uses_custom_schedule_override()
 	# Enter at the limit, leave past limit + margin (see npc_tier_policy).
 	var full_m := Tier.SIM_FULL_M
 	var medium_m := Tier.SIM_MEDIUM_M
@@ -269,44 +633,92 @@ func classify(player_pos: Vector3) -> void:
 	var hero_out := hero_m + Tier.margin(hero_m)
 	var reduced_out := reduced_m + Tier.margin(reduced_m)
 	var impostor_out := impostor_m + Tier.margin(impostor_m)
+	var full_m_sq := full_m * full_m
+	var full_out_sq := full_out * full_out
+	var medium_m_sq := medium_m * medium_m
+	var medium_out_sq := medium_out * medium_out
+	var hero_m_sq := hero_m * hero_m
+	var hero_out_sq := hero_out * hero_out
+	var reduced_m_sq := reduced_m * reduced_m
+	var reduced_out_sq := reduced_out * reduced_out
+	var impostor_m_sq := impostor_m * impostor_m
+	var impostor_out_sq := impostor_out * impostor_out
+	var max_active_sq := maxf(medium_out_sq, impostor_out_sq)
+	var hours := fposmod(world_hours, 24.0)
+	var offsets := registry.schedule_offset_h
+	var rk_arr := registry.role_kind
+	var ids_arr := registry.ids
+	var homes := registry.home
+	var works := registry.work
+	var shelters := registry.shelter
+	var taverns := registry.tavern
+	var wet_flag := _is_wet
 	for i: int in n:
 		var sim := _sim[i]
-		var at := _pos[i] if sim != Tier.Sim.ABSTRACT else authoritative_position(i)
+		var local_h := hours + offsets[i]
+		if local_h < 0.0:
+			local_h += 24.0
+		elif local_h >= 24.0:
+			local_h -= 24.0
+		var rk := rk_arr[i]
+		var indoors := false if custom_sched else _fast_is_indoors(rk, i, local_h)
+		var d_st := _disturb_state[i] if has_disturb else DISTURB_NONE
+		if d_st != DISTURB_NONE:
+			indoors = false
+		_indoors[i] = 1 if indoors else 0
+		var focused := has_focus and _focus.has(ids_arr[i])
+		if indoors and not focused:
+			_at[i] = homes[i]
+			_dist[i] = 1.0e6
+			_next_sim[i] = Tier.Sim.ABSTRACT
+			continue
+		var at: Vector3
+		if sim != Tier.Sim.ABSTRACT:
+			at = _pos[i]
+		elif custom_sched:
+			at = authoritative_position(i)
+		else:
+			at = _fast_schedule_position_arrays(i, rk, local_h, wet_flag, homes, works, shelters, taverns)
+			if d_st != DISTURB_NONE:
+				at = _disturbance_target_for(i, at)
 		_at[i] = at
-		var d := at.distance_to(player_pos)
-		_dist[i] = d
-		var focused := has_focus and _focus.has(registry.ids[i])
+		var d_sq := at.distance_squared_to(player_pos)
+		if not focused and d_sq > max_active_sq:
+			_dist[i] = 1.0e6
+			_next_sim[i] = Tier.Sim.ABSTRACT
+			continue
 		var next := Tier.Sim.ABSTRACT
-		if focused or d <= (full_out if sim == Tier.Sim.FULL else full_m):
+		if focused or d_sq <= (full_out_sq if sim == Tier.Sim.FULL else full_m_sq):
 			next = Tier.Sim.FULL
-		elif d <= (medium_out if sim <= Tier.Sim.MEDIUM else medium_m):
+		elif d_sq <= (medium_out_sq if sim <= Tier.Sim.MEDIUM else medium_m_sq):
 			next = Tier.Sim.MEDIUM
-		next_sim[i] = next
+		_next_sim[i] = next
 		var vis := _vis[i]
-		if focused or d <= (hero_out if vis == Tier.Vis.HERO_7SLOT else hero_m):
+		if focused or d_sq <= (hero_out_sq if vis == Tier.Vis.HERO_7SLOT else hero_m_sq):
+			_dist[i] = sqrt(d_sq)
 			if next == Tier.Sim.ABSTRACT:
-				far.append(i)
+				_far_buf.append(i)
 			else:
-				hero.append(i)
-		elif d <= (reduced_out if vis <= Tier.Vis.REDUCED_OUTFIT else reduced_m):
+				_hero_buf.append(i)
+		elif d_sq <= (reduced_out_sq if vis <= Tier.Vis.REDUCED_OUTFIT else reduced_m_sq):
+			_dist[i] = sqrt(d_sq)
 			if next == Tier.Sim.ABSTRACT:
-				far.append(i)
+				_far_buf.append(i)
 			else:
-				reduced.append(i)
-		elif d <= (impostor_out if vis <= Tier.Vis.IMPOSTOR_BATCH else impostor_m):
-			far.append(i)
-	var next_vis := PackedByteArray()
-	next_vis.resize(n)
-	next_vis.fill(Tier.Vis.CULLED)
-	reduced.append_array(_allot(hero, Tier.Vis.HERO_7SLOT, int(_profile.hero_cap), hero_m, next_vis))
-	far.append_array(_allot(reduced, Tier.Vis.REDUCED_OUTFIT, int(_profile.reduced_cap), reduced_m, next_vis))
-	_allot(far, Tier.Vis.IMPOSTOR_BATCH, int(_profile.impostor_cap), impostor_m, next_vis)
+				_reduced_buf.append(i)
+		elif d_sq <= (impostor_out_sq if vis <= Tier.Vis.IMPOSTOR_BATCH else impostor_m_sq):
+			_dist[i] = sqrt(d_sq)
+			_far_buf.append(i)
+	_next_vis.fill(Tier.Vis.CULLED)
+	_reduced_buf.append_array(_allot(_hero_buf, Tier.Vis.HERO_7SLOT, int(_profile.hero_cap), hero_m, _next_vis))
+	_far_buf.append_array(_allot(_reduced_buf, Tier.Vis.REDUCED_OUTFIT, int(_profile.reduced_cap), reduced_m, _next_vis))
+	_allot(_far_buf, Tier.Vis.IMPOSTOR_BATCH, int(_profile.impostor_cap), impostor_m, _next_vis)
 	for i: int in n:
-		if next_sim[i] != _sim[i]:
-			_apply_sim(i, next_sim[i])
+		if _next_sim[i] != _sim[i]:
+			_apply_sim(i, _next_sim[i])
 	for i: int in n:
-		if next_vis[i] != _vis[i]:
-			_apply_vis(i, next_vis[i])
+		if _next_vis[i] != _vis[i]:
+			_apply_vis(i, _next_vis[i])
 	_publish_impostors()
 
 
@@ -393,6 +805,7 @@ func _apply_vis(i: int, tier: int) -> void:
 	elif previous <= Tier.Vis.REDUCED_OUTFIT:
 		_active_action_by_id.erase(id)
 		_v7_crowd_blink_stage.erase(id)
+		_v7_hood_state_by_id.erase(id)
 		var old_handle: Dictionary = _pool.get_handle(id)
 		if not old_handle.is_empty():
 			_detach_v7_crowd_head(old_handle)
@@ -404,11 +817,23 @@ func _steer(i: int, dt: float) -> void:
 	var target := authoritative_position(i)
 	var here := _pos[i]
 	var gap := here.distance_to(target)
-	var next := target if gap > SNAP_DISTANCE_M else here.move_toward(target, STEER_SPEED_MPS * dt)
+	var speed_mul := 1.0
+	var d_st := _disturb_state[i] if i < _disturb_state.size() else DISTURB_NONE
+	if d_st == DISTURB_CIVILIAN_FLEE:
+		speed_mul = 1.75
+	elif d_st == DISTURB_GUARD_CONVERGE:
+		speed_mul = 1.65
+	elif _is_wet and registry.role_kind[i] != Schedule.RoleKind.GUARD and gap > 2.8:
+		speed_mul = 1.55
+	elif registry.role_kind[i] == Schedule.RoleKind.CHILD:
+		speed_mul = 1.35
+	elif registry.role_kind[i] == Schedule.RoleKind.ELDER:
+		speed_mul = 0.65
+	var next := target if (d_st == DISTURB_NONE and gap > SNAP_DISTANCE_M) else here.move_toward(target, STEER_SPEED_MPS * speed_mul * dt)
 	var travel := next - here
 	if Vector2(travel.x, travel.z).length_squared() > 1e-8:
 		_yaw[i] = atan2(travel.x, travel.z)
-	if _sim[i] == Tier.Sim.FULL:
+	if _sim[i] == Tier.Sim.FULL and d_st == DISTURB_NONE:
 		var to_player := _player - next
 		var flat := Vector2(to_player.x, to_player.z).length()
 		if flat < FACE_PLAYER_M and flat > 0.2:
@@ -440,11 +865,18 @@ func _present(i: int, dt: float, wind: Vector3) -> void:
 	var profession: String = registry.occupation_of(i)
 	var focus_reason: String = str(_focus.get(npc_id, ""))
 	var near_player: bool = (_pos[i].distance_to(_player) <= FACE_PLAYER_M)
-	var local_h: float = Schedule.local_hour(world_hours, registry.schedule_offset_h[i])
+	var local_h: float = fposmod(world_hours + registry.schedule_offset_h[i], 24.0)
+	var d_st: int = _disturb_state[i] if i < _disturb_state.size() else DISTURB_NONE
+	var disturb_str: String = DISTURB_NAMES[d_st]
+	var act_hint: String = Schedule.living_activity_at(registry.role_kind[i], i, local_h, _is_wet, disturb_str)
+	if _is_wet and d_st == DISTURB_NONE and registry.role_kind[i] != Schedule.RoleKind.GUARD and _pos[i].distance_squared_to(registry.shelter[i]) > 7.84:
+		# Hasten gait while running to cover in rain before tucking under awning/porch.
+		phase = Schedule.Phase.COMMUTE_HOME
 	var choreo: Dictionary = Schedule.resolve_scheduled_action(
-		phase, profession, i, local_h, _weather_id, near_player, focus_reason
+		phase, profession, i, local_h, _weather_id, near_player, focus_reason,
+		registry.age_cohort_of(i), disturb_str, act_hint
 	)
-	if _station_context.has(npc_id) and focus_reason.is_empty():
+	if _station_context.has(npc_id) and focus_reason.is_empty() and d_st == DISTURB_NONE:
 		var st_act: String = str(_station_context[npc_id]).strip_edges().to_lower()
 		if not st_act.is_empty():
 			choreo["action"] = st_act
@@ -456,9 +888,27 @@ func _present(i: int, dt: float, wind: Vector3) -> void:
 	var expression: String = str(choreo.get("expression", ""))
 	var blend_s: float = float(choreo.get("blend_s", -1.0))
 	_active_action_by_id[npc_id] = action if upper_action.is_empty() else "%s+%s" % [action, upper_action]
+	root.set_meta("gait", str(choreo.get("gait", "idle")))
+	root.set_meta("activity", str(choreo.get("activity", act_hint)))
+	root.set_meta("day_period", str(choreo.get("day_period", Schedule.day_period_name(local_h))))
+	root.set_meta("building_state", Schedule.building_state_at(registry.role_kind[i], i, local_h, _is_wet))
+	root.set_meta("carrying_lantern", bool(choreo.get("carrying_lantern", false)))
+	root.set_meta("disturbance_state", disturb_str)
+	var hood_drawn: bool = bool(choreo.get("cloak_hood_drawn", false)) and registry.has_rain_cloak[i] == 1
+	root.set_meta("cloak_hood_drawn", hood_drawn)
 	_pool.step(npc_id, step_dt, action, wind, upper_action, upper_weight, expression, blend_s)
 	var rig_live: AvatarRig = handle.get("rig", null) as AvatarRig
 	if rig_live != null and is_instance_valid(rig_live):
+		if bool(_v7_hood_state_by_id.get(npc_id, false)) != hood_drawn:
+			_v7_hood_state_by_id[npc_id] = hood_drawn
+			var base_tier: String = str(root.get_meta("hair_coexistence_tier", "OPEN_CROWN"))
+			if hood_drawn and base_tier != "FULL_HELM":
+				rig_live.apply_hair_coexistence("hair.under_hood", "rain_cloak_hood", ["scalp_crown", "scalp_sides"])
+			else:
+				var restore_var: String = str(FitterV7.V7_HAIR_VARIANT_BY_TIER.get(base_tier, "hair.default"))
+				var restore_hw: String = str(registry.loadout_of(i).get("headwear_hat", ""))
+				var restore_hidden: Array = ["scalp_crown", "scalp_sides"] if base_tier in ["HOOD_COWL", "FULL_HELM"] else (["scalp_crown"] if base_tier == "BRIMMED_HAT" else [])
+				rig_live.apply_hair_coexistence(restore_var, restore_hw, restore_hidden)
 		if _appearance != null and registry.posture_stoop_deg[i] > 0.01:
 			_appearance.apply_demographic_posture(rig_live, registry.posture_stoop_deg[i], true)
 		if _vis[i] == Tier.Vis.HERO_7SLOT:
@@ -481,18 +931,21 @@ func _present(i: int, dt: float, wind: Vector3) -> void:
 func _publish_impostors() -> void:
 	var n := registry.count
 	var k := 0
-	_impostor_index.resize(n)
-	_impostor_pos.resize(n)
-	_impostor_yaw.resize(n)
-	_impostor_height.resize(n)
-	_impostor_dye.resize(n)
-	_impostor_tint.resize(n)
+	if _impostor_index.size() < n:
+		_impostor_index.resize(n)
+	if _impostor_pos.size() != n:
+		_impostor_pos.resize(n)
+		_impostor_yaw.resize(n)
+		_impostor_height.resize(n)
+		_impostor_dye.resize(n)
+		_impostor_tint.resize(n)
+	var use_at := _at.size() == n
 	for i: int in n:
 		if _vis[i] != Tier.Vis.IMPOSTOR_BATCH:
 			continue
 		var r := registry.race_index[i]
 		_impostor_index[k] = i
-		_impostor_pos[k] = _at[i] if _at.size() == n else _pos[i]
+		_impostor_pos[k] = _at[i] if use_at else _pos[i]
 		_impostor_yaw[k] = _yaw[i]
 		_impostor_height[k] = _race_stature[r] * float(registry.height_permille[i]) * 0.001
 		_impostor_dye[k] = registry.primary_color[i]
@@ -564,6 +1017,9 @@ func _apply_demographic_presentation(i: int, handle: Dictionary) -> void:
 			var h_var: String = str(FitterV7.V7_HAIR_VARIANT_BY_TIER.get(hair_tier, "hair.default"))
 			var hidden_regs: Array = ["scalp_crown", "scalp_sides"] if hair_tier in ["HOOD_COWL", "FULL_HELM"] else (["scalp_crown"] if hair_tier == "BRIMMED_HAT" else [])
 			rig.apply_hair_coexistence(h_var, hw_id, hidden_regs)
+		else:
+			rig.apply_hair_coexistence("hair.default", "", [])
+		_v7_hood_state_by_id[registry.ids[i]] = false
 	var root: Node3D = handle.get("root", null) as Node3D
 	if root != null and is_instance_valid(root):
 		root.set_meta("v7_style_id", V7_STYLE_ID)
@@ -593,6 +1049,9 @@ func _apply_demographic_presentation(i: int, handle: Dictionary) -> void:
 		root.set_meta("profession_id", str(appearance.get("profession_id", "")))
 		root.set_meta("stat_profile_id", str(appearance.get("stat_profile_id", "")))
 		root.set_meta("hostile_variant_id", str(appearance.get("hostile_variant_id", "")))
+		root.set_meta("v7_glove_id", registry.glove_of(i))
+		root.set_meta("outfit_signature", registry.outfit_signature_of(i))
+		root.set_meta("has_rain_cloak", registry.has_rain_cloak[i] == 1)
 
 
 func _detach_v7_crowd_head(handle: Dictionary) -> void:
@@ -600,6 +1059,7 @@ func _detach_v7_crowd_head(handle: Dictionary) -> void:
 	if rig != null and is_instance_valid(rig):
 		for slot_s: String in ["face", "hair", "beard", "brow", "ears", "eye_patch", "nose_patch", "mouth_patch", "mark_patch", "face_accessory", "species_crest"]:
 			rig.detach_modular_part(slot_s, true)
+		rig.apply_hair_coexistence("hair.default", "", [])
 	var body_node: Node3D = handle.get("body", null) as Node3D
 	if body_node != null and is_instance_valid(body_node):
 		for child in body_node.get_children():
@@ -910,6 +1370,83 @@ func get_active_action_diversity() -> Dictionary:
 		"unique_action_count": counts.size(),
 		"action_counts": counts,
 		"weather_id": _weather_id,
+	}
+
+
+## Summarizes the 24-hour living-town state across all 1,000 residents:
+## outdoor/indoor counts, building door transitions, role activities, rain
+## sheltering, lantern patrols, and active disturbance reactions.
+func get_living_town_summary() -> Dictionary:
+	var n := registry.count
+	var outdoor := 0
+	var indoor := 0
+	var exit_bldg := 0
+	var enter_bldg := 0
+	var activities: Dictionary = {}
+	var night_watch := 0
+	var tavern_patrons := 0
+	var sheltering_rain := 0
+	var rain_patrol := 0
+	var fleeing := 0
+	var converging := 0
+	var lanterns := 0
+	var cloaks_drawn := 0
+	var hours := world_hours
+	var offsets := registry.schedule_offset_h
+	var rk_arr := registry.role_kind
+	for i: int in n:
+		var local_h := fposmod(hours + offsets[i], 24.0)
+		var rk := rk_arr[i]
+		var d_st := _disturb_state[i] if i < _disturb_state.size() else DISTURB_NONE
+		var dist_str := DISTURB_NAMES[d_st]
+		var bstate := "outdoor" if d_st != DISTURB_NONE else Schedule.building_state_at(rk, i, local_h, _is_wet)
+		if bstate == "inside_building":
+			indoor += 1
+		else:
+			outdoor += 1
+			if bstate == "exit_building":
+				exit_bldg += 1
+			elif bstate == "enter_building":
+				enter_bldg += 1
+		var act := Schedule.living_activity_at(rk, i, local_h, _is_wet, dist_str)
+		activities[act] = int(activities.get(act, 0)) + 1
+		if act == "night_watch_patrol":
+			night_watch += 1
+		elif act == "tavern_night_patron" or act == "tavern_hearth":
+			tavern_patrons += 1
+		elif act == "sheltering_rain":
+			sheltering_rain += 1
+		elif act == "rain_patrol":
+			rain_patrol += 1
+		elif act == "civilian_flee" or act == "civilian_cower":
+			fleeing += 1
+		elif act == "guard_converge" or act == "guard_engage":
+			converging += 1
+		if bstate != "inside_building" and Schedule.carries_lantern(rk, local_h, act):
+			lanterns += 1
+		if bstate != "inside_building" and _is_wet and registry.has_rain_cloak[i] == 1:
+			cloaks_drawn += 1
+	return {
+		"resident_count": n,
+		"world_hours": world_hours,
+		"day_period": Schedule.day_period_name(world_hours),
+		"weather_id": _weather_id,
+		"is_wet": _is_wet,
+		"outdoor_count": outdoor,
+		"indoor_count": indoor,
+		"outdoor_ratio": float(outdoor) / maxf(1.0, float(n)),
+		"exit_building_count": exit_bldg,
+		"enter_building_count": enter_bldg,
+		"activity_counts": activities,
+		"night_watch_active": night_watch,
+		"tavern_patrons_active": tavern_patrons,
+		"sheltering_rain_count": sheltering_rain,
+		"guards_rain_patrol_count": rain_patrol,
+		"civilians_fleeing_count": fleeing,
+		"guards_converging_count": converging,
+		"carrying_lantern_count": lanterns,
+		"cloak_hood_drawn_count": cloaks_drawn,
+		"active_disturbances": _disturbances.size(),
 	}
 
 

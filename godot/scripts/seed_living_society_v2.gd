@@ -708,6 +708,9 @@ const REGIONAL_SETTLEMENT_NPCS: Array[Dictionary] = [
 class SocietyPopulation extends "res://scripts/npc_population/npc_population_runtime.gd":
 	var society: WeakRef
 
+	func _uses_custom_schedule_override() -> bool:
+		return true
+
 	func authoritative_position(index: int) -> Vector3:
 		var source: Node = society.get_ref() if society != null else null
 		if source != null and source._npc_states.has(registry.ids[index]):
@@ -719,8 +722,8 @@ class SocietyPopulation extends "res://scripts/npc_population/npc_population_run
 		if source == null or not source._npc_states.has(registry.ids[index]):
 			return super.schedule_phase(index)
 		match str(source._npc_states[registry.ids[index]].activity):
-			"commute_out", "travel", "patrol": return Schedule.Phase.COMMUTE_OUT
-			"commute_home", "evacuate": return Schedule.Phase.COMMUTE_HOME
+			"commute_out", "travel", "patrol", "guard_converge": return Schedule.Phase.COMMUTE_OUT
+			"commute_home", "evacuate", "civilian_flee": return Schedule.Phase.COMMUTE_HOME
 			"sleep": return Schedule.Phase.SLEEP
 			"social": return Schedule.Phase.LEISURE
 		return Schedule.Phase.WORK
@@ -811,6 +814,9 @@ var _nav_path_sync_calls_total: int = 0
 var _nav_path_sync_calls_last_frame: int = 0
 var _nav_path_deferred_total: int = 0
 var _nav_path_evictions_total: int = 0
+# Transient runtime-only local disturbances (combat/fire/danger; never serialized into capture_society_state()).
+var _active_disturbances: Array[Dictionary] = []
+var _disturbance_overrides: Dictionary = {} # npc_id -> {state, target_pos, expires_at_s}
 
 const MINUTES_PER_DAY := 1440
 const CATCH_UP_LIMIT := 7 * MINUTES_PER_DAY
@@ -850,6 +856,8 @@ func _reset_state() -> void:
 	_caravan_direction = 1
 	_caravan_trip_count = 0
 	_clear_nav_path_cache()
+	_active_disturbances.clear()
+	_disturbance_overrides.clear()
 	_sim_time_s = 0.0
 	_regions.clear()
 	_region_tiers.clear()
@@ -1522,6 +1530,8 @@ func cleanup() -> void:
 	_settlement_node_ref = null
 	_waypoints.clear()
 	_clear_nav_path_cache()
+	_active_disturbances.clear()
+	_disturbance_overrides.clear()
 	for npc_id in _npc_nodes.keys():
 		var n: Variant = _npc_nodes[npc_id]
 		if n is Node and is_instance_valid(n):
@@ -1807,6 +1817,11 @@ func _apply_world_input(event: Dictionary) -> void:
 		for region: Dictionary in _regions.values():
 			region.weather = event.value
 		_recompute_market_prices()
+		var pop_w: Object = _population.get_ref() if _population != null else null
+		if is_instance_valid(pop_w) and pop_w.has_method("set_weather"):
+			pop_w.call("set_weather", _weather_id)
+		if is_instance_valid(_owned_population) and _owned_population != pop_w:
+			_owned_population.set_weather(_weather_id)
 	elif not region_id.is_empty():
 		var region: Dictionary = _regions[region_id]
 		match str(event.kind):
@@ -2201,12 +2216,21 @@ func _step_resident_views(delta: float) -> void:
 		mid_delta = _mid_view_accum
 		_mid_view_accum = 0.0
 	var sync_paths_this_frame: int = 0
+	_prune_society_disturbances()
+	var wet_now: bool = _weather_id in ["rain", "storm", "heavy_rain", "ash_storm", "snow", "blizzard"]
 	for id: String in _npc_nodes:
 		var st: Dictionary = _npc_states[id]
 		var here: Vector3 = st.pos
 		var target: Vector3 = st.target_pos
-		if st.activity == "travel" and st.is_caravan:
+		var speed_mul: float = 1.0
+		var dist_ov: Dictionary = _disturbance_overrides.get(id, {}) as Dictionary
+		if not dist_ov.is_empty():
+			target = dist_ov.target_pos
+			speed_mul = 1.75 if str(dist_ov.state) == "civilian_flee" else 1.65
+		elif st.activity == "travel" and st.is_caravan:
 			target = _sample_caravan_corridor(_caravan_progress_01)
+		elif wet_now and st.activity == "shelter" and not bool(st.get("is_guard", false)):
+			speed_mul = 1.55
 		var view_delta := mid_delta if _region_tiers.get(st.current_district) == "mid" else delta
 		if view_delta == 0.0:
 			continue
@@ -2235,11 +2259,11 @@ func _step_resident_views(delta: float) -> void:
 				var index: int = int(route.get("index", 0))
 				if index < points.size():
 					var waypoint := to_local(points[index])
-					here = here.move_toward(waypoint, 3.0 * view_delta)
+					here = here.move_toward(waypoint, 3.0 * speed_mul * view_delta)
 					if here.distance_to(waypoint) < 0.1:
 						route["index"] = index + 1
 		else:
-			here = here.lerp(target, clampf(view_delta * 1.8, 0.0, 1.0))
+			here = here.lerp(target, clampf(view_delta * 1.8 * speed_mul, 0.0, 1.0))
 		st.pos = here
 		(_npc_nodes[id] as Node3D).position = here
 	_nav_path_sync_calls_last_frame = sync_paths_this_frame
@@ -2279,6 +2303,151 @@ func step_population_view(delta: float, player_position: Vector3, wind: Vector3 
 	if is_instance_valid(_owned_population):
 		_sync_population_clock()
 		_owned_population.step(delta, player_position, wind)
+
+
+## Notifies both named living-society residents and any bound 1,000-resident
+## crowd runtime of a local combat, fire, or danger disturbance.
+## Nearby civilians flee/cower away while guards alert and converge.
+func notify_world_disturbance(
+	world_pos: Vector3,
+	kind: String = "combat",
+	radius_m: float = 35.0,
+	duration_s: float = 20.0
+) -> Dictionary:
+	var clean_kind: String = kind.strip_edges().to_lower()
+	if clean_kind.is_empty():
+		clean_kind = "combat"
+	var safe_r: float = clampf(radius_m, 4.0, 250.0)
+	var safe_dur: float = clampf(duration_s, 1.0, 180.0)
+	var expires_at: float = _sim_time_s + safe_dur
+	_active_disturbances.append({
+		"pos": world_pos,
+		"kind": clean_kind,
+		"radius_m": safe_r,
+		"expires_at_s": expires_at,
+	})
+	if _active_disturbances.size() > 8:
+		_active_disturbances.pop_front()
+
+	var r_sq: float = safe_r * safe_r
+	var named_fleeing: int = 0
+	var named_converging: int = 0
+	for id: String in get_all_npc_ids():
+		var st: Dictionary = _npc_states[id]
+		if bool(st.get("population", false)):
+			continue
+		if not bool(st.get("is_guard", false)) and str(st.get("activity", "")) == "sleep":
+			continue
+		var pos: Vector3 = st.pos
+		if pos.distance_squared_to(world_pos) > r_sq:
+			continue
+		var delta := pos - world_pos
+		delta.y = 0.0
+		var dir := delta.normalized() if delta.length_squared() > 1e-4 else Vector3(1.0, 0.0, 0.0)
+		if bool(st.get("is_guard", false)):
+			_disturbance_overrides[id] = {
+				"state": "guard_converge",
+				"target_pos": world_pos + dir * 3.5,
+				"expires_at_s": expires_at,
+			}
+			named_converging += 1
+		else:
+			var shelter_pt: Vector3 = (_regions.get(st.current_district, {}) as Dictionary).get("shelter", st.home_pos)
+			var escape_pt := (world_pos + dir * (safe_r + 12.0)).lerp(shelter_pt, 0.25)
+			_disturbance_overrides[id] = {
+				"state": "civilian_flee",
+				"target_pos": escape_pt,
+				"expires_at_s": expires_at,
+			}
+			named_fleeing += 1
+
+	var pop_res: Dictionary = {}
+	var pop_ref: Object = _population.get_ref() if _population != null else null
+	if is_instance_valid(pop_ref) and pop_ref.has_method("notify_world_disturbance"):
+		pop_res = pop_ref.call("notify_world_disturbance", world_pos, clean_kind, safe_r, safe_dur) as Dictionary
+	elif is_instance_valid(_owned_population):
+		pop_res = _owned_population.notify_world_disturbance(world_pos, clean_kind, safe_r, safe_dur)
+
+	return {
+		"ok": true,
+		"kind": clean_kind,
+		"world_pos": world_pos,
+		"radius_m": safe_r,
+		"named_civilians_fleeing": named_fleeing,
+		"named_guards_converging": named_converging,
+		"population_affected": int(pop_res.get("affected_count", 0)),
+		"civilians_fleeing": named_fleeing + int(pop_res.get("civilians_fleeing", 0)) + int(pop_res.get("civilians_cowering", 0)),
+		"guards_converging": named_converging + int(pop_res.get("guards_converging", 0)) + int(pop_res.get("guards_engaging", 0)),
+	}
+
+
+func clear_world_disturbances() -> void:
+	_active_disturbances.clear()
+	_disturbance_overrides.clear()
+	var pop_ref: Object = _population.get_ref() if _population != null else null
+	if is_instance_valid(pop_ref) and pop_ref.has_method("clear_world_disturbances"):
+		pop_ref.call("clear_world_disturbances")
+	elif is_instance_valid(_owned_population):
+		_owned_population.clear_world_disturbances()
+
+
+func get_active_disturbances() -> Array[Dictionary]:
+	_prune_society_disturbances()
+	return _active_disturbances.duplicate(true)
+
+
+func get_resident_disturbance_state(npc_id: String) -> String:
+	_prune_society_disturbances()
+	if _disturbance_overrides.has(npc_id):
+		return str((_disturbance_overrides[npc_id] as Dictionary).get("state", ""))
+	return ""
+
+
+func _prune_society_disturbances() -> void:
+	for k: int in range(_active_disturbances.size() - 1, -1, -1):
+		if _sim_time_s >= float((_active_disturbances[k] as Dictionary).get("expires_at_s", 0.0)):
+			_active_disturbances.remove_at(k)
+	for id: String in _disturbance_overrides.keys():
+		if _sim_time_s >= float((_disturbance_overrides[id] as Dictionary).get("expires_at_s", 0.0)):
+			_disturbance_overrides.erase(id)
+
+
+func get_day_period_state(hour: float = -1.0) -> Dictionary:
+	var h: float = fposmod(hour if hour >= 0.0 else _time_of_day_hours, 24.0)
+	var period := "night"
+	if h >= 5.5 and h < 8.0:
+		period = "dawn"
+	elif h >= 8.0 and h < 17.5:
+		period = "daytime"
+	elif h >= 17.5 and h < 20.5:
+		period = "dusk"
+	var outdoor := 0
+	var indoor := 0
+	var sheltering := 0
+	var lantern_guards := 0
+	for id: String in get_all_npc_ids():
+		var st: Dictionary = _npc_states[id]
+		if bool(st.get("population", false)):
+			continue
+		var act := str(st.get("activity", "sleep"))
+		if act == "sleep":
+			indoor += 1
+		else:
+			outdoor += 1
+		if bool(st.get("sheltered", false)):
+			sheltering += 1
+		if bool(st.get("is_guard", false)) and act == "patrol" and (period == "dusk" or period == "night"):
+			lantern_guards += 1
+	return {
+		"hour": h,
+		"day_period": period,
+		"weather_id": _weather_id,
+		"named_outdoor": outdoor,
+		"named_indoor": indoor,
+		"named_sheltering": sheltering,
+		"named_lantern_guards": lantern_guards,
+		"active_disturbances": _active_disturbances.size(),
+	}
 
 
 func _population_region_tier(id: String) -> String:

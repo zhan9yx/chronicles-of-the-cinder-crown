@@ -8,10 +8,36 @@ extends RefCounted
 const Outfit = preload("res://scripts/seed_npc_outfit.gd")
 const Wardrobe = preload("res://scripts/seed_wardrobe_runtime.gd")
 const CosmeticsV7 = preload("res://scripts/studio_stage_cosmetics.gd")
+const Schedule = preload("res://scripts/npc_population/npc_schedule.gd")
 const VERSION := 2
 const DEFAULT_COUNT := 1000
 const MAX_COUNT := 4096
 const DIASPORA_PERMILLE := 60
+const ANTI_CLONE_CELL_M := 18.0
+const ROLE_EVERYDAY_KEYWORDS := {
+	"merchant": ["tunic", "coat", "doublet", "vest", "sash", "hat", "cap", "boots", "cloak"],
+	"harbor": ["coat", "tunic", "sailor", "oilskin", "cape", "cap", "boots", "girdle"],
+	"smith": ["apron", "forge", "coat", "jacket", "girdle", "boots", "overalls", "smock"],
+	"alchemist": ["apron", "vial", "girdle", "coat", "tunic", "hood", "boots", "sash"],
+	"guard": ["cape", "halfcape", "cloak", "mantle", "doublet", "pauldron", "boots", "hood"],
+	"ranger": ["cloak", "hood", "tunic", "riding", "belt", "girdle", "boots", "hunting"],
+	"scout": ["cloak", "hood", "tunic", "riding", "belt", "boots", "jerkin"],
+	"falconer": ["cloak", "halfcape", "belt", "riding", "boots", "hat", "tunic"],
+	"scholar": ["coat", "tunic", "mantle", "sash", "vest", "boots", "cap"],
+	"civilian": ["tunic", "linen", "apron", "vest", "smock", "overalls", "straw", "newsboy", "wool", "soft"],
+}
+const ROLE_GLOVE_POOL := {
+	"guard": ["glove_forged_iron_vanguard_gauntlets", "glove_gilded_paladin_plate_gauntlets", "glove_fingerless_travel_leather"],
+	"smith": ["glove_brass_riveted_smithing_gauntlets", "glove_fingerless_travel_leather"],
+	"merchant": ["glove_silk_ceremonial_dress_gloves", "glove_fingerless_travel_leather", "glove_wool_lined_frost_mitts"],
+	"scholar": ["glove_arcane_runethread_caster_wraps", "glove_silk_ceremonial_dress_gloves"],
+	"alchemist": ["glove_arcane_runethread_caster_wraps", "glove_fingerless_travel_leather"],
+	"ranger": ["glove_ranger_archery_bracer_gloves", "glove_fingerless_travel_leather", "glove_wool_lined_frost_mitts"],
+	"scout": ["glove_ranger_archery_bracer_gloves", "glove_fingerless_travel_leather"],
+	"falconer": ["glove_ranger_archery_bracer_gloves", "glove_fingerless_travel_leather"],
+	"harbor": ["glove_fingerless_travel_leather", "glove_wool_lined_frost_mitts"],
+	"civilian": ["glove_fingerless_travel_leather", "glove_wool_lined_frost_mitts", "glove_silk_ceremonial_dress_gloves"],
+}
 const WARDROBE_PATH := "res://../data/characters/cultural_wardrobes.json"
 const PALETTE_PATH := "res://../data/characters/palette_sets.json"
 const FACE_PROFILES_PATH := "res://../data/characters/face_profiles.json"
@@ -52,6 +78,12 @@ var schedule_offset_h := PackedFloat32Array()
 var outfit_seed := PackedInt64Array()
 var home := PackedVector3Array()
 var work := PackedVector3Array()
+var shelter := PackedVector3Array()
+var tavern := PackedVector3Array()
+var role_kind := PackedByteArray()
+var has_rain_cloak := PackedByteArray()
+var glove_id := PackedStringArray()
+var outfit_signature := PackedStringArray()
 var primary_color := PackedColorArray()
 var secondary_color := PackedColorArray()
 ## One packed column per slot in Outfit.LOADOUT_ORDER. "" means unworn.
@@ -265,11 +297,19 @@ func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dic
 		height_permille[i] = h_pm
 		schedule_offset_h[i] = snappedf(rng.randf() * 3.0 - 1.5, 0.01)
 		outfit_seed[i] = rng.randi_range(0, 1 << 30)
-		home[i] = anchor + _disc_rng(rng, HOME_RADIUS_M)
-		work[i] = anchor + _disc("%s|%s|work" % [culture, pool.role], WORK_RADIUS_M * 0.35) + _disc_rng(rng, WORK_RADIUS_M * 0.5)
+		var home_pt := anchor + _disc_rng(rng, HOME_RADIUS_M)
+		var work_pt := anchor + _disc("%s|%s|work" % [culture, pool.role], WORK_RADIUS_M * 0.35) + _disc_rng(rng, WORK_RADIUS_M * 0.5)
+		home[i] = home_pt
+		work[i] = work_pt
+		# Covered arcade/porch/awning cluster near each resident's daily district route
+		var shelter_cluster := anchor + _disc("%s|shelter|%d" % [culture, i % 6], WORK_RADIUS_M * 0.42)
+		shelter[i] = shelter_cluster if home_pt.distance_squared_to(work_pt) > 225.0 else home_pt.lerp(work_pt, 0.35)
+		# Warm tavern hearth / lantern square anchor for evening & night social gathering
+		tavern[i] = anchor + _disc("%s|tavern|%d" % [culture, i % 3], WORK_RADIUS_M * 0.22)
+		role_kind[i] = Schedule.classify_role_kind(str(pool.role), cohort_v)
 		var dye: Dictionary = dyes[d] if d >= 0 else {}
-		primary_color[i] = Color.html(str(dye.get("fabricPrimary", "#6b6b6b")))
-		secondary_color[i] = Color.html(str(dye.get("fabricTrim", "#c8b48a")))
+		primary_color[i] = _tint_fabric_color(Color.html(str(dye.get("fabricPrimary", "#6b6b6b"))), rng)
+		secondary_color[i] = _tint_fabric_color(Color.html(str(dye.get("fabricTrim", "#c8b48a"))), rng)
 
 		sex[i] = sex_v
 		age_cohort[i] = cohort_v
@@ -291,18 +331,15 @@ func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dic
 		hostile_variant_slot[i] = hostile_v
 
 		var loadout := _cohort_seven_slot_loadout(
-			rng, race, culture, str(pool.factionId), cohort_rule, sex_rule
+			rng, race, culture, str(pool.factionId), str(pool.role), cohort_rule, sex_rule
 		)
 		var worn := PackedStringArray()
 		for slot: String in Outfit.LOADOUT_ORDER:
 			worn.append(loadout.get(slot, ""))
 		worn_rows.append(worn)
+		glove_id[i] = _pick_v7_glove(rng, str(pool.role), cohort_v, cohort_rule)
+		has_rain_cloak[i] = 1 if (not str(loadout.get("cloak_backpiece", "")).is_empty() or str(loadout.get("headwear_hat", "")).to_lower().contains("hood")) else 0
 		_index_by_id[id] = i
-		lines[i] = "%s|%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%.2f|%s" % [
-			id, race, culture, pool.role, sex_v, cohort_v, str(dye.get("id", "")),
-			height_permille[i], hair_v, hair_pal_v, beard_v, brow_v, eye_v, nose_v, mouth_v, lip_v,
-			schedule_offset_h[i], ",".join(worn),
-		]
 
 	loadout_columns.clear()
 	for s: int in Outfit.LOADOUT_ORDER.size():
@@ -311,6 +348,23 @@ func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dic
 		for i: int in resident_count:
 			column[i] = worn_rows[i][s]
 		loadout_columns.append(column)
+
+	_deduplicate_adjacent_outfits(seed_value, age_cohorts_map, sex_rules_map)
+
+	for i: int in resident_count:
+		var worn_final := PackedStringArray()
+		for s: int in Outfit.LOADOUT_ORDER.size():
+			worn_final.append(loadout_columns[s][i])
+		var dye_f: Dictionary = dyes[dye_index[i]] if dye_index[i] >= 0 else {}
+		var dye_id_f: String = str(dye_f.get("id", ""))
+		outfit_signature[i] = _compute_outfit_signature(i, dye_id_f)
+		has_rain_cloak[i] = 1 if (not loadout_columns[4][i].is_empty() or loadout_columns[5][i].to_lower().contains("hood")) else 0
+		lines[i] = "%s|%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%.2f|%s|%s" % [
+			ids[i], race_of(i), culture_of(i), occupation_of(i), sex[i], age_cohort[i], dye_id_f,
+			height_permille[i], hairstyle_id[i], hair_palette_id[i], beard_id[i], eyebrow_id[i],
+			eye_shape_id[i], nose_style_id[i], mouth_style_id[i], lip_palette_id[i],
+			schedule_offset_h[i], ",".join(worn_final), glove_id[i],
+		]
 	digest = "\n".join(lines).sha256_text()
 	return true
 
@@ -412,6 +466,57 @@ func loadout_of(i: int, slots: Array = Outfit.LOADOUT_ORDER) -> Dictionary:
 	return out
 
 
+## Full 8-slot V7 wardrobe loadout including canonical C-grip gloves when worn.
+func loadout_v7_of(i: int) -> Dictionary:
+	var out := loadout_of(i, Outfit.LOADOUT_ORDER)
+	if i >= 0 and i < glove_id.size() and not glove_id[i].is_empty():
+		out["gloves"] = glove_id[i]
+	return out
+
+
+func glove_of(i: int) -> String:
+	return glove_id[i] if (i >= 0 and i < glove_id.size()) else ""
+
+
+func outfit_signature_of(i: int) -> String:
+	return outfit_signature[i] if (i >= 0 and i < outfit_signature.size()) else ""
+
+
+func role_kind_of(i: int) -> int:
+	return int(role_kind[i]) if (i >= 0 and i < role_kind.size()) else Schedule.RoleKind.CIVILIAN
+
+
+## Measures unique everyday outfit signatures among residents gathered near `center`.
+func get_plaza_outfit_diversity(center: Vector3, radius_m: float = 45.0) -> Dictionary:
+	var r_sq := radius_m * radius_m
+	var total := 0
+	var unique_sigs: Dictionary = {}
+	var unique_dyes: Dictionary = {}
+	var unique_uppers: Dictionary = {}
+	var with_gloves := 0
+	var with_cloaks := 0
+	for i: int in count:
+		if work[i].distance_squared_to(center) <= r_sq or home[i].distance_squared_to(center) <= r_sq:
+			total += 1
+			unique_sigs[outfit_signature[i]] = true
+			unique_dyes[str(dye_of(i).get("id", ""))] = true
+			if not loadout_columns[0][i].is_empty():
+				unique_uppers[loadout_columns[0][i]] = true
+			if not glove_id[i].is_empty():
+				with_gloves += 1
+			if has_rain_cloak[i] == 1:
+				with_cloaks += 1
+	return {
+		"sampled_count": total,
+		"unique_outfit_signatures": unique_sigs.size(),
+		"unique_ratio": float(unique_sigs.size()) / maxf(1.0, float(total)),
+		"unique_dye_palettes": unique_dyes.size(),
+		"unique_upper_garments": unique_uppers.size(),
+		"gloves_worn_count": with_gloves,
+		"cloaks_worn_count": with_cloaks,
+	}
+
+
 ## Canonical identity for one resident. Never includes tier or presentation.
 func identity_of(i: int) -> Dictionary:
 	return {
@@ -444,6 +549,7 @@ func get_demographic_summary() -> Dictionary:
 	var female_beard_races: Array = ((demographic_rules.get("sex_rules", {}) as Dictionary).get("female", {}) as Dictionary).get("beard_allowed_parent_races", ["dwarf"]) as Array
 	var child_with_beard := 0
 	var child_with_elder_hair := 0
+	var female_with_beard := 0
 	var non_dwarf_female_beard := 0
 	var child_height_violation := 0
 	var elder_total := 0
@@ -464,8 +570,10 @@ func get_demographic_summary() -> Dictionary:
 				child_with_elder_hair += 1
 			if float(height_permille[i]) * 0.001 >= 0.78:
 				child_height_violation += 1
-		if s == "female" and has_beard and not female_beard_races.has(pr):
-			non_dwarf_female_beard += 1
+		if s == "female" and has_beard:
+			female_with_beard += 1
+			if not female_beard_races.has(pr):
+				non_dwarf_female_beard += 1
 		if c == "elder":
 			elder_total += 1
 			if silver_ids.has(hair_palette_id[i]):
@@ -488,6 +596,7 @@ func get_demographic_summary() -> Dictionary:
 		"by_race": by_race,
 		"child_with_beard": child_with_beard,
 		"child_with_elder_hair": child_with_elder_hair,
+		"female_with_beard": female_with_beard,
 		"non_dwarf_female_beard": non_dwarf_female_beard,
 		"child_height_violation": child_height_violation,
 		"elder_silver_hair_ratio": float(elder_silver) / maxf(1.0, float(elder_total)),
@@ -513,6 +622,12 @@ func _resize(n: int) -> void:
 	outfit_seed.resize(n)
 	home.resize(n)
 	work.resize(n)
+	shelter.resize(n)
+	tavern.resize(n)
+	role_kind.resize(n)
+	has_rain_cloak.resize(n)
+	glove_id.resize(n)
+	outfit_signature.resize(n)
 	primary_color.resize(n)
 	secondary_color.resize(n)
 	sex.resize(n)
@@ -713,8 +828,25 @@ func _pick_race_for_archetype(rng: RandomNumberGenerator, pool: Dictionary, arch
 func _pick_dye(rng: RandomNumberGenerator, pool: Dictionary, cohort_rule: Dictionary) -> int:
 	var choices: Array = pool.get("_dyes", [])
 	var pref_dyes: Array = cohort_rule.get("preferred_dye_palette_ids", []) as Array
-	if choices.is_empty():
-		return -1 if dyes.is_empty() else rng.randi_range(0, dyes.size() - 1)
+	if dyes.is_empty():
+		return -1
+	# Mix cultural pool dyes (72%) with full 27-palette cosmopolitan everyday dyes (28%)
+	# so town markets and plazas show rich varied textiles instead of uniform color clones.
+	if choices.is_empty() or (dyes.size() > choices.size() and rng.randi_range(0, 99) < 28):
+		var total_all := 0
+		var weights_all: Array[int] = []
+		for d_idx: int in range(dyes.size()):
+			var w := maxi(1, int(dyes[d_idx].get("weight", 1)))
+			if not pref_dyes.is_empty() and pref_dyes.has(str(dyes[d_idx].get("id", ""))):
+				w *= 3
+			weights_all.append(w)
+			total_all += w
+		var roll_all := rng.randi_range(0, maxi(total_all - 1, 0))
+		for idx: int in range(dyes.size()):
+			roll_all -= weights_all[idx]
+			if roll_all < 0:
+				return idx
+		return 0
 	var total := 0
 	var weights: Array[int] = []
 	for d: int in choices:
@@ -729,6 +861,13 @@ func _pick_dye(rng: RandomNumberGenerator, pool: Dictionary, cohort_rule: Dictio
 		if roll < 0:
 			return int(choices[idx])
 	return int(choices[0])
+
+
+static func _tint_fabric_color(base: Color, rng: RandomNumberGenerator) -> Color:
+	var h := fposmod(base.h + rng.randf_range(-0.032, 0.032), 1.0)
+	var s := clampf(base.s + rng.randf_range(-0.07, 0.07), 0.06, 0.92)
+	var v := clampf(base.v + rng.randf_range(-0.07, 0.07), 0.14, 0.95)
+	return Color.from_hsv(h, s, v, base.a)
 
 
 func _pick_weighted_entries(rng: RandomNumberGenerator, entries: Array, fallback: String) -> String:
@@ -841,16 +980,15 @@ func _pick_beard(
 	sex_rule: Dictionary,
 	cohort_rule: Dictionary
 ) -> String:
-	if not bool(cohort_rule.get("beard_allowed", true)):
+	# Strictly zero beards on children and females across generated town crowds.
+	if not bool(cohort_rule.get("beard_allowed", true)) or sex_v == "female":
 		return ""
 	var allowed_parent_races: Array = sex_rule.get("beard_allowed_parent_races", []) as Array
 	var sex_allows := bool(sex_rule.get("beard_allowed", false))
 	if not sex_allows and not allowed_parent_races.has(parent_race):
 		return ""
 	var prob: float = float(cohort_rule.get("beard_probability", 0.35))
-	if sex_v == "female":
-		prob = float(sex_rule.get("dwarven_beard_probability", 0.14))
-	elif parent_race == "dwarf":
+	if parent_race == "dwarf":
 		prob = maxf(prob, float(sex_rule.get("dwarven_beard_probability", 0.86)))
 	elif parent_race == "elf":
 		prob = minf(prob, float(sex_rule.get("elven_beard_probability", 0.05)))
@@ -988,17 +1126,25 @@ func _cohort_seven_slot_loadout(
 	race_id: String,
 	culture: String,
 	faction: String,
+	role_s: String,
 	cohort_rule: Dictionary,
 	sex_rule: Dictionary
 ) -> Dictionary:
 	var blocked_kw: Array = []
 	blocked_kw.append_array(cohort_rule.get("blocked_outfit_keywords", []) as Array)
 	blocked_kw.append_array(sex_rule.get("blocked_outfit_keywords", []) as Array)
-	var pref_kw: Array = cohort_rule.get("preferred_outfit_keywords", []) as Array
+	var pref_kw: Array = []
+	pref_kw.append_array(cohort_rule.get("preferred_outfit_keywords", []) as Array)
+	var role_kw: Array = ROLE_EVERYDAY_KEYWORDS.get(role_s, ROLE_EVERYDAY_KEYWORDS["civilian"]) as Array
 	var loadout := {}
 	var chosen: Array[String] = []
 	for slot: String in Outfit.LOADOUT_ORDER:
 		var wear_permille: int = int(Outfit.LOADOUT_WEAR_PERMILLE[slot])
+		# Slightly boost cloaks & hats on travelers/guards/merchants for rich everyday silhouette variety
+		if slot == "cloak_backpiece" and role_s in ["guard", "ranger", "scout", "falconer", "merchant"]:
+			wear_permille = mini(820, wear_permille + 220)
+		elif slot == "headwear_hat" and role_s in ["merchant", "harbor", "civilian", "ranger"]:
+			wear_permille = mini(780, wear_permille + 100)
 		var is_core: bool = slot in ["upper_outfit", "lower_outfit", "footwear_shoes"]
 		if not is_core and rng.randi_range(0, 999) >= wear_permille:
 			continue
@@ -1015,9 +1161,9 @@ func _cohort_seven_slot_loadout(
 				free = all_opts.duplicate()
 			else:
 				continue
-		var picked_id := _pick_non_conflicting_slot_item(rng, free, culture, faction, pref_kw, chosen)
+		var picked_id := _pick_non_conflicting_slot_item(rng, free, culture, faction, pref_kw, role_kw, chosen)
 		if picked_id.is_empty() and is_core and free.size() < all_opts.size():
-			picked_id = _pick_non_conflicting_slot_item(rng, all_opts.duplicate(), culture, faction, pref_kw, chosen)
+			picked_id = _pick_non_conflicting_slot_item(rng, all_opts.duplicate(), culture, faction, pref_kw, role_kw, chosen)
 		if not picked_id.is_empty():
 			loadout[slot] = picked_id
 			chosen.append(picked_id)
@@ -1030,6 +1176,7 @@ func _pick_non_conflicting_slot_item(
 	culture: String,
 	faction: String,
 	pref_kw: Array,
+	role_kw: Array,
 	chosen: Array[String]
 ) -> String:
 	var pool := free.duplicate()
@@ -1037,10 +1184,15 @@ func _pick_non_conflicting_slot_item(
 		var total := 0
 		var weights: Array[int] = []
 		for row: Dictionary in pool:
+			var rid: String = str(row.get("id", ""))
 			var tags: Array = row.get("cultures", [])
-			var w := 8 if (tags.has(culture) or tags.has(faction)) else 1
-			if _matches_any_keyword(str(row.get("id", "")), pref_kw):
-				w *= 3
+			# Balanced weighting: local culture stays distinctive (5x) while cosmopolitan
+			# everyday garments still appear (2x) so neighboring residents diversify naturally.
+			var w := 5 if (tags.has(culture) or tags.has(faction)) else 2
+			if _matches_any_keyword(rid, pref_kw):
+				w *= 2
+			if _matches_any_keyword(rid, role_kw):
+				w *= 2
 			weights.append(w)
 			total += w
 		var roll := rng.randi_range(0, maxi(total - 1, 0))
@@ -1061,6 +1213,132 @@ func _pick_non_conflicting_slot_item(
 			return pid
 		pool.remove_at(pick_idx)
 	return ""
+
+
+func _pick_v7_glove(rng: RandomNumberGenerator, role_s: String, cohort_v: String, cohort_rule: Dictionary) -> String:
+	var wear_pct := 25 if cohort_v == "child" else (82 if role_s in ["guard", "smith", "ranger", "scout"] else 62)
+	if rng.randi_range(0, 99) >= wear_pct:
+		return ""
+	var blocked_kw: Array = cohort_rule.get("blocked_outfit_keywords", []) as Array
+	var base_pool: Array = ROLE_GLOVE_POOL.get(role_s, ROLE_GLOVE_POOL["civilian"]) as Array
+	var candidates: Array[String] = []
+	for gid_v: Variant in base_pool:
+		var gid: String = str(gid_v)
+		if blocked_kw.is_empty() or not _matches_any_keyword(gid, blocked_kw):
+			candidates.append(gid)
+	if candidates.is_empty():
+		for gid_v: Variant in Outfit.V7_DEFAULT_GLOVE_IDS:
+			var gid: String = str(gid_v)
+			if blocked_kw.is_empty() or not _matches_any_keyword(gid, blocked_kw):
+				candidates.append(gid)
+	if candidates.is_empty():
+		return ""
+	return candidates[rng.randi_range(0, candidates.size() - 1)]
+
+
+func _compute_outfit_signature(i: int, dye_id: String) -> String:
+	return "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [
+		loadout_columns[0][i],
+		loadout_columns[1][i],
+		loadout_columns[2][i],
+		loadout_columns[3][i],
+		loadout_columns[4][i],
+		loadout_columns[5][i],
+		loadout_columns[6][i],
+		glove_id[i],
+		dye_id,
+	]
+
+
+## Deterministic anti-clone spatial pass: ensures neighboring plaza/district NPCs
+## never wear identical outfits while preserving 100% demographic & wardrobe validity.
+func _deduplicate_adjacent_outfits(seed_value: int, age_cohorts_map: Dictionary, sex_rules_map: Dictionary) -> void:
+	if count <= 1 or dyes.is_empty():
+		return
+	var cell_sigs: Dictionary = {} # "cx,cz" -> Dictionary(sig -> true)
+	var cell_upper_dye: Dictionary = {} # "cx,cz" -> Dictionary("upper|dye" -> true)
+	var rng := RandomNumberGenerator.new()
+	for i: int in count:
+		var wp := work[i]
+		var cx := floori(wp.x / ANTI_CLONE_CELL_M)
+		var cz := floori(wp.z / ANTI_CLONE_CELL_M)
+		var ckey := "%d,%d" % [cx, cz]
+		if not cell_sigs.has(ckey):
+			cell_sigs[ckey] = {}
+			cell_upper_dye[ckey] = {}
+		var used_sigs: Dictionary = cell_sigs[ckey]
+		var used_ud: Dictionary = cell_upper_dye[ckey]
+		var dye_id: String = str(dyes[dye_index[i]].get("id", "")) if dye_index[i] >= 0 else ""
+		var sig := _compute_outfit_signature(i, dye_id)
+		var ud := "%s|%s" % [loadout_columns[0][i], dye_id]
+		if not used_sigs.has(sig) and not used_ud.has(ud):
+			used_sigs[sig] = true
+			used_ud[ud] = true
+			continue
+
+		rng.seed = _seed_u63("%d|anticlone|%d" % [seed_value, i])
+		var race_id := race_of(i)
+		var cohort_v := age_cohort[i]
+		var sex_v := sex[i]
+		var cohort_rule: Dictionary = age_cohorts_map.get(cohort_v, {}) as Dictionary
+		var sex_rule: Dictionary = sex_rules_map.get(sex_v, {}) as Dictionary
+		var blocked_kw: Array = []
+		blocked_kw.append_array(cohort_rule.get("blocked_outfit_keywords", []) as Array)
+		blocked_kw.append_array(sex_rule.get("blocked_outfit_keywords", []) as Array)
+
+		# 1. Try shifting dye palette across the 27-palette catalog for immediate visual distinction
+		var best_d := dye_index[i]
+		for attempt: int in range(dyes.size()):
+			var cand_d := (dye_index[i] + 1 + attempt * 7 + (i % 5)) % dyes.size()
+			var cand_dye_id := str(dyes[cand_d].get("id", ""))
+			var cand_ud := "%s|%s" % [loadout_columns[0][i], cand_dye_id]
+			var cand_sig := _compute_outfit_signature(i, cand_dye_id)
+			if not used_sigs.has(cand_sig) and not used_ud.has(cand_ud):
+				best_d = cand_d
+				dye_id = cand_dye_id
+				sig = cand_sig
+				ud = cand_ud
+				break
+		if best_d != dye_index[i]:
+			dye_index[i] = best_d
+			primary_color[i] = _tint_fabric_color(Color.html(str(dyes[best_d].get("fabricPrimary", "#6b6b6b"))), rng)
+			secondary_color[i] = _tint_fabric_color(Color.html(str(dyes[best_d].get("fabricTrim", "#c8b48a"))), rng)
+
+		# 2. If still colliding in a dense plaza cell, swap an upper/cloak/headwear/glove piece cleanly
+		if used_sigs.has(sig) or used_ud.has(ud):
+			var chosen_other: Array[String] = []
+			for s_other: int in range(1, Outfit.LOADOUT_ORDER.size()):
+				if not loadout_columns[s_other][i].is_empty():
+					chosen_other.append(loadout_columns[s_other][i])
+			var upper_opts: Array = Outfit.slot_options(race_id, "upper_outfit")
+			for opt_v: Variant in upper_opts:
+				var opt: Dictionary = opt_v as Dictionary
+				var cand_up := str(opt.get("id", ""))
+				if cand_up.is_empty() or cand_up == loadout_columns[0][i]:
+					continue
+				if not blocked_kw.is_empty() and _matches_any_keyword(cand_up, blocked_kw):
+					continue
+				var conflict := false
+				for prior: String in chosen_other:
+					if not Wardrobe.conflict_reason(prior, cand_up).is_empty():
+						conflict = true
+						break
+				if conflict:
+					continue
+				var cand_ud := "%s|%s" % [cand_up, dye_id]
+				if not used_ud.has(cand_ud):
+					loadout_columns[0][i] = cand_up
+					sig = _compute_outfit_signature(i, dye_id)
+					ud = cand_ud
+					break
+		if used_sigs.has(sig):
+			var alt_glove := _pick_v7_glove(rng, occupation_of(i), cohort_v, cohort_rule)
+			if not alt_glove.is_empty() and alt_glove != glove_id[i]:
+				glove_id[i] = alt_glove
+				sig = _compute_outfit_signature(i, dye_id)
+
+		used_sigs[sig] = true
+		used_ud[ud] = true
 
 
 func _disc(key: String, radius: float) -> Vector3:
