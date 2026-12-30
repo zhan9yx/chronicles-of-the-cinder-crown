@@ -398,6 +398,15 @@ impl SettlementWorld {
         self.settlements.iter().filter(move |s| s.tier == tier)
     }
 
+    pub fn settlements_of_biome<'a>(
+        &'a self,
+        biome_id: &'a str,
+    ) -> impl Iterator<Item = &'a Settlement> + 'a {
+        self.settlements
+            .iter()
+            .filter(move |s| s.biome_id == biome_id)
+    }
+
     /// Settlement whose footprint contains `(x, z)` (footprints never overlap).
     pub fn settlement_at(&self, x: f64, z: f64) -> Option<&Settlement> {
         if !x.is_finite() || !z.is_finite() {

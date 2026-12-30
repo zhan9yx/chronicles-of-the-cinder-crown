@@ -299,10 +299,14 @@ fn score_village(p: &TerrainProbe) -> Option<f64> {
     {
         return None;
     }
-    if p.biome == MultiBiomeId::BasaltGorge && p.max_cliff > 0.15 {
+    if p.biome == MultiBiomeId::BasaltGorge && p.max_cliff > 0.36 {
         return None;
     }
-    if !p.near_water && p.humidity < 0.05 && p.river_distance_m > 1_500.0 {
+    if p.biome != MultiBiomeId::BasaltGorge
+        && !p.near_water
+        && p.humidity < 0.05
+        && p.river_distance_m > 1_500.0
+    {
         return None;
     }
     // Reward gentle rolling/terraceable hillsides (~2.5-8.5% grade) just as warmly as
@@ -345,6 +349,26 @@ fn score_post(p: &TerrainProbe) -> Option<f64> {
     )
 }
 
+/// Canonical far-west volcanic basalt gorge & cinder badlands zone aligned with
+/// `seed_ecotone_layout.gd` (`(-6450, -1950)`..`(-8650, -2850)`),
+/// `full_catalog_biome_rules.json` (`cinder_charred_thicket -> copper_uplands`),
+/// and `district_profile.rs` (`copper_uplands -> WorldBiomeGrammar::VolcanicAsh`).
+///
+/// Pure function of `(x, z)` so tile-local halo resolution reproduces the global
+/// solution bit-for-bit without mutating the byte-frozen `world_atlas_v1.json`.
+pub fn is_volcanic_basalt_gorge_zone(x: f64, z: f64) -> bool {
+    let inf = crate::world_gen::atlas::influence(x, z);
+    if inf.envelope() < 0.99 || !inf.site_id.is_empty() {
+        return false;
+    }
+    if inf.belt_id == "copper_uplands" {
+        return true;
+    }
+    let d_a = (x + 6_450.0).hypot(z + 1_950.0);
+    let d_b = (x + 8_650.0).hypot(z + 2_850.0);
+    d_a <= 1_280.0 || d_b <= 1_320.0
+}
+
 fn cell_candidates(
     surveyor: &TerrainSurveyor,
     fixed: &[FixedDisc],
@@ -372,7 +396,10 @@ fn cell_candidates(
                     SettlementTier::Village => 68.0 + 34.0 * ru,
                     _ => 40.0 + 20.0 * ru,
                 };
-                let p = surveyor.probe(x, z, r);
+                let mut p = surveyor.probe(x, z, r);
+                if is_volcanic_basalt_gorge_zone(x, z) {
+                    p.biome = MultiBiomeId::BasaltGorge;
+                }
                 if !common_ok(surveyor, fixed, tier, x, z, r, &p) {
                     continue;
                 }
@@ -434,7 +461,10 @@ fn post_candidates(surveyor: &TerrainSurveyor, fixed: &[FixedDisc]) -> Vec<Proce
                 let off = road.width_m * 0.5 + r + 8.0;
                 let x = c[0] - tan[1] * off * side;
                 let z = c[1] + tan[0] * off * side;
-                let p = surveyor.probe(x, z, r);
+                let mut p = surveyor.probe(x, z, r);
+                if is_volcanic_basalt_gorge_zone(x, z) {
+                    p.biome = MultiBiomeId::BasaltGorge;
+                }
                 if !common_ok(surveyor, fixed, SettlementTier::PostStation, x, z, r, &p) {
                     continue;
                 }
