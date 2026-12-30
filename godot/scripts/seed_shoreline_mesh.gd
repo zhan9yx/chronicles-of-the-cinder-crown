@@ -1350,7 +1350,8 @@ static func _append_upward_tri(
 	var a: Vector3 = verts[i0]
 	var b: Vector3 = verts[i1]
 	var c: Vector3 = verts[i2]
-	var cross_y: float = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z)
+	# Godot 4 CW front-face upward (+Y) test: ((c - a).cross(b - a)).y > 0
+	var cross_y: float = (c.z - a.z) * (b.x - a.x) - (c.x - a.x) * (b.z - a.z)
 	if absf(cross_y) <= 1e-8:
 		return 0
 	if cross_y > 0.0:
@@ -1589,24 +1590,24 @@ static func _build_micro_voxel_riverside_shrub_mesh() -> ArrayMesh:
 		var c_mid: Color = mid_fol if fi % 2 == 0 else sun_fol.darkened(0.06)
 
 		st.set_normal(nf)
-		# Segment 0 -> 1
+		# Segment 0 -> 1 (CW viewed from upward outward normal +nf)
 		st.set_color(c_base); st.add_vertex(p0 - side * w0)
+		st.set_color(c_mid);  st.add_vertex(p1 + side * w1)
 		st.set_color(c_base); st.add_vertex(p0 + side * w0)
-		st.set_color(c_mid);  st.add_vertex(p1 + side * w1)
 		st.set_color(c_base); st.add_vertex(p0 - side * w0)
-		st.set_color(c_mid);  st.add_vertex(p1 + side * w1)
 		st.set_color(c_mid);  st.add_vertex(p1 - side * w1)
+		st.set_color(c_mid);  st.add_vertex(p1 + side * w1)
 		# Segment 1 -> 2
 		st.set_color(c_mid);    st.add_vertex(p1 - side * w1)
+		st.set_color(sun_fol);  st.add_vertex(p2 + side * w2)
 		st.set_color(c_mid);    st.add_vertex(p1 + side * w1)
-		st.set_color(sun_fol);  st.add_vertex(p2 + side * w2)
 		st.set_color(c_mid);    st.add_vertex(p1 - side * w1)
-		st.set_color(sun_fol);  st.add_vertex(p2 + side * w2)
 		st.set_color(sun_fol);  st.add_vertex(p2 - side * w2)
+		st.set_color(sun_fol);  st.add_vertex(p2 + side * w2)
 		# Tapered drooping fern tip 2 -> 3
 		st.set_color(sun_fol);  st.add_vertex(p2 - side * w2)
-		st.set_color(sun_fol);  st.add_vertex(p2 + side * w2)
 		st.set_color(fern_tip); st.add_vertex(p3)
+		st.set_color(sun_fol);  st.add_vertex(p2 + side * w2)
 
 	# 2. Compact woody branching twigs + 16 airy 6.25-9.5cm micro-voxel foliage leaf sprigs (birch-grade crispness!)
 	_append_box_to_st(st, Vector3(0.0, 0.14, 0.0), Vector3(0.06, 0.16, 0.06), stem_wood)
@@ -2143,8 +2144,8 @@ func _push_triangle(acc: _MeshAcc, i0: int, i1: int, i2: int) -> void:
 	var a: Vector3 = acc.verts[i0]
 	var b: Vector3 = acc.verts[i1]
 	var c: Vector3 = acc.verts[i2]
-	# Ensure positive upward (+Y) winding for Godot front-facing top water surface
-	var cross_y: float = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z)
+	# Ensure positive upward (+Y) CW winding for Godot front-facing top water surface: ((c - a).cross(b - a)).y > 0
+	var cross_y: float = (c.z - a.z) * (b.x - a.x) - (c.x - a.x) * (b.z - a.z)
 	if absf(cross_y) <= 1e-8:
 		return
 	if cross_y > 0.0:

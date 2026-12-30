@@ -1990,7 +1990,8 @@ static func _detect_quay_open_sides(
 	for i: int in range(pts.size() - 1):
 		var pa: Vector3 = pts[i]
 		var pb: Vector3 = pts[i + 1]
-		var rm: Vector3 = rights[i].lerp(rights[i + 1], 0.5).normalized()
+		var rm_raw: Vector3 = rights[i].lerp(rights[i + 1], 0.5)
+		var rm: Vector3 = rm_raw.normalized() if rm_raw.length_squared() > 1e-6 else rights[i]
 		for t: float in [0.25, 0.50, 0.75]:
 			var pm: Vector3 = pa.lerp(pb, t)
 			for probe_d: float in [10.0, 18.0, 26.0]:
@@ -3238,8 +3239,10 @@ static func build_road_and_relief_buffers(
 			var tb: float = float(st + 1) / float(sub_steps)
 			var pa: Vector3 = p_start.lerp(p_end, ta)
 			var pb: Vector3 = p_start.lerp(p_end, tb)
-			var ra: Vector3 = r_start.lerp(r_end, ta).normalized()
-			var rb: Vector3 = r_start.lerp(r_end, tb).normalized()
+			var ra_raw: Vector3 = r_start.lerp(r_end, ta)
+			var ra: Vector3 = ra_raw.normalized() if ra_raw.length_squared() > 1e-6 else r_start
+			var rb_raw: Vector3 = r_start.lerp(r_end, tb)
+			var rb: Vector3 = rb_raw.normalized() if rb_raw.length_squared() > 1e-6 else r_end
 			var sa: float = lerpf(s0, s1, ta)
 			var sb: float = lerpf(s0, s1, tb)
 
@@ -3344,8 +3347,10 @@ static func build_road_and_relief_buffers(
 				var pier_stride: int = 8 if not seg_plazas.is_empty() else 2
 				if st % pier_stride == 0:
 					var p_mid: Vector3 = pa.lerp(pb, 0.5)
-					var r_mid: Vector3 = ra.lerp(rb, 0.5).normalized()
-					var f_mid: Vector3 = (pb - pa).normalized()
+					var r_mid_raw: Vector3 = ra.lerp(rb, 0.5)
+					var r_mid: Vector3 = r_mid_raw.normalized() if r_mid_raw.length_squared() > 1e-6 else ra
+					var f_mid_raw: Vector3 = pb - pa
+					var f_mid: Vector3 = f_mid_raw.normalized() if f_mid_raw.length_squared() > 1e-6 else dir_f_seg
 					for side_p: float in [-1.0, 1.0]:
 						var pc: Vector3 = p_mid + r_mid * (side_p * (half_total + 0.35))
 						if not seg_plazas.is_empty() and point_in_any_plaza(pc, clearance_idx, 1.45):
@@ -5221,7 +5226,8 @@ static func build_wilderness_postroad_relief_buffer(
 			var v10 := Vector3(ca.x + dir_r.x * d1, ya + rb_yoffs[bi + 1], ca.y + dir_r.z * d1)
 			var v11 := Vector3(cb.x + dir_r.x * d1, yb + rb_yoffs[bi + 1], cb.y + dir_r.z * d1)
 			var v01 := Vector3(cb.x + dir_r.x * d0, yb + rb_yoffs[bi], cb.y + dir_r.z * d0)
-			var nrm: Vector3 = ((v10 - v00).cross(v01 - v00)).normalized()
+			var nrm_raw: Vector3 = (v10 - v00).cross(v01 - v00)
+			var nrm: Vector3 = nrm_raw.normalized() if nrm_raw.length_squared() > 1e-10 else Vector3.UP
 			if nrm.y < 0.0:
 				nrm = -nrm
 			push_quad(buf, v00, v01, v11, v10, nrm, rb_tints[bi], rb_uv2s[bi],
@@ -5451,7 +5457,8 @@ static func build_wilderness_postroad_relief_buffer(
 				var v10: Vector3 = r0[bi + 1] as Vector3
 				var v11: Vector3 = r1[bi + 1] as Vector3
 				var v01: Vector3 = r1[bi] as Vector3
-				var nrm: Vector3 = ((v10 - v00).cross(v01 - v00)).normalized()
+				var nrm_raw: Vector3 = (v10 - v00).cross(v01 - v00)
+				var nrm: Vector3 = nrm_raw.normalized() if nrm_raw.length_squared() > 1e-10 else Vector3.UP
 				if nrm.y < 0.0:
 					nrm = -nrm
 				push_quad(buf, v00, v01, v11, v10, nrm, strip_tints[bi], strip_uv2s[bi],

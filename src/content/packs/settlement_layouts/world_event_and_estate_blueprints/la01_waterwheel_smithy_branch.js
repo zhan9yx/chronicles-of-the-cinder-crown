@@ -1738,15 +1738,15 @@ export const interiorMeta = Object.freeze({
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [12.8125, 10.5, 9.4375], options: ['plan_primary', 'plan_alt'] },
-    { id: 'entry_door', kind: 'door', at: [0, 0, 3.5], yaw: 0, sizeM: [1.875, 2.8125, 0.5], options: ['smithy_portal'] },
-    { id: 'stair_1_2', kind: 'stair', at: [1.5, 0, 0], yaw: 0, sizeM: [1.125, 3.125, 4.6875], options: ['smithy_stair'] },
+    { id: 'entry_door', kind: 'door', at: [1.125, 0, 3.625], yaw: 0, sizeM: [1.5, 2.625, 0.5], options: ['smithy_portal'] },
+    { id: 'stair_1_2', kind: 'stair', at: [1.5, 0, 0], yaw: 0, sizeM: [1.125, 3.125, 5.75], options: ['smithy_stair'] },
     { id: 'finish_trim', kind: 'wall', at: [0, 0, 0], yaw: 0, sizeM: [1.5, 1.5, 0.25], options: ['trim_standard', 'trim_weathered'] },
   ],
   variants: [
     {
       id: 'plan_primary',
       kind: 'plan',
-      use: 'commercial',
+      use: 'residential',
       rooms: [
         { roomId: 'waterwheel_forge_floor', floorId: 0, kind: 'smithy', x: 0, z: 0, hx: 4.25, hz: 3.5, floorY: 0, ceiling: 3.0 },
         { roomId: 'master_smith_quarters', floorId: 1, kind: 'quarters', x: 0, z: 0, hx: 4.25, hz: 3.5, floorY: 3.125, ceiling: 2.875 },
@@ -1761,7 +1761,7 @@ export const roomKit = {
     {
       id: 'plan_alt',
       kind: 'plan',
-      use: 'commercial',
+      use: 'residential',
       rooms: [
         { roomId: 'waterwheel_forge_floor', floorId: 0, kind: 'smithy', x: 0, z: 0, hx: 4.125, hz: 3.5, floorY: 0, ceiling: 3.0 },
         { roomId: 'master_smith_quarters', floorId: 1, kind: 'quarters', x: 0, z: 0, hx: 4.25, hz: 3.5, floorY: 3.125, ceiling: 2.875 },
@@ -1773,7 +1773,7 @@ export const roomKit = {
       ],
       parts: [{ id: 'entry_door', roomId: 'waterwheel_forge_floor' }, { id: 'finish_trim', roomId: 'waterwheel_forge_floor' }],
     },
-    { id: 'smithy_portal', kind: 'door', frame: 'stone_arch', sizeM: [1.875, 2.8125, 0.5] },
+    { id: 'smithy_portal', kind: 'door', frame: 'stone_arch', sizeM: [1.5, 2.625, 0.5] },
     { id: 'smithy_stair', kind: 'stair', widthM: 1.125, points: [[0, 0, 2.3], [0, 3.125, -2.3]] },
     { id: 'trim_standard', kind: 'wall', material: 'stone' },
     { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },

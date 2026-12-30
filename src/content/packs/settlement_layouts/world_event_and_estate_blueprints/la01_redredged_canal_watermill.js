@@ -23,7 +23,7 @@
  *    portal & iron downspout, and 18 through-wall glazed windows with real glassPanes.
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { buildCraftAssetHandle, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, strand, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
@@ -606,26 +606,30 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   fillBox(g, 59, wy - 2, wz - 2, a + 5, wy + 2, wz + 2, m.iron, MAT_METAL);
 
   // Isolated 'canal_waterwheel' submesh: hub at x = 43..58 (touches stationary axle ONLY at x = 58/59!)
-  fillBox(g, 43, wy - 3, wz - 3, 58, wy + 3, wz + 3, m.iron, 'iron');
+  const wheelOx = 43;
+  const wheelOy = wy - wr;
+  const wheelOz = wz - wr;
+  const wheelGrid = grid(16, wr * 2 + 2, wr * 2 + 2, VS);
+  fillBox(wheelGrid, 43 - wheelOx, wy - 3 - wheelOy, wz - 3 - wheelOz, 58 - wheelOx, wy + 3 - wheelOy, wz + 3 - wheelOz, m.iron, 'iron');
   for (let dy = -wr; dy <= wr; dy += 1) {
     for (let dz = -wr; dz <= wr; dz += 1) {
       const dist = Math.hypot(dy, dz);
       // Shroud rings & refitted bright white-oak stepped paddle buckets (x = 44..57)
       if (dist >= wr - 4 && dist <= wr - 1.5) {
-        fillSpanX(g, 45, 56, wy + dy, wz + dz, m.timber, 'timber');
+        fillSpanX(wheelGrid, 45 - wheelOx, 56 - wheelOx, wy + dy - wheelOy, wz + dz - wheelOz, m.timber, 'timber');
       }
       if (dist > wr - 1.5 && dist <= wr + 0.4) {
         const angIdx = Math.round(((Math.atan2(dy, dz) + Math.PI) * 10) / Math.PI);
         if (angIdx % 2 === 0) {
-          fillSpanX(g, 44, 57, wy + dy, wz + dz, m.freshOak, 'timber');
+          fillSpanX(wheelGrid, 44 - wheelOx, 57 - wheelOx, wy + dy - wheelOy, wz + dz - wheelOz, m.freshOak, 'timber');
         }
       } else if (
         dist > 3.5 &&
         dist < wr - 4 &&
         (Math.abs(dy) <= 1 || Math.abs(dz) <= 1 || Math.abs(Math.abs(dy) - Math.abs(dz)) <= 1)
       ) {
-        fillSpanX(g, 46, 47, wy + dy, wz + dz, m.timber, 'timber');
-        fillSpanX(g, 54, 55, wy + dy, wz + dz, m.timber, 'timber');
+        fillSpanX(wheelGrid, 46 - wheelOx, 47 - wheelOx, wy + dy - wheelOy, wz + dz - wheelOz, m.timber, 'timber');
+        fillSpanX(wheelGrid, 54 - wheelOx, 55 - wheelOx, wy + dy - wheelOy, wz + dz - wheelOz, m.timber, 'timber');
       }
     }
   }
@@ -1163,13 +1167,43 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
     for (let i = 1; i < buf.positions.length; i += 3) {
       buf.positions[i] += ORIGIN_Y;
     }
-    if (buf.name === 'canal_waterwheel') {
-      if (h.object3D.children?.[bi]) {
-        h.object3D.children[bi].name = 'canal_waterwheel';
-        ensureKineticNodeCompat(h.object3D, h.object3D.children[bi]);
-      }
+  }
+
+  // Attach isolated 'canal_waterwheel' kinetic submesh at exact voxel offset
+  ctx.inspectGrid?.(wheelGrid, 'canal_waterwheel', [wheelOx, wheelOy, wheelOz]);
+  const wOcc = computeOccupiedBounds(wheelGrid);
+  const wHandle = buildCraftAssetHandle(`${id}__canal_waterwheel`, wheelGrid, {
+    lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
+    groundOffsetY: 0,
+  });
+  const shiftX = (wheelOx + wOcc.cx - occ.cx) * VS;
+  const shiftY = (wheelOy + wOcc.minY - GRADE) * VS;
+  const shiftZ = (wheelOz + wOcc.cz - occ.cz) * VS;
+  for (const buf of wHandle.object3D?.buffers ?? []) {
+    const pos = buf?.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] += shiftX;
+      pos[i + 1] += shiftY;
+      pos[i + 2] += shiftZ;
     }
   }
+  const wheelGroup = {
+    isObject3D: true,
+    isGroup: true,
+    type: 'Group',
+    name: 'canal_waterwheel',
+    position: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    buffers: wHandle.object3D?.buffers ?? [],
+    bounds: wHandle.bounds,
+    children: wHandle.object3D?.children ?? [],
+    userData: { kineticNode: 'canal_waterwheel', pivot: [lx(50.5), ly(wy + 0.5), lz(wz + 0.5)] },
+    updateMatrix() {},
+  };
+  if (!Array.isArray(h.object3D.children)) h.object3D.children = [];
+  h.object3D.children.push(wheelGroup);
+  ensureKineticNodeCompat(h.object3D, wheelGroup);
 
   const shiftedBounds = {
     min: {

@@ -3345,7 +3345,8 @@ func _build_greyharbor_hillside_backdrop() -> MeshInstance3D:
 			var p10: Vector3 = grid_pos[i10]
 			var p11: Vector3 = grid_pos[i11]
 			var p01: Vector3 = grid_pos[i01]
-			var n_avg: Vector3 = ((p10 - p00).cross(p01 - p00)).normalized()
+			var n_avg_raw: Vector3 = (p10 - p00).cross(p01 - p00)
+			var n_avg: Vector3 = n_avg_raw.normalized() if n_avg_raw.length_squared() > 1e-10 else Vector3.UP
 			if n_avg.y < 0.0:
 				n_avg = -n_avg
 			var avg_y: float = (p00.y + p10.y + p11.y + p01.y) * 0.25
@@ -3455,7 +3456,8 @@ func _build_capital_framing_backdrop(masterplan: Dictionary, min_city_elev: floa
 			var p10: Vector3 = grid_pos[i10]
 			var p11: Vector3 = grid_pos[i11]
 			var p01: Vector3 = grid_pos[i01]
-			var n_avg: Vector3 = ((p10 - p00).cross(p01 - p00)).normalized()
+			var n_avg_raw: Vector3 = (p10 - p00).cross(p01 - p00)
+			var n_avg: Vector3 = n_avg_raw.normalized() if n_avg_raw.length_squared() > 1e-10 else Vector3.UP
 			if n_avg.y < 0.0:
 				n_avg = -n_avg
 			var is_steep: bool = n_avg.y < 0.82
@@ -4641,7 +4643,8 @@ func _push_retaining_box(
 
 	var uv2 := Vector2(float(pri_layer), float(sec_layer))
 	var zf: float = float(ZONE_NATURAL)
-	var dir_x: Vector3 = (p1 - p0).normalized()
+	var dx_raw: Vector3 = p1 - p0
+	var dir_x: Vector3 = dx_raw.normalized() if dx_raw.length_squared() > 1e-8 else Vector3.RIGHT
 	var front_use_z: bool = absf(out_n.x) > absf(out_n.z)
 	var side_use_z: bool = absf(dir_x.x) > absf(dir_x.z)
 
@@ -5615,7 +5618,8 @@ func _build_waterfront_causeway_viaducts(masterplan: Dictionary, parent: Node3D)
 		var p10 := Vector3(x1, y10, z0)
 		var p11 := Vector3(x1, y11, z1)
 		var p01 := Vector3(x0, y01, z1)
-		var n_top: Vector3 = ((p10 - p00).cross(p01 - p00)).normalized()
+		var n_top_raw: Vector3 = (p10 - p00).cross(p01 - p00)
+		var n_top: Vector3 = n_top_raw.normalized() if n_top_raw.length_squared() > 1e-10 else Vector3.UP
 		if n_top.y < 0.0:
 			n_top = -n_top
 		var uv_top := Vector2(float(top_k), float(side_k))

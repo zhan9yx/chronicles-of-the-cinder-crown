@@ -3,7 +3,7 @@
 // original material boundaries, voxel AO, socket offsets and hair variants.
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import {
   FACE_PRESET_IDS,
   FACE_STYLE_IDS,
@@ -688,27 +688,81 @@ for (const faceAccessoryId of parts.FACE_ACCESSORY_IDS) {
   encodeStyle('planar_noir', 'species/aasimar_halo', mesh(aasSlot, 4));
 }
 
+const HERO_POSE_EPSILON = 1e-12;
+
+// Platform libm rounding in Math.sin/Math.cos can drift Three.js Euler matrices by ~1 ULP
+// across OS/CPU architectures (e.g. macOS arm64 vs Linux x86_64). Keep strict equality on
+// every non-pose field and verify pose matrices match within 1e-12.
+function assertHeroBundleMatches(previousHero, currentHero) {
+  assert.ok(previousHero && typeof previousHero === 'object', 'Missing packaged hero');
+  assert.equal(typeof previousHero.gzip, 'string', 'Missing packaged hero gzip payload');
+  assert.ok(Number.isInteger(previousHero.bytes) && previousHero.bytes > 0, 'Invalid packaged hero byte count');
+  if (JSON.stringify(previousHero) === JSON.stringify(currentHero)) {
+    return;
+  }
+  assert.deepEqual(previousHero.garmentIds, currentHero.garmentIds, 'Packaged hero garmentIds out of date');
+  const prevRaw = gunzipSync(Buffer.from(previousHero.gzip, 'base64'));
+  assert.equal(prevRaw.length, previousHero.bytes, 'Packaged hero byte count mismatch');
+  const prevBundle = JSON.parse(prevRaw.toString('utf8'));
+  const curRaw = gunzipSync(Buffer.from(currentHero.gzip, 'base64'));
+  assert.equal(curRaw.length, currentHero.bytes, 'Current hero byte count mismatch');
+  const curBundle = JSON.parse(curRaw.toString('utf8'));
+  assert.deepEqual(Object.keys(prevBundle).sort(), Object.keys(curBundle).sort(), 'Packaged hero bundle keys out of date');
+  for (const key of Object.keys(curBundle)) {
+    if (key !== 'poses') {
+      assert.deepEqual(prevBundle[key], curBundle[key], `Packaged hero out of date (${key})`);
+      continue;
+    }
+    const prevPoses = prevBundle.poses;
+    const curPoses = curBundle.poses;
+    assert.deepEqual(Object.keys(prevPoses), Object.keys(curPoses), 'Packaged hero poses out of date');
+    for (const poseName of Object.keys(curPoses)) {
+      const prevBones = prevPoses[poseName];
+      const curBones = curPoses[poseName];
+      assert.deepEqual(Object.keys(prevBones), Object.keys(curBones), `Packaged hero pose bones out of date (${poseName})`);
+      for (const boneName of Object.keys(curBones)) {
+        const pm = prevBones[boneName];
+        const cm = curBones[boneName];
+        assert.ok(Array.isArray(pm) && Array.isArray(cm) && pm.length === cm.length, `Packaged hero pose matrix shape mismatch (${poseName}/${boneName})`);
+        for (let i = 0; i < cm.length; i += 1) {
+          assert.ok(Number.isFinite(pm[i]) && Number.isFinite(cm[i]), `Non-finite hero pose value (${poseName}/${boneName}[${i}])`);
+          const diff = Math.abs(pm[i] - cm[i]);
+          assert.ok(diff <= HERO_POSE_EPSILON, `Packaged hero out of date (${poseName}/${boneName}[${i}]: diff=${diff})`);
+        }
+      }
+    }
+  }
+}
+
+function assertGlbEntryMatches(previousEntry, currentEntry, label) {
+  assert.ok(previousEntry && typeof previousEntry.glb === 'string', 'Missing ' + label);
+  assert.equal(previousEntry.bytes, currentEntry.bytes, 'Byte count mismatch for ' + label);
+  if (previousEntry.glb === currentEntry.glb) return;
+  // RFC 1952 gzip byte 9 encodes the producer OS (e.g. 19 macOS vs 3 Linux), so
+  // compare decompressed GLB payloads bit-for-bit when encoded blobs differ.
+  const prevRaw = gunzipSync(Buffer.from(previousEntry.glb, 'base64'));
+  const curRaw = gunzipSync(Buffer.from(currentEntry.glb, 'base64'));
+  assert.equal(prevRaw.length, previousEntry.bytes, 'Decompressed byte count mismatch for ' + label);
+  assert.equal(prevRaw.equals(curRaw), true, 'Stale ' + label);
+}
+
 const text = JSON.stringify(bake) + '\n';
 if (process.argv.includes('--check')) {
   const previous = JSON.parse(await readFile(output, 'utf8'));
   assert.equal(previous.version, bake.version);
   assert.deepEqual(previous.faceStyles, bake.faceStyles, 'Face styles list out of date');
-  assert.equal(JSON.stringify(previous.hero) === JSON.stringify(bake.hero), true, 'Packaged hero out of date');
+  assertHeroBundleMatches(previous.hero, bake.hero);
   assert.deepEqual(previous.faceOffsets, bake.faceOffsets, 'Face offsets out of date');
   assert.deepEqual(previous.styleFaceOffsets, bake.styleFaceOffsets, 'Style face offsets out of date');
   assert.deepEqual(Object.keys(previous.parts), Object.keys(bake.parts));
   for (const [key, entry] of Object.entries(bake.parts)) {
-    assert.equal(previous.parts[key].glb === entry.glb && previous.parts[key].bytes === entry.bytes, true, 'Stale ' + key);
+    assertGlbEntryMatches(previous.parts[key], entry, key);
   }
   for (const [styleId, styleMap] of Object.entries(bake.styleParts)) {
     assert.ok(previous.styleParts && previous.styleParts[styleId], 'Missing styleParts.' + styleId);
     assert.deepEqual(Object.keys(previous.styleParts[styleId]), Object.keys(styleMap), 'Key mismatch in styleParts.' + styleId);
     for (const [key, entry] of Object.entries(styleMap)) {
-      assert.equal(
-        previous.styleParts[styleId][key].glb === entry.glb && previous.styleParts[styleId][key].bytes === entry.bytes,
-        true,
-        `Stale ${styleId}/${key}`
-      );
+      assertGlbEntryMatches(previous.styleParts[styleId][key], entry, `${styleId}/${key}`);
     }
   }
 } else await writeFile(output, text);

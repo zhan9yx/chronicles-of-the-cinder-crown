@@ -4546,33 +4546,219 @@ function la08Part1Spec(mod, span) {
   };
 }
 
+const _PBR_OPAQUE_SOLID = new Set(['ashlar', 'stone', 'plaster', 'timber', 'tile', 'silk', 'soil', 'thatch']);
+const _PBR_METAL = new Set(['forged_metal', 'iron', 'brass', 'metal', 'steel', 'bronze', 'copper', 'gold', 'silver']);
+const _PBR_MATTE_ORGANIC = new Set(['foliage', 'fabric', 'cloth', 'leaf', 'fur']);
+
+function classifyStaticPbrBucket(rawKey, foldOrganic = false) {
+  const key = String(rawKey || '').trim().toLowerCase();
+  if (_PBR_OPAQUE_SOLID.has(key)) return { bucket: 'opaque_solid', canonicalKey: 'ashlar' };
+  if (_PBR_METAL.has(key)) return { bucket: 'metal', canonicalKey: 'forged_metal' };
+  if (_PBR_MATTE_ORGANIC.has(key)) {
+    return foldOrganic ? { bucket: 'opaque_solid', canonicalKey: 'ashlar' } : { bucket: 'matte_organic', canonicalKey: key };
+  }
+  if (key === 'emissive_lamp') return { bucket: 'emissive_lamp', canonicalKey: 'emissive_lamp' };
+  return null;
+}
+
+function consolidateNodeBuffers(node, kineticNames, foldOrganic = false) {
+  const origBufs = node?.buffers;
+  if (!Array.isArray(origBufs) || origBufs.length <= 1) return false;
+  const groups = new Map();
+  const ordered = [];
+  const mergedPosArrays = new Set();
+  for (const buf of origBufs) {
+    const cls = !buf?.name && !kineticNames.has(buf?.name) ? classifyStaticPbrBucket(buf?.materialKey, foldOrganic) : null;
+    if (!cls || !buf?.positions || !buf?.normals || !buf?.colors || !buf?.indices) {
+      ordered.push({ single: buf });
+      continue;
+    }
+    let grp = groups.get(cls.bucket);
+    if (!grp) {
+      grp = { key: cls.canonicalKey, bufs: [] };
+      groups.set(cls.bucket, grp);
+      ordered.push(grp);
+    }
+    grp.bufs.push(buf);
+  }
+  const nextBufs = [];
+  const newMirrorChildren = [];
+  for (const item of ordered) {
+    if (item.single) {
+      nextBufs.push(item.single);
+      continue;
+    }
+    if (item.bufs.length === 1) {
+      nextBufs.push(item.bufs[0]);
+      continue;
+    }
+    let totalPos = 0;
+    let totalIdx = 0;
+    let totalQuads = 0;
+    let bMin = null;
+    let bMax = null;
+    for (const b of item.bufs) {
+      totalPos += b.positions.length;
+      totalIdx += b.indices.length;
+      totalQuads += b.quadCount ?? Math.floor(b.indices.length / 6);
+      mergedPosArrays.add(b.positions);
+      if (b.bounds?.min && b.bounds?.max) {
+        bMin = bMin
+          ? { x: Math.min(bMin.x, b.bounds.min.x), y: Math.min(bMin.y, b.bounds.min.y), z: Math.min(bMin.z, b.bounds.min.z) }
+          : { ...b.bounds.min };
+        bMax = bMax
+          ? { x: Math.max(bMax.x, b.bounds.max.x), y: Math.max(bMax.y, b.bounds.max.y), z: Math.max(bMax.z, b.bounds.max.z) }
+          : { ...b.bounds.max };
+      }
+    }
+    const vCount = totalPos / 3;
+    const positions = new Float32Array(totalPos);
+    const normals = new Float32Array(totalPos);
+    const colors = new Float32Array(totalPos);
+    const indices = vCount > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+    let pOff = 0;
+    let iOff = 0;
+    let vOff = 0;
+    for (const b of item.bufs) {
+      positions.set(b.positions, pOff);
+      normals.set(b.normals, pOff);
+      colors.set(b.colors, pOff);
+      for (let i = 0; i < b.indices.length; i += 1) {
+        indices[iOff + i] = b.indices[i] + vOff;
+      }
+      pOff += b.positions.length;
+      iOff += b.indices.length;
+      vOff += b.positions.length / 3;
+    }
+    nextBufs.push({
+      materialKey: item.key,
+      positions,
+      normals,
+      colors,
+      indices,
+      vertexCount: vCount,
+      quadCount: totalQuads,
+      triangleCount: totalIdx / 3,
+      ...(bMin && bMax ? { bounds: { min: bMin, max: bMax } } : {}),
+    });
+    newMirrorChildren.push({
+      isObject3D: true,
+      isMesh: true,
+      type: 'Mesh',
+      name: `voxel_craft_${item.key}`,
+      materialKey: item.key,
+      sharedMaterialKey: item.key,
+      geometry: {
+        attributes: {
+          position: { array: positions, itemSize: 3, count: vCount },
+          normal: { array: normals, itemSize: 3, count: vCount },
+          color: { array: colors, itemSize: 3, count: vCount },
+        },
+        index: { array: indices, count: indices.length },
+        vertexCount: vCount,
+        quadCount: totalQuads,
+        dispose() {},
+      },
+      castShadow: true,
+      receiveShadow: true,
+    });
+  }
+  if (nextBufs.length === origBufs.length) return false;
+  const keptChildren = Array.isArray(node.children)
+    ? node.children.filter((c) => {
+        const posArr = c?.geometry?.attributes?.position?.array;
+        return !(posArr && mergedPosArrays.has(posArr) && !kineticNames.has(c?.name));
+      })
+    : [];
+  node.buffers = nextBufs;
+  node.children = [...newMirrorChildren, ...keptChildren];
+  return true;
+}
+
+function countTreeBuffers(node, seen = new Set()) {
+  if (!node || typeof node !== 'object' || seen.has(node)) return 0;
+  seen.add(node);
+  let total = Array.isArray(node.buffers) ? node.buffers.length : 0;
+  if (Array.isArray(node.children)) {
+    for (const c of node.children) {
+      if (Array.isArray(c?.buffers) && c.buffers.length) total += countTreeBuffers(c, seen);
+    }
+  }
+  return total;
+}
+
+function consolidateStaticPbrBuffers(handle) {
+  const obj = handle?.object3D;
+  if (!obj || countTreeBuffers(obj) <= 6) return handle;
+  const kineticNames = new Set(
+    (Array.isArray(handle.kineticParts) ? handle.kineticParts : [])
+      .map((p) => p?.node)
+      .filter((n) => typeof n === 'string' && n.length > 0)
+  );
+  const runPass = (foldOrganic) => {
+    let changed = consolidateNodeBuffers(obj, kineticNames, foldOrganic);
+    if (Array.isArray(obj.children)) {
+      for (const c of obj.children) {
+        if (Array.isArray(c?.buffers) && c.buffers.length) {
+          if (consolidateNodeBuffers(c, kineticNames, foldOrganic)) changed = true;
+        }
+      }
+    }
+    return changed;
+  };
+  let changed = runPass(false);
+  if (countTreeBuffers(obj) > 6 && runPass(true)) changed = true;
+  if (changed) {
+    const totalCalls = countTreeBuffers(obj);
+    if (handle.stats && typeof handle.stats === 'object') {
+      handle.stats = Object.freeze({ ...handle.stats, drawCalls: totalCalls });
+    }
+    if (obj.stats && typeof obj.stats === 'object' && !Object.isFrozen(obj.stats)) {
+      obj.stats.drawCalls = totalCalls;
+    }
+  }
+  return handle;
+}
+
+function wrapPart1Build(buildFn) {
+  return (id, ctx) => consolidateStaticPbrBuffers(buildFn(id, ctx));
+}
+
 export const PART1_MASTERCRAFT_SPECS = Object.freeze({
   c9_blp_vineyard_estate_manor: {
     ...la01VineyardEstateManor.spec,
-    build: la01VineyardEstateManor.build,
+    stairRise: 2,
+    roomKit: la01VineyardEstateManor.roomKit,
+    build: wrapPart1Build(la01VineyardEstateManor.build),
   },
   c9_blp_whitebirch_spring_villa: la08Part1Spec(la08WhitebirchVilla, [192, 147, 147]),
   c9_blp_highland_hearth_manor: la08Part1Spec(la08HighlandManor, [204, 155, 153]),
   c9_blp_baycliff_belvedere_villa: la08Part1Spec(la08BaycliffVilla, [220, 149, 148]),
   c9_blp_windmill_granary_estate: {
     ...la01WindmillGranaryEstate.spec,
-    build: la01WindmillGranaryEstate.build,
+    roomKit: la01WindmillGranaryEstate.roomKit,
+    build: wrapPart1Build(la01WindmillGranaryEstate.build),
   },
   c9_blp_fountain_atrium_courtyard: {
     ...la01FountainAtriumCourtyard.spec,
-    build: buildLa01FountainAtriumCourtyard,
+    roomKit: la01FountainAtriumCourtyard.roomKit,
+    build: wrapPart1Build(buildLa01FountainAtriumCourtyard),
   },
   c9_blp_seaview_tavern_branch: {
     ...la01SeaviewTavernBranch.spec,
-    build: la01SeaviewTavernBranch.build,
+    roomKit: la01SeaviewTavernBranch.roomKit,
+    build: wrapPart1Build(la01SeaviewTavernBranch.build),
   },
   c9_blp_waterwheel_smithy_branch: {
     ...la01WaterwheelSmithyBranch.spec,
-    build: la01WaterwheelSmithyBranch.build,
+    stairRise: 2,
+    roomKit: la01WaterwheelSmithyBranch.roomKit,
+    build: wrapPart1Build(la01WaterwheelSmithyBranch.build),
   },
   c9_blp_glasshouse_tea_parlor: {
     ...la01GlasshouseTeaParlor.spec,
-    build: la01GlasshouseTeaParlor.build,
+    roomKit: la01GlasshouseTeaParlor.roomKit,
+    build: wrapPart1Build(la01GlasshouseTeaParlor.build),
   },
   c9_blp_huntgear_tannery_branch: la08Part1Spec(la08HuntgearTannery, [202, 152, 143]),
   c9_blp_corner_horology_branch: la08Part1Spec(la08CornerHorology, [203, 202, 146]),
@@ -4580,7 +4766,9 @@ export const PART1_MASTERCRAFT_SPECS = Object.freeze({
   c9_blp_brickoven_bakery_branch: la08Part1Spec(la08BrickovenBakery, [178, 176, 140]),
   c9_blp_antiquarian_tome_branch: {
     ...la01AntiquarianTomeBranch.spec,
-    build: la01AntiquarianTomeBranch.build,
+    stairRise: 2,
+    roomKit: la01AntiquarianTomeBranch.roomKit,
+    build: wrapPart1Build(la01AntiquarianTomeBranch.build),
   },
 });
 
@@ -4651,7 +4839,7 @@ export function upgradePart1BlueprintEntry(entry) {
   const [xMin, zMin] = cfg.origin;
   const { span } = cfg;
   const minY = cfg.minY ?? (cfg.isW11 ? ORIGIN_Y_W11 : cfg.isW01 ? ORIGIN_Y_W01 : -0.25);
-  const upperTopY = +((cfg.treads * 3) * VS).toFixed(4);
+  const upperTopY = +((cfg.treads * (cfg.stairRise ?? 3)) * VS).toFixed(4);
 
   const X = (i) => +(((i - xMin - span[0] / 2) * VS).toFixed(5));
   const Z = (i) => +(((i - zMin - span[2] / 2) * VS).toFixed(5));
@@ -4739,6 +4927,7 @@ export function upgradePart1BlueprintEntry(entry) {
     colliders: frozenColliders,
     buildingMeta,
     allowSubmergedBelowZero: true,
+    ...(cfg.roomKit ? { roomKit: cfg.roomKit } : {}),
     ...w01Extra,
   });
 

@@ -5766,7 +5766,7 @@
       "path": "godot/scripts/seed_shoreline_mesh.gd",
       "domain": "godot_script",
       "symbol": "SeedShorelineMesh",
-      "lines": 3022,
+      "lines": 3023,
       "summary": "WP-070-R: Continuous Coastline, Contour-Clipped Near-Shore & Far-Adaptive Water Mesh Builder. Replaces legacy rectangular water planes (`HarborChannelWater 280x232m` &",
       "keywords": [
         "280x232m",
@@ -8065,7 +8065,7 @@
       "path": "godot/scripts/v5_capital_masterplan_hydrator.gd",
       "domain": "godot_script",
       "symbol": "V5CapitalMasterplanHydrator",
-      "lines": 7246,
+      "lines": 7250,
       "summary": "Strictly Authored Non-Random Capital Masterplan Live GLB Hydrator. Mounts any authored capital blueprint (`data/worldgen/capitals/*.v1.json`)",
       "keywords": [
         "any",
@@ -8235,7 +8235,7 @@
       "path": "godot/scripts/v5_plaza_runtime.gd",
       "domain": "godot_script",
       "symbol": "V5PlazaRuntime",
-      "lines": 1898,
+      "lines": 1899,
       "summary": "Wave 5 Package V5-08: Greyharbor Plaza & Functional Life Clusters Runtime Materializer. Consumes the FULL architectural plaza plan from `SeedCityExpansion.compose_plaza_plan(...)`:",
       "keywords": [
         "architectural",
@@ -8269,7 +8269,7 @@
       "path": "godot/scripts/v6_street_relief_builder.gd",
       "domain": "godot_script",
       "symbol": "V6StreetReliefBuilder",
-      "lines": 5471,
+      "lines": 5478,
       "summary": "Wave 6 Visual Polish #3: True 3D Street & Plaza Micro-Relief Geometry System. Builds real 3D triangulated elevation relief and street-level micro-structures",
       "keywords": [
         "buffer",

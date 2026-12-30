@@ -3372,6 +3372,184 @@ function laSubmergedPart2Spec(mod, span, forwardAtomic = false) {
   };
 }
 
+const _PBR_OPAQUE_SOLID = new Set(['ashlar', 'stone', 'plaster', 'timber', 'tile', 'silk', 'soil', 'thatch']);
+const _PBR_METAL = new Set(['forged_metal', 'iron', 'brass', 'metal', 'steel', 'bronze', 'copper', 'gold', 'silver']);
+const _PBR_MATTE_ORGANIC = new Set(['foliage', 'fabric', 'cloth', 'leaf', 'fur']);
+
+function classifyStaticPbrBucket(rawKey, foldOrganic = false) {
+  const key = String(rawKey || '').trim().toLowerCase();
+  if (_PBR_OPAQUE_SOLID.has(key)) return { bucket: 'opaque_solid', canonicalKey: 'ashlar' };
+  if (_PBR_METAL.has(key)) return { bucket: 'metal', canonicalKey: 'forged_metal' };
+  if (_PBR_MATTE_ORGANIC.has(key)) {
+    return foldOrganic ? { bucket: 'opaque_solid', canonicalKey: 'ashlar' } : { bucket: 'matte_organic', canonicalKey: key };
+  }
+  if (key === 'emissive_lamp') return { bucket: 'emissive_lamp', canonicalKey: 'emissive_lamp' };
+  return null;
+}
+
+function consolidateNodeBuffers(node, kineticNames, foldOrganic = false) {
+  const origBufs = node?.buffers;
+  if (!Array.isArray(origBufs) || origBufs.length <= 1) return false;
+  const groups = new Map();
+  const ordered = [];
+  const mergedPosArrays = new Set();
+  for (const buf of origBufs) {
+    const cls = !buf?.name && !kineticNames.has(buf?.name) ? classifyStaticPbrBucket(buf?.materialKey, foldOrganic) : null;
+    if (!cls || !buf?.positions || !buf?.normals || !buf?.colors || !buf?.indices) {
+      ordered.push({ single: buf });
+      continue;
+    }
+    let grp = groups.get(cls.bucket);
+    if (!grp) {
+      grp = { key: cls.canonicalKey, bufs: [] };
+      groups.set(cls.bucket, grp);
+      ordered.push(grp);
+    }
+    grp.bufs.push(buf);
+  }
+  const nextBufs = [];
+  const newMirrorChildren = [];
+  for (const item of ordered) {
+    if (item.single) {
+      nextBufs.push(item.single);
+      continue;
+    }
+    if (item.bufs.length === 1) {
+      nextBufs.push(item.bufs[0]);
+      continue;
+    }
+    let totalPos = 0;
+    let totalIdx = 0;
+    let totalQuads = 0;
+    let bMin = null;
+    let bMax = null;
+    for (const b of item.bufs) {
+      totalPos += b.positions.length;
+      totalIdx += b.indices.length;
+      totalQuads += b.quadCount ?? Math.floor(b.indices.length / 6);
+      mergedPosArrays.add(b.positions);
+      if (b.bounds?.min && b.bounds?.max) {
+        bMin = bMin
+          ? { x: Math.min(bMin.x, b.bounds.min.x), y: Math.min(bMin.y, b.bounds.min.y), z: Math.min(bMin.z, b.bounds.min.z) }
+          : { ...b.bounds.min };
+        bMax = bMax
+          ? { x: Math.max(bMax.x, b.bounds.max.x), y: Math.max(bMax.y, b.bounds.max.y), z: Math.max(bMax.z, b.bounds.max.z) }
+          : { ...b.bounds.max };
+      }
+    }
+    const vCount = totalPos / 3;
+    const positions = new Float32Array(totalPos);
+    const normals = new Float32Array(totalPos);
+    const colors = new Float32Array(totalPos);
+    const indices = vCount > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+    let pOff = 0;
+    let iOff = 0;
+    let vOff = 0;
+    for (const b of item.bufs) {
+      positions.set(b.positions, pOff);
+      normals.set(b.normals, pOff);
+      colors.set(b.colors, pOff);
+      for (let i = 0; i < b.indices.length; i += 1) {
+        indices[iOff + i] = b.indices[i] + vOff;
+      }
+      pOff += b.positions.length;
+      iOff += b.indices.length;
+      vOff += b.positions.length / 3;
+    }
+    nextBufs.push({
+      materialKey: item.key,
+      positions,
+      normals,
+      colors,
+      indices,
+      vertexCount: vCount,
+      quadCount: totalQuads,
+      triangleCount: totalIdx / 3,
+      ...(bMin && bMax ? { bounds: { min: bMin, max: bMax } } : {}),
+    });
+    newMirrorChildren.push({
+      isObject3D: true,
+      isMesh: true,
+      type: 'Mesh',
+      name: `voxel_craft_${item.key}`,
+      materialKey: item.key,
+      sharedMaterialKey: item.key,
+      geometry: {
+        attributes: {
+          position: { array: positions, itemSize: 3, count: vCount },
+          normal: { array: normals, itemSize: 3, count: vCount },
+          color: { array: colors, itemSize: 3, count: vCount },
+        },
+        index: { array: indices, count: indices.length },
+        vertexCount: vCount,
+        quadCount: totalQuads,
+        dispose() {},
+      },
+      castShadow: true,
+      receiveShadow: true,
+    });
+  }
+  if (nextBufs.length === origBufs.length) return false;
+  const keptChildren = Array.isArray(node.children)
+    ? node.children.filter((c) => {
+        const posArr = c?.geometry?.attributes?.position?.array;
+        return !(posArr && mergedPosArrays.has(posArr) && !kineticNames.has(c?.name));
+      })
+    : [];
+  node.buffers = nextBufs;
+  node.children = [...newMirrorChildren, ...keptChildren];
+  return true;
+}
+
+function countTreeBuffers(node, seen = new Set()) {
+  if (!node || typeof node !== 'object' || seen.has(node)) return 0;
+  seen.add(node);
+  let total = Array.isArray(node.buffers) ? node.buffers.length : 0;
+  if (Array.isArray(node.children)) {
+    for (const c of node.children) {
+      if (Array.isArray(c?.buffers) && c.buffers.length) total += countTreeBuffers(c, seen);
+    }
+  }
+  return total;
+}
+
+function consolidateStaticPbrBuffers(handle) {
+  const obj = handle?.object3D;
+  if (!obj || countTreeBuffers(obj) <= 6) return handle;
+  const kineticNames = new Set(
+    (Array.isArray(handle.kineticParts) ? handle.kineticParts : [])
+      .map((p) => p?.node)
+      .filter((n) => typeof n === 'string' && n.length > 0)
+  );
+  const runPass = (foldOrganic) => {
+    let changed = consolidateNodeBuffers(obj, kineticNames, foldOrganic);
+    if (Array.isArray(obj.children)) {
+      for (const c of obj.children) {
+        if (Array.isArray(c?.buffers) && c.buffers.length) {
+          if (consolidateNodeBuffers(c, kineticNames, foldOrganic)) changed = true;
+        }
+      }
+    }
+    return changed;
+  };
+  let changed = runPass(false);
+  if (countTreeBuffers(obj) > 6 && runPass(true)) changed = true;
+  if (changed) {
+    const totalCalls = countTreeBuffers(obj);
+    if (handle.stats && typeof handle.stats === 'object') {
+      handle.stats = Object.freeze({ ...handle.stats, drawCalls: totalCalls });
+    }
+    if (obj.stats && typeof obj.stats === 'object' && !Object.isFrozen(obj.stats)) {
+      obj.stats.drawCalls = totalCalls;
+    }
+  }
+  return handle;
+}
+
+function wrapPart2Build(buildFn) {
+  return (id, ctx) => consolidateStaticPbrBuffers(buildFn(id, ctx));
+}
+
 export const PART2_BLUEPRINT_SPECS = Object.freeze({
   c9_blp_twin_wagon_caravan_camp: laSubmergedPart2Spec(la15TwinWagonCaravanCamp, [243, 152, 224], true),
   c9_blp_steppe_felt_trade_camp: laSubmergedPart2Spec(la15SteppeFeltTradeCamp, [216, 146, 175], true),
@@ -3381,12 +3559,12 @@ export const PART2_BLUEPRINT_SPECS = Object.freeze({
   c9_blp_rebraced_timber_granary: la08Part2Spec(la08RebracedGranary, [183, 163, 148]),
   c9_blp_peace_arbor_memorial_arch: laSubmergedPart2Spec(la16PeaceArborMemorialArch, [164, 169, 81], true),
   c9_blp_reopened_hearth_smithy: la08Part2Spec(la08ReopenedSmithy, [204, 153, 160]),
-  c9_blp_redredged_canal_watermill: { ...la01RedredgedCanalWatermill.spec, build: la01RedredgedCanalWatermill.build },
-  c9_blp_lantern_gala_tavern: { ...la01LanternGalaTavern.spec, build: la01LanternGalaTavern.build },
+  c9_blp_redredged_canal_watermill: { ...la01RedredgedCanalWatermill.spec, roomKit: la01RedredgedCanalWatermill.roomKit, build: wrapPart2Build(la01RedredgedCanalWatermill.build) },
+  c9_blp_lantern_gala_tavern: { ...la01LanternGalaTavern.spec, stairRise: 2, roomKit: la01LanternGalaTavern.roomKit, build: wrapPart2Build(la01LanternGalaTavern.build) },
   c9_blp_garland_ribbon_belltower: laSubmergedPart2Spec(la16GarlandRibbonBelltower, [129, 243, 129], true),
   c9_blp_wheatsheaf_festive_hall: laSubmergedPart2Spec(la16WheatsheafFestiveHall, [181, 177, 166], true),
   c9_blp_pinebough_lantern_waystation: laSubmergedPart2Spec(la16PineboughLanternWaystation, [153, 170, 97], true),
-  c9_blp_pennant_guild_exchange: { ...la01PennantGuildExchange.spec, build: la01PennantGuildExchange.build },
+  c9_blp_pennant_guild_exchange: { ...la01PennantGuildExchange.spec, stairRise: 2, roomKit: la01PennantGuildExchange.roomKit, build: wrapPart2Build(la01PennantGuildExchange.build) },
 });
 
 for (const [id, cfg] of Object.entries(PART2_BLUEPRINT_SPECS)) {
@@ -3523,7 +3701,7 @@ export function upgradePart2BlueprintEntry(entry) {
   const [w, h, d] = span.map((n) => +(n * VS).toFixed(5));
   const halfW = +(w / 2).toFixed(5);
   const halfD = +(d / 2).toFixed(5);
-  const upperTopY = +(((cfg.treads ?? 17) * 3) * VS).toFixed(4); // 3.1875m
+  const upperTopY = +(((cfg.treads ?? 17) * (cfg.stairRise ?? 3)) * VS).toFixed(4); // 3.1875m default
 
   const portals = cfg.plan && cfg.origin
     ? (() => {
@@ -3662,6 +3840,7 @@ export function upgradePart2BlueprintEntry(entry) {
     colliders: frozenColliders,
     buildingMeta,
     allowSubmergedBelowZero: true,
+    ...(cfg.roomKit ? { roomKit: cfg.roomKit } : {}),
     ...w01Extra,
   });
 

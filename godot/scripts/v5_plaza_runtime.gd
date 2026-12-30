@@ -313,20 +313,20 @@ static func _build_annular_ring_mesh(
 			out_idxs.append(push_vert.call(Vector3(world_center.x + dx1, y_top, world_center.z + dz1), Vector3.UP, dx1, dz1, blend_weight))
 			skirt_idxs.append(push_vert.call(Vector3(world_center.x + dx1, y_base, world_center.z + dz1), Vector3(ct, 0.25, st).normalized(), dx1, dz1, blend_weight))
 		for i: int in range(segs):
-			# Upward-facing top quad (CCW from +Y -> normal +Y)
+			# Upward-facing top quad (CW from +Y -> Godot front-face normal +Y)
+			indices.append(in_idxs[i])
+			indices.append(out_idxs[i])
+			indices.append(out_idxs[i + 1])
 			indices.append(in_idxs[i])
 			indices.append(out_idxs[i + 1])
-			indices.append(out_idxs[i])
-			indices.append(in_idxs[i])
 			indices.append(in_idxs[i + 1])
-			indices.append(out_idxs[i + 1])
-			# Outer chamfer skirt down to terrace datum
-			indices.append(out_idxs[i])
-			indices.append(out_idxs[i + 1])
-			indices.append(skirt_idxs[i + 1])
+			# Outer chamfer skirt down to terrace datum (CW viewed from outward +r)
 			indices.append(out_idxs[i])
 			indices.append(skirt_idxs[i + 1])
+			indices.append(out_idxs[i + 1])
+			indices.append(out_idxs[i])
 			indices.append(skirt_idxs[i])
+			indices.append(skirt_idxs[i + 1])
 
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -1502,18 +1502,19 @@ static func _append_colored_box(st: SurfaceTool, center: Vector3, size: Vector3,
 		[c000, c100, c101, c001], # -Y
 	]
 	for f: Array in faces:
+		# Outward CW winding (Godot 4 cull_back front-face convention)
 		st.set_color(col)
 		st.add_vertex(f[0] as Vector3)
+		st.set_color(col)
+		st.add_vertex(f[2] as Vector3)
 		st.set_color(col)
 		st.add_vertex(f[1] as Vector3)
 		st.set_color(col)
-		st.add_vertex(f[2] as Vector3)
-		st.set_color(col)
 		st.add_vertex(f[0] as Vector3)
 		st.set_color(col)
-		st.add_vertex(f[2] as Vector3)
-		st.set_color(col)
 		st.add_vertex(f[3] as Vector3)
+		st.set_color(col)
+		st.add_vertex(f[2] as Vector3)
 
 
 static func _expand_aabb_with_xform(acc: AABB, has_any: bool, xf: Transform3D, mesh_aabb: AABB) -> AABB:

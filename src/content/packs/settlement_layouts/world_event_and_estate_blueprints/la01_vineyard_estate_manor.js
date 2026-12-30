@@ -1546,7 +1546,7 @@ export function build(...args) {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;
     const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => (s?.id === 'finish_trim' || s?.id === 'finish_trim_alt') && s?.variantId === 'trim_weathered');
     if (altPlan || altTrim) {
       const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
         ? handle.object3D.buffers

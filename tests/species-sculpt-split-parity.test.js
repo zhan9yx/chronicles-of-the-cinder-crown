@@ -204,9 +204,10 @@ test('all 5 standalone races emit real modular split parts, zero matte_voxel, cr
     const { ASSET_ENTRY } = await import(new URL(`../${profile.standaloneModulePath}`, import.meta.url));
     assert.equal(ASSET_ENTRY.id, raceId);
 
+    // Explicitly select the 10mm modular_v2 variants (default buildVisual now routes to v7).
     for (const [label, opts, expectedParts] of [
-      ['base_body', { outfitId: 'base_body' }, expectCfg.partIds],
-      ['clothed', {}, expectCfg.clothedPartIds],
+      ['base_body', { styleVariant: 'modular_v2_base_body', outfitId: 'base_body' }, expectCfg.partIds],
+      ['clothed', { styleVariant: 'modular_v2' }, expectCfg.clothedPartIds],
     ]) {
       let grid;
       const handle = ASSET_ENTRY.buildVisual({
@@ -308,6 +309,7 @@ test('aasimar preserves exact bake-runtime-wardrobe extractAasimar halo/clasp in
   for (const withOutfit of [false, true]) {
     let grid;
     const handle = ASSET_ENTRY.buildVisual({
+      styleVariant: withOutfit ? 'modular_v2_hat_off' : 'modular_v2_base_body',
       outfitId: withOutfit ? 'hat_off' : 'base_body',
       showHat: false,
       lod: 0,
@@ -386,8 +388,13 @@ test('aasimar preserves exact bake-runtime-wardrobe extractAasimar halo/clasp in
 
 test('tiefling supports dual ear and horn slot coexistence without collision or floating voxels', async () => {
   const { ASSET_ENTRY } = await import('../src/content/packs/races_classes/standalone/race_cinder_tiefling.js');
-  const stockHandle = ASSET_ENTRY.buildVisual({ outfitId: 'base_body', lod: 0 });
+  const stockHandle = ASSET_ENTRY.buildVisual({
+    styleVariant: 'modular_v2_base_body',
+    outfitId: 'base_body',
+    lod: 0,
+  });
   const earSwapHandle = ASSET_ENTRY.buildVisual({
+    styleVariant: 'modular_v2_base_body',
     outfitId: 'base_body',
     lod: 0,
     appearanceRecipe: { earHornAttachmentId: 'elf_pointed_01' },
