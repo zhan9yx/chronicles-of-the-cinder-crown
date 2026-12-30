@@ -877,7 +877,17 @@ static func _layout_lair_slot_role_to_stream_role(slot_role: String, asset_id: S
 	var aid_l: String = asset_id.to_lower()
 	match slot_role.strip_edges().to_lower():
 		"central_den":
-			if not bool(has_hearth_ref.get("assigned", false)) and (aid_l.contains("campfire") or aid_l.contains("hearth") or aid_l.contains("brazier") or aid_l.contains("pot") or aid_l.contains("altar") or aid_l.contains("den")):
+			var is_hearth_asset: bool = (
+				aid_l.contains("campfire")
+				or aid_l.contains("hearth")
+				or aid_l.contains("cauldron")
+				or aid_l.contains("brazier")
+				or aid_l.contains("march_pot")
+				or aid_l.contains("altar")
+				or aid_l.contains("_den")
+				or aid_l.ends_with("den")
+			)
+			if not bool(has_hearth_ref.get("assigned", false)) and is_hearth_asset:
 				has_hearth_ref["assigned"] = true
 				return "lair_hearth"
 			return "lair_structure"
@@ -1115,15 +1125,14 @@ static func build_lair_layout_plan(
 		lot["template_id"] = lair_variant_id
 		lot["lair_variant_id"] = lair_variant_id
 		lot["lair_faction_id"] = str(variant_inst.get("faction_id", norm_fac))
-		lot["max_slope"] = maxf(max_slope_deg, 22.0)
+		lot["max_slope"] = maxf(max_slope_deg, 32.0)
 		lot["max_height_m"] = max_h
 		lot["expected_y"] = wp.y
 		lot["local_y_offset_m"] = float(pl.get("local_y_offset_m", 0.0))
-		if srole == "central_den":
-			var b_v: Vector3 = pl.get("bounds_m", Vector3.ZERO) as Vector3
-			if maxf(b_v.x, b_v.z) >= 4.0:
-				lot["needs_adaptive_plinth"] = true
-				lot["needs_ground_fusion"] = true
+		var b_v: Vector3 = pl.get("bounds_m", Vector3.ZERO) as Vector3
+		lot["bounds_m"] = b_v
+		if srole == "central_den" and maxf(b_v.x, b_v.z) >= 3.0:
+			lot["needs_ground_fusion"] = true
 		if srole in ["loot_chest", "clue_socket"]:
 			placed_socket_keys["%s|%.1f|%.1f" % [aid, wp.x, wp.z]] = true
 		lots.append(lot)
@@ -1146,15 +1155,16 @@ static func build_lair_layout_plan(
 		if dup_found:
 			continue
 		var skind: String = str(sd.get("kind", "loot")).strip_edges().to_lower()
-		var slot_d := _lot(said, swp.x, swp.z, yaw_rad, "lair_loot" if skind == "loot" else "lair_clue")
+		var is_loot_sock: bool = (skind == "loot" or skind == "loot_chest")
+		var slot_d := _lot(said, swp.x, swp.z, yaw_rad, "lair_loot" if is_loot_sock else "lair_clue")
 		slot_d["asset_id"] = said
 		slot_d["scale"] = 1.0
 		slot_d["slot_id"] = str(sd.get("socket_id", ""))
-		slot_d["slot_role"] = "loot_chest" if skind == "loot" else "clue_socket"
+		slot_d["slot_role"] = "loot_chest" if is_loot_sock else "clue_socket"
 		slot_d["template_id"] = lair_variant_id
 		slot_d["lair_variant_id"] = lair_variant_id
 		slot_d["lair_faction_id"] = str(variant_inst.get("faction_id", norm_fac))
-		slot_d["max_slope"] = maxf(max_slope_deg, 22.0)
+		slot_d["max_slope"] = maxf(max_slope_deg, 32.0)
 		slot_d["expected_y"] = swp.y
 		lots.append(slot_d)
 
@@ -1176,7 +1186,7 @@ static func build_lair_layout_plan(
 	match resolved_faction:
 		"undead_crypt_barrow", "ancient_ruin_outpost":
 			perimeter_style = "ruin_stone"
-		"wild_beast_den", "spider_hollow_cocoon":
+		"wild_beast_den", "spider_webbed_hollow", "spider_hollow_cocoon":
 			perimeter_style = "crag_bramble"
 		"orc_warband_fort", "lizardfolk_marsh_camp":
 			perimeter_style = "bonespike_palisade"
