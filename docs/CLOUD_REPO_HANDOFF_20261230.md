@@ -1,0 +1,118 @@
+# Cloud Repo Handoff — `chronicles-of-the-cinder-crown` (2026-12-30 18:55+08:00 Cutoff)
+
+Authoritative cold-start briefing for the **remote Cloud Repo agent**. Pick up directly from `origin/main` without re-deriving architecture, history, or redlines.
+
+- **Authoritative Docs**: [`CLAUDE.md`](CLAUDE.md) | [`AGENTS.md`](AGENTS.md) | [`docs/PROJECT_ROADMAP_AND_TODO.md`](docs/PROJECT_ROADMAP_AND_TODO.md) | [`docs/REUSE_AND_SSOT_REGISTRY.md`](docs/REUSE_AND_SSOT_REGISTRY.md)
+- **Last Verified `origin/main` Baseline Prior to Final Cutoff Merge**: `757a7d7f` (`chore(governance): ratchet godot ORPHAN=0 baseline and apply Delta-2/3 polish nits`) — Cutoff integration commit `315c9620` (+ this handoff doc commit pushed at `2026-12-30 18:53+08:00`).
+
+---
+
+## 1. Snapshot & What Is Already Live on `origin/main`
+
+### Core Architecture & Anti-Spaghetti Governance
+- **Single-Spine Governance**: `npm run eng:ssot-governance -- --strict` passes **10/10** with `ORPHAN = 0` (`new_orphans = 0`) and capability index enforcement (`node scripts/engineering/build-capability-index.mjs --query "<domain>"`).
+- **Worldgen & Content Gates**: `check-worldgen-spines.mjs --strict` (`total_violations=0`, `S1-S11 == 0`), `eng:world-tags --strict`, `check-world-semantics.mjs --strict` (`3575/3575`, 0 violations), `check-world-coverage.mjs --strict` (`3575/3575` 100.0% across all 5 stages), `check-copy-and-ip.mjs --strict`, `check-capital-masterplan.mjs`.
+
+### Merged & Verified Waves (as of 2026-12-30 18:55+08:00)
+| Wave / Workstream | Status | Notes / Verification |
+| --- | --- | --- |
+| **Wave Alpha R3** | `APPROVED_FOR_USER` / Merged | `ORCH-ALPHA-1..6`, `WP-ALPHA-QA-R3-LAIR` (`dcddfd02`), `WP-ALPHA-QA-R3-POSTROAD` (`30f41eb3`) |
+| **Wave Beta & Wave Gamma** | Merged | Live on `origin/main` (`91a9b81b` `ORCH-BETA-1` + Gamma integration) |
+| **Wave Delta** | Merged | `ORCH-DELTA-1` (`7ccc4292`, RTX 4060 `THROTTLE_HARD` 2000m convergence 102/102), `ORCH-DELTA-2` (`7cd48a22`, `SeedReflectionZones` live), `ORCH-DELTA-3` (`320832ae`, 6-shot multi-biome visual audit) |
+| **Wave Epsilon-1 & Epsilon-2** | Merged | `ORCH-EPSILON-1` (commit `20db10d4`, merge `a60059c6`, multi-biome ground), `ORCH-EPSILON-2` (`f0b21c1f`, 28 restored biome flora/rock assets + `SeedModularSpanAssembler` typed-array fallback) |
+| **Wave Zeta-2** | Merged | `ORCH-ZETA-2` (commit `f61005ee`, merge `54285577`, volcanic `basalt_gorge` settlements + `315c9620` basalt ground alignment) |
+| **Wave Eta-1, Eta-2, Eta-3, Eta-4, Eta-HARVEST** | Merged | `ORCH-ETA-1` (`4d05e704`, merge `06fa33f2`), `ORCH-ETA-2` (`76ce3493`, merge `6b636943`), `ORCH-ETA-3` (`5ba81ca7`, merge `dab9c6a6`), `ORCH-ETA-4` (`2a9ddff6`, merge `1a94953b`, lush groundcover density 70/70, 163/163 sidecars verified, `scatter_max_batches_per_chunk=16`, `ecotone_regional.batches=257 <= 395`), `ORCH-ETA-HARVEST` (`9faa45cb`, merge `e75644b4`, 12 waves / 362 assets / 3,575 catalog) |
+| **`ORCH-ZETA-1`** | **MERGED** (`6e13ec28`, merge `fb47c05e`) | Regional town diversity, frost paving & Mistfen water — independent pre-merge review `GO`, merged onto `main` |
+| **`ORCH-EPSILON-3`** | **PUSHED `origin/wip/orch-epsilon-3`** (`9578f07305ca5f53553f3a357a99efb443cf75d3`) | V7 garment fit & crowd impostor (30/30 new headless test PASS, 0 orphan delta; review & merge onto `main` in Cloud Repo) |
+| **`ORCH-ETA-5`** | **PUSHED `origin/wip/orch-eta-5`** (`b97594f16415d26764e6d37edfb8cdfa01e3ac9f`) | Live-world integrated micro-dioramas (3 files, `check-worldgen-spines --strict` PASS, `headless_v02_micro_landscape.gd` 74/74 PASS; review & merge onto `main` in Cloud Repo) |
+
+### Asset Catalog & Showcase
+- **Live Catalog**: **348 registered packs**, **3,575 world catalog entries**, plus **122 standalone V7 pure-human presets** (**4,713 total Showcase assets** once Gen 61 deploys).
+- **Previous Deployed Showcase**: Gen 59 (`origin/gh-pages@459953c4`, 333 packs / 4,150 live assets, 60/60 `CR-01..04` compare mode).
+- **Strict Demihuman Hygiene**: **0** `V7-HUM` demihuman leakage onto the V7 human rig.
+
+### Verified Target Platforms
+- **MacBook Pro M5 Pro (Native 60 FPS)**: `./scripts/run-mac-playable.sh` (MetalFX Spatial `1787×1161`, `msaa_3d=0`).
+- **Windows 11 + RTX 4060 Streaming**: `headless_rtx4060_stream_convergence.gd` **102/102 PASS**, solo `headless_boot_perf_budget.gd` `<= 3400 MB` static ceiling (`orphan_delta=0`).
+
+### Google Drive Whiteboard (`1ArLHbUSmdMVS1eJA6ew3W81HkxnlOmOB`)
+- Marked **`MERGED_ON_MAIN`**: `COMMON-11..14`, `V7-PRESET-01..04`, `INT-D01..D04`.
+- Queued for **`builder-1229`**: `NAT-GC-01` (20 P0/P1 natural groundcover micro-voxel assets; itemized in Section 3 below).
+
+---
+
+## 2. Hard Redlines (MUST NOT VIOLATE)
+
+1. **Demihuman Non-V7 Ban**:
+   - **NEVER** conform demihumans, beastkin, draconic, reptilian, greenskin, giantkin, fey, undead, fiends, or monstrous humanoids onto the Player/NPC V7 Option-3 human rig.
+   - **NEVER** merge, harvest, or QA `V7-HUM-01..05` (`REJECTED / DO NOT MERGE`) or build `V7-HUM-06` (`CANCELLED`).
+2. **No Spaghetti / `ORPHAN = 0` Ratchet**:
+   - **ALWAYS** run `node scripts/engineering/build-capability-index.mjs --query "<domain>"` **before** authoring new code.
+   - Extend existing `LIVE` spines only. Every change must pass `npm run eng:ssot-governance -- --strict` (`ORPHAN = 0`, `new_orphans = 0`).
+3. **Shader & Godot Safety**:
+   - `0 FOG =` conditional writes in spatial shaders.
+   - `0 ParticleProcessMaterial` (use `CombatVfxActors` MultiMesh pools).
+   - `0 RenderingServer.global_shader_parameter_get()` runtime sync stalls.
+   - `0` inverted `smoothstep()` calls.
+   - Zero magic-number hardcoding; zero monospace / middot-soup / emoji UI clutter.
+   - **NEVER** edit `src/contracts/**`.
+4. **Frozen Systems & Golden Hashes**:
+   - Do **NOT** hardcode final XP, class, or skill-tree balance numbers — keep them behind `SeedRpgProgressionV2` hooks until the user finalizes the BG3×MMO design.
+   - Keep `world_atlas_v1.json` **byte-frozen** so Greyharbor SHA-256 golden hashes stay bit-exact.
+
+---
+
+## 3. Prioritized Cloud-Repo Backlog (No Local GPU / Godot GUI Required)
+
+### P0-1: Complete & Merge Unmerged `origin/wip/*` Branches
+- Run `git fetch --all && git branch -r | grep wip/`.
+- Both `origin/wip/orch-epsilon-3` (`9578f073`) and `origin/wip/orch-eta-5` (`b97594f1`) are pushed cleanly with disjoint file scopes: run independent review + remaining headless/unit tests, verify `npm run eng:ssot-governance -- --strict`, and merge cleanly onto `main`.
+
+### P0-2: Fix the 9 Broken Natural Asset Sidecars (`ORCH-ETA-4` Audit)
+All 9 currently fail `bake_rejection()` and block full `--strict-materials` baking. Fix materials/bounds and re-verify (also restore the 5 previously purged IDs into `CATALOG_SCATTER_POOLS` in `godot/scripts/terrain_services/terrain_scatter_library.gd` once clean):
+
+- **`unknown_semantic_material` (7)**:
+  1. `c10_dsv_wind_honeycomb_tafoni`
+  2. `c10_dsv_hematite_vein_outcrop`
+  3. `lf_det_impact_impact_melt_crust_ledge`
+  4. `lf_det_impact_shatter_cone_outcrop`
+  5. `lf_det_impact_shocked_breccia_slab`
+  6. `lf_det_impact_terraced_ejecta_boulder`
+  7. `lf_det_impact_vitreous_tektite_ridge`
+- **`stale_bake_bounds` (2)**:
+  8. `c7_life_crevice_glow_mushroom`
+  9. `c10_udk_cryst_gypsum_blossom_wall`
+
+*(Reference: `NAT-GC-01` 20-item gap list queued for cloud `builder-1229` so the Cloud Repo agent does NOT duplicate them)*:
+- **P0 Volcanic Basalt (5)**: low obsidian shard scatter (`0.7×0.4×0.7m`), charred ash-crust lichen tuft (`0.8×0.25×0.8m`), ember-vein basalt scree cobbles (`0.9×0.3×0.9m`), hardy cinder-root low scrub (`1.1×0.7×1.0m`), mini dry fumarole crust vent (`1.0×0.65×1.0m`).
+- **P0 Terracotta Canyon / Desert (5)**: sun-cracked red clay plate mat (`1.2×0.15×1.2m`), prickly-pear / agave succulent rosette (`0.9×0.55×0.9m`), dry desert bunchgrass & tumbleweed tuft (`0.85×0.5×0.85m`), red sandstone pebble wash & shale shards (`1.0×0.22×0.9m`), desert sage bloom tuft (`0.8×0.5×0.8m`).
+- **P0 Highland Steppe (4)**: golden steppe feathergrass tuft (`0.9×0.55×0.9m`), dry wind-bent steppe bunchgrass (`0.85×0.45×0.85m`), prairie thistle & yellow wildflower patch (`0.9×0.45×0.9m`), wind-scoured flat limestone pebble wash (`1.0×0.22×0.9m`).
+- **P1 Mistfen Marsh (3)**: world-scale floating marsh lilypad mat (`1.4×0.18×1.4m`), peat-bog sphagnum moss hummock (`1.0×0.35×1.0m`), bog horsetail / marsh sedge tussock (`0.8×0.65×0.8m`).
+- **P1 Temperate / Coastal / Alpine (3–5)**: pure green meadow grass tuft & flat clover mat (`<0.25m`), small mossy creek-pebble cluster (`0.75×0.25×0.75m`), coastal sea-thrift wildflower tuft (`0.75×0.4m`), tidal beach pebble & shell wash (`1.0×0.2×1.0m`), alpine frost-rimed gravel shingle patch (`0.9×0.25×0.9m`).
+
+### P0-3: Expand Regional & Capital Layout Templates + World Ecology Polish
+- Expand multi-scale / culture / faction layout variants in `data/worldgen/settlement_layout_variants.v1.json` (keep 1:1 dual-mirror synced to `godot/data/worldgen/settlement_layout_variants.v1.json`).
+- Enrich the 4 non-Greyharbor capitals (`copperanvil`, `morningstar`, `emeraldbough`, `ironthorn`), secondary towns, and monster lair patrol/ecology interactions.
+- Fix minor `lair_hearth_<id>` campfire cleanup in `seed_combat_ecology_loop.gd:1118`.
+
+### P0-4: Clean Up Legacy Test Drift & Prep Showcase Gen 61
+- Reconcile `tests/m1-world-coverage.test.js:141` (`bake-catalog.mjs --missing --dry-run` CLI `totalPendingBeforeSlice` returned `4366` vs registry `3350` after `ORCH-ETA-HARVEST` added standalone V7 preset packs; check why `bake-catalog.mjs` CLI includes non-registry standalone packs).
+- Reconcile the 7 pre-existing `headless_spine_lighting_craft.gd` RTX 4060 High-tier assertions.
+- Reconcile legacy golden hashes in `wp_terrain_streamer_check.gd` and `headless_m2_11_terrain_streaming.gd`.
+- Build/deploy **Showcase Gen 61** (indexing 348 packs / 4,713 total assets) if `gh-pages` push access is available, otherwise leave a clean ready-to-deploy commit.
+
+### P1-5: Gameplay Loop & UI Craft Unification ("Let the layout do the talking")
+- Polish inventory, equipment, durability, vessel-filling, thermal buff, and status UI surfaces (clean visual hierarchy, matched native controls, no middot metadata soup or dense prose).
+- Wire newly harvested **`V7-PRESET-01..04`** pure-human presets and **`COMMON-14`** pure-human cloaks/packs into the V7 character creator & wardrobe.
+- Expand modular bridge, corridor, and wall snap-kits.
+- Keep all provisional world/place/display names cleanly tokenized behind the single display-name dictionary for the user's upcoming renaming pass.
+
+---
+
+## 4. Deferred to Next Local Mac Session (Requires Local Godot 4.7.2 Metal / Offline CPU PBR)
+
+Do **not** attempt to fake these in a headless/no-GPU cloud sandbox:
+1. Rebuild native `libseed_gdext.dylib` + `round4-cpu`.
+2. Run the full Godot headless gate suite plus solo `headless_boot_perf_budget.gd` (`peak_static_mb <= 3400 MB`, `orphan_delta=0`).
+3. Render fresh 10-shot **Diverse Multi-Biome + Micro-Diorama + BotW-Daylight** offline CPU PBR visual showcase and inspect via vision QA.
+4. Live interactive playtest on MacBook Pro M5 Pro via `./scripts/run-mac-playable.sh`.
