@@ -91,7 +91,7 @@ class ShellMeshBuilder:
 		c3: Color = Color(1, 1, 1, 1)
 	) -> void:
 		var base: int = verts.size()
-		var nn: Vector3 = n.normalized()
+		var nn: Vector3 = n.normalized() if n.length_squared() > 1e-10 else Vector3.UP
 		var lvec := Vector2(float(layer_idx), float(role_id))
 		verts.append(p0)
 		verts.append(p1)
@@ -113,8 +113,8 @@ class ShellMeshBuilder:
 		cols.append(c1)
 		cols.append(c2)
 		cols.append(c3)
-		# Winding aligned to outward normal `n`
-		var cross_n: Vector3 = (p1 - p0).cross(p2 - p0)
+		# Godot 4 cull_back front faces use CW winding: ((c - a).cross(b - a)).dot(nn) > 0
+		var cross_n: Vector3 = (p2 - p0).cross(p1 - p0)
 		if cross_n.dot(nn) >= 0.0:
 			indices.append(base)
 			indices.append(base + 1)
@@ -141,7 +141,7 @@ class ShellMeshBuilder:
 		c2: Color = Color(1, 1, 1, 1)
 	) -> void:
 		var base: int = verts.size()
-		var nn: Vector3 = n.normalized()
+		var nn: Vector3 = n.normalized() if n.length_squared() > 1e-10 else Vector3.UP
 		var lvec := Vector2(float(layer_idx), float(role_id))
 		verts.append(p0)
 		verts.append(p1)
@@ -158,7 +158,8 @@ class ShellMeshBuilder:
 		cols.append(c0)
 		cols.append(c1)
 		cols.append(c2)
-		var cross_n: Vector3 = (p1 - p0).cross(p2 - p0)
+		# Godot 4 cull_back front faces use CW winding: ((c - a).cross(b - a)).dot(nn) > 0
+		var cross_n: Vector3 = (p2 - p0).cross(p1 - p0)
 		if cross_n.dot(nn) >= 0.0:
 			indices.append(base)
 			indices.append(base + 1)
@@ -252,8 +253,14 @@ class ShellMeshBuilder:
 			return
 		var dir: Vector3 = axis / seg_len
 		var ref_up: Vector3 = Vector3.UP if absf(dir.y) < 0.92 else Vector3.FORWARD
-		var u_vec: Vector3 = dir.cross(ref_up).normalized() * (thickness * 0.5)
-		var v_vec: Vector3 = u_vec.cross(dir).normalized() * (thickness * 0.5)
+		var u_raw: Vector3 = dir.cross(ref_up)
+		if u_raw.length_squared() <= 1e-10:
+			u_raw = dir.cross(Vector3.RIGHT)
+		var u_dir: Vector3 = u_raw.normalized() if u_raw.length_squared() > 1e-10 else Vector3.RIGHT
+		var v_raw: Vector3 = u_dir.cross(dir)
+		var v_dir: Vector3 = v_raw.normalized() if v_raw.length_squared() > 1e-10 else Vector3.UP
+		var u_vec: Vector3 = u_dir * (thickness * 0.5)
+		var v_vec: Vector3 = v_dir * (thickness * 0.5)
 		var c := Color(tint.r, tint.g, tint.b, ao_val)
 
 		var s0: Vector3 = p_start - u_vec - v_vec
@@ -268,10 +275,10 @@ class ShellMeshBuilder:
 		var corners_s: Array[Vector3] = [s0, s1, s2, s3]
 		var corners_e: Array[Vector3] = [e0, e1, e2, e3]
 		var face_n: Array[Vector3] = [
-			-v_vec.normalized(),
-			u_vec.normalized(),
-			v_vec.normalized(),
-			-u_vec.normalized(),
+			-v_dir,
+			u_dir,
+			v_dir,
+			-u_dir,
 		]
 		for fi: int in range(4):
 			var ni: int = (fi + 1) % 4
@@ -918,6 +925,15 @@ func _build_perimeter_walls_5layer(
 	var wall_layer: int = int(layers["wall"])
 	var glass_layer: int = int(layers["glass"])
 
+	# Compute polygon signed area in XZ once so concave walls (e.g. t_shape transept wings)
+	# always orient inward normals into the playable room instead of flipping toward origin.
+	var signed_area2: float = 0.0
+	for ai: int in range(n_edges):
+		var pa: Vector2 = perimeter[ai]
+		var pb: Vector2 = perimeter[(ai + 1) % n_edges]
+		signed_area2 += pa.x * pb.y - pb.x * pa.y
+	var winding_sign: float = 1.0 if signed_area2 >= 0.0 else -1.0
+
 	# Map declarative wallSide names to perimeter edge indices
 	var used_openings: Dictionary = {}
 	for ei: int in range(n_edges):
@@ -928,12 +944,9 @@ func _build_perimeter_walls_5layer(
 		if edge_len < 0.25:
 			continue
 		var tang2: Vector2 = edge_vec / edge_len
-		# Inward normal for clockwise perimeter in XZ (north=-Z, east=+X, south=+Z, west=-X)
-		var in_n2 := Vector2(-tang2.y, tang2.x)
-		# Verify inward normal points roughly toward origin (0,0); flip if needed
+		# Inward normal from exact polygon winding in XZ (CW from +Y => (-ty, tx))
+		var in_n2 := Vector2(-tang2.y, tang2.x) * winding_sign
 		var mid2: Vector2 = (a + b) * 0.5
-		if in_n2.dot(-mid2) < 0.0:
-			in_n2 = -in_n2
 		var out_n2: Vector2 = -in_n2
 		var side_tag: String = _classify_wall_side(out_n2)
 
@@ -1977,14 +1990,21 @@ func _build_sunbeam_shafts(sunbeam_specs: Array[Dictionary], mood: String) -> No
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for sb: Dictionary in sunbeam_specs:
 		var orig: Vector3 = sb["origin"] as Vector3
-		var dir: Vector3 = (sb["dir"] as Vector3).normalized()
-		var tang: Vector3 = (sb["tangent"] as Vector3).normalized()
+		var dir_raw: Vector3 = sb["dir"] as Vector3
+		if dir_raw.length_squared() <= 1e-8:
+			continue
+		var dir: Vector3 = dir_raw.normalized()
+		var tang_raw: Vector3 = sb["tangent"] as Vector3
+		var tang: Vector3 = tang_raw.normalized() if tang_raw.length_squared() > 1e-8 else Vector3.RIGHT
 		var w: float = float(sb.get("width", 1.375)) * 0.45
 		var shaft_len: float = 4.2
 		var p_end: Vector3 = orig + dir * shaft_len
 		var c_near := Color(sky_col.r, sky_col.g, sky_col.b, 0.14)
 		var c_far := Color(sky_col.r, sky_col.g, sky_col.b, 0.0)
-		var side_v: Vector3 = dir.cross(tang).normalized() * (w * 0.72)
+		var side_raw: Vector3 = dir.cross(tang)
+		if side_raw.length_squared() <= 1e-8:
+			side_raw = dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT)
+		var side_v: Vector3 = (side_raw.normalized() if side_raw.length_squared() > 1e-8 else Vector3.FORWARD) * (w * 0.72)
 
 		# Two crossed translucent light-beam planes
 		for axis_v: Vector3 in [tang * w, side_v]:
@@ -2202,7 +2222,8 @@ func _build_interior_lights_with_stats(
 			var lpos: Vector3 = ls["pos"] as Vector3
 			var ltgt: Vector3 = ls["target"] as Vector3
 			spot.position = lpos
-			var dir: Vector3 = (ltgt - lpos).normalized()
+			var dir_raw: Vector3 = ltgt - lpos
+			var dir: Vector3 = dir_raw.normalized() if dir_raw.length_squared() > 1e-8 else Vector3.DOWN
 			var up_v: Vector3 = Vector3.FORWARD if absf(dir.y) > 0.95 else Vector3.UP
 			spot.basis = Basis.looking_at(dir, up_v)
 			var base_spot_energy: float = 5.0 if mood == "crisp_daylight_parlor" else (4.1 if mood == "warm_hearth_cool_window" else 3.7)

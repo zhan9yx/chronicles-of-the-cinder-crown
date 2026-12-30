@@ -524,27 +524,49 @@ function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
   const ox = Number.isFinite(minX) ? (alignX === 'right' ? maxX : alignX === 'left' ? minX : (minX + maxX) * 0.5) : 0;
   const oy = Number.isFinite(minY) ? (alignY === 'top' ? maxY : alignY === 'center' ? (minY + maxY) * 0.5 : minY) : 0;
   const oz = Number.isFinite(minZ) ? (alignZ === 'front' ? maxZ : alignZ === 'back' ? minZ : (minZ + maxZ) * 0.5) : 0;
+  const dx = pivotObj.x - ox;
+  const dy = pivotObj.y - oy;
+  const dz = pivotObj.z - oz;
   for (const buf of buffers) {
     const pos = buf.positions;
     if (!pos) continue;
     for (let i = 0; i < pos.length; i += 3) {
-      pos[i] -= ox;
-      pos[i + 1] -= oy;
-      pos[i + 2] -= oz;
+      pos[i] += dx;
+      pos[i + 1] += dy;
+      pos[i + 2] += dz;
     }
-    if (!buf.materialKey) buf.materialKey = 'standard';
-    buf.name = buf.materialKey;
+    if (!buf.materialKey) buf.materialKey = 'metal';
+    buf.name = name;
   }
-  return {
+  const shutterBuf = buffers[0];
+  const mirrorChild = {
+    isObject3D: true,
+    isMesh: true,
+    type: 'Mesh',
     name,
-    isBone: true,
-    position: { x: pivotObj.x, y: pivotObj.y, z: pivotObj.z },
+    materialKey: shutterBuf?.materialKey || 'metal',
+    sharedMaterialKey: shutterBuf?.materialKey || 'metal',
+    position: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
     pivot: [pivotObj.x, pivotObj.y, pivotObj.z],
     rotation: [0, 0, 0],
     scale: [1, 1, 1],
-    buffers,
-    children: [],
+    geometry: {
+      attributes: {
+        position: { array: shutterBuf?.positions, itemSize: 3, count: (shutterBuf?.positions?.length || 0) / 3 },
+        normal: { array: shutterBuf?.normals, itemSize: 3, count: (shutterBuf?.normals?.length || 0) / 3 },
+        color: { array: shutterBuf?.colors, itemSize: 3, count: (shutterBuf?.colors?.length || 0) / 3 },
+      },
+      index: shutterBuf?.indices ? { array: shutterBuf.indices, count: shutterBuf.indices.length } : null,
+      vertexCount: shutterBuf?.vertexCount ?? 0,
+      quadCount: shutterBuf?.quadCount ?? 0,
+      dispose() {},
+    },
+    castShadow: true,
+    receiveShadow: true,
+    updateMatrix() {},
   };
+  return { buffers, mirrorChild, subHandle };
 }
 
 function buildWicketShutterGrid() {
@@ -640,12 +662,18 @@ export function build(id = entryId, ctx = {}) {
     kineticParts: resolvedKineticParts,
   });
 
-  const shutterNode = buildKineticSubNode(SHUTTER_NODE, buildWicketShutterGrid(), shutterPivotObj, lodLevel, {
-    alignX: 'center',
-    alignY: 'top',
-    alignZ: 'center',
-  });
+  const { buffers: shutterBuffers, mirrorChild: shutterNode, subHandle } = buildKineticSubNode(
+    SHUTTER_NODE,
+    buildWicketShutterGrid(),
+    shutterPivotObj,
+    lodLevel,
+    { alignX: 'center', alignY: 'top', alignZ: 'center' }
+  );
 
+  handle.object3D.buffers = [
+    ...(handle.object3D.buffers ?? []),
+    ...shutterBuffers,
+  ];
   handle.object3D.children = [
     ...(handle.object3D.children ?? []),
     shutterNode,
@@ -654,6 +682,11 @@ export function build(id = entryId, ctx = {}) {
   handle.object3D.getObjectByName = (targetName) => {
     if (targetName === SHUTTER_NODE) return shutterNode;
     return prevGetByName ? prevGetByName(targetName) : null;
+  };
+  const baseDispose = handle.dispose.bind(handle);
+  handle.dispose = () => {
+    subHandle?.dispose?.();
+    baseDispose();
   };
 
   return handle;

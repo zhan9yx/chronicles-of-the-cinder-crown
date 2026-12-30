@@ -219,20 +219,37 @@ export const spec = Object.freeze({
   tags: Object.freeze(['biome_wonder', 'ruststone', 'gorge', 'aqueduct', 'clockwork', 'relic']),
 });
 
+const CANONICAL_MATERIAL_KEYS = new Set([
+  'soil',
+  'stone',
+  'sand',
+  'ashlar',
+  'brass',
+  'iron',
+  'timber',
+  'foliage',
+]);
+
 function assertCleanSemanticKeys(g) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+  const invalidIds = new Set();
+  for (let i = 0; i < g.materialKeys.length; i += 1) {
+    if (!CANONICAL_MATERIAL_KEYS.has(g.materialKeys[i])) {
+      invalidIds.add(i + 1);
+    }
+  }
+  if (invalidIds.size === 0) return;
   const { cells } = g;
   for (let i = 0; i < cells.length; i += 1) {
-    if (cells[i] !== 0 && ((cells[i] >>> 24) & 0xff) === matteId) {
-      throw new Error(`${ITEM_ID}: unexpected matte_voxel cell at index ${i}`);
+    if (cells[i] === 0) continue;
+    const matId = (cells[i] >>> 24) & 0xff;
+    if (invalidIds.has(matId)) {
+      throw new Error(`${ITEM_ID}: unexpected non-canonical material key "${g.materialKeys[matId - 1]}" at cell ${i}`);
     }
   }
   const remap = new Uint8Array(g.materialKeys.length + 1);
   const nextKeys = [];
   for (let i = 0; i < g.materialKeys.length; i += 1) {
-    if (i === matteIdx) continue;
+    if (invalidIds.has(i + 1)) continue;
     nextKeys.push(g.materialKeys[i]);
     remap[i + 1] = nextKeys.length;
   }

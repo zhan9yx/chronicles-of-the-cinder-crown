@@ -1437,7 +1437,8 @@ static func _solve_fallback_plinth_pair(
 		var side: String = str(wdef["side"])
 		var a: Vector2 = corners[int(wdef["i0"])]
 		var b: Vector2 = corners[int(wdef["i1"])]
-		var out_n: Vector2 = (wdef["out"] as Vector2).normalized()
+		var out_raw: Vector2 = wdef["out"] as Vector2
+		var out_n: Vector2 = out_raw.normalized() if out_raw.length_squared() > 1e-8 else Vector2.UP
 		var wlen: float = a.distance_to(b)
 		var steps: int = maxi(2, int(ceil(wlen / PERIMETER_STEP_M)))
 
@@ -2068,8 +2069,10 @@ static func _point_intrudes_clearance(
 		if kind == "under_bridge_passage":
 			var ax_arr: Array = clr.get("bridge_axis_xz", [0.0, 1.0]) as Array
 			var pd_arr: Array = clr.get("passage_dir_xz", [1.0, 0.0]) as Array
-			var ax2 := Vector2(float(ax_arr[0]), float(ax_arr[1])).normalized()
-			var pd2 := Vector2(float(pd_arr[0]), float(pd_arr[1])).normalized()
+			var ax_raw := Vector2(float(ax_arr[0]), float(ax_arr[1]))
+			var pd_raw := Vector2(float(pd_arr[0]), float(pd_arr[1]))
+			var ax2: Vector2 = ax_raw.normalized() if ax_raw.length_squared() > 1e-8 else Vector2.DOWN
+			var pd2: Vector2 = pd_raw.normalized() if pd_raw.length_squared() > 1e-8 else Vector2.RIGHT
 			var half_span: float = float(clr.get("clear_width_m", 6.0)) * 0.5 + wall_pad
 			var half_pass: float = float(clr.get("bridge_width_m", 6.0)) * 0.5 + 1.35 + wall_pad
 			if absf(rel.dot(ax2)) <= half_span and absf(rel.dot(pd2)) <= half_pass:
@@ -2077,8 +2080,10 @@ static func _point_intrudes_clearance(
 		elif kind == "semi_basement_doorway" or kind == "vaulted_pier_arch_bay":
 			var out_arr: Array = clr.get("outward_normal_xz", [0.0, 1.0]) as Array
 			var tang_arr: Array = clr.get("tangent_xz", [1.0, 0.0]) as Array
-			var out2 := Vector2(float(out_arr[0]), float(out_arr[1])).normalized()
-			var tang2 := Vector2(float(tang_arr[0]), float(tang_arr[1])).normalized()
+			var out_raw := Vector2(float(out_arr[0]), float(out_arr[1]))
+			var tang_raw := Vector2(float(tang_arr[0]), float(tang_arr[1]))
+			var out2: Vector2 = out_raw.normalized() if out_raw.length_squared() > 1e-8 else Vector2.DOWN
+			var tang2: Vector2 = tang_raw.normalized() if tang_raw.length_squared() > 1e-8 else Vector2.RIGHT
 			var depth_m: float = float(clr.get("depth_m", 1.2))
 			var ray_reach: float = 1.55 if kind == "vaulted_pier_arch_bay" else 1.25
 			var half_out: float = maxf(depth_m * 0.5 + 0.30, ray_reach) + wall_pad
@@ -2251,7 +2256,9 @@ static func _get_or_load_v6_asset_parts(
 			})
 
 	if extracted_lod2_parts.is_empty() and lod0_total_tris > 7500:
-		var lod2_input_parts: Array[Dictionary] = extracted_lod1_parts if not extracted_lod1_parts.is_empty() else extracted_parts
+		var lod2_input_parts: Array[Dictionary] = extracted_lod1_parts
+		if lod2_input_parts.is_empty():
+			lod2_input_parts = extracted_parts
 		for p_v: Dictionary in lod2_input_parts:
 			var pm_in: Mesh = p_v.get("mesh", null) as Mesh
 			var p_tris: int = _estimate_mesh_triangles(pm_in) if pm_in != null else 0
@@ -2265,7 +2272,9 @@ static func _get_or_load_v6_asset_parts(
 	# Far-distance coarse voxel HLOD3 (for blocks > 300m / distant skyline) when baked LOD2
 	# still exceeds 1,800 tris per building (e.g. 5.6K-6.4K baked LOD2 multiplied across 9-70 insts).
 	var extracted_lod3_parts: Array[Dictionary] = []
-	var lod2_src_parts: Array[Dictionary] = extracted_lod2_parts if not extracted_lod2_parts.is_empty() else extracted_parts
+	var lod2_src_parts: Array[Dictionary] = extracted_lod2_parts
+	if lod2_src_parts.is_empty():
+		lod2_src_parts = extracted_parts
 	var lod2_total_tris: int = 0
 	for p2_v: Dictionary in lod2_src_parts:
 		var pm2: Mesh = p2_v.get("mesh", null) as Mesh
@@ -3138,8 +3147,10 @@ static func _push_hlod_quad_packed(
 	var cb: Vector3 = corners.get(b, b)
 	var cc: Vector3 = corners.get(c, c)
 	var cd: Vector3 = corners.get(d, d)
-	var n1: Vector3 = (cc - ca).cross(cb - ca).normalized()
-	var n2: Vector3 = (cd - ca).cross(cc - ca).normalized()
+	var n1_raw: Vector3 = (cc - ca).cross(cb - ca)
+	var n2_raw: Vector3 = (cd - ca).cross(cc - ca)
+	var n1: Vector3 = n1_raw.normalized() if n1_raw.length_squared() > 1e-10 else normal
+	var n2: Vector3 = n2_raw.normalized() if n2_raw.length_squared() > 1e-10 else normal
 	if n1.dot(n2) >= 0.999:
 		var vb: int = out_verts.size()
 		out_verts.append(ca); out_verts.append(cb); out_verts.append(cc); out_verts.append(cd)
@@ -3740,7 +3751,8 @@ static func _build_v6_waterfront_connectors(
 				var post_p: Vector3 = Vector3(mid.x, deck_y + 0.54, mid.z) + br_fwd * pf_u + p_off
 				st.push_oriented_box(post_p, Vector3(0.58, 1.12, 0.62), -yaw, trim_col.lightened(0.05))
 				total_tris += 12
-		var dir2 := Vector2(p1.x - p0.x, p1.z - p0.z).normalized()
+		var dir2_raw := Vector2(p1.x - p0.x, p1.z - p0.z)
+		var dir2: Vector2 = dir2_raw.normalized() if dir2_raw.length_squared() > 1e-8 else Vector2.RIGHT
 		var clr: Dictionary = {
 			"kind": "under_bridge_passage",
 			"bridge_id": str(bd.get("id", "wf_bridge")),

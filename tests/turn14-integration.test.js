@@ -34,7 +34,20 @@ for (const id of [c5,c9,'arcade']) test('real two-level fixture through gallery 
       const handle=id==='arcade'?buildArcadeStudy({lodLevel}):
         (CIVIC_V3_SPECS[id]??PART1_MASTERCRAFT_SPECS[id]).build(id,{lodLevel});
       const gallery=convertHandleToThreeGroup(handle,false,lodLevel);
+      const kineticNames=(handle.kineticParts??[]).map(p=>p.node);
+      for (const name of kineticNames) {
+        assert.ok(gallery.binding?.nodes?.has(name),'gallery missing kinetic binding '+name);
+        assert.ok(gallery.group.getObjectByName(name),'gallery missing kinetic node '+name);
+      }
       const template=new Group();
+      for (const name of kineticNames) {
+        const src=gallery.group.getObjectByName(name);
+        const stub=new Group();
+        stub.name=name;
+        stub.position.copy(src.position);
+        stub.quaternion.copy(src.quaternion);
+        template.add(stub);
+      }
       template.userData.packEntry={id};
       world.prepare(template,handle,null,null,null,template.userData.packEntry,lodLevel);
       const root=template.clone();
@@ -89,7 +102,7 @@ for (const id of [c5,c9,'arcade']) test('real two-level fixture through gallery 
       } finally {
         z.unload();
         assert.equal(world.driver.bindings.size,0);
-        assert.equal(root.children.length,0);
+        assert.deepEqual(root.children.map(c=>c.name),kineticNames);
         gallery.dispose();
         handle.dispose();
       }

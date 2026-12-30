@@ -1186,7 +1186,8 @@ static func _build_main_axis_street(
 	# Optional real MC-09 ceremonial spine accent if catalog GLB is baked
 	if hydrator != null:
 		var mid_p: Vector3 = _sample_polyline_3d(waypoints, _polyline_horiz_length(waypoints) * 0.5)
-		var f2_m := Vector2(waypoints[waypoints.size() - 1].x - waypoints[0].x, waypoints[waypoints.size() - 1].z - waypoints[0].z).normalized()
+		var f2_m_raw := Vector2(waypoints[waypoints.size() - 1].x - waypoints[0].x, waypoints[waypoints.size() - 1].z - waypoints[0].z)
+		var f2_m: Vector2 = f2_m_raw.normalized() if f2_m_raw.length_squared() > 1e-6 else Vector2(0.0, 1.0)
 		var acc: Node3D = PlinthBuilder.try_hydrate_real_mc_module(
 			hydrator,
 			"mc09_grand_processional_stair_spine",

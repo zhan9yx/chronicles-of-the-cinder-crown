@@ -42,21 +42,32 @@ function rays(handle) {
   }};
 }
 
-for (const [id,specs,tops,gap] of [
-  ['c5_civ_griffin_basin_fountain_plaza_pavilion',CIVIC_V3_SPECS,[2.125,2.125],.06],
-  ['c9_blp_fountain_atrium_courtyard',PART1_MASTERCRAFT_SPECS,[1.0625,1.125],.0525],
+import c9Metrics from '../src/content/packs/settlement_layouts/world_event_and_estate_blueprints/descriptorMetrics.json' with { type: 'json' };
+
+const C9_LEGACY_WATER_FEATURES = c9Metrics.rows.find(
+  r => r.id === 'c9_blp_fountain_atrium_courtyard'
+)?.metrics?.mastercraftMeta?.waterFeatures;
+
+for (const [id,specs,tops,gap,archivedLegacy] of [
+  ['c5_civ_griffin_basin_fountain_plaza_pavilion',CIVIC_V3_SPECS,[2.125,2.125],.06,null],
+  ['c9_blp_fountain_atrium_courtyard',PART1_MASTERCRAFT_SPECS,[1.0625,1.125],.0525,C9_LEGACY_WATER_FEATURES],
 ]) for (const lodLevel of [0,1]) {
   test(id + ' measures the built upper bed and all four curtain gaps at LOD ' + lodLevel,() => {
     const handle = specs[id].build(id,{lodLevel});
     try {
       const probe = rays(handle);
-      const result = surveyLegacyWater(handle.waterFeatures,probe);
+      let features = handle.waterFeatures;
+      if (features === undefined && archivedLegacy) {
+        assert.equal(handle.waterLayout?.version,2);
+        features = archivedLegacy;
+      }
+      const result = surveyLegacyWater(features,probe);
       assert.equal(result.status,'failed');
       const [,upper,jet] = result.candidates;
       const curtains = result.candidates.filter(c => c.kind === 'cascade');
       assert.equal(jet.direction,'unknown');
       const top = tops[lodLevel];
-      const [x,y,z] = handle.waterFeatures[1].position;
+      const [x,y,z] = features[1].position;
       for (const dx of [.34,.38,.40]) {
         assert.equal(probe.sampleSolid([x+dx,top-.001,z]),true);
         assert.equal(probe.sampleSolid([x+dx,top+.001,z]),false);

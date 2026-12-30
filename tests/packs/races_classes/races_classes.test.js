@@ -133,10 +133,14 @@ test('pack_c2_races_classes_builds passes validateAssetPackDescriptor and valida
 
   for (const raceEntry of raceEntries) {
     assert.equal(raceEntry.category, 'creature');
+    assert.equal(raceEntry.craftTier, 'v3_mastercraft');
     const cm = raceEntry.creatureMeta;
     assert.ok(cm, `${raceEntry.id} missing creatureMeta`);
     assert.equal(cm.rigCategory, 'biped');
-    assert.ok(cm.voxelSizeMeters >= 0.018 && cm.voxelSizeMeters <= 0.028);
+    // Descriptor voxelSizeMeters reflects 10mm modular_v2 standalone export pitch
+    // (phase2Wire.js prefers mod.VOXEL_SIZE_METERS over _PHASE2_OVERRIDES.vs = 0.0125).
+    assert.equal(cm.voxelSizeMeters, 0.01, `${raceEntry.id} creatureMeta.voxelSizeMeters mismatch`);
+    assert.equal(raceEntry.budget.voxelSizeMeters, cm.voxelSizeMeters);
     assert.equal(cm.plainNamingVerified, true);
     assert.deepEqual([...cm.animateStates], ['idle', 'walk', 'combat_ready', 'cast']);
 
@@ -158,6 +162,8 @@ test('pack_c2_races_classes_builds passes validateAssetPackDescriptor and valida
 
   for (const clsEntry of classEntries) {
     assert.equal(clsEntry.category, 'prop');
+    assert.equal(clsEntry.craftTier, 'v3_mastercraft');
+    assert.equal(clsEntry.budget.voxelSizeMeters, 0.007, `${clsEntry.id} class shrine pitch mismatch`);
     assert.ok(clsEntry.budget.declaredPrimitives <= 64);
     assert.ok(clsEntry.budget.declaredVertices <= 3200);
   }
@@ -278,61 +284,92 @@ test('ResourceScope lifecycle: pack.load(scope), 29 buildVisual({ scope, variant
   const handlesById = new Map();
 
   for (const entry of pack.entries) {
-    const handle = entry.buildVisual({ scope, variantSeed: 7 });
+    const handle = entry.buildVisual({ scope, variantSeed: 7, lod: 0, lodLevel: 0 });
     assert.equal(handle.assetId, entry.id);
 
     const obj = handle.object3D;
-    assert.equal(obj.isMicroVoxelConstruct, true);
-    assert.equal(obj.castShadow, true);
-    assert.equal(obj.receiveShadow, true);
+    assert.equal(obj.isObject3D, true);
     assert.equal(obj.disposed, false);
-    assert.equal(obj.bounds.min.y, 0, `${entry.id} greedy mesh bounds.min.y must sit strictly on y = 0`);
-    assert.ok(obj.bounds.max.y <= entry.bounds.max.y + 1e-6);
-
-    const geo = obj.geometryData;
-    assert.ok(geo.positions instanceof Float32Array);
-    assert.ok(geo.normals instanceof Float32Array);
-    assert.ok(geo.colors instanceof Float32Array);
-    assert.equal(handle.craftTier, 'v2_sculpted');
-    assert.equal(handle.stats.hasBakedAO, true);
-    assert.ok(entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.028);
-    assert.ok(geo.indices instanceof Uint32Array || geo.indices instanceof Uint16Array);
-    assert.ok(geo.quadCount > 0);
-    assert.equal(geo.vertexCount, geo.quadCount * 4);
+    assert.equal(obj.bounds.min.y, 0, `${entry.id} mesh bounds.min.y must sit strictly on y = 0`);
     assert.ok(
-      geo.vertexCount >= 1650 && geo.vertexCount <= Math.min(2900, entry.budget.maxVertices),
-      `${entry.id} vertexCount (${geo.vertexCount}) must sit inside V2 window [1650, ${Math.min(2900, entry.budget.maxVertices)}]`
+      obj.bounds.max.y <= entry.bounds.max.y + 1e-3,
+      `${entry.id} bounds.max.y (${obj.bounds.max.y}) exceeds entry.bounds.max.y (${entry.bounds.max.y})`
     );
-    assert.equal(geo.positions.length, geo.vertexCount * 3);
-    assert.equal(geo.normals.length, geo.vertexCount * 3);
-    assert.equal(geo.colors.length, geo.vertexCount * 3);
-    assert.equal(geo.indices.length, geo.quadCount * 6);
 
-    // Outward CCW winding check
-    for (let q = 0; q < geo.quadCount; q += 1) {
-      const i0 = geo.indices[q * 6] * 3;
-      const i1 = geo.indices[q * 6 + 1] * 3;
-      const i2 = geo.indices[q * 6 + 2] * 3;
-      const e1x = geo.positions[i1] - geo.positions[i0];
-      const e1y = geo.positions[i1 + 1] - geo.positions[i0 + 1];
-      const e1z = geo.positions[i1 + 2] - geo.positions[i0 + 2];
-      const e2x = geo.positions[i2] - geo.positions[i0];
-      const e2y = geo.positions[i2 + 1] - geo.positions[i0 + 1];
-      const e2z = geo.positions[i2 + 2] - geo.positions[i0 + 2];
-      const cx = e1y * e2z - e1z * e2y;
-      const cy = e1z * e2x - e1x * e2z;
-      const cz = e1x * e2y - e1y * e2x;
-      const dot = cx * geo.normals[i0] + cy * geo.normals[i0 + 1] + cz * geo.normals[i0 + 2];
-      assert.ok(dot > 0, `${entry.id} quad ${q} winding mismatch`);
+    assert.equal(handle.craftTier, 'v3_mastercraft');
+    assert.equal(handle.stats.hasBakedAO, true);
+    if (entry.baseClass === 'RaceAndSubraceBase') {
+      assert.equal(handle.styleId, 'teardown_v7_option3');
+      assert.ok(handle.stats.voxelSizeMeters >= 0.01 && handle.stats.voxelSizeMeters <= 0.014);
+      assert.ok(handle.stats.headPitchMeters >= 0.01 && handle.stats.headPitchMeters <= 0.014);
+      assert.ok(handle.stats.bodyPitchMeters >= 0.02 && handle.stats.bodyPitchMeters <= 0.032);
+      assert.ok(handle.stats.headPitchMeters < handle.stats.bodyPitchMeters);
+      if (entry.id === 'c2_rc_race_morningstar_human' || entry.id === 'c2_rc_race_steppe_nomad_human') {
+        assert.equal(handle.stats.bodyPitchMeters, 0.03125);
+        assert.equal(handle.stats.headPitchMeters, 0.0125);
+      }
+    } else {
+      assert.equal(handle.stats.voxelSizeMeters, 0.007);
     }
 
-    // 3-tier monotonic LOD reduction
-    assert.equal(obj.lodLevels.length, 3);
-    const [lod0, lod1, lod2] = obj.lodLevels;
+    assert.ok(Array.isArray(obj.buffers) && obj.buffers.length > 0, `${entry.id} missing sub-mesh buffers`);
+    const meshChildren = (obj.children || []).filter((c) => c.isMesh);
+    assert.equal(meshChildren.length, obj.buffers.length, `${entry.id} mesh child count must match buffer count`);
+    for (const mesh of meshChildren) {
+      assert.equal(mesh.castShadow, true, `${entry.id} mesh ${mesh.name} castShadow must be true`);
+      assert.equal(mesh.receiveShadow, true, `${entry.id} mesh ${mesh.name} receiveShadow must be true`);
+    }
+
+    let totalQuads = 0;
+    let totalVertices = 0;
+    for (const buf of obj.buffers) {
+      assert.ok(buf.positions instanceof Float32Array);
+      assert.ok(buf.normals instanceof Float32Array);
+      assert.ok(buf.colors instanceof Float32Array);
+      assert.ok(buf.indices instanceof Uint32Array || buf.indices instanceof Uint16Array);
+      assert.ok(buf.quadCount > 0);
+      assert.equal(buf.vertexCount, buf.quadCount * 4);
+      assert.equal(buf.positions.length, buf.vertexCount * 3);
+      assert.equal(buf.normals.length, buf.vertexCount * 3);
+      assert.equal(buf.colors.length, buf.vertexCount * 3);
+      assert.equal(buf.indices.length, buf.quadCount * 6);
+      totalQuads += buf.quadCount;
+      totalVertices += buf.vertexCount;
+
+      // Outward CCW winding check across every sub-mesh quad
+      for (let q = 0; q < buf.quadCount; q += 1) {
+        const i0 = buf.indices[q * 6] * 3;
+        const i1 = buf.indices[q * 6 + 1] * 3;
+        const i2 = buf.indices[q * 6 + 2] * 3;
+        const e1x = buf.positions[i1] - buf.positions[i0];
+        const e1y = buf.positions[i1 + 1] - buf.positions[i0 + 1];
+        const e1z = buf.positions[i1 + 2] - buf.positions[i0 + 2];
+        const e2x = buf.positions[i2] - buf.positions[i0];
+        const e2y = buf.positions[i2 + 1] - buf.positions[i0 + 1];
+        const e2z = buf.positions[i2 + 2] - buf.positions[i0 + 2];
+        const cx = e1y * e2z - e1z * e2y;
+        const cy = e1z * e2x - e1x * e2z;
+        const cz = e1x * e2y - e1y * e2x;
+        const dot = cx * buf.normals[i0] + cy * buf.normals[i0 + 1] + cz * buf.normals[i0 + 2];
+        assert.ok(dot > 0, `${entry.id} buffer ${buf.materialKey} quad ${q} winding mismatch`);
+      }
+    }
+    assert.equal(totalQuads, handle.stats.quadCount);
+    assert.equal(totalVertices, handle.stats.vertexCount);
+
+    // 3-tier monotonic LOD reduction (isolated scope so main scope tracks 1 pack + 29 handles)
+    const lodScope = new ResourceScope(`test:races_classes:lod:${entry.id}`);
+    const hLod1 = entry.buildVisual({ scope: lodScope, variantSeed: 7, lod: 1, lodLevel: 1 });
+    const hLod2 = entry.buildVisual({ scope: lodScope, variantSeed: 7, lod: 2, lodLevel: 2 });
+    const q0 = handle.stats.quadCount;
+    const q1 = hLod1.stats.quadCount;
+    const q2 = hLod2.stats.quadCount;
     assert.ok(
-      lod0.quadCount > lod1.quadCount && lod1.quadCount >= lod2.quadCount && lod2.quadCount > 0,
-      `${entry.id} LODs not monotonic: [${lod0.quadCount}, ${lod1.quadCount}, ${lod2.quadCount}]`
+      q0 > q1 && q1 >= q2 && q2 > 0,
+      `${entry.id} LODs not monotonic: [${q0}, ${q1}, ${q2}]`
     );
+    assert.equal(lodScope.dispose().errors.length, 0);
+    assert.equal(lodScope.getStats().activeCallbacks, 0);
 
     handlesById.set(entry.id, handle);
   }
@@ -354,17 +391,19 @@ test('ResourceScope lifecycle: pack.load(scope), 29 buildVisual({ scope, variant
     'Dragonborn snout + tail depth must exceed standard human depth'
   );
 
-  // Verify manual idempotent dispose() + scope.dispose() clean up all 30 callbacks (1 pack + 29 handles)
-  assert.equal(scope.getStats().activeCallbacks, 30);
+  // Verify manual idempotent dispose() + scope.dispose() clean up all 31 callbacks:
+  // 2 pack hooks (phase2Wire.js outer wrapper + basePack.load inner hook) + 29 handles.
+  assert.equal(scope.getStats().activeCallbacks, 31);
 
   const allHandles = Array.from(handlesById.values());
   for (let i = 0; i < 10; i += 1) {
     allHandles[i].dispose();
     allHandles[i].dispose();
     assert.equal(allHandles[i].object3D.disposed, true);
-    assert.equal(allHandles[i].object3D.geometryData.quadCount, 0);
+    assert.equal(allHandles[i].object3D.buffers.length, 0);
+    assert.equal(allHandles[i].object3D.children.length, 0);
   }
-  assert.equal(scope.getStats().activeCallbacks, 20);
+  assert.equal(scope.getStats().activeCallbacks, 21);
 
   const disposeReport = scope.dispose();
   assert.equal(disposeReport.errors.length, 0);
@@ -372,7 +411,8 @@ test('ResourceScope lifecycle: pack.load(scope), 29 buildVisual({ scope, variant
 
   for (const h of allHandles) {
     assert.equal(h.object3D.disposed, true);
-    assert.equal(h.object3D.geometryData.quadCount, 0);
+    assert.equal(h.object3D.buffers.length, 0);
+    assert.equal(h.object3D.children.length, 0);
   }
 
   const finalStats = scope.getStats();

@@ -4314,7 +4314,7 @@
       "path": "godot/scripts/seed_grand_flagship_halls.gd",
       "domain": "godot_script",
       "symbol": "SeedGrandFlagshipHalls",
-      "lines": 2812,
+      "lines": 2830,
       "summary": "WP-BLD-4: Tier-3 Seamless Modular Grand Flagship Halls across ALL 5 Capitals. Builds 10 monumental, truly walkable, seamless open-entry cathedral-scale civic halls",
       "keywords": [
         "across",
@@ -4702,7 +4702,7 @@
       "path": "godot/scripts/seed_interior_shell_kit.gd",
       "domain": "godot_script",
       "symbol": "SeedInteriorShellKit",
-      "lines": 2483,
+      "lines": 2504,
       "summary": "WP-INT-1: Extensible Multi-Topology Instanced Interior Shell Composer. Builds all 6 non-cube topologies (plus any custom topology registered via",
       "keywords": [
         "add",
@@ -4965,7 +4965,7 @@
       "path": "godot/scripts/seed_local_geometry.gd",
       "domain": "godot_script",
       "symbol": "seed_local_geometry",
-      "lines": 150,
+      "lines": 153,
       "summary": "Procedural geometry for the mill, rig and legacy world, in local metres.",
       "keywords": [
         "dome",
@@ -5089,7 +5089,7 @@
       "path": "godot/scripts/seed_mountain_city.gd",
       "domain": "godot_script",
       "symbol": "SeedMountainCity",
-      "lines": 6202,
+      "lines": 6214,
       "summary": "WP-050-N Hillside Mountain-City Masonry Infrastructure Orchestrator. Orchestrates `SeedPlinthBuilder` + `SeedStreetBuilder` to construct a complete",
       "keywords": [
         "asset",
@@ -5902,7 +5902,7 @@
       "path": "godot/scripts/seed_street_builder.gd",
       "domain": "godot_script",
       "symbol": "SeedStreetBuilder",
-      "lines": 3209,
+      "lines": 3210,
       "summary": "WP-050-N Hillside Climbing Streets, Exact-Contract Stair Streets & Hollow Vaulted Bridges Builder. Consumes exact Rust `seed_core::relief` `StreetGraph` / `StreetNode` / `StreetEdg",
       "keywords": [
         "against",

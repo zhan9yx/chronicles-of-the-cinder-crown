@@ -199,17 +199,18 @@ test('two positions on the same voxel face do not provide two independent suppor
 test('real auction house keeps its two measured tower gaps separate from missing street evidence',async()=>{
   const {pack}=await import('../src/content/packs/buildings_civic/index.js');
   const entry=pack.entries.find(e=>e.id==='c1_civic_morningstar_stepped_vault_auction_hall');
-  // Independent local anchors from the two reviewed tower sections (LA02 3-story vault rebuild).
-  // No changes to the asset or inferred production approvals from a test-only probe.
+  // LA02 rebuilt the auction hall across split grids (root 256x256x256 + east 48x256x256, 272 X-span).
+  // BuildingSurvey only accepts a single grid matching handle.bounds, so probes stay unverified
+  // rather than fabricating clearance or comparing against pre-LA02 gap measurements.
   const samples=[[-2.0703125,8.59375,-.9765625],[.1953125,8.59375,1.2890625]];
   const architecture={attachments:[{id:'tower',patches:[{axis:[0,1,0],samples}]}]};
   const result=inspectArchitecture({...entry,architecture}).world;
   const [near,far]=result.variants[0].lods;
   assert.equal(near.access.status,'unverified');
   assert.equal(has(result,'story_count'),false);
-  assert.ok(has(result,'gap'));
-  assert.deepEqual([near,far].map(l=>l.attachments[0].patches[0].samples.map(s=>s.gapM)),
-    [[8.90625,8.90625],[8.75,8.75]]);
+  assert.ok(has(result,'missing_grid'));
+  assert.ok(has(result,'floor_height'));
+  assert.deepEqual([near,far].map(l=>l.attachments[0].status),['unverified','unverified']);
   assert.equal(result.status,'failed');
 });
 

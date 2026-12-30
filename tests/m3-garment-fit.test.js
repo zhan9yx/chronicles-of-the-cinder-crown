@@ -40,7 +40,10 @@ async function loadLiveRace(raceId) {
   const mod = await import(pathToFileURL(resolve(REPO_ROOT, profile.standaloneModulePath)).href);
   let grid;
   const isSteppe = raceId === DEFAULT_REFERENCE_RACE_ID;
+  // M3 4-layer fitter operates strictly on 10mm modular_v2 base bodies
+  // (default buildVisual switched to multi-pitch V7 Option-3 underlayer in e4f06a96).
   const handle = mod.ASSET_ENTRY.buildVisual({
+    ...(isSteppe ? { legacy10mm: true } : { styleVariant: 'modular_v2_base_body' }),
     outfitId: 'base_body',
     lod: 0,
     appearanceRecipe: {
@@ -54,6 +57,12 @@ async function loadLiveRace(raceId) {
     },
   });
   try {
+    assert.ok(grid, `Missing captured anatomy grid for ${raceId}`);
+    assert.equal(
+      grid.voxelSizeMeters,
+      FOUR_LAYER_CONSTANTS.VOXEL_SIZE_M,
+      `Expected 10mm modular_v2 anatomy pitch for ${raceId}, got ${grid.voxelSizeMeters}`
+    );
     const recipe = handle.contracts?.bodyProfile ?? handle.appearanceRecipe?.bodyProfile;
     const bones = handle.contracts?.bones ?? handle.bones;
     const anatomy = indexAnatomyGrid(grid, [Math.floor(grid.dimX / 2), 0, Math.floor(grid.dimZ / 2)]);

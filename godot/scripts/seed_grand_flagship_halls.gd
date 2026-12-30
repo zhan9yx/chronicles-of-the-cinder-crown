@@ -90,7 +90,7 @@ class HallMeshBuilder:
 		c3: Color = Color(1, 1, 1, 1)
 	) -> void:
 		var base: int = verts.size()
-		var nn: Vector3 = n.normalized()
+		var nn: Vector3 = n.normalized() if n.length_squared() > 1e-10 else Vector3.UP
 		var lvec := Vector2(float(layer_idx), float(role_id))
 		used_layers[layer_idx] = true
 		verts.append(p0)
@@ -113,7 +113,8 @@ class HallMeshBuilder:
 		cols.append(c1)
 		cols.append(c2)
 		cols.append(c3)
-		var cross_n: Vector3 = (p1 - p0).cross(p2 - p0)
+		# Godot 4 cull_back front faces use CW winding: ((c - a).cross(b - a)).dot(nn) > 0
+		var cross_n: Vector3 = (p2 - p0).cross(p1 - p0)
 		if cross_n.dot(nn) >= 0.0:
 			indices.append(base)
 			indices.append(base + 1)
@@ -205,8 +206,14 @@ class HallMeshBuilder:
 			return
 		var dir: Vector3 = axis / seg_len
 		var ref_up: Vector3 = Vector3.UP if absf(dir.y) < 0.92 else Vector3.FORWARD
-		var u_vec: Vector3 = dir.cross(ref_up).normalized() * (thickness * 0.5)
-		var v_vec: Vector3 = u_vec.cross(dir).normalized() * (thickness * 0.5)
+		var u_raw: Vector3 = dir.cross(ref_up)
+		if u_raw.length_squared() <= 1e-10:
+			u_raw = dir.cross(Vector3.RIGHT)
+		var u_dir: Vector3 = u_raw.normalized() if u_raw.length_squared() > 1e-10 else Vector3.RIGHT
+		var v_raw: Vector3 = u_dir.cross(dir)
+		var v_dir: Vector3 = v_raw.normalized() if v_raw.length_squared() > 1e-10 else Vector3.UP
+		var u_vec: Vector3 = u_dir * (thickness * 0.5)
+		var v_vec: Vector3 = v_dir * (thickness * 0.5)
 		var c := Color(tint.r, tint.g, tint.b, clampf(ao_val, 0.25, 1.0))
 
 		var s0: Vector3 = p_start - u_vec - v_vec
@@ -221,10 +228,10 @@ class HallMeshBuilder:
 		var cs: Array[Vector3] = [s0, s1, s2, s3]
 		var ce: Array[Vector3] = [e0, e1, e2, e3]
 		var fn: Array[Vector3] = [
-			-v_vec.normalized(),
-			u_vec.normalized(),
-			v_vec.normalized(),
-			-u_vec.normalized(),
+			-v_dir,
+			u_dir,
+			v_dir,
+			-u_dir,
 		]
 		for fi: int in range(4):
 			var ni: int = (fi + 1) % 4
@@ -1617,8 +1624,10 @@ static func _emit_pitched_roof_and_gables(
 	var z1: float = hd + over_z
 	var roof_t: float = 0.375
 	var slope_len: float = Vector2(hw + over_x, H_ridge - H_eave).length()
-	var n_west_top: Vector3 = Vector3(-(H_ridge - H_eave), hw + over_x, 0.0).normalized()
-	var n_east_top: Vector3 = Vector3((H_ridge - H_eave), hw + over_x, 0.0).normalized()
+	var n_west_raw := Vector3(-(H_ridge - H_eave), hw + over_x, 0.0)
+	var n_east_raw := Vector3((H_ridge - H_eave), hw + over_x, 0.0)
+	var n_west_top: Vector3 = n_west_raw.normalized() if n_west_raw.length_squared() > 1e-10 else Vector3.UP
+	var n_east_top: Vector3 = n_east_raw.normalized() if n_east_raw.length_squared() > 1e-10 else Vector3.UP
 
 	var p_w_eave := Vector3(-hw - over_x, H_eave - 0.25, z0)
 	var p_ridge_b := Vector3(0.0, H_ridge, z0)
@@ -2322,8 +2331,10 @@ static func _emit_roof_dormers_and_cupola(
 
 		if has_horns:
 			# Crossed Nordic horn-peak bargeboard finials projecting above the gable ridge!
-			var dir_w: Vector3 = (p_top - p_w).normalized()
-			var dir_e: Vector3 = (p_top - p_e).normalized()
+			var dir_w_raw: Vector3 = p_top - p_w
+			var dir_e_raw: Vector3 = p_top - p_e
+			var dir_w: Vector3 = dir_w_raw.normalized() if dir_w_raw.length_squared() > 1e-10 else Vector3.UP
+			var dir_e: Vector3 = dir_e_raw.normalized() if dir_e_raw.length_squared() > 1e-10 else Vector3.UP
 			mb.add_strut(p_top - dir_w * 0.25, p_top + dir_w * 1.45, 0.26, l_trim, ROLE_CROWN, acc_tint, 0.86)
 			mb.add_strut(p_top - dir_e * 0.25, p_top + dir_e * 1.45, 0.26, l_trim, ROLE_CROWN, acc_tint, 0.86)
 			mb.add_box(Vector3(-0.22, H_ridge + 0.25, gz - 0.16), Vector3(0.22, H_ridge + 0.85, gz + 0.16), l_finial, ROLE_CROWN, fin_tint, 0.76, 1.0)
@@ -2707,20 +2718,27 @@ static func _emit_monumental_exterior_facades(
 	_emit_cultural_banners_and_lanterns(mb, W, hd, portal_w, portal_h, banner_x, banner_hw, style)
 
 
-## Builds lightweight additive volumetric sunbeam shafts (ZERO ParticleProcessMaterial!).
+## Builds lightweight additive volumetric sunbeam shafts (no GPU particle system).
 static func _build_sunbeam_mesh(sunbeam_specs: Array[Dictionary], sky_col: Color) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for sb: Dictionary in sunbeam_specs:
 		var orig: Vector3 = sb["origin"] as Vector3
-		var dir: Vector3 = (sb["dir"] as Vector3).normalized()
-		var tang: Vector3 = (sb["tangent"] as Vector3).normalized()
+		var dir_raw: Vector3 = sb["dir"] as Vector3
+		if dir_raw.length_squared() <= 1e-8:
+			continue
+		var dir: Vector3 = dir_raw.normalized()
+		var tang_raw: Vector3 = sb["tangent"] as Vector3
+		var tang: Vector3 = tang_raw.normalized() if tang_raw.length_squared() > 1e-8 else Vector3.RIGHT
 		var w: float = float(sb.get("width", 1.8)) * 0.45
 		var shaft_len: float = 6.8
 		var p_end: Vector3 = orig + dir * shaft_len
 		var c_near := Color(sky_col.r, sky_col.g, sky_col.b, 0.12)
 		var c_far := Color(sky_col.r, sky_col.g, sky_col.b, 0.0)
-		var side_v: Vector3 = dir.cross(tang).normalized() * (w * 0.65)
+		var side_raw: Vector3 = dir.cross(tang)
+		if side_raw.length_squared() <= 1e-8:
+			side_raw = dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT)
+		var side_v: Vector3 = (side_raw.normalized() if side_raw.length_squared() > 1e-8 else Vector3.FORWARD) * (w * 0.65)
 		for axis_v: Vector3 in [tang * w, side_v]:
 			var a0: Vector3 = orig - axis_v
 			var a1: Vector3 = orig + axis_v
