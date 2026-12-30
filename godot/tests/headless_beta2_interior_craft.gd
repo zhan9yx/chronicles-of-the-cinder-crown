@@ -77,6 +77,20 @@ func _run_all() -> void:
 	var pow_re := RegEx.create_from_string("\\bpow\\s*\\(")
 	_check(fog_re.search(sh_clean) == null, "seed_interior_surface.gdshader has ZERO FOG = writes")
 	_check(pow_re.search(sh_clean) == null, "seed_interior_surface.gdshader has ZERO unsafe pow() calls")
+	# SPIR-V / Vulkan RTX 4060 UB guard: forbid inverted smoothstep(edge0, edge1, x) where edge0 >= edge1
+	var inv_smooth_re := RegEx.create_from_string("smoothstep\\s*\\(\\s*([0-9]+(?:\\.[0-9]+)?)\\s*,\\s*([0-9]+(?:\\.[0-9]+)?)\\s*,")
+	var inv_smooth_offenders: Array[String] = []
+	for sm: RegExMatch in inv_smooth_re.search_all(sh_clean):
+		var e0: float = float(sm.get_string(1))
+		var e1: float = float(sm.get_string(2))
+		if e0 >= e1:
+			inv_smooth_offenders.append(sm.get_string(0))
+	_check(inv_smooth_offenders.is_empty(),
+		"seed_interior_surface.gdshader has ZERO inverted numeric smoothstep(edge0 >= edge1) calls (got %s)" % str(inv_smooth_offenders))
+	_check(sh_clean.contains("1.0 - smoothstep(ceil_lo, room_eave_height_m") and sh_clean.contains("1.0 - smoothstep(0.15, 0.35"),
+		"seed_interior_surface.gdshader uses strictly monotonic smoothstep(edge0 < edge1) for ceil_band & pane_mask")
+	_check(sh_clean.contains("SEED_IN_ROLE_SCONCE_GLOW") and sh_clean.contains("metal = 0.0;"),
+		"seed_interior_surface.gdshader resets metal = 0.0 on SEED_IN_ROLE_SCONCE_GLOW")
 	_check(sh_src.contains("SEED_IN_ROLE_SCONCE_GLOW") and sh_src.contains("SEED_IN_ROLE_EMBER"),
 		"seed_interior_surface.gdshader defines practical sconce glow & ember roles")
 	_check(sh_src.contains("mix(0.85, 0.92") and sh_src.contains("mix(0.48, 0.65") and sh_src.contains("mix(0.78, 0.88") and sh_src.contains("mix(0.22, 0.38"),

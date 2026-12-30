@@ -729,10 +729,11 @@ func apply_time_of_day(hour_f: float) -> Dictionary:
 	if _lighting_frame != null and _lighting_profile_active:
 		var peeper_cfg: Dictionary = SeedWorldgenConfig.get_section("lighting_peeper")
 		var amb_scale: float = float(res.get("ambient_scale_mul", 1.0))
+		var fog_scale: float = float(res.get("fog_density_mul", 1.0))
 		var indoor_amb_mul: float = clampf(float(peeper_cfg.get("indoor_ambient_scale", 0.18)) * amb_scale, 0.10, 0.24)
 		var cell_origin: Vector3 = _active_cell.get("cell_origin", Vector3.ZERO) as Vector3
 		_lighting_frame.request_profile(INTERIOR_LIGHTING_PROFILE_OWNER, {
-			"fog_density_mul": 0.35,
+			"fog_density_mul": 0.35 * fog_scale,
 			"fog_height_offset_m": cell_origin.y,
 			"ambient_mul": indoor_amb_mul,
 			"exposure_bias": 0.04,
@@ -768,8 +769,10 @@ func audit_active_cell_craft() -> Dictionary:
 	var door_n: int = int(_active_cell.get("door_obstructed_count", 0))
 	var float_n: int = int(passage.get("floating_prop_count", 0))
 	var lane_ok: bool = bool(passage.get("entrance_lane_ok", false))
+	var perf_cfg: Dictionary = SeedWorldgenConfig.get_section("perf_guardrails")
+	var max_shadow_cap: int = mini(2, maxi(0, int(perf_cfg.get("indoor_max_shadow_hearths", 2))))
 	var ok_all: bool = (
-		active_shadows <= 2
+		active_shadows <= max_shadow_cap
 		and practical_warm_lights >= 2
 		and missing_n == 0
 		and obb_n == 0

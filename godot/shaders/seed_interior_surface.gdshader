@@ -115,7 +115,9 @@ void fragment() {
 	float dist_hearth = distance(v_world_pos, hearth_world_pos);
 	float hearth_w = (1.0 - smoothstep(0.5, max(hearth_warmth_radius, 1.0), dist_hearth)) * hearth_warmth_strength;
 	alb *= mix(vec3(1.0), hearth_tint, hearth_w);
-	float cool_w = smoothstep(max(hearth_warmth_radius * 0.42, 0.8), max(hearth_warmth_radius * 1.15, 2.0), dist_hearth) * window_bounce_strength;
+	float cool_e0 = max(hearth_warmth_radius * 0.42, 0.8);
+	float cool_e1 = max(hearth_warmth_radius * 1.15, cool_e0 + 0.5);
+	float cool_w = smoothstep(cool_e0, cool_e1, dist_hearth) * window_bounce_strength;
 	alb *= mix(vec3(1.0), window_bounce_tint, cool_w);
 
 	// Dual contact AO: baked architectural corner/floor/beam AO (v_col.a) + micro-voxel crevice AO (ormh.r)
@@ -125,7 +127,8 @@ void fragment() {
 	float junction_ao = 1.0;
 	if (role_id >= SEED_IN_ROLE_BASEBOARD && role_id <= SEED_IN_ROLE_CROWN) {
 		float floor_band = smoothstep(0.0, 0.32, max(v_local_pos.y, 0.0));
-		float ceil_band = smoothstep(room_eave_height_m, max(room_eave_height_m - 0.38, 1.0), v_local_pos.y);
+		float ceil_lo = min(max(room_eave_height_m - 0.38, 1.0), room_eave_height_m - 0.05);
+		float ceil_band = 1.0 - smoothstep(ceil_lo, room_eave_height_m, v_local_pos.y);
 		junction_ao = mix(0.84, 1.0, floor_band) * mix(0.86, 1.0, ceil_band);
 	}
 	float combined_ao = clamp(corner_ao * crevice_ao * junction_ao, 0.24, 1.0);
@@ -199,7 +202,7 @@ void fragment() {
 	}
 	// Layer 23 or Window Glass role = leaded diamond quarry glass with translucent sky/dusk/moon glow
 	if (role_id == SEED_IN_ROLE_WINDOW_GLASS || layer_idx == 23) {
-		float pane_mask = smoothstep(0.35, 0.15, ormh.a);
+		float pane_mask = 1.0 - smoothstep(0.15, 0.35, ormh.a);
 		em = window_sky_glow * pane_mask * window_glass_emission;
 		rough = mix(rough, 0.16, pane_mask);
 		spec = mix(spec, 0.88, pane_mask);
@@ -210,6 +213,7 @@ void fragment() {
 	// Practical warm sconce lantern glass & mantel candle flames (zero extra draw calls!)
 	if (role_id == SEED_IN_ROLE_SCONCE_GLOW) {
 		em = vec3(1.0, 0.68, 0.28) * tint_rgb * (2.15 * practical_emissive_scale);
+		metal = 0.0;
 		rough = 0.22;
 		spec = 0.65;
 		clearcoat = 0.25;

@@ -745,13 +745,18 @@ static func resolve_cultural_materials(
 		if base_wain in ["int_wainscot_oak_paneled_dado", "int_wainscot_stone_sockle_base"]:
 			out["wainscot"] = str(prefs["wainscotKit"])
 
+	if not preserve_wall and prefs.has("beamKit"):
+		var base_beam: String = str(out.get("beam", ""))
+		if base_beam in ["int_timber_structural_beam_oak", "int_trim_carved_molding_walnut"]:
+			out["beam"] = str(prefs["beamKit"])
+
 	if prefs.has("trimKit"):
 		var base_trim: String = str(out.get("trim", ""))
 		if base_trim in ["int_trim_carved_molding_walnut", "int_timber_structural_beam_oak", "int_forge_riveted_cast_iron"]:
 			if archetype_id != "blacksmith_forge" and archetype_id != "temple_shrine" and archetype_id != "bathhouse_courtyard":
 				out["trim"] = str(prefs["trimKit"])
 
-	# Blend archetype wallTint softly with cultural wallTint (60% archetype, 40% culture)
+	# Blend archetype wallTint softly toward multiplicative cultural wallTint (weight 0.65)
 	var base_wt: Array = out.get("wallTint", [1.0, 1.0, 1.0]) as Array
 	var cult_wt: Array = cprof.get("wallTint", [1.0, 1.0, 1.0]) as Array
 	var br: float = float(base_wt[0]) if base_wt.size() >= 1 else 1.0

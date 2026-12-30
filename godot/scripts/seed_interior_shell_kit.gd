@@ -2401,6 +2401,7 @@ static func apply_time_of_day_to_shell(shell_root: Node3D, hour_f: float) -> Dic
 		"window_glass_emission": snappedf(glass_em, 0.001),
 		"hearth_energy_mul": snappedf(hearth_mul, 0.001),
 		"sconce_energy_mul": snappedf(sconce_mul, 0.001),
+		"fog_density_mul": snappedf(fog_mul, 0.001),
 		"ambient_scale_mul": snappedf(float(tod.get("ambient_scale_mul", 1.0)), 0.001),
 	}
 
