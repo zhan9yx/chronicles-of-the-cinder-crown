@@ -1414,8 +1414,8 @@ func _apply_atmosphere_state(
 	var ev: Dictionary = _get_everyday_profile(eff_weather)
 	var local_mist_density: float = float(ev["valley_mist_density"])
 	var tod_now_h: float = fposmod(day_phase01 * 24.0, 24.0)
-	if eff_weather == EverydayWeather.CLEAR and tod_now_h >= 5.5 and tod_now_h <= 8.2:
-		# Subtle morning valley mist during golden dawn (06:30..07:30 peak)
+	if eff_weather == EverydayWeather.CLEAR and tod_now_h >= 5.5 and tod_now_h <= 8.4:
+		# Subtle morning valley mist during golden dawn (06:30..07:30 peak, smooth taper to 0 at 5.6 / 8.4)
 		var dawn_mist_w: float = 1.0 - clampf(absf(tod_now_h - 7.0) / 1.4, 0.0, 1.0)
 		local_mist_density = maxf(local_mist_density, lerpf(0.03, 0.075, dawn_mist_w))
 	if _anomalous_mode != AnomalousEventMode.NONE:

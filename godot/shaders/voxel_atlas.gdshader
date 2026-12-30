@@ -408,10 +408,13 @@ void fragment() {
 			metallic_val = max(metallic_val, vr.metallic);
 		}
 
-		// World-space micro-scale weathering & patina (+/-5% tint & roughness breakup; 2 noise taps, 0 extra textures)
-		float patina_mid = seed_reg_noise2(v_world_pos.xz * 0.38 + vec2(v_world_pos.y * 0.27, -v_world_pos.y * 0.19));
+		// World-space micro-scale weathering & patina (+/-5% tint & roughness breakup; mid tap gated <=65m, 0 extra textures)
 		float patina_broad = seed_reg_noise2(v_world_pos.xz * 0.13 + vec2(-v_world_pos.y * 0.11 + 17.3, v_world_pos.y * 0.16 - 9.4));
-		float patina_val = mix(patina_broad, patina_mid * 0.62 + patina_broad * 0.38, micro_detail_fade);
+		float patina_val = patina_broad;
+		if (micro_detail_fade > 0.001) {
+			float patina_mid = seed_reg_noise2(v_world_pos.xz * 0.38 + vec2(v_world_pos.y * 0.27, -v_world_pos.y * 0.19));
+			patina_val = mix(patina_broad, patina_mid * 0.62 + patina_broad * 0.38, micro_detail_fade);
+		}
 		float patina_signed = patina_val * 2.0 - 1.0;
 		float patina_tint_w = patina_signed * 0.05 * emit_atten;
 		vec3 patina_mul = vec3(
@@ -449,7 +452,7 @@ void fragment() {
 				if (is_hard_edge_mat) {
 					float bevel_mag = clamp(length(vr.normal_bevel) * 2.2, 0.0, 1.0);
 					float corner_ndotv = clamp(dot(NORMAL, normalize(VIEW)), 0.0, 1.0);
-					float corner_grazing = pow(1.0 - corner_ndotv, 2.2) * bevel_mag * cam_bevel_fade * micro_detail_fade;
+					float corner_grazing = pow(max(1.0 - corner_ndotv, 1e-4), 2.2) * bevel_mag * cam_bevel_fade * micro_detail_fade;
 					specular_val = clamp(specular_val + corner_grazing * 0.11, 0.24, 0.92);
 					if (!keep_authored_gloss && wet_blend < 0.25) {
 						roughness_val = max(roughness_val - corner_grazing * 0.04, class_r_min);
@@ -729,14 +732,14 @@ void fragment() {
 		float fg_ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 		if (actor_rim_strength > 0.001) {
 			float ar_s = clamp(actor_rim_strength, 0.0, 1.0);
-			float fresnel_rim = pow(1.0 - fg_ndotv, 3.2) * ar_s;
+			float fresnel_rim = pow(max(1.0 - fg_ndotv, 1e-4), 3.2) * ar_s;
 			extra_emission += actor_rim_color * fresnel_rim * 0.42;
 			rim_out = clamp(0.28 * (ar_s / 0.24), 0.0, 0.45);
 			rim_tint_out = clamp(actor_rim_tint, 0.0, 1.0);
 		}
 		if (interact_highlight_01 > 0.001) {
 			float ih_s = clamp(interact_highlight_01, 0.0, 1.0);
-			float ih_fresnel = pow(1.0 - fg_ndotv, 2.5) * ih_s;
+			float ih_fresnel = pow(max(1.0 - fg_ndotv, 1e-4), 2.5) * ih_s;
 			extra_emission += srgb_to_linear(vec3(1.0, 0.84, 0.42)) * ih_fresnel * 0.25;
 		}
 	}
