@@ -346,6 +346,42 @@ func _test_1_speed_coupled_stride_and_signature_clades() -> void:
 	_assert(sp_tail_max > 0.20, "Spider web_weave abdomen figure-8 stays expressive (tail_wag=%.2f)" % sp_tail_max)
 	spider_root.free()
 
+	# Regression check: _apply_bone_euler fast ROM path MUST match clamp_joint_angles_deg 1:1
+	# on scalar bend-cone (rx, ry) clamping AND wing_elbow negative_only rz clamping!
+	var rom_pack: Dictionary = _build_test_rig("RomParityAvian", true, false, false)
+	var rom_root: Node3D = rom_pack["root"] as Node3D
+	var rom_anim: CreatureAnimator = rom_pack["anim"] as CreatureAnimator
+	rom_anim.set_creature_context("golden_gryphon", 0.85, 0.3)
+	rom_anim.set_archetype_context("avian_percher_and_raptor")
+	rom_anim._apply_is_flight = false
+	# 1) Scalar bend-cone joint (spine_0 has bend scalar in deg) -> clamp (rx, ry) cone identically
+	var probe_spine := Vector3(deg_to_rad(42.0), deg_to_rad(42.0), deg_to_rad(10.0))
+	rom_anim._apply_bone_euler("spine_0", probe_spine)
+	var got_spine: Vector3 = rom_anim.get_bone_applied_euler("spine_0")
+	var exp_spine_deg: Vector3 = rom_anim.clamp_joint_angles_deg(
+		"spine_0", rad_to_deg(probe_spine.x), rad_to_deg(probe_spine.y), rad_to_deg(probe_spine.z),
+		rom_anim._resolved_archetype_id, false, 0.0
+	)
+	var exp_spine := Vector3(deg_to_rad(exp_spine_deg.x), deg_to_rad(exp_spine_deg.y), deg_to_rad(exp_spine_deg.z))
+	_assert(
+		got_spine.distance_to(exp_spine) <= 0.002,
+		"_apply_bone_euler spine_0 bend-cone (rx, ry) must match clamp_joint_angles_deg 1:1 (got=%s exp=%s)" % [str(got_spine), str(exp_spine)]
+	)
+	# 2) wing_elbow negative_only unidirectional lock MUST clamp rz <= 0.0 (not rx!)
+	var probe_wing_el := Vector3(deg_to_rad(12.0), deg_to_rad(4.0), deg_to_rad(35.0))
+	rom_anim._apply_bone_euler("wing_L_inner", probe_wing_el)
+	var got_wing_el: Vector3 = rom_anim.get_bone_applied_euler("wing_L_inner")
+	var exp_wing_el_deg: Vector3 = rom_anim.clamp_joint_angles_deg(
+		"wing_L_inner", rad_to_deg(probe_wing_el.x), rad_to_deg(probe_wing_el.y), rad_to_deg(probe_wing_el.z),
+		rom_anim._resolved_archetype_id, false, 0.0
+	)
+	var exp_wing_el := Vector3(deg_to_rad(exp_wing_el_deg.x), deg_to_rad(exp_wing_el_deg.y), deg_to_rad(exp_wing_el_deg.z))
+	_assert(
+		got_wing_el.z <= 0.0001 and got_wing_el.distance_to(exp_wing_el) <= 0.002,
+		"_apply_bone_euler wing_L_inner negative_only lock must clamp rz <= 0.0 matching clamp_joint_angles_deg 1:1 (got=%s exp=%s)" % [str(got_wing_el), str(exp_wing_el)]
+	)
+	rom_root.free()
+
 
 # =============================================================================
 # 2. Living Ecology: Herd Spacing, Diurnal/Nocturnal Handoff & Rain Shelter
@@ -612,10 +648,14 @@ func _test_4_v7_human_rig_demographic_boundary_guard() -> void:
 		"c2_rc_race_copperanvil_shield_dwarf",
 		"c2_rc_race_rivervale_lightfoot_halfling",
 		"c2_rc_race_diplomat_half_elf",
+		"imperial_human",
+		"simple_villager_human",
 	]
 	for good_id: String in allowed_human_civilian:
 		_assert(Registry.is_v7_human_rig_eligible(good_id), "Standard civilian race '%s' must be V7 human-rig eligible" % good_id)
 		_assert(Registry.resolve_rig_assembly_route(good_id) == Registry.RIG_ROUTE_V7_HUMAN, "Standard civilian race '%s' must route to v7_human_rig" % good_id)
+	_assert(not Registry.is_bespoke_demihuman_or_monster_race("imperial_human"), "Word-boundary imp check must NOT false-positive on 'imperial_human'")
+	_assert(Registry.is_bespoke_demihuman_or_monster_race("fire_imp") and Registry.is_bespoke_demihuman_or_monster_race("imp"), "Word-boundary imp check MUST still reject 'imp' and 'fire_imp'")
 
 	# 4C. sanitize_v7_allowed_races strips poisoned demihuman/monster entries cleanly
 	var poisoned_list: Array = [

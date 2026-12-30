@@ -160,7 +160,7 @@ static func is_night_watch_guard(role_kind: int, resident_index: int) -> bool:
 static func is_night_tavern_patron(role_kind: int, resident_index: int) -> bool:
 	if role_kind == RoleKind.TAVERN_PATRON:
 		return true
-	if role_kind in [RoleKind.CIVILIAN, RoleKind.TRAVELER, RoleKind.MERCHANT]:
+	if role_kind == RoleKind.CIVILIAN or role_kind == RoleKind.TRAVELER or role_kind == RoleKind.MERCHANT:
 		return posmod(resident_index, 11) == 0
 	return false
 
@@ -337,7 +337,7 @@ static func living_activity_at(
 static func carries_lantern(role_kind: int, local_h: float, activity: String) -> bool:
 	if role_kind != RoleKind.GUARD:
 		return false
-	if activity in ["evening_lantern_patrol", "night_watch_patrol"]:
+	if activity == "evening_lantern_patrol" or activity == "night_watch_patrol":
 		return true
 	var p := day_period_at(local_h)
 	return p == DayPeriod.DUSK or p == DayPeriod.NIGHT

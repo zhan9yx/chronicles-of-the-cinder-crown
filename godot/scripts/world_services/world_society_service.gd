@@ -353,6 +353,8 @@ func _build_population_anchors() -> Dictionary:
 		"ironthorn": Vector3(-950.0, 208.0, -5440.0),
 		"steppe_nomad": Vector3(-3200.0, 112.0, -2600.0),
 		"mistfen": Vector3(1580.0, 14.0, -515.0),
+		"village": Vector3(920.0, 22.0, 340.0),
+		"frontier_outpost": Vector3(-1640.0, 64.0, -1280.0),
 	}
 
 
@@ -1682,7 +1684,7 @@ func evaluate_settlement_living_routine(
 	var anchors: Array = build_settlement_social_anchors(clean)
 	var actors: Array = actors_override
 	if actors.is_empty():
-		var center: Vector3 = (_build_population_anchors().get(clean, Vector3.ZERO)) as Vector3
+		var center: Vector3 = (anchors[0] as Dictionary).get("pos", Vector3.ZERO) as Vector3 if not anchors.is_empty() else Vector3.ZERO
 		actors = [
 			{"actor_id": "%s_merchant_01" % clean, "profession": "merchant", "pos": center + Vector3(1.5, 0.0, 0.5)},
 			{"actor_id": "%s_smith_01" % clean, "profession": "blacksmith", "pos": center + Vector3(12.0, 0.0, -7.0)},

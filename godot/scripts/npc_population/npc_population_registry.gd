@@ -70,7 +70,7 @@ const BESPOKE_DEMIHUMAN_MONSTER_TOKENS: Array[String] = [
 	"minotaur", "undead", "skeleton", "zombie", "vampire", "ghost", "wraith",
 	"dryad", "myconid", "beastkin", "wolfkin", "catfolk", "foxkin", "centaur",
 	"harpy", "satyr", "troll", "ogre", "boarfolk", "bugbear", "hobgoblin",
-	"treant", "golem", "slime", "demon", "imp", "drake", "wyvern", "dragon",
+	"treant", "golem", "slime", "demon", "drake", "wyvern", "dragon",
 ]
 const V7_DEFAULT_HUMAN_FALLBACK_RACES: Array[String] = [
 	"c2_rc_race_morningstar_human",
@@ -196,11 +196,12 @@ var _gen_blocked_match_cache: Dictionary = {}
 var _gen_pref_match_cache: Dictionary = {}
 
 
-static func _is_orc_monster_token(low: String) -> bool:
-	if low.contains("half_orc") or low.contains("halforc"):
-		return false
+static func _is_segment_monster_token(low: String) -> bool:
+	var allow_orc_compound: bool = low.contains("half_orc") or low.contains("halforc")
 	for seg: String in low.replace("-", "_").replace(" ", "_").split("_", false):
-		if seg == "orc" or seg == "orcs" or seg == "orcish":
+		if not allow_orc_compound and (seg == "orc" or seg == "orcs" or seg == "orcish"):
+			return true
+		if seg == "imp" or seg == "imps":
 			return true
 	return false
 
@@ -217,7 +218,7 @@ static func is_bespoke_demihuman_or_monster_race(
 	var low: String = race_or_species_id.strip_edges().to_lower()
 	if low.is_empty():
 		return false
-	if _is_orc_monster_token(low):
+	if _is_segment_monster_token(low):
 		return true
 	for tok: String in BESPOKE_DEMIHUMAN_MONSTER_TOKENS:
 		if low.contains(tok):

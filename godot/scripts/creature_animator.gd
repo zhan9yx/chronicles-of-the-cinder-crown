@@ -1622,6 +1622,12 @@ func bind_target(target_root: Node3D) -> void:
 	_part_nodes.clear()
 	_clear_skeleton_groups()
 	_applied_bone_eulers.clear()
+	_context_family_synced = false
+	_cached_stride_prim = ""
+	_cached_stride_family = ""
+	_cached_max_stride_family = ""
+	_eye_traits_family = ""
+	_v2_gait_phase = 0.0
 	_rom_limit_cache.clear()
 	_bone_rom_rad_cache.clear()
 	_bone_rom_rad_flight_cache.clear()
@@ -1720,6 +1726,13 @@ func set_archetype_context(
 		_sync_clade_and_archetype_from_library()
 	_infer_all_leg_bend_signs()
 	_recompute_mass_scale()
+	_cached_stride_prim = ""
+	_cached_stride_family = ""
+	_cached_max_stride_family = ""
+	_rom_limit_cache.clear()
+	_bone_rom_rad_cache.clear()
+	_bone_rom_rad_flight_cache.clear()
+	_bone_bend_sign_cache.clear()
 
 
 func set_leg_bend_sign(leg_id: String, bend_sign: float) -> void:
@@ -1728,6 +1741,9 @@ func set_leg_bend_sign(leg_id: String, bend_sign: float) -> void:
 	if _leg_chains.has(leg_id):
 		var chain: Dictionary = _leg_chains[leg_id] as Dictionary
 		chain["bend_sign"] = s
+	_bone_bend_sign_cache.clear()
+	_bone_rom_rad_cache.clear()
+	_bone_rom_rad_flight_cache.clear()
 
 
 func get_leg_bend_sign(leg_id: String) -> float:
@@ -4821,11 +4837,11 @@ func _apply_template_channels_to_skeleton(tpl_rad: Dictionary) -> void:
 		_apply_bone_euler(cb, core_v)
 
 
-func _get_cached_bone_rom_rad(bone_key: String, is_flight: bool) -> Dictionary:
+func _get_cached_bone_rom_rad(bone_key: String, is_flight: bool) -> PackedFloat64Array:
 	var cache_dict: Dictionary = _bone_rom_rad_flight_cache if is_flight else _bone_rom_rad_cache
 	var hit: Variant = cache_dict.get(bone_key, null)
-	if hit is Dictionary:
-		return hit as Dictionary
+	if hit is PackedFloat64Array:
+		return hit as PackedFloat64Array
 	var bsign: float = 0.0
 	var cached_bs: Variant = _bone_bend_sign_cache.get(bone_key, null)
 	if cached_bs != null:
@@ -4845,7 +4861,7 @@ func _get_cached_bone_rom_rad(bone_key: String, is_flight: bool) -> Dictionary:
 
 	var lim: Dictionary = _resolve_rom_limit(bone_key, _resolved_archetype_id, bsign)
 	if lim.is_empty():
-		var empty_rec: Dictionary = {"has": false}
+		var empty_rec: PackedFloat64Array = PackedFloat64Array()
 		cache_dict[bone_key] = empty_rec
 		return empty_rec
 
@@ -4888,24 +4904,38 @@ func _get_cached_bone_rom_rad(bone_key: String, is_flight: bool) -> Dictionary:
 		rz_max = deg_to_rad(float(r_rz[1]))
 
 	var ulock: String = str(lim.get("unidirectionalLock", ""))
-	var ulock_mode: int = 0 # 0=none, 1=pos_rx, 2=pos_rz, 3=neg_rx
+	var ulock_mode: int = 0 # 0=none, 1=pos_rx, 2=pos_rz, 3=neg_rx, 4=neg_rz
 	if ulock == "positive_only":
 		ulock_mode = 2 if rom_key == "wing_elbow" else 1
 	elif ulock == "negative_only":
-		ulock_mode = 3
-	var has_bend: bool = lim.has("bend") and lim["bend"] is Array and (lim["bend"] as Array).size() >= 2
+		ulock_mode = 4 if rom_key == "wing_elbow" else 3
+	var has_bend: bool = false
 	var bend_max_rad: float = 0.0
-	if has_bend:
-		var r_b: Array = lim["bend"] as Array
-		bend_max_rad = deg_to_rad(maxf(absf(float(r_b[0])), absf(float(r_b[1]))))
-	var rec: Dictionary = {
-		"has": true,
-		"has_rx": has_rx, "rx_min": rx_min, "rx_max": rx_max,
-		"has_ry": has_ry, "ry_min": ry_min, "ry_max": ry_max,
-		"has_rz": has_rz, "rz_min": rz_min, "rz_max": rz_max,
-		"ulock_mode": ulock_mode,
-		"has_bend": has_bend, "bend_max": bend_max_rad,
-	}
+	if lim.has("bend"):
+		var bend_lim: float = float(lim["bend"])
+		if bend_lim > 0.0 and bend_lim < 90.0:
+			has_bend = true
+			bend_max_rad = deg_to_rad(bend_lim)
+	var zero_ok: bool = (
+		(not has_rx or (rx_min <= 0.0 and rx_max >= 0.0))
+		and (not has_ry or (ry_min <= 0.0 and ry_max >= 0.0))
+		and (not has_rz or (rz_min <= 0.0 and rz_max >= 0.0))
+	)
+	var flags: int = (
+		(1 if zero_ok else 0)
+		| (2 if has_rx else 0)
+		| (4 if has_ry else 0)
+		| (8 if has_rz else 0)
+		| (16 if has_bend else 0)
+	)
+	var rec: PackedFloat64Array = PackedFloat64Array([
+		float(flags),
+		rx_min, rx_max,
+		ry_min, ry_max,
+		rz_min, rz_max,
+		float(ulock_mode),
+		bend_max_rad,
+	])
 	cache_dict[bone_key] = rec
 	return rec
 
@@ -4924,33 +4954,43 @@ func _apply_bone_euler(bone_key: String, euler: Vector3) -> void:
 	else:
 		rest_q = _skeleton.get_bone_rest(idx).basis.get_rotation_quaternion()
 		_bone_rest_quat_cache[idx] = rest_q
-	if euler.length_squared() < 1e-10:
-		_applied_bone_eulers[bone_key] = Vector3.ZERO
-		_skeleton.set_bone_pose_rotation(idx, rest_q)
-		return
 	var final_euler: Vector3 = euler
 	if _motion_library_loaded and not _motion_library_rom_joints.is_empty():
-		var rom: Dictionary = _get_cached_bone_rom_rad(bone_key, _apply_is_flight)
-		if bool(rom["has"]):
-			var rx: float = clampf(final_euler.x, float(rom["rx_min"]), float(rom["rx_max"])) if bool(rom["has_rx"]) else final_euler.x
-			var ry: float = clampf(final_euler.y, float(rom["ry_min"]), float(rom["ry_max"])) if bool(rom["has_ry"]) else final_euler.y
-			var rz: float = clampf(final_euler.z, float(rom["rz_min"]), float(rom["rz_max"])) if bool(rom["has_rz"]) else final_euler.z
-			var ulock_mode: int = int(rom["ulock_mode"])
+		var rom: PackedFloat64Array = _get_cached_bone_rom_rad(bone_key, _apply_is_flight)
+		if rom.size() >= 9:
+			var flags: int = int(rom[0])
+			if euler.length_squared() < 1e-10 and (flags & 1) != 0:
+				_applied_bone_eulers[bone_key] = Vector3.ZERO
+				_skeleton.set_bone_pose_rotation(idx, rest_q)
+				return
+			var rx: float = clampf(final_euler.x, rom[1], rom[2]) if (flags & 2) != 0 else final_euler.x
+			var ry: float = clampf(final_euler.y, rom[3], rom[4]) if (flags & 4) != 0 else final_euler.y
+			var rz: float = clampf(final_euler.z, rom[5], rom[6]) if (flags & 8) != 0 else final_euler.z
+			var ulock_mode: int = int(rom[7])
 			if ulock_mode == 1:
 				rx = maxf(rx, 0.0)
 			elif ulock_mode == 2:
 				rz = maxf(rz, 0.0)
 			elif ulock_mode == 3:
 				rx = minf(rx, 0.0)
-			if bool(rom["has_bend"]):
-				var bmax: float = float(rom["bend_max"])
-				if bmax > 0.001:
-					var mag: float = sqrt(rx * rx + rz * rz)
-					if mag > bmax:
-						var sc: float = bmax / mag
-						rx *= sc
-						rz *= sc
+			elif ulock_mode == 4:
+				rz = minf(rz, 0.0)
+			if (flags & 16) != 0:
+				var bmax: float = rom[8]
+				var mag: float = sqrt(rx * rx + ry * ry)
+				if mag > bmax:
+					var sc: float = bmax / mag
+					rx *= sc
+					ry *= sc
 			final_euler = Vector3(rx, ry, rz)
+		elif euler.length_squared() < 1e-10:
+			_applied_bone_eulers[bone_key] = Vector3.ZERO
+			_skeleton.set_bone_pose_rotation(idx, rest_q)
+			return
+	elif euler.length_squared() < 1e-10:
+		_applied_bone_eulers[bone_key] = Vector3.ZERO
+		_skeleton.set_bone_pose_rotation(idx, rest_q)
+		return
 	_applied_bone_eulers[bone_key] = final_euler
 	_skeleton.set_bone_pose_rotation(idx, rest_q * Quaternion.from_euler(final_euler))
 
