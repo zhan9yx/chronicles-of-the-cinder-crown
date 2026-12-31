@@ -255,7 +255,8 @@ func _sample_live_ground(world: Node3D, gen: Node, wx: float, wz: float, fallbac
 		biome = str(a.get("biome_id", ""))
 		if a.has("water_surface_y_m"):
 			water_y = float(a["water_surface_y_m"])
-	var sup: Dictionary = world.call("sample_relief_support_v5", wx, h + 140.0, wz, 320.0, 0.1) as Dictionary
+	var sky_y: float = maxf(h + 140.0, 720.0)
+	var sup: Dictionary = world.call("sample_relief_support_v5", wx, sky_y, wz, sky_y + 160.0, 0.1) as Dictionary
 	if bool(sup.get("found", false)):
 		h = float(sup.get("y_m", h))
 	return {"height_m": h, "biome_id": biome, "water_surface_y_m": water_y}

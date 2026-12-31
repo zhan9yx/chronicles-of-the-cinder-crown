@@ -803,18 +803,24 @@ SeedFacadeSurfaceResult seed_fa_evaluate_facade(
 }
 
 // Helper: selects the appropriate geological strata or retaining layer for terrain cliffs
+// Canonical Rust LithologyId (rust/seed_core/src/relief/types.rs:738-749):
+//   0=Limestone, 1=Basalt, 2=Granite, 3=Shale, 4=Sandstone, 5=Alluvium, 6=Scree, 7=CoastalCliff
 int seed_fa_select_terrain_cliff_layer(int lith_id, float world_y, float alpine_snowline_y) {
-	if (lith_id == 4 || lith_id == 5) {
-		return facade_geo_basalt_layer; // Volcanic columnar basalt strata (13)
+	if (lith_id == 1) {
+		return facade_geo_basalt_layer; // Basalt (1): volcanic columnar basalt strata (13)
+	}
+	if (world_y >= alpine_snowline_y - 6.0) {
+		return facade_geo_alpine_layer; // Genuine high alpine snow ledge (15), never on basalt
 	}
 	if (lith_id == 3 || lith_id == 6) {
-		return facade_geo_scoria_layer; // Volcanic scoria & tuff layers (14)
+		return facade_geo_scoria_layer; // Shale (3) & Scree (6): dark layered scoria/tuff strata (14)
 	}
-	if (lith_id == 2 || world_y >= alpine_snowline_y * 0.68) {
-		return facade_geo_alpine_layer; // Alpine weathered granite snow ledge (15)
+	if (lith_id == 4 || lith_id == 5) {
+		return facade_geo_scoria_layer; // Sandstone (4) & Alluvium (5): warm sedimentary strata rock (14)
 	}
 	if (lith_id == 7) {
-		return facade_retaining_layer; // Coastal/harbor battered retaining masonry (11)
+		return facade_retaining_layer; // CoastalCliff (7): coastal rock & battered strata (11)
 	}
-	return facade_geo_alpine_layer;
+	// Limestone (0) & sub-snowline Granite (2): weathered limestone/granite rock strata (11), never snow ledge (15)
+	return facade_retaining_layer;
 }

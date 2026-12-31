@@ -391,10 +391,17 @@ float alpha1_rot_grad_noise(vec2 p, vec2 seed_ofs) {
 }
 
 bool epsilon1_is_marsh_ground(int lith_id, float wetness_in, float world_y) {
-	// Unified Mistfen marsh predicate matching Rust `surface.rs` & `round4-cpu.cpp` 1:1:
-	// LithologyId::Alluvium (5), wetness >= 0.64, lowland elevation < 65m.
-	// Preserves temperate wet riverbanks & BirchSunlitGrove (wet=0.58) without marshifying them.
-	return (lith_id == 5) && (wetness_in >= 0.64) && (world_y < 65.0);
+	// Unified Mistfen marsh predicate matching `round4-cpu.cpp` 1:1:
+	// LithologyId::Alluvium (5), restricted strictly to genuine low marsh basins (y <= 18m, wet >= 0.72)
+	// so upland birch forests (y >= 24m, wet <= 0.62) and damp riverbanks NEVER marshify into glossy grey mire.
+	return (lith_id == 5) && (wetness_in >= 0.72) && (world_y <= 18.0);
+}
+
+bool epsilon1_is_marsh_surface(int pri_kit, int lith_id, float wetness_in, float world_y) {
+	// Live V1 Mistfen Marsh (y <= 18m, wet >= 0.72, LithologyId::Alluvium) emits dominant w_moss (pri_kit == 4),
+	// so marsh classification MUST NOT veto SEED_SA_KIT_NATURAL_FOREST_DUFF; altitude + wetness cleanly separates
+	// Mistfen Marsh from upland Silverwoods/Birch forests.
+	return epsilon1_is_marsh_ground(lith_id, wetness_in, world_y);
 }
 
 void alpha1_eval_stochastic_biome_breakup(
@@ -442,7 +449,7 @@ void alpha1_eval_stochastic_biome_breakup(
 	// Canonical LithologyId codes (rust/seed_core/src/relief/types.rs): 1=Basalt, 4=Sandstone, 5=Alluvium
 	bool is_volcanic = (lith_id == 1);
 	bool is_terracotta = (lith_id == 4);
-	bool is_marsh = epsilon1_is_marsh_ground(lith_id, wetness_in, wpos.y);
+	bool is_marsh = epsilon1_is_marsh_surface(pri_kit, lith_id, wetness_in, wpos.y);
 	bool is_alpine_snow_zone = (!is_volcanic) && (wpos.y >= alpine_snowline_m - 14.0);
 	bool suppress_temperate_grass = (is_volcanic || is_terracotta || is_marsh || is_alpine_snow_zone);
 	float up_w = smoothstep(0.50, 0.86, wn.y);
@@ -481,10 +488,12 @@ void alpha1_eval_stochastic_biome_breakup(
 		}
 		io_albedo = mix(io_albedo, meadow_broken, m_w * 0.82 * up_w);
 	} else if (is_duff) {
-		vec3 pine_russet = srgb_to_linear(vec3(0.33, 0.23, 0.14)) * mix(0.85, 1.15, meso_patch);
-		vec3 woodland_moss = srgb_to_linear(vec3(0.17, 0.30, 0.14)) * mix(0.86, 1.14, macro_patch);
-		vec3 duff_broken = mix(pine_russet, woodland_moss, smoothstep(0.34, 0.78, moisture_band * 0.65 + meso_patch * 0.35));
-		io_albedo = mix(io_albedo, io_albedo * 0.55 + duff_broken * 0.52, 0.72 * up_w);
+		vec3 birch_litter = srgb_to_linear(vec3(0.52, 0.39, 0.23)) * mix(0.88, 1.12, meso_patch);
+		vec3 warm_humus = srgb_to_linear(vec3(0.41, 0.31, 0.19)) * mix(0.88, 1.12, macro_patch);
+		vec3 woodland_moss = srgb_to_linear(vec3(0.28, 0.42, 0.19)) * mix(0.88, 1.12, macro_patch);
+		vec3 litter_base = mix(warm_humus, birch_litter, smoothstep(0.25, 0.76, patch_mix));
+		vec3 duff_broken = mix(litter_base, woodland_moss, smoothstep(0.42, 0.82, moisture_band * 0.55 + (1.0 - meso_patch) * 0.45) * 0.62);
+		io_albedo = mix(io_albedo, mix(io_albedo * 0.82, duff_broken, 0.74), 0.78 * up_w);
 	} else if (is_soil) {
 		vec3 clay_loam = io_albedo * vec3(1.10, 0.99, 0.86);
 		vec3 peat_earth = io_albedo * vec3(0.76, 0.74, 0.70);
@@ -547,6 +556,12 @@ void alpha1_eval_stochastic_biome_breakup(
 			io_rough = mix(io_rough, target_rough, 0.78 * dry_gate * grit_w);
 			io_spec = mix(io_spec, min(io_spec, mix(0.26, 0.36, pebble_hit)), dry_gate * grit_w);
 			io_clearcoat *= (1.0 - dry_gate * 0.95);
+			if (is_duff) {
+				// Keep birch/woodland leaf-litter strictly matte natural floor (zero wet slate glare).
+				io_rough = max(io_rough, mix(0.76, 0.92, clamp(h25 * 0.55 + (1.0 - moisture_band) * 0.45, 0.0, 1.0)));
+				io_spec = min(io_spec, 0.28);
+				io_clearcoat = 0.0;
+			}
 			io_ao = clamp(io_ao * mix(0.92, 1.02, vox_bevel * 0.5 + h12 * 0.5), 0.24, 1.0);
 		} else if (is_rock_scree) {
 			float facet_tone = mix(0.84, 1.16, h25 * 0.55 + h12 * 0.45);
@@ -559,12 +574,17 @@ void alpha1_eval_stochastic_biome_breakup(
 			io_rough = mix(io_rough, rock_rough, 0.68 * dry_gate * grit_w);
 		}
 	} else if (is_meadow || is_duff || is_soil) {
-		// Preserve matte non-plastic meadow response cleanly beyond 65m LOD
+		// Preserve matte non-plastic meadow/forest floor response cleanly beyond 65m LOD
 		float dry_gate = 1.0 - smoothstep(0.28, 0.75, max(wetness_in, wetness_global));
 		float far_rough = mix(0.80, 0.95, clamp(macro_patch * 0.62 + (1.0 - moisture_band) * 0.38, 0.0, 1.0));
 		io_rough = mix(io_rough, far_rough, 0.58 * dry_gate * up_w);
 		io_spec = mix(io_spec, min(io_spec, 0.28), dry_gate * up_w);
 		io_clearcoat *= (1.0 - dry_gate * 0.95);
+		if (is_duff) {
+			io_rough = max(io_rough, 0.76);
+			io_spec = min(io_spec, 0.28);
+			io_clearcoat = 0.0;
+		}
 	}
 }
 
@@ -583,6 +603,7 @@ void alpha1_suppress_gentle_slope_contour_dashes(
 	float cam_dist,
 	float micro_lod,
 	float shared_fold_3d,
+	bool is_v1_alpine_snow_r,
 	out float out_gentle_w,
 	inout vec3 io_albedo,
 	inout vec3 io_wn,
@@ -613,19 +634,20 @@ void alpha1_suppress_gentle_slope_contour_dashes(
 	);
 	bool is_volc_r = (lith_id == 1);
 	bool is_terra_r = (lith_id == 4);
-	bool is_marsh_r = epsilon1_is_marsh_ground(lith_id, wetness_in, wpos.y);
-	bool is_alpine_r = (!is_volc_r && wpos.y >= alpine_snowline_m - 12.0);
+	bool is_marsh_r = epsilon1_is_marsh_surface(pri_kit, lith_id, wetness_in, wpos.y);
+	bool is_alpine_r = (!is_volc_r && (wpos.y >= alpine_snowline_m - 12.0 || is_v1_alpine_snow_r));
 	// Both V2 build_ground_arrays and V1 Rust relief mesher (mesher.rs / refined_surface.rs) hardcode
 	// c0.z = 1.0 (FRAC_PI_2) on vertical step risers; ignore that sentinel >= 0.985 on V2 natural kits,
-	// V1 soft kits, and volcanic basalt badlands (lith_id == 1) while preserving sheer non-volcanic cliffs.
-	bool ignore_riser_slope_sentinel = (has_v2_attribs || is_soft_natural_kit || is_volc_r);
+	// V1 soft kits, volcanic basalt badlands (lith_id == 1), AND alpine snowfields so snow drapes
+	// continuously over 1m elevation steps with ZERO dark-grey / pure-white zebra bands.
+	bool ignore_riser_slope_sentinel = (has_v2_attribs || is_soft_natural_kit || is_volc_r || is_alpine_r);
 	float eff_slope = (ignore_riser_slope_sentinel && macro_slope >= 0.985) ? 0.0 : clamp(macro_slope, 0.0, 1.0);
 	float riser_rock_frac = (sec_kit == SEED_SA_KIT_NATURAL_ROCK || sec_kit == SEED_SA_KIT_NATURAL_SCREE) ? clamp(sec_blend, 0.0, 1.0) : 0.0;
 	float wet_bank_cut = (wpos.y <= 5.5) ? smoothstep(0.55, 0.85, wetness_in) : 0.0;
 	float dry_hill_gate = 1.0 - wet_bank_cut;
-	float slope_lo = is_volc_r ? 0.52 : 0.28;
-	float slope_hi = is_volc_r ? 0.72 : 0.46;
-	float max_eff_slope = is_volc_r ? 0.80 : 0.72;
+	float slope_lo = is_volc_r ? 0.52 : (is_alpine_r ? 0.48 : 0.28);
+	float slope_hi = is_volc_r ? 0.72 : (is_alpine_r ? 0.68 : 0.46);
+	float max_eff_slope = is_volc_r ? 0.80 : (is_alpine_r ? 0.76 : 0.72);
 
 	float gentle_w = 0.0;
 	if (eff_slope < max_eff_slope && dry_hill_gate > 0.01) {
@@ -688,8 +710,8 @@ void alpha1_suppress_gentle_slope_contour_dashes(
 			}
 		}
 		if (!is_alpine_r && !is_terra_r && !is_volc_r && !is_marsh_r && pri_kit == SEED_SA_KIT_NATURAL_FOREST_DUFF) {
-			vec3 duff_col = srgb_to_linear(vec3(0.26, 0.22, 0.14));
-			draped_col = mix(draped_col, duff_col, 0.56);
+			vec3 duff_col = mix(srgb_to_linear(vec3(0.41, 0.31, 0.19)), srgb_to_linear(vec3(0.52, 0.39, 0.23)), macro_p);
+			draped_col = mix(draped_col, duff_col, 0.62);
 		}
 		// Do not stamp dark/beige riser vertex tint onto draped turf/basalt risers
 		float tint_sum = vert_tint.r + vert_tint.g + vert_tint.b;
@@ -788,7 +810,8 @@ void alpha1_unify_steep_hillside_strata(
 		|| pri_kit == SEED_SA_KIT_NATURAL_SOIL
 		|| pri_kit == SEED_SA_KIT_NATURAL_SAND
 	);
-	bool ignore_slope_sentinel = has_v2_attribs || (is_riser_face_early && (is_soft_nat_kit || lith_id == 1));
+	bool is_alpine_s = (lith_id != 1 && wpos.y >= alpine_snowline_m - 12.0);
+	bool ignore_slope_sentinel = has_v2_attribs || (is_riser_face_early && (is_soft_nat_kit || lith_id == 1 || is_alpine_s));
 	float eff_slope = (ignore_slope_sentinel && macro_slope >= 0.985) ? 0.0 : clamp(macro_slope, 0.0, 1.0);
 	// Preserve gentle-slope contour-dash suppression & wet coastal mudflat silt on micro-step risers
 	if (is_riser_face_early && (gentle_riser_w >= 0.99 || (lith_id != 1 && wpos.y <= 5.5 && wetness_in >= 0.55))) {
@@ -871,47 +894,50 @@ void alpha1_unify_steep_hillside_strata(
 	float bed_crease = smoothstep(0.84, 0.96, bed_phase) * (1.0 - smoothstep(0.96, 1.0, bed_phase)) * cliff_strata_gate;
 	strata_col *= mix(1.0, 0.86, bed_crease * 0.65);
 
-	// Organic high-elevation moss/lichen pockets driven purely by 3D noise (never binary tread-vs-riser!)
-	float snow_band = smoothstep(alpine_snowline_m - 18.0, alpine_snowline_m + 22.0, wpos.y + (fold_3d - 0.5) * 18.0);
+	// Organic high-elevation moss/lichen pockets & subtle bedding-shelf frost (zero spotted golf-ball blotches!)
+	float snow_band = (lith_id == 1) ? 0.0 : smoothstep(alpine_snowline_m - 6.0, alpine_snowline_m + 24.0, wpos.y + (fold_3d - 0.5) * 10.0);
 	float lichen_mask = smoothstep(0.62, 0.86, fold_3d * 0.58 + fine_3d * 0.42) * (1.0 - snow_band) * (1.0 - smoothstep(0.62, 0.86, eff_slope));
 	if (lichen_mask > 0.01 && lith_id != 1 && lith_id != 4) {
 		vec3 rock_moss = srgb_to_linear(vec3(0.32, 0.39, 0.25));
-		strata_col = mix(strata_col, rock_moss, lichen_mask * 0.34);
+		strata_col = mix(strata_col, rock_moss, lichen_mask * 0.28);
 	}
 	if (snow_band > 0.01) {
 		vec3 snow_dust = srgb_to_linear(vec3(0.84, 0.87, 0.92));
-		strata_col = mix(strata_col, snow_dust, snow_band * smoothstep(0.35, 0.78, fold_3d) * 0.58);
+		float shelf_frost = (1.0 - smoothstep(0.18, 0.58, bed_phase)) * (0.45 + 0.55 * smoothstep(0.30, 0.80, fold_3d));
+		strata_col = mix(strata_col, snow_dust, snow_band * shelf_frost * 0.28);
 	}
 
+	// Smooth layered strata relief normals (tamed isotropic wobble + subtle micro-grain, ZERO 0.25m golf-ball dimples!)
+	float bed_slope_n = (bed_phase - 0.5) * 0.14 * cliff_strata_gate;
 	vec3 crag_n = vec3(
-		(fine_3d - 0.5) * 0.52 + (ridge_3d - 0.5) * 0.30,
+		(fine_3d - 0.5) * 0.22 + (ridge_3d - 0.5) * 0.12 + bed_slope_n * 0.55,
 		0.0,
-		(fold_3d - 0.5) * 0.52 - (ridge_3d - 0.5) * 0.26
+		(fold_3d - 0.5) * 0.22 - (ridge_3d - 0.5) * 0.10 + bed_slope_n * 0.45
 	);
 	if (cam_dist < 65.0 && micro_lod > 0.001) {
 		vec3 c25 = floor(wpos * 4.0);
 		float h_crag = hash21(c25.xz + vec2(c25.y * 7.3, -c25.y * 4.1));
-		strata_col *= mix(0.91, 1.09, h_crag * micro_lod);
+		strata_col *= mix(0.96, 1.04, h_crag * micro_lod);
 		float h_cx = hash21(c25.xz + vec2(1.0 + c25.y * 7.3, -c25.y * 4.1)) - h_crag;
 		float h_cz = hash21(c25.xz + vec2(c25.y * 7.3, 1.0 - c25.y * 4.1)) - h_crag;
-		crag_n += vec3(-h_cx * 0.26 * micro_lod, 0.0, -h_cz * 0.26 * micro_lod);
+		crag_n += vec3(-h_cx * 0.07 * micro_lod, 0.0, -h_cz * 0.07 * micro_lod);
 	}
 	strata_col *= geo_macro;
 
-	// Replace binary +/-X/Z staircase face normals with continuous 3D mountain crag normals across BOTH treads & risers
+	// Replace binary +/-X/Z staircase face normals with cohesive layered strata normals across BOTH treads & risers
 	float riser_thresh = clamp(ground_riser_normal_y_threshold, 0.35, 0.80);
 	bool is_riser_face = (wn.y < riser_thresh);
 	float blend_str = steep_w * 0.98;
 	io_albedo = mix(io_albedo, strata_col, blend_str);
 
 	if (is_riser_face) {
-		vec3 slope_facet_n = normalize(vec3(wn.x * 0.08, 0.996, wn.z * 0.08) + crag_n);
+		vec3 slope_facet_n = normalize(vec3(wn.x * 0.14, 0.990, wn.z * 0.14) + crag_n);
 		io_wn = normalize(mix(io_wn, slope_facet_n, steep_w * 0.96));
-		io_ao = max(io_ao, mix(0.92, 0.98, steep_w));
+		io_ao = max(io_ao, mix(0.90, 0.96, steep_w));
 	} else {
-		vec3 ledge_n = normalize(vec3(0.0, 0.996, 0.0) + crag_n);
-		io_wn = normalize(mix(io_wn, ledge_n, steep_w * 0.92));
-		io_ao = max(io_ao, mix(0.92, 0.98, steep_w));
+		vec3 ledge_n = normalize(vec3(0.0, 0.990, 0.0) + crag_n);
+		io_wn = normalize(mix(io_wn, ledge_n, steep_w * 0.94));
+		io_ao = max(io_ao, mix(0.90, 0.96, steep_w));
 	}
 	float dry_gate = 1.0 - smoothstep(0.28, 0.75, max(wetness_in, wetness_global));
 	io_rough = mix(io_rough, mix(0.74, 0.93, 1.0 - band_mix), steep_w * dry_gate * 0.82);
@@ -939,7 +965,7 @@ void alpha1_apply_v1_lush_turf_parity(
 	// and alpine snowfields (y >= alpine_snowline_m - 18m) MUST NEVER receive emerald summer tint!
 	bool is_volc = (lith_id == 1);
 	bool is_terra = (lith_id == 4);
-	bool is_marsh = epsilon1_is_marsh_ground(lith_id, wetness_in, wpos.y);
+	bool is_marsh = epsilon1_is_marsh_surface(pri_kit, lith_id, wetness_in, wpos.y);
 	bool is_alpine = (!is_volc && wpos.y >= alpine_snowline_m - 18.0);
 	if (is_volc || is_terra || is_marsh || is_alpine) {
 		return;
@@ -966,8 +992,8 @@ void alpha1_apply_v1_lush_turf_parity(
 	float patch_m = 0.62 * shared_fold_3d + 0.38 * patch_b;
 	vec3 lush_em = vec3(0.78, 1.18, 0.72);
 	vec3 warm_sun = vec3(1.16, 1.14, 0.78);
-	vec3 moss_pine_duff = vec3(0.095, 0.148, 0.048);
-	vec3 humus_warm = vec3(0.138, 0.114, 0.064);
+	vec3 moss_pine_duff = vec3(0.115, 0.175, 0.054);
+	vec3 humus_warm = vec3(0.215, 0.138, 0.056);
 	vec3 veg_mul = mix(lush_em, warm_sun, smoothstep(0.28, 0.78, patch_m));
 	float tundra_elev = smoothstep(alpine_snowline_m - 58.0, alpine_snowline_m - 12.0, wpos.y);
 	float rock_edge_w = (sec_kit == SEED_SA_KIT_NATURAL_ROCK || sec_kit == SEED_SA_KIT_NATURAL_SCREE)
@@ -1015,8 +1041,12 @@ void epsilon1_eval_multibiome_ground_and_snow(
 ) {
 	bool is_volcanic = (lith_id == 1);
 	bool is_terracotta = (lith_id == 4);
-	bool is_marsh = epsilon1_is_marsh_ground(lith_id, wetness_in, wpos.y);
-	float eff_slope = clamp(macro_slope, 0.0, 1.0);
+	bool is_marsh = epsilon1_is_marsh_surface(pri_kit, lith_id, wetness_in, wpos.y);
+	float riser_thresh_snow = clamp(ground_riser_normal_y_threshold, 0.35, 0.80);
+	bool is_riser_face_snow = (wn.y >= -0.001 && wn.y < riser_thresh_snow);
+	// Strip the mesher's >= 0.985 vertical step-riser slope sentinel on alpine snowfields and drive
+	// slope_snow_hold from smooth macro slope so 1m elevation steps drape continuously with ZERO zebra bands!
+	float eff_slope = (is_riser_face_snow && macro_slope >= 0.985) ? 0.0 : clamp(macro_slope, 0.0, 1.0);
 	float north_aspect = clamp(-wn.z, 0.0, 1.0);
 	float eff_snowline = alpine_snowline_m - north_aspect * 24.0 + eff_slope * 34.0 + (shared_fold_3d - 0.5) * 14.0;
 	float alt_snow = smoothstep(eff_snowline - 18.0, eff_snowline + 24.0, wpos.y);
@@ -1024,7 +1054,10 @@ void epsilon1_eval_multibiome_ground_and_snow(
 		* smoothstep(0.08, 0.24, soil_depth)
 		* smoothstep(alpine_snowline_m - 26.0, alpine_snowline_m + 6.0, wpos.y);
 	float eff_up_y = max(wn.y, io_wn.y);
-	float slope_snow_hold = (1.0 - smoothstep(0.42, 0.72, eff_slope)) * smoothstep(0.44, 0.78, eff_up_y);
+	float macro_snow_hold = 1.0 - smoothstep(0.42, 0.72, eff_slope);
+	float slope_snow_hold = (wn.y < -0.001)
+		? 0.0
+		: macro_snow_hold * mix(smoothstep(0.44, 0.78, eff_up_y), 1.0, macro_snow_hold);
 	float alpine_snow_w = clamp(max(alt_snow, sem_snow) * slope_snow_hold * (is_volcanic ? 0.0 : 1.0), 0.0, 1.0);
 	bool in_alpine_zone = (!is_volcanic) && (wpos.y >= alpine_snowline_m - 12.0);
 	bool is_natural_surface = is_natural_zone && (pri_kit <= 5 || sem_snow > 0.15);
@@ -1217,11 +1250,15 @@ void epsilon1_eval_multibiome_ground_and_snow(
 			snow_col *= mix(vec3(0.96, 0.98, 1.02), vec3(1.02, 1.01, 0.99), shared_fold_3d);
 
 			io_albedo = mix(io_albedo, clamp(snow_col, vec3(0.01), vec3(0.96)), alpine_snow_w);
+			// Smoothly tilt snow-draped 1m step risers skyward before sastrugi normal relief (ZERO dark step bands!)
+			vec3 base_snow_n = is_riser_face_snow
+				? normalize(mix(io_wn, normalize(vec3(wn.x * 0.10, 0.995, wn.z * 0.10)), alpine_snow_w * 0.92))
+				: io_wn;
 			// Sculpted wind-drift sastrugi normal perturbation in world XZ along wind frame
 			vec3 wind_v_dir = vec3(0.54, 0.0, 0.84);
 			vec3 wind_u_dir = vec3(0.84, 0.0, -0.54);
 			float sast_bump = 0.36 * relief_strength * alpine_snow_w;
-			vec3 snow_n = normalize(io_wn - (wind_v_dir * sast_slope_v + wind_u_dir * sast_slope_u) * sast_bump);
+			vec3 snow_n = normalize(base_snow_n - (wind_v_dir * sast_slope_v + wind_u_dir * sast_slope_u) * sast_bump);
 			io_wn = normalize(mix(io_wn, snow_n, alpine_snow_w));
 			// Wind-glazed icy crests (0.36..0.46) vs powdery sastrugi troughs (0.68..0.78)
 			float snow_rough = mix(0.74, 0.38, smoothstep(0.32, 0.86, sast_ridge));
@@ -1624,10 +1661,13 @@ void fragment() {
 					cam_dist, micro_detail_lod, final_albedo, final_world_n, final_rough, final_spec,
 					final_clearcoat, final_ao
 				);
+				bool sa_alpine_snow_r = (sa_lith_id != 1)
+					&& (v_world_pos.y >= alpine_snowline_m - 26.0)
+					&& (sa_sem_w.w > 0.18) && (sa_soil_depth > 0.08);
 				alpha1_suppress_gentle_slope_contour_dashes(
 					v_world_pos, wn, sa_pri_k, sa_sec_k, sa_vcol_in.a, sa_lith_id, sa_macro_slope, sa_eff_wetness,
 					has_v2_attribs, sa_vcol_in.rgb, geo_macro_breakup, cam_dist, micro_detail_lod, sa_shared_fold,
-					alpha1_gentle_veg_riser_w, final_albedo, final_world_n, final_rough, final_spec, final_clearcoat, final_ao
+					sa_alpine_snow_r, alpha1_gentle_veg_riser_w, final_albedo, final_world_n, final_rough, final_spec, final_clearcoat, final_ao
 				);
 				alpha1_unify_steep_hillside_strata(
 					v_world_pos, wn, sa_pri_k, sa_sec_k, sa_vcol_in.a, sa_lith_id, sa_macro_slope, sa_eff_wetness,
@@ -1721,7 +1761,7 @@ void fragment() {
 			alpha1_suppress_gentle_slope_contour_dashes(
 				v_world_pos, wn, v1_eff_pri, v1_sec_k, v1_kits.z, v1_lith_id, v1_macro_slope, v1_wetness,
 				false, vec3(1.0), geo_macro_breakup, cam_dist, micro_detail_lod, v1_shared_fold,
-				alpha1_gentle_veg_riser_w, final_albedo, final_world_n, final_rough, final_spec, final_clearcoat, final_ao
+				is_v1_alpine_snow, alpha1_gentle_veg_riser_w, final_albedo, final_world_n, final_rough, final_spec, final_clearcoat, final_ao
 			);
 			alpha1_unify_steep_hillside_strata(
 				v_world_pos, wn, v1_eff_pri, v1_sec_k, v1_kits.z, v1_lith_id, v1_macro_slope, v1_wetness,

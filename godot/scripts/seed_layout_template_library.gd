@@ -557,8 +557,20 @@ static func select_settlement_variant(
 	return (candidates[pick_idx] as Dictionary).duplicate(true)
 
 
+## Filters a candidate template pool against `excluded` template IDs.
+static func _filter_unexcluded_templates(pool: Array[Dictionary], excluded: Dictionary) -> Array[Dictionary]:
+	if excluded.is_empty():
+		return pool
+	var unexcluded: Array[Dictionary] = []
+	for c: Dictionary in pool:
+		if not excluded.has(str(c.get("template_id", ""))):
+			unexcluded.append(c)
+	return unexcluded
+
+
 ## Deterministically selects a hostile monster lair layout variant for
-## `(faction_id, biome_id)`, strictly enforcing anti-clone `exclude_ids`.
+## `(faction_id, biome_id)`, strictly preserving biome purity over cross-biome
+## anti-clone fallback.
 static func select_lair_variant(
 	faction_id: String,
 	biome_id: String,
@@ -573,8 +585,8 @@ static func select_lair_variant(
 	var norm_biome: String = normalize_region_biome(biome_id)
 
 	var exact: Array[Dictionary] = []
-	var faction_only: Array[Dictionary] = []
 	var biome_only: Array[Dictionary] = []
+	var faction_only: Array[Dictionary] = []
 
 	for tpl: Dictionary in _lair_list:
 		var t_fac: String = str(tpl.get("faction_id", "")).strip_edges().to_lower()
@@ -583,35 +595,50 @@ static func select_lair_variant(
 
 		if fac_hit and bio_hit:
 			exact.append(tpl)
-		if fac_hit:
-			faction_only.append(tpl)
 		if bio_hit:
 			biome_only.append(tpl)
+		if fac_hit:
+			faction_only.append(tpl)
 
 	var excluded: Dictionary = _exclude_set(exclude_ids)
-	var lair_pools: Array[Array] = [exact]
-	if not norm_faction.is_empty():
-		lair_pools.append(faction_only)
-	if not norm_biome.is_empty():
-		lair_pools.append(biome_only)
-	lair_pools.append(_lair_list)
 	var chosen_lair_pool: Array[Dictionary] = []
-	if not excluded.is_empty():
-		for p_arr: Array in lair_pools:
-			if p_arr.is_empty():
-				continue
-			var unexcluded: Array[Dictionary] = []
-			for c: Dictionary in p_arr:
-				if not excluded.has(str(c.get("template_id", ""))):
-					unexcluded.append(c)
-			if not unexcluded.is_empty():
-				chosen_lair_pool = unexcluded
+
+	# Strict biome-preserving fallback hierarchy:
+	# 1. exact (faction_id + region_biomes), respecting exclude_ids
+	# 2. exact (faction_id + region_biomes), ignoring exclude_ids rather than violating biome purity
+	# 3. biome_only (matching region_biomes), respecting exclude_ids, then ignoring exclude_ids
+	# 4. ONLY if the requested biome has zero templates in the entire library, fall back safely.
+	if not exact.is_empty():
+		var exact_unexcluded: Array[Dictionary] = _filter_unexcluded_templates(exact, excluded)
+		if not exact_unexcluded.is_empty():
+			chosen_lair_pool = exact_unexcluded
+		else:
+			chosen_lair_pool = exact
+	elif not biome_only.is_empty():
+		var biome_unexcluded: Array[Dictionary] = _filter_unexcluded_templates(biome_only, excluded)
+		if not biome_unexcluded.is_empty():
+			chosen_lair_pool = biome_unexcluded
+		else:
+			chosen_lair_pool = biome_only
+	else:
+		var fallback_pools: Array[Array] = []
+		if not norm_faction.is_empty() and not faction_only.is_empty():
+			fallback_pools.append(faction_only)
+		fallback_pools.append(_lair_list)
+		for p_arr: Array in fallback_pools:
+			var typed_pool: Array[Dictionary] = []
+			for entry_v: Variant in p_arr:
+				if entry_v is Dictionary:
+					typed_pool.append(entry_v as Dictionary)
+			var fb_unexcluded: Array[Dictionary] = _filter_unexcluded_templates(typed_pool, excluded)
+			if not fb_unexcluded.is_empty():
+				chosen_lair_pool = fb_unexcluded
 				break
-	if chosen_lair_pool.is_empty():
-		for p_arr: Array in lair_pools:
-			if not p_arr.is_empty():
-				chosen_lair_pool = p_arr
-				break
+		if chosen_lair_pool.is_empty():
+			if not norm_faction.is_empty() and not faction_only.is_empty():
+				chosen_lair_pool = faction_only
+			else:
+				chosen_lair_pool = _lair_list
 
 	var candidates: Array[Dictionary] = _sort_by_template_id(chosen_lair_pool)
 	var mix_key: String = "lair|%s|%s|%d" % [norm_faction, norm_biome, excluded.size()]

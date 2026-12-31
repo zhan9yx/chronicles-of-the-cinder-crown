@@ -324,6 +324,25 @@ static func admit(
 	return true
 
 
+const _SILVER_BIRCH_PRIORITY: PackedStringArray = [
+	"c10_bir_buttress_giant_whitebirch",
+	"c10_bir_twin_trunk_silverbirch",
+	"eco_can_birch_grove_slender_clump",
+]
+
+
+static func _is_birch_grove_context(raw_bio: String, norm_bio: String, zn: String) -> bool:
+	return (
+		raw_bio in ["birch_sunlit_grove", "silverwoods", "whispering_forest", "emerald_forest"]
+		or norm_bio in ["birch_sunlit_grove", "silverwoods", "whispering_forest"]
+		or zn in ["birch_sunlit_grove", "silverwoods", "birch_grove"]
+		or raw_bio.contains("birch")
+		or raw_bio.contains("silverwood")
+		or zn.contains("birch")
+		or zn.contains("silverwood")
+	)
+
+
 static func native_fallback_species(
 	biome: StringName,
 	zone: StringName,
@@ -378,6 +397,8 @@ static func native_fallback_species(
 		return "c10_bir_waterside_weeping_willow"
 	if norm_bio == "highland_steppe":
 		return "eco_can_scots_pine_windswept_crown"
+	if _is_birch_grove_context(bio, norm_bio, zn):
+		return _SILVER_BIRCH_PRIORITY[0]
 
 	return "c1_flora_summer_canopy_white_oak"
 
@@ -446,6 +467,28 @@ static func filter_palette(
 			out.append(StringName(fallback_id))
 		else:
 			out.append(fallback_id)
+	elif _is_birch_grove_context(
+		String(biome).strip_edges().to_lower(),
+		_normalize_biome(biome),
+		String(zone).strip_edges().to_lower()
+	) and String(layer).strip_edges().to_lower() in _LIVING_CANOPY_LAYERS:
+		var silver_birches: Array = []
+		var others: Array = []
+		for item: Variant in out:
+			var sp_id: String = ""
+			if item is StringName:
+				sp_id = String(item)
+			elif item is String:
+				sp_id = item
+			elif item is Dictionary:
+				var d: Dictionary = item as Dictionary
+				sp_id = str(d.get("id", d.get("asset_id", d.get("entry_id", d.get("entry", d.get("species", ""))))))
+			if sp_id in _SILVER_BIRCH_PRIORITY:
+				silver_birches.append(item)
+			else:
+				others.append(item)
+		if not silver_birches.is_empty():
+			out = silver_birches + others
 	return out
 
 

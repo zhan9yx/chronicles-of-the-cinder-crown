@@ -139,7 +139,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 16,
+        "max_deg": 15,
         "max_cliff_step_m": 1.8,
         "water_clearance_m": 1.5
       },
@@ -919,7 +919,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 20,
+        "max_deg": 15,
         "max_cliff_step_m": 2.5,
         "water_clearance_m": 1.5
       },
@@ -999,10 +999,10 @@
         {
           "slot_id": "den_cave_hovel",
           "slot_role": "central_den",
-          "asset_id": "c8_lnd_vine_hermit_grotto",
+          "asset_id": "c8_lnd_boulder_windbreak_hollow",
           "fallback_asset_ids": [
-            "c8_lnd_boulder_windbreak_hollow",
-            "mc_wild_bandit_hide_leanto"
+            "mc_wild_bandit_hide_leanto",
+            "mc_wild_stacked_cordwood_shelter"
           ],
           "local_pos_xz": [
             0,
@@ -4148,7 +4148,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 18,
+        "max_deg": 15,
         "max_cliff_step_m": 2.5,
         "water_clearance_m": 1.5
       },
@@ -4901,7 +4901,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 16,
+        "max_deg": 15,
         "max_cliff_step_m": 2,
         "water_clearance_m": 1.5
       },
@@ -6361,7 +6361,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 22,
+        "max_deg": 15,
         "max_cliff_step_m": 3,
         "water_clearance_m": 1.5
       },
@@ -7045,7 +7045,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 18,
+        "max_deg": 15,
         "max_cliff_step_m": 2.2,
         "water_clearance_m": 1.5
       },
@@ -8526,7 +8526,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 18,
+        "max_deg": 15,
         "max_cliff_step_m": 2,
         "water_clearance_m": 1.2
       },
@@ -9900,9 +9900,9 @@
         {
           "slot_id": "enrich_clutter_5",
           "slot_role": "totem_marker",
-          "asset_id": "c9_clu_steaming_unhatched_egg",
+          "asset_id": "c6_mhe_track_jadescale_waterbeast",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
+            "c1_flora_mistfen_glow_cattail_reed",
             "c9_clu_salt_crusted_totem_pile"
           ],
           "local_pos_xz": [
@@ -9946,9 +9946,9 @@
         {
           "slot_id": "enrich_clutter_7",
           "slot_role": "patrol_post",
-          "asset_id": "c4_it_furn_halberd_shield_armory_stand",
+          "asset_id": "c1_flora_mistfen_glow_cattail_reed",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
+            "c10_cst_swaying_seareed_clump",
             "c9_clu_salt_crusted_totem_pile"
           ],
           "local_pos_xz": [
@@ -9969,9 +9969,9 @@
         {
           "slot_id": "enrich_clutter_8",
           "slot_role": "patrol_post",
-          "asset_id": "c8_war_ordnance_crate_stack",
+          "asset_id": "c10_cst_bamboo_crabpot_stack",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
+            "c1_flora_mistfen_glow_cattail_reed",
             "c9_clu_salt_crusted_totem_pile"
           ],
           "local_pos_xz": [
@@ -10629,9 +10629,9 @@
         {
           "slot_id": "enrich_clutter_4",
           "slot_role": "totem_marker",
-          "asset_id": "c9_clu_steaming_unhatched_egg",
+          "asset_id": "c1_flora_mistfen_glow_cattail_reed",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
+            "c10_cst_swaying_seareed_clump",
             "c9_clu_salt_crusted_totem_pile"
           ],
           "local_pos_xz": [
@@ -10675,9 +10675,9 @@
         {
           "slot_id": "enrich_clutter_6",
           "slot_role": "patrol_post",
-          "asset_id": "c4_it_furn_halberd_shield_armory_stand",
+          "asset_id": "c6_mhe_track_jadescale_waterbeast",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
+            "c1_flora_mistfen_glow_cattail_reed",
             "c9_clu_salt_crusted_totem_pile"
           ],
           "local_pos_xz": [
@@ -10698,9 +10698,9 @@
         {
           "slot_id": "enrich_clutter_7",
           "slot_role": "patrol_post",
-          "asset_id": "c8_war_ordnance_crate_stack",
+          "asset_id": "c10_cst_swaying_seareed_clump",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
+            "c1_flora_mistfen_glow_cattail_reed",
             "c9_clu_salt_crusted_totem_pile"
           ],
           "local_pos_xz": [
@@ -10721,9 +10721,9 @@
         {
           "slot_id": "enrich_clutter_8",
           "slot_role": "patrol_post",
-          "asset_id": "c10_urb_roped_cargo_crate_pile",
+          "asset_id": "c10_cst_bamboo_crabpot_stack",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
+            "c1_flora_mistfen_glow_cattail_reed",
             "c9_clu_salt_crusted_totem_pile"
           ],
           "local_pos_xz": [
@@ -11363,9 +11363,9 @@
         {
           "slot_id": "enrich_clutter_3",
           "slot_role": "totem_marker",
-          "asset_id": "c9_clu_steaming_unhatched_egg",
+          "asset_id": "c1_flora_mistfen_glow_cattail_reed",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
+            "c10_cst_swaying_seareed_clump",
             "c9_clu_salt_crusted_totem_pile"
           ],
           "local_pos_xz": [
@@ -11386,9 +11386,9 @@
         {
           "slot_id": "enrich_clutter_4",
           "slot_role": "patrol_post",
-          "asset_id": "c4_it_furn_halberd_shield_armory_stand",
+          "asset_id": "c10_cst_bamboo_crabpot_stack",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
+            "c1_flora_mistfen_glow_cattail_reed",
             "c9_clu_salt_crusted_totem_pile"
           ],
           "local_pos_xz": [
@@ -11409,9 +11409,9 @@
         {
           "slot_id": "enrich_clutter_5",
           "slot_role": "patrol_post",
-          "asset_id": "c8_war_ordnance_crate_stack",
+          "asset_id": "c10_cst_swaying_seareed_clump",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
+            "c1_flora_mistfen_glow_cattail_reed",
             "c9_clu_salt_crusted_totem_pile"
           ],
           "local_pos_xz": [
@@ -11432,9 +11432,9 @@
         {
           "slot_id": "enrich_clutter_6",
           "slot_role": "patrol_post",
-          "asset_id": "c10_urb_roped_cargo_crate_pile",
+          "asset_id": "c6_mhe_track_jadescale_waterbeast",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
+            "c1_flora_mistfen_glow_cattail_reed",
             "c9_clu_salt_crusted_totem_pile"
           ],
           "local_pos_xz": [
@@ -11539,7 +11539,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 18,
+        "max_deg": 15,
         "max_cliff_step_m": 2,
         "water_clearance_m": 1
       },
@@ -12022,10 +12022,10 @@
         {
           "slot_id": "enrich_fireside_4",
           "slot_role": "totem_marker",
-          "asset_id": "c9_clu_steaming_unhatched_egg",
+          "asset_id": "c6_mhe_track_silversilk_spider",
           "fallback_asset_ids": [
-            "c10_dsv_bleached_bone_sand_mound",
-            "c10_frm_split_firewood_stack"
+            "drop_silk_spool_cocoon",
+            "c10_dsv_bleached_bone_sand_mound"
           ],
           "local_pos_xz": [
             -3.89,
@@ -12268,7 +12268,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 18,
+        "max_deg": 15,
         "max_cliff_step_m": 2.2,
         "water_clearance_m": 1
       },
@@ -12660,10 +12660,10 @@
         {
           "slot_id": "enrich_fireside_4",
           "slot_role": "totem_marker",
-          "asset_id": "c9_clu_steaming_unhatched_egg",
+          "asset_id": "c6_mhe_track_silversilk_spider",
           "fallback_asset_ids": [
-            "c10_dsv_bleached_bone_sand_mound",
-            "c10_frm_split_firewood_stack"
+            "drop_silk_spool_cocoon",
+            "c10_dsv_bleached_bone_sand_mound"
           ],
           "local_pos_xz": [
             5.48,
@@ -12905,7 +12905,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 18,
+        "max_deg": 15,
         "max_cliff_step_m": 2,
         "water_clearance_m": 0.8
       },
@@ -13366,10 +13366,10 @@
         {
           "slot_id": "enrich_fireside_4",
           "slot_role": "totem_marker",
-          "asset_id": "c9_clu_steaming_unhatched_egg",
+          "asset_id": "c6_mhe_track_silversilk_spider",
           "fallback_asset_ids": [
-            "c10_dsv_bleached_bone_sand_mound",
-            "c10_frm_split_firewood_stack"
+            "drop_silk_spool_cocoon",
+            "c10_dsv_bleached_bone_sand_mound"
           ],
           "local_pos_xz": [
             -4.35,
@@ -13694,7 +13694,7 @@
           "slot_role": "central_den",
           "asset_id": "c8_lnd_broken_pillar_altar_knoll",
           "fallback_asset_ids": [
-            "c10_run_mossy_sacred_altar"
+            "c10_run_weathered_saint_statue"
           ],
           "local_pos_xz": [
             0,
@@ -13714,9 +13714,9 @@
         {
           "slot_id": "den_withered_altar_n",
           "slot_role": "central_den",
-          "asset_id": "c9_clu_bell_hung_withered_altar",
+          "asset_id": "c10_run_weathered_saint_statue",
           "fallback_asset_ids": [
-            "c10_run_mossy_sacred_altar"
+            "c8_lnd_broken_pillar_altar_knoll"
           ],
           "local_pos_xz": [
             0,
@@ -14330,8 +14330,7 @@
       "lair_tier": "T3_stronghold",
       "region_biomes": [
         "temperate_woodland",
-        "mistfen_marsh",
-        "alpine_highland"
+        "mistfen_marsh"
       ],
       "danger_rating": 4,
       "footprint_radius_m": 25,
@@ -15212,7 +15211,7 @@
             -9.5,
             -8
           ],
-          "asset_id": "c9_clu_chained_vine_vault_door"
+          "asset_id": "c8_war_calamity_rift_stele"
         }
       ],
       "slots": [
@@ -15329,9 +15328,9 @@
         {
           "slot_id": "clue_vault_nw",
           "slot_role": "clue_socket",
-          "asset_id": "c9_clu_chained_vine_vault_door",
+          "asset_id": "c8_war_calamity_rift_stele",
           "fallback_asset_ids": [
-            "c9_clu_blue_fungus_bone_mound"
+            "c10_run_half_sunken_stone_gate"
           ],
           "local_pos_xz": [
             -10.5,
@@ -15823,7 +15822,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 22,
+        "max_deg": 15,
         "max_cliff_step_m": 2.5,
         "water_clearance_m": 1
       },
@@ -15971,7 +15970,7 @@
           "slot_role": "totem_marker",
           "asset_id": "c10_alp_creeping_alpine_juniper",
           "fallback_asset_ids": [
-            "c10_bir_forest_floor_moss_boulder"
+            "c10_alp_wind_eroded_shale_outcrop"
           ],
           "local_pos_xz": [
             -10.5,
@@ -16037,7 +16036,7 @@
           "slot_role": "perimeter_fortification",
           "asset_id": "c10_alp_snowclad_granite_megalith",
           "fallback_asset_ids": [
-            "c10_bir_forest_floor_moss_boulder"
+            "c10_alp_wind_eroded_shale_outcrop"
           ],
           "local_pos_xz": [
             -13.14,
@@ -16059,7 +16058,7 @@
           "slot_role": "perimeter_fortification",
           "asset_id": "c10_alp_snowclad_granite_megalith",
           "fallback_asset_ids": [
-            "c10_bir_forest_floor_moss_boulder"
+            "c10_alp_wind_eroded_shale_outcrop"
           ],
           "local_pos_xz": [
             -4.96,
@@ -16081,7 +16080,7 @@
           "slot_role": "perimeter_fortification",
           "asset_id": "c10_alp_snowclad_granite_megalith",
           "fallback_asset_ids": [
-            "c10_bir_forest_floor_moss_boulder"
+            "c10_alp_wind_eroded_shale_outcrop"
           ],
           "local_pos_xz": [
             6.13,
@@ -16103,7 +16102,7 @@
           "slot_role": "perimeter_fortification",
           "asset_id": "c10_alp_snowclad_granite_megalith",
           "fallback_asset_ids": [
-            "c10_bir_forest_floor_moss_boulder"
+            "c10_alp_wind_eroded_shale_outcrop"
           ],
           "local_pos_xz": [
             13.63,
@@ -16148,7 +16147,7 @@
           "slot_role": "central_den",
           "asset_id": "c8_lnd_boulder_windbreak_hollow",
           "fallback_asset_ids": [
-            "c8_lnd_woodland_hunter_lean_to",
+            "c8_lnd_alpine_shepherd_fold",
             "mc_wild_bandit_hide_leanto"
           ],
           "local_pos_xz": [
@@ -16172,7 +16171,7 @@
           "asset_id": "mc_wild_bandit_hide_leanto",
           "fallback_asset_ids": [
             "c8_lnd_boulder_windbreak_hollow",
-            "c8_lnd_woodland_hunter_lean_to"
+            "c8_lnd_alpine_shepherd_fold"
           ],
           "local_pos_xz": [
             8.65,
@@ -16353,10 +16352,10 @@
         {
           "slot_id": "enrich_clutter_4",
           "slot_role": "patrol_post",
-          "asset_id": "c11_trp_expedition_two_wheel_cart",
+          "asset_id": "c10_alp_dwarven_boundary_cairn",
           "fallback_asset_ids": [
-            "c9_clu_claw_charred_great_trunk",
-            "c8_lnd_deadtree_crow_roost"
+            "c8_lnd_snowridge_wayfinder_cairn",
+            "c10_alp_crow_perch_weathered_crag"
           ],
           "local_pos_xz": [
             3.11,
@@ -16376,10 +16375,10 @@
         {
           "slot_id": "enrich_clutter_5",
           "slot_role": "totem_marker",
-          "asset_id": "c9_clu_arrow_riddled_signpost",
+          "asset_id": "c10_alp_frozen_cascade_brook_rock",
           "fallback_asset_ids": [
-            "c9_clu_claw_charred_great_trunk",
-            "c8_lnd_deadtree_crow_roost"
+            "c10_alp_wind_eroded_shale_outcrop",
+            "c8_lnd_snowridge_wayfinder_cairn"
           ],
           "local_pos_xz": [
             -2.51,
@@ -16468,10 +16467,10 @@
         {
           "slot_id": "enrich_clutter_9",
           "slot_role": "patrol_post",
-          "asset_id": "mc_loot_supply_barrel_stash",
+          "asset_id": "c6_mhe_track_whitefur_snow_ape",
           "fallback_asset_ids": [
-            "c9_clu_claw_charred_great_trunk",
-            "c8_lnd_deadtree_crow_roost"
+            "c9_exh_behemoth_skull_plinth",
+            "c10_alp_dwarven_boundary_cairn"
           ],
           "local_pos_xz": [
             -5.04,
@@ -16496,8 +16495,7 @@
       "variant_archetype": "bear_timber_cave_mouth",
       "lair_tier": "T2_camp",
       "region_biomes": [
-        "temperate_woodland",
-        "alpine_highland"
+        "temperate_woodland"
       ],
       "danger_rating": 3,
       "footprint_radius_m": 20,
@@ -16506,7 +16504,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 20,
+        "max_deg": 15,
         "max_cliff_step_m": 2.5,
         "water_clearance_m": 1
       },
@@ -17204,8 +17202,7 @@
       "lair_tier": "T1_outpost",
       "region_biomes": [
         "temperate_woodland",
-        "mistfen_marsh",
-        "volcanic_forge"
+        "mistfen_marsh"
       ],
       "danger_rating": 1,
       "footprint_radius_m": 18,
@@ -18640,7 +18637,6 @@
       "lair_tier": "T3_stronghold",
       "region_biomes": [
         "temperate_woodland",
-        "alpine_highland",
         "maritime_coast"
       ],
       "danger_rating": 4,
@@ -18650,7 +18646,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 18,
+        "max_deg": 15,
         "max_cliff_step_m": 2.2,
         "water_clearance_m": 1.5
       },
@@ -19370,8 +19366,6 @@
       "variant_archetype": "collapsed_arcane_circle",
       "lair_tier": "T3_stronghold",
       "region_biomes": [
-        "sunstone_steppe",
-        "subterranean_delve",
         "volcanic_forge"
       ],
       "danger_rating": 4,
@@ -19461,9 +19455,9 @@
         {
           "slot_id": "den_aether_crystal",
           "slot_role": "central_den",
-          "asset_id": "c6_lab_aether_master_crystal",
+          "asset_id": "c1_flora_cinnabar_ember_crystal_node",
           "fallback_asset_ids": [
-            "c8_dwb_mech_star_ward_plinth"
+            "mc_node_ember_crystal_cluster"
           ],
           "local_pos_xz": [
             0,
@@ -19483,9 +19477,9 @@
         {
           "slot_id": "den_sundial_arc_n",
           "slot_role": "central_den",
-          "asset_id": "c10_run_giant_sundial_monolith_arc",
+          "asset_id": "c8_lnd_basalt_pillar_cluster",
           "fallback_asset_ids": [
-            "c8_lnd_broken_pillar_altar_knoll"
+            "lf_det_volcanic_basalt_column_cluster"
           ],
           "local_pos_xz": [
             0,
@@ -19505,9 +19499,9 @@
         {
           "slot_id": "patrol_dial_e",
           "slot_role": "patrol_post",
-          "asset_id": "c9_clu_star_engraved_stone_dial",
+          "asset_id": "c10_dsv_obsidian_blade_cluster",
           "fallback_asset_ids": [
-            "c9_clu_twin_shadow_sundial"
+            "c6_homeland_dragon_scale_pillar"
           ],
           "local_pos_xz": [
             8.5,
@@ -19527,9 +19521,9 @@
         {
           "slot_id": "totem_brazier_w",
           "slot_role": "totem_marker",
-          "asset_id": "c10_run_stone_hand_brazier",
+          "asset_id": "c3_ca_furn_geothermal_slag_brazier_lamp",
           "fallback_asset_ids": [
-            "c9_clu_snuffed_stone_lanterns"
+            "mc_lit_plaza_tripod_iron_brazier"
           ],
           "local_pos_xz": [
             -8.5,
@@ -19593,9 +19587,9 @@
         {
           "slot_id": "arcane_plinth_1",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c8_dwb_mech_star_ward_plinth",
+          "asset_id": "lf_det_volcanic_basalt_column_cluster",
           "fallback_asset_ids": [
-            "c9_clu_glowing_fissure_stele"
+            "c10_dsv_basalt_hex_column_cluster"
           ],
           "local_pos_xz": [
             15.5,
@@ -19615,9 +19609,9 @@
         {
           "slot_id": "arcane_plinth_2",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c8_dwb_mech_star_ward_plinth",
+          "asset_id": "lf_det_volcanic_basalt_column_cluster",
           "fallback_asset_ids": [
-            "c9_clu_glowing_fissure_stele"
+            "c10_dsv_basalt_hex_column_cluster"
           ],
           "local_pos_xz": [
             2.87,
@@ -19637,9 +19631,9 @@
         {
           "slot_id": "arcane_plinth_3",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c8_dwb_mech_star_ward_plinth",
+          "asset_id": "lf_det_volcanic_basalt_column_cluster",
           "fallback_asset_ids": [
-            "c9_clu_glowing_fissure_stele"
+            "c10_dsv_basalt_hex_column_cluster"
           ],
           "local_pos_xz": [
             -12.64,
@@ -19659,9 +19653,9 @@
         {
           "slot_id": "arcane_plinth_4",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c8_dwb_mech_star_ward_plinth",
+          "asset_id": "lf_det_volcanic_basalt_column_cluster",
           "fallback_asset_ids": [
-            "c9_clu_glowing_fissure_stele"
+            "c10_dsv_basalt_hex_column_cluster"
           ],
           "local_pos_xz": [
             -15.5,
@@ -19681,9 +19675,9 @@
         {
           "slot_id": "arcane_plinth_5",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c8_dwb_mech_star_ward_plinth",
+          "asset_id": "lf_det_volcanic_basalt_column_cluster",
           "fallback_asset_ids": [
-            "c9_clu_glowing_fissure_stele"
+            "c10_dsv_basalt_hex_column_cluster"
           ],
           "local_pos_xz": [
             -2.87,
@@ -19703,9 +19697,9 @@
         {
           "slot_id": "arcane_plinth_6",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c8_dwb_mech_star_ward_plinth",
+          "asset_id": "lf_det_volcanic_basalt_column_cluster",
           "fallback_asset_ids": [
-            "c9_clu_glowing_fissure_stele"
+            "c10_dsv_basalt_hex_column_cluster"
           ],
           "local_pos_xz": [
             12.64,
@@ -19725,10 +19719,10 @@
         {
           "slot_id": "enrich_shelter_1",
           "slot_role": "central_den",
-          "asset_id": "mc_wild_ruined_archway_frame",
+          "asset_id": "c10_dsv_basalt_hex_column_cluster",
           "fallback_asset_ids": [
-            "mc_wild_explorer_canvas_tent",
-            "mc_wild_bandit_hide_leanto"
+            "c10_dsv_sulfur_crystal_fumarole",
+            "c8_lnd_boulder_windbreak_hollow"
           ],
           "local_pos_xz": [
             -9.88,
@@ -19748,10 +19742,10 @@
         {
           "slot_id": "enrich_shelter_2",
           "slot_role": "central_den",
-          "asset_id": "c9_clu_star_chart_ruined_tower",
+          "asset_id": "c10_dsv_ash_charred_snag_trunk",
           "fallback_asset_ids": [
-            "mc_wild_explorer_canvas_tent",
-            "mc_wild_bandit_hide_leanto"
+            "c9_clu_violet_fume_rock_seam",
+            "c10_dsv_porous_pumice_scree_heap"
           ],
           "local_pos_xz": [
             9.88,
@@ -19771,10 +19765,10 @@
         {
           "slot_id": "enrich_shelter_3",
           "slot_role": "central_den",
-          "asset_id": "c6_enc_abandoned_watchtower",
+          "asset_id": "lf_det_volcanic_sulfur_vent_chimney_dry",
           "fallback_asset_ids": [
-            "mc_wild_explorer_canvas_tent",
-            "mc_wild_bandit_hide_leanto"
+            "c10_dsv_basalt_hex_column_cluster",
+            "c9_clu_violet_fume_rock_seam"
           ],
           "local_pos_xz": [
             -6.64,
@@ -19794,10 +19788,10 @@
         {
           "slot_id": "enrich_shelter_4",
           "slot_role": "central_den",
-          "asset_id": "c8_war_wall_repair_hoist_frame",
+          "asset_id": "c9_clu_violet_fume_rock_seam",
           "fallback_asset_ids": [
-            "mc_wild_explorer_canvas_tent",
-            "mc_wild_bandit_hide_leanto"
+            "c10_dsv_ash_charred_snag_trunk",
+            "mc_node_ember_crystal_cluster"
           ],
           "local_pos_xz": [
             4.96,
@@ -19819,8 +19813,8 @@
           "slot_role": "totem_marker",
           "asset_id": "c8_war_purifying_brazier_array",
           "fallback_asset_ids": [
-            "c10_frm_split_firewood_stack",
-            "c8_war_ordnance_crate_stack"
+            "c3_ca_furn_geothermal_slag_brazier_lamp",
+            "fnd_edge_ash_cinder_hearth_dump"
           ],
           "local_pos_xz": [
             -6.17,
@@ -19840,10 +19834,10 @@
         {
           "slot_id": "enrich_fireside_2",
           "slot_role": "patrol_post",
-          "asset_id": "c10_frm_split_firewood_stack",
+          "asset_id": "fnd_edge_ash_cinder_hearth_dump",
           "fallback_asset_ids": [
-            "c8_war_purifying_brazier_array",
-            "c8_war_ordnance_crate_stack"
+            "fnd_edge_blacksmith_slag_iron_scrap_bin",
+            "c3_ca_furn_geothermal_slag_brazier_lamp"
           ],
           "local_pos_xz": [
             -10.83,
@@ -19863,10 +19857,10 @@
         {
           "slot_id": "enrich_fireside_3",
           "slot_role": "patrol_post",
-          "asset_id": "c8_war_ordnance_crate_stack",
+          "asset_id": "fnd_edge_blacksmith_slag_iron_scrap_bin",
           "fallback_asset_ids": [
-            "c8_war_purifying_brazier_array",
-            "c10_frm_split_firewood_stack"
+            "c4_ca_furn_basalt_quenching_oil_trough",
+            "c3_ca_furn_geothermal_slag_brazier_lamp"
           ],
           "local_pos_xz": [
             -11.49,
@@ -19886,10 +19880,10 @@
         {
           "slot_id": "enrich_fireside_4",
           "slot_role": "central_den",
-          "asset_id": "c9_clu_boiling_alchemy_cauldron",
+          "asset_id": "c9_clu_steaming_unhatched_egg",
           "fallback_asset_ids": [
-            "c8_war_purifying_brazier_array",
-            "c10_frm_split_firewood_stack"
+            "mc_node_ember_crystal_cluster",
+            "c3_ca_furn_geothermal_slag_brazier_lamp"
           ],
           "local_pos_xz": [
             -3.7,
@@ -19909,10 +19903,10 @@
         {
           "slot_id": "enrich_clutter_1",
           "slot_role": "patrol_post",
-          "asset_id": "c5_furn_heraldic_tapestry_polearm_rack",
+          "asset_id": "c6_homeland_dragon_scale_pillar",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
-            "c4_it_furn_halberd_shield_armory_stand"
+            "c3_ca_furn_geothermal_slag_brazier_lamp",
+            "c10_dsv_obsidian_blade_cluster"
           ],
           "local_pos_xz": [
             4.71,
@@ -19932,10 +19926,10 @@
         {
           "slot_id": "enrich_clutter_2",
           "slot_role": "totem_marker",
-          "asset_id": "c8_lnd_battlefield_stele_grove",
+          "asset_id": "c10_dsv_hematite_vein_outcrop",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
-            "c4_it_furn_halberd_shield_armory_stand"
+            "c10_dsv_obsidian_blade_cluster",
+            "c10_dsv_porous_pumice_scree_heap"
           ],
           "local_pos_xz": [
             2.18,
@@ -19955,10 +19949,10 @@
         {
           "slot_id": "enrich_clutter_3",
           "slot_role": "patrol_post",
-          "asset_id": "c10_rdw_broken_ancient_parapet",
+          "asset_id": "c4_ca_furn_basalt_quenching_oil_trough",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
-            "c4_it_furn_halberd_shield_armory_stand"
+            "c10_dsv_porous_pumice_scree_heap",
+            "c10_dsv_obsidian_blade_cluster"
           ],
           "local_pos_xz": [
             6.93,
@@ -20001,10 +19995,10 @@
         {
           "slot_id": "enrich_clutter_5",
           "slot_role": "patrol_post",
-          "asset_id": "c8_war_ordnance_crate_stack",
+          "asset_id": "c9_clu_steaming_unhatched_egg",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
-            "c4_it_furn_halberd_shield_armory_stand"
+            "c10_dsv_obsidian_blade_cluster",
+            "mc_node_ember_crystal_cluster"
           ],
           "local_pos_xz": [
             6.21,
@@ -20024,10 +20018,10 @@
         {
           "slot_id": "enrich_clutter_6",
           "slot_role": "patrol_post",
-          "asset_id": "c10_urb_roped_cargo_crate_pile",
+          "asset_id": "c10_dsv_obsidian_blade_cluster",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
-            "c4_it_furn_halberd_shield_armory_stand"
+            "c10_dsv_porous_pumice_scree_heap",
+            "mc_node_ember_crystal_cluster"
           ],
           "local_pos_xz": [
             9.98,
@@ -20072,8 +20066,8 @@
           "slot_role": "totem_marker",
           "asset_id": "c9_exh_behemoth_skull_plinth",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
-            "c4_it_furn_halberd_shield_armory_stand"
+            "c10_dsv_bleached_bone_sand_mound",
+            "c10_dsv_obsidian_blade_cluster"
           ],
           "local_pos_xz": [
             -3.52,
@@ -20093,10 +20087,10 @@
         {
           "slot_id": "enrich_clutter_9",
           "slot_role": "totem_marker",
-          "asset_id": "mc_lit_plaza_tripod_iron_brazier",
+          "asset_id": "c3_ca_furn_geothermal_slag_brazier_lamp",
           "fallback_asset_ids": [
-            "c9_clu_cliff_recessed_lift_cage",
-            "c4_it_furn_halberd_shield_armory_stand"
+            "mc_lit_plaza_tripod_iron_brazier",
+            "c6_homeland_dragon_scale_pillar"
           ],
           "local_pos_xz": [
             -6.0,
@@ -20132,7 +20126,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 2,
-        "max_deg": 22,
+        "max_deg": 15,
         "max_cliff_step_m": 2.2,
         "water_clearance_m": 1.5
       },
@@ -20849,7 +20843,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 0,
-        "max_deg": 16,
+        "max_deg": 15,
         "max_cliff_step_m": 1.8,
         "water_clearance_m": 2
       },
@@ -22239,7 +22233,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 2,
-        "max_deg": 24,
+        "max_deg": 15,
         "max_cliff_step_m": 2.5,
         "water_clearance_m": 2
       },
@@ -23150,8 +23144,9 @@
         {
           "slot_id": "egg_altar_w",
           "slot_role": "totem_marker",
-          "asset_id": "c9_clu_steaming_unhatched_egg",
+          "asset_id": "c10_run_pearl_diver_shell_shrine",
           "fallback_asset_ids": [
+            "c6_homeland_demon_twinhorn_stele",
             "c9_clu_salt_crusted_totem_pile"
           ],
           "local_pos_xz": [
@@ -23370,9 +23365,10 @@
         {
           "slot_id": "cattail_clump_nw",
           "slot_role": "patrol_post",
-          "asset_id": "eco_can_cattail_sedge_reed_clump",
+          "asset_id": "c1_flora_mistfen_glow_cattail_reed",
           "fallback_asset_ids": [
-            "c5_flr_streamside_cattail_reed_bed"
+            "eco_can_cattail_sedge_reed_clump",
+            "c10_cst_swaying_seareed_clump"
           ],
           "local_pos_xz": [
             -10.8,
@@ -23596,7 +23592,6 @@
       "lair_tier": "T2_camp",
       "region_biomes": [
         "subterranean_delve",
-        "volcanic_forge",
         "mistfen_marsh"
       ],
       "danger_rating": 3,
@@ -23606,7 +23601,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 1,
-        "max_deg": 20,
+        "max_deg": 15,
         "max_cliff_step_m": 2.2,
         "water_clearance_m": 1.5
       },
@@ -23801,7 +23796,7 @@
         {
           "slot_id": "egg_sac_sw",
           "slot_role": "totem_marker",
-          "asset_id": "c9_clu_steaming_unhatched_egg",
+          "asset_id": "c6_mhe_track_silversilk_spider",
           "fallback_asset_ids": [
             "drop_silk_spool_cocoon"
           ],
@@ -23823,9 +23818,9 @@
         {
           "slot_id": "egg_sac_se",
           "slot_role": "totem_marker",
-          "asset_id": "c9_clu_steaming_unhatched_egg",
+          "asset_id": "drop_silk_spool_cocoon",
           "fallback_asset_ids": [
-            "drop_silk_spool_cocoon"
+            "c6_mhe_track_silversilk_spider"
           ],
           "local_pos_xz": [
             3.8,
@@ -24203,8 +24198,7 @@
       "lair_tier": "T3_stronghold",
       "region_biomes": [
         "subterranean_delve",
-        "alpine_highland",
-        "volcanic_forge"
+        "alpine_highland"
       ],
       "danger_rating": 4,
       "footprint_radius_m": 24,
@@ -24313,7 +24307,7 @@
             -9.2,
             -8.5
           ],
-          "asset_id": "c9_clu_chained_vine_vault_door"
+          "asset_id": "c8_war_calamity_rift_stele"
         }
       ],
       "slots": [
@@ -24650,9 +24644,9 @@
         {
           "slot_id": "clue_vault_door",
           "slot_role": "clue_socket",
-          "asset_id": "c9_clu_chained_vine_vault_door",
+          "asset_id": "c8_war_calamity_rift_stele",
           "fallback_asset_ids": [
-            "mc_wild_ruined_archway_frame"
+            "c10_run_half_sunken_stone_gate"
           ],
           "local_pos_xz": [
             -9.2,
@@ -24897,9 +24891,7 @@
       "variant_archetype": "hot_mud_ridge_den",
       "lair_tier": "T2_camp",
       "region_biomes": [
-        "volcanic_forge",
-        "alpine_highland",
-        "temperate_woodland"
+        "volcanic_forge"
       ],
       "danger_rating": 3,
       "footprint_radius_m": 21,
@@ -24908,7 +24900,7 @@
       "adjacent_no_repeat": true,
       "terrain_slope_limits": {
         "min_deg": 1,
-        "max_deg": 20,
+        "max_deg": 15,
         "max_cliff_step_m": 2,
         "water_clearance_m": 1.5
       },
@@ -24999,7 +24991,7 @@
             -4.5,
             8.2
           ],
-          "asset_id": "c11_mhb_trk_splitwood_boar_mudtracks"
+          "asset_id": "c6_mhe_track_obsidian_boar"
         },
         {
           "socket_id": "clue_bone_mound",
@@ -25039,7 +25031,7 @@
           "slot_role": "central_den",
           "asset_id": "c8_lnd_boulder_windbreak_hollow",
           "fallback_asset_ids": [
-            "mc_wild_granite_boulder_cluster_mossy"
+            "lf_det_volcanic_obsidian_dyke_outcrop"
           ],
           "local_pos_xz": [
             -0.5,
@@ -25061,7 +25053,7 @@
           "slot_role": "central_den",
           "asset_id": "c6_enc_clear_beast_den",
           "fallback_asset_ids": [
-            "c10_bir_mossy_fallen_birch_log"
+            "c10_dsv_porous_pumice_scree_heap"
           ],
           "local_pos_xz": [
             -6.8,
@@ -25081,9 +25073,9 @@
         {
           "slot_id": "hollow_log_e",
           "slot_role": "central_den",
-          "asset_id": "c5_flr_hollow_fallen_log_bracket_fungi",
+          "asset_id": "c10_dsv_ash_charred_snag_trunk",
           "fallback_asset_ids": [
-            "c10_bir_mossy_fallen_birch_log"
+            "c9_clu_claw_charred_great_trunk"
           ],
           "local_pos_xz": [
             7.8,
@@ -25105,7 +25097,7 @@
           "slot_role": "totem_marker",
           "asset_id": "c9_clu_claw_charred_great_trunk",
           "fallback_asset_ids": [
-            "c5_flr_mossy_buttress_ancient_stump"
+            "c10_dsv_ash_charred_snag_trunk"
           ],
           "local_pos_xz": [
             -5.8,
@@ -25125,9 +25117,9 @@
         {
           "slot_id": "juniper_se",
           "slot_role": "totem_marker",
-          "asset_id": "c10_alp_creeping_alpine_juniper",
+          "asset_id": "c10_dsv_sulfur_crystal_fumarole",
           "fallback_asset_ids": [
-            "c10_bir_blueberry_fruiting_bush"
+            "c9_clu_violet_fume_rock_seam"
           ],
           "local_pos_xz": [
             5.05,
@@ -25169,9 +25161,9 @@
         {
           "slot_id": "birch_log_s",
           "slot_role": "patrol_post",
-          "asset_id": "c10_bir_mossy_fallen_birch_log",
+          "asset_id": "c9_clu_steaming_unhatched_egg",
           "fallback_asset_ids": [
-            "c10_bir_forest_floor_moss_boulder"
+            "c10_dsv_obsidian_blade_cluster"
           ],
           "local_pos_xz": [
             -0.25,
@@ -25191,9 +25183,9 @@
         {
           "slot_id": "fungi_stump_ne",
           "slot_role": "totem_marker",
-          "asset_id": "c10_bir_fungi_rotting_wood_stump",
+          "asset_id": "mc_node_ember_crystal_cluster",
           "fallback_asset_ids": [
-            "c5_flr_mossy_buttress_ancient_stump"
+            "c10_dsv_obsidian_blade_cluster"
           ],
           "local_pos_xz": [
             4.8,
@@ -25213,9 +25205,9 @@
         {
           "slot_id": "berry_bush_w",
           "slot_role": "patrol_post",
-          "asset_id": "c10_bir_blueberry_fruiting_bush",
+          "asset_id": "c10_dsv_hematite_vein_outcrop",
           "fallback_asset_ids": [
-            "c10_dsv_cliff_draped_bramble_bush"
+            "c10_dsv_porous_pumice_scree_heap"
           ],
           "local_pos_xz": [
             -9.8,
@@ -25235,9 +25227,9 @@
         {
           "slot_id": "wayfinder_cairn_s",
           "slot_role": "patrol_post",
-          "asset_id": "c8_lnd_snowridge_wayfinder_cairn",
+          "asset_id": "c3_ca_furn_geothermal_slag_brazier_lamp",
           "fallback_asset_ids": [
-            "c10_alp_snowclad_granite_megalith"
+            "c6_homeland_dragon_scale_pillar"
           ],
           "local_pos_xz": [
             2.68,
@@ -25301,7 +25293,7 @@
         {
           "slot_id": "clue_mudtracks_sw",
           "slot_role": "clue_socket",
-          "asset_id": "c11_mhb_trk_splitwood_boar_mudtracks",
+          "asset_id": "c6_mhe_track_obsidian_boar",
           "fallback_asset_ids": [
             "c10_dsv_bleached_bone_sand_mound"
           ],
@@ -25345,9 +25337,9 @@
         {
           "slot_id": "boulder_cluster_sw",
           "slot_role": "totem_marker",
-          "asset_id": "mc_wild_granite_boulder_cluster_mossy",
+          "asset_id": "c10_dsv_basalt_hex_column_cluster",
           "fallback_asset_ids": [
-            "c10_bir_forest_floor_moss_boulder"
+            "c10_dsv_porous_pumice_scree_heap"
           ],
           "local_pos_xz": [
             -10.93,
@@ -25367,9 +25359,9 @@
         {
           "slot_id": "boulder_n_1",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c10_bir_forest_floor_moss_boulder",
+          "asset_id": "c10_dsv_obsidian_blade_cluster",
           "fallback_asset_ids": [
-            "c10_alp_snowclad_granite_megalith"
+            "c10_dsv_porous_pumice_scree_heap"
           ],
           "local_pos_xz": [
             9.96,
@@ -25389,9 +25381,9 @@
         {
           "slot_id": "boulder_n_2",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c10_bir_forest_floor_moss_boulder",
+          "asset_id": "c10_dsv_obsidian_blade_cluster",
           "fallback_asset_ids": [
-            "c10_alp_snowclad_granite_megalith"
+            "c10_dsv_porous_pumice_scree_heap"
           ],
           "local_pos_xz": [
             2.69,
@@ -25411,9 +25403,9 @@
         {
           "slot_id": "boulder_n_3",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c10_bir_forest_floor_moss_boulder",
+          "asset_id": "c10_dsv_obsidian_blade_cluster",
           "fallback_asset_ids": [
-            "c10_alp_snowclad_granite_megalith"
+            "c10_dsv_porous_pumice_scree_heap"
           ],
           "local_pos_xz": [
             -5.3,
@@ -25433,9 +25425,9 @@
         {
           "slot_id": "boulder_n_4",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c10_bir_forest_floor_moss_boulder",
+          "asset_id": "c10_dsv_obsidian_blade_cluster",
           "fallback_asset_ids": [
-            "c10_alp_snowclad_granite_megalith"
+            "c10_dsv_porous_pumice_scree_heap"
           ],
           "local_pos_xz": [
             -11.87,
@@ -25455,9 +25447,9 @@
         {
           "slot_id": "bramble_s_1",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c10_dsv_cliff_draped_bramble_bush",
+          "asset_id": "c10_dsv_porous_pumice_scree_heap",
           "fallback_asset_ids": [
-            "c10_bir_blueberry_fruiting_bush"
+            "c10_dsv_obsidian_blade_cluster"
           ],
           "local_pos_xz": [
             8.32,
@@ -25477,9 +25469,9 @@
         {
           "slot_id": "bramble_s_2",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c10_dsv_cliff_draped_bramble_bush",
+          "asset_id": "c10_dsv_porous_pumice_scree_heap",
           "fallback_asset_ids": [
-            "c10_bir_blueberry_fruiting_bush"
+            "c10_dsv_obsidian_blade_cluster"
           ],
           "local_pos_xz": [
             13.48,
@@ -25499,9 +25491,9 @@
         {
           "slot_id": "bramble_s_3",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c10_dsv_cliff_draped_bramble_bush",
+          "asset_id": "c10_dsv_porous_pumice_scree_heap",
           "fallback_asset_ids": [
-            "c10_bir_blueberry_fruiting_bush"
+            "c10_dsv_obsidian_blade_cluster"
           ],
           "local_pos_xz": [
             14.2,
@@ -25521,9 +25513,9 @@
         {
           "slot_id": "bramble_s_4",
           "slot_role": "perimeter_fortification",
-          "asset_id": "c10_dsv_cliff_draped_bramble_bush",
+          "asset_id": "c10_dsv_porous_pumice_scree_heap",
           "fallback_asset_ids": [
-            "c10_bir_blueberry_fruiting_bush"
+            "c10_dsv_obsidian_blade_cluster"
           ],
           "local_pos_xz": [
             11.58,

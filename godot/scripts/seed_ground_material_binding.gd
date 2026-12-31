@@ -324,6 +324,28 @@ const BIOME_GROUND_PALETTES: Dictionary = {
 			"snow": 0.88,
 		},
 	},
+	"birch_woodland_duff": {
+		"biome_key": "birch_woodland_duff",
+		"lithology_id": 0,
+		"allow_emerald_grass": true,
+		"resists_snow": false,
+		"primary_srgb": Color(0.50, 0.39, 0.23, 1.0),
+		"secondary_srgb": Color(0.30, 0.43, 0.20, 1.0),
+		"accent_srgb": Color(0.58, 0.46, 0.28, 1.0),
+		"dry_roughness": 0.86,
+		"wet_roughness": 0.74,
+		"default_wetness": 0.34,
+		"ground_cover": {
+			"substrate": 0,
+			"paving": 0.14,
+			"soil": 0.68,
+			"moss": 0.42,
+			"gravel": 0.12,
+			"wear": 0.24,
+			"runoff": 0.18,
+			"snow": 0.0,
+		},
+	},
 	"wildflower_meadow": {
 		"biome_key": "wildflower_meadow",
 		"lithology_id": 0,
@@ -672,6 +694,8 @@ static func resolve_biome_ground_profile(biome_id: String) -> Dictionary:
 			return (BIOME_GROUND_PALETTES["marsh_fen"] as Dictionary).duplicate(true)
 		"alpine_snowpeak", "alpine_frost_ridge", "highland_alpine", "alpine":
 			return (BIOME_GROUND_PALETTES["alpine_snowpeak"] as Dictionary).duplicate(true)
+		"birch_sunlit_grove", "silverwoods", "whispering_forest":
+			return (BIOME_GROUND_PALETTES["birch_woodland_duff"] as Dictionary).duplicate(true)
 		_:
 			return (BIOME_GROUND_PALETTES["wildflower_meadow"] as Dictionary).duplicate(true)
 
@@ -721,11 +745,12 @@ static func evaluate_multibiome_ground_signature(
 	var meso_n: float = lerpf(shared_fold, _gnd_noise2(Vector2(world_pos.x * 0.145 - 23.7, world_pos.z * 0.145 + 11.4)), micro_lod)
 	var is_volcanic: bool = (lith_id == 1)
 	var is_terracotta: bool = (lith_id == 4)
-	var is_marsh: bool = (lith_id == 5 and eff_wet >= 0.64 and world_pos.y < 65.0)
+	var is_marsh: bool = (lith_id == 5 and eff_wet >= 0.72 and world_pos.y <= 18.0)
 	var north_aspect: float = clampf(-up_n.z, 0.0, 1.0)
 	var eff_snowline: float = alpine_snowline_m - north_aspect * 24.0 + clampf(macro_slope, 0.0, 1.0) * 34.0 + (shared_fold - 0.5) * 14.0
 	var alt_snow: float = _smoothstep_f(eff_snowline - 18.0, eff_snowline + 24.0, world_pos.y)
-	var slope_hold: float = (1.0 - _smoothstep_f(0.42, 0.72, clampf(macro_slope, 0.0, 1.0))) * _smoothstep_f(0.44, 0.78, up_n.y)
+	var macro_hold: float = 1.0 - _smoothstep_f(0.42, 0.72, clampf(macro_slope, 0.0, 1.0))
+	var slope_hold: float = 0.0 if up_n.y < -0.001 else macro_hold * lerpf(_smoothstep_f(0.44, 0.78, up_n.y), 1.0, macro_hold)
 	var alpine_snow_w: float = clampf(alt_snow * slope_hold * (0.0 if is_volcanic else 1.0), 0.0, 1.0)
 
 	var col := Color(0.26, 0.42, 0.16, 1.0)

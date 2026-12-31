@@ -1364,6 +1364,8 @@ func _install_habitat_tile(
 		var sc: float = maxf(raw_scales[i] if i < raw_scales.size() else 1.0, 0.1)
 		var cr: float = raw_crowns[i] if i < raw_crowns.size() else (3.2 * sc)
 		var sl: float = raw_slopes[i] if i < raw_slopes.size() else 0.0
+		if rad_to_deg(sl) > 32.0:
+			continue
 		var excl_r: float = clampf(cr * 0.25, 0.25, 1.5) if lyr in [LAYER_CANOPY_TREE, LAYER_SAPLING] else clampf(0.35 * sc, 0.20, 1.2)
 		if live_tile_polish:
 			if lyr == LAYER_SHRUB or lyr == LAYER_BOULDER:
@@ -1411,6 +1413,13 @@ func _install_habitat_tile(
 			if bool(resampled.get("ok", false)):
 				var sup_y: float = float(resampled["y_m"])
 				var eff_slope: float = float(resampled.get("slope_rad", sl))
+				var sup_nrm_y: float = 1.0
+				if resampled.has("normal") and resampled["normal"] is Vector3:
+					var sn: Vector3 = (resampled["normal"] as Vector3)
+					if sn.length_squared() > 1e-6:
+						sup_nrm_y = sn.normalized().y
+				if rad_to_deg(eff_slope) > 32.0 or sup_nrm_y < 0.848:
+					continue
 				var embed_m: float = _compute_root_embedment_m(lyr, eff_slope, iid)
 				pos.y = sup_y - embed_m
 				sl = eff_slope
@@ -1945,7 +1954,12 @@ func _build_species_batch(
 		elif layer == LAYER_BOULDER:
 			sc = clampf(sc, 0.72, 1.02) * prop_norm
 		elif layer == LAYER_CANOPY_TREE:
-			sc = clampf(sc, 0.76, 1.05)
+			var is_micro_birch_coastal: bool = (
+				species_id.begins_with("c10_bir_")
+				or species_id.begins_with("c10_cst_")
+				or species_id.begins_with("eco_can_birch_")
+			)
+			sc = clampf(sc, 0.76, 1.00) if is_micro_birch_coastal else clampf(sc, 0.76, 1.05)
 		var render_scale := Vector3.ONE * sc
 		if is_grass_card or layer == LAYER_SHRUB or layer == LAYER_WILDFLOWER:
 			# Smooth world-space patches persist across stream seams. The ID contributes
@@ -3449,8 +3463,9 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 	# Cap reserve so closest 2-4 hero trees/boulders right in front of the lens ALWAYS get true LOD0!
 	in_view_lod1_reserve = mini(in_view_lod1_reserve, 22000)
 
-	# Pass 2a: Promote IN-VIEW closest hero trees, boulders, saplings & shrubs (<= 22 m) -> full
-	# micro-voxel LOD0 FIRST while respecting the in-view LOD1 reserve!
+	# Pass 2a: Promote closest hero trees & boulders FIRST (<= 16 m XZ / 20 m 3D in-view, plus
+	# <= 12 m 360-deg hero guarantee), then widen in-view foreground promotion up to <= 32 m XZ /
+	# 36 m 3D -> full micro-voxel LOD0 while respecting the in-view LOD1 reserve!
 	var pass2a_ceiling: int = maxi(non_grass_ceiling - in_view_lod1_reserve - 4000, used_tris)
 	for item: Dictionary in primary_items:
 		if use_view_cone and not bool(item["in_view"]):
@@ -3467,10 +3482,38 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 		if used_tris + delta <= pass2a_ceiling:
 			item["assigned"] = LOD_0
 			used_tris += delta
+	for item: Dictionary in primary_items:
+		var lyr: int = int(item["layer"])
+		if lyr != LAYER_CANOPY_TREE and lyr != LAYER_BOULDER:
+			continue
+		if float(item["dist"]) > LOD_NEAR_HERO_DIST_M or int(item["desired"]) != LOD_0:
+			continue
+		var cur_l: int = int(item["assigned"])
+		if cur_l == LOD_0:
+			continue
+		var delta: int = int(item["t0"]) - _item_lod_tris(item, cur_l)
+		if used_tris + delta <= pass2a_ceiling:
+			item["assigned"] = LOD_0
+			used_tris += delta
+	for item: Dictionary in primary_items:
+		if use_view_cone and not bool(item["in_view"]):
+			break
+		var lyr: int = int(item["layer"])
+		if lyr != LAYER_CANOPY_TREE and lyr != LAYER_BOULDER:
+			continue
+		if (float(item["dist"]) > 36.0 and float(item["xz_dist"]) > 32.0) or int(item["desired"]) > LOD_1:
+			continue
+		var cur_l: int = int(item["assigned"])
+		if cur_l == LOD_0:
+			continue
+		var delta: int = int(item["t0"]) - _item_lod_tris(item, cur_l)
+		if used_tris + delta <= pass2a_ceiling:
+			item["assigned"] = LOD_0
+			used_tris += delta
 	for item: Dictionary in shrub_items:
 		if use_view_cone and not bool(item["in_view"]):
 			break
-		if (float(item["dist"]) > 18.0 and float(item["xz_dist"]) > 15.0) or int(item["desired"]) != LOD_0:
+		if (float(item["dist"]) > 24.0 and float(item["xz_dist"]) > 20.0) or int(item["desired"]) > LOD_1:
 			continue
 		var cur_l: int = int(item["assigned"])
 		if cur_l == LOD_0:
@@ -5105,7 +5148,7 @@ func sync_midfield_canopy_band(focus_pos: Vector3, quality_tier: String = "") ->
 					continue
 				var nrm: Vector3 = samp.get("normal", Vector3.UP) as Vector3
 				var slope_deg: float = float(samp.get("slope_deg", rad_to_deg(acos(clampf(nrm.y, -1.0, 1.0)))))
-				if slope_deg > 38.0 or nrm.y < 0.78:
+				if slope_deg > 32.0 or nrm.y < 0.848:
 					continue
 
 				var pos3 := Vector3(wx, wy, wz)
@@ -5358,7 +5401,7 @@ func sync_grass_carpet(focus_pos: Vector3, quality_tier: String = "") -> Diction
 					continue
 				var nrm: Vector3 = (samp.get("normal", Vector3.UP) as Vector3).normalized()
 				var slope_deg: float = float(samp.get("slope_deg", rad_to_deg(acos(clampf(nrm.y, -1.0, 1.0)))))
-				if slope_deg > 34.0 or nrm.y < 0.82:
+				if slope_deg > 32.0 or nrm.y < 0.848:
 					continue
 
 				var pos3 := Vector3(wx, wy, wz)

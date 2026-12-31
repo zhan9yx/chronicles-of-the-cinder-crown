@@ -2394,7 +2394,7 @@ pub fn evaluate_landform_recovery_belt(
         || (primary.feature_mask & LandformField::ZONE_THICK_RIM_CREST) != 0
             && primary.vegetation <= 20;
     let is_fresh_lava = sec.present && sec.lava_apron_weight >= 0.40;
-    let too_steep = slope_deg >= CANOPY_MAX_SLOPE_DEG + 10.0;
+    let too_steep = slope_deg > CANOPY_MAX_SLOPE_DEG;
 
     let grove_n = grove_cluster_noise(seed ^ COMMUNITY_GEOLOGY_SALT, x_m, z_m);
     let edge_n = edge_cluster_noise(seed ^ COMMUNITY_FILL_SALT, x_m, z_m);
@@ -2423,7 +2423,7 @@ pub fn evaluate_landform_recovery_belt(
         "c10_alp_cliff_welcome_pine"
     };
     let species_code = stable_species_code(species);
-    let slope_factor = (1.0 - smoothstep_f64(18.0, 38.0, f64::from(slope_deg))) as f32;
+    let slope_factor = (1.0 - smoothstep_f64(18.0, f64::from(CANOPY_MAX_SLOPE_DEG), f64::from(slope_deg))) as f32;
     let alt_factor = (1.0 - smoothstep_f64(195.0, 265.0, ms.elevation)) as f32;
     let env_ok = (slope_factor * alt_factor).clamp(0.0, 1.0);
 
@@ -2737,11 +2737,22 @@ pub fn place_geological_outcrops(
         }
         let slope_rad =
             compute_effective_ground_slope_rad(world.query, wx, wz, &hit, &macro_sample);
-        if slope_rad.to_degrees() > 56.0 {
+        if slope_rad.to_degrees() > CANOPY_MAX_SLOPE_DEG || macro_sample.cliff_mask >= 0.55 {
             continue;
         }
-        let embed_m = (min_embed + (max_embed - min_embed) * (0.45 + 0.55 * embed_t))
-            .clamp(min_embed, max_embed);
+        let Some(embed_m) = compute_root_embedment_m(
+            HabitatLayer::Boulder,
+            world.query,
+            wx,
+            wz,
+            &hit,
+            slope_rad,
+            embed_t,
+            min_embed,
+            max_embed,
+        ) else {
+            continue;
+        };
         let Ok(embed_q) = meters_to_q(embed_m) else {
             continue;
         };
@@ -5484,7 +5495,7 @@ fn is_forestable_sample_point(
     let slope_deg = macro_slope_rad(&ms).to_degrees();
     if slope_deg > CANOPY_MAX_SLOPE_DEG
         || ms.lithology == LithologyId::Scree
-        || (ms.boundary_mode == BoundaryMode::NaturalCliff && ms.cliff_mask >= 0.65)
+        || ms.cliff_mask >= 0.55
     {
         return false;
     }

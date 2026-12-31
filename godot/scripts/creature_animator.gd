@@ -2301,6 +2301,11 @@ func step_animation(delta: float) -> Dictionary:
 
 	var target_pose: Dictionary = _evaluate_pose(_active_primitive, _active_channel, _active_intensity, _phase)
 	_apply_speed_coupled_stride_modulation(target_pose, _active_primitive)
+	if not _allows_negative_root_offset_y(_active_primitive):
+		var t_ro: Vector3 = target_pose.get("root_offset", Vector3.ZERO) as Vector3
+		if t_ro.y < 0.0:
+			t_ro.y = 0.0
+			target_pose["root_offset"] = t_ro
 	var pose: Dictionary = target_pose
 	if _blend_duration > 0.001 and not _prev_pose.is_empty():
 		_blend_elapsed = minf(_blend_elapsed + dt, _blend_duration)
@@ -4005,9 +4010,12 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 			"eye":
 				head_yaw += 0.06 * s * inten
 
-	# Height-normalized underground-sink safety floor (never sinks tiny frogs/sparrows below floor)
-	var min_y_floor: float = -0.14 * h if is_attack_clip else (-0.22 * h)
-	root_offset.y = maxf(root_offset.y, min_y_floor)
+	# Grounded non-swimming/non-burrowing poses must never plunge root below terrain floor
+	if _allows_negative_root_offset_y(prim):
+		var min_y_floor: float = -0.14 * h if is_attack_clip else (-0.22 * h)
+		root_offset.y = maxf(root_offset.y, min_y_floor)
+	else:
+		root_offset.y = maxf(0.0, root_offset.y)
 
 	if grounded_legs_locked:
 		root_offset.x = 0.0
@@ -4078,8 +4086,11 @@ func _evaluate_motion_library_template_pose(
 
 	var h: float = _body_height_m
 	var root_offset: Vector3 = j_trans.get("pelvis", Vector3.ZERO) as Vector3
-	var min_y_floor: float = -0.22 * h
-	root_offset.y = maxf(root_offset.y, min_y_floor)
+	if _allows_negative_root_offset_y(prim):
+		var min_y_floor: float = -0.22 * h
+		root_offset.y = maxf(root_offset.y, min_y_floor)
+	else:
+		root_offset.y = maxf(0.0, root_offset.y)
 
 	var root_euler: Vector3 = j_rad.get("pelvis", Vector3.ZERO) as Vector3
 	var torso_euler: Vector3 = j_rad.get("torso", Vector3.ZERO) as Vector3
@@ -4598,12 +4609,40 @@ func _evaluate_attack_pose(prim: String, inten: float, ph: float) -> Dictionary:
 	}
 
 
+func _allows_negative_root_offset_y(prim: String) -> bool:
+	var p: String = prim.strip_edges().to_lower()
+	var is_aquatic: bool = (
+		_archetype in ["aquatic", "serpentine_aquatic", "fish_aquatic"]
+		or _resolved_clade_id == "aquatic_swimmer"
+		or _family_id.contains("fish")
+		or _family_id.contains("shark")
+		or _family_id.contains("whale")
+		or _family_id.contains("aquatic")
+		or _family_id.contains("octopus")
+	)
+	if is_aquatic:
+		return true
+	if p in [
+		"swim", "dive", "surface", "bank", "lizard_swim_ambush",
+		"tail_burst_dart", "flock_dart", "rat_burrow_scurry", "burrow", "submerge",
+	]:
+		return true
+	if _target_root != null and is_instance_valid(_target_root):
+		var hab: String = str(_target_root.get_meta("habitat_domain", "")).strip_edges().to_lower()
+		if hab == "water":
+			return true
+	return false
+
+
 func _apply_pose_to_target(pose: Dictionary) -> void:
 	if _target_root == null or not is_instance_valid(_target_root):
 		return
 
 	_applied_bone_eulers.clear()
 	var root_offset: Vector3 = pose["root_offset"] as Vector3
+	var pose_prim: String = str(pose.get("primitive", _active_primitive))
+	if not _allows_negative_root_offset_y(pose_prim):
+		root_offset.y = maxf(0.0, root_offset.y)
 	var root_euler: Vector3 = pose["root_euler"] as Vector3
 	var gel_scale: Vector3 = pose.get("gel_scale", Vector3.ONE) as Vector3
 	_target_root.position = _base_root_pos + root_offset
@@ -6871,6 +6910,8 @@ func _evaluate_species_skill_pose(prim: String, chan: String, inten: float, ph: 
 				throat_sac_scale = (0.62 * _skill_smootherstep(u / 0.38)) if u < 0.38 else ((0.62 * (1.0 - 0.65 * _skill_smootherstep((u - 0.38) / 0.30))) if u < 0.68 else (0.22 * (1.0 - _skill_smootherstep((u - 0.68) / 0.32))))
 
 	var vfx_info: Dictionary = _sample_skill_vfx_event(prim, u)
+	if not _allows_negative_root_offset_y(prim):
+		root_offset.y = maxf(0.0, root_offset.y)
 
 	return {
 		"primitive": prim,
@@ -10722,6 +10763,9 @@ func _evaluate_species_authentic_pose(
 			leg_splay = 0.12 * stalk
 			tail_pitch = -0.12 * stalk + 0.34 * leap - 0.10 * land
 			tail_wag = (0.44 * sin(3.0 * phi) * stalk + 0.24 * sin(2.0 * phi) * leap) * gain
+
+	if not _allows_negative_root_offset_y(prim):
+		root_offset.y = maxf(0.0, root_offset.y)
 
 	return {
 		"root_offset": root_offset,

@@ -56,6 +56,11 @@ var total_build_time_ms: float = 0.0
 var max_chunk_build_ms: float = 0.0
 var total_chunks_evicted: int = 0
 
+var _cached_v5_sea_level_m: float = NAN
+var _cached_v5_sea_level_seed: int = 0
+var _cached_v5_sea_level_revision: int = -1
+var _cached_v5_sea_level_host_id: int = 0
+
 
 static func get_state_owner_keys() -> PackedStringArray:
 	return PackedStringArray([
@@ -69,6 +74,10 @@ func reset_for_init() -> void:
 	edit_revision = 0
 	edit_epoch = 1
 	next_edit_id = 1
+	_cached_v5_sea_level_m = NAN
+	_cached_v5_sea_level_seed = 0
+	_cached_v5_sea_level_revision = -1
+	_cached_v5_sea_level_host_id = 0
 
 
 func clear_all() -> void:
@@ -80,6 +89,10 @@ func clear_all() -> void:
 	total_build_time_ms = 0.0
 	max_chunk_build_ms = 0.0
 	total_chunks_evicted = 0
+	_cached_v5_sea_level_m = NAN
+	_cached_v5_sea_level_seed = 0
+	_cached_v5_sea_level_revision = -1
+	_cached_v5_sea_level_host_id = 0
 
 
 func load_capital_masks(input_masks: Array) -> void:
@@ -413,25 +426,83 @@ func restore_edits_json(host, json_text: String) -> bool:
 	return true
 
 
+func _resolve_v5_water_surface_y_m(host, _world_pos: Vector3) -> float:
+	if host == null:
+		return 0.0
+	if host.has_method("get_sea_level_m"):
+		var sl_v: Variant = host.call("get_sea_level_m")
+		if (sl_v is float or sl_v is int) and is_finite(float(sl_v)):
+			return float(sl_v)
+	var seed_v: Variant = host.get("_world_seed")
+	var cur_seed: int = int(seed_v) if (seed_v is int or seed_v is float) else 0
+	var rev_v: Variant = host.get("_v5_revision")
+	var cur_rev: int = int(rev_v) if (rev_v is int or rev_v is float) else 0
+	var host_id: int = host.get_instance_id() if host is Object else 0
+	if (
+		is_finite(_cached_v5_sea_level_m)
+		and _cached_v5_sea_level_seed == cur_seed
+		and _cached_v5_sea_level_revision == cur_rev
+		and _cached_v5_sea_level_host_id == host_id
+	):
+		return _cached_v5_sea_level_m
+
+	var resolved_sl: float = 0.0
+	var found: bool = false
+	var plan_v: Variant = host.get("_v5_plan_dict")
+	if plan_v is Dictionary:
+		var pd: Dictionary = plan_v as Dictionary
+		for k: String in ["sea_level_m", "seaLevelM", "water_surface_y_m", "waterSurfaceYM"]:
+			if pd.has(k) and is_finite(float(pd[k])):
+				resolved_sl = float(pd[k])
+				found = true
+				break
+	if not found:
+		var parent_n: Variant = host.get_parent() if host.has_method("get_parent") else null
+		if parent_n != null and is_instance_valid(parent_n):
+			if parent_n.has_method("get_sea_level_m"):
+				var psl_v: Variant = parent_n.call("get_sea_level_m")
+				if (psl_v is float or psl_v is int) and is_finite(float(psl_v)):
+					resolved_sl = float(psl_v)
+					found = true
+			if not found:
+				for pk: String in ["sea_level_m", "_sea_level_m"]:
+					var pv: Variant = parent_n.get(pk)
+					if (pv is float or pv is int) and is_finite(float(pv)):
+						resolved_sl = float(pv)
+						found = true
+						break
+	_cached_v5_sea_level_m = resolved_sl
+	_cached_v5_sea_level_seed = cur_seed
+	_cached_v5_sea_level_revision = cur_rev
+	_cached_v5_sea_level_host_id = host_id
+	return _cached_v5_sea_level_m
+
+
 func sample_biome_and_height(host, world_pos: Vector3) -> Dictionary:
 	if host._relief_v5_active:
-		var probe_y: float = world_pos.y + 4.0 if absf(world_pos.y) > 0.01 else 260.0
-		var drop_m: float = 32.0 if absf(world_pos.y) > 0.01 else 320.0
-		var sup: Dictionary = host.sample_support_v5(Vector3(world_pos.x, probe_y, world_pos.z), drop_m, 1.5)
-		if not bool(sup.get("found", false)):
-			sup = host.sample_support_v5(Vector3(world_pos.x, 260.0, world_pos.z), 320.0, 1.0)
+		var has_hint_y: bool = absf(world_pos.y) > 0.01
+		var top_y: float = maxf(world_pos.y + 420.0, 720.0)
+		var sky_drop_m: float = top_y + 120.0
+		var sup: Dictionary = {}
+		if has_hint_y:
+			sup = host.sample_support_v5(Vector3(world_pos.x, world_pos.y + 4.0, world_pos.z), 32.0, 1.5)
+			if not bool(sup.get("found", false)):
+				sup = host.sample_support_v5(Vector3(world_pos.x, top_y, world_pos.z), sky_drop_m, 1.0)
+		else:
+			sup = host.sample_support_v5(Vector3(world_pos.x, top_y, world_pos.z), sky_drop_m, 1.0)
 		var sup_y: float = float(sup.get("y_m", 0.0))
 		var sup_n: Vector3 = sup.get("normal", Vector3.UP) as Vector3
 		var slope_deg_v5: float = rad_to_deg(acos(clampf(sup_n.normalized().y, -1.0, 1.0)))
+		var water_y_v5: float = _resolve_v5_water_surface_y_m(host, world_pos)
 		var result: Dictionary = host.sample_environment(world_pos)
 		result.merge({
 			"ok": bool(sup.get("found", false)),
-			"biome_id": "coastal_bay" if sup_y < 2.0 else ("alpine_snowpeak" if sup_y > 175.0 else "wildflower_meadow"),
-			"biome_code": 0 if sup_y < 2.0 else (6 if sup_y > 175.0 else 1),
+			"biome_id": "coastal_bay" if sup_y < water_y_v5 + 2.0 else ("alpine_snowpeak" if sup_y > 175.0 else "wildflower_meadow"),
+			"biome_code": 0 if sup_y < water_y_v5 + 2.0 else (6 if sup_y > 175.0 else 1),
 			"height_m": sup_y,
 			"continuous_graded_height_m": sup_y,
 			"raw_height_m": sup_y,
-			"water_surface_y_m": 0.0,
+			"water_surface_y_m": water_y_v5,
 			"river_factor": 0.0,
 			"slope_deg": slope_deg_v5,
 		})
@@ -561,15 +632,16 @@ func sample_wilderness_biome_and_ground(host, world_pos: Vector3, streamed_suppo
 
 	var relief_grounded: bool = false
 	if host._relief_v5_active:
-		var probe_y := maxf(height_m + 32.0, 220.0)
+		var probe_y: float = maxf(height_m + 420.0, 720.0)
+		var probe_drop: float = probe_y + 120.0
 		var sup: Dictionary
 		if streamed_support and is_instance_valid(host._v5_world_gen_node) \
 				and host._v5_world_gen_node.has_method("sample_support_v5_streamed"):
-			sup = host._v5_world_gen_node.call("sample_support_v5_streamed", px, probe_y, pz, 320.0, 1.0)
+			sup = host._v5_world_gen_node.call("sample_support_v5_streamed", px, probe_y, pz, probe_drop, 1.0)
 			if sup.get("pending", false):
 				return {"ok": false, "pending": true}
 		else:
-			sup = host.sample_support_v5(Vector3(px, probe_y, pz), 320.0, 1.0)
+			sup = host.sample_support_v5(Vector3(px, probe_y, pz), probe_drop, 1.0)
 		if bool(sup.get("found", false)):
 			var sy: float = float(sup.get("y_m", height_m))
 			if is_finite(sy):

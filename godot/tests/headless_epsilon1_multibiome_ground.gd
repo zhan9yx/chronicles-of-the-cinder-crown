@@ -131,8 +131,8 @@ func _verify_terrain_shader_spirv_and_multibiome_spine() -> void:
 	_check(eps_idx > 0 and eps_gate > eps_idx and eps_rot > eps_gate, "epsilon1_eval_multibiome_ground_and_snow gates fine noise strictly inside cam_dist < 65m")
 	_check(clean.contains("dune_sculpt") and clean.contains("sast_slope_v"), "shader computes asymmetric wind-sculpted snow sastrugi relief")
 	_check(clean.contains("float alpine_frost_w = smoothstep(alpine_snowline_m - 18.0, alpine_snowline_m + 10.0, wpos.y)"), "rural track shader suppresses summer grass above alpine snowline")
-	_check(clean.contains("bool epsilon1_is_marsh_ground(int lith_id, float wetness_in, float world_y)"), "shader centralizes unified Mistfen marsh predicate (lith=5, wet>=0.64, y<65m)")
-	_check(clean.contains("(lith_id == 5) && (wetness_in >= 0.64) && (world_y < 65.0)"), "shader marsh predicate matches Rust surface.rs 0.64 wetness threshold")
+	_check(clean.contains("bool epsilon1_is_marsh_ground(int lith_id, float wetness_in, float world_y)"), "shader centralizes unified Mistfen marsh predicate (lith=5, wet>=0.72, y<=18m)")
+	_check(clean.contains("(lith_id == 5) && (wetness_in >= 0.72) && (world_y <= 18.0)"), "shader marsh predicate isolates lowland Mistfen marsh from upland birch woods (wet>=0.72, y<=18m)")
 	_check(clean.contains("bool is_v1_alpine_snow = (v1_lith_id != 1) && (v_world_pos.y >= alpine_snowline_m - 26.0) && (v1_sem_w.w > 0.18) && (v1_soil_depth > 0.08);"), "V1 terrain path routes alpine snow tiles with 1:1 V2 thresholds (152m/0.18/0.08)")
 
 

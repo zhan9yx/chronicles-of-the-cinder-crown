@@ -945,29 +945,32 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 		}
 
 		// Stepped micro-voxel vertical riser strata (`wn.y < ground_riser_normal_y_threshold`):
-		// Sunlit triplanar root-loam soil, fine clay strata, and weathered mineral flecks (ZERO dark moss stripes!).
-		if (is_step_riser) {
+		// Steep rocky face fallback synced 1:1 with `round4-cpu.cpp`: smooth horizontal layered strata
+		// (ZERO 16x speckled brown root_loam clods or dark riser banding!).
+		if (is_step_riser && wn.y >= -0.001) {
+			float shared_fold_3d = seed_gnd_noise2(
+				world_pos.xz * 0.028 + vec2(world_pos.y * 0.019, -world_pos.y * 0.015) + vec2(13.7, -21.4)
+			);
 			float horiz_c = (abs(wn.x) >= abs(wn.z)) ? world_pos.z : world_pos.x;
-			vec2 rc = floor(vec2(horiz_c, world_pos.y) * 16.0);
+			vec2 rc = floor(vec2(horiz_c, world_pos.y) * 4.0);
 			float rh_v = seed_gnd_hash21(rc + vec2(17.3, -23.7));
-			float rh_s = seed_gnd_hash21(vec2(floor(rc.y * 0.5), 41.9));
-			float q_step = floor(rh_v * 4.0) * 0.3333;
-			vec3 root_loam = srgb_to_linear(vec3(0.47, 0.38, 0.27));
-			vec3 warm_earth = srgb_to_linear(vec3(0.60, 0.50, 0.36));
-			vec3 strata_stone = srgb_to_linear(vec3(0.56, 0.57, 0.55));
-			vec3 riser_col = mix(root_loam, warm_earth, rh_s * 0.62 + q_step * 0.38);
-			riser_col = mix(riser_col, strata_stone, smoothstep(0.58, 0.88, rh_v) * 0.44);
-			// Crisp sunlit top-edge bevel catching sky light so risers never band dark across gentle meadows
-			float step_phase = fract(world_pos.y * 4.0);
-			float lip_jit = (seed_gnd_hash21(vec2(rc.x, floor(world_pos.y * 4.0) + 9.1)) - 0.5) * 0.14;
-			float turf_edge = step(0.84 + lip_jit, step_phase) * (1.0 - smoothstep(0.55, 0.88, warped_wet));
-			vec3 lip_turf = mix(craft_meadow_lin, srgb_to_linear(vec3(0.35, 0.50, 0.22)), 0.45) * mix(0.92, 1.10, q_step);
-			riser_col = mix(riser_col * mix(0.88, 1.12, q_step), lip_turf, turf_edge * 0.65);
-			comb_alb = mix(comb_alb, riser_col, 0.64 * strat_str);
-			float bevel_up = mix(0.24, 0.52, smoothstep(0.58, 0.92, step_phase));
+			float strata_band = sin((world_pos.y - shared_fold_3d * 2.2) * 1.15) * 0.5 + 0.5;
+
+			vec3 dark_rock = srgb_to_linear(vec3(0.36, 0.37, 0.39));
+			vec3 mid_rock = srgb_to_linear(vec3(0.48, 0.48, 0.46));
+			vec3 warm_strata = srgb_to_linear(vec3(0.52, 0.48, 0.41));
+			vec3 riser_col = mix(dark_rock, mid_rock, smoothstep(0.20, 0.78, strata_band * 0.62 + shared_fold_3d * 0.38));
+			riser_col = mix(riser_col, warm_strata, smoothstep(0.55, 0.88, shared_fold_3d) * 0.36);
+			riser_col *= mix(0.96, 1.04, rh_v);
+
+			int cur_pri_kit = int(pri_layer + 0.5);
+			float strata_mix = (cur_pri_kit == ground_riser_root_loam_kit || cur_pri_kit == ground_riser_strata_kit) ? 0.52 : 0.68;
+			comb_alb = mix(comb_alb, riser_col, strata_mix * strat_str);
+			comb_ormh.g = mix(comb_ormh.g, mix(0.88, 0.78, strata_band), 0.72 * strat_str);
 			vec3 horiz_t = (abs(wn.x) >= abs(wn.z)) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-			comb_wn = normalize(mix(comb_wn, normalize(wn + vec3(0.0, bevel_up, 0.0) + horiz_t * ((rh_v - 0.5) * 0.24)), 0.65));
-			comb_ormh.r = max(comb_ormh.r, mix(0.90, 1.0, step_phase));
+			float clod_nx = (rh_v - 0.5) * 0.07;
+			comb_wn = normalize(mix(comb_wn, normalize(wn * 0.32 + vec3(0.0, 0.94, 0.0) + horiz_t * clod_nx), strat_str));
+			comb_ormh.r = max(comb_ormh.r, 0.92);
 		}
 
 		// Capillary wet-bank collar (+0.38m above water): intense darkened wet bank rim

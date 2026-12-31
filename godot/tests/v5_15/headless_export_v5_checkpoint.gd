@@ -416,7 +416,8 @@ func _sample_ground_y(wx: float, wz: float, ref_y: float) -> float:
 			var a: Dictionary = _gen.call("sample_world_atlas", SEED, wx, wz) as Dictionary
 			if a.has("height_m"):
 				best_h = maxf(best_h, float(a["height_m"]))
-	var g: Dictionary = _world.call("sample_relief_support_v5", wx, best_h + 120.0, wz, 260.0, 0.1) as Dictionary
+	var sky_y: float = maxf(best_h + 120.0, 720.0)
+	var g: Dictionary = _world.call("sample_relief_support_v5", wx, sky_y, wz, sky_y + 160.0, 0.1) as Dictionary
 	if bool(g.get("found", false)):
 		return float(g.get("y_m", best_h))
 	return best_h

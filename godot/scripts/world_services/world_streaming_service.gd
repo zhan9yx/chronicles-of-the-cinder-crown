@@ -269,6 +269,7 @@ var _wilderness_dehydrate_radius_chunks: int = WILDERNESS_DEHYDRATE_RADIUS_CHUNK
 var _wilderness_bearing_adapter: RefCounted = null
 var _wilderness_regions: WildernessRegionalStream = null
 var _wilderness_regions_configured: bool = false
+var _lair_floor_sampler_wired: bool = false
 var _active_capital_id: String = PILOT_CAPITAL_SITE_ID
 var _hydrated_capitals: Dictionary = {PILOT_CAPITAL_SITE_ID: true}
 var _deferred_capitals: Array[String] = [
@@ -1068,6 +1069,18 @@ func ensure_wilderness_regions_configured() -> bool:
 		_wilderness_regions.add_child(sn_v as Node)
 	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("bind_regional_stream"):
 		_world_stream.call("bind_regional_stream", _wilderness_regions)
+	if _wilderness_regions.has_method("set_lair_ecology_hooks"):
+		_wilderness_regions.call(
+			"set_lair_ecology_hooks",
+			Callable(self, "_on_regional_lair_bind"),
+			Callable(self, "_on_regional_lair_unbind")
+		)
+	var eco_rt: Node = _resolve_npc_ecology_runtime()
+	if eco_rt != null and eco_rt.has_method("set_lair_floor_sampler"):
+		eco_rt.call("set_lair_floor_sampler", Callable(_wilderness_regions, "sample_lair_floor_y"))
+		_lair_floor_sampler_wired = true
+	else:
+		_lair_floor_sampler_wired = false
 	_wilderness_regions_configured = true
 	return true
 
@@ -2725,6 +2738,7 @@ func cleanup_prop_dresser_and_wilderness() -> void:
 		_wilderness_regions.free()
 	_wilderness_regions = null
 	_wilderness_regions_configured = false
+	_lair_floor_sampler_wired = false
 	_active_capital_id = PILOT_CAPITAL_SITE_ID
 	_hydrated_capitals = {PILOT_CAPITAL_SITE_ID: true}
 	_deferred_capitals = DISTANT_CAPITAL_SITE_IDS.duplicate()
@@ -4044,6 +4058,57 @@ func cleanup_streaming_runtime() -> void:
 	_hydrated_expansion_chunks.clear()
 	_catalog_spawner_registry = null
 	_catalog_spawner_summary.clear()
+
+
+func _resolve_combat_ecology_loop() -> Node3D:
+	var w: Variant = _world()
+	if w != null:
+		var cel_var: Variant = w.get("_combat_ecology_loop")
+		if cel_var is Node3D and is_instance_valid(cel_var):
+			return cel_var as Node3D
+	var combat_svc: Variant = _peer(&"world_combat")
+	if combat_svc != null:
+		var svc_cel: Variant = combat_svc.get("_combat_ecology_loop")
+		if svc_cel is Node3D and is_instance_valid(svc_cel):
+			return svc_cel as Node3D
+	return null
+
+
+func _on_regional_lair_bind(lair_meta: Dictionary) -> bool:
+	var eco_rt: Node = _resolve_npc_ecology_runtime()
+	if not _lair_floor_sampler_wired and eco_rt != null and eco_rt.has_method("set_lair_floor_sampler") and is_instance_valid(_wilderness_regions):
+		eco_rt.call("set_lair_floor_sampler", Callable(_wilderness_regions, "sample_lair_floor_y"))
+		_lair_floor_sampler_wired = true
+	var hyd_typed: SeedAssetHydrator = _hydrator as SeedAssetHydrator if (_hydrator is SeedAssetHydrator) else null
+	var cel: Node3D = _resolve_combat_ecology_loop()
+	if cel != null and cel.has_method("bind_monster_lair"):
+		var cel_res: Variant = cel.call("bind_monster_lair", lair_meta, hyd_typed)
+		if cel_res is Dictionary and bool((cel_res as Dictionary).get("ok", false)):
+			return true
+		if cel_res is bool and bool(cel_res):
+			return true
+	if eco_rt != null and eco_rt.has_method("bind_monster_lair"):
+		var eco_res: Variant = eco_rt.call("bind_monster_lair", lair_meta, hyd_typed)
+		if eco_res is Dictionary:
+			return bool((eco_res as Dictionary).get("ok", false))
+		return bool(eco_res)
+	return false
+
+
+func _on_regional_lair_unbind(lair_id: String, despawn: bool = true) -> void:
+	var ecology_unbound: bool = false
+	var cel: Node3D = _resolve_combat_ecology_loop()
+	if cel != null and cel.has_method("unbind_monster_lair"):
+		var cel_res: Variant = cel.call("unbind_monster_lair", lair_id, despawn)
+		if cel_res is Dictionary:
+			var cel_dict: Dictionary = cel_res as Dictionary
+			ecology_unbound = bool(cel_dict.get("ecology_unbound", cel_dict.get("ok", false)))
+		elif cel_res is bool:
+			ecology_unbound = bool(cel_res)
+	if not ecology_unbound:
+		var eco_rt: Node = _resolve_npc_ecology_runtime()
+		if eco_rt != null and eco_rt.has_method("unbind_monster_lair"):
+			eco_rt.call("unbind_monster_lair", lair_id, despawn)
 
 
 func _resolve_npc_ecology_runtime() -> Node:

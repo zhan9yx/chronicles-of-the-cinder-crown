@@ -66,6 +66,139 @@ static func dry_site(sample: Dictionary, max_slope: float, clearance_m: float) -
 		and slope >= 0.0 and slope <= max_slope and ground >= water + clearance_m
 
 
+static func _eval_lair_site_candidate(
+	cand_xz: Vector2,
+	clearing_r: float,
+	sample_ground: Callable,
+	max_slope_deg: float,
+	water_margin_m: float,
+	max_relief_delta_m: float,
+	validate_xz: Callable = Callable()
+) -> Dictionary:
+	if not cand_xz.is_finite():
+		return {"ok": false, "pending": false}
+	if validate_xz.is_valid() and not bool(validate_xz.call(cand_xz)):
+		return {"ok": false, "pending": false}
+	var probe_r: float = maxf(clearing_r * 0.72, 6.0)
+	var min_y: float = INF
+	var max_y: float = -INF
+	var max_point_slope: float = 0.0
+	var center_y: float = NAN
+	var ring_y := PackedFloat32Array()
+	ring_y.resize(8)
+	for pi: int in range(9):
+		var pt: Vector2 = cand_xz
+		if pi > 0:
+			var ang: float = float(pi - 1) * (TAU / 8.0)
+			pt = cand_xz + Vector2(cos(ang) * probe_r, sin(ang) * probe_r)
+		var g_v: Variant = sample_ground.call(pt.x, pt.y)
+		if not (g_v is Dictionary):
+			return {"ok": false, "pending": false}
+		var g: Dictionary = g_v as Dictionary
+		if bool(g.get("pending", false)):
+			return {"ok": false, "pending": true}
+		if bool(g.get("is_water", false)) or not dry_site(g, max_slope_deg, water_margin_m):
+			return {"ok": false, "pending": false}
+		var hy: float = float(g.get("height_m", NAN))
+		var wy: float = float(g.get("water_surface_y_m", NAN))
+		var sl: float = float(g.get("slope_deg", NAN))
+		if not (is_finite(hy) and is_finite(wy) and is_finite(sl)) or hy <= wy + water_margin_m:
+			return {"ok": false, "pending": false}
+		if pi == 0:
+			center_y = hy
+		else:
+			ring_y[pi - 1] = hy
+		min_y = minf(min_y, hy)
+		max_y = maxf(max_y, hy)
+		max_point_slope = maxf(max_point_slope, sl)
+	if not is_finite(center_y):
+		return {"ok": false, "pending": false}
+	var max_pair_slope_deg: float = 0.0
+	for i: int in range(4):
+		var diam_slope: float = rad_to_deg(atan(absf(ring_y[i] - ring_y[i + 4]) / (2.0 * probe_r)))
+		max_pair_slope_deg = maxf(max_pair_slope_deg, diam_slope)
+	for i: int in range(8):
+		var radial_slope: float = rad_to_deg(atan(absf(ring_y[i] - center_y) / probe_r))
+		max_pair_slope_deg = maxf(max_pair_slope_deg, radial_slope)
+	var eff_slope_deg: float = maxf(max_point_slope, max_pair_slope_deg)
+	var relief_delta: float = max_y - min_y
+	var eff_max_relief_m: float = maxf(
+		max_relief_delta_m,
+		2.0 * probe_r * tan(deg_to_rad(clampf(max_slope_deg, 0.0, 80.0))) * 0.95
+	)
+	if eff_slope_deg > max_slope_deg or relief_delta > eff_max_relief_m:
+		return {"ok": false, "pending": false}
+	return {
+		"ok": true,
+		"pending": false,
+		"xz": cand_xz,
+		"y": center_y,
+		"slope_deg": eff_slope_deg,
+		"macro_slope_deg": max_pair_slope_deg,
+		"relief_delta_m": relief_delta,
+	}
+
+
+static func find_suitable_lair_site(
+	anchor_xz: Vector2,
+	clearing_r: float,
+	sample_ground: Callable,
+	max_slope_deg: float = 15.0,
+	water_margin_m: float = 1.0,
+	max_relief_delta_m: float = 2.8,
+	validate_xz: Callable = Callable()
+) -> Dictionary:
+	if not anchor_xz.is_finite() or not sample_ground.is_valid():
+		return {"found": false, "pending": false}
+	var anchor_ev: Dictionary = _eval_lair_site_candidate(
+		anchor_xz, clearing_r, sample_ground, max_slope_deg, water_margin_m, max_relief_delta_m, validate_xz
+	)
+	if bool(anchor_ev.get("pending", false)):
+		return {"found": false, "pending": true}
+	if bool(anchor_ev.get("ok", false)):
+		return {
+			"found": true,
+			"pending": false,
+			"xz": anchor_ev["xz"],
+			"y": float(anchor_ev["y"]),
+			"slope_deg": float(anchor_ev["slope_deg"]),
+			"macro_slope_deg": float(anchor_ev.get("macro_slope_deg", 0.0)),
+			"relief_delta_m": float(anchor_ev["relief_delta_m"]),
+		}
+	var ring_radii: Array[float] = [24.0, 48.0, 72.0, 104.0, 144.0, 192.0, 240.0]
+	for ri: int in range(ring_radii.size()):
+		var rr: float = ring_radii[ri]
+		var steps: int = 8 if rr <= 72.0 else 12
+		var phase: float = float(ri) * 0.261799
+		var best_ring: Dictionary = {}
+		var best_score: float = INF
+		for si: int in range(steps):
+			var ang: float = phase + float(si) * (TAU / float(steps))
+			var cand_xz: Vector2 = anchor_xz + Vector2(cos(ang) * rr, sin(ang) * rr)
+			var ev: Dictionary = _eval_lair_site_candidate(
+				cand_xz, clearing_r, sample_ground, max_slope_deg, water_margin_m, max_relief_delta_m, validate_xz
+			)
+			if bool(ev.get("pending", false)):
+				return {"found": false, "pending": true}
+			if not bool(ev.get("ok", false)):
+				continue
+			var score: float = float(ev["slope_deg"]) * 0.45 + float(ev["relief_delta_m"])
+			if score < best_score:
+				best_score = score
+				best_ring = ev
+		if not best_ring.is_empty():
+			return {
+				"found": true,
+				"pending": false,
+				"xz": best_ring["xz"],
+				"y": float(best_ring["y"]),
+				"slope_deg": float(best_ring["slope_deg"]),
+				"macro_slope_deg": float(best_ring.get("macro_slope_deg", 0.0)),
+				"relief_delta_m": float(best_ring["relief_delta_m"]),
+			}
+	return {"found": false, "pending": false}
+
+
 static func select_accents(nature: Array, story: Array, at_waystation: bool) -> Array[Dictionary]:
 	# Keep the two existing slots. At waystations reserve one for a
 	# narrative prop rather than losing it behind the two nature candidates.
@@ -1180,7 +1313,7 @@ static func build_lair_layout_plan(
 		lot["template_id"] = lair_variant_id
 		lot["lair_variant_id"] = lair_variant_id
 		lot["lair_faction_id"] = str(variant_inst.get("faction_id", norm_fac))
-		lot["max_slope"] = maxf(max_slope_deg, 32.0)
+		lot["max_slope"] = minf(maxf(max_slope_deg, 15.0), 28.0)
 		lot["max_height_m"] = max_h
 		lot["expected_y"] = wp.y
 		lot["local_y_offset_m"] = float(pl.get("local_y_offset_m", 0.0))
@@ -1219,7 +1352,7 @@ static func build_lair_layout_plan(
 		slot_d["template_id"] = lair_variant_id
 		slot_d["lair_variant_id"] = lair_variant_id
 		slot_d["lair_faction_id"] = str(variant_inst.get("faction_id", norm_fac))
-		slot_d["max_slope"] = maxf(max_slope_deg, 32.0)
+		slot_d["max_slope"] = minf(maxf(max_slope_deg, 15.0), 28.0)
 		slot_d["expected_y"] = swp.y
 		lots.append(slot_d)
 
@@ -3665,15 +3798,16 @@ static func monster_camps_for_atlas(atlas: Dictionary, seed_value: int) -> Array
 		{"arch": "kobold_sunken_warren", "cell": Vector2i(-46, -18), "biome": "terracotta_canyon", "y": 78.0},
 		{"arch": "orc_rib_palisade_warcamp", "cell": Vector2i(-51, -34), "biome": "highland_steppe", "y": 108.0},
 		{"arch": "bandit_ruined_watchpost", "cell": Vector2i(-20, -11), "biome": "wildflower_meadow", "y": 31.0},
-		{"arch": "wolf_icebone_den", "cell": Vector2i(-36, -68), "biome": "alpine_snowpeak", "y": 182.0},
+		{"arch": "wolf_icebone_den", "cell": Vector2i(-42, -70), "biome": "alpine_snowpeak", "y": 366.0},
 		{"arch": "spider_cocoon_hollow", "cell": Vector2i(27, -6), "biome": "marsh_fen", "y": 15.0},
-		{"arch": "troll_slag_roost", "cell": Vector2i(-60, -24), "biome": "basalt_gorge", "y": 116.0},
+		{"arch": "troll_slag_roost", "cell": Vector2i(-96, -44), "biome": "basalt_gorge", "y": 116.0},
 		{"arch": "boarfolk_mud_stockade", "cell": Vector2i(34, -18), "biome": "whispering_forest", "y": 28.0},
 		{"arch": "lizardfolk_fen_shrine_camp", "cell": Vector2i(29, -2), "biome": "marsh_fen", "y": 14.0},
-		{"arch": "skeleton_sunken_crypt_camp", "cell": Vector2i(42, -26), "biome": "eastmere_woods", "y": 46.0},
+		{"arch": "skeleton_sunken_crypt_camp", "cell": Vector2i(41, -22), "biome": "eastmere_woods", "y": 49.0},
 		{"arch": "drow_underdark_watch_camp", "cell": Vector2i(-66, -32), "biome": "deepwell_subterranean", "y": 92.0},
 	]
 	var sites: Array = atlas.get("sites", []) as Array
+	var rivers: Array = atlas.get("rivers", []) as Array
 	var out: Array[Dictionary] = []
 	var used_lair_variants: Array[String] = []
 	for spec: Dictionary in anchors:
@@ -3690,8 +3824,25 @@ static func monster_camps_for_atlas(atlas: Dictionary, seed_value: int) -> Array
 						too_close = true
 						break
 			if not too_close:
+				for r_v: Variant in rivers:
+					if not (r_v is Dictionary):
+						continue
+					var rpts: Array = (r_v as Dictionary).get("points", []) as Array
+					for rpi: int in range(rpts.size() - 1):
+						var pa_v: Variant = rpts[rpi]
+						var pb_v: Variant = rpts[rpi + 1]
+						if pa_v is Array and pb_v is Array and (pa_v as Array).size() >= 2 and (pb_v as Array).size() >= 2:
+							var ra := Vector2(float((pa_v as Array)[0]), float((pa_v as Array)[1]))
+							var rb := Vector2(float((pb_v as Array)[0]), float((pb_v as Array)[1]))
+							var cp: Vector2 = Geometry2D.get_closest_point_to_segment(cxz, ra, rb)
+							if cxz.distance_to(cp) < 96.0:
+								too_close = true
+								break
+					if too_close:
+						break
+			if not too_close:
 				break
-			var step_sign_x: int = 1 if (shift_try % 2 == 0) else -1
+			var step_sign_x: int = -1 if (shift_try % 2 == 0) else 1
 			cell += Vector2i(step_sign_x * (3 + shift_try), -2 - (shift_try % 3))
 		var cdict: Dictionary = monster_camp(
 			cell,

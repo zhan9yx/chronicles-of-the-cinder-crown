@@ -1035,7 +1035,7 @@
       "path": "godot/scripts/creature_animator.gd",
       "domain": "godot_script",
       "symbol": "CreatureAnimator",
-      "lines": 10755,
+      "lines": 10799,
       "summary": "49-family, 17-clade procedural creature animator consuming Rust ActionVocabulary ActionCue JSON. Features:",
       "keywords": [
         "action",
@@ -4081,7 +4081,7 @@
       "path": "godot/scripts/seed_flora_policy.gd",
       "domain": "godot_script",
       "symbol": "SeedFloraPolicy",
-      "lines": 567,
+      "lines": 610,
       "summary": "Pure, stateless biome- and zone-aware flora admission and domain ownership policy. Reads ALL canonical species groups, biome rules, clump radii, spatial domain owners,",
       "keywords": [
         "admission",
@@ -4382,7 +4382,7 @@
       "path": "godot/scripts/seed_ground_material_binding.gd",
       "domain": "godot_script",
       "symbol": "SeedGroundMaterialBinding",
-      "lines": 2701,
+      "lines": 2726,
       "summary": "WP-070-P: Unified v0.7.0 Ground, Rock, and Paving Material Binding Controller. Unifies lithology, canal/shore wetness gradients, 3-frequency world-space anti-tiling detail,",
       "keywords": [
         "anti",
@@ -4439,7 +4439,7 @@
       "path": "godot/scripts/seed_habitat_renderer.gd",
       "domain": "godot_script",
       "symbol": "SeedHabitatRenderer",
-      "lines": 5821,
+      "lines": 5864,
       "summary": "Batched Multi-Tier Hillside Forest & Ecology Renderer (v0.6.0, WP-060-F). Consumes deterministic v0.5.0/v0.6.0 habitat packets produced by",
       "keywords": [
         "band",
@@ -4507,7 +4507,7 @@
       "path": "godot/scripts/seed_hunt_contracts.gd",
       "domain": "godot_script",
       "symbol": "seed_hunt_contracts",
-      "lines": 273,
+      "lines": 274,
       "summary": "One opt-in hunt at a time. The combat snapshot owns HP and death state. The trophy ledger owns pickups, even after the target model is retired.",
       "keywords": [
         "accept",
@@ -4770,7 +4770,7 @@
       "path": "godot/scripts/seed_layout_template_library.gd",
       "domain": "godot_script",
       "symbol": "SeedLayoutTemplateLibrary",
-      "lines": 1224,
+      "lines": 1251,
       "summary": "Single authoritative multi-dimensional settlement and monster lair layout template library, deterministic anti-clone variant selector, and world-space",
       "keywords": [
         "all",
@@ -5191,20 +5191,20 @@
       "path": "godot/scripts/seed_npc_ecology_runtime.gd",
       "domain": "godot_script",
       "symbol": "SeedNpcEcologyRuntime",
-      "lines": 8915,
+      "lines": 9127,
       "summary": "SeedNpcEcologyRuntime (seed_npc_ecology_runtime.gd)",
       "keywords": [
         "biome",
         "camp",
         "clear",
         "creature",
+        "creatures",
         "ecology",
         "evaluate",
         "ground",
         "hostile",
         "loadout",
         "mob",
-        "monster",
         "npc",
         "pools",
         "population",
@@ -5530,7 +5530,7 @@
       "path": "godot/scripts/seed_regional_stream.gd",
       "domain": "godot_script",
       "symbol": "seed_regional_stream",
-      "lines": 11911,
+      "lines": 12556,
       "summary": "Stream the atlas and its planted countryside. Surveyed positions and bearing probes use world coordinates independently of graphics quality.",
       "keywords": [
         "assigned",
@@ -5538,10 +5538,10 @@
         "bearing",
         "coordinates",
         "countryside",
+        "ecology",
         "fusion",
         "graphics",
         "ground",
-        "group",
         "independently",
         "its",
         "lair",
@@ -6727,7 +6727,7 @@
       "path": "godot/scripts/seed_wilderness_composition.gd",
       "domain": "godot_script",
       "symbol": "seed_wilderness_composition",
-      "lines": 5454,
+      "lines": 5605,
       "summary": "seed_wilderness_composition (seed_wilderness_composition.gd)",
       "keywords": [
         "approaches",
@@ -7671,7 +7671,7 @@
       "path": "godot/scripts/terrain_services/terrain_scatter_library.gd",
       "domain": "godot_script",
       "symbol": "terrain_scatter_library",
-      "lines": 2278,
+      "lines": 2283,
       "summary": "terrain_scatter_library (terrain_scatter_library.gd)",
       "keywords": [
         "active",
@@ -7929,7 +7929,7 @@
       "path": "godot/scripts/terrain_services/v5_legacy_terrain_service.gd",
       "domain": "godot_script",
       "symbol": "V5LegacyTerrainService",
-      "lines": 747,
+      "lines": 819,
       "summary": "Single-owner legacy (WP-V02-A) capital masks, terrain edits persistence/sync, biome/height sampling, and chunk mesh/height builder (extracted from",
       "keywords": [
         "affecting",
@@ -8689,7 +8689,7 @@
       "path": "godot/scripts/world_services/world_bootstrap.gd",
       "domain": "godot_script",
       "symbol": "WorldBootstrap",
-      "lines": 1890,
+      "lines": 1904,
       "summary": "Service 1/11: World bootstrap, generator version resolution, seed authority, authoritative Rust runtime command ledger, v4/v5 world init orchestration,",
       "keywords": [
         "authoritative",
@@ -9029,7 +9029,7 @@
       "path": "godot/scripts/world_services/world_save_service.gd",
       "domain": "godot_script",
       "symbol": "WorldSaveService",
-      "lines": 1603,
+      "lines": 1606,
       "summary": "WorldSaveService (world_save_service.gd)",
       "keywords": [
         "arg",
@@ -9165,7 +9165,7 @@
       "path": "godot/scripts/world_services/world_streaming_service.gd",
       "domain": "godot_script",
       "symbol": "WorldStreamingService",
-      "lines": 4355,
+      "lines": 4420,
       "summary": "Service 3/11: World streaming orchestration (districts, terrain coordinator, quality tier streaming budget, v5/v6/v7 capital site & horizon, prop dresser,",
       "keywords": [
         "bind",
@@ -9753,7 +9753,7 @@
       "path": "godot/shaders/seed_terrain_triplanar_pbr.gdshader",
       "domain": "godot_shader",
       "symbol": "seed_terrain_triplanar_pbr",
-      "lines": 2953,
+      "lines": 2993,
       "summary": "seed_terrain_triplanar_pbr (seed_terrain_triplanar_pbr.gdshader)",
       "keywords": [
         "aerial",
@@ -14485,7 +14485,7 @@
       "path": "rust/seed_core/src/relief/habitat_community.rs",
       "domain": "rust_core",
       "symbol": "RockScaleClass",
-      "lines": 6366,
+      "lines": 6377,
       "summary": "v0.6.0 / v0.7.0 Real Ecological `HabitatCommunity`, Canopy Continuity & Exclusion Engine (`WP-060-I` + `WP-070-N`).",
       "keywords": [
         "aabb",
@@ -14518,7 +14518,7 @@
       "path": "rust/seed_core/src/relief/habitat.rs",
       "domain": "rust_core",
       "symbol": "HabitatSubBiome",
-      "lines": 4463,
+      "lines": 4747,
       "summary": "Deterministic v0.5.0 multi-tier hillside forest & ecology habitat sampler (`WP-050-H`). Resolves both v0.4 scatter defects:",
       "keywords": [
         "biome",

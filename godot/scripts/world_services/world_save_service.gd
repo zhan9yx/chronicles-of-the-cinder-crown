@@ -950,6 +950,9 @@ func restore_regional_position(saved: Vector3, revision: int) -> Vector3:
 		if offset.length() > float(site.radius_m):
 			break
 		var support: Dictionary = w.call("sample_relief_support_v5", saved.x, saved.y + 64.0, saved.z, 64.0, 2.0) as Dictionary
+		if not bool(support.get("found", false)):
+			var sky_y: float = maxf(saved.y + 400.0, 720.0)
+			support = w.call("sample_relief_support_v5", saved.x, sky_y, saved.z, sky_y + 160.0, 2.0) as Dictionary
 		if bool(support.get("found", false)) and float(support.y_m) > saved.y:
 			return Vector3(saved.x, float(support.y_m) + 0.04, saved.z)
 		break

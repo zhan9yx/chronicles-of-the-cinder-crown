@@ -978,8 +978,10 @@ func apply_initial_spawn_placement() -> Dictionary:
 		var living: SeedLivingSocietyV2 = w._svc_society.get_living_society_v2()
 		if living.is_regional_world_active():
 			living.update_region_proximity_tiers(sp)
-	if w._npc_ecology != null and is_instance_valid(w._npc_ecology) and w._npc_ecology.has_method("update_biome_ecology_streaming"):
-		w._npc_ecology.call("update_biome_ecology_streaming", w._hydrator, sp, str(w._quality_tier))
+	if w._npc_ecology != null and is_instance_valid(w._npc_ecology):
+		_bind_ecology_terrain_and_lair_floor(w)
+		if w._npc_ecology.has_method("update_biome_ecology_streaming"):
+			w._npc_ecology.call("update_biome_ecology_streaming", w._hydrator, sp, str(w._quality_tier))
 	record_boot_milestone("homeland_spawn_applied:%s" % target_site)
 	return {
 		"ok": true,
@@ -1037,6 +1039,15 @@ func init_catalog_spawner_registry() -> void:
 	end_boot_phase("1b_catalog_spawner_registry", m_reg)
 
 
+func _bind_ecology_terrain_and_lair_floor(w: Variant) -> void:
+	if w == null or w._npc_ecology == null or not is_instance_valid(w._npc_ecology):
+		return
+	if w._npc_ecology.has_method("bind_terrain_sources") and (w._terrain_streamer != null or w._world_stream != null):
+		w._npc_ecology.call("bind_terrain_sources", w._terrain_streamer, w._world_stream)
+	if w._wilderness_regions != null and is_instance_valid(w._wilderness_regions) and w._wilderness_regions.has_method("sample_lair_floor_y") and w._npc_ecology.has_method("set_lair_floor_sampler"):
+		w._npc_ecology.call("set_lair_floor_sampler", Callable(w._wilderness_regions, "sample_lair_floor_y"))
+
+
 func init_npc_ecology_phase(world_layout: Variant) -> void:
 	var w: Variant = _world()
 	if w == null:
@@ -1052,6 +1063,7 @@ func init_npc_ecology_phase(world_layout: Variant) -> void:
 				w.ecology_root.add_child(w._npc_ecology)
 				if w._npc_ecology.has_method("set_world_seed"):
 					w._npc_ecology.call("set_world_seed", _world_seed)
+				_bind_ecology_terrain_and_lair_floor(w)
 				var ecology_layout: Dictionary = w.call("_prepare_ecology_layout_for_character_v2", world_layout) as Dictionary
 				if w._npc_ecology.has_method("populate_world"):
 					var pop: Variant = w._npc_ecology.call("populate_world", w._hydrator, _runtime_node, ecology_layout)
@@ -1259,6 +1271,7 @@ func _execute_progressive_boot_step(step_id: String) -> void:
 			if w._hydrator != null and w._hydrator.has_method("trim_non_static_lru"):
 				w._hydrator.call("trim_non_static_lru")
 			streaming.init_v07_prop_dresser_and_wilderness()
+			_bind_ecology_terrain_and_lair_floor(w)
 			end_boot_phase("3e_v07_prop_dresser_wilderness", m_pd)
 		"post_dresser_lru_trim":
 			var m_lt: Dictionary = start_boot_phase()
@@ -1486,6 +1499,7 @@ func init_world_and_ecology() -> void:
 	end_boot_phase("3d_v02_micro_landscape", m_ml)
 	var m_pd: Dictionary = start_boot_phase()
 	streaming.init_v07_prop_dresser_and_wilderness()
+	_bind_ecology_terrain_and_lair_floor(w)
 	SeedAssetHydrator.set_shared_static_caps(48, 128 * SeedAssetHydrator.BYTES_PER_MIB)
 	if w._hydrator != null:
 		if w._hydrator.has_method("set_lru_capacity"):

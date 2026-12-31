@@ -81,7 +81,8 @@ func _shore_position(seed_index: int) -> Vector3:
 
 func _ground(x: float, z: float, base: float) -> float:
 	if _world.has_method("sample_relief_support_v5"):
-		var result: Dictionary = _world.call("sample_relief_support_v5", x, base + 120.0, z, 170.0, 2.0)
+		var sky_y: float = maxf(base + 140.0, 720.0)
+		var result: Dictionary = _world.call("sample_relief_support_v5", x, sky_y, z, sky_y + 160.0, 2.0)
 		if result.get("found", false):
 			return float(result.y_m)
 		if _world.get("_v5_relief_active"):

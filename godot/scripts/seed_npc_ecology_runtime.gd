@@ -1312,6 +1312,7 @@ var _world_interactables: Array = []
 var hunt_support_height: Callable
 var ground_height_sampler: Callable
 var water_surface_sampler: Callable
+var _lair_floor_sampler: Callable = Callable()
 var _terrain_streamer_ref: Node = null
 var _world_stream_ref: Node = null
 var _last_sim_hour: float = 12.0
@@ -1431,9 +1432,21 @@ func set_water_surface_sampler(sampler: Callable) -> void:
 	water_surface_sampler = sampler
 
 
+func set_lair_floor_sampler(fn: Callable) -> void:
+	if _lair_floor_sampler == fn:
+		return
+	_lair_floor_sampler = fn
+	if _lair_floor_sampler.is_valid() and not _creatures.is_empty():
+		reground_all_creatures(true)
+
+
 func bind_terrain_sources(terrain_streamer: Node, world_stream: Node = null) -> void:
+	if _terrain_streamer_ref == terrain_streamer and _world_stream_ref == world_stream:
+		return
 	_terrain_streamer_ref = terrain_streamer
 	_world_stream_ref = world_stream
+	if has_ground_sampler() and not _creatures.is_empty():
+		reground_all_creatures(true)
 
 
 func set_environment_context(hour: float, weather: String, quality_tier: String = "") -> void:
@@ -1459,30 +1472,37 @@ func sample_ground_y(x: float, z: float, fallback_y: float = 0.0, allow_raycast:
 	var safe_fb: float = fallback_y if is_finite(fallback_y) else 0.0
 	if not is_finite(x) or not is_finite(z):
 		return safe_fb
+	var terrain_y: float = safe_fb
+	var resolved: bool = false
 	if ground_height_sampler.is_valid():
 		var sampled_v: Variant = ground_height_sampler.call(x, z)
 		if sampled_v is float or sampled_v is int:
 			var sy: float = float(sampled_v)
 			if is_finite(sy):
-				return sy
-	if _terrain_streamer_ref != null and is_instance_valid(_terrain_streamer_ref):
+				terrain_y = sy
+				resolved = true
+	if not resolved and _terrain_streamer_ref != null and is_instance_valid(_terrain_streamer_ref):
 		if _terrain_streamer_ref.has_method("sample_biome_and_height"):
 			var sb_v: Variant = _terrain_streamer_ref.call("sample_biome_and_height", Vector3(x, safe_fb, z))
 			if sb_v is Dictionary:
 				var sb: Dictionary = sb_v as Dictionary
-				if bool(sb.get("in_capital_bounds", false)) and _world_stream_ref != null and is_instance_valid(_world_stream_ref) and _world_stream_ref.has_method("get_ground_height_at"):
+				var is_v5_relief: bool = bool(sb.get("relief_v5", false))
+				if not is_v5_relief and bool(sb.get("in_capital_bounds", false)) and _world_stream_ref != null and is_instance_valid(_world_stream_ref) and _world_stream_ref.has_method("get_ground_height_at"):
 					var cap_v: Variant = _world_stream_ref.call("get_ground_height_at", Vector2(x, z))
 					if (cap_v is float or cap_v is int) and is_finite(float(cap_v)):
-						return float(cap_v)
-				if bool(sb.get("ok", false)):
+						terrain_y = float(cap_v)
+						resolved = true
+				if not resolved and bool(sb.get("ok", false)):
 					var hy: float = float(sb.get("height_m", NAN))
 					if is_finite(hy):
-						return hy
-	if _world_stream_ref != null and is_instance_valid(_world_stream_ref) and _world_stream_ref.has_method("get_ground_height_at"):
+						terrain_y = hy
+						resolved = true
+	if not resolved and _world_stream_ref != null and is_instance_valid(_world_stream_ref) and _world_stream_ref.has_method("get_ground_height_at"):
 		var ws_v: Variant = _world_stream_ref.call("get_ground_height_at", Vector2(x, z))
 		if (ws_v is float or ws_v is int) and is_finite(float(ws_v)):
-			return float(ws_v)
-	if allow_raycast and is_inside_tree():
+			terrain_y = float(ws_v)
+			resolved = true
+	if not resolved and allow_raycast and is_inside_tree():
 		var w3d: World3D = get_world_3d()
 		if w3d != null and w3d.direct_space_state != null:
 			var query := PhysicsRayQueryParameters3D.create(
@@ -1495,8 +1515,132 @@ func sample_ground_y(x: float, z: float, fallback_y: float = 0.0, allow_raycast:
 			if not hit.is_empty():
 				var hp: Vector3 = hit.get("position", Vector3(x, safe_fb, z)) as Vector3
 				if hp.is_finite():
-					return hp.y
-	return safe_fb
+					terrain_y = hp.y
+					resolved = true
+	if _lair_floor_sampler.is_valid():
+		var lf_v: Variant = _lair_floor_sampler.call(x, z)
+		if lf_v is Dictionary and bool((lf_v as Dictionary).get("found", false)):
+			var lf_y: float = float((lf_v as Dictionary).get("y", terrain_y))
+			if is_finite(lf_y):
+				return maxf(terrain_y, lf_y) if resolved else lf_y
+	return terrain_y
+
+
+func _accumulate_visual_bounds_local(node: Node, parent_xform: Transform3D, state: Dictionary) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var nname: String = str(node.name)
+	if nname.contains("Decal") or nname.contains("HpBar") or nname.contains("ShadowProxy") or nname.contains("AuraRing"):
+		return
+	var local_xform: Transform3D = parent_xform
+	if node is Node3D:
+		var n3: Node3D = node as Node3D
+		if not n3.visible:
+			return
+		local_xform = parent_xform * n3.transform
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			var local_box: AABB = mi.mesh.get_aabb()
+			if local_box.size.length_squared() > 1e-7:
+				var world_box: AABB = local_xform * local_box
+				if not bool(state["has_any"]):
+					state["aabb"] = world_box
+					state["has_any"] = true
+				else:
+					state["aabb"] = (state["aabb"] as AABB).merge(world_box)
+	for child: Node in node.get_children():
+		_accumulate_visual_bounds_local(child, local_xform, state)
+
+
+func _compute_creature_ground_offset_y(node: Node3D, hres: Dictionary) -> float:
+	var scale_y: float = absf(node.scale.y) if (node != null and is_instance_valid(node)) else 1.0
+	var min_y: float = NAN
+	if node != null and is_instance_valid(node):
+		var st: Dictionary = {"has_any": false, "aabb": AABB()}
+		for child: Node in node.get_children():
+			_accumulate_visual_bounds_local(child, Transform3D.IDENTITY, st)
+		if bool(st["has_any"]):
+			var vis_aabb: AABB = st["aabb"] as AABB
+			if is_finite(vis_aabb.position.y):
+				min_y = vis_aabb.position.y
+	if not is_finite(min_y):
+		var bounds_v: Variant = hres.get("bounds", null)
+		if bounds_v is AABB and (bounds_v as AABB).size.length_squared() > 1e-7:
+			min_y = (bounds_v as AABB).position.y
+	if not is_finite(min_y):
+		var meta_v: Variant = hres.get("meta", null)
+		if meta_v is Dictionary:
+			var b_v: Variant = (meta_v as Dictionary).get("bounds", null)
+			if b_v is Dictionary:
+				var mn_v: Variant = (b_v as Dictionary).get("min", null)
+				if mn_v is Array and (mn_v as Array).size() >= 2:
+					min_y = float((mn_v as Array)[1])
+	if not is_finite(min_y) or min_y > -0.004:
+		return 0.0
+	return maxf(0.0, -min_y * scale_y)
+
+
+func _creature_ground_offset_y(c: Dictionary, c_node: Node3D = null) -> float:
+	var base_off: float = float(c.get("base_ground_offset_y", -1.0))
+	if base_off >= 0.0:
+		var sy: float = absf(c_node.scale.y) if (c_node != null and is_instance_valid(c_node)) else float(c.get("visual_scale", 1.0))
+		return maxf(0.0, base_off * sy)
+	return maxf(0.0, float(c.get("ground_offset_y", 0.0)))
+
+
+func _reground_creature_record(c: Dictionary, update_home_y: bool = false) -> bool:
+	if not bool(c.get("alive", true)):
+		return false
+	if str(c.get("id", "")) == "hunt_contract_target" or bool(c.get("preserve_exact_pos", false)):
+		return false
+	if not has_ground_sampler() and not _lair_floor_sampler.is_valid():
+		return false
+	var c_node: Node3D = c.get("node", null) as Node3D
+	if c_node == null or not is_instance_valid(c_node):
+		return false
+	var cur_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
+	var home_pos: Vector3 = c.get("home_pos", cur_pos) as Vector3
+	var dom_g: String = resolve_creature_habitat_domain(c)
+	var guild_id: String = str(c.get("ecology_guild", ""))
+	var ground_off: float = _creature_ground_offset_y(c, c_node)
+	var target_y: float = cur_pos.y
+	if dom_g == "air" or guild_id == "avian_flock_perch":
+		var gy_a: float = sample_ground_y(cur_pos.x, cur_pos.z, home_pos.y, true)
+		var st_id: String = str(c.get("guild_state_id", ""))
+		if st_id in ["perch_peck", "seek_shelter_rain", "night_bed_down"]:
+			target_y = gy_a + 0.15 + ground_off
+		else:
+			var alt_a: float = float(c.get("flight_altitude_m", get_ecology_tuning().get("default_flight_altitude_m", 4.2)))
+			target_y = gy_a + alt_a
+	elif dom_g == "water" or guild_id == "fish_school_flock":
+		var bed_y: float = sample_ground_y(cur_pos.x, cur_pos.z, home_pos.y - 2.0, true)
+		var surf_y: float = sample_water_surface_y(cur_pos.x, cur_pos.z, float(get_ecology_tuning().get("default_water_surface_y_m", 0.0)))
+		var min_y: float = bed_y + 0.25
+		var max_y: float = surf_y - 0.25
+		target_y = clampf(cur_pos.y, min_y, max_y) if min_y <= max_y else max_y
+	else:
+		target_y = sample_ground_y(cur_pos.x, cur_pos.z, home_pos.y, true) + ground_off
+	if not is_finite(target_y):
+		return false
+	var next_p := Vector3(cur_pos.x, target_y, cur_pos.z)
+	c["world_pos"] = next_p
+	if update_home_y:
+		c["home_pos"] = Vector3(home_pos.x, target_y, home_pos.z)
+	c["_reground_timer_s"] = 0.0
+	c_node.position = next_p
+	var anim: Variant = c.get("animator", null)
+	if anim != null and is_instance_valid(anim):
+		anim.set("_base_root_pos", next_p)
+	return true
+
+
+func reground_all_creatures(update_home_y: bool = true) -> int:
+	var count: int = 0
+	for c: Dictionary in _creatures:
+		if _reground_creature_record(c, update_home_y):
+			count += 1
+	return count
 
 
 func sample_water_surface_y(x: float, z: float, fallback_y: float = 0.0) -> float:
@@ -3731,6 +3875,18 @@ func bind_monster_lair(
 			if not rec.is_empty():
 				spawned_ids.append(str(rec["id"]))
 
+	# Re-ground lair garrison and nearby resting creatures onto active lair earthworks
+	if has_ground_sampler() or _lair_floor_sampler.is_valid():
+		var reground_r: float = footprint_r + 16.0
+		var center_xz := Vector2(lair_center.x, lair_center.z)
+		for c_near: Dictionary in _creatures:
+			if str(c_near.get("lair_id", "")) == lair_id:
+				_reground_creature_record(c_near, true)
+			else:
+				var cp_v: Variant = c_near.get("world_pos", null)
+				if cp_v is Vector3 and Vector2((cp_v as Vector3).x, (cp_v as Vector3).z).distance_to(center_xz) <= reground_r:
+					_reground_creature_record(c_near, true)
+
 	return {
 		"ok": true,
 		"lair_id": lair_id,
@@ -3774,6 +3930,9 @@ func attach_monster_to_lair(
 		var n: Node3D = rec.get("node", null) as Node3D
 		if n != null and is_instance_valid(n):
 			n.position = ap
+		var l_anim: Variant = rec.get("animator", null)
+		if l_anim != null and is_instance_valid(l_anim):
+			l_anim.set("_base_root_pos", ap)
 	var mids: Array = lmeta.get("member_ids", []) as Array
 	if not mids.has(cid):
 		mids.append(cid)
@@ -4252,6 +4411,11 @@ func apply_creature_state_override(creature_id: String, state_patch: Dictionary)
 			var sc: float = clampf(float(state_patch["visual_scale"]), 0.25, 4.0)
 			c["visual_scale"] = sc
 			c_node.scale = Vector3.ONE * sc
+			var base_off_sc: float = float(c.get("base_ground_offset_y", -1.0))
+			if base_off_sc >= 0.0:
+				var next_off_sc: float = maxf(0.0, base_off_sc * sc)
+				c["ground_offset_y"] = next_off_sc
+				c_node.set_meta("ground_offset_y", next_off_sc)
 
 		if state_patch.has("emissive_aura_color") or state_patch.has("emissive_aura_energy"):
 			var aura_col: Color = state_patch.get("emissive_aura_color", c.get("emissive_aura_color", Color(0.95, 0.65, 0.20, 1.0))) as Color
@@ -5019,10 +5183,12 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				if cid_s == "hunt_contract_target":
 					next_pos_ov = _supported_hunt_position(c, next_pos_ov)
 				else:
-					next_pos_ov.y = sample_ground_y(next_pos_ov.x, next_pos_ov.z, home_pos.y, has_ground_sampler())
+					next_pos_ov.y = sample_ground_y(next_pos_ov.x, next_pos_ov.z, home_pos.y, has_ground_sampler()) + _creature_ground_offset_y(c, c_node)
 				base_pos_ov = next_pos_ov
 			c["world_pos"] = base_pos_ov
 			c_node.position = base_pos_ov
+			if anim != null and is_instance_valid(anim):
+				anim.set("_base_root_pos", base_pos_ov)
 			c["knockback_vel"] = kb_vel_ov.lerp(Vector3.ZERO, clampf(step_dt * 7.5, 0.0, 1.0))
 		else:
 			_apply_smooth_kinematics_step(c, c_node, desired_vel, look_target, step_dt, is_flee_motion, cid_s != "hunt_contract_target")
@@ -5948,6 +6114,19 @@ func _spawn_creature(
 		node.free()
 		return {}
 
+	var ground_offset_y: float = _compute_creature_ground_offset_y(node, hres)
+	var base_ground_offset_y: float = ground_offset_y / maxf(absf(node.scale.y), 1e-4)
+	var spawn_domain: String = str(spec.get("habitat_domain", resolve_creature_habitat_domain(spec)))
+	var preserve_exact: bool = bool(spec.get("preserve_exact_pos", false))
+	if ground_offset_y > 0.0 and spawn_domain != "air" and spawn_domain != "water" and not preserve_exact and cid != "hunt_contract_target":
+		pos.y += ground_offset_y
+		node.position = pos
+	var spawn_anim: Variant = hres.get("animator", null)
+	if spawn_anim != null and is_instance_valid(spawn_anim):
+		spawn_anim.set("_base_root_pos", node.position)
+		spawn_anim.set("_base_root_rot", Vector3(0.0, yaw, 0.0))
+	node.set_meta("ground_offset_y", ground_offset_y)
+
 	var max_hp: float = float(spec.get("max_hp", 60.0))
 	var disp: String = str(spec.get("disposition", "passive"))
 	var hp_label: Label3D = null
@@ -6014,6 +6193,10 @@ func _spawn_creature(
 		"hp_label": hp_label,
 		"home_pos": pos,
 		"world_pos": pos,
+		"ground_offset_y": ground_offset_y,
+		"base_ground_offset_y": base_ground_offset_y,
+		"preserve_exact_pos": preserve_exact,
+		"_reground_timer_s": -1.0,
 		"facing_yaw": yaw,
 		"roam_radius": float(spec.get("roam_radius", 12.0)),
 		"move_speed": float(spec.get("move_speed", 2.2)),
@@ -6532,6 +6715,10 @@ func _apply_smooth_kinematics_step(
 	var kb_vel: Vector3 = c.get("knockback_vel", Vector3.ZERO) as Vector3
 	var total_vel: Vector3 = smooth_vel + kb_vel
 	var next_pos: Vector3 = cur_pos
+	var ground_off: float = _creature_ground_offset_y(c, c_node)
+	var ground_hint_y: float = cur_pos.y if is_finite(cur_pos.y) else home_pos.y
+	var dom_g: String = resolve_creature_habitat_domain(c)
+	var st_id: String = str(c.get("guild_state_id", ""))
 	if total_vel.length_squared() > 1e-6:
 		next_pos = cur_pos + total_vel * eff_dt
 		if str(c.get("id", "")) == "hunt_contract_target":
@@ -6544,13 +6731,11 @@ func _apply_smooth_kinematics_step(
 					off_xz = off_xz.normalized() * max_leash
 					next_pos.x = home_pos.x + off_xz.x
 					next_pos.z = home_pos.z + off_xz.y
-			var dom_g: String = resolve_creature_habitat_domain(c)
-			var st_id: String = str(c.get("guild_state_id", ""))
 			if dom_g == "air" or guild_id == "avian_flock_perch":
-				if has_ground_sampler():
+				if has_ground_sampler() or _lair_floor_sampler.is_valid():
 					var gy_a: float = sample_ground_y(next_pos.x, next_pos.z, home_pos.y, true)
 					if st_id in ["perch_peck", "seek_shelter_rain", "night_bed_down"]:
-						next_pos.y = gy_a + 0.15
+						next_pos.y = gy_a + 0.15 + ground_off
 					else:
 						var alt_a: float = float(c.get("flight_altitude_m", get_ecology_tuning().get("default_flight_altitude_m", 4.2)))
 						next_pos.y = maxf(next_pos.y, gy_a + 0.5) if absf(smooth_vel.y) >= 0.05 else (gy_a + alt_a)
@@ -6562,7 +6747,32 @@ func _apply_smooth_kinematics_step(
 					var max_y: float = surf_y - 0.25
 					next_pos.y = clampf(next_pos.y, min_y, max_y) if min_y <= max_y else max_y
 			else:
-				next_pos.y = sample_ground_y(next_pos.x, next_pos.z, home_pos.y, has_ground_sampler())
+				next_pos.y = sample_ground_y(next_pos.x, next_pos.z, ground_hint_y, has_ground_sampler()) + ground_off
+		c["_reground_timer_s"] = 0.0
+	elif (has_ground_sampler() or _lair_floor_sampler.is_valid()) and str(c.get("id", "")) != "hunt_contract_target" and not bool(c.get("preserve_exact_pos", false)):
+		var rg_t: float = float(c.get("_reground_timer_s", -1.0))
+		var rg_interval: float = 0.45 + float(int(c.get("seed", 0)) % 7) * 0.05
+		if rg_t < 0.0 or rg_t >= rg_interval:
+			if dom_g == "air" or guild_id == "avian_flock_perch":
+				var gy_s: float = sample_ground_y(next_pos.x, next_pos.z, home_pos.y, true)
+				if st_id in ["perch_peck", "seek_shelter_rain", "night_bed_down"]:
+					next_pos.y = gy_s + 0.15 + ground_off
+				else:
+					var alt_s: float = float(c.get("flight_altitude_m", get_ecology_tuning().get("default_flight_altitude_m", 4.2)))
+					next_pos.y = gy_s + alt_s
+			elif dom_g == "water" or guild_id == "fish_school_flock":
+				var bed_s: float = sample_ground_y(next_pos.x, next_pos.z, home_pos.y - 2.0, true)
+				var surf_s: float = sample_water_surface_y(next_pos.x, next_pos.z, float(get_ecology_tuning().get("default_water_surface_y_m", 0.0)))
+				var min_ys: float = bed_s + 0.25
+				var max_ys: float = surf_s - 0.25
+				next_pos.y = clampf(next_pos.y, min_ys, max_ys) if min_ys <= max_ys else max_ys
+			else:
+				next_pos.y = sample_ground_y(next_pos.x, next_pos.z, ground_hint_y, true) + ground_off
+				if absf(next_pos.y - home_pos.y) > 0.25 and Vector2(next_pos.x - home_pos.x, next_pos.z - home_pos.z).length_squared() <= 4.0:
+					c["home_pos"] = Vector3(home_pos.x, next_pos.y, home_pos.z)
+			c["_reground_timer_s"] = 0.0
+		else:
+			c["_reground_timer_s"] = rg_t + eff_dt
 
 	var achieved_ground_speed: float = Vector2(next_pos.x - cur_pos.x, next_pos.z - cur_pos.z).length() / eff_dt
 	c["actual_velocity"] = smooth_vel
@@ -6577,6 +6787,8 @@ func _apply_smooth_kinematics_step(
 
 	var anim: CreatureAnimator = c.get("animator", null) as CreatureAnimator
 	if anim != null and is_instance_valid(anim):
+		anim.set("_base_root_pos", next_pos)
+		anim.set("_base_root_rot", Vector3(0.0, next_yaw, 0.0))
 		var nom_spd: float = maxf(0.5, float(c.get("move_speed", 2.4)) * (1.30 if is_fleeing else 1.0))
 		anim.set_locomotion_kinematics(achieved_ground_speed, nom_spd, yaw_rate)
 

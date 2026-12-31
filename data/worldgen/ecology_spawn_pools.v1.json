@@ -1293,7 +1293,8 @@
         "weather_affinity": "storm",
         "pack_size": [1, 1],
         "respawn_cooldown_s": 150.0,
-        "habitat_domain": "land",
+        "habitat_domain": "water",
+        "swim_depth_m": 1.6,
         "weight": 0.9
       },
       {

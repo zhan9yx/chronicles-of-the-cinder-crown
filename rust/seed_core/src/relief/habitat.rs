@@ -58,8 +58,8 @@ const EDGE_NOISE_SALT: u64 = 0x51a7_c001_0000_0102;
 /// Dedicated deterministic hash salt for multi-scale Voronoi grove cell clustering.
 const VORONOI_GROVE_SALT: u64 = 0x51a7_c001_0000_0103;
 
-/// Strict maximum terrain slope in degrees for canopy trees (`> 38 deg` cliffs reject trees).
-pub const CANOPY_MAX_SLOPE_DEG: f32 = 38.0;
+/// Strict maximum terrain slope in degrees for canopy trees (`> 32 deg` cliffs reject trees).
+pub const CANOPY_MAX_SLOPE_DEG: f32 = 32.0;
 
 /// Minimum road carriageway clearance margin in meters for all wilderness habitat layers.
 pub const ATLAS_ROAD_SAFETY_MARGIN_M: f64 = 2.5;
@@ -530,17 +530,17 @@ const TREE_POOL_ALPINE_SNOW: &[&str] = &[
     "c10_alp_cliff_welcome_pine",
 ];
 
-/// Sunlit birch, poplar, cherry, oak & mossy woodland broadleaf species.
+/// Sunlit birch grove pool: strongly prioritizes white-bark micro-voxel silver birches
+/// alongside sunlit poplar and wild cherry woodland accents.
 const TREE_POOL_BIRCH_SUNLIT: &[&str] = &[
     "c10_bir_buttress_giant_whitebirch",
     "c10_bir_twin_trunk_silverbirch",
     "eco_can_birch_grove_slender_clump",
+    "c10_bir_buttress_giant_whitebirch",
+    "c10_bir_twin_trunk_silverbirch",
+    "eco_can_birch_grove_slender_clump",
     "c10_bir_towering_silver_poplar",
-    "c10_bir_verdant_tulip_poplar",
-    "c1_flora_summer_canopy_white_oak",
-    "c10_bir_mossy_old_beech_tree",
     "c10_bir_fruited_wild_cherry_tree",
-    "c5_flr_golden_ginkgo_fan_canopy",
     "c5_flr_spring_blossom_cherry_tree",
 ];
 
@@ -1197,10 +1197,20 @@ pub fn crown_radius_m(entry_id: &str, scale: f32) -> f64 {
 /// outcrops and boulders are never under-reported during sightline `H_clear(s)` checks.
 pub fn instance_height_m(layer: HabitatLayer, entry_id: &str, scale: f32) -> f64 {
     let s = f64::from(scale.max(0.1));
+    let is_micro_birch_or_coastal = entry_id.starts_with("c10_bir_")
+        || entry_id.starts_with("c10_cst_")
+        || entry_id.starts_with("eco_can_birch_");
     let metrics = HabitatAssetMetricsCatalog::embedded_v06();
     if let Some(m) = metrics.get(entry_id) {
         return match layer {
-            HabitatLayer::CanopyTree => m.silhouette_height_m * s,
+            HabitatLayer::CanopyTree => {
+                let base_h = if is_micro_birch_or_coastal {
+                    m.silhouette_height_m.min(8.4)
+                } else {
+                    m.silhouette_height_m
+                };
+                base_h * s
+            }
             HabitatLayer::Sapling => (m.height_m.max(4.2)) * s,
             HabitatLayer::Boulder => m.silhouette_height_m * s,
             HabitatLayer::Shrub | HabitatLayer::GrassClump | HabitatLayer::Wildflower => {
@@ -1210,15 +1220,18 @@ pub fn instance_height_m(layer: HabitatLayer, entry_id: &str, scale: f32) -> f64
     }
     let base = match layer {
         HabitatLayer::CanopyTree => match entry_id {
-            "c10_alp_heavy_snow_tower_fir" | "c10_bir_buttress_giant_whitebirch" => 11.5,
-            "c10_bir_tiered_canopy_ancient_oak" | "c1_flora_summer_canopy_white_oak" => 10.5,
+            "c10_alp_heavy_snow_tower_fir" => 11.5,
+            "c10_bir_tiered_canopy_ancient_oak" => 8.5,
+            "c10_bir_buttress_giant_whitebirch" => 8.2,
+            "c10_bir_towering_silver_poplar" | "c10_bir_vine_draped_ancient_elm" => 8.0,
+            "c10_bir_twin_trunk_silverbirch" | "eco_can_birch_grove_slender_clump" => 7.8,
+            "c1_flora_summer_canopy_white_oak" => 10.5,
             "c10_alp_cliff_welcome_pine"
             | "c10_alp_twin_trunk_black_pine"
-            | "c10_bir_towering_silver_poplar"
-            | "c10_bir_twin_trunk_silverbirch"
-            | "c10_bir_vine_draped_ancient_elm"
             | "c5_flr_winter_rime_snow_spruce"
             | "c1_flora_winter_snowladen_larch" => 9.8,
+            id if id.starts_with("c10_cst_") => 7.2,
+            id if id.starts_with("c10_bir_") || id.starts_with("eco_can_birch_") => 7.6,
             _ => 9.5,
         },
         HabitatLayer::Sapling => 4.2,
@@ -2020,6 +2033,17 @@ fn sample_single_habitat_layer(
                 grid.push(inactive_candidate(gx, gz));
                 continue;
             };
+            // Cap scale moderately on 0.0625m-voxel birch & coastal trees so voxel bricks stay crisp
+            // instead of inflating to coarse blocks in the foreground.
+            let scale = if layer == HabitatLayer::CanopyTree
+                && (entry_id.starts_with("c10_bir_")
+                    || entry_id.starts_with("c10_cst_")
+                    || entry_id.starts_with("eco_can_birch_"))
+            {
+                scale.clamp(0.82, 1.06)
+            } else {
+                scale
+            };
             let inst_h = instance_height_m(layer, &entry_id, scale);
             let (eff_prot_r, eff_parcel_m, eff_street_m, corridor_pad) =
                 resolve_real_aabb_clearances(layer, &entry_id, scale, &params, asset_metrics);
@@ -2462,11 +2486,24 @@ fn sample_mineral_outcrops_with_exclusions(
                 &hit,
                 &cand.macro_sample,
             );
-            if ground_slope_rad.to_degrees() > 62.0 {
+            if ground_slope_rad.to_degrees() > CANOPY_MAX_SLOPE_DEG
+                || cand.macro_sample.cliff_mask >= 0.55
+            {
                 continue;
             }
-            let embed_m = (min_embed + (max_embed - min_embed) * (0.4 + 0.6 * cand.embed_t))
-                .clamp(min_embed, max_embed);
+            let Some(embed_m) = compute_root_embedment_m(
+                HabitatLayer::Boulder,
+                query,
+                cand.wx,
+                cand.wz,
+                &hit,
+                ground_slope_rad,
+                cand.embed_t,
+                min_embed,
+                max_embed,
+            ) else {
+                continue;
+            };
             let Ok(embed_q) = meters_to_q(embed_m) else {
                 continue;
             };
@@ -2703,14 +2740,14 @@ fn compute_macro_spawn_probability(
                 return 0.0;
             }
             if slope_deg > f64::from(CANOPY_MAX_SLOPE_DEG)
-                || (macro_sample.boundary_mode == BoundaryMode::NaturalCliff && cliff_mask >= 0.65)
+                || cliff_mask >= 0.55
                 || macro_sample.lithology == LithologyId::Scree
                 || est_soil < 0.14
             {
                 return 0.0;
             }
 
-            let f_slope = 1.0 - smoothstep_f64(24.0, f64::from(CANOPY_MAX_SLOPE_DEG), slope_deg);
+            let f_slope = 1.0 - smoothstep_f64(20.0, f64::from(CANOPY_MAX_SLOPE_DEG), slope_deg);
             let f_soil = smoothstep_f64(0.14, 0.42, est_soil);
             let f_moisture = 0.84 + 0.16 * smoothstep_f64(0.05, 0.55, wetness);
 
@@ -2750,14 +2787,14 @@ fn compute_macro_spawn_probability(
             {
                 return 0.0;
             }
-            if slope_deg > 36.0
-                || (macro_sample.boundary_mode == BoundaryMode::NaturalCliff && cliff_mask >= 0.65)
+            if slope_deg > 30.0
+                || cliff_mask >= 0.55
                 || macro_sample.lithology == LithologyId::Scree
                 || est_soil < 0.12
             {
                 return 0.0;
             }
-            let f_slope = 1.0 - smoothstep_f64(22.0, 36.0, slope_deg);
+            let f_slope = 1.0 - smoothstep_f64(18.0, 30.0, slope_deg);
             let f_soil = smoothstep_f64(0.12, 0.40, est_soil);
             if let Some(z) = zone_opt {
                 if z.exclude_trees || z.canopy_target_01 <= 0.0 {
@@ -2774,13 +2811,13 @@ fn compute_macro_spawn_probability(
         }
         HabitatLayer::Shrub => {
             let max_elev = if zone_opt.is_some() { 165.0 } else { (prof.max_canopy_elev_m + 18.0).min(260.0) };
-            if elev <= 0.4 || elev >= max_elev || slope_deg > 46.0 {
+            if elev <= 0.4 || elev >= max_elev || slope_deg > 32.0 || cliff_mask >= 0.55 {
                 return 0.0;
             }
             let is_scree = macro_sample.lithology == LithologyId::Scree
                 || (cliff_mask >= 0.30 && slope_deg >= 20.0);
             let is_streamside = wetness >= 0.55 || sub_biome == HabitatSubBiome::MistfenWillowMire;
-            let f_slope = 1.0 - smoothstep_f64(34.0, 46.0, slope_deg);
+            let f_slope = 1.0 - smoothstep_f64(22.0, 32.0, slope_deg);
 
             // Edge-cluster preference: denser at forest margins, streamsides, scrublands, and scree toes.
             let edge_affinity = if zone_opt.is_some() {
@@ -2804,8 +2841,8 @@ fn compute_macro_spawn_probability(
             if elev <= 0.35 || elev >= max_elev {
                 return 0.0;
             }
-            let max_slope = if wetness >= 0.55 { 42.0 } else { 38.0 };
-            if slope_deg > max_slope {
+            let max_slope = 32.0;
+            if slope_deg > max_slope || cliff_mask >= 0.55 {
                 return 0.0;
             }
             if macro_sample.lithology == LithologyId::Scree && wetness < 0.55 {
@@ -2814,7 +2851,7 @@ fn compute_macro_spawn_probability(
             if est_soil < 0.10 && wetness < 0.55 {
                 return 0.0;
             }
-            let f_slope = 1.0 - smoothstep_f64(26.0, max_slope, slope_deg);
+            let f_slope = 1.0 - smoothstep_f64(22.0, max_slope, slope_deg);
             let f_soil = if wetness >= 0.55 {
                 0.75_f64.max(smoothstep_f64(0.06, 0.30, est_soil))
             } else {
@@ -2827,7 +2864,11 @@ fn compute_macro_spawn_probability(
                 .clamp(0.0, 0.94)
         }
         HabitatLayer::Boulder => {
-            if elev <= WATER_FREEBOARD_MARGIN_M || elev > 265.0 || slope_deg > 56.0 {
+            if elev <= WATER_FREEBOARD_MARGIN_M
+                || elev > 265.0
+                || slope_deg > 32.0
+                || cliff_mask >= 0.55
+            {
                 return 0.0;
             }
             let cliff_prox = ctx.cliff_edge_proximity_01(wx, wz);
@@ -2846,7 +2887,7 @@ fn compute_macro_spawn_probability(
         }
         HabitatLayer::Wildflower => {
             let max_elev = if zone_opt.is_some() { 138.0 } else { (prof.max_canopy_elev_m + 5.0).min(245.0) };
-            if elev <= 0.6 || elev >= max_elev || slope_deg > 32.0 || est_soil < 0.14 {
+            if elev <= 0.6 || elev >= max_elev || slope_deg > 32.0 || cliff_mask >= 0.55 || est_soil < 0.14 {
                 return 0.0;
             }
             let is_garden = zone_opt.is_some_and(is_garden_zone);
@@ -3266,6 +3307,69 @@ pub(crate) fn is_valid_habitat_surface(layer: HabitatLayer, hit: &SurfaceHit) ->
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum NeighborSupportProbe {
+    /// Local support found within normal probe range (surface elevation in meters).
+    Height(f64),
+    /// Uphill solid rock wall rising > 1.5 m above `base_y` (surface elevation in meters).
+    UphillWall(f64),
+    /// True sheer downhill drop (> 1.2 m below `base_y`, or non-walkable lower precipice).
+    SheerDrop,
+    /// Neighbor column lies outside the loaded `ColumnTile` / `SparseColumnWorld` domain.
+    OutOfBounds,
+}
+
+fn probe_neighbor_support(
+    query: &dyn SurfaceQuery,
+    nx: f64,
+    nz: f64,
+    base_y: f64,
+    local_up_m: f64,
+    local_max_drop_m: f64,
+) -> NeighborSupportProbe {
+    if let Some(nh) = query.support_below(nx, base_y + local_up_m, nz, local_max_drop_m, 0.5) {
+        return NeighborSupportProbe::Height(nh.y_m());
+    }
+
+    // Local probe returned `None`. Distinguish 3 cases instead of blindly classifying everything
+    // as a sheer drop:
+    //  1. True sheer downhill drop (open air at `base_y + 0.25` with lower ground below).
+    //  2. Uphill rock wall rising > 1.5 m above `base_y` (probe was inside solid rock).
+    //  3. Out-of-bounds / unloaded tile edge (no spans and no walkable surface anywhere in column).
+    if let Some(low_h) = query.support_below(nx, base_y + 0.25, nz, 96.0, 0.25) {
+        let ly = low_h.y_m();
+        if base_y - ly > 1.2 {
+            return NeighborSupportProbe::SheerDrop;
+        }
+        return NeighborSupportProbe::Height(ly);
+    }
+
+    let wider = query
+        .support_below(nx, base_y + 32.0, nz, 96.0, 0.25)
+        .or_else(|| query.highest_walkable(nx, nz));
+    if let Some(wh) = wider {
+        let wy = wh.y_m();
+        if wy > base_y + 1.5 {
+            return NeighborSupportProbe::UphillWall(wy);
+        }
+        if base_y - wy > 1.2 {
+            return NeighborSupportProbe::SheerDrop;
+        }
+        return NeighborSupportProbe::Height(wy);
+    }
+
+    let spans = query.spans_at(nx, nz);
+    if spans.is_empty() {
+        return NeighborSupportProbe::OutOfBounds;
+    }
+    if let Some(top_y) = spans.iter().map(|s| s.hi_q.to_meters()).reduce(f64::max) {
+        if top_y > base_y + 1.5 {
+            return NeighborSupportProbe::UphillWall(top_y);
+        }
+    }
+    NeighborSupportProbe::SheerDrop
+}
+
 pub(crate) fn compute_effective_ground_slope_rad(
     query: &dyn SurfaceQuery,
     x: f64,
@@ -3280,37 +3384,72 @@ pub(crate) fn compute_effective_ground_slope_rad(
         slope_rad = m_slope;
     }
 
-    // Measure local support height gradient at 1.0 m baseline if neighbors are loaded,
-    // catching sharp cliff scarps even when a single flat voxel top reports `normal = +Y`.
+    // Measure local support height gradient at 1.0 m baseline to catch stepped voxel cliffs
+    // and cliff rims even when a flat voxel top reports `normal = +Y`.
+    // Distinguish:
+    //  - True sheer downhill drop (> 1.2 m below `base_y`) -> `SHEER_DROP_SLOPE_RAD` (~80.2 deg).
+    //  - Uphill rock wall rising > 1.5-3.0 m above `base_y` -> real uphill slope `(nh - base_y) / step`.
+    //  - Out-of-bounds tile boundary -> one-sided difference preserving tile-size invariance.
+    const SHEER_DROP_SLOPE_RAD: f32 = 1.40;
+    const SHEER_DROP_THRESHOLD_M: f64 = 1.2;
     let base_y = hit.y_m();
     let probe_step = 1.0_f64;
-    let probe_y = base_y + 3.0;
-    let h_l = query
-        .support_below(x - probe_step, probe_y, z, 6.0, 0.5)
-        .map(|h| h.y_m());
-    let h_r = query
-        .support_below(x + probe_step, probe_y, z, 6.0, 0.5)
-        .map(|h| h.y_m());
-    let h_d = query
-        .support_below(x, probe_y, z - probe_step, 6.0, 0.5)
-        .map(|h| h.y_m());
-    let h_u = query
-        .support_below(x, probe_y, z + probe_step, 6.0, 0.5)
-        .map(|h| h.y_m());
+    let p_l = probe_neighbor_support(query, x - probe_step, z, base_y, 3.0, 6.0);
+    let p_r = probe_neighbor_support(query, x + probe_step, z, base_y, 3.0, 6.0);
+    let p_d = probe_neighbor_support(query, x, z - probe_step, base_y, 3.0, 6.0);
+    let p_u = probe_neighbor_support(query, x, z + probe_step, base_y, 3.0, 6.0);
 
-    let gx = match (h_l, h_r) {
-        (Some(l), Some(r)) => (r - l) / (2.0 * probe_step),
-        (Some(l), None) => (base_y - l) / probe_step,
-        (None, Some(r)) => (r - base_y) / probe_step,
-        (None, None) => 0.0,
+    let extract_axis = |p_neg: NeighborSupportProbe, p_pos: NeighborSupportProbe| -> Result<(f64, f64), ()> {
+        let h_neg = match p_neg {
+            NeighborSupportProbe::SheerDrop => return Err(()),
+            NeighborSupportProbe::Height(y) => {
+                if base_y - y > SHEER_DROP_THRESHOLD_M {
+                    return Err(());
+                }
+                Some(y)
+            }
+            NeighborSupportProbe::UphillWall(y) => Some(y),
+            NeighborSupportProbe::OutOfBounds => None,
+        };
+        let h_pos = match p_pos {
+            NeighborSupportProbe::SheerDrop => return Err(()),
+            NeighborSupportProbe::Height(y) => {
+                if base_y - y > SHEER_DROP_THRESHOLD_M {
+                    return Err(());
+                }
+                Some(y)
+            }
+            NeighborSupportProbe::UphillWall(y) => Some(y),
+            NeighborSupportProbe::OutOfBounds => None,
+        };
+        match (h_neg, h_pos) {
+            (Some(a), Some(b)) => {
+                let g_c = (b - a) / (2.0 * probe_step);
+                let g_1 = (base_y - a).abs().max((base_y - b).abs()) / probe_step;
+                Ok((g_c, g_1))
+            }
+            (Some(a), None) => {
+                let g = (base_y - a) / probe_step;
+                Ok((g, g.abs()))
+            }
+            (None, Some(b)) => {
+                let g = (b - base_y) / probe_step;
+                Ok((g, g.abs()))
+            }
+            (None, None) => Ok((0.0, 0.0)),
+        }
     };
-    let gz = match (h_d, h_u) {
-        (Some(d), Some(u)) => (u - d) / (2.0 * probe_step),
-        (Some(d), None) => (base_y - d) / probe_step,
-        (None, Some(u)) => (u - base_y) / probe_step,
-        (None, None) => 0.0,
+
+    let Ok((gx_c, gx_1)) = extract_axis(p_l, p_r) else {
+        return slope_rad.max(SHEER_DROP_SLOPE_RAD);
     };
-    let local_grad_rad = ((gx * gx + gz * gz).sqrt()).atan() as f32;
+    let Ok((gz_c, gz_1)) = extract_axis(p_d, p_u) else {
+        return slope_rad.max(SHEER_DROP_SLOPE_RAD);
+    };
+
+    let local_grad_c = (gx_c * gx_c + gz_c * gz_c).sqrt();
+    let local_grad_1 = gx_1.max(gz_1);
+    let local_grad_rad = local_grad_c.max(local_grad_1).atan() as f32;
     slope_rad.max(local_grad_rad)
 }
 
@@ -3389,7 +3528,7 @@ pub(crate) fn passes_grounded_ecology_filter_for_sub_biome(
             if slope_deg > CANOPY_MAX_SLOPE_DEG {
                 return false;
             }
-            if macro_sample.boundary_mode == BoundaryMode::NaturalCliff && cliff_mask >= 0.65 {
+            if cliff_mask >= 0.55 {
                 return false;
             }
             if macro_sample.lithology == LithologyId::Scree
@@ -3411,11 +3550,11 @@ pub(crate) fn passes_grounded_ecology_filter_for_sub_biome(
                 || ground_y_m >= max_canopy_y
                 || (sub_biome == HabitatSubBiome::CoastalSaltmarshHarbor
                     && ground_y_m <= COASTAL_CANOPY_MIN_ELEVATION_M)
-                || slope_deg > 36.0
+                || slope_deg > 30.0
             {
                 return false;
             }
-            if macro_sample.boundary_mode == BoundaryMode::NaturalCliff && cliff_mask >= 0.65 {
+            if cliff_mask >= 0.55 {
                 return false;
             }
             if macro_sample.lithology == LithologyId::Scree
@@ -3434,7 +3573,11 @@ pub(crate) fn passes_grounded_ecology_filter_for_sub_biome(
         }
         HabitatLayer::Shrub => {
             let max_shrub_y = (max_canopy_y + 18.0).min(260.0);
-            if ground_y_m <= WATER_FREEBOARD_MARGIN_M || ground_y_m >= max_shrub_y || slope_deg > 46.0 {
+            if ground_y_m <= WATER_FREEBOARD_MARGIN_M
+                || ground_y_m >= max_shrub_y
+                || slope_deg > 32.0
+                || cliff_mask >= 0.55
+            {
                 return false;
             }
             let rocky_or_wet = macro_sample.lithology == LithologyId::Scree
@@ -3444,13 +3587,13 @@ pub(crate) fn passes_grounded_ecology_filter_for_sub_biome(
             rocky_or_wet || soil_depth_m >= 0.08
         }
         HabitatLayer::GrassClump => {
-            let max_s = if macro_sample.wetness >= 0.55 {
-                42.0
-            } else {
-                38.0
-            };
+            let max_s = 32.0;
             let max_grass_y = (max_canopy_y + 12.0).min(255.0);
-            if ground_y_m <= WATER_FREEBOARD_MARGIN_M || ground_y_m >= max_grass_y || slope_deg > max_s {
+            if ground_y_m <= WATER_FREEBOARD_MARGIN_M
+                || ground_y_m >= max_grass_y
+                || slope_deg > max_s
+                || cliff_mask >= 0.55
+            {
                 return false;
             }
             if (macro_sample.lithology == LithologyId::Scree || material == ReliefMaterialId::SCREE)
@@ -3461,13 +3604,17 @@ pub(crate) fn passes_grounded_ecology_filter_for_sub_biome(
             macro_sample.wetness >= 0.55 || soil_depth_m >= 0.10
         }
         HabitatLayer::Boulder => {
-            ground_y_m > WATER_FREEBOARD_MARGIN_M && ground_y_m <= 265.0 && slope_deg <= 56.0
+            ground_y_m > WATER_FREEBOARD_MARGIN_M
+                && ground_y_m <= 265.0
+                && slope_deg <= 32.0
+                && cliff_mask < 0.55
         }
         HabitatLayer::Wildflower => {
             let max_flower_y = (max_canopy_y + 5.0).min(245.0);
             ground_y_m > 0.5
                 && ground_y_m < max_flower_y
                 && slope_deg <= 32.0
+                && cliff_mask < 0.55
                 && soil_depth_m >= 0.14
                 && !matches!(
                     material,
@@ -3489,7 +3636,7 @@ pub(crate) fn compute_root_embedment_m(
     min_embed_m: f64,
     max_embed_m: f64,
 ) -> Option<f64> {
-    let slope_frac = (f64::from(slope_rad.to_degrees()) / 38.0).clamp(0.0, 1.0);
+    let slope_frac = (f64::from(slope_rad.to_degrees()) / f64::from(CANOPY_MAX_SLOPE_DEG)).clamp(0.0, 1.0);
     let base_bias = match layer {
         HabitatLayer::CanopyTree => 0.30 + 0.45 * slope_frac + 0.25 * embed_t,
         HabitatLayer::Boulder => 0.35 + 0.40 * slope_frac + 0.25 * embed_t,
@@ -3500,10 +3647,12 @@ pub(crate) fn compute_root_embedment_m(
     .clamp(0.0, 1.0);
     let mut embed = min_embed_m + (max_embed_m - min_embed_m) * base_bias;
 
-    // For trunks and boulders, probe 4 cardinal root perimeter points so roots never overhang a cliff drop.
+    // For trunks, saplings, shrubs, and boulders, probe 4 cardinal root perimeter points so
+    // roots/bases NEVER overhang a cliff drop or cling to sheer faces with missing support.
     let probe_r = match layer {
         HabitatLayer::CanopyTree => 0.45_f64,
         HabitatLayer::Sapling | HabitatLayer::Boulder => 0.30_f64,
+        HabitatLayer::Shrub => 0.25_f64,
         _ => 0.0,
     };
     if probe_r > 0.0 {
@@ -3514,16 +3663,34 @@ pub(crate) fn compute_root_embedment_m(
             (0.0, probe_r),
             (0.0, -probe_r),
         ];
+        let max_allowed_drop = match layer {
+            HabitatLayer::CanopyTree | HabitatLayer::Sapling => 0.65,
+            HabitatLayer::Boulder | HabitatLayer::Shrub => 0.75,
+            _ => 0.85,
+        };
         let mut max_drop = 0.0_f64;
         for (ox, oz) in offsets {
-            if let Some(nh) = query.support_below(x + ox, base_y + 1.5, z + oz, 4.0, 0.5) {
-                let drop = base_y - nh.y_m();
-                if drop > 0.85 && matches!(layer, HabitatLayer::CanopyTree | HabitatLayer::Sapling) {
-                    // Reject trees sitting on the precipice of a vertical cliff drop.
-                    return None;
+            match probe_neighbor_support(query, x + ox, z + oz, base_y, 1.5, 4.0) {
+                NeighborSupportProbe::Height(ny) => {
+                    let drop = base_y - ny;
+                    if drop > max_allowed_drop {
+                        return None;
+                    }
+                    if drop > max_drop {
+                        max_drop = drop;
+                    }
                 }
-                if drop > max_drop {
-                    max_drop = drop;
+                NeighborSupportProbe::UphillWall(_) => {
+                    // Neighbor column is solid higher ground (e.g., boulder beside a cliff toe),
+                    // not an overhanging abyss drop.
+                }
+                NeighborSupportProbe::OutOfBounds => {
+                    // Neighbor column lies outside the loaded tile domain — skip border probe
+                    // to preserve exact tile-size invariance.
+                }
+                NeighborSupportProbe::SheerDrop => {
+                    // True sheer downhill drop beneath root perimeter — reject placement.
+                    return None;
                 }
             }
         }
@@ -4458,5 +4625,122 @@ mod w2_04_tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn c24_probe_distinguishes_tile_border_uphill_wall_and_sheer_drop() {
+        use crate::relief::types::{ColumnSpans, ColumnTile, SolidSpan, SpanFlags, TerrainRevision};
+
+        let make_span = |lo_m: f64, hi_m: f64| -> SolidSpan {
+            SolidSpan::new(
+                meters_to_q(lo_m).unwrap(),
+                meters_to_q(hi_m).unwrap(),
+                ReliefMaterialId::LIMESTONE,
+                1,
+                SpanFlags::WALKABLE | SpanFlags::NATURAL_TERRAIN | SpanFlags::LOAD_BEARING,
+            )
+            .unwrap()
+        };
+
+        // Build an 8x8 m ColumnTile at [0, 8) x [0, 8) at 1.0 m resolution:
+        // - Flat floor at y = 20.0 m everywhere
+        // - Uphill rock wall at x == 3 (y = 26.0 m, +6.0 m above floor)
+        // - Sheer downhill cliff drop at x == 6 (y = 10.0 m, -10.0 m below floor)
+        let mut tile = ColumnTile::new(0, 0, 8, 1.0, 0, TerrainRevision::default()).unwrap();
+        for lz in 0..8 {
+            for lx in 0..8 {
+                let top_y = if lx == 3 {
+                    26.0
+                } else if lx == 6 {
+                    10.0
+                } else {
+                    20.0
+                };
+                let mut col = ColumnSpans::default();
+                col.insert_overwrite(make_span(0.0, top_y)).unwrap();
+                tile.set_column(lx, lz, col).unwrap();
+            }
+        }
+        let flat_macro = MacroSample {
+            elevation: 20.0,
+            slope_2m: 0.0,
+            slope_6m: 0.0,
+            ..MacroSample::default()
+        };
+
+        // 1. Tile-border column (x = 0.2, z = 4.5 -> x - 1.0 = -0.8 is OutOfBounds!):
+        //    Must NOT be misclassified as 80.2 deg sheer drop, and embedment must succeed!
+        let border_hit = tile.highest_walkable(0.2, 4.5).unwrap();
+        let border_slope = compute_effective_ground_slope_rad(&tile, 0.2, 4.5, &border_hit, &flat_macro);
+        assert!(
+            border_slope < 0.05,
+            "flat tile border must preserve 0 deg slope (tile-size invariance), got {border_slope:.3} rad"
+        );
+        let border_embed = compute_root_embedment_m(
+            HabitatLayer::CanopyTree,
+            &tile,
+            0.2,
+            4.5,
+            &border_hit,
+            border_slope,
+            0.5,
+            0.08,
+            0.20,
+        );
+        assert!(
+            border_embed.is_some(),
+            "flat tile border tree must not be rejected for out-of-bounds neighbor probe"
+        );
+
+        // 2. Flat floor beside uphill rock wall (x = 2.7, z = 4.5 -> x + 0.3..1.0 hits x=3 wall at y=26m):
+        //    - Slope computes real uphill atan(6.0 / 1.0) ≈ 1.405 rad (trees won't grow on vertical wall)
+        //    - Boulder embedment sees UphillWall (NOT an abyss!) and allows placement beside cliff toe!
+        let toe_hit = tile.highest_walkable(2.7, 4.5).unwrap();
+        let toe_slope = compute_effective_ground_slope_rad(&tile, 2.7, 4.5, &toe_hit, &flat_macro);
+        let expected_uphill = (6.0_f64).atan() as f32;
+        assert!(
+            (toe_slope - expected_uphill).abs() < 0.02,
+            "uphill wall must compute real uphill slope {expected_uphill:.3} rad, got {toe_slope:.3} rad"
+        );
+        let toe_boulder_embed = compute_root_embedment_m(
+            HabitatLayer::Boulder,
+            &tile,
+            2.7,
+            4.5,
+            &toe_hit,
+            0.0,
+            0.5,
+            0.08,
+            0.20,
+        );
+        assert!(
+            toe_boulder_embed.is_some(),
+            "boulder sitting on flat floor beside uphill cliff toe must NOT be falsely rejected as hanging over abyss"
+        );
+
+        // 3. Cliff rim beside true sheer downhill drop (x = 5.7, z = 4.5 -> x + 0.3..1.0 hits x=6 drop at y=10m):
+        //    - Slope must report SHEER_DROP_SLOPE_RAD (>= 1.40 rad)
+        //    - Embedment must return None (reject placement overhanging cliff drop!)
+        let rim_hit = tile.highest_walkable(5.7, 4.5).unwrap();
+        let rim_slope = compute_effective_ground_slope_rad(&tile, 5.7, 4.5, &rim_hit, &flat_macro);
+        assert!(
+            rim_slope >= 1.399,
+            "true sheer downhill drop must report >= 1.40 rad, got {rim_slope:.3} rad"
+        );
+        let rim_embed = compute_root_embedment_m(
+            HabitatLayer::CanopyTree,
+            &tile,
+            5.7,
+            4.5,
+            &rim_hit,
+            0.0,
+            0.5,
+            0.08,
+            0.20,
+        );
+        assert!(
+            rim_embed.is_none(),
+            "tree overhanging sheer downhill cliff drop must be rejected by compute_root_embedment_m"
+        );
     }
 }

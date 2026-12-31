@@ -1422,7 +1422,9 @@ func build_chunk_scatter(
 				maxf(absf(y_top - h_l), absf(y_top - h_r)),
 				maxf(absf(y_top - h_d), absf(y_top - h_u))
 			)
-			if max_step > 1.6:
+			var max_allowed_step: float = 0.62 * maxf(cs, 0.25)
+			var ground_nrm: Vector3 = Vector3(h_l - h_r, 2.0 * cs, h_d - h_u).normalized()
+			if max_step > max_allowed_step or ground_nrm.y < 0.848:
 				continue
 
 			var biome: int = int(padded_biomes[idx])
@@ -1457,7 +1459,8 @@ func build_chunk_scatter(
 				and _point_in_mask_list(w_px, w_pz, local_masks, 7.6)
 			)
 			var y_pos: float = _sample_padded_height_bilinear(padded_heights, stride, cells, cs, px_l, pz_l)
-			var ground_nrm: Vector3 = Vector3(h_l - h_r, 2.0 * cs, h_d - h_u).normalized()
+			if absf(y_pos - y_top) > max_allowed_step:
+				continue
 			var xform: Transform3D = Transform3D(
 				Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc)),
 				Vector3(px_l, y_pos, pz_l)
@@ -1470,7 +1473,7 @@ func build_chunk_scatter(
 				or biome == FALLBACK.BIOME_ALPINE_SNOWPEAK
 			)
 			var tree_chance: float = 0.0
-			if y_pos > 3.2 and y_pos < 156.0 and max_step <= 1.15:
+			if y_pos > 3.2 and y_pos < 156.0 and max_step <= 0.60 * maxf(cs, 0.25):
 				if (local_masks.is_empty() or not _point_in_mask_list(w_px, w_pz, local_masks, 7.5)) \
 						and (coverage == null or not coverage.is_excluded(Vector3(w_px, y_pos, w_pz), 2.2)):
 					var tree_clump_mod: float = lerpf(0.62, 1.48, smoothstep(0.24, 0.80, cluster_field))
@@ -1515,7 +1518,7 @@ func build_chunk_scatter(
 			var pebble_end: float = minf(0.99, grass_end + (0.075 if (rocky_biome or max_step >= 0.35) else 0.048) * lerpf(0.45, 1.55, smoothstep(0.30, 0.82, cluster_field)))
 			placed_sub_biomes[sb_id] = int(placed_sub_biomes.get(sb_id, 0)) + 1
 
-			if roll < 0.016 and not in_hard_mask_apron and (rocky_biome or max_step >= 0.85):
+			if roll < 0.016 and not in_hard_mask_apron and (rocky_biome or max_step >= 0.35 * maxf(cs, 0.25)):
 				var ore_col: Color = Color(0.55, 0.64, 0.74, 1.0)
 				if biome == FALLBACK.BIOME_TERRACOTTA_CANYON:
 					ore_col = Color(0.84, 0.50, 0.24, 1.0)
@@ -1550,6 +1553,8 @@ func build_chunk_scatter(
 					if not local_masks.is_empty() and _point_in_mask_list(cw_x, cw_z, local_masks, 3.8):
 						continue
 					var cy: float = _sample_padded_height_bilinear(padded_heights, stride, cells, cs, cx_l, cz_l)
+					if absf(cy - y_pos) > 0.62 * maxf(c_dist, 0.5):
+						continue
 					if coverage != null and coverage.is_excluded(Vector3(cw_x, cy, cw_z), 1.4):
 						continue
 					var c_sc: float = 0.64 + FALLBACK.hash_2d(seed_lo, seed_hi, gx + ci * 7, gz, 557) * 0.30

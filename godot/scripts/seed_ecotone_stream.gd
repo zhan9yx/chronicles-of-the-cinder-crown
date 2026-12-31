@@ -728,7 +728,7 @@ func _read_band_pool() -> void:
 					continue
 				entry.rooted = tags.get("integration", {}).get("baseProfile") == "root"
 				var slope_max: Variant = tags.get("placement", {}).get("slopeMaxDeg")
-				entry.max_slope = float(slope_max) if slope_max != null else INF
+				entry.max_slope = minf(float(slope_max), 32.0) if slope_max != null else 32.0
 				_band_entries[id] = {"entry": entry, "row": row,
 					"weight": int(RARITY_WEIGHT.get(str(tags.get("rarity", "common")), 8))}
 			for layer: int in layers:
@@ -803,7 +803,7 @@ func _add_group_entry(groups: Dictionary, query: Dictionary, tags: Dictionary,
 			"salt": key.hash() & 0x7fffffff, "entries": {}, "biomes": {}}
 	var group: Dictionary = groups[key]
 	var candidate := entry.duplicate()
-	var default_slope := 25.0 if not cultivated.is_empty() else (39.0 if layer == 0 else 35.0)
+	var default_slope := 25.0 if not cultivated.is_empty() else 32.0
 	candidate.max_slope = minf(default_slope, float(placement.slopeMaxDeg)) if placement.slopeMaxDeg != null else default_slope
 	candidate.spacing = spacing
 	candidate.rooted = tags.integration.baseProfile == "root"
