@@ -330,6 +330,46 @@ function shiftBuffersToPivot(buffers, dx, dy, dz) {
   return buffers;
 }
 
+function _buildKineticMeshChildren(childName, buffers) {
+  return (buffers || []).map((b) => {
+    const pos = b?.positions;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    if (pos && pos.length >= 3) {
+      for (let i = 0; i < pos.length; i += 3) {
+        const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+    const hasBounds = Number.isFinite(minX) && minX < maxX && minY < maxY && minZ < maxZ;
+    return {
+      name: b.name || b.materialKey || childName,
+      type: 'Mesh',
+      isObject3D: true,
+      isMesh: true,
+      materialKey: b.materialKey,
+      geometry: {
+        attributes: {
+          position: { array: pos, count: pos ? pos.length / 3 : 0, itemSize: 3 },
+        },
+        ...(hasBounds ? {
+          boundingBox: {
+            min: { x: minX, y: minY, z: minZ },
+            max: { x: maxX, y: maxY, z: maxZ },
+            isEmpty: () => false,
+          },
+          computeBoundingBox() {},
+        } : {}),
+      },
+    };
+  });
+}
+
 function buildCompactKineticChild(childName, gPart, pivotVox, worldPos, finishOpts) {
   const occ = scanOccupiedBounds(gPart);
   const cx = (occ.minX + occ.maxX + 1) * 0.5;
@@ -344,7 +384,7 @@ function buildCompactKineticChild(childName, gPart, pivotVox, worldPos, finishOp
     type: 'Group',
     position: [...worldPos],
     buffers: bufs,
-    children: [],
+    children: _buildKineticMeshChildren(childName, bufs),
   };
 }
 
@@ -985,7 +1025,164 @@ export const kineticParts = Object.freeze([
 ]);
 
 const _S2W6_FLOORS = Object.freeze([r4(1 * VS)]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.2376,12.3625,9.2376],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-1.7956,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_main_nave","floorId":0,"kind":"hall","x":-1.539,"z":0,"hx":1.6673,"hz":3.2063,"floorY":0,"ceiling":3.25},{"roomId":"f0_archive_alcove","floorId":0,"kind":"storage","x":1.7073,"z":0,"hx":1.499,"hz":3.2063,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_main_nave","to":"f0_archive_alcove","points":[[-0.7053,0,0],[0.9578,0,0]]}],"targets":[{"id":"target_f0_main_nave","kind":"room","at":[-1.539,0,0]},{"id":"target_f0_archive_alcove","kind":"room","at":[1.7073,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_main_nave"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_main_nave","floorId":0,"kind":"hall","x":-1.7956,"z":0,"hx":1.4108,"hz":3.2063,"floorY":0,"ceiling":3.25},{"roomId":"f0_archive_alcove","floorId":0,"kind":"storage","x":1.4508,"z":0,"hx":1.7556,"hz":3.2063,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_main_nave","to":"f0_archive_alcove","points":[[-1.0902,0,0],[0.573,0,0]]}],"targets":[{"id":"target_f0_main_nave","kind":"room","at":[-1.7956,0,0]},{"id":"target_f0_archive_alcove","kind":"room","at":[1.4508,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_main_nave"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: "c9_fpt_estate_portal_pavilion_col_foundation_plinth",
+    kind: "aabb",
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: "c9_fpt_estate_portal_pavilion",
+    floorId: 0,
+    revision: 1,
+    tag: "foundation_plinth",
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -3.9688, y: -0.875, z: -3.9688 }),
+      max: Object.freeze({ x: 3.9688, y: -0.125, z: 3.9688 }),
+    }),
+  }),
+  Object.freeze({
+    id: "c9_fpt_estate_portal_pavilion_col_roof_shell",
+    kind: "aabb",
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: "c9_fpt_estate_portal_pavilion",
+    floorId: 0,
+    revision: 1,
+    tag: "roof_shell",
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -3.9688, y: 9.4375, z: -3.9688 }),
+      max: Object.freeze({ x: 3.9688, y: 10.4375, z: 3.9688 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 1,
+  floors: Object.freeze([
+    Object.freeze({ floorId: 0, topY: 0.125 }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({ id: "primary_street_approach", kind: "street", at: Object.freeze([0, 0, 3.9375]) }),
+  ]),
+  targets: Object.freeze([]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: "plinth_superstructure_seat",
+      patches: Object.freeze([
+        Object.freeze({
+          id: "front_wall_seat",
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.375, 0.25, 2.875]),
+            Object.freeze([2.875, 0.25, 3.375]),
+          ]),
+        }),
+        Object.freeze({
+          id: "rear_wall_seat",
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-2.875, 0.25, -3.375]),
+            Object.freeze([3.375, 0.25, -2.875]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+export const roomKit = {
+  "slots": [
+    {
+      "id": "plan",
+      "kind": "plan",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "yaw": 0,
+      "sizeM": [
+        7.9376,
+        11.3125,
+        7.9376
+      ],
+      "options": [
+        "plan_primary"
+      ]
+    },
+    {
+      "id": "finish_trim",
+      "kind": "wall",
+      "at": [
+        0,
+        0.125,
+        0
+      ],
+      "yaw": 0,
+      "sizeM": [
+        0.8,
+        1.4,
+        0.25
+      ],
+      "options": [
+        "trim_standard",
+        "trim_weathered"
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "plan_primary",
+      "kind": "plan",
+      "use": "landmark",
+      "rooms": [
+        {
+          "roomId": "portal_sanctuary_hall",
+          "floorId": 0,
+          "kind": "hall",
+          "x": 0,
+          "z": 0,
+          "hx": 1.5,
+          "hz": 1.5,
+          "floorY": 0.125,
+          "ceiling": 3
+        }
+      ],
+      "connectors": [],
+      "targets": [
+        {
+          "id": "target_estate_portal_pavilion_0",
+          "kind": "room",
+          "at": [
+            0,
+            0.125,
+            0
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "id": "finish_trim",
+          "roomId": "portal_sanctuary_hall"
+        }
+      ]
+    },
+    {
+      "id": "trim_standard",
+      "kind": "wall",
+      "material": "stone"
+    },
+    {
+      "id": "trim_weathered",
+      "kind": "wall",
+      "material": "ashlar"
+    }
+  ]
+};
 
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
@@ -1013,8 +1210,10 @@ export function build(...args) {
       }
     }
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
+    const floors = Object.freeze(buildingMeta.floors.map((f) => f.topY));
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, stories: buildingMeta.stories, floors, roomKitStatus: 'enterable' });
+    handle.buildingMeta = buildingMeta;
+    handle.architecture = architecture;
     handle.roomKit = roomKit;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
@@ -1042,6 +1241,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  colliders,
+  buildingMeta,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,

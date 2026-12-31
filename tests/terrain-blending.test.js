@@ -137,11 +137,13 @@ test('live macro terrain on tide-2026 keeps riverbanks and bridge shoulders belo
 import { extractShell } from '../src/world/interior/InteriorShellSpec.js';
 import { furnishInterior } from '../src/world/interior/ProceduralInteriorFurnisher.js';
 import { indexInteriorAssets,interiorPacks } from '../src/world/interior/InteriorAssetCatalogIndex.js';
+import { SpatialWorld } from '../src/physics/SpatialWorld.js';
 
 test('full Freeport scene builds real LOD0 geometry and validates walkable furnished floors',async t=>{
   const graph=new MacroWorldGraph('tide-2026');
   const {worldOrigin:origin,hubId}=graph.fixedCoreHubs.find(h=>h.hubId==='hub_grand_freeport');
-  const h=new PackWorldHydrator({seed:graph.seed,sampleGroundY:(x,z)=>graph.sampleMacro(x,z).height});
+  const spatialWorld=new SpatialWorld();
+  const h=new PackWorldHydrator({seed:graph.seed,sampleGroundY:(x,z)=>graph.sampleMacro(x,z).height,spatialWorld});
   const plan=resolveWorldFixedHubSitePlan(hubId,origin);
   try {
     await h.preloadPacks([...h._extractPackIdsFromSitePlan(plan),...interiorPacks]);
@@ -175,7 +177,7 @@ test('full Freeport scene builds real LOD0 geometry and validates walkable furni
       assert.ok(calls>0 && vertices>0 && floors>=34 && items>0);
       assert.deepEqual(blocked,[]);
     } finally {await zone.scope.dispose();}
-  } finally {await h.dispose();}
+  } finally {await h.dispose(); spatialWorld.dispose?.();}
 });
 
 test('outer settlements drape their own road network and do not pave bridge spans',async()=>{

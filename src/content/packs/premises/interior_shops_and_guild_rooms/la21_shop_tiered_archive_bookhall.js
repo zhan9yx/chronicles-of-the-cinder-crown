@@ -68,8 +68,8 @@ const PLAN_B = 162;
 const PLAN_C = 18;
 const PLAN_D = 138;
 
-const FLOOR1_Y = 20; // +0.250m ground reading & archive floor
-const FLOOR2_Y = 74; // +3.625m mezzanine wraparound book gallery
+const FLOOR1_Y = 19; // top surface at y=20 -> +0.250m ground reading & archive floor (LOD0/LOD1 parity)
+const FLOOR2_Y = 73; // top surface at y=74 -> +3.625m mezzanine wraparound book gallery (LOD0/LOD1 parity)
 const PLATE = 124; // +6.750m cornice & roof eave plate
 const RIDGE_Y = 162; // +9.125m main navy-slate ridge
 const MONITOR_TOP = 187; // +10.6875m brass skylight monitor crest
@@ -81,11 +81,11 @@ const toX = (gx) => r4((gx - HALF_X) * VS);
 const toY = (gy) => r4((gy - GRADE) * VS);
 const toZ = (gz) => r4((gz - HALF_Z) * VS);
 
-const F1_M = toY(FLOOR1_Y);
-const F2_M = toY(FLOOR2_Y);
+const F1_M = toY(FLOOR1_Y + 1);
+const F2_M = toY(FLOOR2_Y + 1);
 const PLATE_M = toY(PLATE);
 const STORY1_H = r4((FLOOR2_Y - FLOOR1_Y) * VS); // 3.375m
-const STORY2_H = r4((PLATE - FLOOR2_Y) * VS); // 3.125m
+const STORY2_H = r4((PLATE - FLOOR2_Y - 1) * VS); // 3.125m
 
 // Classical Bookhall Palette (all cloth RGB channels strictly <= 0xf0)
 const PAL = Object.freeze({
@@ -680,9 +680,9 @@ function buildFoundationAndPlinth(g, M) {
   fillBox(g, 16, FLOOR1_Y, 16, 164, FLOOR1_Y, 140, M.stoneTrimXY, MAT_ASHLAR);
   fillBox(g, 23, FLOOR1_Y, 23, 157, FLOOR1_Y, 133, M.parquetXZ, MAT_TIMBER);
 
-  // South ceremonial cut-stone entrance steps (`x = 68..112, z = 141..149`)
+  // South ceremonial cut-stone entrance steps (`x = 68..112, z = 141..149`, bottom step top=18=+0.125m for LOD0/LOD1 parity)
   for (let s = 0; s < 3; s += 1) {
-    const topY = FLOOR1_Y - 1 - s;
+    const topY = s === 0 ? 19 : s === 1 ? 18 : 17;
     fillBox(g, 68, 16, 141 + s * 3, 112, topY - 1, 143 + s * 3, M.quoinXY, MAT_ASHLAR);
     fillBox(g, 68, topY, 141 + s * 3, 112, topY, 143 + s * 3, PAL.stoneTrim, MAT_ASHLAR);
   }
@@ -704,42 +704,42 @@ function buildShellPorticoWindowsAndHearth(g, M, glassRaw, clothRaw, isLod1) {
   const z0 = PLAN_C;
   const z1 = PLAN_D;
 
-  // Lower Story Cut-Stone Dado (`y = 21..34`) & Cream Plaster Perimeter Walls (`y = 35..72`, 5 vox thick)
-  fillBox(g, x0, 21, z0, x1, 33, z0 + 4, M.quoinXY, MAT_ASHLAR);
-  fillBox(g, x0, 21, z1 - 4, x1, 33, z1, M.quoinXY, MAT_ASHLAR);
-  fillBox(g, x0, 21, z0, x0 + 4, 33, z1, M.quoinZY, MAT_ASHLAR);
-  fillBox(g, x1 - 4, 21, z0, x1, 33, z1, M.quoinZY, MAT_ASHLAR);
+  // Lower Story Cut-Stone Dado (`y = 20..34`) & Cream Plaster Perimeter Walls (`y = 35..71`, 5 vox thick)
+  fillBox(g, x0, 20, z0, x1, 33, z0 + 4, M.quoinXY, MAT_ASHLAR);
+  fillBox(g, x0, 20, z1 - 4, x1, 33, z1, M.quoinXY, MAT_ASHLAR);
+  fillBox(g, x0, 20, z0, x0 + 4, 33, z1, M.quoinZY, MAT_ASHLAR);
+  fillBox(g, x1 - 4, 20, z0, x1, 33, z1, M.quoinZY, MAT_ASHLAR);
   fillBox(g, x0, 34, z0, x1, 34, z0 + 4, PAL.stoneTrim, MAT_ASHLAR);
   fillBox(g, x0, 34, z1 - 4, x1, 34, z1, PAL.stoneTrim, MAT_ASHLAR);
   fillBox(g, x0, 34, z0, x0 + 4, 34, z1, PAL.stoneTrim, MAT_ASHLAR);
   fillBox(g, x1 - 4, 34, z0, x1, 34, z1, PAL.stoneTrim, MAT_ASHLAR);
 
-  fillBox(g, x0, 35, z0, x1, 72, z0 + 4, M.wallWarmXY, MAT_PLASTER);
-  fillBox(g, x0, 35, z1 - 4, x1, 72, z1, M.wallWarmXY, MAT_PLASTER);
-  fillBox(g, x0, 35, z0, x0 + 4, 72, z1, M.wallWarmZY, MAT_PLASTER);
-  fillBox(g, x1 - 4, 35, z0, x1, 72, z1, M.wallWarmZY, MAT_PLASTER);
+  fillBox(g, x0, 35, z0, x1, 71, z0 + 4, M.wallWarmXY, MAT_PLASTER);
+  fillBox(g, x0, 35, z1 - 4, x1, 71, z1, M.wallWarmXY, MAT_PLASTER);
+  fillBox(g, x0, 35, z0, x0 + 4, 71, z1, M.wallWarmZY, MAT_PLASTER);
+  fillBox(g, x1 - 4, 35, z0, x1, 71, z1, M.wallWarmZY, MAT_PLASTER);
 
-  // Molded Projecting Waist Stringcourse & Carved Dentil Corbel Frieze (`y = 70..74`)
-  fillBox(g, x0 - 3, 72, z0 - 3, x1 + 3, 74, z0, PAL.stoneTrim, MAT_ASHLAR);
-  fillBox(g, x0 - 3, 72, z1, x1 + 3, 74, z1 + 3, PAL.stoneTrim, MAT_ASHLAR);
-  fillBox(g, x0 - 3, 72, z0 - 3, x0, 74, z1 + 3, PAL.stoneTrim, MAT_ASHLAR);
-  fillBox(g, x1, 72, z0 - 3, x1 + 3, 74, z1 + 3, PAL.stoneTrim, MAT_ASHLAR);
+  // Molded Projecting Waist Stringcourse & Carved Dentil Corbel Frieze (`y = 70..73`)
+  fillBox(g, x0 - 3, 71, z0 - 3, x1 + 3, 73, z0, PAL.stoneTrim, MAT_ASHLAR);
+  fillBox(g, x0 - 3, 71, z1, x1 + 3, 73, z1 + 3, PAL.stoneTrim, MAT_ASHLAR);
+  fillBox(g, x0 - 3, 71, z0 - 3, x0, 73, z1 + 3, PAL.stoneTrim, MAT_ASHLAR);
+  fillBox(g, x1, 71, z0 - 3, x1 + 3, 73, z1 + 3, PAL.stoneTrim, MAT_ASHLAR);
   for (let i = x0 + 4; i <= x1 - 4; i += 8) {
-    fillBox(g, i - 1, 70, z0 - 2, i + 1, 71, z0, PAL.quoinStone, MAT_ASHLAR);
-    fillBox(g, i - 1, 70, z1, i + 1, 71, z1 + 2, PAL.quoinStone, MAT_ASHLAR);
+    fillBox(g, i - 1, 69, z0 - 2, i + 1, 70, z0, PAL.quoinStone, MAT_ASHLAR);
+    fillBox(g, i - 1, 69, z1, i + 1, 70, z1 + 2, PAL.quoinStone, MAT_ASHLAR);
   }
   for (let i = z0 + 4; i <= z1 - 4; i += 8) {
-    fillBox(g, x0 - 2, 70, i - 1, x0, 71, i + 1, PAL.quoinStone, MAT_ASHLAR);
-    fillBox(g, x1, 70, i - 1, x1 + 2, 71, i + 1, PAL.quoinStone, MAT_ASHLAR);
+    fillBox(g, x0 - 2, 69, i - 1, x0, 70, i + 1, PAL.quoinStone, MAT_ASHLAR);
+    fillBox(g, x1, 69, i - 1, x1 + 2, 70, i + 1, PAL.quoinStone, MAT_ASHLAR);
   }
 
-  // Upper Story Jetty-Overhung Half-Timbered Walls (`y = 75..PLATE`, overhung +1 voxel outward)
+  // Upper Story Jetty-Overhung Half-Timbered Walls (`y = 74..PLATE`, overhung +1 voxel outward)
   const ux0 = x0 - 1;
   const ux1 = x1 + 1;
   const uz0 = z0 - 1;
   const uz1 = z1 + 1;
-  for (let y = 75; y <= PLATE; y += 1) {
-    const isBeam = y === 75 || y === 76 || y === 98 || y >= PLATE - 2;
+  for (let y = 74; y <= PLATE; y += 1) {
+    const isBeam = y === 74 || y === 75 || y === 98 || y >= PLATE - 2;
     const mat = isBeam ? MAT_TIMBER : MAT_PLASTER;
     fillBox(g, ux0, y, uz0, ux1, y, uz0 + 4, isBeam ? PAL.walnutDark : M.wallCreamXY, mat);
     fillBox(g, ux0, y, uz1 - 4, ux1, y, uz1, isBeam ? PAL.walnutDark : M.wallCreamXY, mat);
@@ -808,27 +808,27 @@ function buildShellPorticoWindowsAndHearth(g, M, glassRaw, clothRaw, isLod1) {
   fillBox(g, 23, 41, 69, 27, 44, 87, PAL.stoneTrim, MAT_ASHLAR);
   clearBox(g, 15, 40, 75, 20, 185, 81);
 
-  // South Ceremonial Scroll-Pediment Portico & Open Semicircular Entrance Archway (`x = 76..104, y = 21..56`)
-  for (const px of [71, 109]) {
+  // South Ceremonial Scroll-Pediment Portico & Open Semicircular Entrance Archway (`x = 77..103, y = 20..56`)
+  for (const px of [66, 114]) {
     fillBox(g, px - 3, 20, z1, px + 3, 64, z1 + 7, PAL.stoneTrim, MAT_ASHLAR);
     fillBox(g, px - 4, 20, z1, px + 4, 24, z1 + 8, M.quoinXY, MAT_ASHLAR);
     fillBox(g, px - 4, 62, z1, px + 4, 65, z1 + 8, M.quoinXY, MAT_ASHLAR);
   }
-  fillBox(g, 66, 65, z1, 114, 68, z1 + 9, PAL.stoneTrim, MAT_ASHLAR);
-  fillBox(g, 74, 69, z1 + 1, 106, 71, z1 + 8, M.quoinXY, MAT_ASHLAR);
+  fillBox(g, 62, 65, z1, 118, 68, z1 + 9, PAL.stoneTrim, MAT_ASHLAR);
+  fillBox(g, 70, 69, z1 + 1, 110, 71, z1 + 8, M.quoinXY, MAT_ASHLAR);
   fillBox(g, 82, 66, z1 + 9, 98, 70, z1 + 10, PAL.brassGold, MAT_BRASS);
-  clearBox(g, 76, 21, z1 - 6, 104, 46, z1 + 7);
-  archRing(frontStamp, { center: CX, spring: 46, radius: 14, thickness: 3, depth: 4, stone: PAL.stoneTrim, joint: PAL.quoinStone, key: PAL.brassGold });
-  for (let dx = -14; dx <= 14; dx += 1) {
-    const h = Math.round(Math.sqrt(Math.max(0, 196 - dx * dx)) * 0.72);
+  clearBox(g, 77, 20, z1 - 6, 103, 46, z1 + 7);
+  archRing(frontStamp, { center: CX, spring: 46, radius: 13, thickness: 3, depth: 4, stone: PAL.stoneTrim, joint: PAL.quoinStone, key: PAL.brassGold });
+  for (let dx = -13; dx <= 13; dx += 1) {
+    const h = Math.round(Math.sqrt(Math.max(0, 169 - dx * dx)) * 0.72);
     clearBox(g, CX + dx, 46, z1 - 6, CX + dx, 46 + h, z1 + 7);
   }
 
-  // East Side Archive Delivery Doorway (`z = 101..119, y = 21..56`, clear 1.125m x 2.25m)
-  clearBox(g, x1 - 6, 21, 101, x1 + 4, 56, 119);
+  // East Side Archive Delivery Doorway (`z = 101..119, y = 20..56`, clear 1.125m x 2.25m)
+  clearBox(g, x1 - 6, 20, 101, x1 + 4, 56, 119);
   archRing(rightStamp, { center: 110, spring: 47, radius: 9, thickness: 3, depth: 3, stone: PAL.stoneTrim, joint: PAL.quoinStone, key: PAL.brassGold });
-  clearBox(g, x1 - 6, 21, 101, x1 + 4, 54, 119);
-  fillBox(g, x1, 16, 100, x1 + 4, 20, 120, PAL.stoneTrim, MAT_ASHLAR);
+  clearBox(g, x1 - 6, 20, 101, x1 + 4, 54, 119);
+  fillBox(g, x1, 16, 100, x1 + 4, FLOOR1_Y, 120, PAL.stoneTrim, MAT_ASHLAR);
 
   // Cantilevered Forged-Iron Arm on SE Portico Pier (holds separable kinetic `bookhall_quill_signboard`)
   fillBox(g, 112, 62, z1 + 3, 126, 64, z1 + 5, PAL.ironDark, MAT_FORGED);
@@ -989,39 +989,45 @@ function buildShellPorticoWindowsAndHearth(g, M, glassRaw, clothRaw, isLod1) {
  *    All interior shelves are inset >= 9 vox from outer wall faces so recessed glazing stays 0-occluded!
  */
 function buildBookhallInteriorAndMezzanine(g, M) {
-  // Floor 1 Cantilevered U-Shaped Mezzanine Wraparound Gallery Deck (`y = 73..74`)
-  fillBox(g, 23, 73, 23, 157, 73, 55, PAL.walnutDark, MAT_TIMBER);
-  fillBox(g, 23, FLOOR2_Y, 23, 157, FLOOR2_Y, 55, M.parquetXZ, MAT_TIMBER);
-  fillBox(g, 23, 73, 56, 55, 73, 133, PAL.walnutDark, MAT_TIMBER);
-  fillBox(g, 23, FLOOR2_Y, 56, 55, FLOOR2_Y, 133, M.parquetXZ, MAT_TIMBER);
-  fillBox(g, 125, 73, 56, 157, 73, 133, PAL.walnutDark, MAT_TIMBER);
-  fillBox(g, 125, FLOOR2_Y, 56, 157, FLOOR2_Y, 133, M.parquetXZ, MAT_TIMBER);
+  // Floor 1 Cantilevered U-Shaped Mezzanine Wraparound Gallery Deck (`y = 72..73`, top = 74 = +3.625m)
+  fillBox(g, 23, 72, 23, 157, 72, 56, PAL.walnutDark, MAT_TIMBER);
+  fillBox(g, 23, FLOOR2_Y, 23, 157, FLOOR2_Y, 56, M.parquetXZ, MAT_TIMBER);
+  fillBox(g, 23, 72, 57, 55, 72, 133, PAL.walnutDark, MAT_TIMBER);
+  fillBox(g, 23, FLOOR2_Y, 57, 55, FLOOR2_Y, 133, M.parquetXZ, MAT_TIMBER);
+  fillBox(g, 125, 72, 57, 157, 72, 133, PAL.walnutDark, MAT_TIMBER);
+  fillBox(g, 125, FLOOR2_Y, 57, 157, FLOOR2_Y, 133, M.parquetXZ, MAT_TIMBER);
 
-  // Mezzanine Turned Walnut Balustrades & Gilded Brass Handrails overlooking the Atrium (`y = 75..89`)
-  fillBox(g, 55, 88, 55, 125, 89, 57, PAL.brassGold, MAT_BRASS);
-  fillBox(g, 55, 88, 55, 57, 89, 132, PAL.brassGold, MAT_BRASS);
-  fillBox(g, 123, 88, 55, 125, 89, 132, PAL.brassGold, MAT_BRASS);
+  // Mezzanine Turned Walnut Balustrades & Gilded Brass Handrails overlooking the Atrium (`y = 74..88`)
+  fillBox(g, 55, 87, 55, 125, 88, 57, PAL.brassGold, MAT_BRASS);
+  fillBox(g, 55, 87, 55, 57, 88, 132, PAL.brassGold, MAT_BRASS);
+  fillBox(g, 123, 87, 55, 125, 88, 132, PAL.brassGold, MAT_BRASS);
   for (let bx = 56; bx <= 124; bx += 6) {
-    fillBox(g, bx, 75, 55, bx + 1, 87, 56, PAL.walnutDark, MAT_TIMBER);
+    fillBox(g, bx, 74, 55, bx + 1, 86, 56, PAL.walnutDark, MAT_TIMBER);
   }
   for (let bz = 60; bz <= 128; bz += 6) {
-    fillBox(g, 55, 75, bz, 56, 87, bz + 1, PAL.walnutDark, MAT_TIMBER);
-    fillBox(g, 124, 75, bz, 125, 87, bz + 1, PAL.walnutDark, MAT_TIMBER);
+    fillBox(g, 55, 74, bz, 56, 86, bz + 1, PAL.walnutDark, MAT_TIMBER);
+    fillBox(g, 124, 74, bz, 125, 86, bz + 1, PAL.walnutDark, MAT_TIMBER);
   }
 
-  // Solid Walnut Staircase climbing from Floor 0 (`y = 20`) to Floor 1 Mezzanine (`y = 74`) along West Gallery
-  clearBox(g, 31, 73, 44, 45, 75, 72);
-  for (let step = 0; step < 27; step += 1) {
-    const sy = 21 + step * 2;
-    const sz = 114 - Math.floor(step * 2.4);
-    fillBox(g, 31, Math.max(21, sy - 4), sz - 2, 44, sy, sz, PAL.walnutMid, MAT_TIMBER);
-    fillBox(g, 45, sy, sz - 1, 46, sy + 11, sz, PAL.walnutDark, MAT_TIMBER);
+  // Solid Walnut Staircase climbing from Floor 0 (`top = 20`) to Floor 1 Mezzanine (`top = 74`) along West Gallery
+  // 26 steps alternating 2 & 3 voxel run (2.5 vox/step, 38.7 deg) with even voxel tops for LOD0/LOD1 parity
+  clearBox(g, 30, 71, 56, 45, 88, 124);
+  // Solid landing fascia beam at north stairwell lip (z=51..55) so top treads never see an undercut overhang
+  fillBox(g, 30, 68, 51, 46, 71, 55, PAL.walnutDark, MAT_TIMBER);
+  let stairZ = 120;
+  for (let step = 0; step < 26; step += 1) {
+    const sy = 21 + step * 2; // top = 22, 24, ..., 72 (even voxel tops; 2F floor top = 74)
+    const run = step % 2 === 0 ? 2 : 3;
+    const zMin = stairZ - run + 1;
+    fillBox(g, 31, Math.max(20, sy - 6), zMin, 44, sy, stairZ, PAL.walnutMid, MAT_TIMBER);
+    fillBox(g, 45, sy, zMin, 46, sy + 11, stairZ, PAL.walnutDark, MAT_TIMBER);
+    stairZ -= run;
   }
 
   // Inset Walnut Bookstacks filled with Colorful Silk/Fabric-Bound Tomes (inset >= 10 vox from outer windows!)
   const tomeColors = [PAL.tomeRed, PAL.tomeBlue, PAL.tomeGreen, PAL.brassGold];
   // North Ground & Mezzanine Free-Standing Reading Stacks (`x = 56..124, z = 30..36`, 12 vox clear of North windows!)
-  for (const [ya, yb] of [[21, 68], [75, 114]]) {
+  for (const [ya, yb] of [[20, 68], [74, 114]]) {
     for (let y = ya; y <= yb; y += 1) {
       for (let z = 30; z <= 36; z += 1) {
         for (let x = 56; x <= 124; x += 1) {
@@ -1038,7 +1044,7 @@ function buildBookhallInteriorAndMezzanine(g, M) {
     fillBox(g, 56, yb - 4, 37, 124, yb - 3, 37, PAL.brassBright, MAT_BRASS);
   }
   // East Ground & Mezzanine Inset Bookstacks (`x = 142..148, z = 44..94`, 14 vox clear of East windows!)
-  for (const [ya, yb] of [[21, 68], [75, 114]]) {
+  for (const [ya, yb] of [[20, 68], [74, 114]]) {
     for (let y = ya; y <= yb; y += 1) {
       for (let z = 44; z <= 94; z += 1) {
         for (let x = 142; x <= 148; x += 1) {
@@ -1054,27 +1060,27 @@ function buildBookhallInteriorAndMezzanine(g, M) {
     }
   }
 
-  // Two Long Oak Reading Tables in Central Ground Atrium with Brass Banker's Lamps (`y = 21..38`)
+  // Two Long Oak Reading Tables in Central Ground Atrium with Brass Banker's Lamps (`y = 20..38`)
   for (const tz of [66, 98]) {
     fillBox(g, 66, 33, tz - 6, 114, 34, tz + 6, PAL.walnutMid, MAT_TIMBER);
     for (const lx of [70, 110]) {
-      fillBox(g, lx, 21, tz - 5, lx + 2, 32, tz - 3, PAL.walnutDark, MAT_TIMBER);
-      fillBox(g, lx, 21, tz + 3, lx + 2, 32, tz + 5, PAL.walnutDark, MAT_TIMBER);
+      fillBox(g, lx, 20, tz - 5, lx + 2, 32, tz - 3, PAL.walnutDark, MAT_TIMBER);
+      fillBox(g, lx, 20, tz + 3, lx + 2, 32, tz + 5, PAL.walnutDark, MAT_TIMBER);
       fillBox(g, lx + 8, 35, tz - 1, lx + 10, 37, tz + 1, PAL.brassGold, MAT_BRASS);
       setVox(g, lx + 9, 38, tz, PAL.lampGlow, MAT_LAMP);
     }
   }
   // Lending Counter (`SE`) & 2F Rare-Codex Lectern + 16-Slot Scroll Vault Chest (`W Mezzanine`)
-  fillBox(g, 122, 21, 112, 134, 34, 122, PAL.walnutDark, MAT_TIMBER);
+  fillBox(g, 122, 20, 112, 134, 34, 122, PAL.walnutDark, MAT_TIMBER);
   fillBox(g, 121, 35, 111, 135, 36, 123, PAL.walnutMid, MAT_TIMBER);
   fillBox(g, 125, 37, 114, 131, 37, 120, PAL.awningCream, MAT_SILK);
   // 2F Lectern (`x = 46..52, z = 74..82`)
-  fillBox(g, 48, 75, 76, 50, 88, 80, PAL.walnutDark, MAT_TIMBER);
+  fillBox(g, 48, 74, 76, 50, 88, 80, PAL.walnutDark, MAT_TIMBER);
   fillBox(g, 46, 89, 74, 52, 90, 82, PAL.walnutMid, MAT_TIMBER);
   fillBox(g, 47, 91, 75, 51, 91, 81, PAL.awningCream, MAT_SILK);
-  // 2F Scroll Archive Vault Chest (`x = 44..54, z = 108..116`)
-  fillBox(g, 44, 75, 108, 54, 85, 116, PAL.walnutDark, MAT_TIMBER);
-  fillBox(g, 44, 80, 108, 54, 81, 116, PAL.brassGold, MAT_BRASS);
+  // 2F Scroll Archive Vault Chest (`x = 47..54, z = 122..130`, clear of stairwell)
+  fillBox(g, 47, 74, 122, 54, 85, 130, PAL.walnutDark, MAT_TIMBER);
+  fillBox(g, 47, 79, 122, 54, 80, 130, PAL.brassGold, MAT_BRASS);
 }
 
 /**
@@ -1231,10 +1237,153 @@ function attachSeparableKineticChild(handle, nodeName, subGrid, voxelOffset, piv
   return Object.freeze(pivotWorld);
 }
 
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: `${entryId}_col_plinth`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'foundation_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -4.9688, y: -1, z: -4.3438 }),
+      max: Object.freeze({ x: 4.9688, y: 0, z: 4.3438 }),
+    }),
+  }),
+  Object.freeze({
+    id: `${entryId}_col_roof`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 1,
+    revision: 1,
+    tag: 'slate_gable_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -4.875, y: 6.875, z: -4.125 }),
+      max: Object.freeze({ x: 4.875, y: 10.75, z: 4.125 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 2,
+  floors: Object.freeze([
+    Object.freeze({
+      id: 98231,
+      domainId: 0,
+      floorId: 0,
+      ownerId: 9823,
+      bottomY: -1,
+      topY: 0.25,
+      y: 0.25,
+      minX: -4.125,
+      maxX: 4.125,
+      minZ: -3.375,
+      maxZ: 3.375,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: 98232,
+      domainId: 0,
+      floorId: 1,
+      ownerId: 9823,
+      bottomY: 3.5,
+      topY: 3.625,
+      y: 3.625,
+      minX: -4.125,
+      maxX: 4.125,
+      minZ: -3.375,
+      maxZ: 3.375,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_portico_street',
+      kind: 'street',
+      at: Object.freeze([0, 0.125, 4.1875]),
+    }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({
+      id: 'north_reading_table_top',
+      kind: 'decorative',
+      at: Object.freeze([1.5625, 1.1875, -0.5625]),
+    }),
+    Object.freeze({
+      id: 'north_reading_table_top_lod1',
+      kind: 'decorative',
+      at: Object.freeze([1.4375, 1.25, -0.5625]),
+    }),
+    Object.freeze({
+      id: 'south_reading_table_top',
+      kind: 'decorative',
+      at: Object.freeze([1.5625, 1.1875, 1.4375]),
+    }),
+    Object.freeze({
+      id: 'south_reading_table_top_lod1',
+      kind: 'decorative',
+      at: Object.freeze([1.4375, 1.25, 1.4375]),
+    }),
+    Object.freeze({
+      id: 'lending_counter_top_lod1',
+      kind: 'decorative',
+      at: Object.freeze([2.8125, 1.375, 2.5625]),
+    }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'plinth_superstructure_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'north_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.5, 0.25, -3.75]),
+            Object.freeze([0.0, 0.25, -3.75]),
+            Object.freeze([3.5, 0.25, -3.75]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'south_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.5, 0.25, 3.4375]),
+            Object.freeze([3.5, 0.25, 3.4375]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'west_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-4.375, 0.25, -2.5]),
+            Object.freeze([-4.375, 0.25, 2.5]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [9.9376, 10.75, 8.625], options: ['plan_primary', 'plan_alt'] },
-    { id: 'archive_mezzanine_walnut_stair', kind: 'stair', at: [-3.25, 0.25, 0], yaw: 0, sizeM: [1.5, 3.75, 5.25], options: ['stair_walnut'] },
+    { id: 'archive_mezzanine_walnut_stair', kind: 'stair', at: [-3.25, 0.25, 0.375], yaw: 0, sizeM: [1.5, 3.75, 6.25], options: ['stair_walnut'] },
     { id: 'finish_trim', kind: 'wall', at: [0, 0.25, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_oak', 'trim_weathered'] },
   ],
   variants: [
@@ -1251,7 +1400,7 @@ export const roomKit = {
       ],
       targets: [
         { id: 'archive_hall_focus', kind: 'room', at: [0, 0.25, 0] },
-        { id: 'scroll_gallery_focus', kind: 'room', at: [0, 3.625, 0] },
+        { id: 'scroll_gallery_focus', kind: 'room', at: [0, 3.625, -2.1875] },
       ],
       parts: [{ id: 'finish_trim', roomId: 'ground_tiered_archive_hall' }],
     },
@@ -1268,11 +1417,11 @@ export const roomKit = {
       ],
       targets: [
         { id: 'archive_hall_focus', kind: 'room', at: [0.25, 0.25, 0] },
-        { id: 'scroll_gallery_focus', kind: 'room', at: [0, 3.625, 0] },
+        { id: 'scroll_gallery_focus', kind: 'room', at: [0, 3.625, -2.1875] },
       ],
       parts: [{ id: 'finish_trim', roomId: 'ground_tiered_archive_hall' }],
     },
-    { id: 'stair_walnut', kind: 'stair', widthM: 0.875, points: [[0, 0, 2], [0, 3.375, -1.875]] },
+    { id: 'stair_walnut', kind: 'stair', widthM: 0.875, points: [[0, 0, 2.375], [0, 3.375, -2.375]] },
     { id: 'trim_oak', kind: 'wall', material: 'timber' },
     { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
   ],
@@ -1443,6 +1592,9 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
     handle.roomKit = roomKit;
+    handle.buildingMeta = buildingMeta;
+    handle.colliders = colliders;
+    handle.architecture = architecture;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
     handle.moduleMeta = moduleMeta;
@@ -1466,6 +1618,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  buildingMeta,
+  colliders,
+  architecture,
   roomKit,
   kineticParts,
   interactionSockets,

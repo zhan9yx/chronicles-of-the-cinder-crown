@@ -119,6 +119,8 @@ const DRAIN_CAVITIES_VOX = Object.freeze([
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
+  stories: 2,
+  floors: Object.freeze([0.5, 3.5625]),
   storyHeightsMeters: Object.freeze([
     r4((FLOOR2 - GRADE) * VS),
     r4((PLATE - FLOOR2) * VS),
@@ -700,6 +702,9 @@ function buildTriumphalEndFacades(g, m, glassSpecs, clothSpecs, isLod1) {
       stamp(pcx - 1, GRADE + 28, 5, pcx + 1, GRADE + 30, 8, m.iron, MAT_IRON);
       stamp(pcx - 1, GRADE + 24, 7, pcx + 1, GRADE + 27, 9, m.lanternCore, MAT_LAMP);
     }
+
+    // Flush inner face of triumphal portal piers to interior wall plane so portal jamb opens cleanly into nave
+    g.clearBox(CX - 42, GRADE + 1, plane - sign * 6, CX + 42, FLOOR2 - 4, plane - sign * 5);
 
     const upperArchR = 20;
     const upperSpring = FLOOR2 + 24;
@@ -1290,6 +1295,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   buildSideArcadeElevations(g, m, glassSpecs, clothSpecs, isLod1);
   buildWalkableInterior(g, m, isLod1);
   buildMansardAndSkylightRoof(g, m, glassSpecs, isLod1);
+  // Ensure south triumphal portal inner jamb face opens flush into the nave at LOD0 & LOD1
+  g.clearBox(CX - 42, GRADE + 1, D - 7, CX + 42, FLOOR2 - 4, D - 5);
 
   g.pruneFloatingVoxels({ policy: 'ground' });
   ctx.inspectGrid?.(realGrid, 'root');
@@ -1345,7 +1352,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     }),
   ]);
 
-  const finishOpts = { ...ctx, lodLevel, lodStep: isLod1 ? 2 : 1 };
+  const finishOpts = { ...ctx, lodLevel, lodStep: isLod1 ? 2 : 1, inspectGrid: undefined };
   const handle = finish(resolvedId, realGrid, finishOpts, {
     facadePlan,
     interiorMeta,
@@ -1392,10 +1399,121 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   return handle;
 }
 
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: `${entryId}_col_plinth`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'foundation_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -6.25, y: 0, z: -4.9063 }),
+      max: Object.freeze({ x: 6.25, y: 0.1875, z: 4.9063 }),
+    }),
+  }),
+  Object.freeze({
+    id: `${entryId}_col_roof`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 1,
+    revision: 1,
+    tag: 'skylit_mansard_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -6.25, y: 6.8, z: -4.9063 }),
+      max: Object.freeze({ x: 6.25, y: 9.375, z: 4.9063 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 2,
+  floors: Object.freeze([
+    Object.freeze({ floorId: 0, topY: 0.5 }),
+    Object.freeze({ floorId: 1, topY: 3.5625 }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_arcade_portal',
+      kind: 'street',
+      at: Object.freeze([-0.03125, 0.25, 4.8125]),
+    }),
+  ]),
+  targets: Object.freeze([]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'arcade_plinth_masonry_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'west_and_east_wall_seats',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-6.0, 0.25, -4.25]),
+            Object.freeze([5.625, 0.25, 4.0]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'north_and_south_wall_seats',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-4.875, 0.25, -4.625]),
+            Object.freeze([1.875, 0.25, 4.75]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
 // [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
-const _ROOMKIT_FLOORS = Object.freeze([0,1]);
-const _ROOMKIT_STATUS = "enterable";
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[15.75,12.375,13.125],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-3.804,0,0],"yaw":0,"sizeM":[1.8,1.8,0.4],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-3.262,0,0],"yaw":0,"sizeM":[0.99,4.4,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-3.804,0,0],"yaw":0,"sizeM":[0.99,4.4,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,4.2,1.14]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_sales_hall","floorId":0,"kind":"hall","x":-3.262,"z":0,"hx":3.513,"hz":5.4625,"floorY":0,"ceiling":4.02},{"roomId":"f0_ledger_counter","floorId":0,"kind":"counter","x":3.533,"z":-2.5228,"hx":3.242,"hz":2.9398,"floorY":0,"ceiling":4.02},{"roomId":"f0_goods_vault","floorId":0,"kind":"storage","x":3.533,"z":2.9598,"hx":3.242,"hz":2.5027,"floorY":0,"ceiling":4.02},{"roomId":"f1_merchant_office","floorId":1,"kind":"office","x":-3.262,"z":0,"hx":3.513,"hz":5.4625,"floorY":4.2,"ceiling":4.02},{"roomId":"f1_sample_gallery","floorId":1,"kind":"hall","x":3.533,"z":0,"hx":3.242,"hz":5.4625,"floorY":4.2,"ceiling":4.02}],"connectors":[{"id":"door_plan_primary_f0_0_1","kind":"doorway","from":"f0_sales_hall","to":"f0_ledger_counter","points":[[-1.1542,0,-2.5228],[1.5878,0,-2.5228]]},{"id":"door_plan_primary_f0_1_2","kind":"doorway","from":"f0_ledger_counter","to":"f0_goods_vault","points":[[3.533,0,-0.7589],[3.533,0,1.4582]]},{"id":"door_plan_primary_f1_0_1","kind":"doorway","from":"f1_merchant_office","to":"f1_sample_gallery","points":[[-1.1542,4.2,0],[1.5878,4.2,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_sales_hall","to":"f1_merchant_office"}],"targets":[{"id":"target_f0_sales_hall","kind":"room","at":[-3.262,0,0]},{"id":"target_f0_ledger_counter","kind":"room","at":[3.533,0,-2.5228]},{"id":"target_f0_goods_vault","kind":"room","at":[3.533,0,2.9598]},{"id":"target_f1_merchant_office","kind":"room","at":[-3.262,4.2,0]},{"id":"target_f1_sample_gallery","kind":"room","at":[3.533,4.2,0]}],"parts":[{"id":"finish_trim","roomId":"f0_sales_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,4.2,1.14]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_sales_hall","floorId":0,"kind":"hall","x":-3.804,"z":0,"hx":2.971,"hz":5.4625,"floorY":0,"ceiling":4.02},{"roomId":"f0_ledger_counter","floorId":0,"kind":"counter","x":2.991,"z":-2.9598,"hx":3.784,"hz":2.5027,"floorY":0,"ceiling":4.02},{"roomId":"f0_goods_vault","floorId":0,"kind":"storage","x":2.991,"z":2.5228,"hx":3.784,"hz":2.9398,"floorY":0,"ceiling":4.02},{"roomId":"f1_merchant_office","floorId":1,"kind":"office","x":-3.804,"z":0,"hx":2.971,"hz":5.4625,"floorY":4.2,"ceiling":4.02},{"roomId":"f1_sample_gallery","floorId":1,"kind":"hall","x":2.991,"z":0,"hx":3.784,"hz":5.4625,"floorY":4.2,"ceiling":4.02}],"connectors":[{"id":"door_plan_alt_f0_0_1","kind":"doorway","from":"f0_sales_hall","to":"f0_ledger_counter","points":[[-2.0214,0,-2.9598],[0.7206,0,-2.9598]]},{"id":"door_plan_alt_f0_1_2","kind":"doorway","from":"f0_ledger_counter","to":"f0_goods_vault","points":[[2.991,0,-1.4582],[2.991,0,0.7589]]},{"id":"door_plan_alt_f1_0_1","kind":"doorway","from":"f1_merchant_office","to":"f1_sample_gallery","points":[[-2.0214,4.2,0],[0.7206,4.2,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_sales_hall","to":"f1_merchant_office"}],"targets":[{"id":"target_f0_sales_hall","kind":"room","at":[-3.804,0,0]},{"id":"target_f0_ledger_counter","kind":"room","at":[2.991,0,-2.9598]},{"id":"target_f0_goods_vault","kind":"room","at":[2.991,0,2.5228]},{"id":"target_f1_merchant_office","kind":"room","at":[-3.804,4.2,0]},{"id":"target_f1_sample_gallery","kind":"room","at":[2.991,4.2,0]}],"parts":[{"id":"finish_trim","roomId":"f0_sales_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+const _ROOMKIT_FLOORS = Object.freeze([0.5, 3.5625]);
+const _ROOMKIT_STATUS = 'enterable';
+export const roomKit = {
+  slots: [
+    { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [12.5, 9.375, 9.8126], options: ['plan_primary'] },
+    { id: 'finish_trim', kind: 'wall', at: [-2.0, 0.5, 0.0], yaw: 0, sizeM: [1.8, 1.8, 0.4], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_f0_f1', kind: 'stair', at: [0, 0, 0], yaw: 0, sizeM: [10.0, 4.5, 8.0], options: ['stair_f0_f1_flight'] },
+  ],
+  variants: [
+    {
+      id: 'stair_f0_f1_flight',
+      kind: 'stair',
+      widthM: 1.2,
+      points: [
+        [-3.46875, 0.5, -3.0],
+        [-3.46875, 3.5625, 1.6875],
+      ],
+    },
+    {
+      id: 'plan_primary',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: [
+        { roomId: 'f0_arcade_nave', floorId: 0, kind: 'hall', x: -0.03125, z: 0.0, hx: 5.2, hz: 4.1, floorY: 0.5, ceiling: 3.0 },
+        { roomId: 'f1_merchant_loggia', floorId: 1, kind: 'gallery', x: -0.03125, z: 0.0, hx: 5.2, hz: 3.8, floorY: 3.5625, ceiling: 3.5 },
+      ],
+      connectors: [
+        { id: 'stair_f0_f1', kind: 'stair', from: 'f0_arcade_nave', to: 'f1_merchant_loggia' },
+      ],
+      targets: [
+        { id: 'target_f0_arcade_nave', kind: 'room', at: [-0.03125, 0.5, 0.0] },
+        { id: 'target_f1_west_loggia', kind: 'room', at: [-2.65625, 3.5625, -0.0625] },
+        { id: 'target_f1_east_loggia', kind: 'room', at: [2.53125, 3.5625, -0.0625] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'f0_arcade_nave' }],
+    },
+    { id: 'trim_standard', kind: 'wall', material: 'stone' },
+    { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+  ],
+};
 
 function _s2w6BaseBuild(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
@@ -1426,6 +1544,9 @@ function _s2w6BaseBuild(...args) {
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
+    handle.architecture = architecture;
+    handle.buildingMeta = buildingMeta;
+    handle.colliders = colliders;
     if (!handle.roomKit) handle.roomKit = roomKit;
   }
   return handle;
@@ -1520,6 +1641,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  buildingMeta,
+  colliders,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,

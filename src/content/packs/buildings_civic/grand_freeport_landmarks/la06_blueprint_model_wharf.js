@@ -446,12 +446,17 @@ function _s2w6BaseBuild(buildId = entryId, ctx = {}) {
     g.box(px - 3, 0, D_WALL + 11, px + 3, FLOOR1_Y - 2, D_WALL + 17, PALETTE.foundation, MAT_STONE);
     g.box(px - 2, 0, C - 11, px + 2, FLOOR1_Y - 2, C - 5, PALETTE.foundation, MAT_STONE);
   }
-  // Wide front harbor stone steps grounded solidly to gy = 0
-  for (let s = 0; s < 5; s++) {
-    const sy = FLOOR1_Y - 4 + s;
-    const z0 = D_WALL + 18 + (4 - s) * 2;
-    g.box(MID_X - 24, 0, z0, MID_X + 24, sy, z0 + 1, PALETTE.trim, MAT_ASHLAR);
+  // Wide front harbor stone steps grounded solidly to gy = 0 (4 steps rise=3, run=4 from y=2..11 + open street apron z=220..223)
+  const frontStepTops = [11, 8, 5, 2];
+  for (let s = 0; s < 4; s++) {
+    const sy = frontStepTops[s];
+    const z0 = D_WALL + 8 + s * 4;
+    const z1 = z0 + 3;
+    g.clearBox(MID_X - 21, sy + 1, z0, MID_X + 21, FLOOR1_Y + 4, z1);
+    g.box(MID_X - 21, 0, z0, MID_X + 21, sy, z1, PALETTE.trim, MAT_ASHLAR);
   }
+  g.clearBox(MID_X - 24, 1, D_WALL + 24, MID_X + 24, FLOOR1_Y + 4, D_WALL + 27);
+  g.box(MID_X - 24, 0, D_WALL + 24, MID_X + 24, 0, D_WALL + 27, PALETTE.trim, MAT_ASHLAR);
   g.box(A - 3, FLOOR1_Y + 1, C - 3, B + 3, FLOOR1_Y + 5, D_WALL + 3, PALETTE.darkStone, MAT_STONE);
 
   // 2. Main 2-Story Pavilion Masonry Shell (orthogonal xy / zy coursed ashlar)
@@ -509,7 +514,7 @@ function _s2w6BaseBuild(buildId = entryId, ctx = {}) {
     const springY = ax === 96 ? 44 : 42;
     for (let dx = -r; dx <= r; dx++) {
       const archH = springY - FLOOR1_Y + Math.floor(Math.sqrt(Math.max(0, r * r - dx * dx)));
-      g.clearBox(ax + dx, FLOOR1_Y + 1, D_WALL - 5, ax + dx, FLOOR1_Y + archH, D_WALL + 2);
+      g.clearBox(ax + dx, FLOOR1_Y + 1, D_WALL - 5, ax + dx, FLOOR1_Y + archH, D_WALL + 4);
     }
     archRing(frontStamp, {
       center: ax,
@@ -521,8 +526,8 @@ function _s2w6BaseBuild(buildId = entryId, ctx = {}) {
       joint: PALETTE.joint,
       key: PALETTE.gold,
     });
-    g.box(ax - r, FLOOR1_Y + 1, D_WALL - 2, ax - r + 1, springY, D_WALL - 1, PALETTE.woodDark, MAT_TIMBER);
-    g.box(ax + r - 1, FLOOR1_Y + 1, D_WALL - 2, ax + r, springY, D_WALL - 1, PALETTE.woodDark, MAT_TIMBER);
+    g.box(ax - r, FLOOR1_Y + 1, D_WALL - 4, ax - r + 1, springY, D_WALL, PALETTE.woodDark, MAT_TIMBER);
+    g.box(ax + r - 1, FLOOR1_Y + 1, D_WALL - 4, ax + r, springY, D_WALL, PALETTE.woodDark, MAT_TIMBER);
   }
 
   // 2nd-Story Cantilevered Sea-View Blueprint Review Timber Veranda
@@ -571,7 +576,7 @@ function _s2w6BaseBuild(buildId = entryId, ctx = {}) {
   // 6. Rear Facade: Wide Timber Model Loading Door, Buttresses & Downspouts
   for (let dx = -16; dx <= 16; dx++) {
     const archH = 28 + Math.floor(Math.sqrt(Math.max(0, 256 - dx * dx)));
-    g.clearBox(MID_X + dx, FLOOR1_Y + 1, C - 2, MID_X + dx, FLOOR1_Y + archH, C + 5);
+    g.clearBox(MID_X + dx, FLOOR1_Y + 1, C - 4, MID_X + dx, FLOOR1_Y + archH, C + 5);
   }
   archRing(rearStamp, {
     center: MID_X,
@@ -583,8 +588,8 @@ function _s2w6BaseBuild(buildId = entryId, ctx = {}) {
     joint: PALETTE.joint,
     key: PALETTE.gold,
   });
-  g.box(MID_X - 16, FLOOR1_Y + 1, C + 1, MID_X - 14, FLOOR1_Y + 28, C + 3, PALETTE.woodDark, MAT_TIMBER);
-  g.box(MID_X + 14, FLOOR1_Y + 1, C + 1, MID_X + 16, FLOOR1_Y + 28, C + 3, PALETTE.woodDark, MAT_TIMBER);
+  g.box(MID_X - 16, FLOOR1_Y + 1, C, MID_X - 14, FLOOR1_Y + 28, C + 4, PALETTE.woodDark, MAT_TIMBER);
+  g.box(MID_X + 14, FLOOR1_Y + 1, C, MID_X + 16, FLOOR1_Y + 28, C + 4, PALETTE.woodDark, MAT_TIMBER);
 
   for (const wx of [48, 144]) {
     buildTallExhibitionWindow(g, {
@@ -789,25 +794,36 @@ function _s2w6BaseBuild(buildId = entryId, ctx = {}) {
     g.box(A + 4, PLATE - 4, cz - 1, B - 4, PLATE - 1, cz + 1, PALETTE.woodDark, MAT_TIMBER);
   }
   for (const mz of [64, 112, 160]) {
-    g.box(34, FLOOR1_Y + 1, mz - 10, 54, FLOOR1_Y + 10, mz + 10, PALETTE.woodOakSolid, MAT_TIMBER);
-    g.box(36, FLOOR1_Y + 11, mz - 8, 52, FLOOR1_Y + 11, mz + 8, PALETTE.blueAccent, MAT_SILK);
-    g.box(42, FLOOR1_Y + 12, mz - 3, 46, FLOOR1_Y + 18, mz + 3, PALETTE.trim, MAT_ASHLAR);
+    if (mz === 160) {
+      g.box(34, FLOOR1_Y + 1, 158, 54, FLOOR1_Y + 10, 178, PALETTE.woodOakSolid, MAT_TIMBER);
+      g.box(36, FLOOR1_Y + 11, 160, 52, FLOOR1_Y + 11, 176, PALETTE.blueAccent, MAT_SILK);
+      g.box(42, FLOOR1_Y + 12, 165, 46, FLOOR1_Y + 18, 171, PALETTE.trim, MAT_ASHLAR);
+    }
 
     g.box(138, FLOOR1_Y + 1, mz - 10, 158, FLOOR1_Y + 10, mz + 10, PALETTE.woodOakSolid, MAT_TIMBER);
     g.box(140, FLOOR1_Y + 11, mz - 8, 156, FLOOR1_Y + 11, mz + 8, PALETTE.blueAccent, MAT_SILK);
     g.box(146, FLOOR1_Y + 12, mz - 3, 150, FLOOR1_Y + 17, mz + 3, PALETTE.gold, MAT_BRASS);
   }
 
-  // Story 1 -> Story 2 open walkable staircase along West rear bay
-  for (let step = 0; step < 28; step++) {
-    const sy = FLOOR1_Y + 1 + step * 2;
-    const sz = 36 + step * 2;
-    if (sz <= 94 && sy <= FLOOR2_Y) {
-      g.box(32, FLOOR1_Y + 1, sz, 44, sy, sz + 1, PALETTE.woodOakSolid, MAT_TIMBER);
-    }
+  // Story 1 -> Story 2 open walkable L-shaped staircase along West wall (rise=2, run=4, width=18 -> 26.6 deg, LOD0 & LOD1 walkable)
+  // Flight 1A north (22 steps: z=140..53, y=16..58), NW landing (x=30..47, z=35..52, y=58), Flight 1B east (6 steps: x=48..71, y=60..70)
+  g.clearBox(30, FLOOR2_Y - 1, 35, 47, FLOOR2_Y + 1, 118);
+  g.clearBox(48, FLOOR2_Y - 1, 35, 71, FLOOR2_Y + 1, 52);
+  for (let s = 0; s < 22; s++) {
+    const zHi = 140 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = FLOOR1_Y + (s + 1) * 2;
+    const yBot = Math.max(FLOOR1_Y + 1, yTop - 4);
+    g.box(30, yBot, zLo, 47, yTop, zHi, PALETTE.woodOakSolid, MAT_TIMBER);
   }
-  g.clearBox(32, FLOOR2_Y - 1, 68, 45, FLOOR2_Y + 1, 98);
-  g.box(46, FLOOR2_Y + 1, 68, 47, FLOOR2_Y + 11, 98, PALETTE.woodDark, MAT_TIMBER);
+  g.box(30, 54, 35, 47, 58, 52, PALETTE.woodOakSolid, MAT_TIMBER);
+  for (let s = 0; s < 6; s++) {
+    const xLo = 48 + s * 4;
+    const xHi = xLo + 3;
+    const yTop = 58 + (s + 1) * 2;
+    g.box(xLo, yTop - 4, 35, xHi, yTop, 52, PALETTE.woodOakSolid, MAT_TIMBER);
+  }
+  g.box(48, FLOOR2_Y + 1, 53, 49, FLOOR2_Y + 11, 118, PALETTE.woodDark, MAT_TIMBER);
 
   // Story 2 Drafting Studio Tables & Chief Architect's Review Desk
   for (const dz of [56, 128, 168]) {
@@ -961,8 +977,118 @@ export const kineticParts = Object.freeze([
   Object.freeze({ node: COMPASS_VANE_NODE, mode: 'rotate', axis: Object.freeze([0, 1, 0]), pivot: Object.freeze([0, 9.9375, 4.0]), speed: 0.55 }),
 ]);
 
-const _S2W6_FLOORS = Object.freeze([0, 1]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.6126,12.05,13.925],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.0881,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-1.7898,0,0],"yaw":0,"sizeM":[0.93,3.7,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-2.0881,0,0],"yaw":0,"sizeM":[0.93,3.7,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.5,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_loading_bay","floorId":0,"kind":"hall","x":-1.7898,"z":0,"hx":1.939,"hz":4.9875,"floorY":0,"ceiling":3.35},{"roomId":"f0_cargo_store","floorId":0,"kind":"storage","x":1.979,"z":0,"hx":1.7498,"hz":4.9875,"floorY":0,"ceiling":3.35},{"roomId":"f1_rigging_loft","floorId":1,"kind":"storage","x":-1.7898,"z":0,"hx":1.939,"hz":4.9875,"floorY":3.5,"ceiling":3.25},{"roomId":"f1_clerk_office","floorId":1,"kind":"bedroom","x":1.979,"z":0,"hx":1.7498,"hz":4.9875,"floorY":3.5,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_loading_bay","to":"f0_cargo_store","points":[[-0.8203,0,0],[1.1041,0,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_rigging_loft","to":"f1_clerk_office","points":[[-0.8203,3.5,0],[1.1041,3.5,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_loading_bay","to":"f1_rigging_loft"}],"targets":[{"id":"target_f0_loading_bay","kind":"room","at":[-1.7898,0,0]},{"id":"target_f0_cargo_store","kind":"room","at":[1.979,0,0]},{"id":"target_f1_rigging_loft","kind":"room","at":[-1.7898,3.5,0]},{"id":"target_f1_clerk_office","kind":"room","at":[1.979,3.5,0]}],"parts":[{"id":"finish_trim","roomId":"f0_loading_bay"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.5,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_loading_bay","floorId":0,"kind":"hall","x":-2.0881,"z":0,"hx":1.6407,"hz":4.9875,"floorY":0,"ceiling":3.35},{"roomId":"f0_cargo_store","floorId":0,"kind":"storage","x":1.6807,"z":0,"hx":2.0482,"hz":4.9875,"floorY":0,"ceiling":3.35},{"roomId":"f1_rigging_loft","floorId":1,"kind":"storage","x":-2.0881,"z":0,"hx":1.6407,"hz":4.9875,"floorY":3.5,"ceiling":3.25},{"roomId":"f1_clerk_office","floorId":1,"kind":"bedroom","x":1.6807,"z":0,"hx":2.0482,"hz":4.9875,"floorY":3.5,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_loading_bay","to":"f0_cargo_store","points":[[-1.2677,0,0],[0.6566,0,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_rigging_loft","to":"f1_clerk_office","points":[[-1.2677,3.5,0],[0.6566,3.5,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_loading_bay","to":"f1_rigging_loft"}],"targets":[{"id":"target_f0_loading_bay","kind":"room","at":[-2.0881,0,0]},{"id":"target_f0_cargo_store","kind":"room","at":[1.6807,0,0]},{"id":"target_f1_rigging_loft","kind":"room","at":[-2.0881,3.5,0]},{"id":"target_f1_clerk_office","kind":"room","at":[1.6807,3.5,0]}],"parts":[{"id":"finish_trim","roomId":"f0_loading_bay"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+const _S2W6_FLOORS = Object.freeze([0.0625, 3.5625]);
+
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: `${entryId}_col_plinth`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'wharf_piling_deck',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -4.9063, y: -0.875, z: -6.5 }),
+      max: Object.freeze({ x: 4.9063, y: -0.05, z: 6.5 }),
+    }),
+  }),
+  Object.freeze({
+    id: `${entryId}_col_roof`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 1,
+    revision: 1,
+    tag: 'verdigris_gable_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -4.9063, y: 6.75, z: -6.5 }),
+      max: Object.freeze({ x: 4.9063, y: 10.375, z: 6.5 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 2,
+  floors: Object.freeze([
+    Object.freeze({ floorId: 0, topY: 0.0625 }),
+    Object.freeze({ floorId: 1, topY: 3.5625 }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({ id: 'north_model_loading_entry', kind: 'street', at: Object.freeze([0, 0.0625, -6.46875]) }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({ id: 'stair_nw_landing', kind: 'decorative', at: Object.freeze([-3.4375, 2.8125, -4.46875]) }),
+    Object.freeze({ id: 'south_wharf_apron', kind: 'decorative', at: Object.freeze([0, 0.0625, 4.15625]) }),
+    Object.freeze({ id: 'south_wharf_apron_w', kind: 'decorative', at: Object.freeze([-3.125, 0.0625, 4.96875]) }),
+    Object.freeze({ id: 'south_wharf_apron_e', kind: 'decorative', at: Object.freeze([3.0, 0.0625, 4.9375]) }),
+    Object.freeze({ id: 'f1_desk_ne_top', kind: 'decorative', at: Object.freeze([3.4375, 4.1875, -3.96875]) }),
+    Object.freeze({ id: 'f1_desk_e_top', kind: 'decorative', at: Object.freeze([3.4375, 4.1875, 0.53125]) }),
+    Object.freeze({ id: 'f1_desk_se_top', kind: 'decorative', at: Object.freeze([3.4375, 4.1875, 3.03125]) }),
+    Object.freeze({ id: 'f1_chief_desk_top', kind: 'decorative', at: Object.freeze([0, 4.1875, 2.78125]) }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'wharf_pilings_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'wharf_piling_footings',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-4.625, -0.625, -6.4375]),
+            Object.freeze([4.75, -0.625, 4.8125]),
+            Object.freeze([1, -0.625, 5.9375]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+const _WHARF_ROOMS = [
+  { roomId: 'f0_west_aisle', floorId: 0, kind: 'hall', x: -2.8, z: -1.6, hx: 1.2, hz: 3.9, floorY: 0.0625, ceiling: 3.35 },
+  { roomId: 'f0_north_nave', floorId: 0, kind: 'workshop', x: 0, z: -1.85, hx: 1.75, hz: 1.25, floorY: 0.0625, ceiling: 3.35 },
+  { roomId: 'f0_south_nave', floorId: 0, kind: 'workshop', x: 0, z: 0.9, hx: 1.75, hz: 1.25, floorY: 0.0625, ceiling: 3.35 },
+  { roomId: 'f0_ne_bay', floorId: 0, kind: 'storage', x: 2.95, z: -1.85, hx: 0.95, hz: 1.1, floorY: 0.0625, ceiling: 3.35 },
+  { roomId: 'f0_se_bay', floorId: 0, kind: 'storage', x: 2.95, z: 0.9, hx: 0.95, hz: 1.1, floorY: 0.0625, ceiling: 3.35 },
+  { roomId: 'f1_drafting_studio', floorId: 1, kind: 'workshop', x: 0, z: -0.5, hx: 3.9, hz: 4.7, floorY: 3.5625, ceiling: 3.0 },
+];
+const _WHARF_TARGETS = [
+  { id: 'target_f0_west_aisle', kind: 'room', at: [-3.875, 0.0625, 1.53125] },
+  { id: 'target_f0_north_nave', kind: 'room', at: [0, 0.0625, -1.84375] },
+  { id: 'target_f0_south_nave', kind: 'room', at: [0, 0.0625, 0.90625] },
+  { id: 'target_f0_ne_bay', kind: 'room', at: [2.9375, 0.0625, -1.84375] },
+  { id: 'target_f0_se_bay', kind: 'room', at: [2.9375, 0.0625, 0.90625] },
+  { id: 'target_f1_drafting_studio', kind: 'room', at: [2.0, 3.5625, 3.5] },
+  { id: 'target_f1_north_bay', kind: 'room', at: [0, 3.5625, -1.84375] },
+  { id: 'target_f1_south_bay', kind: 'room', at: [0, 3.5625, 0.90625] },
+];
+const _WHARF_CONNECTORS = [
+  { id: 'door_f0_west_nnave', kind: 'doorway', from: 'f0_west_aisle', to: 'f0_north_nave', points: [[-2.0, 0.0625, -1.85], [-1.0, 0.0625, -1.85]] },
+  { id: 'door_f0_nnave_snave', kind: 'doorway', from: 'f0_north_nave', to: 'f0_south_nave', points: [[0, 0.0625, -1.0], [0, 0.0625, 0.1]] },
+  { id: 'door_f0_nnave_ne', kind: 'doorway', from: 'f0_north_nave', to: 'f0_ne_bay', points: [[1.2, 0.0625, -1.85], [2.4, 0.0625, -1.85]] },
+  { id: 'door_f0_snave_se', kind: 'doorway', from: 'f0_south_nave', to: 'f0_se_bay', points: [[1.2, 0.0625, 0.9], [2.4, 0.0625, 0.9]] },
+  { id: 'stair_f0_f1', kind: 'stair', from: 'f0_west_aisle', to: 'f1_drafting_studio' },
+];
+export const roomKit = {
+  slots: [
+    { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [9.8126, 10.375, 13.0], options: ['plan_primary'] },
+    { id: 'finish_trim', kind: 'wall', at: [-2.8, 0.0625, -1.6], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_f0_f1', kind: 'stair', at: [-2.425, 0.0625, -1.45], yaw: 0, sizeM: [3.2, 4.1, 7.6], options: ['stair_f0_f1_flight'] },
+  ],
+  variants: [
+    { id: 'stair_f0_f1_flight', kind: 'stair', widthM: 0.85, points: [[-1.025, 0, 3.2], [-1.025, 2.75, -3.2], [1.025, 3.5, -3.2]] },
+    { id: 'plan_primary', kind: 'plan', use: 'landmark', rooms: _WHARF_ROOMS, connectors: _WHARF_CONNECTORS, targets: _WHARF_TARGETS, parts: [{ id: 'finish_trim', roomId: 'f0_west_aisle' }] },
+    { id: 'trim_standard', kind: 'wall', material: 'stone' },
+    { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+  ],
+};
 
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
@@ -990,9 +1116,12 @@ export function build(...args) {
       }
     }
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
+    const floors = _S2W6_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
     handle.roomKit = roomKit;
+    handle.architecture = architecture;
+    handle.buildingMeta = buildingMeta;
+    handle.colliders = colliders;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
     handle.moduleMeta = moduleMeta;
@@ -1018,6 +1147,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  buildingMeta,
+  colliders,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,

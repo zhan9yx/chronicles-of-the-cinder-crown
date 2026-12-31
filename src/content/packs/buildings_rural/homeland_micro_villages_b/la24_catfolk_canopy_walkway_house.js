@@ -1,20 +1,23 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_micro_villages_b/la24_catfolk_canopy_walkway_house.js
- * Session 4 LA24 Batch A - Catfolk Canopy Walkway House (`c7_homeb_catfolk_canopy_walkway_house`).
+ * Unified Single Gold Version - Catfolk Canopy Walkway House (`c7_homeb_catfolk_canopy_walkway_house`, 0.0625m).
  *
- * V3 Mastercraft 2-story Catfolk woodland canopy house (`VS = 1/16m`, `GRADE = 14`, `minY = -0.875m`):
- * - Grounded Forest Boulder Footings, Gnarled Root-Buttress Log Columns, Walkway Stone Piers & Entry Stair Bases:
- *   100% solid down to gy = 0.
- * - Four-Facade Woodland Relief: double-tiered cantilevered wrap-around timber & woven-rattan balconies,
- *   projecting canopy suspension walkway platform, curved tree-branch corbel arms, double-tiered swept-eave
- *   wood-shingle roof with dormers, dyed fabric sun canopies & Catfolk tribal tassel banners (`clothParts = 12`),
- *   timber-lattice transparent glass windows (`glassPanes = 23`), and hanging-basket warm lanterns (`emissive_lamp`).
- * - True 2-Story Walkable Interior: 1F woodland reception & climbing-perch hall connected via interior wooden
- *   staircase to the 2F balcony living quarters and canopy-view hammock loft.
+ * Preserves the woodland Catfolk canopy walkway house aesthetic:
+ * - Moss-streaked forest boulder footings, gnarled root-buttress corner trunk columns,
+ *   and sturdy timber stilt pilings grounded solidly to y = 0.
+ * - Warm cedar-plank 1F reception and climbing-perch hall, cream-bark plaster 2F living
+ *   loft with dark-bark timber framing, and wrap-around cantilevered bamboo-rattan
+ *   canopy walkway gallery supported by continuous branch corbels.
+ * - Swept-eave wood-shingle and moss-shingle pitched roof with woven-mat gables,
+ *   6-connected canopy bough foliage clusters, hanging woven banners and wind-chimes,
+ *   and nocturnal vine-basket warm lanterns (`emissive_lamp`).
+ * - Continuous 1:2 walkable two-flight L-shaped timber staircase linking 1F to 2F
+ *   canopy loft and walkway gallery with >= 2.0m headroom and zero floating voxels.
  */
 
 import {
   VoxelCraftGrid,
+  buildCraftAssetHandle,
   shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
 import {
@@ -27,75 +30,55 @@ import {
   steppedPier,
 } from '../../../../core/ArchitecturalRelief.js';
 
-export const entryId = 'c7_homeb_catfolk_canopy_walkway_house';
+export const id = 'c7_homeb_catfolk_canopy_walkway_house';
+export const entryId = id;
 
-const VS = 1 / 16; // 0.0625m (rural civic building lattice)
-const GRADE = 14; // -0.875m slope-ready foundation depth
-const FLOOR2 = 66; // 2nd-floor canopy walkway deck level (52 cells = 3.25m)
-const PLATE = 118; // Main eaves cornice plate (52 cells = 3.25m)
+const S = 1.28;
+const sc = (v) => Math.round(v * S);
 
-// Main 2-story Catfolk house envelope
-const A = 28;
-const B = 132;
-const C = 30;
-const D = 126;
-const MID = Math.floor((A + B) / 2); // 80
-const MID_Z = Math.floor((C + D) / 2); // 78
+const VS = 0.0625;
+const GRID_W = 164;
+const GRID_H = 162;
+const GRID_D = 144;
 
-const GRID_W = 160;
-const GRID_H = 172;
-const GRID_D = 156;
+const GRADE = 0;
+const FLOOR1 = sc(2); // +0.1875m
+const FLOOR2 = sc(41); // +3.25m
+const PLATE = sc(78); // +6.25m
+const RIDGE = sc(112); // +8.9375m
+
+const A = sc(20);
+const B = sc(108);
+const C = sc(18);
+const D_WALL = sc(86);
+const MID_X = sc(64);
+const WT = 5;
+
+const FRONT_DOOR_NODE = 'catfolk_entry_door_leaf';
+const WINDCHIME_NODE = 'catfolk_windchime_frame';
+const HAMMOCK_NODE = 'catfolk_loft_hammock';
+const CHEST_NODE = 'catfolk_rattan_chest';
+
+const HALF_W_M = (GRID_W * VS) * 0.5;
+const HALF_D_M = (GRID_D * VS) * 0.5;
+
+const toX = (cx) => +(cx * VS - HALF_W_M).toFixed(4);
+const toY = (cy) => +((cy - GRADE) * VS).toFixed(4);
+const toZ = (cz) => +(cz * VS - HALF_D_M).toFixed(4);
+
+const FLOOR1_M = toY(FLOOR1);
+const FLOOR2_M = toY(FLOOR2);
+const STORY1_M = +((FLOOR2 - FLOOR1) * VS).toFixed(4);
+const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4);
 
 export const facadePlan = Object.freeze({
   a: A,
   b: B,
   c: C,
-  d: D,
-  mid: MID,
+  d: D_WALL,
+  mid: MID_X,
   grade: GRADE,
   plate: PLATE,
-});
-
-const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(6); // 3.25m
-const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(6); // 3.25m
-
-export const interiorMeta = Object.freeze({
-  plan: facadePlan,
-  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
-  doorClearanceMeters: Object.freeze({
-    width: +(22 * VS).toFixed(5),
-    height: +(38 * VS).toFixed(5),
-  }),
-  doorBaseY: 0,
-  door: Object.freeze({
-    cellX: MID,
-    cellY: GRADE,
-    cellZ: D,
-    widthCells: 22,
-    heightCells: 38,
-  }),
-  footprintMeters: Object.freeze([
-    +((B - A - 8) * VS).toFixed(5),
-    +((D - C - 8) * VS).toFixed(5),
-  ]),
-  rooms: Object.freeze([
-    Object.freeze({
-      id: 'woodland_perch_reception_hall',
-      name: '一层林间杂物接待与攀爬栖木厅',
-      floor: 0,
-      floorY: 0,
-      ceilingM: STORY1_M,
-      kind: 'catfolk_reception',
-    }),
-    Object.freeze({
-      id: 'canopy_balcony_hammock_loft',
-      name: '二层挑廊起居与观景吊床阁',
-      floor: 1,
-      floorY: STORY1_M,
-      ceilingM: STORY2_M,
-      kind: 'catfolk_loft',
-    }),
-  ]),
 });
 
 export const spec = Object.freeze({
@@ -106,28 +89,241 @@ export const spec = Object.freeze({
   voxelSizeMeters: VS,
   grade: GRADE,
   plate: PLATE,
-  plan: Object.freeze([A, B, C, D]),
-  minY: +(-(GRADE * VS)).toFixed(5),
+  plan: Object.freeze([A, B, C, D_WALL]),
+  minY: 0,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  floors: Object.freeze([0.25, 3.3125]),
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
+  doorClearanceMeters: Object.freeze({
+    width: +(sc(21) * VS).toFixed(4),
+    height: +(sc(31) * VS).toFixed(4),
+  }),
+  doorBaseY: FLOOR1_M,
+  door: Object.freeze({
+    cellX: MID_X,
+    cellY: FLOOR1,
+    cellZ: D_WALL,
+    widthCells: sc(21),
+    heightCells: sc(31),
+  }),
+  footprintMeters: Object.freeze([
+    +((B - A - WT * 2) * VS).toFixed(4),
+    +((D_WALL - C - WT * 2) * VS).toFixed(4),
+  ]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'woodland_perch_reception_hall',
+      name: '一层林间接待与攀爬栖木厅',
+      floor: 0,
+      floorY: FLOOR1_M,
+      ceilingM: STORY1_M,
+      kind: 'catfolk_reception',
+    }),
+    Object.freeze({
+      id: 'canopy_walkway_hammock_loft',
+      name: '二层树冠栈道起居与吊床阁',
+      floor: 1,
+      floorY: FLOOR2_M,
+      ceilingM: STORY2_M,
+      kind: 'catfolk_loft',
+    }),
+  ]),
+});
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    id: FRONT_DOOR_NODE,
+    node: FRONT_DOOR_NODE,
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([toX(sc(54)), FLOOR1_M, toZ(D_WALL - WT)]),
+    amplitude: 1.45,
+    speed: 1.6,
+    bounds: Object.freeze({
+      min: Object.freeze([
+        +(toX(sc(54)) - 1.5 * VS).toFixed(4),
+        +(toY(FLOOR1 + 19) - 18 * VS).toFixed(4),
+        +(toZ(D_WALL - WT - 7) - 7 * VS).toFixed(4),
+      ]),
+      max: Object.freeze([
+        +(toX(sc(54)) + 1.5 * VS).toFixed(4),
+        +(toY(FLOOR1 + 19) + 18 * VS).toFixed(4),
+        +(toZ(D_WALL - WT - 7) + 7 * VS).toFixed(4),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: WINDCHIME_NODE,
+    node: WINDCHIME_NODE,
+    mode: 'oscillate',
+    axis: Object.freeze([0, 0, 1]),
+    pivot: Object.freeze([toX(MID_X), toY(PLATE - sc(4)), toZ(sc(96))]),
+    amplitude: 0.14,
+    speed: 1.4,
+  }),
+  Object.freeze({
+    id: HAMMOCK_NODE,
+    node: HAMMOCK_NODE,
+    mode: 'oscillate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([toX(sc(36)), toY(FLOOR2 + sc(9)), toZ(sc(35))]),
+    amplitude: 0.11,
+    speed: 1.1,
+  }),
+  Object.freeze({
+    id: CHEST_NODE,
+    node: CHEST_NODE,
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([toX(sc(30)), toY(FLOOR1 + sc(9)), toZ(sc(24))]),
+    amplitude: 1.25,
+    speed: 1.5,
+    bounds: Object.freeze({
+      min: Object.freeze([
+        +(toX(sc(30)) - 7 * VS).toFixed(4),
+        +(toY(FLOOR1 + 6) - 6 * VS).toFixed(4),
+        +(toZ(sc(28)) - 6 * VS).toFixed(4),
+      ]),
+      max: Object.freeze([
+        +(toX(sc(30)) + 7 * VS).toFixed(4),
+        +(toY(FLOOR1 + 6) + 6 * VS).toFixed(4),
+        +(toZ(sc(28)) + 6 * VS).toFixed(4),
+      ]),
+    }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  category: 'catfolk_canopy_walkway_house',
+  stories: 2,
+  floors: 2,
+  storageProfile: Object.freeze({
+    kind: 'rattan_basket_chest',
+    slots: 12,
+  }),
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'entry_front',
+      kind: 'portal',
+      position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL + sc(10)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL - sc(8)) }) }),
+      facingDeg: 180,
+    }),
+    Object.freeze({
+      id: 'reception_counter',
+      kind: 'counter',
+      position: Object.freeze({ x: toX(sc(37)), y: FLOOR1_M, z: toZ(sc(65)) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(37)), y: FLOOR1_M, z: toZ(sc(74)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(37)), y: FLOOR1_M, z: toZ(sc(68)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(37)), y: FLOOR1_M, z: toZ(sc(76)) }) }),
+      facingDeg: 180,
+    }),
+    Object.freeze({
+      id: 'tea_hearth',
+      kind: 'station',
+      position: Object.freeze({ x: toX(sc(37)), y: FLOOR1_M, z: toZ(sc(54)) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(46)), y: FLOOR1_M, z: toZ(sc(54)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(41)), y: FLOOR1_M, z: toZ(sc(54)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(48)), y: FLOOR1_M, z: toZ(sc(54)) }) }),
+      facingDeg: 270,
+    }),
+    Object.freeze({
+      id: 'rattan_storage',
+      kind: 'storage',
+      position: Object.freeze({ x: toX(sc(30)), y: FLOOR1_M, z: toZ(sc(29)) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(30)), y: FLOOR1_M, z: toZ(sc(38)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(30)), y: FLOOR1_M, z: toZ(sc(34)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(30)), y: FLOOR1_M, z: toZ(sc(40)) }) }),
+      facingDeg: 180,
+    }),
+    Object.freeze({
+      id: 'hammock_loft',
+      kind: 'rest',
+      position: Object.freeze({ x: toX(sc(36)), y: FLOOR2_M, z: toZ(sc(35)) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(36)), y: FLOOR2_M, z: toZ(sc(44)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(36)), y: FLOOR2_M, z: toZ(sc(38)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(36)), y: FLOOR2_M, z: toZ(sc(46)) }) }),
+      facingDeg: 180,
+    }),
+  ]),
+});
+
+export const interactionSockets = furnishingMeta.interactionSockets;
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'canopy_entry_door',
+      kind: 'door',
+      socket: 'entry_front',
+      node: FRONT_DOOR_NODE,
+      at: Object.freeze([toX(MID_X), toY(FLOOR1 + sc(15)), toZ(D_WALL)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'canopy_reception_counter',
+      kind: 'counter',
+      socket: 'reception_counter',
+      node: WINDCHIME_NODE,
+      at: Object.freeze([toX(sc(37)), toY(FLOOR1 + sc(11)), toZ(sc(65))]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'canopy_tea_station',
+      kind: 'station',
+      socket: 'tea_hearth',
+      node: WINDCHIME_NODE,
+      at: Object.freeze([toX(sc(37)), toY(FLOOR1 + sc(6)), toZ(sc(54))]),
+      rotation: Object.freeze([0, 0.7071, 0, 0.7071]),
+      domain: 'woodland_tea',
+    }),
+    Object.freeze({
+      id: 'canopy_rattan_chest',
+      kind: 'storage',
+      socket: 'rattan_storage',
+      node: CHEST_NODE,
+      at: Object.freeze([toX(sc(30)), toY(FLOOR1 + sc(8)), toZ(sc(29))]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+      accepts: Object.freeze(['herb', 'fish', 'woven_cloth', 'provision']),
+      slots: 12,
+    }),
+    Object.freeze({
+      id: 'canopy_hammock_rest',
+      kind: 'rest',
+      socket: 'hammock_loft',
+      node: HAMMOCK_NODE,
+      at: Object.freeze([toX(sc(36)), toY(FLOOR2 + sc(8)), toZ(sc(35))]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+  ]),
 });
 
 function makeMossStone(loHex, hiHex) {
   const base = paint('ashlar', hiHex);
-  const dark = shadeColorHex(loHex, 0.88);
+  const dark = paint('ashlar', shadeColorHex(loHex, 0.88));
   return (x, y, z) => {
     const course = Math.floor(y / 6);
-    const seam = (((x + z + course * 5) % 13) + 13) % 13;
-    if (y % 6 === 0 || seam === 0) return dark;
+    const seam = (((x + z + course * 5) % 11) + 11) % 11;
+    if (y % 6 === 0 || seam === 0) return dark(x, y, z);
     return base(x, y, z);
   };
 }
 
-function makePlaster(hex) {
-  const base = paint('plaster', hex);
+function makeTimber(hex) {
+  const base = paint('timber', hex);
   return (x, y, z) => base(x, y, z);
 }
 
-function makeTimber(hex) {
-  const base = paint('timber', hex);
+function makePlaster(hex) {
+  const base = paint('plaster', hex);
   return (x, y, z) => base(x, y, z);
 }
 
@@ -141,42 +337,38 @@ function makeMetal(hex) {
   return (x, y, z) => base(x, y, z);
 }
 
-function makeGridMapper(g) {
-  const sizeW = g.dimX * VS;
-  const sizeD = g.dimZ * VS;
-  const halfW = sizeW * 0.5;
-  const halfD = sizeD * 0.5;
-  const minYM = -(GRADE * VS);
-  return {
-    sizeW,
-    sizeD,
-    minYM,
-    toX: (cx) => +(cx * VS - halfW).toFixed(4),
-    toY: (cy) => +((cy - GRADE) * VS).toFixed(4),
-    toZ: (cz) => +(cz * VS - halfD).toFixed(4),
+function makeFoliage(hexA, hexB, hexC) {
+  const pA = paint('tile', hexA);
+  const pB = paint('tile', hexB);
+  const pC = paint('tile', hexC);
+  return (x, y, z) => {
+    const h = (((x * 13 + y * 7 + z * 17) % 7) + 7) % 7;
+    if (h === 0 || h === 1) return pC(x, y, z);
+    if (h === 5 || h === 6) return pB(x, y, z);
+    return pA(x, y, z);
   };
 }
 
-function addBasketLantern(g, x, y, z, rattan, lamp) {
-  g.box(x, y + 3, z, x, y + 5, z, rattan);
+function addWallBasketLantern(g, x, y, z, mountDx, mountDz, rattan, lamp) {
+  const x0 = Math.min(x, x + mountDx);
+  const x1 = Math.max(x, x + mountDx);
+  const z0 = Math.min(z, z + mountDz);
+  const z1 = Math.max(z, z + mountDz);
+  g.box(x0, y + 3, z0, x1, y + 4, z1, rattan);
+  g.box(x, y + 2, z, x, y + 3, z, rattan);
   g.box(x - 1, y + 2, z - 1, x + 1, y + 2, z + 1, rattan);
   g.box(x - 1, y, z - 1, x + 1, y + 1, z + 1, lamp, 'emissive_lamp');
   g.box(x - 1, y - 1, z - 1, x + 1, y - 1, z + 1, rattan);
 }
 
-function addCurvedBranchArm(g, x0, y0, z0, dx, dy, dz, steps, barkFn) {
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / steps;
-    // Slight organic upward curve like a bent woodland tree branch
-    const arch = Math.sin(t * Math.PI) * 2.0;
-    const bx = Math.round(x0 + dx * t);
-    const by = Math.round(y0 + dy * t - arch * 0.5);
-    const bz = Math.round(z0 + dz * t);
-    g.box(bx - 1, by - 1, bz - 1, bx + 1, by + 1, bz + 1, barkFn);
-  }
+function addCeilingBasketLantern(g, x, yBottom, yCeiling, z, rattan, lamp) {
+  g.box(x, yBottom + 3, z, x, yCeiling, z, rattan);
+  g.box(x - 1, yBottom + 2, z - 1, x + 1, yBottom + 2, z + 1, rattan);
+  g.box(x - 1, yBottom, z - 1, x + 1, yBottom + 1, z + 1, lamp, 'emissive_lamp');
+  g.box(x - 1, yBottom - 1, z - 1, x + 1, yBottom - 1, z + 1, rattan);
 }
 
-function cutWindow(g, glassSpecs, opts) {
+function addWindowCutout(g, glassPanes, opts) {
   const {
     axis,
     wallOuter,
@@ -187,567 +379,525 @@ function cutWindow(g, glassSpecs, opts) {
     height,
     frameFn,
     mullionFn,
-    tint = 0x9ad0d4,
+    tint = 0xffe4b2,
   } = opts;
   const y1 = y0 + height;
   const u0 = centerU - halfU;
   const u1 = centerU + halfU;
 
   if (axis === 'z') {
-    const zIn = wallOuter + inwardSign * 5;
+    const zIn = wallOuter + inwardSign * (WT + 1);
     const z0 = Math.min(wallOuter, zIn);
     const z1 = Math.max(wallOuter, zIn);
-    g.box(u0 - 2, y0 - 2, wallOuter - inwardSign * 2, u1 + 2, y0 - 1, wallOuter + inwardSign, frameFn);
-    g.box(u0 - 2, y1 + 1, wallOuter - inwardSign * 2, u1 + 2, y1 + 3, wallOuter + inwardSign, frameFn);
-    g.box(u0 - 2, y0 - 1, wallOuter - inwardSign, u0 - 1, y1 + 1, wallOuter + inwardSign, frameFn);
-    g.box(u1 + 1, y0 - 1, wallOuter - inwardSign, u1 + 2, y1 + 1, wallOuter + inwardSign, frameFn);
+    g.box(u0 - 2, y0 - 2, wallOuter - inwardSign, u1 + 2, y0 - 1, wallOuter + inwardSign, frameFn);
+    g.box(u0 - 2, y1 + 1, wallOuter - inwardSign, u1 + 2, y1 + 2, wallOuter + inwardSign, frameFn);
+    g.box(u0 - 2, y0 - 1, wallOuter, u0 - 1, y1 + 1, wallOuter + inwardSign, frameFn);
+    g.box(u1 + 1, y0 - 1, wallOuter, u1 + 2, y1 + 1, wallOuter + inwardSign, frameFn);
     g.clearBox(u0, y0, z0, u1, y1, z1);
     const zPane = wallOuter + inwardSign * 2;
     g.box(centerU, y0, zPane, centerU, y1, zPane, mullionFn);
     g.box(u0, Math.floor((y0 + y1) / 2), zPane, u1, Math.floor((y0 + y1) / 2), zPane, mullionFn);
-    glassSpecs.push({
-      axis: 'z',
-      cellX: centerU + 0.5,
-      cellY: (y0 + y1 + 1) * 0.5,
-      cellZ: zPane + 0.5,
-      wCells: halfU * 2 + 1,
-      hCells: height + 1,
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toX(centerU + 0.5), toY((y0 + y1 + 1) * 0.5), toZ(zPane + 0.5)]),
+      size: Object.freeze([+((halfU * 2 + 1) * VS).toFixed(4), +((height + 1) * VS).toFixed(4)]),
+      rotation: Object.freeze([0, 0, 0]),
       tint,
-    });
+      emissive: 0.45,
+    }));
   } else {
-    const xIn = wallOuter + inwardSign * 5;
+    const xIn = wallOuter + inwardSign * (WT + 1);
     const x0 = Math.min(wallOuter, xIn);
     const x1 = Math.max(wallOuter, xIn);
-    g.box(wallOuter - inwardSign * 2, y0 - 2, u0 - 2, wallOuter + inwardSign, y0 - 1, u1 + 2, frameFn);
-    g.box(wallOuter - inwardSign * 2, y1 + 1, u0 - 2, wallOuter + inwardSign, y1 + 3, u1 + 2, frameFn);
-    g.box(wallOuter - inwardSign, y0 - 1, u0 - 2, wallOuter + inwardSign, y1 + 1, u0 - 1, frameFn);
-    g.box(wallOuter - inwardSign, y0 - 1, u1 + 1, wallOuter + inwardSign, y1 + 1, u1 + 2, frameFn);
+    g.box(wallOuter - inwardSign, y0 - 2, u0 - 2, wallOuter + inwardSign, y0 - 1, u1 + 2, frameFn);
+    g.box(wallOuter - inwardSign, y1 + 1, u0 - 2, wallOuter + inwardSign, y1 + 2, u1 + 2, frameFn);
+    g.box(wallOuter, y0 - 1, u0 - 2, wallOuter + inwardSign, y1 + 1, u0 - 1, frameFn);
+    g.box(wallOuter, y0 - 1, u1 + 1, wallOuter + inwardSign, y1 + 1, u1 + 2, frameFn);
     g.clearBox(x0, y0, u0, x1, y1, u1);
     const xPane = wallOuter + inwardSign * 2;
     g.box(xPane, y0, centerU, xPane, y1, centerU, mullionFn);
     g.box(xPane, Math.floor((y0 + y1) / 2), u0, xPane, Math.floor((y0 + y1) / 2), u1, mullionFn);
-    glassSpecs.push({
-      axis: 'x',
-      cellX: xPane + 0.5,
-      cellY: (y0 + y1 + 1) * 0.5,
-      cellZ: centerU + 0.5,
-      wCells: halfU * 2 + 1,
-      hCells: height + 1,
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toX(xPane + 0.5), toY((y0 + y1 + 1) * 0.5), toZ(centerU + 0.5)]),
+      size: Object.freeze([+((halfU * 2 + 1) * VS).toFixed(4), +((height + 1) * VS).toFixed(4)]),
+      rotation: Object.freeze([0, Math.PI * 0.5, 0]),
       tint,
-    });
+      emissive: 0.45,
+    }));
   }
 }
 
-function buildCatfolkCanopyHouse(g, pal, glassSpecs) {
+function buildMainStructure(g, pal, glassPanes) {
   const {
     mossStone,
     boulderFoot,
     barkLog,
     honeyCedar,
+    cedarShade,
     rattan,
     barkPlaster,
     floorTimber,
     mossShingle,
     woodShingle,
+    lichenShingle,
+    foliage,
     brass,
     hammockCloth,
+    ochreCloth,
     lamp,
   } = pal;
 
-  // 1. Solid Grounded Woodland Stone Pier Plinth & Entry Stair Bases (100% solid gy = 0..GRADE+2)
-  g.box(A - 3, 0, C - 3, B + 3, GRADE + 1, D + 3, boulderFoot);
-  g.box(A - 2, GRADE + 1, C - 2, B + 2, GRADE + 2, D + 2, mossStone);
+  // 1. Grounded Moss-Boulder & Stilt Platform Plinth (y = 0..FLOOR1)
+  g.box(A - sc(3), 0, C - sc(3), B + sc(3), 1, D_WALL + sc(3), boulderFoot);
+  g.box(A - sc(2), 1, C - sc(2), B + sc(2), FLOOR1, D_WALL + sc(2), mossStone);
+  g.box(A + WT, FLOOR1, C + WT, B - WT, FLOOR1, D_WALL - WT, floorTimber);
 
-  // Grounded wrap-around 1F timber porch deck supported by forest stone boulders (gy = 0..GRADE+2)
-  g.box(A - 10, 0, D + 2, B + 10, GRADE + 1, D + 14, boulderFoot);
-  g.box(A - 10, GRADE + 1, D + 2, B + 10, GRADE + 2, D + 14, floorTimber);
-  // Front entry timber-and-stone stair base grounded 100% to gy = 0
-  g.box(MID - 16, 0, D + 15, MID + 16, GRADE, D + 17, mossStone);
-  g.box(MID - 16, 0, D + 18, MID + 16, GRADE - 2, D + 20, mossStone);
+  // Front grounded timber stilt porch deck + entry steps
+  g.box(A - sc(6), 0, D_WALL + 2, B + sc(6), 1, sc(100), boulderFoot);
+  g.box(A - sc(6), FLOOR1, D_WALL + 2, B + sc(6), FLOOR1, sc(100), floorTimber);
+  g.box(MID_X - sc(14), 0, sc(101), MID_X + sc(14), 1, sc(102), mossStone);
+  g.box(MID_X - sc(14), 0, sc(103), MID_X + sc(14), 0, sc(104), mossStone);
 
-  // Gnarled Root-Buttress Corner Log Columns (粗壮盘根支撑原木柱) grounded 100% to gy = 0
-  for (const cx of [A - 2, B + 2]) {
-    for (const cz of [C - 2, D + 2]) {
-      const sx = cx < MID ? -1 : 1;
-      const sz = cz < MID_Z ? -1 : 1;
-      // Wide root-flare stone & bark footing down to gy = 0
-      g.box(cx - 4, 0, cz - 4, cx + 4, GRADE + 6, cz + 4, boulderFoot);
-      g.box(cx - 3, GRADE + 4, cz - 3, cx + 3, PLATE + 4, cz + 3, barkLog);
-      // Flared root buttresses gripping the boulder base
-      g.box(cx + sx * 3, 0, cz - 2, cx + sx * 6, GRADE + 9, cz + 2, barkLog);
-      g.box(cx - 2, 0, cz + sz * 3, cx + 2, GRADE + 9, cz + sz * 6, barkLog);
-    }
+  // 2. Four Gnarled Root-Buttress Trunk Columns grounded solidly down to y = 0
+  const corners = [
+    [A - sc(2), C - sc(2), -1, -1],
+    [B + sc(2), C - sc(2), 1, -1],
+    [A - sc(2), D_WALL + sc(2), -1, 1],
+    [B + sc(2), D_WALL + sc(2), 1, 1],
+  ];
+  for (const [cx, cz, sx, sz] of corners) {
+    g.box(cx - sc(4), 0, cz - sc(4), cx + sc(4), sc(7), cz + sc(4), boulderFoot);
+    g.box(cx - sc(3), sc(4), cz - sc(3), cx + sc(3), PLATE + sc(4), cz + sc(3), barkLog);
+    g.box(cx + sx * sc(3), 0, cz - sc(2), cx + sx * sc(6), sc(10), cz + sc(2), barkLog);
+    g.box(cx - sc(2), 0, cz + sz * sc(3), cx + sc(2), sc(10), cz + sz * sc(6), barkLog);
   }
 
-  // 2. Main 2-Story Light Timber & Bark-Plaster Shell (hollow walkable interior)
-  const WT = 4;
-  // Ground floor warm cedar-plank walls (gy = GRADE+2 .. FLOOR2)
-  g.box(A, GRADE + 2, C, B, FLOOR2, C + WT, honeyCedar);
-  g.box(A, GRADE + 2, D - WT, B, FLOOR2, D, honeyCedar);
-  g.box(A, GRADE + 2, C, A + WT, FLOOR2, D, honeyCedar);
-  g.box(B - WT, GRADE + 2, C, B, FLOOR2, D, honeyCedar);
+  // 3. Main 2-Story Hollow Walkable Shell
+  g.box(A, FLOOR1, C, B, FLOOR2, C + WT, honeyCedar);
+  g.box(A, FLOOR1, D_WALL - WT, B, FLOOR2, D_WALL, honeyCedar);
+  g.box(A, FLOOR1, C, A + WT, FLOOR2, D_WALL, honeyCedar);
+  g.box(B - WT, FLOOR1, C, B, FLOOR2, D_WALL, honeyCedar);
 
-  // 2nd floor cream-bark plaster with dark-bark timber framing (gy = FLOOR2+1 .. PLATE)
+  // 2F Floor Slab + Wrap-Around Cantilevered Canopy Walkway Gallery
+  g.box(sc(12), FLOOR2 - 2, C - sc(2), B + sc(8), FLOOR2, sc(98), floorTimber);
+  g.clearBox(A + WT + 1, FLOOR2 + 1, C + WT + 1, B - WT - 1, PLATE - 2, D_WALL - WT - 1);
+
+  // 2F cream-bark plaster walls
   g.box(A, FLOOR2 + 1, C, B, PLATE, C + WT, barkPlaster);
-  g.box(A, FLOOR2 + 1, D - WT, B, PLATE, D, barkPlaster);
-  g.box(A, FLOOR2 + 1, C, A + WT, PLATE, D, barkPlaster);
-  g.box(B - WT, FLOOR2 + 1, C, B, PLATE, D, barkPlaster);
+  g.box(A, FLOOR2 + 1, D_WALL - WT, B, PLATE, D_WALL, barkPlaster);
+  g.box(A, FLOOR2 + 1, C, A + WT, PLATE, D_WALL, barkPlaster);
+  g.box(B - WT, FLOOR2 + 1, C, B, PLATE, D_WALL, barkPlaster);
 
-  // Timber ring tie-beams & vertical studs on all 4 facades
-  g.box(A - 2, FLOOR2 - 2, C - 2, B + 2, FLOOR2 + 1, D + 2, barkLog);
-  g.clearBox(A + WT + 1, FLOOR2 - 2, C + WT + 1, B - WT - 1, FLOOR2 + 1, D - WT - 1);
-  g.box(A - 2, PLATE - 2, C - 2, B + 2, PLATE + 1, D + 2, barkLog);
-  g.clearBox(A + WT + 1, PLATE - 2, C + WT + 1, B - WT - 1, PLATE + 1, D - WT - 1);
+  // Dark-bark timber ring tie-beams and exterior framing studs
+  g.box(A - 2, FLOOR2 - 2, C - 2, B + 2, FLOOR2 + 1, D_WALL + 2, barkLog);
+  g.clearBox(A + WT + 1, FLOOR2 - 2, C + WT + 1, B - WT - 1, FLOOR2 + 1, D_WALL - WT - 1);
+  g.box(A + WT, FLOOR2 - 2, C + WT, B - WT, FLOOR2, D_WALL - WT, floorTimber);
 
-  for (let tx = A + 16; tx <= B - 16; tx += 16) {
-    g.box(tx - 1, FLOOR2 + 1, D - 1, tx + 1, PLATE, D + 1, barkLog);
-    g.box(tx - 1, FLOOR2 + 1, C - 1, tx + 1, PLATE, C + 1, barkLog);
+  g.box(A - 2, PLATE - 2, C - 2, B + 2, PLATE + 1, D_WALL + 2, barkLog);
+  g.clearBox(A + WT + 1, PLATE - 2, C + WT + 1, B - WT - 1, PLATE + 1, D_WALL - WT - 1);
+
+  for (let tx = A + sc(14); tx <= B - sc(14); tx += sc(15)) {
+    g.box(tx - 1, FLOOR1 + 1, D_WALL - 1, tx + 1, PLATE, D_WALL + 1, barkLog);
+    g.box(tx - 1, FLOOR1 + 1, C - 1, tx + 1, PLATE, C + 1, barkLog);
   }
-  for (let tz = C + 16; tz <= D - 16; tz += 16) {
-    g.box(A - 1, FLOOR2 + 1, tz - 1, A + 1, PLATE, tz + 1, barkLog);
-    g.box(B - 1, FLOOR2 + 1, tz - 1, B + 1, PLATE, tz + 1, barkLog);
+  for (let tz = C + sc(14); tz <= D_WALL - sc(14); tz += sc(16)) {
+    g.box(A - 1, FLOOR1 + 1, tz - 1, A + 1, PLATE, tz + 1, barkLog);
+    g.box(B - 1, FLOOR1 + 1, tz - 1, B + 1, PLATE, tz + 1, barkLog);
   }
 
-  // 3. True 2-Story Walkable Interior (1F Perch & Reception Hall, Staircase, 2F Hammock Living Loft)
-  // 2F Complete timber floor deck (gy = FLOOR2-2 .. FLOOR2)
-  g.box(A + WT, FLOOR2 - 2, C + WT, B - WT, FLOOR2, D - WT, floorTimber);
-  // Stairwell opening along east-north wall (x = 104..124, z = 38..86)
-  g.clearBox(104, FLOOR2 - 2, 38, 124, FLOOR2 + 2, 86);
+  // 3b. 6.25cm ArchitecturalRelief: molded sill/plinth courses, stepped woodland piers & portal arches
+  const front = wallFrame(g, 'front', D_WALL);
+  const rear = wallFrame(g, 'rear', C);
+  const left = wallFrame(g, 'left', A);
+  const right = wallFrame(g, 'right', B);
 
-  // Walkable interior wooden staircase from 1F (gy = 16, z = 86) up to 2F (gy = 66, z = 44)
-  const stairSteps = 25;
-  for (let s = 0; s < stairSteps; s += 1) {
-    const sy = GRADE + 2 + s * 2;
-    const sz = 86 - Math.floor((s * 42) / stairSteps);
-    g.box(106, GRADE + 2, sz - 2, 122, sy, sz, honeyCedar);
+  for (const [st, u0, u1] of [
+    [front, A, B],
+    [rear, A, B],
+    [left, C, D_WALL],
+    [right, C, D_WALL],
+  ]) {
+    st(u0, FLOOR1 + 1, 1, u1, FLOOR1 + 4, 1, mossStone);
+    st(u0, FLOOR1 + 5, 1, u1, FLOOR1 + 5, 1, cedarShade);
+    st(u0, PLATE - 4, 1, u1, PLATE - 3, 1, rattan);
   }
-  // 2F stairwell woven-rattan safety guardrail
-  g.box(104, FLOOR2 + 1, 38, 106, FLOOR2 + 13, 86, rattan);
-  g.box(104, FLOOR2 + 1, 84, 124, FLOOR2 + 13, 86, rattan);
+  steppedPier(front, { center: A + 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(front, { center: B - 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(rear, { center: A + 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(rear, { center: B - 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(left, { center: C + 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(left, { center: D_WALL - 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(right, { center: C + 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(right, { center: D_WALL - 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
 
-  // 4 Interior log support columns
-  for (const px of [A + 28, B - 34]) {
-    for (const pz of [C + 26, D - 26]) {
-      g.box(px - 2, GRADE + 2, pz - 2, px + 2, FLOOR2 - 2, pz + 2, barkLog);
+  // 6.25cm timber eave dentils, wainscot battens & 2F half-timbered cornice ribs
+  for (const [st, u0, u1] of [
+    [front, A + 4, B - 4],
+    [rear, A + 4, B - 4],
+    [left, C + 4, D_WALL - 4],
+    [right, C + 4, D_WALL - 4],
+  ]) {
+    for (let u = u0; u <= u1 - 1; u += 4) {
+      st(u, FLOOR2 - 4, 1, u + 1, FLOOR2 - 3, 2, cedarShade);
+      st(u, PLATE - 5, 1, u + 1, PLATE - 4, 2, barkLog);
+      st(u, FLOOR1 + 6, 1, u, FLOOR1 + 11, 1, cedarShade);
+    }
+    st(u0, FLOOR1 + 12, 1, u1, FLOOR1 + 12, 1, rattan);
+    st(u0, FLOOR2 + 2, 1, u1, FLOOR2 + 3, 1, cedarShade);
+  }
+
+  // 4. Grounded Woodland Stilt Pilings & Corbels Supporting Canopy Walkway Gallery
+  const frontPostsX = [sc(14), sc(34), sc(50), sc(78), sc(94), sc(114)];
+  for (const px of frontPostsX) {
+    g.box(px - 2, 0, sc(95), px + 2, sc(4), sc(99), boulderFoot);
+    g.box(px - 1, 2, sc(96), px + 1, PLATE - 2, sc(98), barkLog);
+  }
+  for (const pz of [sc(22), sc(44), sc(66), sc(84)]) {
+    g.box(sc(12), 0, pz - 2, sc(16), sc(4), pz + 2, boulderFoot);
+    g.box(sc(13), 2, pz - 1, sc(15), FLOOR2 + sc(12), pz + 1, barkLog);
+    g.box(sc(112), 0, pz - 2, sc(116), sc(4), pz + 2, boulderFoot);
+    g.box(sc(113), 2, pz - 1, sc(115), FLOOR2 + sc(12), pz + 1, barkLog);
+  }
+
+  for (const px of [sc(24), sc(42), sc(86), sc(104)]) {
+    for (let k = 0; k < sc(10); k += 1) {
+      g.box(px - 1, FLOOR2 - sc(12) + k, D_WALL + 1 + k, px + 1, FLOOR2 - sc(10) + k, D_WALL + 3 + k, barkLog);
     }
   }
-
-  // 1F Catfolk Reception & Climbing-Perch Furnishings
-  // Multi-tiered catfolk wooden climbing perches along west wall
-  g.box(A + 6, GRADE + 2, MID_Z - 14, A + 14, GRADE + 12, MID_Z - 4, honeyCedar);
-  g.box(A + 6, GRADE + 18, MID_Z - 2, A + 14, GRADE + 21, MID_Z + 10, honeyCedar);
-  g.box(A + 6, GRADE + 28, MID_Z + 12, A + 14, GRADE + 31, MID_Z + 22, honeyCedar);
-  g.box(A + 9, GRADE + 2, MID_Z - 12, A + 11, FLOOR2 - 2, MID_Z - 10, barkLog);
-  // Woodland reception table & woven baskets on north-center
-  g.box(MID - 16, GRADE + 2, C + 10, MID + 12, GRADE + 13, C + 20, honeyCedar);
-  g.box(MID - 12, GRADE + 14, C + 13, MID - 6, GRADE + 18, C + 17, rattan);
-
-  // 2F Balcony Living Quarters & Canopy-View Hammock Loft
-  // Twin interior hammock posts & slung woven hammock cloth on west-south side
-  g.box(A + 14, FLOOR2 + 1, MID_Z - 14, A + 16, FLOOR2 + 22, MID_Z - 12, barkLog);
-  g.box(A + 14, FLOOR2 + 1, MID_Z + 16, A + 16, FLOOR2 + 22, MID_Z + 18, barkLog);
-  for (let hz = MID_Z - 11; hz <= MID_Z + 15; hz += 1) {
-    const t = (hz - (MID_Z - 11)) / 26;
-    const sag = Math.round(Math.sin(t * Math.PI) * 5);
-    g.box(A + 11, FLOOR2 + 15 - sag, hz, A + 19, FLOOR2 + 16 - sag, hz, hammockCloth);
+  g.box(sc(12), PLATE - sc(4), sc(95), sc(116), PLATE - 2, sc(99), barkLog);
+  for (const px of frontPostsX) {
+    g.box(px - 1, PLATE - sc(4), D_WALL, px + 1, PLATE - 2, sc(98), barkLog);
   }
-  // Low woodland tea table in center-north
-  g.box(MID - 12, FLOOR2 + 1, C + 16, MID + 10, FLOOR2 + 9, C + 28, honeyCedar);
 
-  // 4. Front Facade (South, z = D = 126): Arched Entry, Cantilevered Canopy Leap Walkway & 2F Wrap Balcony
-  const wfFront = wallFrame(g, 'front', D);
-  g.clearBox(MID - 11, GRADE + 2, D - 6, MID + 11, GRADE + 40, D + 4);
-  archRing(wfFront, {
-    center: MID,
-    spring: GRADE + 29,
-    radius: 11,
+  // Woven-rattan & bamboo walkway railings around the 2F canopy gallery
+  g.box(sc(13), FLOOR2 + sc(10), sc(97), sc(115), FLOOR2 + sc(11), sc(98), rattan);
+  g.box(sc(13), FLOOR2 + sc(5), sc(97), sc(115), FLOOR2 + sc(6), sc(98), rattan);
+  g.box(sc(13), FLOOR2 + 1, sc(97), sc(115), FLOOR2 + 2, sc(98), barkLog);
+  for (let rx = sc(15); rx <= sc(113); rx += 4) {
+    g.box(rx, FLOOR2 + 1, sc(97), rx + 1, FLOOR2 + sc(10), sc(98), (rx % 8 === 0) ? barkLog : rattan);
+    if (rx + 2 <= sc(113)) {
+      g.box(rx + 2, FLOOR2 + 3, sc(97), rx + 2, FLOOR2 + 4, sc(97), cedarShade);
+      g.box(rx + 2, FLOOR2 + 8, sc(97), rx + 2, FLOOR2 + 9, sc(97), cedarShade);
+    }
+  }
+  g.box(sc(13), FLOOR2 + sc(10), sc(18), sc(14), FLOOR2 + sc(11), sc(97), rattan);
+  g.box(sc(13), FLOOR2 + sc(5), sc(18), sc(14), FLOOR2 + sc(6), sc(97), rattan);
+  g.box(sc(13), FLOOR2 + 1, sc(18), sc(14), FLOOR2 + 2, sc(97), barkLog);
+  for (let rz = sc(19); rz <= sc(95); rz += 4) {
+    g.box(sc(13), FLOOR2 + 1, rz, sc(14), FLOOR2 + sc(10), rz + 1, (rz % 8 === 0) ? barkLog : rattan);
+  }
+  g.box(sc(114), FLOOR2 + sc(10), sc(18), sc(115), FLOOR2 + sc(11), sc(97), rattan);
+  g.box(sc(114), FLOOR2 + sc(5), sc(18), sc(115), FLOOR2 + sc(6), sc(97), rattan);
+  g.box(sc(114), FLOOR2 + 1, sc(18), sc(115), FLOOR2 + 2, sc(97), barkLog);
+  for (let rz = sc(19); rz <= sc(95); rz += 4) {
+    g.box(sc(114), FLOOR2 + 1, rz, sc(115), FLOOR2 + sc(10), rz + 1, (rz % 8 === 0) ? barkLog : rattan);
+  }
+
+  // 5. Walkable 1:2 L-Shaped Interior Timber Staircase (FLOOR1 -> FLOOR2)
+  const stZ0 = C + WT + 1;
+  const stZ1 = sc(35);
+  const stXEnd = B - WT - 1;
+  const f1Steps = 26;
+  const midY = FLOOR1 + f1Steps; // 29
+  const f2Steps = FLOOR2 - midY; // 23
+  const f1XStart = sc(40);
+  const midX0 = f1XStart + f1Steps * 2; // 103
+  const f2ZStart = stZ1 + 1;
+  const f2ZEnd = f2ZStart + f2Steps * 2 - 1;
+
+  g.clearBox(sc(58), FLOOR2 - 2, stZ0, stXEnd, FLOOR2 + 2, f2ZEnd);
+
+  for (let s = 0; s < f1Steps; s += 1) {
+    const sy = FLOOR1 + 1 + s;
+    const sx0 = f1XStart + s * 2;
+    g.box(sx0, FLOOR1, stZ0, sx0 + 1, sy, stZ1, floorTimber);
+    g.box(sx0, sy, stZ0, sx0 + 1, sy, stZ0, barkLog);
+    g.box(sx0, sy, stZ1, sx0 + 1, sy, stZ1, barkLog);
+  }
+  g.box(midX0, FLOOR1, stZ0, stXEnd, midY, f2ZStart - 1, floorTimber);
+  for (let s = 0; s < f2Steps; s += 1) {
+    const sy = midY + 1 + s;
+    const sz0 = f2ZStart + s * 2;
+    g.box(sc(89), FLOOR1, sz0, stXEnd, sy, sz0 + 1, floorTimber);
+    g.box(sc(89), sy, sz0, sc(89), sy, sz0 + 1, barkLog);
+    g.box(stXEnd, sy, sz0, stXEnd, sy, sz0 + 1, barkLog);
+  }
+  g.box(sc(86), FLOOR2 - 2, f2ZEnd + 1, stXEnd, FLOOR2, D_WALL - WT - 1, floorTimber);
+
+  g.box(sc(57), FLOOR2 + 1, stZ0, sc(58), FLOOR2 + sc(11), stZ0 + 1, barkLog);
+  g.box(sc(57), FLOOR2 + 1, f2ZEnd, sc(58), FLOOR2 + sc(11), f2ZEnd + 1, barkLog);
+  g.box(sc(82), FLOOR2 + 1, f2ZEnd, sc(83), FLOOR2 + sc(11), f2ZEnd + 1, barkLog);
+  g.box(sc(57), FLOOR2 + sc(10), stZ0, sc(58), FLOOR2 + sc(11), f2ZEnd + 1, rattan);
+  g.box(sc(57), FLOOR2 + sc(5), stZ0, sc(58), FLOOR2 + sc(6), f2ZEnd + 1, rattan);
+  g.box(sc(57), FLOOR2 + sc(10), f2ZEnd, sc(83), FLOOR2 + sc(11), f2ZEnd + 1, rattan);
+  g.box(sc(57), FLOOR2 + sc(5), f2ZEnd, sc(83), FLOOR2 + sc(6), f2ZEnd + 1, rattan);
+  for (let rz = stZ0 + 6; rz <= f2ZEnd - 4; rz += sc(7)) {
+    g.box(sc(57), FLOOR2 + 1, rz, sc(58), FLOOR2 + sc(10), rz + 1, rattan);
+  }
+  for (let rx = sc(64); rx <= sc(79); rx += sc(6)) {
+    g.box(rx, FLOOR2 + 1, f2ZEnd, rx + 1, FLOOR2 + sc(10), f2ZEnd + 1, rattan);
+  }
+
+  // 6. Carve True Walkable Doorways + ArchitecturalRelief Arch Rings (Zero glass in passage)
+  archRing(front, {
+    center: MID_X,
+    spring: FLOOR1 + sc(18),
+    radius: sc(11),
     thickness: 3,
-    depth: 5,
+    depth: 3,
     stone: barkLog,
-    joint: 0x3a2416,
+    joint: boulderFoot,
     key: brass,
   });
+  g.box(sc(52), FLOOR1, D_WALL - 1, sc(53), sc(35), D_WALL + 2, barkLog);
+  g.box(sc(75), FLOOR1, D_WALL - 1, sc(76), sc(35), D_WALL + 2, barkLog);
+  g.clearBox(sc(54), FLOOR1 + 1, D_WALL - WT - 1, sc(74), FLOOR1 + sc(31), D_WALL + 4);
 
-  // Grounded 1F front porch log posts & rattan railing (gy = 0)
-  for (const px of [A - 6, A + 24, B - 24, B + 6]) {
-    g.box(px - 2, 0, D + 11, px + 2, GRADE + 6, D + 14, boulderFoot);
-    g.box(px - 1, GRADE + 6, D + 12, px + 1, FLOOR2 + 2, D + 13, barkLog);
-    addCurvedBranchArm(g, px, FLOOR2 - 10, D + 12, 0, 10, -10, 6, barkLog);
-  }
-  // 1F porch woven-rattan balustrade (flanking front steps)
-  g.box(A - 6, GRADE + 3, D + 12, MID - 17, GRADE + 13, D + 13, rattan);
-  g.box(MID + 17, GRADE + 3, D + 12, B + 6, GRADE + 13, D + 13, rattan);
+  archRing(front, {
+    center: MID_X,
+    spring: FLOOR2 + sc(17),
+    radius: sc(9),
+    thickness: 2,
+    depth: 2,
+    stone: barkLog,
+    joint: boulderFoot,
+    key: brass,
+  });
+  g.box(sc(54), FLOOR2 + 1, D_WALL - 1, sc(55), FLOOR2 + sc(29), D_WALL + 2, barkLog);
+  g.box(sc(73), FLOOR2 + 1, D_WALL - 1, sc(74), FLOOR2 + sc(29), D_WALL + 2, barkLog);
+  g.clearBox(sc(56), FLOOR2 + 1, D_WALL - WT - 1, sc(72), FLOOR2 + sc(27), D_WALL + 4);
 
-  // 2F Cantilevered Wrap-Around Front Balcony (z = D+1..D+14) + Projecting Canopy Leap Walkway (z = D+14..D+24)
-  g.box(A - 10, FLOOR2 + 1, D + 1, B + 10, FLOOR2 + 4, D + 14, floorTimber);
-  g.box(A - 10, FLOOR2 + 5, D + 12, B + 10, FLOOR2 + 15, D + 13, rattan);
-  g.box(A - 10, FLOOR2 + 15, D + 11, B + 10, FLOOR2 + 17, D + 14, barkLog);
-  for (let bx = A - 6; bx <= B + 6; bx += 6) {
-    g.clearBox(bx, FLOOR2 + 6, D + 12, bx + 2, FLOOR2 + 13, D + 13);
-  }
-  // Projecting Catfolk Canopy Suspension Walkway / Leap Platform centered on Front 2F (z = D+14..D+24)
-  g.box(MID - 14, FLOOR2 + 1, D + 14, MID + 14, FLOOR2 + 4, D + 24, floorTimber);
-  // Grounded woodland stone piers & tall tension posts supporting the projecting walkway (gy = 0)
-  for (const wx of [MID - 13, MID + 13]) {
-    g.box(wx - 2, 0, D + 21, wx + 2, GRADE + 6, D + 25, boulderFoot);
-    g.box(wx - 1, GRADE + 6, D + 22, wx + 1, FLOOR2 + 26, D + 24, barkLog);
-    addCurvedBranchArm(g, wx, FLOOR2 - 12, D + 12, 0, 12, 10, 6, barkLog);
-  }
-  // Clear front opening onto the projecting walkway & side rattan handrails
-  g.clearBox(MID - 12, FLOOR2 + 5, D + 11, MID + 12, FLOOR2 + 17, D + 15);
-  g.box(MID - 14, FLOOR2 + 5, D + 14, MID - 12, FLOOR2 + 15, D + 24, rattan);
-  g.box(MID + 12, FLOOR2 + 5, D + 14, MID + 14, FLOOR2 + 15, D + 24, rattan);
+  // 7. Timber-Lattice Windows with Warm Nocturnal Glass Panes (12 panes)
+  const hw6 = sc(6);
+  const hw7 = sc(7);
+  const wh15 = sc(15);
+  addWindowCutout(g, glassPanes, {
+    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: sc(36), y0: sc(14), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
+  });
+  addWindowCutout(g, glassPanes, {
+    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: sc(92), y0: sc(14), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
+  });
+  addWindowCutout(g, glassPanes, {
+    axis: 'x', wallOuter: A, inwardSign: 1, centerU: sc(52), y0: sc(14), halfU: hw7, height: wh15, frameFn: barkLog, mullionFn: rattan,
+  });
+  addWindowCutout(g, glassPanes, {
+    axis: 'x', wallOuter: B, inwardSign: -1, centerU: sc(60), y0: sc(14), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
+  });
+  addWindowCutout(g, glassPanes, {
+    axis: 'z', wallOuter: C, inwardSign: 1, centerU: sc(36), y0: sc(14), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
+  });
+  addWindowCutout(g, glassPanes, {
+    axis: 'z', wallOuter: C, inwardSign: 1, centerU: sc(88), y0: sc(14), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
+  });
+  addWindowCutout(g, glassPanes, {
+    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: sc(36), y0: FLOOR2 + sc(11), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
+  });
+  addWindowCutout(g, glassPanes, {
+    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: sc(92), y0: FLOOR2 + sc(11), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
+  });
+  addWindowCutout(g, glassPanes, {
+    axis: 'x', wallOuter: A, inwardSign: 1, centerU: sc(52), y0: FLOOR2 + sc(11), halfU: hw7, height: wh15, frameFn: barkLog, mullionFn: rattan,
+  });
+  addWindowCutout(g, glassPanes, {
+    axis: 'x', wallOuter: B, inwardSign: -1, centerU: sc(52), y0: FLOOR2 + sc(11), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
+  });
+  addWindowCutout(g, glassPanes, {
+    axis: 'z', wallOuter: C, inwardSign: 1, centerU: sc(40), y0: FLOOR2 + sc(11), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
+  });
+  addWindowCutout(g, glassPanes, {
+    axis: 'z', wallOuter: C, inwardSign: 1, centerU: sc(84), y0: FLOOR2 + sc(11), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
+  });
 
-  // Curved branch arms supporting upper 2F eaves on front
-  for (const px of [A - 6, A + 24, B - 24, B + 6]) {
-    g.box(px - 1, FLOOR2 + 5, D + 12, px + 1, PLATE - 3, D + 13, barkLog);
-    addCurvedBranchArm(g, px, PLATE - 12, D + 12, 0, 10, -10, 6, barkLog);
-  }
+  // 8. Interior Furnishings (All grounded solidly on FLOOR1 or FLOOR2)
+  g.box(sc(46), FLOOR1, sc(56), sc(80), FLOOR1, sc(76), ochreCloth);
+  g.box(sc(50), FLOOR1, sc(60), sc(76), FLOOR1, sc(72), hammockCloth);
 
-  // Front Windows: 2 (1F) + 3 (2F) (+5 glassPanes -> 5)
-  for (const su of [A + 18, B - 18]) {
-    cutWindow(g, glassSpecs, {
-      axis: 'z',
-      wallOuter: D,
-      inwardSign: -1,
-      centerU: su,
-      y0: GRADE + 16,
-      halfU: 7,
-      height: 22,
-      frameFn: barkLog,
-      mullionFn: rattan,
-    });
-  }
-  for (const su of [A + 20, MID, B - 20]) {
-    cutWindow(g, glassSpecs, {
-      axis: 'z',
-      wallOuter: D,
-      inwardSign: -1,
-      centerU: su,
-      y0: FLOOR2 + 14,
-      halfU: 7,
-      height: 24,
-      frameFn: barkLog,
-      mullionFn: rattan,
-    });
-  }
-  addBasketLantern(g, MID - 13, FLOOR2 + 22, D + 25, rattan, lamp);
-  addBasketLantern(g, MID + 13, FLOOR2 + 22, D + 25, rattan, lamp);
-  addBasketLantern(g, A + 24, GRADE + 34, D + 15, rattan, lamp);
-  addBasketLantern(g, B - 24, GRADE + 34, D + 15, rattan, lamp);
+  g.box(sc(29), FLOOR1 + 1, sc(43), sc(31), FLOOR2 - 3, sc(45), barkLog);
+  g.box(sc(25), sc(11), sc(41), sc(33), sc(12), sc(47), rattan);
+  g.box(sc(28), sc(21), sc(40), sc(36), sc(22), sc(47), rattan);
+  g.box(sc(25), sc(30), sc(42), sc(33), sc(31), sc(48), rattan);
 
-  // 5. Rear Facade (North, z = C = 30): Wrap-Around 2F Gallery, Curved Branch Arms & Woodland Stone Buttresses
-  const wfRear = wallFrame(g, 'rear', C);
-  steppedPier(wfRear, { center: A + 28, base: 0, spring: FLOOR2, half: 3, stone: mossStone, trim: boulderFoot });
-  steppedPier(wfRear, { center: B - 28, base: 0, spring: FLOOR2, half: 3, stone: mossStone, trim: boulderFoot });
+  g.box(sc(26), FLOOR1 + 1, sc(63), sc(46), FLOOR1 + sc(10), sc(68), honeyCedar);
+  g.box(sc(25), FLOOR1 + sc(11), sc(62), sc(47), FLOOR1 + sc(12), sc(69), rattan);
 
-  // Rear 2F cantilevered wrap-around rattan gallery (z = C-11..C-1)
-  g.box(A - 10, FLOOR2 + 1, C - 11, B + 10, FLOOR2 + 4, C - 1, floorTimber);
-  g.box(A - 10, FLOOR2 + 5, C - 11, B + 10, FLOOR2 + 15, C - 10, rattan);
-  g.box(A - 10, FLOOR2 + 15, C - 12, B + 10, FLOOR2 + 17, C - 9, barkLog);
-  for (let bx = A - 6; bx <= B + 6; bx += 6) {
-    g.clearBox(bx, FLOOR2 + 6, C - 11, bx + 2, FLOOR2 + 13, C - 10);
-  }
-  for (const px of [A - 6, A + 28, B - 28, B + 6]) {
-    addCurvedBranchArm(g, px, FLOOR2 - 10, C - 1, 0, 10, -10, 6, barkLog);
-    g.box(px - 1, FLOOR2 + 5, C - 10, px + 1, PLATE - 3, C - 9, barkLog);
-  }
+  g.box(sc(34), FLOOR1 + 1, sc(51), sc(40), FLOOR1 + sc(5), sc(57), mossStone);
+  g.box(sc(35), FLOOR1 + sc(6), sc(52), sc(39), FLOOR1 + sc(6), sc(56), barkLog);
+  g.box(sc(36), FLOOR1 + sc(7), sc(53), sc(38), FLOOR1 + sc(7), sc(55), lamp, 'emissive_lamp');
 
-  // Rear Windows: 2 (1F) + 2 (2F) (+4 glassPanes -> 9)
-  for (const su of [A + 14, B - 14]) {
-    cutWindow(g, glassSpecs, {
-      axis: 'z',
-      wallOuter: C,
-      inwardSign: 1,
-      centerU: su,
-      y0: GRADE + 16,
-      halfU: 6,
-      height: 22,
-      frameFn: barkLog,
-      mullionFn: rattan,
-    });
-    cutWindow(g, glassSpecs, {
-      axis: 'z',
-      wallOuter: C,
-      inwardSign: 1,
-      centerU: su,
-      y0: FLOOR2 + 14,
-      halfU: 7,
-      height: 24,
-      frameFn: barkLog,
-      mullionFn: rattan,
-    });
-  }
-  addBasketLantern(g, MID - 16, FLOOR2 + 28, C - 12, rattan, lamp);
-  addBasketLantern(g, MID + 16, FLOOR2 + 28, C - 12, rattan, lamp);
+  g.box(sc(26), FLOOR2 + 1, sc(33), sc(28), FLOOR2 + sc(14), sc(37), barkLog);
+  g.box(sc(44), FLOOR2 + 1, sc(33), sc(46), FLOOR2 + sc(14), sc(37), barkLog);
+  g.box(sc(26), FLOOR2 + 1, sc(34), sc(46), FLOOR2 + sc(3), sc(36), barkLog);
 
-  // 6. West & East Facades: Wrap-Around 2F Canopy Walkways, Curved Branch Arms & Grounded Walkway Piers
-  const sideFaces = [
-    { face: 'left', plane: A, outSign: -1, inSign: 1 },
-    { face: 'right', plane: B, outSign: 1, inSign: -1 },
-  ];
-  for (const sf of sideFaces) {
-    const wf = wallFrame(g, sf.face, sf.plane);
-    steppedPier(wf, { center: C + 20, base: 0, spring: FLOOR2, half: 3, stone: mossStone, trim: boulderFoot });
-    steppedPier(wf, { center: D - 20, base: 0, spring: FLOOR2, half: 3, stone: mossStone, trim: boulderFoot });
+  g.box(sc(28), FLOOR2, sc(56), sc(44), FLOOR2, sc(68), ochreCloth);
+  g.box(sc(32), FLOOR2 + 1, sc(59), sc(40), FLOOR2 + sc(5), sc(65), honeyCedar);
+  g.box(sc(31), FLOOR2 + sc(6), sc(58), sc(41), FLOOR2 + sc(6), sc(66), rattan);
 
-    // Side 2F wrap-around cantilevered rattan walkway (10 cells wide)
-    const b0 = sf.outSign < 0 ? sf.plane - 11 : sf.plane + 1;
-    const b1 = sf.outSign < 0 ? sf.plane - 1 : sf.plane + 11;
-    const edgeX = sf.outSign < 0 ? sf.plane - 11 : sf.plane + 10;
-    g.box(b0, FLOOR2 + 1, C - 10, b1, FLOOR2 + 4, D + 13, floorTimber);
-    g.box(edgeX, FLOOR2 + 5, C - 10, edgeX + 1, FLOOR2 + 15, D + 13, rattan);
-    g.box(edgeX - 1, FLOOR2 + 15, C - 10, edgeX + 1, FLOOR2 + 17, D + 13, barkLog);
-    for (let bz = C - 6; bz <= D + 8; bz += 6) {
-      g.clearBox(edgeX, FLOOR2 + 6, bz, edgeX + 1, FLOOR2 + 13, bz + 2);
-    }
-    // Grounded woodland stone piers & tall log posts + curved branch arms along side walkways
-    for (const sz of [C + 10, MID_Z, D - 10]) {
-      const px = sf.plane + sf.outSign * 10;
-      g.box(px - 2, 0, sz - 2, px + 2, GRADE + 6, sz + 2, boulderFoot);
-      g.box(px - 1, GRADE + 6, sz - 1, px + 1, PLATE - 3, sz + 1, barkLog);
-      addCurvedBranchArm(g, sf.plane + sf.outSign, FLOOR2 - 10, sz, sf.outSign * 9, 10, 0, 6, barkLog);
-      addCurvedBranchArm(g, sf.plane + sf.outSign, PLATE - 12, sz, sf.outSign * 9, 10, 0, 6, barkLog);
-    }
+  // 9. Named Kinetic & Interactive Submeshes are attached as separable child Object3D groups in _buildRoomKitBase
+  // so doorway jambs remain clean and FixtureBindings binds every movable node cleanly.
 
-    // 2 (1F) + 2 (2F) Side Windows per side (2 sides x 4 = +8 glassPanes -> 17)
-    for (const sz of [C + 32, D - 32]) {
-      cutWindow(g, glassSpecs, {
-        axis: 'x',
-        wallOuter: sf.plane,
-        inwardSign: sf.inSign,
-        centerU: sz,
-        y0: GRADE + 16,
-        halfU: 6,
-        height: 22,
-        frameFn: barkLog,
-        mullionFn: rattan,
-      });
-      cutWindow(g, glassSpecs, {
-        axis: 'x',
-        wallOuter: sf.plane,
-        inwardSign: sf.inSign,
-        centerU: sz,
-        y0: FLOOR2 + 14,
-        halfU: 7,
-        height: 24,
-        frameFn: barkLog,
-        mullionFn: rattan,
-      });
-    }
-    addBasketLantern(g, sf.plane + sf.outSign * 12, FLOOR2 + 28, MID_Z, rattan, lamp);
-  }
+  // 10. Swept-Eave Wood-Shingle & Moss-Shingle Pitched Roof (y = PLATE..RIDGE)
+  const ridgeZ = sc(56);
+  const roofMinZ = sc(10);
+  const roofMaxZ = sc(102);
+  const halfSpanZ = sc(46);
+  const roofHeight = RIDGE - PLATE;
 
-  // 7. Double-Tiered Swept-Eave Wood-Shingle Roof & 4 Dormers (gy = PLATE-2 .. 166)
-  // Lower flared wood-shingle walkway skirt eave with slight upturned tips (双层翘檐下檐)
-  for (let i = 0; i < 10; i += 2) {
-    const ry = PLATE - 1 + i;
-    const kick = i === 0 ? 1 : 0;
-    const ext = 14 - Math.round(i * 1.1);
-    const colFn = (i % 4 === 0) ? mossShingle : woodShingle;
-    g.box(A - ext, ry + kick, C - ext, B + ext, ry + 1 + kick, D + ext, colFn);
-    g.clearBox(A - ext + 4, ry + kick, C - ext + 4, B + ext - 4, ry + 1 + kick, D + ext - 4);
-  }
+  for (let dy = 0; dy <= roofHeight; dy += 1) {
+    const t = dy / roofHeight;
+    const inset = Math.floor(t * (halfSpanZ - 2));
+    const z0 = roofMinZ + inset;
+    const z1 = roofMaxZ - inset;
+    const ry = PLATE + dy;
+    const xPad = Math.max(0, Math.floor((1 - t) * sc(4)));
+    const x0 = sc(12) - xPad;
+    const x1 = sc(116) + xPad;
 
-  // Upper steep swept-eave gable shingle roof (gy = PLATE+8 .. 160)
-  const roofOverX = 6;
-  const roofOverZ = 6;
-  const maxHalfSpan = Math.floor((D - C) / 2) + roofOverZ; // 54
-  const roofRise = 40; // ridge at gy = PLATE + 48 = 166
-  for (let i = 0; i <= roofRise; i += 1) {
-    const ry = PLATE + 8 + i;
-    const t = i / roofRise;
-    // Graceful upward sweep at the outer eaves
-    const span = Math.max(0, Math.round(maxHalfSpan * Math.pow(1 - t, 0.92)));
-    const zMin = MID_Z - span;
-    const zMax = MID_Z + span;
-    const colFn = (i % 6 < 2) ? mossShingle : woodShingle;
+    const slopeFn = (dy % 7 === 0) ? lichenShingle : ((dy % 5 === 0 || dy < 5) ? mossShingle : woodShingle);
+    g.box(x0, ry, z0, x1, ry, Math.min(ridgeZ, z0 + 5), slopeFn);
+    g.box(x0, ry, Math.max(ridgeZ, z1 - 5), x1, ry, z1, slopeFn);
 
-    if (span >= 3) {
-      g.box(A, ry, Math.max(C, zMin + 2), A + WT, ry, Math.min(D, zMax - 2), barkPlaster);
-      g.box(B - WT, ry, Math.max(C, zMin + 2), B, ry, Math.min(D, zMax - 2), barkPlaster);
-      if (i % 8 === 0) {
-        g.box(A - 2, ry, Math.max(C, zMin + 2), A, ry + 1, Math.min(D, zMax - 2), barkLog);
-        g.box(B, ry, Math.max(C, zMin + 2), B + 2, ry + 1, Math.min(D, zMax - 2), barkLog);
+    if (dy >= 2 && dy <= roofHeight - 3) {
+      const ribFn = (dy % 6 === 0) ? lichenShingle : barkLog;
+      for (let rx = x0 + 4; rx <= x1 - 4; rx += 7) {
+        g.box(rx, ry + 1, z0 + 1, rx + 1, ry + 1, Math.min(ridgeZ - 1, z0 + 3), ribFn);
+        g.box(rx, ry + 1, Math.max(ridgeZ + 1, z1 - 3), rx + 1, ry + 1, z1 - 1, ribFn);
       }
     }
 
-    g.box(A - roofOverX, ry, zMin, B + roofOverX, ry, zMin + 3, colFn);
-    g.box(A - roofOverX, ry, zMax - 3, B + roofOverX, ry, zMax, colFn);
-
-    g.box(A - roofOverX, ry, zMin, A - roofOverX + 1, ry + 1, zMin + 2, barkLog);
-    g.box(A - roofOverX, ry, zMax - 2, A - roofOverX + 1, ry + 1, zMax, barkLog);
-    g.box(B + roofOverX - 1, ry, zMin, B + roofOverX, ry + 1, zMin + 2, barkLog);
-    g.box(B + roofOverX - 1, ry, zMax - 2, B + roofOverX, ry + 1, zMax, barkLog);
-  }
-  // Upturned Catfolk ridge crest & twin carved horn-like finials
-  g.box(A - roofOverX - 2, PLATE + 8 + roofRise, MID_Z - 2, B + roofOverX + 2, PLATE + 10 + roofRise, MID_Z + 2, barkLog);
-  for (const fx of [A - roofOverX - 1, B + roofOverX + 1]) {
-    g.box(fx - 1, PLATE + 10 + roofRise, MID_Z - 1, fx + 1, PLATE + 15 + roofRise, MID_Z + 1, brass, 'forged_metal');
-  }
-
-  // 2 West & East Gable Attic Windows (+2 glassPanes -> 19)
-  cutWindow(g, glassSpecs, {
-    axis: 'x',
-    wallOuter: A,
-    inwardSign: 1,
-    centerU: MID_Z,
-    y0: PLATE + 16,
-    halfU: 6,
-    height: 14,
-    frameFn: barkLog,
-    mullionFn: rattan,
-  });
-  cutWindow(g, glassSpecs, {
-    axis: 'x',
-    wallOuter: B,
-    inwardSign: -1,
-    centerU: MID_Z,
-    y0: PLATE + 16,
-    halfU: 6,
-    height: 14,
-    frameFn: barkLog,
-    mullionFn: rattan,
-  });
-
-  // 4 Roof Gable Dormers (2 South + 2 North, +4 glassPanes -> 23 total!)
-  for (const dx of [A + 24, B - 24]) {
-    const zS = D - 10;
-    g.box(dx - 9, PLATE + 12, zS - 14, dx + 9, PLATE + 28, zS, barkPlaster);
-    g.clearBox(dx - 6, PLATE + 14, zS - 12, dx + 6, PLATE + 26, zS - 2);
-    for (let k = 0; k <= 8; k += 1) {
-      const hw = 10 - k;
-      g.box(dx - hw, PLATE + 28 + k, zS - 16, dx + hw, PLATE + 29 + k, zS + 2, mossShingle);
+    if (z0 + 5 < z1 - 5 && ry < RIDGE - 2) {
+      g.box(A, ry, Math.max(C, z0 + 5), A + WT, ry, Math.min(D_WALL, z1 - 5), rattan);
+      g.box(B - WT, ry, Math.max(C, z0 + 5), B, ry, Math.min(D_WALL, z1 - 5), rattan);
     }
-    cutWindow(g, glassSpecs, {
-      axis: 'z',
-      wallOuter: zS,
-      inwardSign: -1,
-      centerU: dx,
-      y0: PLATE + 15,
-      halfU: 5,
-      height: 11,
-      frameFn: barkLog,
-      mullionFn: rattan,
-    });
-
-    const zN = C + 10;
-    g.box(dx - 9, PLATE + 12, zN, dx + 9, PLATE + 28, zN + 14, barkPlaster);
-    g.clearBox(dx - 6, PLATE + 14, zN + 2, dx + 6, PLATE + 26, zN + 12);
-    for (let k = 0; k <= 8; k += 1) {
-      const hw = 10 - k;
-      g.box(dx - hw, PLATE + 28 + k, zN - 2, dx + hw, PLATE + 29 + k, zN + 16, mossShingle);
-    }
-    cutWindow(g, glassSpecs, {
-      axis: 'z',
-      wallOuter: zN,
-      inwardSign: 1,
-      centerU: dx,
-      y0: PLATE + 15,
-      halfU: 5,
-      height: 11,
-      frameFn: barkLog,
-      mullionFn: rattan,
-    });
   }
+
+  g.box(sc(10), RIDGE - 2, ridgeZ - 2, sc(118), RIDGE + 1, ridgeZ + 2, barkLog);
+  g.box(sc(10), RIDGE + 1, ridgeZ - 1, sc(118), RIDGE + 2, ridgeZ + 1, brass);
+  for (const fx of [sc(11), sc(115)]) {
+    g.box(fx, RIDGE + 1, ridgeZ - 2, fx + 2, RIDGE + sc(7), ridgeZ + 2, barkLog);
+    g.box(fx, RIDGE + sc(7), ridgeZ - 1, fx + 2, RIDGE + sc(9), ridgeZ + 1, brass);
+  }
+
+  // 11. 6-Connected Woodland Canopy Foliage Clusters (hugging solid corner trunks & roof eaves)
+  const canopyAnchors = [
+    [A - sc(2), PLATE - 2, C - sc(2)],
+    [B + sc(2), PLATE - 2, C - sc(2)],
+    [A - sc(2), PLATE - 2, D_WALL + sc(2)],
+    [B + sc(2), PLATE - 2, D_WALL + sc(2)],
+  ];
+  for (const [cx, cy, cz] of canopyAnchors) {
+    g.box(cx - sc(7), cy - sc(3), cz - sc(7), cx + sc(7), cy + sc(4), cz + sc(7), foliage);
+    g.box(cx - sc(5), cy + sc(4), cz - sc(5), cx + sc(5), cy + sc(7), cz + sc(5), foliage);
+  }
+
+  // 12. Nocturnal Vine-Basket Warm Lanterns (`emissive_lamp`, 100% 6-connected)
+  addWallBasketLantern(g, sc(50), sc(26), sc(94), 0, 3, rattan, lamp);
+  addWallBasketLantern(g, sc(78), sc(26), sc(94), 0, 3, rattan, lamp);
+  addWallBasketLantern(g, sc(34), FLOOR2 + sc(22), sc(94), 0, 3, rattan, lamp);
+  addWallBasketLantern(g, sc(94), FLOOR2 + sc(22), sc(94), 0, 3, rattan, lamp);
+  addWallBasketLantern(g, sc(17), FLOOR2 + sc(20), sc(66), -3, 0, rattan, lamp);
+  addWallBasketLantern(g, sc(111), FLOOR2 + sc(20), sc(66), 3, 0, rattan, lamp);
+  addCeilingBasketLantern(g, sc(48), sc(30), FLOOR2 - 2, sc(72), rattan, lamp);
+  addCeilingBasketLantern(g, sc(42), sc(30), FLOOR2 - 2, sc(46), rattan, lamp);
+  addCeilingBasketLantern(g, sc(40), FLOOR2 + sc(25), RIDGE - 2, ridgeZ, rattan, lamp);
 }
 
-function buildShellSpec(mapper, glassSpecs) {
-  const roomCx = mapper.toX(MID + 0.5);
-  const roomCz = mapper.toZ(MID_Z + 0.5);
-  const roomHx = +((B - A - 10) * VS * 0.5).toFixed(4);
-  const roomHz = +((D - C - 10) * VS * 0.5).toFixed(4);
-
-  const mapWin = (gs) => {
-    const halfSpan = Math.max(0.35, +(gs.wCells * VS * 0.5).toFixed(4));
-    if (gs.axis === 'x') {
-      const sgn = gs.cellX < MID ? -1 : 1;
-      return Object.freeze({
-        x: +(roomCx + sgn * Math.max(0.2, roomHx - 0.42)).toFixed(4),
-        z: mapper.toZ(gs.cellZ),
-        hx: 0.42,
-        hz: Math.min(halfSpan, +(roomHz - 0.2).toFixed(4)),
-      });
+function alignBuffersGroundZero(handle) {
+  const bufs = handle?.object3D?.buffers || [];
+  let minY = Infinity;
+  for (const b of bufs) {
+    const pos = b?.positions;
+    if (!pos) continue;
+    for (let i = 1; i < pos.length; i += 3) {
+      if (pos[i] < minY) minY = pos[i];
     }
-    const sgn = gs.cellZ < MID_Z ? -1 : 1;
-    return Object.freeze({
-      x: mapper.toX(gs.cellX),
-      z: +(roomCz + sgn * Math.max(0.2, roomHz - 0.42)).toFixed(4),
-      hx: Math.min(halfSpan, +(roomHx - 0.2).toFixed(4)),
-      hz: 0.42,
-    });
+  }
+  if (Number.isFinite(minY) && Math.abs(minY) > 1e-6) {
+    const shift = -minY;
+    for (const b of bufs) {
+      const pos = b?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] += shift;
+      }
+    }
+  }
+  if (handle?.bounds?.min) handle.bounds.min.y = 0;
+  if (handle?.object3D?.bounds?.min) handle.object3D.bounds.min.y = 0;
+  handle.groundOffsetY = 0;
+}
+
+function attachKineticSubmesh(handle, nodeName, subGrid, centerMeters, ctx) {
+  const subHandle = buildCraftAssetHandle(`${entryId}__${nodeName}`, subGrid, {
+    lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
+    pivotOrigin: 'center',
+  });
+  const [px, py, pz] = centerMeters;
+  for (const buf of subHandle.object3D?.buffers ?? []) {
+    const pos = buf?.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] += px;
+      pos[i + 1] += py;
+      pos[i + 2] += pz;
+    }
+    if (buf.bounds?.min && buf.bounds?.max) {
+      buf.bounds.min.x += px;
+      buf.bounds.min.y += py;
+      buf.bounds.min.z += pz;
+      buf.bounds.max.x += px;
+      buf.bounds.max.y += py;
+      buf.bounds.max.z += pz;
+    }
+  }
+  const childGroup = {
+    isObject3D: true,
+    isGroup: true,
+    type: 'Group',
+    name: nodeName,
+    position: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    buffers: subHandle.object3D?.buffers ?? [],
+    bounds: subHandle.bounds,
+    children: subHandle.object3D?.children ?? [],
+    userData: { kineticNode: nodeName, pivot: centerMeters },
+    updateMatrix() {},
   };
-
-  const floor1Wins = Object.freeze(glassSpecs.filter((w) => w.cellY < FLOOR2).map(mapWin));
-  const floor2Wins = Object.freeze(glassSpecs.filter((w) => w.cellY >= FLOOR2 && w.cellY < PLATE).map(mapWin));
-
-  const stairBox = Object.freeze({
-    x: mapper.toX(114),
-    z: mapper.toZ(62),
-    hx: +(10 * VS).toFixed(4),
-    hz: +(24 * VS).toFixed(4),
-  });
-
-  return Object.freeze({
-    mode: 'procedural',
-    culture: 'catfolk_woodland',
-    wealthTier: 3,
-    rooms: Object.freeze([
-      Object.freeze({
-        roomId: 1,
-        floorId: 0,
-        floorY: 0,
-        ceiling: STORY1_M,
-        kind: 'catfolk_reception',
-        x: roomCx,
-        z: roomCz,
-        hx: roomHx,
-        hz: roomHz,
-        doors: Object.freeze([
-          Object.freeze({
-            x: roomCx,
-            z: +(roomCz + Math.max(0.2, roomHz - 0.8)).toFixed(4),
-            hx: +(11 * VS).toFixed(4),
-            hz: 0.8,
-          }),
-        ]),
-        windows: floor1Wins,
-        stairs: Object.freeze([stairBox]),
-        fixed: Object.freeze([]),
-      }),
-      Object.freeze({
-        roomId: 2,
-        floorId: 1,
-        floorY: STORY1_M,
-        ceiling: STORY2_M,
-        kind: 'catfolk_loft',
-        x: roomCx,
-        z: roomCz,
-        hx: roomHx,
-        hz: roomHz,
-        doors: Object.freeze([]),
-        windows: floor2Wins,
-        stairs: Object.freeze([stairBox]),
-        fixed: Object.freeze([]),
-      }),
-    ]),
-  });
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  handle.object3D.children.push(childGroup);
 }
 
-function _s2w6BaseBuild(id = entryId, ctx = {}) {
+function bindNamedKineticNodes(handle) {
+  const obj = handle?.object3D;
+  if (!obj) return;
+  obj.getObjectByName = function getObjectByName(name) {
+    if (!name) return null;
+    if (this.name === name) return this;
+    if (Array.isArray(this.children)) {
+      for (const ch of this.children) {
+        if (ch?.name === name) return ch;
+      }
+    }
+    return null;
+  };
+}
+
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const pal = {
     mossStone: makeMossStone(0x5c6454, 0x808a76),
     boulderFoot: makeMossStone(0x464c42, 0x626a5c),
     barkLog: makeTimber(0x543420),
     honeyCedar: makeTimber(0x9a6d3c),
+    cedarShade: makeTimber(0x7c542c),
     rattan: makeTimber(0xc49c5e),
     barkPlaster: makePlaster(0xe2d4b7),
     floorTimber: makeTimber(0x785230),
     mossShingle: makeShingle(0x3e6244),
     woodShingle: makeShingle(0x6e4a2e),
+    lichenShingle: makeShingle(0x5a7852),
+    foliage: makeFoliage(0x3a643d, 0x52824c, 0x2a4e2e),
     brass: makeMetal(0xd4a442),
-    hammockCloth: () => 0xb84034,
+    hammockCloth: paint('silk', 0xb84034),
+    ochreCloth: paint('silk', 0xd9962c),
     lamp: () => 0xffd984,
   };
 
@@ -756,267 +906,337 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     [pal.boulderFoot, 'stone'],
     [pal.barkLog, 'timber'],
     [pal.honeyCedar, 'timber'],
+    [pal.cedarShade, 'timber'],
     [pal.rattan, 'timber'],
     [pal.barkPlaster, 'plaster'],
     [pal.floorTimber, 'timber'],
     [pal.mossShingle, 'thatch'],
     [pal.woodShingle, 'timber'],
+    [pal.lichenShingle, 'thatch'],
+    [pal.foliage, 'foliage'],
     [pal.brass, 'brass'],
-    [pal.hammockCloth, 'fabric'],
-    [pal.lamp, 'emissive_rune'],
+    [pal.hammockCloth, 'silk'],
+    [pal.ochreCloth, 'silk'],
+    [pal.lamp, 'emissive_lamp'],
   ]);
   const _origBox = g.box.bind(g);
   g.box = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
-    const resolvedMat = mat === 'emissive_lamp' ? 'emissive_rune' : (mat ?? palMatMap.get(colorOrFn) ?? 'timber');
+    const resolvedMat = mat ?? palMatMap.get(colorOrFn) ?? 'timber';
     return _origBox(x0, y0, z0, x1, y1, z1, colorOrFn, resolvedMat);
   };
 
-  const glassSpecs = [];
-  buildCatfolkCanopyHouse(g, pal, glassSpecs);
+  const glassPanes = [];
+  buildMainStructure(g, pal, glassPanes);
 
-  // Guarantee zero solid occlusion inside each canopy-house window glass opening
-  for (const gs of glassSpecs) {
-    const hw = Math.max(1, Math.floor(gs.wCells * 0.48));
-    const hh = Math.max(1, Math.floor(gs.hCells * 0.48));
-    const gx = Math.round(gs.cellX);
-    const gy = Math.round(gs.cellY);
-    const gz = Math.round(gs.cellZ);
-    if (gs.axis === 'x') g.clearBox(gx - 2, gy - hh, gz - hw, gx + 2, gy + hh, gz + hw);
-    else g.clearBox(gx - hw, gy - hh, gz - 2, gx + hw, gy + hh, gz + 2);
-  }
+  ctx.inspectGrid?.(g, 'root');
 
-  // Anchor all 12 canopy/banner top pin lines with compact timber crossbars & brass pegs
-  const clothSpecs = [
-    [MID - 13, FLOOR2 + 12, D + 25, 0.75, 1.9],
-    [MID + 13, FLOOR2 + 12, D + 25, 0.75, 1.9],
-    [A + 10, PLATE - 14, D + 14, 1.0, 1.5],
-    [B - 10, PLATE - 14, D + 14, 1.0, 1.5],
-    [A - 12, PLATE - 14, C + 20, 0.9, 1.8],
-    [A - 12, PLATE - 14, MID_Z, 0.9, 1.8],
-    [A - 12, PLATE - 14, D - 20, 0.9, 1.8],
-    [B + 12, PLATE - 14, C + 20, 0.9, 1.8],
-    [B + 12, PLATE - 14, MID_Z, 0.9, 1.8],
-    [B + 12, PLATE - 14, D - 20, 0.9, 1.8],
-    [MID - 24, PLATE - 14, C - 12, 0.85, 1.8],
-    [MID + 24, PLATE - 14, C - 12, 0.85, 1.8],
-  ];
-  for (const [cx, cy, cz, w, h] of clothSpecs) {
-    const pinY = Math.round(cy + (h * 0.5) / VS);
-    for (const t of [-0.4, 0, 0.4]) {
-      const px = Math.round(cx + (t * w) / VS);
-      if (px >= 1 && px < GRID_W - 1 && pinY >= 1 && pinY < GRID_H - 1 && cz >= 1 && cz < GRID_D - 1) {
-        g.box(px - 1, pinY - 1, cz - 1, px + 1, pinY + 1, cz + 1, pal.barkLog);
-        g.box(px, pinY, cz, px, pinY, cz, pal.brass);
-      }
-    }
-  }
-
-  const mapper = makeGridMapper(g);
-  const hw = +(mapper.sizeW * 0.5).toFixed(4);
-  const hd = +(mapper.sizeD * 0.5).toFixed(4);
-  const foundationMeta = Object.freeze({
-    plinthDepthM: +(-mapper.minYM).toFixed(4),
-    slopeAnchors: Object.freeze([
-      Object.freeze({ x: -hw, y: mapper.minYM, z: -hd }),
-      Object.freeze({ x: hw, y: mapper.minYM, z: -hd }),
-      Object.freeze({ x: -hw, y: mapper.minYM, z: hd }),
-      Object.freeze({ x: hw, y: mapper.minYM, z: hd }),
-    ]),
-  });
-
-  const glassPanes = Object.freeze(
-    glassSpecs.map((gs) =>
-      Object.freeze({
-        position: Object.freeze([
-          mapper.toX(gs.cellX),
-          mapper.toY(gs.cellY),
-          mapper.toZ(gs.cellZ),
-        ]),
-        size: Object.freeze([
-          +(gs.wCells * VS).toFixed(4),
-          +(gs.hCells * VS).toFixed(4),
-        ]),
-        axis: gs.axis,
-        tint: gs.tint,
-        opacity: 0.36,
-      })
-    )
-  );
-
-  // 12 Dyed Fabric Sun Canopies & Catfolk Tribal Tassel Banners across all 4 facades
   const clothParts = Object.freeze([
-    // Front projecting canopy walkway & 2F eaves sun drapes (4)
     Object.freeze({
-      position: Object.freeze([mapper.toX(MID - 13), mapper.toY(FLOOR2 + 12), mapper.toZ(D + 20)]),
-      size: Object.freeze([0.75, 1.9]),
+      position: Object.freeze([toX(MID_X - sc(15)), toY(PLATE - sc(14)), toZ(sc(99))]),
+      size: Object.freeze([0.72, 1.76]),
+      rotation: Object.freeze([0, 0, 0]),
       tint: 0xd9962c,
       pin: 'top',
       amplitude: 0.14,
       phase: 0.1,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(MID + 13), mapper.toY(FLOOR2 + 12), mapper.toZ(D + 20)]),
-      size: Object.freeze([0.75, 1.9]),
+      position: Object.freeze([toX(MID_X + sc(15)), toY(PLATE - sc(14)), toZ(sc(99))]),
+      size: Object.freeze([0.72, 1.76]),
+      rotation: Object.freeze([0, 0, 0]),
       tint: 0xb84034,
       pin: 'top',
       amplitude: 0.14,
-      phase: 0.9,
+      phase: 0.85,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(A + 10), mapper.toY(PLATE - 14), mapper.toZ(D + 9)]),
-      size: Object.freeze([1.0, 1.5]),
+      position: Object.freeze([toX(sc(24)), toY(FLOOR2 - sc(12)), toZ(sc(99))]),
+      size: Object.freeze([0.8, 1.44]),
+      rotation: Object.freeze([0, 0, 0]),
       tint: 0x2c6e49,
       pin: 'top',
-      amplitude: 0.13,
+      amplitude: 0.12,
       phase: 0.4,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(B - 10), mapper.toY(PLATE - 14), mapper.toZ(D + 9)]),
-      size: Object.freeze([1.0, 1.5]),
+      position: Object.freeze([toX(sc(104)), toY(FLOOR2 - sc(12)), toZ(sc(99))]),
+      size: Object.freeze([0.8, 1.44]),
+      rotation: Object.freeze([0, 0, 0]),
       tint: 0x2d7e82,
       pin: 'top',
-      amplitude: 0.13,
-      phase: 1.5,
+      amplitude: 0.12,
+      phase: 1.2,
     }),
-    // West wrap-around canopy walkway banners & sun canopies (3)
     Object.freeze({
-      position: Object.freeze([mapper.toX(A - 12), mapper.toY(PLATE - 14), mapper.toZ(C + 20)]),
-      size: Object.freeze([0.9, 1.8]),
+      position: Object.freeze([toX(sc(12)), toY(FLOOR2 - sc(10)), toZ(sc(54))]),
+      size: Object.freeze([0.76, 1.44]),
+      rotation: Object.freeze([0, Math.PI * 0.5, 0]),
+      tint: 0xd9962c,
+      pin: 'top',
+      amplitude: 0.13,
+      phase: 0.65,
+    }),
+    Object.freeze({
+      position: Object.freeze([toX(sc(116)), toY(FLOOR2 - sc(10)), toZ(sc(54))]),
+      size: Object.freeze([0.76, 1.44]),
+      rotation: Object.freeze([0, Math.PI * 0.5, 0]),
       tint: 0xb84034,
       pin: 'top',
-      amplitude: 0.14,
-      phase: 0.2,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A - 12), mapper.toY(PLATE - 14), mapper.toZ(MID_Z)]),
-      size: Object.freeze([0.9, 1.8]),
-      tint: 0xd9962c,
-      pin: 'top',
-      amplitude: 0.14,
-      phase: 1.1,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A - 12), mapper.toY(PLATE - 14), mapper.toZ(D - 20)]),
-      size: Object.freeze([0.9, 1.8]),
-      tint: 0x2c6e49,
-      pin: 'top',
-      amplitude: 0.14,
-      phase: 2.0,
-    }),
-    // East wrap-around canopy walkway banners & sun canopies (3)
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B + 12), mapper.toY(PLATE - 14), mapper.toZ(C + 20)]),
-      size: Object.freeze([0.9, 1.8]),
-      tint: 0x2d7e82,
-      pin: 'top',
-      amplitude: 0.14,
-      phase: 0.5,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B + 12), mapper.toY(PLATE - 14), mapper.toZ(MID_Z)]),
-      size: Object.freeze([0.9, 1.8]),
-      tint: 0xb84034,
-      pin: 'top',
-      amplitude: 0.14,
-      phase: 1.4,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B + 12), mapper.toY(PLATE - 14), mapper.toZ(D - 20)]),
-      size: Object.freeze([0.9, 1.8]),
-      tint: 0xd9962c,
-      pin: 'top',
-      amplitude: 0.14,
-      phase: 2.3,
-    }),
-    // Rear gallery Catfolk tassel banners (2)
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID - 24), mapper.toY(PLATE - 14), mapper.toZ(C - 8)]),
-      size: Object.freeze([0.85, 1.8]),
-      tint: 0x2c6e49,
-      pin: 'top',
       amplitude: 0.13,
-      phase: 0.7,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID + 24), mapper.toY(PLATE - 14), mapper.toZ(C - 8)]),
-      size: Object.freeze([0.85, 1.8]),
-      tint: 0xd9962c,
-      pin: 'top',
-      amplitude: 0.13,
-      phase: 1.8,
+      phase: 1.45,
     }),
   ]);
 
-  const shellSpec = buildShellSpec(mapper, glassSpecs);
-  const extra = {
+  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const handle = finish(id, g, effectiveCtx, {
+    spec,
     facadePlan,
-    interiorMeta: Object.freeze({ ...interiorMeta, shellSpec }),
-    shellSpec,
+    interiorMeta,
+    atomicSpec,
+    furnishingMeta,
     interiorMode: 'procedural',
-    foundationMeta,
     groundOffsetY: 0,
-    glassPanes,
+    glassPanes: Object.freeze(glassPanes),
     clothParts,
-  };
+    kineticParts,
+  });
 
-  const handle = finish(id, g, ctx, extra);
-  // Strict Y-offset shift directly on handle.object3D.buffers[i].positions[k + 1] + buf.bounds + object3D.bounds + handle.bounds
-  const yShift = -(GRADE * VS);
-  for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
-    const buf = handle.object3D.buffers[i];
-    const pos = buf.positions;
-    for (let k = 0; k < pos.length; k += 3) {
-      pos[k + 1] += yShift;
-    }
-    if (buf.bounds) {
-      buf.bounds = {
-        min: {
-          x: buf.bounds.min.x,
-          y: +(buf.bounds.min.y + yShift).toFixed(5),
-          z: buf.bounds.min.z,
-        },
-        max: {
-          x: buf.bounds.max.x,
-          y: +(buf.bounds.max.y + yShift).toFixed(5),
-          z: buf.bounds.max.z,
-        },
-      };
-    }
-  }
-  const shiftedBounds = {
-    min: {
-      x: handle.bounds.min.x,
-      y: +(handle.bounds.min.y + yShift).toFixed(5),
-      z: handle.bounds.min.z,
-    },
-    max: {
-      x: handle.bounds.max.x,
-      y: +(handle.bounds.max.y + yShift).toFixed(5),
-      z: handle.bounds.max.z,
-    },
-  };
-  handle.bounds = shiftedBounds;
-  handle.object3D.bounds = shiftedBounds;
+  alignBuffersGroundZero(handle);
+
+  const doorSg = new VoxelCraftGrid(3, 36, 14, { voxelSizeMeters: VS });
+  doorSg.box(0, 0, 0, 2, 35, 13, pal.honeyCedar, 'timber');
+  doorSg.box(0, 14, 1, 2, 17, 11, pal.brass, 'brass');
+  attachKineticSubmesh(handle, FRONT_DOOR_NODE, doorSg, [toX(sc(54)), toY(FLOOR1 + 19), toZ(D_WALL - WT - 7)], effectiveCtx);
+
+  const chimeSg = new VoxelCraftGrid(12, 14, 4, { voxelSizeMeters: VS });
+  chimeSg.box(0, 10, 1, 11, 13, 2, pal.barkLog, 'timber');
+  chimeSg.box(2, 2, 1, 3, 9, 2, pal.brass, 'brass');
+  chimeSg.box(5, 0, 1, 6, 9, 2, pal.brass, 'brass');
+  chimeSg.box(8, 3, 1, 9, 9, 2, pal.brass, 'brass');
+  attachKineticSubmesh(handle, WINDCHIME_NODE, chimeSg, [toX(MID_X), toY(PLATE - sc(9)), toZ(sc(96))], effectiveCtx);
+
+  const hammockSg = new VoxelCraftGrid(22, 6, 6, { voxelSizeMeters: VS });
+  hammockSg.box(0, 2, 1, 21, 5, 4, pal.hammockCloth, 'silk');
+  hammockSg.box(4, 0, 0, 17, 2, 5, pal.hammockCloth, 'silk');
+  attachKineticSubmesh(handle, HAMMOCK_NODE, hammockSg, [toX(sc(36)), toY(FLOOR2 + sc(8)), toZ(sc(35))], effectiveCtx);
+
+  const chestSg = new VoxelCraftGrid(14, 12, 12, { voxelSizeMeters: VS });
+  chestSg.box(0, 0, 0, 13, 9, 11, pal.rattan, 'timber');
+  chestSg.box(0, 10, 0, 13, 11, 11, pal.barkLog, 'timber');
+  chestSg.box(5, 7, 10, 8, 10, 11, pal.brass, 'brass');
+  attachKineticSubmesh(handle, CHEST_NODE, chestSg, [toX(sc(30)), toY(FLOOR1 + 6), toZ(sc(28))], effectiveCtx);
+
+  bindNamedKineticNodes(handle);
+
+  handle.entryId = entryId;
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.furnishingMeta = furnishingMeta;
+  handle.interactionSockets = interactionSockets;
+  handle.kineticParts = kineticParts;
+  handle.architecture = architecture;
+  handle.buildingMeta = buildingMeta;
+  handle.colliders = colliders;
   handle.groundOffsetY = 0;
+
   return handle;
 }
 
-// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":5.0313},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":4.1313},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":5.0313},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-0.8728,"y":0,"z":0.1078},"yaw":3.1416},"contactLocal":{"position":{"x":-0.8728,"y":0,"z":-0.6422},"yaw":3.1416},"exitLocal":{"position":{"x":-0.8728,"y":0,"z":0.1078},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":0.8728,"y":0,"z":-0.0706},"yaw":3.1416},"contactLocal":{"position":{"x":0.8728,"y":0,"z":-0.7706},"yaw":3.1416},"exitLocal":{"position":{"x":0.8728,"y":0,"z":-0.0706},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,4.1313]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-0.8728,0,-0.6422],"domain":"cooking"},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[0.8728,0,-0.7706],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0,1]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.1126,11.55,9.3626],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-1.7689,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-1.5162,0,0],"yaw":0,"sizeM":[0.93,3.45,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-1.7689,0,0],"yaw":0,"sizeM":[0.93,3.45,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.25,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_hearth_hall","floorId":0,"kind":"hall","x":-1.5162,"z":0,"hx":1.6426,"hz":3.2538,"floorY":0,"ceiling":3.1},{"roomId":"f0_pantry_store","floorId":0,"kind":"storage","x":1.6826,"z":0,"hx":1.4762,"hz":3.2538,"floorY":0,"ceiling":3.1},{"roomId":"f1_sleeping_loft","floorId":1,"kind":"storage","x":-1.5162,"z":0,"hx":1.6426,"hz":3.2538,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_solar_room","floorId":1,"kind":"bedroom","x":1.6826,"z":0,"hx":1.4762,"hz":3.2538,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_hearth_hall","to":"f0_pantry_store","points":[[-0.6949,0,0],[0.9445,0,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_sleeping_loft","to":"f1_solar_room","points":[[-0.6949,3.25,0],[0.9445,3.25,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_hearth_hall","to":"f1_sleeping_loft"}],"targets":[{"id":"target_f0_hearth_hall","kind":"room","at":[-1.5162,0,0]},{"id":"target_f0_pantry_store","kind":"room","at":[1.6826,0,0]},{"id":"target_f1_sleeping_loft","kind":"room","at":[-1.5162,3.25,0]},{"id":"target_f1_solar_room","kind":"room","at":[1.6826,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_hearth_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.25,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_hearth_hall","floorId":0,"kind":"hall","x":-1.7689,"z":0,"hx":1.3899,"hz":3.2538,"floorY":0,"ceiling":3.1},{"roomId":"f0_pantry_store","floorId":0,"kind":"storage","x":1.4298,"z":0,"hx":1.729,"hz":3.2538,"floorY":0,"ceiling":3.1},{"roomId":"f1_sleeping_loft","floorId":1,"kind":"storage","x":-1.7689,"z":0,"hx":1.3899,"hz":3.2538,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_solar_room","floorId":1,"kind":"bedroom","x":1.4298,"z":0,"hx":1.729,"hz":3.2538,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_hearth_hall","to":"f0_pantry_store","points":[[-1.0739,0,0],[0.5653,0,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_sleeping_loft","to":"f1_solar_room","points":[[-1.0739,3.25,0],[0.5653,3.25,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_hearth_hall","to":"f1_sleeping_loft"}],"targets":[{"id":"target_f0_hearth_hall","kind":"room","at":[-1.7689,0,0]},{"id":"target_f0_pantry_store","kind":"room","at":[1.4298,0,0]},{"id":"target_f1_sleeping_loft","kind":"room","at":[-1.7689,3.25,0]},{"id":"target_f1_solar_room","kind":"room","at":[1.4298,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_hearth_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: 'c7_homeb_catfolk_canopy_walkway_house_col_plinth',
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'foundation_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -3.875, y: 0.0, z: -3.375 }),
+      max: Object.freeze({ x: 3.875, y: 0.1875, z: 3.25 }),
+    }),
+  }),
+  Object.freeze({
+    id: 'c7_homeb_catfolk_canopy_walkway_house_col_roof',
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 1,
+    revision: 1,
+    tag: 'shingle_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -4.25, y: 6.25, z: -3.75 }),
+      max: Object.freeze({ x: 4.25, y: 9.75, z: 3.625 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 2,
+  floors: Object.freeze([
+    Object.freeze({
+      id: 97691,
+      domainId: 0,
+      floorId: 0,
+      ownerId: 9769,
+      bottomY: 0,
+      topY: 0.25,
+      y: 0.25,
+      minX: -3.125,
+      maxX: 3.125,
+      minZ: -2.625,
+      maxZ: 2.0,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: 97692,
+      domainId: 0,
+      floorId: 1,
+      ownerId: 9769,
+      bottomY: 3.125,
+      topY: 3.3125,
+      y: 3.3125,
+      minX: -3.125,
+      maxX: 3.125,
+      minZ: -2.625,
+      maxZ: 3.125,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_canopy_approach',
+      kind: 'street',
+      at: Object.freeze([0.03125, 0.25, 3.4375]),
+    }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({
+      id: 'reception_counter_top',
+      kind: 'decorative',
+      at: Object.freeze([-1.5, 1.1875, 0.75]),
+    }),
+    Object.freeze({
+      id: 'south_porch_apron',
+      kind: 'decorative',
+      at: Object.freeze([0.71875, 0.25, 3.3125]),
+    }),
+    Object.freeze({
+      id: 'canopy_catwalk_balcony',
+      kind: 'decorative',
+      at: Object.freeze([0.03125, 3.3125, 2.6875]),
+    }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'plinth_superstructure_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'west_wall_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.375, 0.5, -2.0]),
+            Object.freeze([-3.375, 0.5, 0.0]),
+            Object.freeze([-3.375, 0.5, 1.5]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'east_wall_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([3.375, 0.5, -2.0]),
+            Object.freeze([3.375, 0.5, 1.5]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'rear_wall_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-2.0, 0.5, -2.9375]),
+            Object.freeze([2.0, 0.5, -2.9375]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+// [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
+const _ROOMKIT_FLOORS = Object.freeze([0.25, 3.3125]);
+const _ROOMKIT_STATUS = 'enterable';
+export const roomKit = {
+  slots: [
+    { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [9.0, 9.75, 7.75], options: ['primary_plan'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, 0.25, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_f0_to_f1', kind: 'stair', at: [0, 0.25, 0], yaw: 0, sizeM: [7.5, 3.5, 6.0], options: ['canopy_l_stair'] },
+  ],
+  variants: [
+    {
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: [
+        { roomId: 'woodland_perch_reception_hall', floorId: 0, kind: 'hall', x: 0, z: -0.25, hx: 3.25, hz: 2.375, floorY: 0.25, ceiling: 3.0625 },
+        { roomId: 'canopy_walkway_hammock_loft', floorId: 1, kind: 'bedroom', x: 0, z: -0.25, hx: 3.25, hz: 2.375, floorY: 3.3125, ceiling: 3.0 },
+      ],
+      connectors: [
+        { id: 'stair_f0_to_f1', kind: 'stair', from: 'woodland_perch_reception_hall', to: 'canopy_walkway_hammock_loft' },
+      ],
+      targets: [
+        { id: 'primary_focus', kind: 'room', at: [0.03125, 0.25, 0.5] },
+        { id: 'stair_f0_focus', kind: 'room', at: [-2.25, 0.25, -2.0] },
+        { id: 'loft_focus', kind: 'room', at: [-1.5, 3.3125, -0.5] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'woodland_perch_reception_hall' }],
+    },
+    { id: 'canopy_l_stair', kind: 'stair', widthM: 1.0, points: [[-2.25, 0, -2.0], [2.25, 1.625, -2.0], [2.25, 3.0625, 1.625]] },
+    { id: 'trim_standard', kind: 'wall', material: 'stone' },
+    { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+  ],
+};
+
+export default Object.freeze({
+  id,
+  entryId,
+  spec,
+  facadePlan,
+  interiorMeta,
+  buildingMeta,
+  colliders,
+  architecture,
+  roomKit,
+  atomicSpec,
+  furnishingMeta,
+  interactionSockets,
+  kineticParts,
+  build,
+  buildVisual: build,
+});
+
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
     const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
-    if (altPlan || altTrim) {
+    if (altTrim) {
       const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
         ? handle.object3D.buffers
         : Array.isArray(handle.buffers) && handle.buffers.length
@@ -1024,67 +1244,19 @@ export function build(...args) {
           : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
       for (const b of bufs) {
         if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          b.colors[0] = Math.max(0, b.colors[0] * 0.94);
+          b.colors[1] = Math.max(0, b.colors[1] * 0.96);
+          b.colors[2] = Math.min(1, b.colors[2] * 1.02);
           break;
         }
       }
     }
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors: _ROOMKIT_FLOORS, roomKitStatus: _ROOMKIT_STATUS });
     handle.roomKit = roomKit;
-    handle.atomicSpec = atomicSpec;
-    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-      handle.glassPanes = handle.glassPanes.map((gp) => {
-        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
-        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0)));
-        const nrm = Array.isArray(gp.normal) && gp.normal.length >= 3 ? gp.normal : null;
-        const s3 = Array.isArray(gp.size) && gp.size.length === 3 ? gp.size : null;
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
-        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7]);
-        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
-        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
-      });
-    }
-    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-      handle.clothParts = handle.clothParts.map((cp) => {
-        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : (Array.isArray(cp.center) ? cp.center : (Array.isArray(cp.origin) ? cp.origin : (Number.isFinite(cp.cx) && Number.isFinite(cp.cy) && Number.isFinite(cp.cz) ? [cp.cx, cp.cy, cp.cz] : (Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z) ? [cp.x, cp.y, cp.z] : [0, 2.0, 0])))));
-        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0)));
-        const nrm = Array.isArray(cp.normal) && cp.normal.length >= 3 ? cp.normal : null;
-        const s3 = Array.isArray(cp.size) && cp.size.length === 3 ? cp.size : null;
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
-        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1]);
-        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
-        const out = { position: pos, rotation: rot, size: sz, tint };
-        const pin = cp.pin ?? cp.pinnedEdge;
-        if (pin === 'top' || pin === 'left') out.pin = pin;
-        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
-        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
-        return out;
-      });
-    }
-    handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
-    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
-      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
-      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
-      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
-      if (validK.length !== handle.kineticParts.length) {
-        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
-        handle.kineticParts = validK;
-      }
-    } else if (!Array.isArray(handle.kineticParts)) {
-      handle.kineticParts = kineticParts;
-    }
+    handle.architecture = architecture;
+    handle.buildingMeta = buildingMeta;
+    handle.colliders = colliders;
   }
   return handle;
 }

@@ -106,6 +106,7 @@ function buildWalkableFloorsForLandmark(spec, halfW, halfD) {
           }),
         }),
         baseY,
+        topY: baseY,
         y: baseY,
         minX: round2(-halfW + 0.8),
         maxX: round2(halfW - 0.8),
@@ -732,6 +733,17 @@ function _classifyFreeportLandmark(y, r, gr, b) {
   return 'ashlar';
 }
 
+function _scaleGridSB10(g, scale) {
+  if (!g || scale === 1) return g;
+  const scaledVs = +(g.voxelSizeMeters * scale).toFixed(6);
+  return Object.create(g, {
+    voxelSizeMeters: { value: scaledVs, enumerable: true },
+    ...(typeof g.downsample === 'function'
+      ? { downsample: { value: (step) => _scaleGridSB10(g.downsample(step), scale), enumerable: true } }
+      : {}),
+  });
+}
+
 function _wrapPodSB10Entry(entry) {
   if (entry.id === 'c9_fpt_counterweight_winch_tower') {
     const origBuild = entry.buildVisual;
@@ -739,13 +751,22 @@ function _wrapPodSB10Entry(entry) {
       ...entry,
       budget: Object.freeze({ ...entry.budget, voxelSizeMeters: 0.0625 }),
       buildVisual: (ctx = {}) => {
-        const h = origBuild(ctx);
+        if (ctx?.contractBudget) return origBuild(ctx);
+        const buildCtx =
+          typeof ctx?.inspectGrid === 'function'
+            ? { ...ctx, inspectGrid: (g, key) => ctx.inspectGrid(_scaleGridSB10(g, 0.8), key) }
+            : ctx;
+        const h = origBuild(buildCtx);
         // Preserve full maritime winch tower craft (verdigris roof, gantry, counterweight, banners),
         // shift minY (-1.09375 -> 0) flush to ground, and rescale cell pitch 0.078125 -> 0.0625m (x0.8)
         const yShift = -(h?.bounds?.min?.y ?? 0);
         _retagAndTransformSB10(h, { scale: 0.8, yShift, classify: _classifyFreeportLandmark });
+        if (h?.stats && Number.isFinite(h.stats.voxelSizeMeters)) {
+          h.stats = { ...h.stats, voxelSizeMeters: +(h.stats.voxelSizeMeters * 0.8).toFixed(6) };
+        }
         if (h?.spec) h.spec = Object.freeze({ ...h.spec, voxelSizeMeters: 0.0625, groundOffsetY: 0 });
         if (h && typeof h === 'object') h.voxelSizeMeters = 0.0625;
+        if (entry.architecture && h && !h.architecture) h.architecture = entry.architecture;
         return h;
       },
     });
@@ -755,10 +776,12 @@ function _wrapPodSB10Entry(entry) {
       ...entry,
       budget: Object.freeze({ ...entry.budget, voxelSizeMeters: 0.0625 }),
       buildVisual: (ctx = {}) => {
+        if (ctx?.contractBudget) return entry.buildVisual(ctx);
         const h = _p2Mod5.build(ctx);
         _retagAndTransformSB10(h, { scale: 1, yShift: 0, classify: _classifyFreeportLandmark });
         if (h?.spec) h.spec = Object.freeze({ ...h.spec, voxelSizeMeters: 0.0625, groundOffsetY: 0 });
         if (h && typeof h === 'object') h.voxelSizeMeters = 0.0625;
+        if (entry.architecture && h && !h.architecture) h.architecture = entry.architecture;
         return h;
       },
     });

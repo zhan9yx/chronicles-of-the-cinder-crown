@@ -3790,6 +3790,9 @@ function finalizeLaShopHandle(handle, mod) {
       handle.clothParts.map((p) => (p?.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p))
     );
   }
+  if (mod?.architecture && !handle.architecture) {
+    handle.architecture = mod.architecture;
+  }
   return handle;
 }
 
@@ -3804,6 +3807,9 @@ function laShopSpec(mod, span) {
     spec: mod.spec,
     facadePlan: mod.facadePlan,
     interiorMeta: mod.interiorMeta,
+    ...(mod.architecture ? { architecture: mod.architecture } : {}),
+    ...(mod.buildingMeta ? { buildingMeta: mod.buildingMeta } : {}),
+    ...(Array.isArray(mod.colliders) && mod.colliders.length > 0 ? { colliders: mod.colliders } : {}),
     build: (id = mod.entryId, ctx = {}) => finalizeLaShopHandle(mod.build(id, ctx), mod),
   };
 }
@@ -4098,14 +4104,21 @@ function upgradeShopBuildingEntry(entry, cfg) {
         })
       );
     };
-    addWall(-halfW, minY, -halfD, halfW, 0, halfD, 'foundation_plinth');
+    if (minY < -0.001) {
+      addWall(-halfW, minY, -halfD, halfW, 0, halfD, 'foundation_plinth');
+    }
     addWall(-halfW, 0, -halfD, halfW, wallTop, -halfD + wallT);
     addWall(-halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT);
     addWall(halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT);
     addWall(-halfW, 0, halfD - wallT, -doorHalf, wallTop, halfD);
     addWall(doorHalf, 0, halfD - wallT, halfW, wallTop, halfD);
     addWall(-doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
-    const frozenColliders = Object.freeze(colliders);
+    const frozenColliders =
+      Array.isArray(cfg.colliders) && cfg.colliders.length > 0
+        ? cfg.colliders
+        : Array.isArray(cfg.buildingMeta?.colliders) && cfg.buildingMeta.colliders.length > 0
+          ? cfg.buildingMeta.colliders
+          : Object.freeze(colliders);
     const portals = Object.freeze(
       base.portals.map((p, idx) =>
         idx === 0
@@ -4123,14 +4136,19 @@ function upgradeShopBuildingEntry(entry, cfg) {
     const floors = Object.freeze([
       Object.freeze({ ...floor0, bottomY: minY, topY: 0 }),
     ]);
+    const finalFloors =
+      Array.isArray(cfg.buildingMeta?.floors) && cfg.buildingMeta.floors.length > 0
+        ? cfg.buildingMeta.floors
+        : floors;
     const buildingMeta = Object.freeze({
       ...base,
-      stories: cfg.spec.stories ?? 2,
+      ...(cfg.buildingMeta ?? {}),
+      stories: cfg.buildingMeta?.stories ?? cfg.spec.stories ?? 2,
       doorClearWidthM: doorW,
       doorClearHeightM: doorH,
       colliders: frozenColliders,
       portals,
-      floors,
+      floors: finalFloors,
       zeroFloatingVoxelsVerified: true,
     });
     const foundationMeta = Object.freeze({
@@ -4150,6 +4168,7 @@ function upgradeShopBuildingEntry(entry, cfg) {
       spec: cfg.spec,
       facadePlan: cfg.facadePlan,
       interiorMeta: cfg.interiorMeta,
+      ...(cfg.architecture ? { architecture: cfg.architecture } : {}),
       ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
       allowSubmergedBelowZero: true,
     });

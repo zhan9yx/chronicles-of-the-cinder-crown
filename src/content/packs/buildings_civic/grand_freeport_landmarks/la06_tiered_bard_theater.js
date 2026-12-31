@@ -490,6 +490,7 @@ function _makeQuat(x = 0, y = 0, z = 0, w = 1) {
 }
 
 function buildKineticSubmeshes(opts, curtainLPivot, curtainRPivot, chimePivot) {
+  const subOpts = opts && typeof opts === 'object' ? { ...opts, inspectGrid: undefined } : opts;
   // 1 & 2. Pleated Crimson-Silk & Gold-Fringed Proscenium Stage Curtain Wings (0 matte_voxel)
   const makeCurtain = () => {
     const cg = grid(12, 34, 4, VS);
@@ -501,8 +502,8 @@ function buildKineticSubmeshes(opts, curtainLPivot, curtainRPivot, chimePivot) {
     cg.box(0, 32, 1, 11, 33, 2, PALETTE.gold, MAT_BRASS);
     return cg;
   };
-  const curtL = finish(`${entryId}_curtain_l`, makeCurtain(), opts);
-  const curtR = finish(`${entryId}_curtain_r`, makeCurtain(), opts);
+  const curtL = finish(`${entryId}_curtain_l`, makeCurtain(), subOpts);
+  const curtR = finish(`${entryId}_curtain_r`, makeCurtain(), subOpts);
 
   // 3. Rotating Gilded Bardic Lyre Acoustic Wind-Chime Vane (compact 14x14x10, 0 matte_voxel)
   const vg = grid(14, 14, 10, VS);
@@ -514,13 +515,53 @@ function buildKineticSubmeshes(opts, curtainLPivot, curtainRPivot, chimePivot) {
   for (const sx of [5, 8]) {
     vg.box(sx, 5, 4, sx, 9, 4, PALETTE.gold, MAT_BRASS);
   }
-  const vane = finish(`${entryId}_lyre_chime`, vg, opts);
+  const vane = finish(`${entryId}_lyre_chime`, vg, subOpts);
 
   return [
     { name: CURTAIN_L_NODE, pivot: curtainLPivot, buffers: curtL?.object3D?.buffers || [] },
     { name: CURTAIN_R_NODE, pivot: curtainRPivot, buffers: curtR?.object3D?.buffers || [] },
     { name: CHIME_VANE_NODE, pivot: chimePivot, buffers: vane?.object3D?.buffers || [] },
   ];
+}
+
+function _buildKineticMeshChildren(childName, buffers) {
+  return (buffers || []).map((b) => {
+    const pos = b?.positions;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    if (pos && pos.length >= 3) {
+      for (let i = 0; i < pos.length; i += 3) {
+        const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+    const hasBounds = Number.isFinite(minX) && minX < maxX && minY < maxY && minZ < maxZ;
+    return {
+      name: b.name || b.materialKey || childName,
+      type: 'Mesh',
+      isObject3D: true,
+      isMesh: true,
+      materialKey: b.materialKey,
+      geometry: {
+        attributes: {
+          position: { array: pos, count: pos ? pos.length / 3 : 0, itemSize: 3 },
+        },
+        ...(hasBounds ? {
+          boundingBox: {
+            min: { x: minX, y: minY, z: minZ },
+            max: { x: maxX, y: maxY, z: maxZ },
+            isEmpty: () => false,
+          },
+          computeBoundingBox() {},
+        } : {}),
+      },
+    };
+  });
 }
 
 function mountNamedKineticChildren(handle, submeshes) {
@@ -536,7 +577,7 @@ function mountNamedKineticChildren(handle, submeshes) {
       quaternion: _makeQuat(0, 0, 0, 1),
       updateMatrix() {},
       buffers: sm.buffers,
-      children: [],
+      children: _buildKineticMeshChildren(sm.name, sm.buffers),
     };
     obj.children.push(ch);
     namedMap.set(sm.name, ch);
@@ -555,6 +596,8 @@ function _buildDryRaw(buildId = entryId, ctx = {}) {
   const isLod1 = lod >= 1;
 
   const rawG = grid(Math.ceil(W * SCALE) + 2, Math.ceil(H * SCALE) + 2, Math.ceil(D * SCALE) + 2, VS);
+  const Z_SHIFT = -10;
+  const scZ = (v) => Math.max(0, Math.min(245, sc(v) + Z_SHIFT));
   const g = {
     dimX: W,
     dimY: H,
@@ -567,11 +610,14 @@ function _buildDryRaw(buildId = entryId, ctx = {}) {
       const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
       const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
       const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+      const rz0 = scZ(za);
+      const rz1 = Math.min(245, Math.max(rz0, sc(zb + 1) - 1 + Z_SHIFT));
+      if (sc(za) + Z_SHIFT > 245) return;
       rawG.box(
-        sc(xa), sc(ya), sc(za),
+        sc(xa), sc(ya), rz0,
         Math.max(sc(xa), sc(xb + 1) - 1),
         Math.max(sc(ya), sc(yb + 1) - 1),
-        Math.max(sc(za), sc(zb + 1) - 1),
+        rz1,
         col,
         mat
       );
@@ -580,11 +626,14 @@ function _buildDryRaw(buildId = entryId, ctx = {}) {
       const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
       const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
       const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+      const rz0 = scZ(za);
+      const rz1 = Math.min(245, Math.max(rz0, sc(zb + 1) - 1 + Z_SHIFT));
+      if (sc(za) + Z_SHIFT > 245) return;
       rawG.clearBox(
-        sc(xa), sc(ya), sc(za),
+        sc(xa), sc(ya), rz0,
         Math.max(sc(xa), sc(xb + 1) - 1),
         Math.max(sc(ya), sc(yb + 1) - 1),
-        Math.max(sc(za), sc(zb + 1) - 1)
+        rz1
       );
     },
   };
@@ -657,6 +706,8 @@ function _buildDryRaw(buildId = entryId, ctx = {}) {
     steppedPier(rearStamp, { center: px, base: 0, spring: FLOOR2_Y - 3, half: 3, stone: PALETTE.stoneAlt, trim: PALETTE.trim });
     steppedPier(rearStamp, { center: px, base: FLOOR2_Y + 1, spring: PLATE - 3, half: 2, stone: PALETTE.stoneAlt, trim: PALETTE.trim });
   }
+  // Keep front portico outer step strip clear of pier projections so the grand entry apron faces the street cleanly at LOD0 & LOD1
+  g.clearBox(A - 4, FLOOR1_Y + 1, D_WALL + 3, B + 4, FLOOR1_Y + 42, D_WALL + 4);
   for (const bz of [28, 62, 96, 130, 164, 196]) {
     steppedPier(leftStamp, { center: bz, base: 0, spring: FLOOR2_Y - 3, half: 3, stone: PALETTE.stoneAltZY, trim: PALETTE.trim });
     steppedPier(leftStamp, { center: bz, base: FLOOR2_Y + 1, spring: PLATE - 3, half: 2, stone: PALETTE.stoneAltZY, trim: PALETTE.trim });
@@ -670,7 +721,7 @@ function _buildDryRaw(buildId = entryId, ctx = {}) {
     const springY = ax === 104 ? 42 : 40;
     for (let dx = -r; dx <= r; dx += 1) {
       const archH = springY - FLOOR1_Y + Math.floor(Math.sqrt(Math.max(0, r * r - dx * dx)));
-      g.clearBox(ax + dx, FLOOR1_Y + 1, D_WALL - 5, ax + dx, FLOOR1_Y + archH, D_WALL + 2);
+      g.clearBox(ax + dx, FLOOR1_Y + 1, D_WALL - 5, ax + dx, FLOOR1_Y + archH, D_WALL + 4);
     }
     archRing(frontStamp, { center: ax, spring: springY, radius: r, thickness: 3, depth: 2, stone: PALETTE.trim, joint: PALETTE.joint, key: PALETTE.gold });
   }
@@ -927,7 +978,7 @@ function _buildDryRaw(buildId = entryId, ctx = {}) {
     Object.freeze([
       r4((gx * SCALE - occX) * VS),
       r4((gy * SCALE - GRADE_S) * VS),
-      r4((gz * SCALE - occZ) * VS),
+      r4((gz * SCALE + Z_SHIFT - occZ) * VS),
     ]);
 
   const glassPanes = isLod1
@@ -1030,45 +1081,173 @@ function _buildDryRaw(buildId = entryId, ctx = {}) {
 }
 
 const _ROOMKIT_FLOORS = Object.freeze([0, 1]);
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: "c9_fpt_tiered_bard_theater_col_foundation_plinth",
+    kind: "aabb",
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: "c9_fpt_tiered_bard_theater",
+    floorId: 0,
+    revision: 1,
+    tag: "foundation_plinth",
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -7.0625, y: -1.125, z: -7.3438 }),
+      max: Object.freeze({ x: 7.0625, y: -0.0625, z: 7.3438 }),
+    }),
+  }),
+  Object.freeze({
+    id: "c9_fpt_tiered_bard_theater_col_roof_shell",
+    kind: "aabb",
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: "c9_fpt_tiered_bard_theater",
+    floorId: 0,
+    revision: 1,
+    tag: "roof_shell",
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -7.0625, y: 13.125, z: -7.3438 }),
+      max: Object.freeze({ x: 7.0625, y: 14.125, z: 7.3438 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 1,
+  floors: Object.freeze([
+    Object.freeze({ floorId: 0, topY: 0.0625 }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({ id: "primary_street_approach", kind: "street", at: Object.freeze([-0.03125, 0.0625, 7.3125]) }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({ id: "decor_lod0_0", kind: "decorative", at: Object.freeze([5.21875, 4.25, -3.3125]) }),
+    Object.freeze({ id: "decor_lod0_1", kind: "decorative", at: Object.freeze([5.71875, 8.4375, -4.125]) }),
+    Object.freeze({ id: "decor_lod0_2", kind: "decorative", at: Object.freeze([-0.78125, 1.4375, 4.125]) }),
+    Object.freeze({ id: "decor_lod0_3", kind: "decorative", at: Object.freeze([0.78125, 1.4375, 4.125]) }),
+    Object.freeze({ id: "decor_lod0_4", kind: "decorative", at: Object.freeze([-5.34375, 4.25, 2.0625]) }),
+    Object.freeze({ id: "decor_lod0_5", kind: "decorative", at: Object.freeze([5.28125, 4.25, 2.0625]) }),
+    Object.freeze({ id: "decor_lod0_6", kind: "decorative", at: Object.freeze([5.28125, 4.25, 2.875]) }),
+    Object.freeze({ id: "decor_lod1_7", kind: "decorative", at: Object.freeze([5.25, 4.25, 1.9375]) }),
+    Object.freeze({ id: "decor_lod1_8", kind: "decorative", at: Object.freeze([5.375, 1.5, 0.1875]) }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: "plinth_superstructure_seat",
+      patches: Object.freeze([
+        Object.freeze({
+          id: "front_wall_seat",
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-6.78125, 0.25, 7.125]),
+            Object.freeze([6.71875, 0.25, 7.125]),
+          ]),
+        }),
+        Object.freeze({
+          id: "rear_wall_seat",
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-6.78125, 0.25, -6.875]),
+            Object.freeze([6.71875, 0.25, -6.875]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
 export const roomKit = {
-  slots: [
-    { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [14.925, 16.05, 15.4876], options: ['plan_primary', 'plan_alt'] },
-    { id: 'finish_trim', kind: 'wall', at: [-3.0058, 0, 0], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
-  ],
-  variants: [
+  "slots": [
     {
-      id: 'plan_primary',
-      kind: 'plan',
-      use: 'residential',
-      rooms: [
-        { roomId: 'f0_guard_chamber', floorId: 0, kind: 'hall', x: -2.5764, z: 0, hx: 2.7911, hz: 5.5813, floorY: 0, ceiling: 3.25 },
-        { roomId: 'f0_watch_alcove', floorId: 0, kind: 'storage', x: 2.8311, z: 0, hx: 2.5364, hz: 5.5813, floorY: 0, ceiling: 3.25 },
+      "id": "plan",
+      "kind": "plan",
+      "at": [
+        0,
+        0,
+        0
       ],
-      connectors: [{ id: 'door_plan_primary_f0', kind: 'doorway', from: 'f0_guard_chamber', to: 'f0_watch_alcove', points: [[-1.1808, 0, 0], [1.5629, 0, 0]] }],
-      targets: [
-        { id: 'target_f0_guard_chamber', kind: 'room', at: [-2.5764, 0, 0] },
-        { id: 'target_f0_watch_alcove', kind: 'room', at: [2.8311, 0, 0] },
+      "yaw": 0,
+      "sizeM": [
+        14.125,
+        15.25,
+        14.6876
       ],
-      parts: [{ id: 'finish_trim', roomId: 'f0_guard_chamber' }],
+      "options": [
+        "plan_primary"
+      ]
     },
     {
-      id: 'plan_alt',
-      kind: 'plan',
-      use: 'residential',
-      rooms: [
-        { roomId: 'f0_guard_chamber', floorId: 0, kind: 'hall', x: -3.0058, z: 0, hx: 2.3617, hz: 5.5813, floorY: 0, ceiling: 3.25 },
-        { roomId: 'f0_watch_alcove', floorId: 0, kind: 'storage', x: 2.4017, z: 0, hx: 2.9658, hz: 5.5813, floorY: 0, ceiling: 3.25 },
+      "id": "finish_trim",
+      "kind": "wall",
+      "at": [
+        -0.0313,
+        0.0625,
+        0
       ],
-      connectors: [{ id: 'door_plan_alt_f0', kind: 'doorway', from: 'f0_guard_chamber', to: 'f0_watch_alcove', points: [[-1.8249, 0, 0], [0.9188, 0, 0]] }],
-      targets: [
-        { id: 'target_f0_guard_chamber', kind: 'room', at: [-3.0058, 0, 0] },
-        { id: 'target_f0_watch_alcove', kind: 'room', at: [2.4017, 0, 0] },
+      "yaw": 0,
+      "sizeM": [
+        0.8,
+        1.4,
+        0.25
       ],
-      parts: [{ id: 'finish_trim', roomId: 'f0_guard_chamber' }],
-    },
-    { id: 'trim_standard', kind: 'wall', material: 'stone' },
-    { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+      "options": [
+        "trim_standard",
+        "trim_weathered"
+      ]
+    }
   ],
+  "variants": [
+    {
+      "id": "plan_primary",
+      "kind": "plan",
+      "use": "landmark",
+      "rooms": [
+        {
+          "roomId": "theater_auditorium_foyer",
+          "floorId": 0,
+          "kind": "hall",
+          "x": -0.0313,
+          "z": 0,
+          "hx": 1.5,
+          "hz": 1.5,
+          "floorY": 0.0625,
+          "ceiling": 3
+        }
+      ],
+      "connectors": [],
+      "targets": [
+        {
+          "id": "target_tiered_bard_theater_0",
+          "kind": "room",
+          "at": [
+            -0.03125,
+            0.0625,
+            0
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "id": "finish_trim",
+          "roomId": "theater_auditorium_foyer"
+        }
+      ]
+    },
+    {
+      "id": "trim_standard",
+      "kind": "wall",
+      "material": "stone"
+    },
+    {
+      "id": "trim_weathered",
+      "kind": "wall",
+      "material": "ashlar"
+    }
+  ]
 };
 
 export function build(...args) {
@@ -1096,8 +1275,10 @@ export function build(...args) {
       }
     }
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
+    const floors = Object.freeze(buildingMeta.floors.map((f) => f.topY));
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, stories: buildingMeta.stories, floors, roomKitStatus: 'enterable' });
+    handle.buildingMeta = buildingMeta;
+    handle.architecture = architecture;
     handle.roomKit = roomKit;
     handle.atomicSpec = atomicSpec;
     handle.interactionSockets = interactionSockets;
@@ -1116,6 +1297,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  colliders,
+  buildingMeta,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,

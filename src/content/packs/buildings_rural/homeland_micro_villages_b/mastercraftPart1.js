@@ -3542,10 +3542,13 @@ function finalizeLaHomelandHandle(handle, mod) {
       })
     );
   }
+  if (mod?.architecture && !handle.architecture) {
+    handle.architecture = mod.architecture;
+  }
   return handle;
 }
 
-function laHomelandSpec(mod, span, kineticParts = null) {
+function laHomelandSpec(mod, span, kineticParts = null, extra = null) {
   const vs = mod.spec.voxelSizeMeters ?? VS;
   const gradeCells = mod.spec.grade ?? mod.facadePlan?.grade ?? mod.interiorMeta?.plan?.grade ?? 16;
   return {
@@ -3556,7 +3559,11 @@ function laHomelandSpec(mod, span, kineticParts = null) {
     spec: mod.spec,
     facadePlan: mod.facadePlan,
     interiorMeta: mod.interiorMeta,
+    ...(mod.architecture ? { architecture: mod.architecture } : {}),
+    ...(mod.buildingMeta ? { buildingMeta: mod.buildingMeta } : {}),
+    ...(Array.isArray(mod.colliders) && mod.colliders.length > 0 ? { colliders: mod.colliders } : {}),
     ...(kineticParts ? { kineticParts } : {}),
+    ...(extra ?? {}),
     build: (id = mod.entryId, ctx = {}) => finalizeLaHomelandHandle(mod.build(id, ctx), mod),
   };
 }
@@ -3593,7 +3600,17 @@ export const HOMELAND_B_MASTERCRAFT_TABLE = Object.freeze({
   c7_homeb_lizardfolk_fen_dugout_landing: laHomelandSpec(la24LizardfolkFenDugoutLanding, [189, 124, 146]),
 
   // 7. Catfolk Canopy (LA24)
-  c7_homeb_catfolk_canopy_walkway_house: laHomelandSpec(la24CatfolkCanopyWalkwayHouse, [133, 172, 137]),
+  c7_homeb_catfolk_canopy_walkway_house: laHomelandSpec(
+    la24CatfolkCanopyWalkwayHouse,
+    [144, 156, 123],
+    la24CatfolkCanopyWalkwayHouse.kineticParts,
+    {
+      roomKit: la24CatfolkCanopyWalkwayHouse.roomKit,
+      atomicSpec: la24CatfolkCanopyWalkwayHouse.atomicSpec,
+      furnishingMeta: la24CatfolkCanopyWalkwayHouse.furnishingMeta,
+      interactionSockets: la24CatfolkCanopyWalkwayHouse.interactionSockets,
+    }
+  ),
   c7_homeb_catfolk_rattan_fish_terrace: laHomelandSpec(la24CatfolkRattanFishTerrace, [169, 140, 158]),
   c7_homeb_catfolk_treetop_lookout_lodge: laHomelandSpec(la24CatfolkTreetopLookoutLodge, [131, 186, 138]),
 
@@ -3636,7 +3653,9 @@ export function upgradeHomelandBEntry(entry) {
         })
       );
     };
-    addBox('foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD);
+    if (minY < -0.001) {
+      addBox('foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD);
+    }
     addBox('wall_back', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT);
     addBox('wall_left', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT);
     addBox('wall_right', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT);
@@ -3645,7 +3664,12 @@ export function upgradeHomelandBEntry(entry) {
     if (doorH < wallTop - 0.1) {
       addBox('door_lintel', -doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
     }
-    const frozenColliders = Object.freeze(colliders);
+    const frozenColliders =
+      Array.isArray(cfg.colliders) && cfg.colliders.length > 0
+        ? cfg.colliders
+        : Array.isArray(cfg.buildingMeta?.colliders) && cfg.buildingMeta.colliders.length > 0
+          ? cfg.buildingMeta.colliders
+          : Object.freeze(colliders);
     const portals = Object.freeze(
       baseBm.portals.map((p, idx) =>
         idx === 0
@@ -3663,29 +3687,37 @@ export function upgradeHomelandBEntry(entry) {
     const floors = Object.freeze([
       Object.freeze({ ...floor0, bottomY: minY, topY: 0 }),
     ]);
+    const finalFloors =
+      Array.isArray(cfg.buildingMeta?.floors) && cfg.buildingMeta.floors.length > 0
+        ? cfg.buildingMeta.floors
+        : floors;
     const buildingMeta = Object.freeze({
       ...baseBm,
-      stories: cfg.spec.stories ?? baseBm.stories,
+      ...(cfg.buildingMeta ?? {}),
+      stories: cfg.buildingMeta?.stories ?? cfg.spec.stories ?? baseBm.stories,
       doorClearWidthM: doorW,
       doorClearHeightM: doorH,
-      floors,
+      floors: finalFloors,
       colliders: frozenColliders,
       portals,
       zeroFloatingVoxelsVerified: true,
     });
     const clampZ = (z) => Math.max(-halfD + 0.2, Math.min(halfD - 0.2, z));
-    const interactionSockets = Object.freeze(
-      (entry.interactionSockets || []).map((sock, idx) =>
-        idx === 0
-          ? Object.freeze({
-              ...sock,
-              approachLocal: makeSocketTransform('door_approach', 0, 0, clampZ(halfD + 0.8), Math.PI),
-              contactLocal: makeSocketTransform('door_contact', 0, 0, clampZ(halfD), Math.PI),
-              exitLocal: makeSocketTransform('door_exit', 0, 0, clampZ(halfD - 0.8), Math.PI),
-            })
-          : sock
-      )
-    );
+    const interactionSockets =
+      Array.isArray(cfg.interactionSockets) && cfg.interactionSockets.length > 0
+        ? cfg.interactionSockets
+        : Object.freeze(
+            (entry.interactionSockets || []).map((sock, idx) =>
+              idx === 0
+                ? Object.freeze({
+                    ...sock,
+                    approachLocal: makeSocketTransform('door_approach', 0, 0, clampZ(halfD + 0.8), Math.PI),
+                    contactLocal: makeSocketTransform('door_contact', 0, 0, clampZ(halfD), Math.PI),
+                    exitLocal: makeSocketTransform('door_exit', 0, 0, clampZ(halfD - 0.8), Math.PI),
+                  })
+                : sock
+            )
+          );
     const foundationMeta = Object.freeze({
       plinthDepthM: r4(-minY),
       slopeAnchors: Object.freeze([
@@ -3696,7 +3728,7 @@ export function upgradeHomelandBEntry(entry) {
       ]),
     });
     const upgraded = upgrade(entry, cfg.build, voxelM, cfg.span, {
-      allowSubmergedBelowZero: true,
+      allowSubmergedBelowZero: minY < -0.001,
       colliders: frozenColliders,
       interactionSockets,
       buildingMeta,
@@ -3705,6 +3737,10 @@ export function upgradeHomelandBEntry(entry) {
       spec: cfg.spec,
       facadePlan: cfg.facadePlan,
       interiorMeta: cfg.interiorMeta,
+      ...(cfg.architecture ? { architecture: cfg.architecture } : {}),
+      ...(cfg.roomKit ? { roomKit: cfg.roomKit } : {}),
+      ...(cfg.atomicSpec ? { atomicSpec: cfg.atomicSpec } : {}),
+      ...(cfg.furnishingMeta ? { furnishingMeta: cfg.furnishingMeta } : {}),
       ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
       ...(cfg.kineticParts ? { kineticParts: cfg.kineticParts } : {}),
     });

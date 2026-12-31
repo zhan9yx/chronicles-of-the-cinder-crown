@@ -89,6 +89,8 @@ function localPos(x, y, z) {
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
+  stories: 2,
+  floors: Object.freeze([0.5625, 4.5]),
   storyHeightsMeters: Object.freeze([
     round4((FLOOR2_Y - GRADE) * VOXEL_M),
     round4((PLATE - FLOOR2_Y) * VOXEL_M),
@@ -1005,17 +1007,37 @@ function _s2w6BaseBuild(idOrCtx = {}, maybeCtx) {
   g.box(95, FLOOR2_Y + 14, 77, 95, FLOOR2_Y + 15, 111, P.plankLight, MAT_TIMBER);
   g.box(133, FLOOR2_Y + 14, 77, 133, FLOOR2_Y + 15, 111, P.plankLight, MAT_TIMBER);
 
-  // Carved East Ship-Oak Staircase
-  g.clearBox(166, 68, 84, 189, 71, 142);
-  const stairSteps = 21;
-  for (let i = 0; i < stairSteps; i += 1) {
-    const sy = GRADE + 1 + i * 3;
-    const sz = 138 - i * 2;
-    g.box(170, sy, sz - 2, 189, Math.min(FLOOR2_Y - 1, sy + 2), sz, i % 2 === 0 ? P.oakFlat : P.plankFlat, MAT_TIMBER);
-    if (i % 2 === 0) {
-      g.box(169, sy, sz, 169, sy + 12, sz, P.oakFlat, MAT_TIMBER);
-    }
-    g.box(168, sy + 13, sz - 2, 170, sy + 14, sz, P.plankLight, MAT_TIMBER);
+  // Carved East Ship-Oak L-Shaped Staircase (26.6 deg rise=2, run=4, 32 steps from GRADE=8 to FLOOR2_Y=72)
+  // Flight 1 (16 steps North along East wall): x=172..189, z=137..74, y=8..40
+  // Mid-Landing (NE corner): x=170..189, z=54..73, y=38..40
+  // Flight 2 (16 steps West along North gallery): x=169..106, z=54..71, y=40..72
+  g.clearBox(166, 68, 54, 189, 71, 137);
+  g.clearBox(110, 68, 54, 169, 71, 73);
+  for (let i = 0; i < 16; i += 1) {
+    const sy = GRADE + (i + 1) * 2;
+    const sz1 = 137 - i * 4;
+    const sz0 = sz1 - 3;
+    g.box(172, GRADE + 1, sz0, 189, sy, sz1, i % 2 === 0 ? P.oakFlat : P.plankFlat, MAT_TIMBER);
+  }
+  g.box(170, 38, 54, 189, 40, 73, P.plankFlat, MAT_TIMBER);
+  g.box(170, GRADE + 1, 54, 173, 37, 57, P.oakFlat, MAT_TIMBER);
+  g.box(186, GRADE + 1, 54, 189, 37, 57, P.oakFlat, MAT_TIMBER);
+  for (let i = 0; i < 16; i += 1) {
+    const sy = 40 + (i + 1) * 2;
+    const sx1 = 169 - i * 4;
+    const sx0 = sx1 - 3;
+    g.box(sx0, Math.max(40, sy - 4), 54, sx1, Math.min(FLOOR2_Y - 1, sy), 73, i % 2 === 0 ? P.oakFlat : P.plankFlat, MAT_TIMBER);
+  }
+  // Keep stairwell headroom completely clear up to 2nd floor
+  g.clearBox(171, 41, 54, 189, FLOOR2_Y + 26, 73);
+  g.clearBox(108, 68, 54, 170, FLOOR2_Y + 26, 73);
+  // Restore landing & top steps cleanly after headroom clear
+  g.box(170, 38, 54, 189, 40, 73, P.plankFlat, MAT_TIMBER);
+  for (let i = 0; i < 16; i += 1) {
+    const sy = 40 + (i + 1) * 2;
+    const sx1 = 169 - i * 4;
+    const sx0 = sx1 - 3;
+    g.box(sx0, Math.max(40, sy - 4), 54, sx1, Math.min(FLOOR2_Y - 1, sy), 73, i % 2 === 0 ? P.oakFlat : P.plankFlat, MAT_TIMBER);
   }
 
   // Second-Floor Half-Timber Partition
@@ -1027,8 +1049,8 @@ function _s2w6BaseBuild(idOrCtx = {}, maybeCtx) {
 
   g.box(46, FLOOR2_Y, 54, 62, FLOOR2_Y + 11, 78, P.oak, MAT_TIMBER);
   g.box(45, FLOOR2_Y + 12, 53, 63, FLOOR2_Y + 13, 79, P.plankLight, MAT_TIMBER);
-  g.box(144, FLOOR2_Y, 52, 166, FLOOR2_Y + 11, 68, P.oak, MAT_TIMBER);
-  g.box(143, FLOOR2_Y + 12, 51, 167, FLOOR2_Y + 13, 69, P.plankLight, MAT_TIMBER);
+  g.box(144, FLOOR2_Y, 118, 162, FLOOR2_Y + 11, 136, P.oak, MAT_TIMBER);
+  g.box(143, FLOOR2_Y + 12, 117, 163, FLOOR2_Y + 13, 137, P.plankLight, MAT_TIMBER);
 
   for (const [lx, ly, lz] of [[MAIN_CX, 58, 122], [74, 116, 94], [154, 116, 94]]) {
     g.box(lx, ly + 4, lz, lx, ly + 8, lz, P.iron, MAT_IRON);
@@ -1222,13 +1244,50 @@ function _s2w6BaseBuild(idOrCtx = {}, maybeCtx) {
   });
 
   const { wheelBuffers, hammerBuffers, doorBuffers, signBuffers } = buildSmithyKineticSubmeshes(P, finishOpts);
+  const buildMeshChildren = (childName, buffers) => (buffers || []).map((b) => {
+    const pos = b?.positions;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    if (pos && pos.length >= 3) {
+      for (let i = 0; i < pos.length; i += 3) {
+        const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+    const hasBounds = Number.isFinite(minX) && minX < maxX && minY < maxY && minZ < maxZ;
+    return {
+      name: b.name || b.materialKey || childName,
+      type: 'Mesh',
+      isObject3D: true,
+      isMesh: true,
+      materialKey: b.materialKey,
+      geometry: {
+        attributes: {
+          position: { array: pos, count: pos ? pos.length / 3 : 0, itemSize: 3 },
+        },
+        ...(hasBounds ? {
+          boundingBox: {
+            min: { x: minX, y: minY, z: minZ },
+            max: { x: maxX, y: maxY, z: maxZ },
+            isEmpty: () => false,
+          },
+          computeBoundingBox() {},
+        } : {}),
+      },
+    };
+  });
   if (handle.object3D) {
     if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
     handle.object3D.children.push(
-      { name: 'smithy_waterwheel', position: [...wheelPivot], buffers: wheelBuffers },
-      { name: 'smithy_trip_hammer', position: [...hammerPivot], buffers: hammerBuffers },
-      { name: 'smithy_door_left', position: [...doorPivot], buffers: doorBuffers },
-      { name: 'smithy_guild_sign', position: [...signPivot], buffers: signBuffers },
+      { name: 'smithy_waterwheel', type: 'Group', position: [...wheelPivot], buffers: wheelBuffers, children: buildMeshChildren('smithy_waterwheel', wheelBuffers) },
+      { name: 'smithy_trip_hammer', type: 'Group', position: [...hammerPivot], buffers: hammerBuffers, children: buildMeshChildren('smithy_trip_hammer', hammerBuffers) },
+      { name: 'smithy_door_left', type: 'Group', position: [...doorPivot], buffers: doorBuffers, children: buildMeshChildren('smithy_door_left', doorBuffers) },
+      { name: 'smithy_guild_sign', type: 'Group', position: [...signPivot], buffers: signBuffers, children: buildMeshChildren('smithy_guild_sign', signBuffers) },
     );
     handle.object3D.userData = { ...(handle.object3D.userData || {}), frontageSpec };
   }
@@ -1372,8 +1431,120 @@ export const kineticParts = Object.freeze([
   Object.freeze({ id: 'smithy_guild_sign', node: 'smithy_guild_sign', mode: 'oscillate', axis: Object.freeze([0, 0, 1]), pivot: Object.freeze([3.7188, 3.3125, 5.1563]), amplitude: 0.14, speed: 1.1 }),
 ]);
 
-const _S2W6_FLOORS = Object.freeze([0, 1]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[13.55,11.9875,11.8],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.7132,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_forge_hall","floorId":0,"kind":"hall","x":-2.3256,"z":0,"hx":2.5194,"hz":4.18,"floorY":0,"ceiling":3.25},{"roomId":"f0_quench_bay","floorId":0,"kind":"storage","x":2.5594,"z":0,"hx":2.2856,"hz":4.18,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_forge_hall","to":"f0_quench_bay","points":[[-1.0659,0,0],[1.4166,0,0]]}],"targets":[{"id":"target_f0_forge_hall","kind":"room","at":[-2.3256,0,0]},{"id":"target_f0_quench_bay","kind":"room","at":[2.5594,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_forge_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_forge_hall","floorId":0,"kind":"hall","x":-2.7132,"z":0,"hx":2.1318,"hz":4.18,"floorY":0,"ceiling":3.25},{"roomId":"f0_quench_bay","floorId":0,"kind":"storage","x":2.1718,"z":0,"hx":2.6732,"hz":4.18,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_forge_hall","to":"f0_quench_bay","points":[[-1.6473,0,0],[0.8352,0,0]]}],"targets":[{"id":"target_f0_forge_hall","kind":"room","at":[-2.7132,0,0]},{"id":"target_f0_quench_bay","kind":"room","at":[2.1718,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_forge_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: `${entryId}_col_plinth`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'foundation_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -6.375, y: 0, z: -5.5 }),
+      max: Object.freeze({ x: 6.375, y: 0.1875, z: 5.5 }),
+    }),
+  }),
+  Object.freeze({
+    id: `${entryId}_col_roof`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 1,
+    revision: 1,
+    tag: 'smithy_gable_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -6.375, y: 8.2, z: -5.5 }),
+      max: Object.freeze({ x: 6.375, y: 11.125, z: 5.5 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 2,
+  floors: Object.freeze([
+    Object.freeze({ floorId: 0, topY: 0.5625 }),
+    Object.freeze({ floorId: 1, topY: 4.5 }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'north_smithy_portal',
+      kind: 'street',
+      at: Object.freeze([-0.03125, 0.25, -5.40625]),
+    }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({ id: 'north_plinth_apron', kind: 'decorative', at: Object.freeze([-0.03125, 0.5, -4.71875]) }),
+    Object.freeze({ id: 'west_millrace_channel', kind: 'decorative', at: Object.freeze([-5.53125, 0.25, 0.84375]) }),
+    Object.freeze({ id: 'east_stair_landing', kind: 'decorative', at: Object.freeze([4.46875, 2.5625, -1.46875]) }),
+    Object.freeze({ id: 'loft_west_bench_top', kind: 'decorative', at: Object.freeze([-3.21875, 5.375, -1.59375]) }),
+    Object.freeze({ id: 'loft_south_bench_top', kind: 'decorative', at: Object.freeze([2.96875, 5.375, 2.21875]) }),
+    Object.freeze({ id: 'loft_east_railing_niche', kind: 'decorative', at: Object.freeze([2.84375, 4.5, 0.09375]) }),
+    Object.freeze({ id: 'attic_truss_deck', kind: 'decorative', at: Object.freeze([0.53125, 7.8125, -0.09375]) }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'smithy_plinth_masonry_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'perimeter_wall_seats',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-6.3125, 0.25, -3.9375]),
+            Object.freeze([6.0625, 0.25, 5.0625]),
+            Object.freeze([-5.9375, 0.25, -5.0625]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+const _S2W6_FLOORS = Object.freeze([0.5625, 4.5]);
+export const roomKit = {
+  slots: [
+    { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [12.75, 11.1875, 11.0], options: ['plan_primary'] },
+    { id: 'finish_trim', kind: 'wall', at: [-2.0, 0.5625, 0.0], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_f0_f1', kind: 'stair', at: [0, 0, 0], yaw: 0, sizeM: [11.0, 5.5, 8.0], options: ['stair_f0_f1_flight'] },
+  ],
+  variants: [
+    {
+      id: 'stair_f0_f1_flight',
+      kind: 'stair',
+      widthM: 1.2,
+      points: [
+        [4.15625, 0.5625, 3.0],
+        [4.15625, 2.5625, -1.46875],
+        [0.21875, 4.5, -1.46875],
+      ],
+    },
+    {
+      id: 'plan_primary',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: [
+        { roomId: 'f0_forge_hall', floorId: 0, kind: 'workshop', x: 0.53125, z: 0.78125, hx: 4.55, hz: 4.45, floorY: 0.5625, ceiling: 3.8 },
+        { roomId: 'f1_luthier_loft', floorId: 1, kind: 'workshop', x: 0.53125, z: -0.09375, hx: 4.55, hz: 3.25, floorY: 4.5, ceiling: 3.2 },
+      ],
+      connectors: [
+        { id: 'stair_f0_f1', kind: 'stair', from: 'f0_forge_hall', to: 'f1_luthier_loft' },
+      ],
+      targets: [
+        { id: 'target_f0_forge_hall', kind: 'room', at: [0.53125, 0.5625, 0.78125] },
+        { id: 'target_f1_luthier_loft', kind: 'room', at: [0.21875, 4.5, -1.28125] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'f0_forge_hall' }],
+    },
+    { id: 'trim_standard', kind: 'wall', material: 'stone' },
+    { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+  ],
+};
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
   const handle = _s2w6BaseBuild(...args);
@@ -1403,6 +1574,9 @@ export function build(...args) {
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
+    handle.architecture = architecture;
+    handle.buildingMeta = buildingMeta;
+    handle.colliders = colliders;
     handle.roomKit = roomKit;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
@@ -1428,6 +1602,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  buildingMeta,
+  colliders,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,

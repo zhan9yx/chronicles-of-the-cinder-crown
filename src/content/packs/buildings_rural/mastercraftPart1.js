@@ -3409,6 +3409,9 @@ function finalizeLaRuralHandle(handle, mod) {
       })
     );
   }
+  if (mod?.architecture && !handle.architecture) {
+    handle.architecture = mod.architecture;
+  }
   return handle;
 }
 
@@ -3426,6 +3429,9 @@ function laRuralSpec(mod, span, opts = {}) {
     spec: mod.spec,
     facadePlan: mod.facadePlan,
     interiorMeta: mod.interiorMeta,
+    ...(mod.architecture ? { architecture: mod.architecture } : {}),
+    ...(mod.buildingMeta ? { buildingMeta: mod.buildingMeta } : {}),
+    ...(Array.isArray(mod.colliders) && mod.colliders.length > 0 ? { colliders: mod.colliders } : {}),
     ...(opts.forwardAtomic && mod?.atomicSpec && mod.atomicSpec.version === 1 ? { atomicSpec: mod.atomicSpec } : {}),
     ...(opts.forwardAtomic && Array.isArray(mod?.interactionSockets) && mod.interactionSockets.length ? { interactionSockets: mod.interactionSockets } : {}),
     build: (id = mod.entryId, ctx = {}) => finalizeLaRuralHandle(invoke(id, ctx), mod),
@@ -3511,7 +3517,12 @@ function upgradeLaRuralEntry(entry, cfg) {
   if (doorH < wallTop - 0.1) {
     addBox('door_lintel', -doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
   }
-  const frozenColliders = Object.freeze(colliders);
+  const frozenColliders =
+    Array.isArray(cfg.colliders) && cfg.colliders.length > 0
+      ? cfg.colliders
+      : Array.isArray(cfg.buildingMeta?.colliders) && cfg.buildingMeta.colliders.length > 0
+        ? cfg.buildingMeta.colliders
+        : Object.freeze(colliders);
   const portals = Object.freeze(
     (baseBm.portals || []).map((pt, idx) =>
       idx === 0
@@ -3526,7 +3537,7 @@ function upgradeLaRuralEntry(entry, cfg) {
         : pt
     )
   );
-  const targetStories = cfg.spec.stories ?? baseBm.stories;
+  const targetStories = cfg.buildingMeta?.stories ?? cfg.spec.stories ?? baseBm.stories;
   const floor0 = baseBm.floors?.[0];
   const floorsList = [];
   if (floor0) {
@@ -3558,9 +3569,13 @@ function upgradeLaRuralEntry(entry, cfg) {
       );
     }
   }
-  const floors = Object.freeze(floorsList);
+  const floors =
+    Array.isArray(cfg.buildingMeta?.floors) && cfg.buildingMeta.floors.length > 0
+      ? cfg.buildingMeta.floors
+      : Object.freeze(floorsList);
   const buildingMeta = Object.freeze({
     ...baseBm,
+    ...(cfg.buildingMeta ?? {}),
     stories: targetStories,
     doorClearWidthM: doorW,
     doorClearHeightM: doorH,
@@ -3608,6 +3623,7 @@ function upgradeLaRuralEntry(entry, cfg) {
     spec: cfg.spec,
     facadePlan: cfg.facadePlan,
     interiorMeta: cfg.interiorMeta,
+    ...(cfg.architecture ? { architecture: cfg.architecture } : {}),
     ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
   });
   return Object.freeze({

@@ -284,6 +284,18 @@ export const kineticParts = Object.freeze([
     pivot: Object.freeze([toWorldX(MID - 13), 0, toWorldZ(D_WALL - 2)]),
     amplitude: 1.45,
     speed: 1.3,
+    bounds: Object.freeze({
+      min: Object.freeze([
+        r4(toWorldX(MID - 12) - 1.5 * VS),
+        r4(toWorldY(GRADE + 18) - 17.5 * VS),
+        r4(toWorldZ(D_WALL - 10) - 7 * VS),
+      ]),
+      max: Object.freeze([
+        r4(toWorldX(MID - 12) + 1.5 * VS),
+        r4(toWorldY(GRADE + 18) + 17.5 * VS),
+        r4(toWorldZ(D_WALL - 10) + 7 * VS),
+      ]),
+    }),
   }),
   Object.freeze({
     id: WIND_CHIME_NODE,
@@ -401,7 +413,7 @@ function buildInteriorMeta(mapper) {
 
   return Object.freeze({
     interiorMode: 'procedural',
-    floors: Object.freeze([0]),
+    floors: Object.freeze([0.0625]),
     storyHeightsMeters: Object.freeze([CLEAR_H_M]),
     plan: facadePlan,
     fluidContainers,
@@ -805,8 +817,8 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   }
 
   // Front Wide Curved-Timber Arch Portal & Rear Forest-Trail Arched Doorway
-  archRing(frontWood, { center: MID, spring: GRADE + 26, radius: 14, thickness: 3, depth: 4, stone: P.barkRootFlat, joint: P.paleWoodFlat, key: P.bronzeTrim });
-  g.clearBox(MID - 14, GRADE + 1, D_WALL - 6, MID + 14, GRADE + 38, D_WALL + 6);
+  archRing(frontWood, { center: MID, spring: GRADE + 26, radius: 13, thickness: 3, depth: 4, stone: P.barkRootFlat, joint: P.paleWoodFlat, key: P.bronzeTrim });
+  g.clearBox(MID - 13, GRADE + 1, D_WALL - 6, MID + 13, GRADE + 38, D_WALL + 6);
 
   archRing(rearWood, { center: MID, spring: GRADE + 22, radius: 10, thickness: 3, depth: 4, stone: P.barkRootFlat, joint: P.paleWoodFlat, key: P.bronzeTrim });
   g.clearBox(MID - 10, GRADE + 1, C - 6, MID + 10, GRADE + 32, C + 6);
@@ -897,7 +909,7 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   // 7. 18 LATTICE FLOWER WINDOWS CARVED STRICTLY AFTER ROOF (0% OCCLUSION)
   // =========================================================================
   const glassSpecs = [];
-  for (const wx of [A + 20, A + 51, B - 51, B - 20]) {
+  for (const wx of [A + 20, A + 48, B - 48, B - 20]) {
     addElvenLatticeWindow(g, 'front', D_WALL, wx, GRADE + 20, 7, 26, P, glassSpecs);
   }
   for (const wx of [A + 20, A + 51, B - 51, B - 20]) {
@@ -1170,11 +1182,126 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   return h;
 }
 
-const _S2W6_FLOORS = Object.freeze([0]);
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: 'c6_homeland_elf_root_teapost_col_plinth',
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'foundation_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.125, y: -0.875, z: -4.0 }),
+      max: Object.freeze({ x: 5.125, y: 0.0, z: 4.0 }),
+    }),
+  }),
+  Object.freeze({
+    id: 'c6_homeland_elf_root_teapost_col_roof',
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'leaf_shingle_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.5, y: 4.25, z: -4.0 }),
+      max: Object.freeze({ x: 5.5, y: 7.75, z: 4.0 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 1,
+  floors: Object.freeze([
+    Object.freeze({
+      id: 6100,
+      domainId: 0,
+      floorId: 0,
+      ownerId: 610,
+      bottomY: -0.875,
+      topY: 0.0625,
+      y: 0.0625,
+      minX: -4.4688,
+      maxX: 4.4063,
+      minZ: -3.3125,
+      maxZ: 2.0625,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_verandah_approach',
+      kind: 'street',
+      at: Object.freeze([0, 0.0625, 3.90625]),
+    }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({
+      id: 'north_tea_table_top',
+      kind: 'decorative',
+      at: Object.freeze([-3.5, 0.6875, -1.53125]),
+    }),
+    Object.freeze({
+      id: 'south_tea_table_top',
+      kind: 'decorative',
+      at: Object.freeze([-3.5, 0.6875, 1.28125]),
+    }),
+    Object.freeze({
+      id: 'brewing_counter_top',
+      kind: 'decorative',
+      at: Object.freeze([1.5625, 1.1875, 1.28125]),
+    }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'plinth_superstructure_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'west_wall_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-4.625, 0.125, -2.5]),
+            Object.freeze([-4.625, 0.125, 0.0]),
+            Object.freeze([-4.625, 0.125, 1.5]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'east_wall_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([4.625, 0.125, -2.5]),
+            Object.freeze([4.625, 0.125, 1.5]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'rear_wall_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.0, 0.125, -3.5]),
+            Object.freeze([3.0, 0.125, -3.5]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+const _S2W6_FLOORS = Object.freeze([0.0625]);
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [12.4375, 8.625, 9.0], options: ['plan_primary', 'plan_alt'] },
-    { id: 'finish_trim', kind: 'wall', at: [-2.6468, 0, 0], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'finish_trim', kind: 'wall', at: [-2.6468, 0.0625, 0], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
   ],
   variants: [
     {
@@ -1182,11 +1309,11 @@ export const roomKit = {
       kind: 'plan',
       use: 'residential',
       rooms: [
-        { roomId: 'f0_hearth_hall', floorId: 0, kind: 'hall', x: -2.2686, z: 0, hx: 2.4577, hz: 3.42, floorY: 0, ceiling: 3.25 },
-        { roomId: 'f0_pantry_store', floorId: 0, kind: 'storage', x: 2.4977, z: 0, hx: 2.2286, hz: 3.42, floorY: 0, ceiling: 3.25 },
+        { roomId: 'f0_hearth_hall', floorId: 0, kind: 'hall', x: -1.75, z: -0.625, hx: 2.75, hz: 2.875, floorY: 0.0625, ceiling: 3.25 },
+        { roomId: 'f0_pantry_store', floorId: 0, kind: 'storage', x: 2.75, z: -0.625, hx: 1.75, hz: 2.875, floorY: 0.0625, ceiling: 3.25 },
       ],
-      connectors: [{ id: 'door_plan_primary_f0', kind: 'doorway', from: 'f0_hearth_hall', to: 'f0_pantry_store', points: [[-1.0398, 0, 0], [1.3834, 0, 0]] }],
-      targets: [{ id: 'target_f0_hearth_hall', kind: 'room', at: [-2.2686, 0, 0] }, { id: 'target_f0_pantry_store', kind: 'room', at: [2.4977, 0, 0] }],
+      connectors: [{ id: 'door_plan_primary_f0', kind: 'doorway', from: 'f0_hearth_hall', to: 'f0_pantry_store', points: [[-0.5, 0.0625, 1.65625], [2.4, 0.0625, 1.65625]] }],
+      targets: [{ id: 'target_f0_hearth_hall', kind: 'room', at: [-0.5, 0.0625, 0.0] }, { id: 'target_f0_pantry_store', kind: 'room', at: [2.5, 0.0625, 0.0] }],
       parts: [{ id: 'finish_trim', roomId: 'f0_hearth_hall' }],
     },
     {
@@ -1194,11 +1321,11 @@ export const roomKit = {
       kind: 'plan',
       use: 'residential',
       rooms: [
-        { roomId: 'f0_hearth_hall', floorId: 0, kind: 'hall', x: -2.6468, z: 0, hx: 2.0795, hz: 3.42, floorY: 0, ceiling: 3.25 },
-        { roomId: 'f0_pantry_store', floorId: 0, kind: 'storage', x: 2.1196, z: 0, hx: 2.6068, hz: 3.42, floorY: 0, ceiling: 3.25 },
+        { roomId: 'f0_hearth_hall', floorId: 0, kind: 'hall', x: -1.5, z: -0.625, hx: 3.0, hz: 2.875, floorY: 0.0625, ceiling: 3.25 },
+        { roomId: 'f0_pantry_store', floorId: 0, kind: 'storage', x: 3.0, z: -0.625, hx: 1.5, hz: 2.875, floorY: 0.0625, ceiling: 3.25 },
       ],
-      connectors: [{ id: 'door_plan_alt_f0', kind: 'doorway', from: 'f0_hearth_hall', to: 'f0_pantry_store', points: [[-1.607, 0, 0], [0.8162, 0, 0]] }],
-      targets: [{ id: 'target_f0_hearth_hall', kind: 'room', at: [-2.6468, 0, 0] }, { id: 'target_f0_pantry_store', kind: 'room', at: [2.1196, 0, 0] }],
+      connectors: [{ id: 'door_plan_alt_f0', kind: 'doorway', from: 'f0_hearth_hall', to: 'f0_pantry_store', points: [[-0.5, 0.0625, 1.65625], [2.5, 0.0625, 1.65625]] }],
+      targets: [{ id: 'target_f0_hearth_hall', kind: 'room', at: [-0.5, 0.0625, 0.0] }, { id: 'target_f0_pantry_store', kind: 'room', at: [2.5, 0.0625, 0.0] }],
       parts: [{ id: 'finish_trim', roomId: 'f0_hearth_hall' }],
     },
     { id: 'trim_standard', kind: 'wall', material: 'stone' },
@@ -1235,6 +1362,9 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
     handle.roomKit = roomKit;
+    handle.architecture = architecture;
+    handle.buildingMeta = buildingMeta;
+    handle.colliders = colliders;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
     handle.moduleMeta = moduleMeta;
@@ -1261,6 +1391,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  buildingMeta,
+  colliders,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,

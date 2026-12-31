@@ -97,6 +97,7 @@ const FORWARDED_SIDECARS = Object.freeze([
   'fluidSources',
   'hydroRotors',
   'roomKit',
+  'architecture',
   'windPropulsion',
   'riggingLines',
   'windSwaySpec',
@@ -734,6 +735,8 @@ function wireCraftEntry(entry, cfg, packId = '') {
   const modKinetic = mod.kineticMetadata ?? def?.kineticMetadata ?? null;
   const modKineticParts = mod.kineticParts ?? def?.kineticParts ?? cfgKp ?? null;
   const modBuilding = mod.buildingMeta ?? def?.buildingMeta ?? null;
+  const rawModColliders = mod.colliders ?? def?.colliders ?? null;
+  const modColliders = Array.isArray(rawModColliders) && rawModColliders.length > 0 ? rawModColliders : null;
   const modInteractionSockets = mod.interactionSockets ?? def?.interactionSockets ?? cfgSock ?? null;
   const isArchitecturalEntry = ARCHITECTURAL_ROOMKIT_CATEGORIES.has(baseEntry.category);
   const modSidecars = readModSidecars(mod, def, {
@@ -749,6 +752,9 @@ function wireCraftEntry(entry, cfg, packId = '') {
     if (handle) {
       handle.craftTier = MASTER;
       if (modAtomic && !handle.atomicSpec) handle.atomicSpec = modAtomic;
+      if (modSidecars.architecture && !handle.architecture) {
+        handle.architecture = modSidecars.architecture;
+      }
       if (!handle.fluidContainers && modFluidContainers) {
         handle.fluidContainers = modFluidContainers;
       }
@@ -816,7 +822,11 @@ function wireCraftEntry(entry, cfg, packId = '') {
 
   const upgraded = upgrade(baseEntry, buildFn, useVs, useSpan);
   const outBounds = validBounds(cfgBounds) ? cfgBounds : upgraded.bounds;
-  const outColliders = validBounds(cfgBounds) ? rescaleColliders(baseEntry, cfgBounds) : upgraded.colliders;
+  const outColliders = modColliders
+    ? modColliders
+    : validBounds(cfgBounds)
+      ? rescaleColliders(baseEntry, cfgBounds)
+      : upgraded.colliders;
   const mergedFurn =
     modFurn || cfgSock || cfgArt
       ? Object.freeze({
@@ -917,21 +927,25 @@ function wireCraftEntry(entry, cfg, packId = '') {
   // contract for atomicSpec/AssetRoutes parity, explicitly bind handle.kineticParts (and v1
   // waterLayout when present) so featureSpec(handle, dualOut) never grafts missing v2 child
   // nodes onto v1 meshes (see KineticAndWaterDriver.js:15 handle-level channel suppression).
+  const mergedArchitecture = entry.architecture ?? v2Out.architecture ?? null;
   const needsV1KineticSuppression = Boolean(v1KineticParts && v1KineticParts !== v1OwnKineticParts);
   const bindV1HandleChannels = (handle) => {
     if (!handle || typeof handle !== 'object') return handle;
     const setKinetic = needsV1KineticSuppression && !hasOwn(handle, 'kineticParts');
     const setWaterLayout = Boolean(v1OwnWaterLayout && !hasOwn(handle, 'waterLayout'));
-    if (!setKinetic && !setWaterLayout) return handle;
+    const setArchitecture = Boolean(mergedArchitecture && !hasOwn(handle, 'architecture'));
+    if (!setKinetic && !setWaterLayout && !setArchitecture) return handle;
     if (Object.isFrozen(handle) || !Object.isExtensible(handle)) {
       return {
         ...handle,
         ...(setKinetic ? { kineticParts: v1OwnKineticParts ?? [] } : {}),
         ...(setWaterLayout ? { waterLayout: v1OwnWaterLayout } : {}),
+        ...(setArchitecture ? { architecture: mergedArchitecture } : {}),
       };
     }
     if (setKinetic) handle.kineticParts = v1OwnKineticParts ?? [];
     if (setWaterLayout) handle.waterLayout = v1OwnWaterLayout;
+    if (setArchitecture) handle.architecture = mergedArchitecture;
     return handle;
   };
 
@@ -990,6 +1004,7 @@ function wireCraftEntry(entry, cfg, packId = '') {
     ...(mergedHydroRotors ? { hydroRotors: mergedHydroRotors } : {}),
     ...(mergedWaterLayout ? { waterLayout: mergedWaterLayout } : {}),
     ...(v1HasRoomKit ? { roomKit: entry.roomKit } : v2Out.roomKit ? { roomKit: v2Out.roomKit } : {}),
+    ...(mergedArchitecture ? { architecture: mergedArchitecture } : {}),
     ...(pendingDualFields || {}),
     buildVisual(ctx = {}) {
       if (ctx?.contractBudget) return baseEntry.buildVisual(ctx);

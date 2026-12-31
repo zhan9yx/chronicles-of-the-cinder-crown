@@ -184,6 +184,10 @@ export const kineticParts = Object.freeze([
     pivot: VENT_PIVOT,
     amplitude: 0.32,
     speed: 0.35,
+    bounds: Object.freeze({
+      min: Object.freeze([r4(VENT_PIVOT[0] - 0.75), r4(VENT_PIVOT[1]), r4(VENT_PIVOT[2] - 0.4375)]),
+      max: Object.freeze([r4(VENT_PIVOT[0] + 0.75), r4(VENT_PIVOT[1] + 0.75), r4(VENT_PIVOT[2] + 0.4375)]),
+    }),
   }),
   Object.freeze({
     node: SIGN_NODE,
@@ -453,11 +457,167 @@ export const moduleMeta = Object.freeze({
   frontageSpec,
 });
 
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: 'c1_rural_emeraldbough_apiary_curved_lodge_col_plinth',
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'foundation_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.875, y: 0.0, z: -4.5 }),
+      max: Object.freeze({ x: 5.875, y: 0.25, z: 4.0 }),
+    }),
+  }),
+  Object.freeze({
+    id: 'c1_rural_emeraldbough_apiary_curved_lodge_col_plinth_front_l',
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'foundation_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.875, y: 0.0, z: 4.0 }),
+      max: Object.freeze({ x: -0.875, y: 0.25, z: 4.5 }),
+    }),
+  }),
+  Object.freeze({
+    id: 'c1_rural_emeraldbough_apiary_curved_lodge_col_plinth_front_r',
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'foundation_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: 0.875, y: 0.0, z: 4.0 }),
+      max: Object.freeze({ x: 5.875, y: 0.25, z: 4.5 }),
+    }),
+  }),
+  Object.freeze({
+    id: 'c1_rural_emeraldbough_apiary_curved_lodge_col_roof',
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 1,
+    revision: 1,
+    tag: 'curved_leaf_shingle_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.875, y: 6.0, z: -4.5 }),
+      max: Object.freeze({ x: 5.875, y: 10.6875, z: 4.5 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 2,
+  floors: Object.freeze([
+    Object.freeze({
+      id: 81,
+      domainId: 0,
+      floorId: 0,
+      ownerId: 1,
+      bottomY: 0,
+      topY: 0.6875,
+      y: 0.6875,
+      minX: -4.625,
+      maxX: 4.625,
+      minZ: -3.5,
+      maxZ: 2.375,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: 82,
+      domainId: 0,
+      floorId: 1,
+      ownerId: 1,
+      bottomY: 3.375,
+      topY: 3.5625,
+      y: 3.5625,
+      minX: -4.625,
+      maxX: 4.625,
+      minZ: -3.5,
+      maxZ: 2.375,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_apiary_approach',
+      kind: 'street',
+      at: Object.freeze([-1.375, 0.4375, 4.3125]),
+    }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({
+      id: 'south_apiary_porch_deck',
+      kind: 'decorative',
+      at: Object.freeze([-0.875, 0.6875, 3.625]),
+    }),
+    Object.freeze({
+      id: 'se_turret_upper_deck',
+      kind: 'decorative',
+      at: Object.freeze([3.875, 5.9375, 1.625]),
+    }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'plinth_superstructure_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'west_wall_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-4.875, 0.75, -2.5]),
+            Object.freeze([-4.875, 0.75, 0.0]),
+            Object.freeze([-4.875, 0.75, 2.0]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'east_wall_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([4.75, 0.75, -2.5]),
+            Object.freeze([4.75, 0.75, 0.0]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'rear_wall_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.0, 0.75, -3.625]),
+            Object.freeze([0.5, 0.75, -3.625]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [11.8125, 10.6875, 9.1875], options: ['primary_plan'] },
-    { id: 'finish_trim', kind: 'wall', at: [0, 0.625, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
-    { id: 'stair_f0_to_f1', kind: 'stair', at: [2.5, 0.625, -0.5], yaw: 0, sizeM: [1.0, 2.875, 3.5], options: ['apiary_loft_stair'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, 0.6875, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_f0_to_f1', kind: 'stair', at: [-2.25, 0.6875, -0.75], yaw: 0, sizeM: [5.5, 3.0, 5.0], options: ['apiary_loft_stair'] },
   ],
   variants: [
     {
@@ -465,16 +625,19 @@ export const roomKit = {
       kind: 'plan',
       use: 'landmark',
       rooms: [
-        { roomId: 'ground_honey_extraction_hall', floorId: 0, kind: 'hall', x: 0, z: -0.5, hx: 4.625, hz: 2.875, floorY: 0.625, ceiling: 2.75 },
-        { roomId: 'upper_apiary_drying_loft', floorId: 1, kind: 'storage', x: 0, z: -0.5, hx: 4.625, hz: 2.875, floorY: 3.5, ceiling: 2.375 },
+        { roomId: 'ground_honey_extraction_hall', floorId: 0, kind: 'hall', x: 0, z: -0.5, hx: 4.625, hz: 3.0, floorY: 0.6875, ceiling: 2.75 },
+        { roomId: 'upper_apiary_drying_loft', floorId: 1, kind: 'storage', x: 0, z: -0.5, hx: 4.625, hz: 3.0, floorY: 3.5625, ceiling: 2.375 },
       ],
       connectors: [{ id: 'stair_f0_to_f1', kind: 'stair', from: 'ground_honey_extraction_hall', to: 'upper_apiary_drying_loft' }],
-      targets: [{ id: 'primary_focus', kind: 'room', at: [0, 0.625, -0.5] }, { id: 'loft_focus', kind: 'room', at: [0, 3.5, -0.5] }],
+      targets: [
+        { id: 'primary_focus', kind: 'room', at: [-1.375, 0.6875, 1.25] },
+        { id: 'loft_focus', kind: 'room', at: [1.5, 3.5625, -0.5] },
+      ],
       parts: [{ id: 'finish_trim', roomId: 'ground_honey_extraction_hall' }],
     },
     { id: 'trim_standard', kind: 'wall', material: 'stone' },
     { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
-    { id: 'apiary_loft_stair', kind: 'stair', widthM: 0.875, points: [[0, 0, 1.125], [0, 2.875, -1.125]] },
+    { id: 'apiary_loft_stair', kind: 'stair', widthM: 1.0, points: [[-1.875, 0, 1.5625], [-1.875, 1.375, -1.6875], [1.75, 2.875, -1.6875]] },
   ],
 };
 
@@ -798,13 +961,22 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
     clampBox(g, bx - 1, plate - 3, c + 6, bx + 1, plate - 1, d - 6, P.cedarDarkFlat, MAT_TIMBER);
   }
 
-  // Interior cedar staircase along west wall
-  g.clearBox(34, FLOOR2_Y - 2, 38, 51, FLOOR2_Y + 1, 82);
-  for (let s = 0; s < 23; s += 1) {
-    const sy = FLOOR1_Y + 1 + s * 2;
-    const sz = 82 - s * 2;
-    clampBox(g, 35, FLOOR1_Y + 1, sz - 1, 49, sy, sz, P.floorPlank, MAT_TIMBER);
-    clampBox(g, 49, sy + 1, sz, 50, sy + 10, sz, P.cedarDarkFlat, MAT_TIMBER);
+  // Interior 1:2 L-shaped cedar staircase along west-north wall (full capsule headroom at LOD 0 & LOD 1)
+  g.clearBox(30, FLOOR2_Y - 4, 38, 43, FLOOR2_Y + 1, 80);
+  g.clearBox(43, FLOOR2_Y - 4, 38, 91, FLOOR2_Y + 1, 50);
+  const f1Steps = 21;
+  const midY = FLOOR1_Y + 22; // 32
+  const f2Steps = FLOOR2_Y - midY; // 24
+  for (let s = 0; s < f1Steps; s += 1) {
+    const sy = FLOOR1_Y + 1 + s;
+    const sz1 = 92 - s * 2;
+    clampBox(g, 30, FLOOR1_Y + 1, sz1 - 1, 42, sy, sz1, P.floorPlank, MAT_TIMBER);
+  }
+  clampBox(g, 30, FLOOR1_Y + 1, 38, 42, midY, 50, P.floorPlank, MAT_TIMBER);
+  for (let s = 0; s < f2Steps; s += 1) {
+    const sy = midY + 1 + s;
+    const sx0 = 43 + s * 2;
+    clampBox(g, sx0, FLOOR1_Y + 1, 38, sx0 + 1, sy, 50, P.floorPlank, MAT_TIMBER);
   }
 
   // Interior Honey-Extraction Press Vat & Golden Wax Jar Racks on 1F
@@ -1259,7 +1431,7 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   return h;
 }
 
-const _ROOMKIT_FLOORS = Object.freeze([0, 1]);
+const _ROOMKIT_FLOORS = Object.freeze([0.6875, 3.5625]);
 
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
@@ -1283,9 +1455,11 @@ export function build(...args) {
       }
     }
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors: _ROOMKIT_FLOORS, roomKitStatus: 'enterable' });
     handle.roomKit = roomKit;
+    handle.architecture = architecture;
+    handle.buildingMeta = buildingMeta;
+    handle.colliders = colliders;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
     handle.moduleMeta = moduleMeta;
@@ -1310,6 +1484,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  buildingMeta,
+  colliders,
+  architecture,
   roomKit,
   kineticParts,
   interactionSockets,

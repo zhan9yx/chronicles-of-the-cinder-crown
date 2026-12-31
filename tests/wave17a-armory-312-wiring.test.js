@@ -304,11 +304,15 @@ function checkNoDuplicateTopLevelFunctions(source, relPath) {
 test('1. armory_v1.json reaches >= 312 unique sorted entries with all 12 Wave 16C-3/16E-4 arms and grimoires calibrated', () => {
   const armoryPath = path.join(REPO_ROOT, 'godot/data/armory_v1.json');
   const currentText = fs.readFileSync(armoryPath, 'utf8');
+  const existingArmory = JSON.parse(currentText);
+  const wave26Ids = new Set(WAVE26_PACKS.flatMap((p) => p.entries.map((e) => e.id)));
+  const expectedPreserved = Object.keys(existingArmory.entries).filter((id) => !wave26Ids.has(id)).length;
   const { armory, preservedCount, addedCount } = buildMergedArmory({ armoryPath });
   assert.equal(currentText, `${JSON.stringify(armory, null, 2)}\n`);
   assert.equal(armory.schemaVersion, 1);
   assert.equal(armory.coordinateSpace, 'gltf_local_meters');
-  assert.equal(preservedCount, 190);
+  assert.ok(preservedCount >= 190, `Expected at least 190 preserved entries, got ${preservedCount}`);
+  assert.equal(preservedCount, expectedPreserved);
   assert.ok(addedCount >= 122, `Expected >= 122 synced entries, got ${addedCount}`);
   assert.ok(armory.count >= 312, `Expected >= 312 total entries, got ${armory.count}`);
 

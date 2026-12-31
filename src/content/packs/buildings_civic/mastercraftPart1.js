@@ -3917,6 +3917,11 @@ function buildLa04GriffinFountainPavilion(id = la04GriffinFountainPavilion.entry
 }
 
 function laCivicSpec(mod, vs, span, doorW, doorH, isHouse = true, buildOverride = null) {
+  const wrapHandle = (h) => {
+    const out = normalizeLaHandleGroundY(h);
+    if (out && mod.architecture && !out.architecture) out.architecture = mod.architecture;
+    return out;
+  };
   return {
     vs,
     gradeCells: mod.spec.grade,
@@ -3927,8 +3932,17 @@ function laCivicSpec(mod, vs, span, doorW, doorH, isHouse = true, buildOverride 
     spec: mod.spec,
     facadePlan: mod.facadePlan,
     interiorMeta: mod.interiorMeta,
+    ...(mod.architecture ? { architecture: mod.architecture } : {}),
+    ...(mod.buildingMeta ? { buildingMeta: mod.buildingMeta } : {}),
+    ...(Array.isArray(mod.colliders) && mod.colliders.length > 0 ? { colliders: mod.colliders } : {}),
     ...(mod.spec.waterBasin ? { waterBasin: mod.spec.waterBasin } : {}),
-    build: buildOverride || ((id = mod.entryId, ctx = {}) => normalizeLaHandleGroundY(mod.build(id, ctx))),
+    build: buildOverride
+      ? (id = mod.entryId, ctx = {}) => {
+          const out = buildOverride(id, ctx);
+          if (out && mod.architecture && !out.architecture) out.architecture = mod.architecture;
+          return out;
+        }
+      : (id = mod.entryId, ctx = {}) => wrapHandle(mod.build(id, ctx)),
   };
 }
 
@@ -6737,7 +6751,7 @@ function buildV3SplitColliders(id, halfW, halfD, yShift, wallTop, doorW, doorH, 
     : [mk('back_wall', 'wall_back', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT)];
 
   return Object.freeze([
-    mk('plinth_base', 'foundation_plinth', -halfW, yShift, -halfD, halfW, 0, halfD),
+    ...(yShift < -1e-4 ? [mk('plinth_base', 'foundation_plinth', -halfW, yShift, -halfD, halfW, 0, halfD)] : []),
     mk('front_left', 'wall_front_left', -halfW, 0, halfD - wallT, -fh, wallTop, halfD),
     mk('front_right', 'wall_front_right', fh, 0, halfD - wallT, halfW, wallTop, halfD),
     mk('front_lintel', 'wall_front_lintel', -fh, doorH, halfD - wallT, fh, wallTop, halfD),
@@ -6805,7 +6819,16 @@ export function upgradeCivicMastercraftEntry(entry) {
   );
 
   const wallTop = Math.max(6.0, +(h + yShift - 2.0).toFixed(3));
-  const colliders = buildV3SplitColliders(entry.id, halfW, halfD, yShift, wallTop, doorW, doorH, throughPassage);
+  const defaultColliders = buildV3SplitColliders(entry.id, halfW, halfD, yShift, wallTop, doorW, doorH, throughPassage);
+  const modBm = spec.buildingMeta;
+  const colliders =
+    Array.isArray(spec.colliders) && spec.colliders.length > 0
+      ? spec.colliders
+      : Array.isArray(modBm?.colliders) && modBm.colliders.length > 0
+        ? modBm.colliders
+        : defaultColliders;
+  const finalFloors = Array.isArray(modBm?.floors) && modBm.floors.length > 0 ? modBm.floors : floors;
+  const finalStories = Number.isFinite(modBm?.stories) ? modBm.stories : base.stories;
 
   const upgraded = upgrade(entry, build, vs, span, {
     colliders,
@@ -6827,10 +6850,11 @@ export function upgradeCivicMastercraftEntry(entry) {
 
   const buildingMeta = Object.freeze({
     ...base,
-    stories: base.stories,
+    ...(modBm ?? {}),
+    stories: finalStories,
     doorClearWidthM: +doorW.toFixed(5),
     doorClearHeightM: +doorH.toFixed(5),
-    floors,
+    floors: finalFloors,
     portals,
     colliders,
     zeroFloatingVoxelsVerified: true,
@@ -6856,6 +6880,7 @@ export function upgradeCivicMastercraftEntry(entry) {
       spec: la02.spec,
       facadePlan: la02.facadePlan,
       interiorMeta: la02.interiorMeta,
+      ...(spec.architecture ? { architecture: spec.architecture } : {}),
       foundationMeta,
       ...(la02.spec.waterBasin ? { waterBasin: la02.spec.waterBasin } : {}),
       ...(entry.id === 'c5_civ_griffin_basin_fountain_plaza_pavilion'

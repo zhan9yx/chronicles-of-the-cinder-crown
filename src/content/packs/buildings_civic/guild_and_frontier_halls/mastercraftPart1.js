@@ -2864,7 +2864,14 @@ function la07GuildSpec(mod, span) {
     spec: mod.spec,
     facadePlan: mod.facadePlan,
     interiorMeta: mod.interiorMeta,
-    build: (_id, ctx = {}) => mod.build(ctx),
+    ...(mod.architecture ? { architecture: mod.architecture } : {}),
+    ...(mod.buildingMeta ? { buildingMeta: mod.buildingMeta } : {}),
+    ...(Array.isArray(mod.colliders) && mod.colliders.length > 0 ? { colliders: mod.colliders } : {}),
+    build: (_id, ctx = {}) => {
+      const h = mod.build(ctx);
+      if (h && mod.architecture && !h.architecture) h.architecture = mod.architecture;
+      return h;
+    },
   };
 }
 
@@ -2942,6 +2949,9 @@ function finalizeLaGuildHandle(handle, mod) {
       handle.clothParts.map((p) => (p?.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p))
     );
   }
+  if (mod?.architecture && !handle.architecture) {
+    handle.architecture = mod.architecture;
+  }
   return handle;
 }
 
@@ -2956,6 +2966,9 @@ function laSubmergedGuildSpec(mod, span) {
     spec: mod.spec,
     facadePlan: mod.facadePlan,
     interiorMeta: mod.interiorMeta,
+    ...(mod.architecture ? { architecture: mod.architecture } : {}),
+    ...(mod.buildingMeta ? { buildingMeta: mod.buildingMeta } : {}),
+    ...(Array.isArray(mod.colliders) && mod.colliders.length > 0 ? { colliders: mod.colliders } : {}),
     build: (id = mod.entryId, ctx = {}) => finalizeLaGuildHandle(mod.build(id, ctx), mod),
   };
 }
@@ -2998,14 +3011,23 @@ export function upgradeGuildFrontierEntry(entry) {
       spec: cfg.spec,
       facadePlan: cfg.facadePlan,
       interiorMeta: cfg.interiorMeta,
+      ...(cfg.architecture ? { architecture: cfg.architecture } : {}),
+      ...(Array.isArray(cfg.colliders) && cfg.colliders.length > 0 ? { colliders: cfg.colliders } : {}),
     });
+    const finalColliders =
+      Array.isArray(cfg.colliders) && cfg.colliders.length > 0
+        ? cfg.colliders
+        : Array.isArray(cfg.buildingMeta?.colliders) && cfg.buildingMeta.colliders.length > 0
+          ? cfg.buildingMeta.colliders
+          : upgraded.colliders;
     const buildingMeta = Object.freeze({
       ...entry.buildingMeta,
+      ...(cfg.buildingMeta ?? {}),
       voxelSizeMeters: voxelM,
-      colliders: upgraded.colliders,
+      colliders: finalColliders,
       zeroFloatingVoxelsVerified: true,
     });
-    return Object.freeze({ ...upgraded, buildingMeta });
+    return Object.freeze({ ...upgraded, colliders: finalColliders, buildingMeta });
   }
 
   if (cfg.mode === 'la_submerged') {
@@ -3017,6 +3039,7 @@ export function upgradeGuildFrontierEntry(entry) {
       spec: cfg.spec,
       facadePlan: cfg.facadePlan,
       interiorMeta: cfg.interiorMeta,
+      ...(cfg.architecture ? { architecture: cfg.architecture } : {}),
       ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
     });
     const maxY = +(upgraded.bounds.max.y + minY).toFixed(5);
@@ -3024,29 +3047,38 @@ export function upgradeGuildFrontierEntry(entry) {
       min: Object.freeze({ x: upgraded.bounds.min.x, y: minY, z: upgraded.bounds.min.z }),
       max: Object.freeze({ x: upgraded.bounds.max.x, y: maxY, z: upgraded.bounds.max.z }),
     });
-    const colliders = Object.freeze(
-      (upgraded.colliders || []).map((c) => {
-        if (!c.bounds) return c;
-        if (c.tag === 'foundation_plinth') {
+    const defaultColliders = Object.freeze(
+      (upgraded.colliders || [])
+        .map((c) => {
+          if (!c.bounds) return c;
+          if (c.tag === 'foundation_plinth') {
+            if (minY >= -0.001) return null;
+            return Object.freeze({
+              ...c,
+              bounds: Object.freeze({
+                min: Object.freeze({ x: shiftedBounds.min.x, y: minY, z: shiftedBounds.min.z }),
+                max: Object.freeze({ x: shiftedBounds.max.x, y: 0, z: shiftedBounds.max.z }),
+              }),
+            });
+          }
+          const cMinY = Math.max(minY, Math.min(maxY - 0.05, +(c.bounds.min.y).toFixed(5)));
+          const cMaxY = Math.max(cMinY + 0.05, Math.min(maxY, +(c.bounds.max.y).toFixed(5)));
           return Object.freeze({
             ...c,
             bounds: Object.freeze({
-              min: Object.freeze({ x: shiftedBounds.min.x, y: minY, z: shiftedBounds.min.z }),
-              max: Object.freeze({ x: shiftedBounds.max.x, y: 0, z: shiftedBounds.max.z }),
+              min: Object.freeze({ x: c.bounds.min.x, y: cMinY, z: c.bounds.min.z }),
+              max: Object.freeze({ x: c.bounds.max.x, y: cMaxY, z: c.bounds.max.z }),
             }),
           });
-        }
-        const cMinY = Math.max(minY, Math.min(maxY - 0.05, +(c.bounds.min.y).toFixed(5)));
-        const cMaxY = Math.max(cMinY + 0.05, Math.min(maxY, +(c.bounds.max.y).toFixed(5)));
-        return Object.freeze({
-          ...c,
-          bounds: Object.freeze({
-            min: Object.freeze({ x: c.bounds.min.x, y: cMinY, z: c.bounds.min.z }),
-            max: Object.freeze({ x: c.bounds.max.x, y: cMaxY, z: c.bounds.max.z }),
-          }),
-        });
-      })
+        })
+        .filter(Boolean)
     );
+    const colliders =
+      Array.isArray(cfg.colliders) && cfg.colliders.length > 0
+        ? cfg.colliders
+        : Array.isArray(cfg.buildingMeta?.colliders) && cfg.buildingMeta.colliders.length > 0
+          ? cfg.buildingMeta.colliders
+          : defaultColliders;
     const halfW = +(shiftedBounds.max.x).toFixed(4);
     const halfD = +(shiftedBounds.max.z).toFixed(4);
     const foundationMeta = Object.freeze({
@@ -3060,6 +3092,7 @@ export function upgradeGuildFrontierEntry(entry) {
     });
     const buildingMeta = Object.freeze({
       ...entry.buildingMeta,
+      ...(cfg.buildingMeta ?? {}),
       voxelSizeMeters: voxelM,
       colliders,
       zeroFloatingVoxelsVerified: true,

@@ -1313,7 +1313,181 @@ export const kineticParts = Object.freeze([
 ]);
 
 const _S2W6_FLOORS = Object.freeze([r4(2 * VS), STORY1_M]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.05,11.55,8.8],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-1.9684,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-1.6872,0,0],"yaw":0,"sizeM":[0.93,3.7,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-1.9684,0,0],"yaw":0,"sizeM":[0.93,3.7,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.5,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_lab_hall","floorId":0,"kind":"hall","x":-1.6872,"z":0,"hx":1.8278,"hz":3.04,"floorY":0,"ceiling":3.35},{"roomId":"f0_reagent_vault","floorId":0,"kind":"storage","x":1.8678,"z":0,"hx":1.6472,"hz":3.04,"floorY":0,"ceiling":3.35},{"roomId":"f1_observatory_loft","floorId":1,"kind":"storage","x":-1.6872,"z":0,"hx":1.8278,"hz":3.04,"floorY":3.5,"ceiling":3.25},{"roomId":"f1_study_chamber","floorId":1,"kind":"bedroom","x":1.8678,"z":0,"hx":1.6472,"hz":3.04,"floorY":3.5,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_lab_hall","to":"f0_reagent_vault","points":[[-0.7733,0,0],[1.0442,0,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_observatory_loft","to":"f1_study_chamber","points":[[-0.7733,3.5,0],[1.0442,3.5,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_lab_hall","to":"f1_observatory_loft"}],"targets":[{"id":"target_f0_lab_hall","kind":"room","at":[-1.6872,0,0]},{"id":"target_f0_reagent_vault","kind":"room","at":[1.8678,0,0]},{"id":"target_f1_observatory_loft","kind":"room","at":[-1.6872,3.5,0]},{"id":"target_f1_study_chamber","kind":"room","at":[1.8678,3.5,0]}],"parts":[{"id":"finish_trim","roomId":"f0_lab_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.5,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_lab_hall","floorId":0,"kind":"hall","x":-1.9684,"z":0,"hx":1.5466,"hz":3.04,"floorY":0,"ceiling":3.35},{"roomId":"f0_reagent_vault","floorId":0,"kind":"storage","x":1.5866,"z":0,"hx":1.9284,"hz":3.04,"floorY":0,"ceiling":3.35},{"roomId":"f1_observatory_loft","floorId":1,"kind":"storage","x":-1.9684,"z":0,"hx":1.5466,"hz":3.04,"floorY":3.5,"ceiling":3.25},{"roomId":"f1_study_chamber","floorId":1,"kind":"bedroom","x":1.5866,"z":0,"hx":1.9284,"hz":3.04,"floorY":3.5,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_lab_hall","to":"f0_reagent_vault","points":[[-1.1951,0,0],[0.6224,0,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_observatory_loft","to":"f1_study_chamber","points":[[-1.1951,3.5,0],[0.6224,3.5,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_lab_hall","to":"f1_observatory_loft"}],"targets":[{"id":"target_f0_lab_hall","kind":"room","at":[-1.9684,0,0]},{"id":"target_f0_reagent_vault","kind":"room","at":[1.5866,0,0]},{"id":"target_f1_observatory_loft","kind":"room","at":[-1.9684,3.5,0]},{"id":"target_f1_study_chamber","kind":"room","at":[1.5866,3.5,0]}],"parts":[{"id":"finish_trim","roomId":"f0_lab_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: "c9_fpt_silk_dye_tailor_house_col_foundation_plinth",
+    kind: "aabb",
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: "c9_fpt_silk_dye_tailor_house",
+    floorId: 0,
+    revision: 1,
+    tag: "foundation_plinth",
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -4.625, y: -0.875, z: -4 }),
+      max: Object.freeze({ x: 4.625, y: -0.1875, z: 4 }),
+    }),
+  }),
+  Object.freeze({
+    id: "c9_fpt_silk_dye_tailor_house_col_roof_shell",
+    kind: "aabb",
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: "c9_fpt_silk_dye_tailor_house",
+    floorId: 0,
+    revision: 1,
+    tag: "roof_shell",
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -4.625, y: 8.875, z: -4 }),
+      max: Object.freeze({ x: 4.625, y: 9.875, z: 4 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 1,
+  floors: Object.freeze([
+    Object.freeze({ floorId: 0, topY: 0.1875 }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({ id: "primary_street_approach", kind: "street", at: Object.freeze([-0.03125, -0.0625, 3.96875]) }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({ id: "decor_lod0_0", kind: "decorative", at: Object.freeze([2.53125, 3.4375, 2.03125]) }),
+    Object.freeze({ id: "decor_lod0_1", kind: "decorative", at: Object.freeze([-0.96875, 4.4375, 0.28125]) }),
+    Object.freeze({ id: "decor_lod0_2", kind: "decorative", at: Object.freeze([1.03125, 0.1875, 1.96875]) }),
+    Object.freeze({ id: "decor_lod1_3", kind: "decorative", at: Object.freeze([-2.1875, 3.5, -2.1875]) }),
+    Object.freeze({ id: "decor_lod1_4", kind: "decorative", at: Object.freeze([4.3125, 0.25, 1.1875]) }),
+    Object.freeze({ id: "decor_lod1_5", kind: "decorative", at: Object.freeze([-1.0625, 4.5, 0.3125]) }),
+    Object.freeze({ id: "decor_lod1_6", kind: "decorative", at: Object.freeze([0.1875, 0.125, 2.8125]) }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: "plinth_superstructure_seat",
+      patches: Object.freeze([
+        Object.freeze({
+          id: "front_wall_seat",
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.21875, 0.25, 3.53125]),
+            Object.freeze([3.03125, 0.25, 3.53125]),
+          ]),
+        }),
+        Object.freeze({
+          id: "rear_wall_seat",
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.46875, 0.25, -3.46875]),
+            Object.freeze([4.28125, 0.25, -2.46875]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+export const roomKit = {
+  "slots": [
+    {
+      "id": "plan",
+      "kind": "plan",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "yaw": 0,
+      "sizeM": [
+        9.25,
+        10.75,
+        8
+      ],
+      "options": [
+        "plan_primary"
+      ]
+    },
+    {
+      "id": "finish_trim",
+      "kind": "wall",
+      "at": [
+        0.625,
+        0.1875,
+        0.125
+      ],
+      "yaw": 0,
+      "sizeM": [
+        0.8,
+        1.4,
+        0.25
+      ],
+      "options": [
+        "trim_standard",
+        "trim_weathered"
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "plan_primary",
+      "kind": "plan",
+      "use": "landmark",
+      "rooms": [
+        {
+          "roomId": "silk_atelier_showroom",
+          "floorId": 0,
+          "kind": "shop",
+          "x": 0.625,
+          "z": 0.125,
+          "hx": 2.1563,
+          "hz": 1.6563,
+          "floorY": 0.1875,
+          "ceiling": 3
+        }
+      ],
+      "connectors": [],
+      "targets": [
+        {
+          "id": "target_silk_dye_tailor_house_0",
+          "kind": "room",
+          "at": [
+            -0.03125,
+            0.1875,
+            -0.03125
+          ]
+        },
+        {
+          "id": "target_silk_dye_tailor_house_1",
+          "kind": "room",
+          "at": [
+            1.28125,
+            0.1875,
+            0.28125
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "id": "finish_trim",
+          "roomId": "silk_atelier_showroom"
+        }
+      ]
+    },
+    {
+      "id": "trim_standard",
+      "kind": "wall",
+      "material": "stone"
+    },
+    {
+      "id": "trim_weathered",
+      "kind": "wall",
+      "material": "ashlar"
+    }
+  ]
+};
 
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
@@ -1340,8 +1514,10 @@ export function build(...args) {
       }
     }
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
+    const floors = Object.freeze(buildingMeta.floors.map((f) => f.topY));
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, stories: buildingMeta.stories, floors, roomKitStatus: 'enterable' });
+    handle.buildingMeta = buildingMeta;
+    handle.architecture = architecture;
     handle.roomKit = roomKit;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
@@ -1371,6 +1547,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  colliders,
+  buildingMeta,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,

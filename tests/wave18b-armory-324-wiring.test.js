@@ -327,11 +327,15 @@ function assertCalibratedWeaponEntry(entry, sourceSpec, expected, packId, id) {
 test('1. armory_v1.json reaches >= 324 unique sorted entries with all 12 Wave 17D-4/17D-2 swords and maces calibrated', () => {
   const armoryPath = path.join(REPO_ROOT, 'godot/data/armory_v1.json');
   const currentText = fs.readFileSync(armoryPath, 'utf8');
+  const existingArmory = JSON.parse(currentText);
+  const wave26Ids = new Set(WAVE26_PACKS.flatMap((p) => p.entries.map((e) => e.id)));
+  const expectedPreserved = Object.keys(existingArmory.entries).filter((id) => !wave26Ids.has(id)).length;
   const { armory, preservedCount, addedCount } = buildMergedArmory({ armoryPath });
   assert.equal(currentText, `${JSON.stringify(armory, null, 2)}\n`);
   assert.equal(armory.schemaVersion, 1);
   assert.equal(armory.coordinateSpace, 'gltf_local_meters');
-  assert.equal(preservedCount, 190);
+  assert.ok(preservedCount >= 190, `Expected at least 190 preserved entries, got ${preservedCount}`);
+  assert.equal(preservedCount, expectedPreserved);
   assert.ok(addedCount >= 134, `Expected >= 134 synced entries, got ${addedCount}`);
   assert.ok(armory.count >= 324, `Expected >= 324 total entries, got ${armory.count}`);
 

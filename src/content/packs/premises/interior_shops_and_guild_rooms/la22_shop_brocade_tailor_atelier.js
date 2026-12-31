@@ -64,8 +64,8 @@ const PLAN_D = 104;
 const MID_X = 82;
 const MID_Z = 63;
 
-const FLOOR_1_Y = 18; // +0.125m inlaid salon floor
-const FLOOR_2_Y = 72; // +3.500m 2nd-floor tailoring atelier & balcony deck
+const FLOOR_1_Y = 17; // top surface 18 -> +0.125m inlaid salon floor (even for LOD0/LOD1 parity)
+const FLOOR_2_Y = 71; // top surface 72 -> +3.500m 2nd-floor tailoring atelier & balcony deck (even for LOD0/LOD1 parity)
 const PLATE = 114; // +6.125m upper eaves plate
 const RIDGE_Y = 146; // +8.125m blue-slate roof ridge
 
@@ -80,11 +80,11 @@ const toX = (gx) => r4((gx - HALF_X) * VS);
 const toY = (gy) => r4((gy - GRADE) * VS);
 const toZ = (gz) => r4((gz - HALF_Z) * VS);
 
-const FLOOR1_M = toY(FLOOR_1_Y);
-const FLOOR2_M = toY(FLOOR_2_Y);
+const FLOOR1_M = toY(FLOOR_1_Y + 1); // 0.125m
+const FLOOR2_M = toY(FLOOR_2_Y + 1); // 3.500m
 const PLATE_M = toY(PLATE);
 const STORY1_H = r4((FLOOR_2_Y - FLOOR_1_Y) * VS); // 3.375m
-const STORY2_H = r4((PLATE - FLOOR_2_Y) * VS); // 2.625m
+const STORY2_H = r4((PLATE - (FLOOR_2_Y + 1)) * VS); // 2.625m
 
 // Haute-Couture Ivory-Limestone, Walnut, Brocade & Slate-Blue Palette (cloth RGB <= 0xf0)
 const PAL = Object.freeze({
@@ -743,10 +743,10 @@ function carveSalonWindow(g, face, plane, center, sillY, halfW, h, shutterCol, p
  * 1. Deep Solid Granite & Limestone Foundation Skirt (`minY = -1.0m`) & Salon Parquet Floor.
  */
 function buildFoundation(g, M) {
-  box(g, 12, 0, 14, DIM_X - 12, 11, DIM_Z - 12, M.plinthXZ, MAT_STONE);
-  box(g, 12, 12, 14, DIM_X - 12, 15, DIM_Z - 12, M.ivoryAshlarXY, MAT_ASHLAR);
-  box(g, 14, 16, 16, DIM_X - 14, 17, DIM_Z - 14, M.stoneTrimXY, MAT_ASHLAR);
-  box(g, PLAN_A, 18, PLAN_C, PLAN_B, 18, PLAN_D, M.salonFloorXZ, MAT_TIMBER);
+  box(g, 12, 0, 14, DIM_X - 12, 11, 124, M.plinthXZ, MAT_STONE);
+  box(g, 12, 12, 14, DIM_X - 12, 15, 124, M.ivoryAshlarXY, MAT_ASHLAR);
+  box(g, 14, 16, 16, DIM_X - 14, FLOOR_1_Y, 114, M.stoneTrimXY, MAT_ASHLAR);
+  box(g, PLAN_A, FLOOR_1_Y, PLAN_C, PLAN_B, FLOOR_1_Y, PLAN_D, M.salonFloorXZ, MAT_TIMBER);
 }
 
 /**
@@ -766,12 +766,12 @@ function buildGroundSalon(g, frames, M, isLod1, panesRaw, clothRaw) {
 
   // Molded cornice stringcourse belt (`y = 69..72`) projecting 2 voxels proud
   box(g, PLAN_A - 2, 69, PLAN_C - 2, PLAN_B + 2, FLOOR_2_Y, PLAN_D + 2, M.stoneTrimXY, MAT_ASHLAR);
-  // Clear 1F salon interior
-  g.clearBox(PLAN_A + 4, 19, PLAN_C + 4, PLAN_B - 4, FLOOR_2_Y - 1, PLAN_D - 4);
+  // Clear 1F salon interior (floor top voxel is FLOOR_1_Y = 17 -> air top 18 = +0.125m)
+  g.clearBox(PLAN_A + 4, FLOOR_1_Y + 1, PLAN_C + 4, PLAN_B - 4, FLOOR_2_Y - 2, PLAN_D - 4);
 
-  // Corner & Mid-Bay `steppedPier` pilasters on all four facades
+  // Corner & Mid-Bay `steppedPier` pilasters on all four facades (half=2 beside front portal for wide reveal)
   for (const cx of [24, 62, 102, 140]) {
-    steppedPier(frames.front, { center: cx, base: 18, spring: 68, half: 3, stone: M.ivoryAshlarXY, trim: PAL.stoneTrim });
+    steppedPier(frames.front, { center: cx, base: 18, spring: 68, half: (cx === 62 || cx === 102) ? 2 : 3, stone: M.ivoryAshlarXY, trim: PAL.stoneTrim });
     steppedPier(frames.rear, { center: cx, base: 18, spring: 68, half: 3, stone: M.ivoryAshlarXY, trim: PAL.stoneTrim });
   }
   for (const cz of [26, 63, 100]) {
@@ -789,12 +789,12 @@ function buildGroundSalon(g, frames, M, isLod1, panesRaw, clothRaw) {
     }
   }
 
-  // Central Recessed Ivory-Stone `archRing` Salon Portal (`MID_X`, clear 1.50m x 2.25m)
-  g.clearBox(MID_X - 12, 19, PLAN_D - 6, MID_X + 12, 56, PLAN_D + 5);
+  // Central Recessed Ivory-Stone `archRing` Salon Portal (`MID_X`, clear 1.4375m x 2.375m)
+  g.clearBox(MID_X - 11, FLOOR_1_Y + 1, PLAN_D - 6, MID_X + 11, 56, PLAN_D + 5);
   archRing(frames.front, {
     center: MID_X,
-    spring: 45,
-    radius: 12,
+    spring: 46,
+    radius: 11,
     thickness: 3,
     depth: 3,
     stone: PAL.stoneTrim,
@@ -804,16 +804,16 @@ function buildGroundSalon(g, frames, M, isLod1, panesRaw, clothRaw) {
   // Gilded salon nameplate above arch crown
   box(g, MID_X - 11, 59, PLAN_D + 1, MID_X + 11, 63, PLAN_D + 3, PAL.brocadeRoyal, MAT_TIMBER);
   box(g, MID_X - 9, 60, PLAN_D + 3, MID_X + 9, 62, PLAN_D + 3, PAL.brassGold, MAT_BRASS);
-  // Warm entry lanterns flanking portal
+  // Warm entry lanterns flanking portal (mounted above capsule headroom at y = 47..53)
   for (const lx of [MID_X - 15, MID_X + 15]) {
-    box(g, lx, 44, PLAN_D + 1, lx + 1, 45, PLAN_D + 4, PAL.ironDark, MAT_IRON);
-    box(g, lx, 39, PLAN_D + 3, lx + 1, 43, PLAN_D + 4, PAL.lampGlow, MAT_LAMP);
-    box(g, lx, 38, PLAN_D + 3, lx + 1, 38, PLAN_D + 4, PAL.brassGold, MAT_BRASS);
+    box(g, lx, 52, PLAN_D + 1, lx + 1, 53, PLAN_D + 4, PAL.ironDark, MAT_IRON);
+    box(g, lx, 48, PLAN_D + 3, lx + 1, 51, PLAN_D + 4, PAL.lampGlow, MAT_LAMP);
+    box(g, lx, 47, PLAN_D + 3, lx + 1, 47, PLAN_D + 4, PAL.brassGold, MAT_BRASS);
   }
-  // Marble entrance threshold steps & half-open brass-trimmed walnut door
-  box(g, MID_X - 14, 18, PLAN_D, MID_X + 14, 19, PLAN_D + 4, PAL.stoneTrim, MAT_ASHLAR);
-  box(g, MID_X - 11, 19, PLAN_D - 9, MID_X - 9, 53, PLAN_D - 2, M.walnutDarkXY, MAT_TIMBER);
-  box(g, MID_X - 11, 34, PLAN_D - 7, MID_X - 9, 36, PLAN_D - 5, PAL.brassGold, MAT_BRASS);
+  // Flush marble entrance threshold & folded brass-trimmed walnut door recessed cleanly west of portal reveal
+  box(g, MID_X - 14, FLOOR_1_Y, PLAN_D, MID_X + 14, FLOOR_1_Y, PLAN_D + 4, PAL.stoneTrim, MAT_ASHLAR);
+  box(g, MID_X - 22, FLOOR_1_Y + 1, PLAN_D - 5, MID_X - 18, 53, PLAN_D - 4, M.walnutDarkXY, MAT_TIMBER);
+  box(g, MID_X - 21, 34, PLAN_D - 6, MID_X - 19, 36, PLAN_D - 5, PAL.brassGold, MAT_BRASS);
   // Interior warm salon overhead lamp inside entry vestibule
   box(g, MID_X - 4, 64, PLAN_D - 10, MID_X + 4, 66, PLAN_D - 9, PAL.lampGlow, MAT_LAMP);
 
@@ -911,11 +911,11 @@ function buildGroundSalon(g, frames, M, isLod1, panesRaw, clothRaw) {
   // Rear (`PLAN_C`) Chimney Buttress, Recessed Service Door, Iron Drainpipe & Shuttered Windows
   box(g, 32, 18, PLAN_C - 4, 42, 72, PLAN_C - 1, M.ivoryAshlarXY, MAT_ASHLAR);
   box(g, 31, 44, PLAN_C - 5, 43, 46, PLAN_C, PAL.stoneTrim, MAT_ASHLAR);
-  // Rear arched service delivery door (`x = 53..67, y = 19..50`) with oak threshold & canopy
-  g.clearBox(53, 19, PLAN_C - 4, 67, 50, PLAN_C + 5);
+  // Rear arched service delivery door (`x = 53..67, y = 18..50`) with flush threshold & folded leaf
+  g.clearBox(53, FLOOR_1_Y + 1, PLAN_C - 4, 67, 50, PLAN_C + 5);
   archRing(frames.rear, { center: 60, spring: 43, radius: 7, thickness: 2, depth: 3, stone: PAL.stoneTrim, joint: PAL.stoneShadow });
-  box(g, 52, 18, PLAN_C - 4, 68, 19, PLAN_C, PAL.stoneTrim, MAT_ASHLAR);
-  box(g, 54, 19, PLAN_C + 2, 56, 48, PLAN_C + 7, PAL.walnutDark, MAT_TIMBER);
+  box(g, 52, FLOOR_1_Y, PLAN_C - 4, 68, FLOOR_1_Y, PLAN_C, PAL.stoneTrim, MAT_ASHLAR);
+  box(g, 47, FLOOR_1_Y + 1, PLAN_C + 4, 52, 48, PLAN_C + 5, PAL.walnutDark, MAT_TIMBER);
   // Rear wrought-iron rainwater drainpipe & silk-bolt delivery crate
   box(g, 138, 18, PLAN_C - 2, 139, PLATE - 2, PLAN_C - 1, PAL.ironDark, MAT_IRON);
   box(g, 114, 18, PLAN_C - 8, 124, 26, PLAN_C - 2, PAL.walnutMid, MAT_TIMBER);
@@ -926,16 +926,16 @@ function buildGroundSalon(g, frames, M, isLod1, panesRaw, clothRaw) {
 
   // Interior 1F Furnishings (strictly inset >= 8 vox from outer windows -> 0 occluded glass!)
   // 1) Central Walnut Fabric-Cutting Long Table
-  for (const [lx, lz] of [[69, 55], [101, 55], [69, 65], [101, 65]]) {
-    box(g, lx, 19, lz, lx + 2, 28, lz + 2, PAL.walnutDark, MAT_TIMBER);
+  for (const [lx, lz] of [[73, 55], [105, 55], [73, 65], [105, 65]]) {
+    box(g, lx, FLOOR_1_Y + 1, lz, lx + 2, 28, lz + 2, PAL.walnutDark, MAT_TIMBER);
   }
-  box(g, 68, 29, 54, 104, 30, 68, PAL.walnutMid, MAT_TIMBER);
-  box(g, 74, 31, 57, 94, 32, 65, PAL.brocadeRoyal, MAT_SILK);
-  box(g, 96, 31, 58, 102, 32, 64, PAL.brassGold, MAT_BRASS);
+  box(g, 72, 29, 54, 108, 30, 68, PAL.walnutMid, MAT_TIMBER);
+  box(g, 78, 31, 57, 98, 32, 65, PAL.brocadeRoyal, MAT_SILK);
+  box(g, 100, 31, 58, 106, 32, 64, PAL.brassGold, MAT_BRASS);
 
   // 2) Multi-Tier East Wall Brocade Fabric Bolt Racks (inset to x = 128..134, clear of East window cavities!)
-  box(g, 128, 19, 52, 134, 52, 54, PAL.walnutDark, MAT_TIMBER);
-  box(g, 128, 19, 72, 134, 52, 74, PAL.walnutDark, MAT_TIMBER);
+  box(g, 128, FLOOR_1_Y + 1, 52, 134, 52, 54, PAL.walnutDark, MAT_TIMBER);
+  box(g, 128, FLOOR_1_Y + 1, 72, 134, 52, 74, PAL.walnutDark, MAT_TIMBER);
   const boltColors = [PAL.brocadeCrimson, PAL.brocadeEmerald, PAL.brocadeGold, PAL.brocadeRoyal];
   for (let tier = 0; tier < 3; tier += 1) {
     const sy = 26 + tier * 10;
@@ -945,18 +945,37 @@ function buildGroundSalon(g, frames, M, isLod1, panesRaw, clothRaw) {
     }
   }
 
-  // 3) Solid Walnut Interior Staircase along West wall (`x = 27..35`, inset from West window cavity)
-  for (let s = 0; s < 26; s += 1) {
-    const sy = 19 + s * 2;
-    const sz = 86 - Math.round(s * 1.55);
-    box(g, 27, Math.max(18, sy - 4), sz - 1, 35, sy, sz + 1, PAL.walnutDark, MAT_TIMBER);
-    box(g, 27, sy, sz - 1, 35, sy + 1, sz + 1, PAL.floorParquet, MAT_TIMBER);
+  // 3) Solid L-Shaped Walnut Interior Staircase (dy=2, alternating run=3,2; even tops; clear of windows & fireplace!)
+  // Run 1 (South -> North): x = 28..41, 15 steps z = 86..49 -> corner turn landing z = 37..48 (topVox 49 -> air 50)
+  // Run 2 (West -> East): z = 37..48, 10 steps x = 42..66 -> arrives at 2F floor x = 67 (air 72)
+  let curZ = 86;
+  for (let i = 0; i < 15; i += 1) {
+    const run = (i % 2 === 0) ? 3 : 2;
+    const tz1 = curZ;
+    const tz0 = tz1 - run + 1;
+    const topVox = FLOOR_1_Y + 2 + i * 2; // 19, 21, ..., 47 (air top 20..48 even)
+    box(g, 28, FLOOR_1_Y + 1, tz0, 41, topVox, tz1, PAL.walnutDark, MAT_TIMBER);
+    box(g, 28, topVox, tz0, 41, topVox, tz1, PAL.floorParquet, MAT_TIMBER);
+    curZ = tz0 - 1;
+  }
+  // Corner turn landing (x = 28..41, z = 36..49, topVox 49 -> air 50 even)
+  box(g, 28, FLOOR_1_Y + 1, 36, 41, 49, curZ, PAL.walnutDark, MAT_TIMBER);
+  box(g, 28, 49, 36, 41, 49, curZ, PAL.floorParquet, MAT_TIMBER);
+  let curX = 42;
+  for (let j = 0; j < 10; j += 1) {
+    const run = (j % 2 === 0) ? 3 : 2;
+    const tx0 = curX;
+    const tx1 = tx0 + run - 1;
+    const topVox = 51 + j * 2; // 51, 53, ..., 69 (air top 52..70 even, 2 vox below 2F air 72)
+    box(g, tx0, FLOOR_1_Y + 1, 36, tx1, topVox, 49, PAL.walnutDark, MAT_TIMBER);
+    box(g, tx0, topVox, 36, tx1, topVox, 49, PAL.floorParquet, MAT_TIMBER);
+    curX = tx1 + 1;
   }
 
   // 4) Rear-West Salon Marble Fireplace & Chimney Stack (`x = 31..43, z = 24..34`)
-  box(g, 31, 19, 24, 43, 38, 34, M.ivoryAshlarXY, MAT_ASHLAR);
+  box(g, 31, FLOOR_1_Y + 1, 24, 43, 38, 34, M.ivoryAshlarXY, MAT_ASHLAR);
   box(g, 30, 38, 24, 44, 40, 35, PAL.stoneTrim, MAT_ASHLAR);
-  g.clearBox(34, 19, 28, 40, 33, 35);
+  g.clearBox(34, FLOOR_1_Y + 1, 28, 40, 33, 35);
   box(g, 35, 20, 29, 39, 22, 32, PAL.emberGlow, MAT_LAMP);
   box(g, HEARTH_FLUE.x0 - 2, 40, HEARTH_FLUE.z0 - 2, HEARTH_FLUE.x1 + 2, HEARTH_FLUE.topY - 4, HEARTH_FLUE.z1 + 2, M.ivoryAshlarXY, MAT_ASHLAR);
   box(g, HEARTH_FLUE.x0 - 3, HEARTH_FLUE.topY - 4, HEARTH_FLUE.z0 - 3, HEARTH_FLUE.x1 + 3, HEARTH_FLUE.topY - 1, HEARTH_FLUE.z1 + 3, PAL.stoneTrim, MAT_ASHLAR);
@@ -967,16 +986,20 @@ function buildGroundSalon(g, frames, M, isLod1, panesRaw, clothRaw) {
  *    Balcony, Shuttered Windows, Steep Blue-Slate Roof, Dormer, Banners & Final Flue Carve.
  */
 function buildUpperAtelierBalconyAndRoof(g, M, isLod1, panesRaw, clothRaw) {
-  // 2F walnut parquet floor deck (`y = 71..72`) with stairwell hatch open on west
-  box(g, PLAN_A + 3, 71, PLAN_C + 3, PLAN_B - 3, FLOOR_2_Y, PLAN_D - 3, M.salonFloorXZ, MAT_TIMBER);
-  g.clearBox(27, 70, 42, 36, 74, 62);
+  // 2F walnut parquet floor deck (`y = 70..71` -> air top 72 = +3.50m) with L-stairwell cutout
+  box(g, PLAN_A + 3, FLOOR_2_Y - 1, PLAN_C + 3, PLAN_B - 3, FLOOR_2_Y, PLAN_D - 3, M.salonFloorXZ, MAT_TIMBER);
+  g.clearBox(28, FLOOR_2_Y - 1, 36, 41, FLOOR_2_Y + 34, 74);
+  g.clearBox(42, FLOOR_2_Y - 1, 36, 66, FLOOR_2_Y + 34, 49);
+  // Solid landing fascia under east edge of stairwell opening (bottom <= top step 70)
+  box(g, 67, FLOOR_2_Y - 3, 36, 70, FLOOR_2_Y, 49, PAL.walnutDark, MAT_TIMBER);
+  box(g, 67, FLOOR_2_Y, 36, 70, FLOOR_2_Y, 49, M.salonFloorXZ, MAT_TIMBER);
 
-  // 2F Half-Timber Warm-Plaster Walls (`y = 73..PLATE`)
-  box(g, PLAN_A, 73, PLAN_C, PLAN_B, PLATE, PLAN_C + 3, M.plasterXY, MAT_PLASTER);
-  box(g, PLAN_A, 73, PLAN_D - 3, PLAN_B, PLATE, PLAN_D, M.plasterXY, MAT_PLASTER);
-  box(g, PLAN_A, 73, PLAN_C, PLAN_A + 3, PLATE, PLAN_D, M.plasterZY, MAT_PLASTER);
-  box(g, PLAN_B - 3, 73, PLAN_C, PLAN_B, PLATE, PLAN_D, M.plasterZY, MAT_PLASTER);
-  g.clearBox(PLAN_A + 4, 73, PLAN_C + 4, PLAN_B - 4, PLATE - 1, PLAN_D - 4);
+  // 2F Half-Timber Warm-Plaster Walls (`y = 72..PLATE`)
+  box(g, PLAN_A, FLOOR_2_Y + 1, PLAN_C, PLAN_B, PLATE, PLAN_C + 3, M.plasterXY, MAT_PLASTER);
+  box(g, PLAN_A, FLOOR_2_Y + 1, PLAN_D - 3, PLAN_B, PLATE, PLAN_D, M.plasterXY, MAT_PLASTER);
+  box(g, PLAN_A, FLOOR_2_Y + 1, PLAN_C, PLAN_A + 3, PLATE, PLAN_D, M.plasterZY, MAT_PLASTER);
+  box(g, PLAN_B - 3, FLOOR_2_Y + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, M.plasterZY, MAT_PLASTER);
+  g.clearBox(PLAN_A + 4, FLOOR_2_Y + 1, PLAN_C + 4, PLAN_B - 4, PLATE - 1, PLAN_D - 4);
 
   // Heavy walnut corner posts, vertical piers & eaves beam projecting 2 voxels proud
   for (const [px, pz] of [
@@ -1010,27 +1033,27 @@ function buildUpperAtelierBalconyAndRoof(g, M, isLod1, panesRaw, clothRaw) {
     box(g, 140 - k, 76 + k * 2, PLAN_D, 142 - k, 78 + k * 2, PLAN_D + 2, PAL.walnutDark, MAT_TIMBER);
   }
 
-  // Front Projecting Sunlit Tailoring Balcony (`x = 52..112, z = PLAN_D + 1..PLAN_D + 10, y = 70..86`)
+  // Front Projecting Sunlit Tailoring Balcony (`x = 52..112, z = PLAN_D + 1..PLAN_D + 8, y = 70..86`)
   for (let bx = 54; bx <= 110; bx += 14) {
-    box(g, bx, 66, PLAN_D + 1, bx + 3, 71, PLAN_D + 7, PAL.stoneTrim, MAT_ASHLAR);
-    box(g, bx, 69, PLAN_D + 5, bx + 3, 71, PLAN_D + 10, PAL.stoneTrim, MAT_ASHLAR);
+    box(g, bx, 66, PLAN_D + 1, bx + 3, 70, PLAN_D + 6, PAL.stoneTrim, MAT_ASHLAR);
+    box(g, bx, 69, PLAN_D + 4, bx + 3, 70, PLAN_D + 8, PAL.stoneTrim, MAT_ASHLAR);
   }
-  box(g, 52, 71, PLAN_D, 112, 73, PLAN_D + 10, PAL.stoneTrim, MAT_ASHLAR);
-  box(g, 52, 85, PLAN_D + 9, 112, 86, PLAN_D + 10, PAL.brassGold, MAT_BRASS);
-  box(g, 52, 85, PLAN_D, 53, 86, PLAN_D + 10, PAL.brassGold, MAT_BRASS);
-  box(g, 111, 85, PLAN_D, 112, 86, PLAN_D + 10, PAL.brassGold, MAT_BRASS);
+  box(g, 52, 70, PLAN_D, 112, FLOOR_2_Y, PLAN_D + 8, PAL.stoneTrim, MAT_ASHLAR);
+  box(g, 52, 85, PLAN_D + 7, 112, 86, PLAN_D + 8, PAL.brassGold, MAT_BRASS);
+  box(g, 52, 85, PLAN_D, 53, 86, PLAN_D + 8, PAL.brassGold, MAT_BRASS);
+  box(g, 111, 85, PLAN_D, 112, 86, PLAN_D + 8, PAL.brassGold, MAT_BRASS);
   for (let rx = 52; rx <= 112; rx += 4) {
-    box(g, rx, 74, PLAN_D + 9, rx + 1, 85, PLAN_D + 10, PAL.ironDark, MAT_IRON);
+    box(g, rx, 72, PLAN_D + 7, rx + 1, 85, PLAN_D + 8, PAL.ironDark, MAT_IRON);
   }
-  for (let rz = PLAN_D + 2; rz <= PLAN_D + 8; rz += 4) {
-    box(g, 52, 74, rz, 53, 85, rz + 1, PAL.ironDark, MAT_IRON);
-    box(g, 111, 74, rz, 112, 85, rz + 1, PAL.ironDark, MAT_IRON);
+  for (let rz = PLAN_D + 2; rz <= PLAN_D + 6; rz += 4) {
+    box(g, 52, 72, rz, 53, 85, rz + 1, PAL.ironDark, MAT_IRON);
+    box(g, 111, 72, rz, 112, 85, rz + 1, PAL.ironDark, MAT_IRON);
   }
 
-  // Tall French Double Balcony Doors (`x = 70..94, y = 73..102`) with unoccluded split glassPanes
-  g.clearBox(70, 73, PLAN_D - 6, 94, 102, PLAN_D + 3);
+  // Tall French Double Balcony Doors (`x = 70..94, y = 72..102`) with unoccluded split glassPanes
+  g.clearBox(70, FLOOR_2_Y + 1, PLAN_D - 6, 94, 102, PLAN_D + 3);
   box(g, 68, 102, PLAN_D - 2, 96, 105, PLAN_D + 3, PAL.walnutDark, MAT_TIMBER);
-  box(g, 82, 73, PLAN_D, 82, 102, PLAN_D + 1, PAL.walnutDark, MAT_TIMBER);
+  box(g, 82, FLOOR_2_Y + 1, PLAN_D, 82, 102, PLAN_D + 1, PAL.walnutDark, MAT_TIMBER);
   if (!isLod1) {
     panesRaw.push({ gx: 76.0, gy: 87.5, gz: PLAN_D - 2.0, rot: [0, 0, 0], size: [r4(10 * VS), r4(27 * VS)], tint: 0xd6eaf8 });
     panesRaw.push({ gx: 89.0, gy: 87.5, gz: PLAN_D - 2.0, rot: [0, 0, 0], size: [r4(10 * VS), r4(27 * VS)], tint: 0xd6eaf8 });
@@ -1048,9 +1071,9 @@ function buildUpperAtelierBalconyAndRoof(g, M, isLod1, panesRaw, clothRaw) {
     carveSalonWindow(g, 'right', PLAN_B, wz, 82, 6, 20, PAL.brocadeRoyal, panesRaw, isLod1);
   }
 
-  // Interior 2F Sunlit Pattern-Drafting Long Desk
-  box(g, 64, 73, 68, 102, 83, 80, PAL.walnutMid, MAT_TIMBER);
-  box(g, 68, 84, 70, 96, 85, 78, PAL.silkIvory, MAT_FABRIC);
+  // Interior 2F Sunlit Pattern-Drafting Long Desk (tucked cleanly in SE corner below window sill y=82)
+  box(g, 106, FLOOR_2_Y + 1, 90, 139, 80, 100, PAL.walnutMid, MAT_TIMBER);
+  box(g, 108, 81, 91, 137, 81, 99, PAL.silkIvory, MAT_FABRIC);
 
   // Steep Blue-Slate Pitched Roof (`y = 113..RIDGE_Y`, `x = PLAN_A - 5..PLAN_B + 5`)
   const halfSpanZ = 46;
@@ -1372,74 +1395,201 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   h.atomicSpec = atomicSpec;
   h.kineticParts = runtimeKineticParts;
   h.roomKit = roomKit;
+  h.buildingMeta = buildingMeta;
+  h.colliders = colliders;
+  h.architecture = architecture;
 
   return h;
 }
 
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: `${entryId}_col_plinth`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'granite_limestone_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -4.4063, y: ORIGIN_Y, z: -3.5 }),
+      max: Object.freeze({ x: 4.4063, y: -0.25, z: 3.5 }),
+    }),
+  }),
+  Object.freeze({
+    id: `${entryId}_col_roof`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 1,
+    revision: 1,
+    tag: 'blue_slate_pitched_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -4.4063, y: 6.125, z: -3.25 }),
+      max: Object.freeze({ x: 4.4063, y: 8.5, z: 2.5 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 2,
+  floors: Object.freeze([
+    Object.freeze({
+      id: 98161,
+      domainId: 0,
+      floorId: 0,
+      ownerId: 9816,
+      bottomY: ORIGIN_Y,
+      topY: FLOOR1_M,
+      y: FLOOR1_M,
+      minX: -3.625,
+      maxX: 3.625,
+      minZ: -2.6875,
+      maxZ: 1.9375,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: 98162,
+      domainId: 0,
+      floorId: 1,
+      ownerId: 9816,
+      bottomY: 3.375,
+      topY: FLOOR2_M,
+      y: FLOOR2_M,
+      minX: -3.625,
+      maxX: 3.625,
+      minZ: -2.6875,
+      maxZ: 1.9375,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+  ]),
+  colliders,
+});
+
+// Occupied center: X = 12..152 -> cx = 82.5; Z = 14..124 -> cz = 69.5
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_salon_sidewalk',
+      kind: 'street',
+      at: Object.freeze([0, 0, 3.0625]),
+    }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({
+      id: 'covered_entry_apron',
+      kind: 'decorative',
+      at: Object.freeze([0.375, 0.125, 2.4375]),
+    }),
+    Object.freeze({
+      id: 'cutting_table_top',
+      kind: 'decorative',
+      at: Object.freeze([0.5, 1.0625, -0.5]),
+    }),
+    Object.freeze({
+      id: 'drafting_desk_top',
+      kind: 'decorative',
+      at: Object.freeze([2.5, 4.125, 1.5625]),
+    }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'plinth_superstructure_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'north_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.0, 0.125, -2.875]),
+            Object.freeze([-2.25, 0.125, -2.875]),
+            Object.freeze([1.0, 0.125, -2.875]),
+            Object.freeze([3.0, 0.125, -2.875]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'south_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.0, 0.125, 2.0625]),
+            Object.freeze([3.0, 0.125, 2.0625]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'east_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([3.75, 0.125, -1.5]),
+            Object.freeze([3.75, 0.125, 1.0]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
 // [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
-const _ROOMKIT_FLOORS = Object.freeze([0, 1]);
+const _ROOMKIT_FLOORS = Object.freeze([FLOOR1_M, FLOOR2_M]);
 const _ROOMKIT_STATUS = 'enterable';
 export const roomKit = {
   slots: [
-    { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [8.8125, 9.5, 6.5], options: ['plan_primary', 'plan_alt'] },
-    { id: 'finish_trim', kind: 'wall', at: [-2.124, 0.125, 0], yaw: 0, sizeM: [1.8, 1.8, 0.4], options: ['trim_standard', 'trim_weathered'] },
-    { id: 'stair_plan_primary_f0_f1', kind: 'stair', at: [-1.822, 0.125, 0], yaw: 0, sizeM: [0.99, 3.5, 3.27], options: ['stair_plan_primary_f0_f1_flight'] },
-    { id: 'stair_plan_alt_f0_f1', kind: 'stair', at: [-2.124, 0.125, 0], yaw: 0, sizeM: [0.99, 3.5, 3.27], options: ['stair_plan_alt_f0_f1_flight'] },
+    { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [8.8125, 9.5, 7.0], options: ['plan_primary', 'plan_alt'] },
+    { id: 'finish_trim', kind: 'wall', at: [-2.0, 0.125, 0], yaw: 0, sizeM: [1.8, 1.8, 0.4], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_salon_f0_f1', kind: 'stair', at: [-1.75, 0.125, -0.25], yaw: 0, sizeM: [3.5, 3.75, 4.25], options: ['stair_salon_f0_f1_flight'] },
   ],
   variants: [
-    { id: 'stair_plan_primary_f0_f1_flight', kind: 'stair', widthM: 0.75, points: [[0, 0, -1.14], [0, 3.375, 1.14]] },
+    { id: 'stair_salon_f0_f1_flight', kind: 'stair', widthM: 0.75, points: [[-1.25, 0, 1.625], [-1.25, 2.0, -1.4375], [1.25, 3.375, -1.4375]] },
     {
       id: 'plan_primary',
       kind: 'plan',
       use: 'residential',
       rooms: [
-        { roomId: 'f0_work_floor', floorId: 0, kind: 'workshop', x: -1.822, z: 0, hx: 1.953, hz: 2.35, floorY: 0.125, ceiling: 3.375 },
-        { roomId: 'f0_supply_vault', floorId: 0, kind: 'storage', x: 1.973, z: -1.1, hx: 1.802, hz: 1.25, floorY: 0.125, ceiling: 3.375 },
-        { roomId: 'f0_intake_counter', floorId: 0, kind: 'counter', x: 1.973, z: 1.25, hx: 1.802, hz: 1.1, floorY: 0.125, ceiling: 3.375 },
-        { roomId: 'f1_master_loft', floorId: 1, kind: 'office', x: -1.822, z: 0, hx: 1.953, hz: 2.35, floorY: 3.5, ceiling: 2.625 },
-        { roomId: 'f1_drafting_bay', floorId: 1, kind: 'workshop', x: 1.973, z: 0, hx: 1.802, hz: 2.35, floorY: 3.5, ceiling: 2.625 },
+        { roomId: 'ground_gown_salon', floorId: 0, kind: 'workshop', x: 0, z: -0.375, hx: 3.625, hz: 2.3125, floorY: 0.125, ceiling: 3.375 },
+        { roomId: 'upper_tailoring_atelier', floorId: 1, kind: 'workshop', x: 0, z: -1.5, hx: 3.625, hz: 1.1875, floorY: 3.5, ceiling: 2.625 },
+        { roomId: 'upper_drafting_bay', floorId: 1, kind: 'office', x: 0, z: 0.8125, hx: 3.625, hz: 1.125, floorY: 3.5, ceiling: 2.625 },
       ],
       connectors: [
-        { id: 'door_plan_primary_f0_0_1', kind: 'doorway', from: 'f0_work_floor', to: 'f0_supply_vault', points: [[-0.65, 0.125, -1.1], [0.89, 0.125, -1.1]] },
-        { id: 'door_plan_primary_f0_1_2', kind: 'doorway', from: 'f0_supply_vault', to: 'f0_intake_counter', points: [[1.973, 0.125, -0.35], [1.973, 0.125, 0.65]] },
-        { id: 'door_plan_primary_f1_0_1', kind: 'doorway', from: 'f1_master_loft', to: 'f1_drafting_bay', points: [[-0.65, 3.5, 0], [0.89, 3.5, 0]] },
-        { id: 'stair_plan_primary_f0_f1', kind: 'stair', from: 'f0_work_floor', to: 'f1_master_loft' },
+        { id: 'stair_salon_f0_f1', kind: 'stair', from: 'ground_gown_salon', to: 'upper_tailoring_atelier' },
+        { id: 'door_upper_atelier_bay', kind: 'doorway', from: 'upper_tailoring_atelier', to: 'upper_drafting_bay', points: [[1.75, 3.5, -1.25], [1.75, 3.5, 0.6875]] },
       ],
       targets: [
-        { id: 'target_f0_work_floor', kind: 'room', at: [-1.822, 0.125, 0] },
-        { id: 'target_f0_supply_vault', kind: 'room', at: [1.973, 0.125, -1.1] },
-        { id: 'target_f0_intake_counter', kind: 'room', at: [1.973, 0.125, 1.25] },
-        { id: 'target_f1_master_loft', kind: 'room', at: [-1.822, 3.5, 0] },
-        { id: 'target_f1_drafting_bay', kind: 'room', at: [1.973, 3.5, 0] },
+        { id: 'target_ground_gown_salon', kind: 'room', at: [0, 0.125, 1.125] },
+        { id: 'target_upper_tailoring_atelier', kind: 'room', at: [1.75, 3.5, -1.4375] },
+        { id: 'target_upper_drafting_bay', kind: 'room', at: [1.75, 3.5, 0.6875] },
       ],
-      parts: [{ id: 'finish_trim', roomId: 'f0_work_floor' }],
+      parts: [{ id: 'finish_trim', roomId: 'ground_gown_salon' }],
     },
-    { id: 'stair_plan_alt_f0_f1_flight', kind: 'stair', widthM: 0.75, points: [[0, 0, -1.14], [0, 3.375, 1.14]] },
     {
       id: 'plan_alt',
       kind: 'plan',
       use: 'residential',
       rooms: [
-        { roomId: 'f0_work_floor', floorId: 0, kind: 'workshop', x: -2.124, z: 0, hx: 1.651, hz: 2.35, floorY: 0.125, ceiling: 3.375 },
-        { roomId: 'f0_supply_vault', floorId: 0, kind: 'storage', x: 1.671, z: -1.25, hx: 2.104, hz: 1.1, floorY: 0.125, ceiling: 3.375 },
-        { roomId: 'f0_intake_counter', floorId: 0, kind: 'counter', x: 1.671, z: 1.1, hx: 2.104, hz: 1.25, floorY: 0.125, ceiling: 3.375 },
-        { roomId: 'f1_master_loft', floorId: 1, kind: 'office', x: -2.124, z: 0, hx: 1.651, hz: 2.35, floorY: 3.5, ceiling: 2.625 },
-        { roomId: 'f1_drafting_bay', floorId: 1, kind: 'workshop', x: 1.671, z: 0, hx: 2.104, hz: 2.35, floorY: 3.5, ceiling: 2.625 },
+        { roomId: 'ground_gown_salon', floorId: 0, kind: 'workshop', x: -1.125, z: -0.375, hx: 2.5, hz: 2.3125, floorY: 0.125, ceiling: 3.375 },
+        { roomId: 'ground_brocade_gallery', floorId: 0, kind: 'alcove', x: 2.5, z: -0.375, hx: 1.125, hz: 2.3125, floorY: 0.125, ceiling: 3.375 },
+        { roomId: 'upper_tailoring_atelier', floorId: 1, kind: 'workshop', x: 0, z: -1.5, hx: 3.625, hz: 1.1875, floorY: 3.5, ceiling: 2.625 },
+        { roomId: 'upper_drafting_bay', floorId: 1, kind: 'office', x: 0, z: 0.8125, hx: 3.625, hz: 1.125, floorY: 3.5, ceiling: 2.625 },
       ],
       connectors: [
-        { id: 'door_plan_alt_f0_0_1', kind: 'doorway', from: 'f0_work_floor', to: 'f0_supply_vault', points: [[-1.13, 0.125, -1.25], [0.41, 0.125, -1.25]] },
-        { id: 'door_plan_alt_f0_1_2', kind: 'doorway', from: 'f0_supply_vault', to: 'f0_intake_counter', points: [[1.671, 0.125, -0.65], [1.671, 0.125, 0.35]] },
-        { id: 'door_plan_alt_f1_0_1', kind: 'doorway', from: 'f1_master_loft', to: 'f1_drafting_bay', points: [[-1.13, 3.5, 0], [0.41, 3.5, 0]] },
-        { id: 'stair_plan_alt_f0_f1', kind: 'stair', from: 'f0_work_floor', to: 'f1_master_loft' },
+        { id: 'door_salon_gallery', kind: 'doorway', from: 'ground_gown_salon', to: 'ground_brocade_gallery', points: [[0.5, 0.125, 1.125], [2.0, 0.125, 1.125]] },
+        { id: 'stair_salon_f0_f1', kind: 'stair', from: 'ground_gown_salon', to: 'upper_tailoring_atelier' },
+        { id: 'door_upper_atelier_bay', kind: 'doorway', from: 'upper_tailoring_atelier', to: 'upper_drafting_bay', points: [[1.75, 3.5, -1.25], [1.75, 3.5, 0.6875]] },
       ],
       targets: [
-        { id: 'target_f0_work_floor', kind: 'room', at: [-2.124, 0.125, 0] },
-        { id: 'target_f0_supply_vault', kind: 'room', at: [1.671, 0.125, -1.25] },
-        { id: 'target_f0_intake_counter', kind: 'room', at: [1.671, 0.125, 1.1] },
-        { id: 'target_f1_master_loft', kind: 'room', at: [-2.124, 3.5, 0] },
-        { id: 'target_f1_drafting_bay', kind: 'room', at: [1.671, 3.5, 0] },
+        { id: 'target_ground_gown_salon', kind: 'room', at: [-0.5, 0.125, 1.125] },
+        { id: 'target_ground_brocade_gallery', kind: 'room', at: [2.25, 0.125, 1.125] },
+        { id: 'target_upper_tailoring_atelier', kind: 'room', at: [1.75, 3.5, -1.4375] },
+        { id: 'target_upper_drafting_bay', kind: 'room', at: [1.75, 3.5, 0.6875] },
       ],
-      parts: [{ id: 'finish_trim', roomId: 'f0_work_floor' }],
+      parts: [{ id: 'finish_trim', roomId: 'ground_gown_salon' }],
     },
     { id: 'trim_standard', kind: 'wall', material: 'stone' },
     { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
@@ -1475,6 +1625,9 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     handle.roomKit = roomKit;
+    handle.buildingMeta = buildingMeta;
+    handle.colliders = colliders;
+    handle.architecture = architecture;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
     handle.moduleMeta = moduleMeta;
@@ -1498,6 +1651,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  buildingMeta,
+  colliders,
+  architecture,
   roomKit,
   kineticParts,
   interactionSockets,

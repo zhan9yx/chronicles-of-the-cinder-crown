@@ -67,17 +67,17 @@ const PLAN_D = 140; // South front wall (116 voxels = 7.25m deep)
 const PLAN_MID = Math.floor((PLAN_A + PLAN_B) / 2); // 100
 const Z_MID = Math.floor((PLAN_C + PLAN_D) / 2); // 82
 
-const TREADS = 17;
-const STAIR_RISE = 3;
-const STAIR_RUN = 4;
+const TREADS = 25;
+const STAIR_RISE = 2;
+const STAIR_RUN = 2.5;
 const STAIR_WIDTH = 16;
-const FLOOR2_Y = GRADE + TREADS * STAIR_RISE - 1; // 66
+const FLOOR2_Y = 67; // solid 64..67, top surface at y=68 -> +3.25m (even voxel layer for LOD0/LOD1 parity)
 const PLATE = 114;
 
 const r4 = (n) => Number(n.toFixed(4));
 
-const UPPER_METERS = r4((TREADS * STAIR_RISE) * VS); // 3.1875m
-const STORY2_METERS = r4((PLATE - FLOOR2_Y) * VS); // 3.0m
+const UPPER_METERS = r4((FLOOR2_Y + 1 - GRADE) * VS); // 3.25m
+const STORY2_METERS = r4((PLATE - FLOOR2_Y - 1) * VS); // 2.875m
 
 const DOOR_HALF = 14; // 28 voxels = 1.75m clear front apothecary portal
 const DOOR_H = 40; // 40 voxels = 2.5m clear front portal height
@@ -806,9 +806,9 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
   g.box(a - 2, 7, c - 2, b + 2, GRADE + 9, d + 2, P.plinthMid, MAT_STONE);
   g.box(a - 3, GRADE + 10, c - 3, b + 3, GRADE + 11, d + 3, P.stoneTrim, MAT_ASHLAR);
 
-  // Walkable 1F checkerboard tiled dispensary floor
-  g.clearBox(a + 4, GRADE + 1, c + 4, b - 4, FLOOR2_Y - 1, d - 4);
-  g.box(a + 4, GRADE - 1, c + 4, b - 4, GRADE, d - 4, P.floorTile, MAT_ASHLAR);
+  // Walkable 1F checkerboard tiled dispensary floor (solid up to GRADE-1=15, top surface at GRADE=16 -> 0.0m LOD0/LOD1 parity)
+  g.clearBox(a + 4, GRADE, c + 4, b - 4, FLOOR2_Y - 2, d - 4);
+  g.box(a + 4, GRADE - 2, c + 4, b - 4, GRADE - 1, d - 4, P.floorTile, MAT_ASHLAR);
 
   // =========================================================================
   // 2. GROUND FLOOR ORTHOGONAL MOSSY-ASHLAR WALLS & STEPPED BUTTRESSES
@@ -851,12 +851,13 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
   const jB = b + 3;
   const jC = c - 3;
   const jD = d + 3;
-  g.box(jA - 1, FLOOR2_Y - 2, jC - 1, jB + 1, FLOOR2_Y + 1, jD + 1, P.camphorDark, MAT_TIMBER);
+  g.box(jA - 1, FLOOR2_Y - 3, jC - 1, jB + 1, FLOOR2_Y, jD + 1, P.camphorDark, MAT_TIMBER);
   g.clearBox(a + 4, FLOOR2_Y + 1, c + 4, b - 4, PLATE, d - 4);
   g.box(a + 4, FLOOR2_Y, c + 4, b - 4, FLOOR2_Y, d - 4, P.plankLoft, MAT_TIMBER);
 
   for (let x = a + 12; x <= b - 12; x += 16) {
-    g.box(x - 1, FLOOR2_Y - 3, c + 4, x + 1, FLOOR2_Y - 1, d - 4, P.camphorDark, MAT_TIMBER);
+    const zEnd = (x >= b - 26) ? c + 4 : d - 4;
+    if (zEnd > c + 4) g.box(x - 1, FLOOR2_Y - 4, c + 4, x + 1, FLOOR2_Y - 2, zEnd, P.camphorDark, MAT_TIMBER);
   }
   for (let x = a + 6; x <= b - 4; x += 12) {
     stampFront1(x - 1, FLOOR2_Y - 8, 0, x + 1, FLOOR2_Y - 2, 2, P.camphorMid, MAT_TIMBER);
@@ -997,23 +998,23 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
   g.box(19, GRADE + 2, zMid - 7, 20, GRADE + 18, zMid + 7, P.chimneySoot, MAT_STONE);
   g.clearBox(21, GRADE + 2, zMid - 7, a + 5, GRADE + 20, zMid + 7);
   // 1F Brick Decoction Stove, Glowing Slow-Fire Embers & Copper Alembic Distillation Kettle
-  g.box(a + 3, GRADE + 1, zMid - 10, a + 11, GRADE + 10, zMid + 10, P.furnaceBrick, MAT_ASHLAR);
-  g.clearBox(a + 5, GRADE + 2, zMid - 4, a + 12, GRADE + 8, zMid + 4);
-  g.box(22, GRADE + 2, zMid - 4, a + 7, GRADE + 4, zMid + 4, P.hearthEmber, MAT_LAMP);
+  g.box(a + 3, GRADE, zMid - 10, a + 11, GRADE + 10, zMid + 10, P.furnaceBrick, MAT_ASHLAR);
+  g.clearBox(a + 5, GRADE + 1, zMid - 4, a + 12, GRADE + 8, zMid + 4);
+  g.box(22, GRADE + 1, zMid - 4, a + 7, GRADE + 4, zMid + 4, P.hearthEmber, MAT_LAMP);
   g.box(a + 4, GRADE + 11, zMid - 4, a + 10, GRADE + 17, zMid + 4, P.copperKettle, MAT_BRASS);
   g.box(a + 6, GRADE + 18, zMid - 2, a + 8, GRADE + 22, zMid + 2, P.brassGold, MAT_BRASS);
   g.box(a + 6, GRADE + 21, zMid + 2, a + 7, GRADE + 22, zMid + 9, P.brassGold, MAT_BRASS);
   g.box(a + 3, GRADE + 21, zMid - 12, a + 8, GRADE + 24, zMid + 12, P.camphorDark, MAT_TIMBER);
 
   // Dry Closed-Shell Stone Herb-Rinsing Basin (100% dry, 0 static water voxels!)
-  g.box(BASIN_X0, GRADE + 1, BASIN_Z0, BASIN_X1, BASIN_RIM_Y, BASIN_Z1, P.stoneXY, MAT_ASHLAR);
+  g.box(BASIN_X0, GRADE, BASIN_Z0, BASIN_X1, BASIN_RIM_Y, BASIN_Z1, P.stoneXY, MAT_ASHLAR);
   g.box(BASIN_X0, BASIN_RIM_Y, BASIN_Z0, BASIN_X1, BASIN_RIM_Y, BASIN_Z1, P.stoneTrim, MAT_ASHLAR);
   g.clearBox(BASIN_X0 + 2, BASIN_FLOOR_Y + 1, BASIN_Z0 + 2, BASIN_X1 - 2, BASIN_RIM_Y + 1, BASIN_Z1 - 2);
 
   // =========================================================================
   // 7. VINE-DRAPED FRONT PORCH, HERB BOXES & HANGING MORTAR-AND-PESTLE SIGN
   // =========================================================================
-  g.clearBox(mid - DOOR_HALF, GRADE + 1, d - 6, mid + DOOR_HALF - 1, GRADE + DOOR_H, d + 4);
+  g.clearBox(mid - DOOR_HALF, GRADE, d - 6, mid + DOOR_HALF - 1, GRADE + DOOR_H, d + 4);
   archRing(stampFront1, {
     center: mid,
     spring: GRADE + DOOR_H - 12,
@@ -1024,12 +1025,12 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
     joint: P.plinthMid,
     key: P.brassGold,
   });
-  g.box(mid - DOOR_HALF - 2, GRADE + 1, d - 4, mid - DOOR_HALF - 1, GRADE + DOOR_H, d + 1, P.camphorDark, MAT_TIMBER);
-  g.box(mid + DOOR_HALF, GRADE + 1, d - 4, mid + DOOR_HALF + 1, GRADE + DOOR_H, d + 1, P.camphorDark, MAT_TIMBER);
+  g.box(mid - DOOR_HALF - 2, GRADE, d - 4, mid - DOOR_HALF - 1, GRADE + DOOR_H, d + 1, P.camphorDark, MAT_TIMBER);
+  g.box(mid + DOOR_HALF, GRADE, d - 4, mid + DOOR_HALF + 1, GRADE + DOOR_H, d + 1, P.camphorDark, MAT_TIMBER);
   g.box(mid - DOOR_HALF - 3, GRADE + DOOR_H, d - 4, mid + DOOR_HALF + 2, GRADE + DOOR_H + 3, d + 2, P.camphorDark, MAT_TIMBER);
 
   // Rear North Decoction Service Door (`door_north_decoction_yard`, east of stairwell)
-  g.clearBox(122, GRADE + 1, c - 4, 142, GRADE + 36, c + 6);
+  g.clearBox(122, GRADE, c - 4, 142, GRADE + 36, c + 6);
   archRing(stampRear1, {
     center: 132,
     spring: GRADE + 28,
@@ -1044,12 +1045,12 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
   const pX0 = mid - 26;
   const pX1 = mid + 26;
   const pZ1 = d + 19;
-  g.box(pX0 - 2, 0, d + 1, pX1 + 2, GRADE, pZ1 + 2, P.plinthMid, MAT_STONE);
-  g.box(mid - 18, 0, pZ1 + 3, mid + 18, GRADE - 2, pZ1 + 6, P.stoneTrim, MAT_ASHLAR);
+  g.box(pX0 - 2, 0, d + 1, pX1 + 2, GRADE - 1, pZ1 + 2, P.plinthMid, MAT_STONE);
+  g.box(mid - 18, 0, pZ1 + 3, mid + 18, GRADE - 3, pZ1 + 6, P.stoneTrim, MAT_ASHLAR);
   g.box(mid - 20, 0, pZ1 + 7, mid + 20, GRADE - 5, pZ1 + 10, P.stoneXY, MAT_ASHLAR);
 
   for (const px of [pX0 + 2, pX1 - 2]) {
-    g.box(px - 2, GRADE + 1, pZ1 - 2, px + 2, GRADE + 8, pZ1 + 2, P.stoneTrim, MAT_ASHLAR);
+    g.box(px - 2, GRADE, pZ1 - 2, px + 2, GRADE + 8, pZ1 + 2, P.stoneTrim, MAT_ASHLAR);
     g.box(px - 1, GRADE + 9, pZ1 - 1, px + 1, GRADE + 42, pZ1 + 1, P.camphorDark, MAT_TIMBER);
     addDiagonalBraceZ(g, px, GRADE + 34, px + (px < mid ? 7 : -7), GRADE + 41, pZ1 - 1, pZ1 + 1, P.camphorMid);
     g.box(px - 2, GRADE + 14, pZ1 - 1, px - 2, GRADE + 36, pZ1 + 1, P.vineDark, MAT_FOLIAGE);
@@ -1139,46 +1140,47 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
   addUpperWindow(g, 'left', jA, d - 22, FLOOR2_Y + 14, 6, 16, P, panes);
 
   // =========================================================================
-  // 9. WALKABLE 1F DISPENSARY (HUNDRED-DRAWER CABINET, COUNTER) & 17-TREAD STAIR
+  // 9. WALKABLE 1F DISPENSARY (HUNDRED-DRAWER CABINET, COUNTER) & 25-TREAD STAIR
   // =========================================================================
-  g.box(a + 22, GRADE + 1, c + 5, mid + 16, GRADE + 38, c + 11, P.camphorDark, MAT_TIMBER);
+  g.box(a + 22, GRADE, c + 5, mid + 16, GRADE + 38, c + 11, P.camphorDark, MAT_TIMBER);
   for (let cy = GRADE + 4; cy <= GRADE + 34; cy += 6) {
     for (let cx = a + 25; cx <= mid + 12; cx += 8) {
       g.box(cx, cy, c + 11, cx + 5, cy + 4, c + 12, P.camphorMid, MAT_TIMBER);
       g.set(cx + 2, cy + 2, c + 12, P.brassGold(cx + 2, cy + 2, c + 12), MAT_BRASS);
     }
   }
-  g.box(a + 28, GRADE + 1, c + 24, mid + 16, GRADE + 15, c + 30, P.camphorMid, MAT_TIMBER);
-  g.box(a + 27, GRADE + 15, c + 23, mid + 17, GRADE + 16, c + 31, P.camphorLight, MAT_TIMBER);
-  g.box(mid - 4, GRADE + 17, c + 26, mid + 4, GRADE + 22, c + 28, P.brassGold, MAT_BRASS);
+  g.box(a + 28, GRADE, c + 24, mid + 16, GRADE + 14, c + 30, P.camphorMid, MAT_TIMBER);
+  g.box(a + 27, GRADE + 14, c + 23, mid + 17, GRADE + 15, c + 31, P.camphorLight, MAT_TIMBER);
+  g.box(mid - 4, GRADE + 16, c + 26, mid + 4, GRADE + 21, c + 28, P.brassGold, MAT_BRASS);
 
-  // Solid 17-tread camphorwood staircase along East interior wall ascending South -> North
+  // Solid 25-tread camphorwood staircase along East interior wall ascending South -> North (2.5 vox/step, even tops)
   const stairX0 = b - 22;
   const stairX1 = stairX0 + STAIR_WIDTH - 1;
-  const stairStartZ = d - 26;
-  const stairEndZ = stairStartZ - TREADS * STAIR_RUN;
+  const stairStartZ = 114;
+  const stairEndZ = 53;
 
-  g.clearBox(stairX0 - 1, FLOOR2_Y - 1, Math.max(c + 6, stairEndZ - 8), stairX1 + 1, FLOOR2_Y + 18, stairStartZ - 10);
+  g.clearBox(stairX0 - 1, FLOOR2_Y - 3, stairEndZ, stairX1 + 2, FLOOR2_Y + 18, stairStartZ + 2);
+  // Solid landing fascia at north stairwell lip (z = stairEndZ - 5 .. stairEndZ - 1) so top treads have no undercut overhang
+  g.box(stairX0 - 1, FLOOR2_Y - 5, stairEndZ - 5, stairX1 + 1, FLOOR2_Y, stairEndZ - 1, P.camphorDark, MAT_TIMBER);
+  let curStairZ = stairStartZ;
   for (let i = 0; i < TREADS; i += 1) {
-    const ty = GRADE + 1 + i * STAIR_RISE;
-    const tz1 = stairStartZ - i * STAIR_RUN;
-    const tz0 = tz1 - STAIR_RUN + 1;
-    g.box(stairX0, GRADE + 1, tz0, stairX1, ty + STAIR_RISE - 1, tz1, P.camphorMid, MAT_TIMBER);
-    g.box(stairX0, ty + STAIR_RISE - 1, tz0, stairX1, ty + STAIR_RISE - 1, tz1, P.camphorLight, MAT_TIMBER);
-    if (i % 4 === 0) {
-      g.box(stairX0, ty + STAIR_RISE, tz0, stairX0 + 1, ty + STAIR_RISE + 12, tz0 + 1, P.camphorDark, MAT_TIMBER);
-    }
+    const topVox = GRADE + 1 + i * STAIR_RISE; // solid top voxel 17, 19, ..., 65 -> top surface 18, 20, ..., 66 (even!)
+    const run = i % 2 === 0 ? 2 : 3;
+    const tz0 = curStairZ - run + 1;
+    g.box(stairX0, GRADE, tz0, stairX1, topVox, curStairZ, P.camphorMid, MAT_TIMBER);
+    g.box(stairX0, topVox, tz0, stairX1, topVox, curStairZ, P.camphorLight, MAT_TIMBER);
+    curStairZ -= run;
   }
-  g.box(stairX0 - 1, FLOOR2_Y + 12, Math.max(c + 6, stairEndZ - 8), stairX0, FLOOR2_Y + 14, stairStartZ - 10, P.camphorDark, MAT_TIMBER);
-  for (let bz = Math.max(c + 8, stairEndZ - 6); bz <= stairStartZ - 12; bz += 6) {
-    g.box(stairX0 - 1, FLOOR2_Y + 1, bz, stairX0, FLOOR2_Y + 12, bz, P.camphorMid, MAT_TIMBER);
+  g.box(stairX0 - 2, FLOOR2_Y + 12, stairEndZ, stairX0 - 1, FLOOR2_Y + 14, stairStartZ, P.camphorDark, MAT_TIMBER);
+  for (let bz = stairEndZ + 2; bz <= stairStartZ - 2; bz += 6) {
+    g.box(stairX0 - 2, FLOOR2_Y + 1, bz, stairX0 - 1, FLOOR2_Y + 12, bz, P.camphorMid, MAT_TIMBER);
   }
 
-  // 2F Herb-drying loft overhead hanging beams with dried sage & lavender bundles
+  // 2F Herb-drying loft overhead hanging beams with dried sage & lavender bundles (kept >= 2.0m above 2F floor)
   for (const bx of [a + 28, mid - 12, mid + 20]) {
-    g.box(bx, PLATE - 10, c + 10, bx + 2, PLATE - 8, d - 10, P.camphorDark, MAT_TIMBER);
+    g.box(bx, PLATE - 6, c + 10, bx + 2, PLATE - 4, d - 10, P.camphorDark, MAT_TIMBER);
     for (let hz = c + 20; hz <= d - 20; hz += 16) {
-      g.box(bx, PLATE - 17, hz, bx + 2, PLATE - 11, hz + 2, hz % 32 === 0 ? P.lavender : P.herbGreen, MAT_FOLIAGE);
+      g.box(bx, PLATE - 11, hz, bx + 2, PLATE - 7, hz + 2, hz % 32 === 0 ? P.lavender : P.herbGreen, MAT_FOLIAGE);
     }
   }
 
@@ -1191,8 +1193,8 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
   addPierBannerX(g, zMid, jB, 1, FLOOR2_Y + 41, 0.56, 1.38, P.awningGreenHex, P, clothRaw, 2.2);
 
   // Final re-clear pass on front/rear doorways & hollow chimney flue
-  g.clearBox(mid - DOOR_HALF, GRADE + 1, d - 6, mid + DOOR_HALF - 1, GRADE + DOOR_H, d + 4);
-  g.clearBox(122, GRADE + 1, c - 4, 142, GRADE + 36, c + 6);
+  g.clearBox(mid - DOOR_HALF, GRADE, d - 6, mid + DOOR_HALF - 1, GRADE + DOOR_H, d + 4);
+  g.clearBox(122, GRADE, c - 4, 142, GRADE + 36, c + 6);
   g.clearBox(flueX0, GRADE + 14, flueZ0, flueX1, chimneyTopY + 2, flueZ1);
 
   g.pruneFloatingVoxels({ policy: 'ground' });
@@ -1504,7 +1506,193 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.75,10.875,9.8125],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"apothecary_dispensary_and_alembic_1f","floorId":0,"floorY":0,"ceiling":3.1875,"kind":"shop","x":0,"z":0,"hx":3.8,"hz":3.2}],"connectors":[],"targets":[{"id":"target_apothecary_counter","kind":"alchemy","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"apothecary_dispensary_and_alembic_1f"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"apothecary_dispensary_and_alembic_1f","floorId":0,"floorY":0,"ceiling":3.1875,"kind":"shop","x":-1.7345,"z":0,"hx":2.0655,"hz":3.2},{"roomId":"apothecary_dispensary_and_alembic_1f_alcove","floorId":0,"floorY":0,"ceiling":3.1875,"kind":"alcove","x":2.1905,"z":0,"hx":1.6095,"hz":3.2}],"connectors":[{"id":"door_alt_apothecary_dispensary_and_alembic_1f_alcove","kind":"doorway","from":"apothecary_dispensary_and_alembic_1f","to":"apothecary_dispensary_and_alembic_1f_alcove","points":[[-0.4952,0,0],[1.2248,0,0]]}],"targets":[{"id":"target_apothecary_counter","kind":"alchemy","at":[-1.7345,0,0]},{"id":"apothecary_dispensary_and_alembic_1f_alcove_target","kind":"room","at":[2.1905,0,0]}],"parts":[{"id":"finish_trim","roomId":"apothecary_dispensary_and_alembic_1f"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: `${entryId}_col_plinth`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'foundation_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.375, y: -1, z: -4.9063 }),
+      max: Object.freeze({ x: 5.375, y: -0.25, z: 4.9063 }),
+    }),
+  }),
+  Object.freeze({
+    id: `${entryId}_col_roof`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 1,
+    revision: 1,
+    tag: 'celadon_tile_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.125, y: 6.25, z: -4.25 }),
+      max: Object.freeze({ x: 5.125, y: 9.875, z: 4.25 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 2,
+  floors: Object.freeze([
+    Object.freeze({
+      id: 98211,
+      domainId: 0,
+      floorId: 0,
+      ownerId: 9821,
+      bottomY: -1,
+      topY: 0,
+      y: 0,
+      minX: -4.125,
+      maxX: 4.375,
+      minZ: -4.0,
+      maxZ: 2.75,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: 98212,
+      domainId: 0,
+      floorId: 1,
+      ownerId: 9821,
+      bottomY: 3.0,
+      topY: 3.25,
+      y: 3.25,
+      minX: -4.125,
+      maxX: 4.375,
+      minZ: -4.0,
+      maxZ: 2.75,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_porch_street',
+      kind: 'street',
+      at: Object.freeze([0.125, -0.25, 4.75]),
+    }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({
+      id: 'dispensary_counter_top',
+      kind: 'decorative',
+      at: Object.freeze([-0.4375, 1.0, -2.5]),
+    }),
+    Object.freeze({
+      id: 'front_porch_step_deck',
+      kind: 'decorative',
+      at: Object.freeze([1.1563, 0, 4.3125]),
+    }),
+    Object.freeze({
+      id: 'nw_herb_cabinet_niche',
+      kind: 'decorative',
+      at: Object.freeze([-3.0313, 0, -2.5625]),
+    }),
+    Object.freeze({
+      id: 'se_loft_stair_corner_lod1',
+      kind: 'decorative',
+      at: Object.freeze([4.1875, 3.25, 2.625]),
+    }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'plinth_superstructure_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'north_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.5, 0, -4.125]),
+            Object.freeze([-1.0, 0, -4.125]),
+            Object.freeze([4.0, 0, -4.125]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'south_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.5, 0, 2.875]),
+            Object.freeze([3.5, 0, 2.875]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'east_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([4.5, 0, -2.5]),
+            Object.freeze([4.5, 0, 1.5]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+export const roomKit = {
+  slots: [
+    { id: 'plan_slot', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [10.75, 10.875, 9.8125], options: ['plan_primary', 'plan_alt'] },
+    { id: 'apothecary_loft_stair', kind: 'stair', at: [3.6875, 0, -0.625], yaw: 0, sizeM: [1.5, 3.75, 6.5], options: ['stair_camphor'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, 0, 0], yaw: 0, sizeM: [1.5, 1.5, 0.25], options: ['trim_standard', 'trim_weathered'] },
+  ],
+  variants: [
+    {
+      id: 'plan_primary',
+      kind: 'plan',
+      use: 'residential',
+      rooms: [
+        { roomId: 'apothecary_dispensary_and_alembic_1f', floorId: 0, floorY: 0, ceiling: 3.25, kind: 'shop', x: 0.125, z: -0.625, hx: 4.125, hz: 3.25 },
+        { roomId: 'herb_drying_and_maceration_loft_2f', floorId: 1, floorY: 3.25, ceiling: 2.875, kind: 'workshop', x: 0.125, z: -0.625, hx: 4.125, hz: 3.25 },
+      ],
+      connectors: [
+        { id: 'apothecary_loft_stair', kind: 'stair', from: 'apothecary_dispensary_and_alembic_1f', to: 'herb_drying_and_maceration_loft_2f' },
+      ],
+      targets: [
+        { id: 'target_apothecary_counter', kind: 'alchemy', at: [0.125, 0, 0] },
+        { id: 'target_herb_loft', kind: 'room', at: [0.125, 3.25, 0] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'apothecary_dispensary_and_alembic_1f' }],
+    },
+    {
+      id: 'plan_alt',
+      kind: 'plan',
+      use: 'residential',
+      rooms: [
+        { roomId: 'apothecary_dispensary_and_alembic_1f', floorId: 0, floorY: 0, ceiling: 3.25, kind: 'shop', x: -1.75, z: -0.625, hx: 2.25, hz: 3.25 },
+        { roomId: 'apothecary_dispensary_and_alembic_1f_alcove', floorId: 0, floorY: 0, ceiling: 3.25, kind: 'alcove', x: 2.375, z: -0.625, hx: 1.875, hz: 3.25 },
+        { roomId: 'herb_drying_and_maceration_loft_2f', floorId: 1, floorY: 3.25, ceiling: 2.875, kind: 'workshop', x: 0.125, z: -0.625, hx: 4.125, hz: 3.25 },
+      ],
+      connectors: [
+        { id: 'door_alt_apothecary_dispensary_and_alembic_1f_alcove', kind: 'doorway', from: 'apothecary_dispensary_and_alembic_1f', to: 'apothecary_dispensary_and_alembic_1f_alcove', points: [[-0.5, 0, 0], [1.25, 0, 0]] },
+        { id: 'apothecary_loft_stair', kind: 'stair', from: 'apothecary_dispensary_and_alembic_1f_alcove', to: 'herb_drying_and_maceration_loft_2f' },
+      ],
+      targets: [
+        { id: 'target_apothecary_counter', kind: 'alchemy', at: [-1.75, 0, 0] },
+        { id: 'apothecary_dispensary_and_alembic_1f_alcove_target', kind: 'room', at: [2.0, 0, 0] },
+        { id: 'target_herb_loft', kind: 'room', at: [0.125, 3.25, 0] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'apothecary_dispensary_and_alembic_1f' }],
+    },
+    { id: 'stair_camphor', kind: 'stair', widthM: 1.0, points: [[0, 0, 2.25], [0, 3.25, -2.5]] },
+    { id: 'trim_standard', kind: 'wall', material: 'stone' },
+    { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+  ],
+};
 
 const _ROOMKIT_FLOORS = Object.freeze([0, UPPER_METERS]);
 export function build(...args) {
@@ -1538,6 +1726,9 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
     handle.roomKit = roomKit;
+    handle.buildingMeta = buildingMeta;
+    handle.colliders = colliders;
+    handle.architecture = architecture;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
     handle.moduleMeta = moduleMeta;
@@ -1564,6 +1755,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  buildingMeta,
+  colliders,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,

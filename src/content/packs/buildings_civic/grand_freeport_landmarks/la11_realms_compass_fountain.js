@@ -740,9 +740,9 @@ function buildCornerPavilions(g, frames, isLod1, panesRaw) {
     const outerX = c.sx < 0 ? c.x0 : x1 - 4;
     const outerZ = c.sz < 0 ? c.z0 : z1 - 4;
 
-    // X-facing arched lantern niche (true clearBox through wall, glassPane in open air in front of recessed lamp core!)
+    // X-facing arched lantern niche (true clearBox in front of solid inner backplate so exterior glass is 100% clear)
     g.box(outerX, DECK_Y, c.z0 + 4, outerX + 4, GALLERY_Y - 1, z1 - 4, ashlarMarble, MAT_ASHLAR);
-    g.clearBox(outerX, DECK_Y + 14, cz - 4, outerX + 4, DECK_Y + 36, cz + 4);
+    g.clearBox(c.sx < 0 ? outerX : outerX + 1, DECK_Y + 14, cz - 4, c.sx < 0 ? outerX + 3 : outerX + 4, DECK_Y + 36, cz + 4);
     archRing(frames[c.xFace], { center: cz, spring: DECK_Y + 36, radius: 5, thickness: 2, depth: 3, stone: PAL.pilaster, joint: PAL.quoinLight, key: PAL.bronzeBright });
     g.box(outerX + (c.sx < 0 ? 0 : 3), DECK_Y + 12, cz - 5, outerX + (c.sx < 0 ? 1 : 4), DECK_Y + 14, cz + 5, PAL.cornice, MAT_ASHLAR);
     const xLamp = c.sx < 0 ? outerX + 4 : outerX;
@@ -827,7 +827,7 @@ function buildCardinalGateways(g, frames, panesRaw, clothRaw) {
       const px0 = MID_X + side * (halfOpen + 1) - (side < 0 ? 7 : 0);
       const px1 = px0 + 7;
       g.box(px0, DECK_Y, zIn, px1, PLATE - 2, zOut, ashlarMarble, MAT_ASHLAR);
-      steppedPier(frames[face], { center: px0 + 3, base: DECK_Y, spring: GALLERY_Y - 1, half: 3, stone: PAL.pilaster, trim: PAL.cornice });
+      steppedPier(frames[face], { center: side < 0 ? px0 + 4 : px0 + 3, base: DECK_Y, spring: GALLERY_Y - 1, half: 3, stone: PAL.pilaster, trim: PAL.cornice });
 
       const lx = MID_X + side * (halfOpen + 4);
       const lz = isSouth ? zOut + 3 : zIn - 3;
@@ -1355,7 +1355,164 @@ export const kineticParts = Object.freeze([
 ]);
 
 const _S2W6_FLOORS = Object.freeze([0]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.8626,9.2375,10.8626],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.1413,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_guard_chamber","floorId":0,"kind":"hall","x":-1.8354,"z":0,"hx":1.9884,"hz":3.8238,"floorY":0,"ceiling":3.25},{"roomId":"f0_watch_alcove","floorId":0,"kind":"storage","x":2.0284,"z":0,"hx":1.7954,"hz":3.8238,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_guard_chamber","to":"f0_watch_alcove","points":[[-0.8412,0,0],[1.1307,0,0]]}],"targets":[{"id":"target_f0_guard_chamber","kind":"room","at":[-1.8354,0,0]},{"id":"target_f0_watch_alcove","kind":"room","at":[2.0284,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_guard_chamber"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_guard_chamber","floorId":0,"kind":"hall","x":-2.1413,"z":0,"hx":1.6825,"hz":3.8238,"floorY":0,"ceiling":3.25},{"roomId":"f0_watch_alcove","floorId":0,"kind":"storage","x":1.7224,"z":0,"hx":2.1014,"hz":3.8238,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_guard_chamber","to":"f0_watch_alcove","points":[[-1.3001,0,0],[0.6717,0,0]]}],"targets":[{"id":"target_f0_guard_chamber","kind":"room","at":[-2.1413,0,0]},{"id":"target_f0_watch_alcove","kind":"room","at":[1.7224,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_guard_chamber"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: "c9_fpt_realms_compass_fountain_col_foundation_plinth",
+    kind: "aabb",
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: "c9_fpt_realms_compass_fountain",
+    floorId: 0,
+    revision: 1,
+    tag: "foundation_plinth",
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.0313, y: -1, z: -5.0313 }),
+      max: Object.freeze({ x: 5.0313, y: -0.0625, z: 5.0313 }),
+    }),
+  }),
+  Object.freeze({
+    id: "c9_fpt_realms_compass_fountain_col_roof_shell",
+    kind: "aabb",
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: "c9_fpt_realms_compass_fountain",
+    floorId: 0,
+    revision: 1,
+    tag: "roof_shell",
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.0313, y: 6.4375, z: -5.0313 }),
+      max: Object.freeze({ x: 5.0313, y: 7.4375, z: 5.0313 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 1,
+  floors: Object.freeze([
+    Object.freeze({ floorId: 0, topY: 0.3125 }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({ id: "primary_street_approach", kind: "street", at: Object.freeze([0, 0.125, 5]) }),
+  ]),
+  targets: Object.freeze([]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: "plinth_superstructure_seat",
+      patches: Object.freeze([
+        Object.freeze({
+          id: "front_wall_seat",
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-4.625, 0.25, 4.625]),
+            Object.freeze([4.625, 0.25, 4.625]),
+          ]),
+        }),
+        Object.freeze({
+          id: "rear_wall_seat",
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-4.625, 0.25, -4.625]),
+            Object.freeze([4.625, 0.25, -4.625]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+export const roomKit = {
+  "slots": [
+    {
+      "id": "plan",
+      "kind": "plan",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "yaw": 0,
+      "sizeM": [
+        10.0626,
+        8.4375,
+        10.0626
+      ],
+      "options": [
+        "plan_primary"
+      ]
+    },
+    {
+      "id": "finish_trim",
+      "kind": "wall",
+      "at": [
+        0,
+        0.3125,
+        2.4375
+      ],
+      "yaw": 0,
+      "sizeM": [
+        0.8,
+        1.4,
+        0.25
+      ],
+      "options": [
+        "trim_standard",
+        "trim_weathered"
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "plan_primary",
+      "kind": "plan",
+      "use": "landmark",
+      "rooms": [
+        {
+          "roomId": "compass_fountain_court",
+          "floorId": 0,
+          "kind": "hall",
+          "x": 0,
+          "z": 2.4375,
+          "hx": 1.5,
+          "hz": 1.5,
+          "floorY": 0.3125,
+          "ceiling": 3
+        }
+      ],
+      "connectors": [],
+      "targets": [
+        {
+          "id": "target_realms_compass_fountain_0",
+          "kind": "room",
+          "at": [
+            0,
+            0.3125,
+            2.4375
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "id": "finish_trim",
+          "roomId": "compass_fountain_court"
+        }
+      ]
+    },
+    {
+      "id": "trim_standard",
+      "kind": "wall",
+      "material": "stone"
+    },
+    {
+      "id": "trim_weathered",
+      "kind": "wall",
+      "material": "ashlar"
+    }
+  ]
+};
 
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
@@ -1383,8 +1540,10 @@ export function build(...args) {
       }
     }
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
+    const floors = Object.freeze(buildingMeta.floors.map((f) => f.topY));
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, stories: buildingMeta.stories, floors, roomKitStatus: 'enterable' });
+    handle.buildingMeta = buildingMeta;
+    handle.architecture = architecture;
     handle.roomKit = roomKit;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
@@ -1414,6 +1573,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  colliders,
+  buildingMeta,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,

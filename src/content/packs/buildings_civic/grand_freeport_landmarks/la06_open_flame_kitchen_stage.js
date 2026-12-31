@@ -407,6 +407,46 @@ function shiftBuffers(buffers, dx, dy, dz) {
   return buffers;
 }
 
+function _buildKineticMeshChildren(childName, buffers) {
+  return (buffers || []).map((b) => {
+    const pos = b?.positions;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    if (pos && pos.length >= 3) {
+      for (let i = 0; i < pos.length; i += 3) {
+        const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+    const hasBounds = Number.isFinite(minX) && minX < maxX && minY < maxY && minZ < maxZ;
+    return {
+      name: b.name || b.materialKey || childName,
+      type: 'Mesh',
+      isObject3D: true,
+      isMesh: true,
+      materialKey: b.materialKey,
+      geometry: {
+        attributes: {
+          position: { array: pos, count: pos ? pos.length / 3 : 0, itemSize: 3 },
+        },
+        ...(hasBounds ? {
+          boundingBox: {
+            min: { x: minX, y: minY, z: minZ },
+            max: { x: maxX, y: maxY, z: maxZ },
+            isEmpty: () => false,
+          },
+          computeBoundingBox() {},
+        } : {}),
+      },
+    };
+  });
+}
+
 function buildCompactKineticChild(childName, gPart, pivotVox, worldPos, finishOpts) {
   const occ = measureOccupiedBounds(gPart);
   const sub = finish(`${entryId}__${childName}`, gPart, { ...finishOpts, inspectGrid: undefined }, {
@@ -424,7 +464,7 @@ function buildCompactKineticChild(childName, gPart, pivotVox, worldPos, finishOp
     type: 'Group',
     position: [...worldPos],
     buffers: bufs,
-    children: [],
+    children: _buildKineticMeshChildren(childName, bufs),
   };
 }
 
@@ -1122,7 +1162,215 @@ export const kineticParts = Object.freeze([
 ]);
 
 const _S2W6_FLOORS = Object.freeze([r4((STAGE_Y - GRADE) * VS)]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12.1126,12.3625,8.925],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.4073,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_common_room","floorId":0,"kind":"hall","x":-2.0634,"z":0,"hx":2.2354,"hz":3.0875,"floorY":0,"ceiling":3.25},{"roomId":"f0_hearth_kitchen","floorId":0,"kind":"kitchen","x":2.2754,"z":0,"hx":2.0234,"hz":3.0875,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_common_room","to":"f0_hearth_kitchen","points":[[-0.9457,0,0],[1.2637,0,0]]}],"targets":[{"id":"target_f0_common_room","kind":"room","at":[-2.0634,0,0]},{"id":"target_f0_hearth_kitchen","kind":"room","at":[2.2754,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_common_room"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_common_room","floorId":0,"kind":"hall","x":-2.4073,"z":0,"hx":1.8915,"hz":3.0875,"floorY":0,"ceiling":3.25},{"roomId":"f0_hearth_kitchen","floorId":0,"kind":"kitchen","x":1.9315,"z":0,"hx":2.3674,"hz":3.0875,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_common_room","to":"f0_hearth_kitchen","points":[[-1.4616,0,0],[0.7478,0,0]]}],"targets":[{"id":"target_f0_common_room","kind":"room","at":[-2.4073,0,0]},{"id":"target_f0_hearth_kitchen","kind":"room","at":[1.9315,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_common_room"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: "c9_fpt_open_flame_kitchen_stage_col_foundation_plinth",
+    kind: "aabb",
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: "c9_fpt_open_flame_kitchen_stage",
+    floorId: 0,
+    revision: 1,
+    tag: "foundation_plinth",
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.6563, y: -0.875, z: -4.0625 }),
+      max: Object.freeze({ x: 5.6563, y: -0.0625, z: 4.0625 }),
+    }),
+  }),
+  Object.freeze({
+    id: "c9_fpt_open_flame_kitchen_stage_col_roof_shell",
+    kind: "aabb",
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: "c9_fpt_open_flame_kitchen_stage",
+    floorId: 0,
+    revision: 1,
+    tag: "roof_shell",
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.6563, y: 9.6875, z: -4.0625 }),
+      max: Object.freeze({ x: 5.6563, y: 10.6875, z: 4.0625 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 1,
+  floors: Object.freeze([
+    Object.freeze({ floorId: 0, topY: 0.4375 }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({ id: "primary_street_approach", kind: "street", at: Object.freeze([5.375, 0.3125, 0.21875]) }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({ id: "decor_lod0_0", kind: "decorative", at: Object.freeze([3.75, 5.0625, 1.15625]) }),
+    Object.freeze({ id: "decor_lod1_1", kind: "decorative", at: Object.freeze([3.625, 5.125, 1]) }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: "plinth_superstructure_seat",
+      patches: Object.freeze([
+        Object.freeze({
+          id: "front_wall_seat",
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-5.375, 0.25, 3.09375]),
+            Object.freeze([4.875, 0.25, 3.59375]),
+          ]),
+        }),
+        Object.freeze({
+          id: "rear_wall_seat",
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-5.125, 0.25, -3.65625]),
+            Object.freeze([5.375, 0.25, -3.40625]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+export const roomKit = {
+  "slots": [
+    {
+      "id": "plan",
+      "kind": "plan",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "yaw": 0,
+      "sizeM": [
+        11.3126,
+        11.5625,
+        8.125
+      ],
+      "options": [
+        "plan_primary"
+      ]
+    },
+    {
+      "id": "finish_trim",
+      "kind": "wall",
+      "at": [
+        0,
+        0.4375,
+        -1.335
+      ],
+      "yaw": 0,
+      "sizeM": [
+        0.8,
+        1.4,
+        0.25
+      ],
+      "options": [
+        "trim_standard",
+        "trim_weathered"
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "plan_primary",
+      "kind": "plan",
+      "use": "landmark",
+      "rooms": [
+        {
+          "roomId": "open_flame_culinary_hall_north",
+          "floorId": 0,
+          "kind": "kitchen",
+          "x": 0,
+          "z": -1.335,
+          "hx": 1.25,
+          "hz": 1.0962,
+          "floorY": 0.4375,
+          "ceiling": 3
+        },
+        {
+          "roomId": "open_flame_culinary_hall_south",
+          "floorId": 0,
+          "kind": "hall",
+          "x": -0.3125,
+          "z": 1.0938,
+          "hx": 1.25,
+          "hz": 0.9,
+          "floorY": 0.4375,
+          "ceiling": 3
+        }
+      ],
+      "connectors": [
+        {
+          "id": "open_flame_kitchen_stage_hall_passage",
+          "kind": "doorway",
+          "from": "open_flame_culinary_hall_north",
+          "to": "open_flame_culinary_hall_south",
+          "points": [
+            [
+              0,
+              0.4375,
+              -1.53125
+            ],
+            [
+              -0.3125,
+              0.4375,
+              1.09375
+            ]
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "id": "target_open_flame_kitchen_stage_0",
+          "kind": "room",
+          "at": [
+            0,
+            0.4375,
+            -1.53125
+          ]
+        },
+        {
+          "id": "target_open_flame_kitchen_stage_1",
+          "kind": "room",
+          "at": [
+            0,
+            0.4375,
+            -0.96875
+          ]
+        },
+        {
+          "id": "target_open_flame_kitchen_stage_2",
+          "kind": "room",
+          "at": [
+            -0.3125,
+            0.4375,
+            1.09375
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "id": "finish_trim",
+          "roomId": "open_flame_culinary_hall_north"
+        }
+      ]
+    },
+    {
+      "id": "trim_standard",
+      "kind": "wall",
+      "material": "stone"
+    },
+    {
+      "id": "trim_weathered",
+      "kind": "wall",
+      "material": "ashlar"
+    }
+  ]
+};
 
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
@@ -1149,8 +1397,10 @@ export function build(...args) {
       }
     }
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
+    const floors = Object.freeze(buildingMeta.floors.map((f) => f.topY));
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, stories: buildingMeta.stories, floors, roomKitStatus: 'enterable' });
+    handle.buildingMeta = buildingMeta;
+    handle.architecture = architecture;
     handle.roomKit = roomKit;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
@@ -1180,6 +1430,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  colliders,
+  buildingMeta,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,

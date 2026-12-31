@@ -3329,6 +3329,9 @@ function finalizeLaHomelandP1Handle(handle, mod) {
       })
     );
   }
+  if (mod?.architecture && !handle.architecture) {
+    handle.architecture = mod.architecture;
+  }
   return handle;
 }
 
@@ -3343,6 +3346,9 @@ function laHomelandP1Spec(mod, span) {
     spec: mod.spec,
     facadePlan: mod.facadePlan,
     interiorMeta: mod.interiorMeta,
+    ...(mod.architecture ? { architecture: mod.architecture } : {}),
+    ...(mod.buildingMeta ? { buildingMeta: mod.buildingMeta } : {}),
+    ...(Array.isArray(mod.colliders) && mod.colliders.length > 0 ? { colliders: mod.colliders } : {}),
     build: (id = mod.entryId, ctx = {}) => finalizeLaHomelandP1Handle(mod.build(id, ctx), mod),
   };
 }
@@ -3430,7 +3436,9 @@ export function upgradeHomelandPart1Entry(entry) {
         })
       );
     };
-    addBox('foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD);
+    if (minY < -0.001) {
+      addBox('foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD);
+    }
     addBox('wall_back', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT);
     addBox('wall_left', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT);
     addBox('wall_right', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT);
@@ -3439,7 +3447,12 @@ export function upgradeHomelandPart1Entry(entry) {
     if (doorH < wallTop - 0.1) {
       addBox('door_lintel', -doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
     }
-    const frozenColliders = Object.freeze(colliders);
+    const frozenColliders =
+      Array.isArray(cfg.colliders) && cfg.colliders.length > 0
+        ? cfg.colliders
+        : Array.isArray(cfg.buildingMeta?.colliders) && cfg.buildingMeta.colliders.length > 0
+          ? cfg.buildingMeta.colliders
+          : Object.freeze(colliders);
     const portals = Object.freeze(
       (baseBm.portals || []).map((p, idx) =>
         idx === 0
@@ -3468,12 +3481,17 @@ export function upgradeHomelandPart1Entry(entry) {
           }),
         ])
       : Object.freeze([]);
+    const finalFloors =
+      Array.isArray(cfg.buildingMeta?.floors) && cfg.buildingMeta.floors.length > 0
+        ? cfg.buildingMeta.floors
+        : floors;
     const buildingMeta = Object.freeze({
       ...baseBm,
-      stories: cfg.spec.stories ?? baseBm.stories,
+      ...(cfg.buildingMeta ?? {}),
+      stories: cfg.buildingMeta?.stories ?? cfg.spec.stories ?? baseBm.stories,
       doorClearWidthM: doorW,
       doorClearHeightM: doorH,
-      floors,
+      floors: finalFloors,
       colliders: frozenColliders,
       portals,
       zeroFloatingVoxelsVerified: true,
@@ -3515,6 +3533,7 @@ export function upgradeHomelandPart1Entry(entry) {
       spec: cfg.spec,
       facadePlan: cfg.facadePlan,
       interiorMeta: cfg.interiorMeta,
+      ...(cfg.architecture ? { architecture: cfg.architecture } : {}),
       ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
     });
     return Object.freeze({

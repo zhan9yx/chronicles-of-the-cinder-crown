@@ -72,17 +72,16 @@ const PLAN_D = 140; // South front wall (116 vox = 7.25m deep)
 const PLAN_MID = Math.floor((PLAN_A + PLAN_B) / 2); // 100
 const Z_MID = Math.floor((PLAN_C + PLAN_D) / 2); // 82
 
-const TREADS = 17;
-const STAIR_RISE = 3;
-const STAIR_RUN = 4;
+const TREADS = 25;
+const STAIR_RISE = 2;
 const STAIR_WIDTH = 14;
-const FLOOR2_Y = GRADE + TREADS * STAIR_RISE - 1; // 66 (+3.125m)
+const FLOOR2_Y = 67; // top surface 68 -> +3.25m (even for exact LOD0/LOD1 parity)
 const PLATE = 114; // +6.125m
 const ROOF_RISE = 38;
 const CHIMNEY_TOP_Y = 172; // +9.75m
 
-const UPPER_METERS = +((TREADS * STAIR_RISE) * VS).toFixed(4); // 3.1875m
-const STORY2_METERS = +((PLATE - FLOOR2_Y) * VS).toFixed(4); // 3.0m
+const UPPER_METERS = +((FLOOR2_Y + 1 - GRADE) * VS).toFixed(4); // 3.25m
+const STORY2_METERS = +((PLATE - (FLOOR2_Y + 1)) * VS).toFixed(4); // 2.875m
 
 const DOOR_HALF = 14; // 28 vox = 1.75m clear width
 const DOOR_H = 40; // 40 vox = 2.50m clear height
@@ -106,7 +105,7 @@ const nomY = (gy) => r4((gy - GRADE) * VS);
 const nomZ = (gz) => r4((gz - NOM_CZ) * VS);
 
 const F1_M = 0;
-const F2_M = nomY(FLOOR2_Y); // +3.125m
+const F2_M = UPPER_METERS; // +3.25m
 
 const PAL = Object.freeze({
   plinthDark: 0x48413c,
@@ -322,6 +321,10 @@ export const kineticParts = Object.freeze([
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([nomX(PLAN_MID - DOOR_HALF + 1.5), F1_M, nomZ(PLAN_D - 3.5)]),
+    bounds: Object.freeze({
+      min: Object.freeze([nomX(PLAN_MID - DOOR_HALF), nomY(GRADE + 1), nomZ(PLAN_D - 16)]),
+      max: Object.freeze([nomX(PLAN_MID - DOOR_HALF + 3), nomY(GRADE + 39), nomZ(PLAN_D - 3)]),
+    }),
     amplitude: 1.48,
     speed: 1.55,
     description: '南主门西侧胡桃木镶铜饰工坊门扉',
@@ -355,6 +358,10 @@ export const kineticParts = Object.freeze([
     travel: 'rotate',
     axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([nomX(PLAN_A + 28.5), nomY(FLOOR2_Y + 9), nomZ(PLAN_C + 14.5)]),
+    bounds: Object.freeze({
+      min: Object.freeze([nomX(PLAN_A + 21), nomY(FLOOR2_Y + 9), nomZ(PLAN_C + 14)]),
+      max: Object.freeze([nomX(PLAN_A + 36), nomY(FLOOR2_Y + 12), nomZ(PLAN_C + 27)]),
+    }),
     amplitude: 1.22,
     speed: 1.45,
     description: '二层琴弦与风干音木储物箱活页盖',
@@ -902,8 +909,31 @@ function buildKineticSubmesh(nodeName, subGrid, offset, pivotGrid, rootOcc, lodL
     }
     return { ...b, name: b.materialKey, positions: pos };
   });
+  let bMinX = Infinity, bMinY = Infinity, bMinZ = Infinity;
+  let bMaxX = -Infinity, bMaxY = -Infinity, bMaxZ = -Infinity;
+  for (const b of buffers) {
+    const pos = b.positions;
+    for (let i = 0; i < pos.length; i += 3) {
+      const wx = pos[i] + pivotWorld[0];
+      const wy = pos[i + 1] + pivotWorld[1];
+      const wz = pos[i + 2] + pivotWorld[2];
+      if (wx < bMinX) bMinX = wx;
+      if (wy < bMinY) bMinY = wy;
+      if (wz < bMinZ) bMinZ = wz;
+      if (wx > bMaxX) bMaxX = wx;
+      if (wy > bMaxY) bMaxY = wy;
+      if (wz > bMaxZ) bMaxZ = wz;
+    }
+  }
+  const bounds = Number.isFinite(bMinX) && bMinX < bMaxX && bMinY < bMaxY && bMinZ < bMaxZ
+    ? Object.freeze({
+        min: Object.freeze([r4(bMinX), r4(bMinY), r4(bMinZ)]),
+        max: Object.freeze([r4(bMaxX), r4(bMaxY), r4(bMaxZ)]),
+      })
+    : undefined;
   return {
     pivotWorld: Object.freeze(pivotWorld),
+    bounds,
     node: {
       name: nodeName,
       type: 'Group',
@@ -920,7 +950,194 @@ function buildKineticSubmesh(nodeName, subGrid, offset, pivotGrid, rootOcc, lodL
   };
 }
 
-export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.75,10.875,9.8125],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-2.8,0,0],"yaw":0,"sizeM":[0.9,3.2,5.25],"options":["stair_plan_primary_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.875,"points":[[0,0,2.1],[0,3.1875,-2.1]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"lute_showroom_and_workbench_1f","floorId":0,"floorY":0,"ceiling":3.1875,"kind":"workshop","x":0,"z":0,"hx":3.8,"hz":3.2},{"roomId":"acoustic_audition_loft_2f","floorId":1,"floorY":3.1875,"ceiling":3.0,"kind":"gallery","x":0,"z":0,"hx":3.8,"hz":3.2}],"connectors":[{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"lute_showroom_and_workbench_1f","to":"acoustic_audition_loft_2f"}],"targets":[{"id":"target_atelier_counter","kind":"craft","at":[0,0,0]},{"id":"audition_loft_focus","kind":"room","at":[0,3.1875,0]}],"parts":[{"id":"finish_trim","roomId":"lute_showroom_and_workbench_1f"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"lute_showroom_and_workbench_1f","floorId":0,"floorY":0,"ceiling":3.1875,"kind":"workshop","x":-1.7345,"z":0,"hx":2.0655,"hz":3.2},{"roomId":"lute_showroom_and_workbench_1f_alcove","floorId":0,"floorY":0,"ceiling":3.1875,"kind":"alcove","x":2.1905,"z":0,"hx":1.6095,"hz":3.2},{"roomId":"acoustic_audition_loft_2f","floorId":1,"floorY":3.1875,"ceiling":3.0,"kind":"gallery","x":0,"z":0,"hx":3.8,"hz":3.2}],"connectors":[{"id":"door_alt_lute_showroom_and_workbench_1f_alcove","kind":"doorway","from":"lute_showroom_and_workbench_1f","to":"lute_showroom_and_workbench_1f_alcove","points":[[-0.4952,0,0],[1.2248,0,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"lute_showroom_and_workbench_1f","to":"acoustic_audition_loft_2f"}],"targets":[{"id":"target_atelier_counter","kind":"craft","at":[-1.7345,0,0]},{"id":"lute_showroom_and_workbench_1f_alcove_target","kind":"room","at":[2.1905,0,0]},{"id":"audition_loft_focus","kind":"room","at":[0,3.1875,0]}],"parts":[{"id":"finish_trim","roomId":"lute_showroom_and_workbench_1f"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: `${entryId}_col_plinth`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'dressed_stone_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.375, y: ORIGIN_Y, z: -4.9063 }),
+      max: Object.freeze({ x: 5.375, y: -0.5, z: 4.9063 }),
+    }),
+  }),
+  Object.freeze({
+    id: `${entryId}_col_roof`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 1,
+    revision: 1,
+    tag: 'verdigris_teal_gable_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.375, y: 6.125, z: -4.9063 }),
+      max: Object.freeze({ x: 5.375, y: 9.875, z: 4.9063 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 2,
+  floors: Object.freeze([
+    Object.freeze({
+      id: 98141,
+      domainId: 0,
+      floorId: 0,
+      ownerId: 9814,
+      bottomY: ORIGIN_Y,
+      topY: F1_M,
+      y: F1_M,
+      minX: -4.0,
+      maxX: 4.25,
+      minZ: -4.0,
+      maxZ: 2.75,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: 98142,
+      domainId: 0,
+      floorId: 1,
+      ownerId: 9814,
+      bottomY: 3.0625,
+      topY: F2_M,
+      y: F2_M,
+      minX: -4.0,
+      maxX: 4.25,
+      minZ: -4.0,
+      maxZ: 2.75,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_atelier_street',
+      kind: 'street',
+      at: Object.freeze([0.125, -0.125, 4.5625]),
+    }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({
+      id: 'covered_porch_apron',
+      kind: 'decorative',
+      at: Object.freeze([0.5, 0, 3.875]),
+    }),
+    Object.freeze({
+      id: 'audition_dais_platform',
+      kind: 'decorative',
+      at: Object.freeze([1.0625, 0.125, 0.25]),
+    }),
+    Object.freeze({
+      id: 'planing_bench_top',
+      kind: 'decorative',
+      at: Object.freeze([-0.6875, 4, 0.25]),
+    }),
+    Object.freeze({
+      id: 'strings_chest_top',
+      kind: 'decorative',
+      at: Object.freeze([-2.1875, 3.75, -2.5625]),
+    }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'plinth_superstructure_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'north_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.5, 0, -4.125]),
+            Object.freeze([-1.5, 0, -4.125]),
+            Object.freeze([1.5, 0, -4.125]),
+            Object.freeze([3.5, 0, -4.125]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'south_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.5, 0, 2.875]),
+            Object.freeze([3.5, 0, 2.875]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'east_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([4.5, 0, -2.5]),
+            Object.freeze([4.5, 0, 1.5]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+export const roomKit = {
+  slots: [
+    { id: 'plan_slot', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [10.75, 10.875, 9.8125], options: ['plan_primary', 'plan_alt'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, 0, 0], yaw: 0, sizeM: [1.5, 1.5, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_plan_primary_f0_f1', kind: 'stair', at: [3.3125, 0, -0.5], yaw: 0, sizeM: [1.5, 3.5, 6.25], options: ['stair_plan_primary_f0_f1_flight'] },
+  ],
+  variants: [
+    { id: 'stair_plan_primary_f0_f1_flight', kind: 'stair', widthM: 0.875, points: [[0, 0, 2.375], [0, F2_M, -2.375]] },
+    {
+      id: 'plan_primary',
+      kind: 'plan',
+      use: 'residential',
+      rooms: [
+        { roomId: 'lute_showroom_and_workbench_1f', floorId: 0, floorY: 0, ceiling: F2_M, kind: 'workshop', x: 0.125, z: -0.625, hx: 4.125, hz: 3.375 },
+        { roomId: 'acoustic_audition_loft_2f', floorId: 1, floorY: F2_M, ceiling: STORY2_METERS, kind: 'gallery', x: 0.125, z: -0.625, hx: 4.125, hz: 3.375 },
+      ],
+      connectors: [
+        { id: 'stair_plan_primary_f0_f1', kind: 'stair', from: 'lute_showroom_and_workbench_1f', to: 'acoustic_audition_loft_2f' },
+      ],
+      targets: [
+        { id: 'target_atelier_counter', kind: 'craft', at: [0.125, 0, 1.25] },
+        { id: 'audition_loft_focus', kind: 'room', at: [0.125, F2_M, 1.25] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'lute_showroom_and_workbench_1f' }],
+    },
+    {
+      id: 'plan_alt',
+      kind: 'plan',
+      use: 'residential',
+      rooms: [
+        { roomId: 'lute_showroom_and_workbench_1f', floorId: 0, floorY: 0, ceiling: F2_M, kind: 'workshop', x: 1.5, z: -0.625, hx: 2.75, hz: 3.375 },
+        { roomId: 'lute_showroom_and_workbench_1f_alcove', floorId: 0, floorY: 0, ceiling: F2_M, kind: 'alcove', x: -2.625, z: -0.625, hx: 1.375, hz: 3.375 },
+        { roomId: 'acoustic_audition_loft_2f', floorId: 1, floorY: F2_M, ceiling: STORY2_METERS, kind: 'gallery', x: 0.125, z: -0.625, hx: 4.125, hz: 3.375 },
+      ],
+      connectors: [
+        { id: 'door_alt_lute_showroom_and_workbench_1f_alcove', kind: 'doorway', from: 'lute_showroom_and_workbench_1f', to: 'lute_showroom_and_workbench_1f_alcove', points: [[-0.75, 0, 1.25], [-1.75, 0, 1.25]] },
+        { id: 'stair_plan_primary_f0_f1', kind: 'stair', from: 'lute_showroom_and_workbench_1f', to: 'acoustic_audition_loft_2f' },
+      ],
+      targets: [
+        { id: 'target_atelier_counter', kind: 'craft', at: [0.125, 0, 1.25] },
+        { id: 'lute_showroom_and_workbench_1f_alcove_target', kind: 'room', at: [-2.25, 0, 1.25] },
+        { id: 'audition_loft_focus', kind: 'room', at: [0.125, F2_M, 1.25] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'lute_showroom_and_workbench_1f' }],
+    },
+    { id: 'trim_standard', kind: 'wall', material: 'stone' },
+    { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+  ],
+};
 
 function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -947,8 +1164,8 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   g.box(a - 2, 7, c - 2, b + 2, GRADE + 9, d + 2, P.plinthMid, MAT_STONE);
   g.box(a - 3, GRADE + 10, c - 3, b + 3, GRADE + 11, d + 3, P.stoneTrim, MAT_ASHLAR);
 
-  g.clearBox(a + 4, GRADE + 1, c + 4, b - 4, FLOOR2_Y - 1, d - 4);
-  g.box(a + 4, GRADE - 1, c + 4, b - 4, GRADE, d - 4, P.parquetXZ, MAT_TIMBER);
+  g.clearBox(a + 4, GRADE, c + 4, b - 4, FLOOR2_Y - 1, d - 4);
+  g.box(a + 4, GRADE - 2, c + 4, b - 4, GRADE - 1, d - 4, P.parquetXZ, MAT_TIMBER);
 
   // 2. GROUND FLOOR DRESSED-STONE WALLS & STEPPED BUTTRESSES
   g.box(a, GRADE + 12, c, b, FLOOR2_Y - 3, c + 4, P.stoneXY, MAT_ASHLAR);
@@ -1128,7 +1345,7 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   g.box(a + 3, GRADE + 21, zMid - 12, a + 8, GRADE + 24, zMid + 12, P.walnutDark, MAT_TIMBER);
 
   // 7. FRONT PORTAL, 2F ACOUSTIC AUDITION BALCONY, VAULTED EAVE & FIXED SIGN BRACKET
-  g.clearBox(mid - DOOR_HALF, GRADE + 1, d - 6, mid + DOOR_HALF - 1, GRADE + DOOR_H, d + 4);
+  g.clearBox(mid - DOOR_HALF, GRADE, d - 6, mid + DOOR_HALF - 1, GRADE + DOOR_H, d + 4);
   archRing(stampFront1, {
     center: mid,
     spring: GRADE + DOOR_H - 12,
@@ -1139,31 +1356,31 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
     joint: P.plinthMid,
     key: P.brassGold,
   });
-  g.box(mid - DOOR_HALF - 2, GRADE + 1, d - 4, mid - DOOR_HALF - 1, GRADE + DOOR_H, d + 1, P.walnutDark, MAT_TIMBER);
-  g.box(mid + DOOR_HALF, GRADE + 1, d - 4, mid + DOOR_HALF + 1, GRADE + DOOR_H, d + 1, P.walnutDark, MAT_TIMBER);
+  g.box(mid - DOOR_HALF - 2, GRADE, d - 4, mid - DOOR_HALF - 1, GRADE + DOOR_H, d + 1, P.walnutDark, MAT_TIMBER);
+  g.box(mid + DOOR_HALF, GRADE, d - 4, mid + DOOR_HALF + 1, GRADE + DOOR_H, d + 1, P.walnutDark, MAT_TIMBER);
   g.box(mid - DOOR_HALF - 3, GRADE + DOOR_H, d - 4, mid + DOOR_HALF + 2, GRADE + DOOR_H + 3, d + 2, P.walnutDark, MAT_TIMBER);
 
-  g.box(BAL_X0 - 2, 0, d + 1, BAL_X1 + 2, GRADE, BAL_Z1 + 2, P.plinthMid, MAT_STONE);
-  g.box(mid - 18, 0, BAL_Z1 + 3, mid + 18, GRADE - 2, BAL_Z1 + 6, P.stoneTrim, MAT_ASHLAR);
+  g.box(BAL_X0 - 2, 0, d + 1, BAL_X1 + 2, GRADE - 1, BAL_Z1 + 2, P.plinthMid, MAT_STONE);
+  g.box(mid - 18, 0, BAL_Z1 + 3, mid + 18, GRADE - 3, BAL_Z1 + 6, P.stoneTrim, MAT_ASHLAR);
   g.box(mid - 20, 0, BAL_Z1 + 7, mid + 20, GRADE - 5, BAL_Z1 + 10, P.stoneXY, MAT_ASHLAR);
 
   for (const px of [BAL_X0 + 2, BAL_X1 - 2]) {
-    g.box(px - 2, GRADE + 1, BAL_Z1 - 2, px + 2, GRADE + 8, BAL_Z1 + 2, P.stoneTrim, MAT_ASHLAR);
+    g.box(px - 2, GRADE, BAL_Z1 - 2, px + 2, GRADE + 8, BAL_Z1 + 2, P.stoneTrim, MAT_ASHLAR);
     g.box(px - 1, GRADE + 9, BAL_Z1 - 1, px + 1, FLOOR2_Y - 1, BAL_Z1 + 1, P.walnutDark, MAT_TIMBER);
     addDiagonalBraceZ(g, px, FLOOR2_Y - 10, px + (px < mid ? 7 : -7), FLOOR2_Y - 2, BAL_Z1 - 1, BAL_Z1 + 1, P.walnutMid);
   }
 
-  g.box(BAL_X0, FLOOR2_Y - 2, jD, BAL_X1, FLOOR2_Y + 1, BAL_Z1 + 1, P.walnutDark, MAT_TIMBER);
-  g.box(BAL_X0 + 1, FLOOR2_Y + 1, jD + 1, BAL_X1 - 1, FLOOR2_Y + 1, BAL_Z1, P.spruceGold, MAT_TIMBER);
+  g.box(BAL_X0, FLOOR2_Y - 2, jD, BAL_X1, FLOOR2_Y, BAL_Z1 + 1, P.walnutDark, MAT_TIMBER);
+  g.box(BAL_X0 + 1, FLOOR2_Y, jD + 1, BAL_X1 - 1, FLOOR2_Y, BAL_Z1, P.spruceGold, MAT_TIMBER);
   g.box(BAL_X0, FLOOR2_Y + 13, BAL_Z1 - 1, BAL_X1, FLOOR2_Y + 15, BAL_Z1 + 1, P.walnutDark, MAT_TIMBER);
   g.box(BAL_X0, FLOOR2_Y + 13, jD + 1, BAL_X0 + 1, FLOOR2_Y + 15, BAL_Z1, P.walnutDark, MAT_TIMBER);
   g.box(BAL_X1 - 1, FLOOR2_Y + 13, jD + 1, BAL_X1, FLOOR2_Y + 15, BAL_Z1, P.walnutDark, MAT_TIMBER);
   for (let bx = BAL_X0 + 4; bx <= BAL_X1 - 4; bx += 4) {
-    g.box(bx, FLOOR2_Y + 2, BAL_Z1, bx + 1, FLOOR2_Y + 13, BAL_Z1, P.spruceGold, MAT_TIMBER);
+    g.box(bx, FLOOR2_Y + 1, BAL_Z1, bx + 1, FLOOR2_Y + 13, BAL_Z1, P.spruceGold, MAT_TIMBER);
   }
   for (let bz = jD + 4; bz <= BAL_Z1 - 3; bz += 4) {
-    g.box(BAL_X0, FLOOR2_Y + 2, bz, BAL_X0 + 1, FLOOR2_Y + 13, bz, P.spruceGold, MAT_TIMBER);
-    g.box(BAL_X1 - 1, FLOOR2_Y + 2, bz, BAL_X1, FLOOR2_Y + 13, bz, P.spruceGold, MAT_TIMBER);
+    g.box(BAL_X0, FLOOR2_Y + 1, bz, BAL_X0 + 1, FLOOR2_Y + 13, bz, P.spruceGold, MAT_TIMBER);
+    g.box(BAL_X1 - 1, FLOOR2_Y + 1, bz, BAL_X1, FLOOR2_Y + 13, bz, P.spruceGold, MAT_TIMBER);
   }
   for (const px of [BAL_X0 + 1, BAL_X1 - 1]) {
     g.box(px - 1, FLOOR2_Y + 15, BAL_Z1 - 1, px + 1, PLATE - 2, BAL_Z1 + 1, P.walnutDark, MAT_TIMBER);
@@ -1177,11 +1394,11 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   }
   g.box(mid - 2, PLATE + 10, BAL_Z1 + 2, mid + 2, PLATE + 14, BAL_Z1 + 3, P.brassGold, MAT_BRASS);
 
-  // French tall arched balcony doors
-  g.clearBox(mid - 10, FLOOR2_Y + 2, jD - 5, mid + 10, FLOOR2_Y + 34, jD + 2);
-  g.box(mid - 11, FLOOR2_Y + 2, jD - 2, mid - 10, FLOOR2_Y + 34, jD + 1, P.walnutDark, MAT_TIMBER);
-  g.box(mid + 10, FLOOR2_Y + 2, jD - 2, mid + 11, FLOOR2_Y + 34, jD + 1, P.walnutDark, MAT_TIMBER);
-  g.box(mid - 11, FLOOR2_Y + 34, jD - 2, mid + 11, FLOOR2_Y + 36, jD + 1, P.walnutDark, MAT_TIMBER);
+  // French tall arched balcony doors (flush with 2F floor surface FLOOR2_Y + 1)
+  g.clearBox(mid - 10, FLOOR2_Y + 1, jD - 6, mid + 10, FLOOR2_Y + 34, jD + 2);
+  g.box(mid - 11, FLOOR2_Y + 1, jD - 4, mid - 10, FLOOR2_Y + 34, jD + 1, P.walnutDark, MAT_TIMBER);
+  g.box(mid + 10, FLOOR2_Y + 1, jD - 4, mid + 11, FLOOR2_Y + 34, jD + 1, P.walnutDark, MAT_TIMBER);
+  g.box(mid - 11, FLOOR2_Y + 34, jD - 4, mid + 11, FLOOR2_Y + 36, jD + 1, P.walnutDark, MAT_TIMBER);
 
   // Fixed cantilevered forged-iron signboard bracket (hanging lute signboard is separable kinetic submesh!)
   g.box(SIGN_X - 2, SIGN_Y, SIGN_Z, SIGN_X + 16, SIGN_Y + 1, SIGN_Z, P.ironDark, MAT_FORGED);
@@ -1230,16 +1447,16 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   carveTallWindow(g, 'left', jA, d - 22, FLOOR2_Y + 14, 6, 16, P, glassSpecs);
 
   // 9. WALKABLE 1F SHOWROOM, LUTHIER WORKBENCH, AUDITION DAIS, 2F CHEST BASE & INSET STAIR
-  g.box(a + 24, GRADE + 1, c + 6, mid + 24, GRADE + 38, c + 7, P.spruceGold, MAT_TIMBER);
+  g.box(a + 24, GRADE, c + 6, mid + 24, GRADE + 38, c + 7, P.spruceGold, MAT_TIMBER);
   for (let lx = a + 32; lx <= mid + 16; lx += 14) {
     g.box(lx - 2, GRADE + 18, c + 8, lx + 2, GRADE + 25, c + 9, P.pearwood, MAT_TIMBER);
     g.box(lx, GRADE + 26, c + 8, lx, GRADE + 32, c + 9, P.walnutDark, MAT_TIMBER);
   }
-  g.box(a + 28, GRADE + 1, c + 14, mid + 18, GRADE + 14, c + 20, P.walnutMid, MAT_TIMBER);
+  g.box(a + 28, GRADE, c + 14, mid + 18, GRADE + 14, c + 20, P.walnutMid, MAT_TIMBER);
   g.box(a + 27, GRADE + 14, c + 13, mid + 19, GRADE + 15, c + 21, P.spruceGold, MAT_TIMBER);
   g.box(a + 44, GRADE + 16, c + 16, a + 46, GRADE + 18, c + 18, P.amberGlow, MAT_LAMP);
-  g.box(mid - 16, GRADE + 1, zMid - 12, mid + 16, GRADE + 2, zMid + 12, P.spruceGold, MAT_TIMBER);
-  g.box(mid - 3, GRADE + 3, zMid - 3, mid + 3, GRADE + 7, zMid + 3, P.crimsonVelvet, MAT_SILK);
+  g.box(mid - 16, GRADE, zMid - 12, mid + 16, GRADE + 1, zMid + 12, P.spruceGold, MAT_TIMBER);
+  g.box(mid - 3, GRADE + 2, zMid - 3, mid + 3, GRADE + 6, zMid + 3, P.crimsonVelvet, MAT_SILK);
 
   // 2F Luthier planing bench & tonewood string chest base (lid is separable kinetic submesh!)
   g.box(a + 30, FLOOR2_Y + 1, zMid - 4, a + 58, FLOOR2_Y + 11, zMid + 12, P.walnutMid, MAT_TIMBER);
@@ -1249,26 +1466,33 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   g.box(a + 21, FLOOR2_Y + 1, c + 14, a + 35, FLOOR2_Y + 8, c + 26, P.walnutMid, MAT_TIMBER);
   g.box(a + 21, FLOOR2_Y + 1, c + 14, a + 35, FLOOR2_Y + 2, c + 26, P.ironDark, MAT_FORGED);
 
-  // Solid 17-tread walnut staircase inset >= 14 vox from East wall (zero East window occlusion!)
+  // Solid 25-tread walnut staircase (dy=2, alternating run=3,2; inset >= 14 vox from East wall!)
   const stairX0 = b - 28; // 144
   const stairX1 = stairX0 + STAIR_WIDTH - 1; // 157 (15 vox from PLAN_B = 172!)
-  const stairStartZ = d - 26;
-  const stairEndZ = stairStartZ - TREADS * STAIR_RUN;
-
-  g.clearBox(stairX0 - 1, FLOOR2_Y - 1, Math.max(c + 8, stairEndZ - 8), stairX1 + 1, FLOOR2_Y + 18, stairStartZ - 10);
+  const stairStartZ = d - 24; // 116
+  let curZ = stairStartZ;
+  const stairSteps = [];
   for (let i = 0; i < TREADS; i += 1) {
-    const ty = GRADE + 1 + i * STAIR_RISE;
-    const tz1 = stairStartZ - i * STAIR_RUN;
-    const tz0 = tz1 - STAIR_RUN + 1;
-    g.box(stairX0, GRADE + 1, tz0, stairX1, ty + STAIR_RISE - 1, tz1, P.walnutMid, MAT_TIMBER);
-    g.box(stairX0, ty + STAIR_RISE - 1, tz0, stairX1, ty + STAIR_RISE - 1, tz1, P.spruceGold, MAT_TIMBER);
-    if (i % 4 === 0) {
-      g.box(stairX0, ty + STAIR_RISE, tz0, stairX0 + 1, ty + STAIR_RISE + 12, tz0 + 1, P.walnutDark, MAT_TIMBER);
-    }
+    const run = (i % 2 === 0) ? 3 : 2;
+    const tz1 = curZ;
+    const tz0 = tz1 - run + 1;
+    const topVox = GRADE + 1 + i * STAIR_RISE; // 17, 19, ..., 65 (air top 18..66 even!)
+    stairSteps.push({ tz0, tz1, topVox });
+    curZ = tz0 - 1;
   }
-  g.box(stairX0 - 1, FLOOR2_Y + 12, Math.max(c + 8, stairEndZ - 8), stairX0, FLOOR2_Y + 14, stairStartZ - 10, P.walnutDark, MAT_TIMBER);
-  for (let bz = Math.max(c + 10, stairEndZ - 6); bz <= stairStartZ - 12; bz += 6) {
-    g.box(stairX0 - 1, FLOOR2_Y + 1, bz, stairX0, FLOOR2_Y + 12, bz, P.walnutMid, MAT_TIMBER);
+  const stairEndZ = stairSteps[stairSteps.length - 1].tz0; // 54
+
+  g.clearBox(stairX0, FLOOR2_Y - 3, stairEndZ, stairX1, FLOOR2_Y + 34, stairStartZ - 12);
+  // Solid landing fascia under north edge of 2F slab so top step has full headroom
+  g.box(stairX0, FLOOR2_Y - 3, stairEndZ - 4, stairX1, FLOOR2_Y, stairEndZ - 1, P.walnutDark, MAT_TIMBER);
+  for (let i = 0; i < stairSteps.length; i += 1) {
+    const { tz0, tz1, topVox } = stairSteps[i];
+    g.box(stairX0, GRADE, tz0, stairX1, topVox, tz1, P.walnutMid, MAT_TIMBER);
+    g.box(stairX0, topVox, tz0, stairX1, topVox, tz1, P.spruceGold, MAT_TIMBER);
+  }
+  g.box(stairX0 - 2, FLOOR2_Y + 12, stairEndZ - 2, stairX0 - 1, FLOOR2_Y + 14, stairStartZ - 12, P.walnutDark, MAT_TIMBER);
+  for (let bz = stairEndZ; bz <= stairStartZ - 12; bz += 6) {
+    g.box(stairX0 - 2, FLOOR2_Y + 1, bz, stairX0 - 1, FLOOR2_Y + 12, bz, P.walnutMid, MAT_TIMBER);
   }
 
   // 10. MUSICIAN GUILD BANNERS & BOW-WINDOW / BALCONY VALANCES (RGB <= 0xf0, 1x1x1 brass collars)
@@ -1359,10 +1583,18 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   );
 
   const runtimeKineticParts = Object.freeze([
-    Object.freeze({ ...kineticParts[0], pivot: doorBuilt.pivotWorld }),
+    Object.freeze({
+      ...kineticParts[0],
+      pivot: doorBuilt.pivotWorld,
+      ...(doorBuilt.bounds ? { bounds: doorBuilt.bounds } : {}),
+    }),
     Object.freeze({ ...kineticParts[1], pivot: signBuilt.pivotWorld }),
     Object.freeze({ ...kineticParts[2], pivot: rackBuilt.pivotWorld }),
-    Object.freeze({ ...kineticParts[3], pivot: chestBuilt.pivotWorld }),
+    Object.freeze({
+      ...kineticParts[3],
+      pivot: chestBuilt.pivotWorld,
+      ...(chestBuilt.bounds ? { bounds: chestBuilt.bounds } : {}),
+    }),
   ]);
 
   const halfWM = r4((occ.span[0] * VS) * 0.5);
@@ -1450,10 +1682,13 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   h.furnishingMeta = furnishingMeta;
   h.atomicSpec = atomicSpec;
   h.roomKit = roomKit;
+  h.buildingMeta = buildingMeta;
+  h.colliders = colliders;
+  h.architecture = architecture;
   return h;
 }
 
-const _ROOMKIT_FLOORS = Object.freeze([0, 1]);
+const _ROOMKIT_FLOORS = Object.freeze([F1_M, F2_M]);
 const _ROOMKIT_STATUS = 'enterable';
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0]))
@@ -1486,6 +1721,9 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     handle.roomKit = roomKit;
+    handle.buildingMeta = buildingMeta;
+    handle.colliders = colliders;
+    handle.architecture = architecture;
     handle.spec = spec;
     handle.moduleMeta = moduleMeta;
     handle.frontageSpec = frontageSpec;
@@ -1509,6 +1747,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  buildingMeta,
+  colliders,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,

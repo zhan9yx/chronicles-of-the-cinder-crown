@@ -67,8 +67,8 @@ const PLAN_D = 128;
 const PLAN_MID = Math.floor((PLAN_A + PLAN_B) / 2); // 108
 const PLAN_ZMID = Math.floor((PLAN_C + PLAN_D) / 2); // 80
 
-const FLOOR1_Y = 20; // +0.25m elevated checkered granite banking floor
-const FLOOR2_Y = 74; // +3.625m 2F syndic counting & council chamber
+const FLOOR1_Y = 19; // top surface 20 -> +0.25m elevated checkered granite banking floor (even for LOD0/LOD1)
+const FLOOR2_Y = 73; // top surface 74 -> +3.625m 2F syndic counting & council chamber (even for LOD0/LOD1)
 const PLATE_Y = 122; // +6.625m corbelled stone cornice & parapet
 const ROOF_TOP_Y = 148; // +8.25m hipped slate roof top deck
 const CUPOLA_TOP_Y = 178; // +10.125m glazed skylight dome cupola apex
@@ -468,6 +468,31 @@ function shiftBuffers(buffers, dx, dy, dz) {
   return buffers;
 }
 
+function computeKineticBounds(buffers, worldPos) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const buf of buffers) {
+    const pos = buf?.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      const wx = pos[i] + worldPos[0];
+      const wy = pos[i + 1] + worldPos[1];
+      const wz = pos[i + 2] + worldPos[2];
+      if (wx < minX) minX = wx;
+      if (wy < minY) minY = wy;
+      if (wz < minZ) minZ = wz;
+      if (wx > maxX) maxX = wx;
+      if (wy > maxY) maxY = wy;
+      if (wz > maxZ) maxZ = wz;
+    }
+  }
+  if (!Number.isFinite(minX) || !(minX < maxX) || !(minY < maxY) || !(minZ < maxZ)) return undefined;
+  return Object.freeze({
+    min: Object.freeze([r4(minX), r4(minY), r4(minZ)]),
+    max: Object.freeze([r4(maxX), r4(maxY), r4(maxZ)]),
+  });
+}
+
 function buildCompactKineticChild(childName, gPart, pivotVox, worldPos, finishOpts) {
   const occ = measureOccupied(gPart);
   const sub = finish(`${entryId}__${childName}`, gPart, { ...finishOpts, inspectGrid: undefined }, {
@@ -667,18 +692,17 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
   // =========================================================================
   // 1. DEEP RUSTICATED DARK-GRANITE VAULT PLINTH (y = 0..FLOOR1_Y -> minY = -1.0m)
   // =========================================================================
-  g.box(PLAN_A - 12, 0, PLAN_C - 10, PLAN_B + 12, GRADE, PLAN_D + 22, P.plinthDark, MAT_STONE);
-  g.box(PLAN_A - 4, GRADE + 1, PLAN_C - 4, PLAN_B + 4, FLOOR1_Y - 1, PLAN_D + 14, P.graniteXZ, MAT_STONE);
-  // Checkered marble-and-granite banking hall floor deck
+  g.box(PLAN_A - 12, 0, PLAN_C - 10, PLAN_B + 12, GRADE - 1, PLAN_D + 22, P.plinthDark, MAT_STONE);
+  g.box(PLAN_A - 4, GRADE, PLAN_C - 4, PLAN_B + 4, FLOOR1_Y - 1, PLAN_D + 14, P.graniteXZ, MAT_STONE);
+  // Checkered marble-and-granite banking hall floor deck (top voxel 19 -> air top 20 = +0.25m)
   for (let z = PLAN_C - 4; z <= PLAN_D + 14; z += 1) {
     for (let x = PLAN_A - 4; x <= PLAN_B + 4; x += 1) {
       const checker = (Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0;
       g.set(x, FLOOR1_Y, z, checker ? P.floorA(x, FLOOR1_Y, z) : P.floorB(x, FLOOR1_Y, z), MAT_ASHLAR);
     }
   }
-  // Broad front granite entry steps
-  g.box(PLAN_MID - 24, GRADE + 1, PLAN_D + 18, PLAN_MID + 24, GRADE + 2, PLAN_D + 21, P.graniteXZ, MAT_STONE);
-  g.box(PLAN_MID - 22, GRADE + 3, PLAN_D + 14, PLAN_MID + 22, FLOOR1_Y, PLAN_D + 18, P.plinthTrim, MAT_ASHLAR);
+  // Broad front granite entry steps (even air tops: 18 = +0.125m, 16 = 0.0m)
+  g.box(PLAN_MID - 24, GRADE, PLAN_D + 15, PLAN_MID + 24, GRADE + 1, PLAN_D + 18, P.plinthTrim, MAT_ASHLAR);
 
   // =========================================================================
   // 2. 1F RUSTICATED GRANITE VAULT WALLS & 2F CLASSICAL DRESSED ASHLAR WALLS
@@ -756,23 +780,26 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
     key: P.brass,
   });
 
-  // Static East leaf swung open (West leaf is separable kinetic `exchange_main_door_leaf`!)
-  g.box(PLAN_MID + 14, FLOOR1_Y + 2, PLAN_D + 1, PLAN_MID + 16, FLOOR1_Y + 29, PLAN_D + 10, P.ironDark, MAT_IRON);
-  g.box(PLAN_MID + 14, FLOOR1_Y + 14, PLAN_D + 7, PLAN_MID + 16, FLOOR1_Y + 16, PLAN_D + 8, P.brass, MAT_BRASS);
+  // Clear mid-1F belt course across portico reveal so outer jamb opens cleanly on both sides
+  g.clearBox(PLAN_MID - 23, FLOOR1_Y + 1, PLAN_D + 1, PLAN_MID + 23, FLOOR1_Y + 30, PLAN_D + 3);
 
-  // Twin projecting fluted stone portico columns with brass collars & capitals
-  for (const cx of [PLAN_MID - 22, PLAN_MID + 22]) {
-    g.box(cx - 4, FLOOR1_Y + 1, PLAN_D + 7, cx + 4, FLOOR1_Y + 8, PLAN_D + 15, P.graniteXY, MAT_STONE);
-    g.box(cx - 5, FLOOR1_Y + 8, PLAN_D + 6, cx + 5, FLOOR1_Y + 9, PLAN_D + 16, P.plinthTrim, MAT_ASHLAR);
-    g.box(cx - 3, FLOOR1_Y + 10, PLAN_D + 8, cx + 3, FLOOR2_Y + 2, PLAN_D + 14, P.ashlarXY, MAT_ASHLAR);
-    g.box(cx - 4, FLOOR2_Y + 2, PLAN_D + 7, cx + 4, FLOOR2_Y + 4, PLAN_D + 15, P.plinthTrim, MAT_ASHLAR);
-    g.box(cx - 4, FLOOR2_Y + 4, PLAN_D + 7, cx + 4, FLOOR2_Y + 5, PLAN_D + 15, P.brass, MAT_BRASS);
+  // Static East leaf folded flush against East portico cheek (West leaf is separable kinetic `exchange_main_door_leaf`!)
+  g.box(PLAN_MID + 17, FLOOR1_Y + 2, PLAN_D - 1, PLAN_MID + 23, FLOOR1_Y + 29, PLAN_D, P.ironDark, MAT_IRON);
+  g.box(PLAN_MID + 18, FLOOR1_Y + 14, PLAN_D, PLAN_MID + 21, FLOOR1_Y + 16, PLAN_D, P.brass, MAT_BRASS);
+
+  // Twin projecting fluted stone portico columns with brass collars & capitals (wide clear reveal >= 5 vox)
+  for (const cx of [PLAN_MID - 25, PLAN_MID + 25]) {
+    g.box(cx - 4, FLOOR1_Y + 1, PLAN_D + 8, cx + 4, FLOOR1_Y + 8, PLAN_D + 15, P.graniteXY, MAT_STONE);
+    g.box(cx - 4, FLOOR1_Y + 8, PLAN_D + 7, cx + 4, FLOOR1_Y + 9, PLAN_D + 16, P.plinthTrim, MAT_ASHLAR);
+    g.box(cx - 3, FLOOR1_Y + 10, PLAN_D + 9, cx + 3, FLOOR2_Y + 2, PLAN_D + 14, P.ashlarXY, MAT_ASHLAR);
+    g.box(cx - 4, FLOOR2_Y + 2, PLAN_D + 8, cx + 4, FLOOR2_Y + 4, PLAN_D + 15, P.plinthTrim, MAT_ASHLAR);
+    g.box(cx - 4, FLOOR2_Y + 4, PLAN_D + 8, cx + 4, FLOOR2_Y + 5, PLAN_D + 15, P.brass, MAT_BRASS);
   }
   // Portico entablature & classical triangular stone pediment
-  g.box(PLAN_MID - 28, FLOOR2_Y + 5, PLAN_D, PLAN_MID + 28, FLOOR2_Y + 11, PLAN_D + 16, P.graniteXY, MAT_STONE);
-  g.box(PLAN_MID - 29, FLOOR2_Y + 11, PLAN_D, PLAN_MID + 29, FLOOR2_Y + 12, PLAN_D + 17, P.plinthTrim, MAT_ASHLAR);
-  for (let dx = -28; dx <= 28; dx += 1) {
-    const py = FLOOR2_Y + 25 - Math.round(Math.abs(dx) * 0.48);
+  g.box(PLAN_MID - 30, FLOOR2_Y + 5, PLAN_D, PLAN_MID + 30, FLOOR2_Y + 11, PLAN_D + 16, P.graniteXY, MAT_STONE);
+  g.box(PLAN_MID - 31, FLOOR2_Y + 11, PLAN_D, PLAN_MID + 31, FLOOR2_Y + 12, PLAN_D + 17, P.plinthTrim, MAT_ASHLAR);
+  for (let dx = -30; dx <= 30; dx += 1) {
+    const py = FLOOR2_Y + 26 - Math.round(Math.abs(dx) * 0.48);
     g.box(PLAN_MID + dx, FLOOR2_Y + 12, PLAN_D, PLAN_MID + dx, py, PLAN_D + 14, P.ashlarXY, MAT_ASHLAR);
     g.box(PLAN_MID + dx, py, PLAN_D, PLAN_MID + dx, py + 1, PLAN_D + 16, P.plinthTrim, MAT_ASHLAR);
   }
@@ -787,7 +814,7 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
   g.box(PLAN_MID + 8, ey + 3, ez, PLAN_MID + 9, ey + 7, ez, P.brass, MAT_BRASS);
 
   // Warm gilded bronze entrance lanterns on portico columns
-  for (const lx of [PLAN_MID - 22, PLAN_MID + 22]) {
+  for (const lx of [PLAN_MID - 25, PLAN_MID + 25]) {
     g.box(lx - 1, FLOOR1_Y + 26, PLAN_D + 15, lx + 1, FLOOR1_Y + 30, PLAN_D + 17, P.windowGlow, MAT_LAMP);
     g.box(lx - 2, FLOOR1_Y + 30, PLAN_D + 14, lx + 2, FLOOR1_Y + 31, PLAN_D + 18, P.ironDark, MAT_IRON);
     g.box(lx - 1, FLOOR1_Y + 25, PLAN_D + 15, lx + 1, FLOOR1_Y + 25, PLAN_D + 17, P.brass, MAT_BRASS);
@@ -930,24 +957,24 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
   // =========================================================================
   // 7. INTERIOR BRASS-TRIMMED TELLER ARCADE, BULLION VAULT & 2F COUNCIL ROOM
   // =========================================================================
-  g.box(46, FLOOR1_Y + 1, 78, 138, FLOOR1_Y + 14, 84, P.timberDark, MAT_TIMBER);
-  g.box(45, FLOOR1_Y + 14, 77, 139, FLOOR1_Y + 16, 85, P.plinthTrim, MAT_ASHLAR);
-  for (let gx = 48; gx <= 136; gx += 4) {
-    const isPassWindow = Math.abs(gx - 68) <= 4 || Math.abs(gx - 94) <= 4 || Math.abs(gx - 120) <= 4;
-    g.box(gx, FLOOR1_Y + (isPassWindow ? 22 : 16), 80, gx, FLOOR1_Y + 34, 81, P.ironDark, MAT_FORGED);
+  g.box(46, FLOOR1_Y + 1, 80, 130, FLOOR1_Y + 14, 86, P.timberDark, MAT_TIMBER);
+  g.box(45, FLOOR1_Y + 14, 79, 131, FLOOR1_Y + 16, 87, P.plinthTrim, MAT_ASHLAR);
+  for (let gx = 48; gx <= 128; gx += 4) {
+    const isPassWindow = Math.abs(gx - 68) <= 4 || Math.abs(gx - 94) <= 4 || Math.abs(gx - 116) <= 4;
+    g.box(gx, FLOOR1_Y + (isPassWindow ? 22 : 16), 82, gx, FLOOR1_Y + 34, 83, P.ironDark, MAT_FORGED);
   }
-  g.box(46, FLOOR1_Y + 33, 79, 138, FLOOR1_Y + 35, 82, P.brass, MAT_BRASS);
+  g.box(46, FLOOR1_Y + 33, 81, 130, FLOOR1_Y + 35, 84, P.brass, MAT_BRASS);
   // Static flanking balance scales (central station at x=94 hosts separable kinetic `exchange_scales_beam`!)
-  for (const sx of [68, 120]) {
-    g.box(sx - 1, FLOOR1_Y + 17, 79, sx + 1, FLOOR1_Y + 21, 80, P.gold, MAT_BRASS);
-    g.box(sx - 3, FLOOR1_Y + 19, 79, sx + 3, FLOOR1_Y + 20, 80, P.gold, MAT_BRASS);
+  for (const sx of [68, 116]) {
+    g.box(sx - 1, FLOOR1_Y + 17, 81, sx + 1, FLOOR1_Y + 21, 82, P.gold, MAT_BRASS);
+    g.box(sx - 3, FLOOR1_Y + 19, 81, sx + 3, FLOOR1_Y + 20, 82, P.gold, MAT_BRASS);
   }
   // Static base pedestal for central kinetic balance scales
-  g.box(93, FLOOR1_Y + 17, 79, 95, FLOOR1_Y + 20, 81, P.brass, MAT_BRASS);
+  g.box(93, FLOOR1_Y + 17, 81, 95, FLOOR1_Y + 20, 83, P.brass, MAT_BRASS);
   // Green banker lamps along teller counter
-  for (const bx of [54, 130]) {
-    g.box(bx - 1, FLOOR1_Y + 17, 81, bx + 1, FLOOR1_Y + 19, 83, P.brass, MAT_BRASS);
-    g.box(bx - 1, FLOOR1_Y + 20, 81, bx + 1, FLOOR1_Y + 21, 83, P.greenLampGlow, MAT_LAMP);
+  for (const bx of [54, 124]) {
+    g.box(bx - 1, FLOOR1_Y + 17, 83, bx + 1, FLOOR1_Y + 19, 85, P.brass, MAT_BRASS);
+    g.box(bx - 1, FLOOR1_Y + 20, 83, bx + 1, FLOOR1_Y + 21, 85, P.greenLampGlow, MAT_LAMP);
   }
 
   // 1F Rear Thick-Walled Granite Bullion Vault (x = 56..118, z = 38..66)
@@ -957,22 +984,47 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
   g.clearBox(78, FLOOR1_Y + 1, 60, 96, FLOOR1_Y + 30, 68);
   g.box(76, FLOOR1_Y + 30, 61, 98, FLOOR1_Y + 33, 67, P.ironDark, MAT_FORGED);
   // Stacked gold bullion ingots & bullion strongbox base (lid is kinetic `exchange_bullion_chest_lid`!)
-  g.box(64, FLOOR1_Y + 1, 42, 80, FLOOR1_Y + 8, 52, P.gold, MAT_BRASS);
-  g.box(66, FLOOR1_Y + 9, 44, 78, FLOOR1_Y + 13, 50, P.gold, MAT_BRASS);
-  g.box(92, FLOOR1_Y + 1, 42, 108, FLOOR1_Y + 8, 52, P.timberDark, MAT_TIMBER);
-  g.box(92, FLOOR1_Y + 4, 42, 108, FLOOR1_Y + 5, 52, P.silver, MAT_FORGED);
+  g.box(64, FLOOR1_Y + 1, 39, 80, FLOOR1_Y + 8, 48, P.gold, MAT_BRASS);
+  g.box(66, FLOOR1_Y + 9, 41, 78, FLOOR1_Y + 13, 46, P.gold, MAT_BRASS);
+  g.box(92, FLOOR1_Y + 1, 39, 108, FLOOR1_Y + 8, 48, P.timberDark, MAT_TIMBER);
+  g.box(92, FLOOR1_Y + 4, 39, 108, FLOOR1_Y + 5, 48, P.silver, MAT_FORGED);
 
-  // Solid 6-connected interior granite staircase along NE wall (x = 148..170, z = 40..84)
-  g.clearBox(146, FLOOR2_Y - 4, 40, 172, FLOOR2_Y + 2, 84);
-  for (let s = 0; s < 27; s += 1) {
-    const sy = FLOOR1_Y + 1 + s * 2;
-    const sz = 82 - Math.floor(s * 1.5);
-    g.box(150, FLOOR1_Y + 1, sz - 2, 170, sy, sz, s % 2 === 0 ? P.floorA : P.plinthTrim, MAT_ASHLAR);
+  // Solid L-shaped interior granite staircase along NE walls (dy=2, alternating run=3,2; even tops)
+  // Run 1 (South -> North): x = 156..170, 20 steps from z = 104 down to z = 55 -> corner landing z = 40..54 (topVox 59 -> air 60)
+  // Run 2 (East -> West): z = 40..54, 6 steps from x = 155 down to x = 141 -> 2F landing x <= 140 (air 74)
+  g.clearBox(156, FLOOR2_Y - 3, 40, 170, FLOOR2_Y + 34, 92);
+  g.clearBox(141, FLOOR2_Y - 3, 40, 155, FLOOR2_Y + 34, 54);
+  // Solid landing fascia under west edge of 2F stairwell opening (bottom <= top step 72)
+  g.box(137, FLOOR2_Y - 3, 40, 140, FLOOR2_Y, 54, P.plinthTrim, MAT_ASHLAR);
+  let curZ = 104;
+  for (let i = 0; i < 19; i += 1) {
+    const run = (i % 2 === 0) ? 3 : 2;
+    const tz1 = curZ;
+    const tz0 = tz1 - run + 1;
+    const topVox = FLOOR1_Y + 2 + i * 2; // 21, 23, ..., 57 (air top 22..58 even)
+    g.box(156, FLOOR1_Y + 1, tz0, 170, topVox, tz1, i % 2 === 0 ? P.floorA : P.plinthTrim, MAT_ASHLAR);
+    curZ = tz0 - 1;
   }
-  for (let bz = 40; bz <= 84; bz += 4) {
-    g.box(145, FLOOR2_Y + 1, bz, 146, FLOOR2_Y + 11, bz, P.ironDark, MAT_IRON);
+  // Corner turn landing (z = 40..56, x = 156..170, topVox 59 -> air 60 even)
+  g.box(156, FLOOR1_Y + 1, 40, 170, 59, curZ, P.floorA, MAT_ASHLAR);
+  let curX = 155;
+  for (let j = 0; j < 6; j += 1) {
+    const run = (j % 2 === 0) ? 3 : 2;
+    const tx1 = curX;
+    const tx0 = tx1 - run + 1;
+    const topVox = 61 + j * 2; // 61, 63, ..., 71 (air top 62..72 even, 2 vox below 2F air 74)
+    g.box(tx0, FLOOR1_Y + 1, 40, tx1, topVox, 54, j % 2 === 0 ? P.plinthTrim : P.floorA, MAT_ASHLAR);
+    curX = tx0 - 1;
   }
-  g.box(145, FLOOR2_Y + 11, 40, 147, FLOOR2_Y + 12, 84, P.brass, MAT_BRASS);
+  // 2F iron-and-brass stairwell balustrade strictly outside stairwell clearance
+  for (let bz = 55; bz <= 92; bz += 4) {
+    g.box(154, FLOOR2_Y + 1, bz, 155, FLOOR2_Y + 11, bz, P.ironDark, MAT_IRON);
+  }
+  g.box(154, FLOOR2_Y + 11, 55, 155, FLOOR2_Y + 12, 92, P.brass, MAT_BRASS);
+  for (let bx = 141; bx <= 155; bx += 4) {
+    g.box(bx, FLOOR2_Y + 1, 55, bx, FLOOR2_Y + 11, 56, P.ironDark, MAT_IRON);
+  }
+  g.box(141, FLOOR2_Y + 11, 55, 155, FLOOR2_Y + 12, 56, P.brass, MAT_BRASS);
 
   // 2F Syndic Counting & Council Chamber Table + Warm Banker Lamp
   g.box(PLAN_MID - 18, FLOOR2_Y + 1, PLAN_ZMID - 10, PLAN_MID + 14, FLOOR2_Y + 10, PLAN_ZMID + 10, P.timberDark, MAT_TIMBER);
@@ -1019,8 +1071,14 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
 
   const mainDoorPos = Object.freeze([lx(PLAN_MID - 15), ly(FLOOR1_Y + 1), lz(PLAN_D + 1)]);
   const vaultDoorPos = Object.freeze([lx(96), ly(FLOOR1_Y + 1), lz(67)]);
-  const scalesPos = Object.freeze([lx(94.5), ly(FLOOR1_Y + 21.5), lz(80.5)]);
-  const chestLidPos = Object.freeze([lx(100), ly(FLOOR1_Y + 9), lz(42.5)]);
+  const scalesPos = Object.freeze([lx(94.5), ly(FLOOR1_Y + 21.5), lz(82.5)]);
+  const chestLidPos = Object.freeze([lx(100), ly(FLOOR1_Y + 9), lz(39.5)]);
+
+  const finishOpts = { ...ctx, inspectGrid: undefined };
+  const kineticChildren = buildExchangeKineticSubmeshes(P, mainDoorPos, vaultDoorPos, scalesPos, chestLidPos, finishOpts);
+  const mainDoorBounds = computeKineticBounds(kineticChildren[0].buffers, mainDoorPos);
+  const vaultDoorBounds = computeKineticBounds(kineticChildren[1].buffers, vaultDoorPos);
+  const chestLidBounds = computeKineticBounds(kineticChildren[3].buffers, chestLidPos);
 
   const runtimeKineticParts = Object.freeze([
     Object.freeze({
@@ -1030,6 +1088,7 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
       travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: mainDoorPos,
+      ...(mainDoorBounds ? { bounds: mainDoorBounds } : {}),
       amplitude: 1.48,
       speed: 1.4,
     }),
@@ -1040,6 +1099,7 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
       travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: vaultDoorPos,
+      ...(vaultDoorBounds ? { bounds: vaultDoorBounds } : {}),
       amplitude: 1.35,
       speed: 1.05,
     }),
@@ -1059,6 +1119,7 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
       travel: 'rotate',
       axis: Object.freeze([1, 0, 0]),
       pivot: chestLidPos,
+      ...(chestLidBounds ? { bounds: chestLidBounds } : {}),
       amplitude: 1.2,
       speed: 1.3,
     }),
@@ -1076,7 +1137,6 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
     ]),
   });
 
-  const finishOpts = { ...ctx, inspectGrid: undefined };
   const h = finish(resolvedId, g, finishOpts, {
     spec,
     facadePlan,
@@ -1109,7 +1169,6 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
     if (h.object3D) h.object3D.bounds = shifted;
   }
 
-  const kineticChildren = buildExchangeKineticSubmeshes(P, mainDoorPos, vaultDoorPos, scalesPos, chestLidPos, finishOpts);
   if (h.object3D) {
     if (!Array.isArray(h.object3D.children)) h.object3D.children = [];
     h.object3D.children.push(...kineticChildren);
@@ -1131,6 +1190,9 @@ function _buildBase(resolvedId = entryId, ctx = {}) {
   h.furnishingMeta = furnishingMeta;
   h.atomicSpec = atomicSpec;
   h.roomKit = roomKit;
+  h.buildingMeta = buildingMeta;
+  h.colliders = colliders;
+  h.architecture = architecture;
   return h;
 }
 
@@ -1142,6 +1204,10 @@ export const kineticParts = Object.freeze([
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([toLocalX(PLAN_MID - 15), toLocalY(FLOOR1_Y + 1), toLocalZ(PLAN_D + 1)]),
+    bounds: Object.freeze({
+      min: Object.freeze([-1, 0.25, 2.6563]),
+      max: Object.freeze([-0.75, 2.125, 3.2813]),
+    }),
     amplitude: 1.48,
     speed: 1.4,
   }),
@@ -1152,6 +1218,10 @@ export const kineticParts = Object.freeze([
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([toLocalX(96), toLocalY(FLOOR1_Y + 1), toLocalZ(67)]),
+    bounds: Object.freeze({
+      min: Object.freeze([-0.8125, 0.25, -1.2188]),
+      max: Object.freeze([-0.5625, 2, -0.5938]),
+    }),
     amplitude: 1.35,
     speed: 1.05,
   }),
@@ -1160,7 +1230,7 @@ export const kineticParts = Object.freeze([
     node: SCALES_NODE,
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(94.5), toLocalY(FLOOR1_Y + 21.5), toLocalZ(80.5)]),
+    pivot: Object.freeze([toLocalX(94.5), toLocalY(FLOOR1_Y + 21.5), toLocalZ(82.5)]),
     amplitude: 0.12,
     speed: 1.35,
   }),
@@ -1170,7 +1240,11 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toLocalX(100), toLocalY(FLOOR1_Y + 9), toLocalZ(42.5)]),
+    pivot: Object.freeze([toLocalX(100), toLocalY(FLOOR1_Y + 9), toLocalZ(39.5)]),
+    bounds: Object.freeze({
+      min: Object.freeze([-0.9688, 0.75, -2.9688]),
+      max: Object.freeze([0.0312, 1, -2.2813]),
+    }),
     amplitude: 1.2,
     speed: 1.3,
   }),
@@ -1301,7 +1375,187 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.6875,11.6875,8.0625],"options":["plan_primary","plan_alt"]},{"id":"exchange_stair","kind":"stair","at":[2.75,0.25,0.5],"yaw":0,"sizeM":[1.5,3.75,3.5],"options":["stair_granite"]},{"id":"finish_trim","kind":"wall","at":[0,0.25,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_granite","trim_weathered"]},{"id":"exchange_stair_alt","kind":"stair","at":[-2.75,0.25,0.5],"yaw":0,"sizeM":[1.5,3.75,3.5],"options":["stair_granite_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"exchange_teller_hall_1f","floorId":0,"kind":"hall","x":0,"z":0.8438,"hx":4.1875,"hz":1.5938,"floorY":0.25,"ceiling":3.25},{"roomId":"bullion_vault_room_1f","floorId":0,"kind":"gallery","x":-1.3125,"z":-2,"hx":1.9375,"hz":0.875,"floorY":0.25,"ceiling":3.25},{"roomId":"syndic_counting_council_2f","floorId":1,"kind":"gallery","x":0,"z":-0.25,"hx":4.1875,"hz":2.6875,"floorY":3.625,"ceiling":2.875}],"connectors":[{"id":"vault_door","kind":"doorway","from":"exchange_teller_hall_1f","to":"bullion_vault_room_1f","points":[[-1.3125,0.25,-0.5],[-1.3125,0.25,-1.5]]},{"id":"exchange_stair","kind":"stair","from":"exchange_teller_hall_1f","to":"syndic_counting_council_2f"}],"targets":[{"id":"teller_hall_focus","kind":"room","at":[0,0.25,0.8438]},{"id":"vault_focus","kind":"room","at":[-1.3125,0.25,-2]},{"id":"council_focus","kind":"room","at":[0,3.625,-0.25]}],"parts":[{"id":"finish_trim","roomId":"exchange_teller_hall_1f"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"exchange_teller_hall_1f","floorId":0,"kind":"hall","x":0,"z":0.8438,"hx":4.1875,"hz":1.5938,"floorY":0.25,"ceiling":3.25},{"roomId":"bullion_vault_room_1f","floorId":0,"kind":"gallery","x":1.3125,"z":-2,"hx":1.9375,"hz":0.875,"floorY":0.25,"ceiling":3.25},{"roomId":"syndic_counting_council_2f","floorId":1,"kind":"gallery","x":0,"z":-0.25,"hx":4.1875,"hz":2.6875,"floorY":3.625,"ceiling":2.875}],"connectors":[{"id":"vault_door_alt","kind":"doorway","from":"exchange_teller_hall_1f","to":"bullion_vault_room_1f","points":[[1.3125,0.25,-0.5],[1.3125,0.25,-1.5]]},{"id":"exchange_stair_alt","kind":"stair","from":"exchange_teller_hall_1f","to":"syndic_counting_council_2f"}],"targets":[{"id":"teller_hall_focus","kind":"room","at":[0,0.25,0.8438]},{"id":"vault_focus","kind":"room","at":[1.3125,0.25,-2]},{"id":"council_focus","kind":"room","at":[0,3.625,-0.25]}],"parts":[{"id":"finish_trim","roomId":"exchange_teller_hall_1f"}]},{"id":"stair_granite","kind":"stair","widthM":0.75,"points":[[0,0,1],[0,3.375,-1]]},{"id":"trim_granite","kind":"wall","material":"ashlar"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"stair_granite_alt","kind":"stair","widthM":0.75,"points":[[0,0,1],[0,3.375,-1]]}]};
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: `${entryId}_col_plinth`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'rusticated_granite_vault_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.3438, y: ORIGIN_Y, z: -4.0313 }),
+      max: Object.freeze({ x: 5.3438, y: -0.25, z: 4.0313 }),
+    }),
+  }),
+  Object.freeze({
+    id: `${entryId}_col_roof`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 1,
+    revision: 1,
+    tag: 'hipped_slate_cupola_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -4.75, y: 6.625, z: -3.5 }),
+      max: Object.freeze({ x: 4.75, y: 10.6875, z: 2.75 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 2,
+  floors: Object.freeze([
+    Object.freeze({
+      id: 98151,
+      domainId: 0,
+      floorId: 0,
+      ownerId: 9815,
+      bottomY: ORIGIN_Y,
+      topY: 0.25,
+      y: 0.25,
+      minX: -4.1875,
+      maxX: 4.1875,
+      minZ: -3.0,
+      maxZ: 2.25,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: 98152,
+      domainId: 0,
+      floorId: 1,
+      ownerId: 9815,
+      bottomY: 3.4375,
+      topY: 3.625,
+      y: 3.625,
+      minX: -4.1875,
+      maxX: 4.1875,
+      minZ: -3.0,
+      maxZ: 2.25,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_exchange_apron',
+      kind: 'street',
+      at: Object.freeze([0, 0.125, 3.65625]),
+    }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({
+      id: 'bullion_strongbox_top',
+      kind: 'decorative',
+      at: Object.freeze([-0.4375, 0.75, -2.6875]),
+    }),
+    Object.freeze({
+      id: 'council_table_top',
+      kind: 'decorative',
+      at: Object.freeze([0.5, 4.3125, -0.375]),
+    }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'plinth_superstructure_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'north_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.5, 0.25, -3.25]),
+            Object.freeze([-1.5, 0.25, -3.25]),
+            Object.freeze([1.5, 0.25, -3.25]),
+            Object.freeze([3.5, 0.25, -3.25]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'south_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.5, 0.25, 2.5]),
+            Object.freeze([3.5, 0.25, 2.5]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'east_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([4.375, 0.25, -2.0]),
+            Object.freeze([4.375, 0.25, 1.5]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+export const roomKit = {
+  slots: [
+    { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [10.6875, 11.6875, 8.0625], options: ['plan_primary', 'plan_alt'] },
+    { id: 'exchange_stair', kind: 'stair', at: [2.625, 0.25, -0.4375], yaw: 0, sizeM: [3.25, 3.75, 5.5], options: ['stair_granite'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, 0.25, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_granite', 'trim_weathered'] },
+  ],
+  variants: [
+    {
+      id: 'plan_primary',
+      kind: 'plan',
+      use: 'residential',
+      rooms: [
+        { roomId: 'exchange_teller_hall_1f', floorId: 0, kind: 'hall', x: 0, z: 0.625, hx: 4.1875, hz: 1.625, floorY: 0.25, ceiling: 3.25 },
+        { roomId: 'bullion_vault_room_1f', floorId: 0, kind: 'gallery', x: -1.3125, z: -2.0, hx: 1.9375, hz: 0.875, floorY: 0.25, ceiling: 3.25 },
+        { roomId: 'syndic_counting_council_2f', floorId: 1, kind: 'gallery', x: 0, z: -0.375, hx: 4.1875, hz: 2.625, floorY: 3.625, ceiling: 2.875 },
+      ],
+      connectors: [
+        { id: 'vault_door', kind: 'doorway', from: 'exchange_teller_hall_1f', to: 'bullion_vault_room_1f', points: [[-1.25, 0.25, -0.875], [-1.25, 0.25, -1.9375]] },
+        { id: 'exchange_stair', kind: 'stair', from: 'exchange_teller_hall_1f', to: 'syndic_counting_council_2f' },
+      ],
+      targets: [
+        { id: 'teller_hall_focus', kind: 'room', at: [0, 0.25, 1.25] },
+        { id: 'vault_focus', kind: 'room', at: [-1.25, 0.25, -1.9375] },
+        { id: 'council_focus', kind: 'room', at: [0, 3.625, 1.25] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'exchange_teller_hall_1f' }],
+    },
+    {
+      id: 'plan_alt',
+      kind: 'plan',
+      use: 'residential',
+      rooms: [
+        { roomId: 'exchange_teller_hall_1f', floorId: 0, kind: 'hall', x: 0, z: 0.625, hx: 4.1875, hz: 1.625, floorY: 0.25, ceiling: 3.25 },
+        { roomId: 'bullion_vault_room_1f', floorId: 0, kind: 'gallery', x: -1.3125, z: -2.0, hx: 1.9375, hz: 0.875, floorY: 0.25, ceiling: 3.25 },
+        { roomId: 'syndic_counting_council_2f', floorId: 1, kind: 'gallery', x: 0, z: -0.375, hx: 4.1875, hz: 2.625, floorY: 3.625, ceiling: 2.875 },
+      ],
+      connectors: [
+        { id: 'vault_door_alt', kind: 'doorway', from: 'exchange_teller_hall_1f', to: 'bullion_vault_room_1f', points: [[-1.25, 0.25, -0.875], [-1.25, 0.25, -1.9375]] },
+        { id: 'exchange_stair', kind: 'stair', from: 'exchange_teller_hall_1f', to: 'syndic_counting_council_2f' },
+      ],
+      targets: [
+        { id: 'teller_hall_focus', kind: 'room', at: [0.5, 0.25, 1.25] },
+        { id: 'vault_focus', kind: 'room', at: [-1.25, 0.25, -1.9375] },
+        { id: 'council_focus', kind: 'room', at: [-1.5, 3.625, 1.25] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'exchange_teller_hall_1f' }],
+    },
+    { id: 'stair_granite', kind: 'stair', widthM: 0.875, points: [[0.875, 0, 2.0], [0.875, 2.5, -2.0], [-0.875, 3.375, -2.0]] },
+    { id: 'trim_granite', kind: 'wall', material: 'ashlar' },
+    { id: 'trim_weathered', kind: 'wall', material: 'stone' },
+  ],
+};
 
 const _ROOMKIT_FLOORS = Object.freeze([0.25, 3.625]);
 export function build(...args) {
@@ -1335,6 +1589,9 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
     handle.roomKit = roomKit;
+    handle.buildingMeta = buildingMeta;
+    handle.colliders = colliders;
+    handle.architecture = architecture;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
     handle.moduleMeta = moduleMeta;
@@ -1360,6 +1617,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  buildingMeta,
+  colliders,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,

@@ -10716,7 +10716,9 @@ function buildAlignedSplitPortalColliders(id, halfW, halfD, topY, doorW, doorH, 
     });
 
   return Object.freeze([
-    mk('submerged_plinth', 'foundation_plinth', -halfW, -submergedShiftM, -halfD, halfW, 0, halfD),
+    ...(submergedShiftM > 1e-4
+      ? [mk('submerged_plinth', 'foundation_plinth', -halfW, -submergedShiftM, -halfD, halfW, 0, halfD)]
+      : []),
     mk('front_left', 'wall_masonry', -halfW, 0, halfD - wallT, -halfGap, topY, halfD),
     mk('front_right', 'wall_masonry', halfGap, 0, halfD - wallT, halfW, topY, halfD),
     mk('front_lintel', 'door_lintel', -halfGap, doorH, halfD - wallT, halfGap, topY, halfD),
@@ -10772,7 +10774,7 @@ export function upgradeFreeportLandmarkEntry(entry, spec) {
     )
   );
 
-  const colliders = buildAlignedSplitPortalColliders(
+  const defaultColliders = buildAlignedSplitPortalColliders(
     entry.id,
     halfW,
     halfD,
@@ -10781,6 +10783,12 @@ export function upgradeFreeportLandmarkEntry(entry, spec) {
     doorClearHeightM,
     submergedShiftM
   );
+  const colliders =
+    Array.isArray(laMod?.colliders) && laMod.colliders.length > 0
+      ? laMod.colliders
+      : Array.isArray(laMod?.buildingMeta?.colliders) && laMod.buildingMeta.colliders.length > 0
+        ? laMod.buildingMeta.colliders
+        : defaultColliders;
 
   const portals = Object.freeze(
     entry.buildingMeta.portals.map((p) =>
@@ -10794,12 +10802,13 @@ export function upgradeFreeportLandmarkEntry(entry, spec) {
     )
   );
 
-  const floors = Object.freeze(
+  const defaultFloors = Object.freeze(
     entry.buildingMeta.floors.map((fl, idx) => {
       const fy = idx === 0 ? 0 : idx === 1 ? 3.5625 : round4(idx * 3.5);
       return Object.freeze({
         ...fl,
         baseY: fy,
+        topY: fy,
         y: fy,
         minX: round4(-halfW + 0.6),
         maxX: round4(halfW - 0.6),
@@ -10813,8 +10822,75 @@ export function upgradeFreeportLandmarkEntry(entry, spec) {
     })
   );
 
+  let floors = defaultFloors;
+  let stories = entry.buildingMeta.stories;
+  if (laMod?.buildingMeta) {
+    if (Array.isArray(laMod.buildingMeta.floors) && laMod.buildingMeta.floors.length > 0) {
+      floors = Object.freeze(
+        laMod.buildingMeta.floors.map((fl, idx) => {
+          const fy = typeof fl === 'number' ? fl : (fl.topY ?? fl.baseY ?? fl.y ?? 0);
+          if (typeof fl === 'number') {
+            return Object.freeze({
+              floorId: idx,
+              baseY: fy,
+              topY: fy,
+              y: fy,
+              minX: round4(-halfW + 0.6),
+              maxX: round4(halfW - 0.6),
+              minZ: round4(-halfD + 0.6),
+              maxZ: round4(halfD - 0.6),
+            });
+          }
+          return Object.freeze({
+            ...fl,
+            floorId: fl.floorId ?? idx,
+            baseY: fl.baseY ?? fy,
+            topY: fl.topY ?? fy,
+            y: fl.y ?? fy,
+          });
+        })
+      );
+      stories = Number.isFinite(laMod.buildingMeta.stories) ? laMod.buildingMeta.stories : floors.length;
+    } else {
+      const planVariant = laMod?.roomKit?.variants?.find((v) => v?.kind === 'plan' && Array.isArray(v.rooms) && v.rooms.length > 0);
+      if (planVariant) {
+        const byFloor = new Map();
+        for (const r of planVariant.rooms) {
+          const fid = r.floorId ?? 0;
+          if (!byFloor.has(fid) && Number.isFinite(r.floorY)) byFloor.set(fid, r.floorY);
+        }
+        const sortedIds = [...byFloor.keys()].sort((a, b) => a - b);
+        if (sortedIds.length > 0) {
+          floors = Object.freeze(
+            sortedIds.map((fid, idx) => {
+              const fy = byFloor.get(fid);
+              const baseFl = defaultFloors[idx] ?? defaultFloors[0] ?? {};
+              return Object.freeze({
+                ...baseFl,
+                id: `${entry.id}_floor_${fid}`,
+                floorId: fid,
+                baseY: fy,
+                topY: fy,
+                y: fy,
+                bounds: Object.freeze({
+                  min: Object.freeze({ x: round4(-halfW + 0.6), y: round4(fy - 0.15), z: round4(-halfD + 0.6) }),
+                  max: Object.freeze({ x: round4(halfW - 0.6), y: round4(fy + 0.05), z: round4(halfD - 0.6) }),
+                }),
+              });
+            })
+          );
+          stories = Number.isFinite(laMod.buildingMeta.stories) ? laMod.buildingMeta.stories : floors.length;
+        }
+      } else if (Number.isFinite(laMod.buildingMeta.stories)) {
+        stories = laMod.buildingMeta.stories;
+      }
+    }
+  }
+
   const buildingMeta = Object.freeze({
     ...entry.buildingMeta,
+    ...(laMod?.buildingMeta ?? {}),
+    stories,
     doorClearWidthM,
     doorClearHeightM,
     floors,
@@ -10827,6 +10903,7 @@ export function upgradeFreeportLandmarkEntry(entry, spec) {
         spec: la03.spec,
         facadePlan: la03.facadePlan,
         interiorMeta: la03.interiorMeta,
+        ...(la03.architecture ? { architecture: la03.architecture } : {}),
       }
     : la06
       ? {
@@ -10834,6 +10911,7 @@ export function upgradeFreeportLandmarkEntry(entry, spec) {
           spec: la06.spec,
           facadePlan: la06.facadePlan,
           interiorMeta: la06.interiorMeta,
+          ...(la06.architecture ? { architecture: la06.architecture } : {}),
           foundationMeta: Object.freeze({
             plinthDepthM: +submergedShiftM.toFixed(4),
             slopeAnchors: Object.freeze([
@@ -10867,6 +10945,9 @@ export function upgradeFreeportLandmarkEntry(entry, spec) {
     buildVisual(ctx = {}) {
       if (ctx.contractBudget) return entry.buildVisual(ctx);
       const handle = buildFreeportV3Landmark(entry.id, ctx);
+      if (handle && laMod?.architecture && !handle.architecture) {
+        handle.architecture = laMod.architecture;
+      }
       if (ctx.scope) {
         _v3ScopeSeq += 1;
         const handleId = `v3_${entry.id}_${_v3ScopeSeq}`;

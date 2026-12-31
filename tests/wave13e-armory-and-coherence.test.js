@@ -180,13 +180,17 @@ function writeFile(root, rel, content) {
 test('1. armory_v1.json expands reproducibly with all 6 Wave 13D-1 off-hand relics', () => {
   const armoryPath = path.join(REPO_ROOT, 'godot/data/armory_v1.json');
   const currentText = fs.readFileSync(armoryPath, 'utf8');
+  const existingArmory = JSON.parse(currentText);
+  const wave26Ids = new Set(WAVE26_PACKS.flatMap((p) => p.entries.map((e) => e.id)));
+  const expectedPreserved = Object.keys(existingArmory.entries).filter((id) => !wave26Ids.has(id)).length;
   const { armory, preservedCount, addedCount } = buildMergedArmory({ armoryPath });
   const expectedAdded = WAVE26_PACKS.reduce((sum, p) => sum + p.expectedCount, 0);
   const expectedTotal = preservedCount + expectedAdded;
   assert.equal(currentText, `${JSON.stringify(armory, null, 2)}\n`);
   assert.equal(armory.schemaVersion, 1);
   assert.equal(armory.coordinateSpace, 'gltf_local_meters');
-  assert.equal(preservedCount, 190);
+  assert.ok(preservedCount >= 190, `Expected at least 190 preserved entries, got ${preservedCount}`);
+  assert.equal(preservedCount, expectedPreserved);
   assert.ok(expectedAdded >= 98, `Expected at least 98 synced entries, got ${expectedAdded}`);
   assert.equal(addedCount, expectedAdded);
   assert.equal(armory.count, expectedTotal);

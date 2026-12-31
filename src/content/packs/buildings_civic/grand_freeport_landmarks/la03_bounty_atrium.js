@@ -93,7 +93,7 @@ const SIGN_PIVOT_NOM = Object.freeze([toMetaX(143.5), toMetaY(44), toMetaZ(176)]
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   stories: 2,
-  floors: Object.freeze([0, 1]),
+  floors: Object.freeze([0.4375, 4.1875]),
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   rooms: Object.freeze([
     Object.freeze({
@@ -804,17 +804,19 @@ function _buildDryRaw(buildId = entryId, ctx = {}) {
     if (hR > 0) g.box(x, 0, c - 4, Math.min(b + 3, x + 4), hR, c - 3, P.mossB, MAT_FOLIAGE);
   }
 
-  // Projecting front entry portico plinth + 6-step monumental granite stair
+  // Projecting front entry portico plinth + walkable granite steps (rise=2, run=4) + street-level apron
   const porticoZ = 176;
   g.box(68, 0, d, 140, grade, porticoZ, P.plinthB, MAT_STONE);
-  for (let step = 0; step < 6; step += 1) {
-    const zStep = porticoZ + 1 + step;
-    const hStep = Math.max(0, grade - 1 - step);
-    g.box(76, 0, zStep, 132, hStep, zStep, step % 2 === 0 ? P.plinthTrim : P.plinthB, MAT_ASHLAR);
-  }
+  // Carve wide entrance steps cleanly under portico arch so street-level apron spans z=176..183 (open W/E/S at z=180..183)
+  g.clearBox(82, 5, 168, 126, grade, 176);
+  g.box(82, 0, 168, 126, 4, 171, P.plinthTrim, MAT_ASHLAR);
+  g.clearBox(82, 3, 172, 126, grade, 176);
+  g.box(82, 0, 172, 126, 2, 175, P.plinthB, MAT_ASHLAR);
+  g.clearBox(82, 1, 176, 126, grade, 183);
+  g.box(68, 0, 176, 140, 0, 183, P.plinthTrim, MAT_ASHLAR);
   for (const [cx0, cx1] of [[68, 75], [133, 140]]) {
-    g.box(cx0, 0, porticoZ, cx1, grade + 8, porticoZ + 6, P.quoinDark, MAT_ASHLAR);
-    g.box(cx0 - 1, grade + 9, porticoZ - 1, cx1 + 1, grade + 11, porticoZ + 7, P.cornice, MAT_ASHLAR);
+    g.box(cx0, 0, porticoZ, cx1, grade + 8, porticoZ + 2, P.quoinDark, MAT_ASHLAR);
+    g.box(cx0 - 1, grade + 9, porticoZ - 1, cx1 + 1, grade + 11, porticoZ + 3, P.cornice, MAT_ASHLAR);
   }
 
   // Ground courtyard granite flagstone paving
@@ -976,24 +978,27 @@ function _buildDryRaw(buildId = entryId, ctx = {}) {
     g.box(px + 1, grade + 11, MID_Z + 1, px + 2, grade + 12, MID_Z + 2, P.flowerB, MAT_FOLIAGE);
   }
 
-  // 5. CARVED SW CORNER STAIRCASE, INTERIOR BOUNTY NICHES & WARM CLOISTER LANTERNS
-  g.clearBox(21, FLOOR2_Y - 3, 101, 37, FLOOR2_Y, 152);
-  for (let s = 0; s < 15; s += 1) {
-    const sx = 55 - s * 2;
-    const sy = FLOOR1_Y + 2 + s * 2;
-    g.box(sx - 1, FLOOR1_Y + 1, 138, sx, sy, 152, s % 2 === 0 ? P.oakPlank : P.oakLight, MAT_TIMBER);
+  // 5. CARVED SW CORNER STAIRCASE (rise=2, run=4, width=16 -> 26.6 deg, LOD0 & LOD1 walkable), INTERIOR BOUNTY NICHES & WARM CLOISTER LANTERNS
+  g.clearBox(20, FLOOR2_Y - 3, 61, 36, FLOOR2_Y, 153);
+  g.clearBox(37, FLOOR2_Y - 3, 137, 63, FLOOR2_Y, 153);
+  for (let s = 0; s < 11; s += 1) {
+    const sx1 = 79 - s * 4;
+    const sx0 = sx1 - 3;
+    const sy = FLOOR1_Y + (s + 1) * 2;
+    g.box(sx0, FLOOR1_Y + 1, 137, sx1, sy, 153, s % 2 === 0 ? P.oakPlank : P.oakLight, MAT_TIMBER);
   }
-  g.box(21, FLOOR1_Y + 1, 138, 35, 36, 152, P.quoinDark, MAT_ASHLAR);
-  g.box(21, 36, 138, 35, 36, 152, P.oakFloor, MAT_TIMBER);
-  for (let s = 0; s < 15; s += 1) {
-    const sz = 137 - s * 2;
-    const sy = 38 + s * 2;
-    g.box(21, 36, sz - 1, 35, sy, sz, s % 2 === 0 ? P.oakPlank : P.oakLight, MAT_TIMBER);
+  g.box(20, FLOOR1_Y + 1, 137, 35, 28, 153, P.quoinDark, MAT_ASHLAR);
+  g.box(20, 28, 137, 35, 28, 153, P.oakFloor, MAT_TIMBER);
+  for (let s = 0; s < 19; s += 1) {
+    const sz1 = 136 - s * 4;
+    const sz0 = sz1 - 3;
+    const sy = 28 + (s + 1) * 2;
+    g.box(20, 28, sz0, 35, sy, sz1, s % 2 === 0 ? P.oakPlank : P.oakLight, MAT_TIMBER);
   }
-  g.box(38, FLOOR2_Y + 1, 101, 39, FLOOR2_Y + 15, 152, P.oakDark, MAT_TIMBER);
-  g.clearBox(38, FLOOR2_Y + 3, 103, 39, FLOOR2_Y + 13, 150);
-  for (let z = 105; z <= 149; z += 4) {
-    g.box(38, FLOOR2_Y + 3, z, 38, FLOOR2_Y + 13, z + 1, P.oakPlank, MAT_TIMBER);
+  g.box(37, FLOOR2_Y + 1, 61, 38, FLOOR2_Y + 15, 136, P.oakDark, MAT_TIMBER);
+  g.clearBox(37, FLOOR2_Y + 3, 63, 38, FLOOR2_Y + 13, 134);
+  for (let z = 65; z <= 133; z += 4) {
+    g.box(37, FLOOR2_Y + 3, z, 37, FLOOR2_Y + 13, z + 1, P.oakPlank, MAT_TIMBER);
   }
 
   stampBountyBoardNiche(g, 'x', a + 5, 42, 16, 11, 24, P);
@@ -1013,10 +1018,10 @@ function _buildDryRaw(buildId = entryId, ctx = {}) {
 
   // Warm interior cloister hanging lanterns on both 1F and 2F so windows glow warmly
   for (const [lx, ly, lz] of [
-    [36, 44, 60], [36, 44, 116], [172, 44, 60], [172, 44, 116],
-    [58, 44, 36], [150, 44, 36], [58, 44, 140], [150, 44, 140],
-    [36, 102, 60], [36, 102, 116], [172, 102, 60], [172, 102, 116],
-    [58, 102, 36], [150, 102, 36], [58, 102, 140], [150, 102, 140],
+    [42, 44, 52], [42, 44, 116], [172, 44, 60], [172, 44, 116],
+    [58, 44, 36], [150, 44, 36], [58, 44, 132], [150, 44, 140],
+    [42, 102, 52], [42, 102, 116], [172, 102, 60], [172, 102, 116],
+    [58, 102, 36], [150, 102, 36], [58, 102, 132], [150, 102, 140],
   ]) {
     g.box(lx, ly + 4, lz, lx, ly + 7, lz, P.iron, MAT_IRON);
     g.box(lx - 1, ly, lz - 1, lx + 1, ly + 3, lz + 1, P.lanternCore, MAT_LAMP);
@@ -1263,7 +1268,7 @@ function _buildDryRaw(buildId = entryId, ctx = {}) {
   ]);
 
   effectiveCtx.inspectGrid?.(g, 'root');
-  const finishOpts = { ...effectiveCtx, lodLevel: lod };
+  const finishOpts = { ...effectiveCtx, lodLevel: lod, inspectGrid: undefined };
   const handle = finish(buildId, g, finishOpts, {
     spec,
     facadePlan,
@@ -1300,43 +1305,112 @@ function _buildDryRaw(buildId = entryId, ctx = {}) {
   return handle;
 }
 
-const _ROOMKIT_FLOORS = Object.freeze([0, 1]);
+const _ROOMKIT_FLOORS = Object.freeze([0.4375, 4.1875]);
+
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: `${entryId}_col_plinth`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'atrium_granite_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -6.0313, y: 0, z: -5.4688 }),
+      max: Object.freeze({ x: 6.0313, y: 0.04, z: 5.4688 }),
+    }),
+  }),
+  Object.freeze({
+    id: `${entryId}_col_roof`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 1,
+    revision: 1,
+    tag: 'cloister_slate_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -6.0313, y: 7.75, z: -5.4688 }),
+      max: Object.freeze({ x: 6.0313, y: 10.75, z: 5.4688 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 2,
+  floors: Object.freeze([
+    Object.freeze({ floorId: 0, topY: 0.4375 }),
+    Object.freeze({ floorId: 1, topY: 4.1875 }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({ id: 'south_portico_entry', kind: 'street', at: Object.freeze([0, 0.0625, 5.25]) }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({ id: 'tea_kiosk_basin_cavity', kind: 'decorative', at: Object.freeze([0, 0.4375, -0.5]) }),
+    Object.freeze({ id: 'portico_upper_balcony', kind: 'decorative', at: Object.freeze([0, 4.3125, 4.25]) }),
+    Object.freeze({ id: 'stair_sw_landing', kind: 'decorative', at: Object.freeze([-4.5, 1.8125, 2.9375]) }),
+    Object.freeze({ id: 'east_reception_counter_top', kind: 'decorative', at: Object.freeze([4, 1.5, -0.5625]) }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'atrium_plinth_masonry_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'west_and_east_plinth_seats',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-5.875, 0.25, -4.9375]),
+            Object.freeze([5.75, 0.25, 4.0625]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'north_and_south_plinth_seats',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-0.25, 0.25, -5.3125]),
+            Object.freeze([2, 0.25, 4.8125]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+const _BOUNTY_ROOMS = [
+  { roomId: 'f0_cloister_hall', floorId: 0, kind: 'hall', x: 0, z: 2.0, hx: 4.95, hz: 1.7, floorY: 0.4375, ceiling: 3.5 },
+  { roomId: 'f0_west_courtyard', floorId: 0, kind: 'hall', x: -2.06, z: -0.5, hx: 0.7, hz: 2.1, floorY: 0.4375, ceiling: 3.5 },
+  { roomId: 'f0_east_courtyard', floorId: 0, kind: 'hall', x: 2.06, z: -0.5, hx: 0.7, hz: 2.1, floorY: 0.4375, ceiling: 3.5 },
+  { roomId: 'f1_west_gallery', floorId: 1, kind: 'corridor', x: -3.25, z: -0.5, hx: 1.8, hz: 3.9, floorY: 4.1875, ceiling: 3.4 },
+  { roomId: 'f1_east_gallery', floorId: 1, kind: 'office', x: 1.75, z: -0.5, hx: 3.2, hz: 3.9, floorY: 4.1875, ceiling: 3.4 },
+];
+const _BOUNTY_TARGETS = [
+  { id: 'target_f0_cloister_hall', kind: 'room', at: [-1.5, 0.4375, 3.0] },
+  { id: 'target_f0_west_courtyard', kind: 'room', at: [-1.625, 0.4375, -0.5] },
+  { id: 'target_f0_east_courtyard', kind: 'room', at: [1.625, 0.4375, -0.5] },
+  { id: 'target_f1_west_gallery', kind: 'room', at: [-3.375, 4.1875, -0.5625] },
+  { id: 'target_f1_east_gallery', kind: 'room', at: [1.625, 4.1875, 2.9375] },
+];
+const _BOUNTY_CONNECTORS = [
+  { id: 'door_f0_cloister_west', kind: 'doorway', from: 'f0_cloister_hall', to: 'f0_west_courtyard', points: [[-2.1875, 0.4375, 1.95], [-2.1875, 0.4375, 0.8]] },
+  { id: 'door_f0_cloister_east', kind: 'doorway', from: 'f0_cloister_hall', to: 'f0_east_courtyard', points: [[2.125, 0.4375, 2.5], [2.125, 0.4375, 0.8]] },
+  { id: 'stair_f0_f1', kind: 'stair', from: 'f0_cloister_hall', to: 'f1_west_gallery' },
+  { id: 'door_f1_galleries', kind: 'doorway', from: 'f1_west_gallery', to: 'f1_east_gallery', points: [[-2.0, 4.1875, -3.1875], [0.5, 4.1875, -3.1875]] },
+];
 export const roomKit = {
   slots: [
-    { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [12.8626, 11.55, 11.7376], options: ['plan_primary', 'plan_alt'] },
-    { id: 'finish_trim', kind: 'wall', at: [-2.567, 0, 0], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [12.0626, 10.75, 10.9376], options: ['plan_primary'] },
+    { id: 'finish_trim', kind: 'wall', at: [0.5, 0.4375, 1.9375], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_f0_f1', kind: 'stair', at: [-2.975, 0.4375, -0.025], yaw: 0, sizeM: [4.4, 4.4, 7.4], options: ['stair_f0_f1_flight'] },
   ],
   variants: [
-    {
-      id: 'plan_primary',
-      kind: 'plan',
-      use: 'residential',
-      rooms: [
-        { roomId: 'f0_guard_chamber', floorId: 0, kind: 'hall', x: -2.2002, z: 0, hx: 2.3836, hz: 4.1563, floorY: 0, ceiling: 3.25 },
-        { roomId: 'f0_watch_alcove', floorId: 0, kind: 'storage', x: 2.4236, z: 0, hx: 2.1602, hz: 4.1563, floorY: 0, ceiling: 3.25 },
-      ],
-      connectors: [{ id: 'door_plan_primary_f0', kind: 'doorway', from: 'f0_guard_chamber', to: 'f0_watch_alcove', points: [[-1.0084, 0, 0], [1.3435, 0, 0]] }],
-      targets: [
-        { id: 'target_f0_guard_chamber', kind: 'room', at: [-2.2002, 0, 0] },
-        { id: 'target_f0_watch_alcove', kind: 'room', at: [2.4236, 0, 0] },
-      ],
-      parts: [{ id: 'finish_trim', roomId: 'f0_guard_chamber' }],
-    },
-    {
-      id: 'plan_alt',
-      kind: 'plan',
-      use: 'residential',
-      rooms: [
-        { roomId: 'f0_guard_chamber', floorId: 0, kind: 'hall', x: -2.567, z: 0, hx: 2.0168, hz: 4.1563, floorY: 0, ceiling: 3.25 },
-        { roomId: 'f0_watch_alcove', floorId: 0, kind: 'storage', x: 2.0569, z: 0, hx: 2.5269, hz: 4.1563, floorY: 0, ceiling: 3.25 },
-      ],
-      connectors: [{ id: 'door_plan_alt_f0', kind: 'doorway', from: 'f0_guard_chamber', to: 'f0_watch_alcove', points: [[-1.5586, 0, 0], [0.7935, 0, 0]] }],
-      targets: [
-        { id: 'target_f0_guard_chamber', kind: 'room', at: [-2.567, 0, 0] },
-        { id: 'target_f0_watch_alcove', kind: 'room', at: [2.0569, 0, 0] },
-      ],
-      parts: [{ id: 'finish_trim', roomId: 'f0_guard_chamber' }],
-    },
+    { id: 'stair_f0_f1_flight', kind: 'stair', widthM: 0.9, points: [[1.475, 0, 2.975], [-1.475, 1.375, 2.975], [-1.475, 3.75, -2.975]] },
+    { id: 'plan_primary', kind: 'plan', use: 'landmark', rooms: _BOUNTY_ROOMS, connectors: _BOUNTY_CONNECTORS, targets: _BOUNTY_TARGETS, parts: [{ id: 'finish_trim', roomId: 'f0_cloister_hall' }] },
     { id: 'trim_standard', kind: 'wall', material: 'stone' },
     { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
   ],
@@ -1370,6 +1444,9 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
     handle.roomKit = roomKit;
+    handle.architecture = architecture;
+    handle.buildingMeta = buildingMeta;
+    handle.colliders = colliders;
     handle.atomicSpec = atomicSpec;
     handle.interactionSockets = interactionSockets;
     handle.furnishingMeta = furnishingMeta;
@@ -1387,6 +1464,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  buildingMeta,
+  colliders,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,

@@ -434,7 +434,11 @@ export const kineticParts = Object.freeze([
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([toX(A + 5.5), toY(FLOOR1 + 19.5), toZ(72.5)]),
-    angleRad: 1.55,
+    bounds: Object.freeze({
+      min: Object.freeze([toX(A + 5), toY(FLOOR1 + 14), toZ(72)]),
+      max: Object.freeze([toX(A + 8), toY(FLOOR1 + 26), toZ(84)]),
+    }),
+    amplitude: 1.55,
     speed: 1.2,
   }),
   Object.freeze({
@@ -777,11 +781,11 @@ function buildRedbrickHearthBakeryVoxels(M, isLod1) {
   // 1. SOLID BROWNSTONE FOUNDATION SKIRT, STREET COBBLE APRON & ENTRY STEPS
   // =========================================================================
   box(g, A - 22, 0, C - 12, B + 20, GRADE - 1, D + 26, M.stoneDeepXZ, MAT_STONE);
-  box(g, A - 20, GRADE, C - 10, B + 18, GRADE + 2, D + 24, M.cobbleXZ, MAT_TILE);
-  box(g, A - 2, GRADE + 3, C - 2, B + 2, FLOOR1 - 1, D + 4, M.plinthXY, MAT_STONE);
+  box(g, A - 20, GRADE, C - 10, B + 18, GRADE + 1, D + 24, M.cobbleXZ, MAT_TILE);
+  box(g, A - 2, GRADE + 2, C - 2, B + 2, FLOOR1 - 1, D + 4, M.plinthXY, MAT_STONE);
   box(g, A + 4, FLOOR1 - 1, C + 4, B - 4, FLOOR1 - 1, D - 4, M.quarryTileXZ, MAT_TILE);
-  box(g, MID_X - 16, GRADE + 3, D + 4, MID_X + 16, GRADE + 4, D + 10, M.limestoneDarkXY, MAT_ASHLAR);
-  box(g, MID_X - 14, GRADE + 2, D + 10, MID_X + 14, GRADE + 3, D + 15, M.limestoneXY, MAT_ASHLAR);
+  box(g, MID_X - 16, GRADE + 2, D + 4, MID_X + 16, FLOOR1 - 1, D + 10, M.limestoneDarkXY, MAT_ASHLAR);
+  box(g, MID_X - 14, GRADE + 1, D + 10, MID_X + 14, GRADE + 2, D + 15, M.limestoneXY, MAT_ASHLAR);
 
   // =========================================================================
   // 2. TWO-STORY WARM REDBRICK (`tile`) & LIMESTONE-TRIMMED SHELL + OAK STAIRS
@@ -801,22 +805,25 @@ function buildRedbrickHearthBakeryVoxels(M, isLod1) {
   addCorniceBand(g, A, B, C, D, FLOOR2 - 1, 3, 2, M.limestoneXY, MAT_ASHLAR);
   addCorniceBand(g, A, B, C, D, PLATE - 3, 3, 3, M.limestoneXY, MAT_ASHLAR);
 
-  // Carve hollow 1F bakery sales & workshop + 2F flour-storage & cooling loft
-  g.clearBox(A + 5, FLOOR1, C + 5, B - 5, FLOOR2 - 3, D - 5);
-  box(g, A + 5, FLOOR2 - 2, C + 5, B - 5, FLOOR2, D - 5, M.plankXZ, MAT_TIMBER);
-  g.clearBox(A + 5, FLOOR2 + 1, C + 5, B - 5, PLATE - 2, D - 5);
+  // Carve hollow 1F bakery sales & workshop + 2F flour-storage & cooling loft (2F top at FLOOR2=66 -> +3.25m LOD0/LOD1 parity)
+  g.clearBox(A + 5, FLOOR1, C + 5, B - 5, FLOOR2 - 4, D - 5);
+  box(g, A + 5, FLOOR2 - 3, C + 5, B - 5, FLOOR2 - 1, D - 5, M.plankXZ, MAT_TIMBER);
+  g.clearBox(A + 5, FLOOR2, C + 5, B - 5, PLATE - 2, D - 5);
 
-  // Solid oak staircase in rear-east corner ascending from 1F to 2F (16 unclamped treads, run=3, rise=3, z=C+18..C+66)
-  g.clearBox(B - 28, FLOOR2 - 2, C + 18, B - 10, FLOOR2 + 1, C + 66);
-  const STEPS = 16;
-  for (let s = 0; s < STEPS; s += 1) {
-    const sy = FLOOR1 + s * 3;
-    const sz1 = C + 66 - s * 3;
-    const sz0 = sz1 - 2;
-    box(g, B - 26, FLOOR1, sz0, B - 10, sy + 2, sz1, PAL.oak, MAT_TIMBER);
-    box(g, B - 27, sy + 2, sz0, B - 10, sy + 2, sz1, PAL.plank, MAT_TIMBER);
+  // Solid oak staircase in rear-east corner ascending from 1F (top=18) to 2F (top=66): 23 steps, 2.5 vox/step, even tops
+  g.clearBox(B - 28, FLOOR2 - 3, C + 20, B - 9, FLOOR2 + 16, C + 77);
+  // Solid landing fascia beam at north stairwell lip (z = C + 15 .. C + 19) so top treads never see an undercut overhang
+  box(g, B - 28, FLOOR2 - 6, C + 15, B - 9, FLOOR2 - 1, C + 19, PAL.oak, MAT_TIMBER);
+  let bakeryStairZ = C + 76;
+  for (let s = 0; s < 23; s += 1) {
+    const topVox = FLOOR1 + 1 + s * 2; // solid top voxel 19, 21, ..., 63 -> top surface 20, 22, ..., 64 (even!)
+    const run = s % 2 === 0 ? 2 : 3;
+    const sz0 = bakeryStairZ - run + 1;
+    box(g, B - 26, FLOOR1, sz0, B - 10, topVox, bakeryStairZ, PAL.oak, MAT_TIMBER);
+    box(g, B - 27, topVox, sz0, B - 10, topVox, bakeryStairZ, PAL.plank, MAT_TIMBER);
+    bakeryStairZ -= run;
   }
-  box(g, B - 29, FLOOR2 + 1, C + 18, B - 28, FLOOR2 + 14, C + 66, PAL.oakDark, MAT_TIMBER);
+  box(g, B - 29, FLOOR2, C + 20, B - 28, FLOOR2 + 13, C + 76, PAL.oakDark, MAT_TIMBER);
 
   const frontStamp = semanticWallFrame(g, 'front', D, MAT_ASHLAR);
   const rearStamp = semanticWallFrame(g, 'rear', C, MAT_ASHLAR);
@@ -828,7 +835,7 @@ function buildRedbrickHearthBakeryVoxels(M, isLod1) {
   addQuoinColumn(g, A, D, FLOOR1, PLATE - 4, -1, 1, M.limestoneXY);
   addQuoinColumn(g, B, D, FLOOR1, PLATE - 4, 1, 1, M.limestoneXY);
 
-  for (const bx of [A + 8, MID_X - 20, MID_X + 20, B - 8]) {
+  for (const bx of [A + 8, MID_X - 22, MID_X + 22, B - 8]) {
     steppedPier(frontStamp, { center: bx, base: GRADE + 3, spring: PLATE - 4, half: 3, stone: PAL.redbrickDark, trim: PAL.limestone });
     steppedPier(rearStamp, { center: bx, base: GRADE + 3, spring: PLATE - 4, half: 3, stone: PAL.redbrickDark, trim: PAL.limestone });
   }
@@ -841,11 +848,14 @@ function buildRedbrickHearthBakeryVoxels(M, isLod1) {
   // 3. FRONT (+Z) ARCHED SHOP ENTRANCE, WARM-LIT SHOWCASE BAYS, AWNING & SIGN
   // =========================================================================
   g.clearBox(MID_X - 12, FLOOR1, D - 6, MID_X + 12, FLOOR1 + 36, D + 5);
+  // Keep projecting waist cornice band clear of portal jamb reveal (z = D+1..D+2)
+  g.clearBox(MID_X - 18, FLOOR1 + 14, D + 1, MID_X + 18, FLOOR1 + 15, D + 2);
   archRing(frontStamp, { center: MID_X, spring: FLOOR1 + 25, radius: 12, thickness: 3, depth: 3, stone: PAL.limestone, joint: PAL.redbrickDark, key: PAL.bronze });
   g.clearBox(MID_X - 12, FLOOR1, D - 6, MID_X + 12, FLOOR1 + 34, D + 5);
-  box(g, MID_X - 12, FLOOR1, D - 4, MID_X - 10, FLOOR1 + 33, D - 2, PAL.oakDark, MAT_TIMBER);
-  box(g, MID_X + 10, FLOOR1, D - 4, MID_X + 12, FLOOR1 + 33, D - 2, PAL.oakDark, MAT_TIMBER);
-  addLantern(g, MID_X, FLOOR1 + 31, D + 5);
+  // Full-depth oak door jambs spanning D-4..D so portal forms a clean framed masonry threshold
+  box(g, MID_X - 12, FLOOR1, D - 4, MID_X - 10, FLOOR1 + 33, D, PAL.oakDark, MAT_TIMBER);
+  box(g, MID_X + 10, FLOOR1, D - 4, MID_X + 12, FLOOR1 + 33, D, PAL.oakDark, MAT_TIMBER);
+  addLantern(g, MID_X, FLOOR1 + 32, D + 5);
 
   // Two large projecting warm-lit bakery showcase bay windows (`x = A+12..MID_X-24` and `MID_X+24..B-12`)
   for (const [wx0, wx1] of [[A + 12, MID_X - 24], [MID_X + 24, B - 12]]) {
@@ -1127,21 +1137,21 @@ function buildRedbrickHearthBakeryVoxels(M, isLod1) {
   addBakeryWindowX(g, C + 12, C + 26, FLOOR2 + 10, FLOOR2 + 32, B, 1, glassRaw, isLod1);
   addBakeryWindowX(g, D - 26, D - 12, FLOOR2 + 10, FLOOR2 + 32, B, 1, glassRaw, isLod1);
 
-  // 1F Interior Sales Counter, Kneading Table & Bread Loaves (strictly inset >= 8 vox from walls!)
-  box(g, A + 16, FLOOR1, D - 34, MID_X + 26, FLOOR1 + 14, D - 24, PAL.oak, MAT_TIMBER);
-  box(g, A + 15, FLOOR1 + 15, D - 35, MID_X + 27, FLOOR1 + 16, D - 23, PAL.plank, MAT_TIMBER);
-  for (let lx = A + 22; lx <= MID_X + 18; lx += 10) {
-    box(g, lx, FLOOR1 + 17, D - 32, lx + 5, FLOOR1 + 20, D - 26, PAL.breadCrust, MAT_THATCH);
+  // 1F Interior Sales Counter (West of main door aisle), Kneading Table & Bread Loaves
+  box(g, A + 14, FLOOR1, D - 28, MID_X - 18, FLOOR1 + 14, D - 18, PAL.oak, MAT_TIMBER);
+  box(g, A + 13, FLOOR1 + 15, D - 29, MID_X - 17, FLOOR1 + 15, D - 17, PAL.plank, MAT_TIMBER);
+  for (let lx = A + 18; lx <= MID_X - 24; lx += 10) {
+    box(g, lx, FLOOR1 + 16, D - 26, lx + 5, FLOOR1 + 19, D - 20, PAL.breadCrust, MAT_THATCH);
   }
   box(g, A + 22, FLOOR1, C + 18, A + 54, FLOOR1 + 13, C + 36, PAL.plankDark, MAT_TIMBER);
   box(g, A + 21, FLOOR1 + 14, C + 17, A + 55, FLOOR1 + 15, C + 37, PAL.flourSack, MAT_FABRIC);
 
-  // 2F Interior Flour Sacks & Multi-Tier Oak Bread Cooling Racks
+  // 2F Interior Flour Sacks (compact 7x7 vox sacks) & Multi-Tier Oak Bread Cooling Racks
   for (const sx of [A + 14, A + 26, A + 38]) {
-    box(g, sx, FLOOR2 + 1, C + 14, sx + 8, FLOOR2 + 12, C + 22, M.flourSackXY, MAT_FABRIC);
+    box(g, sx, FLOOR2, C + 14, sx + 6, FLOOR2 + 11, C + 20, M.flourSackXY, MAT_FABRIC);
   }
-  box(g, MID_X - 18, FLOOR2 + 1, D - 26, MID_X + 24, FLOOR2 + 24, D - 18, PAL.oak, MAT_TIMBER);
-  for (const ry of [FLOOR2 + 8, FLOOR2 + 16, FLOOR2 + 24]) {
+  box(g, MID_X - 18, FLOOR2, D - 26, MID_X + 24, FLOOR2 + 23, D - 18, PAL.oak, MAT_TIMBER);
+  for (const ry of [FLOOR2 + 7, FLOOR2 + 15, FLOOR2 + 23]) {
     box(g, MID_X - 17, ry, D - 25, MID_X + 23, ry + 1, D - 19, PAL.plank, MAT_TIMBER);
   }
 
@@ -1203,6 +1213,29 @@ function attachSeparableKineticChild(handle, nodeName, subGrid, voxelOffset, piv
     return { ...buf, name: buf.materialKey || 'default', positions: pos };
   });
 
+  let bMinX = Infinity, bMinY = Infinity, bMinZ = Infinity;
+  let bMaxX = -Infinity, bMaxY = -Infinity, bMaxZ = -Infinity;
+  for (const buf of localBufs) {
+    const pos = buf.positions;
+    for (let i = 0; i < pos.length; i += 3) {
+      const wx = pos[i] + pivotWorld[0];
+      const wy = pos[i + 1] + pivotWorld[1];
+      const wz = pos[i + 2] + pivotWorld[2];
+      if (wx < bMinX) bMinX = wx;
+      if (wy < bMinY) bMinY = wy;
+      if (wz < bMinZ) bMinZ = wz;
+      if (wx > bMaxX) bMaxX = wx;
+      if (wy > bMaxY) bMaxY = wy;
+      if (wz > bMaxZ) bMaxZ = wz;
+    }
+  }
+  const bounds = Number.isFinite(bMinX) && bMinX < bMaxX && bMinY < bMaxY && bMinZ < bMaxZ
+    ? Object.freeze({
+        min: Object.freeze([r4(bMinX), r4(bMinY), r4(bMinZ)]),
+        max: Object.freeze([r4(bMaxX), r4(bMaxY), r4(bMaxZ)]),
+      })
+    : undefined;
+
   const childGroup = {
     isObject3D: true,
     isGroup: true,
@@ -1231,7 +1264,7 @@ function attachSeparableKineticChild(handle, nodeName, subGrid, voxelOffset, piv
       return typeof origGet === 'function' ? origGet.call(this, targetName) : undefined;
     };
   }
-  return Object.freeze(pivotWorld);
+  return Object.freeze({ pivot: Object.freeze(pivotWorld), bounds });
 }
 
 function _buildRoomKitBase(idArg = entryId, ctx = {}) {
@@ -1329,7 +1362,7 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   }
 
   // Attach 2 separable kinetic submeshes with exact Three.js + Atlas GLB parity
-  const ovenDoorPivot = attachSeparableKineticChild(
+  const ovenDoorBuilt = attachSeparableKineticChild(
     h,
     OVEN_DOOR_NODE,
     buildOvenDoorSubGrid(),
@@ -1339,7 +1372,7 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
     ORIGIN_Y,
     effectiveCtx
   );
-  const wheatSignPivot = attachSeparableKineticChild(
+  const wheatSignBuilt = attachSeparableKineticChild(
     h,
     WHEAT_SIGN_NODE,
     buildWheatSignSubGrid(),
@@ -1351,8 +1384,12 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   );
 
   const runtimeKineticParts = Object.freeze([
-    Object.freeze({ ...kineticParts[0], pivot: ovenDoorPivot }),
-    Object.freeze({ ...kineticParts[1], pivot: wheatSignPivot }),
+    Object.freeze({
+      ...kineticParts[0],
+      pivot: ovenDoorBuilt.pivot,
+      ...(ovenDoorBuilt.bounds ? { bounds: ovenDoorBuilt.bounds } : {}),
+    }),
+    Object.freeze({ ...kineticParts[1], pivot: wheatSignBuilt.pivot }),
   ]);
 
   if (h.object3D) {
@@ -1372,9 +1409,134 @@ function _buildRoomKitBase(idArg = entryId, ctx = {}) {
   return h;
 }
 
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: `${entryId}_col_plinth`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'foundation_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.4688, y: -0.875, z: -4.2188 }),
+      max: Object.freeze({ x: 5.4688, y: 0, z: 4.2188 }),
+    }),
+  }),
+  Object.freeze({
+    id: `${entryId}_col_roof`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 1,
+    revision: 1,
+    tag: 'terracotta_gable_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.125, y: 6.25, z: -3.75 }),
+      max: Object.freeze({ x: 5.125, y: 10.3125, z: 3.75 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 2,
+  floors: Object.freeze([
+    Object.freeze({
+      id: 98241,
+      domainId: 0,
+      floorId: 0,
+      ownerId: 9824,
+      bottomY: -0.875,
+      topY: 0.25,
+      y: 0.25,
+      minX: -3.875,
+      maxX: 3.875,
+      minZ: -3.25,
+      maxZ: 2.375,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: 98242,
+      domainId: 0,
+      floorId: 1,
+      ownerId: 9824,
+      bottomY: 3.0625,
+      topY: 3.25,
+      y: 3.25,
+      minX: -3.875,
+      maxX: 3.875,
+      minZ: -3.25,
+      maxZ: 2.375,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_cobble_street',
+      kind: 'street',
+      at: Object.freeze([0, 0.125, 3.875]),
+    }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({
+      id: 'kneading_table_top',
+      kind: 'decorative',
+      at: Object.freeze([-1.875, 1.25, -1.75]),
+    }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'plinth_superstructure_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'north_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.0, 0.25, -3.375]),
+            Object.freeze([-1.5, 0.25, -3.375]),
+            Object.freeze([1.5, 0.25, -3.375]),
+            Object.freeze([3.0, 0.25, -3.375]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'south_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.0, 0.25, 2.375]),
+            Object.freeze([3.0, 0.25, 2.375]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'east_wall_base_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([4.0, 0.25, -2.0]),
+            Object.freeze([4.0, 0.25, 1.5]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
 export const roomKit = {
   slots: [
     { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [9.5, 8.5, 9], options: ['plan_primary', 'plan_alt'] },
+    { id: 'bakery_loft_oak_stair', kind: 'stair', at: [3.0, 0.25, -0.5], yaw: 0, sizeM: [1.5, 3.5, 6.25], options: ['stair_oak'] },
     { id: 'finish_trim', kind: 'wall', at: [0, 0.25, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
   ],
   variants: [
@@ -1383,10 +1545,16 @@ export const roomKit = {
       kind: 'plan',
       use: 'residential',
       rooms: [
-        { roomId: 'bakery_sales_and_hearth_1f', floorId: 0, kind: 'hall', x: 0, z: 0, hx: 3.4, hz: 2.8, floorY: 0.25, ceiling: 6.125 },
+        { roomId: 'bakery_sales_and_hearth_1f', floorId: 0, kind: 'hall', x: 0, z: -0.375, hx: 3.875, hz: 2.75, floorY: 0.25, ceiling: 3.0 },
+        { roomId: 'flour_storage_cooling_loft_2f', floorId: 1, kind: 'storage', x: 0, z: -0.375, hx: 3.875, hz: 2.75, floorY: 3.25, ceiling: 2.875 },
       ],
-      connectors: [],
-      targets: [{ id: 'primary_focus', kind: 'room', at: [0, 0.25, 0] }],
+      connectors: [
+        { id: 'bakery_loft_oak_stair', kind: 'stair', from: 'bakery_sales_and_hearth_1f', to: 'flour_storage_cooling_loft_2f' },
+      ],
+      targets: [
+        { id: 'primary_focus', kind: 'room', at: [0, 0.25, -0.25] },
+        { id: 'loft_2f_focus', kind: 'room', at: [0, 3.25, -0.25] },
+      ],
       parts: [{ id: 'finish_trim', roomId: 'bakery_sales_and_hearth_1f' }],
     },
     {
@@ -1394,18 +1562,22 @@ export const roomKit = {
       kind: 'plan',
       use: 'residential',
       rooms: [
-        { roomId: 'bakery_sales_and_hearth_1f', floorId: 0, kind: 'hall', x: -1.5585, z: 0, hx: 1.8415, hz: 2.8, floorY: 0.25, ceiling: 6.125 },
-        { roomId: 'bakery_sales_and_hearth_1f_alcove', floorId: 0, floorY: 0.25, ceiling: 6.125, kind: 'alcove', x: 1.9665, z: 0, hx: 1.4335, hz: 2.8 },
+        { roomId: 'bakery_sales_and_hearth_1f', floorId: 0, kind: 'hall', x: -1.75, z: -0.375, hx: 2.125, hz: 2.75, floorY: 0.25, ceiling: 3.0 },
+        { roomId: 'bakery_sales_and_hearth_1f_alcove', floorId: 0, floorY: 0.25, ceiling: 3.0, kind: 'alcove', x: 2.125, z: -0.375, hx: 1.75, hz: 2.75 },
+        { roomId: 'flour_storage_cooling_loft_2f', floorId: 1, kind: 'storage', x: 0, z: -0.375, hx: 3.875, hz: 2.75, floorY: 3.25, ceiling: 2.875 },
       ],
       connectors: [
-        { id: 'door_alt_bakery_sales_and_hearth_1f_alcove', kind: 'doorway', from: 'bakery_sales_and_hearth_1f', to: 'bakery_sales_and_hearth_1f_alcove', points: [[-0.4536, 0.25, 0], [1.1064, 0.25, 0]] },
+        { id: 'door_alt_bakery_sales_and_hearth_1f_alcove', kind: 'doorway', from: 'bakery_sales_and_hearth_1f', to: 'bakery_sales_and_hearth_1f_alcove', points: [[-0.5, 0.25, -0.25], [1.125, 0.25, -0.25]] },
+        { id: 'bakery_loft_oak_stair', kind: 'stair', from: 'bakery_sales_and_hearth_1f_alcove', to: 'flour_storage_cooling_loft_2f' },
       ],
       targets: [
-        { id: 'primary_focus', kind: 'room', at: [-1.5585, 0.25, 0] },
-        { id: 'bakery_sales_and_hearth_1f_alcove_target', kind: 'room', at: [1.9665, 0.25, 0] },
+        { id: 'primary_focus', kind: 'room', at: [-1.5, 0.25, -0.25] },
+        { id: 'bakery_sales_and_hearth_1f_alcove_target', kind: 'room', at: [1.5, 0.25, -0.25] },
+        { id: 'loft_2f_focus', kind: 'room', at: [0, 3.25, -0.25] },
       ],
       parts: [{ id: 'finish_trim', roomId: 'bakery_sales_and_hearth_1f' }],
     },
+    { id: 'stair_oak', kind: 'stair', widthM: 1.0, points: [[0, 0, 2.0], [0, 3.0, -2.125]] },
     { id: 'trim_standard', kind: 'wall', material: 'stone' },
     { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
   ],
@@ -1441,6 +1613,9 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
     handle.roomKit = roomKit;
+    handle.buildingMeta = buildingMeta;
+    handle.colliders = colliders;
+    handle.architecture = architecture;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
     handle.moduleMeta = moduleMeta;
@@ -1464,6 +1639,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  buildingMeta,
+  colliders,
+  architecture,
   roomKit,
   kineticParts,
   interactionSockets,

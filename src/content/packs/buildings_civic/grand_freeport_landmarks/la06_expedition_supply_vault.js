@@ -260,6 +260,46 @@ function shiftBuffersToPivot(buffers, dx, dy, dz) {
   return buffers;
 }
 
+function _buildKineticMeshChildren(childName, buffers) {
+  return (buffers || []).map((b) => {
+    const pos = b?.positions;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    if (pos && pos.length >= 3) {
+      for (let i = 0; i < pos.length; i += 3) {
+        const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+    const hasBounds = Number.isFinite(minX) && minX < maxX && minY < maxY && minZ < maxZ;
+    return {
+      name: b.name || b.materialKey || childName,
+      type: 'Mesh',
+      isObject3D: true,
+      isMesh: true,
+      materialKey: b.materialKey,
+      geometry: {
+        attributes: {
+          position: { array: pos, count: pos ? pos.length / 3 : 0, itemSize: 3 },
+        },
+        ...(hasBounds ? {
+          boundingBox: {
+            min: { x: minX, y: minY, z: minZ },
+            max: { x: maxX, y: maxY, z: maxZ },
+            isEmpty: () => false,
+          },
+          computeBoundingBox() {},
+        } : {}),
+      },
+    };
+  });
+}
+
 function buildCompactKineticChild(childName, gPart, pivotVox, worldPos, finishOpts) {
   const occ = measureOccupied(gPart);
   const sub = finish(`${entryId}__${childName}`, gPart, { ...finishOpts, inspectGrid: undefined }, {
@@ -272,7 +312,7 @@ function buildCompactKineticChild(childName, gPart, pivotVox, worldPos, finishOp
     type: 'Group',
     position: [...worldPos],
     buffers: bufs,
-    children: [],
+    children: _buildKineticMeshChildren(childName, bufs),
   };
 }
 
@@ -1129,7 +1169,198 @@ export const kineticParts = Object.freeze([
 ]);
 
 const _S2W6_FLOORS = Object.freeze([0, STORY1_M]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.7376,11.3625,10.05],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.1147,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-1.8126,0,0],"yaw":0,"sizeM":[0.93,3.45,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-2.1147,0,0],"yaw":0,"sizeM":[0.93,3.45,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.25,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_guard_chamber","floorId":0,"kind":"hall","x":-1.8126,"z":0,"hx":1.9637,"hz":3.515,"floorY":0,"ceiling":3.1},{"roomId":"f0_watch_alcove","floorId":0,"kind":"storage","x":2.0037,"z":0,"hx":1.7726,"hz":3.515,"floorY":0,"ceiling":3.1},{"roomId":"f1_upper_landing","floorId":1,"kind":"storage","x":-1.8126,"z":0,"hx":1.9637,"hz":3.515,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_lookout_bay","floorId":1,"kind":"bedroom","x":2.0037,"z":0,"hx":1.7726,"hz":3.515,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_guard_chamber","to":"f0_watch_alcove","points":[[-0.8307,0,0],[1.1174,0,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_upper_landing","to":"f1_lookout_bay","points":[[-0.8307,3.25,0],[1.1174,3.25,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_guard_chamber","to":"f1_upper_landing"}],"targets":[{"id":"target_f0_guard_chamber","kind":"room","at":[-1.8126,0,0]},{"id":"target_f0_watch_alcove","kind":"room","at":[2.0037,0,0]},{"id":"target_f1_upper_landing","kind":"room","at":[-1.8126,3.25,0]},{"id":"target_f1_lookout_bay","kind":"room","at":[2.0037,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_guard_chamber"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.25,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_guard_chamber","floorId":0,"kind":"hall","x":-2.1147,"z":0,"hx":1.6616,"hz":3.515,"floorY":0,"ceiling":3.1},{"roomId":"f0_watch_alcove","floorId":0,"kind":"storage","x":1.7016,"z":0,"hx":2.0748,"hz":3.515,"floorY":0,"ceiling":3.1},{"roomId":"f1_upper_landing","floorId":1,"kind":"storage","x":-2.1147,"z":0,"hx":1.6616,"hz":3.515,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_lookout_bay","floorId":1,"kind":"bedroom","x":1.7016,"z":0,"hx":2.0748,"hz":3.515,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_guard_chamber","to":"f0_watch_alcove","points":[[-1.2839,0,0],[0.6642,0,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_upper_landing","to":"f1_lookout_bay","points":[[-1.2839,3.25,0],[0.6642,3.25,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_guard_chamber","to":"f1_upper_landing"}],"targets":[{"id":"target_f0_guard_chamber","kind":"room","at":[-2.1147,0,0]},{"id":"target_f0_watch_alcove","kind":"room","at":[1.7016,0,0]},{"id":"target_f1_upper_landing","kind":"room","at":[-2.1147,3.25,0]},{"id":"target_f1_lookout_bay","kind":"room","at":[1.7016,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_guard_chamber"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: "c9_fpt_expedition_supply_vault_col_roof_shell",
+    kind: "aabb",
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: "c9_fpt_expedition_supply_vault",
+    floorId: 0,
+    revision: 1,
+    tag: "roof_shell",
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -4.9688, y: 9.5625, z: -4.625 }),
+      max: Object.freeze({ x: 4.9688, y: 10.5625, z: 4.625 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 1,
+  floors: Object.freeze([
+    Object.freeze({ floorId: 0, topY: 0.9375 }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({ id: "primary_street_approach", kind: "street", at: Object.freeze([0, 0.9375, -3.84375]) }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({ id: "decor_lod0_0", kind: "decorative", at: Object.freeze([0.25, 0.9375, -3.46875]) }),
+    Object.freeze({ id: "decor_lod0_1", kind: "decorative", at: Object.freeze([3.8125, 4.1875, 2.46875]) }),
+    Object.freeze({ id: "decor_lod0_2", kind: "decorative", at: Object.freeze([0.9375, 5.125, 0.40625]) }),
+    Object.freeze({ id: "decor_lod1_3", kind: "decorative", at: Object.freeze([3.8125, 1.875, -1.625]) }),
+    Object.freeze({ id: "decor_lod1_4", kind: "decorative", at: Object.freeze([-3.5625, 1.75, 0.875]) }),
+    Object.freeze({ id: "decor_lod1_5", kind: "decorative", at: Object.freeze([1.1875, 1.875, 0.875]) }),
+    Object.freeze({ id: "decor_lod1_6", kind: "decorative", at: Object.freeze([-3.5625, 2, 1.875]) }),
+    Object.freeze({ id: "decor_lod1_7", kind: "decorative", at: Object.freeze([3.8125, 1.75, 1.875]) }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: "plinth_superstructure_seat",
+      patches: Object.freeze([
+        Object.freeze({
+          id: "front_wall_seat",
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-4.6875, 0.25, 3.34375]),
+            Object.freeze([4.5625, 0.25, 3.34375]),
+          ]),
+        }),
+        Object.freeze({
+          id: "rear_wall_seat",
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-4.6875, 0.25, -3.65625]),
+            Object.freeze([4.5625, 0.25, -3.65625]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+export const roomKit = {
+  "slots": [
+    {
+      "id": "plan",
+      "kind": "plan",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "yaw": 0,
+      "sizeM": [
+        9.9376,
+        10.5625,
+        9.25
+      ],
+      "options": [
+        "plan_primary"
+      ]
+    },
+    {
+      "id": "finish_trim",
+      "kind": "wall",
+      "at": [
+        0,
+        0.9375,
+        -0.1631
+      ],
+      "yaw": 0,
+      "sizeM": [
+        0.8,
+        1.4,
+        0.25
+      ],
+      "options": [
+        "trim_standard",
+        "trim_weathered"
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "plan_primary",
+      "kind": "plan",
+      "use": "landmark",
+      "rooms": [
+        {
+          "roomId": "expedition_vault_floor_north",
+          "floorId": 0,
+          "kind": "vault",
+          "x": 0,
+          "z": -0.1631,
+          "hx": 1.25,
+          "hz": 0.7681,
+          "floorY": 0.9375,
+          "ceiling": 3
+        },
+        {
+          "roomId": "expedition_vault_floor_south",
+          "floorId": 0,
+          "kind": "hall",
+          "x": 0,
+          "z": 1.4131,
+          "hx": 1.25,
+          "hz": 0.7681,
+          "floorY": 0.9375,
+          "ceiling": 3
+        }
+      ],
+      "connectors": [
+        {
+          "id": "expedition_supply_vault_hall_passage",
+          "kind": "doorway",
+          "from": "expedition_vault_floor_north",
+          "to": "expedition_vault_floor_south",
+          "points": [
+            [
+              0,
+              0.9375,
+              -0.03125
+            ],
+            [
+              0,
+              0.9375,
+              1.28125
+            ]
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "id": "target_expedition_supply_vault_0",
+          "kind": "room",
+          "at": [
+            0,
+            0.9375,
+            1.28125
+          ]
+        },
+        {
+          "id": "target_expedition_supply_vault_1",
+          "kind": "room",
+          "at": [
+            0,
+            0.9375,
+            -0.03125
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "id": "finish_trim",
+          "roomId": "expedition_vault_floor_north"
+        }
+      ]
+    },
+    {
+      "id": "trim_standard",
+      "kind": "wall",
+      "material": "stone"
+    },
+    {
+      "id": "trim_weathered",
+      "kind": "wall",
+      "material": "ashlar"
+    }
+  ]
+};
 
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
@@ -1157,8 +1388,10 @@ export function build(...args) {
       }
     }
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
+    const floors = Object.freeze(buildingMeta.floors.map((f) => f.topY));
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, stories: buildingMeta.stories, floors, roomKitStatus: 'enterable' });
+    handle.buildingMeta = buildingMeta;
+    handle.architecture = architecture;
     handle.roomKit = roomKit;
     handle.atomicSpec = atomicSpec;
     handle.frontageSpec = frontageSpec;
@@ -1185,6 +1418,9 @@ export default Object.freeze({
   frontageSpec,
   facadePlan,
   interiorMeta,
+  colliders,
+  buildingMeta,
+  architecture,
   roomKit,
   interactionSockets,
   furnishingMeta,
