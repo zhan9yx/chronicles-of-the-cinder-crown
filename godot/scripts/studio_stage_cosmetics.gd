@@ -310,9 +310,22 @@ static var _v7_preset_index := {}
 var _meshes := {}
 
 
+static func clear_static_cache() -> void:
+	_catalog.clear()
+	_style_parts.clear()
+	_hero.clear()
+	_face_offsets.clear()
+	_style_face_offsets.clear()
+	_v7_preset_rules_loaded = false
+	_v7_preset_pools.clear()
+	_v7_preset_index.clear()
+
+
 static func _ensure_loaded() -> bool:
 	if _catalog.is_empty():
-		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PARTS))
+		var raw_parts: String = FileAccess.get_file_as_string(PARTS)
+		var data: Variant = JSON.parse_string(raw_parts)
+		raw_parts = ""
 		if not data is Dictionary or int(data.get("version", 0)) != 1:
 			return false
 		_catalog = data.get("parts", {})
@@ -336,7 +349,9 @@ static func _ensure_v7_presets_loaded() -> bool:
 		DEMOGRAPHIC_RULES_PATH.replace("res://../", "res://"),
 	]:
 		if FileAccess.file_exists(candidate):
-			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(candidate))
+			var raw_rules: String = FileAccess.get_file_as_string(candidate)
+			var parsed: Variant = JSON.parse_string(raw_rules)
+			raw_rules = ""
 			if parsed is Dictionary:
 				rules = parsed as Dictionary
 				break
@@ -346,7 +361,7 @@ static func _ensure_v7_presets_loaded() -> bool:
 		for raw_item: Variant in (section.get(pool_key, []) as Array):
 			if not (raw_item is Dictionary):
 				continue
-			var item: Dictionary = (raw_item as Dictionary).duplicate(true)
+			var item: Dictionary = raw_item as Dictionary
 			var iid: String = str(item.get("id", "")).strip_edges()
 			if iid.is_empty():
 				continue

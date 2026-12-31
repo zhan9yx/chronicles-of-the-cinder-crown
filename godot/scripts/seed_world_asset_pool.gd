@@ -78,7 +78,7 @@ static func clear_static_cache() -> void:
 	_published_slot_index.clear()
 	_published_consumption.clear()
 	_registry_routes.clear()
-	_registry_traits.clear()
+	_registry_traits = {}
 	_registry_routes_loaded = false
 	_biome_aliases.clear()
 	_biome_aliases_loaded = false
@@ -273,16 +273,25 @@ static func _load_registry_routes() -> void:
 	if _registry_routes_loaded:
 		return
 	_registry_routes_loaded = true
-	if not FileAccess.file_exists(REGISTRY_PATH):
+	var hydrator_script: Script = ResourceLoader.load("res://scripts/seed_asset_hydrator.gd") as Script
+	if hydrator_script == null:
 		return
-	var registry: Variant = JSON.parse_string(FileAccess.get_file_as_string(REGISTRY_PATH))
-	if not registry is Dictionary:
+	var registry_v: Variant = hydrator_script.call("load_full_catalog_registry", REGISTRY_PATH)
+	if not (registry_v is Dictionary):
 		return
-	for row: Dictionary in registry.get("entries", []):
-		var route: String = row.get("worldBakeRoute", WORLD_MESH)
+	var registry: Dictionary = registry_v as Dictionary
+	if not bool(registry.get("ok", false)):
+		return
+	_registry_traits = registry.get("by_id", {}) as Dictionary
+	for row_v: Variant in (registry.get("entries", []) as Array):
+		if not (row_v is Dictionary):
+			continue
+		var row: Dictionary = row_v as Dictionary
+		var route: String = str(row.get("worldBakeRoute", WORLD_MESH))
 		if route != WORLD_MESH:
-			_registry_routes[row.id] = route
-		_registry_traits[str(row.get("id", ""))] = row
+			var rid: String = str(row.get("id", ""))
+			if not rid.is_empty():
+				_registry_routes[rid] = route
 
 
 # =============================================================================

@@ -1654,9 +1654,9 @@ const SUB_BIOME_LIGHTING_MOODS: Dictionary = {
 		"fog_density_mult": 1.38,
 		"sky_tint": Color(0.80, 0.56, 0.42, 1.0),
 		"sky_tint_weight": 0.22,
-		"ambient_tint": Color(0.60, 0.40, 0.32, 1.0),
-		"ambient_tint_weight": 0.22,
-		"under_canopy_dim": 0.88,
+		"ambient_tint": Color(0.68, 0.50, 0.42, 1.0),
+		"ambient_tint_weight": 0.18,
+		"under_canopy_dim": 0.93,
 	},
 	"coastal_saltmarsh_harbor": {
 		"fog_density_mult": 1.24,

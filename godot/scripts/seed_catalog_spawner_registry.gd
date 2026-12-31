@@ -107,7 +107,7 @@ var _entries_by_id: Dictionary = {}        # id -> normalized internal entry Dic
 var _selectable_by_category: Dictionary = {}
 var _entries_by_category: Dictionary = {}  # category -> Array[Dictionary] (sorted by id)
 var _baked_by_category: Dictionary = {}    # category -> Array[Dictionary] (sorted by id)
-var _baked_manifest_by_id: Dictionary = {} # id -> {glb_path, meta_path, cvox_path, raw}
+var _baked_manifest_by_id: Dictionary = {} # id -> {glb_path, meta_path}
 var _reviewed_bake_bounds: Dictionary = {}
 
 
@@ -191,7 +191,7 @@ func load_rules(rules_path: String = DEFAULT_RULES_PATH) -> Dictionary:
 	_rules_path = target
 	var parsed: Variant = _read_json_file(target)
 	if parsed is Dictionary:
-		_rules = (parsed as Dictionary).duplicate(true)
+		_rules = parsed as Dictionary
 		_rules_loaded = true
 		return {"ok": true, "path": target, "source": "file"}
 	_rules = _build_minimal_default_rules()
@@ -219,14 +219,44 @@ func load_registry(
 
 	_reset_indexes()
 
-	# 1. Index live baked manifests (catalog_manifest.json + m1_samples/manifest.json).
-	var primary_manifest_entries: Array = _ingest_baked_manifest_file(clean_man)
-	var m1_manifest_entries: Array = _ingest_baked_manifest_file(DEFAULT_M1_MANIFEST_PATH)
-
-	# 2. Load primary full_catalog_registry.json if present.
-	var reg_parsed: Variant = _read_json_file(clean_reg)
-	var reg_entries: Array = _extract_entry_list(reg_parsed)
+	# 1. Load primary full_catalog_registry.json if present (reuse shared SeedAssetHydrator cache for default path).
+	var reg_entries: Array = []
+	if clean_reg == DEFAULT_REGISTRY_PATH:
+		var shared_reg: Dictionary = SeedAssetHydrator.load_full_catalog_registry(clean_reg)
+		if bool(shared_reg.get("ok", false)):
+			reg_entries = shared_reg.get("entries", []) as Array
+	else:
+		var reg_parsed: Variant = _read_json_file(clean_reg)
+		reg_entries = _extract_entry_list(reg_parsed)
 	var reg_base_dir: String = clean_reg.get_base_dir()
+
+	# 2. Index live baked manifests (catalog_manifest.json + m1_samples/manifest.json).
+	# Reuse SeedAssetHydrator's shared manifest cache for the default manifest when full registry is active.
+	var primary_manifest_entries: Array = []
+	if clean_man == DEFAULT_MANIFEST_PATH and not reg_entries.is_empty():
+		var shared_man: Dictionary = SeedAssetHydrator.load_catalog_manifest(clean_man)
+		if bool(shared_man.get("ok", false)):
+			for rec_v: Variant in (shared_man.get("entries", []) as Array):
+				if not (rec_v is Dictionary):
+					continue
+				var rec: Dictionary = rec_v as Dictionary
+				if bool(rec.get("skipped", false)):
+					continue
+				var eid: String = str(rec.get("entry_id", "")).strip_edges()
+				if eid.is_empty():
+					continue
+				var glb_res: String = str(rec.get("glb_path", ""))
+				var meta_res: String = str(rec.get("meta_path", ""))
+				if (_world_pool.world_mesh_route(eid, rec) == WorldPool.WORLD_MESH
+						and _world_pool.world_mesh_path_route(glb_res) == WorldPool.WORLD_MESH
+						and not _baked_manifest_by_id.has(eid)):
+					_baked_manifest_by_id[eid] = {
+						"glb_path": glb_res,
+						"meta_path": meta_res,
+					}
+	else:
+		primary_manifest_entries = _ingest_baked_manifest_file(clean_man)
+	var m1_manifest_entries: Array = _ingest_baked_manifest_file(DEFAULT_M1_MANIFEST_PATH)
 
 	if not reg_entries.is_empty():
 		_source_mode = "full_registry"
@@ -269,6 +299,7 @@ func load_registry(
 				_insert_entry(norm_f)
 
 	_finalize_indexes()
+	_baked_manifest_by_id.clear()
 	_registry_loaded = true
 	return _build_load_summary()
 
@@ -302,6 +333,7 @@ func load_from_entries(
 			_insert_entry(norm)
 
 	_finalize_indexes()
+	_baked_manifest_by_id.clear()
 	_registry_loaded = true
 	return _build_load_summary()
 
@@ -391,7 +423,7 @@ func pick_building_for_lot(
 		else:
 			score += 4.0 if not want_complex else 2.0
 			score += _score_tag_matches(e, bld_tags, bld_excl, 2.5, 4.0)
-			if bld_sizes.has(str(e["size_class_lower"])):
+			if bld_sizes.has(str(e["sizeClass"])):
 				score += 2.2
 			score *= float(bld_rule.get("density_weight", 1.0))
 
@@ -591,7 +623,7 @@ func pick_biome_nature(
 			score += _score_tag_matches(e, pref_tags, excl_tags, 2.8, 4.5)
 			if near_water:
 				score += _score_tag_matches(e, water_tags, [], 4.5, 0.0)
-				if bool(e["has_fluid_containers"]):
+				if bool(e["hasFluidContainers"]):
 					score += 2.0
 			if steep:
 				score += _score_tag_matches(e, slope_tags, [], 4.2, 0.0)
@@ -864,7 +896,7 @@ func pick_npc_loadout(
 			if not _garment_matches_slot(g, slot_name):
 				continue
 			var score: float = 1.0
-			if str(g["slot_lower"]) == slot_name:
+			if str(g["slot"]) == slot_name:
 				score += 10.0
 			score += _score_tag_matches(g, garment_tags, [], 2.8, 0.0)
 			score += _score_culture_affinity(g, norm_culture, cult_cfg)
@@ -1113,12 +1145,12 @@ func build_world_coverage_report() -> Dictionary:
 			if not (e_raw is Dictionary):
 				continue
 			var e: Dictionary = e_raw as Dictionary
-			if bool(e["has_fluid_containers"]):
+			if bool(e["hasFluidContainers"]):
 				fluid_cnt += 1
-			if bool(e["has_cloth_parts"]):
+			if bool(e["hasClothParts"]):
 				cloth_cnt += 1
 			if cat_name == "garment":
-				var sl: String = str(e["slot_lower"])
+				var sl: String = str(e["slot"])
 				if not sl.is_empty():
 					garment_slot_counts[sl] = int(garment_slot_counts.get(sl, 0)) + 1
 			var c_val: String = str(e["culture"])
@@ -1654,7 +1686,6 @@ func _ingest_baked_manifest_file(manifest_path: String) -> Array:
 			_baked_manifest_by_id[eid] = {
 				"glb_path": glb_res,
 				"meta_path": meta_res,
-				"raw": item,
 			}
 	return list
 
@@ -1669,27 +1700,28 @@ func _normalize_registry_entry(raw: Dictionary, base_dir: String, from_baked_man
 	var cat: String = _infer_category(eid, raw_cat, pack_id, raw)
 
 	var cultures_arr: Array[String] = _extract_string_list(raw, ["cultures", "polityIds", "culture", "polityId", "cultureId"])
-	var norm_cultures: Array[String] = []
 	var cultures_map: Dictionary = {}
+	var primary_culture: String = ""
 	for cv: String in cultures_arr:
 		var nc: String = _normalize_culture(cv, "")
 		if not nc.is_empty() and not cultures_map.has(nc):
 			cultures_map[nc] = true
-			norm_cultures.append(nc)
-	var primary_culture: String = norm_cultures[0] if not norm_cultures.is_empty() else _infer_culture_from_id(eid, pack_id)
+			if primary_culture.is_empty():
+				primary_culture = nc
+	if primary_culture.is_empty():
+		primary_culture = _infer_culture_from_id(eid, pack_id)
 	if not primary_culture.is_empty() and not cultures_map.has(primary_culture):
 		cultures_map[primary_culture] = true
-		norm_cultures.append(primary_culture)
 
 	var biomes_arr: Array[String] = _extract_string_list(raw, ["biomes", "biome", "biomeId"])
-	var norm_biomes: Array[String] = []
 	var biomes_map: Dictionary = {}
+	var primary_biome: String = ""
 	for bv: String in biomes_arr:
 		var nb: String = _normalize_biome(bv)
 		if not nb.is_empty() and not biomes_map.has(nb):
 			biomes_map[nb] = true
-			norm_biomes.append(nb)
-	var primary_biome: String = norm_biomes[0] if not norm_biomes.is_empty() else ""
+			if primary_biome.is_empty():
+				primary_biome = nb
 
 	var tags_list: Array[String] = _extract_string_list(raw, ["tags"])
 	var tags_map: Dictionary = {}
@@ -1705,15 +1737,15 @@ func _normalize_registry_entry(raw: Dictionary, base_dir: String, from_baked_man
 		slot_raw = _first_str(raw["wearable"] as Dictionary, ["slot", "hostSlot"])
 	var slot_lower: String = _normalize_slot(slot_raw, eid, clean_tags, cat)
 
-	var room_kits_list: Array[String] = []
 	var room_kits_map: Dictionary = {}
+	var primary_room_kit: String = ""
 	var rk_raw: Variant = raw.get("roomKit", raw.get("room_kit", raw.get("roomKits", "")))
 	if rk_raw is String:
 		var rk_s: String = (rk_raw as String).strip_edges()
 		if not rk_s.is_empty():
 			var nrk: String = _normalize_room_kit(rk_s)
 			room_kits_map[nrk] = true
-			room_kits_list.append(nrk)
+			primary_room_kit = nrk
 	elif rk_raw is Array:
 		for rv: Variant in (rk_raw as Array):
 			var rs: String = str(rv).strip_edges()
@@ -1721,15 +1753,15 @@ func _normalize_registry_entry(raw: Dictionary, base_dir: String, from_baked_man
 				var nrk: String = _normalize_room_kit(rs)
 				if not room_kits_map.has(nrk):
 					room_kits_map[nrk] = true
-					room_kits_list.append(nrk)
+					if primary_room_kit.is_empty():
+						primary_room_kit = nrk
 	elif rk_raw is Dictionary:
 		var rkd: Dictionary = rk_raw as Dictionary
 		var rks: String = _first_str(rkd, ["kind", "id", "roomKit", "type"])
 		if not rks.is_empty():
 			var nrk: String = _normalize_room_kit(rks)
 			room_kits_map[nrk] = true
-			room_kits_list.append(nrk)
-	var primary_room_kit: String = room_kits_list[0] if not room_kits_list.is_empty() else ""
+			primary_room_kit = nrk
 
 	var voxel_size_m: float = float(raw.get("voxelSizeM", raw.get("voxelSizeMeters", raw.get("voxel_size_m", 0.0625))))
 	if voxel_size_m <= 0.0:
@@ -1805,27 +1837,19 @@ func _normalize_registry_entry(raw: Dictionary, base_dir: String, from_baked_man
 		"category": cat,
 		"packId": pack_id,
 		"culture": primary_culture,
-		"cultures": norm_cultures,
 		"cultures_map": cultures_map,
 		"biome": primary_biome,
-		"biomes": norm_biomes,
 		"biomes_map": biomes_map,
 		"tags": clean_tags,
 		"tags_map": tags_map,
 		"slot": slot_lower,
-		"slot_lower": slot_lower,
 		"roomKit": primary_room_kit,
-		"roomKits": room_kits_list,
 		"room_kits_map": room_kits_map,
 		"sizeClass": size_class,
-		"size_class_lower": size_class,
-		"boundsM": [bounds_v3.x, bounds_v3.y, bounds_v3.z],
 		"bounds_v3": bounds_v3,
 		"voxelSizeM": voxel_size_m,
 		"hasFluidContainers": has_fluid,
-		"has_fluid_containers": has_fluid,
 		"hasClothParts": has_cloth,
-		"has_cloth_parts": has_cloth,
 		"glbRelPath": glb_rel,
 		"metaRelPath": meta_rel,
 		"glb_res_path": glb_res,
@@ -1869,10 +1893,9 @@ func _enrich_existing_entry_from_fixture(existing: Dictionary, fix: Dictionary) 
 		var nrk: String = _normalize_room_kit(str(fix["roomKit"]))
 		existing["roomKit"] = nrk
 		(existing["room_kits_map"] as Dictionary)[nrk] = true
-	if str(existing.get("slot_lower", "")).is_empty() and not str(fix.get("slot", "")).is_empty():
+	if str(existing.get("slot", "")).is_empty() and not str(fix.get("slot", "")).is_empty():
 		var sl: String = str(fix["slot"]).strip_edges().to_lower()
 		existing["slot"] = sl
-		existing["slot_lower"] = sl
 	var t_map: Dictionary = existing["tags_map"] as Dictionary
 	var t_arr: Array = existing["tags"] as Array
 	for ft: Variant in (fix.get("tags", []) as Array):
@@ -1909,6 +1932,7 @@ func _finalize_indexes() -> void:
 
 
 func _export_public_entry(e: Dictionary) -> Dictionary:
+	var bnd: Vector3 = e["bounds_v3"] as Vector3
 	return {
 		"id": str(e["id"]),
 		"category": str(e["category"]),
@@ -1919,7 +1943,7 @@ func _export_public_entry(e: Dictionary) -> Dictionary:
 		"slot": str(e["slot"]),
 		"roomKit": str(e["roomKit"]),
 		"sizeClass": str(e["sizeClass"]),
-		"boundsM": (e["boundsM"] as Array).duplicate(),
+		"boundsM": [bnd.x, bnd.y, bnd.z],
 		"voxelSizeM": float(e["voxelSizeM"]),
 		"hasFluidContainers": bool(e["hasFluidContainers"]),
 		"hasClothParts": bool(e["hasClothParts"]),
@@ -2171,7 +2195,7 @@ func _score_culture_affinity(e: Dictionary, norm_culture: String, cult_cfg: Dict
 
 
 func _garment_matches_slot(g: Dictionary, slot_name: String) -> bool:
-	var gs: String = str(g["slot_lower"])
+	var gs: String = str(g["slot"])
 	if not gs.is_empty():
 		return gs == slot_name
 	var blob: String = str(g["search_blob"])
@@ -2588,7 +2612,9 @@ static func _read_json_file(path: String) -> Variant:
 	var raw_text: String = FileAccess.get_file_as_string(target)
 	if raw_text.strip_edges().is_empty():
 		return null
-	return JSON.parse_string(raw_text)
+	var parsed: Variant = JSON.parse_string(raw_text)
+	raw_text = ""
+	return parsed
 
 
 static func _extract_entry_list(parsed: Variant) -> Array:

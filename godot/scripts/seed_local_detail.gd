@@ -185,7 +185,9 @@ static func all_stamp_entries(force_reload: bool = false) -> Dictionary:
 	var merged: Dictionary = {}
 	if not FileAccess.file_exists(Stamp.PATH):
 		return merged
-	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(Stamp.PATH))
+	var raw_text: String = FileAccess.get_file_as_string(Stamp.PATH)
+	var doc: Variant = JSON.parse_string(raw_text)
+	raw_text = ""
 	if not (doc is Dictionary) or int((doc as Dictionary).get("schemaVersion", 0)) != 1:
 		return merged
 	var d := doc as Dictionary

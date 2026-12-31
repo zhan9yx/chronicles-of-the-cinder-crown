@@ -42,6 +42,10 @@ const V7_DEFAULT_GLOVE_IDS: Array[String] = [
 
 static var _slot_options: Dictionary = {} # "race|slot" -> Array[Dictionary]
 
+
+static func clear_static_cache() -> void:
+	_slot_options.clear()
+
 var _choices: Dictionary = {}
 var _by_race: Dictionary = {}
 

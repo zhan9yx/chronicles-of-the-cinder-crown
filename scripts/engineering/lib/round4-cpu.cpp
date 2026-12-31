@@ -3538,7 +3538,7 @@ inline void evaluateDistantHorizonPbr(
     V basalt_dark{0.022f, 0.024f, 0.030f};
     V basalt_mid{0.064f, 0.068f, 0.078f};
     V scoria_rust{0.195f, 0.056f, 0.024f};
-    V ash_pale{0.235f, 0.192f, 0.146f};
+    V ash_pale{0.195f, 0.152f, 0.114f};
     float scoria_chute = smoothstepF(0.42f, 0.78f, 0.48f * rs.grove_macro + 0.34f * rs.gully + 0.18f * rs.basin)
         * smoothstepF(55.0f, 210.0f, world_pos.y);
     float ash_apron = (1.0f - smoothstepF(135.0f, 285.0f, world_pos.y))
@@ -3546,7 +3546,7 @@ inline void evaluateDistantHorizonPbr(
         * (0.48f + 0.52f * (1.0f - steep_strata));
     V volcanic_rock = mixV(basalt_dark, basalt_mid, sat(rs.spur * 0.74f + rs.fine * 0.26f));
     volcanic_rock = mixV(volcanic_rock, scoria_rust, scoria_chute * 0.66f);
-    volcanic_rock = mixV(volcanic_rock, ash_pale, ash_apron * 0.68f);
+    volcanic_rock = mixV(volcanic_rock, ash_pale, ash_apron * 0.48f);
 
     V sandstone_rock = mixV(V{0.265f, 0.105f, 0.052f}, V{0.365f, 0.212f, 0.104f}, smoothstepF(0.18f, 0.62f, rs.band_id_tone));
     sandstone_rock = mixV(sandstone_rock, V{0.435f, 0.328f, 0.205f}, smoothstepF(0.64f, 0.90f, rs.band_id_tone));

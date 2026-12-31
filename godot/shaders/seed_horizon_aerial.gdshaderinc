@@ -80,17 +80,21 @@ float seed_eval_horizon_depth_layer(float cam_dist_m) {
 // V5-12: Layered horizon surface-structure helper preserving geological strata bands,
 // forest-belt tonal separation, and crisp ridge-crest silhouettes in linear space while
 // leaving distance-only atmospheric scattering strictly to post-lighting FOG.
-vec3 seed_eval_horizon_strata_and_forest_separation(
+// `strata_weight` in [0, 1] attenuates sedimentary bedding risers/treads on non-sedimentary
+// lithologies (e.g. volcanic basalt ridges) without altering forest/depth-plane separation.
+vec3 seed_eval_horizon_strata_and_forest_separation_weighted(
 	vec3 base_albedo,
 	vec3 world_pos,
 	vec3 world_normal,
 	float forest_belt_mask,
 	float fault_offset_m,
 	float bed_thickness_m,
-	float cam_dist_m
+	float cam_dist_m,
+	float strata_weight
 ) {
 	vec3 n = (length(world_normal) > 1e-4) ? normalize(world_normal) : vec3(0.0, 1.0, 0.0);
 	float steep_w = 1.0 - smoothstep(0.46, 0.84, n.y);
+	float sw = clamp(strata_weight, 0.0, 1.0);
 
 	// Distance-stabilized bedding strata contrast: stays crisp across 220..2600 m and
 	// smoothly transitions into broad macro bed bands beyond 2600 m to prevent aliasing.
@@ -98,8 +102,8 @@ vec3 seed_eval_horizon_strata_and_forest_separation(
 	float fine_phase = seed_eval_world_strata_phase(world_pos, fault_offset_m, bed_thickness_m);
 	float fine_riser = seed_eval_strata_riser_mask(world_pos, fault_offset_m, bed_thickness_m);
 	float macro_riser = seed_eval_strata_riser_mask(world_pos, fault_offset_m, clamp(bed_thickness_m * 1.65, 2.5, 5.0));
-	float strata_riser = mix(macro_riser, fine_riser, strata_dist_w) * steep_w;
-	float strata_tread = smoothstep(0.08, 0.34, fine_phase) * (1.0 - smoothstep(0.46, 0.64, fine_phase)) * steep_w * strata_dist_w;
+	float strata_riser = mix(macro_riser, fine_riser, strata_dist_w) * steep_w * sw;
+	float strata_tread = smoothstep(0.08, 0.34, fine_phase) * (1.0 - smoothstep(0.46, 0.64, fine_phase)) * steep_w * strata_dist_w * sw;
 
 	// Undercut bedding risers darken rock ledges; sunlit horizontal shelf treads lift cleanly.
 	float strata_tone = mix(1.0, 0.72, strata_riser) * (1.0 + 0.08 * strata_tread);
@@ -126,6 +130,27 @@ vec3 seed_eval_horizon_strata_and_forest_separation(
 	col *= mix(1.0, 0.91, ridge_graze * 0.32 * (1.0 - far_w * 0.35));
 
 	return clamp(col, vec3(0.010), vec3(0.98));
+}
+
+vec3 seed_eval_horizon_strata_and_forest_separation(
+	vec3 base_albedo,
+	vec3 world_pos,
+	vec3 world_normal,
+	float forest_belt_mask,
+	float fault_offset_m,
+	float bed_thickness_m,
+	float cam_dist_m
+) {
+	return seed_eval_horizon_strata_and_forest_separation_weighted(
+		base_albedo,
+		world_pos,
+		world_normal,
+		forest_belt_mask,
+		fault_offset_m,
+		bed_thickness_m,
+		cam_dist_m,
+		1.0
+	);
 }
 
 #ifndef SEED_DISTANT_NATIVE

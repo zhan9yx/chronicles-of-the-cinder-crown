@@ -252,6 +252,15 @@ static var _cached_legacy_npc_path: String = ""
 static var _cached_legacy_npc_data: Dictionary = {}
 static var _cached_legacy_npc_bundle_json: String = ""
 
+
+static func clear_static_cache() -> void:
+	_cached_authored_path = ""
+	_cached_authored_data = {}
+	_cached_authored_bundle_json = ""
+	_cached_legacy_npc_path = ""
+	_cached_legacy_npc_data = {}
+	_cached_legacy_npc_bundle_json = ""
+
 # M1-11 canonical state keys
 var _active_quests: Dictionary = {} # quest_id -> Dictionary{stage, accepted_tick}
 var _completed_quests: PackedStringArray = PackedStringArray()
@@ -579,6 +588,7 @@ func load_authored_quest_packs(json_path: String = AUTHORED_QUEST_PACKS_PATH) ->
 			return {"ok": false, "reason": "authored_quest_packs_not_found", "path": target_path}
 		var raw_text: String = FileAccess.get_file_as_string(target_path)
 		var parsed_v: Variant = JSON.parse_string(raw_text)
+		raw_text = ""
 		if not (parsed_v is Dictionary):
 			return {"ok": false, "reason": "invalid_authored_quest_packs_json", "path": target_path}
 		var parsed_doc: Dictionary = parsed_v as Dictionary
@@ -1772,6 +1782,7 @@ func load_legacy_npc_quests(json_path: String = LEGACY_NPC_QUESTS_PATH) -> Dicti
 			return {"ok": false, "reason": "legacy_npc_quests_not_found", "path": target_path}
 		var raw_text: String = FileAccess.get_file_as_string(target_path)
 		var parsed_v: Variant = JSON.parse_string(raw_text)
+		raw_text = ""
 		if not (parsed_v is Dictionary):
 			return {"ok": false, "reason": "invalid_legacy_npc_quests_json", "path": target_path}
 		var parsed_doc: Dictionary = parsed_v as Dictionary

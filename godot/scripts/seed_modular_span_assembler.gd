@@ -207,8 +207,9 @@ static func load_span_catalog() -> Dictionary:
 		push_warning("SeedModularSpanAssembler: empty %s" % SPAN_CATALOG_PATH)
 		return _span_catalog_cache
 	var parsed: Variant = JSON.parse_string(text)
+	text = ""
 	if parsed is Dictionary:
-		_span_catalog_cache = (parsed as Dictionary).duplicate(true)
+		_span_catalog_cache = parsed as Dictionary
 	else:
 		push_warning("SeedModularSpanAssembler: invalid JSON in %s" % SPAN_CATALOG_PATH)
 	return _span_catalog_cache
@@ -288,10 +289,11 @@ static func load_modular_snap_kits() -> Dictionary:
 		push_warning("SeedModularSpanAssembler: empty %s" % MODULAR_SNAP_KITS_PATH)
 		return _modular_snap_kits_cache
 	var parsed: Variant = JSON.parse_string(text)
+	text = ""
 	if not (parsed is Dictionary):
 		push_warning("SeedModularSpanAssembler: invalid JSON in %s" % MODULAR_SNAP_KITS_PATH)
 		return _modular_snap_kits_cache
-	_modular_snap_kits_cache = (parsed as Dictionary).duplicate(true)
+	_modular_snap_kits_cache = parsed as Dictionary
 	var raw_pieces: Variant = _modular_snap_kits_cache.get("pieces", [])
 	if raw_pieces is Array:
 		for pv: Variant in (raw_pieces as Array):

@@ -1136,8 +1136,7 @@ func step_progressive_boot(budget_ms: float = PROGRESSIVE_BOOT_FRAME_BUDGET_MS) 
 						step_finished = false
 					else:
 						streaming.protect_citadel_skyline_landmarks()
-						if w._hydrator != null and w._hydrator.has_method("trim_non_static_lru"):
-							w._hydrator.call("trim_non_static_lru")
+						_tighten_hydrator_for_ecology(w)
 		else:
 			_execute_progressive_boot_step(step_id)
 
@@ -1221,8 +1220,7 @@ func _execute_progressive_boot_step(step_id: String) -> void:
 			if w._hydrator != null and w._hydrator.has_method("clear_prepared_visuals"):
 				w._hydrator.call("clear_prepared_visuals")
 		"catalog_spawner_registry":
-			if w._hydrator != null and w._hydrator.has_method("clear_prepared_visuals"):
-				w._hydrator.call("clear_prepared_visuals")
+			_tighten_hydrator_for_ecology(w)
 			init_catalog_spawner_registry()
 		"npc_ecology_populate":
 			init_npc_ecology_phase(_boot_deferred_world_layout)
@@ -1300,6 +1298,11 @@ func _execute_progressive_boot_step(step_id: String) -> void:
 		"finalize_ground_and_street_trim":
 			var mtrim: Dictionary = start_boot_phase()
 			_finalize_ground_and_street_trim()
+			if w._hydrator != null:
+				if w._hydrator.has_method("trim_non_static_lru"):
+					w._hydrator.call("trim_non_static_lru")
+				if w._hydrator.has_method("trim_lru_to"):
+					w._hydrator.call("trim_lru_to", 16, true)
 			end_boot_phase("5c_finalize_ground_and_street_trim", mtrim)
 		"finalize_converged_boot":
 			var mfin: Dictionary = start_boot_phase()
@@ -1308,6 +1311,21 @@ func _execute_progressive_boot_step(step_id: String) -> void:
 				w._hydrator.call("set_quality_tier", w._quality_tier)
 			_finalize_converged_boot()
 			end_boot_phase("5d_finalize_converged_boot", mfin)
+
+
+func _tighten_hydrator_for_ecology(w: Variant) -> void:
+	SeedAssetHydrator.set_shared_static_caps(48, 128 * SeedAssetHydrator.BYTES_PER_MIB)
+	if w != null and w._hydrator != null:
+		if w._hydrator.has_method("clear_prepared_visuals"):
+			w._hydrator.call("clear_prepared_visuals")
+		if w._hydrator.has_method("set_lru_capacity"):
+			w._hydrator.call("set_lru_capacity", 48)
+		if w._hydrator.has_method("set_lru_vram_budget_mb"):
+			w._hydrator.call("set_lru_vram_budget_mb", 128.0)
+		if w._hydrator.has_method("trim_non_static_lru"):
+			w._hydrator.call("trim_non_static_lru")
+		if w._hydrator.has_method("trim_lru_to"):
+			w._hydrator.call("trim_lru_to", 32, false)
 
 
 func _finalize_ground_and_street_trim() -> void:
@@ -1400,9 +1418,9 @@ func init_world_and_ecology() -> void:
 				if w._hydrator.has_method("set_quality_tier"):
 					w._hydrator.call("set_quality_tier", w._quality_tier)
 				# Avoid mid-boot LRU & shared-static byte-cap thrashing across repeated capital
-				# placements (prevents duplicate GLB/PNG decodes across WorldStream, CityComposition,
-				# CityDresser, and PropDresser; exact High-tier 512 MiB / 224 MiB caps are restored
-				# at post-boot trim_lru_to(24)).
+				# placements during 2g/2h (prevents duplicate GLB/PNG decodes across WorldStream
+				# and CityComposition; immediately tightened via _tighten_hydrator_for_ecology
+				# before ecology/prop-dresser phases).
 				if w._hydrator.has_method("set_lru_capacity"):
 					w._hydrator.call("set_lru_capacity", maxi(384, int(w._hydrator.call("get_lru_capacity"))))
 				if w._hydrator.has_method("set_lru_vram_budget_mb") and w._hydrator.has_method("get_lru_vram_budget_bytes"):
@@ -1441,8 +1459,7 @@ func init_world_and_ecology() -> void:
 		return
 
 	# Synchronous full-convergence boot path
-	if w._hydrator != null and w._hydrator.has_method("clear_prepared_visuals"):
-		w._hydrator.call("clear_prepared_visuals")
+	_tighten_hydrator_for_ecology(w)
 	init_npc_ecology_phase(world_layout)
 	SeedAssetHydrator.set_shared_static_caps(48, 128 * SeedAssetHydrator.BYTES_PER_MIB)
 	if w._hydrator != null:
@@ -1469,10 +1486,12 @@ func init_world_and_ecology() -> void:
 	end_boot_phase("3d_v02_micro_landscape", m_ml)
 	var m_pd: Dictionary = start_boot_phase()
 	streaming.init_v07_prop_dresser_and_wilderness()
-	SeedAssetHydrator.reset_shared_static_caps()
+	SeedAssetHydrator.set_shared_static_caps(48, 128 * SeedAssetHydrator.BYTES_PER_MIB)
 	if w._hydrator != null:
-		if w._hydrator.has_method("set_quality_tier"):
-			w._hydrator.call("set_quality_tier", w._quality_tier)
+		if w._hydrator.has_method("set_lru_capacity"):
+			w._hydrator.call("set_lru_capacity", 32)
+		if w._hydrator.has_method("set_lru_vram_budget_mb"):
+			w._hydrator.call("set_lru_vram_budget_mb", 96.0)
 		if w._hydrator.has_method("trim_non_static_lru"):
 			w._hydrator.call("trim_non_static_lru")
 		if w._hydrator.has_method("trim_lru_to"):
@@ -1696,8 +1715,10 @@ func init_v04_wardrobe_sync() -> void:
 				w.add_child(w._wardrobe_1p_sync)
 				w._wardrobe_1p_sync.set_formal_wardrobe_handler(func(request: Dictionary) -> Dictionary:
 					return PlayerWardrobe.handle(w, request))
+				if w._hydrator != null and w._wardrobe_1p_sync.has_method("set_shared_hydrator"):
+					w._wardrobe_1p_sync.call("set_shared_hydrator", w._hydrator)
 				if w._wardrobe_1p_sync.has_method("attach_to_world"):
-					w._wardrobe_1p_sync.call("attach_to_world", w.player, w._hero_wearable_fitter, rpg_prog, w.hud, w._hero_avatar_node)
+					w._wardrobe_1p_sync.call("attach_to_world", w.player, w._hero_wearable_fitter, rpg_prog, w.hud, w._hero_avatar_node, w._hydrator)
 					w._using_v04_wardrobe_sync = bool(w._wardrobe_1p_sync.call("is_attached")) if w._wardrobe_1p_sync.has_method("is_attached") else true
 					if w._hero_wearable_fitter != null and is_instance_valid(w._hero_wearable_fitter):
 						w._hero_wearable_count = w._hero_wearable_fitter.get_fitted_count()
@@ -1769,6 +1790,15 @@ func init_v04_subsystems() -> void:
 	init_v04_wardrobe_sync()
 	init_v04_combat_ecology()
 	init_v04_perf_telemetry()
+	SeedAssetHydrator.reset_shared_static_caps()
+	var w: Variant = _world()
+	if w != null and w._hydrator != null:
+		if w._hydrator.has_method("set_quality_tier"):
+			w._hydrator.call("set_quality_tier", w._quality_tier)
+		if w._hydrator.has_method("trim_non_static_lru"):
+			w._hydrator.call("trim_non_static_lru")
+		if w._hydrator.has_method("trim_lru_to"):
+			w._hydrator.call("trim_lru_to", 24, true)
 
 
 func cleanup_bootstrap_runtime() -> void:

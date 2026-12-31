@@ -839,7 +839,7 @@ func hydrate_player_voxel_avatar() -> void:
 			var raw_rpg_r: Variant = w._subsystem_hub.call("get_rpg_progression")
 			if raw_rpg_r is Node and is_instance_valid(raw_rpg_r):
 				rpg_rebind = raw_rpg_r as Node
-		_wardrobe_1p_sync.call("attach_to_world", w.player, _hero_wearable_fitter, rpg_rebind, w.hud, _hero_avatar_node)
+		_wardrobe_1p_sync.call("attach_to_world", w.player, _hero_wearable_fitter, rpg_rebind, w.hud, _hero_avatar_node, w._hydrator)
 		if not saved_wardrobe_state.is_empty() and _wardrobe_1p_sync.has_method("import_state"):
 			_wardrobe_1p_sync.call("import_state", saved_wardrobe_state)
 		_hero_wearable_count = maxi(_hero_wearable_fitter.get_fitted_count(), _hero_assembler_v2.get_mounted_records().size() if _hero_assembler_v2 != null else 0)

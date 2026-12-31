@@ -82,6 +82,9 @@ const NpcEcologyRuntimeScript = preload("res://scripts/seed_npc_ecology_runtime.
 const EcotoneLayoutScript = preload("res://scripts/seed_ecotone_layout.gd")
 const SurfacePatchStreamerScript = preload("res://scripts/seed_surface_patch_streamer.gd")
 const FreeportPlayerThemeScript = preload("res://scripts/player_ui/freeport_player_theme.gd")
+const LocalDetailScript = preload("res://scripts/seed_local_detail.gd")
+const SeedNpcOutfitScript = preload("res://scripts/seed_npc_outfit.gd")
+const StudioStageCosmeticsScript = preload("res://scripts/studio_stage_cosmetics.gd")
 const ROOM_STREAM_PATH: String = "res://scripts/room_stream.gd"
 const PROP_VIEWER_THROTTLE_S: float = 0.25
 const PROP_VIEWER_MOVE_M: float = 2.0
@@ -1348,9 +1351,11 @@ func cleanup() -> void:
 		if fp_hyd is RefCounted and fp_hyd.has_method("clear_cache"):
 			fp_hyd.call("clear_cache")
 	if _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync):
-		var ws_hyd: Variant = _wardrobe_1p_sync.get("_hydrator")
-		if ws_hyd is RefCounted and ws_hyd.has_method("clear_cache"):
-			ws_hyd.call("clear_cache")
+		var ws_owns: Variant = _wardrobe_1p_sync.get("_owns_hydrator")
+		if ws_owns == null or bool(ws_owns):
+			var ws_hyd: Variant = _wardrobe_1p_sync.get("_hydrator")
+			if ws_hyd is RefCounted and ws_hyd.has_method("clear_cache"):
+				ws_hyd.call("clear_cache")
 	if _dungeon_delve != null and is_instance_valid(_dungeon_delve):
 		var dd_hyd: Variant = _dungeon_delve.get("_internal_hydrator")
 		if dd_hyd is RefCounted and dd_hyd.has_method("clear_cache"):
@@ -1402,6 +1407,17 @@ static func _release_all_static_caches() -> void:
 	EcotoneLayoutScript.clear_static_cache()
 	SurfacePatchStreamerScript.clear_static_cache()
 	FreeportPlayerThemeScript.clear_static_cache()
+	LocalDetailScript.clear_stamp_cache()
+	SeedModularSpanAssembler.release_span_catalog()
+	SeedModularSpanAssembler.release_modular_snap_kits()
+	SeedWardrobeRuntime.clear_caches()
+	WorldQuestService.clear_static_cache()
+	SeedNpcOutfitScript.clear_static_cache()
+	StudioStageCosmeticsScript.clear_static_cache()
+	if ResourceLoader.exists(V04_WARDROBE_SYNC_PATH):
+		var ws_script: Resource = ResourceLoader.load(V04_WARDROBE_SYNC_PATH)
+		if ws_script != null and ws_script.has_method("clear_static_cache"):
+			ws_script.call("clear_static_cache")
 
 
 func _input(event: InputEvent) -> void:

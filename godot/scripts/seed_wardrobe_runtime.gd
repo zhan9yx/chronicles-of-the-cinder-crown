@@ -108,6 +108,7 @@ static func clear_static_cache() -> void:
 	_bake.clear()
 	_visual_cache.clear()
 	_part_template_cache.clear()
+	MotionVerdicts.clear_caches()
 
 
 static func _read_index() -> void:
@@ -117,21 +118,94 @@ static func _read_index() -> void:
 	if not FileAccess.file_exists(MATRIX_PATH):
 		return
 	var source := FileAccess.get_file_as_string(MATRIX_PATH)
+	var phase1_sha := source.sha256_text()
 	var matrix: Variant = JSON.parse_string(source)
+	source = ""
 	if not matrix is Dictionary or int(matrix.get("schemaVersion", 0)) not in [1, 2]:
 		return
 	for race: Dictionary in matrix.get("races", []):
-		_races[str(race["id"])] = race
+		var race_id := str(race["id"])
+		_races[race_id] = {
+			"id": race_id,
+			"profileModularity": str(race.get("profileModularity", "")),
+		}
 	for item: Dictionary in matrix.get("wearables", []):
+		var item_id := str(item["id"])
+		var compact_item: Dictionary = {
+			"id": item_id,
+			"hostSlot": item.get("hostSlot", ""),
+		}
+		if item.has("mountSlot"):
+			compact_item["mountSlot"] = item["mountSlot"]
+		if item.has("layer"):
+			compact_item["layer"] = item["layer"]
 		var by_race := {}
 		for row: Dictionary in item.get("compatibility", []):
-			by_race[str(row["raceId"])] = row
-		_cases[str(item["id"])] = {"item": item, "by_race": by_race}
+			var compact_row: Dictionary = {
+				"status": row.get("status", "unverified"),
+			}
+			if row.has("reason"):
+				compact_row["reason"] = row["reason"]
+			var fl_v: Variant = row.get("fourLayer", null)
+			if fl_v is Dictionary:
+				var fl: Dictionary = fl_v as Dictionary
+				var compact_fl: Dictionary = {}
+				if fl.has("status"):
+					compact_fl["status"] = fl["status"]
+				if fl.has("reason"):
+					compact_fl["reason"] = fl["reason"]
+				if fl.get("boneTransforms") is Dictionary:
+					compact_fl["boneTransforms"] = fl["boneTransforms"]
+				var occ_v: Variant = fl.get("occlusionProof", null)
+				if occ_v is Dictionary and (occ_v as Dictionary).has("provedHiddenRegions"):
+					compact_fl["occlusionProof"] = {
+						"provedHiddenRegions": (occ_v as Dictionary)["provedHiddenRegions"],
+					}
+				compact_row["fourLayer"] = compact_fl
+			by_race[str(row["raceId"])] = compact_row
+		_cases[item_id] = {"item": compact_item, "by_race": by_race}
+	matrix = null
 	if not FileAccess.file_exists(BAKE_PATH):
 		return
-	var bake: Variant = JSON.parse_string(FileAccess.get_file_as_string(BAKE_PATH))
-	if bake is Dictionary and int(bake.get("schema", 0)) in [1, 2] and bake.get("phase1_sha256") == source.sha256_text():
-		_bake = bake
+	var bake_source := FileAccess.get_file_as_string(BAKE_PATH)
+	var bake: Variant = JSON.parse_string(bake_source)
+	bake_source = ""
+	if bake is Dictionary and int(bake.get("schema", 0)) in [1, 2] and bake.get("phase1_sha256") == phase1_sha:
+		var bake_dict: Dictionary = bake as Dictionary
+		bake_dict.erase("admission_scope")
+		bake_dict.erase("layer_clearances_m")
+		bake_dict.erase("phase1_sha256")
+		var bake_items_v: Variant = bake_dict.get("items", null)
+		if bake_items_v is Dictionary:
+			var bake_items: Dictionary = bake_items_v as Dictionary
+			for item_id_v: Variant in bake_items.keys():
+				var bake_item_v: Variant = bake_items[item_id_v]
+				if not (bake_item_v is Dictionary):
+					continue
+				var bake_item: Dictionary = bake_item_v as Dictionary
+				var pairs_v: Variant = bake_item.get("pairs", null)
+				if pairs_v is Dictionary:
+					for pair_v: Variant in (pairs_v as Dictionary).values():
+						if pair_v is Dictionary:
+							(pair_v as Dictionary).erase("witness")
+			# fourLayer.boneTransforms / occlusionProof are only read for cloth_motion_unverified items.
+			for case_id_v: Variant in _cases.keys():
+				var case_id := str(case_id_v)
+				var bi_v: Variant = bake_items.get(case_id, null)
+				var is_cloth_gated: bool = bi_v is Dictionary and str((bi_v as Dictionary).get("reason", "")) == "cloth_motion_unverified"
+				if is_cloth_gated:
+					continue
+				var by_race_v: Variant = (_cases[case_id] as Dictionary).get("by_race", null)
+				if not (by_race_v is Dictionary):
+					continue
+				for row_v: Variant in (by_race_v as Dictionary).values():
+					if not (row_v is Dictionary):
+						continue
+					var fl_prune_v: Variant = (row_v as Dictionary).get("fourLayer", null)
+					if fl_prune_v is Dictionary:
+						(fl_prune_v as Dictionary).erase("boneTransforms")
+						(fl_prune_v as Dictionary).erase("occlusionProof")
+		_bake = bake_dict
 
 
 static func clear_caches() -> void:

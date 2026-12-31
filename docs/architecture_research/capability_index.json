@@ -3251,7 +3251,7 @@
       "path": "godot/scripts/seed_asset_hydrator.gd",
       "domain": "godot_script",
       "symbol": "SeedAssetHydrator",
-      "lines": 6471,
+      "lines": 6493,
       "summary": "Runtime asset hydrator turning exported .glb + .meta.json + .cvox catalog bundles into live Godot 4.7 Node3D hierarchies with Jolt collision, voxel",
       "keywords": [
         "asset",
@@ -3434,7 +3434,7 @@
       "path": "godot/scripts/seed_catalog_spawner_registry.gd",
       "domain": "godot_script",
       "symbol": "SeedCatalogSpawnerRegistry",
-      "lines": 4104,
+      "lines": 4130,
       "summary": "Data-Driven Full-Catalog World Spawner Registry (All 16 Asset Categories / 2,801 Assets). Loads Wave B Seat 1's `res://data/full_catalog_registry.json` when present and",
       "keywords": [
         "all",
@@ -3502,7 +3502,7 @@
       "path": "godot/scripts/seed_city_dresser.gd",
       "domain": "godot_script",
       "symbol": "SeedCityDresser",
-      "lines": 5264,
+      "lines": 5261,
       "summary": "Deterministic Capital street-dressing orchestrator (`WP-V02-C`). Populates all 6 Capital districts (Zone A..F) plus Outer Wilds trailheads",
       "keywords": [
         "active",
@@ -4937,7 +4937,7 @@
       "path": "godot/scripts/seed_local_detail.gd",
       "domain": "godot_script",
       "symbol": "seed_local_detail",
-      "lines": 877,
+      "lines": 879,
       "summary": "seed_local_detail (seed_local_detail.gd)",
       "keywords": [
         "all",
@@ -5021,7 +5021,7 @@
       "path": "godot/scripts/seed_modular_span_assembler.gd",
       "domain": "godot_script",
       "symbol": "SeedModularSpanAssembler",
-      "lines": 5014,
+      "lines": 5016,
       "summary": "Reusable Godot 4.7 Modular Infrastructure Snap-Kit Assembler (WP-MOD-1). Snaps modular civil-works pieces across all 6 infrastructure families",
       "keywords": [
         "across",
@@ -5259,13 +5259,14 @@
       "path": "godot/scripts/seed_npc_outfit.gd",
       "domain": "godot_script",
       "symbol": "seed_npc_outfit",
-      "lines": 359,
+      "lines": 363,
       "summary": "Per-world wardrobe decisions. The index proves a single item against the neutral body, so choose one authored accent for the cultural base outfit.",
       "keywords": [
         "accent",
         "against",
         "authored",
         "body",
+        "cache",
         "choice",
         "choose",
         "clear",
@@ -5280,7 +5281,6 @@
         "options",
         "outfit",
         "per",
-        "presentation",
         "proves",
         "single",
         "slot",
@@ -5394,7 +5394,7 @@
       "path": "godot/scripts/seed_prop_dresser.gd",
       "domain": "godot_script",
       "symbol": "SeedPropDresser",
-      "lines": 5108,
+      "lines": 5390,
       "summary": "Deterministic Godot 4.7 procedural furniture, prop & world-dressing runtime (`WP-PROP-03`). Consumes the Rust GDExtension solver (`SeedPropPlacementNode`), authoritative data files",
       "keywords": [
         "authoritative",
@@ -6592,7 +6592,7 @@
       "path": "godot/scripts/seed_wardrobe_1p_sync.gd",
       "domain": "godot_script",
       "symbol": "SeedWardrobe1pSync",
-      "lines": 5362,
+      "lines": 5396,
       "summary": "V04-WARDROBE-SYNC (Astra V03-V): Unified 3P Equipped Garment <-> 1P Sculpted Sleeve/Bracer Sync + Authoritative Equipment Stats & F5/F9 Persistence.",
       "keywords": [
         "astra",
@@ -6600,6 +6600,7 @@
         "bracer",
         "cape",
         "catalog",
+        "clear",
         "equip",
         "equipment",
         "equipped",
@@ -6615,7 +6616,6 @@
         "stats",
         "sync",
         "tone",
-        "unified",
         "wardrobe",
         "wardrobe1p",
         "weapon"
@@ -6626,7 +6626,7 @@
       "path": "godot/scripts/seed_wardrobe_runtime.gd",
       "domain": "godot_script",
       "symbol": "SeedWardrobeRuntime",
-      "lines": 1417,
+      "lines": 1491,
       "summary": "Phase 1 + M3-01 4-layer matrix records fit & per-bone transforms for every race and wearable. The runtime bake proves which authored multi-bone segments can be",
       "keywords": [
         "authored",
@@ -6761,7 +6761,7 @@
       "path": "godot/scripts/seed_world_asset_pool.gd",
       "domain": "godot_script",
       "symbol": "SeedWorldAssetPool",
-      "lines": 1176,
+      "lines": 1185,
       "summary": "Same-source controlled-tag world asset pool. Legacy selectors (`query_candidates`, `select_candidate`) delegate to the",
       "keywords": [
         "admits",
@@ -6795,7 +6795,7 @@
       "path": "godot/scripts/seed_world_main.gd",
       "domain": "godot_script",
       "symbol": "SeedWorldMain",
-      "lines": 2980,
+      "lines": 2996,
       "summary": "Unified Desktop Playable World (Track A4 + Track B3). Converges:",
       "keywords": [
         "action",
@@ -7268,7 +7268,7 @@
       "path": "godot/scripts/studio_stage_cosmetics.gd",
       "domain": "godot_script",
       "symbol": "studio_stage_cosmetics",
-      "lines": 2848,
+      "lines": 2863,
       "summary": "Reusable on a live rig with a modular, exposed neck. A caller with a pre-composited head must remove its own head segment first.",
       "keywords": [
         "caller",
@@ -7367,7 +7367,7 @@
       "path": "godot/scripts/studio_ui.gd",
       "domain": "godot_script",
       "symbol": "studio_ui",
-      "lines": 650,
+      "lines": 665,
       "summary": "Native controls keep keyboard focus, controller navigation, scrolling, and pointer capture on sliders. The viewport stays mounted while drawer content changes.",
       "keywords": [
         "capture",
@@ -8099,7 +8099,7 @@
       "path": "godot/scripts/v5_capital_masterplan_loader.gd",
       "domain": "godot_script",
       "symbol": "V5CapitalMasterplanLoader",
-      "lines": 574,
+      "lines": 575,
       "summary": "Deterministic Non-Random Capital Masterplan Blueprint Loader & Runtime Verifier. Reads strictly authored capital blueprints (`data/worldgen/capitals/greyharbor_masterplan.v1.json`)",
       "keywords": [
         "assert",
@@ -8689,7 +8689,7 @@
       "path": "godot/scripts/world_services/world_bootstrap.gd",
       "domain": "godot_script",
       "symbol": "WorldBootstrap",
-      "lines": 1860,
+      "lines": 1890,
       "summary": "Service 1/11: World bootstrap, generator version resolution, seed authority, authoritative Rust runtime command ledger, v4/v5 world init orchestration,",
       "keywords": [
         "authoritative",
@@ -8995,7 +8995,7 @@
       "path": "godot/scripts/world_services/world_quest_service.gd",
       "domain": "godot_script",
       "symbol": "WorldQuestService",
-      "lines": 2769,
+      "lines": 2780,
       "summary": "Service 6/11: Unified quest graph runtime (M3-06 SeedQuestRuntimeNode with pure-script fallback), M4-05B desktop authored quest packs runtime",
       "keywords": [
         "accept",
@@ -9444,7 +9444,7 @@
       "path": "godot/shaders/seed_distant_relief.gdshader",
       "domain": "godot_shader",
       "symbol": "seed_distant_relief",
-      "lines": 441,
+      "lines": 444,
       "summary": "seed_distant_relief (seed_distant_relief.gdshader)",
       "keywords": [
         "aerial",

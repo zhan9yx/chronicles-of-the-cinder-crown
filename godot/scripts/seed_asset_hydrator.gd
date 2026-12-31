@@ -488,7 +488,10 @@ static func load_catalog_manifest(path: String = DEFAULT_CATALOG_MANIFEST_PATH) 
 	if clean_path.is_empty():
 		clean_path = DEFAULT_CATALOG_MANIFEST_PATH
 	if _shared_manifest_cache.has(clean_path):
-		return _shared_manifest_cache[clean_path] as Dictionary
+		var cached_m: Dictionary = _shared_manifest_cache[clean_path] as Dictionary
+		if bool(cached_m.get("ok", false)):
+			return cached_m
+		_shared_manifest_cache.erase(clean_path)
 
 	if not _cached_file_exists(clean_path):
 		return {
@@ -514,6 +517,7 @@ static func load_catalog_manifest(path: String = DEFAULT_CATALOG_MANIFEST_PATH) 
 		}
 
 	var parsed: Variant = JSON.parse_string(raw_text)
+	raw_text = ""
 	if not (parsed is Dictionary):
 		return {
 			"ok": false,
@@ -599,7 +603,7 @@ static func _normalize_manifest_entry(item: Dictionary, base_dir: String) -> Dic
 	if cvox_raw.is_empty():
 		cvox_raw = _first_non_empty_str(item, ["cvoxPath", "cvox", "cvox_path"])
 
-	return {
+	var rec: Dictionary = {
 		"entry_id": eid,
 		"pack_id": _first_non_empty_str(item, ["packId", "pack_id"]),
 		"name_zh": _first_non_empty_str(item, ["nameZh", "name_zh", "name"], eid),
@@ -607,8 +611,21 @@ static func _normalize_manifest_entry(item: Dictionary, base_dir: String) -> Dic
 		"glb_path": _join_res_path(base_dir, glb_raw) if not glb_raw.is_empty() else "",
 		"meta_path": _join_res_path(base_dir, meta_raw) if not meta_raw.is_empty() else "",
 		"cvox_path": _join_res_path(base_dir, cvox_raw) if not cvox_raw.is_empty() else "",
-		"raw": item,
 	}
+	if bool(item.get("skipped", false)):
+		rec["skipped"] = true
+	if item.has("scaleSemantic"):
+		rec["scaleSemantic"] = str(item["scaleSemantic"])
+	if bool(item.get("previewOnlyMesh", false)):
+		rec["previewOnlyMesh"] = true
+	if item.has("worldBakeRoute"):
+		rec["worldBakeRoute"] = str(item["worldBakeRoute"])
+	var world_v: Variant = item.get("world", null)
+	if world_v is Dictionary:
+		var integ_v: Variant = (world_v as Dictionary).get("integration", null)
+		if integ_v is Dictionary and str((integ_v as Dictionary).get("mode", "")) == "landform_generator":
+			rec["world"] = {"integration": {"mode": "landform_generator"}}
+	return rec
 
 
 static func _join_res_path(base_dir: String, rel_or_abs: String) -> String:
@@ -624,7 +641,10 @@ static func load_full_catalog_registry(path: String = DEFAULT_FULL_CATALOG_REGIS
 	if clean_path.is_empty():
 		clean_path = DEFAULT_FULL_CATALOG_REGISTRY_PATH
 	if _shared_registry_cache.has(clean_path):
-		return _shared_registry_cache[clean_path] as Dictionary
+		var cached_r: Dictionary = _shared_registry_cache[clean_path] as Dictionary
+		if bool(cached_r.get("ok", false)):
+			return cached_r
+		_shared_registry_cache.erase(clean_path)
 
 	var read_path: String = clean_path
 	if not _cached_file_exists(read_path):
@@ -661,6 +681,7 @@ static func load_full_catalog_registry(path: String = DEFAULT_FULL_CATALOG_REGIS
 		}
 
 	var parsed: Variant = JSON.parse_string(raw_text)
+	raw_text = ""
 	if not (parsed is Dictionary):
 		return {
 			"ok": false,
@@ -994,9 +1015,10 @@ func get_hydration_counts() -> Dictionary:
 func clear_cache() -> void:
 	_wait_for_visual_loads(_visual_loads)
 	_prepared_visuals.clear()
-	_catalog_manifest.clear()
+	# Reassign (never .clear()) because _catalog_manifest / _full_registry reference shared static dicts.
+	_catalog_manifest = {}
 	_manifest_loaded = false
-	_full_registry.clear()
+	_full_registry = {}
 	_full_registry_loaded = false
 	_baked_index.clear()
 	_baked_index_built = false

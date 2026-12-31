@@ -3012,7 +3012,7 @@ static var _proxy_prop_shader_mat: ShaderMaterial = null
 static func clear_static_cache() -> void:
 	_proxy_prop_shader_mat = null
 	_grammar_docs.clear()
-	_grammar_registry.clear()
+	_grammar_registry = {}
 	_grammar_registry_loaded = false
 
 
@@ -4424,14 +4424,11 @@ static func load_district_grammar(force: bool = false) -> Dictionary:
 
 
 static func _grammar_registry_row(asset_id: String) -> Dictionary:
-	if not _grammar_registry_loaded:
-		_grammar_registry_loaded = true
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(GRAMMAR_REGISTRY_PATH)) \
-				if FileAccess.file_exists(GRAMMAR_REGISTRY_PATH) else null
-		if parsed is Dictionary:
-			for row: Dictionary in parsed.get("entries", []):
-				_grammar_registry[str(row.get("id", ""))] = row
-	return _grammar_registry.get(asset_id, {})
+	var shared_reg: Dictionary = SeedAssetHydrator.load_full_catalog_registry(GRAMMAR_REGISTRY_PATH)
+	if bool(shared_reg.get("ok", false)):
+		var by_id: Dictionary = shared_reg.get("by_id", {}) as Dictionary
+		return by_id.get(asset_id, {})
+	return {}
 
 
 static func _grammar_hash(text: String) -> int:

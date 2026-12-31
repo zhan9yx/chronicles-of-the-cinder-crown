@@ -1443,6 +1443,7 @@ var _rpg_progression: Node = null
 var _hud: Node = null
 var _avatar_root: Node3D = null
 var _hydrator: SeedAssetHydrator = null
+var _owns_hydrator: bool = true
 
 var _attached: bool = false
 var _syncing_3p: bool = false
@@ -1508,19 +1509,42 @@ var _sync_revision: int = 0
 static var _skin_palette_cache: Dictionary = {}
 
 
+static func clear_static_cache() -> void:
+	_skin_palette_cache.clear()
+
+
+func set_shared_hydrator(h: RefCounted) -> void:
+	if h == _hydrator:
+		if h != null:
+			_owns_hydrator = false
+		return
+	if _hydrator != null and _owns_hydrator:
+		_hydrator.clear_cache()
+	if h is SeedAssetHydrator:
+		_hydrator = h as SeedAssetHydrator
+		_owns_hydrator = false
+	else:
+		_hydrator = null
+		_owns_hydrator = true
+
+
 func _exit_tree() -> void:
 	detach_from_world()
 
 
 ## Clean attachment API: binds player_controller, wearable_fitter, and rpg_progression
-## (with optional explicit hud and 3P avatar_root overrides; auto-discovers if omitted).
+## (with optional explicit hud, 3P avatar_root, and shared hydrator overrides; auto-discovers if omitted).
 func attach_to_world(
 	player_controller: Node,
 	wearable_fitter: WearableFitter = null,
 	rpg_progression: Node = null,
 	hud: Node = null,
-	avatar_root: Node3D = null
+	avatar_root: Node3D = null,
+	shared_hydrator: RefCounted = null
 ) -> Dictionary:
+	var reuse_shared: RefCounted = shared_hydrator
+	if reuse_shared == null and not _owns_hydrator and _hydrator != null:
+		reuse_shared = _hydrator
 	if _attached:
 		detach_from_world()
 
@@ -1537,8 +1561,13 @@ func attach_to_world(
 	if _hud == null:
 		_hud = _discover_hud(_player_controller)
 
+	if reuse_shared != null:
+		set_shared_hydrator(reuse_shared)
 	if _hydrator == null:
 		_hydrator = SeedAssetHydrator.new()
+		_owns_hydrator = true
+		_hydrator.set_lru_capacity(16)
+		_hydrator.set_lru_vram_budget_mb(64.0)
 
 	_connect_world_signals()
 	_attached = true
@@ -1608,8 +1637,10 @@ func detach_from_world() -> void:
 	_tp_wet_mats.clear()
 	_fp_wardrobe_shader = null
 	if _hydrator != null:
-		_hydrator.clear_cache()
+		if _owns_hydrator:
+			_hydrator.clear_cache()
 		_hydrator = null
+	_owns_hydrator = true
 	_player_controller = null
 	_wearable_fitter = null
 	_rpg_progression = null
@@ -2449,6 +2480,9 @@ func sync_all(emit_hud_toast: bool = false) -> Dictionary:
 	_push_stats_to_rpg()
 	_push_stats_to_hud(emit_hud_toast)
 
+	if _hydrator != null and _owns_hydrator:
+		_hydrator.trim_non_static_lru()
+		_hydrator.trim_lru_to(16, false)
 	fp_material_overrides_applied.emit(_active_fp_overrides.duplicate(true))
 	equipment_stats_recalculated.emit(_active_stats.duplicate(true))
 	var snap: Dictionary = get_wardrobe_snapshot()

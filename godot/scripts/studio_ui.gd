@@ -8,6 +8,7 @@ const Draft = preload("res://scripts/appearance_draft.gd")
 const AXES := {"height": "身高", "shoulder": "肩宽", "waist": "腰围", "hip": "胯宽", "muscle": "肌肉"}
 const STEP_NAMES := ["出身", "体型", "面容", "衣橱", "确认"]
 const NUMERALS := ["I", "II", "III", "IV", "V"]
+const CROWN_MARK_SVG_PATH := "res://themes/freeport_crown_mark.svg"
 
 var host: Control
 var draft: Draft
@@ -86,11 +87,25 @@ func _place(control: Control, x: float, y: float, w: float, h: float) -> void:
 	control.size = Vector2(w, h)
 
 
+static func _load_crown_mark_texture() -> Texture2D:
+	if FileAccess.file_exists(CROWN_MARK_SVG_PATH):
+		var svg_text := FileAccess.get_file_as_string(CROWN_MARK_SVG_PATH)
+		if not svg_text.is_empty():
+			var img := Image.new()
+			if img.load_svg_from_string(svg_text, 2.0) == OK and img.get_width() > 0 and img.get_height() > 0:
+				return ImageTexture.create_from_image(img)
+	if DisplayServer.get_name() != "headless" and ResourceLoader.exists(CROWN_MARK_SVG_PATH):
+		var res: Resource = ResourceLoader.load(CROWN_MARK_SVG_PATH)
+		if res is Texture2D:
+			return res as Texture2D
+	return null
+
+
 func _build_spine() -> void:
 	spine.name = "NavSpine"
 	add_child(spine)
 	var crown := TextureRect.new()
-	crown.texture = preload("res://themes/freeport_crown_mark.svg")
+	crown.texture = _load_crown_mark_texture()
 	crown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	crown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	crown.custom_minimum_size.y = 46

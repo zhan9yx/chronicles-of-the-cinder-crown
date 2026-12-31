@@ -253,7 +253,7 @@ void fragment() {
 	vec3 basalt_dark = vec3(0.022, 0.024, 0.030);
 	vec3 basalt_mid = vec3(0.064, 0.068, 0.078);
 	vec3 scoria_rust = vec3(0.195, 0.056, 0.024);
-	vec3 ash_pale = vec3(0.235, 0.192, 0.146);
+	vec3 ash_pale = vec3(0.195, 0.152, 0.114);
 	float scoria_chute = smoothstep(0.42, 0.78, 0.48 * grove_macro + 0.34 * gully + 0.18 * basin)
 		* smoothstep(55.0, 210.0, world_p.y);
 	float ash_apron = (1.0 - smoothstep(135.0, 285.0, world_p.y))
@@ -261,7 +261,7 @@ void fragment() {
 		* (0.48 + 0.52 * (1.0 - steep_strata));
 	vec3 volcanic_rock = mix(basalt_dark, basalt_mid, clamp(spur * 0.74 + fine * 0.26, 0.0, 1.0));
 	volcanic_rock = mix(volcanic_rock, scoria_rust, scoria_chute * 0.66);
-	volcanic_rock = mix(volcanic_rock, ash_pale, ash_apron * 0.68);
+	volcanic_rock = mix(volcanic_rock, ash_pale, ash_apron * 0.48);
 
 	// 2. Erosion canyons & mesas: warm layered sandstone (terracotta / iron-ochre / pale buff).
 	vec3 sand_terra = vec3(0.265, 0.105, 0.052);
@@ -365,15 +365,18 @@ void fragment() {
 	surface = mix(surface, piedmont_col, wood_mask * (1.0 - ridge_outcrop * 0.70) * 0.90);
 
 	// Stacked ridge depth separation & geological strata accent (strictly un-fogged linear albedo!).
+	// Suppress sedimentary horizontal strata banding on volcanic basalt ridges to match strata_suppress.
 	float cam_dist = length(world_p - CAMERA_POSITION_WORLD);
-	surface = seed_eval_horizon_strata_and_forest_separation(
+	float horizon_strata_w = clamp(1.0 - w_basalt * 0.90, 0.08, 1.0);
+	surface = seed_eval_horizon_strata_and_forest_separation_weighted(
 		surface,
 		world_p,
 		n,
 		wood_mask * canopy_density,
 		0.0,
 		bed_thick_m,
-		cam_dist
+		cam_dist,
+		horizon_strata_w
 	);
 
 	// Keep surveyed post-road ribbons warmly legible with fine compacted gravel/clay grain

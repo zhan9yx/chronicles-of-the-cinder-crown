@@ -21,7 +21,7 @@ static var _catalog_index_cache: Dictionary = {}
 
 
 static func clear_static_cache() -> void:
-	_catalog_index_cache.clear()
+	_catalog_index_cache = {}
 
 
 static func _resolve_repo_path(rel_or_abs: String) -> String:
@@ -38,6 +38,7 @@ static func _read_json_dict(path: String) -> Dictionary:
 		return {}
 	var raw := FileAccess.get_file_as_string(abs_path)
 	var parsed: Variant = JSON.parse_string(raw)
+	raw = ""
 	return parsed as Dictionary if parsed is Dictionary else {}
 
 
@@ -56,8 +57,10 @@ static func load_capitals_registry(path: String = DEFAULT_REGISTRY_REL_PATH) -> 
 
 
 static func load_catalog_index(catalog_path: String = DEFAULT_CATALOG_RES_PATH) -> Dictionary:
-	if catalog_path == DEFAULT_CATALOG_RES_PATH and not _catalog_index_cache.is_empty():
-		return _catalog_index_cache
+	if catalog_path == DEFAULT_CATALOG_RES_PATH:
+		var shared_reg: Dictionary = SeedAssetHydrator.load_full_catalog_registry(DEFAULT_CATALOG_RES_PATH)
+		if bool(shared_reg.get("ok", false)):
+			return shared_reg.get("by_id", {}) as Dictionary
 	var reg := _read_json_dict(catalog_path)
 	var index := {}
 	for raw_entry: Variant in (reg.get("entries", []) as Array):
@@ -66,8 +69,6 @@ static func load_catalog_index(catalog_path: String = DEFAULT_CATALOG_RES_PATH) 
 			var eid := str(e.get("id", ""))
 			if not eid.is_empty():
 				index[eid] = e
-	if catalog_path == DEFAULT_CATALOG_RES_PATH:
-		_catalog_index_cache = index
 	return index
 
 
