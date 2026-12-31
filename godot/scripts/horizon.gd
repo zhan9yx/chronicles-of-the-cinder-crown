@@ -7552,7 +7552,7 @@ func _eval_macro_relief_delta_m(
 			var canyon_cut: float = (1.0 - _v5_smootherstep(0.15, 0.52, r_gully)) * 24.0
 			raw_lift = (caldera_wall + dike_crag - canyon_cut) * far_boost
 			strata_step_m = 3.6
-			bench_blend = 0.18
+			bench_blend = 0.0
 		"frostgate":
 			# Steep faceted glacial alpine horns, serrated cross-crag ribs, cirque bowls & dramatic
 			# northern/flanking cordillera rising cleanly above Frostgate's 228m bastion terraces.

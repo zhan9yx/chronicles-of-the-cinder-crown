@@ -103,8 +103,8 @@ float cloud_fbm(vec2 p, int octaves) {
 	return total / max(norm, 0.001);
 }
 
-// WP-PERF-1: Map quality-tier cloud_steps budget (Low=4, Medium=8, High=16, Ultra=24)
-// to trimmed effective fallback march steps (Low=4, Medium=8, High=10, Ultra=14).
+// WP-PERF-1 + Wave C26: Map quality-tier cloud_steps budget (Low=4, Medium=8, High=16, Ultra=24)
+// to trimmed effective fallback march steps (Low=4, Medium=8, High=10, Ultra=12).
 int resolve_effective_cloud_steps(int requested_steps) {
 	int req = clamp(requested_steps, 4, 24);
 	if (req <= 8) {
@@ -113,7 +113,7 @@ int resolve_effective_cloud_steps(int requested_steps) {
 	if (req <= 16) {
 		return 8 + (req - 8 + 2) / 4;
 	}
-	return 10 + (req - 16 + 1) / 2;
+	return min(12, 10 + (req - 16 + 2) / 4);
 }
 
 float hg_phase(float cos_theta, float g) {
@@ -304,9 +304,10 @@ void fragment() {
 	vec2 wind_drift = vec2(11.82, -5.6) - wind_offset;
 
 	int steps = resolve_effective_cloud_steps(cloud_steps);
-	int octaves = shadow_quality >= 2 ? 4 : (shadow_quality == 1 ? 3 : 2);
+	int octaves = shadow_quality >= 3 ? 4 : (shadow_quality >= 1 ? 3 : 2);
+	int detail_octaves = shadow_quality >= 1 ? 2 : 1;
 	float inv_steps = 1.0 / float(steps);
-	// Smooth interleaved-gradient step jitter eliminates slice banding at 10/14 fallback steps.
+	// Smooth interleaved-gradient step jitter eliminates slice banding at 8/10/12 fallback steps.
 	float step_jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	float jitter_offset = mix(0.18, 0.82, step_jitter);
 
@@ -345,11 +346,15 @@ void fragment() {
 			float h_frac = (float(s) + jitter_offset) * inv_steps;
 			vec2 sample_uv = projected_xz * (0.90 + h_frac * 0.32) + wind_drift + wind_direction.xz * (h_frac * 0.12);
 			float n_base = cloud_fbm(sample_uv, octaves);
-			// Rotated billow-erosion detail breaks up tiling and carves wispy cauliflower edges.
-			vec2 detail_uv = (CLOUD_DETAIL_ROT * sample_uv) * 2.15 + vec2(5.1, -3.4) + wind_direction.xz * (h_frac * 0.24);
-			float n_detail = cloud_fbm(detail_uv, max(octaves - 2, 2));
-			float erosion_w = mix(0.16, 0.34, h_frac) * (1.0 - 0.42 * storm_thick);
-			float n_sculpted = n_base + (n_detail - 0.52) * erosion_w;
+			// Rotated 2-octave billow-erosion detail breaks up tiling and carves wispy cauliflower edges,
+			// skipped on clearly empty sky samples where erosion cannot cross the puff threshold.
+			float n_sculpted = n_base;
+			if (n_base > threshold - 0.20) {
+				vec2 detail_uv = (CLOUD_DETAIL_ROT * sample_uv) * 2.15 + vec2(5.1, -3.4) + wind_direction.xz * (h_frac * 0.24);
+				float n_detail = cloud_fbm(detail_uv, detail_octaves);
+				float erosion_w = mix(0.16, 0.34, h_frac) * (1.0 - 0.42 * storm_thick);
+				n_sculpted = n_base + (n_detail - 0.52) * erosion_w;
+			}
 
 			// Flat condensation base + billowing cauliflower dome; merges smoothly in overcast/storm.
 			float height_profile = smoothstep(0.0, base_rise, h_frac) * (1.0 - smoothstep(dome_top, 1.0, h_frac));
@@ -365,7 +370,7 @@ void fragment() {
 				float multi_scatter = 0.0;
 				if (shadow_quality > 0) {
 					vec2 shadow_uv = sample_uv + sun_dir.xz * 0.14;
-					float sun_n = cloud_fbm(shadow_uv, max(octaves - 1, 2));
+					float sun_n = cloud_fbm(shadow_uv, 2);
 					float sun_occ = max(0.0, (sun_n - threshold) * 2.10);
 					// Beer-Powder self-shadowing + 2nd-octave multi-scatter keeps thick clouds luminous & sculpted.
 					float beer = exp(-sun_occ * (0.86 + 0.32 * float(shadow_quality)));

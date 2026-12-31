@@ -5744,7 +5744,7 @@ func _classify_shader_role(mat: Material, node_path: String, mesh: Mesh) -> Stri
 			role = "seed_surface"
 		elif spath.ends_with("seed_interior_surface.gdshader"):
 			role = "seed_interior_surface"
-		elif spath.ends_with("seed_glass.gdshader"):
+		elif spath.ends_with("seed_glass.gdshader") or spath.ends_with("seed_glass_fast.gdshader"):
 			role = "seed_glass"
 		elif spath.ends_with("seed_mist.gdshader"):
 			role = "seed_mist"

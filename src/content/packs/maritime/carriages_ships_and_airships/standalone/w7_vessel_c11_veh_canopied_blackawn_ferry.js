@@ -78,7 +78,7 @@ export const clothParts = Object.freeze([
     size: Object.freeze([2.6, 3.8]),
     rotation: Object.freeze([-Math.PI * 0.5, 0, 0]),
     tint: 0x262422,
-    pin: 'edges',
+    pin: 'top',
     amplitude: 0.04,
     phase: 0.0,
   }),

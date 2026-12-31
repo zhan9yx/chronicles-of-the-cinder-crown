@@ -520,16 +520,13 @@ export const clothParts = Object.freeze([
   Object.freeze({
     id: 'merchant_wagon_awning',
     kind: 'cargo_awning',
-    material: 'silk',
-    color: 0xd9cdb4,
-    anchors: Object.freeze([
-      Object.freeze([-0.78, 1.38, -0.4]),
-      Object.freeze([0.78, 1.38, -0.4]),
-      Object.freeze([-0.78, 1.38, 1.6]),
-      Object.freeze([0.78, 1.38, 1.6]),
-    ]),
-    thicknessM: 0.016,
-    windResponse: 0.65,
+    position: Object.freeze([0, 1.38, 0.6]),
+    size: Object.freeze([1.56, 2.0]),
+    rotation: Object.freeze([-Math.PI * 0.5, 0, 0]),
+    tint: 0xd9cdb4,
+    pin: 'top',
+    amplitude: 0.06,
+    phase: 0,
   }),
 ]);
 

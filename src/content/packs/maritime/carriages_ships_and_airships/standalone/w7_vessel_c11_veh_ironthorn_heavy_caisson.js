@@ -74,19 +74,13 @@ export const clothParts = Object.freeze([
   Object.freeze({
     id: 'caisson_canvas_tarp',
     kind: 'xpbd_canopy_tarp',
-    material: 'fabric',
-    colorHex: 0x7a7364,
-    widthM: 1.94,
-    lengthM: 2.88,
-    thicknessM: 0.015,
-    anchorCornersLocal: Object.freeze([
-      Object.freeze([-0.97, 2.125, -1.875]),
-      Object.freeze([0.97, 2.125, -1.875]),
-      Object.freeze([-0.97, 2.125, 0.875]),
-      Object.freeze([0.97, 2.125, 0.875]),
-    ]),
-    stiffness: 0.82,
-    damping: 0.14,
+    position: Object.freeze([0, 2.125, -0.5]),
+    size: Object.freeze([1.94, 2.75]),
+    rotation: Object.freeze([-1.570796, 0, 0]),
+    tint: 0x7a7364,
+    pin: 'top',
+    amplitude: 0.04,
+    phase: 0,
   }),
 ]);
 

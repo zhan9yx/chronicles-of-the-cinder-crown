@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c4_gh_bld_drydock_gantry_ropewalk_shed",
-      "inputDigest": "b3a2373d2c15410a88a7577c1fb7c4b3b1c7e178ae8a3c3d17e773a61cf65893",
+      "inputDigest": "a7be84c639922a4e43156dd6dc567e2c47028f41eaeac8c031bff0b2572a80ea",
       "metrics": {
         "bounds": {
           "min": {
@@ -35,7 +35,7 @@
               "z": 3.18
             }
           },
-          "buildHash": "67b795dd468599d141512c2d831fd0915ef066cf102f80f8d8806762398c63f8",
+          "buildHash": "33ed7c59546bb75ab09e286ae16cea420fe61cbcd8c81078821f92eeb3ae3c24",
           "vertexCount": 13436,
           "triangleCount": 6718,
           "quadCount": 3359,
@@ -57,7 +57,7 @@
               "z": 3.24
             }
           },
-          "buildHash": "2a0861f56d2b861b925ab355ca7c36b874070b725fb6a13bd984f8f61733456d",
+          "buildHash": "a7daad6b2c6ff0dda300f971a222be78938114c9e2e53dea6574a87d2371bbcd",
           "vertexCount": 6324,
           "triangleCount": 3162,
           "quadCount": 1581,
@@ -70,7 +70,7 @@
     },
     {
       "id": "c4_gh_bld_maritime_prize_auction_rotunda",
-      "inputDigest": "b0e313c9d1da1298a7a40181932892729df2a078a40b42dcae75daa770ba4f22",
+      "inputDigest": "b1fff283e557ab1ed4a60f718cd107037595b7f60368607c7a3f0154374d3d43",
       "metrics": {
         "bounds": {
           "min": {
@@ -101,7 +101,7 @@
               "z": 3.24
             }
           },
-          "buildHash": "4cd599c7328107fba391b32ba652dd572f02f085ad5637506f01e7366a34f699",
+          "buildHash": "d41d3a4a9e2114004c24deca4319d5e18cca12b4fb4f9286a212574eb77ae9c7",
           "vertexCount": 12904,
           "triangleCount": 6452,
           "quadCount": 3226,
@@ -123,7 +123,7 @@
               "z": 3.36
             }
           },
-          "buildHash": "52483c65236dd4b60b9beb17ff15d9ad7a0c34a86978ad9256d0461ce6c02a59",
+          "buildHash": "6e12bd50caafd8a981a621e4f10d74481b3186d544ad182fbf8cd2ea9f8ae04f",
           "vertexCount": 6652,
           "triangleCount": 3326,
           "quadCount": 1663,
@@ -136,7 +136,7 @@
     },
     {
       "id": "c4_gh_dish_saffron_lobster_seafood_bisque",
-      "inputDigest": "1395499bc95b61f64dcc5b03645fed142c8a9bcf1a5137d0108dd37b74150b94",
+      "inputDigest": "46091d3dd1491ec8091dc81d38ab32ca33a26cfa0809a5c2a1deb5f92800e26c",
       "metrics": {
         "bounds": {
           "min": {
@@ -167,7 +167,7 @@
               "z": 0.12
             }
           },
-          "buildHash": "1e4f1305dfc9ec48679d4639de46ffea275ac59f030b7fc4a516cc076e286bdc",
+          "buildHash": "0e85d75f58744d15d81c04722672425b1b695a912c41becd3cbc88a90dce6fce",
           "vertexCount": 1740,
           "triangleCount": 870,
           "quadCount": 435,
@@ -189,7 +189,7 @@
               "z": 0.128
             }
           },
-          "buildHash": "0e160062a533bb5df758f225e00bbacdc7741c31ccfd0f93b1c51b4dc28fbc9e",
+          "buildHash": "e6f2d74a3d8bb87713edac4d33172070fa6be332df4dcc599c13b968f9dd5a2e",
           "vertexCount": 764,
           "triangleCount": 382,
           "quadCount": 191,
@@ -202,7 +202,7 @@
     },
     {
       "id": "c4_gh_dish_sea_salt_lemon_oyster_ice_platter",
-      "inputDigest": "4653f64a27ad6c5cc1b9b0b07fb98391b67433e4553b6bd7456af1097e2ac1b7",
+      "inputDigest": "890864fd4e2eba17557e06f717c4f625f297191456805cd8579dfaed13d7c321",
       "metrics": {
         "bounds": {
           "min": {
@@ -233,7 +233,7 @@
               "z": 0.168
             }
           },
-          "buildHash": "392a7bdaf0330701732073eec60cd0f03f27087bf4c75d7c84ef7d45ccdd8f69",
+          "buildHash": "67b1ed840162bc40dde871aec4d875b787edde21e1281a1965de20d2d928291d",
           "vertexCount": 1988,
           "triangleCount": 994,
           "quadCount": 497,
@@ -255,7 +255,7 @@
               "z": 0.176
             }
           },
-          "buildHash": "7ae9d0b3dced01f10a564a32143f58ed4651a6fd4b1e33a7af38082492d7e52d",
+          "buildHash": "a92ee6d3eda2a0192a31e829eb30e8595b17c54dd47ee5bf93038a85a18de1ba",
           "vertexCount": 808,
           "triangleCount": 404,
           "quadCount": 202,
@@ -268,7 +268,7 @@
     },
     {
       "id": "c4_gh_furn_auctioneer_gavel_rostrum_podium",
-      "inputDigest": "97b6d41298c34e636558d288ef2bdc1ea8645d3e8cd22f9f23264267c173fe48",
+      "inputDigest": "8c8038eceb12562828d1c70c87b1acf7750b9052edfcd345f0a419613955a1b1",
       "metrics": {
         "bounds": {
           "min": {
@@ -299,7 +299,7 @@
               "z": 0.352
             }
           },
-          "buildHash": "c655d495ae0ffc99892bcb4acb3aa946a5d08f083ae4d9241d5219095b8d7e0b",
+          "buildHash": "97db4aafe45067d9f38ababb83ee74530f35f3d7bb388133bb34fb6d45e3b1d6",
           "vertexCount": 2952,
           "triangleCount": 1476,
           "quadCount": 738,
@@ -321,7 +321,7 @@
               "z": 0.352
             }
           },
-          "buildHash": "fd847a47955af2b5e6b2bdf208a2dc0b72f66afe40c099d915b0c46ea6e1cf76",
+          "buildHash": "d0d9af97f5bae70814de392604e2f1de4e17a72b531e806a77f6949a41895e5b",
           "vertexCount": 1628,
           "triangleCount": 814,
           "quadCount": 407,
@@ -334,7 +334,7 @@
     },
     {
       "id": "c4_gh_furn_oak_rum_cask_cradle_rack",
-      "inputDigest": "3a0a429d227ddf157c36b4b162e68707c8e319dfe2ec46025da02c11f9dd3217",
+      "inputDigest": "da12620c0f0b9bc60ee6ecd1a353f96e6e974fd634a089f7fecfd04591963ca1",
       "metrics": {
         "bounds": {
           "min": {
@@ -365,7 +365,7 @@
               "z": 0.342
             }
           },
-          "buildHash": "d34edb281f1242ea91ff55482726b8902b4bd750221a4f289a67f8aabf14ad8e",
+          "buildHash": "2e736e7c8089663c39e05ecab138ab27369c8d7dea7dc0ce724a5effdccdbef6",
           "vertexCount": 3712,
           "triangleCount": 1856,
           "quadCount": 928,
@@ -387,7 +387,7 @@
               "z": 0.38
             }
           },
-          "buildHash": "4241f64cd1e33f8e1fa10a4d6722a67c73f29b811f4c6624bd00e0f4bd042f01",
+          "buildHash": "ae552247ef4b4be14af2752ef9321ecc2af2e942fb968e84fc0ce29f897b3240",
           "vertexCount": 1212,
           "triangleCount": 606,
           "quadCount": 303,
@@ -400,7 +400,7 @@
     },
     {
       "id": "c4_gh_garment_plumed_cocked_bicorne_hat",
-      "inputDigest": "f97bfc4228fe3aeb77547bd23ac9bb6410e2c2f1c5e265d52992ab22f3b84774",
+      "inputDigest": "d1f0198e5e51f8eedae0a2c92edfef2e3959e7df220b7f3cf40eac4443bb1a5f",
       "metrics": {
         "bounds": {
           "min": {
@@ -431,7 +431,7 @@
               "z": 0.15
             }
           },
-          "buildHash": "bcbcb30753bed081f1060fd204ddd6691468f3a45fe0b529d40f60b2f1476d75",
+          "buildHash": "09e9039066aba74580a38dac1eb774ebff5076a03facba207ad89363a3ccb384",
           "vertexCount": 2320,
           "triangleCount": 1160,
           "quadCount": 580,
@@ -453,7 +453,7 @@
               "z": 0.175
             }
           },
-          "buildHash": "e4b6bf26ffb3824391e8094cf8798d12ac74b642a97682795ee8b269686c30a2",
+          "buildHash": "38cd4795dc12bc4973dcfd0eb5b21489bf84c90a1f9f6b5bbd91ca7558d8852d",
           "vertexCount": 772,
           "triangleCount": 386,
           "quadCount": 193,
@@ -466,7 +466,7 @@
     },
     {
       "id": "c4_gh_garment_tarred_canvas_deck_turnboots",
-      "inputDigest": "2b0e0de44bac6b00321b37df23ef2d3ebc65a7c13338ffd204066601717e8601",
+      "inputDigest": "c575d0752895329fd3928241cc0bdedd063e1582249bdf4506dd2a722c40556b",
       "metrics": {
         "bounds": {
           "min": {
@@ -497,7 +497,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "e5940e25c2b57412ae65e7ab16e4ae40d91c36440c155f675fe92ddeb90e3d1c",
+          "buildHash": "1997521c5eb182aa0f59dd209bdb577ab85ccf58f6cb4c6c17d706a4a08c0c13",
           "vertexCount": 1768,
           "triangleCount": 884,
           "quadCount": 442,
@@ -519,7 +519,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "3208046d83ca2fbbaeec231797fbe0f09f1524265559327fe9247d6de158b3b9",
+          "buildHash": "083b353a4d1f98e3fc4f1b4a6a55b7a870067068e3ae58517a2f45b56b0de783",
           "vertexCount": 912,
           "triangleCount": 456,
           "quadCount": 228,
@@ -532,7 +532,7 @@
     },
     {
       "id": "c4_gh_inst_hexagonal_sea_shanty_concertina",
-      "inputDigest": "37c2affed90ca5f270c74f3487010941746a258657ce30e088d9fdbb72c8396a",
+      "inputDigest": "8253665adaea2a5770e357bb56ea6326062bf75d60072c30df7795122e99c343",
       "metrics": {
         "bounds": {
           "min": {
@@ -563,7 +563,7 @@
               "z": 0.117
             }
           },
-          "buildHash": "72bbd04659573c7661633a2b17c7008334c12af5809634a4c6e7b7a17fb1daa3",
+          "buildHash": "62e7e98b3b4d4138ac64473040cb95fa3429d425b381dbdd5fe371e109a11917",
           "vertexCount": 2864,
           "triangleCount": 1432,
           "quadCount": 716,
@@ -585,7 +585,7 @@
               "z": 0.126
             }
           },
-          "buildHash": "2db370382d8d759c0de4c1149ba3c9d999c113ada659deb47f548078d4d76a1d",
+          "buildHash": "84bf7279d6eac51b24652b771caff860cc722ebee0987a1e6629ece9a4ccdad4",
           "vertexCount": 776,
           "triangleCount": 388,
           "quadCount": 194,
@@ -598,7 +598,7 @@
     },
     {
       "id": "c4_gh_pet_harbor_scarlet_macaw",
-      "inputDigest": "91609cad27b270a216d05be56b7786bb9fe1ffd246d031bb5f66037c0caccaa6",
+      "inputDigest": "15da94232057f248e61fc7aad36fa278a41f552721baa3f3718ab527ac3b1623",
       "metrics": {
         "bounds": {
           "min": {
@@ -629,7 +629,7 @@
               "z": 0.168
             }
           },
-          "buildHash": "2b93ba5c301af2563567747de8a3158a4a4dc21749f43987ebfab803c0bc90e9",
+          "buildHash": "fae758b49956d62616ccb222b1d233e6e558714038af5c74a33a69c379c3b76e",
           "vertexCount": 4408,
           "triangleCount": 2204,
           "quadCount": 1102,
@@ -651,7 +651,7 @@
               "z": 0.176
             }
           },
-          "buildHash": "ccf1e3975c1eea57899bd0360fb8299472286196cbd207f3e0ae2362fabb0482",
+          "buildHash": "e98d2c93b13c8b0cf2bdfc10e00b47baf0026a7af1be74f9e79ab4866d80ecf5",
           "vertexCount": 1444,
           "triangleCount": 722,
           "quadCount": 361,
@@ -664,7 +664,7 @@
     },
     {
       "id": "c4_gh_vessel_gilded_merchant_brigantine",
-      "inputDigest": "fef2742b8a0425581d9a584cb0dcd5107e6b11e3b0fc3b28d1e9e4fea2582119",
+      "inputDigest": "b5823d297a6a9b49e652bccafe97a624e42c62e3cf1966c8097d97217c117eb0",
       "metrics": {
         "bounds": {
           "min": {
@@ -695,7 +695,7 @@
               "z": 0.918
             }
           },
-          "buildHash": "f58531fd47fb3135c0b30e5cac906447467e095aa6e0fe91756dddb72255054e",
+          "buildHash": "b194cb830302d3f9be43a7b9dcb6960625e6330b891679c23c7458f7693aa22b",
           "vertexCount": 4720,
           "triangleCount": 2360,
           "quadCount": 1180,
@@ -717,7 +717,7 @@
               "z": 0.918
             }
           },
-          "buildHash": "7281a578609ed3f55626b9dc3fd1103d76b3cad0ace6cacbf19590f3e66a25f3",
+          "buildHash": "f270cf7e75502f753a7347bbaa02c634e30f18412f8a0c8c66f327d0a22b1305",
           "vertexCount": 2420,
           "triangleCount": 1210,
           "quadCount": 605,
@@ -730,7 +730,7 @@
     },
     {
       "id": "c4_gh_wep_brass_basket_naval_cutlass",
-      "inputDigest": "5c8a6ee7c6c2f7f8ee8d313a56f36e1cc3ce12a0e9362fa24af8229008cb56d9",
+      "inputDigest": "9a63e5a1532e68e4bf6a1c75c631c4d0713545ee351edfceae7685c7858c6b21",
       "metrics": {
         "bounds": {
           "min": {
@@ -761,7 +761,7 @@
               "z": 0.056
             }
           },
-          "buildHash": "958f7b89f90947efe2e15f0a80f9e9c0004e4f79e9a0c26efc6837ab4143cb3b",
+          "buildHash": "67c7d242f92cf7fa863b5bcc263d984a597e3b25851fcfe95d609798c018908f",
           "vertexCount": 1504,
           "triangleCount": 752,
           "quadCount": 376,
@@ -783,7 +783,7 @@
               "z": 0.064
             }
           },
-          "buildHash": "6e7a85aad82f40a77db3a022d04e5ec2d717e3fe4374a12a658d18757bb6404c",
+          "buildHash": "0953cb7282695031ef7f3409a15c506411effe8f8ce7291e958964e509a8bf26",
           "vertexCount": 588,
           "triangleCount": 294,
           "quadCount": 147,

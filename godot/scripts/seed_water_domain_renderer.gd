@@ -31,6 +31,7 @@ const WATERFALL_VOLUME_SHADER_PATH: String = "res://shaders/seed_waterfall_volum
 const DEFAULT_COMPOSITION_PATH: String = "res://data/capital_composition_v06.json"
 const DEFAULT_WATERFRONT_PATH: String = "res://data/capital_waterfront_v06.json"
 const LOCAL_STAMPS_V1_PATH: String = "res://data/local_stamps_v1.json"
+const LOCAL_STAMPS_META_V1_PATH: String = "res://data/local_stamps_meta.v1.json"
 
 ## Wilderness water domain archetypes extending continuous water shaders beyond Freeport's pilot basin.
 const WILDERNESS_WATER_ARCHETYPES: Array[String] = [
@@ -493,6 +494,11 @@ var _lighting_sync: Dictionary = {
 static var _mounted_water_material_refs: Array[WeakRef] = []
 static var _mounted_river_material_refs: Array[WeakRef] = []
 static var _last_global_lighting_sync: Dictionary = {}
+static var _local_stamp_bounds_cache: Dictionary = {}
+
+
+static func clear_static_cache() -> void:
+	_local_stamp_bounds_cache.clear()
 
 # Read-only simulation guarantee & deterministic digest tracking
 # Live gameplay water uses the same shader as the existing river. Each patch
@@ -3388,23 +3394,35 @@ static func get_wilderness_water_profile(archetype_or_stamp_id: String) -> Dicti
 	return (WILDERNESS_WATER_PROFILES[arch] as Dictionary).duplicate(true)
 
 
-## Reads `godot/data/local_stamps_v1.json` metadata bounds for a given stamp ID if present.
+## Reads cached lightweight `godot/data/local_stamps_meta.v1.json` (with fallback to
+## `local_stamps_v1.json`) bounds for a given stamp ID if present.
 static func _lookup_local_stamp_bounds_xz(stamp_id: String, stamps_path: String = LOCAL_STAMPS_V1_PATH) -> Vector2:
-	if stamp_id.is_empty() or not FileAccess.file_exists(stamps_path):
+	if stamp_id.is_empty():
 		return Vector2.ZERO
-	var doc: Dictionary = _load_json_dict(stamps_path)
-	if doc.is_empty():
-		return Vector2.ZERO
-	for bucket_k: String in ["wildernessEntries", "entries"]:
-		var bucket: Variant = doc.get(bucket_k, {})
-		if bucket is Dictionary and (bucket as Dictionary).has(stamp_id):
-			var rec: Dictionary = (bucket as Dictionary)[stamp_id] as Dictionary
-			var meta: Dictionary = rec.get("metadata", {}) as Dictionary
-			var bounds_raw: Variant = meta.get("boundsM", [])
-			if bounds_raw is Array and (bounds_raw as Array).size() >= 3:
-				var ba: Array = bounds_raw as Array
-				return Vector2(maxf(float(ba[0]) * 0.5, 0.8), maxf(float(ba[2]) * 0.5, 0.8))
-	return Vector2.ZERO
+	var effective_path: String = stamps_path
+	if stamps_path == LOCAL_STAMPS_V1_PATH and FileAccess.file_exists(LOCAL_STAMPS_META_V1_PATH):
+		effective_path = LOCAL_STAMPS_META_V1_PATH
+	if not _local_stamp_bounds_cache.has(effective_path):
+		var table: Dictionary = {}
+		if FileAccess.file_exists(effective_path):
+			var doc: Dictionary = _load_json_dict(effective_path)
+			for bucket_k: String in ["wildernessEntries", "entries"]:
+				var bucket: Variant = doc.get(bucket_k, {})
+				if not (bucket is Dictionary):
+					continue
+				for k: Variant in (bucket as Dictionary).keys():
+					var rec_v: Variant = (bucket as Dictionary)[k]
+					if not (rec_v is Dictionary):
+						continue
+					var meta: Dictionary = (rec_v as Dictionary).get("metadata", {}) as Dictionary
+					var bounds_raw: Variant = meta.get("boundsM", [])
+					if bounds_raw is Array and (bounds_raw as Array).size() >= 3:
+						var ba: Array = bounds_raw as Array
+						table[str(k)] = Vector2(maxf(float(ba[0]) * 0.5, 0.8), maxf(float(ba[2]) * 0.5, 0.8))
+		_local_stamp_bounds_cache[effective_path] = table
+	var cached_table: Dictionary = _local_stamp_bounds_cache.get(effective_path, {}) as Dictionary
+	var hit: Variant = cached_table.get(stamp_id, Vector2.ZERO)
+	return hit as Vector2 if hit is Vector2 else Vector2.ZERO
 
 
 ## Builds strictly non-constant bathymetry, velocity, shoreline SDF & foam inputs

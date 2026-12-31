@@ -1,7 +1,9 @@
 import { Color, Euler, Vector3 } from 'three';
 import { readLegacyWaterFeature } from '../water/LegacyWaterSurvey.js';
+import { isXpbdGarmentCloth } from './clothPlacementSanitizer.js';
 export {
   isArchitecturalCategory,
+  isXpbdGarmentCloth,
   sanitizeBuildingClothParts,
   sanitizeBuildingClothPartsWithReport,
 } from './clothPlacementSanitizer.js';
@@ -17,6 +19,47 @@ const known = {
   clothParts:new Set([...sheetFields,'pin','pinnedEdge','amplitude','phase','kind','continuous']),
   waterFeatures:new Set([...fields,'kind','amplitude','phase']),
 };
+const xpbdClothFields = new Set([
+  'id','name','socketId','anchorBones','anchorOffset','bone','region',
+  'widthM','heightM','restWidthM','restHeightM','pinnedEdge','gridSize',
+  'subdivisionsX','subdivisionsY','thicknessM','minClearanceM',
+  'maxBackwardPenetrationM','collisionCapsules','stiffness','damping',
+  'windDrag','materialId',
+]);
+
+function xpbdCloth(p,report) {
+  if (p.socketId !== undefined && (typeof p.socketId !== 'string' || !p.socketId.trim()))
+    report('error','invalid_socket','socketId','Expected non-empty socketId');
+  if (p.anchorBones !== undefined && (!Array.isArray(p.anchorBones) || !p.anchorBones.length || !p.anchorBones.every(b => typeof b === 'string' && b.trim())))
+    report('error','invalid_anchor_bones','anchorBones','Expected non-empty bone name list');
+  if (p.anchorOffset !== undefined && !vector(p.anchorOffset,3))
+    report('error','invalid_anchor_offset','anchorOffset','Expected local XYZ metres');
+  for (const dim of ['widthM','heightM','restWidthM','restHeightM']) {
+    if (p[dim] !== undefined && (!finite(p[dim]) || Math.fround(p[dim]) <= 0))
+      report('error','invalid_size',dim,'Expected positive metres');
+  }
+  if (p.pinnedEdge !== undefined && !['top','left'].includes(p.pinnedEdge))
+    report('error','invalid_pin','pinnedEdge','Expected top or left');
+  if (p.gridSize !== undefined && (!vector(p.gridSize,2) || !p.gridSize.every(n => Number.isInteger(n) && n > 0)))
+    report('error','invalid_grid_size','gridSize','Expected positive integer [cols, rows]');
+  for (const sub of ['subdivisionsX','subdivisionsY']) {
+    if (p[sub] !== undefined && (!Number.isInteger(p[sub]) || p[sub] <= 0))
+      report('error','invalid_grid_size',sub,'Expected positive integer');
+  }
+  if (p.thicknessM !== undefined && (!finite(p.thicknessM) || Math.fround(p.thicknessM) <= 0))
+    report('error','invalid_thickness','thicknessM','Expected positive metres');
+  if (p.minClearanceM !== undefined && (!finite(p.minClearanceM) || p.minClearanceM < 0))
+    report('error','invalid_clearance','minClearanceM','Expected nonnegative metres');
+  if (p.maxBackwardPenetrationM !== undefined && (!finite(p.maxBackwardPenetrationM) || p.maxBackwardPenetrationM < 0))
+    report('error','invalid_penetration','maxBackwardPenetrationM','Expected nonnegative metres');
+  if (p.collisionCapsules !== undefined && (!Array.isArray(p.collisionCapsules) || !p.collisionCapsules.every(c => typeof c === 'string' && c.trim())))
+    report('error','invalid_collision_capsules','collisionCapsules','Expected capsule name list');
+  for (const coeff of ['stiffness','damping','windDrag']) {
+    if (p[coeff] !== undefined && (!finite(p[coeff]) || p[coeff] < 0))
+      report('error','invalid_cloth_param',coeff,'Expected nonnegative finite number');
+  }
+  return {...p};
+}
 
 function rgb(value) {
   if (Number.isInteger(value) && value >= 0 && value <= 0xffffff) return value;
@@ -172,9 +215,15 @@ export function inspectSurfaceSpec(spec = {}) {
         report('error','invalid_surface',channel,'Expected a surface record');
         return null;
       }
-      for (const key of Object.keys(p)) if (!allowed.has(key))
+      const isXpbd = channel === 'clothParts' && isXpbdGarmentCloth(p);
+      const allowedKeys = isXpbd ? xpbdClothFields : allowed;
+      for (const key of Object.keys(p)) if (!allowedKeys.has(key))
         report('warning','unsupported_surface_field',key,'No runtime support for '+key);
-      const part = channel === 'waterFeatures' ? water(p,index,ids,report) : sheet(p,channel === 'clothParts',report);
+      const part = channel === 'waterFeatures'
+        ? water(p,index,ids,report)
+        : isXpbd
+          ? xpbdCloth(p,report)
+          : sheet(p,channel === 'clothParts',report);
       return invalid ? null : part;
     });
   }

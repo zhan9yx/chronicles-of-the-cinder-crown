@@ -712,16 +712,13 @@ export const clothParts = Object.freeze([
   Object.freeze({
     id: 'ironclad_cart_tarp',
     kind: 'cargo_tarp',
-    material: 'silk',
-    color: 0x91221e,
-    anchors: Object.freeze([
-      Object.freeze([-0.72, 1.72, -1.8]),
-      Object.freeze([0.72, 1.72, -1.8]),
-      Object.freeze([-0.72, 1.72, 0.5]),
-      Object.freeze([0.72, 1.72, 0.5]),
-    ]),
-    thicknessM: 0.016,
-    windResponse: 0.62,
+    position: Object.freeze([0, 1.72, -0.65]),
+    size: Object.freeze([1.44, 2.3]),
+    rotation: Object.freeze([-Math.PI * 0.5, 0, 0]),
+    tint: 0x91221e,
+    pin: 'top',
+    amplitude: 0.06,
+    phase: 0,
   }),
 ]);
 

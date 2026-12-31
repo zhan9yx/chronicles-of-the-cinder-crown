@@ -4,6 +4,7 @@ extends RefCounted
 ## Phase 1 + M3-01 4-layer matrix records fit & per-bone transforms for every race
 ## and wearable. The runtime bake proves which authored multi-bone segments can be
 ## mounted across all 7 slots with concentric layer clearance and safe body occlusion.
+const SLIM_INDEX_PATH := "res://data/wardrobe_index_slim.v1.json"
 const MATRIX_PATH := "res://data/wardrobe_index_v1.json"
 const BAKE_PATH := "res://data/wardrobe_runtime_v1.json"
 const Fitter := preload("res://scripts/wearable_fitter.gd")
@@ -94,6 +95,9 @@ const QUAD_DIRS: Array[Dictionary] = [
 ]
 
 static var _loaded := false
+static var _slim_mode := false
+static var _str_pool: Array = []
+static var _bt_pool: Array = []
 static var _cases: Dictionary = {} # asset id -> source descriptor and per-race evidence
 static var _races: Dictionary = {}
 static var _bake: Dictionary = {}
@@ -103,6 +107,9 @@ static var _part_template_cache: Dictionary = {}
 
 static func clear_static_cache() -> void:
 	_loaded = false
+	_slim_mode = false
+	_str_pool.clear()
+	_bt_pool.clear()
 	_cases.clear()
 	_races.clear()
 	_bake.clear()
@@ -111,10 +118,172 @@ static func clear_static_cache() -> void:
 	MotionVerdicts.clear_caches()
 
 
+static func _pool_str(idx: int, fallback: String = "") -> String:
+	if idx >= 0 and idx < _str_pool.size():
+		return str(_str_pool[idx])
+	return fallback
+
+
+static func _expand_bt(idx: int) -> Dictionary:
+	if idx < 0 or idx >= _bt_pool.size():
+		return {}
+	var a: Array = _bt_pool[idx] as Array
+	if a.size() < 10:
+		return {}
+	var rx: float = float(a[1])
+	var ry: float = float(a[2])
+	var rz: float = float(a[3])
+	var tx: float = float(a[4])
+	var ty: float = float(a[5])
+	var tz: float = float(a[6])
+	var px: float = float(a[10]) if a.size() >= 13 else 0.0
+	var py: float = float(a[11]) if a.size() >= 13 else 0.0
+	var pz: float = float(a[12]) if a.size() >= 13 else 0.0
+	return {
+		"is_identity": int(a[0]) != 0,
+		"ref_origin": [rx, ry, rz],
+		"target_origin": [tx, ty, tz],
+		"origin_delta": [tx - rx, ty - ry, tz - rz],
+		"scale": [float(a[7]), float(a[8]), float(a[9])],
+		"radial_push": [px, py, pz],
+	}
+
+
+static func _expand_bt_map(raw_bt: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if not (raw_bt is Dictionary):
+		return out
+	var raw_dict: Dictionary = raw_bt as Dictionary
+	for bone_v: Variant in raw_dict.keys():
+		var val: Variant = raw_dict[bone_v]
+		if val is Dictionary:
+			out[str(bone_v)] = (val as Dictionary).duplicate(true)
+		else:
+			var expanded: Dictionary = _expand_bt(int(val))
+			if not expanded.is_empty():
+				out[str(bone_v)] = expanded
+	return out
+
+
+static func _case_by_race(record_v: Variant) -> Dictionary:
+	if record_v is Array:
+		var rec_arr: Array = record_v as Array
+		if rec_arr.size() >= 2 and rec_arr[1] is Dictionary:
+			return rec_arr[1] as Dictionary
+		return {}
+	if record_v is Dictionary:
+		var by_r: Variant = (record_v as Dictionary).get("by_race", {})
+		return by_r as Dictionary if by_r is Dictionary else {}
+	return {}
+
+
+static func _row_m3_status(row_v: Variant) -> String:
+	if row_v is Array:
+		var rt: Array = row_v as Array
+		var fit_st: String = _pool_str(int(rt[0]), "unverified") if rt.size() > 0 else "unverified"
+		if rt.size() > 2 and int(rt[2]) >= 0:
+			return _pool_str(int(rt[2]), fit_st)
+		return fit_st
+	if row_v is Dictionary:
+		var row: Dictionary = row_v as Dictionary
+		var fl: Dictionary = row.get("fourLayer", {}) as Dictionary if row.get("fourLayer") is Dictionary else {}
+		return str(fl.get("status", row.get("status", "unverified")))
+	return "unverified"
+
+
+static func _pair_is_ok(pair_v: Variant) -> bool:
+	if pair_v is Array:
+		var pt: Array = pair_v as Array
+		return not pt.is_empty() and int(pt[0]) != 0
+	if pair_v is Dictionary:
+		return bool((pair_v as Dictionary).get("ok", false))
+	return false
+
+
+static func _pair_status(pair_v: Variant, fallback: String) -> String:
+	if pair_v is Array:
+		var pt: Array = pair_v as Array
+		if pt.size() > 1 and int(pt[1]) >= 0:
+			return _pool_str(int(pt[1]), fallback)
+		return fallback
+	if pair_v is Dictionary:
+		return str((pair_v as Dictionary).get("status", fallback))
+	return fallback
+
+
+static func _pair_reason(pair_v: Variant, fallback: String) -> String:
+	if pair_v is Array:
+		var pt: Array = pair_v as Array
+		if pt.size() > 2 and int(pt[2]) >= 0:
+			return _pool_str(int(pt[2]), fallback)
+		return fallback
+	if pair_v is Dictionary:
+		return str((pair_v as Dictionary).get("reason", fallback))
+	return fallback
+
+
+static func _pair_clearance(pair_v: Variant, default_clearance: float) -> float:
+	if pair_v is Array:
+		var pt: Array = pair_v as Array
+		if pt.size() > 3 and pt[3] != null:
+			return float(pt[3])
+		return default_clearance
+	if pair_v is Dictionary:
+		return float((pair_v as Dictionary).get("layer_clearance_m", default_clearance))
+	return default_clearance
+
+
+static func _pair_bone_transforms(pair_v: Variant) -> Dictionary:
+	if pair_v is Array:
+		var pt: Array = pair_v as Array
+		if pt.size() > 4 and pt[4] is Dictionary:
+			return _expand_bt_map(pt[4])
+		return {}
+	if pair_v is Dictionary:
+		var raw: Variant = (pair_v as Dictionary).get("bone_transforms", {})
+		return (raw as Dictionary).duplicate(true) if raw is Dictionary else {}
+	return {}
+
+
+static func _pair_occlusion_regions(pair_v: Variant) -> Variant:
+	if pair_v is Array:
+		var pt: Array = pair_v as Array
+		if pt.size() > 5 and pt[5] is Array:
+			return pt[5]
+		return []
+	if pair_v is Dictionary:
+		return (pair_v as Dictionary).get("occlusion_regions", [])
+	return []
+
+
 static func _read_index() -> void:
 	if _loaded:
 		return
 	_loaded = true
+	if FileAccess.file_exists(SLIM_INDEX_PATH):
+		var slim_src := FileAccess.get_file_as_string(SLIM_INDEX_PATH)
+		var slim_v: Variant = JSON.parse_string(slim_src)
+		slim_src = ""
+		if slim_v is Dictionary and str((slim_v as Dictionary).get("format", "")) == "wardrobe_index_slim_v1" \
+				and int((slim_v as Dictionary).get("schemaVersion", 0)) == 1:
+			var slim: Dictionary = slim_v as Dictionary
+			var sp_v: Variant = slim.get("str_pool", null)
+			var bp_v: Variant = slim.get("bt_pool", null)
+			var races_v: Variant = slim.get("races", null)
+			var cases_v: Variant = slim.get("cases", null)
+			var bake_v: Variant = slim.get("bake", null)
+			if sp_v is Array and bp_v is Array and races_v is Dictionary and cases_v is Dictionary and bake_v is Dictionary:
+				_str_pool = sp_v as Array
+				_bt_pool = bp_v as Array
+				_races = races_v as Dictionary
+				_cases = cases_v as Dictionary
+				_bake = bake_v as Dictionary
+				_slim_mode = true
+				return
+	_read_full_index_fallback()
+
+
+static func _read_full_index_fallback() -> void:
 	if not FileAccess.file_exists(MATRIX_PATH):
 		return
 	var source := FileAccess.get_file_as_string(MATRIX_PATH)
@@ -297,17 +466,14 @@ static func get_runtime_summary() -> Dictionary:
 		var pairs: Dictionary = item.get("pairs", {})
 		var ok_count := 0
 		for rid: String in pairs:
-			if bool(pairs[rid].get("ok", false)):
+			if _pair_is_ok(pairs[rid]):
 				ok_count += 1
 		if ok_count == 0 and verdicts_fresh and str(item.get("reason", "")) == "cloth_motion_unverified":
 			var cloth_ok := 0
-			var rec: Dictionary = _cases.get(id, {})
-			var by_race: Dictionary = rec.get("by_race", {})
+			var by_race: Dictionary = _case_by_race(_cases.get(id, null))
 			for rid: String in by_race.keys():
 				if MotionVerdicts.is_motion_verified(id, rid):
-					var row: Dictionary = by_race[rid] as Dictionary
-					var fl: Dictionary = row.get("fourLayer", {}) if row.get("fourLayer") is Dictionary else {}
-					var st: String = str(fl.get("status", row.get("status", "unverified")))
+					var st: String = _row_m3_status(by_race[rid])
 					if st in ["native_fit", "adapted_fit", "verified_layered_fit"] and not _baked_race(rid).is_empty():
 						cloth_ok += 1
 			if cloth_ok > 0:
@@ -405,24 +571,64 @@ static func inspect_fit(race_id: String, asset_id: String, host_slot: String = "
 	_read_index()
 	if V7_CGRIP_GLOVE_CATALOG.has(asset_id):
 		return _inspect_v7_cgrip_glove(race_id, asset_id, host_slot)
-	var record: Dictionary = _cases.get(asset_id, {})
-	var item: Dictionary = record.get("item", {})
-	var row: Dictionary = record.get("by_race", {}).get(race_id, {})
-	var four_layer: Dictionary = row.get("fourLayer", {}) if row.get("fourLayer") is Dictionary else {}
+	var record_v: Variant = _cases.get(asset_id, null)
+	var has_item_rec := false
+	var item_slot := ""
+	var raw_mount_slot: Variant = null
+	var raw_layer: Variant = null
+	if record_v is Array:
+		var rec_arr: Array = record_v as Array
+		if not rec_arr.is_empty() and rec_arr[0] is Array:
+			var meta_arr: Array = rec_arr[0] as Array
+			has_item_rec = true
+			if meta_arr.size() > 0:
+				item_slot = str(meta_arr[0])
+			if meta_arr.size() > 1:
+				raw_mount_slot = meta_arr[1]
+			if meta_arr.size() > 2:
+				raw_layer = meta_arr[2]
+	elif record_v is Dictionary:
+		var item_d: Dictionary = (record_v as Dictionary).get("item", {}) as Dictionary
+		has_item_rec = not item_d.is_empty()
+		item_slot = str(item_d.get("hostSlot", ""))
+		raw_mount_slot = item_d.get("mountSlot")
+		raw_layer = item_d.get("layer")
+	var by_race_d: Dictionary = _case_by_race(record_v)
+	var row_v: Variant = by_race_d.get(race_id, null)
+	var fit_status := "unverified"
+	var row_has_reason := false
+	var row_reason := ""
+	var m3_status := "unverified"
+	var m3_reason := ""
+	var four_layer_dict: Dictionary = {}
+	var slim_row_tuple: Array = []
+	if row_v is Array:
+		slim_row_tuple = row_v as Array
+		if slim_row_tuple.size() > 0:
+			fit_status = _pool_str(int(slim_row_tuple[0]), "unverified")
+		if slim_row_tuple.size() > 1 and int(slim_row_tuple[1]) >= 0:
+			row_has_reason = true
+			row_reason = _pool_str(int(slim_row_tuple[1]), "")
+		m3_status = _pool_str(int(slim_row_tuple[2]), fit_status) if (slim_row_tuple.size() > 2 and int(slim_row_tuple[2]) >= 0) else fit_status
+		m3_reason = _pool_str(int(slim_row_tuple[3]), row_reason) if (slim_row_tuple.size() > 3 and int(slim_row_tuple[3]) >= 0) else row_reason
+	elif row_v is Dictionary:
+		var row_d: Dictionary = row_v as Dictionary
+		four_layer_dict = row_d.get("fourLayer", {}) as Dictionary if row_d.get("fourLayer") is Dictionary else {}
+		fit_status = str(row_d.get("status", "unverified"))
+		row_has_reason = row_d.has("reason")
+		row_reason = str(row_d.get("reason", ""))
+		m3_status = str(four_layer_dict.get("status", fit_status))
+		m3_reason = str(four_layer_dict.get("reason", row_reason))
 	var baked := _baked_item(asset_id)
 	var baked_race := _baked_race(race_id)
 	var race: Dictionary = _races.get(race_id, {})
-	var mount_slot := str(item.get("mountSlot", ""))
+	var mount_slot := str(raw_mount_slot) if raw_mount_slot != null else ""
 	var mount_slots: Array = ["foot.L", "foot.R"] if mount_slot == "footwear" else [mount_slot]
-	if item.get("mountSlot") == null:
+	if raw_mount_slot == null:
 		mount_slots.clear()
-	var item_slot := str(item.get("hostSlot", ""))
 	var slot_ok := _slot_allows_item(host_slot, item_slot, mount_slot, baked)
 	var effective_slot := host_slot if (not host_slot.is_empty() and slot_ok) else item_slot
-	var fit_status := str(row.get("status", "unverified"))
-	var m3_status := str(four_layer.get("status", fit_status))
-	var m3_reason := str(four_layer.get("reason", row.get("reason", "")))
-	var layer_val := int(item.get("layer") if item.get("layer") != null else 0)
+	var layer_val := int(raw_layer) if raw_layer != null else 0
 	var default_clearance: float = float(LAYER_CLEARANCE_M.get(layer_val, 0.018))
 	var is_cloth_gated: bool = str(baked.get("reason", "")) == "cloth_motion_unverified"
 	var verdicts_fresh: bool = MotionVerdicts.is_fresh()
@@ -441,10 +647,11 @@ static func inspect_fit(race_id: String, asset_id: String, host_slot: String = "
 		"motion_verified": cloth_motion_verified,
 		"cloth_motion_driver": false,
 	}
-	var pair: Dictionary = baked.get("pairs", {}).get(race_id, {})
+	var pair_v: Variant = baked.get("pairs", {}).get(race_id, null)
+	var pair_ok: bool = _pair_is_ok(pair_v)
 	var head_split_blocked: bool = str(race.get("profileModularity", "")) == "needs_sculpt_split" and race_id != AASIMAR and (effective_slot == "headwear_hat" or item_slot == "headwear_hat")
 	var admitted_status: bool = m3_status in ["native_fit", "adapted_fit", "verified_layered_fit"] or fit_status in ["native_fit", "adapted_fit"]
-	if item.is_empty():
+	if not has_item_rec:
 		result.reason = "unknown_wardrobe_item"
 	elif race.is_empty():
 		result.reason = "unknown_wardrobe_race"
@@ -455,8 +662,8 @@ static func inspect_fit(race_id: String, asset_id: String, host_slot: String = "
 	elif is_cloth_gated and not cloth_motion_verified:
 		result.reason = "cloth_motion_unverified"
 		result["motion_failures"] = MotionVerdicts.failures(asset_id, race_id)
-	elif not admitted_status and not bool(pair.get("ok", false)):
-		result.reason = str(row.get("reason", m3_reason if not m3_reason.is_empty() else fit_status))
+	elif not admitted_status and not pair_ok:
+		result.reason = row_reason if row_has_reason else (m3_reason if not m3_reason.is_empty() else fit_status)
 	elif baked_race.is_empty() or baked.is_empty():
 		result.reason = "missing_wardrobe_bake_index"
 	elif not body_profile is Dictionary or not _matches_default_body(body_profile, baked_race):
@@ -468,29 +675,35 @@ static func inspect_fit(race_id: String, asset_id: String, host_slot: String = "
 			result.ok = true
 			result.runtime_status = "motion_verified_cloth"
 			result.cloth_motion_driver = true
-			var bt_map: Dictionary = _extract_four_layer_bone_transforms(four_layer)
+			var bt_map: Dictionary = {}
+			var raw_occ: Variant = []
+			if not slim_row_tuple.is_empty():
+				if slim_row_tuple.size() > 4 and slim_row_tuple[4] is Dictionary:
+					bt_map = _expand_bt_map(slim_row_tuple[4])
+				if slim_row_tuple.size() > 5 and slim_row_tuple[5] is Array:
+					raw_occ = slim_row_tuple[5]
+			else:
+				bt_map = _extract_four_layer_bone_transforms(four_layer_dict)
+				var occ_proof: Variant = four_layer_dict.get("occlusionProof", {})
+				raw_occ = (occ_proof as Dictionary).get("provedHiddenRegions", []) if occ_proof is Dictionary else []
 			var pin_bones: Array = bt_map.keys() if not bt_map.is_empty() else ["chest", "shoulder.L", "shoulder.R"]
 			result.bind_bones = pin_bones
 			result.bone_transforms = bt_map
-			var occ_proof: Variant = four_layer.get("occlusionProof", {})
-			var raw_occ: Variant = (occ_proof as Dictionary).get("provedHiddenRegions", []) if occ_proof is Dictionary else []
 			result.occlusion_regions = _filter_safe_occlusion_regions(race_id, raw_occ)
 			result.layer_clearance_m = default_clearance
-	elif not bool(pair.get("ok", false)):
-		result.reason = str(pair.get("reason", baked.get("reason", "runtime_fit_unverified")))
+	elif not pair_ok:
+		result.reason = _pair_reason(pair_v, str(baked.get("reason", "runtime_fit_unverified")))
 	elif not _path_exists(str(baked.get("bake", ""))) or not _path_exists(str(baked_race.get("fitted_body", {}).get("mesh", ""))):
 		result.reason = "missing_wardrobe_mesh"
 	else:
 		result.ok = true
-		result.runtime_status = str(pair.get("status", m3_status))
+		result.runtime_status = _pair_status(pair_v, m3_status)
 		var raw_bones: Variant = baked.get("bind_bones", [str(baked.get("bind_bone", "head"))])
 		if raw_bones is Array:
 			result.bind_bones = (raw_bones as Array).duplicate()
-		var pair_xforms: Variant = pair.get("bone_transforms", {})
-		if pair_xforms is Dictionary:
-			result.bone_transforms = (pair_xforms as Dictionary).duplicate(true)
-		result.occlusion_regions = _filter_safe_occlusion_regions(race_id, pair.get("occlusion_regions", []))
-		result.layer_clearance_m = float(pair.get("layer_clearance_m", default_clearance))
+		result.bone_transforms = _pair_bone_transforms(pair_v)
+		result.occlusion_regions = _filter_safe_occlusion_regions(race_id, _pair_occlusion_regions(pair_v))
+		result.layer_clearance_m = _pair_clearance(pair_v, default_clearance)
 	return result
 
 
@@ -502,9 +715,21 @@ static func options_for(race_id: String, host_slot: String, body_profile: Varian
 			options.append(_inspect_v7_cgrip_glove(race_id, gid, "gloves"))
 		return options
 	for id: String in _cases:
-		var item: Dictionary = _cases[id]["item"]
-		var item_slot := str(item.get("hostSlot", ""))
-		var mount_slot := str(item.get("mountSlot", ""))
+		var rec_v: Variant = _cases[id]
+		var item_slot := ""
+		var mount_slot := ""
+		if rec_v is Array:
+			var rec_arr: Array = rec_v as Array
+			if not rec_arr.is_empty() and rec_arr[0] is Array:
+				var meta_arr: Array = rec_arr[0] as Array
+				if meta_arr.size() > 0:
+					item_slot = str(meta_arr[0])
+				if meta_arr.size() > 1 and meta_arr[1] != null:
+					mount_slot = str(meta_arr[1])
+		elif rec_v is Dictionary:
+			var item: Dictionary = (rec_v as Dictionary).get("item", {}) as Dictionary
+			item_slot = str(item.get("hostSlot", ""))
+			mount_slot = str(item.get("mountSlot", ""))
 		if item_slot == host_slot or (host_slot == "cloak_backpiece" and mount_slot == "shawl"):
 			options.append(inspect_fit(race_id, id, host_slot, body_profile))
 	return options
@@ -636,8 +861,8 @@ static func make_mount_plan(race_id: String, asset_id: String, instance_id: Stri
 		}
 		return result
 	var baked := _baked_item(asset_id)
-	var pair: Dictionary = baked.get("pairs", {}).get(race_id, {})
-	var pair_xforms: Dictionary = pair.get("bone_transforms", {}) if pair.get("bone_transforms") is Dictionary else {}
+	var pair_v: Variant = baked.get("pairs", {}).get(race_id, null)
+	var pair_xforms: Dictionary = _pair_bone_transforms(pair_v)
 	var part_bones: Dictionary = baked.get("part_bones", {}) if baked.get("part_bones") is Dictionary else {}
 	var bone_parts: Array[Dictionary] = []
 	var required_bones: Array[String] = []

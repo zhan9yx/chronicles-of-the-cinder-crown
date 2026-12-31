@@ -73,19 +73,13 @@ export const clothParts = Object.freeze([
   Object.freeze({
     id: 'sled_cargo_cover_tarp',
     kind: 'xpbd_cargo_cover',
-    material: 'fabric',
-    colorHex: 0x695a46,
-    widthM: 1.75,
-    lengthM: 2.8,
-    thicknessM: 0.014,
-    anchorCornersLocal: Object.freeze([
-      Object.freeze([-0.875, 0.875, -1.5]),
-      Object.freeze([0.875, 0.875, -1.5]),
-      Object.freeze([-0.875, 0.875, 1.3]),
-      Object.freeze([0.875, 0.875, 1.3]),
-    ]),
-    stiffness: 0.84,
-    damping: 0.16,
+    position: Object.freeze([0, 0.875, -0.1]),
+    size: Object.freeze([1.75, 2.8]),
+    rotation: Object.freeze([-1.570796, 0, 0]),
+    tint: 0x695a46,
+    pin: 'top',
+    amplitude: 0.04,
+    phase: 0,
   }),
 ]);
 

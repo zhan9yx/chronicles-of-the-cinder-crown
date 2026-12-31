@@ -287,35 +287,49 @@ float eval_lacy_shore_foam(vec2 xz, vec2 vel, float t) {
 	return clamp(mix(m0, m1, bw) * 0.56 + fine_lace * 0.54, 0.0, 1.0);
 }
 
-// Subtle warm submerged sand/pebble bed synthesis for shallow water (0.0..1.5m)
-vec3 eval_shallow_bed_pebbles(vec2 xz, float day, float shore_ao, float detail_w) {
-	vec2 p_uv = xz * 3.0;
-	vec2 ci = floor(p_uv);
-	vec2 cf = fract(p_uv);
-	float md = 2.0;
-	float sd = 2.0;
-	vec2 bid = ci;
-	for (int dz = -1; dz <= 1; dz++) {
-		for (int dx = -1; dx <= 1; dx++) {
-			vec2 off = vec2(float(dx), float(dz));
-			vec2 cid = ci + off;
-			vec2 jit = hash22(cid) * 0.70 + 0.15;
-			float d = length(off + jit - cf);
-			if (d < md) {
-				sd = md;
-				md = d;
-				bid = cid;
-			} else if (d < sd) {
-				sd = d;
+// Subtle warm submerged sand/pebble bed synthesis for shallow water (0.0..1.5m).
+// Wave C26: 3x3 Voronoi cell loop strictly gated inside cam_dist < 35m (High/Medium) / < 48m (Ultra)
+// with smooth fadeout into lightweight 2-tap analytic bed tint beyond the threshold.
+vec3 eval_shallow_bed_pebbles(vec2 xz, float day, float shore_ao, float detail_w, float cam_dist) {
+	float sand_v = value_noise(xz * 0.45 + vec2(2.7, -3.4));
+	float grain_v = value_noise(xz * 1.85 + vec2(-4.1, 6.3));
+	vec3 sand = mix(vec3(0.38, 0.34, 0.24), vec3(0.50, 0.44, 0.31), sand_v);
+	vec3 analytic_stone = mix(vec3(0.27, 0.29, 0.26), vec3(0.45, 0.39, 0.29), smoothstep(0.22, 0.78, grain_v));
+	vec3 bed = mix(sand * 0.78, analytic_stone, mix(0.22, 0.50, detail_w));
+
+	float max_voronoi_dist = reflection_tier >= 3 ? 48.0 : 35.0;
+	float fade_start_dist = reflection_tier >= 3 ? 34.0 : 22.0;
+	if (cam_dist < max_voronoi_dist) {
+		float voronoi_w = 1.0 - smoothstep(fade_start_dist, max_voronoi_dist, cam_dist);
+		if (voronoi_w > 0.005) {
+			vec2 p_uv = xz * 3.0;
+			vec2 ci = floor(p_uv);
+			vec2 cf = fract(p_uv);
+			float md = 2.0;
+			float sd = 2.0;
+			vec2 bid = ci;
+			for (int dz = -1; dz <= 1; dz++) {
+				for (int dx = -1; dx <= 1; dx++) {
+					vec2 off = vec2(float(dx), float(dz));
+					vec2 cid = ci + off;
+					vec2 jit = hash22(cid) * 0.70 + 0.15;
+					float d = length(off + jit - cf);
+					if (d < md) {
+						sd = md;
+						md = d;
+						bid = cid;
+					} else if (d < sd) {
+						sd = d;
+					}
+				}
 			}
+			float peb_edge = smoothstep(0.05, 0.24, sd - md);
+			float st = hash21(bid + vec2(13.1, 7.7));
+			vec3 stone = mix(vec3(0.25, 0.27, 0.25), vec3(0.46, 0.39, 0.29), smoothstep(0.2, 0.8, st));
+			vec3 voronoi_bed = mix(sand * 0.78, stone, peb_edge * mix(0.25, 0.80, detail_w));
+			bed = mix(bed, voronoi_bed, voronoi_w);
 		}
 	}
-	float peb_edge = smoothstep(0.05, 0.24, sd - md);
-	float st = hash21(bid + vec2(13.1, 7.7));
-	float sand_v = value_noise(xz * 0.45 + vec2(2.7, -3.4));
-	vec3 sand = mix(vec3(0.38, 0.34, 0.24), vec3(0.50, 0.44, 0.31), sand_v);
-	vec3 stone = mix(vec3(0.25, 0.27, 0.25), vec3(0.46, 0.39, 0.29), smoothstep(0.2, 0.8, st));
-	vec3 bed = mix(sand * 0.78, stone, peb_edge * mix(0.25, 0.80, detail_w));
 	return bed * mix(0.20, 1.0, day) * mix(1.0, 0.58, shore_ao);
 }
 
@@ -703,7 +717,7 @@ void fragment() {
 	float shallow_pebble_w = (1.0 - smoothstep(0.15, 1.65, optical_depth)) * (render_style == 1 ? 0.40 : 0.68);
 	vec3 absorbed_water = volume_tint;
 	if (shallow_pebble_w > 0.005 && caustic_detail > 0.005) {
-		vec3 shallow_bed_synth = eval_shallow_bed_pebbles(eval_xz, day, frag_shore_ao, caustic_detail) * beer_transmittance;
+		vec3 shallow_bed_synth = eval_shallow_bed_pebbles(eval_xz, day, frag_shore_ao, caustic_detail, view_distance) * beer_transmittance;
 		absorbed_water = mix(absorbed_water, shallow_bed_synth, shallow_pebble_w * caustic_detail * (1.0 - bed_visible * 0.55));
 	}
 	absorbed_water = mix(absorbed_water, refracted_scene * beer_transmittance, refract_weight * bed_visible);

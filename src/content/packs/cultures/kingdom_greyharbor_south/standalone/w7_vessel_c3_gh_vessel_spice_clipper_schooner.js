@@ -71,10 +71,10 @@ export const fluidContainers = Object.freeze([
 ]);
 
 export const clothParts = Object.freeze([
-  Object.freeze({ id: 'fore_gaff_sail', kind: 'xpbd_sail', position: Object.freeze([0, 11.2, 5.5]), size: Object.freeze([7.2, 6.8]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0xf4ead2, pin: 'leading_edge', amplitude: 0.14, phase: 0.0 }),
-  Object.freeze({ id: 'main_gaff_sail', kind: 'xpbd_sail', position: Object.freeze([0, 12.6, -4.0]), size: Object.freeze([8.4, 7.6]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0xf0e3c4, pin: 'leading_edge', amplitude: 0.16, phase: 0.4 }),
-  Object.freeze({ id: 'clipper_jib_sail', kind: 'xpbd_sail', position: Object.freeze([0, 8.6, 12.8]), size: Object.freeze([4.4, 4.6]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0xede0c2, pin: 'leading_edge', amplitude: 0.12, phase: 0.9 }),
-  Object.freeze({ id: 'aft_awning_panel', kind: 'xpbd_canopy_awning', position: Object.freeze([0, 7.6, -9.8]), size: Object.freeze([4.8, 4.2]), rotation: Object.freeze([-Math.PI * 0.5, 0, 0]), tint: 0xd9cbb0, pin: 'edges', amplitude: 0.05, phase: 1.2 }),
+  Object.freeze({ id: 'fore_gaff_sail', kind: 'xpbd_sail', position: Object.freeze([0, 11.2, 5.5]), size: Object.freeze([7.2, 6.8]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0xf4ead2, pin: 'left', amplitude: 0.14, phase: 0.0 }),
+  Object.freeze({ id: 'main_gaff_sail', kind: 'xpbd_sail', position: Object.freeze([0, 12.6, -4.0]), size: Object.freeze([8.4, 7.6]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0xf0e3c4, pin: 'left', amplitude: 0.16, phase: 0.4 }),
+  Object.freeze({ id: 'clipper_jib_sail', kind: 'xpbd_sail', position: Object.freeze([0, 8.6, 12.8]), size: Object.freeze([4.4, 4.6]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0xede0c2, pin: 'left', amplitude: 0.12, phase: 0.9 }),
+  Object.freeze({ id: 'aft_awning_panel', kind: 'xpbd_canopy_awning', position: Object.freeze([0, 7.6, -9.8]), size: Object.freeze([4.8, 4.2]), rotation: Object.freeze([-Math.PI * 0.5, 0, 0]), tint: 0xd9cbb0, pin: 'top', amplitude: 0.05, phase: 1.2 }),
 ]);
 
 export const riggingLines = Object.freeze([

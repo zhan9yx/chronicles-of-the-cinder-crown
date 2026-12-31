@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { animationDue } from './DesktopRenderBudgetManager.js';
 import { bindPart } from './PartTransform.js';
 import { inspectSurfaceSpec } from './SurfaceSpec.js';
-import { isArchitecturalCategory, sanitizeBuildingClothParts } from './clothPlacementSanitizer.js';
+import { isArchitecturalCategory, isXpbdGarmentCloth, sanitizeBuildingClothParts } from './clothPlacementSanitizer.js';
 
 import { resolveFixtureWater } from '../water/FixtureLayout.js';
 import { buildWaterGeometry } from '../water/WaterGeometry.js';
@@ -161,6 +161,7 @@ export class KineticAndWaterDriver {
           furnishingMeta: entry?.furnishingMeta ?? handle?.furnishingMeta,
         })
       : clothParts;
+    const planarClothParts = effectiveClothParts.filter((p) => !isXpbdGarmentCloth(p));
     const initialWind = validateWindSource(options.wind);
     const fixture=options.fixture??resolveFixtureWater(handle,spec);
     const nodes = train(root,kineticParts);
@@ -175,7 +176,7 @@ export class KineticAndWaterDriver {
       }
     }
     try {
-      for (const [key,parts] of [['cloth_wind',effectiveClothParts],['glass_window',glassPanes]]) {
+      for (const [key,parts] of [['cloth_wind',planarClothParts],['glass_window',glassPanes]]) {
         if (!parts.length) continue;
         const m = sheet(key,parts,this.materials);
         sheets.push(m);

@@ -285,14 +285,13 @@ export const clothParts = Object.freeze([
   Object.freeze({
     id: 'snowfield_sled_cargo_cover_xpbd',
     kind: 'tarp',
-    material: 'canvas',
-    colorHex: 0xbcb096,
-    widthM: 1.12,
-    lengthM: 1.72,
-    anchorHeightM: 0.86,
-    pin: 'corners',
-    stiffness: 0.88,
-    damping: 0.18,
+    position: Object.freeze([0, 0.86, -0.1]),
+    size: Object.freeze([1.12, 1.72]),
+    rotation: Object.freeze([-Math.PI * 0.5, 0, 0]),
+    tint: 0xbcb096,
+    pin: 'top',
+    amplitude: 0.05,
+    phase: 0,
   }),
 ]);
 

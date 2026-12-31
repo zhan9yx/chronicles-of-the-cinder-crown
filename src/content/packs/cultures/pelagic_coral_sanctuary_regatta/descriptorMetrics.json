@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c4_pi_bld_basalt_tidal_pearl_workshop",
-      "inputDigest": "fc069349fec1f5c127c493686034977c07625b35ea05f370f13b5f212778561c",
+      "inputDigest": "10367644537c48b7fe3ad74fbda1724408a6b9d11b1825fd2456e61f08ec1425",
       "metrics": {
         "bounds": {
           "min": {
@@ -66,7 +66,7 @@
     },
     {
       "id": "c4_pi_bld_canoehouse_outrigger_boathall",
-      "inputDigest": "5cc349236802c28ebfd12f1a803572f659787ba0edf39d0f361cb4c453c2b154",
+      "inputDigest": "37f289b1cf086cbd7b344f718cb8bf5396d481857b79883bfae8fdeaeafbbbc4",
       "metrics": {
         "bounds": {
           "min": {
@@ -128,7 +128,7 @@
     },
     {
       "id": "c4_pi_dish_citrus_marinated_tuna_giant_shell",
-      "inputDigest": "e2274952251b6d7b67f7259e2bd03cbcd3755f32e1f9bfd3b7c875659ac37e3d",
+      "inputDigest": "785ffd7533fc8aecb4b92420eac8c1821b979b021983deaee793cfff8421347e",
       "metrics": {
         "bounds": {
           "min": {
@@ -190,7 +190,7 @@
     },
     {
       "id": "c4_pi_dish_taro_coconut_pudding_pandanus_tray",
-      "inputDigest": "6791f8f4455a2329be5dcdfad3c55a986dc9bc30caefc5a14e3d78e20d6d860d",
+      "inputDigest": "d6738b141a4870f5ff53ee230fa60a066bd10255fac25a4a9df7a19f7472b699",
       "metrics": {
         "bounds": {
           "min": {
@@ -252,7 +252,7 @@
     },
     {
       "id": "c4_pi_furn_giant_clam_pearl_lamp_pedestal",
-      "inputDigest": "e3e46ed0e52fc3b6344056f32e691c5ab23bcaabac83e1e8af1a79e8e2e91f60",
+      "inputDigest": "f7b50d79885d1a082b7bbaa1811e8a8b76083de25c0542f7bafa58151c3bbfbd",
       "metrics": {
         "bounds": {
           "min": {
@@ -314,7 +314,7 @@
     },
     {
       "id": "c4_pi_furn_mother_of_pearl_inlay_bench",
-      "inputDigest": "d9d6bf44efa9c9ad15fe6bb2d62b0faeab29490c3382aa881af4b40b11429eb9",
+      "inputDigest": "ec4bf8f0882e89dacf95231fe61dd43ca17047d7a8f1a117689a07b6b77ababc",
       "metrics": {
         "bounds": {
           "min": {
@@ -376,7 +376,7 @@
     },
     {
       "id": "c4_pi_garment_pandanus_woven_sarong_skirt",
-      "inputDigest": "50624e94d72158bc5bd4307e2adba79cdbb323562bd8573ca15c1e3c2524ddd5",
+      "inputDigest": "2875ca29b5f3560a49ed667e7c22838efabe68740a96ceafcd2d385e4f7a4396",
       "metrics": {
         "bounds": {
           "min": {
@@ -438,7 +438,7 @@
     },
     {
       "id": "c4_pi_garment_turtle_carapace_navigator_cape",
-      "inputDigest": "a15205f3aa2d78223effbd916af62d9b021a34e3aa516d8a019156a3ddd2b147",
+      "inputDigest": "0624d7ee56c20ec848c0be0391262d8f90c0d24da9d85bfaa88ad14eaed546c1",
       "metrics": {
         "bounds": {
           "min": {
@@ -500,7 +500,7 @@
     },
     {
       "id": "c4_pi_inst_sharkskin_pahu_festival_drum",
-      "inputDigest": "61940c3d47a43db53b6725a41bfa707c13997e7d408910a8987b0ae2844ae454",
+      "inputDigest": "8714ca9d2f6433dff63efc28e4e5bb2b8f2b0dfb3552e95afb77517fe159e654",
       "metrics": {
         "bounds": {
           "min": {
@@ -562,7 +562,7 @@
     },
     {
       "id": "c4_pi_island_geothermal_lagoon_turtle_cove",
-      "inputDigest": "c64725bdb50f1933dc03485fbc0dd82f7dc19ad43a425a801c53714c63253114",
+      "inputDigest": "ef9a29d92f6af2a4a18cea85fb8d400cbf2a534a8d9d6b5dd89731c76783d521",
       "metrics": {
         "bounds": {
           "min": {
@@ -624,7 +624,7 @@
     },
     {
       "id": "c4_pi_vessel_twin_hull_voyaging_catamaran",
-      "inputDigest": "5c9fabbbbc30a8accc1969c661bd01166aeea4fe9ecb334fdbf5a531eceb2f25",
+      "inputDigest": "4bb87b1dd5eb0b37065b6bd36b49d6548e71e2bc0abb534a32e430d35500ba31",
       "metrics": {
         "bounds": {
           "min": {
@@ -686,7 +686,7 @@
     },
     {
       "id": "c4_pi_wep_coral_pronged_reef_trident",
-      "inputDigest": "bfd3fc48eff6a32882f4dc457caa4d5fb35263d3c3bb1ce6ac3e80f1e09ecd9f",
+      "inputDigest": "096e3708301caf987f4f9838de261bcaa4376bfbf1758b24f29eb9d3c02afb2c",
       "metrics": {
         "bounds": {
           "min": {

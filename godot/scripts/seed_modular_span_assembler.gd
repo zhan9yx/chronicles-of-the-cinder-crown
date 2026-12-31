@@ -2945,6 +2945,32 @@ static func _build_grounded_piers(
 # MultiMeshInstance3D Batching & Real SeedAssetHydrator Mesh Extraction
 # ============================================================================
 
+static func _resolve_span_visibility_and_shadow(family_raw: String, role: String) -> Dictionary:
+	var fam: String = _normalize_family_id(family_raw)
+	var r_low: String = role.strip_edges().to_lower()
+	var vis_end_m: float = 360.0
+	var cast_shadow: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	match fam:
+		"wall_aqueduct", "quay_pier", "bridge":
+			vis_end_m = 360.0
+		"arcade", "stair_terrace":
+			vis_end_m = 240.0
+		"rural_barrier":
+			vis_end_m = 150.0
+			cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_:
+			vis_end_m = 240.0
+	if r_low.contains("fence") or r_low.contains("hedge") or r_low.contains("lantern") or r_low.contains("bollard") or r_low.contains("post_cap") or r_low.contains("ornament") or r_low.contains("trim"):
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if r_low.contains("lantern") or r_low.contains("bollard") or r_low.contains("ornament"):
+			vis_end_m = minf(vis_end_m, 150.0)
+	return {
+		"vis_end_m": vis_end_m,
+		"vis_margin_m": 16.0,
+		"cast_shadow": cast_shadow,
+	}
+
+
 static func _emit_batched_visuals(
 	root: Node3D,
 	placements: Array[Dictionary],
@@ -2966,6 +2992,8 @@ static func _emit_batched_visuals(
 		(groups[key]["xforms"] as Array).append(vx)
 
 	var style_hint: String = str(opts.get("surface_style_hint", ""))
+	var root_family: String = str(root.get_meta("family", ""))
+	var store_headless_xforms: bool = (RenderingServer.get_rendering_device() == null)
 	var multimesh_count: int = 0
 	var standalone_count: int = 0
 
@@ -2981,6 +3009,12 @@ static func _emit_batched_visuals(
 		var xforms: Array[Transform3D] = _to_xform_array(grp.get("xforms", []))
 		if xforms.is_empty():
 			continue
+
+		var piece_family: String = str(piece.get("family", root_family))
+		var vis_cfg: Dictionary = _resolve_span_visibility_and_shadow(piece_family, role)
+		var vis_end_m: float = float(vis_cfg["vis_end_m"])
+		var vis_margin_m: float = float(vis_cfg["vis_margin_m"])
+		var cast_shadow_mode: GeometryInstance3D.ShadowCastingSetting = vis_cfg["cast_shadow"] as GeometryInstance3D.ShadowCastingSetting
 
 		var mesh_parts: Array[Dictionary] = _resolve_piece_mesh_parts(piece, hydrator, style_hint)
 		var use_multimesh: bool = (xforms.size() >= 2) or REPEATABLE_ROLES.has(role)
@@ -3003,40 +3037,46 @@ static func _emit_batched_visuals(
 				var union_aabb := AABB()
 				var inst_xforms: Array[Transform3D] = []
 				var packed_12 := PackedFloat32Array()
-				packed_12.resize(xforms.size() * 12)
+				if store_headless_xforms:
+					packed_12.resize(xforms.size() * 12)
 				for i: int in range(xforms.size()):
 					var inst_xf: Transform3D = xforms[i] * local_xf
 					mm.set_instance_transform(i, inst_xf)
-					inst_xforms.append(inst_xf)
 					var inst_aabb: AABB = _xform_aabb_local(inst_xf, mesh_aabb)
 					union_aabb = inst_aabb if i == 0 else union_aabb.merge(inst_aabb)
-					var o: int = i * 12
-					packed_12[o + 0] = inst_xf.basis.x.x
-					packed_12[o + 1] = inst_xf.basis.x.y
-					packed_12[o + 2] = inst_xf.basis.x.z
-					packed_12[o + 3] = inst_xf.basis.y.x
-					packed_12[o + 4] = inst_xf.basis.y.y
-					packed_12[o + 5] = inst_xf.basis.y.z
-					packed_12[o + 6] = inst_xf.basis.z.x
-					packed_12[o + 7] = inst_xf.basis.z.y
-					packed_12[o + 8] = inst_xf.basis.z.z
-					packed_12[o + 9] = inst_xf.origin.x
-					packed_12[o + 10] = inst_xf.origin.y
-					packed_12[o + 11] = inst_xf.origin.z
+					if store_headless_xforms:
+						inst_xforms.append(inst_xf)
+						var o: int = i * 12
+						packed_12[o + 0] = inst_xf.basis.x.x
+						packed_12[o + 1] = inst_xf.basis.x.y
+						packed_12[o + 2] = inst_xf.basis.x.z
+						packed_12[o + 3] = inst_xf.basis.y.x
+						packed_12[o + 4] = inst_xf.basis.y.y
+						packed_12[o + 5] = inst_xf.basis.y.z
+						packed_12[o + 6] = inst_xf.basis.z.x
+						packed_12[o + 7] = inst_xf.basis.z.y
+						packed_12[o + 8] = inst_xf.basis.z.z
+						packed_12[o + 9] = inst_xf.origin.x
+						packed_12[o + 10] = inst_xf.origin.y
+						packed_12[o + 11] = inst_xf.origin.z
 				mm.custom_aabb = union_aabb
 				var mmi := MultiMeshInstance3D.new()
 				mmi.name = _sanitize_name("MM_%s_%d" % [key, p_idx])
 				mmi.multimesh = mm
 				mmi.custom_aabb = union_aabb
-				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mmi.cast_shadow = cast_shadow_mode
+				mmi.visibility_range_end = vis_end_m
+				mmi.visibility_range_end_margin = vis_margin_m
+				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 				if mat_res != null:
 					mmi.material_override = mat_res
 				mmi.set_meta("piece_key", key)
 				mmi.set_meta("piece_role", role)
 				mmi.set_meta("mesh_source", "wp_mod_3b_modular_span")
 				mmi.set_meta("instanced_count", xforms.size())
-				mmi.set_meta("instance_transforms", inst_xforms)
-				mmi.set_meta("instance_transforms_12", packed_12)
+				if store_headless_xforms:
+					mmi.set_meta("instance_transforms", inst_xforms)
+					mmi.set_meta("instance_transforms_12", packed_12)
 				root.add_child(mmi)
 				multimesh_count += 1
 			else:
@@ -3044,7 +3084,10 @@ static func _emit_batched_visuals(
 				mi.name = _sanitize_name("Mesh_%s_%d" % [key, p_idx])
 				mi.mesh = mesh_res
 				mi.transform = xforms[0] * local_xf
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mi.cast_shadow = cast_shadow_mode
+				mi.visibility_range_end = vis_end_m
+				mi.visibility_range_end_margin = vis_margin_m
+				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 				if mat_res != null:
 					mi.material_override = mat_res
 				mi.set_meta("piece_key", key)
@@ -4573,6 +4616,11 @@ static func _emit_catalog_multimesh_batch(
 	if xforms.is_empty() or parts.is_empty():
 		return 0
 	var dc: int = 0
+	var store_headless_xforms: bool = (RenderingServer.get_rendering_device() == null)
+	var vis_cfg: Dictionary = _resolve_span_visibility_and_shadow(str(parent.get_meta("family", "bridge")), role)
+	var vis_end_m: float = float(vis_cfg["vis_end_m"])
+	var vis_margin_m: float = float(vis_cfg["vis_margin_m"])
+	var cast_shadow_mode: GeometryInstance3D.ShadowCastingSetting = vis_cfg["cast_shadow"] as GeometryInstance3D.ShadowCastingSetting
 	for p_idx: int in range(parts.size()):
 		var rp: Dictionary = parts[p_idx]
 		var mesh_res: Mesh = rp.get("mesh", null) as Mesh
@@ -4589,32 +4637,37 @@ static func _emit_catalog_multimesh_batch(
 		var union_aabb := AABB()
 		var inst_xforms: Array[Transform3D] = []
 		var packed_12 := PackedFloat32Array()
-		packed_12.resize(xforms.size() * 12)
+		if store_headless_xforms:
+			packed_12.resize(xforms.size() * 12)
 		for i: int in range(xforms.size()):
 			var inst_xf: Transform3D = xforms[i] * local_xf
 			mm.set_instance_transform(i, inst_xf)
-			inst_xforms.append(inst_xf)
 			var inst_aabb: AABB = _xform_aabb_local(inst_xf, mesh_aabb)
 			union_aabb = inst_aabb if i == 0 else union_aabb.merge(inst_aabb)
-			var o: int = i * 12
-			packed_12[o + 0] = inst_xf.basis.x.x
-			packed_12[o + 1] = inst_xf.basis.x.y
-			packed_12[o + 2] = inst_xf.basis.x.z
-			packed_12[o + 3] = inst_xf.basis.y.x
-			packed_12[o + 4] = inst_xf.basis.y.y
-			packed_12[o + 5] = inst_xf.basis.y.z
-			packed_12[o + 6] = inst_xf.basis.z.x
-			packed_12[o + 7] = inst_xf.basis.z.y
-			packed_12[o + 8] = inst_xf.basis.z.z
-			packed_12[o + 9] = inst_xf.origin.x
-			packed_12[o + 10] = inst_xf.origin.y
-			packed_12[o + 11] = inst_xf.origin.z
+			if store_headless_xforms:
+				inst_xforms.append(inst_xf)
+				var o: int = i * 12
+				packed_12[o + 0] = inst_xf.basis.x.x
+				packed_12[o + 1] = inst_xf.basis.x.y
+				packed_12[o + 2] = inst_xf.basis.x.z
+				packed_12[o + 3] = inst_xf.basis.y.x
+				packed_12[o + 4] = inst_xf.basis.y.y
+				packed_12[o + 5] = inst_xf.basis.y.z
+				packed_12[o + 6] = inst_xf.basis.z.x
+				packed_12[o + 7] = inst_xf.basis.z.y
+				packed_12[o + 8] = inst_xf.basis.z.z
+				packed_12[o + 9] = inst_xf.origin.x
+				packed_12[o + 10] = inst_xf.origin.y
+				packed_12[o + 11] = inst_xf.origin.z
 		mm.custom_aabb = union_aabb
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = _sanitize_name("MM_%s_%s_%d" % [batch_name, glb_id, p_idx])
 		mmi.multimesh = mm
 		mmi.custom_aabb = union_aabb
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mmi.cast_shadow = cast_shadow_mode
+		mmi.visibility_range_end = vis_end_m
+		mmi.visibility_range_end_margin = vis_margin_m
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if mat_res != null:
 			mmi.material_override = mat_res
 		mmi.set_meta("entry_id", glb_id)
@@ -4623,8 +4676,9 @@ static func _emit_catalog_multimesh_batch(
 		mmi.set_meta("hydrated_from", "catalog")
 		mmi.set_meta("mesh_source", "wp_a4_catalog_span")
 		mmi.set_meta("instanced_count", xforms.size())
-		mmi.set_meta("instance_transforms", inst_xforms)
-		mmi.set_meta("instance_transforms_12", packed_12)
+		if store_headless_xforms:
+			mmi.set_meta("instance_transforms", inst_xforms)
+			mmi.set_meta("instance_transforms_12", packed_12)
 		parent.add_child(mmi)
 		dc += 1
 	return dc

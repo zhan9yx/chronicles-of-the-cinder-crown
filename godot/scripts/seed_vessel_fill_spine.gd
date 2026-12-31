@@ -394,6 +394,11 @@ func mount_vessel(shell_node: Node3D, spec: Dictionary) -> Dictionary:
 		"slosh_amp": 0.0,
 		"external_tilt": Vector2.ZERO,
 		"sim_time": 0.0,
+		"last_visual_lod": -1,
+		"last_visual_fill_ratio": -1.0,
+		"last_visual_matter_id": "",
+		"last_visual_tilt_q": Vector2i(-99999, -99999),
+		"last_visual_settled": false,
 	}
 
 	_build_garnish_groups(rec, garnishes_spec)
@@ -697,6 +702,7 @@ func step_vessels(camera_world_pos: Vector3, dt_s: float, ambient_temp_c: float 
 		var shell_3d: Node3D = shell as Node3D
 		var vpos: Vector3 = shell_3d.global_position if shell_3d.is_inside_tree() else shell_3d.position
 		var dist_m: float = camera_world_pos.distance_to(vpos)
+		var prev_tier: int = int(rec["lod_tier"])
 		var next_tier: int = _resolve_lod_tier(rec, dist_m)
 		rec["lod_tier"] = next_tier
 		rec["sim_time"] = _sim_time
@@ -740,7 +746,23 @@ func step_vessels(camera_world_pos: Vector3, dt_s: float, ambient_temp_c: float 
 			rec["slosh_amp"] = maxf(0.0, float(rec["slosh_amp"]) * exp(-dt * 1.5))
 
 		_step_macro_bodies(rec, next_tier, dt)
-		_apply_vessel_visual_state(rec, false, dt)
+		var cur_fill_r: float = clampf(float(rec["fill_ratio"]), 0.0, 1.0)
+		var cur_matter_id: String = str(rec["matter_id"])
+		var cur_tilt_v: Vector2 = rec["tilt_vec2"] as Vector2
+		var cur_tilt_q := Vector2i(int(round(cur_tilt_v.x * 1000.0)), int(round(cur_tilt_v.y * 1000.0)))
+		var cur_slosh_amp: float = float(rec["slosh_amp"])
+		var skip_static_far: bool = (
+			next_tier == LodTier.TIER_FAR_BATCHED
+			and cur_slosh_amp <= 1e-4
+			and bool(rec.get("last_visual_settled", false))
+			and int(rec.get("last_visual_lod", -1)) == next_tier
+			and absf(float(rec.get("last_visual_fill_ratio", -1.0)) - cur_fill_r) <= 1e-5
+			and str(rec.get("last_visual_matter_id", "")) == cur_matter_id
+			and (rec.get("last_visual_tilt_q", Vector2i(-99999, -99999)) as Vector2i) == cur_tilt_q
+		)
+		if not skip_static_far:
+			var snap_to_far_rest: bool = (next_tier == LodTier.TIER_FAR_BATCHED and prev_tier != LodTier.TIER_FAR_BATCHED)
+			_apply_vessel_visual_state(rec, snap_to_far_rest, dt)
 
 		if next_tier == LodTier.TIER_NEAR_INTERACTIVE:
 			var sig: Dictionary = get_thermal_vfx_signal(vid, _ambient_temp_c)
@@ -1004,6 +1026,7 @@ func _apply_vessel_visual_state(rec: Dictionary, immediate: bool, dt: float) -> 
 		shm.set_shader_parameter("cavity_half_extents", eff_half_xz)
 
 	# Update garnish MultiMeshInstance3D transforms
+	var garnishes_settled: bool = true
 	for grp_v: Variant in (rec["garnish_groups"] as Array):
 		if not (grp_v is Dictionary):
 			continue
@@ -1091,6 +1114,8 @@ func _apply_vessel_visual_state(rec: Dictionary, immediate: bool, dt: float) -> 
 
 			it["current_y"] = cur_y
 			it["vel_y"] = vel_y
+			if absf(cur_y - target_y) > 1e-4 or absf(vel_y) > 1e-4:
+				garnishes_settled = false
 			var pos := Vector3(lx, cur_y, lz)
 			it["current_pos"] = pos
 
@@ -1099,6 +1124,12 @@ func _apply_vessel_visual_state(rec: Dictionary, immediate: bool, dt: float) -> 
 			mm.set_instance_transform(idx, xform)
 			var bob_flag: float = 1.0 if (mount_mode == "buoyant_surface" and not is_dry) else 0.0
 			mm.set_instance_custom_data(idx, Color(float(it["phase"]), bob_flag, imm, 1.0))
+
+	rec["last_visual_lod"] = lod
+	rec["last_visual_fill_ratio"] = fill_r
+	rec["last_visual_matter_id"] = str(rec["matter_id"])
+	rec["last_visual_tilt_q"] = Vector2i(int(round(tilt_v.x * 1000.0)), int(round(tilt_v.y * 1000.0)))
+	rec["last_visual_settled"] = (slosh_amp <= 1e-4 and garnishes_settled)
 
 
 func _build_garnish_groups(rec: Dictionary, garnishes_spec: Array) -> void:

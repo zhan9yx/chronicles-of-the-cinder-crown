@@ -199,15 +199,85 @@ var _last_profile: Dictionary = {}
 var _reflection_zones: SeedReflectionZones = null
 var _owns_reflection_zones: bool = false
 var _reflection_sim_time_s: float = 0.0
+var _haze_quad: Node3D = null
 
 
 func _exit_tree() -> void:
+	_haze_quad = null
 	_teardown_reflection_zones(true, false)
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
+		_haze_quad = null
 		_teardown_reflection_zones(false, true)
+
+
+func register_haze_quad(quad: Node3D) -> void:
+	_haze_quad = quad if (quad != null and is_instance_valid(quad)) else null
+
+
+static func is_single_pass_compositor_active(
+	world_env: WorldEnvironment,
+	haze_material: ShaderMaterial = null,
+	profile: Dictionary = {}
+) -> bool:
+	if bool(profile.get("single_pass_compositor_active", false)):
+		return true
+	if world_env != null and is_instance_valid(world_env):
+		if world_env.compositor != null:
+			for eff: CompositorEffect in world_env.compositor.compositor_effects:
+				if eff != null and eff.enabled:
+					if eff.has_method("is_single_pass_active"):
+						if bool(eff.call("is_single_pass_active")):
+							return true
+					elif eff is SeedAerialCompositor:
+						return true
+		return false
+	if haze_material != null:
+		var sp_v: Variant = haze_material.get_shader_parameter("single_pass_compositor_active")
+		if typeof(sp_v) == TYPE_BOOL and bool(sp_v):
+			return true
+	return false
+
+
+static func _node_uses_distance_haze(mi: MeshInstance3D, haze_material: ShaderMaterial) -> bool:
+	if mi == null or not is_instance_valid(mi):
+		return false
+	var mats: Array[Material] = []
+	if mi.material_override != null:
+		mats.append(mi.material_override)
+	if mi.mesh != null:
+		for s_idx: int in range(mi.mesh.get_surface_count()):
+			var sm_o: Material = mi.get_surface_override_material(s_idx)
+			if sm_o != null:
+				mats.append(sm_o)
+			var sm_m: Material = mi.mesh.surface_get_material(s_idx)
+			if sm_m != null:
+				mats.append(sm_m)
+	for m: Material in mats:
+		if haze_material != null and m == haze_material:
+			return true
+		if m is ShaderMaterial:
+			var sh: Shader = (m as ShaderMaterial).shader
+			if sh != null and sh.resource_path == DISTANCE_HAZE_SHADER_PATH:
+				return true
+	return false
+
+
+static func sync_haze_quad_visibility(
+	haze_quad: Node3D,
+	haze_material: ShaderMaterial,
+	compositor_active: bool,
+	native_fog_owns_extinction: bool = false
+) -> bool:
+	var should_hide: bool = compositor_active or native_fog_owns_extinction
+	if haze_material != null:
+		haze_material.set_shader_parameter("single_pass_compositor_active", compositor_active)
+	if haze_quad != null and is_instance_valid(haze_quad):
+		haze_quad.visible = not should_hide
+		return should_hide
+	return false
 
 
 static func fixture_power(sun_elevation_deg: float) -> float:
@@ -556,7 +626,8 @@ func apply_to_scene(
 	profile: Dictionary,
 	world_env: WorldEnvironment = null,
 	reflection_parent: Node = null,
-	sim_time_s: float = -1.0
+	sim_time_s: float = -1.0,
+	haze_quad: Node3D = null
 ) -> Dictionary:
 	var light_res: Dictionary = {"applied": false}
 	if sun_light != null and profile.has("sun") and profile.has("shadow_config"):
@@ -579,6 +650,7 @@ func apply_to_scene(
 			or (world_env.environment.volumetric_fog_enabled and world_env.environment.volumetric_fog_density > 0.0)
 		)
 	)
+	var compositor_active: bool = is_single_pass_compositor_active(world_env, haze_material, profile)
 	var shader_applied: bool = false
 	var haze_suppressed_for_native_fog: bool = false
 	if haze_material != null and profile.has("haze_params"):
@@ -607,7 +679,47 @@ func apply_to_scene(
 					haze_suppressed_for_native_fog = true
 				else:
 					haze_material.set_shader_parameter(key, hp[key])
+		haze_material.set_shader_parameter("single_pass_compositor_active", compositor_active)
 		shader_applied = true
+	elif haze_material != null:
+		haze_material.set_shader_parameter("single_pass_compositor_active", compositor_active)
+
+	# Wave C26: Hide the distance_haze fullscreen quad (visible = false) whenever
+	# SeedAerialCompositor or native Environment fog owns atmospheric extinction so
+	# Forward+ NEVER allocates or executes a full-res color/depth copy & mipmap pass
+	# just to output ALPHA = 0.0!
+	if haze_quad != null and is_instance_valid(haze_quad):
+		_haze_quad = haze_quad
+	var should_hide_haze_quad: bool = compositor_active or native_fog_owns_extinction
+	var haze_quads_hidden: int = 0
+	var visited_quads: Dictionary = {}
+	if _haze_quad != null and is_instance_valid(_haze_quad):
+		visited_quads[_haze_quad.get_instance_id()] = true
+		if sync_haze_quad_visibility(_haze_quad, haze_material, compositor_active, native_fog_owns_extinction):
+			haze_quads_hidden += 1
+
+	var scan_roots: Array[Node] = []
+	if reflection_parent != null and is_instance_valid(reflection_parent):
+		scan_roots.append(reflection_parent)
+	if world_env != null and is_instance_valid(world_env) and world_env.get_parent() != null:
+		var env_parent: Node = world_env.get_parent()
+		if not scan_roots.has(env_parent):
+			scan_roots.append(env_parent)
+	if get_parent() != null and not scan_roots.has(get_parent()):
+		scan_roots.append(get_parent())
+
+	for scan_root: Node in scan_roots:
+		for child: Node in scan_root.get_children():
+			if child is MeshInstance3D:
+				var mi: MeshInstance3D = child as MeshInstance3D
+				var iid: int = mi.get_instance_id()
+				if visited_quads.has(iid):
+					continue
+				if _node_uses_distance_haze(mi, haze_material):
+					visited_quads[iid] = true
+					mi.visible = not should_hide_haze_quad
+					if should_hide_haze_quad:
+						haze_quads_hidden += 1
 
 	var mount_target: Node = reflection_parent if (reflection_parent != null and is_instance_valid(reflection_parent)) else self
 	var reflection_res: Dictionary = sync_reflection_zones(profile, sim_time_s, Vector3.INF, mount_target)
@@ -616,6 +728,9 @@ func apply_to_scene(
 		"light": light_res,
 		"haze_shader_applied": shader_applied,
 		"haze_suppressed_for_native_fog": haze_suppressed_for_native_fog,
+		"single_pass_compositor_active": compositor_active,
+		"haze_quad_hidden": haze_quads_hidden > 0 or (should_hide_haze_quad and _haze_quad != null and is_instance_valid(_haze_quad) and not _haze_quad.visible),
+		"haze_quads_hidden_count": haze_quads_hidden,
 		"double_fog_prevented": (not native_fog_owns_extinction) or haze_suppressed_for_native_fog,
 		"reflection_zones": reflection_res,
 	}

@@ -205,10 +205,10 @@ test('Preserves intentional sloped awnings, awning kinds, XPBD garment panels, a
     pinnedEdge: 'top',
     minClearanceM: 0.03,
     maxBackwardPenetrationM: 0,
-    position: [0, 1.2, -0.2],
-    size: [0.6, 1.1],
-    rotation: [0, 0, 0],
-    tint: 0x552233,
+    anchorOffset: [0, 1.2, -0.2],
+    widthM: 0.6,
+    heightM: 1.1,
+    materialId: 'wool_cloak',
   };
 
   const { clothParts, report } = sanitizeBuildingClothPartsWithReport(

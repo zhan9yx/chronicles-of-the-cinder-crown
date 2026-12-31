@@ -197,8 +197,8 @@ func _ensure_material_loaders() -> Dictionary:
 	}
 
 
-func _get_v2_surface_material(key: String, facade_layer: int = -1) -> ShaderMaterial:
-	var cache_key: String = "%s|%d|%s" % [key, facade_layer, _active_lighting_baseline]
+func _get_v2_surface_material(key: String, facade_layer: int = -1, substrate_override_id: int = -1) -> ShaderMaterial:
+	var cache_key: String = "%s|%d|%d|%s" % [key, facade_layer, substrate_override_id, _active_lighting_baseline]
 	if _surface_materials.has(cache_key):
 		return _surface_materials[cache_key] as ShaderMaterial
 
@@ -220,6 +220,11 @@ func _get_v2_surface_material(key: String, facade_layer: int = -1) -> ShaderMate
 	mat.set_shader_parameter("surface_plaza_use_world_center", false)
 	mat.set_shader_parameter("surface_plaza_polar_blend", 0.0)
 	mat.set_shader_parameter("wetness_global", 0.34 if _active_lighting_baseline == "night" else 0.0)
+	if substrate_override_id >= 0:
+		var clamped_sub: int = clampi(substrate_override_id, 0, 7)
+		mat.set_shader_parameter("v07_ground_use_substrate_override", true)
+		mat.set_shader_parameter("v07_ground_substrate_id", clamped_sub)
+		mat.set_meta("v07_ground_substrate_id", clamped_sub)
 
 	if facade_layer >= 0 and _facade_binding != null and bool(_facade_binding.call("is_ready")):
 		var plinth_l: int = 1
@@ -338,7 +343,8 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	var with_fixture_lights: bool = bool(options.get("with_fixture_lights", true))
 	var use_prop_instancing: bool = bool(options.get("enable_prop_instancing", enable_prop_instancing))
 	var prop_instancing_min_count: int = maxi(2, int(options.get("prop_instancing_min_count", DEFAULT_PROP_INSTANCING_MIN_COUNT)))
-	var keep_prop_anchors: bool = bool(options.get("keep_prop_anchors", true))
+	var default_keep_prop_anchors: bool = with_collision or (RenderingServer.get_rendering_device() == null)
+	var keep_prop_anchors: bool = bool(options.get("keep_prop_anchors", default_keep_prop_anchors))
 	var raw_weather_opt: String = str(options.get("weather_condition", options.get("lighting_baseline", "noon_clear"))).strip_edges().to_lower()
 	var weather_condition: String = LightingFrame.normalize_dual_benchmark_weather_id(raw_weather_opt)
 	var lighting_baseline: String = weather_condition
@@ -518,7 +524,8 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		"errors": [],
 	}
 	if bool(options.get("with_modular_spans", true)):
-		modular_spans_summary = _build_modular_capital_spans(active_mp, root_node, _asset_hydrator)
+		var use_snap_kit_library: bool = bool(options.get("use_snap_kit_library", false))
+		modular_spans_summary = _build_modular_capital_spans(active_mp, root_node, _asset_hydrator, use_snap_kit_library)
 		for ms_err: Variant in (modular_spans_summary.get("errors", []) as Array):
 			errors.append(str(ms_err))
 
@@ -1093,7 +1100,8 @@ func _load_mod3b_spans_pack() -> Dictionary:
 func _build_modular_capital_spans(
 	masterplan: Dictionary,
 	root_node: Node3D,
-	hydrator_obj: Object
+	hydrator_obj: Object,
+	use_snap_kit_library: bool = false
 ) -> Dictionary:
 	var city_id: String = str(masterplan.get("cityId", "pilot_port_hydro_megacity"))
 	var pack: Dictionary = _load_mod3b_spans_pack()
@@ -1140,13 +1148,26 @@ func _build_modular_capital_spans(
 			span_errors.append("span %s has fewer than 2 points" % span_id)
 			continue
 
-		var kit_spec: Dictionary = ModularSpanAssembler.build_cultural_kit(kit_kind, culture_id, sp_opts)
+		var kit_spec: Dictionary = {}
+		var used_snap_kit: bool = false
+		var req_profile: String = str(sp_opts.get("profile_id", "")).strip_edges()
+		var has_explicit_profile: bool = not req_profile.is_empty()
+		if use_snap_kit_library or has_explicit_profile:
+			kit_spec = ModularSpanAssembler.resolve_culture_kit(kit_kind, culture_id, req_profile)
+			if not kit_spec.is_empty():
+				used_snap_kit = true
+		if kit_spec.is_empty():
+			kit_spec = ModularSpanAssembler.build_cultural_kit(kit_kind, culture_id, sp_opts)
 		var deck_y_offset: float = 0.0
 		var pieces_dict: Dictionary = kit_spec.get("pieces", {}) as Dictionary
 		if kit_kind == "wall_span" and pieces_dict.has("curtain_mid"):
-			deck_y_offset = float((pieces_dict["curtain_mid"] as Dictionary).get("deckY", 0.0))
+			var cm_d: Dictionary = pieces_dict["curtain_mid"] as Dictionary
+			var cm_mk: Dictionary = cm_d.get("modularKit", cm_d) as Dictionary
+			deck_y_offset = float(cm_mk.get("deckY", cm_d.get("deckY", 0.0)))
 		elif kit_kind == "arcade_span" and pieces_dict.has("mid_bay"):
-			deck_y_offset = float((pieces_dict["mid_bay"] as Dictionary).get("deckY", 0.0))
+			var mb_d: Dictionary = pieces_dict["mid_bay"] as Dictionary
+			var mb_mk: Dictionary = mb_d.get("modularKit", mb_d) as Dictionary
+			deck_y_offset = float(mb_mk.get("deckY", mb_d.get("deckY", 0.0)))
 
 		var pts_packed := PackedVector3Array()
 		var fallback_y: float = INF
@@ -1171,6 +1192,25 @@ func _build_modular_capital_spans(
 		var asm_res: Dictionary = ModularSpanAssembler.assemble_span(kit_spec, pts_packed, sampler_fn, asm_opts)
 		var diag: Dictionary = asm_res.get("diagnostics", {}) as Dictionary
 		var span_node: Node3D = asm_res.get("node", asm_res.get("root", null)) as Node3D
+		if (not bool(asm_res.get("ok", false)) or span_node == null) and used_snap_kit:
+			if span_node != null and is_instance_valid(span_node):
+				ModularSpanAssembler.teardown_span(span_node)
+			kit_spec = ModularSpanAssembler.build_cultural_kit(kit_kind, culture_id, sp_opts)
+			used_snap_kit = false
+			deck_y_offset = 0.0
+			pieces_dict = kit_spec.get("pieces", {}) as Dictionary
+			if kit_kind == "wall_span" and pieces_dict.has("curtain_mid"):
+				deck_y_offset = float((pieces_dict["curtain_mid"] as Dictionary).get("deckY", 0.0))
+			elif kit_kind == "arcade_span" and pieces_dict.has("mid_bay"):
+				deck_y_offset = float((pieces_dict["mid_bay"] as Dictionary).get("deckY", 0.0))
+			pts_packed = PackedVector3Array()
+			for p_raw2: Variant in pts_raw:
+				if p_raw2 is Array and (p_raw2 as Array).size() >= 3:
+					var pa2: Array = p_raw2 as Array
+					pts_packed.append(Vector3(float(pa2[0]), float(pa2[1]) + deck_y_offset, float(pa2[2])))
+			asm_res = ModularSpanAssembler.assemble_span(kit_spec, pts_packed, sampler_fn, asm_opts)
+			diag = asm_res.get("diagnostics", {}) as Dictionary
+			span_node = asm_res.get("node", asm_res.get("root", null)) as Node3D
 		if not bool(asm_res.get("ok", false)) or span_node == null:
 			var errs_arr: Array = diag.get("errors", asm_res.get("errors", [])) as Array
 			span_errors.append("assemble_span_failed:%s:%s" % [span_id, str(errs_arr)])
@@ -1180,6 +1220,7 @@ func _build_modular_capital_spans(
 
 		span_node.set_meta("span_id", span_id)
 		span_node.set_meta("kit_kind", kit_kind)
+		span_node.set_meta("kit_source", "snap_kit_library" if used_snap_kit else "cultural_kit")
 		span_node.set_meta("district", str(sp.get("district", "")))
 		span_node.set_meta("culture_id", culture_id)
 		spans_root.add_child(span_node)
@@ -1304,8 +1345,15 @@ func _extract_live_building_obbs(
 	# 2b. Extract live UrbanZoneClusters building/pavilion OBBs so festoon posts never collide
 	var uz_root: Node = root_node.get_node_or_null("UrbanZoneClusters") if root_node != null else null
 	if uz_root != null and is_instance_valid(uz_root):
+		for b_obb_v: Variant in (uz_root.get_meta("batched_obbs", []) as Array):
+			if b_obb_v is Dictionary:
+				var b_obb: Dictionary = b_obb_v as Dictionary
+				obbs.append(b_obb)
+				seen_ids[str(b_obb.get("id", ""))] = true
 		for ch: Node in uz_root.get_children():
-			if not (ch is Node3D):
+			if not (ch is Node3D) or (ch is MultiMeshInstance3D):
+				continue
+			if bool(ch.get_meta("batched_into_multimesh", false)):
 				continue
 			var n3: Node3D = ch as Node3D
 			var aid_u: String = str(n3.get_meta("entry_id", ""))
@@ -3396,30 +3444,35 @@ func _build_capital_framing_backdrop(masterplan: Dictionary, min_city_elev: floa
 	var ridge_h: float = 56.0
 	var tint_base := Color(0.86, 0.92, 0.80, 0.20)
 	var fac_l: int = 7
+	var lith_id: int = 0
 	if city_id == "capital_ironthorn_frostgate":
 		pri_base = 2
 		sec_base = 3
 		ridge_h = 135.0
 		tint_base = Color(0.84, 0.90, 0.98, 0.24)
 		fac_l = 15
+		lith_id = 2
 	elif city_id == "capital_copperanvil_ironvein":
 		pri_base = 3
 		sec_base = 2
 		ridge_h = 108.0
 		tint_base = Color(0.32, 0.27, 0.26, 0.38)
 		fac_l = 13
+		lith_id = 1
 	elif city_id == "capital_emeraldbough_whitebirch":
 		pri_base = 0
 		sec_base = 8
 		ridge_h = 74.0
 		tint_base = Color(0.74, 0.88, 0.72, 0.18)
 		fac_l = 1
+		lith_id = 0
 	elif city_id == "capital_morningstar_dawncrest":
 		pri_base = 0
 		sec_base = 1
 		ridge_h = 52.0
 		tint_base = Color(0.92, 0.90, 0.76, 0.18)
 		fac_l = 7
+		lith_id = 4
 
 	var nx: int = 28
 	var nz: int = 28
@@ -3470,10 +3523,12 @@ func _build_capital_framing_backdrop(masterplan: Dictionary, min_city_elev: floa
 				Vector4(p00.x, p00.z, float(ZONE_NATURAL), 3.0),
 				Vector4(p10.x, p10.z, float(ZONE_NATURAL), 3.0),
 				Vector4(p11.x, p11.z, float(ZONE_NATURAL), 3.0),
-				Vector4(p01.x, p01.z, float(ZONE_NATURAL), 3.0)
+				Vector4(p01.x, p01.z, float(ZONE_NATURAL), 3.0),
+				0.0,
+				lith_id
 			)
 
-	var mat := _get_v2_surface_material("framing_backdrop_%s" % city_id, fac_l)
+	var mat := _get_v2_surface_material("framing_backdrop_%s" % city_id, fac_l, lith_id)
 	var mesh := _v2_commit_mesh(b, mat)
 	return _make_v2_mesh_instance(
 		"Terrace_FramingBackdrop_%s" % city_id,
@@ -4943,6 +4998,11 @@ func _hydrate_props_with_instancing(
 				props_parent.add_child(anchor)
 
 		var emissive_group: String = _classify_prop_emissive_group(group_role)
+		var is_small_prop_asset: bool = (
+			local_aabb.size.length_squared() > 1e-6
+			and local_aabb.size.y <= TERRACE_MICRO_SHADOW_OFF_MAX_DIM_M
+			and maxf(local_aabb.size.x, local_aabb.size.z) <= TERRACE_MICRO_SHADOW_OFF_MAX_DIM_M
+		)
 		var part_idx: int = 0
 		for part: Dictionary in mesh_parts:
 			var part_mesh: Mesh = part["mesh"] as Mesh
@@ -4987,9 +5047,13 @@ func _hydrate_props_with_instancing(
 			mmi.name = "MM_%s_p%d" % [asset_id.validate_node_name(), part_idx]
 			mmi.multimesh = mm
 			mmi.custom_aabb = combined_aabb
-			mmi.cast_shadow = int(part["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
+			if is_small_prop_asset:
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			else:
+				mmi.cast_shadow = int(part["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
 			mmi.visibility_range_end = vis_end_m
 			mmi.visibility_range_end_margin = DEFAULT_PROP_VISIBILITY_MARGIN_M
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			if part_mat != null:
 				if not emissive_group.is_empty():
 					var pooled_mat: Material = _get_or_register_pooled_emissive_material(
@@ -5495,7 +5559,7 @@ static func _get_terrace_deck_style(city_id: String, district_id: String, defaul
 		return {
 			"top_layer": 19,
 			"sec_layer": 3,
-			"tint": Color(0.28, 0.27, 0.29, 0.42) if is_work_yard else Color(0.32, 0.30, 0.32, 0.38),
+			"tint": Color(0.44, 0.42, 0.43, 0.42) if is_work_yard else Color(0.48, 0.45, 0.46, 0.38),
 			"uv_scale": 0.68,
 			"mottle": 0.06,
 		}
@@ -5557,10 +5621,10 @@ static func _apply_district_road_tint(buf: StreetReliefBuilder.V2ReliefBuffer, c
 		wet_min = 0.14
 		active = true
 	elif city_id == "capital_copperanvil_ironvein":
-		cw_mul = Vector3(0.48, 0.45, 0.47)
-		sw_mul = Vector3(0.60, 0.57, 0.56)
-		curb_mul = Vector3(0.70, 0.65, 0.60)
-		gut_mul = Vector3(0.56, 0.45, 0.36)
+		cw_mul = Vector3(0.68, 0.63, 0.61)
+		sw_mul = Vector3(0.76, 0.72, 0.70)
+		curb_mul = Vector3(0.82, 0.76, 0.70)
+		gut_mul = Vector3(0.66, 0.56, 0.46)
 		wet_min = 0.08
 		active = true
 	elif city_id == "capital_morningstar_dawncrest":
@@ -6196,6 +6260,21 @@ func _load_mod3b_urban_zones_pack() -> Dictionary:
 	return _mod3b_urban_zones_pack_cache
 
 
+static func _apply_prop_vis_and_shadow_cull(root_n: Node3D, vis_end_m: float, disable_shadow: bool) -> void:
+	var stack: Array[Node] = [root_n]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is GeometryInstance3D:
+			var gi: GeometryInstance3D = cur as GeometryInstance3D
+			gi.visibility_range_end = vis_end_m
+			gi.visibility_range_end_margin = DEFAULT_PROP_VISIBILITY_MARGIN_M
+			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			if disable_shadow:
+				gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+
 func _build_urban_zone_clusters(
 	masterplan: Dictionary,
 	root_node: Node3D,
@@ -6220,10 +6299,18 @@ func _build_urban_zone_clusters(
 	var missing_glbs: Array[String] = []
 	var unique_assets: Dictionary = {}
 	var max_grounding_err: float = 0.0
+	var multimesh_batches: int = 0
+	var instanced_items: int = 0
+	var shadow_culled_batches: int = 0
+	var batched_obbs: Array[Dictionary] = []
+	var store_headless_xforms: bool = (RenderingServer.get_rendering_device() == null)
 
 	if pack.is_empty():
 		out_errors.append("missing_mod3b_urban_zones_pack:" + MOD3B_URBAN_ZONES_PATH)
 
+	# Group urban zone placements by (assetId, emissive_group) to MultiMesh-batch repeated assets.
+	var grouped_entries: Dictionary = {}
+	var group_order: Array[String] = []
 	for z_raw: Variant in zones:
 		if not (z_raw is Dictionary):
 			continue
@@ -6242,57 +6329,283 @@ func _build_urban_zone_clusters(
 			if pos_arr.size() < 3 or aid.is_empty():
 				out_errors.append("urban_zone_invalid_item:%s" % iid)
 				continue
-			var px: float = float(pos_arr[0])
-			var py: float = float(pos_arr[1])
-			var pz: float = float(pos_arr[2])
-			var yaw_deg: float = float(it.get("yawDeg", 0.0))
 			var role: String = str(it.get("role", "urban_prop"))
-			var dry_shell: bool = bool(it.get("dryShellOnly", false))
+			var egroup: String = _classify_prop_emissive_group(role)
+			var gkey: String = "%s|%s" % [aid, egroup]
+			if not grouped_entries.has(gkey):
+				grouped_entries[gkey] = {
+					"aid": aid,
+					"egroup": egroup,
+					"items": [],
+				}
+				group_order.append(gkey)
+			(grouped_entries[gkey]["items"] as Array).append({
+				"iid": iid,
+				"aid": aid,
+				"z_id": z_id,
+				"z_dist": z_dist,
+				"px": float(pos_arr[0]),
+				"py": float(pos_arr[1]),
+				"pz": float(pos_arr[2]),
+				"yaw_deg": float(it.get("yawDeg", 0.0)),
+				"role": role,
+				"egroup": egroup,
+				"dry_shell": bool(it.get("dryShellOnly", false)),
+			})
 
-			var h_opts: Dictionary = {
-				"node_name": iid.validate_node_name(),
-				"forbid_temp_fallback": true,
-				"allow_registry_fallback": false,
-				"collision": with_collision,
-			}
-			var hres: Dictionary = _asset_hydrator.call("hydrate_asset", aid, null, Transform3D.IDENTITY, h_opts) as Dictionary
-			var inst: Node3D = hres.get("node", null) as Node3D
-			var hfrom: String = str(hres.get("hydrated_from", "fallback"))
-			var used_fb: bool = bool(hres.get("used_temp_fallback", false)) or bool(hres.get("fallback_resolved", false))
-			var glb_path: String = str(hres.get("glb_path", ""))
-			if not bool(hres.get("ok", false)) or inst == null or hfrom == "fallback" or hfrom == "catalog_fallback" or used_fb or glb_path.is_empty():
-				if inst != null and is_instance_valid(inst):
-					inst.free()
-				missing_glbs.append("%s:%s" % [iid, aid])
-				out_errors.append("urban_zone_missing_glb:%s:%s:%s" % [iid, aid, str(hres.get("error", hfrom))])
-				continue
+	var individual_entries: Array[Dictionary] = []
+	for gkey: String in group_order:
+		var grp: Dictionary = grouped_entries[gkey] as Dictionary
+		var aid: String = str(grp["aid"])
+		var egroup: String = str(grp["egroup"])
+		var g_items: Array = grp["items"] as Array
+		if g_items.size() < 2:
+			for it_d_v: Variant in g_items:
+				individual_entries.append(it_d_v as Dictionary)
+			continue
 
-			var local_aabb: AABB = _get_or_compute_local_mesh_aabb(aid, inst)
+		var h_opts: Dictionary = {
+			"node_name": "UZProto_%s" % aid.validate_node_name(),
+			"forbid_temp_fallback": true,
+			"allow_registry_fallback": false,
+			"collision": with_collision,
+		}
+		var hres: Dictionary = _asset_hydrator.call("hydrate_asset", aid, null, Transform3D.IDENTITY, h_opts) as Dictionary
+		var proto: Node3D = hres.get("node", null) as Node3D
+		var hfrom: String = str(hres.get("hydrated_from", "fallback"))
+		var used_fb: bool = bool(hres.get("used_temp_fallback", false)) or bool(hres.get("fallback_resolved", false))
+		var glb_path: String = str(hres.get("glb_path", ""))
+		if not bool(hres.get("ok", false)) or proto == null or hfrom == "fallback" or hfrom == "catalog_fallback" or used_fb or glb_path.is_empty():
+			if proto != null and is_instance_valid(proto):
+				proto.free()
+			for it_d_v: Variant in g_items:
+				var it_d: Dictionary = it_d_v as Dictionary
+				var iid_m: String = str(it_d["iid"])
+				missing_glbs.append("%s:%s" % [iid_m, aid])
+				out_errors.append("urban_zone_missing_glb:%s:%s:%s" % [iid_m, aid, str(hres.get("error", hfrom))])
+			continue
+
+		if not _is_proto_node_instancing_safe(proto):
+			proto.free()
+			for it_d_v: Variant in g_items:
+				individual_entries.append(it_d_v as Dictionary)
+			continue
+
+		var mesh_parts: Array[Dictionary] = _collect_proto_mesh_parts(proto)
+		if mesh_parts.is_empty():
+			proto.free()
+			for it_d_v: Variant in g_items:
+				individual_entries.append(it_d_v as Dictionary)
+			continue
+
+		var local_aabb: AABB = _get_or_compute_local_mesh_aabb(aid, proto)
+		var min_y: float = local_aabb.position.y if (local_aabb.size.length_squared() > 1e-6 and is_finite(local_aabb.position.y)) else 0.0
+		var is_small_prop_asset: bool = (
+			local_aabb.size.length_squared() > 1e-6
+			and local_aabb.size.y <= TERRACE_MICRO_SHADOW_OFF_MAX_DIM_M
+			and maxf(local_aabb.size.x, local_aabb.size.z) <= TERRACE_MICRO_SHADOW_OFF_MAX_DIM_M
+		)
+		var proto_colliders: Array[StaticBody3D] = []
+		if with_collision:
+			proto_colliders = _collect_proto_static_bodies(proto)
+
+		var root_xforms: Array[Transform3D] = []
+		var vis_end_m: float = 0.0
+		var first_role: String = str((g_items[0] as Dictionary)["role"])
+		var emit_obb: bool = (local_aabb.size.x >= 2.8 and local_aabb.size.z >= 2.8 and local_aabb.size.y >= 2.2)
+		var local_center: Vector3 = local_aabb.get_center()
+		for it_d_v: Variant in g_items:
+			var it_d: Dictionary = it_d_v as Dictionary
+			var px: float = float(it_d["px"])
+			var py: float = float(it_d["py"])
+			var pz: float = float(it_d["pz"])
+			var yaw_deg: float = float(it_d["yaw_deg"])
+			var role_i: String = str(it_d["role"])
+			vis_end_m = maxf(vis_end_m, _resolve_prop_visibility_range_m(role_i))
 			var ground_y: float = _sample_capital_terrace_y(px, pz, py)
 			if absf(ground_y - py) > 0.35:
 				ground_y = py
-			var min_y: float = local_aabb.position.y if (local_aabb.size.length_squared() > 1e-6 and is_finite(local_aabb.position.y)) else 0.0
-			inst.name = iid.validate_node_name()
-			inst.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), Vector3(px, ground_y - min_y, pz))
-			inst.set_meta("entry_id", aid)
-			inst.set_meta("hydrated_from", hfrom)
-			inst.set_meta("glb_path", glb_path)
-			inst.set_meta("urban_zone_id", z_id)
-			inst.set_meta("urban_zone_item_id", iid)
-			inst.set_meta("district", z_dist)
-			inst.set_meta("role", role)
-			inst.set_meta("prop_role", role)
-			inst.set_meta("dry_shell_only", dry_shell)
-			uz_root.add_child(inst)
-
-			var egroup: String = _classify_prop_emissive_group(role)
-			if not egroup.is_empty():
-				_bind_individual_prop_emissive_materials(inst, aid, egroup)
-
-			var actual_min_y: float = inst.position.y + min_y
+			var inst_xf := Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), Vector3(px, ground_y - min_y, pz))
+			root_xforms.append(inst_xf)
+			var actual_min_y: float = inst_xf.origin.y + min_y
 			max_grounding_err = maxf(max_grounding_err, absf(actual_min_y - ground_y))
-			hydrated_items += 1
-			unique_assets[aid] = true
+			if emit_obb:
+				var wc: Vector3 = inst_xf * local_center
+				var ax := Vector2(inst_xf.basis.x.x, inst_xf.basis.x.z)
+				var az := Vector2(inst_xf.basis.z.x, inst_xf.basis.z.z)
+				if ax.length_squared() > 1e-6 and az.length_squared() > 1e-6:
+					batched_obbs.append({
+						"id": str(it_d["iid"]),
+						"cx": wc.x,
+						"cz": wc.z,
+						"min_y": inst_xf.origin.y + local_aabb.position.y,
+						"max_y": inst_xf.origin.y + local_aabb.end.y,
+						"hx": local_aabb.size.x * 0.5,
+						"hz": local_aabb.size.z * 0.5,
+						"ax": ax.normalized(),
+						"az": az.normalized(),
+					})
+			if with_collision and not proto_colliders.is_empty():
+				var col_anchor := Node3D.new()
+				col_anchor.name = str(it_d["iid"]).validate_node_name()
+				col_anchor.transform = inst_xf
+				col_anchor.set_meta("entry_id", aid)
+				col_anchor.set_meta("batched_into_multimesh", true)
+				for sb: StaticBody3D in proto_colliders:
+					var dup_sb: Node = sb.duplicate()
+					if dup_sb != null:
+						col_anchor.add_child(dup_sb)
+				uz_root.add_child(col_anchor)
+
+		var inst_count: int = root_xforms.size()
+		var part_idx: int = 0
+		for part: Dictionary in mesh_parts:
+			var part_mesh: Mesh = part["mesh"] as Mesh
+			var part_xform: Transform3D = part["local_xform"] as Transform3D
+			var part_mat: Material = part["material"] as Material
+			var mesh_aabb: AABB = part_mesh.get_aabb()
+
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = part_mesh
+			mm.instance_count = inst_count
+			mm.visible_instance_count = inst_count
+
+			var combined_aabb := AABB()
+			var full_xforms: Array[Transform3D] = []
+			var packed_12 := PackedFloat32Array()
+			if store_headless_xforms:
+				packed_12.resize(inst_count * 12)
+			for i: int in range(inst_count):
+				var full_xf: Transform3D = root_xforms[i] * part_xform
+				mm.set_instance_transform(i, full_xf)
+				var b_aabb: AABB = _xform_aabb(full_xf, mesh_aabb)
+				combined_aabb = b_aabb if i == 0 else combined_aabb.merge(b_aabb)
+				if store_headless_xforms:
+					full_xforms.append(full_xf)
+					var bo: int = i * 12
+					packed_12[bo + 0] = full_xf.basis.x.x
+					packed_12[bo + 1] = full_xf.basis.x.y
+					packed_12[bo + 2] = full_xf.basis.x.z
+					packed_12[bo + 3] = full_xf.basis.y.x
+					packed_12[bo + 4] = full_xf.basis.y.y
+					packed_12[bo + 5] = full_xf.basis.y.z
+					packed_12[bo + 6] = full_xf.basis.z.x
+					packed_12[bo + 7] = full_xf.basis.z.y
+					packed_12[bo + 8] = full_xf.basis.z.z
+					packed_12[bo + 9] = full_xf.origin.x
+					packed_12[bo + 10] = full_xf.origin.y
+					packed_12[bo + 11] = full_xf.origin.z
+			mm.custom_aabb = combined_aabb
+
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "UZ_MM_%s_p%d" % [aid.validate_node_name(), part_idx]
+			mmi.multimesh = mm
+			mmi.custom_aabb = combined_aabb
+			if is_small_prop_asset:
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				shadow_culled_batches += 1
+			else:
+				mmi.cast_shadow = int(part["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
+			mmi.visibility_range_end = vis_end_m
+			mmi.visibility_range_end_margin = DEFAULT_PROP_VISIBILITY_MARGIN_M
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			if part_mat != null:
+				if not egroup.is_empty():
+					var pooled_mat: Material = _get_or_register_pooled_emissive_material(
+						"uz|%s|p%d|%s" % [aid, part_idx, egroup],
+						part_mat,
+						egroup
+					)
+					mmi.material_override = pooled_mat
+				else:
+					mmi.material_override = part_mat
+			mmi.set_meta("entry_id", aid)
+			mmi.set_meta("hydrated_from", hfrom)
+			mmi.set_meta("glb_path", glb_path)
+			mmi.set_meta("urban_zone_batch", true)
+			mmi.set_meta("role", first_role)
+			mmi.set_meta("prop_role", first_role)
+			mmi.set_meta("part_index", part_idx)
+			mmi.set_meta("instanced_count", inst_count)
+			if store_headless_xforms:
+				mmi.set_meta("instance_transforms", full_xforms)
+				mmi.set_meta("instance_transforms_12", packed_12)
+			uz_root.add_child(mmi)
+			multimesh_batches += 1
+			part_idx += 1
+
+		proto.free()
+		instanced_items += inst_count
+		hydrated_items += inst_count
+		unique_assets[aid] = true
+
+	# Hydrate unique (count == 1) or non-instancing-safe urban zone entries individually
+	for it_d: Dictionary in individual_entries:
+		var iid: String = str(it_d["iid"])
+		var aid: String = str(it_d["aid"])
+		var z_id: String = str(it_d["z_id"])
+		var z_dist: String = str(it_d["z_dist"])
+		var px: float = float(it_d["px"])
+		var py: float = float(it_d["py"])
+		var pz: float = float(it_d["pz"])
+		var yaw_deg: float = float(it_d["yaw_deg"])
+		var role: String = str(it_d["role"])
+		var dry_shell: bool = bool(it_d["dry_shell"])
+
+		var h_opts: Dictionary = {
+			"node_name": iid.validate_node_name(),
+			"forbid_temp_fallback": true,
+			"allow_registry_fallback": false,
+			"collision": with_collision,
+		}
+		var hres: Dictionary = _asset_hydrator.call("hydrate_asset", aid, null, Transform3D.IDENTITY, h_opts) as Dictionary
+		var inst: Node3D = hres.get("node", null) as Node3D
+		var hfrom: String = str(hres.get("hydrated_from", "fallback"))
+		var used_fb: bool = bool(hres.get("used_temp_fallback", false)) or bool(hres.get("fallback_resolved", false))
+		var glb_path: String = str(hres.get("glb_path", ""))
+		if not bool(hres.get("ok", false)) or inst == null or hfrom == "fallback" or hfrom == "catalog_fallback" or used_fb or glb_path.is_empty():
+			if inst != null and is_instance_valid(inst):
+				inst.free()
+			missing_glbs.append("%s:%s" % [iid, aid])
+			out_errors.append("urban_zone_missing_glb:%s:%s:%s" % [iid, aid, str(hres.get("error", hfrom))])
+			continue
+
+		var local_aabb: AABB = _get_or_compute_local_mesh_aabb(aid, inst)
+		var ground_y: float = _sample_capital_terrace_y(px, pz, py)
+		if absf(ground_y - py) > 0.35:
+			ground_y = py
+		var min_y: float = local_aabb.position.y if (local_aabb.size.length_squared() > 1e-6 and is_finite(local_aabb.position.y)) else 0.0
+		var is_small_prop_asset: bool = (
+			local_aabb.size.length_squared() > 1e-6
+			and local_aabb.size.y <= TERRACE_MICRO_SHADOW_OFF_MAX_DIM_M
+			and maxf(local_aabb.size.x, local_aabb.size.z) <= TERRACE_MICRO_SHADOW_OFF_MAX_DIM_M
+		)
+		inst.name = iid.validate_node_name()
+		inst.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), Vector3(px, ground_y - min_y, pz))
+		inst.set_meta("entry_id", aid)
+		inst.set_meta("hydrated_from", hfrom)
+		inst.set_meta("glb_path", glb_path)
+		inst.set_meta("urban_zone_id", z_id)
+		inst.set_meta("urban_zone_item_id", iid)
+		inst.set_meta("district", z_dist)
+		inst.set_meta("role", role)
+		inst.set_meta("prop_role", role)
+		inst.set_meta("dry_shell_only", dry_shell)
+		_apply_prop_vis_and_shadow_cull(inst, _resolve_prop_visibility_range_m(role), is_small_prop_asset)
+		uz_root.add_child(inst)
+
+		var egroup: String = _classify_prop_emissive_group(role)
+		if not egroup.is_empty():
+			_bind_individual_prop_emissive_materials(inst, aid, egroup)
+
+		var actual_min_y: float = inst.position.y + min_y
+		max_grounding_err = maxf(max_grounding_err, absf(actual_min_y - ground_y))
+		hydrated_items += 1
+		unique_assets[aid] = true
+
+	if not batched_obbs.is_empty():
+		uz_root.set_meta("batched_obbs", batched_obbs)
 
 	var summary: Dictionary = {
 		"ok": missing_glbs.is_empty() and hydrated_items == expected_items,
@@ -6302,6 +6615,9 @@ func _build_urban_zone_clusters(
 		"expected_items": expected_items,
 		"hydrated_items": hydrated_items,
 		"unique_assets": unique_assets.size(),
+		"multimesh_batches": multimesh_batches,
+		"instanced_items": instanced_items,
+		"shadow_culled_batches": shadow_culled_batches,
 		"missing_glbs": missing_glbs,
 		"max_grounding_error_m": snappedf(max_grounding_err, 0.0001),
 	}
@@ -6332,7 +6648,8 @@ static func _v2_push_vert(
 	col: Color,
 	uv2: Vector2,
 	c2: Vector4,
-	wetness: float = 0.0
+	wetness: float = 0.0,
+	lith_id: int = 0
 ) -> int:
 	var vi: int = b.pos.size()
 	b.pos.append(p)
@@ -6340,7 +6657,7 @@ static func _v2_push_vert(
 	b.col.append(col)
 	b.uv.append(Vector2(2.0, 0.25))
 	b.uv2.append(uv2)
-	b.c0.append(0.0)
+	b.c0.append(clampf(float(lith_id) / 7.0, 0.0, 1.0))
 	b.c0.append(clampf(wetness, 0.0, 1.0))
 	b.c0.append(0.0)
 	b.c0.append(1.0)
@@ -6360,11 +6677,12 @@ static func _v2_push_tri(
 	p0: Vector3, p1: Vector3, p2: Vector3,
 	n: Vector3, col: Color, uv2: Vector2,
 	c2_0: Vector4, c2_1: Vector4, c2_2: Vector4,
-	wetness: float = 0.0
+	wetness: float = 0.0,
+	lith_id: int = 0
 ) -> void:
-	var i0: int = _v2_push_vert(b, p0, n, col, uv2, c2_0, wetness)
-	var i1: int = _v2_push_vert(b, p1, n, col, uv2, c2_1, wetness)
-	var i2: int = _v2_push_vert(b, p2, n, col, uv2, c2_2, wetness)
+	var i0: int = _v2_push_vert(b, p0, n, col, uv2, c2_0, wetness, lith_id)
+	var i1: int = _v2_push_vert(b, p1, n, col, uv2, c2_1, wetness, lith_id)
+	var i2: int = _v2_push_vert(b, p2, n, col, uv2, c2_2, wetness, lith_id)
 	if ((p1 - p0).cross(p2 - p0)).dot(n) > 0.0:
 		b.idx.append(i0)
 		b.idx.append(i2)
@@ -6380,12 +6698,13 @@ static func _v2_push_quad(
 	p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3,
 	n: Vector3, col: Color, uv2: Vector2,
 	c2_0: Vector4, c2_1: Vector4, c2_2: Vector4, c2_3: Vector4,
-	wetness: float = 0.0
+	wetness: float = 0.0,
+	lith_id: int = 0
 ) -> void:
-	var i0: int = _v2_push_vert(b, p0, n, col, uv2, c2_0, wetness)
-	var i1: int = _v2_push_vert(b, p1, n, col, uv2, c2_1, wetness)
-	var i2: int = _v2_push_vert(b, p2, n, col, uv2, c2_2, wetness)
-	var i3: int = _v2_push_vert(b, p3, n, col, uv2, c2_3, wetness)
+	var i0: int = _v2_push_vert(b, p0, n, col, uv2, c2_0, wetness, lith_id)
+	var i1: int = _v2_push_vert(b, p1, n, col, uv2, c2_1, wetness, lith_id)
+	var i2: int = _v2_push_vert(b, p2, n, col, uv2, c2_2, wetness, lith_id)
+	var i3: int = _v2_push_vert(b, p3, n, col, uv2, c2_3, wetness, lith_id)
 	if ((p1 - p0).cross(p2 - p0)).dot(n) > 0.0:
 		b.idx.append(i0)
 		b.idx.append(i2)
@@ -7113,6 +7432,7 @@ func _mount_batched_resident_placements(
 	var micro_shadow_culled_batches: int = 0
 	var micro_shadow_culled_instances: int = 0
 	var mounted_aids: Array[String] = []
+	var store_headless_xforms: bool = (RenderingServer.get_rendering_device() == null)
 
 	for ed: Dictionary in hydrated_entries:
 		var aid: String = str(ed["aid"])
@@ -7202,26 +7522,28 @@ func _mount_batched_resident_placements(
 				var combined_aabb := AABB()
 				var full_xforms: Array[Transform3D] = []
 				var packed_12 := PackedFloat32Array()
-				packed_12.resize(inst_count * 12)
+				if store_headless_xforms:
+					packed_12.resize(inst_count * 12)
 				for i: int in range(inst_count):
 					var full_xf: Transform3D = root_xforms[i] * part_xform
 					mm.set_instance_transform(i, full_xf)
-					full_xforms.append(full_xf)
 					var b_aabb: AABB = _xform_aabb(full_xf, mesh_aabb)
 					combined_aabb = b_aabb if i == 0 else combined_aabb.merge(b_aabb)
-					var bo: int = i * 12
-					packed_12[bo + 0] = full_xf.basis.x.x
-					packed_12[bo + 1] = full_xf.basis.x.y
-					packed_12[bo + 2] = full_xf.basis.x.z
-					packed_12[bo + 3] = full_xf.basis.y.x
-					packed_12[bo + 4] = full_xf.basis.y.y
-					packed_12[bo + 5] = full_xf.basis.y.z
-					packed_12[bo + 6] = full_xf.basis.z.x
-					packed_12[bo + 7] = full_xf.basis.z.y
-					packed_12[bo + 8] = full_xf.basis.z.z
-					packed_12[bo + 9] = full_xf.origin.x
-					packed_12[bo + 10] = full_xf.origin.y
-					packed_12[bo + 11] = full_xf.origin.z
+					if store_headless_xforms:
+						full_xforms.append(full_xf)
+						var bo: int = i * 12
+						packed_12[bo + 0] = full_xf.basis.x.x
+						packed_12[bo + 1] = full_xf.basis.x.y
+						packed_12[bo + 2] = full_xf.basis.x.z
+						packed_12[bo + 3] = full_xf.basis.y.x
+						packed_12[bo + 4] = full_xf.basis.y.y
+						packed_12[bo + 5] = full_xf.basis.y.z
+						packed_12[bo + 6] = full_xf.basis.z.x
+						packed_12[bo + 7] = full_xf.basis.z.y
+						packed_12[bo + 8] = full_xf.basis.z.z
+						packed_12[bo + 9] = full_xf.origin.x
+						packed_12[bo + 10] = full_xf.origin.y
+						packed_12[bo + 11] = full_xf.origin.z
 				mm.custom_aabb = combined_aabb
 
 				var mmi := MultiMeshInstance3D.new()
@@ -7245,8 +7567,9 @@ func _mount_batched_resident_placements(
 				mmi.set_meta("asset_id", aid)
 				mmi.set_meta("hydrated_from", hfrom)
 				mmi.set_meta("glb_path", glb_path)
-				mmi.set_meta("instance_transforms", full_xforms)
-				mmi.set_meta("instance_transforms_12", packed_12)
+				if store_headless_xforms:
+					mmi.set_meta("instance_transforms", full_xforms)
+					mmi.set_meta("instance_transforms_12", packed_12)
 				mmi.set_meta("instanced_count", inst_count)
 				mmi.set_meta("terrace_spine_batch", prefix.to_lower())
 				mmi.set_meta("micro_prop_count", sub_micro_count)

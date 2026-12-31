@@ -9,6 +9,8 @@ extends RefCounted
 const DEFAULT_CATALOG_MANIFEST_PATH: String = "res://assets/catalog/catalog_manifest.json"
 const DEFAULT_FULL_CATALOG_REGISTRY_PATH: String = "res://data/full_catalog_registry.json"
 const VOXEL_ATLAS_SHADER_PATH: String = "res://shaders/voxel_atlas.gdshader"
+const GLASS_SHADER_PATH: String = "res://shaders/seed_glass.gdshader"
+const GLASS_FAST_SHADER_PATH: String = "res://shaders/seed_glass_fast.gdshader"
 const AssetIds = preload("res://scripts/seed_asset_id.gd")
 const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
 
@@ -140,6 +142,11 @@ var _prepared_visuals: Dictionary = {}
 var _voxel_shader: Shader = null
 var _voxel_cutout_shader: Shader = null
 var _voxel_translucent_shader: Shader = null
+var _glass_shader: Shader = null
+var _glass_fast_shader: Shader = null
+var _quality_tier_name: String = "High"
+var _quality_tier_int: int = 2
+var _tracked_glass_materials: Array[WeakRef] = []
 var _eye_mat_id_tex: ImageTexture = null
 var _luminous_eye_mat_id_tex: ImageTexture = null
 var _white_albedo_ao_tex: ImageTexture = null
@@ -874,40 +881,72 @@ func is_lru_entry_pinned(cache_key: String) -> bool:
 	return int(_lru_pinned_keys.get(cache_key, 0)) > 0
 
 
+static func quality_tier_to_int(tier: String) -> int:
+	match tier.strip_edges().to_lower():
+		"low":
+			return 0
+		"medium", "med":
+			return 1
+		"ultra":
+			return 3
+		_:
+			return 2
+
+
+## Wave C26: Low/Medium/High tiers bind seed_glass_fast.gdshader (ZERO hint_screen_texture)
+## so Forward+ avoids full-screen copy + mipmap bandwidth traps on Apple M5 Pro TBDR & RTX 4060.
+## Full screen-space mip refraction (seed_glass.gdshader) is reserved strictly for Ultra (tier >= 3).
+static func uses_fast_glass_shader_for_tier(tier: String) -> bool:
+	return quality_tier_to_int(tier) < 3
+
+
+func get_quality_tier() -> String:
+	return _quality_tier_name
+
+
+func get_quality_tier_int() -> int:
+	return _quality_tier_int
+
+
 func set_quality_tier(tier: String) -> int:
 	var clean: String = tier.strip_edges().to_lower()
 	var cap: int = int(QUALITY_TIER_LRU_BUDGETS["High"])
 	var vram_cap: int = int(QUALITY_TIER_VRAM_BYTE_BUDGETS["High"])
+	var tier_title: String = "High"
+	var tier_int: int = 2
 	match clean:
 		"low":
 			cap = int(QUALITY_TIER_LRU_BUDGETS["Low"])
 			vram_cap = int(QUALITY_TIER_VRAM_BYTE_BUDGETS["Low"])
-		"medium":
+			tier_title = "Low"
+			tier_int = 0
+		"medium", "med":
 			cap = int(QUALITY_TIER_LRU_BUDGETS["Medium"])
 			vram_cap = int(QUALITY_TIER_VRAM_BYTE_BUDGETS["Medium"])
+			tier_title = "Medium"
+			tier_int = 1
 		"high":
 			cap = int(QUALITY_TIER_LRU_BUDGETS["High"])
 			vram_cap = int(QUALITY_TIER_VRAM_BYTE_BUDGETS["High"])
+			tier_title = "High"
+			tier_int = 2
 		"ultra":
 			cap = int(QUALITY_TIER_LRU_BUDGETS["Ultra"])
 			vram_cap = int(QUALITY_TIER_VRAM_BYTE_BUDGETS["Ultra"])
+			tier_title = "Ultra"
+			tier_int = 3
 		_:
 			cap = int(QUALITY_TIER_LRU_BUDGETS["High"])
 			vram_cap = int(QUALITY_TIER_VRAM_BYTE_BUDGETS["High"])
+			tier_title = "High"
+			tier_int = 2
+	_quality_tier_name = tier_title
+	_quality_tier_int = tier_int
 	_lru_capacity = maxi(1, cap)
 	_lru_vram_budget_bytes = maxi(1, vram_cap)
 	if not _hydration_budget_overridden:
-		var tier_title: String = "High"
-		match clean:
-			"low":
-				tier_title = "Low"
-			"medium":
-				tier_title = "Medium"
-			"ultra":
-				tier_title = "Ultra"
-			_:
-				tier_title = "High"
 		_hydration_cfg["frame_budget_ms"] = float(QUALITY_TIER_HYDRATION_BUDGET_MS.get(tier_title, DEFAULT_FRAME_BUDGET_MS))
+	_refresh_tracked_glass_materials()
 	_enforce_lru_budget()
 	return _lru_capacity
 
@@ -1055,6 +1094,9 @@ func clear_cache() -> void:
 	_voxel_shader = null
 	_voxel_cutout_shader = null
 	_voxel_translucent_shader = null
+	_glass_shader = null
+	_glass_fast_shader = null
+	_tracked_glass_materials.clear()
 	_eye_mat_id_tex = null
 	_luminous_eye_mat_id_tex = null
 	_white_albedo_ao_tex = null
@@ -1083,6 +1125,120 @@ func get_voxel_shader_for_pass(pass_mode: String = "opaque") -> Shader:
 	if mode == "cutout" or mode == "mask" or mode == "alpha_cutout":
 		return _get_voxel_cutout_shader()
 	return _get_voxel_shader()
+
+
+func get_glass_shader_for_tier(tier: String = "") -> Shader:
+	var eff_tier: String = tier if not tier.strip_edges().is_empty() else _quality_tier_name
+	if uses_fast_glass_shader_for_tier(eff_tier):
+		return _get_glass_fast_shader()
+	return _get_glass_ultra_shader()
+
+
+static func _is_glass_shader_material(sm: ShaderMaterial) -> bool:
+	if sm == null or sm.shader == null:
+		return false
+	var spath: String = sm.shader.resource_path
+	return spath == GLASS_SHADER_PATH or spath == GLASS_FAST_SHADER_PATH
+
+
+func _track_glass_material(sm: ShaderMaterial) -> void:
+	if sm == null:
+		return
+	var target_id: int = sm.get_instance_id()
+	var kept: Array[WeakRef] = []
+	var found: bool = false
+	for wr: WeakRef in _tracked_glass_materials:
+		var obj: Object = wr.get_ref()
+		if obj != null and obj is ShaderMaterial:
+			kept.append(wr)
+			if obj.get_instance_id() == target_id:
+				found = true
+	if not found:
+		kept.append(weakref(sm))
+	_tracked_glass_materials = kept
+
+
+func apply_glass_shader_tier(sm: ShaderMaterial, tier: String = "") -> bool:
+	if sm == null:
+		return false
+	var eff_tier: String = tier if not tier.strip_edges().is_empty() else _quality_tier_name
+	var target_shader: Shader = get_glass_shader_for_tier(eff_tier)
+	if target_shader == null:
+		return false
+	if sm.shader != target_shader:
+		sm.shader = target_shader
+	sm.set_shader_parameter("quality_tier", quality_tier_to_int(eff_tier))
+	_track_glass_material(sm)
+	return true
+
+
+func create_glass_shader_material(params: Dictionary = {}, tier: String = "") -> ShaderMaterial:
+	var sm: ShaderMaterial = ShaderMaterial.new()
+	apply_glass_shader_tier(sm, tier)
+	for k_v: Variant in params.keys():
+		var k: String = str(k_v)
+		if k != "quality_tier":
+			sm.set_shader_parameter(k, params[k_v])
+	return sm
+
+
+func sync_glass_materials_in_tree(root_node: Node, tier: String = "") -> int:
+	if root_node == null or not is_instance_valid(root_node):
+		return 0
+	var eff_tier: String = tier if not tier.strip_edges().is_empty() else _quality_tier_name
+	var updated: int = 0
+	var seen: Dictionary = {}
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			var mats: Array[Material] = []
+			if mi.material_override != null:
+				mats.append(mi.material_override)
+			if mi.mesh != null:
+				for s_idx: int in range(mi.mesh.get_surface_count()):
+					var mo: Material = mi.get_surface_override_material(s_idx)
+					if mo != null:
+						mats.append(mo)
+					var mm: Material = mi.mesh.surface_get_material(s_idx)
+					if mm != null:
+						mats.append(mm)
+			for m: Material in mats:
+				if m is ShaderMaterial:
+					var sm: ShaderMaterial = m as ShaderMaterial
+					var sid: int = sm.get_instance_id()
+					if not seen.has(sid) and _is_glass_shader_material(sm):
+						seen[sid] = true
+						if apply_glass_shader_tier(sm, eff_tier):
+							updated += 1
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return updated
+
+
+func _refresh_tracked_glass_materials() -> void:
+	var target_shader: Shader = get_glass_shader_for_tier(_quality_tier_name)
+	if target_shader == null:
+		return
+	var kept: Array[WeakRef] = []
+	for wr: WeakRef in _tracked_glass_materials:
+		var obj: Object = wr.get_ref()
+		if obj != null and obj is ShaderMaterial:
+			var sm: ShaderMaterial = obj as ShaderMaterial
+			if sm.shader != target_shader:
+				sm.shader = target_shader
+			sm.set_shader_parameter("quality_tier", _quality_tier_int)
+			kept.append(wr)
+	_tracked_glass_materials = kept
+	for mk_v: Variant in _static_material_cache.keys():
+		var mat_v: Variant = _static_material_cache[mk_v]
+		if mat_v is ShaderMaterial:
+			var csm: ShaderMaterial = mat_v as ShaderMaterial
+			if _is_glass_shader_material(csm):
+				if csm.shader != target_shader:
+					csm.shader = target_shader
+				csm.set_shader_parameter("quality_tier", _quality_tier_int)
 
 
 func extract_multimesh_parts(entry_id: String, opts: Dictionary = {}) -> Dictionary:
@@ -3391,6 +3547,8 @@ func _normalize_single_material(
 ) -> Material:
 	if mat is ShaderMaterial:
 		var sm: ShaderMaterial = mat as ShaderMaterial
+		if _is_glass_shader_material(sm):
+			apply_glass_shader_tier(sm)
 		if is_eye_surface or (as_creature and (bool(sm.get_meta("has_eye_cornea", false)) or bool(sm.get_meta("has_eye_luminous", false)))):
 			if as_creature:
 				sm = sm.duplicate(false) as ShaderMaterial
@@ -3845,6 +4003,22 @@ func _surface_has_vertex_colors(mesh: Mesh, surface_idx: int) -> bool:
 		return false
 	var col_arr: Variant = arrays[Mesh.ARRAY_COLOR]
 	return col_arr is PackedColorArray and not (col_arr as PackedColorArray).is_empty()
+
+
+func _get_glass_fast_shader() -> Shader:
+	if _glass_fast_shader == null and ResourceLoader.exists(GLASS_FAST_SHADER_PATH):
+		var loaded: Resource = ResourceLoader.load(GLASS_FAST_SHADER_PATH)
+		if loaded is Shader:
+			_glass_fast_shader = loaded as Shader
+	return _glass_fast_shader
+
+
+func _get_glass_ultra_shader() -> Shader:
+	if _glass_shader == null and ResourceLoader.exists(GLASS_SHADER_PATH):
+		var loaded: Resource = ResourceLoader.load(GLASS_SHADER_PATH)
+		if loaded is Shader:
+			_glass_shader = loaded as Shader
+	return _glass_shader
 
 
 func _get_voxel_shader() -> Shader:
@@ -4933,7 +5107,6 @@ func _extract_fluid_containers(
 			"size_m": basin_size,
 			"world_aabb": AABB(world_center - basin_size * 0.5, basin_size),
 			"ports": fc.get("ports", []),
-			"raw": fc.duplicate(true),
 		})
 	return out
 
@@ -4962,7 +5135,6 @@ func _extract_fluid_sources(entry_id: String, meta: Dictionary, opts: Dictionary
 			"fluid_kind": str(fs_dict.get("fluidKind", "water")),
 			"local_position": local_pos,
 			"world_position": xform * local_pos,
-			"raw": fs_dict.duplicate(true),
 		})
 	return out
 
@@ -4994,7 +5166,6 @@ func _extract_hydro_rotors(entry_id: String, meta: Dictionary, opts: Dictionary,
 			"load": str(hr.get("load", "millstone")),
 			"local_position": local_pos,
 			"world_position": xform * local_pos,
-			"raw": hr.duplicate(true),
 		})
 	return out
 

@@ -91,24 +91,29 @@ float eval_unified_transmittance(float cam_y, float target_y, float dist_m) {
 }
 
 void vertex() {
-	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+	if (single_pass_compositor_active) {
+		// Collapse fullscreen quad outside clip space as secondary hardware-cull guard
+		// alongside CityLighting hiding the quad node (visible = false).
+		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+	} else {
+		POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+	}
 }
 
 void fragment() {
-	vec3 scene_col = texture(screen_texture, SCREEN_UV).rgb;
-
-	// Hard single-pass guard: never double-apply fog when SeedAerialCompositor is active.
+	// Hard single-pass guard: never double-apply fog or touch screen_texture when SeedAerialCompositor is active.
 	if (single_pass_compositor_active) {
-		ALBEDO = scene_col;
+		ALBEDO = vec3(0.0);
 		ALPHA = 0.0;
 	} else {
 		float raw_depth = texture(depth_texture, SCREEN_UV).r;
 
-		// Skip pure sky pixels (reverse-Z near 0.0 or standard-Z near 1.0).
+		// Skip pure sky pixels (reverse-Z near 0.0 or standard-Z near 1.0) before reading screen_texture.
 		if (raw_depth <= 0.00001 || raw_depth >= 0.99999) {
-			ALBEDO = scene_col;
+			ALBEDO = vec3(0.0);
 			ALPHA = 0.0;
 		} else {
+			vec3 scene_col = texture(screen_texture, SCREEN_UV).rgb;
 			vec3 view_pos = reconstruct_view_pos(SCREEN_UV, raw_depth, INV_PROJECTION_MATRIX);
 			float dist_m = length(view_pos);
 			float eff_dist = clamp(dist_m - start_distance_m, 0.0, max_distance_m);

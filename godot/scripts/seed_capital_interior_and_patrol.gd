@@ -567,7 +567,8 @@ static func _find_shared_prop_dresser(parent_node: Node) -> SeedPropDresser:
 ## 0.7-1.2 props/m2, MultiMeshInstance3D batched, zero hardcoded sparse kits).
 static func dress_capital_building_interior(building_meta: Dictionary, capital_id: String,
 		parent_node: Node3D, hydrator: RefCounted, seed_value: int = 20261221,
-		shell_info: Dictionary = {}, prop_dresser: SeedPropDresser = null) -> Dictionary:
+		shell_info: Dictionary = {}, prop_dresser: SeedPropDresser = null,
+		dress_opts: Dictionary = {}) -> Dictionary:
 	var bld_id: String = str(building_meta.get("id", "bld_unknown"))
 	var role: String = str(building_meta.get("role", "commercial_shophouse"))
 	var room_arch: String = resolve_room_archetype(role, capital_id)
@@ -597,6 +598,10 @@ static func dress_capital_building_interior(building_meta: Dictionary, capital_i
 	if parent_node != null and is_instance_valid(parent_node):
 		parent_node.add_child(anchor_root)
 
+	var rug_bounds_raw: Variant = dress_opts.get("shell_rug_bounds", shell_info.get("shell_rug_bounds", []))
+	var sconces_raw: Variant = dress_opts.get("shell_sconces", shell_info.get("shell_sconces", []))
+	var shell_rug_bounds: Array = rug_bounds_raw as Array if (rug_bounds_raw is Array) else []
+	var shell_sconces: Array = sconces_raw as Array if (sconces_raw is Array) else []
 	var res: Dictionary = dresser.dress_interior_cell({
 		"building_id": bld_id,
 		"room_archetype": room_arch,
@@ -604,6 +609,8 @@ static func dress_capital_building_interior(building_meta: Dictionary, capital_i
 		"site_revision": 1,
 		"shell_info": shell_info,
 		"part_graph": raw_pg,
+		"shell_rug_bounds": shell_rug_bounds,
+		"shell_sconces": shell_sconces,
 	}, anchor_root)
 
 	if owns_dresser:

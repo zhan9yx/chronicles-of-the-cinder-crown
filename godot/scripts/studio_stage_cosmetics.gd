@@ -304,6 +304,9 @@ static var _style_parts := {}
 static var _hero := {}
 static var _face_offsets := {}
 static var _style_face_offsets := {}
+static var _meta_loaded := false
+static var _catalog_keys: Array = []
+static var _style_part_keys := {}
 static var _v7_preset_rules_loaded := false
 static var _v7_preset_pools := {}
 static var _v7_preset_index := {}
@@ -316,24 +319,126 @@ static func clear_static_cache() -> void:
 	_hero.clear()
 	_face_offsets.clear()
 	_style_face_offsets.clear()
+	_meta_loaded = false
+	_catalog_keys.clear()
+	_style_part_keys.clear()
 	_v7_preset_rules_loaded = false
 	_v7_preset_pools.clear()
 	_v7_preset_index.clear()
 
 
-static func _ensure_loaded() -> bool:
-	if _catalog.is_empty():
-		var raw_parts: String = FileAccess.get_file_as_string(PARTS)
-		var data: Variant = JSON.parse_string(raw_parts)
-		raw_parts = ""
-		if not data is Dictionary or int(data.get("version", 0)) != 1:
-			return false
-		_catalog = data.get("parts", {})
-		_style_parts = data.get("styleParts", {})
+## Releases heavy base64-GLB parts payloads (~5.7 MB raw JSON -> ~15+ MB GDScript heap)
+## when Studio Customizer is closed / during normal world gameplay, while keeping
+## lightweight key indexes, face offsets, and V7 preset tables intact.
+## Any future Studio access lazily reloads only the requested section on demand.
+static func release_non_essential_parts_cache() -> Dictionary:
+	var released_catalog: int = _catalog.size()
+	var released_styles: int = _style_parts.size()
+	var had_hero: bool = not _hero.is_empty()
+	_catalog.clear()
+	_style_parts.clear()
+	_hero.clear()
+	return {
+		"released_catalog_parts": released_catalog,
+		"released_style_buckets": released_styles,
+		"released_hero": had_hero,
+	}
+
+
+static func get_static_cache_stats() -> Dictionary:
+	return {
+		"meta_loaded": _meta_loaded,
+		"catalog_entries": _catalog.size(),
+		"style_part_buckets": _style_parts.size(),
+		"hero_loaded": not _hero.is_empty(),
+		"catalog_key_count": _catalog_keys.size(),
+		"v7_presets_loaded": _v7_preset_rules_loaded,
+	}
+
+
+static func _read_parts_bundle() -> Dictionary:
+	var raw_parts: String = FileAccess.get_file_as_string(PARTS)
+	var data: Variant = JSON.parse_string(raw_parts)
+	raw_parts = ""
+	if not (data is Dictionary) or int((data as Dictionary).get("version", 0)) != 1:
+		return {}
+	return data as Dictionary
+
+
+static func _populate_lightweight_meta(data: Dictionary) -> void:
+	if _meta_loaded:
+		return
+	_face_offsets = data.get("faceOffsets", {})
+	_style_face_offsets = data.get("styleFaceOffsets", {})
+	var parts_v: Variant = data.get("parts", {})
+	_catalog_keys = (parts_v as Dictionary).keys() if parts_v is Dictionary else []
+	_style_part_keys.clear()
+	var sp_v: Variant = data.get("styleParts", {})
+	if sp_v is Dictionary:
+		for style_name: Variant in (sp_v as Dictionary).keys():
+			var bucket: Variant = (sp_v as Dictionary)[style_name]
+			_style_part_keys[str(style_name)] = (bucket as Dictionary).keys() if bucket is Dictionary else []
+	_meta_loaded = not _catalog_keys.is_empty()
+
+
+static func _ensure_meta_loaded() -> bool:
+	if _meta_loaded:
+		return true
+	var data: Dictionary = _read_parts_bundle()
+	if data.is_empty():
+		return false
+	_populate_lightweight_meta(data)
+	return _meta_loaded
+
+
+static func _ensure_hero_loaded() -> bool:
+	if not _hero.is_empty():
+		return true
+	var data: Dictionary = _read_parts_bundle()
+	if data.is_empty():
+		return false
+	_populate_lightweight_meta(data)
+	_hero = data.get("hero", {})
+	return not _hero.is_empty()
+
+
+static func _ensure_catalog_loaded() -> bool:
+	if not _catalog.is_empty():
+		return true
+	var data: Dictionary = _read_parts_bundle()
+	if data.is_empty():
+		return false
+	_populate_lightweight_meta(data)
+	_catalog = data.get("parts", {})
+	if _hero.is_empty():
 		_hero = data.get("hero", {})
-		_face_offsets = data.get("faceOffsets", {})
-		_style_face_offsets = data.get("styleFaceOffsets", {})
 	return not _catalog.is_empty()
+
+
+static func _ensure_style_parts_loaded(style: String) -> bool:
+	var clean_style: String = _normalize_face_style(style)
+	if clean_style == DEFAULT_FACE_STYLE:
+		return _ensure_catalog_loaded()
+	if _style_parts.has(clean_style):
+		return not (_style_parts[clean_style] as Dictionary).is_empty()
+	if _meta_loaded and not _style_part_keys.has(clean_style):
+		_style_parts[clean_style] = {}
+		return false
+	var data: Dictionary = _read_parts_bundle()
+	if data.is_empty():
+		return false
+	_populate_lightweight_meta(data)
+	var all_styles: Variant = data.get("styleParts", {})
+	if all_styles is Dictionary and (all_styles as Dictionary).has(clean_style):
+		var bucket_v: Variant = (all_styles as Dictionary)[clean_style]
+		_style_parts[clean_style] = bucket_v if bucket_v is Dictionary else {}
+		return not (_style_parts[clean_style] as Dictionary).is_empty()
+	_style_parts[clean_style] = {}
+	return false
+
+
+static func _ensure_loaded() -> bool:
+	return _ensure_meta_loaded()
 
 
 static func _ensure_v7_presets_loaded() -> bool:
@@ -474,15 +579,15 @@ static func is_v7_common_traveler_wearable(item_id: String) -> bool:
 
 
 static func hero_source() -> Dictionary:
-	if not _ensure_loaded():
+	if not _ensure_hero_loaded():
 		return {}
 	return _hero
 
 
 static func part_keys() -> Array:
-	if not _ensure_loaded():
+	if not _ensure_meta_loaded():
 		return []
-	return _catalog.keys()
+	return _catalog_keys.duplicate()
 
 
 static func supported_face_styles() -> Array:
@@ -498,13 +603,13 @@ static func is_v7_option3(raw: Variant) -> bool:
 
 
 static func style_part_keys(face_style: String) -> Array:
-	if not _ensure_loaded():
+	if not _ensure_meta_loaded():
 		return []
 	var style := _normalize_face_style(face_style)
 	if style == DEFAULT_FACE_STYLE:
-		return _catalog.keys()
-	var bucket: Variant = _style_parts.get(style, {})
-	return (bucket as Dictionary).keys() if bucket is Dictionary else []
+		return _catalog_keys.duplicate()
+	var bucket: Variant = _style_part_keys.get(style, [])
+	return (bucket as Array).duplicate() if bucket is Array else []
 
 
 static func _normalize_face_style(raw: Variant) -> String:
@@ -517,7 +622,7 @@ static func _normalize_face_style(raw: Variant) -> String:
 
 
 static func face_y_offset_v(face_id: String, face_style: String = DEFAULT_FACE_STYLE) -> int:
-	if not _ensure_loaded():
+	if not _ensure_meta_loaded():
 		return 0
 	var style := _normalize_face_style(face_style)
 	if style == V7_OPTION3_STYLE:
@@ -624,10 +729,14 @@ static func resolve_option3_spec(recipe: Dictionary) -> Dictionary:
 
 
 func _catalog_entry(key: String, face_style: String) -> Dictionary:
-	if face_style != DEFAULT_FACE_STYLE and _style_parts.has(face_style):
-		var bucket: Dictionary = _style_parts.get(face_style, {})
-		if bucket.has(key):
-			return bucket.get(key, {})
+	var clean_style: String = _normalize_face_style(face_style)
+	if clean_style != DEFAULT_FACE_STYLE:
+		if _ensure_style_parts_loaded(clean_style) and _style_parts.has(clean_style):
+			var bucket: Dictionary = _style_parts.get(clean_style, {})
+			if bucket.has(key):
+				return bucket.get(key, {})
+	if not _ensure_catalog_loaded():
+		return {}
 	return _catalog.get(key, {})
 
 

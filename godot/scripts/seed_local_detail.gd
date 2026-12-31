@@ -7,6 +7,8 @@ const Composition = preload("res://scripts/seed_wilderness_composition.gd")
 
 const MAX_NATIVE_PATCH_STAMPS := 128
 const DEFAULT_WILDERNESS_CHUNK_M := 64.0
+const STAMP_META_PATH := "res://data/local_stamps_meta.v1.json"
+const STAMP_META_KEYS: Array[String] = ["originM", "axisXZ", "referenceYM", "sockets", "atomicSpec", "metadata"]
 const WILDERNESS_ROADSIDE_STAMPS: Array[String] = [
 	"c5_bio_rutted_cobble_verge_milestone",
 	"c5_bio_mossy_flagstone_terrace_steps",
@@ -159,7 +161,8 @@ const WILDERNESS_BELT_STAMP_POOLS: Dictionary = {
 	],
 }
 
-static var _all_stamps_cache: Dictionary = {}
+static var _stamp_meta_cache: Dictionary = {}
+static var _stamp_payload_cache: Dictionary = {}
 
 var clearings: Array[Dictionary] = []
 var placements: Array[Dictionary] = []
@@ -177,12 +180,25 @@ var _wilderness_chunk_records: Dictionary = {}
 var _wilderness_chunk_inputs: Dictionary = {}
 
 
-## Return all 24 terrain stamps from local_stamps_v1.json (3 capital road-verge entries
-## + 21 wilderness biome/ruin/waterway/geothermal/subterranean entries).
+## Return lightweight metadata for all 24 terrain stamps from local_stamps_meta.v1.json
+## (falling back to local_stamps_v1.json while stripping heavy CVOX/stampJson blobs).
 static func all_stamp_entries(force_reload: bool = false) -> Dictionary:
-	if not force_reload and not _all_stamps_cache.is_empty():
-		return _all_stamps_cache
+	if not force_reload and not _stamp_meta_cache.is_empty():
+		return _stamp_meta_cache
 	var merged: Dictionary = {}
+	if FileAccess.file_exists(STAMP_META_PATH):
+		var meta_raw: String = FileAccess.get_file_as_string(STAMP_META_PATH)
+		var meta_doc: Variant = JSON.parse_string(meta_raw)
+		meta_raw = ""
+		if meta_doc is Dictionary and int((meta_doc as Dictionary).get("schemaVersion", 0)) == 1:
+			var md := meta_doc as Dictionary
+			for bucket_key: String in ["entries", "wildernessEntries"]:
+				var bucket: Variant = md.get(bucket_key, {})
+				if bucket is Dictionary:
+					for k: Variant in (bucket as Dictionary).keys():
+						merged[str(k)] = (bucket as Dictionary)[k]
+			_stamp_meta_cache = merged
+			return _stamp_meta_cache
 	if not FileAccess.file_exists(Stamp.PATH):
 		return merged
 	var raw_text: String = FileAccess.get_file_as_string(Stamp.PATH)
@@ -195,14 +211,55 @@ static func all_stamp_entries(force_reload: bool = false) -> Dictionary:
 		var bucket: Variant = d.get(bucket_key, {})
 		if bucket is Dictionary:
 			for k: Variant in (bucket as Dictionary).keys():
-				merged[str(k)] = (bucket as Dictionary)[k]
-	_all_stamps_cache = merged
-	return _all_stamps_cache
+				var entry_v: Variant = (bucket as Dictionary)[k]
+				if not (entry_v is Dictionary):
+					continue
+				var src_entry: Dictionary = entry_v as Dictionary
+				var slim_entry: Dictionary = {}
+				for mk: String in STAMP_META_KEYS:
+					if src_entry.has(mk):
+						slim_entry[mk] = src_entry[mk]
+				merged[str(k)] = slim_entry
+	_stamp_meta_cache = merged
+	return _stamp_meta_cache
+
+
+static func _load_stamp_payloads(asset_ids: Array[String]) -> Dictionary:
+	var out: Dictionary = {}
+	var missing: Dictionary = {}
+	for aid: String in asset_ids:
+		if aid.is_empty():
+			continue
+		if _stamp_payload_cache.has(aid):
+			out[aid] = _stamp_payload_cache[aid]
+		else:
+			missing[aid] = true
+	if missing.is_empty() or not FileAccess.file_exists(Stamp.PATH):
+		return out
+	var raw_text: String = FileAccess.get_file_as_string(Stamp.PATH)
+	var doc: Variant = JSON.parse_string(raw_text)
+	raw_text = ""
+	if not (doc is Dictionary) or int((doc as Dictionary).get("schemaVersion", 0)) != 1:
+		return out
+	var d := doc as Dictionary
+	for bucket_key: String in ["entries", "wildernessEntries"]:
+		var bucket: Variant = d.get(bucket_key, {})
+		if not (bucket is Dictionary):
+			continue
+		var bd: Dictionary = bucket as Dictionary
+		for aid_v: Variant in missing.keys():
+			var aid: String = str(aid_v)
+			if bd.has(aid):
+				_stamp_payload_cache[aid] = bd[aid]
+				out[aid] = bd[aid]
+	return out
 
 
 static func stamp_catalog_count() -> int:
-	if not _all_stamps_cache.is_empty():
-		return _all_stamps_cache.size()
+	if not _stamp_meta_cache.is_empty():
+		return _stamp_meta_cache.size()
+	if FileAccess.file_exists(STAMP_META_PATH):
+		return all_stamp_entries().size()
 	if not FileAccess.file_exists(Stamp.PATH):
 		return 0
 	var fh: FileAccess = FileAccess.open(Stamp.PATH, FileAccess.READ)
@@ -219,7 +276,8 @@ static func stamp_catalog_count() -> int:
 
 
 static func clear_stamp_cache() -> void:
-	_all_stamps_cache.clear()
+	_stamp_meta_cache.clear()
+	_stamp_payload_cache.clear()
 
 
 func install(plan: Dictionary, world: Node, patch: Node, hydrator: RefCounted, seed_value: int, focus: Vector3) -> Dictionary:
@@ -444,7 +502,13 @@ func mount_wilderness_chunk_stamps(
 		return {"ok": true, "chunk_coord": chunk_coord, "mounted": 0,
 			"belt_id": str(plan.get("belt_id", "")), "biome_id": str(plan.get("biome_id", "")), "placements": []}
 
-	var all_stamps: Dictionary = all_stamp_entries()
+	var needed_ids: Array[String] = []
+	for item_v: Variant in planned:
+		if item_v is Dictionary:
+			var aid: String = str((item_v as Dictionary).get("asset_id", ""))
+			if not aid.is_empty() and not needed_ids.has(aid):
+				needed_ids.append(aid)
+	var stamp_payloads: Dictionary = _load_stamp_payloads(needed_ids)
 	var allow_meta_only: bool = bool(options.get("allow_metadata_only", false))
 	var holder := Node3D.new()
 	holder.name = "WildernessStamps_%d_%d" % [chunk_coord.x, chunk_coord.y]
@@ -460,9 +524,9 @@ func mount_wilderness_chunk_stamps(
 			continue
 		var item: Dictionary = item_v as Dictionary
 		var asset_id: String = str(item.get("asset_id", ""))
-		if not all_stamps.has(asset_id):
+		if not stamp_payloads.has(asset_id):
 			continue
-		var stamp: Dictionary = all_stamps[asset_id] as Dictionary
+		var stamp: Dictionary = stamp_payloads[asset_id] as Dictionary
 		var axis: Array = stamp.get("axisXZ", [0, 1]) as Array
 		var tangent_xz: Vector2 = item.get("tangent_xz", Vector2.DOWN) as Vector2
 		var basis := Basis(Vector3.UP, Vector2(float(axis[0]), float(axis[1])).angle() - tangent_xz.angle())

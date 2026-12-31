@@ -2586,20 +2586,32 @@ static func _is_tall_counter_prop(host: Dictionary) -> bool:
 	return (
 		hrole.contains("counter") or hrole.contains("bar") or hrole.contains("larder")
 		or hrole.contains("shelf") or hrole.contains("bookcase") or hrole.contains("cabinet")
-		or hrole.contains("hutch") or heid.contains("counter")
+		or hrole.contains("hutch") or hrole.contains("cask_rack") or heid.contains("counter")
 	)
+
+
+static func _aabb_overlap_area_xz(
+	cx: float, cz: float, hx: float, hz: float,
+	rx0: float, rx1: float, rz0: float, rz1: float
+) -> float:
+	var ox: float = maxf(0.0, minf(cx + hx, rx1) - maxf(cx - hx, rx0))
+	var oz: float = maxf(0.0, minf(cz + hz, rz1) - maxf(cz - hz, rz0))
+	return ox * oz
 
 
 func _polish_central_rug_and_sconce_clearance(
 	placements: Array[Dictionary],
 	prep: Dictionary,
 	_room_arch: String,
-	eave_h: float
+	eave_h: float,
+	opts: Dictionary = {}
 ) -> void:
 	var has_pit: bool = bool(prep.get("has_sunken_pit", false))
 	var pit_bounds: Dictionary = prep.get("pit_bounds", {}) as Dictionary
 	var loft_bounds: Dictionary = prep.get("loft_bounds", {}) as Dictionary
 	var main_bounds: Dictionary = prep.get("main_bounds", {}) as Dictionary
+	var gross_floor_m2: float = float(prep.get("gross_floor_m2", 64.0))
+	var min_density_floor: int = int(ceil(gross_floor_m2 * 0.71))
 	var pg: Dictionary = prep.get("part_graph", {}) as Dictionary
 	var rooms_by_id: Dictionary = {}
 	var main_verts: Array = []
@@ -2616,9 +2628,25 @@ func _polish_central_rug_and_sconce_clearance(
 	var openings_all: Array = pg.get("openings", []) as Array
 	var obs_all: Array = pg.get("obstacles", []) as Array
 
-	# 1. Raise wall-mounted sconces/lanterns clear of tall counter/shelf backings, and when vertical
-	#    headroom is tight or horizontal proximity clips a tall bar/counter, slide along the wall tangent.
+	var shell_rug_bounds: Array[Dictionary] = []
+	var srb_raw: Variant = opts.get("shell_rug_bounds", [])
+	if srb_raw is Array:
+		for srb_v: Variant in (srb_raw as Array):
+			if srb_v is Dictionary:
+				shell_rug_bounds.append(srb_v as Dictionary)
+
+	var shell_sconces: Array[Dictionary] = []
+	var ss_raw: Variant = opts.get("shell_sconces", [])
+	if ss_raw is Array:
+		for ss_v: Variant in (ss_raw as Array):
+			if ss_v is Dictionary and ((ss_v as Dictionary).get("pos", null) is Vector3):
+				shell_sconces.append(ss_v as Dictionary)
+
+	# 1. Clear wall-mounted sconces/lanterns from baked shell sconces (< 0.75m horiz) and tall
+	#    bar-counter/shelf backings (< 0.25m horiz): lift/slide along the wall segment first, or
+	#    skip unresolvable duplicate sconces.
 	var max_sconce_y: float = maxf(2.05, eave_h - 0.48)
+	var drop_sconce_indices: Dictionary = {}
 	for i: int in range(placements.size()):
 		var p: Dictionary = placements[i]
 		if not bool(p.get("is_wall_decor", false)):
@@ -2634,9 +2662,26 @@ func _polish_central_rug_and_sconce_clearance(
 		var floor_max_y: float = maxf(spos.y, max_sconce_y) if fid <= 0 else (spos.y + 0.40)
 		var target_y: float = spos.y
 		var need_slide: bool = false
-		var closest_host_pos: Vector3 = Vector3.ZERO
-		var closest_host_dist: float = INF
+		var shell_sconce_conflict: bool = false
+		var tall_conflict: bool = false
+		var tall_clip_top_y: float = -INF
+		var closest_anchor_pos: Vector3 = Vector3.ZERO
+		var closest_anchor_dist: float = INF
 		var tall_counters: Array[Dictionary] = []
+
+		for ss: Dictionary in shell_sconces:
+			var ss_pos: Vector3 = ss["pos"] as Vector3
+			var ss_y: float = float(ss.get("y", ss_pos.y))
+			if absf(spos.y - ss_y) > 1.35:
+				continue
+			var ss_hd: float = Vector2(spos.x - ss_pos.x, spos.z - ss_pos.z).length()
+			if ss_hd < 0.75:
+				shell_sconce_conflict = true
+				need_slide = true
+				if ss_hd < closest_anchor_dist:
+					closest_anchor_dist = ss_hd
+					closest_anchor_pos = ss_pos
+
 		for j: int in range(placements.size()):
 			var host: Dictionary = placements[j]
 			if int(host.get("floor_id", 0)) != fid or bool(host.get("is_wall_decor", false)) or bool(host.get("is_flat_rug", false)):
@@ -2650,32 +2695,46 @@ func _polish_central_rug_and_sconce_clearance(
 			var host_top_y: float = hpos.y + hsz.y
 			if host_top_y < 0.85:
 				continue
+			var hyaw: float = float(host.get("yaw_rad", 0.0))
+			var hca: float = absf(cos(hyaw))
+			var hsa: float = absf(sin(hyaw))
+			var hhx: float = maxf((hsz.x * hca + hsz.z * hsa) * 0.5, 0.20)
+			var hhz: float = maxf((hsz.x * hsa + hsz.z * hca) * 0.5, 0.20)
+			var dx_h: float = maxf(0.0, absf(spos.x - hpos.x) - hhx)
+			var dz_h: float = maxf(0.0, absf(spos.z - hpos.z) - hhz)
+			var edge_d: float = sqrt(dx_h * dx_h + dz_h * dz_h)
 			var tight_horiz: float = maxf(hsz.x, hsz.z) * 0.5 + 0.25
 			var clear_dist: float = maxf(1.05, maxf(hsz.x, hsz.z) * 0.5 + 0.45)
 			tall_counters.append({
 				"pos": hpos,
+				"hx": hhx,
+				"hz": hhz,
 				"top_y": host_top_y,
 				"tight_horiz": tight_horiz,
 			})
 			var xz_d: float = Vector2(spos.x - hpos.x, spos.z - hpos.z).length()
-			if xz_d <= clear_dist:
+			if edge_d < 0.25 or xz_d <= clear_dist:
 				target_y = maxf(target_y, host_top_y + 0.45)
-				if (host_top_y + 0.45 > floor_max_y) or (xz_d < tight_horiz):
+				if edge_d < 0.25 or (host_top_y + 0.45 > floor_max_y) or (xz_d < tight_horiz):
+					if edge_d < 0.25:
+						tall_conflict = true
+						tall_clip_top_y = maxf(tall_clip_top_y, host_top_y)
 					need_slide = true
-					if xz_d < closest_host_dist:
-						closest_host_dist = xz_d
-						closest_host_pos = hpos
+					if not shell_sconce_conflict and xz_d < closest_anchor_dist:
+						closest_anchor_dist = xz_d
+						closest_anchor_pos = hpos
 		var changed: bool = false
 		if target_y > spos.y:
 			var lifted_y: float = clampf(target_y, spos.y, floor_max_y)
 			if lifted_y > spos.y + 1e-4:
 				spos.y = lifted_y
 				changed = true
-		if need_slide and not tall_counters.is_empty():
+		var slid_ok: bool = false
+		if need_slide and (shell_sconce_conflict or not tall_counters.is_empty()):
 			var yaw: float = float(p.get("yaw_rad", 0.0))
 			var tangent := Vector3(cos(yaw), 0.0, -sin(yaw))
 			var tan_xz := Vector2(tangent.x, tangent.z)
-			var away_proj: float = (spos.x - closest_host_pos.x) * tangent.x + (spos.z - closest_host_pos.z) * tangent.z
+			var away_proj: float = (spos.x - closest_anchor_pos.x) * tangent.x + (spos.z - closest_anchor_pos.z) * tangent.z
 			var dir_sign: float = 1.0 if away_proj >= 0.0 else -1.0
 			# Resolve owning room wall polygon so horizontal slide stays flush on the same wall segment.
 			var sconce_rid: String = str(p.get("room_id", ""))
@@ -2746,11 +2805,11 @@ func _polish_central_rug_and_sconce_clearance(
 			for sob_v: Variant in obs_all:
 				if sob_v is Dictionary and int((sob_v as Dictionary).get("floor_id", 0)) == fid:
 					sconce_floor_obs.append(sob_v as Dictionary)
-			var slid_ok: bool = false
+			var slide_dists: Array[float] = [0.95, 0.85, 0.75, 0.65, 0.55, 0.45, 0.35, 0.30]
 			for sign_try: float in [dir_sign, -dir_sign]:
 				if slid_ok:
 					break
-				for slide_d: float in [0.65, 0.55, 0.45, 0.35, 0.30]:
+				for slide_d: float in slide_dists:
 					var cand: Vector3 = spos + slide_axis * (sign_try * slide_d)
 					var wall_ok: bool = true
 					if has_seg:
@@ -2786,9 +2845,31 @@ func _polish_central_rug_and_sconce_clearance(
 						continue
 					if not sconce_floor_obs.is_empty() and not _is_clear_of_obstacles_xz(cand.x, cand.z, sconce_floor_obs, 0.35):
 						continue
+					var shell_sconce_hit: bool = false
+					for ss_chk: Dictionary in shell_sconces:
+						var ss_p2: Vector3 = ss_chk["pos"] as Vector3
+						var ss_y2: float = float(ss_chk.get("y", ss_p2.y))
+						if absf(cand.y - ss_y2) <= 1.35 and Vector2(cand.x - ss_p2.x, cand.z - ss_p2.z).length() < 0.75:
+							shell_sconce_hit = true
+							break
+					if shell_sconce_hit:
+						continue
+					var tall_backing_hit: bool = false
+					for tc_chk: Dictionary in tall_counters:
+						var tpos_c: Vector3 = tc_chk["pos"] as Vector3
+						var ttop_c: float = float(tc_chk["top_y"])
+						if cand.y >= ttop_c + 0.45:
+							continue
+						var tdx: float = maxf(0.0, absf(cand.x - tpos_c.x) - float(tc_chk["hx"]))
+						var tdz: float = maxf(0.0, absf(cand.z - tpos_c.z) - float(tc_chk["hz"]))
+						if sqrt(tdx * tdx + tdz * tdz) < 0.25:
+							tall_backing_hit = true
+							break
+					if tall_backing_hit:
+						continue
 					var decor_hit: bool = false
 					for k: int in range(placements.size()):
-						if k == i:
+						if k == i or drop_sconce_indices.has(k):
 							continue
 						var other_w: Dictionary = placements[k]
 						if not bool(other_w.get("is_wall_decor", false)) or int(other_w.get("floor_id", 0)) != fid:
@@ -2804,16 +2885,42 @@ func _polish_central_rug_and_sconce_clearance(
 						var tpos1: Vector3 = tc1["pos"] as Vector3
 						var d1: float = Vector2(cand.x - tpos1.x, cand.z - tpos1.z).length() - float(tc1["tight_horiz"])
 						cand_margin = minf(cand_margin, d1)
-					if cand_margin > cur_margin + 0.10:
+					if shell_sconce_conflict or tall_conflict or cand_margin > cur_margin + 0.10:
 						spos = cand
 						changed = true
 						slid_ok = true
 						break
-		if changed:
+		var should_drop: bool = false
+		if not slid_ok and not bool(p.get("is_interactive", false)):
+			var still_hits_shell: bool = false
+			for ss_fin: Dictionary in shell_sconces:
+				var ss_pf: Vector3 = ss_fin["pos"] as Vector3
+				var ss_yf: float = float(ss_fin.get("y", ss_pf.y))
+				if absf(spos.y - ss_yf) <= 1.35 and Vector2(spos.x - ss_pf.x, spos.z - ss_pf.z).length() < 0.75:
+					still_hits_shell = true
+					break
+			var still_clips_tall: bool = tall_conflict and (spos.y < tall_clip_top_y + 0.20)
+			if (still_hits_shell or still_clips_tall) and (placements.size() - drop_sconce_indices.size() - 1) >= min_density_floor:
+				should_drop = true
+		if should_drop:
+			drop_sconce_indices[i] = true
+		elif changed:
 			p["position"] = spos
 			placements[i] = p
 
-	# 2. Give central rug focal furniture (tables/chairs/benches/stools/chests) a +0.32m clearance nudge when safely possible.
+	if not drop_sconce_indices.is_empty():
+		var kept_after_sconce: Array[Dictionary] = []
+		for idx_k: int in range(placements.size()):
+			if not drop_sconce_indices.has(idx_k):
+				kept_after_sconce.append(placements[idx_k])
+		placements.clear()
+		for kp: Dictionary in kept_after_sconce:
+			placements.append(kp)
+
+	# 2. Clear central shell woven rug & flat rug focal furniture (tables/chairs/benches/stools/chests/desks):
+	#    - Layer-2 movable props intruding on a baked shell rug are nudged cleanly outward by +0.18..0.25m
+	#      (propagating exact (dx, dz) deltas to Layer-3 tabletop children, respecting wall/pit margins & zero overlap).
+	#    - Crowded flat-rug neighbors continue to get a +0.32m separation nudge when safely possible.
 	var min_gap_m: float = 0.32
 	var target_floors: Array[int] = []
 	if has_pit and not pit_bounds.is_empty():
@@ -2829,6 +2936,18 @@ func _polish_central_rug_and_sconce_clearance(
 		for ob_v: Variant in obs_all:
 			if ob_v is Dictionary and int((ob_v as Dictionary).get("floor_id", 0)) == tf:
 				floor_obs.append(ob_v as Dictionary)
+		for sr: Dictionary in shell_rug_bounds:
+			if int(sr.get("floor_id", 0)) != tf:
+				continue
+			rug_rects.append({
+				"min_x": float(sr.get("min_x", -1.5)),
+				"max_x": float(sr.get("max_x", 1.5)),
+				"min_z": float(sr.get("min_z", -1.2)),
+				"max_z": float(sr.get("max_z", 1.2)),
+				"cx": float(sr.get("cx", 0.0)),
+				"cz": float(sr.get("cz", 0.0)),
+				"is_shell_rug": true,
+			})
 		for idx: int in range(placements.size()):
 			var pd: Dictionary = placements[idx]
 			if int(pd.get("floor_id", 0)) != tf or bool(pd.get("is_wall_decor", false)):
@@ -2843,10 +2962,11 @@ func _polish_central_rug_and_sconce_clearance(
 					"max_z": rpos.z + maxf(rsz.z * 0.5, 0.9) + 0.55,
 					"cx": rpos.x,
 					"cz": rpos.z,
+					"is_shell_rug": false,
 				})
 			elif int(pd.get("layer_index", 1)) <= 2:
 				solids.append(idx)
-		if rug_rects.is_empty() or solids.size() < 2:
+		if rug_rects.is_empty() or solids.is_empty():
 			continue
 
 		var half_ext_by_idx: Dictionary = {}
@@ -2869,23 +2989,150 @@ func _polish_central_rug_and_sconce_clearance(
 				mrole.contains("seat") or mrole.contains("chair") or mrole.contains("bench")
 				or mrole.contains("stool") or mrole.contains("chest")
 				or mrole.contains("table") or mrole.contains("side_table")
+				or mrole.contains("desk")
 			)
 			if not is_movable:
 				continue
 			var mpos: Vector3 = mp.get("position", Vector3.ZERO) as Vector3
-			var matched_rug: Dictionary = {}
-			for rr: Dictionary in rug_rects:
-				if (
-					mpos.x >= float(rr["min_x"]) and mpos.x <= float(rr["max_x"])
-					and mpos.z >= float(rr["min_z"]) and mpos.z <= float(rr["max_z"])
-				):
-					matched_rug = rr
-					break
-			if matched_rug.is_empty():
-				continue
 			var mhe: Vector2 = half_ext_by_idx[s_idx2] as Vector2
+			var matched_shell_rug: Dictionary = {}
+			var matched_flat_rug: Dictionary = {}
+			for rr: Dictionary in rug_rects:
+				var r_x0: float = float(rr["min_x"])
+				var r_x1: float = float(rr["max_x"])
+				var r_z0: float = float(rr["min_z"])
+				var r_z1: float = float(rr["max_z"])
+				if bool(rr.get("is_shell_rug", false)):
+					if (
+						mpos.x + mhe.x > r_x0 - 0.08
+						and mpos.x - mhe.x < r_x1 + 0.08
+						and mpos.z + mhe.y > r_z0 - 0.08
+						and mpos.z - mhe.y < r_z1 + 0.08
+					):
+						matched_shell_rug = rr
+						break
+				elif matched_flat_rug.is_empty():
+					if (
+						mpos.x >= r_x0 and mpos.x <= r_x1
+						and mpos.z >= r_z0 and mpos.z <= r_z1
+					):
+						matched_flat_rug = rr
+
 			var m_rid: String = str(mp.get("room_id", ""))
 			var m_room_verts: Array = (rooms_by_id[m_rid] as Array) if rooms_by_id.has(m_rid) else main_verts
+
+			if not matched_shell_rug.is_empty():
+				var srx0: float = float(matched_shell_rug["min_x"])
+				var srx1: float = float(matched_shell_rug["max_x"])
+				var srz0: float = float(matched_shell_rug["min_z"])
+				var srz1: float = float(matched_shell_rug["max_z"])
+				var srcx: float = float(matched_shell_rug["cx"])
+				var srcz: float = float(matched_shell_rug["cz"])
+				var cur_ov: float = _aabb_overlap_area_xz(mpos.x, mpos.z, mhe.x, mhe.y, srx0, srx1, srz0, srz1)
+				var cur_rc_dist: float = Vector2(mpos.x - srcx, mpos.z - srcz).length()
+
+				# Order outward push directions by smallest escape distance to each shell rug edge,
+				# with the radial vector away from the rug center as a secondary fallback.
+				var edge_cands: Array[Dictionary] = [
+					{"dir": Vector2(-1.0, 0.0), "esc": (mpos.x + mhe.x) - srx0},
+					{"dir": Vector2(1.0, 0.0), "esc": srx1 - (mpos.x - mhe.x)},
+					{"dir": Vector2(0.0, -1.0), "esc": (mpos.z + mhe.y) - srz0},
+					{"dir": Vector2(0.0, 1.0), "esc": srz1 - (mpos.z - mhe.y)},
+				]
+				edge_cands.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+					return float(a["esc"]) < float(b["esc"])
+				)
+				var push_dirs: Array[Vector2] = []
+				push_dirs.append(edge_cands[0]["dir"] as Vector2)
+				var radial_out := Vector2(mpos.x - srcx, mpos.z - srcz)
+				if radial_out.length_squared() >= 1e-4:
+					push_dirs.append(radial_out.normalized())
+				for ec_i: int in range(1, edge_cands.size()):
+					push_dirs.append(edge_cands[ec_i]["dir"] as Vector2)
+
+				var moved_shell: bool = false
+				for pdir: Vector2 in push_dirs:
+					if moved_shell:
+						break
+					for step_d: float in [0.25, 0.22, 0.18]:
+						var nx: float = mpos.x + pdir.x * step_d
+						var nz: float = mpos.z + pdir.y * step_d
+						var cand_ov: float = _aabb_overlap_area_xz(nx, nz, mhe.x, mhe.y, srx0, srx1, srz0, srz1)
+						var cand_rc_dist: float = Vector2(nx - srcx, nz - srcz).length()
+						if cand_ov >= cur_ov - 1e-4 and cand_rc_dist <= cur_rc_dist + 0.05:
+							continue
+						var bounds_ok: bool = true
+						if tf == -1 and not pit_bounds.is_empty():
+							var p_pad_x: float = mhe.x + 0.28
+							var p_pad_z: float = mhe.y + 0.28
+							bounds_ok = (
+								nx >= float(pit_bounds["min_x"]) + p_pad_x
+								and nx <= float(pit_bounds["max_x"]) - p_pad_x
+								and nz >= float(pit_bounds["min_z"]) + p_pad_z
+								and nz <= float(pit_bounds["max_z"]) - p_pad_z
+							)
+						elif tf == 0:
+							if not m_room_verts.is_empty():
+								bounds_ok = _point_in_poly_xz(nx, nz, m_room_verts) and _min_edge_distance_xz(nx, nz, m_room_verts) >= maxf(mhe.x, mhe.y) + 0.22
+							if bounds_ok and has_pit and not pit_bounds.is_empty():
+								if (
+									nx >= float(pit_bounds["min_x"]) - mhe.x - 0.12
+									and nx <= float(pit_bounds["max_x"]) + mhe.x + 0.12
+									and nz >= float(pit_bounds["min_z"]) - mhe.y - 0.12
+									and nz <= float(pit_bounds["max_z"]) + mhe.y + 0.12
+								):
+									bounds_ok = false
+							if bounds_ok and not main_bounds.is_empty():
+								if absf(nx) < 0.95 + mhe.x and nz > float(main_bounds["max_z"]) - 1.95:
+									bounds_ok = false
+						if bounds_ok:
+							for op_v2: Variant in openings_all:
+								if not (op_v2 is Dictionary):
+									continue
+								var opd2: Dictionary = op_v2 as Dictionary
+								if int(opd2.get("floor_id", 0)) != tf:
+									continue
+								var oc2: Dictionary = opd2.get("center", {}) as Dictionary
+								var op_pad: float = maxf(0.85, float(opd2.get("width_m", 1.2)) * 0.5 + 0.20) + maxf(mhe.x, mhe.y)
+								if Vector2(nx - float(oc2.get("x", 0.0)), nz - float(oc2.get("z", 0.0))).length() < op_pad:
+									bounds_ok = false
+									break
+						if not bounds_ok:
+							continue
+						if not _is_clear_of_obstacles_xz(nx, nz, floor_obs, maxf(mhe.x, mhe.y) + 0.30):
+							continue
+						var overlap_clear: bool = true
+						for o_idx2: int in solids:
+							if o_idx2 == s_idx2:
+								continue
+							var other_s: Dictionary = placements[o_idx2]
+							var opos2: Vector3 = other_s.get("position", Vector3.ZERO) as Vector3
+							var ohe2: Vector2 = half_ext_by_idx[o_idx2] as Vector2
+							var dx2: float = maxf(0.0, absf(nx - opos2.x) - (mhe.x + ohe2.x))
+							var dz2: float = maxf(0.0, absf(nz - opos2.z) - (mhe.y + ohe2.y))
+							var sep2: float = sqrt(dx2 * dx2 + dz2 * dz2)
+							var req_sep: float = 0.28 if _is_tall_counter_prop(other_s) else 0.22
+							if sep2 < req_sep:
+								overlap_clear = false
+								break
+						if not overlap_clear:
+							continue
+						var delta_xz := Vector3(nx - mpos.x, 0.0, nz - mpos.z)
+						mp["position"] = Vector3(nx, mpos.y, nz)
+						placements[s_idx2] = mp
+						var moved_pid: String = str(mp.get("placement_id", ""))
+						if not moved_pid.is_empty():
+							for c_idx: int in range(placements.size()):
+								var ch: Dictionary = placements[c_idx]
+								if int(ch.get("layer_index", 1)) == 3 and str(ch.get("parent_placement_id", "")) == moved_pid:
+									ch["position"] = (ch.get("position", Vector3.ZERO) as Vector3) + delta_xz
+									placements[c_idx] = ch
+						moved_shell = true
+						break
+				continue
+
+			if matched_flat_rug.is_empty() or solids.size() < 2:
+				continue
 			var cur_min_sep: float = INF
 			var push_vec := Vector2.ZERO
 			for o_idx: int in solids:
@@ -2900,7 +3147,7 @@ func _polish_central_rug_and_sconce_clearance(
 					cur_min_sep = sep
 					var away := Vector2(mpos.x - opos.x, mpos.z - opos.z)
 					if away.length_squared() < 1e-4:
-						away = Vector2(mpos.x - float(matched_rug["cx"]), mpos.z - float(matched_rug["cz"]))
+						away = Vector2(mpos.x - float(matched_flat_rug["cx"]), mpos.z - float(matched_flat_rug["cz"]))
 					push_vec = away.normalized() if away.length_squared() >= 1e-4 else Vector2(1.0, 0.0)
 			if cur_min_sep >= min_gap_m or push_vec.length_squared() < 1e-4:
 				continue
@@ -3487,16 +3734,24 @@ func dress_interior_cell(spec: Dictionary, parent_root: Node3D) -> Dictionary:
 			})
 
 	# Enforce WP-INT-2 density target [0.70, 1.20] props/m2 while capping loft share <= 35% and polishing spacing.
+	var rug_bounds_raw: Variant = spec.get("shell_rug_bounds", shell_info.get("shell_rug_bounds", []))
+	var sconces_raw: Variant = spec.get("shell_sconces", shell_info.get("shell_sconces", []))
+	var shell_rug_bounds: Array = rug_bounds_raw as Array if (rug_bounds_raw is Array) else []
+	var shell_sconces: Array = sconces_raw as Array if (sconces_raw is Array) else []
+	var polish_opts: Dictionary = {
+		"shell_rug_bounds": shell_rug_bounds,
+		"shell_sconces": shell_sconces,
+	}
 	var min_target: int = int(ceil(gross_floor_m2 * 0.78))
 	var max_target: int = int(floor(gross_floor_m2 * 1.15))
 	var max_loft_props: int = maxi(4, int(floor(float(min_target) * 0.35)))
 	if bool(prep.get("has_loft", false)):
 		_cap_loft_clutter_share(all_placements, max_loft_props)
 	if all_placements.size() < min_target:
-		_supplement_dense_interior_clutter(all_placements, prep, room_arch, min_target, world_seed, eave_h, max_loft_props)
+		_supplement_dense_interior_clutter(all_placements, prep, room_arch, min_target, world_seed, eave_h, max_loft_props, shell_sconces)
 	elif all_placements.size() > max_target:
 		_trim_excess_micro_clutter(all_placements, max_target)
-	_polish_central_rug_and_sconce_clearance(all_placements, prep, room_arch, eave_h)
+	_polish_central_rug_and_sconce_clearance(all_placements, prep, room_arch, eave_h, polish_opts)
 
 	# Mount under parent_root using Hero Individual + MultiMeshInstance3D batching (with `instance_transforms` metadata!)
 	var dress_root := Node3D.new()
@@ -3586,7 +3841,8 @@ func _supplement_dense_interior_clutter(
 	min_target: int,
 	world_seed: int,
 	eave_h: float = 4.0,
-	max_loft_props: int = -1
+	max_loft_props: int = -1,
+	shell_sconces: Array = []
 ) -> void:
 	var pools: Dictionary = _parsed_rules_cache.get("role_pools", {}) as Dictionary
 	var arch_map: Dictionary = _parsed_rules_cache.get("room_archetypes", {}) as Dictionary
@@ -3858,6 +4114,22 @@ func _supplement_dense_interior_clutter(
 			if near_tall_counter:
 				continue
 			var weid: String = wall_cands[(world_seed + wi * 3) % wall_cands.size()]
+			var weid_low: String = weid.to_lower()
+			if (weid_low.contains("sconce") or weid_low.contains("wall_lantern")) and not shell_sconces.is_empty():
+				var near_shell_sconce: bool = false
+				for ss_v: Variant in shell_sconces:
+					if not (ss_v is Dictionary):
+						continue
+					var ss_d: Dictionary = ss_v as Dictionary
+					if not (ss_d.get("pos", null) is Vector3):
+						continue
+					var ss_p: Vector3 = ss_d["pos"] as Vector3
+					var ss_y: float = float(ss_d.get("y", ss_p.y))
+					if absf(wpos2.y - ss_y) <= 1.35 and Vector2(wpos2.x - ss_p.x, wpos2.z - ss_p.z).length() < 0.75:
+						near_shell_sconce = true
+						break
+				if near_shell_sconce:
+					continue
 			var near_wall_decor: bool = false
 			for ep: Dictionary in placements:
 				if bool(ep.get("is_wall_decor", false)):

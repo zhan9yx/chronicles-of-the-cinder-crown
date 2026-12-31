@@ -575,7 +575,9 @@ vec3 seed_gnd_eval_irregular_flagstone(
 	return vec3(mix(0.80, h, aa_w), seam, mix(0.5, stone_id, aa_w));
 }
 
-// Irregular Voronoi cobble / rough-hewn polygonal stone evaluator (zero Cartesian grid periodicity)
+// Irregular Voronoi cobble / rough-hewn polygonal stone evaluator (zero Cartesian grid periodicity).
+// Wave C26: 3x3 Voronoi cell search strictly gated inside cam_dist < 48.0m with smooth fadeout
+// over 36..48m into fast procedural cobble/hash beyond 48m.
 vec3 seed_gnd_eval_voronoi_stone(
 	vec2 uv,
 	vec2 base_cell_m,
@@ -590,6 +592,24 @@ vec3 seed_gnd_eval_voronoi_stone(
 	vec2 p = uv / safe_cell;
 	vec2 ip = floor(p);
 	vec2 fp = fract(p);
+
+	float seam_thresh = mortar_w * (quantized_voxel_step ? 1.55 : 1.35);
+
+	// Fast procedural cobble/hash fallback (zero 3x3 Voronoi cell loop beyond 48 m)
+	float fast_id = seed_gnd_hash21(ip + vec2(29.7, 11.3));
+	float fast_n = seed_gnd_noise2(p * 1.45 + vec2(7.3, -4.1));
+	vec2 fast_edge_v = min(fp, vec2(1.0) - fp);
+	float fast_edge = max(min(fast_edge_v.x, fast_edge_v.y) + (fast_n - 0.5) * 0.14, 0.0);
+	float fast_seam = seed_gnd_aa_seam_mask(fast_edge, seam_thresh, cell_fw_max, aa_w);
+	float fast_crown = smoothstep(seam_thresh * 0.75, seam_thresh + (quantized_voxel_step ? 0.14 : 0.24) + cell_fw_max * 0.65, fast_edge);
+	float fast_base_h = mix(0.60, 0.96, quantized_voxel_step ? (floor(fast_id * 4.0 + 0.5) * 0.25) : mix(fast_id, fast_n, 0.45));
+	float fast_h = mix(0.05, fast_base_h, fast_crown);
+	vec3 fast_res = vec3(mix(0.74, fast_h, aa_w), fast_seam, mix(0.5, fast_id, aa_w));
+
+	if (cam_dist >= 48.0) {
+		return fast_res;
+	}
+	float vor_lod = 1.0 - smoothstep(36.0, 48.0, cam_dist);
 
 	float d1 = 8.0;
 	float d2 = 8.0;
@@ -626,14 +646,14 @@ vec3 seed_gnd_eval_voronoi_stone(
 	}
 	float eff_edge = max(edge_dist + chip, 0.0);
 
-	float seam_thresh = mortar_w * (quantized_voxel_step ? 1.55 : 1.35);
 	float seam = seed_gnd_aa_seam_mask(eff_edge, seam_thresh, cell_fw_max, aa_w);
 	float crown = smoothstep(seam_thresh * 0.75, seam_thresh + (quantized_voxel_step ? 0.14 : 0.24) + cell_fw_max * 0.65, eff_edge);
 	float base_h = mix(0.60, 1.0, quantized_voxel_step ? (floor(best_id * 4.0 + 0.5) * 0.25) : best_id);
 	// Subtle rounded dome on cobbles vs crisp chiseled flat top on rough-hewn voxel stones
 	float dome = quantized_voxel_step ? 1.0 : clamp(1.0 - dot(best_delta, best_delta) * 0.42, 0.65, 1.0);
 	float h = mix(0.05, base_h * dome, crown);
-	return vec3(mix(0.74, h, aa_w), seam, mix(0.5, best_id, aa_w));
+	vec3 vor_res = vec3(mix(0.74, h, aa_w), seam, mix(0.5, best_id, aa_w));
+	return mix(fast_res, vor_res, vor_lod);
 }
 
 // Helper evaluating one stochastically rotated/offset stone cell domain for horizontal paving

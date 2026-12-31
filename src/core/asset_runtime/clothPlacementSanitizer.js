@@ -66,15 +66,15 @@ export function isArchitecturalCategory(category) {
   return category === 'building' || category === 'complex';
 }
 
-function isXpbdGarmentCloth(part) {
-  if (!part || typeof part !== 'object') return false;
+export function isXpbdGarmentCloth(part) {
+  if (!part || typeof part !== 'object' || Array.isArray(part)) return false;
+  if (part.position !== undefined || part.size !== undefined) return false;
   return (
-    typeof part.socketId === 'string' ||
-    part.minClearanceM !== undefined ||
-    part.maxBackwardPenetrationM !== undefined ||
-    part.restWidthM !== undefined ||
-    part.restHeightM !== undefined ||
-    part.subdivisionsX !== undefined
+    (typeof part.socketId === 'string' && part.socketId.trim().length > 0) ||
+    (Array.isArray(part.anchorBones) && part.anchorBones.length > 0) ||
+    typeof part.minClearanceM === 'number' ||
+    typeof part.maxBackwardPenetrationM === 'number' ||
+    (typeof part.bone === 'string' && part.bone.trim().length > 0 && typeof part.pinnedEdge === 'string' && part.pinnedEdge.trim().length > 0)
   );
 }
 

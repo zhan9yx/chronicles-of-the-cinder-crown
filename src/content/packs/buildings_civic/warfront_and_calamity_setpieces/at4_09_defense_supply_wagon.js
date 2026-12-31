@@ -73,14 +73,13 @@ export const clothParts = Object.freeze([
   Object.freeze({
     id: 'defense_supply_wagon_tarp_xpbd',
     kind: 'tarp',
-    material: 'canvas',
-    colorHex: 0xc5b89a,
-    widthM: 1.32,
-    lengthM: 1.62,
-    anchorHeightM: 1.92,
-    pin: 'corners',
-    stiffness: 0.9,
-    damping: 0.18,
+    position: Object.freeze([0, 1.92, 0.1]),
+    size: Object.freeze([1.32, 1.62]),
+    rotation: Object.freeze([-Math.PI * 0.5, 0, 0]),
+    tint: 0xc5b89a,
+    pin: 'top',
+    amplitude: 0.05,
+    phase: 0,
   }),
 ]);
 

@@ -360,6 +360,7 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 	var sunbeam_specs: Array[Dictionary] = []
 	var light_specs: Array[Dictionary] = []
 	var customizer_slots: Dictionary = {}
+	var shell_sconces: Array[Dictionary] = []
 
 	# Extract outer perimeter polygon in counter-clockwise world XZ (meters)
 	var perimeter: Array[Vector2] = _compute_perimeter_polygon(topo_spec, W, D)
@@ -380,7 +381,7 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 	var built_openings: Array[Dictionary] = _build_perimeter_walls_5layer(
 		mesh_builder, glass_builder, colliders, sunbeam_specs, light_specs,
 		perimeter, openings_list, H_eave, layers, str(plan.get("hearthKind", "tavern_hearth")),
-		W, D, customizer_slots
+		W, D, customizer_slots, shell_sconces
 	)
 	for bo: Dictionary in built_openings:
 		if str(bo.get("kind", "")).contains("hearth") or str(bo.get("kind", "")).contains("forge"):
@@ -417,11 +418,20 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 		hearth_pos = _build_focal_hearth(mesh_builder, colliders, light_specs, hearth_kind, hearth_pos, H_eave, H_ridge, layers, has_sunken_pit, pit_info)
 
 	# 6. Woven accent rug (Kit 22) + optional architectural showcase furniture accents for proof shots
+	var shell_rug_bounds: Array[Dictionary] = []
 	var include_rug: bool = bool(overrides.get("include_woven_rug", hearth_kind != "blacksmith_forge" and hearth_kind != "bath_steam_basin"))
 	if include_rug:
-		var rug_y: float = float(pit_info.get("pit_floor_y", 0.0)) + 0.012 if has_sunken_pit else 0.012
+		var rug_floor_y: float = float(pit_info.get("pit_floor_y", 0.0)) if has_sunken_pit else 0.0
+		var rug_y: float = rug_floor_y + 0.012
 		var rug_w: float = minf(W * 0.36, 3.5)
 		var rug_d: float = minf(D * 0.32, 2.75)
+		var rug_cx: float = 0.0
+		var rug_cz: float = 0.45
+		var rug_min_x: float = rug_cx - rug_w * 0.5
+		var rug_max_x: float = rug_cx + rug_w * 0.5
+		var rug_min_z: float = rug_cz - rug_d * 0.5
+		var rug_max_z: float = rug_cz + rug_d * 0.5
+		var rug_floor_id: int = -1 if has_sunken_pit else 0
 		var rt_arr: Array = mat_kits.get("rugTint", [1.0, 1.0, 1.0]) as Array
 		var rug_col := Color(
 			float(rt_arr[0]) if rt_arr.size() >= 1 else 1.0,
@@ -430,10 +440,20 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 			1.0
 		)
 		mesh_builder.add_box(
-			Vector3(-rug_w * 0.5, rug_y - 0.01, -rug_d * 0.5 + 0.45),
-			Vector3(rug_w * 0.5, rug_y + 0.015, rug_d * 0.5 + 0.45),
+			Vector3(rug_min_x, rug_y - 0.01, rug_min_z),
+			Vector3(rug_max_x, rug_y + 0.015, rug_max_z),
 			int(layers["rug"]), ROLE_RUG, rug_col, 0.72, 0.96, 2
 		)
+		shell_rug_bounds.append({
+			"min_x": rug_min_x,
+			"max_x": rug_max_x,
+			"min_z": rug_min_z,
+			"max_z": rug_max_z,
+			"cx": rug_cx,
+			"cz": rug_cz,
+			"floor_y": rug_floor_y,
+			"floor_id": rug_floor_id,
+		})
 
 	if bool(overrides.get("include_architectural_props", false)):
 		_build_architectural_vignette_props(mesh_builder, colliders, plan, layers, W, D, pit_info, mezzanine_info, hearth_pos)
@@ -611,6 +631,8 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 		"sunbeam_count": sunbeam_specs.size(),
 		"hearth_pos": hearth_pos,
 		"customizer_slots": customizer_slots,
+		"shell_rug_bounds": shell_rug_bounds,
+		"shell_sconces": shell_sconces,
 		"part_graph": part_graph,
 	}
 
@@ -915,7 +937,8 @@ func _build_perimeter_walls_5layer(
 	layers: Dictionary,
 	hearth_kind: String,
 	W: float, D: float,
-	customizer_slots: Dictionary
+	customizer_slots: Dictionary,
+	shell_sconces: Array[Dictionary] = []
 ) -> Array[Dictionary]:
 	var built_openings: Array[Dictionary] = []
 	var n_edges: int = perimeter.size()
@@ -1132,6 +1155,13 @@ func _build_perimeter_walls_5layer(
 					_emit_oriented_prism(mb, a, tang2, in_n2, ps - 0.03125, ps + 0.03125, sconce_y - 0.0625, sconce_y, 0.171875, 0.3125, sconce_iron_l, ROLE_BEAM, 0.68, 0.92)
 					_emit_oriented_prism(mb, a, tang2, in_n2, ps - 0.0625, ps + 0.0625, sconce_y, sconce_y + 0.15625, 0.203125, 0.328125, int(layers["glass"]), ROLE_SCONCE_GLOW, 1.0, 1.0)
 					_emit_oriented_prism(mb, a, tang2, in_n2, ps - 0.078125, ps + 0.078125, sconce_y + 0.15625, sconce_y + 0.203125, 0.1875, 0.34375, sconce_iron_l, ROLE_BEAM, 0.70, 0.94)
+					var sconce_xz: Vector2 = a + tang2 * ps + in_n2 * 0.25
+					shell_sconces.append({
+						"pos": Vector3(sconce_xz.x, sconce_y, sconce_xz.y),
+						"wall": side_tag,
+						"y": sconce_y,
+						"inward_n": Vector3(in_n2.x, 0.0, in_n2.y),
+					})
 
 		# Perimeter wall collider (outer solid boundary)
 		var wall_mid := Vector3(mid2.x - in_n2.x * (WALL_THICKNESS_M * 0.5), H_eave * 0.5, mid2.y - in_n2.y * (WALL_THICKNESS_M * 0.5))

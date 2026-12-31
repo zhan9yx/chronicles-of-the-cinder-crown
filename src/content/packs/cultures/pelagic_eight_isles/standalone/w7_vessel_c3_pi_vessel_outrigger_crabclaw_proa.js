@@ -69,9 +69,9 @@ export const fluidContainers = Object.freeze([
 ]);
 
 export const clothParts = Object.freeze([
-  Object.freeze({ id: 'proa_crabclaw_sail', kind: 'xpbd_sail', position: Object.freeze([toX(30), toY(78), toZ(160)]), size: Object.freeze([5.6, 6.2]), rotation: Object.freeze([0, Math.PI * 0.5, -0.2]), tint: 0xe6d2a4, pin: 'leading_edge', amplitude: 0.14, phase: 0.0 }),
-  Object.freeze({ id: 'proa_shelter_roof_mat', kind: 'xpbd_canopy_awning', position: Object.freeze([toX(50), toY(58), toZ(150)]), size: Object.freeze([2.8, 4.2]), rotation: Object.freeze([-Math.PI * 0.5, 0, 0]), tint: 0xcab07e, pin: 'edges', amplitude: 0.05, phase: 0.5 }),
-  Object.freeze({ id: 'proa_wind_pennant', kind: 'xpbd_pennant', position: Object.freeze([toX(MAIN_X), toY(120), toZ(158)]), size: Object.freeze([1.8, 0.35]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0xbe4a32, pin: 'leading_edge', amplitude: 0.18, phase: 0.9 }),
+  Object.freeze({ id: 'proa_crabclaw_sail', kind: 'xpbd_sail', position: Object.freeze([toX(30), toY(78), toZ(160)]), size: Object.freeze([5.6, 6.2]), rotation: Object.freeze([0, Math.PI * 0.5, -0.2]), tint: 0xe6d2a4, pin: 'left', amplitude: 0.14, phase: 0.0 }),
+  Object.freeze({ id: 'proa_shelter_roof_mat', kind: 'xpbd_canopy_awning', position: Object.freeze([toX(50), toY(58), toZ(150)]), size: Object.freeze([2.8, 4.2]), rotation: Object.freeze([-Math.PI * 0.5, 0, 0]), tint: 0xcab07e, pin: 'top', amplitude: 0.05, phase: 0.5 }),
+  Object.freeze({ id: 'proa_wind_pennant', kind: 'xpbd_pennant', position: Object.freeze([toX(MAIN_X), toY(120), toZ(158)]), size: Object.freeze([1.8, 0.35]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0xbe4a32, pin: 'left', amplitude: 0.18, phase: 0.9 }),
 ]);
 
 export const riggingLines = Object.freeze([

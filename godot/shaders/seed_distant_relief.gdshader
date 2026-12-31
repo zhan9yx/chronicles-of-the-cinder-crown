@@ -249,19 +249,19 @@ void fragment() {
 	// Distinct 7-family geological linear-space rock palettes.
 	// 1. Volcanic: dark charred obsidian-basalt crags & radial dike ribs + organic oxidized rust-sienna
 	//    scoria chutes (world-space 3D noise, ZERO horizontal y-rings!) + lower-apron warm tuff-ash
-	//    strictly below y < 285 m (ZERO pale grey caps on summit peaks!).
+	//    strictly below y < 235 m (ZERO pale grey caps on summit peaks!).
 	vec3 basalt_dark = vec3(0.022, 0.024, 0.030);
 	vec3 basalt_mid = vec3(0.064, 0.068, 0.078);
 	vec3 scoria_rust = vec3(0.195, 0.056, 0.024);
 	vec3 ash_pale = vec3(0.195, 0.152, 0.114);
 	float scoria_chute = smoothstep(0.42, 0.78, 0.48 * grove_macro + 0.34 * gully + 0.18 * basin)
 		* smoothstep(55.0, 210.0, world_p.y);
-	float ash_apron = (1.0 - smoothstep(135.0, 285.0, world_p.y))
+	float ash_apron = (1.0 - smoothstep(115.0, 235.0, world_p.y))
 		* (0.42 + 0.58 * gully)
 		* (0.48 + 0.52 * (1.0 - steep_strata));
 	vec3 volcanic_rock = mix(basalt_dark, basalt_mid, clamp(spur * 0.74 + fine * 0.26, 0.0, 1.0));
 	volcanic_rock = mix(volcanic_rock, scoria_rust, scoria_chute * 0.66);
-	volcanic_rock = mix(volcanic_rock, ash_pale, ash_apron * 0.48);
+	volcanic_rock = mix(volcanic_rock, ash_pale, ash_apron * 0.30);
 
 	// 2. Erosion canyons & mesas: warm layered sandstone (terracotta / iron-ochre / pale buff).
 	vec3 sand_terra = vec3(0.265, 0.105, 0.052);

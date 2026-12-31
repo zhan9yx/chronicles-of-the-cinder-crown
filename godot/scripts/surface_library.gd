@@ -9,6 +9,7 @@ extends RefCounted
 
 const SURFACE_SHADER_PATH: String = "res://shaders/seed_surface.gdshader"
 const GLASS_SHADER_PATH: String = "res://shaders/seed_glass.gdshader"
+const GLASS_FAST_SHADER_PATH: String = "res://shaders/seed_glass_fast.gdshader"
 
 const TIER_LOW: int = 0
 const TIER_MEDIUM: int = 1
@@ -20,6 +21,7 @@ const SEMANTIC_ID_MAX: int = 32
 
 var _surface_shader: Shader = null
 var _glass_shader: Shader = null
+var _glass_fast_shader: Shader = null
 var _pool: Dictionary = {}
 var _state_cache: Dictionary = {}
 var _semantic_presets: Dictionary = {}
@@ -45,6 +47,10 @@ func initialize(prewarm_all: bool = true) -> void:
 		var g_res: Resource = load(GLASS_SHADER_PATH)
 		if g_res is Shader:
 			_glass_shader = g_res as Shader
+	if _glass_fast_shader == null:
+		var gf_res: Resource = load(GLASS_FAST_SHADER_PATH)
+		if gf_res is Shader:
+			_glass_fast_shader = gf_res as Shader
 
 	_initialized = true
 	if prewarm_all:
@@ -75,7 +81,27 @@ func get_surface_shader() -> Shader:
 	return _surface_shader
 
 
+static func uses_fast_glass_shader_for_tier(tier: Variant) -> bool:
+	if tier is int:
+		return int(tier) < TIER_ULTRA
+	return str(tier).strip_edges().to_lower() != "ultra"
+
+
+func _active_glass_shader() -> Shader:
+	if _quality_tier_int < TIER_ULTRA and _glass_fast_shader != null:
+		return _glass_fast_shader
+	return _glass_shader
+
+
 func get_glass_shader() -> Shader:
+	return _active_glass_shader()
+
+
+func get_glass_fast_shader() -> Shader:
+	return _glass_fast_shader
+
+
+func get_glass_ultra_shader() -> Shader:
 	return _glass_shader
 
 
@@ -91,14 +117,19 @@ func set_quality_tier(tier: Variant) -> int:
 	var normalized: String = _normalize_quality_tier(tier)
 	_quality_tier_name = normalized
 	_quality_tier_int = _tier_name_to_int(normalized)
+	var target_glass_shader: Shader = _active_glass_shader()
 
 	# Mutate every pooled ShaderMaterial in-place (strictly 0 allocations).
 	for key: Variant in _pool.keys():
 		var mat: ShaderMaterial = _pool[key] as ShaderMaterial
+		var has_st: bool = _state_cache.has(key)
+		var st: Dictionary = (_state_cache[key] as Dictionary) if has_st else {}
 		if mat != null:
+			if bool(st.get("is_glass", false)) and target_glass_shader != null and mat.shader != target_glass_shader:
+				mat.shader = target_glass_shader
+				_apply_glass_params_in_place(mat, st, st)
 			mat.set_shader_parameter("quality_tier", _quality_tier_int)
-		if _state_cache.has(key):
-			var st: Dictionary = _state_cache[key] as Dictionary
+		if has_st:
 			st["quality_tier"] = _quality_tier_int
 	return _quality_tier_int
 
@@ -185,6 +216,7 @@ func shutdown() -> Dictionary:
 	_state_cache.clear()
 	_surface_shader = null
 	_glass_shader = null
+	_glass_fast_shader = null
 	_initialized = false
 	return {
 		"cleared_materials": cleared_count,
@@ -199,7 +231,7 @@ func _allocate_pooled_material(key: String, preset: Dictionary) -> ShaderMateria
 	_allocation_count += 1
 	var is_glass: bool = bool(preset.get("is_glass", false))
 	if is_glass:
-		mat.shader = _glass_shader
+		mat.shader = _active_glass_shader()
 	else:
 		mat.shader = _surface_shader
 

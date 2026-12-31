@@ -309,40 +309,52 @@ vec3 eval_shallow_riverbed_and_caustics(
 		return vec3(0.36, 0.31, 0.22) * mix(0.22, 1.0, day) * mix(1.0, 0.58, shadow_ao);
 	}
 
-	// Multi-scale pebble Voronoi-lite cell mosaic + warm river sand/silt fill
-	vec2 p_uv = world_xz * 3.4;
-	vec2 cell_i = floor(p_uv);
-	vec2 cell_f = fract(p_uv);
-	float min_d = 2.0;
-	float sec_d = 2.0;
-	vec2 best_id = cell_i;
-	for (int dz = -1; dz <= 1; dz++) {
-		for (int dx = -1; dx <= 1; dx++) {
-			vec2 off = vec2(float(dx), float(dz));
-			vec2 cid = cell_i + off;
-			vec2 jit = r_hash22(cid) * 0.72 + 0.14;
-			float d = length(off + jit - cell_f);
-			if (d < min_d) {
-				sec_d = min_d;
-				min_d = d;
-				best_id = cid;
-			} else if (d < sec_d) {
-				sec_d = d;
-			}
-		}
-	}
-	float pebble_edge = smoothstep(0.04, 0.22, sec_d - min_d);
-	float stone_tone = r_hash21(best_id + vec2(17.3, 9.1));
+	// Lightweight 2-tap analytic river sand/pebble tint for mid-distance shallow water.
 	float sand_var = r_vnoise(world_xz * 0.55 + vec2(3.1, -1.7));
-
-	// Warm ochre river sand, golden-tan pebbles, cool river slate stones
+	float grain_var = r_vnoise(world_xz * 1.95 + vec2(-5.2, 4.7));
 	vec3 sand_col = mix(vec3(0.36, 0.31, 0.22), vec3(0.47, 0.40, 0.28), sand_var);
 	vec3 pebble_warm = vec3(0.45, 0.38, 0.27);
 	vec3 pebble_slate = vec3(0.26, 0.27, 0.24);
 	vec3 pebble_moss = vec3(0.24, 0.30, 0.20);
-	vec3 stone_col = mix(pebble_slate, pebble_warm, smoothstep(0.22, 0.78, stone_tone));
-	stone_col = mix(stone_col, pebble_moss, smoothstep(0.75, 0.96, r_hash21(best_id + vec2(5.2, 13.7))) * 0.45);
-	vec3 bed_col = mix(sand_col * 0.74, stone_col, pebble_edge * mix(0.35, 0.85, detail_w));
+	vec3 analytic_stone = mix(pebble_slate, pebble_warm, smoothstep(0.24, 0.78, grain_var));
+	vec3 bed_col = mix(sand_col * 0.74, analytic_stone, mix(0.26, 0.56, detail_w));
+
+	// Wave C26: Gate 3x3 Voronoi cell mosaic strictly inside cam_dist < 35m (High/Medium) / < 48m (Ultra)
+	// with smooth fadeout into lightweight 2-tap analytic bed tint beyond threshold.
+	float max_voronoi_dist = reflection_tier >= 3 ? 48.0 : 35.0;
+	float fade_start_dist = reflection_tier >= 3 ? 34.0 : 22.0;
+	if (view_dist < max_voronoi_dist) {
+		float voronoi_w = 1.0 - smoothstep(fade_start_dist, max_voronoi_dist, view_dist);
+		if (voronoi_w > 0.005) {
+			vec2 p_uv = world_xz * 3.4;
+			vec2 cell_i = floor(p_uv);
+			vec2 cell_f = fract(p_uv);
+			float min_d = 2.0;
+			float sec_d = 2.0;
+			vec2 best_id = cell_i;
+			for (int dz = -1; dz <= 1; dz++) {
+				for (int dx = -1; dx <= 1; dx++) {
+					vec2 off = vec2(float(dx), float(dz));
+					vec2 cid = cell_i + off;
+					vec2 jit = r_hash22(cid) * 0.72 + 0.14;
+					float d = length(off + jit - cell_f);
+					if (d < min_d) {
+						sec_d = min_d;
+						min_d = d;
+						best_id = cid;
+					} else if (d < sec_d) {
+						sec_d = d;
+					}
+				}
+			}
+			float pebble_edge = smoothstep(0.04, 0.22, sec_d - min_d);
+			float stone_tone = r_hash21(best_id + vec2(17.3, 9.1));
+			vec3 stone_col = mix(pebble_slate, pebble_warm, smoothstep(0.22, 0.78, stone_tone));
+			stone_col = mix(stone_col, pebble_moss, smoothstep(0.75, 0.96, r_hash21(best_id + vec2(5.2, 13.7))) * 0.45);
+			vec3 voronoi_bed = mix(sand_col * 0.74, stone_col, pebble_edge * mix(0.35, 0.85, detail_w));
+			bed_col = mix(bed_col, voronoi_bed, voronoi_w);
+		}
+	}
 
 	// Dual-layer sunlit shallow riverbed caustics (strictly 0 at night, in heavy shadow, or beyond 64m)
 	float overcast_w = clamp(weather_overcast_01, 0.0, 1.0);

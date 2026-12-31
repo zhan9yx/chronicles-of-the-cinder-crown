@@ -1228,6 +1228,7 @@ func _ready() -> void:
 	if not _svc_bootstrap.is_progressive_boot_active():
 		if _hydrator != null and _hydrator.has_method("trim_lru_to"):
 			_hydrator.call("trim_lru_to", 48)
+		StudioStageCosmeticsScript.release_non_essential_parts_cache()
 
 	_refresh_hud_panels()
 	_update_environment_and_buffs(0.0)
@@ -1410,9 +1411,10 @@ static func _release_all_static_caches() -> void:
 	LocalDetailScript.clear_stamp_cache()
 	SeedModularSpanAssembler.release_span_catalog()
 	SeedModularSpanAssembler.release_modular_snap_kits()
-	SeedWardrobeRuntime.clear_caches()
+	SeedWaterDomainRenderer.clear_static_cache()
 	WorldQuestService.clear_static_cache()
 	SeedNpcOutfitScript.clear_static_cache()
+	StudioStageCosmeticsScript.release_non_essential_parts_cache()
 	StudioStageCosmeticsScript.clear_static_cache()
 	if ResourceLoader.exists(V04_WARDROBE_SYNC_PATH):
 		var ws_script: Resource = ResourceLoader.load(V04_WARDROBE_SYNC_PATH)
@@ -2581,6 +2583,7 @@ func open_character_customizer(initial_recipe: Dictionary = {}) -> Dictionary:
 
 func close_character_customizer(cancel_draft: bool = true) -> void:
 	_svc_character.close_character_customizer(cancel_draft)
+	StudioStageCosmeticsScript.release_non_essential_parts_cache()
 
 func create_new_game_character_via_customizer(edits: Dictionary, commit: bool = true) -> Dictionary:
 	return _svc_character.create_new_game_character_via_customizer(edits, commit)
@@ -2590,6 +2593,7 @@ func _on_hud_character_customizer_confirmed(receipt: Dictionary) -> void:
 
 func _on_hud_character_customizer_closed(_committed: bool) -> void:
 	_svc_character.on_hud_character_customizer_closed(_committed)
+	StudioStageCosmeticsScript.release_non_essential_parts_cache()
 
 func apply_player_appearance_recipe_v2(recipe: Dictionary, opts: Dictionary = {}) -> Dictionary:
 	return _svc_character.apply_player_appearance_recipe_v2(recipe, opts)

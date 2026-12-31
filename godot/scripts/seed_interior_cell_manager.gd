@@ -329,6 +329,8 @@ func get_active_cell_info() -> Dictionary:
 		"practical_sconce_count": int(_active_cell.get("practical_sconce_count", 0)),
 		"time_of_day_h": float(_active_cell.get("time_of_day_h", _active_time_of_day_h)),
 		"sub_portals": get_active_sub_portals(),
+		"shell_rug_bounds": (_active_cell.get("shell_rug_bounds", []) as Array).duplicate(true),
+		"shell_sconces": (_active_cell.get("shell_sconces", []) as Array).duplicate(true),
 		"shell_material": _active_cell.get("shell_material", null),
 		"root": _active_cell.get("root", null),
 	}
@@ -909,6 +911,14 @@ func _mount_cell_internal(
 	var collider_stats: Dictionary = shell_info.get("collider_stats", {}) as Dictionary
 
 	# 3. Dress interior via Rust 4-layer SeedPropDresser (0.7-1.2 props/m2, MultiMesh batched!)
+	var shell_rug_bounds_raw: Variant = shell_info.get("shell_rug_bounds", [])
+	var shell_sconces_raw: Variant = shell_info.get("shell_sconces", [])
+	var shell_rug_bounds: Array = (shell_rug_bounds_raw as Array).duplicate(true) if (shell_rug_bounds_raw is Array) else []
+	var shell_sconces: Array = (shell_sconces_raw as Array).duplicate(true) if (shell_sconces_raw is Array) else []
+	var dress_opts: Dictionary = {
+		"shell_rug_bounds": shell_rug_bounds,
+		"shell_sconces": shell_sconces,
+	}
 	var dress_info: Dictionary = CapitalInteriorScript.dress_capital_building_interior(
 		{
 			"id": "%s_%s" % [bid, sub_zone_id] if sub_zone_id != "main" else bid,
@@ -920,7 +930,8 @@ func _mount_cell_internal(
 		_hydrator,
 		seed_val,
 		shell_info,
-		_prop_dresser
+		_prop_dresser,
+		dress_opts
 	)
 	_prepare_static_gi_and_bake(cell_root, shell_info)
 
@@ -1089,6 +1100,8 @@ func _mount_cell_internal(
 		"reflection_probe": shell_info.get("reflection_probe", null),
 		"fog_volume": shell_info.get("fog_volume", null),
 		"persisted_swaps_applied": persisted_swaps_applied,
+		"shell_rug_bounds": shell_rug_bounds,
+		"shell_sconces": shell_sconces,
 		"shell_info": shell_info,
 		"dress_info": dress_info,
 		"stream_result": stream_res,
