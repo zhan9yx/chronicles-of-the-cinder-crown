@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c7_wzone_alch_forager_light_tunic",
-      "inputDigest": "7f4baff488e6ec6bb8777eac1d0f670b9def07d8a187c72b239e14eb8486f7ed",
+      "inputDigest": "269ea077897341a5d5c8798d4e9d77a5d020f04adef789da87d867de539d7092",
       "metrics": {
         "bounds": {
           "min": {
@@ -35,7 +35,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "3b5c076fb7fda25b036e064eb374a53b56556a15e0e835638170f94a3279d7c7",
+          "buildHash": "2b0434c7523ae23c6cec8c1d94537c323628d4be1d583dc15e0af9990c89cca4",
           "vertexCount": 2012,
           "triangleCount": 1006,
           "quadCount": 503,
@@ -57,7 +57,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "47800124c029eb65745bf1cca242d45a60418fd87eb5a1a729d0d9f7db5cfcee",
+          "buildHash": "02641caef958879cdccdf5916d104a56a3090cd5ebb694177bba18a9b616aaf4",
           "vertexCount": 668,
           "triangleCount": 334,
           "quadCount": 167,
@@ -70,7 +70,7 @@
     },
     {
       "id": "c7_wzone_alch_multipocket_robe",
-      "inputDigest": "bfc2df26227b54761e475d2bee4f3fbde6b90f7612936799ae1283ad94df8e80",
+      "inputDigest": "b4ba77f5aa93a6fce0490965cb04adb3ac19c55f320c1589b1df62943d8fb3bc",
       "metrics": {
         "bounds": {
           "min": {
@@ -101,7 +101,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "86090dd7ee66f045f42486c4d2e4abc6f7901cacfc6af1ae40d377187e172431",
+          "buildHash": "74f6b3393683ca70f3111b4272129add9df037f54886a0e0e4e7c4389706c5fb",
           "vertexCount": 2132,
           "triangleCount": 1066,
           "quadCount": 533,
@@ -123,7 +123,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "2b8b0eed254f09aff39d309c2cc6c85cbb445dff858cb3ee35e4a6faf064bfb3",
+          "buildHash": "5f247c3bd546fa2acea977ad901b7ab42a06b627dcf5d949f3d9441147099b25",
           "vertexCount": 816,
           "triangleCount": 408,
           "quadCount": 204,
@@ -136,7 +136,7 @@
     },
     {
       "id": "c7_wzone_alch_splashguard_bib",
-      "inputDigest": "f6e7330b8608e4a26771d385b933cd45348097374f7216ce641f08913bab2bdc",
+      "inputDigest": "f036448838d457f9fe81365127bd328f4a69f8221a9768b09ea18b52538d0446",
       "metrics": {
         "bounds": {
           "min": {
@@ -167,7 +167,7 @@
               "z": 0.105
             }
           },
-          "buildHash": "47972b4e200aab3a11b6e564bc11cdbd31690b8e90bb79efe97051b8a817de30",
+          "buildHash": "37206108559c5da63d39b1096a49b2c549aaea6109e73cd29698f666ed84badc",
           "vertexCount": 1812,
           "triangleCount": 906,
           "quadCount": 453,
@@ -189,7 +189,7 @@
               "z": 0.105
             }
           },
-          "buildHash": "483c6faa0acfc4c5fe92ac9f1f142ecc89a3fd8682b5d8eae8a05a3ea2c2eb89",
+          "buildHash": "0a4d2b3671deaa88052ec972e113333bebaa2e35eccb3fd33a9028c5e7c36a6b",
           "vertexCount": 632,
           "triangleCount": 316,
           "quadCount": 158,
@@ -202,7 +202,7 @@
     },
     {
       "id": "c7_wzone_atlas_cloak_waist",
-      "inputDigest": "119538248a7c5cee01a66141d8b9c10fe0ff59e9f2dec99eb8524864553a6d73",
+      "inputDigest": "39797097a9d11e2346334a4511c26d6190c9ef350f87339060b76423e6bc8852",
       "metrics": {
         "bounds": {
           "min": {
@@ -230,7 +230,7 @@
     },
     {
       "id": "c7_wzone_atlas_head_face",
-      "inputDigest": "c06dcf619f93641216ce7d89374eb4e8f3a8fb897d5879433c46c915b9fe1e69",
+      "inputDigest": "e162131904b9a67682e644b800598b4f8ec2a1f5d48a6afa1349cd36bc897c7a",
       "metrics": {
         "bounds": {
           "min": {
@@ -258,7 +258,7 @@
     },
     {
       "id": "c7_wzone_atlas_lower_foot",
-      "inputDigest": "b20a8327dde2466909d3eb2c7f8f3285616ab12e9f21463ca8be1147a7983790",
+      "inputDigest": "b712458941768fddf95d9e8731627d5cc7365cf4f0d2b853663128d79d754885",
       "metrics": {
         "bounds": {
           "min": {
@@ -286,7 +286,7 @@
     },
     {
       "id": "c7_wzone_atlas_upper_torso",
-      "inputDigest": "c74ae5bfdb7dd37515efc35a2404c541a75910b2c793f070b68295beaf5192ca",
+      "inputDigest": "e48d9fdf5bf2d410f8c66f72127087feac601392fd9886961d2df9a483ed98ab",
       "metrics": {
         "bounds": {
           "min": {
@@ -314,7 +314,7 @@
     },
     {
       "id": "c7_wzone_cook_cellar_dampcoat",
-      "inputDigest": "d80b31dc6e5b00cd4dcfe8922430a6d71a8e70fe8f78256e079e4d99d6042cc3",
+      "inputDigest": "9f2aec49e02fcc9f1da43ae8e262dab73d5f02aeb0e52ce5b79ec1e9bf252212",
       "metrics": {
         "bounds": {
           "min": {
@@ -345,7 +345,7 @@
               "z": 0.088
             }
           },
-          "buildHash": "6af5785828f81087acc5faccf3849d6c3aa61152b5bc2d4816f5f013fda0273c",
+          "buildHash": "741eb54d22b526d5bb850dd9fc42c3a92df020306bb3803fd084fb3676ff4076",
           "vertexCount": 1964,
           "triangleCount": 982,
           "quadCount": 491,
@@ -367,7 +367,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "59a1eb9a934be3648a6ee56f984a0ff4e262f1123e192c873bce21d77d37666a",
+          "buildHash": "bf5ab53b644bff11454bd90ae54fedc37b949284a4f7ddaa9cfa40d47ab9e09b",
           "vertexCount": 824,
           "triangleCount": 412,
           "quadCount": 206,
@@ -380,7 +380,7 @@
     },
     {
       "id": "c7_wzone_cook_double_button_apron",
-      "inputDigest": "227f2011944738cdcd733f8f13afdc360c7aac16c1b11bf0afd831ab73bb6b20",
+      "inputDigest": "057411db321a7c5b1511fd663dcc6a0f5125d0721f6579b77edb865656e9088a",
       "metrics": {
         "bounds": {
           "min": {
@@ -411,7 +411,7 @@
               "z": 0.126
             }
           },
-          "buildHash": "0af9cfbcad95e5b5e0f27fbc8a783e83204f34a8f324683f29041004e38d05ae",
+          "buildHash": "2554f0900b2ceb80e9faf92de644aaf5c2f4d688667f6d0956fd88b92ba68545",
           "vertexCount": 1716,
           "triangleCount": 858,
           "quadCount": 429,
@@ -433,7 +433,7 @@
               "z": 0.126
             }
           },
-          "buildHash": "9dc4abc4f17499620643de58bab5d0c298b71fac128069d348cf11a995f9749a",
+          "buildHash": "d0679e9e96f81f072b1ec6fa09df5c87a402405cfc53f75a725fc82924b1ed51",
           "vertexCount": 704,
           "triangleCount": 352,
           "quadCount": 176,
@@ -446,7 +446,7 @@
     },
     {
       "id": "c7_wzone_cook_white_chef_coat",
-      "inputDigest": "8303fda74499912f18bdf7529da27a17553c572cab6a110991b4eae4a7d2cf76",
+      "inputDigest": "29f602c63c54a8c46ec1c871887a8368f9ac2b0fe1b67ca1910a43ffe3ae2c5a",
       "metrics": {
         "bounds": {
           "min": {
@@ -477,7 +477,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "448680dbb7c54b44ee444c124a1517a58d93998feb066fe0584b79591550d5e2",
+          "buildHash": "897f02e81b300b2949d641a908d8b0185f36a7be050f039c119a4770a3f6aebe",
           "vertexCount": 2072,
           "triangleCount": 1036,
           "quadCount": 518,
@@ -499,7 +499,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "dbc9306cfc44ffb55e69bab3009f764f3115a093369d046b0fbe4f5219532c0e",
+          "buildHash": "508f14b3aecdc9bf74b5d6365639af2458322c2f6585bde316d9090799b075ad",
           "vertexCount": 720,
           "triangleCount": 360,
           "quadCount": 180,
@@ -512,7 +512,7 @@
     },
     {
       "id": "c7_wzone_farm_felt_shepherd_vest",
-      "inputDigest": "79d029c1410f8683e4aab2cfbc4ca010dd65898a79a6e60c96e16c425cfbd176",
+      "inputDigest": "064548b9a0221a331b1cc730ef343a960960466da370af779f9b58bc4faa958a",
       "metrics": {
         "bounds": {
           "min": {
@@ -543,7 +543,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "24dfcc6aa0d08326b96d50fce231728851df2c8032f7de2ac6263375aae52cae",
+          "buildHash": "d3568774102b11d7ea5a3e2d6f519a00b3b173e5e1ced61632aed1eec0507160",
           "vertexCount": 2132,
           "triangleCount": 1066,
           "quadCount": 533,
@@ -565,7 +565,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "cb7a1ae6d0ae577ae4280cbdfe2be43c1f7f82b4a9c98a4b793d41f7529e4f16",
+          "buildHash": "25b6ac9d0caf93bacddc65f4f1897264a3960709bcb9106241409fafdda18eb0",
           "vertexCount": 624,
           "triangleCount": 312,
           "quadCount": 156,
@@ -578,7 +578,7 @@
     },
     {
       "id": "c7_wzone_farm_hemp_shirt",
-      "inputDigest": "5dbe352830c35ef24a93234e17e04d1947090e496cc16991b173276061f15c90",
+      "inputDigest": "5b510b07d2906432e2d55db395840c0fad2fecea129979fd4d54cf6d0f787e9f",
       "metrics": {
         "bounds": {
           "min": {
@@ -609,7 +609,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "e55f22899b96f2f7655a1fd0c0f6433ec882ff05842d445cd02400c3b2fd557f",
+          "buildHash": "5d6fea746f98622fa94763fe7abdb16e2b3131a11b46b9ea02cd9bbb02705596",
           "vertexCount": 1984,
           "triangleCount": 992,
           "quadCount": 496,
@@ -631,7 +631,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "612623a192580ce37290ddabe27207b176e968702d8264865db6aac14fbe982e",
+          "buildHash": "b2eae152fd77ec9e9525a4a88424ba32df998fdc8db5b1229b047b75d344cdf2",
           "vertexCount": 712,
           "triangleCount": 356,
           "quadCount": 178,
@@ -644,7 +644,7 @@
     },
     {
       "id": "c7_wzone_farm_mudguard_puttees",
-      "inputDigest": "dc4098d9f5fe71d9f623f18145f55f7f89d8afd0aeb6e7279edeb7301492d071",
+      "inputDigest": "6c7a04b00caabdeb5b14ab13749817a54536ff23cda5f4309aceed40f42b0843",
       "metrics": {
         "bounds": {
           "min": {
@@ -675,7 +675,7 @@
               "z": 0.099
             }
           },
-          "buildHash": "6e4478226d9fb40a903f5d6c116613fc08d047f007fb4780104c02def11cfbbf",
+          "buildHash": "8ad30aa4ba51e37a56c058e51162c7d7a3e94d177032cb7e27522e9fa871a081",
           "vertexCount": 1824,
           "triangleCount": 912,
           "quadCount": 456,
@@ -697,7 +697,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "453e0324df67ab718d9d656a9955f54b5bd16bb2a85769c4778b2232628f7b6d",
+          "buildHash": "e8e8ba58c476fe2a9fa815d7d4bab9611e85b93882db457de1542cb3893802ac",
           "vertexCount": 560,
           "triangleCount": 280,
           "quadCount": 140,
@@ -710,7 +710,7 @@
     },
     {
       "id": "c7_wzone_farm_straw_sunhat",
-      "inputDigest": "57a58baa1958ed9a1bda6ef8cd23b19f54e654a87493117feb3809366ee671e8",
+      "inputDigest": "01d6d7d945d030e55b28c548ba3d85180dbe6951cc02b681142e2527b1116e26",
       "metrics": {
         "bounds": {
           "min": {
@@ -741,7 +741,7 @@
               "z": 0.17
             }
           },
-          "buildHash": "63c190517d4e2e97ce71facf9360934e904f3ec8b266e456475f5ae58cc42620",
+          "buildHash": "9e244831550ead59055fa66b2f8fa7e9615b5d1851d9eb4bf26b7c122a709794",
           "vertexCount": 1812,
           "triangleCount": 906,
           "quadCount": 453,
@@ -763,7 +763,7 @@
               "z": 0.18
             }
           },
-          "buildHash": "24fb8cb5c19f97f9ac60a6e40d720c5ecee58a58ced83f2d0b8e657ebe3d756d",
+          "buildHash": "7ffd94fe6d2a3d00fc9a9dd443d27834ed3d57835bd6239792d563a72d5943d7",
           "vertexCount": 656,
           "triangleCount": 328,
           "quadCount": 164,
@@ -776,7 +776,7 @@
     },
     {
       "id": "c7_wzone_fish_boatman_coarse_smock",
-      "inputDigest": "fe953df4969f493afa8366fafbb9d6801c2169fa38631014c35bacc0dc1145cb",
+      "inputDigest": "a0fb574d30f51fd9f77f18b563c84da7b3c9fc09eb8a21698cada5e697975f22",
       "metrics": {
         "bounds": {
           "min": {
@@ -807,7 +807,7 @@
               "z": 0.09
             }
           },
-          "buildHash": "ad28d414a7607cec793114d9c844e5557fffa023a237ab6f2156854a752f9248",
+          "buildHash": "d391e74b24dd1e99efed3bcd4fe80b8604877a8feb82343df9414730a364787e",
           "vertexCount": 2172,
           "triangleCount": 1086,
           "quadCount": 543,
@@ -829,7 +829,7 @@
               "z": 0.09
             }
           },
-          "buildHash": "9851224985d59e498cd6ead0e3187a0d44d31d87dd4f9c86eb652c0de8b243ee",
+          "buildHash": "838081618e53ccea41fc9cf882a4dc44f5f6e39a8c6593cfdbe1420a4b218f26",
           "vertexCount": 724,
           "triangleCount": 362,
           "quadCount": 181,
@@ -842,7 +842,7 @@
     },
     {
       "id": "c7_wzone_fish_highwaist_waders",
-      "inputDigest": "df66f2e3f1312ac5f2d4980d491e84972d9c5a346df26c648360c4e2415478c8",
+      "inputDigest": "1e270ae8c6587eb4c53479848bfd7a52fcd2e2d873725af906086aaf8fbd9ece",
       "metrics": {
         "bounds": {
           "min": {
@@ -873,7 +873,7 @@
               "z": 0.081
             }
           },
-          "buildHash": "392f7132689a459c412e3c786b2da51afc5af9a082d0e01204d360de0d48d1cc",
+          "buildHash": "ce7218658f219dde2016d30d3310cfa909db180d883970755de558041583048e",
           "vertexCount": 2152,
           "triangleCount": 1076,
           "quadCount": 538,
@@ -895,7 +895,7 @@
               "z": 0.09
             }
           },
-          "buildHash": "3335622719d9256c93f0569a745789656c1270651f5d355a9e3792724683e47c",
+          "buildHash": "cb8e63eba877213ceae951bc7f4425f4baed6c0108e464facd8316fe5d9397bf",
           "vertexCount": 788,
           "triangleCount": 394,
           "quadCount": 197,
@@ -908,7 +908,7 @@
     },
     {
       "id": "c7_wzone_fish_tungoil_slicker",
-      "inputDigest": "c4b66426943dcada8ef42d0c888db69c9412040a76362600ae49520d55f56356",
+      "inputDigest": "c217fb35a29c0fd04a78d3b080421031c079e195ba1b52c7ebe62271d34d1f5b",
       "metrics": {
         "bounds": {
           "min": {
@@ -939,7 +939,7 @@
               "z": 0.081
             }
           },
-          "buildHash": "1d9134e8b901f06c4ce5882e6438ada6f8c43e33f5b6308a3a53286665105930",
+          "buildHash": "1d0ae821fc0ed8145b932f9a27895d79f71ce7fec732a348f79a7fc56aa1312a",
           "vertexCount": 2360,
           "triangleCount": 1180,
           "quadCount": 590,
@@ -961,7 +961,7 @@
               "z": 0.09
             }
           },
-          "buildHash": "5c2af40b0333dec334e662f4aa9ab8a4cb68462586b1f379f443e8e61d72c63a",
+          "buildHash": "9d1781a22c2af0af6015b7c10aae2f748594e27bf27fdfaf2416a3a2d097ebb8",
           "vertexCount": 888,
           "triangleCount": 444,
           "quadCount": 222,
@@ -974,7 +974,7 @@
     },
     {
       "id": "c7_wzone_forge_heatguard_shirt",
-      "inputDigest": "ccc6d69a07d7d95384b52b72575532a7ef80c9f751e86449bd83f69b9b5dfbc1",
+      "inputDigest": "f6eaa4dd5baf447354e61580e0826fdafa09337f4c3951dda665ef060210ca2a",
       "metrics": {
         "bounds": {
           "min": {
@@ -1005,7 +1005,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "74f8386ecff3c7871a6298aa3438918eb94135289fc8bc93926c34f11527da9a",
+          "buildHash": "6bf8e2b0da6fc68cb18fbafdb941b5ec1cc30836546c5ad6bb1c1d26294aca0f",
           "vertexCount": 2004,
           "triangleCount": 1002,
           "quadCount": 501,
@@ -1027,7 +1027,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "d359d2dd7ce5c7479bcb370ecf68c8fee321852ae43f7b875e1737a8d792b9b2",
+          "buildHash": "85ff5c0d16eb5d479bb95d7efe1bfc893143fb951604efe14cd68dfc672c12e1",
           "vertexCount": 708,
           "triangleCount": 354,
           "quadCount": 177,
@@ -1040,7 +1040,7 @@
     },
     {
       "id": "c7_wzone_forge_miner_canvas_suit",
-      "inputDigest": "6e447dfbd46f280da4ed3bf6a6b16411c126f48d89ce657dd891b74d9d4e5989",
+      "inputDigest": "0d7ab6b663fc3326a1cf5dfcd3711f85ee67359ca0d538070a0e7feecd7c7c80",
       "metrics": {
         "bounds": {
           "min": {
@@ -1071,7 +1071,7 @@
               "z": 0.099
             }
           },
-          "buildHash": "8747ed3e2dff157935c9ac87181859d8086f01675d4f933c3f2a8031d6253b4b",
+          "buildHash": "91c38f4ae2b192b45de9bac17a454fd063e5ced81710f8aeb46320e32a0e1bd2",
           "vertexCount": 1648,
           "triangleCount": 824,
           "quadCount": 412,
@@ -1093,7 +1093,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "91d42bd3f15fa3018c0ce9c413fcdd48c0537e53c2ebd016ccec46e4811dee55",
+          "buildHash": "ef273fbba512b7d6f318e2180361540ce2ccecb6d4e5723f3155161174d85b5b",
           "vertexCount": 560,
           "triangleCount": 280,
           "quadCount": 140,
@@ -1106,7 +1106,7 @@
     },
     {
       "id": "c7_wzone_forge_oxhide_apron",
-      "inputDigest": "8e46714927dd9b111addb3a4ef33a98d33c8b482a334f90544818cc3cc15834b",
+      "inputDigest": "7616c8ac61f64c25a089773869b5f743da2b1ff0a532d45acdc26c6327f0a6cd",
       "metrics": {
         "bounds": {
           "min": {
@@ -1137,7 +1137,7 @@
               "z": 0.1155
             }
           },
-          "buildHash": "51b4be071e0dbd3cdf11e16ed07c25fa6e8894aa7aebefb11eabf9d607ba8ea8",
+          "buildHash": "fc920b880962ca5043eb4cc952128ac162615c4983edab6ffcaec3d840e9a876",
           "vertexCount": 1640,
           "triangleCount": 820,
           "quadCount": 410,
@@ -1159,7 +1159,7 @@
               "z": 0.105
             }
           },
-          "buildHash": "01c5d441e2734cd8869187d28bc4a37f9933a1f518efd144a643e736bed70410",
+          "buildHash": "62aa0e816f7bc8e8d7feae97777ab675ee2fa9793fa7b93ebab3899d034ca375",
           "vertexCount": 600,
           "triangleCount": 300,
           "quadCount": 150,
@@ -1172,7 +1172,7 @@
     },
     {
       "id": "c7_wzone_trade_caravan_windrobe",
-      "inputDigest": "e1babc1344229cb326a009f497d6274a90a200e171e6642a0498fdf6396b9fe1",
+      "inputDigest": "6e3d99a69ff99752896bf0c5b69a431f81847044abc8968067d546845c267723",
       "metrics": {
         "bounds": {
           "min": {
@@ -1203,7 +1203,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "cfd23c57419bd05ed2a73581b1ccb9b65803b7326fd9669cf497603aeeb79298",
+          "buildHash": "937bfd1860275d21f56a14608cb56e6b4a33d9888185375659187af51110dab2",
           "vertexCount": 2092,
           "triangleCount": 1046,
           "quadCount": 523,
@@ -1225,7 +1225,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "9a2ebb834c6906bdeaa0467dbff78c68d2bee633efb277477aa3b99fa7ec0f3d",
+          "buildHash": "0fa0e1ef40898d4c58209f09bca075b268ee0638b2a45c7f4c9bc93a5e7077d6",
           "vertexCount": 932,
           "triangleCount": 466,
           "quadCount": 233,
@@ -1238,7 +1238,7 @@
     },
     {
       "id": "c7_wzone_trade_courier_short_jacket",
-      "inputDigest": "de9db8c4eba4d59f4f696f4106822b56fbdc75660948788eae208e6cb08f16d6",
+      "inputDigest": "31ecab523e6007633806024b5e8f627006984846198281017d2e3b91d8868a27",
       "metrics": {
         "bounds": {
           "min": {
@@ -1269,7 +1269,7 @@
               "z": 0.105
             }
           },
-          "buildHash": "ecee5460c9f2542f2577ea44cb9c2efa9a6559a4e2a9c81b561afbb8e20d540b",
+          "buildHash": "bda381a13ef74f9da0e9a7388c626fea7d9cc3412399380480d246298774723e",
           "vertexCount": 1916,
           "triangleCount": 958,
           "quadCount": 479,
@@ -1291,7 +1291,7 @@
               "z": 0.126
             }
           },
-          "buildHash": "77f0af6bbc270c2fd165afc93895b0bc684f94858207b9d7dc169152698c4072",
+          "buildHash": "d73f137b89d218fc800ce15c005f79043f1499a65852b71b23aa93d07b9cb3ee",
           "vertexCount": 768,
           "triangleCount": 384,
           "quadCount": 192,
@@ -1304,7 +1304,7 @@
     },
     {
       "id": "c7_wzone_trade_multibutton_clerk_vest",
-      "inputDigest": "edbe604a37bcbffc9e7f4467ee873551212ccbcc409c001e6eab791bc70166d7",
+      "inputDigest": "ccb8551f38f52e1a3f0a4ef699b28f4eb5f9fd8383e8e8b679158dd1284bf6da",
       "metrics": {
         "bounds": {
           "min": {
@@ -1335,7 +1335,7 @@
               "z": 0.105
             }
           },
-          "buildHash": "0b0b3e3917ada7a6db456fadd50dc51a518856c5dacd29c4dccd9239c3214fcd",
+          "buildHash": "620045ad3d14f71124ae39ce506cc70fd19303c9bbce459184ecea0ca308a4c6",
           "vertexCount": 1868,
           "triangleCount": 934,
           "quadCount": 467,
@@ -1357,7 +1357,7 @@
               "z": 0.126
             }
           },
-          "buildHash": "2b5727ed072b90f631ebb58faed83eca8fb8d52ad2f8afda704c24989118ab0d",
+          "buildHash": "09bd712dfae5a6b1a42ca6392b69d99f46a8063b3feb856fe9ebb6b50b98a298",
           "vertexCount": 724,
           "triangleCount": 362,
           "quadCount": 181,
@@ -1370,7 +1370,7 @@
     },
     {
       "id": "c7_wzone_trade_silk_collar_coat",
-      "inputDigest": "ab2305765f3a220bd820ce32686df2ade7201343ccc001aea0c704b90bf7ab06",
+      "inputDigest": "cadd5942745afb458b25c19f795b9ef71ea1b6cd77d331a7e6e760f7a780031f",
       "metrics": {
         "bounds": {
           "min": {
@@ -1401,7 +1401,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "8bb0964d9cd8e231bbeed89e995280099ce0d0e75c127fac07af898aa90613ff",
+          "buildHash": "0dbfcebf414e6f2400272664f0eb7e77290ea5a1934c2fc2c1af1f797f9b94f5",
           "vertexCount": 2064,
           "triangleCount": 1032,
           "quadCount": 516,
@@ -1423,7 +1423,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "d3a6bc8654174c108b86c582be764c9d1b09f73148fafaf41ed5ab7c6eb207a2",
+          "buildHash": "5404d32a486a920ddd13e2f6065bb197d32deaa0bb5f51a0ba484bafb4fec4cd",
           "vertexCount": 704,
           "triangleCount": 352,
           "quadCount": 176,

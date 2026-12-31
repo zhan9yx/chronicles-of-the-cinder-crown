@@ -334,7 +334,7 @@ export function upgrade(entry,build,vs,span,overrides={}){
     buildVisual(ctx={}){
       if(ctx.contractBudget)return entry.buildVisual(ctx);
       const handle=build(entry.id,ctx);
-      if(ctx.scope?.onDispose){
+      if(ctx.scope?.onDispose&&typeof handle?.dispose==='function'){
         const dispose=handle.dispose.bind(handle);
         const cancel=ctx.scope.onDispose(dispose);
         handle.dispose=()=>{cancel?.();dispose();};

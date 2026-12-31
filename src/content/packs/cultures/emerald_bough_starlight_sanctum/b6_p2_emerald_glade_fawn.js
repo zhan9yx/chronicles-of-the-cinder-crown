@@ -572,14 +572,53 @@ function _w8aOrig_build(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
   });
 
-  const moss = 0x7b965f;
-  const mossLight = 0x99b378;
-  const mossDeep = 0x526b3d;
-  const fawnCream = 0xe9e6d0;
-  const spotMint = 0xdff7d4;
-  const collarHex = 0x3b725e;
+  const coatMid = 0xa15e38;
+  const coatLight = 0xbd754a;
+  const coatDeep = 0x6e3b1f;
+  const limbTan = 0x915331;
+  const fawnCream = 0xf6edd9;
+  const spotCream = 0xfaf5e8;
+  const tailWhite = 0xfafaf9;
+  const earInnerPink = 0xf2d3c2;
+  const noseDark = 0x261b15;
+  const collarHex = 0x2f7d6a;
   const brassHex = 0xd4a644;
-  const hoofDark = 0x26241f;
+  const hoofCoronet = 0x4a3122;
+  const hoofRim = 0x3d322c;
+  const hoofDark = 0x29211d;
+  const hoofSole = 0x1c1613;
+  const hoofPalette = {
+    pastern: coatDeep,
+    coronet: hoofCoronet,
+    hoofRim,
+    hoofMid: hoofDark,
+    hoofDark: hoofSole,
+    fetlockHair: coatDeep,
+  };
+  const sculptFawnHoof = (point, lo, hi, cx, cz, sideSign) => {
+    // Keep each foot bone on a single canonical semantic material ('fur') so the
+    // 4 feet emit 1 draw call each (total <= BUDGET.maxDrawCalls = 26) while dark
+    // espresso hoof vertex colors preserve the crisp cloven hoof silhouette.
+    const hoofMatPoint = (x, y, z, color) => point(x, y, z, color, 'fur');
+    sculptQuadrupedHoof(hoofMatPoint, {
+      clipBounds: { lo, hi },
+      cx,
+      cz,
+      fetlockY: 8,
+      pasternR: 3.0,
+      hoofRadiusX: 3.4,
+      hoofLenBack: 3.4,
+      hoofLenFront: 4.0,
+      hoofHeight: 5,
+      pasternFwd: 1.2,
+      cloven: true,
+      dewclaws: true,
+      horseshoe: false,
+      fetlockTuft: false,
+      sideSign,
+      colors: hoofPalette,
+    });
+  };
 
   const fawnProfile = anatomicalProfile([
     { z: -26, cy: 48, rx: 4.8, ryTop: 6.2, ryBot: 6.8, ...ANATOMY_STATIONS.muscular_croup },
@@ -597,15 +636,16 @@ function _w8aOrig_build(ctx = {}) {
 
   const fawnShade = (x, y, z, vNorm) => {
     const ax = Math.abs(x);
-    if (z <= -21 && y >= 42 && y <= 52 && ax <= 4.5) return { color: fawnCream, mat: 'fur' };
+    if (z <= -21 && y >= 42 && y <= 52 && ax <= 4.5) return { color: tailWhite, mat: 'fur' };
     if (vNorm < -0.45) return { color: fawnCream, mat: 'fur' };
+    if (vNorm > 0.68 && ax <= 2.2 && z > -24 && z < 22) return { color: coatDeep, mat: 'fur' };
     for (const [sz, sy, minX] of fawnSpots) {
-      if (ax >= minX - 2.2 && Math.hypot(z - sz, y - sy) <= 1.8) return { color: spotMint, mat: 'fur' };
+      if (ax >= minX - 2.2 && Math.hypot(z - sz, y - sy) <= 1.8) return { color: spotCream, mat: 'fur' };
     }
     const flow = coatFlowRelief(x, y, z, 0.42, 0.14, 17);
-    if (flow > 0.24) return { color: mossLight, mat: 'fur' };
-    if (flow < -0.24) return { color: mossDeep, mat: 'fur' };
-    return { color: moss, mat: 'fur' };
+    if (flow > 0.24) return { color: coatLight, mat: 'fur' };
+    if (flow < -0.24) return { color: coatDeep, mat: 'fur' };
+    return { color: coatMid, mat: 'fur' };
   };
 
   const bone = createAnatomicalSculptor(builder);
@@ -625,7 +665,7 @@ function _w8aOrig_build(ctx = {}) {
       { x: 0, y: 68, z: 28, rx: 4.4, ryTop: 5.2, ryBot: 4.8, ...ANATOMY_STATIONS.head_cranium },
     ], (x, y, z, vNorm) => {
       if (y >= 54 && y <= 58) return { color: collarHex, mat: 'fabric' };
-      return { color: vNorm < -0.42 ? fawnCream : moss, mat: 'fur' };
+      return { color: vNorm < -0.42 ? fawnCream : coatMid, mat: 'fur' };
     }, { capStart: true, capEnd: true });
     // Small brass glade bell hanging from front collar
     for (let dx = -1; dx <= 1; dx++) {
@@ -643,15 +683,15 @@ function _w8aOrig_build(ctx = {}) {
       { x: 0, y: 66, z: 37, rx: 3.1, ryTop: 3.4, ryBot: 3.0, ...ANATOMY_STATIONS.head_muzzle },
       { x: 0, y: 65, z: 40, rx: 2.3, ryTop: 2.5, ryBot: 2.1, ...ANATOMY_STATIONS.head_muzzle },
     ], (x, y, z, vNorm) => ({
-      color: z >= 39 ? 0x26221c : (vNorm < -0.40 ? fawnCream : moss),
+      color: z >= 39 ? noseDark : (vNorm < -0.40 ? fawnCream : coatMid),
       mat: z >= 39 ? 'hide' : 'fur',
     }), { capStart: true, capEnd: 'dome' });
     builtSockets = sculptOptionBLateralEyes({
       point, clear, headPivot: HEAD_PIVOT, voxelSize: vs,
       eyeXAbs: EYE_X_ABS, eyeY: EYE_Y, eyeZ: EYE_Z, bone: 'head',
       halfLenZ: 2, halfH: 1, pupilShape: 'HorizontalRect',
-      irisHex: 0x458f5c, irisBrightHex: 0x86d99a, pupilHex: 0x101114,
-      scleraHex: 0xeaf0e4, catchlightHex: 0xf7ffff, eyelidHex: mossDeep, browHex: mossDeep, nocturnal: false,
+      irisHex: 0x6b3e1f, irisBrightHex: 0xd99b43, pupilHex: 0x101114,
+      scleraHex: 0xf4efe4, catchlightHex: 0xfffcf2, eyelidHex: coatDeep, browHex: coatDeep, nocturnal: false,
     });
   });
 
@@ -660,7 +700,7 @@ function _w8aOrig_build(ctx = {}) {
       { x: 0, y: 64.5, z: 31, rx: 2.9, ryTop: 1.4, ryBot: 1.8 },
       { x: 0, y: 63.6, z: 36, rx: 2.2, ryTop: 1.2, ryBot: 1.5 },
       { x: 0, y: 62.8, z: 39, rx: 1.7, ryTop: 1.0, ryBot: 1.2 },
-    ], (x, y, z) => ({ color: z >= 38 ? 0x26221c : fawnCream, mat: z >= 38 ? 'hide' : 'fur' }), { capStart: true, capEnd: 'dome' });
+    ], (x, y, z) => ({ color: z >= 38 ? noseDark : fawnCream, mat: z >= 38 ? 'hide' : 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
@@ -669,7 +709,7 @@ function _w8aOrig_build(ctx = {}) {
         { x: s * 3.5, y: 71, z: 27, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
         { x: s * 6.5, y: 76, z: 26, rx: 2.2, ryTop: 1.8, ryBot: 1.6 },
         { x: s * 9.0, y: 81, z: 25, rx: 1.1, ryTop: 1.1, ryBot: 1.1 },
-      ], (x, y, z) => ({ color: z > 26.2 ? fawnCream : mossDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+      ], (x, y, z) => ({ color: z > 26.2 ? earInnerPink : coatDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
     });
   }
 
@@ -677,13 +717,13 @@ function _w8aOrig_build(ctx = {}) {
     sweep([
       { x: 0, y: 48, z: -24, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
       { x: 0, y: 50, z: -28, rx: 2.3, ryTop: 2.0, ryBot: 2.3 },
-    ], (x, y, z) => ({ color: z > -27 ? spotMint : mossDeep, mat: 'fur' }), { capStart: true, capEnd: true });
+    ], (x, y, z) => ({ color: z > -27 ? tailWhite : coatDeep, mat: 'fur' }), { capStart: true, capEnd: true });
   });
   bone('tail_1', 'tail_0', [0, 50, -28], [-5, 44, -34], [5, 56, -26], ({ sweep }) => {
     sweep([
       { x: 0, y: 50, z: -28, rx: 2.3, ryTop: 2.0, ryBot: 2.3 },
       { x: 0, y: 53, z: -31, rx: 1.5, ryTop: 1.4, ryBot: 1.5 },
-    ], (x, y, z) => ({ color: z > -29 ? spotMint : mossDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+    ], (x, y, z) => ({ color: z > -29 ? tailWhite : coatDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 
   for (const [side, s] of [['L', -1], ['R', 1]]) {
@@ -694,21 +734,17 @@ function _w8aOrig_build(ctx = {}) {
         { x: fx, y: 48, z: 14, rxLat: 4.0, rxMed: 4.0, rFront: 5.0, rBack: 4.8 },
         { x: fx, y: 34, z: 15, rxLat: 3.5, rxMed: 3.5, rFront: 4.0, rBack: 4.2 },
         { x: fx, y: 20, z: 15, rxLat: 3.2, rxMed: 3.1, rFront: 3.4, rBack: 3.6 },
-      ], (x, y, z, vNorm) => (y < 26 ? { color: mossDeep, mat: 'fur' } : fawnShade(x, y, z, vNorm)), { sideSign: s });
+      ], (x, y, z, vNorm) => (y < 26 ? { color: limbTan, mat: 'fur' } : fawnShade(x, y, z, vNorm)), { sideSign: s });
     });
     bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 20, 15], [fx - 7, 7, 8], [fx + 7, 23, 22], ({ limb }) => {
       limb([
         { x: fx, y: 21, z: 15, rxLat: 3.2, rxMed: 3.1, rFront: 3.4, rBack: 3.5 },
         { x: fx, y: 14, z: 15, rxLat: 3.1, rxMed: 3.1, rFront: 3.1, rBack: 3.3 },
         { x: fx, y: 8, z: 15.5, rxLat: 3.2, rxMed: 3.2, rFront: 3.2, rBack: 3.4 },
-      ], () => ({ color: mossDeep, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+      ], (x, y) => ({ color: y < 12 ? coatDeep : limbTan, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
     });
-    bone(`foot_F${side}`, `leg_F${side}_lower`, [fx, 8, 15.5], [fx - 7, 0, 8], [fx + 7, 11, 24], ({ hoof }) => {
-      hoof({
-        cx: fx, cz: 15.5, fetlockY: 8, pasternR: 3.0, hoofRadiusX: 3.4, hoofLenBack: 3.4, hoofLenFront: 4.0,
-        hoofHeight: 5, pasternFwd: 1.2, cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: false, sideSign: s,
-        colors: { pastern: mossDeep, coronet: 0x383a2d, hoofRim: 0x2d2b24, hoofMid: hoofDark, hoofDark: 0x161512, fetlockHair: mossDeep },
-      });
+    bone(`foot_F${side}`, `leg_F${side}_lower`, [fx, 8, 15.5], [fx - 7, 0, 8], [fx + 7, 11, 24], ({ point, lo, hi }) => {
+      sculptFawnHoof(point, lo, hi, fx, 15.5, s);
     });
 
     bone(`leg_B${side}_upper`, 'torso', [hx, 42, -16], [hx - 8, 18, -28], [hx + 8, 56, -6], ({ limb }) => {
@@ -716,21 +752,17 @@ function _w8aOrig_build(ctx = {}) {
         { x: hx, y: 50, z: -15, rxLat: 4.6, rxMed: 4.6, rFront: 6.2, rBack: 5.8 },
         { x: hx, y: 34, z: -19, rxLat: 3.8, rxMed: 3.8, rFront: 4.8, rBack: 5.0 },
         { x: hx, y: 20, z: -20, rxLat: 3.2, rxMed: 3.1, rFront: 3.5, rBack: 3.7 },
-      ], (x, y, z, vNorm) => (y < 26 ? { color: mossDeep, mat: 'fur' } : fawnShade(x, y, z, vNorm)), { sideSign: s });
+      ], (x, y, z, vNorm) => (y < 26 ? { color: limbTan, mat: 'fur' } : fawnShade(x, y, z, vNorm)), { sideSign: s });
     });
     bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 20, -20], [hx - 7, 7, -27], [hx + 7, 23, -12], ({ limb }) => {
       limb([
         { x: hx, y: 21, z: -20, rxLat: 3.2, rxMed: 3.1, rFront: 3.4, rBack: 3.6 },
         { x: hx, y: 14, z: -19.2, rxLat: 3.1, rxMed: 3.1, rFront: 3.1, rBack: 3.3 },
         { x: hx, y: 8, z: -18.5, rxLat: 3.2, rxMed: 3.2, rFront: 3.2, rBack: 3.4 },
-      ], () => ({ color: mossDeep, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+      ], (x, y) => ({ color: y < 12 ? coatDeep : limbTan, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
     });
-    bone(`foot_B${side}`, `leg_B${side}_lower`, [hx, 8, -18.5], [hx - 7, 0, -26], [hx + 7, 11, -10], ({ hoof }) => {
-      hoof({
-        cx: hx, cz: -18.5, fetlockY: 8, pasternR: 3.0, hoofRadiusX: 3.4, hoofLenBack: 3.4, hoofLenFront: 4.0,
-        hoofHeight: 5, pasternFwd: 1.2, cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: false, sideSign: s,
-        colors: { pastern: mossDeep, coronet: 0x383a2d, hoofRim: 0x2d2b24, hoofMid: hoofDark, hoofDark: 0x161512, fetlockHair: mossDeep },
-      });
+    bone(`foot_B${side}`, `leg_B${side}_lower`, [hx, 8, -18.5], [hx - 7, 0, -26], [hx + 7, 11, -10], ({ point, lo, hi }) => {
+      sculptFawnHoof(point, lo, hi, hx, -18.5, s);
     });
   }
 

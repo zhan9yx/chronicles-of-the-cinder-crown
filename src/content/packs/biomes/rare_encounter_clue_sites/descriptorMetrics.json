@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c9_clu_arrow_riddled_signpost",
-      "inputDigest": "5ff18a3f77dffef2a83ef4015ab998ddf98e32d8cbede9e58ef83f1c37c3cd8f",
+      "inputDigest": "db23753a4b5e6b36c25acee717a685b6467aebcea10472d41030709da430706d",
       "metrics": {
         "bounds": {
           "min": {
@@ -35,7 +35,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "fd4927aeeedfb18f92a8836b3246aed36932e7040d89b8fcfc0562ef53bc5924",
+          "buildHash": "9f318cdd6d1afd96954623d2a6512873ca7af24197f3bc388daa3915ca4462b4",
           "vertexCount": 2192,
           "triangleCount": 1096,
           "quadCount": 548,
@@ -59,7 +59,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "9a742ff82e2ab2c05b282764d11fc0e408635b101ddbc4df54ec48665c5fc0e0",
+          "buildHash": "a108dc9d51b7235f658e445e99320d389efae1151c5ccdb9162eab48798d5aef",
           "vertexCount": 2192,
           "triangleCount": 1096,
           "quadCount": 548,
@@ -74,7 +74,7 @@
     },
     {
       "id": "c9_clu_bell_hung_withered_altar",
-      "inputDigest": "2e1ffdea5f66282f24b6479d73e320fb06ec433476b06866aeb96cdfd605d64e",
+      "inputDigest": "6f5b2593f70833234604361f6f903284f62ec6f2b5f03f251ac9e563b08eb6db",
       "metrics": {
         "bounds": {
           "min": {
@@ -105,7 +105,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "67d92f5ebbfa874e56448fecac0ffc90abda58df02bee61221a0e09842cf2c16",
+          "buildHash": "215398bdd1ba76c7cae9becbb37b1ac2b1c3a4bace336a061eb2859cf2937be4",
           "vertexCount": 3780,
           "triangleCount": 1890,
           "quadCount": 945,
@@ -129,7 +129,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "2f289c832fe5b57ceac71b358b53fadd0a8586be646602ac8ded76868df8b4b5",
+          "buildHash": "21c88355fbd4be71c4e3989cb28ad11ca483b65f8b4ba9f71de583d34671bb52",
           "vertexCount": 3780,
           "triangleCount": 1890,
           "quadCount": 945,
@@ -144,7 +144,7 @@
     },
     {
       "id": "c9_clu_blue_fungus_bone_mound",
-      "inputDigest": "7d830c89ac0ecb092787a0a38e2b4473700d473b23cb21b6957973608b53508f",
+      "inputDigest": "6a783081848aeb39348e6110f8530912e180bdd5ede151e09f79b1f30f9d8ad3",
       "metrics": {
         "bounds": {
           "min": {
@@ -175,7 +175,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "83e39e6acfe21dd500f4f483b2e800725e8bf6d0b8a3784411b2453211c23b46",
+          "buildHash": "ac6791a3c9d4e3d0828ea78cdcbcfd60aea484b4dece6136388ee4db6fb31237",
           "vertexCount": 4148,
           "triangleCount": 2074,
           "quadCount": 1037,
@@ -199,7 +199,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "41b82cf40b7bc39798a25bfa4247d947d59dccb42b2f191ab5205bbf23f8b611",
+          "buildHash": "3943c5b6c3ded4be370432a671fcd4f4de2734934f10fa2d4ee0dd0cfb38c51c",
           "vertexCount": 4148,
           "triangleCount": 2074,
           "quadCount": 1037,
@@ -214,7 +214,7 @@
     },
     {
       "id": "c9_clu_boiling_alchemy_cauldron",
-      "inputDigest": "2ffe6b86b45e13a37b79b62ca3fa72eb24e85f800fd7419445f18d414f7edc5a",
+      "inputDigest": "1f14ebbc3b5d467a2dcc84561360d96ee9d068a94ad16bd6b35ddd14de03b2c6",
       "metrics": {
         "bounds": {
           "min": {
@@ -245,7 +245,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "9b486cca40bf2acb2d0c7050844ff714ab808bb44cdd481367635e9e07d7c2f0",
+          "buildHash": "c935a4887b63f85952c715c250a8e8039e224649d311019bc91366f4a3cc4939",
           "vertexCount": 2588,
           "triangleCount": 1294,
           "quadCount": 647,
@@ -269,7 +269,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "c679e578b33c2299a3302afe69aebf1d02b3090ed3013e85d6d530e06158a52d",
+          "buildHash": "4a1380ca4aad989535cdaded14a31027a493a20ceb03db5d96d37e1cf531523a",
           "vertexCount": 2588,
           "triangleCount": 1294,
           "quadCount": 647,
@@ -284,7 +284,7 @@
     },
     {
       "id": "c9_clu_century_fragrant_orchard",
-      "inputDigest": "492a9edd4c4dd1ebbd3be8adddff435bbaeb1dbfeb0261c5197dbe493e9ec2d4",
+      "inputDigest": "023c8c7ebdd801b19121ca3f2a62bb88bccd3f2ae0174db83c24e87971eab512",
       "metrics": {
         "bounds": {
           "min": {
@@ -315,7 +315,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "cec6d9f7ac309041f70730d9ff494679ba4c9e0f33221fd778f453b0de3fc66b",
+          "buildHash": "f4cf1e1907738dd33acdb29b5f4ecf6ae3f74051d76d7b5aabfe96c50f900499",
           "vertexCount": 3148,
           "triangleCount": 1574,
           "quadCount": 787,
@@ -339,7 +339,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "91b191eea65b2635a2bdac2d7e8abd0f740dfbfe6442291fc9f72f64de05ff08",
+          "buildHash": "47889f1bbb54694377556e905694d3e57951e3d4875da8dd77d3987e7eb244ac",
           "vertexCount": 3148,
           "triangleCount": 1574,
           "quadCount": 787,
@@ -354,7 +354,7 @@
     },
     {
       "id": "c9_clu_chained_vine_vault_door",
-      "inputDigest": "c9ba4a20f9594b62236aac2769e7971ffce55023de2b11609cdd7324ea0093e0",
+      "inputDigest": "bc674f0ee35cc8c53c2e06be36066111a6f82d53f3aa060e056985db7b5c0c82",
       "metrics": {
         "bounds": {
           "min": {
@@ -385,7 +385,7 @@
               "z": 1.08
             }
           },
-          "buildHash": "12818493713507e38ada9974202ad311ac537f3c70f46faf48720347b220236d",
+          "buildHash": "6ff56faa63188b7f81f6da84f62b24b94e47fee6b2f2a64fbda243f2f01b183a",
           "vertexCount": 3268,
           "triangleCount": 1634,
           "quadCount": 817,
@@ -409,7 +409,7 @@
               "z": 1.08
             }
           },
-          "buildHash": "a65ddabfd7b104c56bfbe358f8f7bceba75ba65535639951b10512fc3b53e5e5",
+          "buildHash": "124ab3047269567234f475aadcf8312fa7a4b5dad628dbdaf4d4feabcd7d07c0",
           "vertexCount": 3268,
           "triangleCount": 1634,
           "quadCount": 817,
@@ -424,7 +424,7 @@
     },
     {
       "id": "c9_clu_claw_charred_great_trunk",
-      "inputDigest": "97bc36f032c30802d66a5dfdbbac358b71cccbb41a5ff6c5a624d14ce42af647",
+      "inputDigest": "84d0a7acf829a0b84fc5e26b07d029500a7a8b88234a8a603df2525ad81a59f7",
       "metrics": {
         "bounds": {
           "min": {
@@ -455,7 +455,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "c5d6829a467c7f2455ab8cc7c06ac8489aebca8e4632883542e464c7c6918262",
+          "buildHash": "3196e35db97eb414787e782fa49f08d7c5a1af823f60bb8a170e3efcd69b94ee",
           "vertexCount": 2592,
           "triangleCount": 1296,
           "quadCount": 648,
@@ -479,7 +479,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "862134d5d6b71342cc1ffadc270bdd64566fb1e3047c1e7cbe5782dc9e033d69",
+          "buildHash": "8a7affe20aee7e1d0919dc2975401cb297018008a34cc221ec5b3afc1c9a02a1",
           "vertexCount": 2592,
           "triangleCount": 1296,
           "quadCount": 648,
@@ -494,7 +494,7 @@
     },
     {
       "id": "c9_clu_cliff_recessed_lift_cage",
-      "inputDigest": "e02ecc61ec85dad689bf467c66b0de696767d71dbc8bdfeca3528f8d400b194d",
+      "inputDigest": "06f01678ba286ac3b37cca937e54d61bc15fe07ebbea72ce94516f1b41f7278d",
       "metrics": {
         "bounds": {
           "min": {
@@ -525,7 +525,7 @@
               "z": 1.08
             }
           },
-          "buildHash": "23e1757a6f523e565f2f0802c18a0599a821d4795e6ec67a61093a24c90c625a",
+          "buildHash": "0d174d3178484af2e60455feb07a41747c61cad021fe9ccdfbd688ed199aa5ee",
           "vertexCount": 2256,
           "triangleCount": 1128,
           "quadCount": 564,
@@ -549,7 +549,7 @@
               "z": 1.08
             }
           },
-          "buildHash": "8942cc755838a8e4c47698c78eda90375528e00e0c98fc9de773dd590527ccc8",
+          "buildHash": "9b12b32c37b8c2b5f87909db28789f63a3be31cebf8dbcc9515aed1ad899b3d1",
           "vertexCount": 2256,
           "triangleCount": 1128,
           "quadCount": 564,
@@ -564,7 +564,7 @@
     },
     {
       "id": "c9_clu_crystallized_cliff_hive",
-      "inputDigest": "32d401f1e8de19b8bf7b46c6b8932e331d736566142d8abcd4c7234e6ae48ba2",
+      "inputDigest": "92626b73227f9c529a05bc9ebf2c18f8f9a447560460fb7d335beeb6832bd358",
       "metrics": {
         "bounds": {
           "min": {
@@ -595,7 +595,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "e5c0567ae9c374cfb8821fc4602e857eeee5413e0625eb666d68aee5f9ba02c6",
+          "buildHash": "841ef2ba7234e567acb966bba6e3f1350683fbd091bc408bc68411479d8f3ce6",
           "vertexCount": 2216,
           "triangleCount": 1108,
           "quadCount": 554,
@@ -619,7 +619,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "bce0df196601014310e785d95b3a75f35f136b11559565356c5bc65755de661b",
+          "buildHash": "874faf2829a53f1db72e15f7496a5771ecedc58cb0c1a9499c7487c66cef398b",
           "vertexCount": 2216,
           "triangleCount": 1108,
           "quadCount": 554,
@@ -634,7 +634,7 @@
     },
     {
       "id": "c9_clu_dry_riverbed_trapdoor",
-      "inputDigest": "f45b96765d70e7c4a8eb0cc83d44b2dc3769026be94bddae7d1115ae60a7339a",
+      "inputDigest": "f83e3d52564236e3b7fa70b4543d7ac238227eb933b98b253ccd09f066218f40",
       "metrics": {
         "bounds": {
           "min": {
@@ -665,7 +665,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "fdc29d86fe1dbf9b64745f83747a2726536bcb0d2e9374e30c0a3faa278fde60",
+          "buildHash": "7df2b2938ce1d3b18f5a49fd76d3948b866cf2175fbe11f1327899f649a85ba6",
           "vertexCount": 1900,
           "triangleCount": 950,
           "quadCount": 475,
@@ -689,7 +689,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "95309ea33fcc8037fed5561cb69697aab4c756a78e8dfbd11acf1bfc8537461e",
+          "buildHash": "9af7d11893882fc18e01e0df1e5a47b667f1448eb4c22358728f08a82ee240d7",
           "vertexCount": 1900,
           "triangleCount": 950,
           "quadCount": 475,
@@ -704,7 +704,7 @@
     },
     {
       "id": "c9_clu_faceless_moss_statues",
-      "inputDigest": "92c2519a217e5a2c52c354287c0100abda23d6c8ae27005646445188c4f65d82",
+      "inputDigest": "a256411282573ef1b7cffd5e6f8d9e9a42fb0c06720a7644f54dbdadce2634f4",
       "metrics": {
         "bounds": {
           "min": {
@@ -735,7 +735,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "50131570af9b5843d73ab25f925430e515de6d18297688ae0eac42f021c2d653",
+          "buildHash": "33c0421629165d0428102c4b4175c09aa88c86182ae5a0ba09153cac61bd4e98",
           "vertexCount": 3280,
           "triangleCount": 1640,
           "quadCount": 820,
@@ -759,7 +759,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "0c4349d909004d479ef90da7a5504d699d7bcc5c71bf33c034394d3aa95da3d2",
+          "buildHash": "f600176145e1926da1c7fb7410a3ea11c6c2ac24c157021298084688d4f116dd",
           "vertexCount": 3280,
           "triangleCount": 1640,
           "quadCount": 820,
@@ -774,7 +774,7 @@
     },
     {
       "id": "c9_clu_glowing_fissure_stele",
-      "inputDigest": "a34898ce9c1824e0552240415f30c9cf9543fdf6f4cf5471e856b68a16ab436f",
+      "inputDigest": "f3bb7d4cfbfbbe89216e7c8639e9528740a941e28b1b438e06488073bdbee269",
       "metrics": {
         "bounds": {
           "min": {
@@ -805,7 +805,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "5fd3de9e16e63dfb552ab8b4d5e7300b9d866ec97502f4afbcc8e33f0f81a5a9",
+          "buildHash": "9fbedece0528d562c2491b875bcdbee448b046f9feb1d55b9e90efbbf52ae445",
           "vertexCount": 4688,
           "triangleCount": 2344,
           "quadCount": 1172,
@@ -829,7 +829,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "1941092511e61f2aa7d32f425f3e1a6d1d21be8fc9376c5879a7d17ad5ef36cf",
+          "buildHash": "fc20a4eca5220f66432251019997e08dd876796ab3c8bb58488233ad553e4a81",
           "vertexCount": 4688,
           "triangleCount": 2344,
           "quadCount": 1172,
@@ -844,7 +844,7 @@
     },
     {
       "id": "c9_clu_gold_plume_crag_eyrie",
-      "inputDigest": "0ccf3037570cb2cd5d0548f7eb2dba680111fb40765efedf73d81e11b5d0fd5b",
+      "inputDigest": "e54b8440cc28978392da32c50adbf7b2d710962f53f3c844af2a9aac683b8612",
       "metrics": {
         "bounds": {
           "min": {
@@ -875,7 +875,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "d7da60b684fcdb125feccc5fba1511064667c78643eee315d95ae011d75e086b",
+          "buildHash": "554cc2c7c2452dcb18e12fbe211f3f674cb86d17172bfe2c08b9d6d13746d862",
           "vertexCount": 2432,
           "triangleCount": 1216,
           "quadCount": 608,
@@ -899,7 +899,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "d81b6484e814804e27a7dabe661fcb7968b6a878f4d7bd9fcb588a62cdcb84b7",
+          "buildHash": "15d6f0d61d9588cd0eaa9849e5e98a5d45fc4517a681d630246b73c5b42eeba2",
           "vertexCount": 2432,
           "triangleCount": 1216,
           "quadCount": 608,
@@ -914,7 +914,7 @@
     },
     {
       "id": "c9_clu_half_exposed_gear_shaft",
-      "inputDigest": "72b218aa7fd0ed514a6eb6b6ae8b7caed7433055f1a4397eafd3d6471023b56e",
+      "inputDigest": "b6fc9af2e934898070336e9a4a6c6d0b139c9be1bbcdddb232261800c1f2e2ce",
       "metrics": {
         "bounds": {
           "min": {
@@ -945,7 +945,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "f2cdce2bed47a116fd71d939c401a7679e3fb9957ac0f368a404db88e375295b",
+          "buildHash": "62a0107dce0a81f45009da4bc0c9016b70bf2db990cb92b8db321ae4b53caf63",
           "vertexCount": 2860,
           "triangleCount": 1430,
           "quadCount": 715,
@@ -969,7 +969,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "82ac63bf1d39f5638ead0ef41b438bc0542c618e58066fd4bf2ee6ede00f0fa9",
+          "buildHash": "8330bdd3ae03a3976156dd1b231c891232d657d83dd946f5167e032086c8cba4",
           "vertexCount": 2860,
           "triangleCount": 1430,
           "quadCount": 715,
@@ -984,7 +984,7 @@
     },
     {
       "id": "c9_clu_letter_tube_old_post",
-      "inputDigest": "f5c3663e03811fb1504d1c3d8dc29ea7bb2977fe22e04e40784061000e9b1799",
+      "inputDigest": "c21a04a1044f06ce0ba34347d1b95393b235476e7220e0ae86f25fb439ecd2fc",
       "metrics": {
         "bounds": {
           "min": {
@@ -1015,7 +1015,7 @@
               "z": 0.64
             }
           },
-          "buildHash": "9b8c064258d645a5488b26f94483c494d6cf695b75cd7d6c91c191fd981c6404",
+          "buildHash": "f101a4603f709b3b35abfcc0d2b33120fdde489261a538106c4c444277045845",
           "vertexCount": 2384,
           "triangleCount": 1192,
           "quadCount": 596,
@@ -1039,7 +1039,7 @@
               "z": 0.64
             }
           },
-          "buildHash": "d41c9cbf32dc710254f3b90c542ae1ad6add91813d327204dd7412e4f7c26815",
+          "buildHash": "4f9d12dfc187be89d6362bd95d9b673ac5157c895c4ff636fb208ba0bf2b036e",
           "vertexCount": 2384,
           "triangleCount": 1192,
           "quadCount": 596,
@@ -1054,7 +1054,7 @@
     },
     {
       "id": "c9_clu_lodestone_hover_array",
-      "inputDigest": "bbfee5a54bcd2c0f96e6a041aa3debd0042f3e3ec83b588cad3d6b8b211ed0be",
+      "inputDigest": "fd30f9c01e10b29bc8be5b5d780ef9ddaa7fa4b1eaf24eff3bcd28b7cd3e9cc0",
       "metrics": {
         "bounds": {
           "min": {
@@ -1085,7 +1085,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "7d39b5f722e342602806f1b77fb389b2c80b9a1b8e92026f55513e8b5838bbb3",
+          "buildHash": "45101658f28b7c8b9446fd3bc49749b6ebb6e264f6c395a4019275e4b3bfa6f6",
           "vertexCount": 3416,
           "triangleCount": 1708,
           "quadCount": 854,
@@ -1109,7 +1109,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "020df6737fb5f35f7249da570cb5c29b10075cee9fb9c595ebbb2954ed06c717",
+          "buildHash": "c20701eda50414a5d531a44712890d8cc980fc84281c7a144b6d6389c1e5c1ae",
           "vertexCount": 3416,
           "triangleCount": 1708,
           "quadCount": 854,
@@ -1124,7 +1124,7 @@
     },
     {
       "id": "c9_clu_overturned_gilded_coach",
-      "inputDigest": "219b3f2d66edc813ee5ce87ac070b4bed9b639d59ba17f6542845c39695dfb36",
+      "inputDigest": "05a2f5b0320f536e7a486c3a9c94594d15fb09fbe0a1c2dc30f74c7f13a6c333",
       "metrics": {
         "bounds": {
           "min": {
@@ -1155,7 +1155,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "0ad853c1065bdb474221565ce7036ecc9c579654f180e08f9052ef13de2e5183",
+          "buildHash": "840d1d9060401cb83c0f493c45b65d57c81028db14c94df4456e7f3d4a12de8e",
           "vertexCount": 3864,
           "triangleCount": 1932,
           "quadCount": 966,
@@ -1179,7 +1179,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "4373975dde5f1458a2ee515ef8e2fd64902d03d9cc666cf1af336bb2cf1f773a",
+          "buildHash": "8a418bdec997e2dfebe0dd29c41ed15187cadd3472244cafb1d02c7e9c204318",
           "vertexCount": 3864,
           "triangleCount": 1932,
           "quadCount": 966,
@@ -1194,7 +1194,7 @@
     },
     {
       "id": "c9_clu_painted_bone_cave_arch",
-      "inputDigest": "e00cb7e25f01aea6136e033197533f32e5dc867dcaafb485427891766b974098",
+      "inputDigest": "a364d001288acd5db7cce2dcb52b3f8677bc2fcad9f272fa500b5b32e995ad57",
       "metrics": {
         "bounds": {
           "min": {
@@ -1225,7 +1225,7 @@
               "z": 1.08
             }
           },
-          "buildHash": "825f4e4c8207044a1eb65aedf91c6d1340cccfadcfeca87f1f1e356f36b46d01",
+          "buildHash": "239979dca99f0baf6e5bb81aaef67b3d85ea7cece3d91307e1bcaaa05e292c3d",
           "vertexCount": 3000,
           "triangleCount": 1500,
           "quadCount": 750,
@@ -1249,7 +1249,7 @@
               "z": 1.08
             }
           },
-          "buildHash": "e2d89fabe7ac3aacf9c638eb2212a949b5a67d5b1e56213600ad87bc79d9960e",
+          "buildHash": "2ede05833a91f654857aa6dbde1e2c7060f16a52c8be9fde8134e8da58cb2ecc",
           "vertexCount": 3000,
           "triangleCount": 1500,
           "quadCount": 750,
@@ -1264,7 +1264,7 @@
     },
     {
       "id": "c9_clu_red_cord_sealed_well",
-      "inputDigest": "5751c90596e3471c5f153d790d70e4faf296404923e3e08b8e69964a16efff71",
+      "inputDigest": "0f135c45c69f0a4028fea98ce79205ec39a7633d988502641d5588245b2e8f64",
       "metrics": {
         "bounds": {
           "min": {
@@ -1295,7 +1295,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "528a1a332b187411aef57ec500bed852cb836c30a61d039b70abe4be06e01517",
+          "buildHash": "348eb7d27fafef678e468072783ddd368f2554f70c20dbeaf26ff988c4db559a",
           "vertexCount": 3000,
           "triangleCount": 1500,
           "quadCount": 750,
@@ -1319,7 +1319,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "2737b3a9a8eab51b6b8e98931ea22ea4410b9d94cc5ed01e21a808953c3c9566",
+          "buildHash": "1f5308bf1165ff82a6e808c76e749e7a017fb687eb2568be21f62bca2f5cd0b6",
           "vertexCount": 3000,
           "triangleCount": 1500,
           "quadCount": 750,
@@ -1334,7 +1334,7 @@
     },
     {
       "id": "c9_clu_salt_crusted_totem_pile",
-      "inputDigest": "937ef4d413c30c07e83692d674070e941c1c61a915d715fc49cd6a07e493c78c",
+      "inputDigest": "d685c483955b1d4fe35593bdcc098f7c1caa5fc2ed7a4f65f01e5d265aef4606",
       "metrics": {
         "bounds": {
           "min": {
@@ -1365,7 +1365,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "a21a3fdac6428afd1138d1850d3173fb9b3fa7fed226b3b423b282d9ee4c14be",
+          "buildHash": "486553aa5e69556451ba5fcabc706f6e1d104868200ebcffa49c424f6d493787",
           "vertexCount": 2640,
           "triangleCount": 1320,
           "quadCount": 660,
@@ -1389,7 +1389,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "1867adc04910ed8d87c75d7d525a8f25e682e37354f69ea0c0a96219e1fad6b8",
+          "buildHash": "775600a17f0e4c17863b793ebcbd371aef8cc96ee8afddd07d853466d839e94c",
           "vertexCount": 2640,
           "triangleCount": 1320,
           "quadCount": 660,
@@ -1404,7 +1404,7 @@
     },
     {
       "id": "c9_clu_severed_bridge_satchel",
-      "inputDigest": "db3f53a85ed11b01207a7ebc6f389c207511a41ffaf7db9049644de2f7bcd76a",
+      "inputDigest": "51545b78ec88c7255ce789d80006c6627eafe5637d0ba21af3418749c742762f",
       "metrics": {
         "bounds": {
           "min": {
@@ -1435,7 +1435,7 @@
               "z": 1.2
             }
           },
-          "buildHash": "2c87a96f21a662f43575ef68ec027e6cc6036e47cbbc759824a849efc565894f",
+          "buildHash": "9c6d0da79cce686211471b7aa14507c42118a180fd26068e11ec883cdb960035",
           "vertexCount": 2200,
           "triangleCount": 1100,
           "quadCount": 550,
@@ -1459,7 +1459,7 @@
               "z": 1.2
             }
           },
-          "buildHash": "d48e7d32dc7ef68b457ee656f4aab09428953a6288701496d1eea5466527c655",
+          "buildHash": "9dc3594dc1e929f31a0bc389af91efe3bc915977b209b07b6d68360351ac509c",
           "vertexCount": 2200,
           "triangleCount": 1100,
           "quadCount": 550,
@@ -1474,7 +1474,7 @@
     },
     {
       "id": "c9_clu_snapped_banner_camp",
-      "inputDigest": "eeef01f8d6e04f5b02d2b4276155a60f4739d4277e3c6986b932d53f91cd27f2",
+      "inputDigest": "6384191ada6e16f29bae189d1e2e78c797bab2a531bc66108dad9b8bd08e8d67",
       "metrics": {
         "bounds": {
           "min": {
@@ -1505,7 +1505,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "4c777817f2f7bbf7572969fb0558722068618cf1f90e4e2b48a5d8b9f60c2b13",
+          "buildHash": "ceb4ffcc02bbc0db24a960d4907170cd942a2adffec672bfe9fe35e2a74b48fe",
           "vertexCount": 2448,
           "triangleCount": 1224,
           "quadCount": 612,
@@ -1529,7 +1529,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "f4afeca12860d1fd9083e66d9f4b2287742c60baa00ce8015833f5e1a43d7b27",
+          "buildHash": "eed2cf1475c701ea75dca3f0022407aa30d93eddcd6c63891f310689b415006b",
           "vertexCount": 2448,
           "triangleCount": 1224,
           "quadCount": 612,
@@ -1544,7 +1544,7 @@
     },
     {
       "id": "c9_clu_snuffed_stone_lanterns",
-      "inputDigest": "3893aa343ffe97817cf47f25c6c4ea152bba02557ffc973d614ad1e94a5061af",
+      "inputDigest": "09c6be1e83cbb729e136bdecc70ef9c627d58e0e4290e58e973cc09bab9e1e12",
       "metrics": {
         "bounds": {
           "min": {
@@ -1575,7 +1575,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "88b38ddd44c346a7f93c5100480c16e11b754f7feba168c6455b89dfaf928624",
+          "buildHash": "20b54869cfc18208397855531c95e522fa085e7d65809f97d8dadef9c57d2301",
           "vertexCount": 2960,
           "triangleCount": 1480,
           "quadCount": 740,
@@ -1599,7 +1599,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "a16d98e924be5d08c48730a110fe67740e8a039ccaddc60a7bd1d9645515f330",
+          "buildHash": "265a2deb2549f01c6978d01019508aec6a688ee2d0ead748fd95482bd5a02d17",
           "vertexCount": 2960,
           "triangleCount": 1480,
           "quadCount": 740,
@@ -1614,7 +1614,7 @@
     },
     {
       "id": "c9_clu_star_chart_ruined_tower",
-      "inputDigest": "c7f02091c77d97c888d76a468ad8cff47e01a30a7543673ea79ad964c0b00af3",
+      "inputDigest": "f75361cc577723e57618b5f0a4ca6f7b1c1f68690cf50322c298b28be7b44e48",
       "metrics": {
         "bounds": {
           "min": {
@@ -1645,7 +1645,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "96eab6fd256c4e627dd8c45e40afd08bbb1e1faef6bd07cb34e6949e38975ccd",
+          "buildHash": "e3a006414e3b8355ba9bf8330de12fd10ee5befe901eb1dc5642757935112fa7",
           "vertexCount": 2996,
           "triangleCount": 1498,
           "quadCount": 749,
@@ -1669,7 +1669,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "4be1e36fa4fd3855c7fe7929c90de599de293dc7b7e4f89c00100e130ddec67e",
+          "buildHash": "c6c2501cf248afee28d80d5b48fc68162a48e6b780adc1e1693e98a6073be30b",
           "vertexCount": 2996,
           "triangleCount": 1498,
           "quadCount": 749,
@@ -1684,7 +1684,7 @@
     },
     {
       "id": "c9_clu_star_engraved_stone_dial",
-      "inputDigest": "c48e8e098d02c0a69c7411b911415b40d05aeb1f04dd96a8d53cb7aa57512a02",
+      "inputDigest": "2d8475801614013c366ef22cbafbff67b07d37a86fa8d627c8d819a6cbb3458d",
       "metrics": {
         "bounds": {
           "min": {
@@ -1715,7 +1715,7 @@
               "z": 0.88
             }
           },
-          "buildHash": "74b8bd279f01d93989f795d15a7f8747e75176949cd1a9d6b590a0b8d60192ab",
+          "buildHash": "970048508263cdb214f9250ead731eb0ca6e7e8863816b4fc72e01e2a5693075",
           "vertexCount": 2492,
           "triangleCount": 1246,
           "quadCount": 623,
@@ -1739,7 +1739,7 @@
               "z": 0.88
             }
           },
-          "buildHash": "9a4078f071e0624f9ab900a2c85dc7d5fc969d9b7f4849216e21cee959a97ec7",
+          "buildHash": "2d758bc31bcbda46c5c6b591d369c330e4b39995c0e58636fef16f5f024103f0",
           "vertexCount": 2492,
           "triangleCount": 1246,
           "quadCount": 623,
@@ -1754,7 +1754,7 @@
     },
     {
       "id": "c9_clu_steaming_unhatched_egg",
-      "inputDigest": "9a180d53ac582137b99954a1ae81bba52709fe16c83631879d77ef9566ccffea",
+      "inputDigest": "d3b25b40ba42cc77a2fb770c677c106f3ae23334a7f7b63df6bb7836953a4e29",
       "metrics": {
         "bounds": {
           "min": {
@@ -1785,7 +1785,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "38bc0b36ef4dbec35709a5518fdd010c73160167b01917eb4caeb24fb966696a",
+          "buildHash": "202c6a1253ef7d3b2c9e02c72779cfc44dc7d06ee7d601bd32b5da89bab44d8d",
           "vertexCount": 3012,
           "triangleCount": 1506,
           "quadCount": 753,
@@ -1809,7 +1809,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "15ba1b6d3fad832c3132d71f6ba03b248f4cd1996d81db3717ce8e5c90e74a7e",
+          "buildHash": "c7f4d40b297c2ef7b097e27613f77978c41d1a05fa32603f5f3b5c2602abb6b0",
           "vertexCount": 3012,
           "triangleCount": 1506,
           "quadCount": 753,
@@ -1824,7 +1824,7 @@
     },
     {
       "id": "c9_clu_submerged_bronze_sluice",
-      "inputDigest": "1ac29a171e06e5644d8b6cb28804510b33f709cba6af4381c5f6e1f63cc3d19d",
+      "inputDigest": "4f3c530c61be51681cf1ef582a5c4b5e2bc6dee88a924bf5d979529cc30b27ec",
       "metrics": {
         "bounds": {
           "min": {
@@ -1855,7 +1855,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "76c1cf6d2627fecb85530af88c42e3644c63506ec90c2c220929f91d2030a9a8",
+          "buildHash": "f599dd24722481a99f914802d37a2368c5bdf1e5f9665aedaba512af89633cb9",
           "vertexCount": 3280,
           "triangleCount": 1640,
           "quadCount": 820,
@@ -1879,7 +1879,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "565b5914dfa746d439c509680ebd9f4330bf30b0ea1fab7a8681fcc39cfc240a",
+          "buildHash": "0b01193237a06f98b4b6f9225280d5a9f273d21239a27fcc8de011310b81c83f",
           "vertexCount": 3280,
           "triangleCount": 1640,
           "quadCount": 820,
@@ -1894,7 +1894,7 @@
     },
     {
       "id": "c9_clu_translucent_serpent_slough",
-      "inputDigest": "c0b58ba866bc344ab14a8c1380277a4dbdc109b44f2deda001fd6455acbfc9f9",
+      "inputDigest": "9d1621f4ad6ae0cf9864fbd5e9335a9144980bf9dd08ff6aa5232ca50a9b8a4b",
       "metrics": {
         "bounds": {
           "min": {
@@ -1925,7 +1925,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "f73b98f6d1558fdfe1cda076898a31aa090592e8a8ab12689da6acad0556f4f9",
+          "buildHash": "55fce9baafb90adef62e156f203e05afd8df40158b9f4f029087021f7038a0ae",
           "vertexCount": 6676,
           "triangleCount": 3338,
           "quadCount": 1669,
@@ -1949,7 +1949,7 @@
               "z": 1.32
             }
           },
-          "buildHash": "229a5b0f9c22178815894aada164a65674f15e4f48de4ecce33ee75f61f757df",
+          "buildHash": "7aef062585ba95321d859628e0a1cbd867c7d7366e03a186fdd5a6a44e5bbe32",
           "vertexCount": 6676,
           "triangleCount": 3338,
           "quadCount": 1669,
@@ -1964,7 +1964,7 @@
     },
     {
       "id": "c9_clu_triple_locked_iron_chest",
-      "inputDigest": "81e4ca75bd81c3fe2a40e67127fb9b455d670e2ace2b71ba092bf0a3a4c03636",
+      "inputDigest": "37557ffa1cf58cda04c2216f6290ff7c2c6ef1aaa8f64c463de62ec3b0a90eba",
       "metrics": {
         "bounds": {
           "min": {
@@ -1995,7 +1995,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "54069e460d589bb0d5a37b1545cd9a98e656b2f5605ec9f0e6e1505236843cf5",
+          "buildHash": "2b021c8bd8c320cbd87b6efed2655f58fba22dbcee517aff3ea13a0c2239c1e6",
           "vertexCount": 2252,
           "triangleCount": 1126,
           "quadCount": 563,
@@ -2019,7 +2019,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "2ba0b1241ba88fd11c054a6e90a4171b7ad202562c3134518b333880d4a8c2f3",
+          "buildHash": "bcf84400b4122cfde2aefe19f61e4a8a596524df3f9aef3402244b08574a5f6c",
           "vertexCount": 2252,
           "triangleCount": 1126,
           "quadCount": 563,
@@ -2034,7 +2034,7 @@
     },
     {
       "id": "c9_clu_twin_shadow_sundial",
-      "inputDigest": "d77177326e84f77dde6223aeff157f616e59a753cf2873a86fcb63ab9c04f242",
+      "inputDigest": "156ce44da1dfc04e5551caccd6d8c84b72949211c5c1eb1b64da401ccb4a7a42",
       "metrics": {
         "bounds": {
           "min": {
@@ -2065,7 +2065,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "4f99dddfab7f485ff8ad54c40b2d11dc3e57b49abbcef01408023deae9f51541",
+          "buildHash": "597320f76e57164cabe283d02dbdde1cef20d14bb08e3b60ee8c27350434472d",
           "vertexCount": 2972,
           "triangleCount": 1486,
           "quadCount": 743,
@@ -2089,7 +2089,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "1d46135a307c2b236fe03d0896abf331cba13a3fd4fd3265134f26acbf69fdaf",
+          "buildHash": "a601d5cf8f7f0229afaac39b666c93387f4df7eebf2d2a17d989a970236d1f8d",
           "vertexCount": 2972,
           "triangleCount": 1486,
           "quadCount": 743,
@@ -2104,7 +2104,7 @@
     },
     {
       "id": "c9_clu_unrusted_stone_blade",
-      "inputDigest": "cf0f50258afec800e0c5aacf974f0c5fbec28629be2c9b9212dca859e6bd8054",
+      "inputDigest": "57a7bb2b5f99ee994e9938b495dde00f10a17c787d698572cd222e196fe70d9b",
       "metrics": {
         "bounds": {
           "min": {
@@ -2135,7 +2135,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "80d2baa31723c48986049859d9643ec1e12bd3b1e49ff9d63e52c754461c51c3",
+          "buildHash": "712aad06ae7061fb8aaf604b9fd491ee5a92f4c4739e19d8bb39c31670d5b0f8",
           "vertexCount": 2552,
           "triangleCount": 1276,
           "quadCount": 638,
@@ -2159,7 +2159,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "c3ecbebc1b6b49275cd4e110a24985134b5e4eda564b527879a4c3ff37efbce4",
+          "buildHash": "4b114b90fb63d17301fb88eace6b36ba450dcf16947e6f62dc78dcfcf8cffeef",
           "vertexCount": 2552,
           "triangleCount": 1276,
           "quadCount": 638,
@@ -2174,7 +2174,7 @@
     },
     {
       "id": "c9_clu_upflow_frost_fount",
-      "inputDigest": "fda21bbddf2dbfd0430b3d7389ab133afad861b1304692b418463f506ef3a244",
+      "inputDigest": "ee4003d93c2fa8a1492cfb713d810aa1181a369324dd52028a9fb33bc9e8f30f",
       "metrics": {
         "bounds": {
           "min": {
@@ -2205,7 +2205,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "b0d21d6bc4bc30bd04d50ad00dd059b3590d0557a576630de755486b166bbf71",
+          "buildHash": "6001466a4eff6e7c9ad92207846383a1b6a49551e44a1e79e320d748999154b0",
           "vertexCount": 3552,
           "triangleCount": 1776,
           "quadCount": 888,
@@ -2229,7 +2229,7 @@
               "z": 1.44
             }
           },
-          "buildHash": "63c7f365ee0e8f323e19b41f7fdd5d125821849c248dfffe46379961e8655d91",
+          "buildHash": "f1bafa84551a22b762eb852c12667ec1e39b295fb1c279b8d3e99c8dc7d0eb82",
           "vertexCount": 3552,
           "triangleCount": 1776,
           "quadCount": 888,
@@ -2244,7 +2244,7 @@
     },
     {
       "id": "c9_clu_violet_fume_rock_seam",
-      "inputDigest": "4a3ce619513e81f6e0aa2e2a4058af087e6c4e9af617cb1fe59202f8aec3f5ac",
+      "inputDigest": "14b1db1870d6719326e24efea775665c6b2ee2202092a6dfd05435a18afd43a3",
       "metrics": {
         "bounds": {
           "min": {
@@ -2275,7 +2275,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "71c33b6d5a9fefc64f7ba86b45aae51c8516c90a3a3a32ab42b7ea89ba790659",
+          "buildHash": "63e504f66702c9cafac6761ab2083e0fe74a1b13ca921f80b648d1b6f2dd33e5",
           "vertexCount": 2744,
           "triangleCount": 1372,
           "quadCount": 686,
@@ -2299,7 +2299,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "e3ea0c46c8300238a9cd8371aa26fde2aa74d9059208ddcd3cb5b03ee5e93bce",
+          "buildHash": "518f417a4091bdb7ba2d045e5e5d2b209c0ef3e1c02c84b1e812941bf4b3d4bf",
           "vertexCount": 2744,
           "triangleCount": 1372,
           "quadCount": 686,
@@ -2314,7 +2314,7 @@
     },
     {
       "id": "c9_clu_vitrified_lightning_pit",
-      "inputDigest": "3e58e095d7ab7a83bd54a78d870af93a3c6a3eaff36747c8dd1776774c1c2d1f",
+      "inputDigest": "b252e0fc0e51208fd51cf56de19bf0649c1a0d153c9c8a30c8664d51590864be",
       "metrics": {
         "bounds": {
           "min": {
@@ -2345,7 +2345,7 @@
               "z": 1.56
             }
           },
-          "buildHash": "e68848ca80c8549ccfbee6ec4d07ab9140053352aa3b2d8fc5bb28329a018585",
+          "buildHash": "aedc75a1e8ddfca5be48ac1300377dc51404678aba77adfa7aae63290aa7d725",
           "vertexCount": 2780,
           "triangleCount": 1390,
           "quadCount": 695,
@@ -2369,7 +2369,7 @@
               "z": 1.56
             }
           },
-          "buildHash": "7eb843bf235a7d95a512c886ada5c2b0edfef4e1c7175a852b463eb9b527349e",
+          "buildHash": "ad3a9b33a8143bf752603d389a31f3012e4458551abbd62a907b6f076893d9f1",
           "vertexCount": 2780,
           "triangleCount": 1390,
           "quadCount": 695,
@@ -2384,7 +2384,7 @@
     },
     {
       "id": "c9_clu_warm_unattended_hearth",
-      "inputDigest": "3c7d33f86b05b2f547da7ace9fc9f0e7d07d440b2ccf5b2e161e0e2db42a2421",
+      "inputDigest": "2cfbf48a8d1385ae062a93654305bb801478b5c3267c75fb667e3049763e0c0a",
       "metrics": {
         "bounds": {
           "min": {
@@ -2415,7 +2415,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "184dcdc0d93b1ec52d0b028a50b92765b25da514227d4d06c045357fae68d8ab",
+          "buildHash": "54c16149e22c0d904f4a9ae02c47376908417b07df6fcdad635851bc3ecf9c50",
           "vertexCount": 2696,
           "triangleCount": 1348,
           "quadCount": 674,
@@ -2439,7 +2439,7 @@
               "z": 0.8
             }
           },
-          "buildHash": "dd8cc3198fc90ef550a5cf5200749b0599d38b6dfaf2978f8f23ebd2489798de",
+          "buildHash": "e928d1a82e9fbcdf3deb3de455403f2a234939e350291cb94f0ff392f3f75406",
           "vertexCount": 2696,
           "triangleCount": 1348,
           "quadCount": 674,
@@ -2454,7 +2454,7 @@
     },
     {
       "id": "c9_clu_wind_self_playing_harp",
-      "inputDigest": "0649fd4437bf78fc50b29409dc8e348b43bd39a69660a0a4e30c90608139304c",
+      "inputDigest": "04283d65fc8130527b9791301ec4d45cb59a2742042ebfbcbfacafb4f122341a",
       "metrics": {
         "bounds": {
           "min": {
@@ -2485,7 +2485,7 @@
               "z": 0.64
             }
           },
-          "buildHash": "9bc3ec2171b8d301fcfc2e0f74e953147868fc41355860727928db90298aa208",
+          "buildHash": "e86d33f4efd633fe5e9d9faf55c61e42c6bfdf14d629fc70aa968d8cfe14a1fa",
           "vertexCount": 2008,
           "triangleCount": 1004,
           "quadCount": 502,
@@ -2509,7 +2509,7 @@
               "z": 0.64
             }
           },
-          "buildHash": "e9d8fb9d0481baa5d8519851ca91764db7db5f134be323e9c89144610f3d3ff3",
+          "buildHash": "4caa9dd52aff6d848e995c155fec82078b9658302da74e14d78c3263cd28d829",
           "vertexCount": 2008,
           "triangleCount": 1004,
           "quadCount": 502,

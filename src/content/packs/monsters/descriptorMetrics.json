@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c2_mon_aquifer_frostjaw_sea_serpent",
-      "inputDigest": "8c2bc005534440c3626a131f63fcce7f94bd3d638f9495cb344f7ac5f7f720eb",
+      "inputDigest": "f87854089ecdd93f3ed241b246083b092843f5a8e06a3f02d1f34d970faaf46f",
       "metrics": {
         "bounds": {
           "min": {
@@ -35,7 +35,7 @@
               "z": 0.841
             }
           },
-          "buildHash": "6477f52dbb47e6050c5f344f96b9ba3cae0b6d3bc3bc610a7d570a9fd8f1689d",
+          "buildHash": "43c091ae92be25655cfcf7ede6c7222679c0c1b758efb059202f214676823760",
           "vertexCount": 3788,
           "triangleCount": 1894,
           "quadCount": 947,
@@ -58,7 +58,7 @@
               "z": 0.812
             }
           },
-          "buildHash": "efbf5859b246ea25618ae8f2363acf70a7534db4ad25de3248f9a7d712251eb4",
+          "buildHash": "9ed38deb07b629e1ff69215dc0086f9159e24445ca6570f48f54d80ce17bdb21",
           "vertexCount": 204,
           "triangleCount": 102,
           "quadCount": 51,
@@ -69,7 +69,7 @@
     },
     {
       "id": "c2_mon_boss_cinder_crown_chimera_lord",
-      "inputDigest": "91f1550c23afad60e0810b67d67eb30d8a5da8d1931eeb23bdc590b020fb475a",
+      "inputDigest": "5f359c8604be0ae35530adbb4fec2108aa604fc9c40f1390e1d66dbc51389167",
       "metrics": {
         "bounds": {
           "min": {
@@ -100,7 +100,7 @@
               "z": 0.98
             }
           },
-          "buildHash": "db5355f9c3897736a1311ff4ec4a074ce4f9f174375e7ebfebd67a55f2beba1e",
+          "buildHash": "e3d87ef71f68edaea1ac2fa6bc54dedd598a44c83ac618f19b76736aaf0cb08c",
           "vertexCount": 6676,
           "triangleCount": 3338,
           "quadCount": 1669,
@@ -123,7 +123,7 @@
               "z": 0.75
             }
           },
-          "buildHash": "41272c66a754a1f4c8e197d0999fe607ff1691e712d9a1896dd94a2ceff94026",
+          "buildHash": "558b9d1afba0b9a475415fed27b8f53c8f1d51c0ac3d39408e523959b0305acb",
           "vertexCount": 276,
           "triangleCount": 138,
           "quadCount": 69,
@@ -134,7 +134,7 @@
     },
     {
       "id": "c2_mon_boss_frostspine_ironclad_behemoth",
-      "inputDigest": "19a09dd70747db0a399951004b2ad33aba9bd2b8359440d916ceb9a683d411af",
+      "inputDigest": "a3d7bcd30fd446e747cc04da1434e23ea3fe2db3f1a528c672f24a7291a1800d",
       "metrics": {
         "bounds": {
           "min": {
@@ -165,7 +165,7 @@
               "z": 1.258
             }
           },
-          "buildHash": "931277630869d05de6c13ebfb18e8187a23042177fc747ac00d3819c7024784d",
+          "buildHash": "7c42423e375ed3018677ecd7c662a6bc0c6644143ac77bacade100911d1c5a9e",
           "vertexCount": 7444,
           "triangleCount": 3722,
           "quadCount": 1861,
@@ -188,7 +188,7 @@
               "z": 0.875
             }
           },
-          "buildHash": "21e93e7961f51536766abb15f1df676986f2afb5b7ad7983304cb8866278216b",
+          "buildHash": "b0a8a5c09e5ee3583e637197430142a165e448900527b946d0b217f81c9d957b",
           "vertexCount": 492,
           "triangleCount": 246,
           "quadCount": 123,
@@ -199,7 +199,7 @@
     },
     {
       "id": "c2_mon_boss_karst_abyss_hydra_matriarch",
-      "inputDigest": "4121e83843bee080d1c34a9e8995bc7ffbae5d3cd446f4225369351d75859d36",
+      "inputDigest": "20a6358137b2e413f4bf6ead6a79123262478faba38883e45d0a7fed3bdc7926",
       "metrics": {
         "bounds": {
           "min": {
@@ -230,7 +230,7 @@
               "z": 1.008
             }
           },
-          "buildHash": "b546191c592d9ec31f7bf0395c783c77b7e74e411a56e00a81b36150b71362b5",
+          "buildHash": "f51f5dfd10693d371d2a78c4cde64ec9d28ec551be4a44db0c63762439d66a33",
           "vertexCount": 7164,
           "triangleCount": 3582,
           "quadCount": 1791,
@@ -253,7 +253,7 @@
               "z": 0.875
             }
           },
-          "buildHash": "b4572fd0e886e4c87da22c3dfa78e91b8481c6e4f27d7573cb8420124d620224",
+          "buildHash": "7f0a35920f3650eb8135f32e4618c35b8112477517f6726fcff11f60847462eb",
           "vertexCount": 408,
           "triangleCount": 204,
           "quadCount": 102,
@@ -264,7 +264,7 @@
     },
     {
       "id": "c2_mon_boss_sunken_belfry_bronze_colossus",
-      "inputDigest": "3a23e54d57c78efe715138a7ebc02eb2f0bbfcff862843ad6f6eab92cfc58c70",
+      "inputDigest": "6f15095be3cc685376b56d2fb1bf255ec11a0b4f68ec3fe2f226ff0eceb18ea5",
       "metrics": {
         "bounds": {
           "min": {
@@ -295,7 +295,7 @@
               "z": 0.504
             }
           },
-          "buildHash": "787c339b801c029d6628f0f5b7610c6fa67d83465299bdde48a3e89db99020a5",
+          "buildHash": "07a5f58cf73af5c6e601a2db048e196116e4ef14f1aa5c1bd68dd4845d83a167",
           "vertexCount": 5676,
           "triangleCount": 2838,
           "quadCount": 1419,
@@ -318,7 +318,7 @@
               "z": 0.375
             }
           },
-          "buildHash": "41cf5aef9ecf8f9e422eac417f945425d556b4712400fe3df4e13cbb33b4950b",
+          "buildHash": "eecf8ecce04e2b7fa2241b14573705ea1b0ee4844e4d0903137d9fc1636d0f7c",
           "vertexCount": 444,
           "triangleCount": 222,
           "quadCount": 111,
@@ -329,7 +329,7 @@
     },
     {
       "id": "c2_mon_colonial_living_plate_armor",
-      "inputDigest": "2b78bb9f4c96f7d7109d11d30c5380299a0708dd1044aabe4c3da44114fb6368",
+      "inputDigest": "87d74f52a271cc5dc3c08dbaaf9496f4efe447d0a60054f0af1637396d572b91",
       "metrics": {
         "bounds": {
           "min": {
@@ -360,7 +360,7 @@
               "z": 0.234
             }
           },
-          "buildHash": "9680f3cc4734873b1d7879f1deb16f235f24bd2f0bea7dc63820de2a54a14dda",
+          "buildHash": "4c28f1665c8e1a6d62c3587484a493a5a857991d1b58840335415752e0415a83",
           "vertexCount": 2756,
           "triangleCount": 1378,
           "quadCount": 689,
@@ -383,7 +383,7 @@
               "z": 0.208
             }
           },
-          "buildHash": "e292eadffde29ccc810cdf8e304b053cc6788d9e9d5e0f3bec45e9954ae11868",
+          "buildHash": "96b9717db3fff5ed27c9add7a7e2d1d24c2bcee75d2987369cc019bcb4c2c4fc",
           "vertexCount": 164,
           "triangleCount": 82,
           "quadCount": 41,
@@ -394,7 +394,7 @@
     },
     {
       "id": "c2_mon_crimson_miasma_carrion_roc",
-      "inputDigest": "cfa08da1b428fb171099d7097e773777e94310ebe1dd94dc830c32a79f433d1f",
+      "inputDigest": "a523deea9086cb9790fe2b676bf23147cfa17ee1c3a0d211bb7c8e517eb6c1e3",
       "metrics": {
         "bounds": {
           "min": {
@@ -425,7 +425,7 @@
               "z": 0.58
             }
           },
-          "buildHash": "fc75c570f6eda305e4404ab211ca899a96abb8f8c0a85a44e0e55187d5eb0e61",
+          "buildHash": "e7cc2753f64a817b9517a4f175bec4356a21d1f220548d400ab3d278bc0e5b28",
           "vertexCount": 4892,
           "triangleCount": 2446,
           "quadCount": 1223,
@@ -448,7 +448,7 @@
               "z": 0.348
             }
           },
-          "buildHash": "3c34b8f64911081b1257eb2a3ba958497f0429aebbb82026903cc14bb19481b8",
+          "buildHash": "876768458a9d4db581a7fe8be5737445a963312aea47098f7a9a31e32f4d4129",
           "vertexCount": 208,
           "triangleCount": 104,
           "quadCount": 52,
@@ -459,7 +459,7 @@
     },
     {
       "id": "c2_mon_golden_belfry_gargoyle_sentry",
-      "inputDigest": "c481acb46a1789ce6a2e064f7dc97704d73a735c339175093040b61634c32292",
+      "inputDigest": "52f53ff5128fe05473c041014823b2cf1f02c08c6ae9a579d51dbcce8c35b9db",
       "metrics": {
         "bounds": {
           "min": {
@@ -490,7 +490,7 @@
               "z": 0.286
             }
           },
-          "buildHash": "b31f695c823063e75ab5d4f621394687c1d2f01bb239f4a1eb51c641cf4c3679",
+          "buildHash": "7533ac34bf0a44d8a1ba6fc806e3cf733356e3189472f2af17cc3794d971a413",
           "vertexCount": 4360,
           "triangleCount": 2180,
           "quadCount": 1090,
@@ -513,7 +513,7 @@
               "z": 0.312
             }
           },
-          "buildHash": "911745fefc144ea4fb70479b6f545f8a6e8bb7296205ba7098fe32aaa904b314",
+          "buildHash": "03c1531883c1fda8c25a9c18d11a1d56b4c17787bd7b66adc3b1246c37fe4a89",
           "vertexCount": 196,
           "triangleCount": 98,
           "quadCount": 49,
@@ -524,7 +524,7 @@
     },
     {
       "id": "c2_mon_magma_crucible_salamander",
-      "inputDigest": "e23da85183059d6376767d846e1a089e0c05fb52dda315c484dd0a2ba061922a",
+      "inputDigest": "140798f3b784bcc97559e7b55c2e397826fd5ea4c8cac5095c0f9baf00020aa2",
       "metrics": {
         "bounds": {
           "min": {
@@ -555,7 +555,7 @@
               "z": 0.784
             }
           },
-          "buildHash": "29f4fc33b2ac8806f2372b4b4743d9fcbfff0bb9f30275d2870080eb36d3ed83",
+          "buildHash": "61e07fa6ea2d8b1b837cdf9e63b51c4f80444b0143cbe4b9501ec272384813c5",
           "vertexCount": 2980,
           "triangleCount": 1490,
           "quadCount": 745,
@@ -578,7 +578,7 @@
               "z": 0.672
             }
           },
-          "buildHash": "56fc2872ca4f7607453a2fb75d15cecfc2599a6690c77593f610b2102ea8bf96",
+          "buildHash": "e05ca616e18436d56f2faae9027a2418990f229cb067155b815733aaf621b3e5",
           "vertexCount": 104,
           "triangleCount": 52,
           "quadCount": 26,
@@ -589,7 +589,7 @@
     },
     {
       "id": "c2_mon_petrifying_crest_cockatrice",
-      "inputDigest": "1301f073485ef0415f9a2eedcbd0a090d06fe38bcdd368c2eabbbb395ecb5d58",
+      "inputDigest": "4471bfb4a2e3408445c6532c10ad97f869eb19877a7cc77d496276c543e99632",
       "metrics": {
         "bounds": {
           "min": {
@@ -620,7 +620,7 @@
               "z": 0.504
             }
           },
-          "buildHash": "97cade26d0100202891f6cc62aa39c4edd9d4954e18e5d48a6f36ad64a594281",
+          "buildHash": "6c0cbbd75fd8713b5fdebeb115f226ec4108c42132d951ec1b2158609454f9ad",
           "vertexCount": 3744,
           "triangleCount": 1872,
           "quadCount": 936,
@@ -643,7 +643,7 @@
               "z": 0.384
             }
           },
-          "buildHash": "c886563849bd0430963251186e3968cd61b81870ffca4df768de3a49349e2285",
+          "buildHash": "bdf6c6135ecd06ff14a5625f0c50e79ffd7a1a5950986b8685b961768ed0b10a",
           "vertexCount": 176,
           "triangleCount": 88,
           "quadCount": 44,
@@ -654,18 +654,18 @@
     },
     {
       "id": "c2_mon_shrieking_abyss_mandrake",
-      "inputDigest": "4889c205450aca2111f00063a11d6a1139edae7b5da264ef892844f1402187c1",
+      "inputDigest": "0db407712a6a91af6d4d7c798da0066c3e1dbfca241e0fbafbc9660c2eec4ab4",
       "metrics": {
         "bounds": {
           "min": {
-            "x": -0.247,
+            "x": -0.1625,
             "y": 0,
-            "z": -0.152
+            "z": -0.1
           },
           "max": {
-            "x": 0.247,
-            "y": 0.836,
-            "z": 0.152
+            "x": 0.1625,
+            "y": 0.55,
+            "z": 0.1
           }
         },
         "declaredVertices": 7600,
@@ -675,17 +675,17 @@
         "lod0": {
           "bounds": {
             "min": {
-              "x": -0.247,
+              "x": -0.1625,
               "y": 0,
-              "z": -0.152
+              "z": -0.1
             },
             "max": {
-              "x": 0.247,
-              "y": 0.836,
-              "z": 0.152
+              "x": 0.1625,
+              "y": 0.55,
+              "z": 0.1
             }
           },
-          "buildHash": "57fba07927c61efe8f2da5d89654b41e5a059946b4b2c2ce05f0576640b326ae",
+          "buildHash": "e98dc3b953e4087c9031e9a714a8eb9354438096c419079b980f078fe2f200c2",
           "vertexCount": 2220,
           "triangleCount": 1110,
           "quadCount": 555,
@@ -698,28 +698,28 @@
         "lod1": {
           "bounds": {
             "min": {
-              "x": -0.228,
+              "x": -0.15,
               "y": 0,
-              "z": -0.152
+              "z": -0.1
             },
             "max": {
-              "x": 0.228,
-              "y": 0.76,
-              "z": 0.152
+              "x": 0.15,
+              "y": 0.5,
+              "z": 0.1
             }
           },
-          "buildHash": "47b0a072f900e7fc4a823f03e198a1c30f690ea119c6896893eafec1b1758675",
+          "buildHash": "460b070604953c669b7976338e7407c5c8a3d0acda4f6e443004eba63a4ad9d1",
           "vertexCount": 140,
           "triangleCount": 70,
           "quadCount": 35,
           "primitiveCount": 12,
-          "voxelSizeMeters": 0.152
+          "voxelSizeMeters": 0.1
         }
       }
     },
     {
       "id": "c2_mon_sporelight_walking_myconid_guard",
-      "inputDigest": "cb24187c9d216e5e13c3bc722cbc7046d67d26aa6c85f8464a3e54ab1e3d5940",
+      "inputDigest": "ac83184a7c4a2e10a3c89d63696505054551c191bc862ef08edd2e02c71df864",
       "metrics": {
         "bounds": {
           "min": {
@@ -750,7 +750,7 @@
               "z": 0.375
             }
           },
-          "buildHash": "db85d2fa191ad69d41c6d9ce73d4dda447067ebaf6edfe89f5d8a101d195bd8c",
+          "buildHash": "d859260e2a137c0f78423943ac22a5b741f1c0c83eaa420b3908569934fa8d4d",
           "vertexCount": 3928,
           "triangleCount": 1964,
           "quadCount": 982,
@@ -773,7 +773,7 @@
               "z": 0.4
             }
           },
-          "buildHash": "61c01b6549024823d967cb205c4a567ef5411ee2d15c2928d558cf48baab71ae",
+          "buildHash": "39288c36e37bbb63bd39246f01580ea8a03265f27e92e584bc9434ecba390d3d",
           "vertexCount": 256,
           "triangleCount": 128,
           "quadCount": 64,
@@ -784,18 +784,18 @@
     },
     {
       "id": "c2_mon_stalactite_amber_gel_slime",
-      "inputDigest": "e6a153c6217455407ac9d2a32630d45b1d61db49fb74bbd28835df17558e17c4",
+      "inputDigest": "ee9ee092c6d905fd599af2b38b9c161790455ffd5e4c1c2181c1e95faaa89f7a",
       "metrics": {
         "bounds": {
           "min": {
-            "x": -0.418,
+            "x": -0.2375,
             "y": 0,
-            "z": -0.33
+            "z": -0.1875
           },
           "max": {
-            "x": 0.418,
-            "y": 0.572,
-            "z": 0.33
+            "x": 0.2375,
+            "y": 0.325,
+            "z": 0.1875
           }
         },
         "declaredVertices": 7600,
@@ -805,17 +805,17 @@
         "lod0": {
           "bounds": {
             "min": {
-              "x": -0.418,
+              "x": -0.2375,
               "y": 0,
-              "z": -0.33
+              "z": -0.1875
             },
             "max": {
-              "x": 0.418,
-              "y": 0.572,
-              "z": 0.33
+              "x": 0.2375,
+              "y": 0.325,
+              "z": 0.1875
             }
           },
-          "buildHash": "bd3757d11ad8c7f1c1b189f175fdff8877dd60723d45949c36bed3e709e5a493",
+          "buildHash": "d91e564f5f18d42b9e119c7d8c1a3a804b9114f7aa4825672839f2a61a657632",
           "vertexCount": 3560,
           "triangleCount": 1780,
           "quadCount": 890,
@@ -828,39 +828,39 @@
         "lod1": {
           "bounds": {
             "min": {
-              "x": -0.352,
+              "x": -0.2,
               "y": 0,
-              "z": -0.352
+              "z": -0.2
             },
             "max": {
-              "x": 0.352,
-              "y": 0.528,
-              "z": 0.352
+              "x": 0.2,
+              "y": 0.3,
+              "z": 0.2
             }
           },
-          "buildHash": "9844c3b20c022bd954adad8bf75d77c2f2e31ed977cc4c548cc2b3baad31a540",
+          "buildHash": "b5c30c190ddf65abcdf3d6173d5b333723131bc84fa872cdcc12e682731d0c14",
           "vertexCount": 184,
           "triangleCount": 92,
           "quadCount": 46,
           "primitiveCount": 7,
-          "voxelSizeMeters": 0.176
+          "voxelSizeMeters": 0.1
         }
       }
     },
     {
       "id": "c2_mon_treasure_chest_hermit_mimic",
-      "inputDigest": "565b90453b603adc646d696b3b37d1c2f9eea14368161517ad011179aa7b901f",
+      "inputDigest": "06ead892f5e2bbf81c759b5513141bbdd58195404904d60f21c65f5f353d2567",
       "metrics": {
         "bounds": {
           "min": {
-            "x": -0.437,
+            "x": -0.2375,
             "y": 0,
-            "z": -0.345
+            "z": -0.1875
           },
           "max": {
-            "x": 0.437,
-            "y": 0.598,
-            "z": 0.345
+            "x": 0.2375,
+            "y": 0.325,
+            "z": 0.1875
           }
         },
         "declaredVertices": 7600,
@@ -870,17 +870,17 @@
         "lod0": {
           "bounds": {
             "min": {
-              "x": -0.437,
+              "x": -0.2375,
               "y": 0,
-              "z": -0.345
+              "z": -0.1875
             },
             "max": {
-              "x": 0.437,
-              "y": 0.598,
-              "z": 0.345
+              "x": 0.2375,
+              "y": 0.325,
+              "z": 0.1875
             }
           },
-          "buildHash": "91fb93de922997427ae0e59da3f3c747afa82ad3a180bb753c8b2f954e61c19d",
+          "buildHash": "3e46c4e51dceca9e85717c22575a480a06ab8507f08364f4a07867d99ed40e74",
           "vertexCount": 2848,
           "triangleCount": 1424,
           "quadCount": 712,
@@ -893,22 +893,22 @@
         "lod1": {
           "bounds": {
             "min": {
-              "x": -0.368,
+              "x": -0.2,
               "y": 0,
-              "z": -0.368
+              "z": -0.2
             },
             "max": {
-              "x": 0.368,
-              "y": 0.552,
-              "z": 0.368
+              "x": 0.2,
+              "y": 0.3,
+              "z": 0.2
             }
           },
-          "buildHash": "4e091f9f328c1e59e9a4b54082b97128db4fa32d8a1c06e464e8d5b25681b1fb",
+          "buildHash": "d1c31632707fdbd761b647b80de6eaf03a87e1774e4234c70ce88a2285158ff6",
           "vertexCount": 224,
           "triangleCount": 112,
           "quadCount": 56,
           "primitiveCount": 12,
-          "voxelSizeMeters": 0.184
+          "voxelSizeMeters": 0.1
         }
       }
     }

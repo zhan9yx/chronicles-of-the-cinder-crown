@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c6_guild_adventurer_mess_hall",
-      "inputDigest": "06f7182c0c553cabb88f092094481f1031888fa4b0e40cb6c64c060652582273",
+      "inputDigest": "ff39f8d1d139cdb1fcc3e7f8a037ff52d1cf2aacd78244022b7b9fcb120c6193",
       "metrics": {
         "bounds": {
           "min": {
@@ -35,7 +35,7 @@
               "z": 5.04
             }
           },
-          "buildHash": "3226d937d7f24c557f241677d869d6ef40de047c2b46f752c82b783c691f62a2",
+          "buildHash": "9e44e79e55ec53145265c1bde2ae846520ce6edba088309574407c5ada945474",
           "vertexCount": 12144,
           "triangleCount": 6072,
           "quadCount": 3036,
@@ -57,7 +57,7 @@
               "z": 5.04
             }
           },
-          "buildHash": "2403249e5417ac45434449711eca592b2bb5903eda500dd6d64f3c3fb8252743",
+          "buildHash": "42810d801cdbb6ef87942c9749f531704bd35e7f7f7d4914df2e0822ca6a7d96",
           "vertexCount": 6844,
           "triangleCount": 3422,
           "quadCount": 1711,
@@ -70,7 +70,7 @@
     },
     {
       "id": "c6_guild_alchemist_retort_workshop",
-      "inputDigest": "80cbe6ba0e2a66768e7e4a0720579f699d38285997207b16ed177a7576bc5884",
+      "inputDigest": "5fd448f21887cd783e581a98c7b5b0f412aca699d8c0ea609f3891b56a1cf582",
       "metrics": {
         "bounds": {
           "min": {
@@ -101,7 +101,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "62998f4b09e436ea29508fc35025f4eba899bd86bbf0ffe3ac5266f5b7bd4216",
+          "buildHash": "7e0fa71832752bf8ee16c9955a440438d6b4792470e7a36b75cd4d0097427635",
           "vertexCount": 11764,
           "triangleCount": 5882,
           "quadCount": 2941,
@@ -123,7 +123,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "eaca4d2020bfc9b994743b2df12498d0eb46dd653910cb2c83b4a21abf5f66f4",
+          "buildHash": "a41a1aabb21f1845c6991cee02e238a024b1bd6d133b8504304fc576b73524e8",
           "vertexCount": 6604,
           "triangleCount": 3302,
           "quadCount": 1651,
@@ -136,7 +136,7 @@
     },
     {
       "id": "c6_guild_appraisal_counter_hall",
-      "inputDigest": "81f8340c3bf49925d10da711c8acdaa1dbb5fe9ba0b25f641d121fa03026c0d7",
+      "inputDigest": "d44da339552818ed8ce6774ce579b9dcd40edccdab3d08fcce87a5ea98bb5ce7",
       "metrics": {
         "bounds": {
           "min": {
@@ -167,7 +167,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "1dd400229147d4cf1022cf70bbfafc016af4f46c05b03c78fba729f041340b8d",
+          "buildHash": "907fe967556b604f69fee1c06ca51ffcf5411363340cb53d0381e27cb8b47e15",
           "vertexCount": 11592,
           "triangleCount": 5796,
           "quadCount": 2898,
@@ -189,7 +189,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "ce6b9b5fb1b3c513360e133b47b3d24b04d696003b0891b3d45e5058c6726b6f",
+          "buildHash": "f59dfbf4ef6c2a8d9d30eb5ef2b70fb0047ce606371c58ef6a36e4e63fd1e787",
           "vertexCount": 6236,
           "triangleCount": 3118,
           "quadCount": 1559,
@@ -202,7 +202,7 @@
     },
     {
       "id": "c6_guild_beast_tamer_paddock",
-      "inputDigest": "d6cf793feb8e5abb7600b4c2126a7be91c646ed42a8f12c49a4ddf7fe9742a36",
+      "inputDigest": "acc6fa45a281ede7b8287cafccd5263758fd3146a17bd438df9552a3c24efdab",
       "metrics": {
         "bounds": {
           "min": {
@@ -233,7 +233,7 @@
               "z": 5.64
             }
           },
-          "buildHash": "4156de995f0eae2c048b785bd86b49078054fa727c3a940df7b4186562132ca3",
+          "buildHash": "b60aa513fd71efdccc9fea1ead6fd1879cd404b2380ff9aaa65dc4a92baf08f2",
           "vertexCount": 13168,
           "triangleCount": 6584,
           "quadCount": 3292,
@@ -255,7 +255,7 @@
               "z": 5.64
             }
           },
-          "buildHash": "bcb50268793b313195e58e170a041d96e4bff8a8c01f760fa230f694c957f228",
+          "buildHash": "07f91eb9f358c8728bcd6688f713f9df1ce28f7c8d7ffcb19cb86bfde53e6ddc",
           "vertexCount": 6944,
           "triangleCount": 3472,
           "quadCount": 1736,
@@ -268,7 +268,7 @@
     },
     {
       "id": "c6_guild_belltower_sentry_post",
-      "inputDigest": "200cbdc5f0bee4f761e5c6cee752d158789ce97d111ae45545fbbe3143864b9f",
+      "inputDigest": "2def28fe5256cfecd84792e619c133d83dc56ee2d4beb1955bc0f4c9ab29de26",
       "metrics": {
         "bounds": {
           "min": {
@@ -299,7 +299,7 @@
               "z": 4.08
             }
           },
-          "buildHash": "ec07136cac3bb208e396230dd47fc6755ba1ba799cdfca77a59cd362e6f51c78",
+          "buildHash": "198abff38d9f6de17e27f83fe76baec8aa1b42504a57950b43912702a4812d9f",
           "vertexCount": 10128,
           "triangleCount": 5064,
           "quadCount": 2532,
@@ -321,7 +321,7 @@
               "z": 4.08
             }
           },
-          "buildHash": "a1c752448638fc4d53207d1552ed8fbfbad1cb9fc51534c2916a68cb55a56d10",
+          "buildHash": "b8b6e2c05944024cb170312f8da44e1d32f1ed39ce1d36883d1ef6c6507fe184",
           "vertexCount": 5816,
           "triangleCount": 2908,
           "quadCount": 1454,
@@ -334,7 +334,7 @@
     },
     {
       "id": "c6_guild_blacksmith_forge_yard",
-      "inputDigest": "9d928e64ff67d9507d9ca2c32cafd22ced38a66ab7cdfbcf1980530bd2babad1",
+      "inputDigest": "a25cca42fbf9c0aef2cdcf4b666dc13ca7d511d849dd79fa86be368e00a0e543",
       "metrics": {
         "bounds": {
           "min": {
@@ -365,7 +365,7 @@
               "z": 5.04
             }
           },
-          "buildHash": "0653198ec1b7ff09146e0a1aa73733f367a9a8fafde212cfdbad91cface538b6",
+          "buildHash": "188c42add0acbbab2ec405c29cac959dd559f60e5fec09cff9fbc36846cfe74a",
           "vertexCount": 10644,
           "triangleCount": 5322,
           "quadCount": 2661,
@@ -387,7 +387,7 @@
               "z": 5.04
             }
           },
-          "buildHash": "53c2ee1b63f5758a91a7d4c4aadfa9e938fac9e546bbdcb9678bf360a79402b7",
+          "buildHash": "33897da486b8954d1b312ff0719a1d296f4c6b962ca1f9ab36d7960abe22b268",
           "vertexCount": 5744,
           "triangleCount": 2872,
           "quadCount": 1436,
@@ -400,7 +400,7 @@
     },
     {
       "id": "c6_guild_bounty_board_hall",
-      "inputDigest": "68a233aff3a5281853cf101a31d21cf4517e614839f0c63bda2744f39ef02fe9",
+      "inputDigest": "b0a59dc81e655a0dd59ed5c3ea97fba5483b1087305f964b11117247478efdfa",
       "metrics": {
         "bounds": {
           "min": {
@@ -431,7 +431,7 @@
               "z": 5.64
             }
           },
-          "buildHash": "69c43fb7cbe2909579371bf4be5d30cf17e41c2562a39a58a93041cedd1a6dca",
+          "buildHash": "b71533b681aa7304ca50880b7f25e500a6046ce1c2d4abfe083e4b492dd57484",
           "vertexCount": 13432,
           "triangleCount": 6716,
           "quadCount": 3358,
@@ -453,7 +453,7 @@
               "z": 5.64
             }
           },
-          "buildHash": "fb5161ae1831e69bac133d47b2fd729c6823d2699bd8d5085a255a9a75f9b787",
+          "buildHash": "e7a46092d4d301c3bde232dacbf9a20f7accd059b0f717f2234e932f289ddb3e",
           "vertexCount": 7128,
           "triangleCount": 3564,
           "quadCount": 1782,
@@ -466,7 +466,7 @@
     },
     {
       "id": "c6_guild_caravan_customs_hall",
-      "inputDigest": "6c2d6db7917d3cb3fd1fa2cd00f94313a02e6d0c7033bedd88b45c8009a45f87",
+      "inputDigest": "e4eb1eafa317e1c2e34af8f2e9e6e1dff6aabce6d37a5276ba650105d6dd39b6",
       "metrics": {
         "bounds": {
           "min": {
@@ -497,7 +497,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "e8b8fd710a0f197af314b4efa2b93c3019e19a0cb057e8fc2102851cbe88ce2c",
+          "buildHash": "a9e985a5922fe327fbdebd0d1f92c63cfff365b766a983565fc8f0ed13d83347",
           "vertexCount": 10948,
           "triangleCount": 5474,
           "quadCount": 2737,
@@ -519,7 +519,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "6ef66243fb7232152ba687428119c0817940167077be9aa4eed485ccb6e0c0c2",
+          "buildHash": "82f1030a155151b7dfd82de662b4171c9d4d73a24c17e0adeca14f6f7b02fe3d",
           "vertexCount": 5500,
           "triangleCount": 2750,
           "quadCount": 1375,
@@ -532,7 +532,7 @@
     },
     {
       "id": "c6_guild_carpenter_sawmill_yard",
-      "inputDigest": "df6bce15f388594ebdb18afac697cda1af790d86e338bad84abd4ae132f2e826",
+      "inputDigest": "ae44743013b5af4ddb0802b7e22eb2f194155f5f0c73e8cee9736b82d74a28bb",
       "metrics": {
         "bounds": {
           "min": {
@@ -563,7 +563,7 @@
               "z": 0.195
             }
           },
-          "buildHash": "a83ab2492d5561c6ca8f18f3baefef01a9ef3bd31f6bef763c2ba6590a636184",
+          "buildHash": "f81e9b63a5c7ea66664226bd56a1a68b70251d72074d0c58e8a0a99ea845ed58",
           "vertexCount": 4224,
           "triangleCount": 2112,
           "quadCount": 1056,
@@ -585,7 +585,7 @@
               "z": 0.195
             }
           },
-          "buildHash": "c8f86ed233701cee971f217f262d41d88cf037f98fcdcfc25deebdc6883f570f",
+          "buildHash": "699e8f66de5c74753c8a0b99dbe1208d4caf3f7a3d1d0307cc85532557dd1694",
           "vertexCount": 1956,
           "triangleCount": 978,
           "quadCount": 489,
@@ -598,7 +598,7 @@
     },
     {
       "id": "c6_guild_cellar_brewhouse_hall",
-      "inputDigest": "c7573595cc03688867e6c00bff1090ed12b4f36a194fcd59fb5fe7882cd9efad",
+      "inputDigest": "5bd94f727c9f01f426a02629df42115ad86a7eeb09416f9e6056333f708c4475",
       "metrics": {
         "bounds": {
           "min": {
@@ -629,7 +629,7 @@
               "z": 5.04
             }
           },
-          "buildHash": "d7ad6174766d510f21d89fd510ba2260796315232ec383e916b8e7a4770332bf",
+          "buildHash": "b0b10a5afe8d1af55c2dbe4196f853dc2422bf91849a80a08dde72d6355695aa",
           "vertexCount": 12908,
           "triangleCount": 6454,
           "quadCount": 3227,
@@ -651,7 +651,7 @@
               "z": 5.04
             }
           },
-          "buildHash": "401f7d6b3b1a63e0bc7574d03e2d0bc7ec3bee49ebd8ee38de07047f635e3b49",
+          "buildHash": "4c7aca6b95a96223e2451475d878c9867266eab26a4ed4ef25d0fbf1a5195871",
           "vertexCount": 6292,
           "triangleCount": 3146,
           "quadCount": 1573,
@@ -664,7 +664,7 @@
     },
     {
       "id": "c6_guild_frontier_camp_cabin",
-      "inputDigest": "aa530324dd28163da8060beac5c22ac81a9ae5e045803c27b1eacf9d8a667033",
+      "inputDigest": "9e6a048dd842cfbb9b96ff30b1b43cf08b37d6d2235c73e016c3bb46c73e5889",
       "metrics": {
         "bounds": {
           "min": {
@@ -695,7 +695,7 @@
               "z": 4.56
             }
           },
-          "buildHash": "c3967cdfd70601f9500cb4ff3d5bb9976d00c31efa1f7f0a50e482d15a434201",
+          "buildHash": "1cebb981508bb86a9a052ac9810d8d09d7559eccd13f014388f1747ca4e07062",
           "vertexCount": 12368,
           "triangleCount": 6184,
           "quadCount": 3092,
@@ -717,7 +717,7 @@
               "z": 4.56
             }
           },
-          "buildHash": "130d8d77d88c23e2a88f6fadb3e37fe046c5bfcc8b7384ed9a647caa910849eb",
+          "buildHash": "31532df2bf460bc42b3e18261c8946fc4197dc505ec2c7f83c2dc23a0098acec",
           "vertexCount": 6776,
           "triangleCount": 3388,
           "quadCount": 1694,
@@ -730,7 +730,7 @@
     },
     {
       "id": "c6_guild_herb_kiln_drying_house",
-      "inputDigest": "002edc0c6f8350a548061c4742d6ac5cc9a5a063b1d20f56f590ccab8c4b9fd0",
+      "inputDigest": "898a1379cd0f5cfd126303552e8bc6a5d3afee02e1a8d4aab5b8c8f3665141b4",
       "metrics": {
         "bounds": {
           "min": {
@@ -761,7 +761,7 @@
               "z": 4.56
             }
           },
-          "buildHash": "047efd8f2d5bb0286573edb5fca5eb3a4c763278ff1899492fea592d9910980a",
+          "buildHash": "0688c835b1bcac6d84c7614b5883ae120b3b285bd0ed34dea3375e5a0ae775d7",
           "vertexCount": 9756,
           "triangleCount": 4878,
           "quadCount": 2439,
@@ -783,7 +783,7 @@
               "z": 4.56
             }
           },
-          "buildHash": "cadedf5b0173d73d97e45f8e05652e20aa74c2d3df42db3f8eb2fa1c3c4df5aa",
+          "buildHash": "fabb7cab8c88a45ae5bcf4762c1afeeca4ecc93d4fd99bb2360b85303f36aa57",
           "vertexCount": 5372,
           "triangleCount": 2686,
           "quadCount": 1343,
@@ -796,7 +796,7 @@
     },
     {
       "id": "c6_guild_homestead_timber_granary",
-      "inputDigest": "c183f079f02bb36b3fc51a5c05f327edf4921a83a1b67f46ea7fe11482301033",
+      "inputDigest": "3a7c88da33b783f74fde9fa1d2e2fe01796b162dcdb830bc685e99cd3df3a423",
       "metrics": {
         "bounds": {
           "min": {
@@ -827,7 +827,7 @@
               "z": 5.04
             }
           },
-          "buildHash": "25c350dcee915f3e1891ad7e55ab75a32d42fc2a3e93d60fa8a977a183af0091",
+          "buildHash": "04e6a2632f074a476257d815d1ebcf1f24682210a102f5139835608f7caabff2",
           "vertexCount": 12504,
           "triangleCount": 6252,
           "quadCount": 3126,
@@ -849,7 +849,7 @@
               "z": 5.04
             }
           },
-          "buildHash": "c72bac8283e5ff6e45f32afd93c9b8af375caf23893537902aab8e7619d2af29",
+          "buildHash": "1c8c800ce5c948930d29212073fc25e1a4c5a7c83992826d73d0b26b00dde9e0",
           "vertexCount": 6808,
           "triangleCount": 3404,
           "quadCount": 1702,
@@ -862,7 +862,7 @@
     },
     {
       "id": "c6_guild_hotspring_bathhouse_inn",
-      "inputDigest": "e246f00ab73fa593d115ed29b89d825b2fc5d075e04433c09295c8d24625b0c1",
+      "inputDigest": "cbd34637b710642c09c7f9657b916fbd20181d4d1d8de66dbb9004976d85b5e3",
       "metrics": {
         "bounds": {
           "min": {
@@ -893,7 +893,7 @@
               "z": 5.64
             }
           },
-          "buildHash": "6152b5f889066360c75856c8f280fe749da59ca799b2b3115f2ca72097e6a302",
+          "buildHash": "6b2ab590f31c6f300d2ca80424bf38a7a7b35ada617f2f31812fd593b297b4b3",
           "vertexCount": 11652,
           "triangleCount": 5826,
           "quadCount": 2913,
@@ -915,7 +915,7 @@
               "z": 5.64
             }
           },
-          "buildHash": "2e9ad0fa06f219631255c9ebf5c004b008904a25fe195aa79718b5666ca5fbe0",
+          "buildHash": "9d5146f77793d23e9ce6316bb021cae1363184129e9bc25b4dc9cf474aaa5f66",
           "vertexCount": 5968,
           "triangleCount": 2984,
           "quadCount": 1492,
@@ -928,7 +928,7 @@
     },
     {
       "id": "c6_guild_loom_indigo_dyeworks",
-      "inputDigest": "2127e1a2c7d25d4d3d7d7096f18e573bbfec120dd6c51c1d77247f670bf1c8bc",
+      "inputDigest": "44a9a89f475538aeea04cdf1370654da15ddacceeff26338575d4013187e98d1",
       "metrics": {
         "bounds": {
           "min": {
@@ -959,7 +959,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "aba491b9c0d8dd7b407ac557e95060c344328b28490e13f43fc644a038dad059",
+          "buildHash": "8efce7cc9e02604916cc48fc949ae46b8c5252b50878bd56eba8384df8e61b3f",
           "vertexCount": 11940,
           "triangleCount": 5970,
           "quadCount": 2985,
@@ -981,7 +981,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "5cbfdb821dde4ede1496c53e799c0d08788d579df5f219bc5911bb17f9e5fea6",
+          "buildHash": "3237d8b08dffa41d96ee953a0202f3059f388fe7d085484b5febfe02e52b980b",
           "vertexCount": 6324,
           "triangleCount": 3162,
           "quadCount": 1581,
@@ -994,7 +994,7 @@
     },
     {
       "id": "c6_guild_lord_council_chamber",
-      "inputDigest": "c4a9437454d7b95e143521a47d38d2d1b6f526e030e67c51a89f510478a66942",
+      "inputDigest": "18f6f6ed0d5f60c536d942d41fd2fab7897758e933d94c42c41ff655e7f7abc3",
       "metrics": {
         "bounds": {
           "min": {
@@ -1025,7 +1025,7 @@
               "z": 5.64
             }
           },
-          "buildHash": "82db53726e4edc637a4c8f157cd45764e5e50cb0fab310be269ad215d7ddbce2",
+          "buildHash": "da6abc8b0fc7563338e3c0a9b37a262b424ae2b8f9cb4bcbf1c0f0e5c007352d",
           "vertexCount": 12588,
           "triangleCount": 6294,
           "quadCount": 3147,
@@ -1047,7 +1047,7 @@
               "z": 5.64
             }
           },
-          "buildHash": "32ced27150077f028e59cda546c3859fa06830a5e009a0e5a35fcbfc2f2cd0ae",
+          "buildHash": "6f60337ed7ee6a51c4ec35366dd0ac13a448ccedde03f84a4ce9d16e0c0d8607",
           "vertexCount": 6616,
           "triangleCount": 3308,
           "quadCount": 1654,
@@ -1060,7 +1060,7 @@
     },
     {
       "id": "c6_guild_mana_crystal_watchtower",
-      "inputDigest": "39f426989f849d4455adfa8fe195a1c4424faf645e12c7d828f7736ff490c61b",
+      "inputDigest": "4209975f1e2020f25b6765b3c316dacbfae43e1a87b7491c84eede5ce6f6a1e7",
       "metrics": {
         "bounds": {
           "min": {
@@ -1091,7 +1091,7 @@
               "z": 4.32
             }
           },
-          "buildHash": "68b3e4237d0de92200e314ea27a168523d93b274089c9049f8ebbcebd6806c8e",
+          "buildHash": "76f1c204dc2eb8c645fda2ad47a9bb9a10fbc4b9bf747c116b0e8c8e1cf6af43",
           "vertexCount": 11936,
           "triangleCount": 5968,
           "quadCount": 2984,
@@ -1113,7 +1113,7 @@
               "z": 4.32
             }
           },
-          "buildHash": "d30e2912ef8a31aba4b02394916371b412ac49ebd7e25d26e74de5d0bd9691ca",
+          "buildHash": "b98dc2d722f45e40c1381eec169f8cdb65bd578e7e93eecdc0f6a8d5be5eeff4",
           "vertexCount": 6280,
           "triangleCount": 3140,
           "quadCount": 1570,
@@ -1126,7 +1126,7 @@
     },
     {
       "id": "c6_guild_mercenary_drill_hall",
-      "inputDigest": "60b71d26242e2a1bc45a73683b1c53858bd5457a31029572e185fa14340de581",
+      "inputDigest": "d49145de1d9ef12a136744b2aba173a638a7741059ae08bf1b9faf40b6848879",
       "metrics": {
         "bounds": {
           "min": {
@@ -1157,7 +1157,7 @@
               "z": 5.64
             }
           },
-          "buildHash": "5a7fce932df8e8959b05c45ecc6314b9c30ef911d126639f2ed5128633cf7048",
+          "buildHash": "c24ed34263b54771a4e37b85843d70b80f8516200886d1a9ddcf974b147f297a",
           "vertexCount": 12872,
           "triangleCount": 6436,
           "quadCount": 3218,
@@ -1179,7 +1179,7 @@
               "z": 5.64
             }
           },
-          "buildHash": "387eb02aeb1c5cd40cb9ba7d79c6850aab18127fbc0ab62e61f1a1b00bd81e01",
+          "buildHash": "d1786bca6061e299eea72b83f5894244fe860c17b1b00f2b09a498943b6c6345",
           "vertexCount": 6864,
           "triangleCount": 3432,
           "quadCount": 1716,
@@ -1192,7 +1192,7 @@
     },
     {
       "id": "c6_guild_ranger_timber_watchpost",
-      "inputDigest": "c50acc6d1c0a9e3befee6b2c2d1691de1d387a6b15c40f8db104db840c92fc57",
+      "inputDigest": "6edacaccc8d448838f1eda9482483a723c4361298732eb5edd55597d1a1b9a4a",
       "metrics": {
         "bounds": {
           "min": {
@@ -1223,7 +1223,7 @@
               "z": 5.04
             }
           },
-          "buildHash": "aa5548fea7dedb0bbb5a5ede7868d0a035f3980c7d93bedd4311bdb6808646a3",
+          "buildHash": "0e8ff241b8d523411181cde75b0d5f8c7e3f97836e854e5c010d0a5d32e5d7c8",
           "vertexCount": 11640,
           "triangleCount": 5820,
           "quadCount": 2910,
@@ -1245,7 +1245,7 @@
               "z": 5.04
             }
           },
-          "buildHash": "f96368126bf673caaa117a5a7b1745986a681e108cce8f86cf5b07b155c3a22a",
+          "buildHash": "4b049fb33497f46f79518cba58135d8f502fd6306b3bf669916f2f4dfb0a620d",
           "vertexCount": 6276,
           "triangleCount": 3138,
           "quadCount": 1569,
@@ -1258,7 +1258,7 @@
     },
     {
       "id": "c6_guild_river_wharf_depot",
-      "inputDigest": "5fd20f68a0c709f42b2f5c79b1d6a67b35d0171669fd8804ec01832ffa7ffd7f",
+      "inputDigest": "2997604c0a861aa60ef172a88b4935c8808c97b3ad4b1a6779acc0f5c46ede04",
       "metrics": {
         "bounds": {
           "min": {
@@ -1289,7 +1289,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "10314f1ae9a460091a146243bcfd9ef20c2b1cefea733aa8e8db9274cf33f416",
+          "buildHash": "869c243f35f750ff46b88a42a816b4e56cabc47a5f7bfe2e1038890c0216510a",
           "vertexCount": 11884,
           "triangleCount": 5942,
           "quadCount": 2971,
@@ -1311,7 +1311,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "334ce19c2d2fd9425aa944ba7d495fd02900d7064e98c44c0ff5173221a7cadd",
+          "buildHash": "5974c75e3d4b992176cd1e59750078cca33e491bdbd33d6ca6edf0fa4868fe91",
           "vertexCount": 6628,
           "triangleCount": 3314,
           "quadCount": 1657,
@@ -1324,7 +1324,7 @@
     },
     {
       "id": "c6_guild_stabled_waystation_inn",
-      "inputDigest": "2c52f97da354837b4bceeefd9db58bc40c361055b8e4cbcb45d9ac760fb3a075",
+      "inputDigest": "484f75d6570883def6181226539f97a4c5fa0a98ea69f49aca670de18c33295e",
       "metrics": {
         "bounds": {
           "min": {
@@ -1355,7 +1355,7 @@
               "z": 5.04
             }
           },
-          "buildHash": "6d67dfca0ab7451f41ad472afdaa26658783f5997958e32d3dfdc441e8371bb9",
+          "buildHash": "fa93504b7f8a3d7a4fe9f3b3e64846dd7161ed7fee1767db38946789a033caa6",
           "vertexCount": 12552,
           "triangleCount": 6276,
           "quadCount": 3138,
@@ -1377,7 +1377,7 @@
               "z": 5.04
             }
           },
-          "buildHash": "f71adc888693bf50e47b0f6a85dece18b663f5af29b4da0457c978ff848ec830",
+          "buildHash": "ad3c0d83958d81172078d5bb59087c3b9156bf1c4e983b2b21378b69b29ac8cb",
           "vertexCount": 6612,
           "triangleCount": 3306,
           "quadCount": 1653,
@@ -1390,7 +1390,7 @@
     },
     {
       "id": "c6_guild_stone_windmill_gristmill",
-      "inputDigest": "7b5456d6205e8110d4545e3c3792e5382c95cf9f13397914278b8b52f0fadf91",
+      "inputDigest": "df1a389541ef5b4d9c33dc0a288806479ea06d6bfe1c0d11cb7d4060ec3ed3d0",
       "metrics": {
         "bounds": {
           "min": {
@@ -1421,7 +1421,7 @@
               "z": 3.84
             }
           },
-          "buildHash": "ecaf262262d2f5da4f059f7e8a932dcf8a78803333e7d17d38a5e869f2c88e09",
+          "buildHash": "80b9189c8a64972d83626d2cd6a12b7aa936708126cdcc725162f50c271b239c",
           "vertexCount": 9404,
           "triangleCount": 4702,
           "quadCount": 2351,
@@ -1443,7 +1443,7 @@
               "z": 3.84
             }
           },
-          "buildHash": "5296761b33bc6d8b9f5cb79147936d7aeebd7cae494fa2df9b1847beac949e37",
+          "buildHash": "2d75aca8f213cba58f31dbcf4cc1e3cc7511cdcfa4874729fa63677d15d0ab96",
           "vertexCount": 5376,
           "triangleCount": 2688,
           "quadCount": 1344,
@@ -1456,7 +1456,7 @@
     },
     {
       "id": "c6_guild_stonemason_ashlar_yard",
-      "inputDigest": "62df6480b3b9fff3cfe5bc0c4ea5fd2087a1761c020314176f1560eb7e6a7105",
+      "inputDigest": "11dc26c3a10befe874eea14b0499e5894b4e8e2f72b786492a8ceab3319cdaad",
       "metrics": {
         "bounds": {
           "min": {
@@ -1487,7 +1487,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "d215a6d77af27d37caca8f6f952436ea4939d96367919e0057c6450733dc7766",
+          "buildHash": "ad6dda6b38e97221d23c97cd909bd142fb1f595ab70bb79d9d103e018870e146",
           "vertexCount": 10488,
           "triangleCount": 5244,
           "quadCount": 2622,
@@ -1509,7 +1509,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "83bdac2e1b4335b5541753daaf9599b2061835a8dd1b0d2f0a4361881f4a690b",
+          "buildHash": "b66247c54c1a24ad11da7c0de1b4986da9b32a7b830021636826f62a08d6ffb4",
           "vertexCount": 5704,
           "triangleCount": 2852,
           "quadCount": 1426,
@@ -1522,7 +1522,7 @@
     },
     {
       "id": "c6_guild_tannery_drying_shed",
-      "inputDigest": "26d2aee01a9df9e4bf3fbd65bd74d4a9a31aba035d804fdb730590a098a6eece",
+      "inputDigest": "f8b75fed40b167d576f8ce25e122109a85faa692f1740bcbb3182e91ad8d3ac8",
       "metrics": {
         "bounds": {
           "min": {
@@ -1553,7 +1553,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "9322fc9b61fedb676252410b88637d19269ddd03b18a44d55c6cc32003af7524",
+          "buildHash": "2c32be881fcce8d17b0cd0bdbc893e29209d61735b1433fbe133841da4f473f1",
           "vertexCount": 11412,
           "triangleCount": 5706,
           "quadCount": 2853,
@@ -1575,7 +1575,7 @@
               "z": 4.8
             }
           },
-          "buildHash": "db38b4873baec8d206656ea7725c15327ed83dbb9519ef25f4e6976eb44aa66d",
+          "buildHash": "1b715c45c243b228f8a06f98f00e59af329306beb8ae61a3553039ccfb271903",
           "vertexCount": 6380,
           "triangleCount": 3190,
           "quadCount": 1595,

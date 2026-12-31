@@ -367,7 +367,7 @@ function makeHeadProfile() {
   ]);
 }
 
-function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+function box(point, x0, y0, z0, x1, y1, z1, colorFn, mat) {
   const sx = Math.floor(Math.min(x0, x1));
   const ex = Math.ceil(Math.max(x0, x1));
   const sy = Math.floor(Math.min(y0, y1));
@@ -377,8 +377,15 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
   for (let x = sx; x <= ex; x += 1) {
     for (let y = sy; y <= ey; y += 1) {
       for (let z = sz; z <= ez; z += 1) {
-        const col = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
-        if (col != null && col !== 0) point(x, y, z, col);
+        const res = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
+        if (res == null || res === 0) continue;
+        if (Array.isArray(res)) {
+          if (res[0] != null && res[0] !== 0) point(x, y, z, res[0], res[1] ?? mat);
+        } else if (typeof res === 'object' && 'color' in res) {
+          if (res.color != null && res.color !== 0) point(x, y, z, res.color, res.mat ?? mat);
+        } else {
+          point(x, y, z, res, mat);
+        }
       }
     }
   }
@@ -526,25 +533,50 @@ function buildWerewolfRig(id, ctx = {}) {
       });
     },
   };
-  const part = sculptor({ bone: semRig.bone });
+  // Ensure canonical root bone exists via sculptor contract
+  sculptor({ bone: semRig.bone });
+  const evalCol = (col, x, y, z, v = 0) => (typeof col === 'function' ? col(x, y, z, v) : col);
   const partMat = (name, parent, pivot, lo, hi, drawFn, defaultMat = 'fur') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, matKey ?? defaultMat);
+      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
+      const point = (x, y, z, color, matKey = defaultMat) => {
+        const hex = evalCol(color, x, y, z);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(matKey));
+      };
       const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color) => g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color, stepsPerSeg: 44 },
-      );
-      function loft(profile, start, end, shade) {
+      const rod = (nodes, color, matKey = defaultMat) => {
+        const mk = safeMat(matKey);
+        const fn = typeof color === 'function'
+          ? (lx, ly, lz, _gt, _dx, dy) => evalCol(color, lx + a, ly + b, lz + c, dy ?? 0)
+          : null;
+        g.sculptTaperedSpine(
+          nodes.map((node) => (
+            Array.isArray(node)
+              ? { x: node[0] - a, y: node[1] - b, z: node[2] - c, r: node[3] }
+              : { ...node, x: node.x - a, y: node.y - b, z: node.z - c }
+          )),
+          {
+            color: typeof color === 'number' && color !== 0 ? color : 0x5c534a,
+            colorFn: fn,
+            matKey: mk,
+            stepsPerSeg: 44,
+          },
+        );
+      };
+      function loft(profile, start, end, shade, opts = {}) {
+        const mk = safeMat(opts.mat);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
             const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
             for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (color != null) point(x, y, z, color);
+              const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (res == null || (opts.onlyEmpty && g.isSolid(x - a, y - b, z - c))) continue;
+              if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+              else if (typeof res === 'object' && 'color' in res) point(x, y, z, res.color, res.mat ?? mk);
+              else point(x, y, z, res, mk);
             }
           }
         }
@@ -553,27 +585,50 @@ function buildWerewolfRig(id, ctx = {}) {
     });
   };
 
+  const dorsalPelt = (x, y, z, v = 0) => {
+    const ridge = Math.abs(x) <= 2 && z <= -8;
+    if (ridge || z <= -10) return pal.peltDark(x, y, z);
+    if (y >= 67) return maneTone(x, y, z);
+    return v < -0.25 ? pal.peltDark(x, y, z) : primaryPelt(x, y, z);
+  };
+
+  const maneTuftShade = (x, y, z) => {
+    const streak = ((Math.round(x) * 13 + Math.round(z) * 7) & 3);
+    if (y >= 68 || (y >= 63 && streak === 0)) return maneTone(x, y, z);
+    if (y <= 59 || streak === 3) return pal.peltDark(x, y, z);
+    return primaryPelt(x, y, z);
+  };
+
+  const plugHead = loftSocketPlug(headProfile, 0, -1, 0.30, 2);
+
   // 1. PELVIS ([0, 40, 0]) - Muscular lupine hips, tattered hunter hide loin-wrap & rope belt
-  part('pelvis', 'root', [0, 40, 0], [-14, 28, -11], [14, 48, 12], ({ point, rod }) => {
-    rod([[0, 38, 0, 9.2], [0, 46, 0, 8.8]], wolfSkin);
+  partMat('pelvis', 'root', [0, 40, 0], [-14, 28, -11], [14, 48, 12], ({ point, rod }) => {
+    rod(
+      [
+        { x: 0, y: 38, z: 0, rx: 9.2, ry: 6.4, rz: 8.4 },
+        { x: 0, y: 45, z: 0.3, rx: 8.8, ry: 5.0, rz: 8.2 },
+      ],
+      wolfSkin,
+      'fur',
+    );
     // Tattered hunter hide belt & frayed hemp rope waist wrap
     box(point, -10, 42, -8, 10, 45, 8, (x, y, z) => {
       if (Math.abs(x) >= 9 && Math.abs(z) >= 7) return null;
       if (y === 44) return pal.hempRope(x, y, z);
       return pal.tatteredLeather(x, y, z);
-    });
+    }, 'fur');
     // Weathered iron hunter buckle at front waist
-    box(point, -2, 42, 8, 2, 45, 10, pal.ironBuckle);
+    box(point, -2, 42, 8, 2, 45, 10, pal.ironBuckle, 'fur');
     // Shredded hunter hide loin flaps
     for (let x = -7; x <= 7; x += 1) {
       const drop = 30 + ((Math.abs(x) * 3) % 5);
-      box(point, x, drop, 6, x, 42, 8, pal.tatteredLeather);
-      box(point, x, drop + 1, -8, x, 42, -6, pal.tatteredLeather);
+      box(point, x, drop, 6, x, 42, 8, pal.tatteredLeather, 'fur');
+      box(point, x, drop + 1, -8, x, 42, -6, pal.tatteredLeather, 'fur');
     }
   });
 
   // 2. BUSHY TWO-SEGMENT WOLF TAIL (tail_0, tail_1)
-  part('tail_0', 'pelvis', [0, 41, -8], [-5, 34, -20], [5, 45, -7], ({ rod }) => {
+  partMat('tail_0', 'pelvis', [0, 41, -8], [-5, 34, -20], [5, 45, -7], ({ rod }) => {
     rod(
       [
         [0, 41.0, -8.0, 2.8],
@@ -581,10 +636,11 @@ function buildWerewolfRig(id, ctx = {}) {
         [0, 39.0, -18.0, 3.8],
       ],
       (x, y, z) => (y < 38.5 ? pal.peltBelly(x, y, z) : primaryPelt(x, y, z)),
+      'fur',
     );
   });
 
-  part('tail_1', 'tail_0', [0, 39, -18], [-5, 31, -30], [5, 43, -17], ({ rod }) => {
+  partMat('tail_1', 'tail_0', [0, 39, -18], [-5, 31, -30], [5, 43, -17], ({ rod }) => {
     rod(
       [
         [0, 39.0, -18.0, 3.6],
@@ -592,70 +648,162 @@ function buildWerewolfRig(id, ctx = {}) {
         [0, 36.8, -28.0, 1.8],
       ],
       (x, y, z) => (z < -24 ? pal.peltBelly(x, y, z) : pal.peltDark(x, y, z)),
+      'fur',
     );
   });
 
   // 3. TORSO ([0, 47, 0]) - Forward-Leaning Broad Lupine Chest & Plush Grey-Brown Neck/Shoulder Mane
-  part('torso', 'pelvis', [0, 47, 0], [-19, 45, -14], [19, 76, 15], ({ point, rod }) => {
-    // Deep barrel wolf ribcage tapering cleanly to lean waist
+  partMat('torso', 'pelvis', [0, 47, 0], [-22, 44, -18], [22, 83, 18], ({ rod }) => {
+    // Deep barrel wolf ribcage with explicit 3-axis radii (zero flat top/back/front clipping)
     rod(
       [
-        [0, 47, 0.5, 9.2],
-        [0, 55, 1.5, 11.8],
-        [0, 64, 2.4, 14.0],
-        [0, 71, 2.8, 12.2],
+        { x: 0, y: 47.0, z: 0.5, rx: 9.2, ry: 5.5, rz: 8.4 },
+        { x: 0, y: 55.0, z: 1.4, rx: 12.0, ry: 6.8, rz: 10.6 },
+        { x: 0, y: 64.0, z: 2.2, rx: 14.0, ry: 7.2, rz: 11.6 },
+        { x: 0, y: 70.5, z: 1.8, rx: 12.4, ry: 5.4, rz: 9.6 },
       ],
       wolfSkin,
+      'fur',
     );
 
-    // Plush shaggy grey-brown neck & shoulder ruff mane draping upper back and clavicles
-    const maneThick = isHeavyMane ? 6.8 : 5.2;
-    rod([[-14, 68, 0, maneThick], [0, 73, -3.5, maneThick + 1.8], [14, 68, 0, maneThick]], maneTone);
-    // Cascading mane tufts down upper spine
-    for (let y = 55; y <= 72; y += 2) {
-      const w = y > 64 ? 6 : 3;
-      box(point, -w, y, -12, w, y + 1, -8, y > 66 ? maneTone : pal.peltDark);
+    // Sculpted bilateral latissimus & trapezius dorsal ridges framing a natural spine valley
+    for (const s of [-1, 1]) {
+      rod(
+        [
+          { x: s * 4.8, y: 52.0, z: -6.2, rx: 3.6, ry: 4.0, rz: 3.0 },
+          { x: s * 7.2, y: 63.0, z: -7.4, rx: 4.8, ry: 5.0, rz: 3.8 },
+          { x: s * 5.2, y: 71.5, z: -5.4, rx: 4.4, ry: 4.0, rz: 3.8 },
+        ],
+        dorsalPelt,
+        'fur',
+      );
     }
 
-    // Torn hunter strap remnant crossing chest
-    rod([[-12, 70, 6, 1.3], [-2, 60, 12, 1.3], [8, 50, 10, 1.3]], pal.tatteredLeather);
+    // Plush shaggy grey-brown neck & shoulder ruff mane draping upper back and clavicles
+    const maneScale = isHeavyMane ? 1.16 : 1.0;
+    rod(
+      [
+        { x: -14.5, y: 67.5, z: -0.5, rx: 4.2 * maneScale, ry: 3.8 * maneScale, rz: 4.4 * maneScale },
+        { x: -7.5, y: 72.2, z: -4.2, rx: 5.0 * maneScale, ry: 4.4 * maneScale, rz: 4.8 * maneScale },
+        { x: 0, y: 74.0, z: -5.8, rx: 5.6 * maneScale, ry: 4.6 * maneScale, rz: 5.0 * maneScale },
+        { x: 7.5, y: 72.2, z: -4.2, rx: 5.0 * maneScale, ry: 4.4 * maneScale, rz: 4.8 * maneScale },
+        { x: 14.5, y: 67.5, z: -0.5, rx: 4.2 * maneScale, ry: 3.8 * maneScale, rz: 4.4 * maneScale },
+      ],
+      maneTone,
+      'fur',
+    );
+
+    // Sculpted layered cascading dorsal mane plumes tapering down upper & mid spine
+    rod(
+      [
+        { x: 0, y: 73.5, z: -8.0, rx: 4.2 * maneScale, ry: 3.2, rz: 3.0 },
+        { x: 0, y: 65.5, z: -10.2, rx: 3.2 * maneScale, ry: 2.8, rz: 2.5 },
+        { x: 0, y: 56.5, z: -9.4, rx: 1.9, ry: 2.2, rz: 1.7 },
+        { x: 0, y: 50.5, z: -8.2, rx: 1.3, ry: 1.6, rz: 1.3 },
+      ],
+      maneTuftShade,
+      'fur',
+    );
+    for (const s of [-1, 1]) {
+      // Flanking scapular mane locks sweeping organically down shoulder blades
+      rod(
+        [
+          { x: s * 9.0, y: 71.0, z: -6.2, rx: 3.4 * maneScale, ry: 2.8, rz: 2.8 },
+          { x: s * 6.5, y: 63.0, z: -9.2, rx: 2.5 * maneScale, ry: 2.4, rz: 2.2 },
+          { x: s * 4.2, y: 56.5, z: -8.8, rx: 1.5, ry: 1.8, rz: 1.4 },
+        ],
+        maneTuftShade,
+        'fur',
+      );
+      // Outer shoulder-cape fur tufts
+      rod(
+        [
+          { x: s * 13.0, y: 68.0, z: -3.8, rx: 2.8 * maneScale, ry: 2.6, rz: 2.6 },
+          { x: s * 11.4, y: 60.5, z: -6.6, rx: 1.7, ry: 2.0, rz: 1.6 },
+        ],
+        maneTuftShade,
+        'fur',
+      );
+    }
+
+    // Torn hunter strap remnant draping continuously across the sculpted barrel chest
+    rod(
+      [
+        [-10.5, 70.0, 9.2, 1.2],
+        [-3.0, 62.5, 13.4, 1.2],
+        [4.5, 54.5, 12.4, 1.2],
+        [8.2, 48.0, 9.2, 1.2],
+      ],
+      pal.tatteredLeather,
+      'fur',
+    );
     if (isAlpha) {
       // Battle scar slash across right chest
-      rod([[3, 66, 12, 0.9], [7, 60, 11, 0.9]], pal.scarPink);
+      rod([[3, 66, 12.2, 0.9], [7, 60, 11.2, 0.9]], pal.scarPink, 'fur');
     }
     if (isBloodmoon) {
       // Crimson-streaked bristling bloodmoon dorsal hackles across upper spine & shoulders
       for (const s of [-1, 1]) {
-        rod([[s * 12, 71, -2, 3.0], [s * 17, 75, -6, 1.5]], 0x7c1d26);
+        rod([[s * 12, 71, -3, 2.8], [s * 17, 75, -7, 1.4]], 0x7c1d26, 'fur');
       }
-      for (let y = 58; y <= 74; y += 4) {
-        box(point, -2, y, -14, 2, y + 2, -10, 0x8f202c);
+      for (const [hy, hz, hr] of [[74, -10.5, 2.2], [67, -12.0, 2.0], [60, -11.2, 1.6]]) {
+        rod([[0, hy, hz, hr], [0, hy + 2.4, hz - 3.2, 0.9]], 0x8f202c, 'fur');
       }
     } else if (isPackRender) {
       // Towering frosted silver alpha shoulder-mane & triple claw-rake chest scars
-      rod([[-16, 70, 0, 5.4], [0, 75, -5, 6.2], [16, 70, 0, 5.4]], pal.peltBelly);
-      rod([[-7, 68, 12, 1.0], [-2, 61, 13, 1.0]], pal.scarPink);
+      rod(
+        [
+          { x: -15.5, y: 70.0, z: -1.0, rx: 4.6, ry: 4.2, rz: 4.6 },
+          { x: 0, y: 75.5, z: -6.2, rx: 5.6, ry: 4.8, rz: 5.2 },
+          { x: 15.5, y: 70.0, z: -1.0, rx: 4.6, ry: 4.2, rz: 4.6 },
+        ],
+        pal.peltBelly,
+        'fur',
+      );
+      rod([[-7, 68, 12.4, 1.0], [-2, 61, 13.0, 1.0]], pal.scarPink, 'fur');
     }
   });
 
-  // 4. NECK ([0, 72, 3]) - Powerful forward-thrusting wolf neck wrapped in plush ruff
-  part('neck', 'torso', [0, 72, 3], [-9, 68, -4], [9, 80, 12], ({ point, rod }) => {
-    loftSocketPlug(headProfile, 0, -1, 0.08, 2);
-    rod([[0, 71, 3, 6.2], [0, 75, 5.5, 5.6], [0, 78, 7.5, 5.2]], wolfSkin);
-    box(point, -5, 70, -2, 5, 78, 4, maneTone);
+  // 4. NECK ([0, 72, 3]) - Powerful forward-thrusting wolf neck wrapped in plush sculpted ruff
+  partMat('neck', 'torso', [0, 72, 3], [-10, 68, -7], [10, 82, 13], ({ rod }) => {
+    rod([[0, 71, 3, 6.2], [0, 75, 5.5, 5.6], [0, 78, 7.5, 5.2]], wolfSkin, 'fur');
+    // Sculpted shaggy nape ruff sweeping smoothly from occiput into upper back mane
+    rod(
+      [
+        { x: 0, y: 79.0, z: 1.5, rx: 4.0, ry: 2.6, rz: 3.0 },
+        { x: 0, y: 75.2, z: -1.5, rx: 4.8, ry: 3.0, rz: 3.4 },
+        { x: 0, y: 70.5, z: -3.2, rx: 5.2, ry: 2.8, rz: 3.2 },
+      ],
+      maneTone,
+      'fur',
+    );
+    for (const s of [-1, 1]) {
+      rod(
+        [
+          { x: s * 3.8, y: 76.5, z: 2.0, rx: 2.6, ry: 2.4, rz: 2.4 },
+          { x: s * 5.2, y: 71.0, z: -1.8, rx: 3.2, ry: 2.4, rz: 2.6 },
+        ],
+        maneTone,
+        'fur',
+      );
+    }
   });
 
   // 5. HEAD ([0, 77, 7]) - Snarling Wolf Skull, Long Muzzle, Piercing Amber Eyes & Upper Fangs
-  partMat('head', 'neck', [0, 77, 7], [-11, 71, -3], [11, 88, 24], ({ point, clear, rod, loft }) => {
+  partMat('head', 'neck', [0, 77, 7], [-11, 71, -5], [11, 88, 24], ({ point, clear, rod, loft }) => {
     // Transverse cheek/jowl housing rod BEFORE oralSculpt loft to seal rear throat cavity
-    rod([[-5.4, 76.5, 5.0, 4.4], [5.4, 76.5, 5.0, 4.4]], headSkin);
+    rod([[-5.4, 76.5, 5.0, 4.4], [5.4, 76.5, 5.0, 4.4]], headSkin, 'fur');
+    plugHead.draw(loft, headSkin);
     loft(headProfile, -2, 22, mouth.upper);
 
-    // Wet black canine nose tip at end of elongated wolf muzzle
-    box(point, -2, 76, 21, 2, 79, 23, pal.noseBlack);
+    // Wet black canine nose tip at end of elongated wolf muzzle (rounded corners)
+    box(point, -2, 76, 21, 2, 79, 23, (x, y, z) => {
+      if (Math.abs(x) === 2 && (y === 76 || y === 79) && z === 23) return null;
+      return pal.noseBlack(x, y, z);
+    }, 'fur');
 
     // Option B in-place recessed lupine sockets: clear old region, dark backing, 2-tall brow shutter & recessed amber eyes
-    box(point, -6, 84, 10, 6, 84, 14, pal.peltDark);
+    box(point, -6, 84, 10, 6, 84, 14, pal.peltDark, 'fur');
     for (const s of [-1, 1]) {
       const x0 = Math.min(s * 3, s * 6);
       const x1 = Math.max(s * 3, s * 6);
@@ -675,7 +823,7 @@ function buildWerewolfRig(id, ctx = {}) {
         }
       }
       point(s * 4, 80, 15, pal.noseBlack(s * 4, 80, 15), 'eye_cornea');
-      point(s * 4, 81, 15, pal.noseBlack(s * 4, 81, 15), 'eye_cornea');
+      point(s * 4, 81, 15, isBloodmoon ? 0xff949a : 0xfef08a, 'eye_cornea');
       // Lower eyelid rim (y = 79) & 2-voxel overhanging lupine brow shutter (y = 82..83, z = 13..16)
       for (let x = x0; x <= x1; x += 1) {
         for (let z = 13; z <= 15; z += 1) {
@@ -688,16 +836,16 @@ function buildWerewolfRig(id, ctx = {}) {
         }
       }
       // Shaggy cheek ruff flares
-      rod([[s * 6, 77, 6, 2.4], [s * 9, 76, 4, 1.8]], maneTone);
+      rod([[s * 6, 77, 6, 2.4], [s * 9, 76, 4, 1.8]], maneTone, 'fur');
       // Prominent upper canine wolf fangs
-      box(point, s * 3, 74, 18, s * 3, 76, 19, pal.fangIvory);
+      box(point, s * 3, 74, 18, s * 3, 76, 19, pal.fangIvory, 'fur');
     }
   });
 
   // 6. TALL POINTED WOLF EARS (ear_L at -X, ear_R at +X)
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? -1 : 1;
-    part(`ear_${side}`, 'head', [s * 5, 84, 5], [s * 5 - 5, 82, 0], [s * 5 + 5, 94, 9], ({ point, rod }) => {
+    partMat(`ear_${side}`, 'head', [s * 5, 84, 5], [s * 5 - 5, 82, 0], [s * 5 + 5, 94, 9], ({ point, rod }) => {
       rod(
         [
           [s * 5.0, 84.0, 5.0, 2.2],
@@ -705,17 +853,21 @@ function buildWerewolfRig(id, ctx = {}) {
           [s * 7.5, 92.5, 3.0, 1.0],
         ],
         pal.peltDark,
+        'fur',
       );
-      box(point, s * 6, 85, 5, s * 6, 89, 6, pal.peltBelly);
+      box(point, s * 6, 85, 5, s * 6, 89, 6, pal.peltBelly, 'fur');
     });
   }
 
   // 7. ARTICULATED SNAPPING LUPINE LOWER JAW & FANGS (jaw)
-  part('jaw', 'head', jawHinge, [-7, 69, 4], [7, 79, 23], ({ point, loft }) => {
+  partMat('jaw', 'head', jawHinge, [-7, 69, 4], [7, 79, 23], ({ point, clear, loft }) => {
     loft(headProfile, 5, 22, mouth.lower);
+    // Lift isolated 1-voxel chin speck (0,72,13) to close chin floor pinhole at (0,73,13)
+    clear(0, 72, 13);
+    point(0, 73, 13, headSkin(0, 73, 13), 'fur');
     // Lower canine fangs
     for (const s of [-1, 1]) {
-      box(point, s * 3, 75, 18, s * 3, 77, 19, pal.fangIvory);
+      box(point, s * 3, 75, 18, s * 3, 77, 19, pal.fangIvory, 'fur');
     }
   });
 
@@ -723,7 +875,7 @@ function buildWerewolfRig(id, ctx = {}) {
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? -1 : 1;
 
-    part(`arm_${side}_upper`, 'torso', [s * 16, 68, 2], [s * 16 - 7, 46, -6], [s * 16 + 7, 74, 9], ({ rod }) => {
+    partMat(`arm_${side}_upper`, 'torso', [s * 16, 68, 2], [s * 16 - 7, 46, -6], [s * 16 + 7, 74, 9], ({ rod }) => {
       rod(
         [
           [s * 15.5, 68.5, 2.0, 4.8],
@@ -731,10 +883,11 @@ function buildWerewolfRig(id, ctx = {}) {
           [s * 18.0, 48.0, 3.0, 3.4],
         ],
         wolfSkin,
+        'fur',
       );
     });
 
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 18, 48, 3], [s * 18 - 6, 24, -4], [s * 18 + 6, 50, 13], ({ point, rod }) => {
+    partMat(`arm_${side}_lower`, `arm_${side}_upper`, [s * 18, 48, 3], [s * 18 - 6, 24, -4], [s * 18 + 6, 50, 13], ({ point, rod }) => {
       rod(
         [
           [s * 18.0, 48.0, 3.0, 3.5],
@@ -742,18 +895,19 @@ function buildWerewolfRig(id, ctx = {}) {
           [s * 18.2, 30.0, 6.2, 2.9],
         ],
         wolfSkin,
+        'fur',
       );
-      // Tattered hunter rope & leather wrist wrap (+ shattered iron alpha shackles on Pack-Render Alpha!)
+      // Tattered hunter rope & leather wrist wrap (+ shattered iron alpha shackles on Pack-Render Alpha)
       box(point, s * 18 - 4, 35, 2, s * 18 + 4, 40, 8, (x, y, z) => {
         if (Math.hypot(x - s * 18.3, z - 5) > 3.7) return null;
         if (isPackRender) return y % 2 === 0 ? 0x9aa4b2 : 0x4b535e;
         return y % 2 === 0 ? pal.hempRope(x, y, z) : pal.tatteredLeather(x, y, z);
-      }, isPackRender ? 'forged_metal' : 'fur');
+      }, 'fur');
       // Clawed wolf hand (open grip ready for hand.L / hand.R sockets)
-      box(point, s * 18 - 3, 27, 4, s * 18 + 3, 31, 9, pal.peltDark);
+      box(point, s * 18 - 3, 27, 4, s * 18 + 3, 31, 9, pal.peltDark, 'fur');
       // Long curved black lupine claws
       for (const dx of [-2, 0, 2]) {
-        rod([[s * 18 + dx, 28, 9, 0.9], [s * 18 + dx, 25, 11, 0.7]], pal.clawDark);
+        rod([[s * 18 + dx, 28, 9, 0.9], [s * 18 + dx, 25, 11, 0.7]], pal.clawDark, 'fur');
       }
     });
   }
@@ -763,7 +917,7 @@ function buildWerewolfRig(id, ctx = {}) {
     const s = side === 'L' ? -1 : 1;
 
     // Upper leg: muscular lupine thigh sweeping back to rear hock at [s*8, 20, -5] (EVEN Y = 20)
-    part(`leg_${side}_upper`, 'pelvis', [s * 8, 39, 0], [s * 8 - 6, 18, -10], [s * 8 + 6, 43, 9], ({ rod }) => {
+    partMat(`leg_${side}_upper`, 'pelvis', [s * 8, 39, 0], [s * 8 - 6, 18, -10], [s * 8 + 6, 43, 9], ({ rod }) => {
       rod(
         [
           [s * 8.0, 40.0, 0.5, 5.0],
@@ -771,11 +925,12 @@ function buildWerewolfRig(id, ctx = {}) {
           [s * 8.4, 20.5, -5.0, 3.4],
         ],
         wolfSkin,
+        'fur',
       );
     });
 
     // Lower leg: reverse-jointed hock at y = 20, z = -5, angling forward to broad clawed wolf paw flush at y = 0
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 8, 20, -5], [s * 8 - 6, 0, -9], [s * 8 + 6, 22, 11], ({ point, rod }) => {
+    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [s * 8, 20, -5], [s * 8 - 6, 0, -9], [s * 8 + 6, 22, 11], ({ point, rod }) => {
       rod(
         [
           [s * 8.4, 20.5, -5.0, 3.2],
@@ -783,12 +938,13 @@ function buildWerewolfRig(id, ctx = {}) {
           [s * 8.4, 4.2, 2.5, 2.8],
         ],
         pal.peltDark,
+        'fur',
       );
       // Broad grounded lupine hind paw flush at y = 0..4 (guarantees min.y === 0 on LOD0 & LOD1)
-      box(point, s * 8 - 4, 0, -1, s * 8 + 4, 4, 7, pal.peltDark);
+      box(point, s * 8 - 4, 0, -1, s * 8 + 4, 4, 7, pal.peltDark, 'fur');
       // Four clawed wolf toes extending forward at y = 0..2
       for (const dx of [-3, -1, 1, 3]) {
-        box(point, s * 8 + dx, 0, 7, s * 8 + dx, 2, 9, pal.clawDark);
+        box(point, s * 8 + dx, 0, 7, s * 8 + dx, 2, 9, pal.clawDark, 'fur');
       }
     });
   }
@@ -926,7 +1082,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7400,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['fur', 'forged_metal', 'eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['fur', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

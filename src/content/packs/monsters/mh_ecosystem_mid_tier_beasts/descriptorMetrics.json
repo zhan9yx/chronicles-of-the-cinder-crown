@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c11_mhb_mon_ashthroat_firejet_salamander",
-      "inputDigest": "8708d38cddac14eae465fb6d51e06dcbec5e09a8af9f702344f7b7a3bbcc7da1",
+      "inputDigest": "270f281204c5eebcf2dc9e263a2e47ce46e6864711ca79acbb0c69e0d1f7343c",
       "metrics": {
         "bounds": {
           "min": {
@@ -35,7 +35,7 @@
               "z": 0.9075
             }
           },
-          "buildHash": "156ab41b1af31ca2074a412b6021e08e48331fc82dc9116da70ecaaec4ad97bc",
+          "buildHash": "f9aa8d044e218f4ccf97103528e897d961a7311db51e86729fecc647cc1d7c03",
           "vertexCount": 4640,
           "triangleCount": 2320,
           "quadCount": 1160,
@@ -57,7 +57,7 @@
               "z": 0.88
             }
           },
-          "buildHash": "7d5deb1c8699130f691ff356a2562fd459b47f9e13f2891e19ab6ce716031929",
+          "buildHash": "78ddb44e2e4daa6a96ce9825ce506be989501261d1845dc6827381b5b2b087ea",
           "vertexCount": 1600,
           "triangleCount": 800,
           "quadCount": 400,
@@ -70,7 +70,7 @@
     },
     {
       "id": "c11_mhb_mon_biolume_venomsilk_spider",
-      "inputDigest": "4f04576240efa158994ab1eda868fd6569b5e07607c8469494e012715a7e6bc6",
+      "inputDigest": "c5023475b64a7658fe5bb9b41b33402daebb8e6b89b7c796ecbd7f339076ca15",
       "metrics": {
         "bounds": {
           "min": {
@@ -101,7 +101,7 @@
               "z": 0.55
             }
           },
-          "buildHash": "02d1fd4a2286a5714fe5856dff803cb1a57742f96eaa65f4ca9bec952d64c954",
+          "buildHash": "e562896f148f85eebf3415cc6cc50145adff5c0443cb76b0183a162413e0b844",
           "vertexCount": 4660,
           "triangleCount": 2330,
           "quadCount": 1165,
@@ -123,7 +123,7 @@
               "z": 0.605
             }
           },
-          "buildHash": "b8da560cdd89ddc61e1bb4e32e9cfa0858959531f096085243015b10650e7ba6",
+          "buildHash": "38721612f9caf75c83b7394d8e314451af8cecb2cc2468d248de7891745b43b3",
           "vertexCount": 1492,
           "triangleCount": 746,
           "quadCount": 373,
@@ -136,7 +136,7 @@
     },
     {
       "id": "c11_mhb_mon_blind_hookclaw_olm",
-      "inputDigest": "8f7121becb829012db2ab17ad9c8af34b48d2d93efe3a4c451e584dc2c85a77e",
+      "inputDigest": "73175c77f3add8f3721d5bdfd960af0924bb810acf6f70ba0e671416bbf42ccb",
       "metrics": {
         "bounds": {
           "min": {
@@ -167,7 +167,7 @@
               "z": 0.9075
             }
           },
-          "buildHash": "6c8b5ae3d6030f08a17291497eb3c16fec441c4b6677cb0ccb652a7d26343ec5",
+          "buildHash": "22ac4b464028411a665d78693f5675d4e37d1efe6e6bc170f96d776977c22a81",
           "vertexCount": 4640,
           "triangleCount": 2320,
           "quadCount": 1160,
@@ -189,7 +189,7 @@
               "z": 0.88
             }
           },
-          "buildHash": "fb57b4827324dc8ff0d4b1f5097f59e550ea916d7400ea86e7782ebec6f6576c",
+          "buildHash": "d2f8829b988b514d4711fc99ec5bf6f8ce6c7c7a168c4ccbe44b28297158d382",
           "vertexCount": 1600,
           "triangleCount": 800,
           "quadCount": 400,
@@ -202,7 +202,7 @@
     },
     {
       "id": "c11_mhb_mon_chillcrest_white_ape",
-      "inputDigest": "bb75cf139c0f86435911894e7e70182a6835cc90f85b06ab4fae6b1b4f7094ba",
+      "inputDigest": "9e754e1b67834f79e4accf7a5d555f0558b3eab8d7ca09fd1511a98615b0a7a8",
       "metrics": {
         "bounds": {
           "min": {
@@ -233,7 +233,7 @@
               "z": 0.403
             }
           },
-          "buildHash": "db76ebaf2009b31f5a084ea6536d7135418679d1449c86a4501e2c5d80d9dc37",
+          "buildHash": "03a5844be1f8ea2bd274ba502946831ce34432b2f1ec049bd13e165c7fc4a1cd",
           "vertexCount": 5736,
           "triangleCount": 2868,
           "quadCount": 1434,
@@ -255,7 +255,7 @@
               "z": 0.372
             }
           },
-          "buildHash": "6b5b351925dc063e6ae302cc95d66d07049c8dcc1b9b663f04f21bbd44097058",
+          "buildHash": "85e88d620e8e3de3edd87a9d330bc0b02abb624e7ce4a1dcbb353588df07069b",
           "vertexCount": 1572,
           "triangleCount": 786,
           "quadCount": 393,
@@ -268,7 +268,7 @@
     },
     {
       "id": "c11_mhb_mon_coral_thornback_turtle",
-      "inputDigest": "10fe865cce64df845daec616b7ae2f5b67a8443d9b0026d8ecfe0a236686cc26",
+      "inputDigest": "d75e86c691a15ca8ca1a3f0f07be2e1f5b87553256cf2d847938e37ead9bcab9",
       "metrics": {
         "bounds": {
           "min": {
@@ -299,7 +299,7 @@
               "z": 0.81
             }
           },
-          "buildHash": "0e47ef1f1e7ef0a428f9412e33d95180fc94e2b07df6b07060a07cc4c41e6e8a",
+          "buildHash": "8a413163daf12995eca4e6735f1563dae5a008d2c991604a4745748e8e61b479",
           "vertexCount": 5048,
           "triangleCount": 2524,
           "quadCount": 1262,
@@ -321,7 +321,7 @@
               "z": 0.84
             }
           },
-          "buildHash": "2e3badc20f3c6b3323393dba6d43bf4bb46553d5e5c2d2e0cce333333cfea57f",
+          "buildHash": "039dace3479a49f26490389b21ab1ca944b59d1fa9439d7af4d5ec68d07cbb19",
           "vertexCount": 1668,
           "triangleCount": 834,
           "quadCount": 417,
@@ -334,7 +334,7 @@
     },
     {
       "id": "c11_mhb_mon_crimsonmane_crag_lion",
-      "inputDigest": "71c6be4b62442358c278245f6355b5f87841b982c4c71e0cce79edc14a0fb939",
+      "inputDigest": "920a0abb72549af7362ea19f5595cdd7971f2590a373231f5a2fa61777b24c9f",
       "metrics": {
         "bounds": {
           "min": {
@@ -365,7 +365,7 @@
               "z": 0.93
             }
           },
-          "buildHash": "eeb4bae478539285c1a3aa92dbb3890760e05f90162e6096dd5e4296d44e38ca",
+          "buildHash": "9efba62070487e16d21e6213da2c606d5d3ade1a8ef37407a20756ae064661b1",
           "vertexCount": 4756,
           "triangleCount": 2378,
           "quadCount": 1189,
@@ -387,7 +387,7 @@
               "z": 0.9
             }
           },
-          "buildHash": "498358fc2021851746c36e9c09a4348b7e72dce8d4bdade60475d1b6c69ce8b8",
+          "buildHash": "3cc663f5dedb6aca94cd0e0713ccdc5bc9f6918e1ccbeadb9c56ba154aada106",
           "vertexCount": 1608,
           "triangleCount": 804,
           "quadCount": 402,
@@ -400,7 +400,7 @@
     },
     {
       "id": "c11_mhb_mon_crystalback_burrow_beetle",
-      "inputDigest": "82a3c22a3f1d66dac5391a5001836704f784c0a22490fc1c0002758c67e1492b",
+      "inputDigest": "5b1bb89d2adb0cc7f9e458a8bff951f5228dfe8ce0a1a7eea7e518d2c7a46906",
       "metrics": {
         "bounds": {
           "min": {
@@ -431,7 +431,7 @@
               "z": 0.58
             }
           },
-          "buildHash": "b9384cbffbf3857bc630617c28b600b39c32defe4bed14df42e30686e59061ad",
+          "buildHash": "ab5abf0c971285cb66f8cd0880fe8320d8e2ac20f0a879e38268c2cd0c320007",
           "vertexCount": 4660,
           "triangleCount": 2330,
           "quadCount": 1165,
@@ -453,7 +453,7 @@
               "z": 0.638
             }
           },
-          "buildHash": "0eba764b5f1f76a9bdc2ea3de502fd6e320eaa328461d8811086e84f9eaa051a",
+          "buildHash": "0df6fa80962a47f955d170b470edd614748a5b9fce039bf273b2805419659ba3",
           "vertexCount": 1492,
           "triangleCount": 746,
           "quadCount": 373,
@@ -466,7 +466,7 @@
     },
     {
       "id": "c11_mhb_mon_frostfang_tundra_wolf",
-      "inputDigest": "5af2417309ad10d5f9790bd05c8d8f6e907d09061181e870e836be6ccebd5160",
+      "inputDigest": "0010c0397ebfc2a764755478daadca8da85353c909838d8393fd8706927f201d",
       "metrics": {
         "bounds": {
           "min": {
@@ -497,7 +497,7 @@
               "z": 0.8215
             }
           },
-          "buildHash": "7939203a6ccfc731eb2588c2799e76b33838afc7c1c2663d4aec914755e336cf",
+          "buildHash": "3230c203e8e0456bb4b2951e83e928d43d86ac6c8c1268971ee2eed9a5056fc1",
           "vertexCount": 4756,
           "triangleCount": 2378,
           "quadCount": 1189,
@@ -519,7 +519,7 @@
               "z": 0.795
             }
           },
-          "buildHash": "7b1af1051c66e7bbede258694b05b8c2dc179ef3de0e1f76e10baa54a58a69dc",
+          "buildHash": "d2b23cde2aa5da125475d30bf648abd2145dd51253fc3891120ae59b370f0aa5",
           "vertexCount": 1608,
           "triangleCount": 804,
           "quadCount": 402,
@@ -532,7 +532,7 @@
     },
     {
       "id": "c11_mhb_mon_goldscale_rattle_python",
-      "inputDigest": "a6d842fa02c3438527dbcf8ec635a57327a7f26cdd801a018c88c402aa4f30f0",
+      "inputDigest": "6460d49b51675f85a11caa25b791e1ed9d719eb4e0bb6e119ab31198ab1e52e1",
       "metrics": {
         "bounds": {
           "min": {
@@ -563,7 +563,7 @@
               "z": 0.841
             }
           },
-          "buildHash": "1d50a425ca08effbc60230b36e1962269f221ea9babc11b8919375905aa82218",
+          "buildHash": "0b3930f7fc6b5f915191dd23efac17565740be7fe0541eca1e85dd7d2698ce9a",
           "vertexCount": 4588,
           "triangleCount": 2294,
           "quadCount": 1147,
@@ -585,7 +585,7 @@
               "z": 0.87
             }
           },
-          "buildHash": "cc8b823cc2e518fd474b0c8fae6ee2098278cc10af085e2047998d65ac54d28e",
+          "buildHash": "4bddeeaa7d0f961e093adfad2451b5e93f56f0278b4b4f39fa1cd0d00823e911",
           "vertexCount": 1492,
           "triangleCount": 746,
           "quadCount": 373,
@@ -598,7 +598,7 @@
     },
     {
       "id": "c11_mhb_mon_ironmane_splitwood_boar",
-      "inputDigest": "6326a5053504f3e9685052a56a261ae7b151cfd05895b0f56d73f5806f8c1b8b",
+      "inputDigest": "4ee7b81675a7847c3f6e232c2df9f0db12941eb9b0a2688251003a767a474ece",
       "metrics": {
         "bounds": {
           "min": {
@@ -629,7 +629,7 @@
               "z": 0.783
             }
           },
-          "buildHash": "7faebf1ec8f8a980762cd8d5c9c27aff8bde2cbfd34daff76beb2c726c956a7e",
+          "buildHash": "b86417d10770418a1feeebf660acf1dde8da1f90fab9b9b164bf3a4ebc90a438",
           "vertexCount": 5004,
           "triangleCount": 2502,
           "quadCount": 1251,
@@ -651,7 +651,7 @@
               "z": 0.812
             }
           },
-          "buildHash": "e54eea0ac6d81ff28dfb09b4041272afb73a896fae02bad3db2a02a5f23d31cc",
+          "buildHash": "3e882b51c6b5f4d10420e2858c152498072646bc3b62d8f6c73bb739ff2b4d12",
           "vertexCount": 1716,
           "triangleCount": 858,
           "quadCount": 429,
@@ -664,7 +664,7 @@
     },
     {
       "id": "c11_mhb_mon_ironplume_strike_eagle",
-      "inputDigest": "2b1f9f4e3168602d76a7c4a179f84601dc7a2a02e23eb18ff128f603bb5622f5",
+      "inputDigest": "4aa6ea546496d0cf15f9a4fedb945f4f791d079c04f823c3cff39b8653accf91",
       "metrics": {
         "bounds": {
           "min": {
@@ -695,7 +695,7 @@
               "z": 0.493
             }
           },
-          "buildHash": "d234e207f775d15a6dadfbcb9dba0d0445d36d5f0a703fb83d35d52b1a0cb865",
+          "buildHash": "91f1684a585787c6806705d16d4cb4e21ba92652a56f031ecaabf64e155385ee",
           "vertexCount": 5528,
           "triangleCount": 2764,
           "quadCount": 1382,
@@ -717,7 +717,7 @@
               "z": 0.522
             }
           },
-          "buildHash": "2ce2d94bf767c753dc58204d522975013d7aa39f2803cfa821d564e7d0b0a00e",
+          "buildHash": "b4932a48421d59f319821a5f6944f3eb7d481c62a77e04d141be67ec47e67e4a",
           "vertexCount": 1652,
           "triangleCount": 826,
           "quadCount": 413,
@@ -730,7 +730,7 @@
     },
     {
       "id": "c11_mhb_mon_lodestone_rockplate_beast",
-      "inputDigest": "758662a020aa9faa581495a3e46b2cb6b45a1f7acbc5e213b51ab83787a37ce9",
+      "inputDigest": "c1e3567a625d7fdf9eacdef1d275d4edada4b6dc63e5e547fbde0f720528bcfb",
       "metrics": {
         "bounds": {
           "min": {
@@ -761,7 +761,7 @@
               "z": 0.837
             }
           },
-          "buildHash": "1e5e1c3d7e436bdb30ba0f30e8a5a76623f5f513e7aef1c4071596964399f54c",
+          "buildHash": "37f03e603265905917ed9f447d06408fae846f4932007dba40947a64ae1dfdd9",
           "vertexCount": 4952,
           "triangleCount": 2476,
           "quadCount": 1238,
@@ -783,7 +783,7 @@
               "z": 0.868
             }
           },
-          "buildHash": "6587f61d940de487e8423eae0e74616b449fc87aab5e3ae18b40dfd9b3c45d42",
+          "buildHash": "abff9a3819b3947991addd11909da27964567778b13ab5a532ae09f2af118ab9",
           "vertexCount": 1608,
           "triangleCount": 804,
           "quadCount": 402,
@@ -796,7 +796,7 @@
     },
     {
       "id": "c11_mhb_mon_magmashell_rollrock_beast",
-      "inputDigest": "80f71064c02a75b09c83ddc9e8ce50cdd2731dc2d0f53ecdcb2805590a1258e3",
+      "inputDigest": "1281514dae7cacf37422be725ae6441378e82dbb3756649c97ab2122ef3771d2",
       "metrics": {
         "bounds": {
           "min": {
@@ -827,7 +827,7 @@
               "z": 0.81
             }
           },
-          "buildHash": "fda113feb83ef66261e76d24632e8a3cf97b1473fe509ffecd2eb17b2347e80d",
+          "buildHash": "f1c1263138b366dda7a146a3a35c6c06d5342b057117d1adccacf138ed9adb4c",
           "vertexCount": 4952,
           "triangleCount": 2476,
           "quadCount": 1238,
@@ -849,7 +849,7 @@
               "z": 0.84
             }
           },
-          "buildHash": "e69db967652da92e7ca41faf285fbffc1cee099971c97763d513e4f9af55e6ca",
+          "buildHash": "9649f236324b5f598d647ddabd5ce2b543f44f7dff993a35632ce9ae40e1221f",
           "vertexCount": 1608,
           "triangleCount": 804,
           "quadCount": 402,
@@ -862,7 +862,7 @@
     },
     {
       "id": "c11_mhb_mon_miasma_bonespike_newt",
-      "inputDigest": "6ee3ad540d7d5948216b1309e3c08599b72e38d388be726f6727f9f2bdf84543",
+      "inputDigest": "bc6066667448a4bdcee365c04e96d8ba09b2faeb3ca86809b72c61fa0df34ae2",
       "metrics": {
         "bounds": {
           "min": {
@@ -893,7 +893,7 @@
               "z": 0.9075
             }
           },
-          "buildHash": "7ace171197def7da302a1c8a5af525b5dd26549ad3e5f48e30ad7cafc9c1fac7",
+          "buildHash": "add960bda53cbea7cbb7491f571d2867e0751983296ee06fbebc92f8ece3772f",
           "vertexCount": 4640,
           "triangleCount": 2320,
           "quadCount": 1160,
@@ -915,7 +915,7 @@
               "z": 0.88
             }
           },
-          "buildHash": "b10f3a0e38986e2efdcf9b0cce8f9b577098e32a22ca0ea8e7d5dd992c11921f",
+          "buildHash": "930bcea3591ea00878bdfc501c85205d1caae2866f4aef34bcf6e8dddf12e89d",
           "vertexCount": 1600,
           "triangleCount": 800,
           "quadCount": 400,
@@ -928,7 +928,7 @@
     },
     {
       "id": "c11_mhb_mon_mistwood_mimic_mantis",
-      "inputDigest": "926e1eff8315e0100c862356a86e9e3042f8c4aa25177dab401d035810e99b5c",
+      "inputDigest": "23fa2496bbed52fc4948fff22f7ec4ebf246e5d22138b52a36834c067954343c",
       "metrics": {
         "bounds": {
           "min": {
@@ -959,7 +959,7 @@
               "z": 0.5775
             }
           },
-          "buildHash": "245d486507ceb2a4cc39f742796278552a4a3fb47b524bc4c0a915eae21ad5d1",
+          "buildHash": "734b926508c268e6e7f3b9488e80ce6327bf952387c86cccaf594ff4a43edaf4",
           "vertexCount": 5540,
           "triangleCount": 2770,
           "quadCount": 1385,
@@ -981,7 +981,7 @@
               "z": 0.605
             }
           },
-          "buildHash": "617100c3215efd158cb2bf362c1e48728048c809496d7a12d10c950eb46579d0",
+          "buildHash": "5466f7942830ac3e0fa865fe931c1dd92e723bfdf3aac48f06f6736bdf4112c2",
           "vertexCount": 1896,
           "triangleCount": 948,
           "quadCount": 474,
@@ -994,7 +994,7 @@
     },
     {
       "id": "c11_mhb_mon_mossback_maul_bear",
-      "inputDigest": "c21c855eb983209bcbb6a7cc326003b693aa230ccbf833b3b0e3b342a216fff9",
+      "inputDigest": "d38706aa97a91369641c362ab50e400640934012daa37a6a0c8f2e1e7c7d86d5",
       "metrics": {
         "bounds": {
           "min": {
@@ -1025,7 +1025,7 @@
               "z": 0.403
             }
           },
-          "buildHash": "5f5d174b56d5d0e960f246fba4d6f2b107c6f8b18a06e31c2aa66d7b980325e0",
+          "buildHash": "3f554ce4c265e7a577be463f93a4ab5cd65280297ae15096309b92a5157b6542",
           "vertexCount": 5736,
           "triangleCount": 2868,
           "quadCount": 1434,
@@ -1047,7 +1047,7 @@
               "z": 0.372
             }
           },
-          "buildHash": "6e83cbe6527d3542f45c460f93c5e9e2a6653d537fa3d52eed9948639facd532",
+          "buildHash": "43d6ea29c50b45af2b72e125856d9f10f7beb6d4811f92ee2e906284d1232887",
           "vertexCount": 1572,
           "triangleCount": 786,
           "quadCount": 393,
@@ -1060,7 +1060,7 @@
     },
     {
       "id": "c11_mhb_mon_mudarmor_gator_tortoise",
-      "inputDigest": "a546f2524b0047b4f73c139f5e889768ccaa477bcb8ff758094995048f447902",
+      "inputDigest": "5c8ebc27c4788c3e7db57b3abc1ca42e296168535db2008380fbed630e02d54c",
       "metrics": {
         "bounds": {
           "min": {
@@ -1091,7 +1091,7 @@
               "z": 0.837
             }
           },
-          "buildHash": "102f1191338053b48109ba21e327900fa5a88237ab9ba98ec4c4363b5cbc4e11",
+          "buildHash": "3a4325be12c6b52645bc27c511c1d638ac030489dbe0941f033d3b2600fae01d",
           "vertexCount": 4952,
           "triangleCount": 2476,
           "quadCount": 1238,
@@ -1113,7 +1113,7 @@
               "z": 0.868
             }
           },
-          "buildHash": "4c2e687cdc5c8c88eaa65dde7ba3630f1a73ad03b72c30000f9ab43f24cd2981",
+          "buildHash": "876495189d34f6219b07f6fa8c9aadb24f02192bb2c4d004d7fb8351b45c82e4",
           "vertexCount": 1608,
           "triangleCount": 804,
           "quadCount": 402,
@@ -1126,7 +1126,7 @@
     },
     {
       "id": "c11_mhb_mon_obsidian_bonecrush_hound",
-      "inputDigest": "bd258d9b270ba545ff7a09156060c013042d116b1d5824ec06f817f8e4ddaac8",
+      "inputDigest": "29b16aa47b63a39ff1196b3666885fd2a22f3b2df8487fa547b8add2a10c10ff",
       "metrics": {
         "bounds": {
           "min": {
@@ -1157,7 +1157,7 @@
               "z": 0.744
             }
           },
-          "buildHash": "440d65b67267119c608953385c7a12cca514502dd5b2f89f9e3d06b0e1f5abcd",
+          "buildHash": "485d58c64f1be44edbf9de45951ddb838b238336411cbbbddc3c8dc046660d13",
           "vertexCount": 4756,
           "triangleCount": 2378,
           "quadCount": 1189,
@@ -1179,7 +1179,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "1d3ae27c5f6319000670d16a84f50dd8c2266eabb2630fc8f61fd6d784e2967b",
+          "buildHash": "1a0578458dbceaa6729d601de46fb01188e31968859078852de7323de04ad440",
           "vertexCount": 1608,
           "triangleCount": 804,
           "quadCount": 402,
@@ -1192,7 +1192,7 @@
     },
     {
       "id": "c11_mhb_mon_redrock_ramhorn_drake",
-      "inputDigest": "0e86289f1beaac63a292293adb1163dc031bf0e5950d83ccc13ffae4b08a7196",
+      "inputDigest": "8105503364f826db51f56c85d83f176dbe39b9162c682431e76e2b90596a85ba",
       "metrics": {
         "bounds": {
           "min": {
@@ -1223,7 +1223,7 @@
               "z": 0.9425
             }
           },
-          "buildHash": "4206e557a5fb135669911d18e67eaf0ec727b4920defe2c5f1f046d34cb5bf61",
+          "buildHash": "3c123f67992fbac878631b4662c317c6f1593c14623d28ba8a340af7fe2d73d4",
           "vertexCount": 4252,
           "triangleCount": 2126,
           "quadCount": 1063,
@@ -1245,7 +1245,7 @@
               "z": 0.91
             }
           },
-          "buildHash": "9a7101e517e6df9229de5f755bbd662e94ff6a69116fd6072a79a0c80d52946e",
+          "buildHash": "decfd29dd840e5d2587c8aa3cee86cb6cdd4e31ff5c1c35f84d27a7d6a9e17bd",
           "vertexCount": 1472,
           "triangleCount": 736,
           "quadCount": 368,
@@ -1258,7 +1258,7 @@
     },
     {
       "id": "c11_mhb_mon_rimeplate_boulder_armadillo",
-      "inputDigest": "641b878756de6403fa63dcbe592fea48698d23c8adb7d692bb2b2cbf288a5f92",
+      "inputDigest": "2c249b904044f5bb9cd7efc82955dde998c9463c2ccafc8f07198ca21a46e6f9",
       "metrics": {
         "bounds": {
           "min": {
@@ -1289,7 +1289,7 @@
               "z": 0.783
             }
           },
-          "buildHash": "d3d35d0f582622ffdc86d778ad3a1f74a08b0fa2d622453a54ba717f4e39a25b",
+          "buildHash": "4dea6c3cc77c18b8c6b25b9d0d5cae1810adb3fa76124a5cd4b09662f582a147",
           "vertexCount": 4952,
           "triangleCount": 2476,
           "quadCount": 1238,
@@ -1311,7 +1311,7 @@
               "z": 0.812
             }
           },
-          "buildHash": "3cfcbfaa2bc9453fa202e9384ab0889b55cf681291f80344795ad4dbc2354514",
+          "buildHash": "5866ee0f05192470282ddf26030b2c216742e51447105ea22aeb9a32ae71b34d",
           "vertexCount": 1608,
           "triangleCount": 804,
           "quadCount": 402,
@@ -1324,7 +1324,7 @@
     },
     {
       "id": "c11_mhb_mon_saltcrust_waterjet_beast",
-      "inputDigest": "fe1537c55ab89c99a1abaf164858206219c5a150d4294691915c3464587d284c",
+      "inputDigest": "ce673f3f7c049e00d8717e0730a2dd15af5f4216930f0dd51caac0e11c70f157",
       "metrics": {
         "bounds": {
           "min": {
@@ -1355,7 +1355,7 @@
               "z": 0.7425
             }
           },
-          "buildHash": "b4b65a54a584fbbebeee44daebe1031876bcdb291285164c905b2282deded6d8",
+          "buildHash": "ada137f3adbcce62f30d0b7d9311f8584ebe86d0806211e5b0b56533f758e87b",
           "vertexCount": 4952,
           "triangleCount": 2476,
           "quadCount": 1238,
@@ -1377,7 +1377,7 @@
               "z": 0.77
             }
           },
-          "buildHash": "69111e8c564606cf9b298ce07267f17825cb39981b96054dcfe6f473e1a58bbf",
+          "buildHash": "3d81f692e83d29294a007f46948737de4630c92581ac3d5ea46a449775c78b1d",
           "vertexCount": 1608,
           "triangleCount": 804,
           "quadCount": 402,
@@ -1390,7 +1390,7 @@
     },
     {
       "id": "c11_mhb_mon_sanddive_sickle_scorpion",
-      "inputDigest": "2c202e34624a1a24ca5a319b35d02f9cc643a38002fccb07ff8e0f29f633729b",
+      "inputDigest": "8a37f8723298555df596a44d6fe5a224833635644e2e1884282b9215baabe4a5",
       "metrics": {
         "bounds": {
           "min": {
@@ -1421,7 +1421,7 @@
               "z": 0.6325
             }
           },
-          "buildHash": "6a0ea810f8e5dd8834999eee84893c4ea06d3f0e0118ac299c05040adcfcd456",
+          "buildHash": "9a408443d8e1cf671e5bdc61402c8cda2e07fc1be6955e23e580bb90397ebdd5",
           "vertexCount": 5256,
           "triangleCount": 2628,
           "quadCount": 1314,
@@ -1443,7 +1443,7 @@
               "z": 0.66
             }
           },
-          "buildHash": "58d5909a2ae17c716b773a299fa1469082e3b652269750a6ac59bf20e72ce5b2",
+          "buildHash": "64c7b33fd50e50d3fb8689c52433867ca36c42f57dc7b0690d33acd149e3bde6",
           "vertexCount": 1856,
           "triangleCount": 928,
           "quadCount": 464,
@@ -1456,7 +1456,7 @@
     },
     {
       "id": "c11_mhb_mon_sawclaw_reef_giantcrab",
-      "inputDigest": "6e42a2fe20c006f4fdd45c47f782269255a026a019ab75788d634cab35e0a48b",
+      "inputDigest": "c57531a65ebc51ec5e59f43ad49b21dd06ba723c5a8454889768a3d3d7ef107a",
       "metrics": {
         "bounds": {
           "min": {
@@ -1487,7 +1487,7 @@
               "z": 0.696
             }
           },
-          "buildHash": "fd82195e28887b819910df11830a320148ee2d1d751d9e3960f21fb17330be6d",
+          "buildHash": "03f6319ff999c36442ff5affd8902b544319f7333887472ee239435f9dd38488",
           "vertexCount": 5176,
           "triangleCount": 2588,
           "quadCount": 1294,
@@ -1509,7 +1509,7 @@
               "z": 0.754
             }
           },
-          "buildHash": "5e6fad8ec8cd5cd1f30520d4dd0e27e5d253de67ba12ea914d1b117daf6e1c00",
+          "buildHash": "79be3062408cabc023fef167987b5c3d744aebdce107852ee86c541721ba15fe",
           "vertexCount": 1720,
           "triangleCount": 860,
           "quadCount": 430,
@@ -1522,7 +1522,7 @@
     },
     {
       "id": "c11_mhb_mon_snowpeak_hooktalon_vulture",
-      "inputDigest": "29a7d83c9067d3011115e530310e785a3dd7f12dde188a0ca204dd5270959c0b",
+      "inputDigest": "b291c386bdb49599437e03e82af580203c777c060a99c8b9639e1ffea05bdcbe",
       "metrics": {
         "bounds": {
           "min": {
@@ -1553,7 +1553,7 @@
               "z": 0.4675
             }
           },
-          "buildHash": "d9c5070a30ce75b99cf1dc22d4cd308927139fa6c9faaf6de53d384acb69e68d",
+          "buildHash": "b3eecda9f63cbbce2a3d932502c59852a1b24092b09e985890a752aca1455f6b",
           "vertexCount": 5528,
           "triangleCount": 2764,
           "quadCount": 1382,
@@ -1575,7 +1575,7 @@
               "z": 0.495
             }
           },
-          "buildHash": "93e6d04f54ea7e109d77bd3c6b47c7ae0fc071fbe29d5358d102daa41ebbf56d",
+          "buildHash": "93abd9e6a89c0217e4c217cf489ce0f1b64227ab098595e880b764590d4c4411",
           "vertexCount": 1652,
           "triangleCount": 826,
           "quadCount": 413,
@@ -1588,7 +1588,7 @@
     },
     {
       "id": "c11_mhb_mon_sulfur_twinhorn_bull",
-      "inputDigest": "4d36ed482711f62609a8610ce9d54e7a378b8e314c2cc433429f4302b94b60a7",
+      "inputDigest": "fdd8aba420c88fdef7ea4ca7d72d4aa62d47232dce06f6f494d59e3c97542a1a",
       "metrics": {
         "bounds": {
           "min": {
@@ -1619,7 +1619,7 @@
               "z": 0.837
             }
           },
-          "buildHash": "f4bd3878190d525182d05465cf8977b4bf3cbdace89bb46a7ccd069881387fa8",
+          "buildHash": "767cdc5317a1a459c95e5f59e601297e0e866abbb50cb9bbfb1982d4d5bc3096",
           "vertexCount": 4976,
           "triangleCount": 2488,
           "quadCount": 1244,
@@ -1641,7 +1641,7 @@
               "z": 0.806
             }
           },
-          "buildHash": "fcaa3dd800959dc0c70068483464be2e7e12248efbc6173226e88e1c5baf966d",
+          "buildHash": "43b7d267c5498864d6ed35328f37b8cd5ee279a1da8b815b3e86290418d0e11f",
           "vertexCount": 1744,
           "triangleCount": 872,
           "quadCount": 436,
@@ -1654,7 +1654,7 @@
     },
     {
       "id": "c11_mhb_mon_thermgale_wingsand_ray",
-      "inputDigest": "5a85cf2e0a6a3ae0ce2e12db22eda8d0b8c0085b7dae37aba0f13a2f7c6facbc",
+      "inputDigest": "eb9e9841e6e8f40f12399ae828d6b18fecda857c0a39a3c391a24d602a98a988",
       "metrics": {
         "bounds": {
           "min": {
@@ -1685,7 +1685,7 @@
               "z": 0.53
             }
           },
-          "buildHash": "edd486e420638b93fd9d54b4196f8e13d6fb99831c9f5cfed7682239afc3e553",
+          "buildHash": "068c1ab294e49c0eee55f4243d255013ad410fa70454bb21037077a56c3b16d6",
           "vertexCount": 2432,
           "triangleCount": 1216,
           "quadCount": 608,
@@ -1707,7 +1707,7 @@
               "z": 0.53
             }
           },
-          "buildHash": "17e1ef47f994e4c5fdd5ab58eacd8b3fa849cbe0514cc9a223129c868786ffbb",
+          "buildHash": "d0456e96cc236baec8dff8cc5555891ad7ff8b77febe697a6a11db16a897d152",
           "vertexCount": 752,
           "triangleCount": 376,
           "quadCount": 188,
@@ -1720,7 +1720,7 @@
     },
     {
       "id": "c11_mhb_mon_thunderhoof_gallop_beast",
-      "inputDigest": "d1edea9e955068e1d50f8bf28adbc593c42c3aaa07d381d0f12426eada7a8cf6",
+      "inputDigest": "1192a95550ecb5b300f2ec9307548f1953e5d70253fcca2ea67dc03568b6871a",
       "metrics": {
         "bounds": {
           "min": {
@@ -1751,7 +1751,7 @@
               "z": 0.81
             }
           },
-          "buildHash": "f38bb4572008cb00c046780ef1d25a92ab1f5e0b88c69bb33f703c3a5832a688",
+          "buildHash": "998b97971c3a455a06bc3cc7c4fdbb5777dfe195acd3d6639e94fd2fda2afb0b",
           "vertexCount": 4976,
           "triangleCount": 2488,
           "quadCount": 1244,
@@ -1773,7 +1773,7 @@
               "z": 0.78
             }
           },
-          "buildHash": "583a7df58b2dc276f9bb1a965a57b3b45de01c05063d110b71235a1eb28f9468",
+          "buildHash": "574aa878c605e2da003560f8627cab2c58d2515b9556712c8c530b0be83cc22d",
           "vertexCount": 1744,
           "triangleCount": 872,
           "quadCount": 436,
@@ -1786,7 +1786,7 @@
     },
     {
       "id": "c11_mhb_mon_twintail_gale_weasel",
-      "inputDigest": "fb9384792a0bf01214db8cd4c02034b182662f3e7ac0153e8870efb430a002f2",
+      "inputDigest": "9211de03498a9d3ac0623165f77c6d5263ea115c5d3e4969a96a384d62451a5c",
       "metrics": {
         "bounds": {
           "min": {
@@ -1817,7 +1817,7 @@
               "z": 0.744
             }
           },
-          "buildHash": "c7a19c3017ebde599f45dbd553ba559e112d0779edea0b7fe5087f59937186db",
+          "buildHash": "4f06275a8e24e9b22f0f8cfac527abd36bf6005260da5debd85f36bd6fcc4586",
           "vertexCount": 5076,
           "triangleCount": 2538,
           "quadCount": 1269,
@@ -1839,7 +1839,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "d31ab99d00a677113f1f6d74ecf01130ca18982ababfc73ef79a5539269d440d",
+          "buildHash": "3964c1a23abad7ccb5583bfdb51fd6112ffe77752d037b2bd20c1b4f8ced5fc6",
           "vertexCount": 1688,
           "triangleCount": 844,
           "quadCount": 422,
@@ -1852,7 +1852,7 @@
     },
     {
       "id": "c11_mhb_mon_venomsac_bellow_toad",
-      "inputDigest": "a4cf75894d52f9bc2a96dba1ceadd98a78b8c5ad6b398516d39b60455bb62a7e",
+      "inputDigest": "ccf98e9927b93e09c16bf74ca22274b221a14276f1c148ebbdf2e5a030e4d9f4",
       "metrics": {
         "bounds": {
           "min": {
@@ -1883,7 +1883,7 @@
               "z": 0.5225
             }
           },
-          "buildHash": "ea8effae899fcfcad28e8ca7b693cfbe29a804d28363fe2f2b5457ad7842b54f",
+          "buildHash": "fe542abe98b2a8a93d43b98809b73e48b5dfbe90f87f9e15231fe88686c22239",
           "vertexCount": 3872,
           "triangleCount": 1936,
           "quadCount": 968,
@@ -1905,7 +1905,7 @@
               "z": 0.55
             }
           },
-          "buildHash": "ab95d44eb8c00db1e6cd3a12b9fb527206f195026d5ca799cc2a0f53d44c50b9",
+          "buildHash": "e76b31cc027c976227fc4ccee05403e2f84b6a68001cccb20390b9629c0e166e",
           "vertexCount": 1328,
           "triangleCount": 664,
           "quadCount": 332,
@@ -1918,7 +1918,7 @@
     },
     {
       "id": "c11_mhb_mon_venomthorn_crest_lizard",
-      "inputDigest": "656aa1b27180197623d5e982c44ce25d3c98a3a35b1d7a4e433cc414656fb1a0",
+      "inputDigest": "c8583f2db137ffd7d7c73f2f1017ba3949a27ba6928668f9231c9b2f2200de7f",
       "metrics": {
         "bounds": {
           "min": {
@@ -1949,7 +1949,7 @@
               "z": 0.744
             }
           },
-          "buildHash": "14c16d1cfc810e19299ee7f632b175718eacba4805a1f4d6707c1e6f94234953",
+          "buildHash": "01b46a57ec0b11f6a9874bb58378a763c8ec5e9c05903ea99ef985cf2cdbc57c",
           "vertexCount": 5340,
           "triangleCount": 2670,
           "quadCount": 1335,
@@ -1971,7 +1971,7 @@
               "z": 0.72
             }
           },
-          "buildHash": "144e7506d59d047b8e9a0818cad05e3301cf21845092b7391d329cfa983ce019",
+          "buildHash": "408b19c9b5a17b3eaad40900a9d6ecc3d6fce249cf0fc7ec3fd3214e7baf1f86",
           "vertexCount": 1780,
           "triangleCount": 890,
           "quadCount": 445,
@@ -1984,7 +1984,7 @@
     },
     {
       "id": "c11_mhb_mon_voltfin_tiger_landshark",
-      "inputDigest": "2240a4632aed43261955aaeb560a1cb5d4138d077d78fa357634ab0c7cfe3ba4",
+      "inputDigest": "4d047172b5e419653794cdaf90bb521defc5f1891b5d625218b4d733ae22a47e",
       "metrics": {
         "bounds": {
           "min": {
@@ -2015,7 +2015,7 @@
               "z": 0.957
             }
           },
-          "buildHash": "b02590c04175cb36f97f66bc49aefd8433934fe6550759d9d6a0831594e36239",
+          "buildHash": "d627778c5919713851f4cda071e7d6f32172cc2a6406736cabc9f1e85ccd00b0",
           "vertexCount": 4640,
           "triangleCount": 2320,
           "quadCount": 1160,
@@ -2037,7 +2037,7 @@
               "z": 0.928
             }
           },
-          "buildHash": "36c73c26d96587ff902866f0903213fdbbe35451df1f9f5ec7ca6525eba0d09a",
+          "buildHash": "2f1d9ad9d2c94f40dcaabec796c6cb8c9011da686a132acebea06a8441dbfcbe",
           "vertexCount": 1600,
           "triangleCount": 800,
           "quadCount": 400,
@@ -2050,7 +2050,7 @@
     },
     {
       "id": "c11_mhb_mon_windblade_horned_drake",
-      "inputDigest": "5a64cde22a7ef4b33d0af7f92879f562da9dc177d0f6d1f5f66083aff19eb4cd",
+      "inputDigest": "e412138d54d22aa3cc484dd74015f94bd7fc2e48ce527285212933a5599b69ac",
       "metrics": {
         "bounds": {
           "min": {
@@ -2081,7 +2081,7 @@
               "z": 0.837
             }
           },
-          "buildHash": "b5f64d9b6128b1add31aefd6197da9af02211fa78dccd4208acf551577dde00e",
+          "buildHash": "35a534cc634b5617bc68acaf4ee998335540ba097f1abb1e3ca0ba3d6dafe4a8",
           "vertexCount": 5092,
           "triangleCount": 2546,
           "quadCount": 1273,
@@ -2103,7 +2103,7 @@
               "z": 0.806
             }
           },
-          "buildHash": "c854fde448fb2c2adfa8d73718acecd74facb39637fd1ff8ec5919f3b05c3551",
+          "buildHash": "62dd1bf0fa04962bff90eb86186650aad7fbc2c9b670ef50e972c7f943df92b3",
           "vertexCount": 1732,
           "triangleCount": 866,
           "quadCount": 433,
@@ -2116,7 +2116,7 @@
     },
     {
       "id": "c11_mhb_prt_boulder_armadillo_rimeshell",
-      "inputDigest": "18459587eaef06711bcb0bb17e197f1efc2c7c8322c41b0bc4ea738932817ab5",
+      "inputDigest": "b5d85e6962a6160fc0dfac9582478e1a8978d45877eb0c3427a3c98475f3c4e9",
       "metrics": {
         "bounds": {
           "min": {
@@ -2147,7 +2147,7 @@
               "z": 0.168
             }
           },
-          "buildHash": "9529788951e821af618390cd3d72a49a40ec7a5194c637b850367774816acdfd",
+          "buildHash": "50405ae410a6de0e3899aae868b0ba9599ff4c7631c2eb6a5876df1f1b6bab66",
           "vertexCount": 2328,
           "triangleCount": 1164,
           "quadCount": 582,
@@ -2169,7 +2169,7 @@
               "z": 0.192
             }
           },
-          "buildHash": "e2c17721240b8814cf1e688ff72694028fc33a72109760451ada4708637d9e9a",
+          "buildHash": "52a5cd5f64603c80ada4488965d053fb3d57f7424c063833fdcffc1aa2a695e7",
           "vertexCount": 784,
           "triangleCount": 392,
           "quadCount": 196,
@@ -2182,7 +2182,7 @@
     },
     {
       "id": "c11_mhb_prt_burrow_beetle_amethystback",
-      "inputDigest": "01dd6e1454f04a174f231a043fe051d3421d4edd737bae167390744f3366f859",
+      "inputDigest": "2dc4438549b4f1f93698477edcbf3466c083720902ce0c05b6ab727a1521add4",
       "metrics": {
         "bounds": {
           "min": {
@@ -2213,7 +2213,7 @@
               "z": 0.168
             }
           },
-          "buildHash": "3ceac337c8d1086c5b996343868c6469ecde2791b932492eb691c963293f8860",
+          "buildHash": "562e0cfb28c6cdb2b464f660339b72b6343fb9a9e160809ceb3cf7c4cf2ef1a6",
           "vertexCount": 2328,
           "triangleCount": 1164,
           "quadCount": 582,
@@ -2235,7 +2235,7 @@
               "z": 0.192
             }
           },
-          "buildHash": "b0686c100c9d4e0d5cd2deb42fd796d23d06ebaddaaba49617f7a7295303e6d4",
+          "buildHash": "cbb105ca99b3ec8c6dc3691a9573994136a25584a30c71ba21ed8ec2fe3b9128",
           "vertexCount": 784,
           "triangleCount": 392,
           "quadCount": 196,
@@ -2248,7 +2248,7 @@
     },
     {
       "id": "c11_mhb_prt_firejet_lizard_flamesac",
-      "inputDigest": "6ffb3a244d3c9d5daa922e71c2eb3e2531e7b053a7e55cd51078e38ef1bdbd71",
+      "inputDigest": "f1714af831997c323db0e2ca6a6e666efbfac156eec660f047e109ac601abef7",
       "metrics": {
         "bounds": {
           "min": {
@@ -2279,7 +2279,7 @@
               "z": 0.168
             }
           },
-          "buildHash": "56a2054ba493093aa17110f5700975086b32259332aaca30c785b86b5780e202",
+          "buildHash": "fce617b5b4789c78b9d6baf3f21896e5a1182137741806d8aaadb9601c6b4300",
           "vertexCount": 2328,
           "triangleCount": 1164,
           "quadCount": 582,
@@ -2301,7 +2301,7 @@
               "z": 0.192
             }
           },
-          "buildHash": "34234e4570c88dce0cf2b6f3fb807ada43248775859fb162254e921f81af1428",
+          "buildHash": "1148cd15d72a168ae0eab253bd3f05120eb6af17eb1af5084aa5663deff22596",
           "vertexCount": 784,
           "triangleCount": 392,
           "quadCount": 196,
@@ -2314,7 +2314,7 @@
     },
     {
       "id": "c11_mhb_prt_gallop_beast_thunderhorn",
-      "inputDigest": "c289de3fcac251dd4b05b517f77ca6f1fe68c673acca847b8f5a10b52a5e61ed",
+      "inputDigest": "0cd91eae0c077b0a26abb86bc4b43b7c6b775b42a87fa4cb2ff5c340f3a57d5a",
       "metrics": {
         "bounds": {
           "min": {
@@ -2345,7 +2345,7 @@
               "z": 0.168
             }
           },
-          "buildHash": "52d7a1941d932e0ab17ca196d7b9ca0fe78be98d7dc642c860e40cd10d021683",
+          "buildHash": "5d30cd358089f5e41800b2d4c005f27c2a1c68449bfe6a8e9ab8c461165eec7c",
           "vertexCount": 2480,
           "triangleCount": 1240,
           "quadCount": 620,
@@ -2367,7 +2367,7 @@
               "z": 0.192
             }
           },
-          "buildHash": "8e9a97bb24c50f69bb80eb5441ac6a8dd284426ba4626040fd4ccc01dc693381",
+          "buildHash": "9da33bdf1bc0ccb38e640b93ee542c830f48edd191494dcaf1e033c58922113d",
           "vertexCount": 856,
           "triangleCount": 428,
           "quadCount": 214,
@@ -2380,7 +2380,7 @@
     },
     {
       "id": "c11_mhb_prt_maul_bear_padhide",
-      "inputDigest": "5b55a2fe1e41e7481c332ebb9103d32f764b486020732c6e7ffc03bf651d34a0",
+      "inputDigest": "e3bcda2244f43324ec012a3c09cdb65d2368664a83ec85b63b4fc02d0c6167fc",
       "metrics": {
         "bounds": {
           "min": {
@@ -2411,7 +2411,7 @@
               "z": 0.168
             }
           },
-          "buildHash": "8758a779a2f8ed125a10fda7093806f857f5f053e145961a96a78b7bec4e6d1e",
+          "buildHash": "2ba74f0e3484b41d18e7e5ff038cd494565b37b0895585d3e3cb9e3faeb4c777",
           "vertexCount": 2328,
           "triangleCount": 1164,
           "quadCount": 582,
@@ -2433,7 +2433,7 @@
               "z": 0.192
             }
           },
-          "buildHash": "8ba69641c30d7a72eb1989cd9ce327fce41d50efe33ec58c07ca9e0000fee405",
+          "buildHash": "b04055a7a5053c218974be261210b704b788493bcd2511b5c802a4dd334fbd2f",
           "vertexCount": 784,
           "triangleCount": 392,
           "quadCount": 196,
@@ -2446,7 +2446,7 @@
     },
     {
       "id": "c11_mhb_prt_mimic_mantis_jadeblade",
-      "inputDigest": "7a42f0a20be28462e6e5b5de303015e857ebb101300c28c4bc7632fba85666af",
+      "inputDigest": "26e6632eccb2689aaa63c0fd80ff6869984336e49e8215a6fc5725089b8ae690",
       "metrics": {
         "bounds": {
           "min": {
@@ -2477,7 +2477,7 @@
               "z": 0.168
             }
           },
-          "buildHash": "798b4a4b38b9f1edc89b88311ca1f0355167d8e37f8c1cb5d9f0091793a2e56d",
+          "buildHash": "9104b60c68b7b37f160e41f674312425c69dd0e0246d3c7eef2294a5d02f5eb0",
           "vertexCount": 2480,
           "triangleCount": 1240,
           "quadCount": 620,
@@ -2499,7 +2499,7 @@
               "z": 0.192
             }
           },
-          "buildHash": "54c2c128d88efc3f92acb952d8c3cfff276891ea269c3f75c0eb17d0f8936156",
+          "buildHash": "4a6e5748e7a1665d540d06553fc407e56202b0d4499b705eb9ce0f402907e046",
           "vertexCount": 856,
           "triangleCount": 428,
           "quadCount": 214,
@@ -2512,7 +2512,7 @@
     },
     {
       "id": "c11_mhb_prt_ramhorn_drake_redhorn",
-      "inputDigest": "b96cf474d05e6d42b44104a82890679409a016f7528a946f70bd37f4b88caefa",
+      "inputDigest": "f3992fdb4d5c85720f11f28c364ac4e13b6fcf0fd38e0e816036b3f278c123fb",
       "metrics": {
         "bounds": {
           "min": {
@@ -2543,7 +2543,7 @@
               "z": 0.168
             }
           },
-          "buildHash": "5dd18d94cf420f5cd9327edfa0591d4511031834cbc7b1799fb8069b11955e5a",
+          "buildHash": "ceeccc264c278aaf010046146cc13dab957ddfdef8796223fd4370ad4549f5b1",
           "vertexCount": 2480,
           "triangleCount": 1240,
           "quadCount": 620,
@@ -2565,7 +2565,7 @@
               "z": 0.192
             }
           },
-          "buildHash": "c2d82fec34df1234021793c8f44f109db4599b03166c59329bad9a4485874f2e",
+          "buildHash": "9bbe67f34f1eb7068aea560547aef221df2e3ae697fc5d3af4433f77f70f9c2e",
           "vertexCount": 856,
           "triangleCount": 428,
           "quadCount": 214,
@@ -2578,7 +2578,7 @@
     },
     {
       "id": "c11_mhb_prt_sawclaw_crab_pincerplate",
-      "inputDigest": "9c2773b266d41bf21cb40eb904598008c9e33952c960e6aab1ad2fc9da773b05",
+      "inputDigest": "3ad49b85c938e0a8a0a4d0db9c2053ee2ad09889029dbd8aaaed68c49b3d3e0c",
       "metrics": {
         "bounds": {
           "min": {
@@ -2609,7 +2609,7 @@
               "z": 0.168
             }
           },
-          "buildHash": "e47872eb6c579cde349bfc6459f342e7b2950897829b6bc456d52763bec484f5",
+          "buildHash": "f6bcbbb2b197184247b767c4e0d1d138a76f1a47bc6a900a662cedc53f8f9a88",
           "vertexCount": 2480,
           "triangleCount": 1240,
           "quadCount": 620,
@@ -2631,7 +2631,7 @@
               "z": 0.192
             }
           },
-          "buildHash": "32c5edb681f21b4a04379ee062dfe78d1b9a41b86a5788251a1d069690908760",
+          "buildHash": "d8b61bd71a1f41e61533143690b7109e22815169ac719cecbe59704839628616",
           "vertexCount": 856,
           "triangleCount": 428,
           "quadCount": 214,
@@ -2644,7 +2644,7 @@
     },
     {
       "id": "c11_mhb_trk_crest_lizard_molthusk",
-      "inputDigest": "ae2fc1d94bb5a4da9eb4134f62f365a15af07648cb6450f1b426e1f1ff29f4a2",
+      "inputDigest": "17bb9efc7de8c12ac0ee688d1d864e6fa55d093ecb6ea3e493ea1a69801319cc",
       "metrics": {
         "bounds": {
           "min": {
@@ -2675,7 +2675,7 @@
               "z": 0.21
             }
           },
-          "buildHash": "de7c843c96d1add0b509c92d58d8dda95b6c9ba7228c50055deeeb1ceae38c48",
+          "buildHash": "7f35ecfaa6998ef2735f9cc2b71f4ece08bcbee220fa1a4d75808377d29605c1",
           "vertexCount": 2100,
           "triangleCount": 1050,
           "quadCount": 525,
@@ -2697,7 +2697,7 @@
               "z": 0.224
             }
           },
-          "buildHash": "e3694f5c39a688059a32a2c074fc89a918648b7e4fe3c18c547be25b10826ced",
+          "buildHash": "d2528d1dc0b26fd62c4ccd6e5ba627ddc70ff1cc4482a8cb85de18a0445fb16d",
           "vertexCount": 580,
           "triangleCount": 290,
           "quadCount": 145,
@@ -2710,7 +2710,7 @@
     },
     {
       "id": "c11_mhb_trk_reef_crab_shellmiddens",
-      "inputDigest": "2c804ecaefa445d084bbf03ed92a0fd43b04bd31ed64c298e014faab9a232598",
+      "inputDigest": "fe9e5d8551195bc904f068d086cfd2a1643a6ab210896fab1c03f0400c0d6fbd",
       "metrics": {
         "bounds": {
           "min": {
@@ -2741,7 +2741,7 @@
               "z": 0.255
             }
           },
-          "buildHash": "9c1eed70f7b76f6a3989c1a511cc62684e08fc945fc1a2aee8563237bbfa79a7",
+          "buildHash": "4be0ff372f717c1b4ba4d035f5feb3187751701178c4c7b0bd7f1c82e57939ae",
           "vertexCount": 2760,
           "triangleCount": 1380,
           "quadCount": 690,
@@ -2763,7 +2763,7 @@
               "z": 0.272
             }
           },
-          "buildHash": "140049bda624d2a09a6cba78eb148a2f7f04272bf416e1704df7817351823c95",
+          "buildHash": "63f2848693358797425d2935c8d6591a4990007b824c61612b1c3db68794e0c5",
           "vertexCount": 876,
           "triangleCount": 438,
           "quadCount": 219,
@@ -2776,7 +2776,7 @@
     },
     {
       "id": "c11_mhb_trk_rollrock_slag_roost",
-      "inputDigest": "a95be7002fba543c7e48d11b35df09c9395ccf951c96e2095f8509f64acfcfb9",
+      "inputDigest": "d5334119cbb7a8fd6d510284c242986c276ff291f1a2d6fba902037709f883ce",
       "metrics": {
         "bounds": {
           "min": {
@@ -2807,7 +2807,7 @@
               "z": 0.255
             }
           },
-          "buildHash": "ca658b84d987784bb393cbdfffe432c4afec0ca4712ef620b035ea64e180e9fe",
+          "buildHash": "e4203a82bf49f057397b24577e1e511d2badad4d65130db8be7b098dafb7ed06",
           "vertexCount": 2760,
           "triangleCount": 1380,
           "quadCount": 690,
@@ -2829,7 +2829,7 @@
               "z": 0.272
             }
           },
-          "buildHash": "0597a2d16eba1fe95317b0cca533b9daeb5c725c3e6fc71c367527a83108d290",
+          "buildHash": "e97560d68d62256efc57593cccd818f7e8e966ad17ff0982f6928e4b5efa1cde",
           "vertexCount": 876,
           "triangleCount": 438,
           "quadCount": 219,
@@ -2842,7 +2842,7 @@
     },
     {
       "id": "c11_mhb_trk_sickle_scorpion_funnelpit",
-      "inputDigest": "705bd5e5400cb3d3eabac1fb121525568c965f8892f3cd0f8d7288319b1c428c",
+      "inputDigest": "fb4aba6209f8f7260bfb923667b7efa22f7d3d970730000f6e0d989bed86b947",
       "metrics": {
         "bounds": {
           "min": {
@@ -2873,7 +2873,7 @@
               "z": 0.255
             }
           },
-          "buildHash": "e125c64c140bce2eb20841fa13d435678aa268b2508b1c70f5a6d025b1840d8f",
+          "buildHash": "11a836a4ea7466ab1ba53e67914d4cada5d14ed04f1f00339ffc917f6b66e4ba",
           "vertexCount": 2760,
           "triangleCount": 1380,
           "quadCount": 690,
@@ -2895,7 +2895,7 @@
               "z": 0.272
             }
           },
-          "buildHash": "4b3d0a2f68a0497cac782621aec9fdca74b6ceb0acc3103af5b34553dfec8819",
+          "buildHash": "e954d42695570c4cb23af4645043fdfb1b9dd54bec944fb67c66909a0b24dd83",
           "vertexCount": 876,
           "triangleCount": 438,
           "quadCount": 219,
@@ -2908,7 +2908,7 @@
     },
     {
       "id": "c11_mhb_trk_splitwood_boar_mudtracks",
-      "inputDigest": "ade454cb6bb315c46bd70efb055752e5fbd419d392d300d956f2041baaffa4a4",
+      "inputDigest": "ea510752488776540924372822381b7a1f65857b7be266d96d839fc7190459a9",
       "metrics": {
         "bounds": {
           "min": {
@@ -2939,7 +2939,7 @@
               "z": 0.21
             }
           },
-          "buildHash": "724216781a1d2ffea02f0c49a00c16a4f4e965fa1b3cd89a04f59690953f3b36",
+          "buildHash": "8665d78b98347088177dcda860de5453355c9f0fcfc0d7bbfdca920ca8d4f981",
           "vertexCount": 2100,
           "triangleCount": 1050,
           "quadCount": 525,
@@ -2961,7 +2961,7 @@
               "z": 0.224
             }
           },
-          "buildHash": "2a394659935b8ea62421ae65357ecfbfee6488d80639e4a10954554c851961c3",
+          "buildHash": "09d1da0217cc87273257e73e6f2f8427f3d2d13a568e930d7700d61d48eecab2",
           "vertexCount": 580,
           "triangleCount": 290,
           "quadCount": 145,
@@ -2974,7 +2974,7 @@
     },
     {
       "id": "c11_mhb_trk_strike_eagle_cliffeyrie",
-      "inputDigest": "3588bc888bb3b6f97d5c7fd90c8a323f726bcb9740fd6a984d03304a95595a00",
+      "inputDigest": "8c389d2eb22c82adc5961a8ec20c0ac936f99529e6054bd64f9fcaef5c7dc255",
       "metrics": {
         "bounds": {
           "min": {
@@ -3005,7 +3005,7 @@
               "z": 0.255
             }
           },
-          "buildHash": "e3ba0e16e5fe179926391ebb16fa66e7b29f18287aafdcc5059a9986072e48ec",
+          "buildHash": "56fe80b70750614f0544bbf994494602e8d946177157c4d7f2b3fab825717196",
           "vertexCount": 2760,
           "triangleCount": 1380,
           "quadCount": 690,
@@ -3027,7 +3027,7 @@
               "z": 0.272
             }
           },
-          "buildHash": "88bdd9d5d7367137be90e9ca4f73ef2b9de38e83d3f160e87800339a20c00d6c",
+          "buildHash": "1a46f637f9a8abf358116a69bcc06fc93875fc053a15c8b813ce96162ad2db66",
           "vertexCount": 876,
           "triangleCount": 438,
           "quadCount": 219,
@@ -3040,7 +3040,7 @@
     },
     {
       "id": "c11_mhb_trk_tundra_wolf_iceboneden",
-      "inputDigest": "ba63acd3e9a4b823d100a533e72762464d0a9f9737d87824bb3e363b80ea2c6c",
+      "inputDigest": "213be0d0f9c48d4577358220098505bef93caf82c3c1fa57d253b725ad57ba1d",
       "metrics": {
         "bounds": {
           "min": {
@@ -3071,7 +3071,7 @@
               "z": 0.255
             }
           },
-          "buildHash": "bfca571ebde4571d4abfa9ec398195d51f5bf46942ad5b2383482c7bd780c8d2",
+          "buildHash": "0665f4d5f5b1793d32cce2a87af04d7f235f9cf2644fb87571e51bbac9807e07",
           "vertexCount": 2760,
           "triangleCount": 1380,
           "quadCount": 690,
@@ -3093,7 +3093,7 @@
               "z": 0.272
             }
           },
-          "buildHash": "d8f31fb4adc87802251f39fb8e0674a7d281c1fe0dd19b792933f80eb2754497",
+          "buildHash": "84eca057a850fa5255f8ca6ef2ba299d18778c93912b36464c801fc370ac3e45",
           "vertexCount": 876,
           "triangleCount": 438,
           "quadCount": 219,
@@ -3106,7 +3106,7 @@
     },
     {
       "id": "c11_mhb_trk_venomsilk_cocoon_hollow",
-      "inputDigest": "97b4d8d37fbff49d73dd39750aa5c2695e03b417324c038b50082ab7444ec935",
+      "inputDigest": "f92a1b0439df4061a0c5d4b2f57f7eaad7cd2949f7fce485f8acb6f3d364661f",
       "metrics": {
         "bounds": {
           "min": {
@@ -3137,7 +3137,7 @@
               "z": 0.255
             }
           },
-          "buildHash": "c6f622c186759a3967ae97e5eca4ae098916ab6b97e8f4498dd418c238f47461",
+          "buildHash": "d0fded39f9fe51d333ea7668b77076c5074a2b2a03655995b4f0fea8ec53e46b",
           "vertexCount": 2760,
           "triangleCount": 1380,
           "quadCount": 690,
@@ -3159,7 +3159,7 @@
               "z": 0.272
             }
           },
-          "buildHash": "7f8af99a681a889e1ec9f033048c34197066ac4daf2c4635003c1e48c2f88c75",
+          "buildHash": "06793d4a7b9adeb4ade714b275eb97f504bf1eb90d7c9727a6b6eedad9bf1fd2",
           "vertexCount": 876,
           "triangleCount": 438,
           "quadCount": 219,

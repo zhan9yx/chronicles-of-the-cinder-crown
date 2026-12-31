@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c2_ward_cloak_astral_nebula_mantle",
-      "inputDigest": "ed361d6ca7942e7399978ecc225c314391c8ff1f56789665b0fb9f164ac23d0b",
+      "inputDigest": "8e9237ea439608a64e3cb20730ad8013060e3ba7bd7447478f75c059551791c2",
       "metrics": {
         "bounds": {
           "min": {
@@ -35,7 +35,7 @@
               "z": 0.104
             }
           },
-          "buildHash": "b9e3bf5995fef9fea589f7207e7fc38a99617101db50e004cd1b3d117586abad",
+          "buildHash": "ca4e48e4113f783b3ae95e50b343a9b3dc55507eb86ca7bc304c6f1638c5b970",
           "vertexCount": 2152,
           "triangleCount": 1076,
           "quadCount": 538,
@@ -57,7 +57,7 @@
               "z": 0.13
             }
           },
-          "buildHash": "15c120f2413e14ee5f812a93a97e121749e9fca134615be8f962a94ee57ae699",
+          "buildHash": "3604923de225945403c3f15bc428bdf4c368223b2fb677ef404563cceb140527",
           "vertexCount": 924,
           "triangleCount": 462,
           "quadCount": 231,
@@ -70,7 +70,7 @@
     },
     {
       "id": "c2_ward_cloak_greyharbor_storm_oilskin_cape",
-      "inputDigest": "edfb47312bf681dd52bfa91b5d0d395d8546a6b48a0e8c64b5a8e5890c871dbb",
+      "inputDigest": "0b8a61f52fadaf5fc91ebe635d7a201de9708df735d7751d6e32924117c011e8",
       "metrics": {
         "bounds": {
           "min": {
@@ -101,7 +101,7 @@
               "z": 0.117
             }
           },
-          "buildHash": "903bc19d1bb8ff403dee3b1ab602aac538f2730c1976f9905e5dc645cf4d7c9b",
+          "buildHash": "049e7f3f44d3a07a4d734bfbbd3e0a142ec4a6992629b209369089b4caaf7ed0",
           "vertexCount": 2176,
           "triangleCount": 1088,
           "quadCount": 544,
@@ -123,7 +123,7 @@
               "z": 0.13
             }
           },
-          "buildHash": "4ae87a6fe5b130326c6918137b3b6f382119f5c8dec2548eff9c07f6b8603bf6",
+          "buildHash": "f28ddbd3c578ba4d437148d89981d896d8ec8cd6f1ee6015307b5d4d2552253e",
           "vertexCount": 848,
           "triangleCount": 424,
           "quadCount": 212,
@@ -136,7 +136,7 @@
     },
     {
       "id": "c2_ward_cloak_morningstar_heraldic_halfcape",
-      "inputDigest": "97c0b7e7d43813c6d3d6439be1c33d85a96eac02c88a3d0c7c479f5240023ce6",
+      "inputDigest": "6b6a8a9d2e612b1f2f1a7c836b6a54148ee9c0815167703a1656e00cd34882f9",
       "metrics": {
         "bounds": {
           "min": {
@@ -167,7 +167,7 @@
               "z": 0.1
             }
           },
-          "buildHash": "e4d13f94585b6d7af5b63995963e0e8c4bd22283c5abaaf01a0c74495a1dc720",
+          "buildHash": "aecac5a0a6508bc604ca8d4e830c774264fc48117a832979e1f012ad854cc1f2",
           "vertexCount": 1160,
           "triangleCount": 580,
           "quadCount": 290,
@@ -189,7 +189,7 @@
               "z": 0.125
             }
           },
-          "buildHash": "7dee7f85d0ea3e95f3c37014b231246c33ec90e05041e1a545867bd55ea41c9f",
+          "buildHash": "df440feae86ec3b816e63c68e725b5ca45ee303b5a3aa7582b465051a1279bea",
           "vertexCount": 552,
           "triangleCount": 276,
           "quadCount": 138,
@@ -202,7 +202,7 @@
     },
     {
       "id": "c2_ward_face_clockwork_brass_monocle",
-      "inputDigest": "a2488e4d30f4be4914811ac0262fd84e33d6a76220b5a3645381b6bfba8e5813",
+      "inputDigest": "5307beb7212b423a33a7e9e8129148d59805e71464302e2d51c3a265b239bb61",
       "metrics": {
         "bounds": {
           "min": {
@@ -233,7 +233,7 @@
               "z": 0.117
             }
           },
-          "buildHash": "b99b4aebf47f78fd6f36f196778cfbbce47141f7b3e8d8bec30cfd15eb96fd37",
+          "buildHash": "185d99bf0a1072b5cc9102b5d46eb8cc3bdf26a847a68f6120f84fd0183ac7da",
           "vertexCount": 988,
           "triangleCount": 494,
           "quadCount": 247,
@@ -255,7 +255,7 @@
               "z": 0.126
             }
           },
-          "buildHash": "8c2a156dd2c3d2c0bcc2439e713477564be39c339ec2815e8b5c53443f4fb3f6",
+          "buildHash": "975a52ad312871b9e4f3235df42962360b9f632da037f797a98476f1b8c0d443",
           "vertexCount": 436,
           "triangleCount": 218,
           "quadCount": 109,
@@ -268,7 +268,7 @@
     },
     {
       "id": "c2_ward_face_emerald_moonveil_halfmask",
-      "inputDigest": "02b033c2d948bf9b8d724e656397992672f40c6ffa9b8ce4d633c6c72c1d48e2",
+      "inputDigest": "1c9793d85f09ad99b751d6d38fbb6db03cf31efc27a9f0dcfe26c253e6fcfed5",
       "metrics": {
         "bounds": {
           "min": {
@@ -299,7 +299,7 @@
               "z": 0.126
             }
           },
-          "buildHash": "3144c1807dacbb2a2ee2a1cd452d7ce8332a315d433206382afc54303cbc8f4e",
+          "buildHash": "5482e7cd6116af76a3be863938140805be9a32980b403a40e649528b1a17ec26",
           "vertexCount": 1540,
           "triangleCount": 770,
           "quadCount": 385,
@@ -321,7 +321,7 @@
               "z": 0.126
             }
           },
-          "buildHash": "9626f5b8607c66a68e7594097d4a60cb6a21ce71d7c5d5149bbf37c660530e82",
+          "buildHash": "28c5f3d640077cf65a47a0431527bc3ba21203a4d0cc53a70e3ea6437eff1322",
           "vertexCount": 752,
           "triangleCount": 376,
           "quadCount": 188,
@@ -334,7 +334,7 @@
     },
     {
       "id": "c2_ward_face_ironthorn_windproof_goggles",
-      "inputDigest": "f21babe4d57c566246e64bd09e29decf3429854898ed05ab1df2782d500add9b",
+      "inputDigest": "cf97b29904cf001327ca2579b3485d885abf579edb8cdce16cd27e747850302d",
       "metrics": {
         "bounds": {
           "min": {
@@ -365,7 +365,7 @@
               "z": 0.144
             }
           },
-          "buildHash": "e7d003cadefee50b349bdc89996c562412600442d2d6bcf60768151f072d14e2",
+          "buildHash": "2f14e0dd33dd768e1cae38e6dd2ad5dce98d448360b4bb0dadc30f81c8f88d25",
           "vertexCount": 1408,
           "triangleCount": 704,
           "quadCount": 352,
@@ -387,7 +387,7 @@
               "z": 0.162
             }
           },
-          "buildHash": "7a60ec095ba4c4649f5dc55e6be51c0131312c7f0e449bd95f3f5081724b93d8",
+          "buildHash": "2244a47bcd03ac5ed75fddea80c7fd05630aafa7d688dcdebd9cfb908ed55b90",
           "vertexCount": 684,
           "triangleCount": 342,
           "quadCount": 171,
@@ -400,7 +400,7 @@
     },
     {
       "id": "c2_ward_hat_astral_starlight_circlet",
-      "inputDigest": "036da67d610bfdbc463edb23d79b34355aea77523c8a3ff38ebdf3af27de91ca",
+      "inputDigest": "e79c2ecf870e243eabf932485425e7bde905db53fc4169fcc007b5a6502f86ae",
       "metrics": {
         "bounds": {
           "min": {
@@ -431,7 +431,7 @@
               "z": 0.14
             }
           },
-          "buildHash": "72a1385af920478b5f60db2a1c263949d9631b4c4f3aa045eb8bdea692baf791",
+          "buildHash": "0569f718dbafdc9c43d4cb575080cfbe8c1b83ca73896eee465fe83bee5d43c8",
           "vertexCount": 1344,
           "triangleCount": 672,
           "quadCount": 336,
@@ -453,7 +453,7 @@
               "z": 0.14
             }
           },
-          "buildHash": "a3b65eeabb7408473db285b22247732efe04ded4815e6aaf276a923b5eb2bcca",
+          "buildHash": "173a935227437b3fcd2ba865c045422f4979aa8eee03afdfc3ac6a2bfa9fd36c",
           "vertexCount": 628,
           "triangleCount": 314,
           "quadCount": 157,
@@ -466,7 +466,7 @@
     },
     {
       "id": "c2_ward_hat_greyharbor_admiral_tricorn",
-      "inputDigest": "9616092ffb483abe17e247d0c87b5d6c35fe516eee7ef03ed32d75b8afdb4b5b",
+      "inputDigest": "ed833bdad294335f5e205ffbcc54807222de0b16b7e02391b5ac102538c6ed81",
       "metrics": {
         "bounds": {
           "min": {
@@ -497,7 +497,7 @@
               "z": 0.154
             }
           },
-          "buildHash": "6bbe2b7f6df077aba2c7caa16711879726a3a65b4f9b073671da7ff9ab30588a",
+          "buildHash": "902add394668dc8436f42726ca32041c621fc88bdde6a9b86f13d3a50b1be59c",
           "vertexCount": 1840,
           "triangleCount": 920,
           "quadCount": 460,
@@ -519,7 +519,7 @@
               "z": 0.154
             }
           },
-          "buildHash": "115264812b796adb0369e3021737c2bb480ef7282b5cc237601792e13019d06a",
+          "buildHash": "a64a3529bb2e20e55bad290e511deeb49d7431ee84a0280c6e87e3d37a7f54e6",
           "vertexCount": 604,
           "triangleCount": 302,
           "quadCount": 151,
@@ -532,7 +532,7 @@
     },
     {
       "id": "c2_ward_hat_morningstar_plumed_beret",
-      "inputDigest": "54b29410c9aa389d5f82747567c8518ea614d155ef23e6bff34db7fb9b38e409",
+      "inputDigest": "cdbc71e3ef6dbfa9ecb3180aeacbc062b706c1a7f8a998dd29a430a712ca410c",
       "metrics": {
         "bounds": {
           "min": {
@@ -563,7 +563,7 @@
               "z": 0.165
             }
           },
-          "buildHash": "2bb9c9b57f08055d1c56aa02686c278914bc3b620dca18d004fe19c37cb58f9e",
+          "buildHash": "145de6a2a09b7299c738ac86f72b55d15ac4f8d1d5bdf34c290c472ec31db602",
           "vertexCount": 2020,
           "triangleCount": 1010,
           "quadCount": 505,
@@ -585,7 +585,7 @@
               "z": 0.176
             }
           },
-          "buildHash": "7853c356ae0e5499431f15e57983d47e20b2a42184745b9237d105ff03b9ff33",
+          "buildHash": "e49ecd3abb94e69637dcf633a4351607984ea1db860494dddb54ed7be7fa84e2",
           "vertexCount": 804,
           "triangleCount": 402,
           "quadCount": 201,
@@ -598,7 +598,7 @@
     },
     {
       "id": "c2_ward_lower_astral_layered_astrologer_skirt",
-      "inputDigest": "148e1f5b1768264b361b47af79cf974b5bf348cf51d59e23bbaa998a2f00d7ce",
+      "inputDigest": "86201cf0fa508bf82a21e6f399913ca130a9c351108a42f60c14deed38a65b70",
       "metrics": {
         "bounds": {
           "min": {
@@ -629,7 +629,7 @@
               "z": 0.169
             }
           },
-          "buildHash": "7d8f42b23f28b4a9903f46441e90e299cf47d5cdb5cf90e48ba6b24693b59cfc",
+          "buildHash": "bbc32537945013eb3e4ff504a481c1531dd55747fbc2d77a9e47fa796bba8ea1",
           "vertexCount": 2308,
           "triangleCount": 1154,
           "quadCount": 577,
@@ -651,7 +651,7 @@
               "z": 0.182
             }
           },
-          "buildHash": "434b8b12f87e6b8b5c4b02f7811922d877115320903c67db23a10eee728c0db0",
+          "buildHash": "0cd278afb19997781cada068a58215b8b633067acffc3a58cd3211a551ca6156",
           "vertexCount": 944,
           "triangleCount": 472,
           "quadCount": 236,
@@ -664,7 +664,7 @@
     },
     {
       "id": "c2_ward_lower_morningstar_pleated_breeches",
-      "inputDigest": "22b9c353dc5628548797a0ba37671e35c3affc34b5bbbab32f3a0426c03fdff0",
+      "inputDigest": "7aaf7d33bbe836b2aa14f45bb33db0ca418a8f5fe6818501dc6bbb758ef70543",
       "metrics": {
         "bounds": {
           "min": {
@@ -695,7 +695,7 @@
               "z": 0.117
             }
           },
-          "buildHash": "f616d419bd2a3acf4a29684714712db433aff64e94186a608baa5f9637e26feb",
+          "buildHash": "73164c9e34dcc4fb7f7f604454933f18431c6c459fc294c2e157466ad3896254",
           "vertexCount": 1924,
           "triangleCount": 962,
           "quadCount": 481,
@@ -717,7 +717,7 @@
               "z": 0.13
             }
           },
-          "buildHash": "01ccf0de42b00086c5e1933bc99611b4fa76d3cf5769ca51b2ef280647b8c459",
+          "buildHash": "719467b577bf8dd9a0c3eb7ce03ed72222de73726b78c1be4a60508d0ebfbf65",
           "vertexCount": 628,
           "triangleCount": 314,
           "quadCount": 157,
@@ -730,7 +730,7 @@
     },
     {
       "id": "c2_ward_lower_steppe_embroidered_riding_trousers",
-      "inputDigest": "0f0b7d3087857ccc108c3e27757722584535bceedc2bce333b16bef93454fc7f",
+      "inputDigest": "bd1d8a6c1df0fffed27510fb462cd7c0b52aee449c05a03ac7de624687af0646",
       "metrics": {
         "bounds": {
           "min": {
@@ -761,7 +761,7 @@
               "z": 0.117
             }
           },
-          "buildHash": "eebc5f6628b62b9af769d53ba7288658fd544df6e86ec779a2d4413d84af0365",
+          "buildHash": "8c5e5184d55349b230685857b0c6db2ae1e5679db7fc2dd3f3958a6db74564a9",
           "vertexCount": 2384,
           "triangleCount": 1192,
           "quadCount": 596,
@@ -783,7 +783,7 @@
               "z": 0.13
             }
           },
-          "buildHash": "1f16b8f6f7da687641c3d1edeed09f12d3938f960a505d704a3809363d3da444",
+          "buildHash": "7026ac04b6f679d4a4b10bd72ff87ce3a262f535f60e6c00569234f6dfe14544",
           "vertexCount": 856,
           "triangleCount": 428,
           "quadCount": 214,
@@ -796,7 +796,7 @@
     },
     {
       "id": "c2_ward_shoe_emeraldbough_vine_soft_boots",
-      "inputDigest": "4977588d90111067bc05ca2226d2fe21fa451976c4d3abbc8c53ed3ab23e7e01",
+      "inputDigest": "2942396e96f70564cdfd23b429cc349f2eb4055e6e50031e990fa4a5304dde69",
       "metrics": {
         "bounds": {
           "min": {
@@ -827,7 +827,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "064dc12e88926eb9ba03909ef119ddad51df0d8a1a9382446303e76be9269a94",
+          "buildHash": "964136d87e20e57d8075e04abf35fd17f320d86ed0a0d4766c0a667755845081",
           "vertexCount": 1424,
           "triangleCount": 712,
           "quadCount": 356,
@@ -849,7 +849,7 @@
               "z": 0.11
             }
           },
-          "buildHash": "d8f47526e4ca98e4065e603b54ca982062433d57107f3f65cb69f72180471253",
+          "buildHash": "d37d5f3b1e9dd0f7687aca6aa51935b20f20a75a447457a8948d05d68313dddf",
           "vertexCount": 408,
           "triangleCount": 204,
           "quadCount": 102,
@@ -862,7 +862,7 @@
     },
     {
       "id": "c2_ward_shoe_ironthorn_fur_cuffed_snowboots",
-      "inputDigest": "3ea6f51a91e8f0402e35ff732734aa0b81c222e7da568530cac7b27bcedfcbeb",
+      "inputDigest": "f46d9ff6fdc69889cdec1b39f737bd952dfc9d846be75747f6938db71690600b",
       "metrics": {
         "bounds": {
           "min": {
@@ -893,7 +893,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "920a689c8bcdf3d6d0839c116c0b64fdbae5dc6e895f011295870d11eba3cfb2",
+          "buildHash": "4cecbeaac99f5fee0a5138608cc103d68cbcd49c2f8c5c04a2f52b3feeb3457e",
           "vertexCount": 2024,
           "triangleCount": 1012,
           "quadCount": 506,
@@ -915,7 +915,7 @@
               "z": 0.144
             }
           },
-          "buildHash": "9c5ddf83dacf9915d0df90872530a60eb6dd1bb3a0a195bc1c5e95850f9b2711",
+          "buildHash": "24e74953ba46479d392479df20ed5773da86075c0e57c37c2a4ec298e08b620a",
           "vertexCount": 824,
           "triangleCount": 412,
           "quadCount": 206,
@@ -928,7 +928,7 @@
     },
     {
       "id": "c2_ward_shoe_morningstar_buckled_cavalier_boots",
-      "inputDigest": "1b238ec3cc0f63ec77a0ed7b9c3568f1c493cf6ebd6e9e4f6d8951102d99f040",
+      "inputDigest": "a16f00bda6a08a3525bae37f4ebb288b929d672f44d5172264d0cf84756687b6",
       "metrics": {
         "bounds": {
           "min": {
@@ -959,7 +959,7 @@
               "z": 0.138
             }
           },
-          "buildHash": "ac356e7ed7a26d57735e2c6d9385cf7d1558daf26990a38d92bb3e03f37d283f",
+          "buildHash": "994bf007a6859c5a0a71d2023adb7e164a6fb738bb0cbd6663b3a319a6ab3541",
           "vertexCount": 1584,
           "triangleCount": 792,
           "quadCount": 396,
@@ -981,7 +981,7 @@
               "z": 0.138
             }
           },
-          "buildHash": "f71d2eee0487efb44c17080d360a94514b2cad99cbff4b6bcc15ad880185bf50",
+          "buildHash": "2e7772cc636e0d8327bd3bc2b7802e78691ecddcecc61937105753a58c63c0d5",
           "vertexCount": 732,
           "triangleCount": 366,
           "quadCount": 183,
@@ -994,7 +994,7 @@
     },
     {
       "id": "c2_ward_upper_copperanvil_riveted_forgecoat",
-      "inputDigest": "89781732ea63049c888e7548b22bd9786178187c5f16b2d4475fac1b814d4091",
+      "inputDigest": "9ccb66b1ebfe255f965308692a98ca6076d5e9ff09e7247e6221f7c1e23a15c2",
       "metrics": {
         "bounds": {
           "min": {
@@ -1025,7 +1025,7 @@
               "z": 0.156
             }
           },
-          "buildHash": "cffc33a042930077fb97950a08705662c1f79458c604317066bfbfef46cfb20f",
+          "buildHash": "38fa6f4cd654a0fb1b6d974bd015f650b1f8dfa4225fdb34285774f359948630",
           "vertexCount": 2228,
           "triangleCount": 1114,
           "quadCount": 557,
@@ -1047,7 +1047,7 @@
               "z": 0.156
             }
           },
-          "buildHash": "e7f0934fa88fe61906293a42e38ccaaa4feb2674891ba7d2f87e491e30d4e2b6",
+          "buildHash": "f262b95934293750d94266dd252fddb13266cedb36cab0dc609239487fa1df06",
           "vertexCount": 812,
           "triangleCount": 406,
           "quadCount": 203,
@@ -1060,7 +1060,7 @@
     },
     {
       "id": "c2_ward_upper_emeraldbough_leafvein_tunic",
-      "inputDigest": "15fdabc4ce8403577c9ae5bc903a23577e10e2f7b50ff2fd079de64a07193ebc",
+      "inputDigest": "06dc325f048064927f189b35eb5e4bc191487e19226883b5efd0fe765413a5f8",
       "metrics": {
         "bounds": {
           "min": {
@@ -1091,7 +1091,7 @@
               "z": 0.125
             }
           },
-          "buildHash": "38cb749ce0968e54941f98d2de7d7b1229f5c933d354c320f6f6f92fde5f415a",
+          "buildHash": "a7523a3ec6d179bcde583f3ef480c941ff291311abe3d2d86882d9d7947f2d14",
           "vertexCount": 2324,
           "triangleCount": 1162,
           "quadCount": 581,
@@ -1113,7 +1113,7 @@
               "z": 0.15
             }
           },
-          "buildHash": "ae34dd92f05b4f71c67f478cf0da7b9d75cd3c95defaf99aebbb2049640ebb2d",
+          "buildHash": "4b2b1ed2609511648984bdebc5cbd66a9ea775993cd165b685e06844060eb820",
           "vertexCount": 988,
           "triangleCount": 494,
           "quadCount": 247,
@@ -1126,7 +1126,7 @@
     },
     {
       "id": "c2_ward_upper_morningstar_brocade_doublet",
-      "inputDigest": "1213dca333f5f6af74dd582b5cd97dd83d70042e7e5b18171cae31f0801dd1f1",
+      "inputDigest": "27316acfb650433026111b7cf03c3cb4c2722a7b081846a2f0c3160feaafc329",
       "metrics": {
         "bounds": {
           "min": {
@@ -1157,7 +1157,7 @@
               "z": 0.1375
             }
           },
-          "buildHash": "c07616473ee081c9627b07ddb7327e678d2cf2455259e2ff7ddac7aab5f08677",
+          "buildHash": "827bd0ca379f77e11c0c0cec69712027a8abf98780d87e5338ba1b660aaf4cdc",
           "vertexCount": 2296,
           "triangleCount": 1148,
           "quadCount": 574,
@@ -1179,7 +1179,7 @@
               "z": 0.15
             }
           },
-          "buildHash": "d051a6186a81ff8307a1b4b73549de70ee71da0811d4624510dc4618a7d3f3cd",
+          "buildHash": "0f64fb82c18bd5b56d64948be750db423e702cc52a5e5528aed53fa00aa0ace0",
           "vertexCount": 712,
           "triangleCount": 356,
           "quadCount": 178,
@@ -1192,7 +1192,7 @@
     },
     {
       "id": "c2_ward_waist_mistfen_apothecary_vial_girdle",
-      "inputDigest": "00b15aeebc2942858bfd404c9808c8cf58c37ec2fcdd7a29ac968b76d6184d45",
+      "inputDigest": "4a43ceabff8bb0cd9288c7f87df6d3a64c99bc0b84ad5ed4a9730dda21b9f92e",
       "metrics": {
         "bounds": {
           "min": {
@@ -1223,7 +1223,7 @@
               "z": 0.121
             }
           },
-          "buildHash": "636689e78cca98654b0b3968afdbbe4b3e5f28d455e97b425c80300a77fa3e5c",
+          "buildHash": "7b0d4969b46ba0b759e39ff7db6c742dab4c3566a57b4cb6cdd8cc3e8e0b8803",
           "vertexCount": 1032,
           "triangleCount": 516,
           "quadCount": 258,
@@ -1245,7 +1245,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "37c7f287d6baae5b63d3b7b38c241386e983ef05cd833edf6022692bea71c12a",
+          "buildHash": "452961cd6b4815327160a8a6c5d1e07ea838ce26918357b085bdc556047fb207",
           "vertexCount": 424,
           "triangleCount": 212,
           "quadCount": 106,
@@ -1258,7 +1258,7 @@
     },
     {
       "id": "c2_ward_waist_morningstar_signet_rapier_sash",
-      "inputDigest": "b61fee6b6c43e5ddd127f479f5631710de9231db0499c0bf43c0912af0346a7a",
+      "inputDigest": "9e9110a9f658999c31c313e0a764f4c5b58960bce004292cc68ebd03fd4dd378",
       "metrics": {
         "bounds": {
           "min": {
@@ -1289,7 +1289,7 @@
               "z": 0.121
             }
           },
-          "buildHash": "003c76e851411cba9b0a2d6337b55ea09ac821bce6cc667414efac62882a50b1",
+          "buildHash": "4926397b280602d8a2872a7065172d41b7b71c1a83c49db4ef7fc60ea729fe6a",
           "vertexCount": 1496,
           "triangleCount": 748,
           "quadCount": 374,
@@ -1311,7 +1311,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "02495ac85d3c5e3fd7ed7c4d31462d32cd0e3b0bd61d59ed597e1987777f2bcd",
+          "buildHash": "123b89b951086dc9a546c502e422eb6aa65a72a0dea166c427204516ca9424e2",
           "vertexCount": 644,
           "triangleCount": 322,
           "quadCount": 161,
@@ -1324,7 +1324,7 @@
     },
     {
       "id": "c2_ward_waist_steppe_jade_falcon_belt",
-      "inputDigest": "831038cc9a1561f7b97cb1fda70f33704023748812f66b7b92643192539d159f",
+      "inputDigest": "35e2afec6f324af6d565db3823b094e35ab52b16f0521288cb3341c395fa913d",
       "metrics": {
         "bounds": {
           "min": {
@@ -1355,7 +1355,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "4f6eccbd24a70d14dd819f15ac49bd8867bbdd6bdc50b78035bf1452e4e91457",
+          "buildHash": "a12f69739e5158c339575e2543dc2b3c99a751b39604a8e5dfb25bd3884b4602",
           "vertexCount": 1452,
           "triangleCount": 726,
           "quadCount": 363,
@@ -1377,7 +1377,7 @@
               "z": 0.154
             }
           },
-          "buildHash": "ea47191c3b014fe8dae1a0a5dc3c9e4a6efdf7296bac21523aef769c0f5fc12c",
+          "buildHash": "fe2e62af3fc077797216f568969d931acd3296c3dcfc8f9a7f88bdc8d44943b3",
           "vertexCount": 616,
           "triangleCount": 308,
           "quadCount": 154,
@@ -1390,7 +1390,7 @@
     },
     {
       "id": "c5_wrd_cloak_bedroll_lantern_ranger_pack_cape",
-      "inputDigest": "a09453760cee90f2d78236f32aa8a188ca4cddab35d17537d80160c7168e157a",
+      "inputDigest": "5334ea992d334a2adc7706308d573a6a7bbe6a028aaa98a789620bbaff4eae45",
       "metrics": {
         "bounds": {
           "min": {
@@ -1421,7 +1421,7 @@
               "z": 0.143
             }
           },
-          "buildHash": "c5665152767de588320190537d4049891674cd95862d1726ad3cb43168f672cd",
+          "buildHash": "b81b48300d0fd429cfaf7884236af8f0f1c47667b026450e26c7e35a30c39302",
           "vertexCount": 2348,
           "triangleCount": 1174,
           "quadCount": 587,
@@ -1443,7 +1443,7 @@
               "z": 0.156
             }
           },
-          "buildHash": "0d6d941d8e6fd3d82cbefb8983f7f6ac865990d70760c3e73fc10033644f0e29",
+          "buildHash": "d0ac2b5d52844a9438f12a3037c0e10527a91c5493b74c127534832fdd4548a9",
           "vertexCount": 1028,
           "triangleCount": 514,
           "quadCount": 257,
@@ -1456,7 +1456,7 @@
     },
     {
       "id": "c5_wrd_cloak_clasped_wool_shoulder_capelet",
-      "inputDigest": "9e071981b3929cf7aa467cedc6d10121f03942f1f66c39e1ea5fdd5a777dcea9",
+      "inputDigest": "8c94a76751e7ff3358e0cf6dcb5e3c3ee16cf9535b89d04049a97b9d3d1ffef2",
       "metrics": {
         "bounds": {
           "min": {
@@ -1487,7 +1487,7 @@
               "z": 0.1125
             }
           },
-          "buildHash": "05ad25efa8fc52227bd038542bd5276749e1d1ac42cbd1a6fa4b32a980fcc6a1",
+          "buildHash": "a68d9cdb3397a19608c4bf9afe5229dd11fa0c6fbcb81cf85a2d5ca26f33f027",
           "vertexCount": 1820,
           "triangleCount": 910,
           "quadCount": 455,
@@ -1509,7 +1509,7 @@
               "z": 0.125
             }
           },
-          "buildHash": "2c32eb768498ca24c69d9ac68aad8a6381e6039b1b03e85bb448b9c959fa814b",
+          "buildHash": "fdb633e453b04e48978fec4c33425c4727261282c1542803396af2cfb0b6f94d",
           "vertexCount": 780,
           "triangleCount": 390,
           "quadCount": 195,
@@ -1522,7 +1522,7 @@
     },
     {
       "id": "c5_wrd_face_brass_half_rim_scholar_spectacles",
-      "inputDigest": "e1b6ade67ddc90fe145224c27d77bb8914e5c05aa99ed2bc86addf590e840b70",
+      "inputDigest": "c25c8a574596bd790401a00a6e1c9baf4e707615d7ae3491c0f10b7dc66c3ac4",
       "metrics": {
         "bounds": {
           "min": {
@@ -1553,7 +1553,7 @@
               "z": 0.135
             }
           },
-          "buildHash": "f75dbb6bbf0c24f39b4ba1fbddd347ac6dbfd64f11eba77f2d563f80f2a576b9",
+          "buildHash": "45e1ae5248dc327d74a0a4a15254011a84cbf012f6f3ad36f0b61b49911ed6d5",
           "vertexCount": 1120,
           "triangleCount": 560,
           "quadCount": 280,
@@ -1575,7 +1575,7 @@
               "z": 0.144
             }
           },
-          "buildHash": "915a492295c85389358edb5ee6581e0935bfd1b95f52f44f6591ee9dfed9ae9a",
+          "buildHash": "91f074c831ebc35fd222296ace4c2353a14596e5e4fd38b93e9296f33eba400d",
           "vertexCount": 536,
           "triangleCount": 268,
           "quadCount": 134,
@@ -1588,7 +1588,7 @@
     },
     {
       "id": "c5_wrd_face_embroidered_dust_bandana_kerchief",
-      "inputDigest": "b0d436da3cbc7410bd37ce379278797b0db663e1c401d4eba1b30cc3e30b2048",
+      "inputDigest": "42f7a0a6535e871c9922ed82e47c3888b485346971b844ac31a35ec17464ec68",
       "metrics": {
         "bounds": {
           "min": {
@@ -1619,7 +1619,7 @@
               "z": 0.14
             }
           },
-          "buildHash": "a0e5682352ee26fba80d37fc4d4378379f3364e5cae53109d65bf11be2688643",
+          "buildHash": "c734fc435f797c98b145209cf5cb8bf1b19886f9496bcb4d56ff1ae623ad1770",
           "vertexCount": 2104,
           "triangleCount": 1052,
           "quadCount": 526,
@@ -1641,7 +1641,7 @@
               "z": 0.14
             }
           },
-          "buildHash": "9b8a231b27ffe6d5eeee88ce713e1d490d92234e28d1e8e590a82111917d8d6b",
+          "buildHash": "724b5ab960475cf691b9bec91d3415561b2b66cf016765101f55648b79a57e1c",
           "vertexCount": 740,
           "triangleCount": 370,
           "quadCount": 185,
@@ -1654,7 +1654,7 @@
     },
     {
       "id": "c5_wrd_foot_cross_strapped_calfskin_boots",
-      "inputDigest": "ff1fd7c49c4929d498127ef18f7f0091ae56c09d9c683067ed373025433be0a2",
+      "inputDigest": "bc4be46b48613cc951127088f607b1faa193f98a27c7379ca8041ed148b6c918",
       "metrics": {
         "bounds": {
           "min": {
@@ -1685,7 +1685,7 @@
               "z": 0.1265
             }
           },
-          "buildHash": "3e23776a151126b56e28683baee9ee33d68b8880f8c67021ac3d469be8e45579",
+          "buildHash": "a134c605a4ecae4b26790a97289124c7fe846938c50cb89fad9a6a0b69db9bdb",
           "vertexCount": 1424,
           "triangleCount": 712,
           "quadCount": 356,
@@ -1707,7 +1707,7 @@
               "z": 0.138
             }
           },
-          "buildHash": "7c92e7e424b0b507bc06ec71c3b8f48f5c872fc02c1c67fef81c321e1663da76",
+          "buildHash": "388fb4bcbd553d72a19cb4ace71875a1edb53b31033fff88b21a268313c0fe6d",
           "vertexCount": 360,
           "triangleCount": 180,
           "quadCount": 90,
@@ -1720,7 +1720,7 @@
     },
     {
       "id": "c5_wrd_foot_cuffed_brass_buckle_town_shoes",
-      "inputDigest": "536db7313d2025ff490c0ae6d64aed2439c95491144b05305d42f9d76f81209a",
+      "inputDigest": "c781007fb878dac1934e7d54923bbfa497a5d941f43e8052971ef510a691aad4",
       "metrics": {
         "bounds": {
           "min": {
@@ -1751,7 +1751,7 @@
               "z": 0.121
             }
           },
-          "buildHash": "8ad80a104feffa57c19460efa1709d14b0ee32c79725cb9f19a7b99136be084f",
+          "buildHash": "aa5a067c77d37b1252bf29dfc1622671e14831eebe54558dac18e5dc3c9231a6",
           "vertexCount": 1304,
           "triangleCount": 652,
           "quadCount": 326,
@@ -1773,7 +1773,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "b61b60b2cfe3bc8ddf5d8495180fac65b507d8d6169d13fcb92c9f04c104d691",
+          "buildHash": "3788e711e1b9acc2a0ee4a17eedd209d3783e404b435946f2ff9708d0869dc76",
           "vertexCount": 488,
           "triangleCount": 244,
           "quadCount": 122,
@@ -1786,7 +1786,7 @@
     },
     {
       "id": "c5_wrd_head_pleated_linen_traveler_hood",
-      "inputDigest": "65394bd3fd19ec873e894735935325f65bdcd0bd3aa44376f9f047aba38ae164",
+      "inputDigest": "5b5e17ec4ce675fa4321b3b5f05c309ec7da40363e85d1996c10070a93f43737",
       "metrics": {
         "bounds": {
           "min": {
@@ -1817,7 +1817,7 @@
               "z": 0.176
             }
           },
-          "buildHash": "2a551eb974bdc245ef0b5439ef2a83583d4ef595b4ca71fafbe33598079493ce",
+          "buildHash": "e0c4cb6d675e9542ca45c7235ec475c3832cca9f6945f20516551fdae4a49e26",
           "vertexCount": 2348,
           "triangleCount": 1174,
           "quadCount": 587,
@@ -1839,7 +1839,7 @@
               "z": 0.176
             }
           },
-          "buildHash": "902c350261e720b7b8754010c8545feebe69db739d3571c83e547120e703a4c6",
+          "buildHash": "25c662b985c638f72484fa36391e84f18d56178d262dd70eff5bc4f20f4f36fd",
           "vertexCount": 860,
           "triangleCount": 430,
           "quadCount": 215,
@@ -1852,7 +1852,7 @@
     },
     {
       "id": "c5_wrd_head_plumed_felt_tricorn_hat",
-      "inputDigest": "23d67e422d0125e2aa7f0f3914386c554263cc46706e53e7d73bcc922822d04e",
+      "inputDigest": "b913beb2dc0bfa7dba178592dc96570e3a6e3bcc526e6e9536532e413fe9fed2",
       "metrics": {
         "bounds": {
           "min": {
@@ -1883,7 +1883,7 @@
               "z": 0.154
             }
           },
-          "buildHash": "b4b7c54555a8bf5c973002871248e593b24989d8f42f9237a9bc368d406236b1",
+          "buildHash": "7abda048c3ff2187d810ce29da80dfc91f88979904779650db880c6b825d777a",
           "vertexCount": 2164,
           "triangleCount": 1082,
           "quadCount": 541,
@@ -1905,7 +1905,7 @@
               "z": 0.154
             }
           },
-          "buildHash": "c2e442a4e91d2d930884ea1e6cc5b0fdf79fd531f8ff0c11b87c30447887235f",
+          "buildHash": "415868d3aef172e1cb0a8ef8169cd3709740ac3d1c2d583a865ff28ece019cd7",
           "vertexCount": 728,
           "triangleCount": 364,
           "quadCount": 182,
@@ -1918,7 +1918,7 @@
     },
     {
       "id": "c5_wrd_lower_buckled_knee_riding_breeches",
-      "inputDigest": "d023bc3f2df34b1ba5d11310aa8759a7cd4cd018cb843fff7406e454e9ed030b",
+      "inputDigest": "78502cb00549d3948f4f2e8bf2dce41cb4ebae0f21480e294144b2d030683b19",
       "metrics": {
         "bounds": {
           "min": {
@@ -1949,7 +1949,7 @@
               "z": 0.117
             }
           },
-          "buildHash": "83f1278247936b894ff7fe47cc358595da1bd19cfd6d596e1fad070351a20c26",
+          "buildHash": "d533fd6b76db0e6b89edd1eaa13eae4c6a99cb9edc3f6e5ca2efb9d63f60a85e",
           "vertexCount": 1976,
           "triangleCount": 988,
           "quadCount": 494,
@@ -1971,7 +1971,7 @@
               "z": 0.13
             }
           },
-          "buildHash": "33f48e37be5aa94938e75dd67043d81b47627272f716531296d00dd1606fc4d8",
+          "buildHash": "fd3bed7872c7163118b56e45c8017f2cd8611c12149aceed965bffd9319ada24",
           "vertexCount": 620,
           "triangleCount": 310,
           "quadCount": 155,
@@ -1984,7 +1984,7 @@
     },
     {
       "id": "c5_wrd_lower_wrapped_puttee_artisan_trousers",
-      "inputDigest": "2f978ebbee9c6874700b99dd7538d7b070b2d1ea5b75d9f4d6fc69cc49f76485",
+      "inputDigest": "2e17be29900c7069ef4b0a26a555b4074783c64723c0963bd376058ca3ff2857",
       "metrics": {
         "bounds": {
           "min": {
@@ -2015,7 +2015,7 @@
               "z": 0.117
             }
           },
-          "buildHash": "5fb4f137e6de9b1d0b9b3f96b3afe6a46b01f433d1435f62748b981539c2ecab",
+          "buildHash": "1704a701929bc48346a5ab9669379383be1cb4e06d0fcde03ae173f9666138dd",
           "vertexCount": 2248,
           "triangleCount": 1124,
           "quadCount": 562,
@@ -2037,7 +2037,7 @@
               "z": 0.13
             }
           },
-          "buildHash": "70cf67b579c0c66eccd269033eb76086270dc2358b848b323af2def8ea0df222",
+          "buildHash": "3ef12e70765a6e771045a08f2ca4329473e2d01406ea00122471303c886a80a0",
           "vertexCount": 616,
           "triangleCount": 308,
           "quadCount": 154,
@@ -2050,7 +2050,7 @@
     },
     {
       "id": "c5_wrd_upper_innkeeper_embroidered_apron_vest",
-      "inputDigest": "befe766af90e55ce348402bd00552f0f694ca9baa1e19925e3399dcb77b1d062",
+      "inputDigest": "a8ee8609bdca151c1ea67d97cfefa47915d6a9d83185ab8febc64d774084ddf8",
       "metrics": {
         "bounds": {
           "min": {
@@ -2081,7 +2081,7 @@
               "z": 0.1375
             }
           },
-          "buildHash": "a96d874f8e093f43b7e2f00eb4b5ff2bb2e04f022ee1b2354de03949d6fa3b2e",
+          "buildHash": "095138e29e640505c1fa099d9363cab8f5333bd332f3c7ea3ff25f925ab33e32",
           "vertexCount": 1748,
           "triangleCount": 874,
           "quadCount": 437,
@@ -2103,7 +2103,7 @@
               "z": 0.15
             }
           },
-          "buildHash": "2f99ea1177b798af638e2fdd1aa3bc32af1cd948fcaef0829ecc4e219ff6ff92",
+          "buildHash": "f76b6ed4f533b35e43b50fa96e8107b0537d420ae14a1df3a373ea4cd441f9bc",
           "vertexCount": 792,
           "triangleCount": 396,
           "quadCount": 198,
@@ -2116,7 +2116,7 @@
     },
     {
       "id": "c5_wrd_upper_pauldron_belted_adventurer_doublet",
-      "inputDigest": "1a0502a89d1f1ccff8de68c998278f91b959d41158de6107545bb755dad31057",
+      "inputDigest": "4dcf1687c0040e0c8d8a695b0db7e7dd83824532a5b2992b1d12fac19cd23520",
       "metrics": {
         "bounds": {
           "min": {
@@ -2147,7 +2147,7 @@
               "z": 0.1375
             }
           },
-          "buildHash": "7ecb11735acca5287042874f70464c762eec3a1341d23a2821e161f32ea02c3c",
+          "buildHash": "204c388ca7ed6f1092c22f8f8d7a33a584b066ee2cdee7547fcf2e42e1891ee0",
           "vertexCount": 2116,
           "triangleCount": 1058,
           "quadCount": 529,
@@ -2169,7 +2169,7 @@
               "z": 0.15
             }
           },
-          "buildHash": "99ce6b90c4d270ce41cfebb4bc57a9739fae3770feb5ff0c415b1486e25e193a",
+          "buildHash": "946ce9a25c9ee394d6207a3da36392dfa531f9bc8adcb484902b6924dc4c7ca9",
           "vertexCount": 756,
           "triangleCount": 378,
           "quadCount": 189,
@@ -2182,7 +2182,7 @@
     },
     {
       "id": "c5_wrd_waist_alchemist_vial_scroll_utility_belt",
-      "inputDigest": "5df4e01d2eb67351eafd6a63b44cc49840c6d69275c88d87a61e80280f614cb4",
+      "inputDigest": "fefd399fdcc5b528645d8a202de5fa17f77a722b04ea9179469673e0c49bda33",
       "metrics": {
         "bounds": {
           "min": {
@@ -2213,7 +2213,7 @@
               "z": 0.121
             }
           },
-          "buildHash": "33ff77c4c04e17b990b97f0de5c4817a63927ea9aa23c87c44939dc4d6f2c15f",
+          "buildHash": "08b2ba577c7f80340975c3ee02e82cd2d3b36ac3a943a787cd73f184e77d2a33",
           "vertexCount": 1700,
           "triangleCount": 850,
           "quadCount": 425,
@@ -2235,7 +2235,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "1286210cd13e06c80c199b31784ff43ea27a23f5d00e7b9b63d68cfcda3c9874",
+          "buildHash": "c6deb562bf7540918f824b51b342eecbc71eb35724d43a31fc0e43ef5ca11ee0",
           "vertexCount": 576,
           "triangleCount": 288,
           "quadCount": 144,
@@ -2248,7 +2248,7 @@
     },
     {
       "id": "c5_wrd_waist_embossed_buckle_brocade_sash",
-      "inputDigest": "e0d3222770105d47bcfe84ae5e1992963168d78226f40f978082f8b17ded7ee9",
+      "inputDigest": "fcf9726201279de44bfdca14cb17387bf1c1d843c1dbff838a72c868cedefc78",
       "metrics": {
         "bounds": {
           "min": {
@@ -2279,7 +2279,7 @@
               "z": 0.132
             }
           },
-          "buildHash": "5722e64d57c369a505f03cc2cd4fb809a4116e5479430881d9cd012f56e32e52",
+          "buildHash": "c7bb88e0c0f151a9768373932564eb25ed5ab9e51986e2be39520497d57a333a",
           "vertexCount": 2012,
           "triangleCount": 1006,
           "quadCount": 503,
@@ -2301,7 +2301,7 @@
               "z": 0.154
             }
           },
-          "buildHash": "64f684d72d1b15aabd67903bbde84df520bd190477a788ebcf67ad7ebd9c5f0b",
+          "buildHash": "f81cda50b72824e36b7e793ddc1498def561d0f1d1ec86bab39b1ee533f3c984",
           "vertexCount": 808,
           "triangleCount": 404,
           "quadCount": 202,

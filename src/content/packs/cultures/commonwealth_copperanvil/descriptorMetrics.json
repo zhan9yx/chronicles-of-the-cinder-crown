@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c3_ca_bld_geothermal_malt_brewhouse",
-      "inputDigest": "01eecd2ba7646863ab8463b988e3618c7bafc9b6a695bb22e55962d9984e3055",
+      "inputDigest": "d59e4edbb9482a52a654beb43ad0aa09e4badb5278c335a9b8db9d94a8556e31",
       "metrics": {
         "bounds": {
           "min": {
@@ -35,7 +35,7 @@
               "z": 2.45
             }
           },
-          "buildHash": "1f2f63a9f11e4adac416ca8207046c2f4a943c28a30397338a1c8136bb2f2e8e",
+          "buildHash": "7e014cbf06ec3c04ffbf330d4803cecc05b753772b4b6be8e68a3488a8379348",
           "vertexCount": 13248,
           "triangleCount": 6624,
           "quadCount": 3312,
@@ -58,7 +58,7 @@
               "z": 2.5
             }
           },
-          "buildHash": "0dff3d68511cb5445ddd3bdca01d89c72f5a8a37a3904e1438f5c5d96f567fda",
+          "buildHash": "19e633f6a223bab5f18ffa777576556f143a9034e222a788812080a3fb75c9ee",
           "vertexCount": 5424,
           "triangleCount": 2712,
           "quadCount": 1356,
@@ -69,7 +69,7 @@
     },
     {
       "id": "c3_ca_bld_stepped_gable_assay_guildhall",
-      "inputDigest": "914f239e3e84216d712c17f0b1fd2f27e9629d9cb12c68034c673b0592094f90",
+      "inputDigest": "409da14309c35546c7c2c990aa2cc965e284f315f0feb9cd3e3f058c4f4504d0",
       "metrics": {
         "bounds": {
           "min": {
@@ -100,7 +100,7 @@
               "z": 2.5
             }
           },
-          "buildHash": "c5bd7bb4d0863548fbcde8f764ff18c08defd8448e8f232c2f5181e56beb7583",
+          "buildHash": "52e7efeb2d96de48b89a509fcf4f0aca3eafd42fdc4b9eb02037c3cf263605a7",
           "vertexCount": 12620,
           "triangleCount": 6310,
           "quadCount": 3155,
@@ -123,7 +123,7 @@
               "z": 2.6
             }
           },
-          "buildHash": "8168e3340f5b6a1c48d96a83a3279a1d557f6e6874e3293ccc5ec8e3333abaf2",
+          "buildHash": "23fd0aaa2d1850fe8b594330e5acd61adfebec656cb62e351c07bd38434721cc",
           "vertexCount": 5596,
           "triangleCount": 2798,
           "quadCount": 1399,
@@ -134,7 +134,7 @@
     },
     {
       "id": "c3_ca_dish_charcoal_rockboar_rib_skillet",
-      "inputDigest": "1b9f3e2b4e14e566ee3f5418d55889c8848408a18bf12eb5d3fc6e14a5c64287",
+      "inputDigest": "faf5c5f4a5a2a3ae11300c6d120054a7977ccc66295be9789a31ac139006dde1",
       "metrics": {
         "bounds": {
           "min": {
@@ -165,7 +165,7 @@
               "z": 0.152
             }
           },
-          "buildHash": "b6d1c9c0d365c2876b7b82eb57a75cacbe1c8215364c4180a7044be651e83aea",
+          "buildHash": "a54a1221742c8cca577979c627128eb34042f16d5f098721f1c6b0b544faca40",
           "vertexCount": 1476,
           "triangleCount": 738,
           "quadCount": 369,
@@ -188,7 +188,7 @@
               "z": 0.16
             }
           },
-          "buildHash": "fbc5a016db2c7adef515ad2f2f8c8865263f9a731a28e236b066849906388cdf",
+          "buildHash": "fa26f9aa3d1118a33416d64f5bb79984e2fd884072d678bc5f2b3c95ee8fc7fa",
           "vertexCount": 736,
           "triangleCount": 368,
           "quadCount": 184,
@@ -199,7 +199,7 @@
     },
     {
       "id": "c3_ca_dish_oak_barrel_single_malt_stein",
-      "inputDigest": "fe020f0ed1b9ac03815402450ed1f7fed2d13417b23d530f01ad0e23d85ac6bc",
+      "inputDigest": "6e6abfc1f3b6f5e67274607caf1835432b1deb5b3431acc8a3d9c41cdc33e71a",
       "metrics": {
         "bounds": {
           "min": {
@@ -230,7 +230,7 @@
               "z": 0.105
             }
           },
-          "buildHash": "615dedf72804e424c2f34e3497c76eb60178579898f5c10fdeaf3124cf648ffe",
+          "buildHash": "ff82a55ae26802e5c21a3b7cd2c570cf0f239fa8f3151a32e047c73b998a3a2e",
           "vertexCount": 1948,
           "triangleCount": 974,
           "quadCount": 487,
@@ -253,7 +253,7 @@
               "z": 0.105
             }
           },
-          "buildHash": "779391448e37fa7649ac3e2f053a19c5de5ebe58db2ca1d622bdcda9635d15dc",
+          "buildHash": "c4fc9cd6a926768d9831083b3e45c846250b3954da3bce0c000686f96b4d9581",
           "vertexCount": 808,
           "triangleCount": 404,
           "quadCount": 202,
@@ -264,7 +264,7 @@
     },
     {
       "id": "c3_ca_furn_geothermal_slag_brazier_lamp",
-      "inputDigest": "0f5f784c9b130fc824748f959494a4850be8baeec236ba32616b8dbd5140ff81",
+      "inputDigest": "130254919fde5e426f1b4b42eacd9dabcbfd98f65036945f2b1ac217fe6342a5",
       "metrics": {
         "bounds": {
           "min": {
@@ -295,7 +295,7 @@
               "z": 0.289
             }
           },
-          "buildHash": "f8aad324d410aca8886e30feb58305950af9670fbc41d6e2fd626acae253e2d9",
+          "buildHash": "ae10512eea0e19bc67c01448a87ba506cd855c2f40bb01ee4c573995e5dd1a1f",
           "vertexCount": 2412,
           "triangleCount": 1206,
           "quadCount": 603,
@@ -318,7 +318,7 @@
               "z": 0.306
             }
           },
-          "buildHash": "66d660e843fb1886e20940259edd38c9bd80fb2b7b48c1bb67b72595a1417ef8",
+          "buildHash": "68513eb252453f05413d1a3629db1b51d9988f3e19e7dfe248baa1d2d2a50d3c",
           "vertexCount": 1808,
           "triangleCount": 904,
           "quadCount": 452,
@@ -329,7 +329,7 @@
     },
     {
       "id": "c3_ca_furn_riveted_strongbox_vault_counter",
-      "inputDigest": "8a06cbbc3546d3dfd0b26d0d9ac5c03feab76c459e35aa4bc2b7fa9d874b9f9c",
+      "inputDigest": "53833e9e140e66caa52dc2df1f00e20dd1083de711a12a8b27aa461139475c90",
       "metrics": {
         "bounds": {
           "min": {
@@ -360,7 +360,7 @@
               "z": 0.36
             }
           },
-          "buildHash": "83ff687aea3d456a7d883ed38ed00b41ad80bece076de2de825c83838145a4ce",
+          "buildHash": "90fb9fb12b203278ba569b6b708c43f1cb92789e75566dd4016ba97db9ce0840",
           "vertexCount": 3184,
           "triangleCount": 1592,
           "quadCount": 796,
@@ -383,7 +383,7 @@
               "z": 0.36
             }
           },
-          "buildHash": "97bde5aa56d331726592a8931aeb3f54217e63928292e07cbb2af3ee4c2a310b",
+          "buildHash": "560010094a17643b8afbf66a3b6ba961f4aa5a4e2038442da3372088fe254aea",
           "vertexCount": 1496,
           "triangleCount": 748,
           "quadCount": 374,
@@ -394,7 +394,7 @@
     },
     {
       "id": "c3_ca_garment_miner_lantern_brass_helm",
-      "inputDigest": "7cd4b23c3acc60dcf7cdf4403f608018faad2dc4c97b343fef8ed1edb1f6767c",
+      "inputDigest": "fb03da6157f2ac93370a7e6574fa20c2314bf4667efd021692d50d87ead8e5f3",
       "metrics": {
         "bounds": {
           "min": {
@@ -425,7 +425,7 @@
               "z": 0.228
             }
           },
-          "buildHash": "2a9b9e7b85cf0436b6c4cd612a0237080908d83575d65d6dbd0309f822d7215d",
+          "buildHash": "7fc09f85b69ade584853b5ee72970b223e3a9b524fa4e0992572c9257917ffb0",
           "vertexCount": 1408,
           "triangleCount": 704,
           "quadCount": 352,
@@ -448,7 +448,7 @@
               "z": 0.24
             }
           },
-          "buildHash": "2ff7dbd020acbdb9cfb85355c75bbc4a19d1fde929f026524f656488ff5097bd",
+          "buildHash": "35566ef72dcac6a3f0aef53dba0c007df677344c189c706cdc45767d95b375ab",
           "vertexCount": 912,
           "triangleCount": 456,
           "quadCount": 228,
@@ -459,7 +459,7 @@
     },
     {
       "id": "c3_ca_garment_runesmith_leather_apron_coat",
-      "inputDigest": "467e5ec54d3fa1917fabb497ee2031a705c1ac066616c27e8847bbe771f539c1",
+      "inputDigest": "eade5a825d3578c0c5709c401f85da29fb3f9d5904a3db223bcf0e71c8a75ca7",
       "metrics": {
         "bounds": {
           "min": {
@@ -490,7 +490,7 @@
               "z": 0.13
             }
           },
-          "buildHash": "15b367121158439150b308b0653b4ab736f7c33c7afad37a7d16a1a5b9833c82",
+          "buildHash": "624f938bb9fbf99d7da319e0aa120f024e61360a374ec6c85a7e1f8759f881f4",
           "vertexCount": 2240,
           "triangleCount": 1120,
           "quadCount": 560,
@@ -513,7 +513,7 @@
               "z": 0.156
             }
           },
-          "buildHash": "af65fcc84218d573e581f39b560a3ba1e33f03197e01ff3b9c2807122d06930e",
+          "buildHash": "b5251e586f476de9db5d0576dc3639544216b2e47bc2e9eb19ed1adc466b2f97",
           "vertexCount": 1228,
           "triangleCount": 614,
           "quadCount": 307,
@@ -524,7 +524,7 @@
     },
     {
       "id": "c3_ca_inst_forged_bronze_carillon_horn",
-      "inputDigest": "95cfb1d437e7588cbff39c92b836bdb7d042888b2a5284b630932b03e5c009ba",
+      "inputDigest": "03a6e5360458140897dc47b7a1bd3d673b1a4993c6cbcf93ccee0b7a2914b045",
       "metrics": {
         "bounds": {
           "min": {
@@ -555,7 +555,7 @@
               "z": 0.207
             }
           },
-          "buildHash": "059935d0f342ffc03241f4af117b4949f84e9247d124800a62f3d972f6e4e299",
+          "buildHash": "010c1e429cd4a3ba9e18d036b2859824064968e736307770a9fa710d350ffa8d",
           "vertexCount": 1792,
           "triangleCount": 896,
           "quadCount": 448,
@@ -578,7 +578,7 @@
               "z": 0.216
             }
           },
-          "buildHash": "5eea39dc15e76dd5fae3bf7e4c43eceb7b7ec374191ad8dd839f96bd370d31d9",
+          "buildHash": "e1e5424f4ba4521f0959bcb1c38ad8a0bd3c89255cef08eeee6535bbb1dc1f4e",
           "vertexCount": 1576,
           "triangleCount": 788,
           "quadCount": 394,
@@ -589,7 +589,7 @@
     },
     {
       "id": "c3_ca_quest_deepvein_pressure_valve_crisis",
-      "inputDigest": "5ea96182f24a69e4750f2a2081948f076d8d4be8bf2fde7900b88c400f6bcde0",
+      "inputDigest": "daf03d0a15702540e9d974aab837f03ca916ca77f6c23b30e958d5a778736a57",
       "metrics": {
         "bounds": {
           "min": {
@@ -620,7 +620,7 @@
               "z": 0.228
             }
           },
-          "buildHash": "a90c6441d15a0b43bb497d5b40968a40cc636a3b83e0a8f34aefa45d94f872a0",
+          "buildHash": "4d6b82f8ad416e3ce2f248aa3ea2659f2cd9f474695f404bff017e7bee821ec9",
           "vertexCount": 2136,
           "triangleCount": 1068,
           "quadCount": 534,
@@ -643,7 +643,7 @@
               "z": 0.24
             }
           },
-          "buildHash": "e30bd394719e4e8bce15c5e29ff10b55a670610175bb63e3aa84a1cebc4e3497",
+          "buildHash": "43aff1a5a59ca400a115aeb90831146a478098a23011193f8f61517df7704754",
           "vertexCount": 1412,
           "triangleCount": 706,
           "quadCount": 353,
@@ -654,7 +654,7 @@
     },
     {
       "id": "c3_ca_relic_ancestral_anvil_charter_tablet",
-      "inputDigest": "6c45f2924d7c55291b69722b05e392ed404e11b25a8b38ddd5558716d3d4fb24",
+      "inputDigest": "44c42731ab2457f82a55f87b229b0524893f260984ea8ccb79ac87c70b26550c",
       "metrics": {
         "bounds": {
           "min": {
@@ -685,7 +685,7 @@
               "z": 0.187
             }
           },
-          "buildHash": "3e23dd2ec14cf9cd1f504bcb3a05496868964b99777d3b91adce9503828a95ab",
+          "buildHash": "cf6a124118582a4aa052bb3ca3a65a14b457122d448db5f544e5b45922cb5d2a",
           "vertexCount": 1764,
           "triangleCount": 882,
           "quadCount": 441,
@@ -708,7 +708,7 @@
               "z": 0.198
             }
           },
-          "buildHash": "f61643868fc055c0a4b95f7a176975a3660c294bc7fc22594e97f4d7e17392ba",
+          "buildHash": "a64227b4a5670657eb3192807b8177df15312c8e60ee552e11ae520da2bd8886",
           "vertexCount": 884,
           "triangleCount": 442,
           "quadCount": 221,
@@ -719,7 +719,7 @@
     },
     {
       "id": "c3_ca_wep_mithril_inlaid_greataxe",
-      "inputDigest": "cf7e7ff4d9afda9c279f654ccac5847888a7dbb9b81a53f6c87fc849a3d6ddf3",
+      "inputDigest": "034667fc111eb4bd53d6d86ed0ea0b9b6d21878c32cf8b6a4f1aef16bac9b7fb",
       "metrics": {
         "bounds": {
           "min": {
@@ -750,7 +750,7 @@
               "z": 0.0665
             }
           },
-          "buildHash": "f90d313de08b0a10570975fe6b308c20315b269e91c4ca7fd0f93b2616df1322",
+          "buildHash": "fb1b9594239964f5310c00f06a756a3057c22680a62f62f853f2647975ed79a0",
           "vertexCount": 2000,
           "triangleCount": 1000,
           "quadCount": 500,
@@ -773,7 +773,7 @@
               "z": 0.076
             }
           },
-          "buildHash": "b1f50a54ea5313899843b756f6434c9fbef2d55451ee992c4fb0662cb3efe7e6",
+          "buildHash": "36d4c7746af2c5130d37e9f55d57ac2589d24a09d834fcc5c61e0618bb5b50b4",
           "vertexCount": 1144,
           "triangleCount": 572,
           "quadCount": 286,

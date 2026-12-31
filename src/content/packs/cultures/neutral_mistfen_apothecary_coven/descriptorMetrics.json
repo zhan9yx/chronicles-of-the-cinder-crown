@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c3_mf_bld_indigo_dyeworks_drying_pavilion",
-      "inputDigest": "55a37b78c8430cf39f38727631141d189e25937dc8dadddb4f6621df8f4728ed",
+      "inputDigest": "7ce4b5e174f637325f2b90e5d6c47ba63bed92c792147c4ebc2284c639b93ddf",
       "metrics": {
         "bounds": {
           "min": {
@@ -35,7 +35,7 @@
               "z": 3.06
             }
           },
-          "buildHash": "d5e346ea8d57a1c0212d63b4eb3e9c92d0d6b1719e76b3e426754c283fdab93c",
+          "buildHash": "65ff0a728c7469735b58c436288d0467509a18b832ddc750818c49f59416d6ef",
           "vertexCount": 12080,
           "triangleCount": 6040,
           "quadCount": 3020,
@@ -57,7 +57,7 @@
               "z": 3.12
             }
           },
-          "buildHash": "4b14151f888434fed0d02006091bae0a3f24632a859963619fc7402ce9dcf64d",
+          "buildHash": "a7dd59d616d11238f71a18ee2a1b25c14a350c21eac6c27b683d470df4e65712",
           "vertexCount": 5884,
           "triangleCount": 2942,
           "quadCount": 1471,
@@ -70,7 +70,7 @@
     },
     {
       "id": "c3_mf_bld_stilted_bamboo_apothecary_hall",
-      "inputDigest": "10131ddfff3aba4b4c7238336cba142f53ac0a9fcde199599f5ab1ce0327e2a6",
+      "inputDigest": "7bccc4c4015c5c12dcd5482d87a890b644c5b2806856fb244b473e44fc0aa73d",
       "metrics": {
         "bounds": {
           "min": {
@@ -101,7 +101,7 @@
               "z": 3.18
             }
           },
-          "buildHash": "c58c82379c6cd5eb40a49ccb72ebc5e4d428982fb7cfd7352e6ed879fc34a1e1",
+          "buildHash": "c7862b60f085e7293c3ea1a038a8e9a2590aade6d8aa60957f20cd7011c9514a",
           "vertexCount": 13408,
           "triangleCount": 6704,
           "quadCount": 3352,
@@ -123,7 +123,7 @@
               "z": 3.24
             }
           },
-          "buildHash": "97b687b488ec72c83739ae529044e5752ee32a61cc404b2f6d3be17839ea9be3",
+          "buildHash": "db0e7a249f7aeb355f3218ee159cbee256690dec55e1821b54fd126854da64c4",
           "vertexCount": 6180,
           "triangleCount": 3090,
           "quadCount": 1545,
@@ -136,7 +136,7 @@
     },
     {
       "id": "c3_mf_dish_bamboo_tube_glutinous_lotus_rice",
-      "inputDigest": "c40f4aad2bf4c5e34d3d5e8665a3c1fed0bb147f10958c8ceea9808c8ffa43eb",
+      "inputDigest": "0723e94933ee9668203b20fcaff27759635f30e7c3ebedb76643c02cd34b53b8",
       "metrics": {
         "bounds": {
           "min": {
@@ -167,7 +167,7 @@
               "z": 0.104
             }
           },
-          "buildHash": "6bc5ebbabaee2db63452917ca8765c5b0230659a2dd2c82718221e7e683eb3d8",
+          "buildHash": "fd2ee75e4c24668bd8ba3ae3e49925c50229bb303971d17eafe3cf02a17f9a68",
           "vertexCount": 804,
           "triangleCount": 402,
           "quadCount": 201,
@@ -189,7 +189,7 @@
               "z": 0.112
             }
           },
-          "buildHash": "0d8607583801e3ea1482235537d07c4d18f5502e58f1fd36c2a1fdb45f21be36",
+          "buildHash": "f1b5b41747e2c20d62a28b53fcec64ee1bf167333ec29e4b997723d6acb14a82",
           "vertexCount": 476,
           "triangleCount": 238,
           "quadCount": 119,
@@ -202,7 +202,7 @@
     },
     {
       "id": "c3_mf_dish_ginseng_cordyceps_turtle_broth",
-      "inputDigest": "e67c92b87af8569a9a07aca081435c199108f3201b1e2157aaafe133054b21a1",
+      "inputDigest": "de8be3f7ae25d9dd8cdf2306bd64e5eca1d3ea329977e1ec0053d73478729682",
       "metrics": {
         "bounds": {
           "min": {
@@ -233,7 +233,7 @@
               "z": 0.136
             }
           },
-          "buildHash": "a12ef4e8a91bc56c204f4d440227d2b5e864d9a5e499109701326a45f4549cd4",
+          "buildHash": "0b0dbd05e8440b883fff573df9f2b66bf7f80411163db8fd17f7965c6d4b5cf3",
           "vertexCount": 1592,
           "triangleCount": 796,
           "quadCount": 398,
@@ -255,7 +255,7 @@
               "z": 0.144
             }
           },
-          "buildHash": "6ed2ea96faaad1043412ed2058d63d4daf0888fa85d0f50ba54381292de001fc",
+          "buildHash": "7fabda07204c7f8028e3f3fd043f5bffb79acec1e16b80a2231886c491183209",
           "vertexCount": 864,
           "triangleCount": 432,
           "quadCount": 216,
@@ -268,7 +268,7 @@
     },
     {
       "id": "c3_mf_flora_ghost_orchid_indigo_cluster",
-      "inputDigest": "8ad5f9819136fd2ca369f1de0f4d2af3ed417118c3058e09fe90805e7fde5e15",
+      "inputDigest": "98ec97df066f2cde75c30c6b4e5b70c8ed837e9a64cc986efff9086b11934a2a",
       "metrics": {
         "bounds": {
           "min": {
@@ -299,7 +299,7 @@
               "z": 0.19
             }
           },
-          "buildHash": "7d0ebdbf18de2b9c635fdea73c38c613cbec158508edc39d64ee01513e3d51c4",
+          "buildHash": "ebf8ed5fa0fb4cf24ebc8f2386234f1809cd0d3d893c37c8183e97af699618ff",
           "vertexCount": 2072,
           "triangleCount": 1036,
           "quadCount": 518,
@@ -321,7 +321,7 @@
               "z": 0.2
             }
           },
-          "buildHash": "5ef3ebd2b2563f22c1d18b3c40db0b65fcfd496730f6566921f4d15cbc23cdb2",
+          "buildHash": "9ccc3ecb4d360673bc86d4136e9619b629ced2a8fd4a24cce3a073ca5855ab4d",
           "vertexCount": 1020,
           "triangleCount": 510,
           "quadCount": 255,
@@ -334,7 +334,7 @@
     },
     {
       "id": "c3_mf_furn_bamboo_mugwort_censer_screen",
-      "inputDigest": "08af398aa21abc1c92e4815a5b320434c07c0c20a015bf6ede4fe7f740ffcb4f",
+      "inputDigest": "4475b0e71d979e495854a1c62aa1e7a6466d53fa7134e4c879c0fdfb7f8693ce",
       "metrics": {
         "bounds": {
           "min": {
@@ -365,7 +365,7 @@
               "z": 0.238
             }
           },
-          "buildHash": "dd60124f8b7847f0c9c2986d6e5cb091bb8306c0f0efb84b82a1f01f840533fa",
+          "buildHash": "8b98d818087cb440b753e3c2f959ceb3277ddd70a238b9b4b3989b7a1d20d57f",
           "vertexCount": 3240,
           "triangleCount": 1620,
           "quadCount": 810,
@@ -387,7 +387,7 @@
               "z": 0.272
             }
           },
-          "buildHash": "d9a3a6dd7fc87730d98c970c84f18ddb45e9bd99c5ba2c41bd957d8ae66f7c46",
+          "buildHash": "dc08c1cb409facbb1ecf3aeffd86790d270711fb3c4002ca939d03f7cda0f198",
           "vertexCount": 2204,
           "triangleCount": 1102,
           "quadCount": 551,
@@ -400,7 +400,7 @@
     },
     {
       "id": "c3_mf_furn_thirty_six_dye_vat_workbench",
-      "inputDigest": "38eb375a0c48f9c363153250334d7ef8384cd6a5354b408e207f2866a3416ba6",
+      "inputDigest": "e0c0489b22643a30ad912a8ffc8c7cea5ab8a0ab8f7ef37819f195c3553f551f",
       "metrics": {
         "bounds": {
           "min": {
@@ -431,7 +431,7 @@
               "z": 0.54
             }
           },
-          "buildHash": "f0816c62164c4dc0ab115551d8626b1a338e457778619f1ae7a6c3d57229c761",
+          "buildHash": "9bafffb24dfbebfa5d418358ce1043e53fe69b3c51bde97ff11899a8ecd895e7",
           "vertexCount": 2808,
           "triangleCount": 1404,
           "quadCount": 702,
@@ -453,7 +453,7 @@
               "z": 0.54
             }
           },
-          "buildHash": "9c714bc3182cec8e3bce59e62fcb2bba8d6fc7d5b52f1c3e0786197e5f2b9277",
+          "buildHash": "04c8bbb24c893afd74a12cf5995aaad2d2312df28481e238dffc9cf4496811c2",
           "vertexCount": 2504,
           "triangleCount": 1252,
           "quadCount": 626,
@@ -466,7 +466,7 @@
     },
     {
       "id": "c3_mf_garment_indigo_batik_herbalist_robe",
-      "inputDigest": "7de4235ca55647370cb9e1173242829841aac9cfd861ca3fb0ef533ac57216f1",
+      "inputDigest": "564ef3a232bab54643a6a16ad1f428e6f004dd614d9956e454f52a1d181b6fdd",
       "metrics": {
         "bounds": {
           "min": {
@@ -497,7 +497,7 @@
               "z": 0.108
             }
           },
-          "buildHash": "3adb4bfaf36deda9165f936ff6d6ad06415da58e0ff2da60855edf694f5cfb2d",
+          "buildHash": "bfdfd213a18ea336275715e239a0b8477d992fe7dcfdebe0d80b10ddce85a052",
           "vertexCount": 1456,
           "triangleCount": 728,
           "quadCount": 364,
@@ -519,7 +519,7 @@
               "z": 0.12
             }
           },
-          "buildHash": "76609d25ddf9992077b845fb880951cb906752e3173b2f84e1485dd5427f92cb",
+          "buildHash": "9d633dc43405027bc165061ea2b97ca8c0efb56e40d4d675d36dc36883a66745",
           "vertexCount": 800,
           "triangleCount": 400,
           "quadCount": 200,
@@ -532,7 +532,7 @@
     },
     {
       "id": "c3_mf_garment_reed_woven_rain_cape",
-      "inputDigest": "29d72d4e8d91885226b9d20e01512a24683b4fa57b1e72e04125d4b26fad0d77",
+      "inputDigest": "7774b4d3154b283857446781632299a2b494c0a975a4b4ceda838be47a70271e",
       "metrics": {
         "bounds": {
           "min": {
@@ -563,7 +563,7 @@
               "z": 0.108
             }
           },
-          "buildHash": "91aeaa70dd30ec861ac0468ffc732b639251b26730e65550380f007bb9f95483",
+          "buildHash": "61a30e00d4c5903cb91c1aa6d1558076259a8f318a8eb9a1e8197f0af96d88d0",
           "vertexCount": 1676,
           "triangleCount": 838,
           "quadCount": 419,
@@ -585,7 +585,7 @@
               "z": 0.12
             }
           },
-          "buildHash": "160c8b0e8bcf3d4ca785a08a08b53ff736bf4bf4f544392fa1d79c7fb8ee38af",
+          "buildHash": "f17ded97b8bf92b970d76cbf88222f58aea9b4e5fef5d1bae608679ec39ba440",
           "vertexCount": 1000,
           "triangleCount": 500,
           "quadCount": 250,
@@ -598,7 +598,7 @@
     },
     {
       "id": "c3_mf_inst_gourd_bamboo_hulusi_flute",
-      "inputDigest": "1cb63e201121d3f55029a42240d029502ac518d128f7e7b0c0e41399927b80f7",
+      "inputDigest": "01ecfdaf32e9520cba0f4de8bf0895ae42be23da93526d693ef5edf39edab567",
       "metrics": {
         "bounds": {
           "min": {
@@ -629,7 +629,7 @@
               "z": 0.0525
             }
           },
-          "buildHash": "a93922c91cc267b8606f9cb025845ce9c5cee6f535c4c759f4f3ca26902bdd3b",
+          "buildHash": "31ed3916e082744a004bcd5152414dd9d146f5f4f240a23b9b7e430a174b0c48",
           "vertexCount": 1320,
           "triangleCount": 660,
           "quadCount": 330,
@@ -651,7 +651,7 @@
               "z": 0.06
             }
           },
-          "buildHash": "68ca47aec62a679bf6994e3008790b5435b4d76aee161d91d1b9e6a7033187ca",
+          "buildHash": "66f04547d4f04f9abe548cd64cf7a4aac0b79283ef7d50dc42e1dbf5d89bd14f",
           "vertexCount": 544,
           "triangleCount": 272,
           "quadCount": 136,
@@ -664,7 +664,7 @@
     },
     {
       "id": "c3_mf_relic_hundred_venom_bezoar_gourd",
-      "inputDigest": "8d4df9841d25d2c417f45dcd7b5676ebfdf037ecdb540b6d9566ce165909bc34",
+      "inputDigest": "03f48167efb3022918d42aa77cb81fdb9a4c46174bec2289a8483aa0121adcda",
       "metrics": {
         "bounds": {
           "min": {
@@ -695,7 +695,7 @@
               "z": 0.12
             }
           },
-          "buildHash": "e717b27e70c1f4b0907e635a5ece32c157ddbe9d54982d5b695ff226fee436b6",
+          "buildHash": "ea641279d3555dd3b47f4a0db62b9fa3a57bc6e0cf1640f4718c913dff262483",
           "vertexCount": 2028,
           "triangleCount": 1014,
           "quadCount": 507,
@@ -717,7 +717,7 @@
               "z": 0.128
             }
           },
-          "buildHash": "6a965d87243828caf101c8109644abf341d2fcb6255c7a826145714d19b5f501",
+          "buildHash": "5e60f3a8b9c1423b43ee9ac163e9e78cce48bfbc62cf09f3cac4061e7b3ba1c7",
           "vertexCount": 900,
           "triangleCount": 450,
           "quadCount": 225,
@@ -730,7 +730,7 @@
     },
     {
       "id": "c3_mf_wep_bitter_bamboo_herb_sickle_staff",
-      "inputDigest": "8fa0202f767aa67d00967e4866f451c2080a33fc43fe9e49fbeb2b36ef3ea3ad",
+      "inputDigest": "34bac6a76ba5b36c06ea602ed6f887ec0ab06657101695d37dc1b5dbd575c7ed",
       "metrics": {
         "bounds": {
           "min": {
@@ -761,7 +761,7 @@
               "z": 0.045
             }
           },
-          "buildHash": "dd0d68908af0351dd1b8f83151bfb39adcacda5b2ec9b2b33ae5528bb1527266",
+          "buildHash": "4833b08308378a6a66496bf3c0e643012688fc2f211410e81800e7932ba47592",
           "vertexCount": 2276,
           "triangleCount": 1138,
           "quadCount": 569,
@@ -783,7 +783,7 @@
               "z": 0.054
             }
           },
-          "buildHash": "066e274958e4ee59c0d0bf177152368e0cd88e2b0af4df80d3d444050408aa56",
+          "buildHash": "6b10264ceed5ee16421dc59669c7c98abeed27eea5644a25c9f9a4bd9c1f6e01",
           "vertexCount": 932,
           "triangleCount": 466,
           "quadCount": 233,
