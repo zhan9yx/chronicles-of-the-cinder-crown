@@ -1,0 +1,123 @@
+{
+  "auditedMainSha": "7a15f3c5",
+  "updatedAtUtc": "2027-01-02T05:45Z",
+  "capitalsAndInteriorsVerdict": "ALL_8_OF_8_PASS_APPROVED_FOR_USER",
+  "overallVerdict": "CAPITALS_INTERIORS_8OF8_PASS_ECOLOGY_HOSTILE_GUILD_AND_5_WILD_P0_OPEN",
+  "clearedForNextRoadmapPhase": false,
+  "branch": "origin/local-qa/render-feedback",
+  "mergePolicy": "NEVER_MERGE_INTO_MAIN",
+  "strategicDirection": {
+    "trueNorthPriorityStack": [
+      "1. Visual Craft & Open-World Authenticity First (Teardown + Shadows of Doubt tactile micro-voxel craft + BotW sunlit clarity): Drive 8-Biome Wild Ecology & Hostile Monster Lairs (WILD-01..08) from 0P/2M/6F -> 8/8 PASS (matching Capitals & Box-Garden Interiors 8/8 PASS), integrate micro-dioramas into wilderness, deepen dense flora layering (forests, shrubs, undergrowth, pebbles, worn trails), and enrich the 4 non-Greyharbor capitals & procedural towns with zero bare expanses.",
+      "2. Mac M5 Pro & RTX 4060 Real-Time 60 FPS Performance & Memory Discipline: Keep peak_static_mb <= 3300 MB (currently 3229.4 MB, target <= 3200 MB), low draw calls, zero screen-copy shaders on High, zero streaming stalls.",
+      "3. Living World Ecology, Playable Gameplay Loop & Clean UI: Deepen ecological behaviors (web ambush, pack flanking, schooling, companions, camp schedules, grounded combat/spell VFX), unify UI under 'let the layout do the talking' (zero A·B·C middot/pipe metadata soup, zero monospace/emoji noise), and close end-to-end gameplay loops with exact BG3xMMO XP/class/skill-tree balance decoupled behind SeedRpgProgressionV2 hooks."
+    ],
+    "antiDriftGuardrails": [
+      "DO NOT spend whole waves on low-impact legacy Node test refactoring or side-quests while live visual/Godot P0s (ECOLOGY-REG-P0, WILD-C26-P0-1..5) remain open.",
+      "DO NOT invent parallel systems — ALWAYS run node scripts/engineering/build-capability-index.mjs --query '<domain>' first (ORPHAN=0) and extend existing canonical spines.",
+      "DO NOT hardcode arbitrary magic ceilings/thresholds; keep tunable configs centralized in SSOT JSON.",
+      "DO NOT convert any demihuman/monstrous species onto V7 human rigs (0 V7-HUM).",
+      "DISK HYGIENE ALERT: Host Mac disk currently has only ~4.8 GiB free — clean up finished subagent worktrees (subagent-C28-*) immediately after merging."
+    ]
+  },
+  "recommendedNextWaves": [
+    {
+      "wave": "C27",
+      "priority": "IMMEDIATE_1",
+      "summary": "Check any uncommitted local Wave C27 work first! Close ECOLOGY-REG-P0 (headless_spine_ecology_live.gd 162/164 -> 164/164 for hostile guilds spider_web_ambush & pack_flank_hunt) + ALL 5 WILD-C26-P0-1..5 + rebuild libseed_gdext.dylib whenever Rust changes -> push origin/main with Local-Mac-QA-Hint: render_needed: yes (wild_ecology_8shot)."
+    },
+    {
+      "wave": "C28",
+      "priority": "2",
+      "summary": "(A) Enrich the 4 non-Greyharbor capitals (crafted districts, modular snap-kit bridges/corridors, zero bare expanses), (B) UI unification (eliminate middot/pipe soup, clean vessel/thermal/status HUD cues), (C) Further M5 Pro / RTX 4060 frame-time & boot RAM optimization (<= 3200 MB)."
+    },
+    {
+      "wave": "C29",
+      "priority": "3",
+      "summary": "Wilderness micro-diorama worldgen integration + rich dense forest/undergrowth/dirt-trail scatter + creature/monster ecological AI behaviors & grounded combat/spell VFX polish."
+    }
+  ],
+  "remainingOpenP0Queue": {
+    "ecologyRegP0": {
+      "id": "ECOLOGY-REG-P0",
+      "status": "STILL_OPEN_ON_7a15f3c5",
+      "suite": "godot/tests/headless_spine_ecology_live.gd",
+      "passed": 162,
+      "total": 164,
+      "failures": 2,
+      "orphanDelta": 0,
+      "failedAssertions": [
+        "Guild spider_web_ambush ticked live via step_visuals (count=0 >= 3)",
+        "Guild pack_flank_hunt ticked live via step_visuals (count=0 >= 3)"
+      ],
+      "rootClue": "Only 2 'disposition': 'hostile' guilds in guild_specs (headless_spine_ecology_live.gd:68,72); all 7 passive/skittish guilds passed."
+    },
+    "wildEcologyP0s": {
+      "baseSha": "8a4c49f4",
+      "scorecard": { "pass": 0, "minor": 2, "fail": 6 },
+      "contactSheet": "wild_ecology/00_contact_sheet_wild_ecology_c24.jpg",
+      "items": [
+        {
+          "id": "WILD-C26-P0-1",
+          "shots": ["02", "03", "05", "06"],
+          "summary": "Ban museum red-velvet gold-rope trophy pedestals (03, 05, 06 x2, 02), wooden shipping crates, floating-diamond stage canopy, and smooth pale cylinder clusters from ALL wild monster lair prop pools; remove golden desert-sand ribcage mounds from alpine snow (06) & pinewood (03); replace untextured white tombstone domino perimeter slabs (03/06) with natural snow boulders / timber stakes."
+        },
+        {
+          "id": "WILD-C26-P0-2",
+          "shots": ["04", "08"],
+          "summary": "Fix standing/T-posing birds hovering in sky: cranes/egrets (04 top-center x2) and seagull (08 top-center x1) lifted by default_flight_altitude_m with straight dangling legs. Ground birds unless an animated wings-flapping flight mesh/pose is active."
+        },
+        {
+          "id": "WILD-C26-P0-3",
+          "shots": ["01", "05", "07"],
+          "summary": "01 (NEW C24 regression): massive smooth dark-charcoal monolith/drum fills top-right 35% of sky behind Goblin Canyon camp. 05: massive pale-white Lego stair-stepped cliff wall (top-left 45%) + bright temperate trees outside volcanic lair wall. 07: white/grey spotted golf-ball stepped cliff wall (top-left) + coarse 1m-blocky foreground birch trunks blocking 65% of lens."
+        },
+        {
+          "id": "WILD-C26-P0-4",
+          "shots": ["02", "03", "04", "05"],
+          "summary": "04 Mistfen Marsh floor rendered as grey town cobblestone paving instead of wet marsh mud + shallow reflective water pools. 02/03/05 sharp bright-green triangular terrain slivers poke up through flattened lair earthworks pads (especially jarring on 05 volcanic ground)."
+        },
+        {
+          "id": "WILD-C26-P0-5",
+          "shots": ["03"],
+          "summary": "WILD-03 cocoon arch rotated 180 deg presenting flat untextured black rear wall dead-center toward camp entry/camera — align centerpiece arch facing open toward courtyard/entry."
+        }
+      ]
+    }
+  },
+  "waveC26VerifiedWins": {
+    "sha": "7a15f3c5",
+    "headlessBootPerfBudget": { "passed": 58, "total": 58, "peakStaticMb": 3229.4, "deltaReclaimedMb": -37.3, "ceilingMb": 3400.0, "orphanDelta": 0 },
+    "upgradedVisuals": [
+      { "id": "CAP-04", "verdict": "PASS", "pxChangedPct": 22.10, "maxDiff": 106, "notes": "Pale striped distant ridge 100% FIXED -> clean dark volcanic basalt ridge!" },
+      { "id": "INT-09", "verdict": "PASS", "pxChangedPct": 3.91, "maxDiff": 137, "notes": "Central round table & chair moved cleanly off woven rug; left-side wall sconce did not move but does not clip." }
+    ],
+    "otherPassingGates": [
+      "BETA2 488/488",
+      "INT2 246/246",
+      "spine_capitals 424/424",
+      "perf_shader_lod 125/125",
+      "rtx4060 62/62",
+      "v7_wardrobe 234/234 (0 clothParts errors)",
+      "build-slim-boot-indexes --check PASS",
+      "round4-cpu --self-test PASS",
+      "eng:ssot-governance 10/10"
+    ]
+  },
+  "capitalsAndInteriorsScorecard": {
+    "pass": 8,
+    "minor": 0,
+    "fail": 0,
+    "contactSheet": "latest/00_contact_sheet_world_01_06.jpg",
+    "shots": [
+      { "id": "CAP-01", "image": "latest/cap_01_greyharbor_plaza_and_festoons.jpg", "verdict": "PASS", "baseSha": "32caeea2" },
+      { "id": "CAP-02", "image": "latest/cap_02_greyharbor_flagship_hall.jpg", "verdict": "PASS", "baseSha": "32caeea2" },
+      { "id": "CAP-03", "image": "latest/cap_03_frostgate_citadel_aurora.jpg", "verdict": "PASS", "baseSha": "32caeea2" },
+      { "id": "CAP-04", "image": "latest/cap_04_cinder_crown_volcanic_terraces.jpg", "verdict": "PASS", "baseSha": "7a15f3c5" },
+      { "id": "CAP-05", "image": "latest/cap_05_sunspire_oasis_market.jpg", "verdict": "PASS", "baseSha": "32caeea2" },
+      { "id": "CAP-06", "image": "latest/cap_06_silverwood_canopy_terraces.jpg", "verdict": "PASS", "baseSha": "32caeea2" },
+      { "id": "INT-09", "image": "latest/int_09_interior_tavern_dressed.jpg", "verdict": "PASS", "baseSha": "7a15f3c5" },
+      { "id": "INT-10", "image": "latest/int_10_interior_noble_library_or_guild.jpg", "verdict": "PASS", "baseSha": "32caeea2" }
+    ]
+  }
+}
