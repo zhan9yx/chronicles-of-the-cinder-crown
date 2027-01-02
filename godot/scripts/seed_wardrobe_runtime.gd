@@ -377,6 +377,21 @@ static func _read_full_index_fallback() -> void:
 		_bake = bake_dict
 
 
+static func known_race_ids() -> PackedStringArray:
+	_read_index()
+	var keys: Array = _races.keys()
+	if keys.is_empty() and FileAccess.file_exists(BAKE_PATH):
+		var bake_src: String = FileAccess.get_file_as_string(BAKE_PATH)
+		var bake_v: Variant = JSON.parse_string(bake_src)
+		bake_src = ""
+		if bake_v is Dictionary:
+			var bake_races: Variant = (bake_v as Dictionary).get("races", {})
+			if bake_races is Dictionary:
+				keys = (bake_races as Dictionary).keys()
+	keys.sort()
+	return PackedStringArray(keys)
+
+
 static func clear_caches() -> void:
 	_visual_cache.clear()
 	_part_template_cache.clear()

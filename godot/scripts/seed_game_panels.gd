@@ -27,6 +27,7 @@ signal equipment_changed(slot_name: String, item_id: String)
 signal profession_changed(kind: String, prof_id: String)
 signal quest_tracked_changed(quest_id: String)
 
+const PlayerTheme := preload("res://scripts/player_ui/freeport_player_theme.gd")
 const FREEPORT_KEY_ART_PATH: String = "res://assets/ui/freeport.webp"
 
 # Verbatim Freeport at Sundown (src/ui/design/tokens.css & crpg-tactile-craft.css) tokens
@@ -96,9 +97,9 @@ const ARTIFACT_IMPRINTS: Array[Dictionary] = [
 		"title": "炽誓古剑",
 		"icon_id": "wpn_greatsword",
 		"badge": "个人铭刻",
-		"origin": "出自 官方精选大陆（STD1）",
-		"first_holder": "首持·索林·铜砧",
-		"current_holder": "现持·索林·铜砧",
+		"origin": "官方精选大陆（第一纪元）",
+		"first_holder": "索林·铜砧",
+		"current_holder": "索林·铜砧",
 		"day_note": "铭刻于第 27 日",
 		"story": "灰帆深井第30层守卫战后亲手锻成",
 	},
@@ -107,9 +108,9 @@ const ARTIFACT_IMPRINTS: Array[Dictionary] = [
 		"title": "古黄杨织梭",
 		"icon_id": "item_wax_sealed_scroll",
 		"badge": "匠坊遗铭",
-		"origin": "出自 灰帆御工街老织坊",
-		"first_holder": "首持·艾琳·银叶",
-		"current_holder": "现持·索林·铜砧",
+		"origin": "灰帆御工街老织坊",
+		"first_holder": "艾琳·银叶",
+		"current_holder": "索林·铜砧",
 		"day_note": "铭刻于第 14 日",
 		"story": "以百年黄杨心材刨成，织造云锦零损耗",
 	},
@@ -382,6 +383,7 @@ var _panel_containers: Dictionary = {}
 
 # Inventory / Equipment widgets (AtlasTexture backed!)
 var _inventory_text: Label = null
+var _inventory_kpi_values: Dictionary = {}
 var _inventory_icon_grid: GridContainer = null
 var _equip_buttons: Dictionary = {}
 var _equip_icon_rects: Dictionary = {}
@@ -400,6 +402,9 @@ var _weapon_bonus_pct: int = 0
 
 # Character / Roster widgets
 var _char_header_label: Label = null
+var _char_meta_chips_row: HFlowContainer = null
+var _char_attr_values: Dictionary = {}
+var _char_combat_values: Dictionary = {}
 var _char_stats_label: Label = null
 var _char_evolution_label: Label = null
 var _class_buttons: Dictionary = {}
@@ -450,9 +455,15 @@ var _tracked_quest_id: String = "q_hydro_mill"
 var _active_artifact_idx: int = 0
 var _artifact_pills: Array[Button] = []
 var _artifact_title_label: Label = null
+var _artifact_badge_label: Label = null
 var _artifact_meta_label: Label = null
+var _artifact_origin_val: Label = null
+var _artifact_first_val: Label = null
+var _artifact_current_val: Label = null
 var _artifact_story_label: Label = null
 var _artifact_icon_rect: TextureRect = null
+var _faction_chips_row: HFlowContainer = null
+var _rumor_rows_box: VBoxContainer = null
 var _claim_box_strip: PanelContainer = null
 var _claim_count_badge: Label = null
 var _claim_item_claimed: bool = false
@@ -462,6 +473,9 @@ var _claim_btn: Button = null
 var _workshop_tab_buttons: Dictionary = {}
 var _active_workshop_tab: String = "forge_anvil"
 var _station_info_label: Label = null
+var _station_kpi_row: HFlowContainer = null
+var _station_market_section: VBoxContainer = null
+var _station_market_row: HFlowContainer = null
 var _workshop_paper_folio: PanelContainer = null
 var _workshop_recipes_box: VBoxContainer = null
 var _station_dynamic_recipes: Array[Dictionary] = []
@@ -480,8 +494,11 @@ func _ready() -> void:
 	_reflow_modal_bounds()
 	_refresh_character_panel()
 	_refresh_workshop_recipes()
+	_refresh_inventory_kpi_strip()
 	_refresh_inventory_icon_cards()
 	_refresh_codex_entries()
+	_refresh_society_widgets({}, [])
+	_refresh_station_kpi_strip({}, {})
 	_select_artifact(0)
 
 
@@ -499,6 +516,9 @@ func _exit_tree() -> void:
 	_panel_containers.clear()
 	_equip_buttons.clear()
 	_equip_icon_rects.clear()
+	_inventory_kpi_values.clear()
+	_char_attr_values.clear()
+	_char_combat_values.clear()
 	_class_buttons.clear()
 	_subprof_buttons.clear()
 	_district_buttons.clear()
@@ -691,10 +711,11 @@ func configure_districts(districts: Array[Dictionary]) -> void:
 		var dname: String = str(d.get("name", did))
 		var sub: String = str(d.get("subtitle", ""))
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0.0, 34.0)
+		btn.custom_minimum_size = Vector2(0.0, PlayerTheme.CONTROL_H)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.clip_text = true
-		btn.text = "%s·%s" % [dname, sub] if not sub.is_empty() else dname
+		btn.text = dname
+		btn.tooltip_text = "%s：%s" % [dname, sub] if not sub.is_empty() else dname
 		btn.pressed.connect(_on_district_btn_pressed.bind(did))
 		_style_teal_card_button(btn, did == _active_district_id)
 		_map_buttons_box.add_child(btn)
@@ -729,7 +750,7 @@ func configure_playable_races(races: Array[Dictionary], active_race_id: String) 
 	for r: Dictionary in _race_entries:
 		var rid: String = str(r.get("id", ""))
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0.0, 32.0)
+		btn.custom_minimum_size = Vector2(0.0, PlayerTheme.CONTROL_H)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.clip_text = true
 		btn.text = str(r.get("name_zh", rid))
@@ -752,7 +773,7 @@ func set_active_race_highlight(race_id: String) -> void:
 		var btn_var: Variant = _race_buttons.get(rid, null)
 		if btn_var is Button and is_instance_valid(btn_var):
 			var btn: Button = btn_var as Button
-			btn.text = ("当前·" + zh) if is_cur else zh
+			btn.text = ("%s（当前）" % zh) if is_cur else zh
 			_style_teal_card_button(btn, is_cur)
 	_refresh_character_panel()
 
@@ -761,26 +782,14 @@ func update_inventory(inv: Dictionary, weapon_bonus_pct: int = 0) -> void:
 	_inventory_cache = inv.duplicate(true)
 	_weapon_bonus_pct = weapon_bonus_pct
 	if _inventory_text != null:
-		_inventory_text.text = (
-			"铜币余额: %d | 精磨面粉: %d 袋 | 净水瓶: %d | 热麦饼: %d\n" % [
-				int(inv.get("copper", 0)),
-				int(inv.get("flour_sacks", 0)),
-				int(inv.get("water_vials", 0)),
-				int(inv.get("hearth_bread", 0)),
-			] +
-			"铁锭: %d | 铁矿: %d | 木材: %d | 草药: %d | 鹿肉: %d\n" % [
-				int(inv.get("iron_ingots", 0)),
-				int(inv.get("iron_ore", 0)),
-				int(inv.get("timber", 0)),
-				int(inv.get("herbs", 0)),
-				int(inv.get("venison", 0)),
-			] +
-			"余烬结晶: %d | 霜晶碎片: %d | 淬火加成: +%d%%" % [
-				int(inv.get("ember_shards", 0)),
-				int(inv.get("frost_crystals", 0)),
-				weapon_bonus_pct,
-			]
-		)
+		_inventory_text.text = "铜币 %d  淬火 +%d%%  铁矿 %d  木材 %d  鹿肉 %d" % [
+			int(inv.get("copper", 0)),
+			weapon_bonus_pct,
+			int(inv.get("iron_ore", 0)),
+			int(inv.get("timber", 0)),
+			int(inv.get("venison", 0)),
+		]
+	_refresh_inventory_kpi_strip()
 	_refresh_inventory_icon_cards()
 
 
@@ -883,7 +892,7 @@ func update_journal(quests: Array[Dictionary], explain_lines: Array[String]) -> 
 func update_macro_and_society_journal(macro_summary: Dictionary, factions: Dictionary, rumors: Array) -> void:
 	if _macro_journal_text != null:
 		if macro_summary.is_empty():
-			_macro_journal_text.text = "战役章节: 第一章 烬冠水脉 | 前线态势: 稳固 | 深井第 0 层"
+			_macro_journal_text.text = "战役章节：第一章 烬冠水脉\n前线态势：稳固\n深井进度：第 0 层"
 		else:
 			var lines: PackedStringArray = PackedStringArray()
 			var explain_var: Variant = macro_summary.get("explain_lines", [])
@@ -895,19 +904,19 @@ func update_macro_and_society_journal(macro_summary: Dictionary, factions: Dicti
 				var wf: Dictionary = macro_summary.get("warfront_status", {}) as Dictionary
 				var cp: Dictionary = macro_summary.get("companion_party", {}) as Dictionary
 				var dw: Dictionary = macro_summary.get("deepwell_status", {}) as Dictionary
-				lines.append("战役章节: %s (第 %d 日)" % [ch_title, int(macro_summary.get("day", 1))])
-				lines.append("前线态势: %s | 压力 %d | 补给 %d" % [
+				lines.append("战役章节：%s（第 %d 日）" % [ch_title, int(macro_summary.get("day", 1))])
+				lines.append("前线态势：%s  压力 %d  补给 %d" % [
 					str(wf.get("stance", "稳固")),
 					int(wf.get("frontier_pressure_pm", 0)),
 					int(wf.get("supply_stock", 0)),
 				])
-				lines.append("同伴编队: %d 人 | 阵型 %s | 战术 %s | 深井第 %d 层" % [
+				lines.append("同伴编队：%d 人  阵型 %s  战术 %s" % [
 					int(cp.get("party_size", 3)),
 					str(cp.get("formation", "前卫")),
 					str(cp.get("tactic_order", "随行")),
-					int(dw.get("current_floor", 0)),
 				])
-			_macro_journal_text.text = "战役纪要:\n" + "\n".join(lines)
+				lines.append("深井进度：第 %d 层" % int(dw.get("current_floor", 0)))
+			_macro_journal_text.text = "战役纪要\n" + "\n".join(lines)
 
 	if _society_journal_text != null:
 		var f_parts: PackedStringArray = PackedStringArray()
@@ -917,23 +926,24 @@ func update_macro_and_society_journal(macro_summary: Dictionary, factions: Dicti
 			var fd_raw: Variant = factions.get(fk, null)
 			if fd_raw is Dictionary:
 				var fd: Dictionary = fd_raw as Dictionary
-				f_parts.append("%s:%d(%s)" % [
-					str(fd.get("name_zh", str(fk))),
+				f_parts.append("%s %d（%s）" % [
+					str(fd.get("name_zh", PlayerTheme.humanize_identifier(str(fk)))),
 					int(fd.get("standing", 0)),
 					str(fd.get("tier_zh", "中立")),
 				])
-		var f_line: String = "城邦势力声望: " + (" | ".join(f_parts) if not f_parts.is_empty() else "磨坊公会:25(友善) | 铜砧铁匠会:15(中立)")
+		var f_line: String = "城邦势力声望：" + ("、".join(f_parts) if not f_parts.is_empty() else "磨坊公会 25（友善）、铜砧铁匠会 15（中立）")
 		var r_lines: PackedStringArray = PackedStringArray()
 		for i: int in range(mini(3, rumors.size())):
 			var r_raw: Variant = rumors[i]
 			if r_raw is Dictionary:
 				var rd: Dictionary = r_raw as Dictionary
-				r_lines.append("- %s (可信度 %.0f%%)" % [
+				r_lines.append("%s（可信度 %.0f%%）" % [
 					_sanitize_copy(str(rd.get("headline_zh", ""))),
 					clampf(float(rd.get("confidence", 1.0)) * 100.0, 0.0, 100.0),
 				])
-		var r_block: String = ("城内传闻:\n" + "\n".join(r_lines)) if not r_lines.is_empty() else "城内传闻: 水磨坊今日重启供水，下城集市面粉行情看涨。"
+		var r_block: String = ("城内传闻：\n" + "\n".join(r_lines)) if not r_lines.is_empty() else "城内传闻：水磨坊今日重启供水，下城集市面粉行情看涨。"
 		_society_journal_text.text = f_line + "\n\n" + r_block
+	_refresh_society_widgets(factions, rumors)
 
 
 func get_macro_journal_text() -> String:
@@ -951,7 +961,8 @@ func update_station_panel(station_data: Dictionary, estate_status: Dictionary = 
 		var est_name: String = str(estate_status.get("name_zh", "学徒工棚"))
 		var est_tier: int = int(estate_status.get("tier", 1))
 		var tax_pct: float = float(estate_status.get("effective_tax_bps", 500)) / 100.0
-		_station_info_label.text = "工坊产业: T%d %s (有效税率 %.1f%%) | 择定工位即可按谱匠造" % [est_tier, est_name, tax_pct]
+		_station_info_label.text = "工坊产业：T%d %s\n有效税率：%.1f%%" % [est_tier, est_name, tax_pct]
+		_refresh_station_kpi_strip({}, estate_status)
 		_station_dynamic_recipes.clear()
 		_refresh_workshop_recipes()
 		return
@@ -959,14 +970,13 @@ func update_station_panel(station_data: Dictionary, estate_status: Dictionary = 
 	var st_type: String = str(station_data.get("station_type", _active_workshop_tab))
 	if WORKSHOP_RECIPES.has(st_type):
 		_active_workshop_tab = st_type
-	var st_name: String = str(station_data.get("name_zh", st_type))
+	var st_name: String = str(station_data.get("name_zh", PlayerTheme.humanize_identifier(st_type)))
 	var prof_lvl: int = int(station_data.get("profession_level", 1))
 	var tool_st: Dictionary = station_data.get("tool_state", {}) as Dictionary
 	var est: Dictionary = station_data.get("estate", estate_status) as Dictionary
 	var info_lines: PackedStringArray = PackedStringArray([
-		"当前工位: %s | 副职 Lv.%d | 工具耐久 %d/%d | 产业 T%d %s" % [
-			st_name,
-			prof_lvl,
+		"当前工位：%s  副职 Lv.%d" % [st_name, prof_lvl],
+		"工具耐久：%d/%d  工坊产业：T%d %s" % [
 			int(tool_st.get("durability", 100)),
 			int(tool_st.get("max_durability", 100)),
 			int(est.get("tier", 1)),
@@ -980,13 +990,14 @@ func update_station_panel(station_data: Dictionary, estate_status: Dictionary = 
 		for i: int in range(mini(4, m_board.size())):
 			var entry: Dictionary = m_board[i] as Dictionary
 			m_parts.append("%s 买%d/卖%d" % [
-				str(entry.get("name_zh", entry.get("item_id", ""))),
+				str(entry.get("name_zh", PlayerTheme.humanize_identifier(str(entry.get("item_id", ""))))),
 				int(entry.get("buy_price", 0)),
 				int(entry.get("sell_price", 0)),
 			])
-		info_lines.append("四区行情: " + " | ".join(m_parts))
+		info_lines.append("四区行情：" + "、".join(m_parts))
 
 	_station_info_label.text = "\n".join(info_lines)
+	_refresh_station_kpi_strip(station_data, estate_status)
 	_station_dynamic_recipes.clear()
 	var recipes: Array = station_data.get("recipes", []) as Array
 	for r_raw: Variant in recipes:
@@ -1093,13 +1104,13 @@ func _try_delegate_external_freeport_theme() -> void:
 
 
 func _sanitize_copy(raw: String) -> String:
-	var txt: String = raw.replace(" \u00b7 ", "\u00b7")
+	var txt: String = PlayerTheme.sanitize_copy(raw)
 	txt = txt.replace("水/火/冰术 [3/4/5]", "水术/火术或精铁矿镐")
 	txt = txt.replace("水/火/冰术[3/4/5]", "水术/火术或精铁矿镐")
 	txt = txt.replace("Rust 权威水力核算", "水磨坊水力记录")
 	txt = txt.replace("0 J 守恒误差", "运转顺畅")
 	txt = txt.replace("0 模糊滤镜", "")
-	return txt
+	return txt.strip_edges()
 
 
 func _normalize_panel_name(raw_name: String) -> String:
@@ -1407,16 +1418,39 @@ func _build_inventory_panel(parent_box: VBoxContainer) -> void:
 	_panel_containers["inventory"] = inv_box
 
 	var ledger_card := PanelContainer.new()
-	var ledger_s: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 14.0, 10.0, 3, 1, 0)
+	var ledger_s: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 14.0, 10.0, PlayerTheme.RADIUS_MD, 1, 0)
 	ledger_s.border_width_top = 2
 	ledger_s.border_color = CC_OCHRE
 	ledger_card.add_theme_stylebox_override("panel", ledger_s)
 	inv_box.add_child(ledger_card)
 
-	_inventory_text = _make_label("铜币余额: 35 | 行囊清点中...", 12, CC_SALT)
-	_inventory_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_inventory_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ledger_card.add_child(_inventory_text)
+	var ledger_v := VBoxContainer.new()
+	ledger_v.add_theme_constant_override("separation", PlayerTheme.SPACE_SM)
+	ledger_card.add_child(ledger_v)
+
+	# Hidden compatibility label preserving clean non-pipe inventory summary.
+	_inventory_text = _make_label("铜币 145  淬火 +0%", 12, CC_SALT)
+	_inventory_text.visible = false
+	ledger_v.add_child(_inventory_text)
+
+	var inv_kpi_grid := GridContainer.new()
+	inv_kpi_grid.name = "InventoryKpiGrid"
+	inv_kpi_grid.columns = 5
+	inv_kpi_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inv_kpi_grid.add_theme_constant_override("h_separation", PlayerTheme.SPACE_SM)
+	inv_kpi_grid.add_theme_constant_override("v_separation", PlayerTheme.SPACE_SM)
+	ledger_v.add_child(inv_kpi_grid)
+	_inventory_kpi_values.clear()
+	for kpi_spec: Array in [
+		["copper", "铜币余额", CC_OCHRE],
+		["weapon_bonus", "淬火加成", CC_FLAME],
+		["iron_ore", "原矿储量", CC_SALT],
+		["timber", "建材木材", CC_SALT],
+		["venison", "猎获鹿肉", CC_VERDIGRIS],
+	]:
+		var tile_info: Dictionary = _make_metric_tile(str(kpi_spec[1]), "0", kpi_spec[2] as Color)
+		inv_kpi_grid.add_child(tile_info["card"] as PanelContainer)
+		_inventory_kpi_values[str(kpi_spec[0])] = tile_info["value_label"] as Label
 
 	inv_box.add_child(_make_label("行囊物产 (3D 微体素图鉴)", 14, CC_OCHRE, true))
 	_inventory_icon_grid = GridContainer.new()
@@ -1466,23 +1500,39 @@ func _build_inventory_panel(parent_box: VBoxContainer) -> void:
 		_equip_icon_rects[sname] = icon_tr
 
 		var ebtn := Button.new()
-		ebtn.custom_minimum_size = Vector2(0.0, 34.0)
+		ebtn.custom_minimum_size = Vector2(0.0, PlayerTheme.CONTROL_H)
 		ebtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ebtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		ebtn.clip_text = true
-		ebtn.text = "%s: %s" % [str(slot_def["label_zh"]), cur_item]
+		ebtn.text = "%s：%s" % [str(slot_def["label_zh"]), cur_item]
 		_style_teal_card_button(ebtn, false)
 		ebtn.pressed.connect(cycle_equipment_slot.bind(sname))
 		hbox.add_child(ebtn)
 		_equip_buttons[sname] = ebtn
 
 	var quick_ws_btn := Button.new()
-	quick_ws_btn.text = "前往工坊进行器物锻造与烹调"
-	quick_ws_btn.custom_minimum_size = Vector2(0.0, 38.0)
+	quick_ws_btn.text = "前往工坊"
+	quick_ws_btn.custom_minimum_size = Vector2(0.0, PlayerTheme.CONTROL_H)
 	quick_ws_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_style_ochre_primary_button(quick_ws_btn)
 	quick_ws_btn.pressed.connect(open_panel.bind("workshop"))
 	inv_box.add_child(quick_ws_btn)
+
+
+func _refresh_inventory_kpi_strip() -> void:
+	if _inventory_kpi_values.is_empty():
+		return
+	var vals: Dictionary = {
+		"copper": "%d 枚" % int(_inventory_cache.get("copper", 145)),
+		"weapon_bonus": "+%d%%" % _weapon_bonus_pct,
+		"iron_ore": "%d 块" % int(_inventory_cache.get("iron_ore", 0)),
+		"timber": "%d 根" % int(_inventory_cache.get("timber", 0)),
+		"venison": "%d 份" % int(_inventory_cache.get("venison", 0)),
+	}
+	for k: String in vals.keys():
+		var lbl_v: Variant = _inventory_kpi_values.get(k, null)
+		if lbl_v is Label and is_instance_valid(lbl_v):
+			(lbl_v as Label).text = str(vals[k])
 
 
 func _refresh_inventory_icon_cards() -> void:
@@ -1541,11 +1591,11 @@ func _build_character_panel(parent_box: VBoxContainer) -> void:
 
 	# Dual-realm atmospheric banner strip (06_roster.png top)
 	var realm_strip := HBoxContainer.new()
-	realm_strip.add_theme_constant_override("separation", 12)
+	realm_strip.add_theme_constant_override("separation", PlayerTheme.SPACE_MD)
 	realm_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	char_box.add_child(realm_strip)
-	realm_strip.add_child(_make_realm_banner_chip("共享核心区·联机可见", Color("#352324"), CC_OCHRE))
-	realm_strip.add_child(_make_realm_banner_chip("个人野外·邀友可入", Color("#073333"), CC_VERDIGRIS))
+	realm_strip.add_child(_make_realm_banner_chip("共享核心区", "联机可见", Color("#352324"), CC_OCHRE))
+	realm_strip.add_child(_make_realm_banner_chip("个人野外", "邀友可入", Color("#073333"), CC_VERDIGRIS))
 
 	char_box.add_child(_make_label("行者名册", 18, CC_SALT, true))
 
@@ -1553,30 +1603,30 @@ func _build_character_panel(parent_box: VBoxContainer) -> void:
 	var roster_grid := GridContainer.new()
 	roster_grid.columns = 3
 	roster_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	roster_grid.add_theme_constant_override("h_separation", 12)
-	roster_grid.add_theme_constant_override("v_separation", 10)
+	roster_grid.add_theme_constant_override("h_separation", PlayerTheme.SPACE_MD)
+	roster_grid.add_theme_constant_override("v_separation", PlayerTheme.SPACE_MD)
 	char_box.add_child(roster_grid)
 
 	var party_specs: Array[Dictionary] = [
-		{"name": "索林·铜砧", "lv": "Lv.8", "sub": "矮人·战士", "world": "官方精选大陆（第一纪元）", "portrait": "hero_dwarf_ranger", "active": true},
-		{"name": "艾琳·银叶", "lv": "Lv.6", "sub": "精灵·游侠", "world": "翠环白桦自由星海", "portrait": "hero_woodelf_druid", "active": false},
-		{"name": "凯尔·悬渡", "lv": "Lv.5", "sub": "人类·吟游诗人", "world": "官方精选大陆（第一纪元）", "portrait": "hero_human_mercenary", "active": false},
+		{"name": "索林·铜砧", "lv": "Lv.8", "race": "矮人", "role": "战士", "world": "官方精选大陆（第一纪元）", "portrait": "hero_dwarf_ranger", "active": true},
+		{"name": "艾琳·银叶", "lv": "Lv.6", "race": "精灵", "role": "游侠", "world": "翠环白桦自由星海", "portrait": "hero_woodelf_druid", "active": false},
+		{"name": "凯尔·悬渡", "lv": "Lv.5", "race": "人类", "role": "吟游诗人", "world": "官方精选大陆（第一纪元）", "portrait": "hero_human_mercenary", "active": false},
 	]
 	for ps: Dictionary in party_specs:
 		var card := PanelContainer.new()
 		var is_act: bool = bool(ps["active"])
-		var cs: StyleBoxFlat = _make_plate_style(Color("#193b42") if is_act else Color("#122d36"), CC_FLAME if is_act else CC_HAIRLINE, 14.0, 12.0, 2, 0, 0)
+		var cs: StyleBoxFlat = _make_plate_style(Color("#193b42") if is_act else Color("#122d36"), CC_FLAME if is_act else CC_HAIRLINE, 14.0, 12.0, PlayerTheme.RADIUS_MD, 0, 0)
 		cs.border_width_top = 2 if is_act else 1
 		card.add_theme_stylebox_override("panel", cs)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		roster_grid.add_child(card)
 
 		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 6)
+		cv.add_theme_constant_override("separation", PlayerTheme.SPACE_SM)
 		card.add_child(cv)
 
 		var top_r := HBoxContainer.new()
-		top_r.add_theme_constant_override("separation", 8)
+		top_r.add_theme_constant_override("separation", PlayerTheme.SPACE_SM)
 		cv.add_child(top_r)
 
 		var ptr := TextureRect.new()
@@ -1587,16 +1637,21 @@ func _build_character_panel(parent_box: VBoxContainer) -> void:
 		top_r.add_child(ptr)
 
 		var name_col := VBoxContainer.new()
+		name_col.add_theme_constant_override("separation", PlayerTheme.SPACE_XS)
 		name_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top_r.add_child(name_col)
 		name_col.add_child(_make_label("%s %s" % [str(ps["name"]), str(ps["lv"])], 14, CC_SALT, true))
-		name_col.add_child(_make_label(str(ps["sub"]), 11, CC_MIST))
+		var tag_row := HBoxContainer.new()
+		tag_row.add_theme_constant_override("separation", PlayerTheme.SPACE_XS)
+		name_col.add_child(tag_row)
+		tag_row.add_child(PlayerTheme.make_status_pill(str(ps["race"]), CC_MIST, true))
+		tag_row.add_child(PlayerTheme.make_status_pill(str(ps["role"]), CC_OCHRE if is_act else CC_VERDIGRIS, true))
 
 		cv.add_child(_make_label(str(ps["world"]), 11, CC_MIST))
 
 		var act_btn := Button.new()
 		act_btn.text = "当前" if is_act else "切换"
-		act_btn.custom_minimum_size = Vector2(64.0, 28.0)
+		act_btn.custom_minimum_size = Vector2(68.0, PlayerTheme.CONTROL_H_COMPACT)
 		act_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		if is_act:
 			_style_teal_card_button(act_btn, false)
@@ -1606,41 +1661,82 @@ func _build_character_panel(parent_box: VBoxContainer) -> void:
 
 	# Active character detail & class/sub-profession selector
 	var id_card := PanelContainer.new()
-	var id_s: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 14.0, 10.0, 3, 1, 0)
+	var id_s: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 14.0, 12.0, PlayerTheme.RADIUS_MD, 1, 0)
 	id_s.border_width_top = 2
 	id_s.border_color = CC_FLAME
 	id_card.add_theme_stylebox_override("panel", id_s)
 	char_box.add_child(id_card)
 
 	var id_vbox := VBoxContainer.new()
-	id_vbox.add_theme_constant_override("separation", 5)
+	id_vbox.add_theme_constant_override("separation", PlayerTheme.SPACE_SM)
 	id_card.add_child(id_vbox)
 
-	_char_header_label = _make_label("晨星人类 | 剑咏者 Lv.8", 15, CC_OCHRE, true)
+	_char_header_label = _make_label("晨星人类  剑咏者 Lv.8", 16, CC_OCHRE, true)
 	_char_header_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_char_header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	id_vbox.add_child(_char_header_label)
 
-	_char_stats_label = _make_label("力量 14 | 敏捷 13 | 体质 14 | 智力 15 | 感知 12 | 魅力 11", 12, CC_SALT)
-	_char_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_char_stats_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_char_meta_chips_row = HFlowContainer.new()
+	_char_meta_chips_row.name = "CharacterMetaChips"
+	_char_meta_chips_row.add_theme_constant_override("h_separation", PlayerTheme.SPACE_SM)
+	_char_meta_chips_row.add_theme_constant_override("v_separation", PlayerTheme.SPACE_XS)
+	_char_meta_chips_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	id_vbox.add_child(_char_meta_chips_row)
+
+	var attr_grid := GridContainer.new()
+	attr_grid.name = "CharacterAttributeGrid"
+	attr_grid.columns = 6
+	attr_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	attr_grid.add_theme_constant_override("h_separation", PlayerTheme.SPACE_SM)
+	attr_grid.add_theme_constant_override("v_separation", PlayerTheme.SPACE_SM)
+	id_vbox.add_child(attr_grid)
+	_char_attr_values.clear()
+	for attr_pair: Array in [
+		["STR", "力量"], ["DEX", "敏捷"], ["CON", "体质"],
+		["INT", "智力"], ["WIS", "感知"], ["CHA", "魅力"],
+	]:
+		var atile: Dictionary = _make_metric_tile(str(attr_pair[1]), "12", CC_SALT)
+		attr_grid.add_child(atile["card"] as PanelContainer)
+		_char_attr_values[str(attr_pair[0])] = atile["value_label"] as Label
+
+	var combat_grid := GridContainer.new()
+	combat_grid.name = "CharacterCombatStatGrid"
+	combat_grid.columns = 4
+	combat_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	combat_grid.add_theme_constant_override("h_separation", PlayerTheme.SPACE_SM)
+	combat_grid.add_theme_constant_override("v_separation", PlayerTheme.SPACE_SM)
+	id_vbox.add_child(combat_grid)
+	_char_combat_values.clear()
+	for c_pair: Array in [
+		["atk", "攻击加成", CC_FLAME],
+		["armor", "护甲值", CC_SALT],
+		["crit", "暴击率", CC_OCHRE],
+		["elem", "元素亲和", CC_VERDIGRIS],
+	]:
+		var ctile: Dictionary = _make_metric_tile(str(c_pair[1]), "--", c_pair[2] as Color)
+		combat_grid.add_child(ctile["card"] as PanelContainer)
+		_char_combat_values[str(c_pair[0])] = ctile["value_label"] as Label
+
+	# Hidden compatibility summary (zero pipe soup)
+	_char_stats_label = _make_label("力量 14  敏捷 13  体质 14  智力 15  感知 12  魅力 11", 12, CC_SALT)
+	_char_stats_label.visible = false
 	id_vbox.add_child(_char_stats_label)
 
 	char_box.add_child(_make_label("主职专精", 13, CC_OCHRE, true))
 	var cls_grid := GridContainer.new()
 	cls_grid.columns = 2
 	cls_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cls_grid.add_theme_constant_override("h_separation", 8)
-	cls_grid.add_theme_constant_override("v_separation", 6)
+	cls_grid.add_theme_constant_override("h_separation", PlayerTheme.SPACE_SM)
+	cls_grid.add_theme_constant_override("v_separation", PlayerTheme.SPACE_SM)
 	char_box.add_child(cls_grid)
 	for c: Dictionary in MAIN_CLASSES:
 		var cid: String = str(c["id"])
 		var cbtn := Button.new()
-		cbtn.custom_minimum_size = Vector2(0.0, 34.0)
+		cbtn.custom_minimum_size = Vector2(0.0, PlayerTheme.CONTROL_H)
 		cbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		cbtn.clip_text = true
-		cbtn.text = "%s (%s | %s)" % [str(c["name_zh"]), str(c["tag"]), str(c["bonus"])]
+		cbtn.text = "%s  %s（%s）" % [str(c["name_zh"]), str(c["tag"]), str(c["bonus"])]
 		cbtn.pressed.connect(select_main_class.bind(cid))
 		cls_grid.add_child(cbtn)
 		_class_buttons[cid] = cbtn
@@ -1649,39 +1745,39 @@ func _build_character_panel(parent_box: VBoxContainer) -> void:
 	var prof_grid := GridContainer.new()
 	prof_grid.columns = 2
 	prof_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	prof_grid.add_theme_constant_override("h_separation", 8)
-	prof_grid.add_theme_constant_override("v_separation", 6)
+	prof_grid.add_theme_constant_override("h_separation", PlayerTheme.SPACE_SM)
+	prof_grid.add_theme_constant_override("v_separation", PlayerTheme.SPACE_SM)
 	char_box.add_child(prof_grid)
 	for p: Dictionary in SUB_PROFESSIONS:
 		var pid: String = str(p["id"])
 		var pbtn := Button.new()
-		pbtn.custom_minimum_size = Vector2(0.0, 32.0)
+		pbtn.custom_minimum_size = Vector2(0.0, PlayerTheme.CONTROL_H)
 		pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		pbtn.clip_text = true
-		pbtn.text = "%s Lv.%d (经验 %d/%d)" % [str(p["name_zh"]), int(p["level"]), int(p["xp"]), int(p["next_xp"])]
+		pbtn.text = "%s Lv.%d（经验 %d/%d）" % [str(p["name_zh"]), int(p["level"]), int(p["xp"]), int(p["next_xp"])]
 		pbtn.pressed.connect(select_sub_profession.bind(pid))
 		prof_grid.add_child(pbtn)
 		_subprof_buttons[pid] = pbtn
 
 	var evo_card := PanelContainer.new()
-	var evo_s: StyleBoxFlat = _make_plate_style(CC_SEA, CC_HAIRLINE, 12.0, 8.0, 3, 2, 0)
+	var evo_s: StyleBoxFlat = _make_plate_style(CC_SEA, CC_HAIRLINE, 12.0, 8.0, PlayerTheme.RADIUS_MD, 2, 0)
 	evo_s.border_color = CC_VERDIGRIS
 	evo_card.add_theme_stylebox_override("panel", evo_s)
 	char_box.add_child(evo_card)
 
-	_char_evolution_label = _make_label("真名与血脉进化: 阶段 1 初火行者 -> 下一阶: 真名觉醒", 12, CC_VERDIGRIS)
+	_char_evolution_label = _make_label("血脉进化  阶段 1 初火行者 → 下一阶：真名觉醒", 12, CC_VERDIGRIS)
 	_char_evolution_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_char_evolution_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	evo_card.add_child(_char_evolution_label)
 
 
-func _make_realm_banner_chip(label_txt: String, bg_col: Color, fg_col: Color) -> PanelContainer:
+func _make_realm_banner_chip(title_txt: String, badge_txt: String, bg_col: Color, fg_col: Color) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.custom_minimum_size = Vector2(0.0, 44.0)
 	p.clip_contents = true
-	p.add_theme_stylebox_override("panel", _make_plate_style(bg_col, CC_HAIRLINE, 14.0, 10.0, 2, 0, 0))
+	p.add_theme_stylebox_override("panel", _make_plate_style(bg_col, CC_HAIRLINE, 14.0, 8.0, PlayerTheme.RADIUS_MD, 0, 0))
 	if _freeport_tex != null:
 		var bg := TextureRect.new()
 		bg.texture = _freeport_tex
@@ -1691,7 +1787,14 @@ func _make_realm_banner_chip(label_txt: String, bg_col: Color, fg_col: Color) ->
 		bg.modulate = Color(1.0, 1.0, 1.0, 0.20)
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(bg)
-	p.add_child(_make_label(label_txt, 13, fg_col, true))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", PlayerTheme.SPACE_SM)
+	p.add_child(row)
+	var title_lbl := _make_label(title_txt, 14, fg_col, true)
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(title_lbl)
+	row.add_child(PlayerTheme.make_status_pill(badge_txt, fg_col, true))
 	return p
 
 
@@ -1764,7 +1867,7 @@ func _build_journal_panel(parent_box: VBoxContainer) -> void:
 	_panel_containers["journal"] = jrn_box
 
 	# Hidden compatibility label preserving get_macro_journal_text() cleanly
-	_macro_journal_text = _make_label("战役章节: 第一章 烬冠水脉 | 前线态势: 稳固 | 深井第 0 层", 12, CC_SALT)
+	_macro_journal_text = _make_label("战役章节：第一章 烬冠水脉\n前线态势：稳固\n深井进度：第 0 层", 12, CC_SALT)
 	_macro_journal_text.visible = false
 	jrn_box.add_child(_macro_journal_text)
 
@@ -1880,12 +1983,38 @@ func _build_journal_panel(parent_box: VBoxContainer) -> void:
 	art_head.add_child(_artifact_title_label)
 
 	var tag_bg := PanelContainer.new()
-	tag_bg.add_theme_stylebox_override("panel", _make_plate_style(Color(0.24, 0.32, 0.28, 0.12), Color(0, 0, 0, 0), 7.0, 2.0, 2, 0, 0))
-	tag_bg.add_child(_make_label("个人铭刻", 11, CC_RUST))
+	tag_bg.add_theme_stylebox_override("panel", _make_plate_style(Color(0.24, 0.32, 0.28, 0.12), Color(0, 0, 0, 0), 7.0, 2.0, PlayerTheme.RADIUS_SM, 0, 0))
+	_artifact_badge_label = _make_label("个人铭刻", 11, CC_RUST)
+	tag_bg.add_child(_artifact_badge_label)
 	art_head.add_child(tag_bg)
 
-	_artifact_meta_label = _make_label("出自 官方精选大陆（STD1）\n首持·索林·铜砧\n现持·索林·铜砧", 13, CC_INK)
-	_artifact_meta_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var prov_grid := GridContainer.new()
+	prov_grid.name = "ArtifactProvenanceGrid"
+	prov_grid.columns = 2
+	prov_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prov_grid.add_theme_constant_override("h_separation", PlayerTheme.SPACE_MD)
+	prov_grid.add_theme_constant_override("v_separation", PlayerTheme.SPACE_XS)
+	right_vbox.add_child(prov_grid)
+
+	prov_grid.add_child(_make_label("出自", 12, CC_INK_MUTED))
+	_artifact_origin_val = _make_label("官方精选大陆（第一纪元）", 12, CC_INK)
+	_artifact_origin_val.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_artifact_origin_val.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	prov_grid.add_child(_artifact_origin_val)
+
+	prov_grid.add_child(_make_label("首持", 12, CC_INK_MUTED))
+	_artifact_first_val = _make_label("索林·铜砧", 12, CC_INK)
+	_artifact_first_val.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prov_grid.add_child(_artifact_first_val)
+
+	prov_grid.add_child(_make_label("现持", 12, CC_INK_MUTED))
+	_artifact_current_val = _make_label("索林·铜砧", 12, CC_INK)
+	_artifact_current_val.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prov_grid.add_child(_artifact_current_val)
+
+	# Hidden compatibility label preserving provenance text
+	_artifact_meta_label = _make_label("出自 官方精选大陆（第一纪元）\n首持 索林·铜砧\n现持 索林·铜砧", 12, CC_INK)
+	_artifact_meta_label.visible = false
 	right_vbox.add_child(_artifact_meta_label)
 
 	var right_rule := ColorRect.new()
@@ -1899,9 +2028,29 @@ func _build_journal_panel(parent_box: VBoxContainer) -> void:
 	_artifact_story_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	right_vbox.add_child(_artifact_story_label)
 
-	_society_journal_text = _make_label("城邦势力声望: 磨坊公会:25(友善)\n城内传闻: 水磨坊今日重启供水。", 11, CC_INK_MUTED)
-	_society_journal_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_society_journal_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var society_rule := ColorRect.new()
+	society_rule.custom_minimum_size = Vector2(0.0, 1.0)
+	society_rule.color = CC_RULE
+	right_vbox.add_child(society_rule)
+
+	right_vbox.add_child(_make_label("城邦势力声望", 13, CC_RUST, true))
+	_faction_chips_row = HFlowContainer.new()
+	_faction_chips_row.name = "SocietyFactionChips"
+	_faction_chips_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_faction_chips_row.add_theme_constant_override("h_separation", PlayerTheme.SPACE_SM)
+	_faction_chips_row.add_theme_constant_override("v_separation", PlayerTheme.SPACE_XS)
+	right_vbox.add_child(_faction_chips_row)
+
+	right_vbox.add_child(_make_label("城内传闻", 13, CC_RUST, true))
+	_rumor_rows_box = VBoxContainer.new()
+	_rumor_rows_box.name = "SocietyRumorRows"
+	_rumor_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rumor_rows_box.add_theme_constant_override("separation", PlayerTheme.SPACE_XS)
+	right_vbox.add_child(_rumor_rows_box)
+
+	# Hidden compatibility label preserving get_society_journal_text() cleanly
+	_society_journal_text = _make_label("城邦势力声望：磨坊公会 25（友善）\n城内传闻：水磨坊今日重启供水。", 11, CC_INK_MUTED)
+	_society_journal_text.visible = false
 	right_vbox.add_child(_society_journal_text)
 
 	_explain_text = _make_label("水磨坊脉道畅通，静待启程。", 11, CC_INK_MUTED)
@@ -2032,12 +2181,68 @@ func _select_artifact(idx: int) -> void:
 	var a: Dictionary = ARTIFACT_IMPRINTS[_active_artifact_idx]
 	if _artifact_title_label != null:
 		_artifact_title_label.text = str(a["title"])
+	if _artifact_badge_label != null:
+		_artifact_badge_label.text = str(a.get("badge", "个人铭刻"))
+	if _artifact_origin_val != null:
+		_artifact_origin_val.text = str(a["origin"])
+	if _artifact_first_val != null:
+		_artifact_first_val.text = str(a["first_holder"])
+	if _artifact_current_val != null:
+		_artifact_current_val.text = str(a["current_holder"])
 	if _artifact_meta_label != null:
-		_artifact_meta_label.text = "%s\n%s\n%s" % [str(a["origin"]), str(a["first_holder"]), str(a["current_holder"])]
+		_artifact_meta_label.text = "出自 %s\n首持 %s\n现持 %s" % [str(a["origin"]), str(a["first_holder"]), str(a["current_holder"])]
 	if _artifact_story_label != null:
 		_artifact_story_label.text = "%s\n%s" % [str(a["day_note"]), str(a["story"])]
 	if _artifact_icon_rect != null:
 		_artifact_icon_rect.texture = SeedAtlasIconHelper.get_item_icon(str(a["icon_id"]))
+
+
+func _refresh_society_widgets(factions: Dictionary, rumors: Array) -> void:
+	if _faction_chips_row != null:
+		_clear_children(_faction_chips_row)
+		var fkeys: Array = factions.keys()
+		fkeys.sort()
+		var rendered_factions: int = 0
+		for fk: Variant in fkeys:
+			var fd_raw: Variant = factions.get(fk, null)
+			if fd_raw is Dictionary:
+				var fd: Dictionary = fd_raw as Dictionary
+				var fname: String = str(fd.get("name_zh", PlayerTheme.humanize_identifier(str(fk))))
+				var standing: int = int(fd.get("standing", 0))
+				var tier: String = str(fd.get("tier_zh", "中立"))
+				var accent: Color = CC_WAX_TEAL if standing >= 20 else CC_RUST
+				_faction_chips_row.add_child(PlayerTheme.make_status_pill("%s  %d %s" % [fname, standing, tier], accent, false))
+				rendered_factions += 1
+		if rendered_factions == 0:
+			_faction_chips_row.add_child(PlayerTheme.make_status_pill("磨坊公会  25 友善", CC_WAX_TEAL, false))
+			_faction_chips_row.add_child(PlayerTheme.make_status_pill("铜砧铁匠会  15 中立", CC_RUST, false))
+
+	if _rumor_rows_box != null:
+		_clear_children(_rumor_rows_box)
+		var rendered_rumors: int = 0
+		for i: int in range(mini(3, rumors.size())):
+			var r_raw: Variant = rumors[i]
+			if r_raw is Dictionary:
+				var rd: Dictionary = r_raw as Dictionary
+				var headline: String = _sanitize_copy(str(rd.get("headline_zh", "")))
+				if headline.is_empty():
+					continue
+				var conf_pct: int = roundi(clampf(float(rd.get("confidence", 1.0)) * 100.0, 0.0, 100.0))
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", PlayerTheme.SPACE_SM)
+				row.alignment = BoxContainer.ALIGNMENT_CENTER
+				var hl := _make_label(headline, 12, CC_INK)
+				hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				row.add_child(hl)
+				row.add_child(PlayerTheme.make_status_pill("%d%%" % conf_pct, CC_WAX_TEAL, false))
+				_rumor_rows_box.add_child(row)
+				rendered_rumors += 1
+		if rendered_rumors == 0:
+			var fallback_lbl := _make_label("水磨坊今日重启供水，下城集市面粉行情看涨。", 12, CC_INK_MUTED)
+			fallback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			fallback_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_rumor_rows_box.add_child(fallback_lbl)
 
 
 func _on_claim_pending_item() -> void:
@@ -2067,19 +2272,43 @@ func _build_workshop_panel(parent_box: VBoxContainer) -> void:
 		var sid: String = str(pair[0])
 		var sbtn := Button.new()
 		sbtn.text = str(pair[1])
-		sbtn.custom_minimum_size = Vector2(116.0, 34.0)
+		sbtn.custom_minimum_size = Vector2(116.0, PlayerTheme.CONTROL_H)
 		sbtn.pressed.connect(set_workshop_tab.bind(sid))
 		ws_tabs.add_child(sbtn)
 		_workshop_tab_buttons[sid] = sbtn
 
 	var st_plate := PanelContainer.new()
-	st_plate.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, CC_HAIRLINE, 12.0, 8.0, 3, 1, 0))
+	st_plate.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, CC_HAIRLINE, 12.0, 10.0, PlayerTheme.RADIUS_MD, 1, 0))
 	ws_box.add_child(st_plate)
 
-	_station_info_label = _make_label("工坊产业: T1 学徒工棚 | 择定工位即可按谱匠造", 12, CC_SALT)
-	_station_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_station_info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	st_plate.add_child(_station_info_label)
+	var st_v := VBoxContainer.new()
+	st_v.add_theme_constant_override("separation", PlayerTheme.SPACE_SM)
+	st_plate.add_child(st_v)
+
+	# Hidden compatibility label preserving get_station_info_text() cleanly
+	_station_info_label = _make_label("工坊产业：T1 学徒工棚\n择定工位即可按谱匠造", 12, CC_SALT)
+	_station_info_label.visible = false
+	st_v.add_child(_station_info_label)
+
+	_station_kpi_row = HFlowContainer.new()
+	_station_kpi_row.name = "WorkshopStationKpiRow"
+	_station_kpi_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_station_kpi_row.add_theme_constant_override("h_separation", PlayerTheme.SPACE_SM)
+	_station_kpi_row.add_theme_constant_override("v_separation", PlayerTheme.SPACE_XS)
+	st_v.add_child(_station_kpi_row)
+
+	_station_market_section = VBoxContainer.new()
+	_station_market_section.name = "WorkshopMarketSection"
+	_station_market_section.visible = false
+	_station_market_section.add_theme_constant_override("separation", PlayerTheme.SPACE_XS)
+	st_v.add_child(_station_market_section)
+	_station_market_section.add_child(_make_label("四区行情", 11, CC_OCHRE, true))
+	_station_market_row = HFlowContainer.new()
+	_station_market_row.name = "WorkshopMarketChips"
+	_station_market_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_station_market_row.add_theme_constant_override("h_separation", PlayerTheme.SPACE_SM)
+	_station_market_row.add_theme_constant_override("v_separation", PlayerTheme.SPACE_XS)
+	_station_market_section.add_child(_station_market_row)
 
 	_workshop_paper_folio = PanelContainer.new()
 	_workshop_paper_folio.name = "WorkshopWarmPaperFolio"
@@ -2142,23 +2371,60 @@ func _build_help_panel(parent_box: VBoxContainer) -> void:
 	hrule.color = CC_RULE
 	hvbox.add_child(hrule)
 
-	var help_lbl := _make_label(
-		"视角与身法:\n" +
-		"  WASD 移动 | Shift 冲刺 | Space 跳跃 | Ctrl 翻滚闪避\n" +
-		"  V 切换第一/第三人称镜头 | Tab 锁定或释放指针\n\n" +
-		"快捷栏与武库:\n" +
-		"  1 当前武器 | 2 木桶 | 3 水术 | 4 火术 | 5 矿镐 | 6 干粮 | 7 提灯 | 8 舆图\n" +
-		"  左键 攻击或蓄力松弦 | 右键 格挡或瞄准 | R 装弩 | Q 锁敌 | E 拾取或交互 | G 水闸\n" +
-		"  B 战利品与武库试用，靠近锻造台或炉灶按 B 制作\n\n" +
-		"卷宗与档案:\n" +
-		"  I 行囊 | C 行者 | M 领地舆图 | J 行旅手札 | K 工坊匠造\n" +
-		"  F2 切换画质 | F3 帧率显示 | F5 快速保存 | F9 读取档案",
-		12,
-		CC_INK
-	)
-	help_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	help_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hvbox.add_child(help_lbl)
+	var help_sections: Array[Dictionary] = [
+		{
+			"title": "视角与身法",
+			"items": [
+				["WASD", "移动"],
+				["Shift", "冲刺"],
+				["Space", "跳跃"],
+				["Ctrl", "翻滚闪避"],
+				["V", "切换第一或第三人称"],
+				["Tab", "锁定或释放指针"],
+			],
+		},
+		{
+			"title": "快捷栏与武库",
+			"items": [
+				["1 – 4", "武器 / 木桶 / 水术 / 火术"],
+				["5 – 8", "矿镐 / 干粮 / 提灯 / 舆图"],
+				["左键", "攻击或蓄力松弦"],
+				["右键", "格挡或瞄准"],
+				["R / Q", "装弩 / 锁敌"],
+				["E / G / B", "交互 / 水闸 / 匠造"],
+			],
+		},
+		{
+			"title": "卷宗与档案",
+			"items": [
+				["I / C", "行囊 / 行者"],
+				["M / J", "领地舆图 / 行旅手札"],
+				["K / F1", "工坊匠造 / 操作要录"],
+				["F2", "切换画质档位"],
+				["F5 / F9", "快速保存 / 读取档案"],
+			],
+		},
+	]
+	for sec: Dictionary in help_sections:
+		hvbox.add_child(_make_label(str(sec["title"]), 14, CC_RUST, true))
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", PlayerTheme.SPACE_LG)
+		grid.add_theme_constant_override("v_separation", PlayerTheme.SPACE_XS)
+		hvbox.add_child(grid)
+		var items: Array = sec["items"] as Array
+		for pair_raw: Variant in items:
+			var pair: Array = pair_raw as Array
+			var row := HBoxContainer.new()
+			row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.alignment = BoxContainer.ALIGNMENT_CENTER
+			row.add_theme_constant_override("separation", PlayerTheme.SPACE_SM)
+			row.add_child(PlayerTheme.make_keycap(str(pair[0]), true))
+			var desc := _make_label(str(pair[1]), 12, CC_INK)
+			desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(desc)
+			grid.add_child(row)
 
 
 func _update_tab_highlights() -> void:
@@ -2207,21 +2473,45 @@ func _update_panel_title(panel_name: String) -> void:
 
 
 func _refresh_character_panel() -> void:
+	var race_zh: String = str(_character_profile.get("race_name_zh", "晨星人类"))
+	var cls_zh: String = str(_character_profile.get("main_class_zh", "剑咏者"))
+	var lvl: int = int(_character_profile.get("level", 8))
+	var xp: int = int(_character_profile.get("xp", 620))
+	var next_xp: int = int(_character_profile.get("next_xp", 1000))
+	var sub_zh: String = str(_character_profile.get("sub_prof_zh", "锻造工匠"))
+	var sub_lvl: int = int(_character_profile.get("sub_prof_level", 2))
+	var true_name: String = str(_character_profile.get("true_name_zh", "未授真名"))
+
 	if _char_header_label != null:
-		_char_header_label.text = "%s | 主职: %s Lv.%d (经验 %d/%d) | 副职: %s Lv.%d | 真名: %s" % [
-			str(_character_profile.get("race_name_zh", "晨星人类")),
-			str(_character_profile.get("main_class_zh", "剑咏者")),
-			int(_character_profile.get("level", 8)),
-			int(_character_profile.get("xp", 620)),
-			int(_character_profile.get("next_xp", 1000)),
-			str(_character_profile.get("sub_prof_zh", "锻造工匠")),
-			int(_character_profile.get("sub_prof_level", 2)),
-			str(_character_profile.get("true_name_zh", "未授真名")),
-		]
+		_char_header_label.text = "%s  %s Lv.%d" % [race_zh, cls_zh, lvl]
+
+	if _char_meta_chips_row != null:
+		_clear_children(_char_meta_chips_row)
+		_char_meta_chips_row.add_child(PlayerTheme.make_status_pill("经验 %d/%d" % [xp, next_xp], CC_OCHRE, true))
+		_char_meta_chips_row.add_child(PlayerTheme.make_status_pill("副职 %s Lv.%d" % [sub_zh, sub_lvl], CC_VERDIGRIS, true))
+		_char_meta_chips_row.add_child(PlayerTheme.make_status_pill("真名 %s" % true_name, CC_MIST, true))
+
+	var attrs: Dictionary = _character_profile.get("attributes", {}) as Dictionary
+	var attr_defaults: Dictionary = {"STR": 14, "DEX": 13, "CON": 14, "INT": 15, "WIS": 12, "CHA": 11}
+	for ak: String in attr_defaults.keys():
+		var albl_v: Variant = _char_attr_values.get(ak, null)
+		if albl_v is Label and is_instance_valid(albl_v):
+			(albl_v as Label).text = str(int(attrs.get(ak, int(attr_defaults[ak]))))
+
+	var combat_vals: Dictionary = {
+		"atk": "+%d%%" % _weapon_bonus_pct,
+		"armor": "18",
+		"crit": "14%",
+		"elem": "水/火 +12%",
+	}
+	for ck: String in combat_vals.keys():
+		var clbl_v: Variant = _char_combat_values.get(ck, null)
+		if clbl_v is Label and is_instance_valid(clbl_v):
+			(clbl_v as Label).text = str(combat_vals[ck])
+
 	if _char_stats_label != null:
-		var attrs: Dictionary = _character_profile.get("attributes", {}) as Dictionary
 		_char_stats_label.text = (
-			"核心六维: 力量 %d | 敏捷 %d | 体质 %d | 智力 %d | 感知 %d | 魅力 %d\n" % [
+			"力量 %d  敏捷 %d  体质 %d  智力 %d  感知 %d  魅力 %d\n" % [
 				int(attrs.get("STR", 14)),
 				int(attrs.get("DEX", 13)),
 				int(attrs.get("CON", 14)),
@@ -2229,10 +2519,10 @@ func _refresh_character_panel() -> void:
 				int(attrs.get("WIS", 12)),
 				int(attrs.get("CHA", 11)),
 			] +
-			"衍生战力: 攻击 +%d%% | 护甲 18 | 暴击 14%% | 元素亲和 水/火 +12%%" % _weapon_bonus_pct
+			"攻击 +%d%%  护甲 18  暴击 14%%  元素亲和 +12%%" % _weapon_bonus_pct
 		)
 	if _char_evolution_label != null:
-		_char_evolution_label.text = "血脉进化阶位: 阶段 %d (%s) -> 下一阶: 真名觉醒" % [
+		_char_evolution_label.text = "血脉进化  阶段 %d %s → 下一阶：真名觉醒" % [
 			int(_character_profile.get("evolution_stage", 1)),
 			str(_character_profile.get("evolution_title_zh", "初火行者")),
 		]
@@ -2242,7 +2532,7 @@ func _refresh_character_panel() -> void:
 		var btn_var: Variant = _class_buttons.get(cid, null)
 		if btn_var is Button and is_instance_valid(btn_var):
 			var btn: Button = btn_var as Button
-			btn.text = "%s (%s | %s)" % [str(c["name_zh"]), str(c["tag"]), str(c["bonus"])]
+			btn.text = "%s  %s（%s）" % [str(c["name_zh"]), str(c["tag"]), str(c["bonus"])]
 			_style_teal_card_button(btn, cid == cur_cls)
 	var cur_prof: String = str(_character_profile.get("sub_prof_id", "prof_smithing"))
 	for p: Dictionary in SUB_PROFESSIONS:
@@ -2250,8 +2540,72 @@ func _refresh_character_panel() -> void:
 		var btn_var: Variant = _subprof_buttons.get(pid, null)
 		if btn_var is Button and is_instance_valid(btn_var):
 			var btn: Button = btn_var as Button
-			btn.text = "%s Lv.%d (%d/%d)" % [str(p["name_zh"]), int(p["level"]), int(p["xp"]), int(p["next_xp"])]
+			btn.text = "%s Lv.%d（%d/%d）" % [str(p["name_zh"]), int(p["level"]), int(p["xp"]), int(p["next_xp"])]
 			_style_teal_card_button(btn, pid == cur_prof)
+
+
+func _refresh_station_kpi_strip(station_data: Dictionary, estate_status: Dictionary) -> void:
+	if _station_kpi_row != null:
+		_clear_children(_station_kpi_row)
+		if station_data.is_empty():
+			var est_name: String = str(estate_status.get("name_zh", "学徒工棚"))
+			var est_tier: int = int(estate_status.get("tier", 1))
+			var tax_pct: float = float(estate_status.get("effective_tax_bps", 500)) / 100.0
+			_station_kpi_row.add_child(PlayerTheme.make_status_pill("产业 T%d %s" % [est_tier, est_name], CC_OCHRE, true))
+			_station_kpi_row.add_child(PlayerTheme.make_status_pill("有效税率 %.1f%%" % tax_pct, CC_VERDIGRIS, true))
+			_station_kpi_row.add_child(PlayerTheme.make_status_pill("按谱匠造", CC_MIST, true))
+		else:
+			var st_type: String = str(station_data.get("station_type", _active_workshop_tab))
+			var st_name: String = str(station_data.get("name_zh", PlayerTheme.humanize_identifier(st_type)))
+			var prof_lvl: int = int(station_data.get("profession_level", 1))
+			var tool_st: Dictionary = station_data.get("tool_state", {}) as Dictionary
+			var est: Dictionary = station_data.get("estate", estate_status) as Dictionary
+			_station_kpi_row.add_child(PlayerTheme.make_status_pill(st_name, CC_OCHRE, true))
+			_station_kpi_row.add_child(PlayerTheme.make_status_pill("副职 Lv.%d" % prof_lvl, CC_VERDIGRIS, true))
+			_station_kpi_row.add_child(PlayerTheme.make_status_pill("耐久 %d/%d" % [
+				int(tool_st.get("durability", 100)),
+				int(tool_st.get("max_durability", 100)),
+			], CC_SALT, true))
+			_station_kpi_row.add_child(PlayerTheme.make_status_pill("T%d %s" % [
+				int(est.get("tier", 1)),
+				str(est.get("name_zh", "学徒工棚")),
+			], CC_MIST, true))
+
+	if _station_market_section != null and _station_market_row != null:
+		_clear_children(_station_market_row)
+		var m_board: Array = station_data.get("market_board", []) as Array if not station_data.is_empty() else []
+		_station_market_section.visible = not m_board.is_empty()
+		for i: int in range(mini(4, m_board.size())):
+			if m_board[i] is Dictionary:
+				var entry: Dictionary = m_board[i] as Dictionary
+				var item_zh: String = str(entry.get("name_zh", PlayerTheme.humanize_identifier(str(entry.get("item_id", "")))))
+				_station_market_row.add_child(PlayerTheme.make_status_pill(
+					"%s  买%d / 卖%d" % [item_zh, int(entry.get("buy_price", 0)), int(entry.get("sell_price", 0))],
+					CC_OCHRE,
+					true
+				))
+
+
+func _make_metric_tile(key_txt: String, val_txt: String, val_color: Color) -> Dictionary:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", _make_plate_style(CC_SEA, CC_HAIRLINE, 8.0, 6.0, PlayerTheme.RADIUS_SM, 1, 0))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	card.add_child(col)
+	var k_lbl := _make_label(key_txt, 11, CC_MIST)
+	col.add_child(k_lbl)
+	var v_lbl := _make_label(val_txt, 13, val_color, true)
+	col.add_child(v_lbl)
+	return {"card": card, "value_label": v_lbl}
+
+
+func _clear_children(container: Node) -> void:
+	if container == null:
+		return
+	for child: Node in container.get_children():
+		container.remove_child(child)
+		child.free()
 
 
 func _refresh_workshop_recipes() -> void:
@@ -2281,9 +2635,9 @@ func _refresh_workshop_recipes() -> void:
 		var rbtn := Button.new()
 		rbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		rbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rbtn.custom_minimum_size = Vector2(0.0, 34.0)
+		rbtn.custom_minimum_size = Vector2(0.0, PlayerTheme.CONTROL_H)
 		rbtn.clip_text = true
-		rbtn.text = "[%s] %s -> %s x%d (费 %d铜)" % [
+		rbtn.text = "%s  %s → %s x%d（费 %d铜）" % [
 			"可制" if can_c else "缺料",
 			str(r.get("name_zh", rid)),
 			str(r.get("output_item", "")),
@@ -2306,9 +2660,9 @@ func _refresh_workshop_recipes() -> void:
 		var rbtn := Button.new()
 		rbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		rbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rbtn.custom_minimum_size = Vector2(0.0, 34.0)
+		rbtn.custom_minimum_size = Vector2(0.0, PlayerTheme.CONTROL_H)
 		rbtn.clip_text = true
-		rbtn.text = "[制作] %s (%s -> %s | %s)" % [
+		rbtn.text = "%s  %s → %s（%s）" % [
 			str(r.get("name_zh", rid)),
 			str(r.get("ingredients", "")),
 			str(r.get("output_item", "")),
@@ -2329,13 +2683,13 @@ func _refresh_workshop_recipes() -> void:
 		var rbtn := Button.new()
 		rbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		rbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rbtn.custom_minimum_size = Vector2(0.0, 34.0)
+		rbtn.custom_minimum_size = Vector2(0.0, PlayerTheme.CONTROL_H)
 		rbtn.clip_text = true
-		rbtn.text = "[模组配方] %s -> %s x%d (%s)" % [
+		rbtn.text = "模组配方  %s → %s x%d（%s）" % [
 			str(cr.get("name_zh", rid)),
 			str(cr.get("output_item", "")),
 			int(cr.get("output_qty", 1)),
-			str(cr.get("_pack_id", "pack")),
+			PlayerTheme.humanize_identifier(str(cr.get("_pack_id", "pack"))),
 		]
 		_style_paper_button(rbtn, false)
 		rbtn.pressed.connect(_on_craft_btn_pressed.bind(rid))

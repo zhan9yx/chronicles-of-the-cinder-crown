@@ -191,6 +191,57 @@
             [-1186.0, 216.0, -5570.0],
             [-1126.0, 216.0, -5570.0]
           ]
+        },
+        {
+          "id": "fg_citadel_north_curtain_wall",
+          "kit_kind": "wall_span",
+          "district": "frostgate_magistrate_citadel",
+          "options": {
+            "wall_height_m": 7.0,
+            "width_m": 3.75,
+            "allow_center_feature": true
+          },
+          "points": [
+            [-836.0, 228.0, -5675.0],
+            [-786.0, 228.0, -5675.0]
+          ]
+        },
+        {
+          "id": "fg_supply_north_embankment_quay",
+          "kit_kind": "quay_span",
+          "district": "frostgate_supply_street",
+          "options": {
+            "width_m": 4.5
+          },
+          "points": [
+            [-1056.0, 208.0, -5455.0],
+            [-1004.0, 208.0, -5455.0]
+          ]
+        },
+        {
+          "id": "fg_garrison_south_arcade",
+          "kit_kind": "arcade_span",
+          "district": "frostgate_garrison_barracks",
+          "options": {
+            "width_m": 4.5,
+            "clear_height_m": 4.0
+          },
+          "points": [
+            [-894.0, 216.0, -5459.0],
+            [-844.0, 216.0, -5459.0]
+          ]
+        },
+        {
+          "id": "fg_hunters_north_stone_fence",
+          "kit_kind": "fence_span",
+          "district": "frostgate_hunters_ward",
+          "options": {
+            "barrier_style": "dry_stone_wall"
+          },
+          "points": [
+            [-1174.0, 216.0, -5575.0],
+            [-1126.0, 216.0, -5575.0]
+          ]
         }
       ]
     },
@@ -258,6 +309,57 @@
           "points": [
             [-4476.0, 128.0, -1700.0],
             [-4420.0, 128.0, -1700.0]
+          ]
+        },
+        {
+          "id": "iv_acropolis_south_curtain_wall",
+          "kit_kind": "wall_span",
+          "district": "ironvein_clocktower_acropolis",
+          "options": {
+            "wall_height_m": 6.5,
+            "width_m": 3.75,
+            "allow_center_feature": true
+          },
+          "points": [
+            [-4456.0, 146.0, -1927.0],
+            [-4382.0, 146.0, -1927.0]
+          ]
+        },
+        {
+          "id": "iv_canyon_east_loading_quay",
+          "kit_kind": "quay_span",
+          "district": "ironvein_canyon_gate",
+          "options": {
+            "width_m": 4.5
+          },
+          "points": [
+            [-4123.0, 124.0, -1688.0],
+            [-4123.0, 124.0, -1640.0]
+          ]
+        },
+        {
+          "id": "iv_assay_north_foundry_arcade",
+          "kit_kind": "arcade_span",
+          "district": "ironvein_assay_foundry_plaza",
+          "options": {
+            "width_m": 4.5,
+            "clear_height_m": 4.0
+          },
+          "points": [
+            [-4544.0, 128.0, -1765.0],
+            [-4500.0, 128.0, -1765.0]
+          ]
+        },
+        {
+          "id": "iv_mint_north_iron_fence",
+          "kit_kind": "fence_span",
+          "district": "ironvein_mint_armory_terrace",
+          "options": {
+            "barrier_style": "iron_estate_rail"
+          },
+          "points": [
+            [-4338.0, 136.0, -1881.0],
+            [-4306.0, 136.0, -1881.0]
           ]
         }
       ]
@@ -328,6 +430,58 @@
             [3776.0, 26.0, 820.0],
             [3844.0, 26.0, 820.0]
           ]
+        },
+        {
+          "id": "dc_sanctuary_west_cloister_wall",
+          "kit_kind": "wall_span",
+          "district": "dawncrest_sanctuary_hill",
+          "options": {
+            "wall_height_m": 6.5,
+            "width_m": 3.5,
+            "allow_center_feature": true
+          },
+          "points": [
+            [3968.0, 34.0, 633.0],
+            [3918.0, 34.0, 633.0],
+            [3918.0, 34.0, 698.0]
+          ]
+        },
+        {
+          "id": "dc_east_grain_river_quay",
+          "kit_kind": "quay_span",
+          "district": "dawncrest_south_grain_gate",
+          "options": {
+            "width_m": 4.5
+          },
+          "points": [
+            [4170.0, 16.0, 1016.0],
+            [4170.0, 16.0, 1056.0]
+          ]
+        },
+        {
+          "id": "dc_auction_promenade_arcade",
+          "kit_kind": "arcade_span",
+          "district": "dawncrest_auction_promenade",
+          "options": {
+            "width_m": 4.5,
+            "clear_height_m": 4.2
+          },
+          "points": [
+            [4034.0, 18.0, 974.0],
+            [4128.0, 18.0, 974.0]
+          ]
+        },
+        {
+          "id": "dc_sunmeadow_north_hedge",
+          "kit_kind": "fence_span",
+          "district": "dawncrest_sunmeadow_market_ring",
+          "options": {
+            "barrier_style": "orchard_hedge"
+          },
+          "points": [
+            [3836.0, 18.0, 899.0],
+            [3938.0, 18.0, 899.0]
+          ]
         }
       ]
     },
@@ -395,6 +549,57 @@
           "points": [
             [4156.0, 60.0, -2076.0],
             [4216.0, 60.0, -2076.0]
+          ]
+        },
+        {
+          "id": "wb_living_bough_south_wall",
+          "kit_kind": "wall_span",
+          "district": "whitebirch_living_bough_gate",
+          "options": {
+            "wall_height_m": 6.0,
+            "width_m": 3.5,
+            "allow_center_feature": true
+          },
+          "points": [
+            [4182.0, 52.0, -1853.0],
+            [4244.0, 52.0, -1853.0]
+          ]
+        },
+        {
+          "id": "wb_botanical_north_canal_quay",
+          "kit_kind": "quay_span",
+          "district": "whitebirch_botanical_market_glade",
+          "options": {
+            "width_m": 4.5
+          },
+          "points": [
+            [4288.0, 52.0, -2053.0],
+            [4330.0, 52.0, -2053.0]
+          ]
+        },
+        {
+          "id": "wb_herbarium_north_promenade_arcade",
+          "kit_kind": "arcade_span",
+          "district": "whitebirch_herbarium_promenade",
+          "options": {
+            "width_m": 4.5,
+            "clear_height_m": 4.0
+          },
+          "points": [
+            [4338.0, 52.0, -1986.0],
+            [4382.0, 52.0, -1986.0]
+          ]
+        },
+        {
+          "id": "wb_lyric_north_garden_hedge",
+          "kit_kind": "fence_span",
+          "district": "whitebirch_lyric_gardens",
+          "options": {
+            "barrier_style": "orchard_hedge"
+          },
+          "points": [
+            [4234.0, 60.0, -2169.0],
+            [4264.0, 60.0, -2169.0]
           ]
         }
       ]

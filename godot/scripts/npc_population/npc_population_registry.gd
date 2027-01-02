@@ -1181,10 +1181,8 @@ func _load_catalogs() -> void:
 	_ensure_v7_presets_loaded()
 	_profiles_loaded = false
 	_ensure_profiles_loaded()
-	var bake := _read_json(Wardrobe.BAKE_PATH)
-	var known: Array = (bake.get("races", {}) as Dictionary).keys()
-	known.sort()
-	races = PackedStringArray(known)
+	var known: PackedStringArray = Wardrobe.known_race_ids()
+	races = known
 
 	var body := _read_json(BODY_PROFILES_PATH)
 	var race_profiles: Dictionary = body.get("raceProfiles", {}) as Dictionary
@@ -1196,12 +1194,11 @@ func _load_catalogs() -> void:
 			_modular_baseline_by_id[str(r_id)] = str(rp_d.get("modularBaseline", "standard_humanoid_core"))
 
 	# Guard against external monstrous/beastkin/demihuman IDs leaking into town crowd races
-	var filtered_known: Array = []
-	for kr: Variant in known:
-		var ks: String = str(kr)
+	var filtered_known := PackedStringArray()
+	for ks: String in known:
 		if race_profiles.has(ks) or is_v7_human_rig_eligible(ks):
 			filtered_known.append(ks)
-	races = PackedStringArray(filtered_known)
+	races = filtered_known
 
 	var wardrobe := _read_json(WARDROBE_PATH)
 	var palette := _read_json(PALETTE_PATH)

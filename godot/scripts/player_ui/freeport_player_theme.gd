@@ -119,8 +119,32 @@ const HUMAN_LABELS: Dictionary = {
 	"electrified": "感电",
 	"poisoned": "中毒",
 	"warm": "暖意",
+	"warmed": "暖意",
 	"bleeding": "流血",
 	"stealth": "潜行",
+	"boiling": "沸腾",
+	"steaming": "蒸腾",
+	"rising_steam": "热气蒸腾",
+	"simmering": "温热",
+	"scalding": "滚烫",
+	"scalded": "烫伤",
+	"overheated": "过热",
+	"frostbitten": "冻伤",
+	"heat_shimmer_embers": "炽热",
+	"cool_condensation_mist": "冰凉",
+	"luminous_motes": "微光",
+	"brimming": "满盈",
+	"half_full": "半满",
+	"nearly_empty": "将罄",
+	"empty": "空置",
+	"molten": "熔炽",
+	"ember": "余烬",
+	"clear_water": "清水",
+	"hot_broth": "热汤",
+	"spiced_cocoa": "热可可",
+	"healing_elixir": "疗愈药剂",
+	"chilled_citrus": "冰沁果饮",
+	"molten_iron": "熔铁",
 	"normal": "晴朗",
 	"clear": "晴朗",
 	"sunny": "晴朗",
@@ -647,18 +671,126 @@ static func make_keycap(key_text: String, compact: bool = false) -> PanelContain
 	return chip
 
 
-static func make_status_pill(text: String, accent: Color = VERDIGRIS, dark_surface: bool = true) -> PanelContainer:
+static func make_status_pill(text: String, accent: Color = VERDIGRIS, dark_surface: bool = true, trim_ellipsis: bool = false) -> PanelContainer:
 	var pill := PanelContainer.new()
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bg := Color(accent, 0.16) if dark_surface else Color(accent, 0.18)
-	var border := Color(accent, 0.62)
-	pill.add_theme_stylebox_override(&"panel", plate(bg, border, Vector2(8.0, 3.0), RADIUS_SM, 1))
-	var fg := accent.lerp(SALT, 0.35) if dark_surface else INK
-	var label := make_label(text.strip_edges(), FONT_CAPTION, fg, false, HORIZONTAL_ALIGNMENT_CENTER)
+	var label := make_label(text.strip_edges(), FONT_CAPTION, SALT, false, HORIZONTAL_ALIGNMENT_CENTER)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	configure_single_line_label(label, true)
+	configure_single_line_label(label, trim_ellipsis)
 	pill.add_child(label)
+	style_status_pill(pill, label, text, accent, dark_surface)
 	return pill
+
+
+static func style_status_pill(pill: PanelContainer, label: Label, text: String, accent: Color = VERDIGRIS, dark_surface: bool = true) -> void:
+	if pill != null:
+		var bg := Color(accent, 0.16) if dark_surface else Color(accent, 0.18)
+		var border := Color(accent, 0.62)
+		pill.add_theme_stylebox_override(&"panel", plate(bg, border, Vector2(8.0, 3.0), RADIUS_SM, 1))
+	if label != null:
+		var fg := accent.lerp(SALT, 0.35) if dark_surface else INK
+		label.text = text.strip_edges()
+		label.add_theme_color_override(&"font_color", fg)
+
+
+## Single-source-of-truth resolver for vessel thermal / fill HUD cues.
+## Consumes either a `SeedVesselFillSpine.get_thermal_vfx_signal()` payload or
+## a compact explicit state dictionary (`state` / `vfx_kind` / `fill_ratio`).
+static func resolve_vessel_thermal_cue(payload: Dictionary) -> Dictionary:
+	var empty_cue: Dictionary = {
+		"active": false,
+		"cue_key": "",
+		"label": "",
+		"state_label": "",
+		"matter_label": "",
+		"fill_label": "",
+		"accent": VERDIGRIS,
+		"glyph": "drop",
+		"vfx_kind": "none",
+		"matter_temp_c": 20.0,
+		"fill_ratio": 0.0,
+		"intensity_01": 0.0,
+	}
+	if payload.is_empty():
+		return empty_cue
+
+	if payload.has("active") and not bool(payload.get("active", false)):
+		return empty_cue
+
+	var active_in: bool = bool(payload.get("active", false))
+	var vfx_kind: String = str(payload.get("vfx_kind", "none")).strip_edges().to_lower()
+	var explicit_state: String = str(payload.get("state", payload.get("thermal_state", ""))).strip_edges().to_lower()
+	var fill_ratio: float = clampf(float(payload.get("fill_ratio", 0.0)), 0.0, 1.0)
+	var has_temp: bool = payload.has("matter_temp_c") or payload.has("temperature_c")
+	var matter_temp_c: float = float(payload.get("matter_temp_c", payload.get("temperature_c", 20.0)))
+	var delta_t_c: float = float(payload.get("delta_t_c", 0.0))
+	var intensity_01: float = clampf(float(payload.get("intensity_01", 1.0 if active_in else 0.0)), 0.0, 1.0)
+	var matter_id: String = str(payload.get("matter_id", "")).strip_edges().to_lower()
+	var show_fill_cue: bool = bool(payload.get("show_fill_cue", false))
+
+	var cue_key: String = ""
+	var is_inactive_state: bool = explicit_state in ["", "none", "idle", "normal", "dry", "empty"]
+	if not is_inactive_state:
+		cue_key = explicit_state
+	elif active_in or (not vfx_kind.is_empty() and vfx_kind != "none"):
+		if vfx_kind == "heat_shimmer_embers" or (has_temp and matter_temp_c >= 400.0):
+			cue_key = "heat_shimmer_embers"
+		elif vfx_kind == "rising_steam" or delta_t_c >= 20.0:
+			cue_key = "boiling" if (has_temp and matter_temp_c >= 92.0) else "steaming"
+		elif vfx_kind == "cool_condensation_mist" or delta_t_c <= -10.0:
+			cue_key = "cool_condensation_mist"
+		elif vfx_kind == "luminous_motes":
+			cue_key = "luminous_motes"
+		elif active_in and fill_ratio >= 0.90:
+			cue_key = "brimming"
+	elif show_fill_cue and fill_ratio >= 0.90:
+		cue_key = "brimming"
+
+	if cue_key.is_empty():
+		return empty_cue
+
+	var state_label: String = humanize_identifier(cue_key)
+	var matter_label: String = str(HUMAN_LABELS[matter_id]) if (not matter_id.is_empty() and HUMAN_LABELS.has(matter_id)) else ""
+	var fill_label: String = str(HUMAN_LABELS["brimming"]) if (fill_ratio >= 0.90 and cue_key != "brimming") else ""
+	var display_label: String = state_label
+	if not matter_label.is_empty():
+		display_label = "%s  %s" % [matter_label, state_label]
+	elif not fill_label.is_empty():
+		display_label = "%s  %s" % [state_label, fill_label]
+
+	var accent: Color = VERDIGRIS
+	var glyph: String = "drop"
+	match cue_key:
+		"boiling", "scalding", "heat_shimmer_embers", "overheated", "molten", "ember":
+			accent = FLAME
+			glyph = "flame"
+		"steaming", "rising_steam", "simmering", "warmed", "warm":
+			accent = OCHRE
+			glyph = "sun"
+		"chilled", "cool_condensation_mist", "frozen", "frostbitten":
+			accent = STATUS_INFO
+			glyph = "flake"
+		"luminous_motes":
+			accent = VERDIGRIS
+			glyph = "sun"
+		"brimming", "wet", "soaked":
+			accent = MANA_FILL
+			glyph = "drop"
+
+	return {
+		"active": true,
+		"cue_key": cue_key,
+		"label": display_label,
+		"state_label": state_label,
+		"matter_label": matter_label,
+		"fill_label": fill_label,
+		"accent": accent,
+		"glyph": glyph,
+		"vfx_kind": vfx_kind,
+		"matter_temp_c": matter_temp_c,
+		"fill_ratio": fill_ratio,
+		"intensity_01": maxf(intensity_01, 0.25),
+	}
 
 
 static func make_divider(color: Color = BRASS_HAIRLINE) -> ColorRect:

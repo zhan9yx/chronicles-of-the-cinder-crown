@@ -1302,7 +1302,7 @@
       "path": "godot/scripts/encounter_hud.gd",
       "domain": "godot_script",
       "symbol": "EncounterHud",
-      "lines": 681,
+      "lines": 787,
       "summary": "Encounter HUD presentation, read-only preview, action confirmation state machine, mode-switch state preservation, and accessibility controller (Blueprint §3.4 310B).",
       "keywords": [
         "accessibility",
@@ -1311,24 +1311,24 @@
         "begin",
         "blueprint",
         "cancel",
+        "clear",
         "combat",
         "confirm",
         "confirmation",
         "controller",
+        "cue",
         "cycle",
         "encounter",
         "hud",
         "machine",
-        "options",
         "present",
         "presentation",
         "preservation",
         "preview",
         "read",
-        "request",
-        "select",
-        "settle",
-        "switch"
+        "switch",
+        "thermal",
+        "vessel"
       ],
       "reachability": "LIVE"
     },
@@ -2106,7 +2106,7 @@
       "path": "godot/scripts/npc_population/npc_population_registry.gd",
       "domain": "godot_script",
       "symbol": "npc_population_registry",
-      "lines": 1942,
+      "lines": 1939,
       "summary": "Deterministic multi-dimensional (sex x age x race) resident roster for the crowd runtime. The world seed and settlement archetype alone decide identity,",
       "keywords": [
         "age",
@@ -2720,7 +2720,7 @@
       "path": "godot/scripts/player_ui/freeport_player_theme.gd",
       "domain": "godot_script",
       "symbol": "FreeportPlayerTheme",
-      "lines": 757,
+      "lines": 889,
       "summary": "Unified Freeport at Sundown desktop RPG design system. One cohesive palette (warm obsidian-slate glass panels, subtle aged-brass",
       "keywords": [
         "aged",
@@ -4216,7 +4216,7 @@
       "path": "godot/scripts/seed_game_panels.gd",
       "domain": "godot_script",
       "symbol": "SeedGamePanels",
-      "lines": 2510,
+      "lines": 2864,
       "summary": "Freeport at Sundown (a8125030) Bound-Folio Modal Panels for The Seed (V05-UI-PARITY). 1:1 Historical Parity with astra_ui_showcase/05_journal.png & 06_roster.png & crpg-tactile-cra",
       "keywords": [
         "a8125030",
@@ -4473,7 +4473,7 @@
       "path": "godot/scripts/seed_hud.gd",
       "domain": "godot_script",
       "symbol": "SeedHud",
-      "lines": 4076,
+      "lines": 4190,
       "summary": "Freeport field HUD. Exploration leaves the center open for the world and the [E] prompt. Lock-on, turn order, dialogue and the log disclose their own detail.",
       "keywords": [
         "active",
@@ -4906,7 +4906,7 @@
       "path": "godot/scripts/seed_local_detail_stamp.gd",
       "domain": "godot_script",
       "symbol": "seed_local_detail_stamp",
-      "lines": 59,
+      "lines": 143,
       "summary": "Rust SurfacePatch stores feathered relief, not 95 cm structural stair collision. The existing Rust CVOX mesher + Godot ArrayMesh/Jolt preserve that surveyed",
       "keywords": [
         "collision",
@@ -5021,7 +5021,7 @@
       "path": "godot/scripts/seed_modular_span_assembler.gd",
       "domain": "godot_script",
       "symbol": "SeedModularSpanAssembler",
-      "lines": 5070,
+      "lines": 5110,
       "summary": "Reusable Godot 4.7 Modular Infrastructure Snap-Kit Assembler (WP-MOD-1). Snaps modular civil-works pieces across all 6 infrastructure families",
       "keywords": [
         "across",
@@ -6626,7 +6626,7 @@
       "path": "godot/scripts/seed_wardrobe_runtime.gd",
       "domain": "godot_script",
       "symbol": "SeedWardrobeRuntime",
-      "lines": 1716,
+      "lines": 1731,
       "summary": "Phase 1 + M3-01 4-layer matrix records fit & per-bone transforms for every race and wearable. The runtime bake proves which authored multi-bone segments can be",
       "keywords": [
         "authored",
@@ -8065,7 +8065,7 @@
       "path": "godot/scripts/v5_capital_masterplan_hydrator.gd",
       "domain": "godot_script",
       "symbol": "V5CapitalMasterplanHydrator",
-      "lines": 7749,
+      "lines": 7781,
       "summary": "Strictly Authored Non-Random Capital Masterplan Live GLB Hydrator. Mounts any authored capital blueprint (`data/worldgen/capitals/*.v1.json`)",
       "keywords": [
         "any",

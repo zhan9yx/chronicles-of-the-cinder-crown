@@ -1152,22 +1152,54 @@ func _build_modular_capital_spans(
 		var used_snap_kit: bool = false
 		var req_profile: String = str(sp_opts.get("profile_id", "")).strip_edges()
 		var has_explicit_profile: bool = not req_profile.is_empty()
-		if use_snap_kit_library or has_explicit_profile:
+		var want_snap_kit: bool = use_snap_kit_library or has_explicit_profile or bool(sp_opts.get("use_snap_kit_library", false))
+		if want_snap_kit:
 			kit_spec = ModularSpanAssembler.resolve_culture_kit(kit_kind, culture_id, req_profile)
 			if not kit_spec.is_empty():
 				used_snap_kit = true
 		if kit_spec.is_empty():
 			kit_spec = ModularSpanAssembler.build_cultural_kit(kit_kind, culture_id, sp_opts)
-		var deck_y_offset: float = 0.0
+		var req_barrier_style: String = str(sp_opts.get("barrier_style", "")).strip_edges().to_lower()
+		var req_arch_style: String = str(sp_opts.get("arch_style", "")).strip_edges().to_lower()
+		var kit_arch_fallback: String = str(kit_spec.get("archStyle", "")).strip_edges().to_lower()
 		var pieces_dict: Dictionary = kit_spec.get("pieces", {}) as Dictionary
+		if used_snap_kit and not pieces_dict.is_empty():
+			for p_key: Variant in pieces_dict.keys():
+				if not (pieces_dict[p_key] is Dictionary):
+					continue
+				var pd: Dictionary = pieces_dict[p_key] as Dictionary
+				if not req_barrier_style.is_empty():
+					pd["barrierStyle"] = req_barrier_style
+					if pd.get("modularKit", null) is Dictionary:
+						(pd["modularKit"] as Dictionary)["barrierStyle"] = req_barrier_style
+				elif kit_kind == "fence_span" and str(pd.get("barrierStyle", "")).strip_edges().is_empty():
+					var cult_barrier: String = "timber_split_rail"
+					match culture_id:
+						"ironvein":
+							cult_barrier = "iron_estate_rail"
+						"frostgate":
+							cult_barrier = "dry_stone_wall"
+						"dawncrest", "whitebirch":
+							cult_barrier = "orchard_hedge"
+					pd["barrierStyle"] = cult_barrier
+					if pd.get("modularKit", null) is Dictionary:
+						(pd["modularKit"] as Dictionary)["barrierStyle"] = cult_barrier
+				var eff_arch_style: String = req_arch_style if not req_arch_style.is_empty() else kit_arch_fallback
+				if not eff_arch_style.is_empty() and (not req_arch_style.is_empty() or str(pd.get("archStyle", "")).strip_edges().is_empty()):
+					pd["archStyle"] = eff_arch_style
+					if pd.get("modularKit", null) is Dictionary:
+						(pd["modularKit"] as Dictionary)["archStyle"] = eff_arch_style
+		var deck_y_offset: float = 0.0
 		if kit_kind == "wall_span" and pieces_dict.has("curtain_mid"):
 			var cm_d: Dictionary = pieces_dict["curtain_mid"] as Dictionary
-			var cm_mk: Dictionary = cm_d.get("modularKit", cm_d) as Dictionary
+			var cm_mk: Dictionary = cm_d.get("modularKit", cm_d) as Dictionary if (cm_d.get("modularKit", null) is Dictionary) else cm_d
 			deck_y_offset = float(cm_mk.get("deckY", cm_d.get("deckY", 0.0)))
 		elif kit_kind == "arcade_span" and pieces_dict.has("mid_bay"):
 			var mb_d: Dictionary = pieces_dict["mid_bay"] as Dictionary
-			var mb_mk: Dictionary = mb_d.get("modularKit", mb_d) as Dictionary
+			var mb_mk: Dictionary = mb_d.get("modularKit", mb_d) as Dictionary if (mb_d.get("modularKit", null) is Dictionary) else mb_d
 			deck_y_offset = float(mb_mk.get("deckY", mb_d.get("deckY", 0.0)))
+		# Note: quay_span keeps deck_y_offset == 0.0 so assemble_span() seats deckY flush at terrace y
+		# (origin.y = pts_packed.y - deck_y drops the embankment cleanly below the terrace).
 
 		var pts_packed := PackedVector3Array()
 		var fallback_y: float = INF

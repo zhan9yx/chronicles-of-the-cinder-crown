@@ -49,6 +49,9 @@ var last_failure_reason: String = ""
 var last_presented_snapshot: Dictionary = {}
 var _available_target_ids: Array[String] = []
 var _last_encounter_view: Dictionary = {}
+var _vessel_thermal_state: Dictionary = {}
+var _vessel_thermal_pill: PanelContainer = null
+var _vessel_thermal_label: Label = null
 var _buttons_wired: bool = false
 
 @onready var combat_feedback: CombatFeedback = get_node_or_null("CombatFeedback") as CombatFeedback
@@ -95,9 +98,50 @@ signal mode_switched(new_mode: String, preserved_target: String, preserved_skill
 
 
 func _ready() -> void:
+	_ensure_vessel_thermal_chip()
 	_apply_unified_theme()
 	_wire_buttons()
+	var had_pending_thermal: bool = bool(_vessel_thermal_state.get("active", false))
+	var pending_thermal: Dictionary = _vessel_thermal_state.duplicate(true) if had_pending_thermal else {}
 	_apply_clean_defaults()
+	if had_pending_thermal:
+		_vessel_thermal_state = pending_thermal
+		_sync_vessel_thermal_chip()
+
+
+func _exit_tree() -> void:
+	_vessel_thermal_state.clear()
+	_vessel_thermal_pill = null
+	_vessel_thermal_label = null
+
+
+func _ensure_vessel_thermal_chip() -> void:
+	if _vessel_thermal_pill != null and is_instance_valid(_vessel_thermal_pill):
+		_apply_accessibility_to_vessel_label()
+		return
+	var vitals_box: VBoxContainer = get_node_or_null("RootControl/PlayerVitalsPanel/VitalsBox") as VBoxContainer
+	if vitals_box == null:
+		return
+	_vessel_thermal_pill = PlayerTheme.make_status_pill("", PlayerTheme.VERDIGRIS, true)
+	_vessel_thermal_pill.name = "VesselThermalCuePill"
+	_vessel_thermal_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_vessel_thermal_pill.visible = false
+	if _vessel_thermal_pill.get_child_count() > 0 and _vessel_thermal_pill.get_child(0) is Label:
+		_vessel_thermal_label = _vessel_thermal_pill.get_child(0) as Label
+	vitals_box.add_child(_vessel_thermal_pill)
+	if _status_chips_label != null and is_instance_valid(_status_chips_label) and _status_chips_label.get_parent() == vitals_box:
+		vitals_box.move_child(_vessel_thermal_pill, _status_chips_label.get_index() + 1)
+	_apply_accessibility_to_vessel_label()
+
+
+func _apply_accessibility_to_vessel_label() -> void:
+	if _vessel_thermal_label == null or not is_instance_valid(_vessel_thermal_label):
+		return
+	if high_contrast_enabled or font_scale > MIN_FONT_SCALE + 0.001:
+		var scaled_size: int = int(round(14.0 * font_scale))
+		_vessel_thermal_label.add_theme_font_size_override(&"font_size", scaled_size)
+		if high_contrast_enabled:
+			_vessel_thermal_label.add_theme_color_override(&"font_color", Color.WHITE)
 
 
 func _apply_unified_theme() -> void:
@@ -206,6 +250,7 @@ func _apply_clean_defaults() -> void:
 	if _status_chips_label != null:
 		_status_chips_label.text = ""
 		_status_chips_label.visible = false
+	clear_vessel_thermal_state()
 	if _part_break_label != null:
 		_part_break_label.text = ""
 		_part_break_label.visible = false
@@ -259,6 +304,60 @@ func _humanize_list(items: Array) -> PackedStringArray:
 	return out
 
 
+## Read-only vessel thermal / fill cue helper reusing FreeportPlayerTheme.HUMAN_LABELS.
+func present_vessel_thermal_state(signal_payload: Dictionary) -> Dictionary:
+	_ensure_vessel_thermal_chip()
+	var cue: Dictionary = PlayerTheme.resolve_vessel_thermal_cue(signal_payload)
+	_vessel_thermal_state = cue.duplicate(true)
+	_sync_vessel_thermal_chip()
+	return get_vessel_thermal_cue_state()
+
+
+func _sync_vessel_thermal_chip() -> void:
+	var is_active: bool = bool(_vessel_thermal_state.get("active", false))
+	var has_pill: bool = _vessel_thermal_pill != null and is_instance_valid(_vessel_thermal_pill)
+	var has_lbl: bool = _vessel_thermal_label != null and is_instance_valid(_vessel_thermal_label)
+	if has_pill:
+		_vessel_thermal_pill.visible = is_active
+		if is_active:
+			var accent: Color = _vessel_thermal_state.get("accent", PlayerTheme.VERDIGRIS) as Color
+			PlayerTheme.style_status_pill(
+				_vessel_thermal_pill,
+				_vessel_thermal_label if has_lbl else null,
+				str(_vessel_thermal_state.get("label", "")),
+				accent,
+				true
+			)
+			_apply_accessibility_to_vessel_label()
+		elif has_lbl:
+			_vessel_thermal_label.text = ""
+
+
+func clear_vessel_thermal_state() -> void:
+	_vessel_thermal_state.clear()
+	if _vessel_thermal_pill != null and is_instance_valid(_vessel_thermal_pill):
+		_vessel_thermal_pill.visible = false
+	if _vessel_thermal_label != null and is_instance_valid(_vessel_thermal_label):
+		_vessel_thermal_label.text = ""
+
+
+func get_vessel_thermal_cue_state() -> Dictionary:
+	var pill_vis: bool = (
+		_vessel_thermal_pill != null
+		and is_instance_valid(_vessel_thermal_pill)
+		and _vessel_thermal_pill.is_visible_in_tree()
+	)
+	return {
+		"active": bool(_vessel_thermal_state.get("active", false)),
+		"visible": pill_vis,
+		"cue_key": str(_vessel_thermal_state.get("cue_key", "")),
+		"label": str(_vessel_thermal_state.get("label", "")),
+		"vfx_kind": str(_vessel_thermal_state.get("vfx_kind", "none")),
+		"matter_temp_c": float(_vessel_thermal_state.get("matter_temp_c", 20.0)),
+		"fill_ratio": float(_vessel_thermal_state.get("fill_ratio", 0.0)),
+	}
+
+
 ## Read-only HUD presentation entry point required by Blueprint §3.4 310B:
 ## `present(encounterView, selection)` — zero mutation of inputs, zero RNG.
 func present(encounter_view: Dictionary, selection: Dictionary) -> Dictionary:
@@ -304,6 +403,11 @@ func present(encounter_view: Dictionary, selection: Dictionary) -> Dictionary:
 	if _status_chips_label != null:
 		_status_chips_label.visible = not statuses.is_empty()
 		_status_chips_label.text = "" if statuses.is_empty() else "  ".join(_humanize_list(statuses))
+	var vt_raw: Variant = encounter_view.get("vessel_thermal", player.get("vessel_thermal", null))
+	if vt_raw is Dictionary:
+		present_vessel_thermal_state(vt_raw as Dictionary)
+	else:
+		clear_vessel_thermal_state()
 	if _part_break_label != null:
 		_part_break_label.visible = not broken_parts.is_empty()
 		_part_break_label.text = "" if broken_parts.is_empty() else "受损  " + "、".join(_humanize_list(broken_parts))
@@ -433,6 +537,7 @@ func present(encounter_view: Dictionary, selection: Dictionary) -> Dictionary:
 		"danger_zone_count": danger_zones.size(),
 		"party_command_count": party_commands.size(),
 		"accessibility_cue": accessibility_cue,
+		"vessel_thermal": get_vessel_thermal_cue_state(),
 		"high_contrast": high_contrast_enabled,
 		"font_scale": font_scale,
 		"rng_calls": 0,
@@ -627,8 +732,9 @@ func set_accessibility_options(p_high_contrast: bool, p_font_scale: float) -> Di
 		_hazard_label,
 		_hit_pred_label,
 		_accessibility_cue_label,
+		_vessel_thermal_label,
 	]:
-		if lbl != null:
+		if lbl != null and is_instance_valid(lbl):
 			lbl.add_theme_font_size_override(&"font_size", scaled_size)
 			lbl.add_theme_color_override(&"font_color", fg_color)
 	return {

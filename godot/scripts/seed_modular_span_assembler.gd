@@ -2153,6 +2153,8 @@ static func _resolve_kit_pieces(kit_spec: Dictionary, hydrator: Object, errors: 
 	var kit_id: String = str(kit_spec.get("kit_id", kit_spec.get("kitId", ""))).strip_edges()
 	var family: String = str(kit_spec.get("family", "")).strip_edges()
 	var culture_id: String = str(kit_spec.get("culture_id", kit_spec.get("cultureId", "greyharbor"))).strip_edges()
+	var kit_arch_style: String = str(kit_spec.get("archStyle", kit_spec.get("arch_style", ""))).strip_edges()
+	var kit_barrier_style: String = str(kit_spec.get("barrierStyle", kit_spec.get("barrier_style", ""))).strip_edges()
 
 	var raw_dict: Dictionary = raw_pieces as Dictionary
 	for role_raw: Variant in raw_dict.keys():
@@ -2167,6 +2169,15 @@ static func _resolve_kit_pieces(kit_spec: Dictionary, hydrator: Object, errors: 
 				var meta: Dictionary = hydrator.call("get_formal_asset_metadata", entry_id) as Dictionary
 				if meta.get("modularKit", null) is Dictionary:
 					mk = (meta["modularKit"] as Dictionary).duplicate(true)
+					for top_key: String in ["barrierStyle", "archStyle", "boundsM"]:
+						if not mk.has(top_key) and meta.has(top_key):
+							var top_val: Variant = meta[top_key]
+							if top_val is Array:
+								mk[top_key] = (top_val as Array).duplicate(true)
+							elif top_val is Dictionary:
+								mk[top_key] = (top_val as Dictionary).duplicate(true)
+							else:
+								mk[top_key] = top_val
 			if mk.is_empty():
 				errors.append("Catalog entry '%s' for role '%s' has no modularKit sidecar metadata" % [entry_id, role_key])
 				continue
@@ -2175,6 +2186,15 @@ static func _resolve_kit_pieces(kit_spec: Dictionary, hydrator: Object, errors: 
 			entry_id = str(vd.get("entry_id", vd.get("entryId", vd.get("id", "")))).strip_edges()
 			if vd.get("modularKit", null) is Dictionary:
 				mk = (vd["modularKit"] as Dictionary).duplicate(true)
+				for top_key: String in ["barrierStyle", "archStyle", "boundsM"]:
+					if not mk.has(top_key) and vd.has(top_key):
+						var top_val: Variant = vd[top_key]
+						if top_val is Array:
+							mk[top_key] = (top_val as Array).duplicate(true)
+						elif top_val is Dictionary:
+							mk[top_key] = (top_val as Dictionary).duplicate(true)
+						else:
+							mk[top_key] = top_val
 			else:
 				mk = vd.duplicate(true)
 			if entry_id.is_empty():
@@ -2191,6 +2211,10 @@ static func _resolve_kit_pieces(kit_spec: Dictionary, hydrator: Object, errors: 
 			mk["kitId"] = kit_id
 		if not mk.has("cultureId"):
 			mk["cultureId"] = culture_id
+		if not mk.has("archStyle") and not kit_arch_style.is_empty():
+			mk["archStyle"] = kit_arch_style
+		if not mk.has("barrierStyle") and not kit_barrier_style.is_empty():
+			mk["barrierStyle"] = kit_barrier_style
 		mk["_entry_id"] = entry_id
 		mk["_role_key"] = role_key
 
@@ -3156,10 +3180,17 @@ static func _build_descriptor_structural_mesh(piece: Dictionary, style_hint: Str
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	var family: String = str(piece.get("family", "bridge"))
-	var role: String = str(piece.get("role", ""))
-	var arch_kind: String = str(piece.get("archKind", ""))
-	var culture_hint: String = str(piece.get("cultureId", style_hint))
+	var p_view: Dictionary = piece
+	if piece.get("modularKit", null) is Dictionary:
+		p_view = (piece["modularKit"] as Dictionary).duplicate(false)
+		for top_key: String in ["barrierStyle", "archStyle", "boundsM", "entryId", "entry_id", "id"]:
+			if not p_view.has(top_key) and piece.has(top_key):
+				p_view[top_key] = piece[top_key]
+
+	var family: String = str(p_view.get("family", "bridge"))
+	var role: String = str(p_view.get("role", ""))
+	var arch_kind: String = str(p_view.get("archKind", ""))
+	var culture_hint: String = str(p_view.get("cultureId", style_hint))
 	if culture_hint.is_empty():
 		culture_hint = style_hint
 	var pal: Dictionary = get_cultural_palette(culture_hint)
@@ -3176,41 +3207,44 @@ static func _build_descriptor_structural_mesh(piece: Dictionary, style_hint: Str
 	var snow_cap: bool = bool(pal.get("snow_cap", false))
 	var mossy: bool = bool(pal.get("mossy", false))
 
-	var span_m: float = float(piece.get("spanM", 4.0))
-	var width_m: float = float(piece.get("widthM", 4.0))
-	var height_m: float = float(piece.get("heightM", 4.0))
-	var deck_y: float = float(piece.get("deckY", 0.0))
+	var span_m: float = float(p_view.get("spanM", piece.get("spanM", 4.0)))
+	var width_m: float = float(p_view.get("widthM", piece.get("widthM", 4.0)))
+	var height_m: float = float(p_view.get("heightM", piece.get("heightM", 4.0)))
+	var deck_y: float = float(p_view.get("deckY", piece.get("deckY", 0.0)))
+	var clear_headroom_m: float = float(p_view.get("clearHeadroomM", piece.get("clearHeadroomM", 0.0)))
+	if clear_headroom_m > 0.0 and not p_view.has("clearHeadroomM"):
+		p_view["clearHeadroomM"] = clear_headroom_m
 	var hs: float = span_m * 0.5
 	var hw: float = width_m * 0.5
 	var built_rich: bool = false
 
 	# 1. WP-MOD-3B Multi-Voxel Architectural Geometry per Infrastructure Family
 	if family == "wall_aqueduct" and role in ["curtain_mid", "corner_bastion", "gatehouse", "end_portal"]:
-		built_rich = _emit_wall_architecture(st, piece, pal, hs, hw, deck_y, height_m)
+		built_rich = _emit_wall_architecture(st, p_view, pal, hs, hw, deck_y, height_m)
 	elif family == "quay_pier" and role in ["quay_mid", "shore_ramp", "t_mooring_head", "pier_deck_mid"]:
-		built_rich = _emit_quay_architecture(st, piece, pal, hs, hw, deck_y)
+		built_rich = _emit_quay_architecture(st, p_view, pal, hs, hw, deck_y)
 	elif family == "arcade" and role in ["mid_bay", "corner_90", "end_portal"]:
-		built_rich = _emit_arcade_architecture(st, piece, pal, hs, hw, deck_y, height_m)
+		built_rich = _emit_arcade_architecture(st, p_view, pal, hs, hw, deck_y, height_m)
 	elif family == "stair_terrace" and role in ["flight_6x3", "flight_4x2", "bottom_landing", "mid_landing", "top_balustrade"]:
-		built_rich = _emit_stair_architecture(st, piece, pal, hs, hw)
+		built_rich = _emit_stair_architecture(st, p_view, pal, hs, hw)
 	elif family == "rural_barrier" and role in ["straight_4m", "straight_2m", "corner_90", "end_post"]:
-		built_rich = _emit_fence_architecture(st, piece, pal, hs, hw, height_m)
+		built_rich = _emit_fence_architecture(st, p_view, pal, hs, hw, height_m)
 	elif role == "pier_shaft" or role == "pier_foot":
-		built_rich = _emit_pier_architecture(st, piece, pal, hs, hw, height_m, family, role, arch_kind)
+		built_rich = _emit_pier_architecture(st, p_view, pal, hs, hw, height_m, family, role, arch_kind)
 	elif family == "bridge" and role in ["mid_span", "center_feature", "abutment_start", "abutment_end"]:
-		built_rich = _emit_bridge_architecture(st, piece, pal, hs, hw, deck_y)
+		built_rich = _emit_bridge_architecture(st, p_view, pal, hs, hw, deck_y)
 
 	if not built_rich:
-		var walkables: Array = piece.get("walkableSurfaces", []) as Array if (piece.get("walkableSurfaces", null) is Array) else []
-		var solids: Array = piece.get("solidColliders", []) as Array if (piece.get("solidColliders", null) is Array) else []
-		var st_spec: Variant = piece.get("stairSpec", null)
+		var walkables: Array = p_view.get("walkableSurfaces", []) as Array if (p_view.get("walkableSurfaces", null) is Array) else []
+		var solids: Array = p_view.get("solidColliders", []) as Array if (p_view.get("solidColliders", null) is Array) else []
+		var st_spec: Variant = p_view.get("stairSpec", null)
 		var has_tris: bool = false
 		if st_spec is Dictionary and role.begins_with("flight"):
 			var sd: Dictionary = st_spec as Dictionary
 			var n_steps: int = clampi(int(sd.get("riserCount", STAIR_MAX_RISERS)), 1, STAIR_MAX_RISERS)
 			var riser_m: float = float(sd.get("riserM", STAIR_RISER_M))
 			var tread_m: float = float(sd.get("treadM", STAIR_TREAD_M))
-			var clear_w: float = float(piece.get("clearWidthM", width_m * 0.8))
+			var clear_w: float = float(p_view.get("clearWidthM", width_m * 0.8))
 			var hz: float = clear_w * 0.5
 			for i: int in range(n_steps):
 				var x0: float = -hs + float(i) * tread_m
@@ -3420,11 +3454,14 @@ static func _emit_quay_architecture(
 	var iron: Color = pal["iron"] as Color
 	var lantern: Color = pal["lantern"] as Color
 
-	# Heavy tide-stained embankment stone body from y=-2.5 to deck_y
-	_append_box_to_surface(st, Vector3(-hs, -2.50, -hw), Vector3(hs, -1.35, hw + 0.10), plinth.darkened(0.14))
-	_append_box_to_surface(st, Vector3(-hs, -1.35, -hw), Vector3(hs, -0.32, hw), alt)
+	# Heavy tide-stained embankment stone body extending 2.5m below deck_y up to deck_y
+	var y_base: float = deck_y - 2.50
+	var y_mid: float = deck_y - 1.35
+	var y_coping_bot: float = deck_y - 0.32
+	_append_box_to_surface(st, Vector3(-hs, y_base, -hw), Vector3(hs, y_mid, hw + 0.10), plinth.darkened(0.14))
+	_append_box_to_surface(st, Vector3(-hs, y_mid, -hw), Vector3(hs, y_coping_bot, hw), alt)
 	# Dressed stone coping overhang slab + laid flagstone deck
-	_append_box_to_surface(st, Vector3(-hs, -0.32, -hw), Vector3(hs, deck_y, hw + 0.14), trim)
+	_append_box_to_surface(st, Vector3(-hs, y_coping_bot, -hw), Vector3(hs, deck_y, hw + 0.14), trim)
 	_append_box_to_surface(st, Vector3(-hs, deck_y - 0.06, -hw), Vector3(hs, deck_y + 0.02, hw - 0.35), deck)
 
 	if role == "shore_ramp":
@@ -3436,7 +3473,7 @@ static func _emit_quay_architecture(
 			var sx0: float = -2.0 + float(si) * step_run
 			var sx1: float = sx0 + step_run
 			var sy: float = deck_y - float(si + 1) * step_rise
-			_append_box_to_surface(st, Vector3(sx0, -2.50, hw - 0.10), Vector3(sx1, sy, hw + 1.15), stone if (si % 2 == 0) else alt)
+			_append_box_to_surface(st, Vector3(sx0, y_base, hw - 0.10), Vector3(sx1, sy, hw + 1.15), stone if (si % 2 == 0) else alt)
 			_append_box_to_surface(st, Vector3(sx0, sy - 0.04, hw - 0.10), Vector3(sx1 + 0.03, sy + 0.03, hw + 1.18), trim)
 		# Forged iron handrail descending alongside water steps
 		_append_box_to_surface(st, Vector3(-2.15, deck_y, hw + 1.05), Vector3(-1.95, deck_y + 0.92, hw + 1.22), iron)
@@ -3449,12 +3486,12 @@ static func _emit_quay_architecture(
 	if hs < 3.0:
 		pile_xs = [-hs + 0.75, hs - 0.75]
 	for px: float in pile_xs:
-		_append_box_to_surface(st, Vector3(px - 0.18, -2.80, hw + 0.06), Vector3(px + 0.18, deck_y + 0.42, hw + 0.42), timber)
+		_append_box_to_surface(st, Vector3(px - 0.18, deck_y - 2.80, hw + 0.06), Vector3(px + 0.18, deck_y + 0.42, hw + 0.42), timber)
 		_append_box_to_surface(st, Vector3(px - 0.21, deck_y + 0.18, hw + 0.04), Vector3(px + 0.21, deck_y + 0.30, hw + 0.45), iron)
-		_append_box_to_surface(st, Vector3(px - 0.21, -0.75, hw + 0.04), Vector3(px + 0.21, -0.63, hw + 0.45), iron)
+		_append_box_to_surface(st, Vector3(px - 0.21, deck_y - 0.75, hw + 0.04), Vector3(px + 0.21, deck_y - 0.63, hw + 0.45), iron)
 	# Twin timber rub-rails spanning between fender pilings
-	_append_box_to_surface(st, Vector3(-hs, -0.55, hw + 0.14), Vector3(hs, -0.34, hw + 0.36), timber.darkened(0.08))
-	_append_box_to_surface(st, Vector3(-hs, -1.45, hw + 0.14), Vector3(hs, -1.24, hw + 0.36), timber.darkened(0.14))
+	_append_box_to_surface(st, Vector3(-hs, deck_y - 0.55, hw + 0.14), Vector3(hs, deck_y - 0.34, hw + 0.36), timber.darkened(0.08))
+	_append_box_to_surface(st, Vector3(-hs, deck_y - 1.45, hw + 0.14), Vector3(hs, deck_y - 1.24, hw + 0.36), timber.darkened(0.14))
 
 	# Cast-iron mooring bollards + recessed iron mooring rings along quay coping
 	var bollard_xs: Array[float] = [-2.3, 2.3]
@@ -3466,8 +3503,8 @@ static func _emit_quay_architecture(
 		_append_box_to_surface(st, Vector3(bx - 0.16, deck_y + 0.14, hw - 0.52), Vector3(bx + 0.16, deck_y + 0.58, hw - 0.20), iron)
 		_append_box_to_surface(st, Vector3(bx - 0.24, deck_y + 0.58, hw - 0.60), Vector3(bx + 0.24, deck_y + 0.72, hw - 0.12), iron.lightened(0.08))
 		# Recessed iron mooring ring plate on outer stone face
-		_append_box_to_surface(st, Vector3(bx - 0.16, -0.82, hw + 0.01), Vector3(bx + 0.16, -0.52, hw + 0.10), iron)
-		_append_box_to_surface(st, Vector3(bx - 0.12, -1.04, hw + 0.06), Vector3(bx + 0.12, -0.78, hw + 0.14), iron.lightened(0.06))
+		_append_box_to_surface(st, Vector3(bx - 0.16, deck_y - 0.82, hw + 0.01), Vector3(bx + 0.16, deck_y - 0.52, hw + 0.10), iron)
+		_append_box_to_surface(st, Vector3(bx - 0.12, deck_y - 1.04, hw + 0.06), Vector3(bx + 0.12, deck_y - 0.78, hw + 0.14), iron.lightened(0.06))
 
 	if role == "t_mooring_head":
 		# Harbor beacon lantern stanchion on quay head
@@ -3497,7 +3534,10 @@ static func _emit_arcade_architecture(
 	var iron: Color = pal["iron"] as Color
 	var roof: Color = pal["roof"] as Color
 	var lantern: Color = pal["lantern"] as Color
-	var clear_h: float = maxf(3.2, height_m - 1.5)
+	var clear_headroom_m: float = float(piece.get("clearHeadroomM", 0.0))
+	if clear_headroom_m <= 0.0 and piece.get("modularKit", null) is Dictionary:
+		clear_headroom_m = float((piece["modularKit"] as Dictionary).get("clearHeadroomM", 0.0))
+	var clear_h: float = maxf(3.2, (deck_y + clear_headroom_m) if clear_headroom_m > 0.0 else (height_m - 1.5))
 	var col_t: float = 0.625
 	var walk_hw: float = hw - col_t
 

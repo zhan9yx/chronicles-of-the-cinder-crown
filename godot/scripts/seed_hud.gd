@@ -619,9 +619,14 @@ var _interact_panel: PanelContainer = null
 var _interact_keycap_label: Label = null
 var _interact_label: Label = null
 var _interact_raw_text: String = ""
+var _dock_cue_row: HBoxContainer = null
 var _bucket_liters_bar: ProgressBar = null
 var _bucket_meter: PanelContainer = null
 var _bucket_label: Label = null
+var _vessel_thermal_chip: PanelContainer = null
+var _vessel_thermal_icon: StatusBadgeChip = null
+var _vessel_thermal_label: Label = null
+var _vessel_thermal_state: Dictionary = {}
 var _hotbar_dock: PanelContainer = null
 var _dock_hbox: HBoxContainer = null
 var _dock_portrait_frame: PanelContainer = null
@@ -754,6 +759,7 @@ func _ready() -> void:
 	set_active_hotbar_slot(1)
 	update_interaction_prompt("", {})
 	set_combat_mode(false)
+	_apply_vessel_thermal_chip_visuals()
 	reflow_for_viewport(_get_logical_viewport_size())
 	push_log("已踏入灰帆自由港。")
 
@@ -815,6 +821,11 @@ func _exit_tree() -> void:
 	_active_buffs_cache.clear()
 	_status_badge_chips.clear()
 	_status_vignette = null
+	_vessel_thermal_state.clear()
+	_vessel_thermal_chip = null
+	_vessel_thermal_icon = null
+	_vessel_thermal_label = null
+	_dock_cue_row = null
 	_recent_popup_records.clear()
 	_compass_markers.clear()
 	_minimap_blips.clear()
@@ -1586,6 +1597,76 @@ func get_status_vignette_state() -> Dictionary:
 	}
 
 
+## Surfaces an active vessel thermal or fill state (`boiling`, `steaming`,
+## `chilled`, `brimming`, etc.) in the compact bottom-dock cue row using
+## FreeportPlayerTheme.HUMAN_LABELS without adding idle exploration clutter.
+func present_vessel_thermal_state(signal_payload: Dictionary) -> Dictionary:
+	var cue: Dictionary = PlayerTheme.resolve_vessel_thermal_cue(signal_payload)
+	_vessel_thermal_state = cue.duplicate(true)
+	_apply_vessel_thermal_chip_visuals()
+	return get_vessel_thermal_cue_state()
+
+
+func _apply_vessel_thermal_chip_visuals() -> void:
+	var is_active: bool = bool(_vessel_thermal_state.get("active", false))
+	if _vessel_thermal_chip != null and is_instance_valid(_vessel_thermal_chip):
+		_vessel_thermal_chip.visible = is_active
+		if is_active:
+			var accent: Color = _vessel_thermal_state.get("accent", CC_VERDIGRIS) as Color
+			var display_text: String = str(_vessel_thermal_state.get("label", ""))
+			PlayerTheme.style_status_pill(_vessel_thermal_chip, _vessel_thermal_label, display_text, accent, true)
+			if _vessel_thermal_icon != null and is_instance_valid(_vessel_thermal_icon):
+				_vessel_thermal_icon.status_id = str(_vessel_thermal_state.get("cue_key", ""))
+				_vessel_thermal_icon.glyph_kind = str(_vessel_thermal_state.get("glyph", "drop"))
+				_vessel_thermal_icon.category = "thermal"
+				_vessel_thermal_icon.accent_color = accent
+				_vessel_thermal_icon.remaining_s = -1.0
+				_vessel_thermal_icon.stacks = 1
+				_vessel_thermal_icon.queue_redraw()
+			var temp_c: float = float(_vessel_thermal_state.get("matter_temp_c", 20.0))
+			var fill_pct: int = roundi(clampf(float(_vessel_thermal_state.get("fill_ratio", 0.0)), 0.0, 1.0) * 100.0)
+			_vessel_thermal_chip.tooltip_text = "%s  %.0f°C  %d%%" % [display_text, temp_c, fill_pct]
+		else:
+			_vessel_thermal_chip.tooltip_text = ""
+			_set_label_text(_vessel_thermal_label, "")
+	_refresh_dock_cue_row_visibility()
+
+
+func clear_vessel_thermal_state() -> void:
+	_vessel_thermal_state.clear()
+	if _vessel_thermal_chip != null and is_instance_valid(_vessel_thermal_chip):
+		_vessel_thermal_chip.visible = false
+		_vessel_thermal_chip.tooltip_text = ""
+	_set_label_text(_vessel_thermal_label, "")
+	_refresh_dock_cue_row_visibility()
+
+
+func get_vessel_thermal_cue_state() -> Dictionary:
+	var is_active: bool = bool(_vessel_thermal_state.get("active", false))
+	var chip_vis: bool = (
+		_vessel_thermal_chip != null
+		and is_instance_valid(_vessel_thermal_chip)
+		and _vessel_thermal_chip.is_visible_in_tree()
+	)
+	return {
+		"active": is_active,
+		"visible": chip_vis,
+		"cue_key": str(_vessel_thermal_state.get("cue_key", "")),
+		"label": str(_vessel_thermal_state.get("label", "")),
+		"vfx_kind": str(_vessel_thermal_state.get("vfx_kind", "none")),
+		"matter_temp_c": float(_vessel_thermal_state.get("matter_temp_c", 20.0)),
+		"fill_ratio": float(_vessel_thermal_state.get("fill_ratio", 0.0)),
+	}
+
+
+func _refresh_dock_cue_row_visibility() -> void:
+	if _dock_cue_row == null or not is_instance_valid(_dock_cue_row):
+		return
+	var bucket_vis: bool = _bucket_meter != null and is_instance_valid(_bucket_meter) and _bucket_meter.visible
+	var thermal_vis: bool = _vessel_thermal_chip != null and is_instance_valid(_vessel_thermal_chip) and _vessel_thermal_chip.visible
+	_dock_cue_row.visible = bucket_vis or thermal_vis
+
+
 func get_env_status_text() -> String:
 	return _env_status_text_cache
 
@@ -1974,6 +2055,7 @@ func _refresh_bucket_meter(liters: float) -> void:
 	if _bucket_meter.visible:
 		_bucket_liters_bar.value = clampf(liters, 0.0, _bucket_liters_bar.max_value)
 		_set_label_text(_bucket_label, "%.1f L" % _bucket_liters_bar.value)
+	_refresh_dock_cue_row_visibility()
 
 
 func get_active_hotbar_slot() -> int:
@@ -2649,6 +2731,7 @@ func get_hud_snapshot() -> Dictionary:
 			"mana": _mana_val,
 			"max_mana": _max_mana_val,
 			"buffs": _active_buffs_cache.duplicate(true),
+			"vessel_thermal": get_vessel_thermal_cue_state(),
 			"race_name_zh": str(cprof.get("race_name_zh", "晨星人类")),
 			"main_class_zh": str(cprof.get("main_class_zh", "剑咏者")),
 			"sub_prof_zh": str(cprof.get("sub_prof_zh", "锻造工匠")),
@@ -3189,13 +3272,22 @@ func _build_bottom_center_unified_dock() -> void:
 	_interact_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	prompt_row.add_child(_interact_label)
 
+	_dock_cue_row = HBoxContainer.new()
+	_dock_cue_row.name = "DockCueChipRow"
+	_dock_cue_row.visible = false
+	_dock_cue_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_dock_cue_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_dock_cue_row.add_theme_constant_override("separation", PlayerTheme.SPACE_SM)
+	_dock_cue_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hotbar_holder.add_child(_dock_cue_row)
+
 	_bucket_meter = PanelContainer.new()
 	_bucket_meter.name = "SelectedBucketMeter"
 	_bucket_meter.visible = false
 	_bucket_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bucket_meter.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_bucket_meter.add_theme_stylebox_override("panel", _make_plate_style(FIELD_PLATE, FIELD_RULE, 6.0, 2.0, 2, 1, 3))
-	_hotbar_holder.add_child(_bucket_meter)
+	_dock_cue_row.add_child(_bucket_meter)
 	var bucket_row := HBoxContainer.new()
 	bucket_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	bucket_row.add_theme_constant_override("separation", 6)
@@ -3211,6 +3303,28 @@ func _build_bottom_center_unified_dock() -> void:
 	_bucket_label.custom_minimum_size.x = 39.0
 	_bucket_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	bucket_row.add_child(_bucket_label)
+
+	_vessel_thermal_chip = PanelContainer.new()
+	_vessel_thermal_chip.name = "VesselThermalCueChip"
+	_vessel_thermal_chip.visible = false
+	_vessel_thermal_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vessel_thermal_chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_dock_cue_row.add_child(_vessel_thermal_chip)
+	var vt_row := HBoxContainer.new()
+	vt_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vt_row.add_theme_constant_override("separation", PlayerTheme.SPACE_XS)
+	vt_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vessel_thermal_chip.add_child(vt_row)
+	_vessel_thermal_icon = StatusBadgeChip.new()
+	_vessel_thermal_icon.name = "VesselThermalGlyph"
+	_vessel_thermal_icon.custom_minimum_size = Vector2(16.0, 16.0)
+	_vessel_thermal_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_vessel_thermal_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vt_row.add_child(_vessel_thermal_icon)
+	_vessel_thermal_label = _make_label("", PlayerTheme.FONT_CAPTION, CC_SALT)
+	PlayerTheme.configure_single_line_label(_vessel_thermal_label, false)
+	vt_row.add_child(_vessel_thermal_label)
+	PlayerTheme.style_status_pill(_vessel_thermal_chip, _vessel_thermal_label, "", CC_VERDIGRIS, true)
 
 	# Turn resources rise above the dock only in TacticalTurns.
 	_tactical_strip = TacticalStrip.new()
