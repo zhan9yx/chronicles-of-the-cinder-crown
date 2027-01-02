@@ -48,7 +48,7 @@ const BOOT_ARCHETYPE_CATALOG_UPGRADES: Dictionary = {
 	"wayside_shrine_grove::shrine_sanctuary": "c8_lnd_vine_hermit_grotto",
 	"wayside_shrine_grove::offering_table": "c10_run_mossy_sacred_altar",
 	"wayside_shrine_grove::purification_font": "c5_bio_roadside_moss_cairn_wayshrine",
-	"crystal_basalt_outcrop::mineral_trough": "c8_lnd_basalt_pillar_cluster",
+	"crystal_basalt_outcrop::mineral_trough": "lf_det_volcanic_basalt_column_cluster",
 	"crystal_basalt_outcrop::crystal_workbench": "c10_dsv_basalt_hex_column_cluster",
 	"crystal_basalt_outcrop::mining_relic": "c10_run_abandoned_minecart_track",
 	"coastal_sea_arch_cove::pier_shelter_ruin": "c10_cst_stranded_whalebone_dune",
@@ -235,7 +235,7 @@ const REGIONAL_SCENIC_DIORAMA_TEMPLATES: Dictionary = {
 		"palette": "volcanic_basalt_ash",
 		"roadside_affinity": false,
 		"coastal_only": false,
-		"hero": {"asset_id": "c8_lnd_basalt_pillar_cluster", "fallback_id": "c4_ca_furn_basalt_quenching_oil_trough", "scale": 1.18, "embed_m": 0.08},
+		"hero": {"asset_id": "lf_det_volcanic_basalt_column_cluster", "fallback_id": "c4_ca_furn_basalt_quenching_oil_trough", "scale": 1.18, "embed_m": 0.08},
 		"companions": [
 			{"id": "hex_columns", "asset_id": "c10_dsv_basalt_hex_column_cluster", "offset": Vector2(5.2, -2.0), "yaw": 0.6, "scale": 1.15, "embed_m": 0.08, "half_w": 1.8},
 			{"id": "colonnade_ruin", "asset_id": "c10_run_broken_pillar_colonnade", "offset": Vector2(-5.4, -2.6), "yaw": -0.5, "scale": 0.92, "embed_m": 0.08, "half_w": 2.4},
@@ -362,7 +362,7 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_alp_red_moss_boulder_pile",
 		"c8_lnd_boulder_windbreak_hollow",
 		"c10_alp_wind_eroded_shale_outcrop",
-		"c8_lnd_basalt_pillar_cluster",
+		"mc_wild_granite_boulder_cluster_mossy",
 	],
 	"wildflower_patch": [
 		"c10_bir_clover_wildflower_sward",
@@ -373,7 +373,7 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c5_flr_streamside_cattail_reed_bed",
 	],
 	"mineral_vein": [
-		"c8_lnd_basalt_pillar_cluster",
+		"lf_det_volcanic_basalt_column_cluster",
 		"c10_alp_wind_eroded_shale_outcrop",
 	],
 	"ruin_aqueduct": [

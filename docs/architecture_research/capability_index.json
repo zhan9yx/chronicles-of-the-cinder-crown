@@ -1035,7 +1035,7 @@
       "path": "godot/scripts/creature_animator.gd",
       "domain": "godot_script",
       "symbol": "CreatureAnimator",
-      "lines": 10799,
+      "lines": 10832,
       "summary": "49-family, 17-clade procedural creature animator consuming Rust ActionVocabulary ActionCue JSON. Features:",
       "keywords": [
         "action",
@@ -1904,7 +1904,7 @@
       "path": "godot/scripts/megacity_hlod.gd",
       "domain": "godot_script",
       "symbol": "MegacityHlod",
-      "lines": 3852,
+      "lines": 3985,
       "summary": "Megacity HLOD ring selector with bidirectional hysteresis, prewarm, double-buffered residency swap, occlusion culling, and entity-driven",
       "keywords": [
         "add",
@@ -3833,7 +3833,7 @@
       "path": "godot/scripts/seed_ecotone_stream.gd",
       "domain": "godot_script",
       "symbol": "seed_ecotone_stream",
-      "lines": 2994,
+      "lines": 3038,
       "summary": "seed_ecotone_stream (seed_ecotone_stream.gd)",
       "keywords": [
         "active",
@@ -4439,7 +4439,7 @@
       "path": "godot/scripts/seed_habitat_renderer.gd",
       "domain": "godot_script",
       "symbol": "SeedHabitatRenderer",
-      "lines": 5864,
+      "lines": 5944,
       "summary": "Batched Multi-Tier Hillside Forest & Ecology Renderer (v0.6.0, WP-060-F). Consumes deterministic v0.5.0/v0.6.0 habitat packets produced by",
       "keywords": [
         "band",
@@ -5191,7 +5191,7 @@
       "path": "godot/scripts/seed_npc_ecology_runtime.gd",
       "domain": "godot_script",
       "symbol": "SeedNpcEcologyRuntime",
-      "lines": 9127,
+      "lines": 9285,
       "summary": "SeedNpcEcologyRuntime (seed_npc_ecology_runtime.gd)",
       "keywords": [
         "biome",
@@ -5530,7 +5530,7 @@
       "path": "godot/scripts/seed_regional_stream.gd",
       "domain": "godot_script",
       "symbol": "seed_regional_stream",
-      "lines": 12556,
+      "lines": 13022,
       "summary": "Stream the atlas and its planted countryside. Surveyed positions and bearing probes use world coordinates independently of graphics quality.",
       "keywords": [
         "assigned",
@@ -9786,7 +9786,7 @@
       "path": "godot/shaders/seed_terrain_triplanar_pbr.gdshader",
       "domain": "godot_shader",
       "symbol": "seed_terrain_triplanar_pbr",
-      "lines": 2993,
+      "lines": 3128,
       "summary": "seed_terrain_triplanar_pbr (seed_terrain_triplanar_pbr.gdshader)",
       "keywords": [
         "aerial",
@@ -11743,7 +11743,7 @@
       "path": "rust/seed_core/src/ecology_ai.rs",
       "domain": "rust_core",
       "symbol": "EcologyContext",
-      "lines": 6879,
+      "lines": 6881,
       "summary": "Utility-based non-combat ecology AI planner combining personality axes, species habits, circadian phase, weather, and local stimuli with causal trace logging,",
       "keywords": [
         "actor",
@@ -11776,7 +11776,7 @@
       "path": "rust/seed_core/src/ecology_bands.rs",
       "domain": "rust_core",
       "symbol": "EcologyTerrainSample",
-      "lines": 2456,
+      "lines": 2482,
       "summary": "M2-09 wilderness ecotone and composition solver. A deterministic, seed-locked ecological band classifier and chunk planner for",
       "keywords": [
         "band",
@@ -14551,7 +14551,7 @@
       "path": "rust/seed_core/src/relief/habitat.rs",
       "domain": "rust_core",
       "symbol": "HabitatSubBiome",
-      "lines": 4747,
+      "lines": 4809,
       "summary": "Deterministic v0.5.0 multi-tier hillside forest & ecology habitat sampler (`WP-050-H`). Resolves both v0.4 scatter defects:",
       "keywords": [
         "biome",
@@ -15240,7 +15240,7 @@
       "path": "rust/seed_core/src/relief/surface.rs",
       "domain": "rust_core",
       "symbol": "SurfaceWeightChannel",
-      "lines": 2606,
+      "lines": 2657,
       "summary": "Geological strata, wetness, soil depth, and semantic surface material sampler (`WP-050-L`, unified under `WP-070-H`).",
       "keywords": [
         "callback",

@@ -5827,7 +5827,7 @@ pub fn step_living_ecosystem_guilds(
                     avg_vel = scale3(avg_vel, 1.0 / (n_peers as f32));
                     (c, (1.0 - (dist3(pos, c) / 14.0)).clamp(0.0, 1.0))
                 } else {
-                    ([home[0], home[1] + 5.0, home[2]], 1.0)
+                    ([home[0], home[1] + 4.2, home[2]], 1.0)
                 };
 
                 let flush_by_player = dist_xz(pos, player_pos) <= 5.5 && player_speed >= 2.2;
@@ -5849,8 +5849,10 @@ pub fn step_living_ecosystem_guilds(
                     let fan = (((actor.role_index % 5) as f32) - 2.0) * 0.22;
                     let dx = away[0] * fan.cos() - away[1] * fan.sin();
                     let dz = away[0] * fan.sin() + away[1] * fan.cos();
-                    let dv = [dx * 4.8, 2.6, dz * 4.8];
-                    let escape_tgt = [pos[0] + dx * 10.0, home[1] + 7.5, pos[2] + dz * 10.0];
+                    let target_escape_y = home[1] + 5.8;
+                    let climb_vy = (target_escape_y - pos[1]).clamp(-1.5, 2.6);
+                    let dv = [dx * 4.8, climb_vy, dz * 4.8];
+                    let escape_tgt = [pos[0] + dx * 10.0, target_escape_y, pos[2] + dz * 10.0];
                     let clip = if next_t > 1.5 { "flee" } else { "flock_dart" };
                     GuildActorDirective {
                         actor_id: actor.id.clone(),
@@ -5909,7 +5911,7 @@ pub fn step_living_ecosystem_guilds(
                         let wheel_a = (stimuli.tick as f32) * 0.06 + (actor.role_index as f32) * 0.4;
                         let sky_pt = [
                             home[0] + wheel_a.cos() * 8.5,
-                            home[1] + 5.5 + (wheel_a * 0.5).sin() * 1.2,
+                            home[1] + 4.2 + (wheel_a * 0.5).sin() * 0.9,
                             home[2] + wheel_a.sin() * 8.5,
                         ];
                         let to_coh = sub3(flock_center, pos);

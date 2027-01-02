@@ -1562,7 +1562,7 @@ func _sample_keyframe_channel(keyframes: Variant, u: float) -> float:
 
 func _is_flight_template(template_id: String) -> bool:
 	var tid: String = template_id.strip_edges().to_lower()
-	return tid in ["takeoff_thrust", "fly_flap", "fly_glide", "land_flare", "soar_hover_intimidate", "raptor_talon_dive", "takeoff", "fly", "land"]
+	return tid in ["takeoff_thrust", "fly_flap", "fly_glide", "land_flare", "soar_hover_intimidate", "raptor_talon_dive", "takeoff", "fly", "land", "flock_dart"]
 
 
 func sample_motion_template(template_id: String, normalized_u: float, intensity: float = 1.0) -> Dictionary:
@@ -3823,13 +3823,14 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 				leg_knee_flex = 0.85 * inten
 				tail_pitch = -0.24 * s * inten
 			"fly_glide":
-				# Locked wide dihedral soar with gentle bank & downward head scan
+				# Locked wide dihedral soar with gentle bank, tucked airborne legs & downward head scan
 				root_offset = Vector3(0.0, (0.30 + 0.03 * s) * h * inten, 0.0)
 				root_euler = Vector3(0.0, 0.0, 0.34 * s * inten)
 				head_pitch = 0.32 * inten
 				head_yaw = 0.42 * c * inten
 				wing_flap = 0.14 * inten
 				wing_unfold = 1.0 * inten
+				leg_knee_flex = 0.90 * inten
 				tail_pitch = 0.12 * inten
 			"land":
 				# High-angle airbrake flare: cupped wings, forward-extended talons, braking tail drop
@@ -3844,13 +3845,14 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 				leg_knee_flex = 0.22 * inten
 				tail_pitch = -0.62 * inten
 			"fly":
-				# Agile weaving flight with banking roll and asymmetric wing trim
+				# Agile weaving flight with banking roll, tucked airborne legs & asymmetric wing trim
 				root_offset = Vector3(0.12 * l * s * inten, 0.28 * h * inten, 0.0)
 				root_euler = Vector3(0.0, 0.36 * c * inten, -0.44 * s * inten)
 				wing_asym_l = 0.48 * s * inten
 				wing_asym_r = -0.48 * s * inten
 				wing_flap = 0.55 * s2 * inten
 				wing_unfold = 0.90 * inten
+				leg_knee_flex = 0.85 * inten
 			"coil":
 				grounded_legs_locked = false
 				torso_euler = Vector3(0.06 * inten, 0.22 * s * inten, 0.06 * c * inten)
@@ -3975,7 +3977,7 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 	if prim != "idle" and not is_attack_clip:
 		match chan:
 			"locomotion":
-				if absf(limb_stride) <= 0.05 and not grounded_legs_locked:
+				if absf(limb_stride) <= 0.05 and not grounded_legs_locked and not _is_flight_template(prim):
 					limb_stride = 0.55 * s * inten
 					leg_knee_flex = maxf(leg_knee_flex, 0.55 * inten)
 			"upper_body":
@@ -4790,37 +4792,53 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 				phase_polarity = -phase_polarity
 
 			var raw_swing: float = limb_stride * phase_polarity
+			var is_airborne_tuck: bool = (
+				_apply_is_flight
+				and absf(limb_stride) <= 0.01
+				and pose_prim in ["fly_flap", "fly_glide", "fly", "flock_dart"]
+			)
 			var swing_lift: float = maxf(0.0, -raw_swing) if absf(limb_stride) > 0.01 else 0.0
 			# Double-peak stance-yield + swing-clearance flexion (eliminates 0-deg dead-plank legs!)
 			var stance_yield: float = 0.24 * maxf(0.0, raw_swing) if absf(limb_stride) > 0.01 else 0.0
-			var knee_mag: float = clampf(leg_knee_flex * (0.28 + 0.68 * clampf(swing_lift * 1.45, 0.0, 1.0) + stance_yield), 0.0, 1.85)
-			if is_hind and hind_knee_rx > 0.001:
-				knee_mag = clampf(maxf(knee_mag, hind_knee_rx), 0.0, 1.85)
-			var lower_rx: float = bend_sign * knee_mag
-			# Guarantee exact same-sign polarity (zero knee inversion!)
-			if bend_sign > 0.0:
-				lower_rx = maxf(0.0, lower_rx)
+			var knee_mag: float = 0.0
+			var lower_rx: float = 0.0
+			var upper_rx: float = 0.0
+			if is_airborne_tuck:
+				# Genuine tucked airborne flight posture (eliminates dangling vertical legs when raw_swing == 0)
+				var tuck_factor: float = clampf(maxf(leg_knee_flex, 0.78), 0.60, 1.15)
+				knee_mag = clampf(1.22 * tuck_factor, 0.78, 1.65)
+				lower_rx = bend_sign * knee_mag
+				upper_rx = clampf(bend_sign * 0.72 * tuck_factor, -1.05, 0.62)
 			else:
-				lower_rx = minf(0.0, lower_rx)
-			var upper_rx: float = raw_swing - 0.45 * lower_rx
+				knee_mag = clampf(leg_knee_flex * (0.28 + 0.68 * clampf(swing_lift * 1.45, 0.0, 1.0) + stance_yield), 0.0, 1.85)
+				if is_hind and hind_knee_rx > 0.001:
+					knee_mag = clampf(maxf(knee_mag, hind_knee_rx), 0.0, 1.85)
+				lower_rx = bend_sign * knee_mag
+				# Guarantee exact same-sign polarity (zero knee inversion!)
+				if bend_sign > 0.0:
+					lower_rx = maxf(0.0, lower_rx)
+				else:
+					lower_rx = minf(0.0, lower_rx)
+				upper_rx = raw_swing - 0.45 * lower_rx
 			var belly_abduct: float = side_sign * 0.14 * sin(maxf(0.0, -upper_rx)) if _mass_scale > 1.25 else 0.0
 			var upper_rz: float = side_sign * leg_splay + belly_abduct
 			var use_quad_forepaw_raise: bool = (
 				not is_hind
+				and not is_airborne_tuck
 				and _arm_chains.is_empty()
 				and (absf(arm_splay_l) > 0.01 or absf(arm_splay_r) > 0.01 or (_is_bear_context() and (absf(arm_raise_l) > 0.25 or absf(arm_raise_r) > 0.25)))
 			)
 			if use_quad_forepaw_raise:
 				upper_rx = arm_raise_l if side_sign < 0.0 else arm_raise_r
 				upper_rz = (arm_splay_l if side_sign < 0.0 else arm_splay_r) + side_sign * leg_splay * 0.5
-			elif is_hind and absf(hind_hip_rx) > 0.001:
+			elif is_hind and not is_airborne_tuck and absf(hind_hip_rx) > 0.001:
 				upper_rx += hind_hip_rx
 			if not upper_b.is_empty():
 				_apply_bone_euler(upper_b, Vector3(upper_rx, 0.0, upper_rz))
 			if not lower_b.is_empty():
 				_apply_bone_euler(lower_b, Vector3(lower_rx, 0.0, 0.0))
 			if not distal_b.is_empty():
-				var foot_roll: float = -(upper_rx + lower_rx) * 0.65 + (0.14 * swing_lift - 0.18 * maxf(0.0, raw_swing))
+				var foot_roll: float = clampf(bend_sign * 0.45 * clampf(maxf(leg_knee_flex, 0.78), 0.60, 1.15), -0.60, 0.60) if is_airborne_tuck else (-(upper_rx + lower_rx) * 0.65 + (0.14 * swing_lift - 0.18 * maxf(0.0, raw_swing)))
 				_apply_bone_euler(distal_b, Vector3(clampf(foot_roll, -0.68, 0.68), 0.0, 0.0))
 
 		# 8. Four-segment wings (respects wing_bind folded vs spread; zero overfold clip!)
@@ -4944,21 +4962,36 @@ func _apply_template_channels_to_skeleton(tpl_rad: Dictionary) -> void:
 		if not str(ac.get("lower", "")).is_empty():
 			_apply_bone_euler(str(ac["lower"]), lower_v)
 
+	var active_prim_l: String = _active_primitive.strip_edges().to_lower()
+	var apply_flight_tuck_tpl: bool = (
+		_apply_is_flight
+		and active_prim_l in ["fly_flap", "fly_glide", "fly", "flock_dart"]
+	)
 	for leg_id_v: Variant in _leg_chains.keys():
 		var lid: String = str(leg_id_v)
 		var lc: Dictionary = _leg_chains[lid] as Dictionary
 		var side_c: String = "L" if float(lc.get("side", 1.0)) < 0.0 else "R"
+		var bsign_t: float = get_leg_bend_sign(lid)
 		var upper_ch: String = "leg_" + lid
 		if not tpl_rad.has(upper_ch):
 			upper_ch = "leg_" + side_c
 		var knee_ch: String = "knee_" + side_c
 		var foot_ch: String = "foot_" + side_c
+		var upper_e: Vector3 = tpl_rad.get(upper_ch, Vector3.ZERO) as Vector3
+		if apply_flight_tuck_tpl and not tpl_rad.has(upper_ch):
+			upper_e = Vector3(clampf(bsign_t * 0.72, -1.05, 0.62), 0.0, 0.0)
+		var knee_e: Vector3 = tpl_rad.get(knee_ch, Vector3.ZERO) as Vector3
+		if apply_flight_tuck_tpl and not tpl_rad.has(knee_ch):
+			knee_e = Vector3(bsign_t * 1.15, 0.0, 0.0)
+		var foot_e: Vector3 = tpl_rad.get(foot_ch, Vector3.ZERO) as Vector3
+		if apply_flight_tuck_tpl and not tpl_rad.has(foot_ch):
+			foot_e = Vector3(clampf(bsign_t * 0.42, -0.60, 0.60), 0.0, 0.0)
 		if not str(lc.get("upper", "")).is_empty():
-			_apply_bone_euler(str(lc["upper"]), tpl_rad.get(upper_ch, Vector3.ZERO) as Vector3)
+			_apply_bone_euler(str(lc["upper"]), upper_e)
 		if not str(lc.get("lower", "")).is_empty():
-			_apply_bone_euler(str(lc["lower"]), tpl_rad.get(knee_ch, Vector3.ZERO) as Vector3)
+			_apply_bone_euler(str(lc["lower"]), knee_e)
 		if not str(lc.get("distal", "")).is_empty():
-			_apply_bone_euler(str(lc["distal"]), tpl_rad.get(foot_ch, Vector3.ZERO) as Vector3)
+			_apply_bone_euler(str(lc["distal"]), foot_e)
 
 	for side_key: String in ["L", "R"]:
 		if not _wing_chains.has(side_key):
@@ -6840,7 +6873,7 @@ func _evaluate_species_skill_pose(prim: String, chan: String, inten: float, ph: 
 				head_yaw = 0.10 * bank_wave * gain
 				wing_unfold = 0.88
 				wing_flap = (0.34 + 0.62 * burst_wave) * gain
-				leg_knee_flex = 0.58 * gain
+				leg_knee_flex = 0.85 * gain
 				tail_pitch = (-0.12 + 0.08 * cos(dart_phi)) * gain
 				tail_wag = 0.14 * bank_wave * gain
 		"perch_peck":

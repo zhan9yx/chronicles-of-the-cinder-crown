@@ -146,6 +146,10 @@ struct SeedSurfaceArrayResult {
 	float clearcoat_roughness;
 	float puddle_mask;
 	float effective_wetness;
+	float marsh_mud_w;
+	float marsh_capillary_w;
+	float marsh_noise_coarse;
+	float marsh_noise_mid;
 };
 
 // -----------------------------------------------------------------------------
@@ -736,7 +740,9 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 	int reg_preset,
 	float reg_harmony,
 	float ao_strength,
-	float ao_light_affect_cap
+	float ao_light_affect_cap,
+	int lith_id,
+	bool allow_retaining_masonry
 ) {
 	vec3 wn = (length(world_normal) > 1e-4) ? normalize(world_normal) : vec3(0.0, 1.0, 0.0);
 	float tile_m = max(surface_array_tile_m, 1.0);
@@ -790,7 +796,12 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 	float riser_ny_thresh = clamp(ground_riser_normal_y_threshold, 0.35, 0.80);
 	bool is_vertical_riser = (wn.y < riser_ny_thresh);
 	int raw_pri_kit = int(pri_layer + 0.5);
-	bool is_retaining_masonry_riser = is_vertical_riser && (raw_pri_kit == ground_retaining_masonry_trigger_kit);
+	// Guard retaining-masonry ashlar swap strictly to caller-verified paved/urban/masonry contexts
+	// (supports Limestone/Granite/Basalt masonry across Greyharbor, Frostgate & Copperanvil while
+	// rejecting natural wilderness cliffs, alpine snow & coastal sand via `allow_retaining_masonry`).
+	bool is_retaining_masonry_riser = is_vertical_riser
+		&& allow_retaining_masonry
+		&& (raw_pri_kit == ground_retaining_masonry_trigger_kit);
 	bool is_natural_meadow_riser = false;
 	if (is_retaining_masonry_riser) {
 		pri_layer = seed_sa_clamp_layer(float(ground_retaining_masonry_pri_kit));
@@ -884,7 +895,19 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 	// Organic domain-warped riverbank & shoreline stratification for natural terrain:
 	// meadow turf -> warm bank earth/loam (Kit 1) -> river pebbles/scree & warm sand/rock (Kit 2/5/3)
 	// -> darkened capillary wet-bank collar (+0.38m above water, roughness 0.18..0.28).
+	// On Mistfen Marsh ground & marsh pads (lith_id == 5, wetness >= 0.72, y <= 18m, excluding natural sand kit 5),
+	// suppress grey scree/river-sand overwrite completely and blend dark glistening wet peat/silt/mud instead (1:1 with round4-cpu.cpp).
+	int cur_pri_kit_bank = int(pri_layer + 0.5);
+	bool is_marsh_ground = (lith_id == 5)
+		&& (eff_wet_in >= 0.72)
+		&& (world_pos.y <= 18.0)
+		&& (raw_pri_kit != SEED_SA_KIT_NATURAL_SAND)
+		&& (cur_pri_kit_bank != SEED_SA_KIT_NATURAL_SAND);
 	float bank_capillary_collar = 0.0;
+	float out_marsh_mud_w = 0.0;
+	float out_marsh_cap_w = 0.0;
+	float out_marsh_n_coarse = 0.5;
+	float out_marsh_n_mid = 0.5;
 	float strat_str = clamp(surface_bank_stratification_strength, 0.0, 1.0);
 	if (eff_zone == SEED_SA_ZONE_NATURAL && !is_retaining_masonry_riser && pri_layer <= 5.5 && strat_str > 0.005) {
 		float bw_coarse = seed_gnd_noise2(world_pos.xz * 0.085 + vec2(11.3, -17.9)) - 0.5;
@@ -893,67 +916,85 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 		float bank_warp = bw_coarse * 0.58 + bw_mid * 0.30 + bw_fine * 0.12;
 
 		float warped_wet = clamp(eff_wet_in + bank_warp * 0.24 * smoothstep(0.04, 0.24, eff_wet_in), 0.0, 1.0);
+		float coast_above = world_pos.y - v07_ground_waterline_y_m;
 		bool is_step_riser = is_vertical_riser;
-		float slope_loam = is_step_riser ? 0.0 : (1.0 - smoothstep(0.76, 0.93, wn.y + bank_warp * 0.085));
-		float wet_loam = smoothstep(0.14, 0.42, warped_wet) * (1.0 - smoothstep(0.62, 0.90, warped_wet));
-		float loam_w = clamp(max(slope_loam * 0.80, wet_loam * 0.86) * strat_str, 0.0, 0.86);
 
-		if (loam_w > 0.015 && abs(pri_layer - float(SEED_SA_KIT_NATURAL_SOIL)) > 0.5) {
-			vec3 loam_alb;
-			vec3 loam_wn;
-			vec4 loam_ormh;
-			seed_sa_sample_natural_layer_craft(
-				world_pos, wn, inv_tile, float(SEED_SA_KIT_NATURAL_SOIL), nat_lod_fade, craft_meadow_lin,
-				ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy,
-				loam_alb, loam_wn, loam_ormh
-			);
-			// Warm bank loam & root-clod soil interlocking organically with turf
-			loam_alb *= mix(vec3(0.94, 0.92, 0.88), vec3(1.14, 1.08, 0.98), clamp(0.5 + bw_mid, 0.0, 1.0));
-			float lh_bias = (loam_ormh.a - comb_ormh.a) * 0.24;
-			float eff_loam = clamp(loam_w + lh_bias * smoothstep(0.05, 0.25, loam_w) * (1.0 - smoothstep(0.75, 0.95, loam_w)), 0.0, 0.86);
-			comb_alb = mix(comb_alb, loam_alb, eff_loam);
-			comb_ormh = mix(comb_ormh, loam_ormh, eff_loam);
-			comb_wn = normalize(mix(comb_wn, loam_wn, eff_loam));
-		}
+		if (is_marsh_ground) {
+			out_marsh_n_coarse = clamp(0.5 + bw_coarse, 0.0, 1.0);
+			out_marsh_n_mid = clamp(0.5 + bw_mid, 0.0, 1.0);
+			float coast_mud_w = (1.0 - smoothstep(0.18, 0.85, max(coast_above + bank_warp * 0.16, 0.0)))
+				* smoothstep(-2.5, -0.1, coast_above);
+			float sat_mud_w = smoothstep(0.84, 0.96, warped_wet);
+			out_marsh_mud_w = clamp(max(coast_mud_w, sat_mud_w) * strat_str, 0.0, 1.0);
+			if (out_marsh_mud_w > 0.008) {
+				vec3 marsh_mud_dark = srgb_to_linear(vec3(0.09, 0.095, 0.08));
+				vec3 marsh_mud_peat = srgb_to_linear(vec3(0.15, 0.14, 0.10));
+				vec3 marsh_mud_col = mix(marsh_mud_dark, marsh_mud_peat, smoothstep(0.20, 0.80, out_marsh_n_coarse))
+					* mix(0.90, 1.10, out_marsh_n_mid);
+				comb_alb = mix(comb_alb, marsh_mud_col, out_marsh_mud_w * 0.72);
+				comb_ormh.g = mix(comb_ormh.g, mix(0.42, 0.28, out_marsh_n_mid), out_marsh_mud_w * 0.82);
+			}
+		} else {
+			float slope_loam = is_step_riser ? 0.0 : (1.0 - smoothstep(0.76, 0.93, wn.y + bank_warp * 0.085));
+			float wet_loam = smoothstep(0.14, 0.42, warped_wet) * (1.0 - smoothstep(0.62, 0.90, warped_wet));
+			float loam_w = clamp(max(slope_loam * 0.80, wet_loam * 0.86) * strat_str, 0.0, 0.86);
 
-		float shore_scree_w = smoothstep(0.42, 0.78, warped_wet) * strat_str;
-		float steep_bank_w = is_step_riser ? 0.0 : ((1.0 - smoothstep(0.56, 0.76, wn.y + bank_warp * 0.065)) * strat_str);
-		float scree_w = clamp(max(shore_scree_w * 0.90, steep_bank_w * 0.78), 0.0, 0.92);
+			if (loam_w > 0.015 && abs(pri_layer - float(SEED_SA_KIT_NATURAL_SOIL)) > 0.5) {
+				vec3 loam_alb;
+				vec3 loam_wn;
+				vec4 loam_ormh;
+				seed_sa_sample_natural_layer_craft(
+					world_pos, wn, inv_tile, float(SEED_SA_KIT_NATURAL_SOIL), nat_lod_fade, craft_meadow_lin,
+					ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy,
+					loam_alb, loam_wn, loam_ormh
+				);
+				// Warm bank loam & root-clod soil interlocking organically with turf
+				loam_alb *= mix(vec3(0.94, 0.92, 0.88), vec3(1.14, 1.08, 0.98), clamp(0.5 + bw_mid, 0.0, 1.0));
+				float lh_bias = (loam_ormh.a - comb_ormh.a) * 0.24;
+				float eff_loam = clamp(loam_w + lh_bias * smoothstep(0.05, 0.25, loam_w) * (1.0 - smoothstep(0.75, 0.95, loam_w)), 0.0, 0.86);
+				comb_alb = mix(comb_alb, loam_alb, eff_loam);
+				comb_ormh = mix(comb_ormh, loam_ormh, eff_loam);
+				comb_wn = normalize(mix(comb_wn, loam_wn, eff_loam));
+			}
 
-		if (scree_w > 0.015 && abs(pri_layer - float(SEED_SA_KIT_NATURAL_SCREE)) > 0.5) {
-			vec3 sc_alb;
-			vec3 sc_wn;
-			vec4 sc_ormh;
-			seed_sa_sample_natural_layer_craft(
-				world_pos, wn, inv_tile, float(SEED_SA_KIT_NATURAL_SCREE), nat_lod_fade, craft_meadow_lin,
-				ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy,
-				sc_alb, sc_wn, sc_ormh
-			);
-			// Blend warm river sand/silt pockets on gentler wet shores and weathered rock on steeper bank cuts
-			float silt_pocket = smoothstep(0.02, 0.42, bw_coarse + bw_mid * 0.5) * smoothstep(0.78, 0.94, wn.y) * smoothstep(0.32, 0.70, warped_wet);
-			vec3 river_sand_lin = srgb_to_linear(vec3(0.60, 0.53, 0.41)) * mix(0.88, 1.12, clamp(0.5 + bw_fine, 0.0, 1.0));
-			vec3 bank_rock_lin = srgb_to_linear(vec3(0.44, 0.46, 0.47)) * mix(0.86, 1.14, clamp(0.5 + bw_mid, 0.0, 1.0));
-			float rock_cut = (1.0 - smoothstep(0.52, 0.74, wn.y + bank_warp * 0.05)) * 0.50;
-			sc_alb = mix(sc_alb, river_sand_lin, clamp(silt_pocket * 0.62, 0.0, 0.65));
-			sc_alb = mix(sc_alb, bank_rock_lin, clamp(rock_cut, 0.0, 0.50));
-			// Crisp micro-pebble normal relief along river scree
-			float sh_bias = (sc_ormh.a - comb_ormh.a) * 0.28;
-			float eff_scree = clamp(scree_w + sh_bias * smoothstep(0.05, 0.25, scree_w) * (1.0 - smoothstep(0.75, 0.95, scree_w)), 0.0, 0.92);
-			comb_alb = mix(comb_alb, sc_alb, eff_scree);
-			comb_ormh = mix(comb_ormh, sc_ormh, eff_scree);
-			comb_wn = normalize(mix(comb_wn, sc_wn, eff_scree));
+			float shore_scree_w = smoothstep(0.42, 0.78, warped_wet) * strat_str;
+			float steep_bank_w = is_step_riser ? 0.0 : ((1.0 - smoothstep(0.56, 0.76, wn.y + bank_warp * 0.065)) * strat_str);
+			float scree_w = clamp(max(shore_scree_w * 0.90, steep_bank_w * 0.78), 0.0, 0.92);
+
+			if (scree_w > 0.015 && abs(pri_layer - float(SEED_SA_KIT_NATURAL_SCREE)) > 0.5) {
+				vec3 sc_alb;
+				vec3 sc_wn;
+				vec4 sc_ormh;
+				seed_sa_sample_natural_layer_craft(
+					world_pos, wn, inv_tile, float(SEED_SA_KIT_NATURAL_SCREE), nat_lod_fade, craft_meadow_lin,
+					ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy,
+					sc_alb, sc_wn, sc_ormh
+				);
+				// Blend warm river sand/silt pockets on gentler wet shores and weathered rock on steeper bank cuts
+				float silt_pocket = smoothstep(0.02, 0.42, bw_coarse + bw_mid * 0.5) * smoothstep(0.78, 0.94, wn.y) * smoothstep(0.32, 0.70, warped_wet);
+				vec3 river_sand_lin = srgb_to_linear(vec3(0.60, 0.53, 0.41)) * mix(0.88, 1.12, clamp(0.5 + bw_fine, 0.0, 1.0));
+				vec3 bank_rock_lin = srgb_to_linear(vec3(0.44, 0.46, 0.47)) * mix(0.86, 1.14, clamp(0.5 + bw_mid, 0.0, 1.0));
+				float rock_cut = (1.0 - smoothstep(0.52, 0.74, wn.y + bank_warp * 0.05)) * 0.50;
+				sc_alb = mix(sc_alb, river_sand_lin, clamp(silt_pocket * 0.62, 0.0, 0.65));
+				sc_alb = mix(sc_alb, bank_rock_lin, clamp(rock_cut, 0.0, 0.50));
+				// Crisp micro-pebble normal relief along river scree
+				float sh_bias = (sc_ormh.a - comb_ormh.a) * 0.28;
+				float eff_scree = clamp(scree_w + sh_bias * smoothstep(0.05, 0.25, scree_w) * (1.0 - smoothstep(0.75, 0.95, scree_w)), 0.0, 0.92);
+				comb_alb = mix(comb_alb, sc_alb, eff_scree);
+				comb_ormh = mix(comb_ormh, sc_ormh, eff_scree);
+				comb_wn = normalize(mix(comb_wn, sc_wn, eff_scree));
+			}
 		}
 
 		// Stepped micro-voxel vertical riser strata (`wn.y < ground_riser_normal_y_threshold`):
-		// Steep rocky face fallback synced 1:1 with `round4-cpu.cpp`: smooth horizontal layered strata
-		// (ZERO 16x speckled brown root_loam clods or dark riser banding!).
+		// Steep rocky face fallback synced 1:1 with `round4-cpu.cpp`: smooth continuous horizontal layered strata
+		// with grounded side-lit rock face normal (ZERO 0.25m block-hash spots or upward-flattened treads!).
 		if (is_step_riser && wn.y >= -0.001) {
 			float shared_fold_3d = seed_gnd_noise2(
 				world_pos.xz * 0.028 + vec2(world_pos.y * 0.019, -world_pos.y * 0.015) + vec2(13.7, -21.4)
 			);
 			float horiz_c = (abs(wn.x) >= abs(wn.z)) ? world_pos.z : world_pos.x;
-			vec2 rc = floor(vec2(horiz_c, world_pos.y) * 4.0);
-			float rh_v = seed_gnd_hash21(rc + vec2(17.3, -23.7));
+			float rh_v = seed_gnd_noise2(vec2(horiz_c * 0.42, world_pos.y * 0.78) + vec2(17.3, -23.7));
 			float strata_band = sin((world_pos.y - shared_fold_3d * 2.2) * 1.15) * 0.5 + 0.5;
 
 			vec3 dark_rock = srgb_to_linear(vec3(0.36, 0.37, 0.39));
@@ -961,23 +1002,24 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 			vec3 warm_strata = srgb_to_linear(vec3(0.52, 0.48, 0.41));
 			vec3 riser_col = mix(dark_rock, mid_rock, smoothstep(0.20, 0.78, strata_band * 0.62 + shared_fold_3d * 0.38));
 			riser_col = mix(riser_col, warm_strata, smoothstep(0.55, 0.88, shared_fold_3d) * 0.36);
-			riser_col *= mix(0.96, 1.04, rh_v);
+			riser_col *= mix(0.94, 1.06, rh_v);
 
 			int cur_pri_kit = int(pri_layer + 0.5);
 			float strata_mix = (cur_pri_kit == ground_riser_root_loam_kit || cur_pri_kit == ground_riser_strata_kit) ? 0.52 : 0.68;
 			comb_alb = mix(comb_alb, riser_col, strata_mix * strat_str);
 			comb_ormh.g = mix(comb_ormh.g, mix(0.88, 0.78, strata_band), 0.72 * strat_str);
 			vec3 horiz_t = (abs(wn.x) >= abs(wn.z)) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-			float clod_nx = (rh_v - 0.5) * 0.07;
-			comb_wn = normalize(mix(comb_wn, normalize(wn * 0.32 + vec3(0.0, 0.94, 0.0) + horiz_t * clod_nx), strat_str));
-			comb_ormh.r = max(comb_ormh.r, 0.92);
+			float clod_nx = (rh_v - 0.5) * 0.14;
+			comb_wn = normalize(mix(comb_wn, normalize(wn * 0.86 + vec3(0.0, 0.34, 0.0) + horiz_t * clod_nx), strat_str));
+			comb_ormh.r = max(comb_ormh.r, 0.72);
 		}
 
 		// Capillary wet-bank collar (+0.38m above water): intense darkened wet bank rim
 		float cap_h = clamp(surface_shore_capillary_height_m, 0.05, 1.5);
 		float cap_scale = clamp(0.38 / cap_h, 0.35, 2.0);
-		float wet_collar = smoothstep(clamp(0.46 / cap_scale, 0.16, 0.72), clamp(0.84 / cap_scale, 0.44, 0.96), warped_wet);
-		float coast_above = world_pos.y - v07_ground_waterline_y_m;
+		float wet_collar = is_marsh_ground
+			? smoothstep(0.84, 0.96, warped_wet)
+			: smoothstep(clamp(0.46 / cap_scale, 0.16, 0.72), clamp(0.84 / cap_scale, 0.44, 0.96), warped_wet);
 		float coast_collar = (eff_wet_in > 0.04 || pri_layer > 4.5)
 			? (1.0 - smoothstep(0.0, cap_h, max(coast_above + bank_warp * 0.12, 0.0))) * smoothstep(-2.5, -0.1, coast_above)
 			: 0.0;
@@ -1072,13 +1114,25 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 
 	if (bank_capillary_collar > 0.005) {
 		float cap_w = bank_capillary_collar * (1.0 - snow_w * 0.85) * (1.0 - metallic * 0.70);
-		// Porous capillary wet bank darkening (~38-46% total wet-bank darkening, crisp sheen)
-		albedo *= mix(1.0, 0.64, cap_w);
-		float cap_rough = clamp(mix(0.28, 0.18, cap_w) + (comb_ormh.g - 0.5) * 0.04, 0.18, 0.28);
-		rough_out = mix(rough_out, min(rough_out, cap_rough), cap_w);
-		specular = mix(specular, mix(0.78, 0.86, cap_w), cap_w);
-		clearcoat = max(clearcoat, mix(0.36, 0.48, cap_w) * smoothstep(0.12, 0.85, cap_w));
-		clearcoat_rough = min(clearcoat_rough, mix(0.18, 0.10, cap_w));
+		if (is_marsh_ground) {
+			// Dark glistening wet peat/mud rim near marsh pools (roughness ~0.28..0.38, never crushed black)
+			out_marsh_cap_w = cap_w;
+			float wet_floor = is_vertical_riser ? 0.78 : 0.74;
+			albedo *= mix(1.0, wet_floor, cap_w);
+			float cap_rough = mix(0.38, 0.28, out_marsh_n_mid);
+			rough_out = mix(rough_out, min(rough_out, cap_rough), cap_w * 0.85);
+			specular = mix(specular, max(specular, 0.62), cap_w * 0.80);
+			clearcoat = max(clearcoat, cap_w * 0.36);
+			clearcoat_rough = mix(clearcoat_rough, 0.12, cap_w);
+		} else {
+			// Porous capillary wet bank darkening (~38-46% total wet-bank darkening, crisp sheen)
+			albedo *= mix(1.0, 0.64, cap_w);
+			float cap_rough = clamp(mix(0.28, 0.18, cap_w) + (comb_ormh.g - 0.5) * 0.04, 0.18, 0.28);
+			rough_out = mix(rough_out, min(rough_out, cap_rough), cap_w);
+			specular = mix(specular, mix(0.78, 0.86, cap_w), cap_w);
+			clearcoat = max(clearcoat, mix(0.36, 0.48, cap_w) * smoothstep(0.12, 0.85, cap_w));
+			clearcoat_rough = min(clearcoat_rough, mix(0.18, 0.10, cap_w));
+		}
 	}
 
 	if (puddle_mask > 0.005) {
@@ -1112,7 +1166,50 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 	res.clearcoat_roughness = clamp(clearcoat_rough, 0.04, 1.0);
 	res.puddle_mask = puddle_mask;
 	res.effective_wetness = max(eff_damp, puddle_mask);
+	res.marsh_mud_w = is_marsh_ground ? (out_marsh_mud_w * (1.0 - snow_w * 0.85)) : 0.0;
+	res.marsh_capillary_w = is_marsh_ground ? out_marsh_cap_w : 0.0;
+	res.marsh_noise_coarse = out_marsh_n_coarse;
+	res.marsh_noise_mid = out_marsh_n_mid;
 	return res;
+}
+
+// Backward-compatible 15-argument overload for capital_cobble_relief.gdshader & headless unit shaders
+SeedSurfaceArrayResult seed_sa_evaluate_v2(
+	vec3 world_pos,
+	vec3 world_normal,
+	float cam_dist,
+	vec2 road_sd,
+	int zone_id,
+	int grade_id,
+	vec2 kit_layers_uv2,
+	vec4 vertex_color_linear,
+	float terrain_wetness,
+	float global_wetness,
+	vec3 macro_breakup,
+	int reg_preset,
+	float reg_harmony,
+	float ao_strength,
+	float ao_light_affect_cap
+) {
+	return seed_sa_evaluate_v2(
+		world_pos,
+		world_normal,
+		cam_dist,
+		road_sd,
+		zone_id,
+		grade_id,
+		kit_layers_uv2,
+		vertex_color_linear,
+		terrain_wetness,
+		global_wetness,
+		macro_breakup,
+		reg_preset,
+		reg_harmony,
+		ao_strength,
+		ao_light_affect_cap,
+		0,
+		true
+	);
 }
 
 // -----------------------------------------------------------------------------

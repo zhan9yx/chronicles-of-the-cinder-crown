@@ -1013,6 +1013,22 @@ const CAPITAL_BACKDROP_PROFILES: Dictionary = {
 			"height_max_m": 64.0,
 			"strata_layers": 5,
 		},
+		"corridor_exclusions": [
+			{
+				"id": "wild01_canyon_goblin_lair",
+				"center_xz": Vector2(-3780.0, -1420.0),
+				"arch_radius_m": 260.0,
+				"mesa_radius_m": 260.0,
+				"flora_radius_m": 180.0,
+			},
+			{
+				"id": "dio3_canyon_overlook",
+				"center_xz": Vector2(-3904.0, -1984.0),
+				"arch_radius_m": 0.0,
+				"mesa_radius_m": 260.0,
+				"flora_radius_m": 56.0,
+			},
+		],
 		"protected_sightlines": [
 			"Frame foundry smokestacks and arched iron viaducts cleanly against the stratified volcanic canyon mesa rim",
 		],
@@ -1303,6 +1319,10 @@ static func build_capital_outer_ring_backdrop(
 					"max_z": float(r["max_z"]) + CAPITAL_BACKDROP_MIN_EXCLUSION_MARGIN_M,
 				})
 
+	var corridor_exclusions: Array[Dictionary] = _parse_corridor_exclusions(profile.get("corridor_exclusions", []) as Array)
+	if options.has("corridor_exclusions") and options["corridor_exclusions"] is Array:
+		corridor_exclusions.append_array(_parse_corridor_exclusions(options["corridor_exclusions"] as Array))
+
 	var sightline_cb: Callable = options.get("sightline_clearance_cb", Callable()) as Callable if (options.get("sightline_clearance_cb", null) is Callable) else Callable()
 
 	var rng := RandomNumberGenerator.new()
@@ -1315,6 +1335,7 @@ static func build_capital_outer_ring_backdrop(
 		"min_dry_land_y": 3.5 if key == "pilot_port_hydro_megacity" else -10000.0,
 		"margin_m": margin_m,
 		"exclusions": exclusion_rects,
+		"corridor_exclusions": corridor_exclusions,
 		"sampler": height_sampler,
 		"sightline_cb": sightline_cb,
 		"rng": rng,
@@ -1649,13 +1670,72 @@ static func _sample_footprint_min_y(ctx: Dictionary, wx: float, wz: float, rx: f
 	return minf(yc, minf(minf(y0, y1), minf(y2, y3)))
 
 
-static func _is_in_exclusion(ctx: Dictionary, wx: float, wz: float, pad_r: float) -> bool:
+static func _parse_corridor_exclusions(raw_corridors: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item: Variant in raw_corridors:
+		if not (item is Dictionary):
+			continue
+		var d: Dictionary = item as Dictionary
+		var center_xz := Vector2.ZERO
+		var has_center: bool = false
+		var c_raw: Variant = d.get("center_xz", null)
+		if c_raw is Vector2:
+			center_xz = c_raw as Vector2
+			has_center = true
+		elif c_raw is Vector3:
+			var v3: Vector3 = c_raw as Vector3
+			center_xz = Vector2(v3.x, v3.z)
+			has_center = true
+		elif c_raw is Array and (c_raw as Array).size() >= 2:
+			var ca: Array = c_raw as Array
+			center_xz = Vector2(float(ca[0]), float(ca[1]))
+			has_center = true
+		elif d.has("x") and d.has("z"):
+			center_xz = Vector2(float(d["x"]), float(d["z"]))
+			has_center = true
+		if not has_center:
+			continue
+		var fallback_r: float = maxf(0.0, float(d.get("radius_m", 0.0)))
+		out.append({
+			"id": str(d.get("id", "corridor_%d" % out.size())),
+			"center_xz": center_xz,
+			"arch_radius_m": maxf(0.0, float(d.get("arch_radius_m", fallback_r))),
+			"mesa_radius_m": maxf(0.0, float(d.get("mesa_radius_m", fallback_r))),
+			"flora_radius_m": maxf(0.0, float(d.get("flora_radius_m", fallback_r))),
+		})
+	return out
+
+
+static func _is_in_corridor_exclusion(ctx: Dictionary, wx: float, wz: float, pad_r: float, corridor_kind: String) -> bool:
+	if corridor_kind.is_empty():
+		return false
+	var corridors: Array = ctx.get("corridor_exclusions", []) as Array
+	if corridors.is_empty():
+		return false
+	var radius_key: String = "%s_radius_m" % corridor_kind
+	var pt := Vector2(wx, wz)
+	var use_pad: float = maxf(pad_r, 0.0)
+	for c_v: Variant in corridors:
+		if not (c_v is Dictionary):
+			continue
+		var c: Dictionary = c_v as Dictionary
+		var rad_m: float = float(c.get(radius_key, 0.0))
+		if rad_m <= 0.0:
+			continue
+		var center_xz: Vector2 = c["center_xz"] as Vector2
+		var clear_r: float = rad_m + use_pad
+		if pt.distance_squared_to(center_xz) < clear_r * clear_r:
+			return true
+	return false
+
+
+static func _is_in_exclusion(ctx: Dictionary, wx: float, wz: float, pad_r: float, corridor_kind: String = "arch") -> bool:
 	var excl: Array = ctx["exclusions"] as Array
 	for r_v: Variant in excl:
 		var r: Dictionary = r_v as Dictionary
 		if wx + pad_r >= float(r["min_x"]) and wx - pad_r <= float(r["max_x"]) and wz + pad_r >= float(r["min_z"]) and wz - pad_r <= float(r["max_z"]):
 			return true
-	return false
+	return _is_in_corridor_exclusion(ctx, wx, wz, pad_r, corridor_kind)
 
 
 static func _point_to_ray_dist_2d(px: float, pz: float, ox: float, oz: float, tx: float, tz: float, extend_behind: float) -> float:
@@ -1949,8 +2029,9 @@ static func _add_stratified_rock_tier(
 		var ns: int = (s + 1) % use_sides
 		var n0: Vector3 = vert_nrms[s] if smooth_sides else face_nrms[s]
 		var n1: Vector3 = vert_nrms[ns] if smooth_sides else face_nrms[s]
-		var tm0: float = tint_mods[s]
-		var tm1: float = tint_mods[ns]
+		var tm_f: float = 0.5 * (tint_mods[s] + tint_mods[ns])
+		var tm0: float = tint_mods[s] if smooth_sides else tm_f
+		var tm1: float = tint_mods[ns] if smooth_sides else tm_f
 		var cb_raw0 := Color(clampf(col_bot.r * tm0, 0.02, 1.0), clampf(col_bot.g * tm0, 0.02, 1.0), clampf(col_bot.b * tm0, 0.02, 1.0), 1.0)
 		var cb_raw1 := Color(clampf(col_bot.r * tm1, 0.02, 1.0), clampf(col_bot.g * tm1, 0.02, 1.0), clampf(col_bot.b * tm1, 0.02, 1.0), 1.0)
 		var ct_raw0 := Color(clampf(col_top.r * tm0, 0.02, 1.0), clampf(col_top.g * tm0, 0.02, 1.0), clampf(col_top.b * tm0, 0.02, 1.0), 1.0)
@@ -2511,7 +2592,9 @@ static func _place_mesa_or_crag(
 	col_top: Color,
 	col_glow: Color = Color(1.0, 0.35, 0.08, 1.0)
 ) -> bool:
-	if _is_in_exclusion(ctx, wx, wz, maxf(rx, rz) + 4.0):
+	if _is_in_exclusion(ctx, wx, wz, maxf(rx, rz) + 4.0, ""):
+		return false
+	if _is_in_corridor_exclusion(ctx, wx, wz, maxf(rx, rz) * 1.24 + 4.0, "mesa"):
 		return false
 	var gy: float = _sample_footprint_min_y(ctx, wx, wz, rx * 0.65, rz * 0.65)
 	var min_cliff_y: float = float(ctx.get("min_dry_land_y", -10000.0)) - 3.0 if style == "coastal_cliff" else float(ctx.get("min_dry_land_y", -10000.0))
@@ -2539,11 +2622,11 @@ static func _place_mesa_or_crag(
 		# Broad sloped limestone talus apron hugging the hillside
 		var h0: float = skirt + use_h * 0.44
 		_add_stratified_rock_tier(cliff_buf, Vector3(wx, gy - skirt, wz), rx * 1.26, rz * 1.14, rx * 0.88, rz * 0.78, h0, 12, yaw, col_talus.darkened(0.05), col_mid, col_mid.lerp(col_top, 0.4), ph, 0.13, Vector3.ZERO, 0.0, true, true, 0.76, 0.92, use_h * 0.025)
-		# Stepped sun-warmed travertine escarpment bench offset gently uphill
+		# Stepped sun-warmed travertine escarpment bench offset gently uphill (crisp faceted limestone ledge)
 		var y1: float = gy - skirt + h0 - 2.0
 		var mid_off: Vector3 = _xf_pt(Vector3.ZERO, -rx * 0.07, 0.0, -rz * 0.05, cy, sy)
 		var h1: float = use_h * 0.34 + 2.0
-		_add_stratified_rock_tier(cliff_buf, Vector3(wx + mid_off.x, y1, wz + mid_off.z), rx * 0.84, rz * 0.74, rx * 0.64, rz * 0.55, h1, 12, yaw + 0.18, col_mid, col_top, col_edge_moss, ph + 0.8, 0.12, mid_off * 0.35, 0.0, true, true, 0.82, 0.94, use_h * 0.020)
+		_add_stratified_rock_tier(cliff_buf, Vector3(wx + mid_off.x, y1, wz + mid_off.z), rx * 0.84, rz * 0.74, rx * 0.64, rz * 0.55, h1, 12, yaw + 0.18, col_mid, col_top, col_edge_moss, ph + 0.8, 0.12, mid_off * 0.35, 0.0, true, false, 0.82, 0.94, use_h * 0.020)
 		# Softly domed verdant olive-grass plateau crest (aligns cleanly with hilltop estates at ~0.94 * mh)
 		var y2: float = y1 + h1 - 1.6
 		var crest_x: float = wx + mid_off.x * 1.25
@@ -2578,52 +2661,53 @@ static func _place_mesa_or_crag(
 		_add_pyramid_cap(cliff_buf, Vector3(sh_off2.x, alp_gy + use_h * 0.40, sh_off2.z), rx * 0.34, rz * 0.30, use_h * 0.18, 7, yaw - 0.68, col_snow_ledge, col_top)
 	elif style == "volcanic_caldera":
 		# BotW-inspired multi-tiered stratified flat-topped volcanic canyon mesa / stepped
-		# basalt tableland: 5 layered asymmetric strata benches, zero sharp pyramid peaks,
-		# blended mineral bands, and a subtle recessed cleft glow on caldera-facing flanks only.
+		# basalt tableland: 5 layered asymmetric faceted strata benches (smooth_sides = false
+		# on every tier so columnar volcanic ridges NEVER render as smooth dark Gouraud drums),
+		# warm cinder/iron-oxide mineral contrast, and subtle inward caldera cleft glow only.
 		var cy: float = cos(yaw)
 		var sy: float = sin(yaw)
 		var ph: float = rng.randf_range(0.0, TAU)
 		var c_skirt: float = 24.0
-		var c_talus: Color = col_base.lerp(col_mid, 0.42).lightened(0.10)
-		var c_basalt_low: Color = col_base.lerp(col_mid, 0.28).lightened(0.06)
-		var c_strata: Color = col_mid.lerp(Color(0.50, 0.31, 0.21, 1.0), 0.45)
-		var c_upper: Color = col_mid.lerp(col_top, 0.65).lightened(0.05)
-		var c_cap: Color = col_top.lerp(Color(0.49, 0.36, 0.28, 1.0), 0.42)
+		var c_talus: Color = col_base.lerp(col_mid, 0.44).lightened(0.08)
+		var c_basalt_low: Color = col_base.lerp(col_mid, 0.24).lightened(0.05)
+		var c_strata: Color = col_mid.lerp(Color(0.56, 0.35, 0.23, 1.0), 0.48)
+		var c_upper: Color = col_mid.lerp(col_top, 0.62).lightened(0.05)
+		var c_cap: Color = col_top.lerp(Color(0.58, 0.43, 0.32, 1.0), 0.42)
 
-		# Tier 1: broad 12-sided talus scree apron blending into canyon ground
+		# Tier 1: broad 12-sided faceted talus scree apron blending into canyon ground
 		var c_ov: float = maxf(1.8, use_h * 0.04)
 		var t1_h: float = c_skirt + use_h * 0.28
-		_add_stratified_rock_tier(cliff_buf, Vector3(wx, gy - c_skirt, wz), rx * 1.24, rz * 1.18, rx * 0.94, rz * 0.88, t1_h, 12, yaw, c_talus, c_basalt_low, c_strata, ph, 0.14, Vector3.ZERO, 0.0, true, true, 0.78, 0.92, use_h * 0.025)
+		_add_stratified_rock_tier(cliff_buf, Vector3(wx, gy - c_skirt, wz), rx * 1.24, rz * 1.18, rx * 0.94, rz * 0.88, t1_h, 12, yaw, c_talus, c_basalt_low, c_strata, ph, 0.17, Vector3.ZERO, 0.0, true, false, 0.78, 0.92, use_h * 0.028)
 
 		# Tier 2: recessed steep columnar basalt cliff bench (crisp 12-sided facets)
 		var t2_y: float = gy - c_skirt + t1_h - c_ov
 		var t2_off: Vector3 = _xf_pt(Vector3.ZERO, -rx * 0.06, 0.0, rz * 0.04, cy, sy)
 		var t2_h: float = use_h * 0.24 + c_ov
-		_add_stratified_rock_tier(cliff_buf, Vector3(wx + t2_off.x, t2_y, wz + t2_off.z), rx * 0.86, rz * 0.80, rx * 0.78, rz * 0.72, t2_h, 12, yaw + 0.14, c_basalt_low, c_strata, c_strata.lightened(0.08), ph + 0.9, 0.15, Vector3.ZERO, 0.0, true, false, 0.76, 0.92, use_h * 0.022)
+		_add_stratified_rock_tier(cliff_buf, Vector3(wx + t2_off.x, t2_y, wz + t2_off.z), rx * 0.86, rz * 0.80, rx * 0.78, rz * 0.72, t2_h, 12, yaw + 0.14, c_basalt_low, c_strata, c_strata.lightened(0.08), ph + 0.9, 0.18, Vector3.ZERO, 0.0, true, false, 0.76, 0.92, use_h * 0.024)
 
-		# Tier 3: wide oxidized rust-sandstone upper mesa strata shelf
+		# Tier 3: wide oxidized rust-sandstone upper mesa strata shelf (crisp facets)
 		var t3_y: float = t2_y + t2_h - c_ov
 		var t3_off: Vector3 = _xf_pt(Vector3.ZERO, rx * 0.05, 0.0, -rz * 0.04, cy, sy)
 		var t3_h: float = use_h * 0.20 + c_ov
-		_add_stratified_rock_tier(cliff_buf, Vector3(wx + t3_off.x, t3_y, wz + t3_off.z), rx * 0.82, rz * 0.75, rx * 0.68, rz * 0.62, t3_h, 12, yaw - 0.12, c_strata.darkened(0.05), c_upper, c_upper.lightened(0.06), ph + 1.8, 0.16, Vector3.ZERO, 0.0, true, true, 0.80, 0.94, use_h * 0.020)
+		_add_stratified_rock_tier(cliff_buf, Vector3(wx + t3_off.x, t3_y, wz + t3_off.z), rx * 0.82, rz * 0.75, rx * 0.68, rz * 0.62, t3_h, 12, yaw - 0.12, c_strata.darkened(0.04), c_upper, c_upper.lightened(0.07), ph + 1.8, 0.19, Vector3.ZERO, 0.0, true, false, 0.80, 0.94, use_h * 0.022)
 
-		# Tier 4: weathered flat-topped canyon tableland cliff cap
+		# Tier 4: weathered flat-topped canyon tableland cliff cap (crisp facets)
 		var t4_y: float = t3_y + t3_h - c_ov
 		var t4_off: Vector3 = _xf_pt(Vector3.ZERO, -rx * 0.04, 0.0, -rz * 0.05, cy, sy)
 		var t4_h: float = use_h * 0.17 + c_ov
-		_add_stratified_rock_tier(cliff_buf, Vector3(wx + t4_off.x, t4_y, wz + t4_off.z), rx * 0.64, rz * 0.58, rx * 0.56, rz * 0.50, t4_h, 12, yaw + 0.22, c_upper, c_cap, c_cap.lightened(0.08), ph + 2.7, 0.15, Vector3.ZERO, use_h * 0.025, true, false, 0.82, 0.95, use_h * 0.016)
+		_add_stratified_rock_tier(cliff_buf, Vector3(wx + t4_off.x, t4_y, wz + t4_off.z), rx * 0.64, rz * 0.58, rx * 0.56, rz * 0.50, t4_h, 12, yaw + 0.22, c_upper, c_cap, c_cap.lightened(0.08), ph + 2.7, 0.17, Vector3.ZERO, use_h * 0.025, true, false, 0.82, 0.95, use_h * 0.018)
 
-		# Tier 5: subtle asymmetric stepped rocky crown ridge plateau (broad, flat-ish, total = 1.00 * use_h)
+		# Tier 5: subtle asymmetric stepped rocky crown ridge plateau (faceted, total = 1.00 * use_h)
 		var t5_y: float = t4_y + t4_h - c_ov
 		var t5_off: Vector3 = _xf_pt(Vector3.ZERO, rx * rng.randf_range(-0.18, 0.18), 0.0, rz * rng.randf_range(-0.16, 0.16), cy, sy)
 		var t5_h: float = use_h * 0.08 + c_ov
-		_add_stratified_rock_tier(cliff_buf, Vector3(wx + t5_off.x, t5_y, wz + t5_off.z), rx * 0.36, rz * 0.28, rx * 0.28, rz * 0.22, t5_h, 10, yaw - 0.26, c_upper.lightened(0.04), c_cap.lightened(0.05), c_cap.lightened(0.11), ph + 3.5, 0.14, Vector3.ZERO, use_h * 0.03, true, true, 0.86, 0.96, use_h * 0.010)
+		_add_stratified_rock_tier(cliff_buf, Vector3(wx + t5_off.x, t5_y, wz + t5_off.z), rx * 0.36, rz * 0.28, rx * 0.28, rz * 0.22, t5_h, 10, yaw - 0.26, c_upper.lightened(0.04), c_cap.lightened(0.05), c_cap.lightened(0.11), ph + 3.5, 0.16, Vector3.ZERO, use_h * 0.03, true, false, 0.86, 0.96, use_h * 0.012)
 
-		# Flanking stepped rocky shoulder benches tapering into the canyon floor
+		# Flanking stepped rocky shoulder benches tapering into the canyon floor (faceted basalt strata)
 		var sh_r: Vector3 = _xf_pt(Vector3(wx, gy - c_skirt, wz), rx * 0.54, 0.0, rz * 0.20, cy, sy)
-		_add_stratified_rock_tier(cliff_buf, sh_r, rx * 0.64, rz * 0.52, rx * 0.44, rz * 0.36, c_skirt + use_h * 0.44, 10, yaw + 0.52, c_talus, c_strata, c_upper, ph + 4.1, 0.14, _xf_pt(Vector3.ZERO, rx * 0.08, 0.0, 0.0, cy, sy), use_h * 0.02, true, true, 0.78, 0.92, use_h * 0.014)
+		_add_stratified_rock_tier(cliff_buf, sh_r, rx * 0.64, rz * 0.52, rx * 0.44, rz * 0.36, c_skirt + use_h * 0.44, 10, yaw + 0.52, c_talus, c_strata, c_upper, ph + 4.1, 0.16, _xf_pt(Vector3.ZERO, rx * 0.08, 0.0, 0.0, cy, sy), use_h * 0.02, true, false, 0.78, 0.92, use_h * 0.016)
 		var sh_l: Vector3 = _xf_pt(Vector3(wx, gy - c_skirt, wz), -rx * 0.52, 0.0, -rz * 0.18, cy, sy)
-		_add_stratified_rock_tier(cliff_buf, sh_l, rx * 0.58, rz * 0.48, rx * 0.38, rz * 0.32, c_skirt + use_h * 0.34, 10, yaw - 0.46, c_talus.darkened(0.03), c_basalt_low.lerp(c_strata, 0.55), c_strata, ph + 5.0, 0.14, _xf_pt(Vector3.ZERO, -rx * 0.06, 0.0, 0.0, cy, sy), use_h * 0.02, true, true, 0.78, 0.92, use_h * 0.012)
+		_add_stratified_rock_tier(cliff_buf, sh_l, rx * 0.58, rz * 0.48, rx * 0.38, rz * 0.32, c_skirt + use_h * 0.34, 10, yaw - 0.46, c_talus.darkened(0.03), c_basalt_low.lerp(c_strata, 0.55), c_strata, ph + 5.0, 0.16, _xf_pt(Vector3.ZERO, -rx * 0.06, 0.0, 0.0, cy, sy), use_h * 0.02, true, false, 0.78, 0.92, use_h * 0.014)
 
 		# Subtle recessed ember fissure cleft ONLY on inward caldera-facing flanks
 		# (never sticks out across outer canyon views like DIO-03).
@@ -2647,24 +2731,25 @@ static func _place_mesa_or_crag(
 			var col_magma: Color = col_glow.lerp(Color(0.62, 0.18, 0.06, 1.0), 0.48)
 			_add_box(glow_buf, cleft_p, 1.0, use_h * 0.14, 2.0, inward_yaw, col_magma, col_magma.lightened(0.12), 0.92, false)
 	else:
-		# Sculpted asymmetric coastal granite headland or mossy limestone ridge spur
-		# (10-12 sided smooth stratified benches and rounded shoulder hillocks).
+		# Sculpted asymmetric coastal granite headland (crisp faceted rock benches under a soft
+		# vegetated crown) or mossy limestone ridge spur (soft rounded outcrops).
 		var cy: float = cos(yaw)
 		var sy: float = sin(yaw)
 		var ph: float = rng.randf_range(0.0, TAU)
+		var rock_smooth: bool = (style != "coastal_cliff")
 		var h0: float = skirt + use_h * 0.44
-		_add_stratified_rock_tier(cliff_buf, Vector3(wx, gy - skirt, wz), rx * 1.18, rz * 1.08, rx * 0.82, rz * 0.74, h0, 12, yaw, col_base.darkened(0.06), col_base.lerp(col_mid, 0.55), col_mid, ph, 0.14, Vector3.ZERO, 0.0, true, true, 0.74, 0.92, use_h * 0.022)
+		_add_stratified_rock_tier(cliff_buf, Vector3(wx, gy - skirt, wz), rx * 1.18, rz * 1.08, rx * 0.82, rz * 0.74, h0, 12, yaw, col_base.darkened(0.06), col_base.lerp(col_mid, 0.55), col_mid, ph, 0.15, Vector3.ZERO, 0.0, true, rock_smooth, 0.74, 0.92, use_h * 0.022)
 		var y1: float = gy - skirt + h0 - 2.0
 		var crest_off: Vector3 = _xf_pt(Vector3.ZERO, -rx * 0.09, 0.0, rz * 0.05, cy, sy)
 		var h1: float = use_h * 0.34 + 2.0
-		_add_stratified_rock_tier(cliff_buf, Vector3(wx + crest_off.x, y1, wz + crest_off.z), rx * 0.78, rz * 0.70, rx * 0.56, rz * 0.50, h1, 12, yaw + 0.24, col_mid.darkened(0.04), col_mid.lerp(col_top, 0.45), col_top, ph + 1.1, 0.13, crest_off * 0.30, 0.0, true, true, 0.78, 0.94, use_h * 0.018)
+		_add_stratified_rock_tier(cliff_buf, Vector3(wx + crest_off.x, y1, wz + crest_off.z), rx * 0.78, rz * 0.70, rx * 0.56, rz * 0.50, h1, 12, yaw + 0.24, col_mid.darkened(0.04), col_mid.lerp(col_top, 0.45), col_top, ph + 1.1, 0.14, crest_off * 0.30, 0.0, true, rock_smooth, 0.78, 0.94, use_h * 0.018)
 		var y2: float = y1 + h1 - 1.6
 		_add_stratified_rock_tier(cliff_buf, Vector3(wx + crest_off.x * 1.25, y2, wz + crest_off.z * 1.25), rx * 0.56, rz * 0.50, rx * 0.38, rz * 0.34, use_h * 0.18 + 1.6, 10, yaw + 0.46, col_top.darkened(0.04), col_top, col_top.lightened(0.08), ph + 2.1, 0.12, Vector3.ZERO, use_h * 0.09, true, true, 0.84, 0.95, use_h * 0.012)
-		# Asymmetric flanking rounded shoulder spurs descending naturally into the terrain slope
+		# Asymmetric flanking shoulder spurs descending naturally into the terrain slope
 		var flk_a: Vector3 = _xf_pt(Vector3(wx, gy - skirt, wz), rx * 0.52, 0.0, -rz * 0.16, cy, sy)
-		_add_stratified_rock_tier(cliff_buf, flk_a, rx * 0.66, rz * 0.56, rx * 0.40, rz * 0.34, skirt + use_h * 0.50, 10, yaw + 0.62, col_base.darkened(0.06), col_mid, col_top, ph + 3.0, 0.14, _xf_pt(Vector3.ZERO, rx * 0.07, 0.0, 0.0, cy, sy), use_h * 0.08, true, true, 0.74, 0.93, use_h * 0.014)
+		_add_stratified_rock_tier(cliff_buf, flk_a, rx * 0.66, rz * 0.56, rx * 0.40, rz * 0.34, skirt + use_h * 0.50, 10, yaw + 0.62, col_base.darkened(0.06), col_mid, col_top, ph + 3.0, 0.15, _xf_pt(Vector3.ZERO, rx * 0.07, 0.0, 0.0, cy, sy), use_h * 0.08, true, rock_smooth, 0.74, 0.93, use_h * 0.014)
 		var flk_b: Vector3 = _xf_pt(Vector3(wx, gy - skirt, wz), -rx * 0.48, 0.0, rz * 0.22, cy, sy)
-		_add_stratified_rock_tier(cliff_buf, flk_b, rx * 0.58, rz * 0.50, rx * 0.34, rz * 0.30, skirt + use_h * 0.38, 10, yaw - 0.54, col_base.darkened(0.08), col_mid.darkened(0.03), col_top.darkened(0.04), ph + 4.2, 0.13, _xf_pt(Vector3.ZERO, -rx * 0.06, 0.0, 0.0, cy, sy), use_h * 0.07, true, true, 0.74, 0.93, use_h * 0.012)
+		_add_stratified_rock_tier(cliff_buf, flk_b, rx * 0.58, rz * 0.50, rx * 0.34, rz * 0.30, skirt + use_h * 0.38, 10, yaw - 0.54, col_base.darkened(0.08), col_mid.darkened(0.03), col_top.darkened(0.04), ph + 4.2, 0.14, _xf_pt(Vector3.ZERO, -rx * 0.06, 0.0, 0.0, cy, sy), use_h * 0.07, true, rock_smooth, 0.74, 0.93, use_h * 0.012)
 
 	var counts: Dictionary = ctx["counts"] as Dictionary
 	counts["mesas_crags"] = int(counts["mesas_crags"]) + 1
@@ -2682,7 +2767,7 @@ static func _try_add_flora(
 	is_accent: bool = false,
 	embed_m: float = 2.8
 ) -> bool:
-	if _is_in_exclusion(ctx, wx, wz, scale_xz * 0.75 + 2.0):
+	if _is_in_exclusion(ctx, wx, wz, scale_xz * 0.75 + 2.0, "flora"):
 		return false
 	# Sample 5-point ±18m diamond minimum terrain elevation so trees NEVER float above
 	# sloped coarse Ring 1/2 terrain cells anywhere across all 5 capitals!
@@ -3466,15 +3551,17 @@ static func _populate_frostgate_backdrop(ctx: Dictionary) -> void:
 
 static func _populate_ironvein_backdrop(ctx: Dictionary) -> void:
 	var rng: RandomNumberGenerator = ctx["rng"] as RandomNumberGenerator
-	var col_basalt := Color(0.22, 0.21, 0.22, 1.0)
-	var col_basalt_trim := Color(0.34, 0.30, 0.28, 1.0)
-	var col_iron := Color(0.28, 0.25, 0.24, 1.0)
-	var col_rust_iron := Color(0.46, 0.27, 0.18, 1.0)
+	# Warm weathered basalt & iron-oxide canyon palette (matches Wave C26 CAP-04 warm basalt lift;
+	# prevents dark-crushed monochrome charcoal silhouettes at horizon range).
+	var col_basalt := Color(0.29, 0.26, 0.25, 1.0)
+	var col_basalt_trim := Color(0.40, 0.34, 0.30, 1.0)
+	var col_iron := Color(0.31, 0.27, 0.26, 1.0)
+	var col_rust_iron := Color(0.50, 0.30, 0.20, 1.0)
 	var col_win_dark := Color(0.10, 0.09, 0.09, 1.0)
 	var col_ember := Color(1.0, 0.44, 0.10, 1.0)
-	var col_caldera_bot := Color(0.24, 0.20, 0.19, 1.0)
-	var col_caldera_mid := Color(0.38, 0.26, 0.21, 1.0)
-	var col_caldera_top := Color(0.48, 0.34, 0.25, 1.0)
+	var col_caldera_bot := Color(0.32, 0.25, 0.22, 1.0)
+	var col_caldera_mid := Color(0.45, 0.31, 0.24, 1.0)
+	var col_caldera_top := Color(0.55, 0.40, 0.30, 1.0)
 
 	# A. Stepped Basalt Opencast Quarry Terraces (double-benched walls around canyon flanks)
 	_place_terrace_wall(ctx, Vector2(-4685.0, -2125.0), Vector2(-4055.0, -2130.0), 7, 10.5, 5.2, col_basalt, col_basalt_trim)
@@ -3485,7 +3572,8 @@ static func _populate_ironvein_backdrop(ctx: Dictionary) -> void:
 
 	# B. Arched Cast-Iron & Basalt Viaduct Bridges spanning North, East & West outer gorges
 	_place_multi_arch_aqueduct(ctx, Vector2(-4590.0, -2245.0), Vector2(-4155.0, -2225.0), Vector2(0.0, -18.0), 8, 17.5, 6.8, col_basalt, col_iron, true)
-	_place_multi_arch_aqueduct(ctx, Vector2(-3965.0, -1985.0), Vector2(-3950.0, -1590.0), Vector2(20.0, 0.0), 7, 16.5, 6.4, col_basalt, col_iron, true)
+	# Keep East viaduct's south abutment >= 285m clear of the WILD-01 Canyon corridor (-3780, -1420).
+	_place_multi_arch_aqueduct(ctx, Vector2(-3965.0, -1985.0), Vector2(-3968.0, -1638.0), Vector2(20.0, 0.0), 7, 16.5, 6.4, col_basalt, col_iron, true)
 	_place_multi_arch_aqueduct(ctx, Vector2(-4785.0, -1975.0), Vector2(-4775.0, -1595.0), Vector2(-20.0, 0.0), 7, 16.5, 6.4, col_basalt, col_iron, true)
 
 	# C. Towering Riveted-Iron & Basalt Blast-Furnace Foundry Smokestacks with Glowing Furnace Grates
@@ -3529,7 +3617,7 @@ static func _populate_ironvein_backdrop(ctx: Dictionary) -> void:
 		[-4765.0, -2005.0, 18.0, 12.0, 10.2, 1.62],
 		[-3980.0, -1765.0, 19.0, 13.0, 10.6, 1.58],
 		[-3975.0, -1975.0, 18.0, 12.0, 10.2, 1.48],
-		[-3985.0, -1565.0, 18.0, 12.0, 9.8, 1.64],
+		[-4018.0, -1590.0, 18.0, 12.0, 9.8, 1.64],
 		[-4495.0, -1435.0, 18.0, 12.0, 9.8, 0.10],
 		[-4360.0, -1418.0, 20.0, 13.0, 10.4, -0.06],
 		[-4225.0, -1440.0, 18.0, 12.0, 9.8, -0.12],
@@ -3543,28 +3631,58 @@ static func _populate_ironvein_backdrop(ctx: Dictionary) -> void:
 	_place_watchtower(ctx, -4675.0, -1455.0, 7.2, 24.0, -0.25, col_basalt, col_iron, col_rust_iron, col_ember, true, false)
 	_place_watchtower(ctx, -4065.0, -1455.0, 7.2, 24.0, 0.25, col_basalt, col_iron, col_rust_iron, col_ember, true, false)
 
-	# E. 15 Stratified Flat-Topped Volcanic Canyon Mesas framing the distant rim
-	var dio3_xz := Vector2(-3904.0, -1984.0)
-	var dio3_ang: float = atan2(dio3_xz.y - (-1790.0), dio3_xz.x - (-4370.0))
+	# E. Stratified Flat-Topped Volcanic Canyon Mesas framing the distant rim
+	# Honor all configured wilderness/POI corridor exclusions (WILD-01 canyon lair & DIO-03 overlook)
+	# so outer-rim mesas never intrude into live canyon corridors while preserving Ironvein's iconic rim.
+	var iv_center := Vector2(-4370.0, -1790.0)
+	var iv_corridors: Array = ctx.get("corridor_exclusions", []) as Array
+	var placed_mesa_xz: Array[Vector2] = []
 	for k: int in range(15):
 		var ang: float = (float(k) / 15.0) * TAU + 0.12
 		var dist: float = 515.0 + rng.randf_range(35.0, 185.0)
-		var cx: float = -4370.0 + cos(ang) * dist
-		var cz: float = -1790.0 + sin(ang) * dist
-		if Vector2(cx, cz).distance_to(dio3_xz) < 220.0:
-			var d_ang: float = wrapf(ang - dio3_ang, -PI, PI)
+		var m_rx: float = rng.randf_range(52.0, 78.0)
+		var m_rz: float = rng.randf_range(42.0, 66.0)
+		var m_h: float = rng.randf_range(34.0, 64.0)
+		var m_yaw: float = rng.randf_range(0.0, TAU)
+		var mesa_edge_r: float = maxf(m_rx, m_rz) * 1.24 + 4.0
+		var cx: float = iv_center.x + cos(ang) * dist
+		var cz: float = iv_center.y + sin(ang) * dist
+		if _is_in_corridor_exclusion(ctx, cx, cz, mesa_edge_r, "mesa"):
+			# Gently nudge away from the nearest violated corridor along the caldera rim;
+			# skip cleanly if inside the open eastern canyon mouth so mesas never stack or intrude.
+			var nearest_c_ang: float = ang
+			var nearest_d_sq: float = INF
+			for c_v: Variant in iv_corridors:
+				var c: Dictionary = c_v as Dictionary
+				if float(c.get("mesa_radius_m", 0.0)) <= 0.0:
+					continue
+				var c_xz: Vector2 = c["center_xz"] as Vector2
+				var d_sq: float = Vector2(cx, cz).distance_squared_to(c_xz)
+				if d_sq < nearest_d_sq:
+					nearest_d_sq = d_sq
+					nearest_c_ang = atan2(c_xz.y - iv_center.y, c_xz.x - iv_center.x)
+			var d_ang: float = wrapf(ang - nearest_c_ang, -PI, PI)
 			var push_dir: float = 1.0 if d_ang >= 0.0 else -1.0
-			for _step: int in range(16):
+			var found_slot: bool = false
+			for _step: int in range(10):
 				ang += push_dir * 0.045
-				cx = -4370.0 + cos(ang) * dist
-				cz = -1790.0 + sin(ang) * dist
-				if Vector2(cx, cz).distance_to(dio3_xz) >= 220.0:
+				cx = iv_center.x + cos(ang) * dist
+				cz = iv_center.y + sin(ang) * dist
+				if not _is_in_corridor_exclusion(ctx, cx, cz, mesa_edge_r, "mesa"):
+					found_slot = true
 					break
-			if absf(wrapf(ang - 0.12, -PI, PI)) < 0.16:
-				dist = maxf(dist, 645.0)
-				cx = -4370.0 + cos(ang) * dist
-				cz = -1790.0 + sin(ang) * dist
-		_place_mesa_or_crag(ctx, cx, cz, rng.randf_range(52.0, 78.0), rng.randf_range(42.0, 66.0), rng.randf_range(34.0, 64.0), rng.randf_range(0.0, TAU), "volcanic_caldera", col_caldera_bot, col_caldera_mid, col_caldera_top, col_ember)
+			if not found_slot:
+				continue
+		var too_close_peer: bool = false
+		var cand_xz := Vector2(cx, cz)
+		for prev_xz: Vector2 in placed_mesa_xz:
+			if cand_xz.distance_squared_to(prev_xz) < 115.0 * 115.0:
+				too_close_peer = true
+				break
+		if too_close_peer:
+			continue
+		if _place_mesa_or_crag(ctx, cx, cz, m_rx, m_rz, m_h, m_yaw, "volcanic_caldera", col_caldera_bot, col_caldera_mid, col_caldera_top, col_ember):
+			placed_mesa_xz.append(cand_xz)
 
 	# F. 195 Windswept Canyon Juniper & Highland Scrub-Cedar Clusters
 	var juniper_cols: Array[Color] = [
@@ -3579,18 +3697,33 @@ static func _populate_ironvein_backdrop(ctx: Dictionary) -> void:
 	for k: int in range(195):
 		var ang: float = (float(k) / 195.0) * TAU + rng.randf_range(-0.05, 0.05)
 		var rad: float = 315.0 + rng.randf_range(20.0, 275.0)
-		var tx: float = -4370.0 + cos(ang) * rad
-		var tz: float = -1790.0 + sin(ang) * rad
-		if Vector2(tx, tz).distance_to(dio3_xz) < 52.0:
-			var df_ang: float = wrapf(ang - dio3_ang, -PI, PI)
-			var f_push: float = 1.0 if df_ang >= 0.0 else -1.0
-			ang += f_push * 0.16
-			tx = -4370.0 + cos(ang) * rad
-			tz = -1790.0 + sin(ang) * rad
+		var tx: float = iv_center.x + cos(ang) * rad
+		var tz: float = iv_center.y + sin(ang) * rad
 		var is_scrub: bool = (k % 3 == 0)
 		var cf: Color = scrub_cols[rng.randi() % scrub_cols.size()] if is_scrub else juniper_cols[rng.randi() % juniper_cols.size()]
 		var sc_xz: float = rng.randf_range(5.4, 9.2) if not is_scrub else rng.randf_range(4.8, 8.2)
 		var sc_y: float = rng.randf_range(5.5, 10.5) if not is_scrub else rng.randf_range(6.8, 11.5)
+		var flora_pad: float = sc_xz * 0.75 + 2.0
+		if _is_in_corridor_exclusion(ctx, tx, tz, flora_pad, "flora"):
+			var nearest_f_ang: float = ang
+			var nearest_f_sq: float = INF
+			for c_v: Variant in iv_corridors:
+				var c: Dictionary = c_v as Dictionary
+				if float(c.get("flora_radius_m", 0.0)) <= 0.0:
+					continue
+				var c_xz: Vector2 = c["center_xz"] as Vector2
+				var d_sq: float = Vector2(tx, tz).distance_squared_to(c_xz)
+				if d_sq < nearest_f_sq:
+					nearest_f_sq = d_sq
+					nearest_f_ang = atan2(c_xz.y - iv_center.y, c_xz.x - iv_center.x)
+			var df_ang: float = wrapf(ang - nearest_f_ang, -PI, PI)
+			var f_push: float = 1.0 if df_ang >= 0.0 else -1.0
+			for _fstep: int in range(6):
+				ang += f_push * 0.09
+				tx = iv_center.x + cos(ang) * rad
+				tz = iv_center.y + sin(ang) * rad
+				if not _is_in_corridor_exclusion(ctx, tx, tz, flora_pad, "flora"):
+					break
 		_try_add_flora(ctx, tx, tz, sc_xz, sc_y, rng.randf_range(0.0, TAU), cf, is_scrub, 2.0)
 
 

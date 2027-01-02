@@ -1820,7 +1820,13 @@ impl EcologyTerrainSource for AtlasEcologySource<'_> {
         let (_, s, _) = atlas::sample(seed, x, z);
         let humidity = (s.channels.humidity + 1.0) * 0.5;
         let moisture = humidity.max(f64::from(s.river_factor)).clamp(0.0, 1.0);
-        let mut lithology = default_lithology(s.primary_biome);
+        let is_volcanic_zone = crate::settlements::placement::is_volcanic_basalt_gorge_zone(x, z);
+        let primary_biome = if is_volcanic_zone {
+            MultiBiomeId::BasaltGorge
+        } else {
+            s.primary_biome
+        };
+        let mut lithology = default_lithology(primary_biome);
         let mut landform_mask = 0;
         if let Some(field) = self.landforms {
             if field.sample([x, z]).is_some() {
@@ -1831,7 +1837,9 @@ impl EcologyTerrainSource for AtlasEcologySource<'_> {
                 }
             }
         }
-        if f64::from(s.cliff_factor) > 0.6 && lithology == LandformSurface::LITHOLOGY_ALLUVIUM {
+        if is_volcanic_zone && lithology != LandformSurface::LITHOLOGY_SCORIA {
+            lithology = LandformSurface::LITHOLOGY_BASALT;
+        } else if f64::from(s.cliff_factor) > 0.6 && lithology == LandformSurface::LITHOLOGY_ALLUVIUM {
             lithology = LandformSurface::LITHOLOGY_SCREE;
         }
         EcologyTerrainSample {
@@ -1841,7 +1849,7 @@ impl EcologyTerrainSource for AtlasEcologySource<'_> {
             temperature_c: f64::from(s.temperature_c),
             lithology,
             landform_mask,
-            biome: s.primary_biome,
+            biome: primary_biome,
             secondary_biome: s.secondary_biome,
             secondary_weight: f64::from(s.secondary_weight).clamp(0.0, 0.5),
         }
@@ -2072,7 +2080,7 @@ pub fn resolve_ecology_sub_biome(
     biome: MultiBiomeId,
     elevation_m: f64,
     moisture: f64,
-    lithology: u8,
+    _lithology: u8,
 ) -> EcologySubBiomeId {
     match belt_id {
         "silverwoods" => return EcologySubBiomeId::BirchSunlitGrove,
@@ -2087,15 +2095,7 @@ pub fn resolve_ecology_sub_biome(
         }
         "snow_divide" | "white_horn_range" => return EcologySubBiomeId::AlpineFrostRidge,
         "red_mesa" => return EcologySubBiomeId::AmberCanyonBadlands,
-        "copper_uplands" => {
-            return if lithology == LandformSurface::LITHOLOGY_BASALT
-                || lithology == LandformSurface::LITHOLOGY_SCORIA
-            {
-                EcologySubBiomeId::CinderCharredThicket
-            } else {
-                EcologySubBiomeId::AmberCanyonBadlands
-            };
-        }
+        "copper_uplands" => return EcologySubBiomeId::CinderCharredThicket,
         "wind_grassland" | "windscar_prairie" => return EcologySubBiomeId::SteppeWindgrassPlateau,
         "alluvial" | "windward_meadows" | "eastmere_lowlands" => {
             return EcologySubBiomeId::DawncrestAlluvialFarmland;
@@ -2450,6 +2450,32 @@ mod w2_04_ecology_band_tests {
                     site.radius_m
                 );
             }
+        }
+    }
+
+    #[test]
+    fn copper_uplands_wild05_unifies_volcanic_ecology_band_ssot() {
+        let atlas_src = AtlasEcologySource::default();
+        let sample = atlas_src.terrain(SUBBIOME_4LAYER_PARITY_SEED, -6112.0, -2784.0);
+        assert_eq!(sample.biome, MultiBiomeId::BasaltGorge);
+        assert_eq!(sample.lithology, LandformSurface::LITHOLOGY_BASALT);
+        for litho in [
+            LandformSurface::LITHOLOGY_SANDSTONE,
+            LandformSurface::LITHOLOGY_LIMESTONE,
+            LandformSurface::LITHOLOGY_BASALT,
+            LandformSurface::LITHOLOGY_SCORIA,
+        ] {
+            assert_eq!(
+                resolve_ecology_sub_biome(
+                    "copper_uplands",
+                    MultiBiomeId::TerracottaCanyon,
+                    116.0,
+                    0.20,
+                    litho,
+                ),
+                EcologySubBiomeId::CinderCharredThicket,
+                "copper_uplands must always resolve CinderCharredThicket for litho={litho}"
+            );
         }
     }
 }

@@ -2457,7 +2457,7 @@ const WILD_POI_TEMPLATES: Dictionary = {
 		{"archetype": "weathered_ruins", "entries": ["c10_run_abandoned_minecart_track", "c10_dsv_hematite_vein_outcrop", "mc_node_copper_ore_vein", "c10_dsv_cliff_draped_bramble_bush"]},
 		{"archetype": "abandoned_camp", "entries": ["c11_trp_magma_shield_basalt_shelter", "c11_trp_portable_whetstone_forge", "c11_trp_expedition_two_wheel_cart", "c10_rdw_mountain_windbreak_hearth"]},
 		{"archetype": "ruined_watchtower", "entries": ["c8_lnd_collapsed_beacon_mound", "c10_alp_wind_eroded_shale_outcrop", "c10_run_stone_hand_brazier", "c10_dsv_red_earth_white_thorn"]},
-		{"archetype": "wayshrine", "entries": ["c10_run_roadside_earth_shrine", "c10_rdw_night_guide_stone_lantern", "c10_dsv_twisted_golden_poplar", "c10_dsv_camelthorn_scrub_patch"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_roadside_earth_shrine", "c10_rdw_night_guide_stone_lantern", "c10_dsv_fire_moss_basalt_boulder", "c10_dsv_camelthorn_scrub_patch"]},
 	],
 	"wind_grassland": [
 		{"archetype": "weathered_ruins", "entries": ["c10_run_broken_pillar_colonnade", "c10_run_weathered_saint_statue", "eco_can_scots_pine_windswept_crown", "eco_can_steppe_sagebrush_tussock_group"]},
@@ -2532,7 +2532,7 @@ const WILD_POI_TEMPLATES: Dictionary = {
 		{"archetype": "abandoned_camp", "entries": ["c10_cst_saltworker_thatch_shade", "c10_cst_ironpan_salt_hearth", "c10_cst_burlap_salt_barrow", "c10_cst_swaying_seareed_clump"]},
 	],
 	"basalt_gorge": [
-		{"archetype": "standing_stones", "entries": ["c9_clu_lodestone_hover_array", "c8_lnd_basalt_pillar_cluster", "@volcanic_charred_snag_1", "c10_dsv_obsidian_blade_cluster"]},
+		{"archetype": "standing_stones", "entries": ["c9_clu_glowing_fissure_stele", "lf_det_volcanic_basalt_column_cluster", "@volcanic_charred_snag_1", "c10_dsv_obsidian_blade_cluster"]},
 		{"archetype": "rocky_cairn", "entries": ["lf_det_volcanic_obsidian_dyke_outcrop", "lf_det_volcanic_scoria_boulder_field", "c10_dsv_hematite_vein_outcrop", "c10_dsv_fire_moss_basalt_boulder"]},
 		{"archetype": "weathered_ruins", "entries": ["c10_run_headless_shield_colossus", "c8_lnd_collapsed_beacon_mound", "@volcanic_charred_snag_0", "c10_dsv_porous_pumice_scree_heap"]},
 		{"archetype": "abandoned_camp", "entries": ["c11_trp_magma_shield_basalt_shelter", "c10_run_stone_hand_brazier", "c10_dsv_basalt_hex_column_cluster", "c10_alp_wind_eroded_shale_outcrop"]},
@@ -2548,7 +2548,7 @@ const WILD_POI_TEMPLATES: Dictionary = {
 		{"archetype": "standing_stones", "entries": ["c10_run_giant_sundial_monolith_arc", "c10_run_crossroad_windward_stele", "c8_lnd_boulder_windbreak_hollow", "eco_can_highland_heather_gorse_patch"]},
 	],
 	"terracotta_canyon": [
-		{"archetype": "ruined_watchtower", "entries": ["c9_clu_star_chart_ruined_tower", "c8_lnd_basalt_pillar_cluster", "c10_dsv_hematite_vein_outcrop", "c10_alp_wind_eroded_shale_outcrop"]},
+		{"archetype": "ruined_watchtower", "entries": ["c9_clu_star_chart_ruined_tower", "lf_det_volcanic_basalt_column_cluster", "c10_dsv_hematite_vein_outcrop", "c10_alp_wind_eroded_shale_outcrop"]},
 		{"archetype": "rocky_cairn", "entries": ["c10_run_traveler_prayer_cairn", "c10_dsv_wind_honeycomb_tafoni", "c10_dsv_desert_tamarisk_thicket", "c10_dsv_camelthorn_scrub_patch"]},
 		{"archetype": "standing_stones", "entries": ["c8_chr_solar_almanac_stele", "c10_dsv_basalt_hex_column_cluster", "c10_dsv_twisted_golden_poplar", "c10_dsv_dune_columnar_cactus"]},
 	],
@@ -3203,8 +3203,8 @@ const MONSTER_CAMP_TEMPLATES: Dictionary = {
 		"props": [
 			{"entry": "c6_enc_clear_beast_den", "offset": Vector2(-6.5, -5.2), "yaw": 0.5, "role": "icebone_den"},
 			{"entry": "c10_alp_snowclad_granite_megalith", "offset": Vector2(8.0, -5.5), "yaw": -0.4, "role": "ridge_lookout"},
-			{"entry": "c10_dsv_bleached_bone_sand_mound", "offset": Vector2(3.8, 4.5), "yaw": 0.8, "role": "bone_scatter"},
-			{"entry": "c10_dsv_bleached_bone_sand_mound", "offset": Vector2(-3.5, 4.0), "yaw": -1.1, "role": "bone_scatter"},
+			{"entry": "c10_alp_red_moss_boulder_pile", "offset": Vector2(3.8, 4.5), "yaw": 0.8, "role": "bone_scatter"},
+			{"entry": "drop_bone_femur_bundle", "offset": Vector2(-3.5, 4.0), "yaw": -1.1, "role": "bone_scatter"},
 			{"entry": "c8_lnd_snowridge_wayfinder_cairn", "offset": Vector2(0.0, 0.0), "yaw": 0.15, "role": "den_marker"},
 			{"entry": "c8_lnd_boulder_windbreak_hollow", "offset": Vector2(-8.2, 2.2), "yaw": 0.9, "role": "shelter_hollow"},
 		],
@@ -3242,7 +3242,7 @@ const MONSTER_CAMP_TEMPLATES: Dictionary = {
 		"props": [
 			{"entry": "c11_mhb_trk_venomsilk_cocoon_hollow", "offset": Vector2(0.0, 0.0), "yaw": 0.25, "role": "cocoon_hollow"},
 			{"entry": "c6_enc_clear_beast_den", "offset": Vector2(-6.0, -5.0), "yaw": -0.3, "role": "brood_burrow"},
-			{"entry": "c10_dsv_bleached_bone_sand_mound", "offset": Vector2(4.2, 4.8), "yaw": 1.4, "role": "prey_remains"},
+			{"entry": "c10_bir_fungi_rotting_wood_stump", "offset": Vector2(4.2, 4.8), "yaw": 1.4, "role": "prey_remains"},
 			{"entry": "c1_flora_mistfen_glow_cattail_reed", "offset": Vector2(6.5, -5.0), "yaw": 0.0, "role": "biolume_marker"},
 			{"entry": "c9_clu_bell_hung_withered_altar", "offset": Vector2(-4.5, 4.2), "yaw": 0.7, "role": "web_anchor"},
 		],
@@ -3278,10 +3278,10 @@ const MONSTER_CAMP_TEMPLATES: Dictionary = {
 			"bell": Vector2(8.6, -6.6),
 		},
 		"props": [
-			{"entry": "c8_lnd_basalt_pillar_cluster", "offset": Vector2(8.6, -6.6), "yaw": 0.4, "role": "slag_roost"},
+			{"entry": "lf_det_volcanic_basalt_column_cluster", "offset": Vector2(8.6, -6.6), "yaw": 0.4, "role": "slag_roost"},
 			{"entry": "c11_trp_magma_shield_basalt_shelter", "offset": Vector2(-7.8, -6.8), "yaw": 0.65, "role": "cave_shelter"},
 			{"entry": "c6_enc_clear_beast_den", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "lair_heart"},
-			{"entry": "c10_dsv_bleached_bone_sand_mound", "offset": Vector2(5.8, 5.4), "yaw": -0.5, "role": "bone_trophy"},
+			{"entry": "c10_dsv_porous_pumice_scree_heap", "offset": Vector2(5.8, 5.4), "yaw": -0.5, "role": "bone_trophy"},
 			{"entry": "c10_dsv_obsidian_blade_cluster", "offset": Vector2(-5.4, 5.2), "yaw": 1.1, "role": "rock_ammo_pile"},
 			{"entry": "c10_dsv_basalt_hex_column_cluster", "offset": Vector2(-2.2, 8.2), "yaw": -0.8, "role": "perch_crag"},
 		],
@@ -3410,8 +3410,8 @@ const MONSTER_CAMP_TEMPLATES: Dictionary = {
 			{"entry": "c10_run_broken_pillar_colonnade", "offset": Vector2(8.6, -6.0), "yaw": -0.6, "role": "ruined_colonnade"},
 			{"entry": "c10_run_stone_hand_brazier", "offset": Vector2(-3.2, 2.2), "yaw": 0.0, "role": "sanctum_brazier"},
 			{"entry": "mc_lit_plaza_tripod_iron_brazier", "offset": Vector2(3.2, 2.2), "yaw": 0.0, "role": "campfire"},
-			{"entry": "c10_dsv_bleached_bone_sand_mound", "offset": Vector2(-5.4, 4.0), "yaw": 0.85, "role": "weapon_rack"},
-			{"entry": "c9_exh_behemoth_skull_plinth", "offset": Vector2(6.8, 1.5), "yaw": -0.3, "role": "ossuary_plinth"},
+			{"entry": "c10_bir_forest_floor_moss_boulder", "offset": Vector2(-5.4, 4.0), "yaw": 0.85, "role": "weapon_rack"},
+			{"entry": "c6_homeland_demon_twinhorn_stele", "offset": Vector2(6.8, 1.5), "yaw": -0.3, "role": "ossuary_plinth"},
 			{"entry": "c9_clu_triple_locked_iron_chest", "offset": Vector2(5.2, 5.0), "yaw": -0.9, "role": "loot_chest"},
 			{"entry": "c8_lnd_half_buried_bronze_bell", "offset": Vector2(3.0, -7.2), "yaw": 0.3, "role": "warning_bell"},
 		],
@@ -5315,7 +5315,7 @@ static func eco_resolve_sub_biome_id(
 		"red_mesa":
 			return SubBiome.AMBER_CANYON_BADLANDS
 		"copper_uplands":
-			return SubBiome.CINDER_CHARRED_THICKET if (lithology == LITH_BASALT or lithology == LITH_SCORIA) else SubBiome.AMBER_CANYON_BADLANDS
+			return SubBiome.CINDER_CHARRED_THICKET
 		"wind_grassland", "windscar_prairie":
 			return SubBiome.STEPPE_WINDGRASS_PLATEAU
 		"alluvial", "windward_meadows", "eastmere_lowlands":

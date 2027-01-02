@@ -54,7 +54,7 @@ const STRATUM_DRESSING_PROFILES: Dictionary = {
 		],
 		"clutter": [
 			{"id": "c11_veh_dwarven_armored_orecart", "scale": 0.95},
-			{"id": "c10_urb_roped_cargo_crate_pile", "scale": 0.95},
+			{"id": "mc_loot_wooden_wayfarer_chest", "scale": 1.05},
 			{"id": "mc_loot_supply_barrel_stash", "scale": 1.05},
 		],
 		"shrine": [
@@ -231,7 +231,7 @@ const STRATUM_DRESSING_PROFILES: Dictionary = {
 		],
 		"clutter": [
 			{"id": "c11_trp_frost_mist_fissure_grate", "scale": 0.95},
-			{"id": "c10_dsv_bleached_bone_sand_mound", "scale": 0.95},
+			{"id": "c10_alp_red_moss_boulder_pile", "scale": 0.90},
 		],
 		"shrine": [
 			{"id": "c9_clu_upflow_frost_fount", "scale": 0.56},
@@ -264,7 +264,7 @@ const STRATUM_DRESSING_PROFILES: Dictionary = {
 			{"id": "c8_war_ordnance_crate_stack", "scale": 0.90},
 		],
 		"shrine": [
-			{"id": "c9_exh_behemoth_skull_plinth", "scale": 1.00},
+			{"id": "c8_war_calamity_rift_stele", "scale": 0.95},
 			{"id": "c11_trp_pivoting_statue_facing_base", "scale": 1.35},
 		],
 	},

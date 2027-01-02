@@ -1605,14 +1605,15 @@ func _reground_creature_record(c: Dictionary, update_home_y: bool = false) -> bo
 	var guild_id: String = str(c.get("ecology_guild", ""))
 	var ground_off: float = _creature_ground_offset_y(c, c_node)
 	var target_y: float = cur_pos.y
-	if dom_g == "air" or guild_id == "avian_flock_perch":
-		var gy_a: float = sample_ground_y(cur_pos.x, cur_pos.z, home_pos.y, true)
-		var st_id: String = str(c.get("guild_state_id", ""))
-		if st_id in ["perch_peck", "seek_shelter_rain", "night_bed_down"]:
-			target_y = gy_a + 0.15 + ground_off
+	if dom_g == "air":
+		var gy_a: float = sample_ground_y(cur_pos.x, cur_pos.z, float(c.get("home_ground_y", home_pos.y)), true)
+		if not _is_active_airborne_flight_state(c):
+			target_y = gy_a + ground_off
 		else:
-			var alt_a: float = float(c.get("flight_altitude_m", get_ecology_tuning().get("default_flight_altitude_m", 4.2)))
+			var alt_a: float = clampf(float(c.get("flight_altitude_m", get_ecology_tuning().get("default_flight_altitude_m", 4.2))), 1.2, 7.5)
 			target_y = gy_a + alt_a
+		if update_home_y and is_finite(gy_a):
+			c["home_ground_y"] = gy_a
 	elif dom_g == "water" or guild_id == "fish_school_flock":
 		var bed_y: float = sample_ground_y(cur_pos.x, cur_pos.z, home_pos.y - 2.0, true)
 		var surf_y: float = sample_water_surface_y(cur_pos.x, cur_pos.z, float(get_ecology_tuning().get("default_water_surface_y_m", 0.0)))
@@ -1674,6 +1675,60 @@ func resolve_creature_habitat_domain(spec_or_rec: Dictionary) -> String:
 	return "land"
 
 
+static func _is_flight_primitive_name(prim: String) -> bool:
+	var p: String = prim.strip_edges().to_lower()
+	return p in [
+		"fly_flap",
+		"fly_glide",
+		"fly",
+		"flock_dart",
+		"takeoff",
+		"takeoff_thrust",
+		"land",
+		"land_flare",
+		"soar_hover_intimidate",
+		"raptor_talon_dive",
+		"bat_swoop_dive",
+		"bank",
+		"dive",
+	]
+
+
+static func _is_active_airborne_flight_state(c: Dictionary) -> bool:
+	var arch_s: String = str(c.get("archetype", "")).strip_edges().to_lower()
+	if arch_s == "floating_ethereal":
+		return true
+	var state_id: String = str(c.get("guild_state_id", "")).strip_edges().to_lower()
+	var kin_prim: String = str(c.get("_kinematics_primitive", "")).strip_edges().to_lower()
+	var prim: String = kin_prim if not kin_prim.is_empty() else str(c.get("active_primitive", c.get("initial_primitive", ""))).strip_edges().to_lower()
+	if state_id in ["perch_peck", "seek_shelter_rain", "night_bed_down", "diurnal_roost_rest", "sleep_rest", "herd_rest", "idle", "roost", "grounded_forage"]:
+		return false
+	if prim in ["idle", "sleep", "sleep_rest", "deep_sleep", "nod_off", "peck", "perch_peck", "preen", "huddle", "walk", "run", "trot", "prowl", "hop", "graze", "drink", "ruminate", "sit", "lie_down", "crouch", "hang", "roost_fold", "groom_stretch", "sunbathe"]:
+		return false
+	if _is_flight_primitive_name(prim):
+		return true
+	if state_id in [
+		"sky_flock_wheel",
+		"swoop_to_perch",
+		"startle_flush",
+		"flock_regroup",
+		"raptor_swoop_hunt",
+		"raptor_swoop_strike",
+		"nocturnal_flight_prowl",
+		"seek_shelter_rain_move",
+		"swarm_scatter",
+		"swarm_regroup",
+		"flower_hop",
+		"forage_hover",
+		"nest_venom_defense",
+	]:
+		return true
+	var guild_s: String = str(c.get("ecology_guild", "")).strip_edges().to_lower()
+	if guild_s == "insect_forage_swarm" and prim in ["forage", "venom_sting", "venom_spit", "poison_spray"]:
+		return true
+	return false
+
+
 func resolve_habitat_position(pos: Vector3, spec_or_rec: Dictionary, is_spawn: bool = false) -> Vector3:
 	var domain: String = resolve_creature_habitat_domain(spec_or_rec)
 	var tuning: Dictionary = get_ecology_tuning()
@@ -1681,9 +1736,15 @@ func resolve_habitat_position(pos: Vector3, spec_or_rec: Dictionary, is_spawn: b
 	var ground_y: float = sample_ground_y(pos.x, pos.z, pos.y, allow_ray)
 	if domain == "air":
 		var default_alt: float = float(tuning.get("default_flight_altitude_m", 4.2))
-		var flight_alt: float = maxf(0.8, float(spec_or_rec.get("flight_altitude_m", default_alt)))
-		if not is_spawn and (str(spec_or_rec.get("guild_state_id", "")) == "perch_peck" or str(spec_or_rec.get("active_primitive", "")) == "perch_peck"):
-			return Vector3(pos.x, ground_y + 0.15, pos.z)
+		var flight_alt: float = clampf(float(spec_or_rec.get("flight_altitude_m", default_alt)), 0.8, 7.5)
+		if is_spawn:
+			var explicit_init: String = str(spec_or_rec.get("initial_primitive", "")).strip_edges().to_lower()
+			var arch_sp: String = str(spec_or_rec.get("archetype", "")).strip_edges().to_lower()
+			if not explicit_init.is_empty() and arch_sp != "floating_ethereal" and not _is_flight_primitive_name(explicit_init):
+				return Vector3(pos.x, ground_y, pos.z)
+			return Vector3(pos.x, ground_y + flight_alt, pos.z)
+		if not _is_active_airborne_flight_state(spec_or_rec):
+			return Vector3(pos.x, ground_y, pos.z)
 		return Vector3(pos.x, ground_y + flight_alt, pos.z)
 	if domain == "water":
 		var water_y: float = sample_water_surface_y(pos.x, pos.z, float(tuning.get("default_water_surface_y_m", 0.0)))
@@ -5191,6 +5252,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				anim.set("_base_root_pos", base_pos_ov)
 			c["knockback_vel"] = kb_vel_ov.lerp(Vector3.ZERO, clampf(step_dt * 7.5, 0.0, 1.0))
 		else:
+			c["_kinematics_primitive"] = desired_prim
 			_apply_smooth_kinematics_step(c, c_node, desired_vel, look_target, step_dt, is_flee_motion, cid_s != "hunt_contract_target")
 
 		var base_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
@@ -5252,6 +5314,15 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 					var eye_st: Dictionary = anim.get_eye_state()
 					c["last_eye_state"] = eye_st
 					_sync_eye_materials(c, eye_st, ambient_light, hostile_glow or nocturnal_boost)
+
+		# Record guild step telemetry for active guild-affiliated creatures stepped directly in
+		# step_visuals() (e.g., player-engaged hostiles), avoiding double-counting deferred actors.
+		if enable_guild_ai and cid_s != "hunt_contract_target" and override_ttl <= 0.0 and stun_timer <= 0.0 and not is_undead_or_bat_species(c):
+			var active_guild_id: String = str(c.get("ecology_guild", "")).strip_edges()
+			if active_guild_id.is_empty():
+				active_guild_id = classify_creature_ecology_guild(c)
+			if not active_guild_id.is_empty():
+				_guild_step_counts[active_guild_id] = int(_guild_step_counts.get(active_guild_id, 0)) + 1
 
 	# Propagate pack_call rally alerts to nearby packmates within 28m
 	if not fresh_pack_alerts.is_empty():
@@ -6084,10 +6155,18 @@ func _spawn_creature(
 	var cid: String = str(spec.get("id", "creature_0"))
 	var entry_id: String = AssetIds.resolve_canonical_asset_id(str(spec.get("entry_id", "cfam_wolf_grey_pack")))
 	var pos: Vector3 = _vec3_from_variant(spec.get("pos", Vector3.ZERO))
+	var raw_dom: String = str(spec.get("habitat_domain", "")).strip_edges().to_lower()
+	var spawn_domain: String = raw_dom if not raw_dom.is_empty() else resolve_creature_habitat_domain(spec)
+	var spawn_ground_y: float = sample_ground_y(pos.x, pos.z, pos.y, true) if has_ground_sampler() else pos.y
 	if has_ground_sampler() and not bool(spec.get("preserve_exact_pos", false)) and cid != "hunt_contract_target":
 		pos = resolve_habitat_position(pos, spec, true)
 	var yaw: float = deg_to_rad(float(spec.get("rot_y_deg", 0.0)))
 	var xform: Transform3D = Transform3D(Basis(Vector3.UP, yaw), pos)
+
+	var default_init_prim: String = "idle"
+	if spawn_domain == "air" and str(spec.get("archetype", "")).strip_edges().to_lower() != "floating_ethereal":
+		default_init_prim = "fly_flap"
+	var init_prim_s: String = str(spec.get("initial_primitive", default_init_prim))
 
 	var options := {
 		"node_name": cid,
@@ -6096,7 +6175,7 @@ func _spawn_creature(
 		"attack_style": str(spec.get("attack_style", "")),
 		"fallback_size": _vec3_from_variant(spec.get("fallback_size", Vector3(0.9, 0.95, 1.4))),
 		"collision": false,
-		"initial_primitive": str(spec.get("initial_primitive", "idle")),
+		"initial_primitive": init_prim_s,
 	}
 	if cid == "hunt_contract_target":
 		# Let the formal sidecar supply the actual rig, including fish and birds.
@@ -6116,9 +6195,13 @@ func _spawn_creature(
 
 	var ground_offset_y: float = _compute_creature_ground_offset_y(node, hres)
 	var base_ground_offset_y: float = ground_offset_y / maxf(absf(node.scale.y), 1e-4)
-	var spawn_domain: String = str(spec.get("habitat_domain", resolve_creature_habitat_domain(spec)))
 	var preserve_exact: bool = bool(spec.get("preserve_exact_pos", false))
-	if ground_offset_y > 0.0 and spawn_domain != "air" and spawn_domain != "water" and not preserve_exact and cid != "hunt_contract_target":
+	var spawned_grounded_air: bool = (
+		spawn_domain == "air"
+		and str(spec.get("archetype", "")).strip_edges().to_lower() != "floating_ethereal"
+		and not _is_flight_primitive_name(init_prim_s)
+	)
+	if ground_offset_y > 0.0 and ((spawn_domain != "air" and spawn_domain != "water") or spawned_grounded_air) and not preserve_exact and cid != "hunt_contract_target":
 		pos.y += ground_offset_y
 		node.position = pos
 	var spawn_anim: Variant = hres.get("animator", null)
@@ -6178,7 +6261,7 @@ func _spawn_creature(
 		"commander_buff_active": false,
 		"squad_id": str(spec.get("squad_id", pack_group)),
 		"ecology_habit": initial_habit,
-		"emergent_state": str(spec.get("initial_primitive", "idle")),
+		"emergent_state": init_prim_s,
 		"pack_group": pack_group,
 		"can_pack_call": bool(spec.get("can_pack_call", false)),
 		"pack_call_primitive": str(spec.get("pack_call_primitive", "pack_howl")),
@@ -6192,6 +6275,7 @@ func _spawn_creature(
 		"eye_materials": hres.get("eye_materials", []),
 		"hp_label": hp_label,
 		"home_pos": pos,
+		"home_ground_y": spawn_ground_y,
 		"world_pos": pos,
 		"ground_offset_y": ground_offset_y,
 		"base_ground_offset_y": base_ground_offset_y,
@@ -6232,7 +6316,7 @@ func _spawn_creature(
 		"gold_drop": int(spec.get("gold_drop", 18)),
 		"xp_reward": int(spec.get("xp_reward", 30)),
 		"eco_primitives": spec.get("eco_primitives", ["idle", "walk"]),
-		"active_primitive": str(spec.get("initial_primitive", "idle")),
+		"active_primitive": init_prim_s,
 		"ai_timer": float(abs(cid.hash()) % 17) * 0.25,
 		"wander_target": pos,
 		"seed": abs(cid.hash()) % 97,
@@ -6731,14 +6815,16 @@ func _apply_smooth_kinematics_step(
 					off_xz = off_xz.normalized() * max_leash
 					next_pos.x = home_pos.x + off_xz.x
 					next_pos.z = home_pos.z + off_xz.y
-			if dom_g == "air" or guild_id == "avian_flock_perch":
+			if dom_g == "air":
 				if has_ground_sampler() or _lair_floor_sampler.is_valid():
-					var gy_a: float = sample_ground_y(next_pos.x, next_pos.z, home_pos.y, true)
-					if st_id in ["perch_peck", "seek_shelter_rain", "night_bed_down"]:
-						next_pos.y = gy_a + 0.15 + ground_off
+					var gy_a: float = sample_ground_y(next_pos.x, next_pos.z, float(c.get("home_ground_y", home_pos.y)), true)
+					if not _is_active_airborne_flight_state(c):
+						next_pos.y = gy_a + ground_off
 					else:
-						var alt_a: float = float(c.get("flight_altitude_m", get_ecology_tuning().get("default_flight_altitude_m", 4.2)))
-						next_pos.y = maxf(next_pos.y, gy_a + 0.5) if absf(smooth_vel.y) >= 0.05 else (gy_a + alt_a)
+						var alt_a: float = clampf(float(c.get("flight_altitude_m", get_ecology_tuning().get("default_flight_altitude_m", 4.2))), 1.2, 7.5)
+						var max_alt_a: float = maxf(alt_a + 2.2, 7.5)
+						var min_alt_a: float = maxf(0.8, alt_a * 0.45)
+						next_pos.y = clampf(next_pos.y, gy_a + min_alt_a, gy_a + max_alt_a) if absf(smooth_vel.y) >= 0.05 else (gy_a + alt_a)
 			elif dom_g == "water" or guild_id == "fish_school_flock":
 				if has_ground_sampler() or water_surface_sampler.is_valid():
 					var bed_y: float = sample_ground_y(next_pos.x, next_pos.z, home_pos.y - 2.0, true)
@@ -6752,13 +6838,14 @@ func _apply_smooth_kinematics_step(
 	elif (has_ground_sampler() or _lair_floor_sampler.is_valid()) and str(c.get("id", "")) != "hunt_contract_target" and not bool(c.get("preserve_exact_pos", false)):
 		var rg_t: float = float(c.get("_reground_timer_s", -1.0))
 		var rg_interval: float = 0.45 + float(int(c.get("seed", 0)) % 7) * 0.05
-		if rg_t < 0.0 or rg_t >= rg_interval:
-			if dom_g == "air" or guild_id == "avian_flock_perch":
-				var gy_s: float = sample_ground_y(next_pos.x, next_pos.z, home_pos.y, true)
-				if st_id in ["perch_peck", "seek_shelter_rain", "night_bed_down"]:
-					next_pos.y = gy_s + 0.15 + ground_off
+		var force_air_ground: bool = (dom_g == "air" and not _is_active_airborne_flight_state(c))
+		if rg_t < 0.0 or rg_t >= rg_interval or force_air_ground:
+			if dom_g == "air":
+				var gy_s: float = sample_ground_y(next_pos.x, next_pos.z, float(c.get("home_ground_y", home_pos.y)), true)
+				if not _is_active_airborne_flight_state(c):
+					next_pos.y = gy_s + ground_off
 				else:
-					var alt_s: float = float(c.get("flight_altitude_m", get_ecology_tuning().get("default_flight_altitude_m", 4.2)))
+					var alt_s: float = clampf(float(c.get("flight_altitude_m", get_ecology_tuning().get("default_flight_altitude_m", 4.2))), 1.2, 7.5)
 					next_pos.y = gy_s + alt_s
 			elif dom_g == "water" or guild_id == "fish_school_flock":
 				var bed_s: float = sample_ground_y(next_pos.x, next_pos.z, home_pos.y - 2.0, true)
@@ -7089,7 +7176,63 @@ func _enrich_guild_directive_for_living_world(
 		"avian_flock_perch":
 			var prev_sc_a: float = float(c.get("scatter_timer_s", 0.0))
 			var next_sc_a: float = float(d.get("next_scatter_timer_s", 0.0))
-			if is_undead_or_bat_species(c) or _species_haystack(c).contains("owl"):
+			var dom_av: String = resolve_creature_habitat_domain(c)
+			if dom_av != "air":
+				# Ground/wading birds (cranes, egrets, mallards, gulls, geese, crows, ptarmigans, etc.)
+				# forage, wade, and flee strictly on terrain — never wheeling or flapping mid-air.
+				if is_raining and is_diurnal_shelter_species(c):
+					var sh_lg: Vector3 = _resolve_shelter_position(c, shelter_nodes_raw)
+					var to_sh_lg := Vector3(sh_lg.x - cur_pos.x, 0.0, sh_lg.z - cur_pos.z)
+					if to_sh_lg.length() > 1.3:
+						d["state_id"] = "seek_shelter_rain_move"
+						d["animation_clip"] = "walk"
+						d["desired_velocity"] = _vec3_to_arr(to_sh_lg.normalized() * minf(speed * 0.85, 2.2))
+						d["move_target"] = _vec3_to_arr(Vector3(sh_lg.x, cur_pos.y, sh_lg.z))
+					else:
+						c["sheltered_from_rain"] = true
+						d["state_id"] = "seek_shelter_rain"
+						d["animation_clip"] = "huddle"
+						d["desired_velocity"] = [0.0, 0.0, 0.0]
+						d["signal_tag"] = "eaves_rain_shelter"
+				elif is_night_deep and is_diurnal_shelter_species(c):
+					d["state_id"] = "night_bed_down"
+					d["animation_clip"] = "sleep"
+					d["desired_velocity"] = [0.0, 0.0, 0.0]
+					d["signal_tag"] = "diurnal_roost_sleep"
+				elif state_id == "startle_flush":
+					var fl_src_g: Vector3 = _vec3_from_variant(stim_payload["threat_pos"]) if (stim_payload.has("threat_pos") and stim_payload["threat_pos"] != null) else player_pos
+					var away_g: Vector3 = _compute_hysteresis_flee_velocity(c, cur_pos, fl_src_g, home_pos, roam_r, maxf(speed * 1.35, 3.0), eff_dt)
+					d["animation_clip"] = "run"
+					d["desired_velocity"] = _vec3_to_arr(Vector3(away_g.x, 0.0, away_g.z))
+					d["move_target"] = _vec3_to_arr(Vector3(cur_pos.x + away_g.x, cur_pos.y, cur_pos.z + away_g.z))
+				elif state_id != "perch_peck":
+					var role_av: int = int(c.get("guild_role_index", 0))
+					var wade_cycle: int = int((tick_val / 45) + role_av + seed_v) % 3
+					if wade_cycle == 0:
+						var w_ang: float = float(tick_val) * 0.025 + float(role_av) * 1.2 + float(seed_v) * 0.37
+						var w_r: float = clampf(roam_r * 0.42, 2.0, 6.5)
+						var w_tgt := Vector3(home_pos.x + cos(w_ang) * w_r, cur_pos.y, home_pos.z + sin(w_ang) * w_r)
+						var to_w := Vector3(w_tgt.x - cur_pos.x, 0.0, w_tgt.z - cur_pos.z)
+						if to_w.length() > 0.9:
+							d["state_id"] = "grounded_forage"
+							d["animation_clip"] = "walk"
+							d["desired_velocity"] = _vec3_to_arr(to_w.normalized() * clampf(speed * 0.52, 0.8, 1.6))
+							d["move_target"] = _vec3_to_arr(w_tgt)
+							d["look_target"] = _vec3_to_arr(w_tgt)
+							d["signal_tag"] = "ground_wade"
+						else:
+							d["state_id"] = "perch_peck"
+							d["animation_clip"] = "perch_peck"
+							d["desired_velocity"] = [0.0, 0.0, 0.0]
+							d["signal_tag"] = "ground_peck"
+					else:
+						d["state_id"] = "perch_peck"
+						d["animation_clip"] = "perch_peck"
+						d["desired_velocity"] = [0.0, 0.0, 0.0]
+						d["signal_tag"] = "ground_peck"
+				elif prev_sc_a > 0.0 and next_sc_a <= 0.01:
+					c["flee_commit_dir"] = Vector3.ZERO
+			elif is_undead_or_bat_species(c) or _species_haystack(c).contains("owl"):
 				if is_nocturnal_window:
 					var dv_n: Vector3 = _vec3_from_variant(d.get("desired_velocity", Vector3.ZERO))
 					d["state_id"] = "nocturnal_flight_prowl"
@@ -7142,17 +7285,23 @@ func _enrich_guild_directive_for_living_world(
 			elif state_id == "startle_flush":
 				var fl_src: Vector3 = _vec3_from_variant(stim_payload["threat_pos"]) if (stim_payload.has("threat_pos") and stim_payload["threat_pos"] != null) else player_pos
 				var dist_fl: float = Vector2(cur_pos.x - fl_src.x, cur_pos.z - fl_src.z).length()
+				var reg_alt: float = clampf(float(c.get("flight_altitude_m", get_ecology_tuning().get("default_flight_altitude_m", 4.2))), 1.2, 7.5)
+				var home_gy_a: float = sample_ground_y(home_pos.x, home_pos.z, float(c.get("home_ground_y", home_pos.y)), has_ground_sampler()) if has_ground_sampler() else float(c.get("home_ground_y", home_pos.y))
+				var reg_y: float = home_gy_a + reg_alt
 				if next_sc_a <= 1.35 and dist_fl > 5.8:
-					var to_h_a := Vector3(home_pos.x - cur_pos.x, (home_pos.y + 4.5) - cur_pos.y, home_pos.z - cur_pos.z)
+					var to_h_a := Vector3(home_pos.x - cur_pos.x, reg_y - cur_pos.y, home_pos.z - cur_pos.z)
 					var reg_v: Vector3 = to_h_a.normalized() * 3.4 if to_h_a.length_squared() > 0.04 else Vector3.ZERO
 					d["state_id"] = "flock_regroup"
 					d["animation_clip"] = "fly_flap"
 					d["desired_velocity"] = _vec3_to_arr(reg_v)
-					d["move_target"] = _vec3_to_arr(home_pos + Vector3(0.0, 4.5, 0.0))
+					d["move_target"] = _vec3_to_arr(Vector3(home_pos.x, reg_y, home_pos.z))
 					d["signal_tag"] = "flock_regrouping"
 				else:
+					var cur_gy_fl: float = sample_ground_y(cur_pos.x, cur_pos.z, home_gy_a, has_ground_sampler()) if has_ground_sampler() else home_gy_a
+					var max_fl_y: float = cur_gy_fl + maxf(reg_alt + 2.0, 6.5)
+					var fl_vy: float = clampf(max_fl_y - cur_pos.y, -1.2, 2.2) if cur_pos.y < max_fl_y else clampf(max_fl_y - cur_pos.y, -1.5, 0.0)
 					var away_xz: Vector3 = _compute_hysteresis_flee_velocity(c, cur_pos, fl_src, home_pos, roam_r, 4.6, eff_dt)
-					d["desired_velocity"] = _vec3_to_arr(Vector3(away_xz.x, 2.2, away_xz.z))
+					d["desired_velocity"] = _vec3_to_arr(Vector3(away_xz.x, fl_vy, away_xz.z))
 			elif is_raining and is_diurnal_shelter_species(c):
 				var sh_b: Vector3 = _resolve_shelter_position(c, shelter_nodes_raw)
 				var to_sh_b := Vector3(sh_b.x - cur_pos.x, 0.0, sh_b.z - cur_pos.z)
@@ -8304,6 +8453,12 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 		var home_v: Vector3 = c.get("home_pos", c.get("home", pos_v)) as Vector3
 		if not c.has("home_pos"):
 			c["home_pos"] = home_v
+		# Pass terrain ground height for aerial guild actors so Rust flight offsets (+4.2/+5.8m)
+		# are computed relative to ground_y instead of double-stacking onto an already-elevated home_pos.y.
+		var home_for_guild: Vector3 = home_v
+		if resolve_creature_habitat_domain(c) == "air":
+			var gy_home_p: float = sample_ground_y(home_v.x, home_v.z, float(c.get("home_ground_y", home_v.y)), true) if has_ground_sampler() else float(c.get("home_ground_y", home_v.y))
+			home_for_guild = Vector3(home_v.x, gy_home_p, home_v.z)
 		var vel_v: Vector3 = c.get("actual_velocity", c.get("guild_velocity", Vector3.ZERO)) as Vector3
 		var max_hp: float = maxf(1.0, float(c.get("max_hp", 60.0)))
 		var hp_r: float = clampf(float(c.get("hp", max_hp)) / max_hp, 0.0, 1.0)
@@ -8314,7 +8469,7 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 			"guild": g_id,
 			"pos": _vec3_to_arr(pos_v),
 			"vel": _vec3_to_arr(vel_v),
-			"home_pos": _vec3_to_arr(home_v),
+			"home_pos": _vec3_to_arr(home_for_guild),
 			"hp_ratio": hp_r,
 			"energy01": clampf(float(c.get("energy01", 0.85)), 0.0, 1.0),
 			"has_web_anchor": bool(c.get("has_web_anchor", false)),
@@ -8414,6 +8569,7 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 		c_node.set_meta("guild_state_id", state_id)
 
 		# Smooth anti-jitter velocity ramp, bounded turn rate, leash arc & speed-coupled animator!
+		c["_kinematics_primitive"] = desired_clip
 		_apply_smooth_kinematics_step(c, c_node, desired_vel, look_tgt, eff_dt, is_flee_dir, guild_id != "dog_companion_life")
 		var next_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
 		var next_yaw: float = float(c.get("facing_yaw", c_node.rotation.y))
@@ -8776,7 +8932,9 @@ func _step_living_ecosystem_guilds_gdscript_fallback(
 					away = away.normalized() if away.length_squared() > 1e-4 else Vector3.RIGHT
 					state_id = "startle_flush"
 					clip = "flee"
-					vel = Vector3(away.x * 4.8, 2.6, away.z * 4.8)
+					var esc_y: float = home.y + 5.8
+					var esc_vy: float = clampf(esc_y - pos.y, -1.5, 2.6)
+					vel = Vector3(away.x * 4.8, esc_vy, away.z * 4.8)
 					next_sc = maxf(3.0, prev_sc) if pos.distance_to(player_pos) <= 5.5 else maxf(0.0, prev_sc - dt)
 				elif not perches.is_empty() and ((tick_val / 60) % 2 == 0):
 					var p_node: Vector3 = _vec3_from_variant(perches[role_idx % perches.size()])
@@ -8789,7 +8947,7 @@ func _step_living_ecosystem_guilds_gdscript_fallback(
 					state_id = "sky_flock_wheel"
 					clip = "flock_dart"
 					var ang: float = float(tick_val) * 0.06 + float(role_idx) * 0.4
-					move_tgt = home + Vector3(cos(ang) * 8.0, 5.5, sin(ang) * 8.0)
+					move_tgt = home + Vector3(cos(ang) * 8.0, 4.2, sin(ang) * 8.0)
 					vel = (move_tgt - pos).normalized() * 4.0 if move_tgt.distance_to(pos) > 0.2 else Vector3.RIGHT * 4.0
 			"herd_graze_sentinel":
 				if (has_threat and pos.distance_to(threat_pos) <= 14.0) or prev_sc > 0.0:
@@ -9005,10 +9163,10 @@ func _build_ecology_roster(world_layout: Dictionary) -> Array:
 	var p_drake: Vector3 = _anchor_pos(anchors, "frontier_ruins_drake", Vector3(-906.0, 36.0, -864.0))
 
 	return [
-		# Town avian ecology (crows, street doves, eave swallows)
-		{"id": "eco_crow_mill_01", "entry_id": "cfam_crow_base", "name_zh": "磨坊屋檐乌鸦", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_flock", "initial_habit": "rest", "pos": p_birds_mill + Vector3(2.0, 0.0, -2.0), "roam_radius": 7.0, "move_speed": 1.6, "fallback_size": Vector3(0.32, 0.34, 0.42), "eco_primitives": ["idle", "preen", "peck", "hop"], "initial_primitive": "preen"},
-		{"id": "eco_doves_market_01", "entry_id": "c10_amb_plaza_white_doves", "name_zh": "广场白鸽", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_flock", "initial_habit": "forage", "pos": p_birds_market, "roam_radius": 9.0, "move_speed": 1.5, "fallback_size": Vector3(0.30, 0.28, 0.36), "eco_primitives": ["peck", "hop", "preen", "idle"], "initial_primitive": "peck"},
-		{"id": "eco_swallows_harbor_01", "entry_id": "c10_amb_eave_house_swallows", "name_zh": "港檐家燕", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_flock", "initial_habit": "rest", "pos": p_birds_harbor, "roam_radius": 10.0, "move_speed": 1.8, "fallback_size": Vector3(0.24, 0.22, 0.30), "eco_primitives": ["preen", "fan", "idle", "hop"], "initial_primitive": "idle"},
+		# Town avian ecology (crows, street doves, eave swallows — perched/foraging on ground & eaves)
+		{"id": "eco_crow_mill_01", "entry_id": "cfam_crow_base", "name_zh": "磨坊屋檐乌鸦", "zone": "town_avian", "family_id": "sparrow", "habitat_domain": "land", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_flock", "initial_habit": "rest", "pos": p_birds_mill + Vector3(2.0, 0.0, -2.0), "roam_radius": 7.0, "move_speed": 1.6, "fallback_size": Vector3(0.32, 0.34, 0.42), "eco_primitives": ["idle", "preen", "peck", "hop"], "initial_primitive": "preen"},
+		{"id": "eco_doves_market_01", "entry_id": "c10_amb_plaza_white_doves", "name_zh": "广场白鸽", "zone": "town_avian", "family_id": "sparrow", "habitat_domain": "land", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_flock", "initial_habit": "forage", "pos": p_birds_market, "roam_radius": 9.0, "move_speed": 1.5, "fallback_size": Vector3(0.30, 0.28, 0.36), "eco_primitives": ["peck", "hop", "preen", "idle"], "initial_primitive": "peck"},
+		{"id": "eco_swallows_harbor_01", "entry_id": "c10_amb_eave_house_swallows", "name_zh": "港檐家燕", "zone": "town_avian", "family_id": "sparrow", "habitat_domain": "land", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_flock", "initial_habit": "rest", "pos": p_birds_harbor, "roam_radius": 10.0, "move_speed": 1.8, "fallback_size": Vector3(0.24, 0.22, 0.30), "eco_primitives": ["preen", "fan", "idle", "hop"], "initial_primitive": "idle"},
 
 		# Domestic companions, harbor fish school, shoreline amphibians, meadow pollinators & wooded web-weaver (ALL 9/9 guilds live!)
 		{"id": "eco_dog_mill_01", "entry_id": "c2_pet_border_shepherd_dog", "name_zh": "磨坊牧羊犬", "zone": "town_companion", "family_id": "dog", "species_id": "dog", "ecology_guild": "dog_companion_life", "archetype": "quadruped", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_companions", "initial_habit": "patrol", "pos": p_birds_mill + Vector3(-5.0, 0.0, 4.0), "roam_radius": 14.0, "move_speed": 2.9, "fallback_size": Vector3(0.42, 0.64, 0.96), "eco_primitives": ["sniff_treasure", "circle_play", "trot", "idle"], "initial_primitive": "idle"},

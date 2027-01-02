@@ -490,6 +490,8 @@ func resolve_sub_biome_id(belt_id: String, biome_id: String, elevation_m: float 
 		return ""
 	var norm_belt: String = belt_id.strip_edges().to_lower()
 	var norm_biome: String = biome_id.strip_edges().to_lower()
+	if norm_belt == "copper_uplands" and _sub_biomes.has("cinder_charred_thicket"):
+		return "cinder_charred_thicket"
 	var macro_biome: String = str(_biome_aliases.get(norm_biome, norm_biome))
 	var candidates: Array = []
 	if not norm_belt.is_empty() and _belt_to_sub_biomes.has(norm_belt):
@@ -1455,7 +1457,12 @@ func _band_palette_choices(slot: Dictionary, ids: PackedStringArray, catalog_bio
 		if eff_detail_family == "coastal":
 			eff_detail_family = "erosion"
 		if eff_catalog_biome == "coastal_harbor":
-			eff_catalog_biome = "arid_desert" if sub_biome_id == "amber_canyon_badlands" else "steppe_grassland"
+			if sub_biome_id == "cinder_charred_thicket":
+				eff_catalog_biome = "volcanic_ash"
+			elif sub_biome_id == "amber_canyon_badlands":
+				eff_catalog_biome = "arid_desert"
+			else:
+				eff_catalog_biome = "steppe_grassland"
 	var elev_band_bucket: int = 0 if (is_finite(eff_elev) and eff_elev < FloraPolicy.COASTAL_INTERTIDAL_ELEVATION_M) else (1 if (is_finite(eff_elev) and eff_elev <= FloraPolicy.COASTAL_LANDFORM_MAX_ELEVATION_M) else 2)
 	var palette_key := "%d/%s/%s/%s/%s/%d/%s/%d/%d/%d" % [layer, slot.role, eff_catalog_biome, sub_biome_id, palette_zone,
 		slot.size, eff_detail_family, elev_band_bucket, clump.x, clump.y]
@@ -1559,23 +1566,33 @@ func _pick_band_entry_with_transition(slot: Dictionary, transition: Dictionary) 
 	var elev_m: float = float(slot.get("ground", slot.get("y", 40.0)))
 	var primary_biome := str(transition.get("primary_biome", ""))
 	var secondary_biome := str(transition.get("secondary_biome", ""))
+	var is_volcanic_ctx: bool = (
+		primary_biome == "basalt_gorge"
+		or belt_id == "copper_uplands"
+		or (belt_id != "red_mesa" and (pos_xz.distance_to(Vector2(-6450.0, -1950.0)) <= 1280.0 or pos_xz.distance_to(Vector2(-8650.0, -2850.0)) <= 1320.0))
+	)
+	var effective_primary_biome: String = "basalt_gorge" if is_volcanic_ctx else primary_biome
 	var palette_zone: String = String(FloraPolicy.zone_at(pos_xz, {
-		"biome": primary_biome if not primary_biome.is_empty() else str(slot.catalog_biome),
+		"biome": effective_primary_biome if not effective_primary_biome.is_empty() else str(slot.catalog_biome),
 		"elevation_m": elev_m,
 	}))
 	if layer == Plan.Layer.CANOPY:
 		_telemetry.palette_zones[palette_zone] = int(_telemetry.palette_zones.get(palette_zone, 0)) + 1
 	var primary_catalog: String = str(slot.catalog_biome)
-	if (layer == Plan.Layer.LITHIC or layer == Plan.Layer.LOCAL_DETAIL) and primary_catalog == "coastal_harbor" \
-			and not FloraPolicy.is_coastal_context(StringName(primary_biome if not primary_biome.is_empty() else primary_catalog), StringName(palette_zone), elev_m):
-		var mapped_prim: String = _asset_pool.canonical_biome(primary_biome)
+	if is_volcanic_ctx:
+		primary_catalog = "volcanic_ash"
+	elif (layer == Plan.Layer.LITHIC or layer == Plan.Layer.LOCAL_DETAIL) and primary_catalog == "coastal_harbor" \
+			and not FloraPolicy.is_coastal_context(StringName(effective_primary_biome if not effective_primary_biome.is_empty() else primary_catalog), StringName(palette_zone), elev_m):
+		var mapped_prim: String = _asset_pool.canonical_biome(effective_primary_biome)
 		var is_canyon_ctx: bool = (
-			primary_biome == "terracotta_canyon"
+			effective_primary_biome == "terracotta_canyon"
 			or secondary_biome == "terracotta_canyon"
-			or belt_id in ["red_mesa", "copper_uplands"]
+			or belt_id == "red_mesa"
 		)
 		primary_catalog = mapped_prim if (not mapped_prim.is_empty() and mapped_prim != "coastal_harbor") else ("arid_desert" if is_canyon_ctx else "steppe_grassland")
 	var sub_biome_id: String = resolve_sub_biome_id(belt_id, primary_catalog, elev_m, canopy_hint)
+	if is_volcanic_ctx and _sub_biomes.has("cinder_charred_thicket"):
+		sub_biome_id = "cinder_charred_thicket"
 	if not sub_biome_id.is_empty():
 		_telemetry.sub_biomes[sub_biome_id] = int(_telemetry.sub_biomes.get(sub_biome_id, 0)) + 1
 
@@ -1583,20 +1600,40 @@ func _pick_band_entry_with_transition(slot: Dictionary, transition: Dictionary) 
 	var clump_m: float = float(clump_radii[layer]) if layer >= 0 and layer < clump_radii.size() else float(CLUMP_M[layer])
 	var clump := Vector2i((pos_xz / clump_m).floor())
 	var primary_choices := _band_palette_choices(slot, ids, primary_catalog, sub_biome_id, clump, palette_zone, elev_m)
+	if primary_choices.is_empty() and is_volcanic_ctx and layer in [Plan.Layer.UNDERSTORY, Plan.Layer.GROUNDCOVER]:
+		# `volcanic_ash` has sparse small-size groundcover rows in the pool; fall back to dry
+		# `steppe_grassland` rows under `cinder_charred_thicket` so volcanic-steppe ecotones keep
+		# grounded ash-steppe understory/tussocks without leaking desert palms or temperate turf.
+		primary_choices = _band_palette_choices(slot, ids, "steppe_grassland", sub_biome_id, clump, palette_zone, elev_m)
 	if primary_choices.is_empty():
 		return {"entry": {}, "blended": false}
 
 	var strength := float(transition.get("transition_strength", 0.0))
 	var blend_ratio := float(transition.get("blend_ratio", 0.0))
+	# Inside `copper_uplands` / volcanic basalt gorge (`is_volcanic_ctx`), never let stale
+	# `world_atlas_v1.json` `terracotta_canyon` weights blend bright desert canopy trees
+	# (golden poplar / date palm) into the volcanic canopy. When `is_volcanic_ctx` promotes
+	# `effective_primary_biome` to `"basalt_gorge"`, preserve the opposite ecotone partner
+	# (swapping `primary_biome` when `secondary_biome == "basalt_gorge"`, and remapping stale
+	# `"terracotta_canyon"` to `"highland_steppe"` on understory/groundcover borders) so
+	# `cinder_ash_steppe` keeps gradual volcanic-to-steppe transition flora.
+	var sec_biome_eff: String = secondary_biome
+	if is_volcanic_ctx:
+		if sec_biome_eff == "basalt_gorge" and primary_biome != "basalt_gorge":
+			sec_biome_eff = primary_biome
+		if sec_biome_eff == "terracotta_canyon":
+			sec_biome_eff = "" if layer == Plan.Layer.CANOPY else "highland_steppe"
+		elif sec_biome_eff == "basalt_gorge":
+			sec_biome_eff = ""
 	if strength >= ECOTONE_BLEND_THRESHOLD and blend_ratio > 0.01 \
-			and secondary_biome != primary_biome and not secondary_biome.is_empty() \
+			and sec_biome_eff != effective_primary_biome and not sec_biome_eff.is_empty() \
 			and layer in [Plan.Layer.CANOPY, Plan.Layer.UNDERSTORY, Plan.Layer.GROUNDCOVER]:
-		var sec_catalog := _asset_pool.canonical_biome(secondary_biome)
+		var sec_catalog := _asset_pool.canonical_biome(sec_biome_eff)
 		if sec_catalog.is_empty():
 			sec_catalog = primary_catalog
-		var sec_sub_biome := _default_sub_biome_for_biome(secondary_biome, elev_m, canopy_hint)
+		var sec_sub_biome := _default_sub_biome_for_biome(sec_biome_eff, elev_m, canopy_hint)
 		var sec_palette_zone: String = String(FloraPolicy.zone_at(pos_xz, {
-			"biome": secondary_biome,
+			"biome": sec_biome_eff,
 			"elevation_m": elev_m,
 		}))
 		# Cohesive 2x transition clump keeps secondary species batched across the border
@@ -2569,12 +2606,19 @@ func _advance_group(patch: Dictionary) -> void:
 func _pick_entry(group: Dictionary, patch: Dictionary, point: Vector2, biome: String, elevation_m: float = 0.0) -> Dictionary:
 	var local := Vector2i((point / Layout.CLIMATE_STEP_M).floor())
 	var belt_id: String = _resolve_belt_id_at(point)
-	var canopy_hint: float = 0.72 if int(group.layer) == 0 and biome == "emerald_forest" else 0.25
-	var sub_biome_id: String = resolve_sub_biome_id(belt_id, biome, elevation_m, canopy_hint)
-	var key := "%s/%d/%d/%s/%s" % [group.key, local.x, local.y, biome, sub_biome_id]
+	var is_volcanic_ctx: bool = (
+		belt_id == "copper_uplands"
+		or (belt_id != "red_mesa" and (point.distance_to(Vector2(-6450.0, -1950.0)) <= 1280.0 or point.distance_to(Vector2(-8650.0, -2850.0)) <= 1320.0))
+	)
+	var eff_biome: String = "volcanic_ash" if (is_volcanic_ctx and biome in ["arid_desert", "terracotta_canyon", "coastal_harbor"]) else biome
+	var canopy_hint: float = 0.72 if int(group.layer) == 0 and eff_biome == "emerald_forest" else 0.25
+	var sub_biome_id: String = resolve_sub_biome_id(belt_id, eff_biome, elevation_m, canopy_hint)
+	if is_volcanic_ctx and _sub_biomes.has("cinder_charred_thicket"):
+		sub_biome_id = "cinder_charred_thicket"
+	var key := "%s/%d/%d/%s/%s" % [group.key, local.x, local.y, eff_biome, sub_biome_id]
 	if not patch.palettes.has(key):
-		var ids: PackedStringArray = group.biomes.get(biome, PackedStringArray())
-		if biome != "universal":
+		var ids: PackedStringArray = group.biomes.get(eff_biome, PackedStringArray())
+		if eff_biome != "universal":
 			ids = ids.duplicate()
 			ids.append_array(group.biomes.get("universal", PackedStringArray()))
 		if ids.is_empty():
@@ -2590,8 +2634,8 @@ func _pick_entry(group: Dictionary, patch: Dictionary, point: Vector2, biome: St
 						favored_ids.append(cand_id)
 			var query: Dictionary = group.query.duplicate()
 			query.candidate_ids = favored_ids if not favored_ids.is_empty() else ids
-			if not biome.is_empty():
-				query.preferred_biome = biome
+			if not eff_biome.is_empty():
+				query.preferred_biome = eff_biome
 			var selected := _asset_pool.select_candidate(query, _world_seed, "ecotone/" + key)
 			patch.palettes[key] = group.entries.get(selected.get("assetId", ""), {})
 	return patch.palettes[key]

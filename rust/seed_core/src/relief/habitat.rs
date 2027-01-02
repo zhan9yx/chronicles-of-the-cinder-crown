@@ -449,6 +449,12 @@ pub fn resolve_habitat_sub_biome(
         }
     }
 
+    // Canonical volcanic basalt gorge & copper_uplands SSOT aligned 1:1 with `surface.rs`
+    // and `placement.rs`: never fall back into `AmberCanyonBadlands` inside the volcanic zone.
+    if crate::settlements::placement::is_volcanic_basalt_gorge_zone(wx, wz) {
+        return HabitatSubBiome::CinderCharredThicket;
+    }
+
     let inf = crate::world_gen::atlas::influence(wx, wz);
     match inf.belt_id {
         "silverwoods" => return HabitatSubBiome::BirchSunlitGrove,
@@ -463,13 +469,7 @@ pub fn resolve_habitat_sub_biome(
         }
         "snow_divide" | "white_horn_range" => return HabitatSubBiome::AlpineFrostRidge,
         "red_mesa" => return HabitatSubBiome::AmberCanyonBadlands,
-        "copper_uplands" => {
-            return if macro_sample.lithology == LithologyId::Basalt {
-                HabitatSubBiome::CinderCharredThicket
-            } else {
-                HabitatSubBiome::AmberCanyonBadlands
-            };
-        }
+        "copper_uplands" => return HabitatSubBiome::CinderCharredThicket,
         "wind_grassland" | "windscar_prairie" => return HabitatSubBiome::SteppeWindgrassPlateau,
         "alluvial" | "windward_meadows" | "eastmere_lowlands" => {
             return HabitatSubBiome::DawncrestAlluvialFarmland;
@@ -4096,7 +4096,7 @@ mod w2_04_tests {
             (HabitatSubBiome::CinderCharredThicket, -6200.0, -2800.0, 118.0, 0.16, LithologyId::Basalt, ReliefMaterialId::BASALT),
             (HabitatSubBiome::CoastalSaltmarshHarbor, 1200.0, 1400.0, 8.0, 0.52, LithologyId::CoastalCliff, ReliefMaterialId::GRASS_MEADOW),
             (HabitatSubBiome::SteppeWindgrassPlateau, -4200.0, -3200.0, 88.0, 0.28, LithologyId::Shale, ReliefMaterialId::GRASS_MEADOW),
-            (HabitatSubBiome::AmberCanyonBadlands, -5600.0, -1100.0, 92.0, 0.14, LithologyId::Sandstone, ReliefMaterialId::SANDSTONE),
+            (HabitatSubBiome::AmberCanyonBadlands, -3550.0, -1600.0, 92.0, 0.14, LithologyId::Sandstone, ReliefMaterialId::SANDSTONE),
             (HabitatSubBiome::DawncrestAlluvialFarmland, 3200.0, 1400.0, 26.0, 0.48, LithologyId::Alluvium, ReliefMaterialId::GRASS_MEADOW),
             (HabitatSubBiome::UnderdarkMyceliumCavern, 9400.0, 4200.0, 24.0, 0.72, LithologyId::Limestone, ReliefMaterialId::FOREST_DUFF),
             (HabitatSubBiome::DeepwellSaltKarstDarkriver, 9400.0, 4600.0, 24.0, 0.60, LithologyId::Limestone, ReliefMaterialId::LIMESTONE),
@@ -4742,5 +4742,67 @@ mod w2_04_tests {
             rim_embed.is_none(),
             "tree overhanging sheer downhill cliff drop must be rejected by compute_root_embedment_m"
         );
+    }
+
+    #[test]
+    fn copper_uplands_wild05_resolves_cinder_charred_thicket_without_canyon_flora() {
+        let wx = -6112.0;
+        let wz = -2784.0;
+        let elev = 116.0;
+        assert!(crate::settlements::placement::is_volcanic_basalt_gorge_zone(wx, wz));
+        for litho in [
+            LithologyId::Sandstone,
+            LithologyId::Limestone,
+            LithologyId::Granite,
+            LithologyId::Scree,
+            LithologyId::Basalt,
+        ] {
+            let mut macro_sample = MacroSample::default();
+            macro_sample.elevation = elev;
+            macro_sample.wetness = 0.20;
+            macro_sample.lithology = litho;
+            let sb = resolve_habitat_sub_biome(wx, wz, &macro_sample, None);
+            assert_eq!(
+                sb,
+                HabitatSubBiome::CinderCharredThicket,
+                "WILD-05 copper_uplands must resolve CinderCharredThicket for raw litho={litho:?}"
+            );
+        }
+
+        let plan = empty_wild_plan();
+        let m = UniformWildMacro {
+            elev_m: elev,
+            wetness: 0.20,
+            lithology: LithologyId::Sandstone,
+        };
+        let s = UniformWildSurface {
+            elev_m: elev,
+            material: ReliefMaterialId::SANDSTONE,
+        };
+        let tx = (wx / 32.0).floor() as i32;
+        let tz = (wz / 32.0).floor() as i32;
+        let mut saw_tree = false;
+        for dz in -1..=1 {
+            for dx in -1..=1 {
+                let tile = sample_habitat(tx + dx, tz + dz, 32.0, &s, &m, &plan, 2026_1228_u64);
+                for inst in &tile.instances {
+                    assert!(
+                        inst.entry_id != "c10_dsv_twisted_golden_poplar"
+                            && inst.entry_id != "c10_dsv_fruiting_date_palm_clump",
+                        "WILD-05 volcanic roost leaked canyon species {}",
+                        inst.entry_id
+                    );
+                    if inst.layer == HabitatLayer::CanopyTree {
+                        saw_tree = true;
+                        assert!(
+                            TREE_POOL_CINDER_VOLCANIC.contains(&inst.entry_id.as_str()),
+                            "WILD-05 canopy tree {} must belong to TREE_POOL_CINDER_VOLCANIC",
+                            inst.entry_id
+                        );
+                    }
+                }
+            }
+        }
+        assert!(saw_tree, "WILD-05 probe tiles should emit charred volcanic canopy trees");
     }
 }

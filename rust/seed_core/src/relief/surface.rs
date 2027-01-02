@@ -1399,23 +1399,29 @@ pub fn sample_surface_with_config(
         basin_wet,
     );
     if !is_masonry
-        && !is_explicit_rock_material(base_mat)
         && !matches!(
             base_mat,
             ReliefMaterialId::SNOW | ReliefMaterialId::ICE | ReliefMaterialId::SAND
         )
     {
-        if is_volcanic_zone || atlas_basalt_w >= 0.35 {
+        if is_volcanic_zone {
+            // Canonical volcanic basalt gorge & copper_uplands SSOT: enforce dark volcanic Basalt
+            // even on explicit rock materials (e.g. STONE/LIMESTONE/SANDSTONE/GRANITE/SCREE) so
+            // outcrops and cliff ledges never downgrade lithology away from Basalt inside the zone.
             lithology = LithologyId::Basalt;
-        } else if atlas_canyon_w >= 0.35 {
-            lithology = LithologyId::Sandstone;
-        } else if atlas_marsh_w >= 0.30
-            && cliff_mask < CLIFF_MASK_EXPOSURE_THRESHOLD
-            && angle_6m_rad < CLIFF_SLOPE_EXPOSURE_DEG.to_radians()
-        {
-            lithology = LithologyId::Alluvium;
-        } else if atlas_alpine_w >= 0.45 && y_f32 >= cfg.alpine_snowline_m - 12.0 {
-            lithology = LithologyId::Granite;
+        } else if !is_explicit_rock_material(base_mat) {
+            if atlas_basalt_w >= 0.35 {
+                lithology = LithologyId::Basalt;
+            } else if atlas_canyon_w >= 0.35 {
+                lithology = LithologyId::Sandstone;
+            } else if atlas_marsh_w >= 0.30
+                && cliff_mask < CLIFF_MASK_EXPOSURE_THRESHOLD
+                && angle_6m_rad < CLIFF_SLOPE_EXPOSURE_DEG.to_radians()
+            {
+                lithology = LithologyId::Alluvium;
+            } else if atlas_alpine_w >= 0.45 && y_f32 >= cfg.alpine_snowline_m - 12.0 {
+                lithology = LithologyId::Granite;
+            }
         }
     }
 
@@ -1763,6 +1769,8 @@ pub fn sample_surface_geological(
     let is_steep = cliff_mask >= CLIFF_MASK_EXPOSURE_THRESHOLD
         || surf.macro_slope_rad >= CLIFF_SLOPE_EXPOSURE_DEG.to_radians();
 
+    let is_volcanic_zone = crate::settlements::placement::is_volcanic_basalt_gorge_zone(sx, sz);
+
     // Never mutate explicit architectural masonry, snow/ice, or coastal beach sand spans.
     if !is_masonry_material(base_mat)
         && !matches!(
@@ -1770,7 +1778,11 @@ pub fn sample_surface_geological(
             ReliefMaterialId::SNOW | ReliefMaterialId::ICE | ReliefMaterialId::SAND
         )
     {
-        if w >= 0.5 {
+        if is_volcanic_zone {
+            // Preserve canonical volcanic Basalt lithology inside the volcanic basalt gorge /
+            // copper_uplands zone so rock-formation Scree or non-basalt lithologies cannot leak in.
+            surf.lithology = LithologyId::Basalt;
+        } else if w >= 0.5 {
             if rf.talus_mask >= 0.52 && !is_vertical_wall && !is_underside && !is_steep {
                 surf.lithology = LithologyId::Scree;
             } else if is_steep
@@ -2601,5 +2613,44 @@ mod epsilon1_multibiome_tests {
         let alp = classify_biome_surface_profile("alpine_snowpeak");
         assert_eq!(alp.lithology, LithologyId::Granite);
         assert_eq!(alp.max_grass_weight, 0.0);
+    }
+
+    #[test]
+    fn copper_uplands_wild05_enforces_basalt_even_on_explicit_rock_materials() {
+        let up = [0.0, 1.0, 0.0];
+        let x = -6112.0;
+        let y = 116.0;
+        let z = -2784.0;
+        assert!(crate::settlements::placement::is_volcanic_basalt_gorge_zone(x, z));
+
+        for mat in [
+            ReliefMaterialId::GRASS_MEADOW,
+            ReliefMaterialId::SOIL,
+            ReliefMaterialId::LIMESTONE,
+            ReliefMaterialId::SANDSTONE,
+            ReliefMaterialId::GRANITE,
+            ReliefMaterialId::SCREE,
+            ReliefMaterialId::STONE,
+        ] {
+            let s = sample_surface(
+                x,
+                y,
+                z,
+                mat,
+                &flat_macro(y, LithologyId::Sandstone, 0.35),
+                0.0,
+                up,
+            );
+            assert_eq!(
+                s.lithology,
+                LithologyId::Basalt,
+                "WILD-05 copper_uplands must resolve Basalt for base_mat={mat:?}"
+            );
+            assert!(
+                s.weights[WEIGHT_GRASS_TURF] < 1e-5,
+                "WILD-05 copper_uplands must have zero green grass for base_mat={mat:?}, got {}",
+                s.weights[WEIGHT_GRASS_TURF]
+            );
+        }
     }
 }
